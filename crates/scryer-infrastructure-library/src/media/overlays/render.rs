@@ -18,7 +18,7 @@ use image::{DynamicImage, ExtendedColorType, ImageEncoder, RgbaImage};
 use resvg::{tiny_skia, usvg};
 use scryer_application::overlays::{
     MAX_PUSH_SIZE_STEPS, PUSH_SIZE_STEP_PERCENT, PosterOverlayRendered, PosterOverlayVariant,
-    PushImageFormat, PushShape, fit_within, output_digest,
+    PushComposeSource, PushImageFormat, PushPixels, PushShape, fit_within, output_digest,
 };
 use scryer_application::{AppError, AppResult};
 
@@ -130,12 +130,15 @@ impl OverlayRenderer {
     /// quality, at full size and at the title poster's variant widths. With
     /// AVIF off, as in the artwork pipeline, nothing is built and the plain
     /// poster is served. The output hash identifies the composite's pixels.
+    /// With `keep_push_base`, the composite is also returned fitted for
+    /// pushing when a pushed copy can be drawn from it.
     pub fn render(
         &self,
         original: &[u8],
         template_svg: &str,
         values: &BTreeMap<&'static str, String>,
         avif_enabled: bool,
+        keep_push_base: bool,
     ) -> AppResult<PosterOverlayRendered> {
         let composed = self.compose(original, template_svg, values)?;
         let output_hash = output_digest(&pixel_identity(&composed));
@@ -147,37 +150,65 @@ impl OverlayRenderer {
                 variants.push((variant, record.bytes));
             }
         }
+        // A template that draws the lifecycle fields itself draws them
+        // differently on the pushed copy, so that copy starts over.
+        let push_base = if keep_push_base && !template::uses_lifecycle_fields(template_svg) {
+            Some(push_pixels(fitted_for_push(composed)?))
+        } else {
+            None
+        };
         Ok(PosterOverlayRendered {
             variants,
             output_hash,
+            push_base,
         })
     }
 
-    /// A copy to push to a media server: composed at source size, fitted
-    /// within `shape` without enlarging it, encoded once as `format` with the
-    /// marker. A copy above [`MAX_PUSH_BYTES`] is made smaller.
-    pub fn render_push(
+    /// A title poster to push, fitted within the portrait push bounds
+    /// without enlarging it. From the original, the template is drawn at
+    /// the source's own size; the countdown, when the template does not
+    /// draw the lifecycle fields itself, is drawn after fitting, so a copy
+    /// made from the overlay Scryer serves is the same image.
+    pub fn compose_push(
         &self,
-        original: &[u8],
+        source: PushComposeSource,
         template_svg: &str,
         values: &BTreeMap<&'static str, String>,
-        input_hash: &str,
-        shape: PushShape,
+    ) -> AppResult<PushPixels> {
+        let mut base = match source {
+            PushComposeSource::Original(original) => {
+                let mut base = decode_artwork(&original)?;
+                self.draw_layer(&mut base, template_svg, values)?;
+                fitted_for_push(base)?
+            }
+            PushComposeSource::Overlay(pixels) => rgba_image(&pixels)?,
+        };
+        if is_dated(values) && !template::uses_lifecycle_fields(template_svg) {
+            self.draw_layer(&mut base, COUNTDOWN_TEMPLATE, values)?;
+        }
+        Ok(push_pixels(base))
+    }
+
+    /// A pushed title poster encoded as `format` with the marker. A copy
+    /// above [`MAX_PUSH_BYTES`] is made smaller.
+    pub fn encode_push(
+        &self,
+        pixels: &PushPixels,
         format: PushImageFormat,
+        change_key: &str,
     ) -> AppResult<Vec<u8>> {
-        let composed = self.compose(original, template_svg, values)?;
         encode_push(
-            composed,
-            shape,
+            rgba_image(pixels)?,
+            PushShape::Portrait,
             format,
-            Some(input_hash),
+            Some(change_key),
             scryer_application::overlays::MAX_PUSH_BYTES,
         )
     }
 
     /// A countdown badge alone, drawn over a season poster or an episode
     /// title card at its own size, then fitted and encoded as
-    /// [`Self::render_push`] does. A portrait image gets
+    /// [`Self::encode_push`] does. A portrait image gets
     /// [`COUNTDOWN_TEMPLATE`]; a landscape one gets
     /// [`COUNTDOWN_LANDSCAPE_TEMPLATE`], one line that reads on a small card.
     pub fn render_badge_push(
@@ -202,6 +233,32 @@ impl OverlayRenderer {
             scryer_application::overlays::MAX_PUSH_BYTES,
         )
     }
+}
+
+/// True when `values` carry a deletion countdown.
+fn is_dated(values: &BTreeMap<&'static str, String>) -> bool {
+    values
+        .get("lifecycle_days_left")
+        .is_some_and(|days| !days.is_empty())
+}
+
+/// `image` fitted within the portrait push bounds, never enlarged.
+fn fitted_for_push(image: RgbaImage) -> AppResult<RgbaImage> {
+    let (width, height) = fit_within(image.width(), image.height(), PushShape::Portrait.bounds());
+    resized(image, width, height)
+}
+
+fn push_pixels(image: RgbaImage) -> PushPixels {
+    PushPixels {
+        width: image.width(),
+        height: image.height(),
+        rgba: Arc::new(image.into_raw()),
+    }
+}
+
+fn rgba_image(pixels: &PushPixels) -> AppResult<RgbaImage> {
+    RgbaImage::from_raw(pixels.width, pixels.height, pixels.rgba.as_ref().clone())
+        .ok_or_else(|| AppError::Repository("a composed poster has the wrong size".into()))
 }
 
 /// Width, height and RGBA pixels, so two composites hash alike only when
@@ -342,10 +399,7 @@ impl OverlayRenderer {
         values: &BTreeMap<&'static str, String>,
     ) -> AppResult<()> {
         self.draw_layer(base, template_svg, values)?;
-        let dated = values
-            .get("lifecycle_days_left")
-            .is_some_and(|days| !days.is_empty());
-        if dated && !template::uses_lifecycle_fields(template_svg) {
+        if is_dated(values) && !template::uses_lifecycle_fields(template_svg) {
             self.draw_layer(base, COUNTDOWN_TEMPLATE, values)?;
         }
         Ok(())

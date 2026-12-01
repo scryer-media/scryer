@@ -8,8 +8,8 @@ use futures_util::StreamExt;
 use scryer_domain::{AppPermission, Id, MediaServerProvider, User};
 
 use super::fields::{
-    OverlayCountdown, OverlayFields, OverlaySampleValues, input_hash, source_digest,
-    template_digest, template_version,
+    OverlayCountdown, OverlayFields, OverlaySampleValues, input_hash, push_change_key,
+    source_digest, template_digest, template_version,
 };
 use super::item_artwork::ItemBadgeCounts;
 use super::item_badges::{ItemBadgePassCounts, ItemBadges};
@@ -20,7 +20,7 @@ use super::ports::{
     PosterOverlayPlexClient, PosterOverlayPreviewPoster, PosterOverlayPreviewRequest,
     PosterOverlayRenderRequest, PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState,
     PosterOverlayStatusCounts, PosterOverlayTemplate, PosterOverlayVariant,
-    PosterPushConnectionCounts,
+    PosterPushConnectionCounts, PushPixels,
 };
 use super::push::{JellyfinPush, PosterPushCounts, PushTitle};
 use super::reasons;
@@ -37,6 +37,9 @@ const PRESENTED_VERSION_LEN: usize = 16;
 /// two or four workers; this keeps each busy without holding more decoded
 /// posters in memory than it can work on.
 const RENDERS_IN_FLIGHT: usize = 4;
+/// Fitted posters kept from a page's renders for its push, about 6 MB each.
+/// A copy past the bound is composed again from the original.
+const MAX_HELD_PUSH_BASES: usize = 16;
 
 type ConnectionCache = Arc<Mutex<Option<(Instant, Vec<super::push::PushConnection>)>>>;
 
@@ -156,20 +159,14 @@ impl AppPosterOverlayServices {
         }
     }
 
-    /// Re-read whether any library has overlays enabled or any title
-    /// carries a countdown alone.
+    /// Re-read whether any library has overlays enabled.
     pub async fn refresh_enabled_flag(&self) -> AppResult<()> {
         let any = self
             .repository
             .list_library_configs()
             .await?
             .iter()
-            .any(|library| library.enabled)
-            || !self
-                .repository
-                .list_countdown_only_title_ids(None, None, 1)
-                .await?
-                .is_empty();
+            .any(|library| library.enabled);
         self.any_library_enabled.store(any, Ordering::Relaxed);
         Ok(())
     }
@@ -416,8 +413,8 @@ impl AppPosterOverlayServices {
         };
         let builtin = self.engine.builtin_template();
         let countdown = self.engine.countdown_template();
-        // A title whose library has overlays off is drawn with the countdown
-        // alone.
+        // A title whose library has overlays off is pushed with the
+        // countdown alone.
         let template_for = |inputs: Option<&PosterOverlayInputs>| -> &str {
             match inputs {
                 Some(inputs) if !inputs.overlay_enabled => countdown,
@@ -427,6 +424,12 @@ impl AppPosterOverlayServices {
                     .map_or(builtin, String::as_str),
             }
         };
+        // A poster drawn again for Scryer is kept, fitted, for the push that
+        // follows, but only when some connection is pushed to.
+        let keep_push_base = self
+            .push_targets()
+            .await
+            .is_ok_and(|targets| !targets.is_empty());
         // Built up front: a lazy map over the slice would keep the iterator
         // and its closure inside this future, which then is not `Send` for
         // every lifetime the worker needs.
@@ -435,13 +438,21 @@ impl AppPosterOverlayServices {
             let inputs = page.inputs.get(title_id.as_str());
             let prior = page.states.get(title_id.as_str()).cloned();
             let template_svg = template_for(inputs);
-            renders.push(self.render_one(title_id, inputs, prior, template_svg, excluded_facets));
+            renders.push(self.render_one(
+                title_id,
+                inputs,
+                prior,
+                template_svg,
+                excluded_facets,
+                keep_push_base,
+            ));
         }
         let mut works = futures_util::stream::iter(renders).buffer_unordered(RENDERS_IN_FLIGHT);
         let mut saves = Vec::new();
         let mut presented = Vec::new();
         let mut current = Vec::new();
         let mut retired = Vec::new();
+        let mut held_bases = 0;
         let mut outcomes = Vec::with_capacity(title_ids.len());
         while let Some(work) = works.next().await {
             summary.record(&work.outcome);
@@ -456,11 +467,7 @@ impl AppPosterOverlayServices {
                 });
             }
             if work.retired {
-                let output_hash = work
-                    .save
-                    .as_ref()
-                    .and_then(|state| state.output_hash.clone());
-                retired.push((work.title_id.clone(), output_hash));
+                retired.push(work.title_id.clone());
             }
             if let Some(state) = work.save {
                 saves.push(state);
@@ -468,8 +475,12 @@ impl AppPosterOverlayServices {
             if let Some(version) = work.presented {
                 presented.push((work.title_id.clone(), version));
             }
-            if let Some(input_hash) = work.input_hash {
-                current.push((work.title_id.clone(), input_hash, work.rerendered));
+            if let Some(push_key) = work.push_key {
+                // Held only up to a bound; a copy past it is composed again
+                // from the original.
+                let base = work.push_base.filter(|_| held_bases < MAX_HELD_PUSH_BASES);
+                held_bases += usize::from(base.is_some());
+                current.push((work.title_id.clone(), push_key, work.rerendered, base));
             }
             outcomes.push((work.title_id, work.outcome));
         }
@@ -482,21 +493,19 @@ impl AppPosterOverlayServices {
             summary.failed += saves.len().max(presented.len());
             return (summary, outcomes);
         }
-        if saves.iter().any(|state| state.countdown_only) {
-            self.any_library_enabled.store(true, Ordering::Relaxed);
-        }
         if !retired.is_empty() {
-            summary.push.merge(self.retire_countdowns(&retired).await);
+            summary.push.merge(self.restore_titles(&retired).await);
         }
         let titles = current
             .iter()
-            .filter_map(|(title_id, input_hash, rerendered)| {
+            .filter_map(|(title_id, push_key, rerendered, base)| {
                 let inputs = page.inputs.get(title_id.as_str())?;
                 Some(PushTitle {
                     inputs,
-                    input_hash,
+                    change_key: push_key,
                     rerendered: *rerendered,
                     template_svg: template_for(Some(inputs)),
+                    base: base.as_ref(),
                 })
             })
             .collect::<Vec<_>>();
@@ -505,33 +514,6 @@ impl AppPosterOverlayServices {
             .items
             .merge(self.item_badge_page(title_ids, &page.inputs, pass).await);
         (summary, outcomes)
-    }
-
-    /// Titles whose countdown came off in a library with overlays off: their
-    /// poster URLs go back to the stored original, and every server they
-    /// were pushed to gets its original back, whatever its push switch.
-    async fn retire_countdowns(&self, retired: &[(String, Option<String>)]) -> PosterPushCounts {
-        let versions = retired
-            .iter()
-            .filter_map(|(title_id, output_hash)| {
-                let output_hash = output_hash.as_deref()?;
-                Some((title_id.clone(), presented_version(output_hash).to_string()))
-            })
-            .collect::<Vec<_>>();
-        if !versions.is_empty()
-            && let Err(error) = self
-                .repository
-                .restore_presented_poster_versions(&versions)
-                .await
-        {
-            // The next pass's unpresent walk finds them again.
-            tracing::warn!(%error, "could not point posters back at their originals");
-        }
-        let title_ids = retired
-            .iter()
-            .map(|(title_id, _)| title_id.clone())
-            .collect::<Vec<_>>();
-        self.restore_titles(&title_ids).await
     }
 
     async fn read_page(&self, title_ids: &[String], pass: &OverlayPass) -> AppResult<PageInputs> {
@@ -590,6 +572,7 @@ impl AppPosterOverlayServices {
         prior: Option<PosterOverlayState>,
         template_svg: &str,
         excluded_facets: &[String],
+        keep_push_base: bool,
     ) -> TitleWork {
         match self
             .render_title(
@@ -598,6 +581,7 @@ impl AppPosterOverlayServices {
                 prior.clone(),
                 template_svg,
                 excluded_facets,
+                keep_push_base,
             )
             .await
         {
@@ -625,6 +609,7 @@ impl AppPosterOverlayServices {
         prior: Option<PosterOverlayState>,
         template_svg: &str,
         excluded_facets: &[String],
+        keep_push_base: bool,
     ) -> AppResult<TitleWork> {
         let engine = &self.engine;
         let Some(inputs) = inputs else {
@@ -640,8 +625,9 @@ impl AppPosterOverlayServices {
         if facet_excluded {
             return Ok(TitleWork::new(title_id, PosterOverlayOutcome::Skipped));
         }
-        // With overlays off a title shows its countdown alone, and nothing
-        // once it has no date.
+        // With overlays off a dated title is pushed with its countdown alone
+        // and Scryer keeps serving its stored poster; nothing is pushed once
+        // it has no date.
         let countdown_only = !inputs.overlay_enabled;
         if countdown_only && inputs.countdown.is_none() {
             return Ok(match prior.filter(|state| state.countdown_only) {
@@ -670,23 +656,33 @@ impl AppPosterOverlayServices {
         state.countdown_only = countdown_only;
         let version = template_version(template_svg);
         let fields = inputs.fields();
+        // Scryer's own copies never carry the countdown: the web client
+        // draws it. Only the pushed copy's change key follows the day.
+        let served_fields = fields.without_countdown();
         let same_source = state.source_identity.as_deref() == Some(source_identity.as_str());
 
         // The stored original is trusted while the upstream artwork is the
         // one it came from, so an unchanged title reads no file.
-        if same_source
-            && let Some(original_hash) = state.original_hash.as_deref()
-            && state.output_hash.is_some()
-            && let Some(current) = state.input_hash.clone()
-            && current == input_hash(original_hash, &version, &fields)
-        {
-            let cleared = state.last_error.take().is_some();
-            let save = (cleared || flag_changed).then_some(state);
-            return Ok(TitleWork {
-                save,
-                input_hash: Some(current),
-                ..TitleWork::new(title_id, PosterOverlayOutcome::Unchanged)
-            });
+        if same_source && let Some(original_hash) = state.original_hash.clone() {
+            let served = input_hash(&original_hash, &version, &served_fields);
+            if countdown_only {
+                let cleared = state.last_error.take().is_some();
+                let save = (cleared || flag_changed).then_some(state);
+                return Ok(TitleWork {
+                    save,
+                    push_key: Some(push_change_key(&served, inputs.countdown)),
+                    ..TitleWork::new(title_id, PosterOverlayOutcome::Skipped)
+                });
+            }
+            if state.output_hash.is_some() && state.input_hash.as_deref() == Some(served.as_str()) {
+                let cleared = state.last_error.take().is_some();
+                let save = (cleared || flag_changed).then_some(state);
+                return Ok(TitleWork {
+                    save,
+                    push_key: Some(push_change_key(&served, inputs.countdown)),
+                    ..TitleWork::new(title_id, PosterOverlayOutcome::Unchanged)
+                });
+            }
         }
 
         // A stored original is used only while it carries no marker.
@@ -716,29 +712,40 @@ impl AppPosterOverlayServices {
         };
         let original_hash = source_digest(&original);
         state.original_hash = Some(original_hash.clone());
-        let input = input_hash(&original_hash, &version, &fields);
-        if state.output_hash.is_some() && state.input_hash.as_deref() == Some(input.as_str()) {
+        let served = input_hash(&original_hash, &version, &served_fields);
+        let push_key = push_change_key(&served, inputs.countdown);
+        if countdown_only {
+            // Nothing is drawn for Scryer: the row records the original the
+            // pushed copy is drawn from.
             state.last_error = None;
             return Ok(TitleWork {
                 save: Some(state),
-                input_hash: Some(input),
+                push_key: Some(push_key),
+                ..TitleWork::new(title_id, PosterOverlayOutcome::Skipped)
+            });
+        }
+        if state.output_hash.is_some() && state.input_hash.as_deref() == Some(served.as_str()) {
+            state.last_error = None;
+            return Ok(TitleWork {
+                save: Some(state),
+                push_key: Some(push_key),
                 ..TitleWork::new(title_id, PosterOverlayOutcome::Unchanged)
             });
         }
 
-        let values = fields.template_values();
+        let values = served_fields.template_values();
         let fields_json = serde_json::to_string(&values).ok();
         let rendered = engine
             .render(PosterOverlayRenderRequest {
                 original,
                 template_svg: template_svg.to_string(),
                 values,
-                input_hash: input.clone(),
+                keep_push_base,
             })
             .await?;
         engine.write_outputs(title_id, &rendered).await?;
 
-        state.input_hash = Some(input.clone());
+        state.input_hash = Some(served);
         state.output_hash = Some(rendered.output_hash.clone());
         state.template_version = Some(version);
         state.fields_json = fields_json;
@@ -747,7 +754,8 @@ impl AppPosterOverlayServices {
         Ok(TitleWork {
             save: Some(state),
             presented: Some(presented_version(&rendered.output_hash).to_string()),
-            input_hash: Some(input),
+            push_key: Some(push_key),
+            push_base: rendered.push_base,
             rerendered: true,
             ..TitleWork::new(
                 title_id,
@@ -884,12 +892,10 @@ impl AppPosterOverlayServices {
             let Some(last) = page.last().map(|state| state.title_id.clone()) else {
                 break;
             };
-            // A countdown alone is not an overlay: it follows the lifecycle
-            // rule that dates the title, and stays.
-            let page = page
-                .into_iter()
-                .filter(|state| !state.countdown_only)
-                .collect::<Vec<_>>();
+            // A title pushed with its countdown alone keeps its row: the
+            // pushed copy follows the date that badges it, not the overlay
+            // switches. An overlay it carried before its library was turned
+            // off still goes.
             let presented = page
                 .iter()
                 .filter_map(|state| {
@@ -903,6 +909,26 @@ impl AppPosterOverlayServices {
             repository
                 .restore_presented_poster_versions(&presented)
                 .await?;
+            let (kept, page): (Vec<_>, Vec<_>) =
+                page.into_iter().partition(|state| state.countdown_only);
+            let cleared = kept
+                .into_iter()
+                .filter(|state| state.output_hash.is_some())
+                .map(|mut state| {
+                    state.input_hash = None;
+                    state.output_hash = None;
+                    state.template_version = None;
+                    state.fields_json = None;
+                    state.rendered_at = None;
+                    state
+                })
+                .collect::<Vec<_>>();
+            for state in &cleared {
+                self.engine.remove_outputs(&state.title_id).await?;
+            }
+            if !cleared.is_empty() {
+                repository.save_states(&cleared, &[]).await?;
+            }
             let title_ids = page
                 .into_iter()
                 .map(|state| state.title_id)
@@ -911,7 +937,7 @@ impl AppPosterOverlayServices {
                 self.engine.remove_outputs(title_id).await?;
             }
             repository.delete_states(&title_ids).await?;
-            reverted += title_ids.len();
+            reverted += title_ids.len() + cleared.len();
             after = Some(last);
         }
         if reverted > 0 {
@@ -937,8 +963,11 @@ struct TitleWork {
     save: Option<PosterOverlayState>,
     /// The overlay version the title's poster URL now carries.
     presented: Option<String>,
-    /// The current overlay's input hash, when the title has one to push.
-    input_hash: Option<String>,
+    /// The change key of the poster to push, when the title has one.
+    push_key: Option<String>,
+    /// The overlay just drawn for Scryer, fitted for pushing, when the
+    /// pushed copy can be made from it.
+    push_base: Option<PushPixels>,
     rerendered: bool,
     /// The title's countdown came off in a library with overlays off.
     retired: bool,
@@ -951,7 +980,8 @@ impl TitleWork {
             outcome,
             save: None,
             presented: None,
-            input_hash: None,
+            push_key: None,
+            push_base: None,
             rerendered: false,
             retired: false,
         }

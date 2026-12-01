@@ -898,6 +898,15 @@ impl OverlayFields {
         self
     }
 
+    /// The same fields without the countdown: what Scryer's own copies are
+    /// drawn from, so a new day changes nothing Scryer serves.
+    pub fn without_countdown(&self) -> Self {
+        Self {
+            countdown: None,
+            ..self.clone()
+        }
+    }
+
     /// Add the title-level fields that do not come from its files.
     pub fn with_title(mut self, facet: Option<&str>, content_status: Option<&str>) -> Self {
         self.series_status = OverlaySeriesStatus::resolve(facet, content_status);
@@ -1345,4 +1354,40 @@ pub fn input_hash(original_hash: &str, template_version: &str, fields: &OverlayF
             fields.canonical()
         ),
     )
+}
+
+/// Separates a pushed copy's input hash from its countdown in its change
+/// key. Neither an input hash (hex) nor a countdown stamp contains it.
+const COUNTDOWN_KEY_SEPARATOR: char = '+';
+
+/// The date and day count a pushed copy's countdown shows, as its change key
+/// carries them.
+pub fn countdown_stamp(countdown: OverlayCountdown) -> String {
+    format!(
+        "{}.{}",
+        countdown.date.format("%Y-%m-%d"),
+        countdown.days_left
+    )
+}
+
+/// The key a pushed copy is known by: `input_hash`, the identity of
+/// everything drawn but the countdown, and the countdown's date and day count
+/// when there is one. A new day changes the key and nothing else; an undated
+/// copy's key is its input hash.
+pub fn push_change_key(input_hash: &str, countdown: Option<OverlayCountdown>) -> String {
+    match countdown {
+        Some(countdown) => format!(
+            "{input_hash}{COUNTDOWN_KEY_SEPARATOR}{}",
+            countdown_stamp(countdown)
+        ),
+        None => input_hash.to_string(),
+    }
+}
+
+/// The countdown stamp in a change key [`push_change_key`] made, if it has
+/// one.
+pub fn change_key_countdown(change_key: &str) -> Option<&str> {
+    change_key
+        .split_once(COUNTDOWN_KEY_SEPARATOR)
+        .map(|(_, stamp)| stamp)
 }

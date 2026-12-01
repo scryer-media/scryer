@@ -36562,6 +36562,13 @@ type TitlePayload {
 	"""
 	mediaAudioCodec: String
 	"""
+	When a lifecycle rule will delete this title, for the countdown drawn
+	over its poster. Null when no rule deletes it, while lifecycle is off,
+	or while deletion dates are not shown on posters. Titles of one
+	request are read together.
+	"""
+	posterCountdown: TitlePosterCountdownPayload
+	"""
 	Name of the title's library when it is visible to the caller, otherwise null.
 	"""
 	libraryName: String
@@ -36750,6 +36757,28 @@ type TitlePayload {
 		"""
 		activityFilter: DownloadActivityFilterValue
 	): [DownloadQueueItemPayload!]!
+}
+
+"""
+When a lifecycle rule will delete a title, for the countdown drawn over its
+poster. Days count by the server's local calendar, as on the posters
+pushed to media servers.
+"""
+type TitlePosterCountdownPayload {
+	"""
+	The deletion date in the server's local calendar, `YYYY-MM-DD`.
+	"""
+	dueDate: String!
+	"""
+	Whole days from the server's local today to the deletion date when
+	the response was made: 0 is today, 1 is tomorrow.
+	"""
+	daysLeft: Int!
+	"""
+	The server's next local midnight, RFC 3339. Each one passed since the
+	response takes one day off `daysLeft`, down to 0.
+	"""
+	rolloverAt: String!
 }
 
 """

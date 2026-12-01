@@ -30,8 +30,9 @@ pub use fields::{
     MAX_SAMPLE_EDITION_CHARS, OverlayAudio, OverlayCountdown, OverlayFields, OverlayHdr,
     OverlayMediaFacts, OverlayRatingSource, OverlayResolution, OverlaySampleValues,
     OverlaySeriesStatus, OverlaySource, OverlayVideoCodec, RENDERER_REVISION, TEMPLATE_FIELDS,
-    TEMPLATE_SPEC_VERSION, condition_value_set, condition_values, edition_from_file_name,
-    edition_token, input_hash, is_possible_condition_value, output_digest, pushed_bytes_digest,
+    TEMPLATE_SPEC_VERSION, change_key_countdown, condition_value_set, condition_values,
+    countdown_stamp, edition_from_file_name, edition_token, input_hash,
+    is_possible_condition_value, output_digest, push_change_key, pushed_bytes_digest,
     source_digest, template_digest, template_version,
 };
 pub use item_artwork::{
@@ -52,6 +53,7 @@ pub use ports::{
     PosterOverlayRenderRequest, PosterOverlayRendered, PosterOverlayRepository,
     PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate,
     PosterOverlayVariant, PosterPushConnection, PosterPushConnectionCounts, PosterPushState,
+    PushComposeRequest, PushComposeSource, PushPixels,
 };
 pub use push::PosterPushCounts;
 pub use push_format::{
@@ -59,6 +61,7 @@ pub use push_format::{
     PUSH_SIZE_STEP_PERCENT, PushImageFormat, PushServer, PushShape, fit_within, image_content_type,
 };
 pub use runtime::{drain_overlay_events, start_poster_overlay_worker};
+pub(crate) use service::earliest_title_dates;
 pub use service::{
     AppPosterOverlayServices, OverlayPass, PosterOverlayImage, PosterOverlayOutcome,
     PosterOverlayOverview, PosterOverlayPassProgress, PosterOverlayPassSummary,

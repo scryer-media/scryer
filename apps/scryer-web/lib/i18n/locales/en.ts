@@ -7115,6 +7115,11 @@ const en: LocaleDictionary = {
   "nzb.total": "Total",
 
   "media.posterAlt": "{{name}} poster",
+  "media.posterCountdown.label": "Leaving",
+  "media.posterCountdown.today": "Today",
+  "media.posterCountdown.tomorrow": "Tomorrow",
+  "media.posterCountdown.inDays": "In {{count}} days",
+  "media.posterCountdown.inDays.one": "In {{count}} day",
 
   "activity.filterBarLabel": "Download activity filter",
   "activity.import": "Import",

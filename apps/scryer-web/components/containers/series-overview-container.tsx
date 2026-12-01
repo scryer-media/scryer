@@ -29,6 +29,7 @@ import {
 } from "@/lib/graphql/mutations";
 import type { Release } from "@/lib/types";
 import type { CatalogDiscoveryItem } from "@/lib/types/discovery";
+import type { PosterCountdown } from "@/lib/utils/poster-countdown";
 import type { TitleRatings } from "@/components/views/title-ratings-strip";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import { grabErrorMessage } from "@/lib/utils/http-release-error-message";
@@ -142,6 +143,8 @@ export type TitleDetail = {
   overview: string | null;
   posterUrl: string | null;
   posterSourceUrl: string | null;
+  /** When lifecycle rules will delete the title, for its poster's countdown. */
+  posterCountdown?: PosterCountdown | null;
   backgroundUrl: string | null;
   sortTitle: string | null;
   slug: string | null;

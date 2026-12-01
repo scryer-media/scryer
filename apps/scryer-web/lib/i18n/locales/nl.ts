@@ -1917,6 +1917,11 @@ const nl: LocaleDictionary = {
   "nzb.total": "Totaal",
 
   "media.posterAlt": "Poster van {{name}}",
+  "media.posterCountdown.label": "Verdwijnt",
+  "media.posterCountdown.today": "Vandaag",
+  "media.posterCountdown.tomorrow": "Morgen",
+  "media.posterCountdown.inDays": "Over {{count}} dagen",
+  "media.posterCountdown.inDays.one": "Over {{count}} dag",
 
   "activity.filterBarLabel": "Filter downloadactiviteit",
   "activity.import": "Import",

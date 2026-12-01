@@ -712,6 +712,34 @@ impl TitlePayload {
         .await
     }
 
+    /// When a lifecycle rule will delete this title, for the countdown drawn
+    /// over its poster. Null when no rule deletes it, while lifecycle is off,
+    /// or while deletion dates are not shown on posters. Titles of one
+    /// request are read together.
+    async fn poster_countdown(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Option<TitlePosterCountdownPayload>> {
+        let countdown = match loaders_from_ctx(ctx) {
+            Some(loaders) => {
+                loaders
+                    .title_poster_countdown
+                    .load_one(self.id.to_string())
+                    .await?
+            }
+            None => app_from_ctx(ctx)?
+                .title_poster_countdowns(std::slice::from_ref(&*self.id))
+                .await
+                .map_err(to_gql_error)?
+                .remove(self.id.as_str()),
+        };
+        Ok(countdown.map(|countdown| TitlePosterCountdownPayload {
+            due_date: countdown.due_date.format("%Y-%m-%d").to_string(),
+            days_left: i32::try_from(countdown.days_left).unwrap_or(i32::MAX),
+            rollover_at: countdown.rollover_at.to_rfc3339(),
+        }))
+    }
+
     /// Name of the title's library when it is visible to the caller, otherwise null.
     async fn library_name(&self, ctx: &Context<'_>) -> GqlResult<Option<String>> {
         if let Some(loaders) = loaders_from_ctx(ctx) {

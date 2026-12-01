@@ -38,7 +38,7 @@ use async_trait::async_trait;
 use scryer_application::overlays::{
     CollectionPosterRequest, ItemArtworkKind, ItemBadgeRenderRequest, OverlayFields,
     PosterOverlayEngine, PosterOverlayPreviewRequest, PosterOverlayRenderRequest,
-    PosterOverlayRendered, PosterOverlayVariant, PushImageFormat, PushShape,
+    PosterOverlayRendered, PosterOverlayVariant, PushComposeRequest, PushImageFormat, PushPixels,
 };
 use scryer_application::{AppError, AppResult};
 
@@ -291,26 +291,28 @@ impl PosterOverlayEngine for OverlayEngine {
                 &request.template_svg,
                 &request.values,
                 avif_enabled,
+                request.keep_push_base,
             )
         })
         .await
     }
 
-    async fn render_push(
+    async fn compose_push(&self, request: PushComposeRequest) -> AppResult<PushPixels> {
+        self.on_pool("overlay push compose", move |renderer| {
+            renderer.compose_push(request.source, &request.template_svg, &request.values)
+        })
+        .await
+    }
+
+    async fn encode_push(
         &self,
-        request: PosterOverlayRenderRequest,
-        shape: PushShape,
+        pixels: PushPixels,
         format: PushImageFormat,
+        change_key: &str,
     ) -> AppResult<Vec<u8>> {
-        self.on_pool("overlay push render", move |renderer| {
-            renderer.render_push(
-                &request.original,
-                &request.template_svg,
-                &request.values,
-                &request.input_hash,
-                shape,
-                format,
-            )
+        let change_key = change_key.to_string();
+        self.on_pool("overlay push encode", move |renderer| {
+            renderer.encode_push(&pixels, format, &change_key)
         })
         .await
     }

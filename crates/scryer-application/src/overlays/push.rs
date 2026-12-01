@@ -16,7 +16,9 @@
 //!   ([`super::silo_content_ids`]).
 //!
 //! The copy pushed is composed from the stored original at its own size,
-//! fitted within [`PushShape`]'s bounds, and encoded in the first format of
+//! or from the overlay the same pass drew for Scryer, fitted within
+//! [`super::PushShape`]'s bounds, with the lifecycle countdown drawn on it
+//! when the title is dated, and encoded in the first format of
 //! the server's row in [`PushServer::formats`] that it takes, carrying the
 //! overlay marker. It is made in memory when an upload needs it and never
 //! written to disk; a few are held while a chunk of titles is pushed to
@@ -54,17 +56,17 @@ use chrono::Utc;
 use scryer_domain::{MediaServerConnection, MediaServerPlaybackEntityKind, MediaServerProvider};
 
 use super::fields::{
-    OverlayMediaFacts, edition_token, input_hash, pushed_bytes_digest, source_digest,
-    template_version,
+    OverlayMediaFacts, change_key_countdown, edition_token, input_hash, push_change_key,
+    pushed_bytes_digest, source_digest, template_version,
 };
 use super::item_artwork::{ItemArtwork, ItemArtworkRead, PlexPosterUpload, SeenImage};
 use super::item_badges::original_uncertain;
 use super::plex::{PlexPush, is_pushable};
 use super::ports::{
-    PlexPosterItem, PosterOverlayInputs, PosterOverlayJellyfinClient, PosterOverlayRenderRequest,
-    PosterPushState,
+    PlexPosterItem, PosterOverlayInputs, PosterOverlayJellyfinClient, PosterPushState,
+    PushComposeRequest, PushComposeSource, PushPixels,
 };
-use super::push_format::{PushImageFormat, PushServer, PushShape};
+use super::push_format::{PushImageFormat, PushServer};
 use super::reasons;
 use super::service::{AppPosterOverlayServices, OVERLAY_PASS_PAGE};
 use super::silo::silo_content_ids;
@@ -87,14 +89,35 @@ pub(crate) struct PushConnection {
     pub format: Option<PushImageFormat>,
 }
 
+/// Composed posters held at once, before encoding. Each is a fitted RGBA
+/// image of about 6 MB.
+const MAX_HELD_COMPOSITES: usize = 4;
+
 /// Copies encoded for the current chunk of titles, by change key and
-/// format, oldest dropped first once [`MAX_HELD_COPIES`] are held.
+/// format, oldest dropped first once [`MAX_HELD_COPIES`] are held, and the
+/// composed posters they are encoded from, so another format or another
+/// server does not decode and compose the poster again.
 #[derive(Default)]
 struct PushCopies {
     held: VecDeque<((String, PushImageFormat), Arc<Vec<u8>>)>,
+    composed: VecDeque<(String, PushPixels)>,
 }
 
 impl PushCopies {
+    fn composed(&self, change_key: &str) -> Option<PushPixels> {
+        self.composed
+            .iter()
+            .find(|(key, _)| key == change_key)
+            .map(|(_, pixels)| pixels.clone())
+    }
+
+    fn put_composed(&mut self, change_key: &str, pixels: PushPixels) {
+        if self.composed.len() == MAX_HELD_COMPOSITES {
+            self.composed.pop_front();
+        }
+        self.composed.push_back((change_key.to_string(), pixels));
+    }
+
     fn get(&self, change_key: &str, format: PushImageFormat) -> Option<Arc<Vec<u8>>> {
         self.held
             .iter()
@@ -170,13 +193,16 @@ impl PosterPushCounts {
 /// A title whose overlay is current, as a push reads it.
 pub(super) struct PushTitle<'a> {
     pub inputs: &'a PosterOverlayInputs,
-    /// The overlay's input hash: a push is current while it matches.
-    pub input_hash: &'a str,
+    /// The pushed copy's change key: a push is current while it matches.
+    pub change_key: &'a str,
     /// The overlay was drawn again in this pass: a movie's versions in Plex
     /// are looked up again.
     pub rerendered: bool,
     /// The template the title's library draws with.
     pub template_svg: &'a str,
+    /// The overlay drawn for Scryer in this pass, fitted for a push, when
+    /// it was kept.
+    pub base: Option<&'a PushPixels>,
 }
 
 /// What a pushed copy shows.
@@ -192,10 +218,13 @@ struct Target<'a> {
     title_id: String,
     item_id: String,
     /// Identity of the poster, compared with what was last uploaded: the
-    /// input hash of what it shows.
+    /// input hash of what it shows, with its countdown's day.
     change_key: String,
     template_svg: &'a str,
     values: PosterValues<'a>,
+    /// The title's overlay already drawn in this pass, for a
+    /// [`PosterValues::Title`] target.
+    base: Option<&'a PushPixels>,
     state: Option<PosterPushState>,
 }
 
@@ -311,6 +340,25 @@ pub(super) fn may_have_plex_versions(inputs: &PosterOverlayInputs) -> bool {
         && inputs.title_name.is_some()
         && inputs.tmdb_id.is_some()
         && edition_tokens(&inputs.files).len() >= 2
+}
+
+/// Whether a movie's versions in Plex are to be looked up again: none were
+/// found yet, or one was pushed for another day of the title's countdown
+/// than its change key now carries. Plex is asked once per day change, not
+/// once per pass; a poster changed in Plex is left out, since nothing is
+/// pushed over it.
+fn versions_behind_countdown(states: Option<&Vec<PosterPushState>>, change_key: &str) -> bool {
+    let Some(states) = states.filter(|states| !states.is_empty()) else {
+        return true;
+    };
+    let current = change_key_countdown(change_key);
+    states.iter().any(|state| {
+        !state.changed_on_server
+            && state
+                .pushed_input_hash
+                .as_deref()
+                .is_some_and(|pushed| change_key_countdown(pushed) != current)
+    })
 }
 
 fn state_key(connection_id: &str, title_id: &str) -> (String, String) {
@@ -625,32 +673,49 @@ impl AppPosterOverlayServices {
         if let Some(bytes) = copies.get(&target.change_key, format) {
             return Ok(bytes);
         }
-        let original = self
-            .engine
-            .read_original(&target.title_id)
-            .await?
-            .filter(|bytes| !self.engine.has_marker(bytes))
-            .ok_or_else(|| AppError::Repository("the stored original poster is missing".into()))?;
-        let values = match &target.values {
-            PosterValues::Title(inputs) => inputs.fields().template_values(),
-            PosterValues::Version(values) => values.clone(),
+        let pixels = match copies.composed(&target.change_key) {
+            Some(pixels) => pixels,
+            None => {
+                let pixels = self.compose_copy(target).await?;
+                copies.put_composed(&target.change_key, pixels.clone());
+                pixels
+            }
         };
         let bytes = Arc::new(
             self.engine
-                .render_push(
-                    PosterOverlayRenderRequest {
-                        original,
-                        template_svg: target.template_svg.to_string(),
-                        values,
-                        input_hash: target.change_key.clone(),
-                    },
-                    PushShape::Portrait,
-                    format,
-                )
+                .encode_push(pixels, format, &target.change_key)
                 .await?,
         );
         copies.put(&target.change_key, format, bytes.clone());
         Ok(bytes)
+    }
+
+    /// The target's poster composed for a push: from the overlay just drawn
+    /// for Scryer when the pass kept it, otherwise from the stored original.
+    async fn compose_copy(&self, target: &Target<'_>) -> AppResult<PushPixels> {
+        let values = match &target.values {
+            PosterValues::Title(inputs) => inputs.fields().template_values(),
+            PosterValues::Version(values) => values.clone(),
+        };
+        let source = match (&target.values, target.base) {
+            (PosterValues::Title(_), Some(base)) => PushComposeSource::Overlay(base.clone()),
+            _ => PushComposeSource::Original(
+                self.engine
+                    .read_original(&target.title_id)
+                    .await?
+                    .filter(|bytes| !self.engine.has_marker(bytes))
+                    .ok_or_else(|| {
+                        AppError::Repository("the stored original poster is missing".into())
+                    })?,
+            ),
+        };
+        self.engine
+            .compose_push(PushComposeRequest {
+                source,
+                template_svg: target.template_svg.to_string(),
+                values,
+            })
+            .await
     }
 
     /// Upload the target's copy in the first format the server takes,
@@ -988,13 +1053,14 @@ impl AppPosterOverlayServices {
                     .map(|item| {
                         (
                             item.clone(),
-                            title.input_hash.to_string(),
+                            title.change_key.to_string(),
                             PosterValues::Title(title.inputs),
                         )
                     })
                     .collect::<Vec<_>>(),
                 None if may_have_plex_versions(title.inputs)
-                    && (title.rerendered || !states.contains_key(&key)) =>
+                    && (title.rerendered
+                        || versions_behind_countdown(states.get(&key), title.change_key)) =>
                 {
                     // Version lookups ask Plex; none happen in its maintenance hours.
                     if !maintenance_checked {
@@ -1019,7 +1085,7 @@ impl AppPosterOverlayServices {
                     }
                 }
                 // A movie's versions found before keep their posters until
-                // the overlay is drawn again.
+                // the overlay is drawn again or its countdown moves on.
                 None => {
                     for state in states.get(&key).into_iter().flatten() {
                         if state.changed_on_server {
@@ -1043,6 +1109,9 @@ impl AppPosterOverlayServices {
                     item_id,
                     change_key,
                     template_svg: title.template_svg,
+                    base: title
+                        .base
+                        .filter(|_| matches!(values, PosterValues::Title(_))),
                     values,
                 });
             }
@@ -1211,7 +1280,10 @@ impl AppPosterOverlayServices {
                 facts.additional = false;
             }
             let fields = inputs.fields_for(&files);
-            let input = input_hash(&original_hash, &version_tag, &fields);
+            let input = push_change_key(
+                &input_hash(&original_hash, &version_tag, &fields.without_countdown()),
+                inputs.countdown,
+            );
             items.push((
                 version.item.rating_key,
                 input,
@@ -1309,9 +1381,10 @@ impl AppPosterOverlayServices {
                     state: Self::record_for(states, connection, title_id, &item_id),
                     title_id: title_id.to_string(),
                     item_id,
-                    change_key: title.input_hash.to_string(),
+                    change_key: title.change_key.to_string(),
                     template_svg: title.template_svg,
                     values: PosterValues::Title(title.inputs),
+                    base: title.base,
                 });
             }
         }
@@ -1561,9 +1634,10 @@ impl AppPosterOverlayServices {
             let target = |item_id: String, state: Option<PosterPushState>| Target {
                 title_id: title_id.to_string(),
                 item_id,
-                change_key: title.input_hash.to_string(),
+                change_key: title.change_key.to_string(),
                 template_svg: title.template_svg,
                 values: PosterValues::Title(title.inputs),
+                base: title.base,
                 state,
             };
             match states.get(&state_key(&connection.id, title_id)) {
