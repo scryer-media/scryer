@@ -640,20 +640,35 @@ loader!(
     }
 );
 
-// One candidate read for every title a page shows, with its seasons and
-// episodes, and none while no rule shows deletion dates on posters. Keyed by
-// title id, so title, season and episode countdowns of one request share the
-// read. The field that listed the titles, seasons or episodes already decided
-// the actor may see them. Shared, so each episode's lookup does not copy its
-// title's whole set.
+// One read of whole-title dates for every title a page shows, and none while
+// no rule shows deletion dates on posters. The field that listed the titles
+// already decided the actor may see them.
 loader!(
-    PosterCountdownLoader,
+    TitlePosterCountdownLoader,
     String,
-    Arc<scryer_application::lifecycle_rules::poster_dates::PosterCountdowns>,
+    scryer_application::lifecycle_rules::poster_dates::TitlePosterCountdown,
+    |ctx, keys| {
+        ctx.app
+            .title_poster_countdowns(keys)
+            .await
+            .map_err(to_gql_error)
+    }
+);
+
+// One read of every dated row for the titles whose seasons or episodes a
+// page shows, and none while no rule shows deletion dates on posters. Keyed
+// by title id, so the season and episode countdowns of one request share the
+// read; title lists never use it. The field that listed the seasons or
+// episodes already decided the actor may see them. Shared, so each episode's
+// lookup does not copy its title's whole set.
+loader!(
+    ItemPosterCountdownLoader,
+    String,
+    Arc<scryer_application::lifecycle_rules::poster_dates::ItemPosterCountdowns>,
     |ctx, keys| {
         Ok(ctx
             .app
-            .poster_countdowns(keys)
+            .item_poster_countdowns(keys)
             .await
             .map_err(to_gql_error)?
             .into_iter()
@@ -742,7 +757,8 @@ pub struct RequestLoaders {
     pub episode_media_files: DataLoader<EpisodeMediaFilesLoader>,
     pub held_sources_offer: DataLoader<HeldSourcesOfferLoader>,
     pub linked_media_servers: DataLoader<LinkedMediaServersLoader>,
-    pub poster_countdown: DataLoader<PosterCountdownLoader>,
+    pub title_poster_countdown: DataLoader<TitlePosterCountdownLoader>,
+    pub item_poster_countdown: DataLoader<ItemPosterCountdownLoader>,
 }
 
 impl RequestLoaders {
@@ -798,7 +814,8 @@ impl RequestLoaders {
             episode_media_files: dl!(EpisodeMediaFilesLoader),
             held_sources_offer: dl!(HeldSourcesOfferLoader),
             linked_media_servers: dl!(LinkedMediaServersLoader),
-            poster_countdown: dl!(PosterCountdownLoader),
+            title_poster_countdown: dl!(TitlePosterCountdownLoader),
+            item_poster_countdown: dl!(ItemPosterCountdownLoader),
         })
     }
 }

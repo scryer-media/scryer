@@ -1859,11 +1859,9 @@ impl PosterOverlayDeletionDates for LifecycleTitleDeletionDates {
         &self,
         title_ids: &[String],
     ) -> AppResult<HashMap<String, chrono::DateTime<Utc>>> {
-        let rows = self
-            .candidates
-            .list_poster_deletion_dates(title_ids)
-            .await?;
-        Ok(earliest_title_dates(rows))
+        self.candidates
+            .list_poster_title_deletion_dates(title_ids)
+            .await
     }
 
     async fn page_deletion_dates(&self, title_ids: &[String]) -> AppResult<PageDeletionDates> {

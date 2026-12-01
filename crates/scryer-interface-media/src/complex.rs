@@ -235,21 +235,40 @@ async fn caller_has_privileged_access(ctx: &Context<'_>, library_id: &str) -> Gq
         .map_err(to_gql_error)
 }
 
-/// Every deletion countdown of one title's images. Titles, seasons and
-/// episodes of one request share one read.
-async fn load_poster_countdowns(
+/// The countdown over one title's own poster. Titles of one request share
+/// one read of whole-title dates.
+async fn load_title_poster_countdown(
     ctx: &Context<'_>,
     title_id: &str,
-) -> GqlResult<
-    Option<std::sync::Arc<scryer_application::lifecycle_rules::poster_dates::PosterCountdowns>>,
-> {
+) -> GqlResult<Option<scryer_application::lifecycle_rules::poster_dates::TitlePosterCountdown>> {
     match loaders_from_ctx(ctx) {
         Some(loaders) => Ok(loaders
-            .poster_countdown
+            .title_poster_countdown
             .load_one(title_id.to_string())
             .await?),
         None => Ok(app_from_ctx(ctx)?
-            .poster_countdowns(&[title_id.to_string()])
+            .title_poster_countdowns(&[title_id.to_string()])
+            .await
+            .map_err(to_gql_error)?
+            .remove(title_id)),
+    }
+}
+
+/// The countdowns over one title's season posters and episode title cards.
+/// Seasons and episodes of one request share one read.
+async fn load_item_poster_countdowns(
+    ctx: &Context<'_>,
+    title_id: &str,
+) -> GqlResult<
+    Option<std::sync::Arc<scryer_application::lifecycle_rules::poster_dates::ItemPosterCountdowns>>,
+> {
+    match loaders_from_ctx(ctx) {
+        Some(loaders) => Ok(loaders
+            .item_poster_countdown
+            .load_one(title_id.to_string())
+            .await?),
+        None => Ok(app_from_ctx(ctx)?
+            .item_poster_countdowns(&[title_id.to_string()])
             .await
             .map_err(to_gql_error)?
             .remove(title_id)
@@ -744,9 +763,8 @@ impl TitlePayload {
         &self,
         ctx: &Context<'_>,
     ) -> GqlResult<Option<TitlePosterCountdownPayload>> {
-        Ok(load_poster_countdowns(ctx, &self.id)
+        Ok(load_title_poster_countdown(ctx, &self.id)
             .await?
-            .and_then(|countdowns| countdowns.title)
             .map(poster_countdown_payload))
     }
 
@@ -1492,7 +1510,7 @@ impl CollectionPayload {
         &self,
         ctx: &Context<'_>,
     ) -> GqlResult<Option<TitlePosterCountdownPayload>> {
-        Ok(load_poster_countdowns(ctx, &self.title_id)
+        Ok(load_item_poster_countdowns(ctx, &self.title_id)
             .await?
             .and_then(|countdowns| countdowns.seasons.get(self.id.as_str()).copied())
             .map(poster_countdown_payload))
@@ -1657,7 +1675,7 @@ impl EpisodePayload {
         &self,
         ctx: &Context<'_>,
     ) -> GqlResult<Option<TitlePosterCountdownPayload>> {
-        Ok(load_poster_countdowns(ctx, &self.title_id)
+        Ok(load_item_poster_countdowns(ctx, &self.title_id)
             .await?
             .and_then(|countdowns| countdowns.episodes.get(self.id.as_str()).copied())
             .map(poster_countdown_payload))

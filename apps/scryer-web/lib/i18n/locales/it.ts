@@ -6181,7 +6181,8 @@ const it: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Codec video (es. x265)",
   "settings.renameTokenAudioCodec": "Codec audio (es. DTS)",
   "settings.renameTokenAudioChannels": "Canali audio (es. 5.1)",
-  "settings.renameTokenAudioLanguages": "Lingue delle tracce audio (es. JPN+ENG)",
+  "settings.renameTokenAudioLanguages":
+    "Lingue delle tracce audio (es. JPN+ENG)",
   "settings.renameTokenVideoBitDepth": "Profondità di bit video (es. 10)",
   "settings.renameTokenSeason": "Numero stagione",
   "settings.renameTokenSeasonOrder": "Ordine stagione (posizione narrativa)",
@@ -14285,11 +14286,286 @@ const it: LocaleDictionary = {
   "settings.posterOverlays.pushItemSeasons": "Poster delle stagioni:",
   "settings.posterOverlays.pushItemEpisodes": "Immagini degli episodi:",
   "settings.posterOverlays.pushItemBadged": "{{count}} con conto alla rovescia",
-  "settings.posterOverlays.pushItemUnsupported": "{{count}} non supportati dal server",
+  "settings.posterOverlays.pushItemUnsupported":
+    "{{count}} non supportati dal server",
   "settings.posterOverlays.pushItemSkipped": "{{count}} saltati",
-  "settings.posterOverlays.showDeletionDates": "Mostra le date di eliminazione del ciclo di vita",
+  "settings.posterOverlays.showDeletionDates":
+    "Mostra le date di eliminazione del ciclo di vita",
   "settings.posterOverlays.showDeletionDatesHelp":
     "Titoli, stagioni ed episodi che una regola del ciclo di vita sta per eliminare mostrano un badge «esce tra N giorni» sui media server con l’invio dei poster attivo e in Scryer. Non serve attivare gli overlay della libreria.",
+  "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
+    "L’indirizzo dell’API di Silo deve essere un URL HTTP o HTTPS senza credenziali, query o frammento.",
+  "error.reason.MEDIA_SERVER_SILO_NOT_DETECTED":
+    "L’indirizzo dell’API di Silo non ha risposto come Silo.",
+  "settings.mediaServerSiloApiUrl": "Indirizzo dell’API di Silo",
+  "settings.mediaServerSiloApiUrlHelp":
+    "Per una connessione Jellyfin servita da Silo: l’indirizzo dell’API propria di Silo, che Scryer usa per ciò che l’API di Jellyfin non consente, come l’invio degli overlay dei poster. Lascia vuoto per Jellyfin.",
+  "settings.mediaServerSiloDetected": "Silo rilevato",
+  "settings.posterOverlays.title": "Overlay dei poster",
+  "settings.posterOverlays.navTemplates": "Modelli delle librerie",
+  "settings.posterOverlays.navCollections": "Liste e collezioni",
+  "settings.posterOverlays.navSync": "Sincronizzazione",
+  "settings.posterOverlays.collectionsDescription":
+    "Poster per le liste mostrate in Plex come collezioni. Scegli dalla pagina Liste quali liste diventano collezioni e in che ordine.",
+  "settings.posterOverlays.description":
+    "Badge di qualità (risoluzione, HDR, audio, edizione) disegnati sui poster a partire dai file multimediali di ciascun titolo. Gli originali vengono conservati e i poster si ricostruiscono automaticamente dopo importazioni e upgrade.",
+  "settings.posterOverlays.loadError":
+    "Impossibile caricare le impostazioni degli overlay dei poster.",
+  "settings.posterOverlays.saveError": "Impossibile salvare la modifica.",
+  "settings.posterOverlays.revertError": "Impossibile ripristinare i poster.",
+  "settings.posterOverlays.validateError": "Impossibile verificare il modello.",
+  "settings.posterOverlays.statusTitle": "Stato",
+  "settings.posterOverlays.counts":
+    "{{rendered}} poster su {{total}} nelle librerie abilitate hanno gli overlay.",
+  "settings.posterOverlays.failedCount": "{{count}} non sono stati disegnati.",
+  "settings.posterOverlays.noArtworkCount":
+    "{{count}} non hanno ancora un’immagine del poster su cui disegnare; verranno disegnati quando i metadati forniranno un poster.",
+  "settings.posterOverlays.rebuild": "Ricostruisci ora",
+  "settings.posterOverlays.rebuildQueued":
+    "Ricostruzione degli overlay avviata. I poster invariati vengono saltati.",
+  "settings.posterOverlays.passRunning":
+    "Ricostruzione: {{processed}} titoli controllati su {{total}}, {{rendered}} ridisegnati.",
+  "settings.posterOverlays.passQueued": "Ricostruzione in coda.",
+  "settings.posterOverlays.pushTitle": "Media server",
+  "settings.posterOverlays.pushHelp":
+    "Carica ogni poster con overlay sull’elemento a cui il suo titolo è abbinato sul server. I poster di Plex vengono bloccati, e Plex non viene toccato durante le sue ore di manutenzione pianificata. Una connessione Jellyfin rilevata come Silo riceve i poster tramite l’API propria di Silo. Un poster che modifichi in seguito sul server non viene più toccato. Disattivare un server gli restituisce i poster originali.",
+  "settings.posterOverlays.pushFor": "Invia i poster a {{server}}",
+  "settings.posterOverlays.pushOn": "I poster verranno inviati a {{server}}.",
+  "settings.posterOverlays.pushOff":
+    "I poster originali verranno ripristinati in {{server}}.",
+  "settings.posterOverlays.pushCounts": "{{count}} aggiornati",
+  "settings.posterOverlays.pushChangedCount":
+    "{{count}} modificati lì e lasciati invariati",
+  "settings.posterOverlays.pushFailedCount": "{{count}} non riusciti",
+  "settings.posterOverlays.pushUnavailable":
+    "Non raggiungibile: la connessione è disattivata o non ha credenziali.",
+  "settings.posterOverlays.pushSilo": "Silo",
+  "settings.posterOverlays.pushNoServers":
+    "Ancora nessuna connessione a un media server. Aggiungine una in Media server.",
+  "settings.posterOverlays.pushLoadError":
+    "Impossibile caricare i media server.",
+  "settings.posterOverlays.refusal.unavailable":
+    "Gli overlay dei poster non sono disponibili su questo server.",
+  "settings.posterOverlays.refusal.reconcileIntervalTooShort":
+    "Tra due controlli completi devono passare almeno 15 minuti.",
+  "settings.posterOverlays.refusal.templateNameEmpty":
+    "Dai un nome al modello.",
+  "settings.posterOverlays.refusal.previewFacetUnknown":
+    "I poster di anteprima provengono da librerie di film, serie o anime.",
+  "settings.posterOverlays.refusal.pushProviderUnsupported":
+    "Non è possibile inviare poster a questo tipo di server.",
+  "settings.posterOverlays.refusal.pushFormatUnsupported":
+    "Il server non accetta poster in questo formato di immagine.",
+  "settings.posterOverlays.refusal.pushImageTooLarge":
+    "Il poster è rimasto troppo grande da inviare anche dopo il ridimensionamento.",
+  "settings.posterOverlays.refusal.plexCollectionsUnavailable":
+    "Le collezioni di Plex non sono disponibili su questo server.",
+  "settings.posterOverlays.refusal.collectionListNotPublic":
+    "Solo le liste pubbliche possono essere mostrate in Plex come collezioni.",
+  "settings.posterOverlays.refusal.collectionNotShown":
+    "Mostra prima questa lista in Plex come collezione.",
+  "settings.posterOverlays.refusal.collectionProviderNotShown":
+    "Nessuna lista di questo provider è mostrata in Plex.",
+  "settings.posterOverlays.refusal.collectionColourInvalid":
+    "Usa un colore scritto come #rrggbb.",
+  "settings.posterOverlays.refusal.collectionTextTooLong":
+    "L’etichetta può avere al massimo 60 caratteri.",
+  "settings.posterOverlays.refusal.collectionLogoTooLarge":
+    "Il logo può pesare al massimo 2 MB.",
+  "settings.posterOverlays.refusal.collectionLogoUnsupported":
+    "I loghi possono essere immagini PNG, JPEG o WebP.",
+  "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
+    "Il logo deve provenire dal provider o da un caricamento, oppure essere omesso.",
+  "settings.posterOverlays.revertAll": "Ripristina tutti gli originali",
+  "settings.posterOverlays.revertConfirmTitle": "Ripristinare tutti i poster?",
+  "settings.posterOverlays.revertConfirm":
+    "Gli overlay vengono disattivati in tutte le librerie e ogni poster torna a essere servito dal suo originale. Gli overlay disegnati vengono rimossi; gli originali vengono conservati.",
+  "settings.posterOverlays.reverted":
+    "{{count}} poster ripristinati agli originali.",
+  "settings.posterOverlays.librariesTitle": "Librerie",
+  "settings.posterOverlays.library": "Libreria",
+  "settings.posterOverlays.template": "Modello",
+  "settings.posterOverlays.enabled": "Abilitato",
+  "settings.posterOverlays.enableFor": "Overlay dei poster per {{library}}",
+  "settings.posterOverlays.builtinTemplate": "Integrato",
+  "settings.posterOverlays.renderingTitle": "Disegno",
+  "settings.posterOverlays.reconcileHours": "Controllo di sicurezza (ore)",
+  "settings.posterOverlays.reconcileHelp":
+    "Ogni quanto ogni poster viene ricontrollato per modifiche perse e nuove immagini.",
+  "settings.posterOverlays.settingsSaved":
+    "Impostazioni degli overlay salvate.",
+  "settings.posterOverlays.settingsInvalid":
+    "Inserisci un numero per entrambe le impostazioni.",
+  "settings.posterOverlays.templatesTitle": "Modelli",
+  "settings.posterOverlays.newTemplate": "Nuovo modello",
+  "settings.posterOverlays.noTemplates":
+    "Nessun modello personalizzato. Le librerie usano il modello integrato.",
+  "settings.posterOverlays.templateName": "Nome",
+  "settings.posterOverlays.templateNameRequired": "Dai un nome al modello.",
+  "settings.posterOverlays.templateSvg": "SVG",
+  "settings.posterOverlays.templateHelp":
+    "Formato del modello versione {{version}}. Campi: {{fields}}.",
+  "settings.posterOverlays.validate": "Verifica modello",
+  "settings.posterOverlays.addBadge": "Aggiungi badge",
+  "settings.posterOverlays.badges": "Badge",
+  "settings.posterOverlays.noBadges":
+    "Ancora nessun badge. Aggiungine uno qui sopra.",
+  "settings.posterOverlays.removeBadge": "Rimuovi badge",
+  "settings.posterOverlays.badgeKindResolution": "Risoluzione",
+  "settings.posterOverlays.badgeKindHdr": "HDR",
+  "settings.posterOverlays.badgeKindAudio": "Suono",
+  "settings.posterOverlays.badgeKindEdition": "Edizione",
+  "settings.posterOverlays.badgeKindStatus": "Stato della serie",
+  "settings.posterOverlays.badgeKindRatings": "Valutazioni",
+  "settings.posterOverlays.ratingSources": "Fonti",
+  "settings.posterOverlays.ratingSourcesNone": "Scegli le fonti",
+  "settings.posterOverlays.ratingsHelp":
+    "Ogni fonte ha un riquadro con il suo logo e il punteggio. I riquadri delle fonti per cui un titolo non ha punteggio vengono omessi e gli altri si avvicinano. L’anteprima mostra i punteggi del titolo di anteprima.",
+  "settings.posterOverlays.ratingLayout": "Logo",
+  "settings.posterOverlays.ratingLayoutAbove": "Sopra il punteggio",
+  "settings.posterOverlays.ratingLayoutBeside": "Accanto al punteggio",
+  "settings.posterOverlays.stackDirection": "Impilamento",
+  "settings.posterOverlays.stackDown": "Verso il basso",
+  "settings.posterOverlays.stackUp": "Verso l’alto",
+  "settings.posterOverlays.stackRight": "Verso destra",
+  "settings.posterOverlays.stackLeft": "Verso sinistra",
+  "settings.posterOverlays.stackGap": "Spaziatura",
+  "settings.posterOverlays.textFit": "Adattamento del testo",
+  "settings.posterOverlays.textFitOff": "Dimensione fissa",
+  "settings.posterOverlays.textFitShrink": "Riduci per adattare",
+  "settings.posterOverlays.textFitWrap": "A capo, fino a {{lines}} righe",
+  "settings.posterOverlays.formatLogos": "Mostra i loghi dei formati",
+  "settings.posterOverlays.formatLogosHelp":
+    "Disegna Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD e IMAX come loghi, alla dimensione del testo. Gli altri valori restano testo.",
+  "settings.posterOverlays.badgeKindCodec": "Codec video",
+  "settings.posterOverlays.badgeKindSource": "Origine",
+  "settings.posterOverlays.badgeKindCountdown":
+    "Conto alla rovescia per l’eliminazione",
+  "settings.posterOverlays.countdownToday": "Esce oggi",
+  "settings.posterOverlays.countdownTomorrow": "Esce domani",
+  "settings.posterOverlays.countdownInDays": "Esce tra {{count}} giorni",
+  "settings.posterOverlays.previewOn": "Anteprima su un poster da",
+  "settings.posterOverlays.previewOnMovies": "Film",
+  "settings.posterOverlays.previewOnSeries": "Serie",
+  "settings.posterOverlays.previewOnAnime": "Anime",
+  "settings.posterOverlays.previewShuffle": "Casuale",
+  "settings.posterOverlays.previewLibraryPosterTitle":
+    "Mostrato su {{title}} dalla tua libreria.",
+  "settings.posterOverlays.badgeKindCustom": "Testo",
+  "settings.posterOverlays.badgeText": "Testo",
+  "settings.posterOverlays.badgeTextHelp":
+    "Testo fisso e segnaposto dei campi, per esempio {{example}}.",
+  "settings.posterOverlays.showWhen": "Mostra quando",
+  "settings.posterOverlays.hideWhen": "Nascondi quando",
+  "settings.posterOverlays.conditionHelp":
+    "Il badge appare per i valori spuntati in Mostra quando, tranne quelli spuntati in Nascondi quando. Nascondi ha la precedenza.",
+  "settings.posterOverlays.conditionTextOnly":
+    "Queste condizioni usano una sintassi che i menu a discesa non possono mostrare, quindi si modificano come testo: un campo (ha un valore), campo=a|b o campo!=a|b, con ; tra le clausole.",
+  "settings.posterOverlays.conditionField": "Mostra per",
+  "settings.posterOverlays.conditionFieldNone": "Sempre (nessuna condizione)",
+  "settings.posterOverlays.conditionAll": "Tutti",
+  "settings.posterOverlays.conditionNever": "Mai",
+  "settings.posterOverlays.editionValuesHelp":
+    "Nomi delle edizioni separati da virgole, per esempio Director's Cut, Extended. Lascia vuoto Mostra quando per mostrarlo per ogni edizione. Nascondi ha la precedenza.",
+  "settings.posterOverlays.positionX": "X",
+  "settings.posterOverlays.positionY": "Y",
+  "settings.posterOverlays.width": "Larghezza",
+  "settings.posterOverlays.height": "Altezza",
+  "settings.posterOverlays.fontSize": "Dimensione del carattere",
+  "settings.posterOverlays.letterSpacing": "Spaziatura delle lettere",
+  "settings.posterOverlays.cornerRadius": "Raggio degli angoli",
+  "settings.posterOverlays.backgroundOpacity": "Opacità dello sfondo (%)",
+  "settings.posterOverlays.textColor": "Colore del testo",
+  "settings.posterOverlays.backgroundColor": "Colore dello sfondo",
+  "settings.posterOverlays.textAlign": "Allineamento del testo",
+  "settings.posterOverlays.alignLeft": "Sinistra",
+  "settings.posterOverlays.alignCenter": "Centro",
+  "settings.posterOverlays.alignRight": "Destra",
+  "settings.posterOverlays.coordinatesHelp":
+    "Posizioni e dimensioni sono su una griglia di {{width}} x {{height}} che si adatta a ogni poster. Trascina un badge nell’anteprima per spostarlo.",
+  "settings.posterOverlays.editAsSvg": "Modifica come SVG",
+  "settings.posterOverlays.unsupportedTemplate":
+    "Questo modello usa SVG che l’editor visivo non può mostrare, quindi si può modificare solo come SVG qui sotto.",
+  "settings.posterOverlays.resetToBuiltin": "Ricomincia dal modello integrato",
+  "settings.posterOverlays.preview": "Anteprima",
+  "settings.posterOverlays.previewRendering": "Disegno dell’anteprima",
+  "settings.posterOverlays.previewLibraryPoster":
+    "Mostrato su un poster della tua libreria.",
+  "settings.posterOverlays.previewPlaceholder":
+    "Mostrato su un segnaposto: ancora nessun poster disegnato per questo tipo di libreria.",
+  "settings.posterOverlays.previewError": "Impossibile disegnare l’anteprima.",
+  "settings.posterOverlays.sampleTitle": "Valori di anteprima",
+  "settings.posterOverlays.sampleChannels": "Canali",
+  "settings.posterOverlays.sampleNone": "Nessuno",
+  "settings.posterOverlays.sampleEditionDefault": "Versione del regista",
+  "settings.posterOverlays.templateValid": "Il modello è valido.",
+  "settings.posterOverlays.deleteTemplateTitle": "Eliminare il modello?",
+  "settings.posterOverlays.deleteTemplateConfirm":
+    "Le librerie che usano «{{name}}» passano al modello integrato e i loro poster vengono ricostruiti.",
+  "lists.plexCollection.heading": "Collezione Plex",
+  "lists.plexCollection.toggle": "Mostra questa lista in Plex come collezione",
+  "lists.plexCollection.help":
+    "La collezione prende il nome dalla lista. I titoli vi entrano finché sono nella lista e ne escono quando non lo sono più. Le collezioni create in Plex non vengono mai modificate.",
+  "lists.plexCollection.status":
+    "{{pushed}} elementi Plex sono nella collezione, da {{titles}} titoli della lista.",
+  "lists.plexCollection.failed":
+    "Impossibile aggiornare {{count}} elementi: {{error}}",
+  "lists.plexCollection.syncNow": "Sincronizza ora le collezioni Plex",
+  "lists.plexCollection.syncQueued":
+    "Sincronizzazione delle collezioni Plex avviata.",
+  "lists.plexCollection.saveFailed":
+    "Impossibile modificare l’impostazione della collezione Plex.",
+  "lists.plexCollection.syncFailed":
+    "Impossibile avviare una sincronizzazione delle collezioni Plex.",
+  "lists.plexCollection.sortTitle": "Ordinata in Plex come {{sortTitle}}",
+  "lists.plexCollection.order": "Ordine delle collezioni",
+  "lists.plexCollection.orderTitle": "Ordine delle collezioni Plex",
+  "lists.plexCollection.orderHelp":
+    "Ogni provider ha un blocco di numeri, da !1000_ a !9000_, e le sue liste vi vengono ordinate dentro. Spostare una lista la mantiene nel blocco del suo provider; spostare un provider sposta tutto il suo blocco. Le modifiche fatte in Plex vengono sostituite la prossima volta che l’ordine cambia qui.",
+  "lists.plexCollection.orderEmpty":
+    "Ancora nessuna lista è mostrata in Plex come collezione.",
+  "lists.plexCollection.moveUp": "Sposta su",
+  "lists.plexCollection.moveDown": "Sposta giù",
+  "lists.plexCollection.moveFailed":
+    "Impossibile modificare l’ordine delle collezioni.",
+  "settings.collectionPosters.title": "Poster delle collezioni",
+  "settings.collectionPosters.list": "Lista",
+  "settings.collectionPosters.poster": "Poster",
+  "settings.collectionPosters.on": "Attivo",
+  "settings.collectionPosters.off": "Disattivo",
+  "settings.collectionPosters.help":
+    "Poster che Scryer disegna per le liste mostrate in Plex come collezioni: il logo del provider su un colore a tua scelta, con il nome della lista o un’etichetta più breve. Scryer ricarica un poster solo quando ne modifichi il design qui; un poster modificato in Plex non viene toccato fino ad allora.",
+  "settings.collectionPosters.empty":
+    "Ancora nessuna lista è mostrata in Plex come collezione. Attivane una dalla sua lista nella pagina Liste.",
+  "settings.collectionPosters.enabled":
+    "Disegna il poster di questa collezione",
+  "settings.collectionPosters.background": "Sfondo",
+  "settings.collectionPosters.label": "Etichetta",
+  "settings.collectionPosters.labelHelp":
+    "Lascia vuoto per mostrare il nome della lista.",
+  "settings.collectionPosters.logoSource": "Logo",
+  "settings.collectionPosters.logoSource.provider": "Logo del provider",
+  "settings.collectionPosters.logoSource.custom": "La mia immagine",
+  "settings.collectionPosters.logoSource.none": "Nessuno",
+  "settings.collectionPosters.logoUpload": "Carica immagine",
+  "settings.collectionPosters.logoReplace": "Sostituisci immagine",
+  "settings.collectionPosters.logoHelp":
+    "PNG, JPEG o WebP fino a 2 MB, ridimensionata per stare sopra l’etichetta. Uno sfondo trasparente rende meglio.",
+  "settings.collectionPosters.logoMissing":
+    "Ancora nessuna immagine caricata: PNG, JPEG o WebP fino a 2 MB. Fino ad allora non viene disegnato alcun logo.",
+  "settings.collectionPosters.logoTooLarge": "Quell’immagine supera i 2 MB.",
+  "settings.collectionPosters.logoUploaded":
+    "Immagine caricata; salva il poster per usarla.",
+  "settings.collectionPosters.logoUploadFailed":
+    "Impossibile caricare l’immagine.",
+  "settings.collectionPosters.noLogo":
+    "Scryer non ha un logo per questo provider.",
+  "settings.collectionPosters.resetColour": "Colore del provider",
+  "settings.collectionPosters.save": "Salva poster",
+  "settings.collectionPosters.saved":
+    "Poster salvato; arriverà in Plex alla prossima sincronizzazione delle collezioni.",
+  "settings.collectionPosters.saveFailed": "Impossibile salvare il poster.",
+  "settings.collectionPosters.previewAlt": "Anteprima del poster per {{name}}",
 };
 
 export default it;

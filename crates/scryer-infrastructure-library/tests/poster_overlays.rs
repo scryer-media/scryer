@@ -3730,3 +3730,97 @@ async fn a_preview_pick_is_a_bounded_run_of_usable_posters() {
         assert_eq!(all, usable, "{facet}");
     }
 }
+
+#[tokio::test]
+async fn inputs_carry_the_external_ids_the_indexed_source_read_gives() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed(&datastore).await;
+    let mut title_ids = vec![TITLE.to_string()];
+    title_ids.extend(seed_titles(&datastore, 300).await);
+    let now = Utc::now();
+    // Some titles have two ids of a source, some none, and every title has
+    // an id of a source the inputs do not read.
+    for (n, title_id) in title_ids.iter().enumerate() {
+        let mut ids = vec![
+            ("anidb", format!("a{n}")),
+            ("tmdb", format!("{}", 1000 + n)),
+        ];
+        if n % 4 == 0 {
+            ids.push(("tmdb", format!("{}", 9000 + n)));
+        }
+        if n % 2 == 0 {
+            ids.push(("tvdb", format!("{}", 5000 + n)));
+        }
+        if n % 3 == 0 {
+            ids.push(("imdb", format!("tt{:07}", n)));
+            ids.push(("imdb", format!("tt{:07}", 100_000 + n)));
+        }
+        for (k, (source, external_id)) in ids.into_iter().enumerate() {
+            exec(
+                &datastore,
+                "INSERT INTO title_external_ids (id, title_id, source, external_id, created_at)
+                 VALUES ({}, {}, {}, {}, {})",
+                vec![
+                    SqlArg::Text(format!("ext-{n}-{k}")),
+                    SqlArg::Text(title_id.clone()),
+                    SqlArg::Text(source.into()),
+                    SqlArg::Text(external_id),
+                    SqlArg::Timestamp(now),
+                ],
+            )
+            .await;
+        }
+    }
+    // The statement as it was, with the source on the index.
+    let mut expected = HashMap::new();
+    for row in SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        "SELECT t.id,
+                (SELECT MIN(x.external_id) FROM title_external_ids x
+                  WHERE x.title_id = t.id AND x.source = 'tmdb') AS tmdb_id,
+                (SELECT MIN(x.external_id) FROM title_external_ids x
+                  WHERE x.title_id = t.id AND x.source = 'tvdb') AS tvdb_id,
+                (SELECT MIN(x.external_id) FROM title_external_ids x
+                  WHERE x.title_id = t.id AND x.source = 'imdb') AS imdb_id
+           FROM titles t",
+        &[],
+    )
+    .await
+    .unwrap()
+    {
+        expected.insert(
+            row.text("id").unwrap(),
+            (
+                row.opt_text("tmdb_id").unwrap(),
+                row.opt_text("tvdb_id").unwrap(),
+                row.opt_text("imdb_id").unwrap(),
+            ),
+        );
+    }
+    assert_eq!(expected.len(), title_ids.len());
+    assert!(expected.values().any(|ids| ids.1.is_none()));
+    let store = PosterOverlayStore::new(datastore.clone());
+    let ids_of = |inputs: Vec<scryer_application::overlays::PosterOverlayInputs>| {
+        inputs
+            .into_iter()
+            .map(|inputs| {
+                (
+                    inputs.title_id,
+                    (inputs.tmdb_id, inputs.tvdb_id, inputs.imdb_id),
+                )
+            })
+            .collect::<HashMap<_, _>>()
+    };
+    assert_eq!(
+        ids_of(store.load_inputs_many(&title_ids).await.unwrap()),
+        expected
+    );
+    assert_eq!(
+        ids_of(store.load_badge_inputs_many(&title_ids).await.unwrap()),
+        expected
+    );
+}

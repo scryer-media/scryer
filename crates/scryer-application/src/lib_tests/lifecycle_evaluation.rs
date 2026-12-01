@@ -104,6 +104,8 @@ pub(super) struct InMemoryLifecycleEvaluationRepo {
     pub(super) poster_dates: std::sync::Mutex<Vec<crate::LifecyclePosterDeletionDateRow>>,
     /// How many times the poster dates were read.
     pub(super) poster_date_reads: std::sync::atomic::AtomicUsize,
+    /// How many times only the whole-title poster dates were read.
+    pub(super) poster_title_date_reads: std::sync::atomic::AtomicUsize,
     /// What the poster-date libraries read answers.
     pub(super) poster_date_libraries: std::sync::Mutex<Vec<String>>,
     /// How many times the poster-date libraries were read.
@@ -684,6 +686,23 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
             .filter(|row| title_ids.contains(&row.title_id))
             .cloned()
             .collect())
+    }
+
+    async fn list_poster_title_deletion_dates(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, DateTime<Utc>>> {
+        self.poster_title_date_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let rows = self
+            .poster_dates
+            .lock()
+            .expect("poster dates")
+            .iter()
+            .filter(|row| title_ids.contains(&row.title_id))
+            .cloned()
+            .collect::<Vec<_>>();
+        Ok(crate::overlays::earliest_title_dates(rows))
     }
 
     async fn list_poster_deletion_date_libraries(&self) -> AppResult<Vec<String>> {
@@ -3799,7 +3818,14 @@ async fn overlay_passes_read_title_dates_only_while_posters_show_them() {
             "2026-03-04T15:00:00Z",
         ),
     ];
-    let reads = || fixture.evaluation.poster_date_reads.load(Ordering::SeqCst);
+    // Whole-title reads and full reads alike.
+    let reads = || {
+        fixture.evaluation.poster_date_reads.load(Ordering::SeqCst)
+            + fixture
+                .evaluation
+                .poster_title_date_reads
+                .load(Ordering::SeqCst)
+    };
 
     let settings_reads = || store.settings_reads.load(Ordering::SeqCst);
 
@@ -3880,7 +3906,14 @@ async fn an_overlay_page_reads_its_dates_once_for_titles_and_item_badges() {
         ),
     ];
     fixture.show_poster_dates();
-    let reads = || fixture.evaluation.poster_date_reads.load(Ordering::SeqCst);
+    // Whole-title reads and full reads alike.
+    let reads = || {
+        fixture.evaluation.poster_date_reads.load(Ordering::SeqCst)
+            + fixture
+                .evaluation
+                .poster_title_date_reads
+                .load(Ordering::SeqCst)
+    };
     let now = DateTime::parse_from_rfc3339("2026-03-03T12:00:00Z")
         .unwrap()
         .with_timezone(&Utc);
@@ -3944,39 +3977,52 @@ async fn poster_countdowns_read_a_page_once_and_nothing_while_dates_are_hidden()
         ),
     ];
     let evaluation = fixture.evaluation.clone();
-    let reads = move || evaluation.poster_date_reads.load(Ordering::SeqCst);
+    // (whole-title reads, full reads)
+    let reads = move || {
+        (
+            evaluation.poster_title_date_reads.load(Ordering::SeqCst),
+            evaluation.poster_date_reads.load(Ordering::SeqCst),
+        )
+    };
     let page = (1..=50).map(|n| format!("title-{n}")).collect::<Vec<_>>();
     let now = DateTime::parse_from_rfc3339("2026-03-06T12:00:00Z")
         .unwrap()
         .with_timezone(&Utc);
+    let items_in_new_york = |app: &AppUseCase| {
+        let page = page.clone();
+        let app = app.clone();
+        async move {
+            app.item_poster_countdowns_in(&chrono_tz::America::New_York, &page, now)
+                .await
+                .expect("item countdowns")
+        }
+    };
 
     // The setting is off: nothing, and no candidate read.
     let none = fixture
         .app
-        .poster_countdowns_at(&page, now)
+        .title_poster_countdowns_at(&page, now)
         .await
         .expect("countdowns");
     assert!(none.is_empty());
-    assert_eq!(reads(), 0);
+    assert!(items_in_new_york(&fixture.app).await.is_empty());
+    assert_eq!(reads(), (0, 0));
 
     fixture.show_poster_dates();
+    // A title list reads whole-title dates once, and never the season and
+    // episode rows.
     let countdowns = fixture
         .app
-        .poster_countdowns_at(&page, now)
+        .title_poster_countdowns_at(&page, now)
         .await
         .expect("countdowns");
-    assert_eq!(reads(), 1, "one read for the whole page");
-    assert_eq!(countdowns.len(), 2, "{countdowns:?}");
-    assert_eq!(
-        countdowns["title-2"].title, None,
-        "a season's date is not the title's"
-    );
-    assert!(countdowns["title-2"].seasons.contains_key("season-1"));
+    assert_eq!(reads(), (1, 0), "one narrow read for the whole page");
+    assert_eq!(countdowns.len(), 1, "a season's date is not the title's");
     let due = DateTime::parse_from_rfc3339("2026-03-08T15:00:00Z")
         .unwrap()
         .with_timezone(&Utc);
     let expected = crate::overlays::OverlayCountdown::until(due, now);
-    let countdown = countdowns["title-1"].title.expect("title countdown");
+    let countdown = countdowns["title-1"];
     assert_eq!(countdown.due_date, expected.date);
     assert_eq!(countdown.days_left, expected.days_left);
     assert_eq!(
@@ -3984,17 +4030,72 @@ async fn poster_countdowns_read_a_page_once_and_nothing_while_dates_are_hidden()
         crate::lifecycle_rules::poster_badges::next_lifecycle_badge_rollover(now)
     );
 
+    // Seasons and episodes read every row once, and not the narrow read.
+    let items = items_in_new_york(&fixture.app).await;
+    assert_eq!(reads(), (1, 1), "one full read for the whole page");
+    assert_eq!(items.len(), 1, "{items:?}");
+    assert!(items["title-2"].seasons.contains_key("season-1"));
+
     // Lifecycle off: nothing, and no read.
     super::lifecycle_rules::store_lifecycle_gates(&fixture.app, LifecycleGates::default()).await;
     assert!(
         fixture
             .app
-            .poster_countdowns_at(&page, now)
+            .title_poster_countdowns_at(&page, now)
             .await
             .expect("countdowns")
             .is_empty()
     );
-    assert_eq!(reads(), 1);
+    assert!(items_in_new_york(&fixture.app).await.is_empty());
+    assert_eq!(reads(), (1, 1));
+}
+
+#[tokio::test]
+async fn title_countdowns_count_whole_title_dates_in_the_server_zone() {
+    use chrono_tz::America::Denver;
+
+    let mut fixture = evaluation_app();
+    fixture.show_poster_dates();
+    open_lifecycle(&fixture.app).await;
+    *fixture
+        .evaluation
+        .poster_dates
+        .lock()
+        .expect("poster dates") = vec![
+        poster_date_row("title-1", "title", "title-1", None, "2026-03-10T15:00:00Z"),
+        // 23:30 MDT on Sunday 8 March, the spring-forward day.
+        poster_date_row("title-1", "title", "title-1", None, "2026-03-09T05:30:00Z"),
+        poster_date_row(
+            "title-1",
+            "episode",
+            "episode-1",
+            None,
+            "2026-03-07T15:00:00Z",
+        ),
+    ];
+    // Saturday 7 March, 20:00 MST.
+    let now = DateTime::parse_from_rfc3339("2026-03-08T03:00:00Z")
+        .unwrap()
+        .with_timezone(&Utc);
+    let countdowns = fixture
+        .app
+        .title_poster_countdowns_in(&Denver, &["title-1".to_string()], now)
+        .await
+        .expect("countdowns");
+    let countdown = countdowns["title-1"];
+    assert_eq!(
+        countdown.due_date,
+        chrono::NaiveDate::from_ymd_opt(2026, 3, 8).unwrap(),
+        "the earliest whole-title date; an episode's is not the title's"
+    );
+    assert_eq!(countdown.days_left, 1);
+    assert_eq!(
+        countdown.rollover_at,
+        DateTime::parse_from_rfc3339("2026-03-08T07:00:00Z")
+            .unwrap()
+            .with_timezone(&Utc),
+        "the next local midnight"
+    );
 }
 
 #[tokio::test]
@@ -4080,7 +4181,7 @@ async fn season_and_episode_countdowns_match_the_pushed_badges() {
         .with_timezone(&Utc);
 
     let countdowns = app
-        .poster_countdowns_in(&New_York, &titles, now)
+        .item_poster_countdowns_in(&New_York, &titles, now)
         .await
         .expect("countdowns");
     let pushed = app
@@ -4171,11 +4272,16 @@ async fn season_and_episode_countdowns_match_the_pushed_badges() {
         drawn("title-2", ItemArtworkKind::Episode, "episode-7"),
         (day("2026-03-07"), 1)
     );
+    // The title posters show the titles' own dates, not their items'.
+    let titles_drawn = app
+        .title_poster_countdowns_in(&New_York, &titles, now)
+        .await
+        .expect("title countdowns");
     assert_eq!(
-        countdowns["title-1"]
-            .title
+        titles_drawn
+            .get("title-1")
             .map(|countdown| countdown.due_date),
         Some(day("2026-03-20"))
     );
-    assert_eq!(countdowns["title-2"].title, None);
+    assert!(!titles_drawn.contains_key("title-2"));
 }
