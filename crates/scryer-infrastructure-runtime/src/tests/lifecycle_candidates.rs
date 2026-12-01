@@ -3906,3 +3906,79 @@ async fn poster_date_libraries_are_those_with_a_counting_candidate() {
 
     let _ = std::fs::remove_file(db);
 }
+
+#[tokio::test]
+async fn poster_dated_titles_page_by_rule_and_title() {
+    let (services, db) = temp_services("scryer_lifecycle_poster_dated_titles").await;
+    let store = evaluation_store(&services);
+    seed_poster_rule(&services, "rule-1", true, true).await;
+    seed_poster_rule(&services, "rule-2", true, true).await;
+    seed_poster_rule(&services, "rule-hidden", false, true).await;
+    let in_library = |id: &str, rule: &str, title: &str, kind: &str, library: &str| {
+        let mut row = poster_candidate(id, rule, title, kind, id, 3, deletes_files());
+        row.library_id = library.to_string();
+        row
+    };
+    for row in [
+        in_library("c-1", "rule-1", "title-b", "title", "library-a"),
+        in_library("c-2", "rule-1", "title-a", "episode", "library-a"),
+        in_library("c-3", "rule-1", "title-a", "season", "library-a"),
+        in_library("c-4", "rule-1", "title-c", "title", "library-b"),
+        in_library("c-5", "rule-2", "title-a", "title", "library-a"),
+        // Its rule does not show dates.
+        in_library("c-6", "rule-hidden", "title-d", "title", "library-a"),
+    ] {
+        store
+            .create_candidate(&row)
+            .await
+            .expect("candidate inserts");
+    }
+    let page = |library: Option<&'static str>,
+                skip: Vec<String>,
+                after: Option<(&'static str, &'static str)>,
+                limit: usize| {
+        let store = &store;
+        async move {
+            store
+                .list_poster_dated_title_ids(library, &skip, after, limit)
+                .await
+                .expect("read dated titles")
+        }
+    };
+    let pairs = |rows: &[(&str, &str)]| {
+        rows.iter()
+            .map(|(rule, title)| (rule.to_string(), title.to_string()))
+            .collect::<Vec<_>>()
+    };
+
+    // A title once per rule, whatever subjects are dated.
+    assert_eq!(
+        page(None, Vec::new(), None, 10).await,
+        pairs(&[
+            ("rule-1", "title-a"),
+            ("rule-1", "title-b"),
+            ("rule-1", "title-c"),
+            ("rule-2", "title-a"),
+        ])
+    );
+    // Keyset pages.
+    assert_eq!(
+        page(None, Vec::new(), None, 2).await,
+        pairs(&[("rule-1", "title-a"), ("rule-1", "title-b")])
+    );
+    assert_eq!(
+        page(None, Vec::new(), Some(("rule-1", "title-b")), 2).await,
+        pairs(&[("rule-1", "title-c"), ("rule-2", "title-a")])
+    );
+    // One library, or all but some.
+    assert_eq!(
+        page(Some("library-b"), Vec::new(), None, 10).await,
+        pairs(&[("rule-1", "title-c")])
+    );
+    assert_eq!(
+        page(None, vec!["library-a".to_string()], None, 10).await,
+        pairs(&[("rule-1", "title-c")])
+    );
+
+    let _ = std::fs::remove_file(db);
+}

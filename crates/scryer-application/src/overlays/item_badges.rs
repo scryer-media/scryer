@@ -497,12 +497,8 @@ impl AppPosterOverlayServices {
         };
         let eligible = title_ids
             .iter()
-            .filter(|id| {
-                inputs
-                    .get(id.as_str())
-                    .is_some_and(|inputs| inputs.overlay_enabled)
-                    && !excluded(id)
-            })
+            // A library with overlays off still shows its countdowns.
+            .filter(|id| inputs.contains_key(id.as_str()) && !excluded(id))
             .cloned()
             .collect::<Vec<_>>();
         let states = match self.repository.list_item_states_for_titles(title_ids).await {
@@ -1094,24 +1090,32 @@ impl AppPosterOverlayServices {
     }
 
     /// Put season and episode originals back where badges should no longer
-    /// be: on titles whose library no longer has overlays or that are gone,
-    /// and on connections whose push switch is off. A connection Scryer
+    /// be: on titles that are gone, on titles whose library has overlays off
+    /// and whose date went away, and on connections whose push switch is
+    /// off. Dated titles in a library with overlays off keep their badges as
+    /// `pass` gives them. Of `library_id` alone when given; the switched-off
+    /// connections are then left to a library-wide pass. A connection Scryer
     /// cannot reach keeps its records for a later pass.
     pub(super) async fn restore_item_badges(
         &self,
-        excluded_facets: &[String],
+        pass: &OverlayPass,
+        library_id: Option<&str>,
     ) -> ItemBadgePassCounts {
         let mut counts = ItemBadgePassCounts::default();
-        let off = OverlayPass {
-            excluded_facets: excluded_facets.to_vec(),
-            item_badges: ItemBadges::Off,
+        let inactive_pass = OverlayPass {
+            excluded_facets: pass.excluded_facets.clone(),
+            item_badges: match &pass.item_badges {
+                ItemBadges::On(source) => ItemBadges::On(source.clone()),
+                ItemBadges::Skip | ItemBadges::Off => ItemBadges::Off,
+            },
+            now: pass.now,
             ..OverlayPass::default()
         };
         let mut after: Option<String> = None;
         loop {
             let page = match self
                 .repository
-                .list_item_state_title_ids(after.as_deref(), OVERLAY_PASS_PAGE)
+                .list_item_state_title_ids(library_id, after.as_deref(), OVERLAY_PASS_PAGE)
                 .await
             {
                 Ok(page) => page,
@@ -1142,10 +1146,15 @@ impl AppPosterOverlayServices {
                 .filter(|id| !inputs.get(id).is_some_and(|inputs| inputs.overlay_enabled))
                 .collect::<Vec<_>>();
             if !inactive.is_empty() {
-                counts.merge(self.item_badge_page(&inactive, &inputs, &off).await);
+                counts.merge(
+                    self.item_badge_page(&inactive, &inputs, &inactive_pass)
+                        .await,
+                );
             }
         }
-        counts.merge(self.restore_switched_off_items().await);
+        if library_id.is_none() {
+            counts.merge(self.restore_switched_off_items().await);
+        }
         counts
     }
 

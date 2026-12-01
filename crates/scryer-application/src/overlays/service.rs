@@ -88,9 +88,10 @@ pub struct AppPosterOverlayServices {
     pub(crate) jellyfin: Option<JellyfinPush>,
     /// Connections whose push switch is on, reused within a pass.
     pub(super) push_targets: ConnectionCache,
-    /// Whether any library has overlays enabled. Lets the image route skip
-    /// the overlay lookup entirely on installs that do not use overlays.
-    /// Starts `true` so nothing is missed before the first refresh.
+    /// Whether any library has overlays enabled or any title carries a
+    /// countdown alone. Lets the image route skip the overlay lookup
+    /// entirely on installs that draw nothing. Starts `true` so nothing is
+    /// missed before the first refresh.
     any_library_enabled: Arc<AtomicBool>,
 }
 
@@ -155,14 +156,20 @@ impl AppPosterOverlayServices {
         }
     }
 
-    /// Re-read whether any library has overlays enabled.
+    /// Re-read whether any library has overlays enabled or any title
+    /// carries a countdown alone.
     pub async fn refresh_enabled_flag(&self) -> AppResult<()> {
         let any = self
             .repository
             .list_library_configs()
             .await?
             .iter()
-            .any(|library| library.enabled);
+            .any(|library| library.enabled)
+            || !self
+                .repository
+                .list_countdown_only_title_ids(None, None, 1)
+                .await?
+                .is_empty();
         self.any_library_enabled.store(any, Ordering::Relaxed);
         Ok(())
     }
@@ -252,13 +259,32 @@ impl AppPosterOverlayServices {
     }
 
     /// Every title of one overlay-enabled library, page by page, as `pass`
-    /// says. Nothing is restored or unpresented: a [`Self::reconcile_in`]
-    /// does that.
+    /// says. In a library with overlays off, only the titles a countdown
+    /// concerns: the dated ones, the ones carrying a countdown alone, and
+    /// the ones with season or episode badges. Otherwise nothing is restored
+    /// or unpresented: a [`Self::reconcile_in`] does that.
     pub async fn process_library_titles(
         &self,
         library_id: &str,
         pass: &OverlayPass,
     ) -> AppResult<PosterOverlayPassSummary> {
+        let enabled = self
+            .repository
+            .list_library_configs()
+            .await?
+            .iter()
+            .any(|library| library.library_id == library_id && library.enabled);
+        if !enabled {
+            let mut summary = self
+                .process_without_overlays(Some(library_id), pass)
+                .await?;
+            if !matches!(pass.item_badges, ItemBadges::Skip) {
+                summary
+                    .items
+                    .merge(self.restore_item_badges(pass, Some(library_id)).await);
+            }
+            return Ok(summary);
+        }
         let mut summary = PosterOverlayPassSummary::default();
         let mut after: Option<(String, String)> = None;
         loop {
@@ -277,6 +303,83 @@ impl AppPosterOverlayServices {
             let title_ids = page.into_iter().map(|(_, id)| id).collect::<Vec<_>>();
             summary.merge(self.process_page(&title_ids, pass, false).await.0);
             after = Some(last);
+        }
+        Ok(summary)
+    }
+
+    /// Titles of libraries with overlays off that a deletion countdown
+    /// concerns, of `library_id` alone when given: the countdown is drawn on
+    /// the dated ones and comes off the ones whose date went away. Driven
+    /// from the dated titles and the titles carrying a countdown alone,
+    /// never from every title of a library.
+    async fn process_without_overlays(
+        &self,
+        library_id: Option<&str>,
+        pass: &OverlayPass,
+    ) -> AppResult<PosterOverlayPassSummary> {
+        let mut summary = PosterOverlayPassSummary::default();
+        if let Some(dates) = &pass.deletion_dates {
+            // Titles of overlay-enabled libraries get their countdown from
+            // the enabled walk.
+            let skip = match library_id {
+                Some(_) => Vec::new(),
+                None => self
+                    .repository
+                    .list_library_configs()
+                    .await?
+                    .into_iter()
+                    .filter(|library| library.enabled)
+                    .map(|library| library.library_id)
+                    .collect(),
+            };
+            let mut after: Option<(String, String)> = None;
+            loop {
+                let page = dates
+                    .dated_title_ids(
+                        library_id,
+                        &skip,
+                        after
+                            .as_ref()
+                            .map(|(rule, id)| (rule.as_str(), id.as_str())),
+                        OVERLAY_PASS_PAGE,
+                    )
+                    .await?;
+                let Some(last) = page.last().cloned() else {
+                    break;
+                };
+                let title_ids = page.into_iter().map(|(_, id)| id).collect::<Vec<_>>();
+                summary.merge(self.process_page(&title_ids, pass, false).await.0);
+                after = Some(last);
+            }
+        }
+        // Titles carrying a countdown alone whose date went away; the dated
+        // ones were brought up to date above.
+        let undated_pass = OverlayPass {
+            deletion_dates: None,
+            ..pass.clone()
+        };
+        let mut after: Option<String> = None;
+        loop {
+            let page = self
+                .repository
+                .list_countdown_only_title_ids(library_id, after.as_deref(), OVERLAY_PASS_PAGE)
+                .await?;
+            let Some(last) = page.last().cloned() else {
+                break;
+            };
+            after = Some(last);
+            let undated = match &pass.deletion_dates {
+                Some(dates) => {
+                    let due = dates.title_deletion_dates(&page).await?;
+                    page.into_iter()
+                        .filter(|title_id| !due.contains_key(title_id))
+                        .collect()
+                }
+                None => page,
+            };
+            if !undated.is_empty() {
+                summary.merge(self.process_page(&undated, &undated_pass, false).await.0);
+            }
         }
         Ok(summary)
     }
@@ -312,11 +415,17 @@ impl AppPosterOverlayServices {
             }
         };
         let builtin = self.engine.builtin_template();
+        let countdown = self.engine.countdown_template();
+        // A title whose library has overlays off is drawn with the countdown
+        // alone.
         let template_for = |inputs: Option<&PosterOverlayInputs>| -> &str {
-            inputs
-                .and_then(|inputs| inputs.template_id.as_deref())
-                .and_then(|id| page.templates.get(id))
-                .map_or(builtin, String::as_str)
+            match inputs {
+                Some(inputs) if !inputs.overlay_enabled => countdown,
+                _ => inputs
+                    .and_then(|inputs| inputs.template_id.as_deref())
+                    .and_then(|id| page.templates.get(id))
+                    .map_or(builtin, String::as_str),
+            }
         };
         // Built up front: a lazy map over the slice would keep the iterator
         // and its closure inside this future, which then is not `Send` for
@@ -332,6 +441,7 @@ impl AppPosterOverlayServices {
         let mut saves = Vec::new();
         let mut presented = Vec::new();
         let mut current = Vec::new();
+        let mut retired = Vec::new();
         let mut outcomes = Vec::with_capacity(title_ids.len());
         while let Some(work) = works.next().await {
             summary.record(&work.outcome);
@@ -344,6 +454,13 @@ impl AppPosterOverlayServices {
                         _ => {}
                     }
                 });
+            }
+            if work.retired {
+                let output_hash = work
+                    .save
+                    .as_ref()
+                    .and_then(|state| state.output_hash.clone());
+                retired.push((work.title_id.clone(), output_hash));
             }
             if let Some(state) = work.save {
                 saves.push(state);
@@ -365,6 +482,12 @@ impl AppPosterOverlayServices {
             summary.failed += saves.len().max(presented.len());
             return (summary, outcomes);
         }
+        if saves.iter().any(|state| state.countdown_only) {
+            self.any_library_enabled.store(true, Ordering::Relaxed);
+        }
+        if !retired.is_empty() {
+            summary.push.merge(self.retire_countdowns(&retired).await);
+        }
         let titles = current
             .iter()
             .filter_map(|(title_id, input_hash, rerendered)| {
@@ -384,6 +507,33 @@ impl AppPosterOverlayServices {
         (summary, outcomes)
     }
 
+    /// Titles whose countdown came off in a library with overlays off: their
+    /// poster URLs go back to the stored original, and every server they
+    /// were pushed to gets its original back, whatever its push switch.
+    async fn retire_countdowns(&self, retired: &[(String, Option<String>)]) -> PosterPushCounts {
+        let versions = retired
+            .iter()
+            .filter_map(|(title_id, output_hash)| {
+                let output_hash = output_hash.as_deref()?;
+                Some((title_id.clone(), presented_version(output_hash).to_string()))
+            })
+            .collect::<Vec<_>>();
+        if !versions.is_empty()
+            && let Err(error) = self
+                .repository
+                .restore_presented_poster_versions(&versions)
+                .await
+        {
+            // The next pass's unpresent walk finds them again.
+            tracing::warn!(%error, "could not point posters back at their originals");
+        }
+        let title_ids = retired
+            .iter()
+            .map(|(title_id, _)| title_id.clone())
+            .collect::<Vec<_>>();
+        self.restore_titles(&title_ids).await
+    }
+
     async fn read_page(&self, title_ids: &[String], pass: &OverlayPass) -> AppResult<PageInputs> {
         let mut inputs = self
             .repository
@@ -393,12 +543,9 @@ impl AppPosterOverlayServices {
             .map(|inputs| (inputs.title_id.clone(), inputs))
             .collect::<HashMap<_, _>>();
         if let Some(dates) = &pass.deletion_dates {
-            // One read for the whole page, of the titles that get a poster.
-            let dated = inputs
-                .values()
-                .filter(|inputs| inputs.overlay_enabled)
-                .map(|inputs| inputs.title_id.clone())
-                .collect::<Vec<_>>();
+            // One read for the whole page. A title whose library has overlays
+            // off still shows its countdown.
+            let dated = inputs.keys().cloned().collect::<Vec<_>>();
             if !dated.is_empty() {
                 let due = dates.title_deletion_dates(&dated).await?;
                 let now = pass.now.unwrap_or_else(Utc::now);
@@ -490,8 +637,24 @@ impl AppPosterOverlayServices {
             .facet
             .as_deref()
             .is_some_and(|facet| excluded_facets.iter().any(|excluded| excluded == facet));
-        if !inputs.overlay_enabled || facet_excluded {
+        if facet_excluded {
             return Ok(TitleWork::new(title_id, PosterOverlayOutcome::Skipped));
+        }
+        // With overlays off a title shows its countdown alone, and nothing
+        // once it has no date.
+        let countdown_only = !inputs.overlay_enabled;
+        if countdown_only && inputs.countdown.is_none() {
+            return Ok(match prior.filter(|state| state.countdown_only) {
+                Some(mut state) => {
+                    state.countdown_only = false;
+                    TitleWork {
+                        save: Some(state),
+                        retired: true,
+                        ..TitleWork::new(title_id, PosterOverlayOutcome::Skipped)
+                    }
+                }
+                None => TitleWork::new(title_id, PosterOverlayOutcome::Skipped),
+            });
         }
         let (Some(source_url), Some(source_identity)) = (
             inputs.poster_source_url.as_deref(),
@@ -503,6 +666,8 @@ impl AppPosterOverlayServices {
             title_id: title_id.to_string(),
             ..PosterOverlayState::default()
         });
+        let flag_changed = state.countdown_only != countdown_only;
+        state.countdown_only = countdown_only;
         let version = template_version(template_svg);
         let fields = inputs.fields();
         let same_source = state.source_identity.as_deref() == Some(source_identity.as_str());
@@ -515,7 +680,8 @@ impl AppPosterOverlayServices {
             && let Some(current) = state.input_hash.clone()
             && current == input_hash(original_hash, &version, &fields)
         {
-            let save = state.last_error.take().is_some().then_some(state);
+            let cleared = state.last_error.take().is_some();
+            let save = (cleared || flag_changed).then_some(state);
             return Ok(TitleWork {
                 save,
                 input_hash: Some(current),
@@ -625,6 +791,7 @@ impl AppPosterOverlayServices {
             summary.merge(self.process_page(&page, pass, true).await.0);
             after = Some(last);
         }
+        summary.merge(self.process_without_overlays(None, pass).await?);
 
         let mut after: Option<String> = None;
         loop {
@@ -651,7 +818,7 @@ impl AppPosterOverlayServices {
         if !matches!(pass.item_badges, ItemBadges::Skip) {
             summary
                 .items
-                .merge(self.restore_item_badges(excluded_facets).await);
+                .merge(self.restore_item_badges(pass, None).await);
         }
 
         if summary.rendered + summary.failed > 0 {
@@ -717,6 +884,12 @@ impl AppPosterOverlayServices {
             let Some(last) = page.last().map(|state| state.title_id.clone()) else {
                 break;
             };
+            // A countdown alone is not an overlay: it follows the lifecycle
+            // rule that dates the title, and stays.
+            let page = page
+                .into_iter()
+                .filter(|state| !state.countdown_only)
+                .collect::<Vec<_>>();
             let presented = page
                 .iter()
                 .filter_map(|state| {
@@ -767,6 +940,8 @@ struct TitleWork {
     /// The current overlay's input hash, when the title has one to push.
     input_hash: Option<String>,
     rerendered: bool,
+    /// The title's countdown came off in a library with overlays off.
+    retired: bool,
 }
 
 impl TitleWork {
@@ -778,6 +953,7 @@ impl TitleWork {
             presented: None,
             input_hash: None,
             rerendered: false,
+            retired: false,
         }
     }
 }
@@ -1297,11 +1473,15 @@ impl AppUseCase {
         let overlays = self.require_poster_overlays()?;
         let reverted = overlays.revert_all().await?;
         // Every library is disabled now, so every poster pushed to a media
-        // server is inactive and gets its original back, and so does every
-        // season and episode image.
+        // server gets its original back, and so does every season and
+        // episode image, except where a lifecycle rule shows a date.
         overlays.restore_inactive_posters().await;
-        let excluded_facets = self.overlay_excluded_facets().await?;
-        overlays.restore_item_badges(&excluded_facets).await;
+        let pass = self.overlay_pass().await?;
+        overlays.restore_item_badges(&pass, None).await;
+        // Dated titles now show their countdown alone.
+        if pass.deletion_dates.is_some() {
+            overlays.request_pass();
+        }
         Ok(reverted)
     }
 
@@ -1442,6 +1622,18 @@ impl PosterOverlayDeletionDates for LifecycleTitleDeletionDates {
             .list_poster_deletion_dates(title_ids)
             .await?;
         Ok(earliest_title_dates(rows))
+    }
+
+    async fn dated_title_ids(
+        &self,
+        library_id: Option<&str>,
+        skip_libraries: &[String],
+        after: Option<(&str, &str)>,
+        limit: usize,
+    ) -> AppResult<Vec<(String, String)>> {
+        self.candidates
+            .list_poster_dated_title_ids(library_id, skip_libraries, after, limit)
+            .await
     }
 }
 

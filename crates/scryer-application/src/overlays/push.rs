@@ -1753,23 +1753,69 @@ impl AppPosterOverlayServices {
                 };
             }
             let reachable = connections.as_ref().expect("connections were just read");
-            let mut by_connection: HashMap<String, Vec<PosterPushState>> = HashMap::new();
-            for state in page {
-                by_connection
-                    .entry(state.connection_id.clone())
-                    .or_default()
-                    .push(state);
-            }
-            let mut writes = Writes::default();
-            for (connection_id, states) in by_connection {
-                let Some(connection) = reachable.get(&connection_id) else {
-                    continue;
-                };
-                counts.merge(self.restore_states(connection, states, &mut writes).await);
-            }
-            self.flush(writes, &mut counts).await;
+            self.restore_on(reachable, page, &mut counts).await;
         }
         counts
+    }
+
+    /// Put originals back on every item pushed for `title_ids`, on every
+    /// connection Scryer can reach, whatever its push switch. Each record is
+    /// removed once restored.
+    pub(super) async fn restore_titles(&self, title_ids: &[String]) -> PosterPushCounts {
+        let mut counts = PosterPushCounts::default();
+        let Some(media_servers) = self.media_servers.as_ref() else {
+            return counts;
+        };
+        let states = match self.repository.list_push_states_for_titles(title_ids).await {
+            Ok(states) => states,
+            Err(error) => {
+                tracing::warn!(%error, "could not read poster pushes to restore");
+                counts.failed += 1;
+                return counts;
+            }
+        };
+        if states.is_empty() {
+            return counts;
+        }
+        let reachable = match media_servers.list(None).await {
+            Ok(list) => list
+                .into_iter()
+                .filter(|connection| self.can_push_to(connection))
+                .map(|connection| (connection.id.clone(), connection))
+                .collect::<HashMap<_, _>>(),
+            Err(error) => {
+                tracing::warn!(%error, "could not read connections to restore posters on");
+                counts.failed += 1;
+                return counts;
+            }
+        };
+        self.restore_on(&reachable, states, &mut counts).await;
+        counts
+    }
+
+    /// Restore `states` on the `reachable` connections they belong to and
+    /// record the outcome; records of other connections are left.
+    async fn restore_on(
+        &self,
+        reachable: &HashMap<String, MediaServerConnection>,
+        states: Vec<PosterPushState>,
+        counts: &mut PosterPushCounts,
+    ) {
+        let mut by_connection: HashMap<String, Vec<PosterPushState>> = HashMap::new();
+        for state in states {
+            by_connection
+                .entry(state.connection_id.clone())
+                .or_default()
+                .push(state);
+        }
+        let mut writes = Writes::default();
+        for (connection_id, states) in by_connection {
+            let Some(connection) = reachable.get(&connection_id) else {
+                continue;
+            };
+            counts.merge(self.restore_states(connection, states, &mut writes).await);
+        }
+        self.flush(writes, counts).await;
     }
 
     /// Before `connection` is deleted, put back every title poster Scryer
