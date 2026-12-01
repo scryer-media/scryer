@@ -2514,6 +2514,123 @@ async fn a_push_is_refused_while_the_servers_poster_cannot_be_read() {
     assert_eq!(std::fs::read(&kept).unwrap(), servers_own());
 }
 
+/// Mark every row of `table` as written long ago, so a later write shows.
+async fn backdate(datastore: &StoreDatastore, table: &str) {
+    exec(
+        datastore,
+        &format!("UPDATE {table} SET updated_at = {{}}"),
+        vec![SqlArg::Timestamp(DateTime::<Utc>::UNIX_EPOCH)],
+    )
+    .await;
+}
+
+/// When each row of `table` was last written.
+async fn write_times(datastore: &StoreDatastore, table: &str) -> Vec<String> {
+    SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        &format!("SELECT CAST(updated_at AS TEXT) AS value FROM {table} ORDER BY 1"),
+        &[],
+    )
+    .await
+    .unwrap()
+    .into_iter()
+    .map(|row| row.opt_text("value").unwrap().expect("a write time"))
+    .collect()
+}
+
+#[tokio::test]
+async fn a_push_failing_the_same_way_is_written_once() {
+    const TABLE: &str = "poster_overlay_push_state";
+    let (f, plex) = plex_kept_fixture().await;
+    let error = || async { f.record(PLEX_CONNECTION).await.last_error };
+
+    plex.unreadable.store(true, Ordering::SeqCst);
+    assert_eq!(f.overlays.reconcile(&[]).await.unwrap().push.failed, 1);
+    let first = error().await.expect("the failure is recorded");
+    backdate(&f.datastore, TABLE).await;
+    let written = write_times(&f.datastore, TABLE).await;
+
+    // Tried again and failing the same way: nothing is written.
+    assert_eq!(f.overlays.reconcile(&[]).await.unwrap().push.failed, 1);
+    assert_eq!(write_times(&f.datastore, TABLE).await, written);
+
+    // Failing another way: written once.
+    plex.unreadable.store(false, Ordering::SeqCst);
+    plex.refused
+        .lock()
+        .unwrap()
+        .extend(["image/avif", "image/webp", "image/png", "image/jpeg"]);
+    assert_eq!(f.overlays.reconcile(&[]).await.unwrap().push.failed, 1);
+    assert_ne!(write_times(&f.datastore, TABLE).await, written);
+    let second = error().await.expect("the failure is recorded");
+    assert_ne!(second, first);
+    backdate(&f.datastore, TABLE).await;
+    let written = write_times(&f.datastore, TABLE).await;
+    assert_eq!(f.overlays.reconcile(&[]).await.unwrap().push.failed, 1);
+    assert_eq!(write_times(&f.datastore, TABLE).await, written);
+    assert_eq!(error().await, Some(second));
+
+    // Recovered: pushed, and written once.
+    plex.refused.lock().unwrap().clear();
+    assert_eq!(f.overlays.reconcile(&[]).await.unwrap().push.pushed, 1);
+    assert_ne!(write_times(&f.datastore, TABLE).await, written);
+    assert_eq!(error().await, None);
+}
+
+#[tokio::test]
+async fn a_render_failing_the_same_way_is_written_once() {
+    const TABLE: &str = "poster_overlay_state";
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed(&datastore).await;
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(add_marker(poster(90), "someone-elses-render").unwrap());
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(dir.path(), fetch.clone()).unwrap()),
+    );
+    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    let error = || async { store.get_state(TITLE).await.unwrap().unwrap().last_error };
+    let failed = || async {
+        matches!(
+            overlays.process_title(TITLE).await,
+            PosterOverlayOutcome::Failed(_)
+        )
+    };
+
+    assert!(failed().await);
+    let first = error().await.expect("the failure is recorded");
+    backdate(&datastore, TABLE).await;
+    let written = write_times(&datastore, TABLE).await;
+
+    // Tried again and failing the same way: nothing is written.
+    let fetches = fetch.fetches();
+    assert!(failed().await);
+    assert!(fetch.fetches() > fetches, "tried again");
+    assert_eq!(write_times(&datastore, TABLE).await, written);
+
+    // Failing another way: written once.
+    fetch.serve(b"not an image".to_vec());
+    assert!(failed().await);
+    assert_ne!(write_times(&datastore, TABLE).await, written);
+    let second = error().await.expect("the failure is recorded");
+    assert_ne!(second, first);
+    backdate(&datastore, TABLE).await;
+    let written = write_times(&datastore, TABLE).await;
+    assert!(failed().await);
+    assert_eq!(write_times(&datastore, TABLE).await, written);
+
+    // Recovered: rendered, and written once.
+    fetch.serve(poster(10));
+    rendered_hash(overlays.process_title(TITLE).await);
+    assert_ne!(write_times(&datastore, TABLE).await, written);
+    assert_eq!(error().await, None);
+}
+
 #[tokio::test]
 async fn a_poster_changed_on_the_server_is_left_alone_and_its_kept_copy_released() {
     let (f, plex) = plex_kept_fixture().await;

@@ -494,10 +494,12 @@ fn plan(targets: Vec<ItemBadgeTarget>) -> ItemBadgePlan {
     }
 }
 
-/// The store, counting the season and episode record reads a pass makes.
+/// The store, counting the season and episode record reads a pass makes
+/// and the records it writes.
 struct CountingStore {
     inner: Arc<PosterOverlayStore>,
     item_reads: Mutex<Vec<Vec<String>>>,
+    item_saves: AtomicUsize,
 }
 
 #[async_trait]
@@ -649,6 +651,7 @@ impl PosterOverlayRepository for CountingStore {
         saved: &[ItemArtworkState],
         deleted: &[(String, ItemArtworkKind, String)],
     ) -> AppResult<()> {
+        self.item_saves.fetch_add(saved.len(), Ordering::SeqCst);
         self.inner.write_item_states(saved, deleted).await
     }
     async fn list_item_state_title_ids(
@@ -721,6 +724,7 @@ impl Harness {
         let counting = Arc::new(CountingStore {
             inner: store.clone(),
             item_reads: Mutex::default(),
+            item_saves: AtomicUsize::default(),
         });
         let server = Arc::new(FakeServer::new(&data_dir));
         let overlays = AppPosterOverlayServices::new(
@@ -973,6 +977,56 @@ async fn items_without_a_usable_image_get_no_badge() {
     assert_eq!((counts.skipped, counts.unsupported), (2, 1), "{counts:?}");
     assert_eq!(h.server.calls(), before, "no call");
     assert!(h.row("episode-1").await.is_none());
+}
+
+#[tokio::test]
+async fn an_item_failing_the_same_way_is_written_once() {
+    let h = Harness::new(&[TITLE]).await;
+    h.server.show("jf-episode-1", Some(card_art(3)));
+    // The capture cannot be written: a file stands where its folder would be.
+    let blocked = h
+        .data_dir
+        .join("overlays")
+        .join("item-originals")
+        .join(JELLYFIN);
+    std::fs::create_dir_all(&blocked).unwrap();
+    std::fs::write(blocked.join("episode"), b"not a folder").unwrap();
+    h.source.set(plan(vec![target(
+        TITLE,
+        ItemArtworkKind::Episode,
+        "episode-1",
+        3,
+    )]));
+    let saved = || h.counting.item_saves.load(Ordering::SeqCst);
+
+    assert_eq!(h.run(&[TITLE]).await.failed, 1);
+    let first = h.row("episode-1").await.unwrap();
+    assert!(first.last_error.is_some());
+    assert_eq!(saved(), 1);
+
+    // Tried again and failing the same way: nothing is written.
+    assert_eq!(h.run(&[TITLE]).await.failed, 1);
+    assert_eq!(saved(), 1);
+    assert_eq!(h.row("episode-1").await.unwrap(), first);
+
+    // Failing another way: the capture is written now, the upload is
+    // refused. Written once.
+    std::fs::remove_file(blocked.join("episode")).unwrap();
+    h.server.fail_uploads.store(true, Ordering::SeqCst);
+    assert_eq!(h.run(&[TITLE]).await.failed, 1);
+    assert_eq!(saved(), 2);
+    let second = h.row("episode-1").await.unwrap();
+    assert_ne!(second.last_error, first.last_error);
+    assert!(second.last_error.is_some() && second.has_original());
+    assert_eq!(h.run(&[TITLE]).await.failed, 1);
+    assert_eq!(saved(), 2);
+    assert_eq!(h.row("episode-1").await.unwrap(), second);
+
+    // Recovered: badged, and written once.
+    h.server.fail_uploads.store(false, Ordering::SeqCst);
+    assert_eq!(h.run(&[TITLE]).await.badged, 1);
+    assert_eq!(saved(), 3);
+    assert!(h.row("episode-1").await.unwrap().last_error.is_none());
 }
 
 #[tokio::test]

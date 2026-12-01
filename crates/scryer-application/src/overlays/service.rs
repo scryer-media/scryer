@@ -697,13 +697,21 @@ impl AppPosterOverlayServices {
             Err(error) => {
                 let message = error.to_string();
                 tracing::warn!(title_id, error = %message, "poster overlay render failed");
-                let mut state = prior.unwrap_or_else(|| PosterOverlayState {
-                    title_id: title_id.to_string(),
-                    ..PosterOverlayState::default()
-                });
-                state.last_error = Some(message.clone());
+                // A row that already records this failure is not written
+                // again, so a title failing the same way each pass writes once.
+                let save = match prior {
+                    Some(state) if state.last_error.as_deref() == Some(message.as_str()) => None,
+                    prior => {
+                        let mut state = prior.unwrap_or_else(|| PosterOverlayState {
+                            title_id: title_id.to_string(),
+                            ..PosterOverlayState::default()
+                        });
+                        state.last_error = Some(message.clone());
+                        Some(state)
+                    }
+                };
                 TitleWork {
-                    save: Some(state),
+                    save,
                     ..TitleWork::new(title_id, PosterOverlayOutcome::Failed(message))
                 }
             }

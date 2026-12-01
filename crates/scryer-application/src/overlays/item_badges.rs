@@ -231,9 +231,31 @@ impl ItemWrites {
         });
     }
 
-    fn fail(&mut self, mut state: ItemArtworkState, error: &AppError) {
+    /// A row failed as it is stored. It is written only when it does not
+    /// already record this failure, so an item failing the same way each
+    /// pass writes once.
+    fn fail(&mut self, state: ItemArtworkState, error: &AppError) {
+        let message = error.to_string();
+        if state.last_error.as_deref() != Some(message.as_str()) {
+            self.saved.push(ItemArtworkState {
+                last_error: Some(message),
+                ..state
+            });
+        }
+    }
+
+    /// A row failed after work on it began: written unless it ends up
+    /// exactly as `stored`.
+    fn fail_after(
+        &mut self,
+        mut state: ItemArtworkState,
+        stored: Option<&ItemArtworkState>,
+        error: &AppError,
+    ) {
         state.last_error = Some(error.to_string());
-        self.saved.push(state);
+        if stored != Some(&state) {
+            self.saved.push(state);
+        }
     }
 
     fn is_empty(&self) -> bool {
@@ -721,10 +743,12 @@ impl AppPosterOverlayServices {
                                 tracing::warn!(connection_id = %connection.id, %error, "could not read season and episode images");
                                 for work in work {
                                     match work {
-                                        Work::Badge { target, state } => writes.fail(
-                                            state.unwrap_or_else(|| new_state(&target)),
-                                            &error,
-                                        ),
+                                        Work::Badge { target, state } => match state {
+                                            Some(state) => writes.fail(state, &error),
+                                            None => {
+                                                writes.fail_after(new_state(&target), None, &error)
+                                            }
+                                        },
                                         Work::Restore(state) => writes.fail(state, &error),
                                     }
                                     counts.failed += 1;
@@ -740,8 +764,11 @@ impl AppPosterOverlayServices {
         let mut read_back = Vec::new();
         for work in work {
             match work {
-                Work::Badge { target, state } => {
-                    let mut state = state.unwrap_or_else(|| new_state(&target));
+                Work::Badge {
+                    target,
+                    state: stored,
+                } => {
+                    let mut state = stored.clone().unwrap_or_else(|| new_state(&target));
                     match self
                         .badge_item(&server, connection, remembered, &target, &mut state)
                         .await
@@ -776,11 +803,12 @@ impl AppPosterOverlayServices {
                                 "could not badge a season or episode image"
                             );
                             counts.failed += 1;
-                            writes.fail(state, &error);
+                            writes.fail_after(state, stored.as_ref(), &error);
                         }
                     }
                 }
                 Work::Restore(mut state) => {
+                    let stored = state.clone();
                     match self.restore_item(&server, connection, &mut state).await {
                         Ok(Restored::Restored) => {
                             counts.restored += 1;
@@ -801,7 +829,7 @@ impl AppPosterOverlayServices {
                                 "could not restore a season or episode image"
                             );
                             counts.failed += 1;
-                            writes.fail(state, &error);
+                            writes.fail_after(state, Some(&stored), &error);
                         }
                     }
                 }
