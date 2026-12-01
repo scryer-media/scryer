@@ -640,18 +640,25 @@ loader!(
     }
 );
 
-// One candidate read for every title a page shows, and none while no rule
-// shows deletion dates on posters. The field that listed the titles already
-// decided the actor may see them.
+// One candidate read for every title a page shows, with its seasons and
+// episodes, and none while no rule shows deletion dates on posters. Keyed by
+// title id, so title, season and episode countdowns of one request share the
+// read. The field that listed the titles, seasons or episodes already decided
+// the actor may see them. Shared, so each episode's lookup does not copy its
+// title's whole set.
 loader!(
-    TitlePosterCountdownLoader,
+    PosterCountdownLoader,
     String,
-    scryer_application::lifecycle_rules::poster_dates::TitlePosterCountdown,
+    Arc<scryer_application::lifecycle_rules::poster_dates::PosterCountdowns>,
     |ctx, keys| {
-        ctx.app
-            .title_poster_countdowns(keys)
+        Ok(ctx
+            .app
+            .poster_countdowns(keys)
             .await
-            .map_err(to_gql_error)
+            .map_err(to_gql_error)?
+            .into_iter()
+            .map(|(title_id, countdowns)| (title_id, Arc::new(countdowns)))
+            .collect())
     }
 );
 
@@ -735,7 +742,7 @@ pub struct RequestLoaders {
     pub episode_media_files: DataLoader<EpisodeMediaFilesLoader>,
     pub held_sources_offer: DataLoader<HeldSourcesOfferLoader>,
     pub linked_media_servers: DataLoader<LinkedMediaServersLoader>,
-    pub title_poster_countdown: DataLoader<TitlePosterCountdownLoader>,
+    pub poster_countdown: DataLoader<PosterCountdownLoader>,
 }
 
 impl RequestLoaders {
@@ -791,7 +798,7 @@ impl RequestLoaders {
             episode_media_files: dl!(EpisodeMediaFilesLoader),
             held_sources_offer: dl!(HeldSourcesOfferLoader),
             linked_media_servers: dl!(LinkedMediaServersLoader),
-            title_poster_countdown: dl!(TitlePosterCountdownLoader),
+            poster_countdown: dl!(PosterCountdownLoader),
         })
     }
 }

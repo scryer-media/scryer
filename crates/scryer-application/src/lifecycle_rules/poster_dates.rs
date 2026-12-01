@@ -7,7 +7,7 @@
 //! Which candidates count is decided by the store's read: see
 //! [`crate::LifecycleCandidateRepository::list_poster_deletion_dates`].
 
-use std::collections::{BTreeMap, BTreeSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap};
 
 use chrono::{DateTime, Utc};
 use scryer_domain::{
@@ -55,6 +55,17 @@ pub struct TitlePosterCountdown {
     pub days_left: u32,
     /// The host's next local midnight, when `days_left` drops by one.
     pub rollover_at: DateTime<Utc>,
+}
+
+/// Every deletion countdown one title's images show.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PosterCountdowns {
+    /// The title's own poster.
+    pub title: Option<TitlePosterCountdown>,
+    /// Season posters, by the season's collection id.
+    pub seasons: HashMap<String, TitlePosterCountdown>,
+    /// Episode title cards, by episode id.
+    pub episodes: HashMap<String, TitlePosterCountdown>,
 }
 
 /// The titles a unit of work moved candidates of, by library, collected
@@ -157,19 +168,45 @@ impl AppUseCase {
         Ok(deletion_dates_from_rows(rows))
     }
 
-    /// The earliest date a lifecycle rule will delete each of `title_ids`
-    /// whole, for the countdown drawn over a title's poster. Titles with no
-    /// such date are absent. While posters show no deletion dates the answer
-    /// is empty and no candidate is read.
+    /// The deletion countdowns of `title_ids`, as of now: each title's own
+    /// poster, and each season poster and episode card of the title, counted
+    /// by the host's local calendar the way pushed posters count them.
+    /// Titles with nothing dated are absent. While posters show no deletion
+    /// dates the answer is empty and no candidate is read; otherwise one
+    /// read answers for every title.
     ///
     /// Callers decide who may see these titles; this read answers only for
     /// the ids it is given.
-    pub async fn title_poster_deletion_dates(
+    pub async fn poster_countdowns(
         &self,
         title_ids: &[String],
-    ) -> AppResult<std::collections::HashMap<String, DateTime<Utc>>> {
+    ) -> AppResult<HashMap<String, PosterCountdowns>> {
+        self.poster_countdowns_in(&chrono::Local, title_ids, Utc::now())
+            .await
+    }
+
+    /// [`Self::poster_countdowns`] at `now`.
+    #[cfg(test)]
+    pub(crate) async fn poster_countdowns_at(
+        &self,
+        title_ids: &[String],
+        now: DateTime<Utc>,
+    ) -> AppResult<HashMap<String, PosterCountdowns>> {
+        self.poster_countdowns_in(&chrono::Local, title_ids, now)
+            .await
+    }
+
+    /// [`Self::poster_countdowns`] in `tz` at `now`. A title's countdown
+    /// is the earliest date of the title itself; a season's or an
+    /// episode's is what its pushed badge shows.
+    pub(crate) async fn poster_countdowns_in<Tz: chrono::TimeZone + Sync>(
+        &self,
+        tz: &Tz,
+        title_ids: &[String],
+        now: DateTime<Utc>,
+    ) -> AppResult<HashMap<String, PosterCountdowns>> {
         if title_ids.is_empty() || !self.posters_show_lifecycle_deletion_dates().await? {
-            return Ok(std::collections::HashMap::new());
+            return Ok(HashMap::new());
         }
         let rows = self
             .services
@@ -177,43 +214,37 @@ impl AppUseCase {
             .lifecycle_evaluation
             .list_poster_deletion_dates(title_ids)
             .await?;
-        Ok(crate::overlays::earliest_title_dates(rows))
-    }
-
-    /// [`Self::title_poster_deletion_dates`] as countdowns from now, counted
-    /// by the host's local calendar the way pushed posters count them.
-    pub async fn title_poster_countdowns(
-        &self,
-        title_ids: &[String],
-    ) -> AppResult<std::collections::HashMap<String, TitlePosterCountdown>> {
-        self.title_poster_countdowns_at(title_ids, Utc::now()).await
-    }
-
-    /// [`Self::title_poster_countdowns`] at `now`.
-    pub(crate) async fn title_poster_countdowns_at(
-        &self,
-        title_ids: &[String],
-        now: DateTime<Utc>,
-    ) -> AppResult<std::collections::HashMap<String, TitlePosterCountdown>> {
-        let dates = self.title_poster_deletion_dates(title_ids).await?;
-        if dates.is_empty() {
-            return Ok(std::collections::HashMap::new());
+        let rollover_at = super::poster_badges::next_lifecycle_badge_rollover_in(tz, now);
+        let countdown = |shown: crate::overlays::OverlayCountdown| TitlePosterCountdown {
+            due_date: shown.date,
+            days_left: shown.days_left,
+            rollover_at,
+        };
+        let mut countdowns: HashMap<String, PosterCountdowns> = HashMap::new();
+        let titles = crate::overlays::earliest_title_dates(
+            rows.iter()
+                .filter(|row| row.subject_kind == "title")
+                .cloned(),
+        );
+        for (title_id, due_at) in titles {
+            countdowns.entry(title_id).or_default().title = Some(countdown(
+                crate::overlays::OverlayCountdown::until_in(tz, due_at, now),
+            ));
         }
-        let rollover_at = super::poster_badges::next_lifecycle_badge_rollover(now);
-        Ok(dates
-            .into_iter()
-            .map(|(title_id, due_at)| {
-                let countdown = crate::overlays::OverlayCountdown::until(due_at, now);
-                (
-                    title_id,
-                    TitlePosterCountdown {
-                        due_date: countdown.date,
-                        days_left: countdown.days_left,
-                        rollover_at,
-                    },
-                )
-            })
-            .collect())
+        let dates = deletion_dates_from_rows(rows);
+        for item in super::poster_badges::item_badge_dates_in(tz, &dates, now) {
+            let entry = countdowns.entry(item.title_id).or_default();
+            let shown = countdown(item.countdown);
+            match item.kind {
+                crate::overlays::ItemArtworkKind::Season => {
+                    entry.seasons.insert(item.entity_id, shown);
+                }
+                crate::overlays::ItemArtworkKind::Episode => {
+                    entry.episodes.insert(item.entity_id, shown);
+                }
+            }
+        }
+        Ok(countdowns)
     }
 
     /// Whether posters show lifecycle deletion dates: the poster overlay

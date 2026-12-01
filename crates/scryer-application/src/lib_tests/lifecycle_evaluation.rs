@@ -3953,7 +3953,7 @@ async fn poster_countdowns_read_a_page_once_and_nothing_while_dates_are_hidden()
     // The setting is off: nothing, and no candidate read.
     let none = fixture
         .app
-        .title_poster_countdowns_at(&page, now)
+        .poster_countdowns_at(&page, now)
         .await
         .expect("countdowns");
     assert!(none.is_empty());
@@ -3962,16 +3962,21 @@ async fn poster_countdowns_read_a_page_once_and_nothing_while_dates_are_hidden()
     fixture.show_poster_dates();
     let countdowns = fixture
         .app
-        .title_poster_countdowns_at(&page, now)
+        .poster_countdowns_at(&page, now)
         .await
         .expect("countdowns");
     assert_eq!(reads(), 1, "one read for the whole page");
-    assert_eq!(countdowns.len(), 1, "{countdowns:?}");
+    assert_eq!(countdowns.len(), 2, "{countdowns:?}");
+    assert_eq!(
+        countdowns["title-2"].title, None,
+        "a season's date is not the title's"
+    );
+    assert!(countdowns["title-2"].seasons.contains_key("season-1"));
     let due = DateTime::parse_from_rfc3339("2026-03-08T15:00:00Z")
         .unwrap()
         .with_timezone(&Utc);
     let expected = crate::overlays::OverlayCountdown::until(due, now);
-    let countdown = countdowns["title-1"];
+    let countdown = countdowns["title-1"].title.expect("title countdown");
     assert_eq!(countdown.due_date, expected.date);
     assert_eq!(countdown.days_left, expected.days_left);
     assert_eq!(
@@ -3984,10 +3989,193 @@ async fn poster_countdowns_read_a_page_once_and_nothing_while_dates_are_hidden()
     assert!(
         fixture
             .app
-            .title_poster_countdowns_at(&page, now)
+            .poster_countdowns_at(&page, now)
             .await
             .expect("countdowns")
             .is_empty()
     );
     assert_eq!(reads(), 1);
+}
+
+#[tokio::test]
+async fn season_and_episode_countdowns_match_the_pushed_badges() {
+    use crate::lifecycle_rules::poster_badges::{item_badges_in, next_lifecycle_badge_rollover_in};
+    use crate::lifecycle_rules::poster_dates::LifecycleDeletionSubject;
+    use crate::overlays::ItemArtworkKind;
+    use chrono_tz::America::New_York;
+    use scryer_domain::MediaServerPlaybackEntityKind as Kind;
+
+    let mut fixture = evaluation_app();
+    fixture.show_poster_dates();
+    open_lifecycle(&fixture.app).await;
+    *fixture
+        .evaluation
+        .poster_dates
+        .lock()
+        .expect("poster dates") = vec![
+        poster_date_row("title-1", "title", "title-1", None, "2026-03-20T15:00:00Z"),
+        // Two dates in one season: the earlier one wins.
+        poster_date_row(
+            "title-1",
+            "season",
+            "season-1",
+            Some("1"),
+            "2026-03-12T15:00:00Z",
+        ),
+        poster_date_row(
+            "title-1",
+            "season",
+            "season-1",
+            Some("1"),
+            "2026-03-09T03:30:00Z",
+        ),
+        poster_date_row(
+            "title-1",
+            "season",
+            "season-2",
+            Some("2"),
+            "2026-03-14T04:30:00Z",
+        ),
+        // The same episode twice: the earlier one wins.
+        poster_date_row(
+            "title-1",
+            "episode",
+            "episode-1",
+            None,
+            "2026-03-10T15:00:00Z",
+        ),
+        poster_date_row(
+            "title-1",
+            "episode",
+            "episode-1",
+            None,
+            "2026-03-08T05:30:00Z",
+        ),
+        poster_date_row(
+            "title-2",
+            "episode",
+            "episode-7",
+            None,
+            "2026-03-07T23:30:00Z",
+        ),
+    ];
+    let mappings = Arc::new(BadgeMappings {
+        items: vec![
+            badge_item("server-a", Kind::Season, "season-1", "a-season-1"),
+            badge_item("server-a", Kind::Season, "season-2", "a-season-2"),
+            badge_item("server-a", Kind::Episode, "episode-1", "a-episode-1"),
+            badge_item("server-a", Kind::Episode, "episode-7", "a-episode-7"),
+            badge_item("server-b", Kind::Episode, "episode-1", "b-episode-1"),
+        ],
+        ..Default::default()
+    });
+    let app = fixture.app.with_test_overrides(|services| {
+        services.with_media_server_connection_store(mappings.clone())
+    });
+    let titles = ["title-1", "title-2"].map(String::from);
+    // Friday 6 March, 19:00 in New York; clocks spring forward on Sunday,
+    // so some of the dates fall across the change.
+    let now = DateTime::parse_from_rfc3339("2026-03-07T00:00:00Z")
+        .unwrap()
+        .with_timezone(&Utc);
+
+    let countdowns = app
+        .poster_countdowns_in(&New_York, &titles, now)
+        .await
+        .expect("countdowns");
+    let pushed = app
+        .lifecycle_poster_badge_targets_for_titles_in(&New_York, &titles, None, now)
+        .await
+        .expect("badge targets");
+    let plan = item_badges_in(
+        &New_York,
+        fixture.evaluation.as_ref(),
+        mappings.as_ref(),
+        &titles,
+        None,
+        now,
+    )
+    .await
+    .expect("item badge plan");
+
+    let rollover_at = next_lifecycle_badge_rollover_in(&New_York, now);
+    let drawn = |title_id: &str, kind: ItemArtworkKind, entity_id: &str| {
+        let countdowns = &countdowns[title_id];
+        let countdown = match kind {
+            ItemArtworkKind::Season => countdowns.seasons.get(entity_id),
+            ItemArtworkKind::Episode => countdowns.episodes.get(entity_id),
+        }
+        .copied()
+        .unwrap_or_else(|| panic!("no countdown for {entity_id}: {countdowns:?}"));
+        assert_eq!(countdown.rollover_at, rollover_at);
+        (countdown.due_date, countdown.days_left)
+    };
+
+    // Every pushed season and episode badge shows what the UI draws.
+    let mut pushed_items = 0;
+    for target in &pushed.targets {
+        let (kind, entity_id) = match &target.subject {
+            LifecycleDeletionSubject::Title => continue,
+            LifecycleDeletionSubject::Season { collection_id, .. } => {
+                (ItemArtworkKind::Season, collection_id.as_str())
+            }
+            LifecycleDeletionSubject::Episode { episode_id } => {
+                (ItemArtworkKind::Episode, episode_id.as_str())
+            }
+        };
+        pushed_items += 1;
+        assert_eq!(
+            drawn(&target.title_id, kind, entity_id),
+            (
+                target.due_at.with_timezone(&New_York).date_naive(),
+                target.days_left
+            ),
+            "{target:?}"
+        );
+    }
+    assert_eq!(pushed_items, 5);
+    for target in &plan.targets {
+        assert_eq!(
+            drawn(&target.title_id, target.kind, &target.entity_id),
+            (target.countdown.date, target.countdown.days_left),
+            "{target:?}"
+        );
+    }
+    assert_eq!(plan.targets.len(), 5);
+    // And the other way: nothing is drawn that no badge shows.
+    assert_eq!(plan.dated.len(), 4);
+    let drawn_items: usize = countdowns
+        .values()
+        .map(|countdowns| countdowns.seasons.len() + countdowns.episodes.len())
+        .sum();
+    assert_eq!(drawn_items, plan.dated.len());
+    for date in &plan.dated {
+        assert_eq!(
+            drawn(&date.title_id, date.kind, &date.entity_id),
+            (date.countdown.date, date.countdown.days_left),
+            "{date:?}"
+        );
+    }
+
+    // The earliest date of each subject, counted in New York's calendar.
+    let day = |text: &str| chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d").unwrap();
+    assert_eq!(
+        drawn("title-1", ItemArtworkKind::Season, "season-1"),
+        (day("2026-03-08"), 2)
+    );
+    assert_eq!(
+        drawn("title-1", ItemArtworkKind::Episode, "episode-1"),
+        (day("2026-03-08"), 2)
+    );
+    assert_eq!(
+        drawn("title-2", ItemArtworkKind::Episode, "episode-7"),
+        (day("2026-03-07"), 1)
+    );
+    assert_eq!(
+        countdowns["title-1"]
+            .title
+            .map(|countdown| countdown.due_date),
+        Some(day("2026-03-20"))
+    );
+    assert_eq!(countdowns["title-2"].title, None);
 }

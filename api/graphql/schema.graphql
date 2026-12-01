@@ -2189,6 +2189,14 @@ type CollectionPayload {
 	"""
 	createdAt: DateTime!
 	"""
+	When a lifecycle rule will first delete something in this season, for
+	the countdown drawn over its poster: the same date its pushed season
+	badge shows. Null when nothing in it is dated, while lifecycle is off,
+	or while deletion dates are not shown on posters. Read together with
+	the request's other countdowns.
+	"""
+	posterCountdown: TitlePosterCountdownPayload
+	"""
 	Aggregated live media-file size for this collection.
 	"""
 	sizeBytes: Long
@@ -6935,6 +6943,14 @@ type EpisodePayload {
 	Time when the episode record was created, in UTC.
 	"""
 	createdAt: DateTime!
+	"""
+	When a lifecycle rule will delete this episode, for the countdown drawn
+	over its title card: the same date its pushed episode badge shows.
+	Null when it is not dated, while lifecycle is off, or while deletion
+	dates are not shown on posters. Read together with the request's other
+	countdowns.
+	"""
+	posterCountdown: TitlePosterCountdownPayload
 	"""
 	Aggregated live media-file size for this episode.
 	"""
@@ -36764,9 +36780,9 @@ type TitlePayload {
 }
 
 """
-When a lifecycle rule will delete a title, for the countdown drawn over its
-poster. Days count by the server's local calendar, as on the posters
-pushed to media servers.
+When a lifecycle rule will delete a title, season or episode, for the
+countdown drawn over its poster or title card. Days count by the server's
+local calendar, as on the posters pushed to media servers.
 """
 type TitlePosterCountdownPayload {
 	"""
@@ -36779,8 +36795,9 @@ type TitlePosterCountdownPayload {
 	"""
 	daysLeft: Int!
 	"""
-	The server's next local midnight, RFC 3339. Each one passed since the
-	response takes one day off `daysLeft`, down to 0.
+	The server's next local midnight, RFC 3339, when `daysLeft` drops by
+	one, down to 0. Local days are not all 24 hours long, so ask again
+	after it for the following one.
 	"""
 	rolloverAt: String!
 }

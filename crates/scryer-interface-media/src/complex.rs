@@ -235,6 +235,38 @@ async fn caller_has_privileged_access(ctx: &Context<'_>, library_id: &str) -> Gq
         .map_err(to_gql_error)
 }
 
+/// Every deletion countdown of one title's images. Titles, seasons and
+/// episodes of one request share one read.
+async fn load_poster_countdowns(
+    ctx: &Context<'_>,
+    title_id: &str,
+) -> GqlResult<
+    Option<std::sync::Arc<scryer_application::lifecycle_rules::poster_dates::PosterCountdowns>>,
+> {
+    match loaders_from_ctx(ctx) {
+        Some(loaders) => Ok(loaders
+            .poster_countdown
+            .load_one(title_id.to_string())
+            .await?),
+        None => Ok(app_from_ctx(ctx)?
+            .poster_countdowns(&[title_id.to_string()])
+            .await
+            .map_err(to_gql_error)?
+            .remove(title_id)
+            .map(std::sync::Arc::new)),
+    }
+}
+
+fn poster_countdown_payload(
+    countdown: scryer_application::lifecycle_rules::poster_dates::TitlePosterCountdown,
+) -> TitlePosterCountdownPayload {
+    TitlePosterCountdownPayload {
+        due_date: countdown.due_date.format("%Y-%m-%d").to_string(),
+        days_left: i32::try_from(countdown.days_left).unwrap_or(i32::MAX),
+        rollover_at: countdown.rollover_at.to_rfc3339(),
+    }
+}
+
 fn relation_page_limit(limit: i32) -> i32 {
     limit.clamp(1, RELATION_PAGE_MAX_LIMIT)
 }
@@ -712,24 +744,10 @@ impl TitlePayload {
         &self,
         ctx: &Context<'_>,
     ) -> GqlResult<Option<TitlePosterCountdownPayload>> {
-        let countdown = match loaders_from_ctx(ctx) {
-            Some(loaders) => {
-                loaders
-                    .title_poster_countdown
-                    .load_one(self.id.to_string())
-                    .await?
-            }
-            None => app_from_ctx(ctx)?
-                .title_poster_countdowns(std::slice::from_ref(&*self.id))
-                .await
-                .map_err(to_gql_error)?
-                .remove(self.id.as_str()),
-        };
-        Ok(countdown.map(|countdown| TitlePosterCountdownPayload {
-            due_date: countdown.due_date.format("%Y-%m-%d").to_string(),
-            days_left: i32::try_from(countdown.days_left).unwrap_or(i32::MAX),
-            rollover_at: countdown.rollover_at.to_rfc3339(),
-        }))
+        Ok(load_poster_countdowns(ctx, &self.id)
+            .await?
+            .and_then(|countdowns| countdowns.title)
+            .map(poster_countdown_payload))
     }
 
     /// Name of the title's library when it is visible to the caller, otherwise null.
@@ -1465,6 +1483,21 @@ impl TitlePayload {
 
 #[ComplexObject]
 impl CollectionPayload {
+    /// When a lifecycle rule will first delete something in this season, for
+    /// the countdown drawn over its poster: the same date its pushed season
+    /// badge shows. Null when nothing in it is dated, while lifecycle is off,
+    /// or while deletion dates are not shown on posters. Read together with
+    /// the request's other countdowns.
+    async fn poster_countdown(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Option<TitlePosterCountdownPayload>> {
+        Ok(load_poster_countdowns(ctx, &self.title_id)
+            .await?
+            .and_then(|countdowns| countdowns.seasons.get(self.id.as_str()).copied())
+            .map(poster_countdown_payload))
+    }
+
     /// Aggregated live media-file size for this collection.
     async fn size_bytes(&self, ctx: &Context<'_>) -> GqlResult<Option<Long>> {
         if let Some(loaders) = loaders_from_ctx(ctx) {
@@ -1615,6 +1648,21 @@ impl CollectionPayload {
 
 #[ComplexObject]
 impl EpisodePayload {
+    /// When a lifecycle rule will delete this episode, for the countdown drawn
+    /// over its title card: the same date its pushed episode badge shows.
+    /// Null when it is not dated, while lifecycle is off, or while deletion
+    /// dates are not shown on posters. Read together with the request's other
+    /// countdowns.
+    async fn poster_countdown(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Option<TitlePosterCountdownPayload>> {
+        Ok(load_poster_countdowns(ctx, &self.title_id)
+            .await?
+            .and_then(|countdowns| countdowns.episodes.get(self.id.as_str()).copied())
+            .map(poster_countdown_payload))
+    }
+
     /// Aggregated live media-file size for this episode.
     async fn size_bytes(&self, ctx: &Context<'_>) -> GqlResult<Option<Long>> {
         if let Some(loaders) = loaders_from_ctx(ctx) {

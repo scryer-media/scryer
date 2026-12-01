@@ -261,17 +261,18 @@ pub struct TitleAliasPayload {
 }
 
 #[derive(SimpleObject, Clone)]
-/// When a lifecycle rule will delete a title, for the countdown drawn over its
-/// poster. Days count by the server's local calendar, as on the posters
-/// pushed to media servers.
+/// When a lifecycle rule will delete a title, season or episode, for the
+/// countdown drawn over its poster or title card. Days count by the server's
+/// local calendar, as on the posters pushed to media servers.
 pub struct TitlePosterCountdownPayload {
     /// The deletion date in the server's local calendar, `YYYY-MM-DD`.
     pub due_date: String,
     /// Whole days from the server's local today to the deletion date when
     /// the response was made: 0 is today, 1 is tomorrow.
     pub days_left: i32,
-    /// The server's next local midnight, RFC 3339. Each one passed since the
-    /// response takes one day off `daysLeft`, down to 0.
+    /// The server's next local midnight, RFC 3339, when `daysLeft` drops by
+    /// one, down to 0. Local days are not all 24 hours long, so ask again
+    /// after it for the following one.
     pub rollover_at: String,
 }
 

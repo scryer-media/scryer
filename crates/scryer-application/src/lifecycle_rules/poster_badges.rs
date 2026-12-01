@@ -325,25 +325,10 @@ pub(crate) async fn item_badges_in<Tz: TimeZone + Sync>(
     if dates.is_empty() {
         return Ok(ItemBadgePlan::default());
     }
-    let mut plan = ItemBadgePlan::default();
-    for date in earliest_per_subject(dates.clone()).into_values() {
-        let (kind, entity_id) = subject_entity(&date);
-        let Some(kind) = ItemArtworkKind::of(kind) else {
-            continue;
-        };
-        let days_left = lifecycle_badge_days_left_in(tz, date.due_at, now);
-        plan.dated.push(ItemBadgeDate {
-            title_id: date.title_id.clone(),
-            kind,
-            entity_id: entity_id.to_string(),
-            season_number: match &date.subject {
-                LifecycleDeletionSubject::Season { season_number, .. } => *season_number,
-                _ => None,
-            },
-            countdown: OverlayCountdown::until_in(tz, date.due_at, now),
-            state_key: lifecycle_badge_state_key(&date, days_left),
-        });
-    }
+    let mut plan = ItemBadgePlan {
+        dated: item_badge_dates_in(tz, &dates, now),
+        ..ItemBadgePlan::default()
+    };
     let targets = badge_targets_in(tz, dates, media_servers, None, now).await?;
     for target in targets.targets {
         let (kind, entity_id) = match &target.subject {
@@ -365,14 +350,50 @@ pub(crate) async fn item_badges_in<Tz: TimeZone + Sync>(
             state_key: target.state_key,
         });
     }
-    plan.dated.sort_by(|a, b| {
+    Ok(plan)
+}
+
+/// What each season poster and episode card of `dates` shows, counted in
+/// `tz` at `now`: the earliest date of each subject. Title dates are left
+/// out. Ordered by title, kind and subject. Pushed badges and the countdowns
+/// Scryer's own UI draws both come from here, so they agree.
+pub(crate) fn item_badge_dates_in<Tz: TimeZone>(
+    tz: &Tz,
+    dates: &[LifecycleDeletionDate],
+    now: DateTime<Utc>,
+) -> Vec<ItemBadgeDate> {
+    let items = dates
+        .iter()
+        .filter(|date| date.subject != LifecycleDeletionSubject::Title)
+        .cloned()
+        .collect::<Vec<_>>();
+    let mut dated = Vec::new();
+    for date in earliest_per_subject(items).into_values() {
+        let (kind, entity_id) = subject_entity(&date);
+        let Some(kind) = ItemArtworkKind::of(kind) else {
+            continue;
+        };
+        let days_left = lifecycle_badge_days_left_in(tz, date.due_at, now);
+        dated.push(ItemBadgeDate {
+            title_id: date.title_id.clone(),
+            kind,
+            entity_id: entity_id.to_string(),
+            season_number: match &date.subject {
+                LifecycleDeletionSubject::Season { season_number, .. } => *season_number,
+                _ => None,
+            },
+            countdown: OverlayCountdown::until_in(tz, date.due_at, now),
+            state_key: lifecycle_badge_state_key(&date, days_left),
+        });
+    }
+    dated.sort_by(|a, b| {
         (a.title_id.as_str(), a.kind, a.entity_id.as_str()).cmp(&(
             b.title_id.as_str(),
             b.kind,
             b.entity_id.as_str(),
         ))
     });
-    Ok(plan)
+    dated
 }
 
 impl AppUseCase {
