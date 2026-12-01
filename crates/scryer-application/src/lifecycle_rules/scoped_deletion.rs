@@ -436,7 +436,9 @@ impl AppUseCase {
     /// is unambiguous; series-movie links are deliberately left untouched.
     /// Unambiguously title-owned files for storage summaries and policy
     /// manifests. Linked movies and files with any foreign episode association
-    /// are excluded rather than treated as title coverage.
+    /// are excluded rather than treated as title coverage. Only the main
+    /// quality profile's files are covered; an added profile's files are
+    /// never a deletion target here.
     pub(crate) async fn lifecycle_title_deletion_files(
         &self,
         title: &Title,
@@ -448,7 +450,11 @@ impl AppUseCase {
             .list_media_files_for_title(&title.id)
             .await?
             .into_iter()
-            .filter(|file| file.title_id == title.id && file.series_movie_link_ids.is_empty())
+            .filter(|file| {
+                file.title_id == title.id
+                    && file.series_movie_link_ids.is_empty()
+                    && file.profile_slot.is_main()
+            })
             .map(|file| (file.id.clone(), file))
             .collect();
         let mut disqualified_file_ids = HashSet::new();
@@ -500,7 +506,7 @@ impl AppUseCase {
                     disqualified_file_ids.insert(file.id);
                     continue;
                 }
-                if disqualified_file_ids.contains(&file.id) {
+                if disqualified_file_ids.contains(&file.id) || !file.profile_slot.is_main() {
                     continue;
                 }
                 proven_file_ids.insert(file.id.clone());
@@ -535,7 +541,13 @@ impl AppUseCase {
                 "ambiguous lifecycle file coverage",
             ));
         }
-        Ok((subject.label, subject.files))
+        // An added quality profile's files are never a deletion target.
+        let files = subject
+            .files
+            .into_iter()
+            .filter(|file| file.profile_slot.is_main())
+            .collect();
+        Ok((subject.label, files))
     }
 
     pub(super) async fn unmonitor_lifecycle_child(
@@ -940,6 +952,7 @@ impl AppUseCase {
                     return Ok(());
                 };
                 if catalog_proof(&file) != saved.catalog_proof
+                    || !file.profile_slot.is_main()
                     || !fresh_files.iter().any(|current| current.id == file.id)
                 {
                     return Err(AppError::validation_refused(

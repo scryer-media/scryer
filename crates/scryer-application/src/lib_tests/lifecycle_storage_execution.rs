@@ -1189,6 +1189,85 @@ async fn a_file_replaced_after_its_deletion_was_planned_is_preserved_on_retry() 
     );
 }
 
+#[tokio::test]
+async fn a_planned_file_moved_to_an_added_quality_profile_is_kept_on_retry() {
+    // The delete step persists its plan, then capacity becomes unavailable
+    // before unlink. The file is then filed under an added quality profile,
+    // which no file deletion may touch, so the retry must keep it.
+    let _probe = install_lifecycle_storage_capacity_probe_for_test(scripted([
+        low_readings_before_first_unlink(),
+        vec![None],
+        low_readings_before_resumed_unlink(),
+        vec![Some(capacity(100)); 2],
+    ]))
+    .await;
+    let fixture = title_fixture("Synthetic Profile Quay", MediaFacet::Movie).await;
+    let (media_path, media_file_id) = add_movie_file(&fixture, "Quay/movie.mkv").await;
+    arm_storage_title_deletion(&fixture).await;
+
+    let held = fixture
+        .execution
+        .app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("persist the plan before the interrupted unlink");
+    assert_eq!(held.held, 1);
+    assert!(media_path.exists());
+
+    let added = scryer_domain::ProfileSlot::parse_added("q00000000000000d4").expect("generated");
+    for file in fixture.execution.media_files.store.lock().await.iter_mut() {
+        if file.id == media_file_id {
+            file.profile_slot = added.clone();
+        }
+    }
+    fixture
+        .execution
+        .app
+        .run_lifecycle_rule_evaluation_job()
+        .await
+        .expect("re-evaluate the planned deletion");
+    let retried = fixture
+        .execution
+        .app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("retry the planned deletion");
+    assert_eq!(retried.executed, 0);
+    assert!(media_path.exists(), "the moved file stays on disk");
+    assert!(
+        fixture
+            .execution
+            .app
+            .services
+            .library
+            .media_files
+            .get_media_file_by_id(&media_file_id)
+            .await
+            .expect("read retained media row")
+            .is_some()
+    );
+    let runs =
+        crate::lib_tests::deletion_runs(fixture.execution.evaluation.all_action_runs().await);
+    let recorded_reasons: Vec<String> = runs
+        .iter()
+        .filter_map(|run| serde_json::from_str::<serde_json::Value>(&run.detail).ok())
+        .flat_map(|detail| {
+            detail["files"]
+                .as_array()
+                .cloned()
+                .unwrap_or_default()
+                .into_iter()
+                .filter_map(|file| file["error_reason"].as_str().map(str::to_string))
+        })
+        .collect();
+    assert!(
+        recorded_reasons
+            .iter()
+            .any(|reason| reason == crate::error_reasons::lifecycle::FILE_OWNERSHIP_CHANGED),
+        "the journal records why the file was kept: {recorded_reasons:?}"
+    );
+}
+
 /// Configure the fixture's movie library with its own root and a second one
 /// beside it, returning the second.
 async fn second_movie_root(fixture: &TitleFixture) -> PathBuf {
