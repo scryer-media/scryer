@@ -176,6 +176,9 @@ impl WantedMutations {
                 .map(|kind| match kind {
                     WantedKindValue::Missing => scryer_application::WantedKind::Missing,
                     WantedKindValue::CutoffUpgrade => scryer_application::WantedKind::CutoffUpgrade,
+                    WantedKindValue::AwaitingAvailability => {
+                        scryer_application::WantedKind::AwaitingAvailability
+                    }
                 })
                 .unwrap_or(scryer_application::WantedKind::Missing),
             facet: input.facet.map(MediaFacetValue::into_domain),

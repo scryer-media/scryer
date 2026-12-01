@@ -773,6 +773,13 @@ pub const TITLE_MONITOR_SELECTION_ENTRY: GuardedEntry = GuardedEntry {
     constant: "TITLE_MONITOR_SELECTION_ENTRY",
 };
 
+pub const TITLE_MONITOR_TYPE_APPLY_ENTRY: GuardedEntry = GuardedEntry {
+    action: GuardedAction::TitleEdit,
+    module: "catalog/workflow/monitoring.rs",
+    function: "apply_title_monitor_type_change",
+    constant: "TITLE_MONITOR_TYPE_APPLY_ENTRY",
+};
+
 pub const TITLE_TAG_EDIT_ENTRY: GuardedEntry = GuardedEntry {
     action: GuardedAction::TitleEdit,
     module: "catalog/workflow/title_tags.rs",
@@ -830,6 +837,7 @@ pub const GUARDED_ENTRIES: &[&GuardedEntry] = &[
     &EPISODE_EDIT_ENTRY,
     &SERIES_MOVIE_MONITOR_EDIT_ENTRY,
     &TITLE_MONITOR_SELECTION_ENTRY,
+    &TITLE_MONITOR_TYPE_APPLY_ENTRY,
     &TITLE_TAG_EDIT_ENTRY,
     &SERIES_MOVIE_TAG_EDIT_ENTRY,
     &TITLE_HYDRATION_ENTRY,

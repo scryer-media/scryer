@@ -68,6 +68,12 @@ pub(crate) fn analyze_inputs(inputs: AnalysisInputs<'_>) -> ReleaseParseAnalysis
             }
         }
     }
+    // A standalone `[4K]` tag reads as the `2160P` it stands for when the name
+    // carries no other resolution. Only `normalized` changes.
+    let bracketed_4k_tag = bracketed_4k_resolution_tag(&lexed.tokens);
+    if let Some(index) = bracketed_4k_tag {
+        lexed.tokens[index].normalized = "2160P".to_string();
+    }
     let context_index = build_context_index(inputs.target);
     let annotations = annotate_tokens(&lexed.tokens, &context_index);
     let alias_oracle = build_alias_oracle(&lexed.tokens, &context_index);
@@ -75,6 +81,9 @@ pub(crate) fn analyze_inputs(inputs: AnalysisInputs<'_>) -> ReleaseParseAnalysis
     parse_hints.extend(lexed.hints.clone());
     if rewrote_fused_label {
         parse_hints.push("lex:fused_episode_label".to_string());
+    }
+    if bracketed_4k_tag.is_some() {
+        parse_hints.push("lex:bracketed_4k_resolution".to_string());
     }
     parse_hints.extend(alias_oracle.parse_hints.iter().cloned());
     if annotations.iter().any(|annotation| annotation.role_pruned) {
@@ -4912,6 +4921,7 @@ fn build_candidate(
     let episode = project_episode(
         &state.identity,
         tokens,
+        &state.title_token_mask,
         context_index,
         global_range_seasons.as_slice(),
     );
@@ -5725,6 +5735,7 @@ fn global_range_season_annotations(state: &ParseState, tokens: &[Token]) -> Vec<
 fn project_episode(
     identity: &ReleaseIdentity,
     tokens: &[Token],
+    title_token_mask: &FixedBitSet,
     context: &ContextIndex,
     global_range_seasons: &[u32],
 ) -> Option<ParsedEpisodeMetadata> {
@@ -5736,10 +5747,20 @@ fn project_episode(
             season: *season,
             season_numbers: season.iter().copied().collect(),
             episode_numbers: episode_numbers.clone(),
-            absolute_episode: contextual_absolute_companion(identity, tokens, context)
-                .first()
-                .copied(),
-            absolute_episode_numbers: contextual_absolute_companion(identity, tokens, context),
+            absolute_episode: contextual_absolute_companion(
+                identity,
+                tokens,
+                title_token_mask,
+                context,
+            )
+            .first()
+            .copied(),
+            absolute_episode_numbers: contextual_absolute_companion(
+                identity,
+                tokens,
+                title_token_mask,
+                context,
+            ),
             special_absolute_episode_numbers: Vec::new(),
             air_date: None,
             daily_part: None,
@@ -5763,10 +5784,20 @@ fn project_episode(
             season: None,
             season_numbers: Vec::new(),
             episode_numbers: Vec::new(),
-            absolute_episode: contextual_absolute_companion(identity, tokens, context)
-                .first()
-                .copied(),
-            absolute_episode_numbers: contextual_absolute_companion(identity, tokens, context),
+            absolute_episode: contextual_absolute_companion(
+                identity,
+                tokens,
+                title_token_mask,
+                context,
+            )
+            .first()
+            .copied(),
+            absolute_episode_numbers: contextual_absolute_companion(
+                identity,
+                tokens,
+                title_token_mask,
+                context,
+            ),
             special_absolute_episode_numbers: Vec::new(),
             air_date: Some(*air_date),
             daily_part: *part,
@@ -5921,6 +5952,7 @@ fn detect_mini_series_tokens(tokens: &[Token]) -> bool {
 fn contextual_absolute_companion(
     identity: &ReleaseIdentity,
     tokens: &[Token],
+    title_token_mask: &FixedBitSet,
     context: &ContextIndex,
 ) -> Vec<u32> {
     if context.absolute_numbers.is_empty() {
@@ -5936,6 +5968,8 @@ fn contextual_absolute_companion(
     let candidates = tokens
         .iter()
         .enumerate()
+        // A number in the series name is never an episode number.
+        .filter(|(index, _)| !title_token_mask.contains(*index))
         .filter_map(|(index, token)| {
             parse_numeric_token(token.normalized.as_str()).map(|value| (index, value))
         })
@@ -6689,6 +6723,43 @@ fn is_strong_anchor(role: TokenRole) -> bool {
 /// target has not told us which of the two it is, so both leave the token alone.
 fn fused_episode_labels_enabled(facet: ContextFacetHint) -> bool {
     matches!(facet, ContextFacetHint::Series | ContextFacetHint::Anime)
+}
+
+/// The index of a standalone `[4K]` tag: a square-bracket group holding only
+/// `4K`, in any case, anywhere in the name and for any target. That tag is the
+/// release's resolution, 2160p, unless the name already names a resolution, in
+/// which case that resolution stands and the tag is left as written. A bare
+/// `4K` outside such a tag is never read on its own.
+fn bracketed_4k_resolution_tag(tokens: &[Token]) -> Option<usize> {
+    let index = tokens.iter().position(|tag| {
+        tag.normalized == "4K"
+            && tag.bracket_depth == 1
+            && tag.separator_before == SeparatorKind::OpenBracket
+            && tag.group_id.is_some_and(|group_id| {
+                tokens
+                    .iter()
+                    .filter(|token| token.group_id == Some(group_id))
+                    .count()
+                    == 1
+            })
+    })?;
+    let names_resolution = tokens.iter().any(|token| {
+        let normalized = token.normalized.as_str();
+        let compound = detect_compound_metadata(normalized);
+        parse_resolution_quality_token(normalized).is_some()
+            || dimension_resolution_quality(normalized).is_some()
+            // A resolution number fused into a token names a resolution only
+            // beside a source or codec in that token (`WEB1080`), as in
+            // technical recovery; a checksum or episode number never does.
+            || (compound.quality.is_some()
+                && (compound.source.is_some() || compound.video_codec.is_some()))
+            || normalized
+                .strip_prefix("BD")
+                .and_then(parse_resolution_quality_token)
+                .is_some()
+            || trailing_quality_suffix(normalized).is_some()
+    });
+    (!names_resolution).then_some(index)
 }
 
 /// Rewrite a fused episode label into the canonical `E`-prefixed shape.
@@ -9159,28 +9230,31 @@ fn detect_compound_metadata(token: &str) -> CompoundMetadata {
     metadata
 }
 
+const COMPOUND_RESOLUTIONS: [u32; 12] = [
+    8640, 4320, 2160, 1440, 1080, 864, 720, 576, 540, 480, 360, 240,
+];
+
 fn detect_compound_quality(token: &str) -> Option<String> {
-    const RESOLUTIONS: [u32; 12] = [
-        8640, 4320, 2160, 1440, 1080, 864, 720, 576, 540, 480, 360, 240,
-    ];
     parse_resolution_quality_token(token)
+        .or_else(|| dimension_resolution_quality(token))
         .or_else(|| {
-            // `1440x1080` is 1080 lines: a `WIDTHxHEIGHT` token is its height.
-            let (dimensions, scan_type) = match token.strip_suffix('I') {
-                Some(dimensions) => (dimensions, 'i'),
-                None => (token.strip_suffix('P').unwrap_or(token), 'p'),
-            };
-            let (_, height) = dimensions.split_once('X')?;
-            let height = height.parse::<u32>().ok()?;
-            (is_resolution_dimension(dimensions) && RESOLUTIONS.contains(&height))
-                .then(|| format!("{height}{scan_type}"))
-        })
-        .or_else(|| {
-            RESOLUTIONS
+            COMPOUND_RESOLUTIONS
                 .into_iter()
                 .find(|resolution| token.contains(&resolution.to_string()))
                 .map(|resolution| format!("{resolution}p"))
         })
+}
+
+/// `1440x1080` is 1080 lines: a `WIDTHxHEIGHT` token is its height.
+fn dimension_resolution_quality(token: &str) -> Option<String> {
+    let (dimensions, scan_type) = match token.strip_suffix('I') {
+        Some(dimensions) => (dimensions, 'i'),
+        None => (token.strip_suffix('P').unwrap_or(token), 'p'),
+    };
+    let (_, height) = dimensions.split_once('X')?;
+    let height = height.parse::<u32>().ok()?;
+    (is_resolution_dimension(dimensions) && COMPOUND_RESOLUTIONS.contains(&height))
+        .then(|| format!("{height}{scan_type}"))
 }
 
 fn contains_any(token: &str, needles: &[&str]) -> bool {

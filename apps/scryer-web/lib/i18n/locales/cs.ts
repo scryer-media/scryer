@@ -1,8 +1,307 @@
 import type { LocaleDictionary } from "../types";
 
 const cs: LocaleDictionary = {
+  "settings.defaultMonitorType": "Výchozí sledování nových titulů",
+  "settings.defaultMonitorTypeHelp":
+    "Počáteční volba při přidávání nebo vyžádání titulu. Existující tituly a odběry seznamů se nemění.",
+  "settings.libraryDefaultTitleTags": "Štítky pro nové tituly",
+  "settings.libraryDefaultTitleTagsHelp":
+    "Přidávají se ke každému titulu přidanému do této knihovny ručně, ze seznamu nebo schválením žádosti. Tituly nalezené skenováním knihovny a tituly, které tu už jsou, se nemění.",
   "error.reason.ACQUISITION_PROWLARR_VERSION_UNSUPPORTED":
     "Tato verze Prowlarru není podporována. Aktualizujte Prowlarr na verzi 2.0 nebo novější.",
+  "error.reason.ACQUISITION_PROXY_CONFIG_NOT_FOUND":
+    "Konfiguraci proxy se nepodařilo najít.",
+  "error.reason.ACQUISITION_PROXY_REPOSITORY_UNAVAILABLE":
+    "Klient pro stahování má přiřazenou proxy, ale úložiště proxy není zapojeno.",
+  "error.reason.ACQUISITION_RECOVERY_SEARCH_JOB_NOT_FOUND":
+    "Úloha obnovovacího hledání nebyla nalezena.",
+  "error.reason.ACQUISITION_RELEASE_DOWNLOAD_URL_INVALID":
+    "URL ke stažení vydání je neplatná.",
+  "error.reason.ACQUISITION_RELEASE_FLAG_UNSUPPORTED":
+    "Nepodporovaný příznak vydání.",
+  "error.reason.ACQUISITION_RELEASE_NAME_SOURCE_REQUIRED_INVALID":
+    "Název a zdroj vydání jsou povinné a musí mít omezenou délku.",
+  "error.reason.ACQUISITION_RELEASE_PROTOCOL_REQUIRED":
+    "Vybraný klient vyžaduje protokol vydání.",
+  "error.reason.ACQUISITION_RELEASE_SIZE_OUT_OF_RANGE":
+    "Velikost vydání nesmí být záporná.",
+  "error.reason.ACQUISITION_RELEASE_URL_FLAG_LIST_EXCEEDS_INPUT_LIMIT":
+    "URL vydání nebo seznam příznaků překračuje limit vstupu.",
+  "error.reason.ACQUISITION_RELEASE_URL_INVALID":
+    "URL vydání musí používat HTTP, HTTPS nebo platný magnet.",
+  "error.reason.ACQUISITION_REPLACEMENT_PASSWORD_REQUIRED":
+    "Náhradní heslo je povinné.",
+  "error.reason.ACQUISITION_RESOLVED_NZB_INVALID":
+    "Přeložená data NZB jsou neplatná.",
+  "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
+    "Klienta pro stahování určeného směrováním se nepodařilo najít.",
+  "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
+    "SABnzbd vyžaduje klíč API nebo uživatelské jméno a heslo.",
+  "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
+    "Tuto požadovanou položku se nepodařilo najít. Obnovte stránku.",
+  "error.reason.ACQUISITION_SEARCH_ACTOR_DISABLED": "Aktér hledání je vypnutý.",
+  "error.reason.ACQUISITION_SEARCH_ACTOR_NO_LONGER_EXISTS":
+    "Aktér hledání už neexistuje.",
+  "error.reason.ACQUISITION_SEARCH_ACTOR_UNAVAILABLE":
+    "Aktér hledání není dostupný.",
+  "error.reason.ACQUISITION_SEARCH_FACET_INVALID":
+    "Neplatný typ média uloženého hledání.",
+  "error.reason.ACQUISITION_SEARCH_FACET_REQUIRED":
+    "Typ média hledání je povinný.",
+  "error.reason.ACQUISITION_SEARCH_FACET_UNSUPPORTED":
+    "Nepodporovaný typ média hledání.",
+  "error.reason.ACQUISITION_SEARCH_RUNNING":
+    "Hledání pro získávání už probíhá.",
+  "error.reason.ACQUISITION_SEARCH_VERSION_UNSUPPORTED":
+    "Nepodporovaná verze uloženého hledání.",
+  "error.reason.ACQUISITION_SEASON_EPISODE_INVALID":
+    "Sezóna a epizoda musí obsahovat číselné hodnoty.",
+  "error.reason.ACQUISITION_SEASON_EPISODE_REQUIRED":
+    "Sezóna a epizoda jsou povinné.",
+  "error.reason.ACQUISITION_SEASON_INVALID": "Sezóna musí být celé číslo.",
+  "error.reason.ACQUISITION_SEASON_PACK_SEARCH_SUBJECT_NO_SEARCHABLE_TITLE_EXTERNAL_IDS":
+    "Předmět hledání balíčku sezóny nemá prohledatelný název ani externí ID.",
+  "error.reason.ACQUISITION_SEASON_VALUE_INVALID": "Neplatná hodnota sezóny.",
+  "error.reason.ACQUISITION_SEEDING_PROFILE_NAME_CONFLICT":
+    "Profil seedování s tímto názvem už existuje.",
+  "error.reason.ACQUISITION_SEEDING_PROFILE_NOT_FOUND":
+    "Profil seedování se nepodařilo najít.",
+  "error.reason.ACQUISITION_SELECTED_LIBRARY_UNAVAILABLE_INCOMPATIBLE_ENDPOINT":
+    "Vybraná knihovna není dostupná nebo není s tímto koncovým bodem kompatibilní.",
+  "error.reason.ACQUISITION_SELECTED_SEASON_NO_LONGER_MATCHES_TITLE":
+    "Vybraná sezóna už k tomuto titulu neodpovídá. Obnovte titul a zkuste to znovu.",
+  "error.reason.ACQUISITION_SERIES_MOVIE_SEARCH_SUBJECT_NO_SEARCHABLE_TITLE":
+    "Předmět hledání filmu ze seriálu nemá prohledatelný název.",
+  "error.reason.ACQUISITION_STAGED_PAYLOAD_TOO_LARGE":
+    "Obsah překračuje limit velikosti pro přípravu.",
+  "error.reason.ACQUISITION_TITLE_BEING_MOVED_SEARCH_UNAVAILABLE":
+    "Tento titul se právě přesouvá. Hledání bude dostupné po dokončení přesunu.",
+  "error.reason.ACQUISITION_TITLE_NOT_FOUND": "Titul nebyl nalezen.",
+  "error.reason.ACQUISITION_TITLE_NO_LONGER_EXISTS_NOT_FOUND":
+    "Vybraný titul nebyl nalezen.",
+  "error.reason.ACQUISITION_TITLE_NO_NAME_EXTERNAL_IDS":
+    "Titul nemá název ani externí ID.",
+  "error.reason.ACQUISITION_TRANSPORT_PROXY_INVALID":
+    "Konfigurace přiřazené přenosové proxy je neplatná.",
+  "error.reason.ACQUISITION_WANTED_ITEM_NOT_FOUND":
+    "Požadovaná položka nebyla nalezena.",
+  "error.reason.ACQUISITION_WANTED_KIND_INVALID":
+    "Neplatný uložený druh požadované položky.",
+  "error.reason.ACQUISITION_WEAVER_JOB_IDENTITY_INVALID":
+    "Neplatná identita úlohy Weaver.",
+  "error.reason.ACQUISITION_WEAVER_JOB_ID_INVALID": "Neplatné ID úlohy Weaver.",
+  "error.reason.ACQUISITION_WEAVER_VERSION_UNSUPPORTED":
+    "Tento Weaver je pro torrenty příliš starý. Aktualizujte Weaver, abyste ho mohli používat pro torrenty.",
+  "error.reason.API_KEY_API_KEYS_RESTRICTED_USERS_WHO_MANAGE_SYSTEM_SETTINGS":
+    "Klíče API mohou používat jen uživatelé, kteří spravují systémová nastavení.",
+  "error.reason.API_KEY_DEVELOPMENT_API_KEY_DECLARATIONS_INVALID":
+    "Deklarace vývojových klíčů API musí mít jedinečná vyhledávací ID.",
+  "error.reason.API_KEY_DEVELOPMENT_API_KEY_DECLARATION_INVALID":
+    "Neplatná deklarace vývojového klíče API.",
+  "error.reason.API_KEY_DEVELOPMENT_API_KEY_LOOKUP_ID_COLLIDES_USER_MANAGED_KEY":
+    "Vyhledávací ID vývojového klíče API koliduje s klíčem spravovaným uživatelem.",
+  "error.reason.API_KEY_DEVELOPMENT_API_KEY_LOOKUP_ID_DIFFERENT_SECRET":
+    "Vyhledávací ID vývojového klíče API má jiné tajemství.",
+  "error.reason.API_KEY_DEVELOPMENT_API_KEY_OWNER_DOES_NOT_EXIST":
+    "Vlastník vývojového klíče API neexistuje.",
+  "error.reason.API_KEY_ENVIRONMENT_SEEDED_API_KEYS_MANAGED_SCRYER_DEV_API_KEYS":
+    "Klíče API zadané z prostředí spravuje SCRYER_DEV_API_KEYS.",
+  "error.reason.API_KEY_EXPIRED_REVOKED":
+    "Platnost klíče API vypršela nebo byl odvolán.",
+  "error.reason.API_KEY_LABEL_CONTROL_CHARACTER":
+    "Popisek klíče API nesmí obsahovat řídicí znaky.",
+  "error.reason.API_KEY_LABEL_REQUIRED": "Popisek klíče API je povinný.",
+  "error.reason.API_KEY_LABEL_TOO_LONG":
+    "Popisek klíče API nesmí být delší než 120 znaků.",
+  "error.reason.API_KEY_OWNER_DISABLED": "Vlastník klíče API je deaktivován.",
+  "error.reason.API_KEY_OWNER_NO_LONGER_EXISTS":
+    "Vlastník klíče API už neexistuje.",
+  "error.reason.API_KEY_VALUE_INVALID": "Neplatný klíč API.",
+  "error.reason.APPLICATION_UPGRADE_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
+    "Oznámení o aktualizaci aplikace není dostupné.",
+  "error.reason.APPLICATION_UPGRADE_BACKUP_ALREADY_EXISTS":
+    "Existující záloha aplikace nebude přepsána.",
+  "error.reason.APPLICATION_UPGRADE_EXPECTEDTAG_DOES_NOT_MATCH_CURRENT_APPLICATION_UPDATE_NOTICE":
+    "ExpectedTag neodpovídá aktuálnímu oznámení o aktualizaci aplikace.",
+  "error.reason.APPLICATION_UPGRADE_EXPECTEDTAG_REQUIRED":
+    "ExpectedTag nesmí být prázdný.",
+  "error.reason.APPLICATION_UPGRADE_EXPECTEDVERSION_DOES_NOT_MATCH_CURRENT_APPLICATION_UPDATE_NOTICE":
+    "ExpectedVersion neodpovídá aktuálnímu oznámení o aktualizaci aplikace.",
+  "error.reason.APPLICATION_UPGRADE_EXPECTEDVERSION_INVALID":
+    "ExpectedVersion musí být striktně novější než spuštěná verze.",
+  "error.reason.APPLICATION_UPGRADE_EXPECTEDVERSION_REQUIRED":
+    "ExpectedVersion nesmí být prázdná.",
+  "error.reason.APPLICATION_UPGRADE_INSTALLATION_UNAVAILABLE":
+    "Tato instalace nesplňuje podmínky pro upgrade aplikace.",
+  "error.reason.APPLICATION_UPGRADE_INSTALLER_DIGEST_INVALID":
+    "Neplatný otisk instalačního programu.",
+  "error.reason.APPLICATION_UPGRADE_INSUFFICIENT_FREE_SPACE_APPLICATION_UPGRADE":
+    "Pro upgrade aplikace není dost volného místa.",
+  "error.reason.APPLICATION_UPGRADE_JOB_ALREADY_RUNNING":
+    "Úloha upgradu aplikace už běží.",
+  "error.reason.APPLICATION_UPGRADE_JOURNAL_PHASE_UNSUPPORTED":
+    "Žurnál upgradu aplikace zaznamenává nepodporovanou fázi.",
+  "error.reason.APPLICATION_UPGRADE_JOURNAL_SCHEMA_UNSUPPORTED":
+    "Žurnál upgradu aplikace používá nepodporované schéma.",
+  "error.reason.APPLICATION_UPGRADE_NO_APPLICATION_UPDATE_NOTICE_UNAVAILABLE":
+    "Není dostupné žádné oznámení o aktualizaci aplikace.",
+  "error.reason.APPLICATION_UPGRADE_RUNNING_EXECUTABLE_NO_PARENT_DIRECTORY":
+    "Spuštěný program nemá nadřazený adresář.",
+  "error.reason.APPLICATION_UPGRADE_RUN_NOT_FOUND":
+    "Běh upgradu aplikace nebyl nalezen.",
+  "error.reason.APPLICATION_UPGRADE_UPGRADE_MANIFEST_TAG_DOES_NOT_MATCH_EXPECTEDTAG":
+    "Značka v manifestu upgradu neodpovídá expectedTag.",
+  "error.reason.APPLICATION_UPGRADE_UPGRADE_MANIFEST_VERSION_DOES_NOT_MATCH_EXPECTEDVERSION":
+    "Verze v manifestu upgradu neodpovídá expectedVersion.",
+  "error.reason.AUTHORIZATION_ACTION_PERMISSION_DENIED":
+    "K provedení této akce nemáte oprávnění.",
+  "error.reason.AUTHORIZATION_LIBRARY_ACCESS_DENIED":
+    "K této knihovně nemáte přístup.",
+  "error.reason.CATALOG_ADDITIONAL_FILE_QUEUEING_CANNOT_REPLACE_EXISTING_MEDIA":
+    "Zařazení doplňkového souboru do fronty nemůže nahradit existující média.",
+  "error.reason.CATALOG_ADDITIONAL_FILE_QUEUEING_DOES_NOT_SUPPORT_COLLECTION_SCOPES_YET":
+    "Zařazení doplňkového souboru do fronty zatím nepodporuje rozsah kolekce.",
+  "error.reason.CATALOG_ADDITIONAL_FILE_QUEUEING_REQUIRES_TITLE_EPISODE_SCOPE":
+    "Zařazení doplňkového souboru do fronty vyžaduje rozsah titulu nebo epizody.",
+  "error.reason.CATALOG_ADDITIONAL_FILE_QUEUEING_SUPPORTS_ONLY_TITLE_SINGLE_EPISODE_SCOPES":
+    "Zařazení doplňkového souboru do fronty podporuje jen rozsah titulu a jedné epizody.",
+  "error.reason.CATALOG_ADDITIONAL_FILE_TITLE_QUEUEING_SUPPORTS_ONLY_MOVIE_TITLES":
+    "Zařazení doplňkového souboru titulu do fronty podporuje jen filmové tituly.",
+  "error.reason.CATALOG_BEST_RELEASE_SEARCH_UNSUPPORTED":
+    "Hledání nejlepšího vydání není pro rozsah kolekce podporováno.",
+  "error.reason.CATALOG_BLOCKLIST_ENTRY_NOT_FOUND":
+    "Položka seznamu blokovaných nebyla nalezena.",
+  "error.reason.CATALOG_CHANGING_TITLE_FACET_UNSUPPORTED":
+    "Změna typu média titulu není podporována, protože tituly nelze přesouvat mezi knihovnami.",
+  "error.reason.CATALOG_COLLECTION_FIELD_REQUIRED":
+    "Je nutné zadat alespoň jedno pole kolekce.",
+  "error.reason.CATALOG_COLLECTION_INDEX_REQUIRED": "Index kolekce je povinný.",
+  "error.reason.CATALOG_COLLECTION_NOT_FOUND": "Kolekce nebyla nalezena.",
+  "error.reason.CATALOG_COLLECTION_TYPE_REQUIRED": "Typ kolekce je povinný.",
+  "error.reason.CATALOG_COLLECTION_TYPE_UNKNOWN": "Neznámý typ kolekce.",
+  "error.reason.CATALOG_CONFIGURED_QUALITY_PROFILE_MISSING_CATALOG":
+    "Nastavený profil kvality v katalogu chybí.",
+  "error.reason.CATALOG_DELETE_PREVIEW_CONFIRMATION_REQUIRED_BEFORE_DELETING_FILES_DISK":
+    "Před smazáním souborů na disku je nutné potvrdit náhled smazání.",
+  "error.reason.CATALOG_DOWNLOAD_ALREADY_QUEUED_TITLE":
+    "Pro tento titul už je stahování ve frontě.",
+  "error.reason.CATALOG_DOWNLOAD_CLIENT_DISABLED":
+    "Vybraný klient pro stahování je vypnutý.",
+  "error.reason.CATALOG_DOWNLOAD_CLIENT_DOES_NOT_EXIST":
+    "Vybraný klient pro stahování neexistuje.",
+  "error.reason.CATALOG_DOWNLOAD_CLIENT_UNAVAILABLE":
+    "Vybraný klient pro stahování nesplňuje podmínky.",
+  "error.reason.CATALOG_EPISODE_FIELD_REQUIRED":
+    "Je nutné zadat alespoň jedno pole epizody.",
+  "error.reason.CATALOG_EPISODE_MISSING_EPISODE_NUMBER":
+    "Epizodě chybí číslo epizody.",
+  "error.reason.CATALOG_EPISODE_MISSING_SEASON_NUMBER":
+    "Epizodě chybí číslo sezóny.",
+  "error.reason.CATALOG_EPISODE_NOT_FOUND": "Epizoda nebyla nalezena.",
+  "error.reason.CATALOG_EPISODE_SEARCHES_REQUIRE_SEASON":
+    "Hledání epizod vyžaduje sezónu.",
+  "error.reason.CATALOG_EPISODE_TYPE_REQUIRED": "Typ epizody je povinný.",
+  "error.reason.CATALOG_EPISODE_TYPE_UNKNOWN": "Neznámý typ epizody.",
+  "error.reason.CATALOG_EXISTING_DOWNLOAD_NO_LONGER_SAFE_REPLACE":
+    "Existující stahování už nelze bezpečně nahradit.",
+  "error.reason.CATALOG_ID_ALREADY_ASSIGNED_TITLE":
+    "Toto externí ID je už přiřazeno jinému titulu.",
+  "error.reason.CATALOG_INDEXER_UNKNOWN":
+    "Jeden z vybraných indexerů je neznámý.",
+  "error.reason.CATALOG_INTERACTIVE_RELEASE_SEARCH_NOT_FOUND":
+    "Interaktivní hledání vydání nebylo nalezeno.",
+  "error.reason.CATALOG_LIBRARY_NOT_FOUND": "Knihovna nebyla nalezena.",
+  "error.reason.CATALOG_LISTED_BOTH_ADD_REMOVE":
+    "Štítek je uveden k přidání i k odebrání; zvolte jedno.",
+  "error.reason.CATALOG_MAGNET_LINK_NO_FILE_DOWNLOAD":
+    "Toto vydání je magnet odkaz a nemá soubor ke stažení.",
+  "error.reason.CATALOG_MEDIA_FILE_DELETION_ALREADY_RUNNING":
+    "Pro tento soubor médií už probíhá mazání.",
+  "error.reason.CATALOG_MEDIA_FILE_NOT_FOUND": "Soubor médií nebyl nalezen.",
+  "error.reason.CATALOG_METADATA_LANGUAGE_INVALID":
+    "Jazyk metadat musí být jeden z eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces nebo rus.",
+  "error.reason.CATALOG_MINIMUM_AVAILABILITY_INVALID":
+    "Minimální dostupnost musí být jedna z hodnot announced, in_cinemas nebo released.",
+  "error.reason.CATALOG_MINIMUM_AVAILABILITY_ONLY_VALID_MOVIE_TITLES":
+    "Minimální dostupnost platí jen pro filmové tituly.",
+  "error.reason.CATALOG_MOST_RELEASES_DOWNLOADED_ONCE":
+    "Najednou lze stáhnout nejvýše 50 vydání.",
+  "error.reason.CATALOG_MOVIE_ENTITY_NOT_FOUND":
+    "Entita filmu nebyla nalezena.",
+  "error.reason.CATALOG_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG pro tento film nevrátil žádná metadata.",
+  "error.reason.CATALOG_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE":
+    "Hledání filmů nemůže obsahovat sezónu ani epizodu.",
+  "error.reason.CATALOG_MOVIE_TITLE_DOES_NOT_CANONICAL_FOLDER_PATH":
+    "Filmový titul nemá kanonickou cestu ke složce.",
+  "error.reason.CATALOG_NOT_DEFINED_TAG":
+    "Toto není definovaný štítek; než ho bude možné použít, musí ho správce přidat v Nastavení.",
+  "error.reason.CATALOG_NO_QUALITY_PROFILE_NOT_CONFIGURED":
+    "Není nastaven žádný profil kvality; zvolte globální profil nebo profil kategorie, knihovny či titulu.",
+  "error.reason.CATALOG_NO_USABLE_DOWNLOAD_SOURCE":
+    "Toto vydání nemá použitelný zdroj ke stažení.",
+  "error.reason.CATALOG_PENDING_RENAME_REFERS_MISSING_TITLE_TAG":
+    "Čekající přejmenování odkazuje na štítek titulu, který už neexistuje.",
+  "error.reason.CATALOG_PRIMARY_MOVIE_FILE_ONLY_SET_MOVIE_TITLES_SERIES_MOVIE_FILES_EPISODE_FILES":
+    "Hlavní soubor filmu lze nastavit jen pro filmové tituly, soubory filmů ze seriálu nebo soubory epizod.",
+  "error.reason.CATALOG_PROVIDE_EXACTLY_ONE_TITLE_ID_QUERY":
+    "Zadejte buď ID titulu, nebo dotaz, ne obojí.",
+  "error.reason.CATALOG_RELEASE_DOWNLOAD_REQUIRED":
+    "Vyberte alespoň jedno vydání ke stažení.",
+  "error.reason.CATALOG_RELEASE_NO_LONGER_SEARCH_NOT_FOUND":
+    "Toto vydání už ve výsledcích hledání není. Spusťte hledání znovu.",
+  "error.reason.CATALOG_RELEASE_NO_PROTOCOL": "Vydání nemá protokol.",
+  "error.reason.CATALOG_RELEASE_NO_USABLE_DOWNLOAD_SOURCE":
+    "Vydání nemá použitelný zdroj ke stažení.",
+  "error.reason.CATALOG_RELEASE_SIZE_DOES_NOT_MATCH_SIGNED_CANDIDATE":
+    "Velikost vydání neodpovídá podepsanému kandidátovi.",
+  "error.reason.CATALOG_ROOTFOLDERID_MUST_REFERENCE_ROOT_TITLE_LIBRARY":
+    "RootFolderId musí odkazovat na kořenovou složku knihovny titulu.",
+  "error.reason.CATALOG_ROOT_REQUIRED":
+    "Knihovna titulu musí mít alespoň jednu kořenovou složku.",
+  "error.reason.CATALOG_SEARCH_QUERY_REQUIRED": "Hledaný dotaz je povinný.",
+  "error.reason.CATALOG_SELECTED_FILE_OUTSIDE_TITLE_S_CANONICAL_MOVIE_FOLDER":
+    "Vybraný soubor je mimo kanonickou složku filmu daného titulu.",
+  "error.reason.CATALOG_SELECTED_RELEASE_FILES_EXCEED_64_MIB_DOWNLOAD_BUNDLE_LIMIT":
+    "Vybrané soubory vydání překračují limit balíčku ke stažení 64 MiB.",
+  "error.reason.CATALOG_SERIES_MOVIE_DOES_NOT_BELONG_TITLE":
+    "Film ze seriálu nepatří k titulu.",
+  "error.reason.CATALOG_SERIES_MOVIE_LINK_NOT_FOUND":
+    "Odkaz na film ze seriálu nebyl nalezen.",
+  "error.reason.CATALOG_SERIES_MOVIE_NOT_FOUND":
+    "Film ze seriálu nebyl nalezen.",
+  "error.reason.CATALOG_SERIES_MOVIE_REQUIRED":
+    "Je nutné zadat alespoň jeden film ze seriálu.",
+  "error.reason.CATALOG_SERIES_MOVIE_SEARCHES_CANNOT_INCLUDE_SEASON_EPISODE":
+    "Hledání filmů ze seriálu nemůže obsahovat sezónu ani epizodu.",
+  "error.reason.CATALOG_SMG_ID_OUT_OF_RANGE": "SMG ID musí být kladné číslo.",
+  "error.reason.CATALOG_SMG_NO_SERIES_NOT_FOUND":
+    "SMG pro tento titul nemá žádný seriál.",
+  "error.reason.CATALOG_SNAPSHOT_JSON_COLUMN_INVALID": "Neplatný JSON snímku.",
+  "error.reason.CATALOG_SNAPSHOT_TITLE_MISSING_AMBIGUOUS":
+    "Titul snímku chybí nebo je nejednoznačný.",
+  "error.reason.CATALOG_SNAPSHOT_TITLE_NO_LONGER_EXISTS":
+    "Titul snímku už neexistuje.",
+  "error.reason.CATALOG_TAG_ADD_REMOVE_REQUIRED":
+    "Je nutné zadat alespoň jeden štítek k přidání nebo odebrání.",
+  "error.reason.CATALOG_TITLES_NO_SERIES_METADATA":
+    "Tituly tohoto typu nemají metadata seriálu.",
+  "error.reason.CATALOG_TITLE_CARRY_MOST_TAGS":
+    "Titul může mít nejvýše 50 štítků; po této změně by jich měl víc.",
+  "error.reason.CATALOG_TITLE_FACET_UNSUPPORTED":
+    "Nepodporovaný typ média titulu.",
+  "error.reason.CATALOG_TITLE_FIELD_REQUIRED":
+    "Je nutné zadat alespoň jedno pole titulu.",
+  "error.reason.CATALOG_TITLE_IDENTITY_REQUIRED": "Identita titulu je povinná.",
+  "error.reason.CATALOG_TITLE_NAME_REQUIRED": "Název titulu je povinný.",
+  "error.reason.CATALOG_TITLE_REQUIRED": "Je nutné zadat alespoň jeden titul.",
+  "error.reason.CATALOG_TITLE_TAG_CHANGED_WHILE_RENAME_PENDING":
+    "Štítek titulu se změnil, zatímco čekalo jeho přejmenování.",
+  "error.reason.CATALOG_TOO_MANY_CONCURRENT_INTERACTIVE_SEARCHES":
+    "Příliš mnoho souběžných interaktivních hledání.",
+  "error.reason.CATALOG_TVDB_ID_INVALID": "TVDB ID musí být číslo.",
+  "error.reason.CONFIGURATION_CANDIDATE_EXPECTED_STATES_REQUIRED":
+    "Přechod kandidáta musí uvádět očekávané stavy.",
   "error.reason.INDEXER_MONTHLY_QUOTA_REQUEST_LIMIT_REACHED":
     "Místně nastavený měsíční limit požadavků tohoto indexeru byl vyčerpán.",
   "error.reason.INDEXER_MONTHLY_QUOTA_GRAB_LIMIT_REACHED":
@@ -11,8 +310,267 @@ const cs: LocaleDictionary = {
     "Měsíční využití indexeru se nepodařilo spolehlivě ověřit; požadavek byl odmítnut.",
   "error.reason.INDEXER_MONTHLY_QUOTA_CONFIGURATION_INVALID":
     "Měsíční limity požadavků a stažení musí být kladná celá čísla, nebo prázdné pro žádný limit.",
+  "error.reason.INTEGRATION_MINIMUM_SEEDERS_FLOOR_CANNOT_NEGATIVE":
+    "Minimální počet seederů nesmí být záporný.",
+  "error.reason.INTEGRATION_NOT_DNS_SERVER_ADDRESS":
+    "Položka DNS není adresa serveru DNS; řádek `DNS` přijímá IP adresy.",
+  "error.reason.INTEGRATION_NO_INDEXER_MANAGEMENT_CLIENT_AVAILABLE_PROVIDER_TYPE":
+    "Pro tento typ poskytovatele není k dispozici žádný klient pro správu indexerů.",
+  "error.reason.INTEGRATION_NO_INDEXER_PROVIDER_AVAILABLE_PROVIDER_TYPE":
+    "Pro tento typ poskytovatele není k dispozici žádný poskytovatel indexeru.",
+  "error.reason.INTEGRATION_ONLY_SSH_TUNNELS_TAKE_PRIVATE_KEY_PASSPHRASE":
+    "Heslo k soukromému klíči přijímají jen tunely SSH.",
+  "error.reason.INTEGRATION_ONLY_SSH_TUNNEL_PROXIES_PIN_HOST_KEY":
+    "Klíč hostitele připínají jen proxy tunelu SSH.",
+  "error.reason.INTEGRATION_ONLY_TUNNELS_TAKE_PRIVATE_KEY":
+    "Soukromý klíč přijímají jen tunely.",
+  "error.reason.INTEGRATION_PASSWORD_RETRY_REQUIRES_EXACT_DOWNLOAD_CLIENT":
+    "Opakování s heslem vyžaduje konkrétního klienta pro stahování.",
+  "error.reason.INTEGRATION_PLUGIN_RETURNED_INVALID_CONFIG_FIELDS":
+    "Plugin vrátil neplatná konfigurační pole.",
+  "error.reason.INTEGRATION_PRIVATE_KEY_INVALID":
+    "Soukromý klíč musí být blok PEM začínající -----BEGIN a končící -----.",
+  "error.reason.INTEGRATION_PROVIDER_TYPE_DOES_NOT_SUPPORT_MANAGED_CHILD_SYNC":
+    "Tento typ poskytovatele nepodporuje synchronizaci spravovaných podřízených indexerů.",
+  "error.reason.INTEGRATION_PROVIDER_TYPE_REQUIRED":
+    "Typ poskytovatele nesmí být prázdný.",
+  "error.reason.INTEGRATION_PROWLARR_INDEXERS_CANNOT_USE_CHALLENGE_SOLVERS":
+    "Indexery Prowlarr nemohou používat řešiče výzev; výzvy řeší Prowlarr.",
+  "error.reason.INTEGRATION_PROWLARR_MANAGEMENT_PARENTS_CANNOT_ASSIGNED_SEEDING_PROFILE":
+    "Nadřazeným správcovským položkám Prowlarru nelze přiřadit profil seedování.",
+  "error.reason.INTEGRATION_PROWLARR_MANAGEMENT_PARENTS_CANNOT_MAPPED_DOWNLOAD_CLIENT":
+    "Nadřazené správcovské položky Prowlarru nelze namapovat na klienta pro stahování.",
+  "error.reason.INTEGRATION_PROXIES_DO_NOT_USE_CHALLENGE_SOLVER_PROTOCOL":
+    "Proxy tohoto typu nepoužívají protokol řešiče výzev.",
+  "error.reason.INTEGRATION_PROXY_BASE_URL_HOST_REQUIRED":
+    "Základní URL proxy musí obsahovat hostitele.",
+  "error.reason.INTEGRATION_PROXY_BASE_URL_INVALID":
+    "Základní URL proxy není platná. Zadejte úplnou URL s podporovaným schématem, hostitelem a portem.",
+  "error.reason.INTEGRATION_PROXY_BASE_URL_REQUIRED":
+    "Základní URL proxy je povinná.",
+  "error.reason.INTEGRATION_PROXY_CONFIGURATION_NOT_FOUND":
+    "Konfigurace proxy nebyla nalezena.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_ASSIGNED_ENABLED_DOWNLOAD_CLIENT_S":
+    "Proxy je přiřazena zapnutým klientům pro stahování.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_ASSIGNED_ENABLED_INDEXER_S":
+    "Proxy je přiřazena zapnutým indexerům.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_ASSIGNED_ONE_MORE_DOWNLOAD_CLIENTS":
+    "Konfigurace proxy je přiřazena jednomu nebo více klientům pro stahování.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_ASSIGNED_ONE_MORE_INDEXERS":
+    "Konfigurace proxy je přiřazena jednomu nebo více indexerům.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_ID_REQUIRED":
+    "ID konfigurace proxy je povinné.",
+  "error.reason.INTEGRATION_PROXY_CONFIG_NOT_FOUND":
+    "Konfigurace proxy nebyla nalezena.",
+  "error.reason.INTEGRATION_PROXY_CREDENTIALS_INVALID":
+    "Přihlašovací údaje proxy jsou neplatné.",
+  "error.reason.INTEGRATION_PROXY_DISABLED_DOWNLOAD_CLIENT":
+    "Proxy je pro tohoto klienta pro stahování vypnutá.",
+  "error.reason.INTEGRATION_PROXY_DISABLED_INDEXER":
+    "Proxy je pro tento indexer vypnutá.",
+  "error.reason.INTEGRATION_PROXY_FIELD_REQUIRED":
+    "Je nutné zadat alespoň jedno pole proxy.",
+  "error.reason.INTEGRATION_PROXY_NAME_REQUIRED": "Název proxy je povinný.",
+  "error.reason.INTEGRATION_PROXY_PASSWORD_REQUIRES_USERNAME":
+    "Heslo proxy vyžaduje uživatelské jméno.",
+  "error.reason.INTEGRATION_PROXY_TIMEOUT_OUT_OF_RANGE":
+    "Časový limit proxy musí být mezi 1 a 120 sekundami.",
+  "error.reason.INTEGRATION_PROXY_URL_CREDENTIALS_FORBIDDEN":
+    "Základní URL proxy nesmí obsahovat přihlašovací údaje; použijte pole uživatelského jména a hesla.",
+  "error.reason.INTEGRATION_REMOTE_DNS_APPLIES_ONLY_SOCKS_PROXIES":
+    "Vzdálené DNS platí jen pro proxy SOCKS.",
+  "error.reason.INTEGRATION_SEEDING_PROFILE_FIELD_REQUIRED":
+    "Je nutné zadat alespoň jedno pole profilu seedování.",
+  "error.reason.INTEGRATION_SEEDING_PROFILE_ID_REQUIRED":
+    "ID profilu seedování je povinné.",
+  "error.reason.INTEGRATION_SEEDING_PROFILE_NOT_FOUND":
+    "Profil seedování nebyl nalezen.",
+  "error.reason.INTEGRATION_SEEDING_PROFILE_STILL_ASSIGNED":
+    "Profil seedování je stále přiřazen indexeru nebo klientovi pro stahování.",
+  "error.reason.INTEGRATION_SOCKS4_PROXIES_DO_NOT_CARRY_CREDENTIALS":
+    "Proxy SOCKS4 nepřenášejí přihlašovací údaje; pro proxy s ověřením použijte SOCKS5.",
+  "error.reason.INTEGRATION_SOCKS4_PROXY_BASE_URL_INVALID":
+    "Základní URL proxy SOCKS4 musí používat socks4 nebo socks4a.",
+  "error.reason.INTEGRATION_SOCKS5H_SOCKS4A_RESOLVE_NAMES_PROXY":
+    "Schémata socks5h:// a socks4a:// překládají názvy na proxy. Pro místní překlad použijte socks5:// nebo socks4://.",
+  "error.reason.INTEGRATION_SOCKS5_PROXY_BASE_URL_INVALID":
+    "Základní URL proxy SOCKS5 musí používat socks5 nebo socks5h.",
+  "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
+    "Soukromý klíč SSH se nepodařilo přečíst.",
+  "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
+    "Tunely SSH nepřijímají hesla; použijte soukromý klíč Ed25519.",
+  "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
+    "Tunely SSH vyžadují soukromý klíč Ed25519.",
+  "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
+    "Tunely SSH vyžadují uživatelské jméno.",
+  "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
+    "Základní URL tunelu SSH musí používat ssh.",
+  "error.reason.INTEGRATION_STORED_PROXY_PROTOCOL_DOES_NOT_MATCH_PROVIDER":
+    "Uložený protokol proxy neodpovídá jejímu poskytovateli.",
+  "error.reason.INTEGRATION_TEST_URL_INVALID":
+    "Testovací URL musí používat HTTP nebo HTTPS a nesmí obsahovat přihlašovací údaje.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_BUSY_PROCESSING":
+    "Toto sledované stahování se právě zpracovává.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_FOUND":
+    "Sledované stahování nebylo nalezeno.",
+  "error.reason.INTEGRATION_TRACKED_DOWNLOAD_NOT_IGNORABLE":
+    "Ignorovat lze jen stahování, jehož import je zablokovaný nebo selhal.",
+  "error.reason.INTEGRATION_TUNNEL_MTU_OUT_OF_RANGE":
+    "MTU tunelu je mimo povolený rozsah.",
+  "error.reason.INTEGRATION_WIREGUARD_ADDRESS_INVALID":
+    "Adresa rozhraní WireGuard je neplatná.",
+  "error.reason.INTEGRATION_WIREGUARD_ADDRESS_REQUIRED":
+    "Tunely WireGuard vyžadují alespoň jednu adresu rozhraní; zkopírujte řádek `Address` z konfigurace WireGuard (například `10.6.0.2/32`).",
+  "error.reason.INTEGRATION_WIREGUARD_BASE_URL_INVALID":
+    "Základní URL WireGuard musí používat wireguard.",
+  "error.reason.INTEGRATION_WIREGUARD_FIELDS_WRONG_TUNNEL_KIND":
+    "Veřejný klíč protějšku, předsdílený klíč, adresy tunelu, servery DNS, MTU a keepalive přijímají jen tunely WireGuard.",
+  "error.reason.INTEGRATION_WIREGUARD_KEYS_INVALID":
+    "Klíče WireGuard jsou neplatné.",
+  "error.reason.INTEGRATION_WIREGUARD_TUNNELS_AUTHENTICATE_KEYS_NOT_USERNAME_PASSWORD":
+    "Tunely WireGuard se ověřují klíči, ne uživatelským jménem a heslem.",
+  "error.reason.INTEGRATION_WIREGUARD_TUNNELS_NO_HOST_KEY_RESET":
+    "Tunely WireGuard nemají klíč hostitele, který by šlo resetovat.",
+  "error.reason.INTEGRATION_WIREGUARD_TUNNELS_REQUIRE_PEER_S_PUBLIC_KEY_PEER_SECTION":
+    "Tunely WireGuard vyžadují veřejný klíč protějšku ze sekce `[Peer]`.",
+  "error.reason.INTEGRATION_WIREGUARD_TUNNELS_REQUIRE_PRIVATE_KEY":
+    "Tunely WireGuard vyžadují soukromý klíč; klíče WireGuard jsou 32 bajtů v base64, přesně jak je vypíše `wg genkey` (44 znaků končících `=`).",
+  "error.reason.JOB_RELEASE_GRAB_JOBS_INVALID":
+    "Úlohy stažení vydání je nutné spouštět mutací pro stažení.",
+  "error.reason.JOB_TASK_FAILED": "Požadovaná úloha na pozadí selhala.",
+  "error.reason.JOB_ACQUISITION_SEARCH_JOBS_INVALID":
+    "Úlohy hledání pro získávání je nutné spouštět mutací hledání pro získávání.",
+  "error.reason.JOB_ACTION_PERMISSION_DENIED":
+    "K provedení této akce nemáte oprávnění.",
+  "error.reason.JOB_ALREADY_RUNNING": "Tato úloha už běží.",
+  "error.reason.JOB_APPLICATION_UPGRADE_JOBS_INVALID":
+    "Úlohy upgradu aplikace je nutné spouštět mutací upgradu aplikace.",
+  "error.reason.JOB_ARTWORK_ENCODING_SHUTTING_DOWN":
+    "Kódování obrázků se ukončuje.",
+  "error.reason.JOB_BACKGROUND_LIBRARY_REFRESH_TEMPORARILY_DISABLED":
+    "Obnovení knihovny na pozadí je dočasně vypnuto.",
+  "error.reason.JOB_CUSTOM_JOB_RUN_DOES_NOT_NAME_SCRIPT":
+    "Spuštění vlastní úlohy neuvádí skript.",
+  "error.reason.JOB_CUSTOM_JOB_RUN_NEEDS_ID_SCHEDULED_SCRIPT_RUN":
+    "Spuštění vlastní úlohy vyžaduje ID plánovaného skriptu, který se má spustit.",
+  "error.reason.JOB_DISCOVERY_INCREMENTAL_REQUIRES_ACTIVE_GENERATION":
+    "Přírůstkové objevování vyžaduje aktivní generaci.",
+  "error.reason.JOB_DISCOVERY_INCREMENTAL_REQUIRES_PREVIOUS_FINGERPRINT":
+    "Přírůstkové objevování vyžaduje předchozí otisk.",
+  "error.reason.JOB_EMPTYING_RECYCLE_BIN_ALREADY_RUNNING":
+    "Vysypávání koše už probíhá.",
+  "error.reason.JOB_FULL_HASH_BACKFILL_SHUTTING_DOWN":
+    "Doplňování úplných hashů se ukončuje.",
+  "error.reason.JOB_LIBRARY_ACCESS_DENIED": "K této knihovně nemáte přístup.",
+  "error.reason.JOB_LIBRARY_DELETION_JOBS_INVALID":
+    "Úlohy mazání knihovny je nutné spouštět smazáním knihovny.",
+  "error.reason.JOB_LOCATION_OPERATIONS_INVALID":
+    "Operace s umístěním je nutné spouštět mutací operace s umístěním.",
+  "error.reason.JOB_MEDIA_FILE_DELETION_JOBS_INVALID":
+    "Úlohy mazání souborů médií je nutné spouštět mutací mazání souboru médií.",
+  "error.reason.JOB_NO_LIBRARIES":
+    "Tato úloha nemá žádné knihovny, na kterých by mohla běžet.",
+  "error.reason.JOB_ONLY_RUN_CONFIGURED_SCHEDULE":
+    "Tato úloha může běžet jen podle nastaveného plánu.",
+  "error.reason.JOB_PATH_OUTSIDE_LIBRARY_ROOT":
+    "Tuto položku koše nelze obnovit, protože její původní cesta je mimo kořenové složky knihovny.",
+  "error.reason.JOB_RECYCLE_BIN_BATCHES_CANNOT_INCLUDE_SAME_ITEM_MORE_ONCE":
+    "Dávky koše nemohou obsahovat stejnou položku vícekrát.",
+  "error.reason.JOB_RECYCLE_BIN_BATCHES_LIMITED_ITEMS":
+    "Dávky koše jsou omezeny na 250 položek.",
+  "error.reason.JOB_RECYCLE_BIN_ITEM_REQUIRED":
+    "Vyberte alespoň jednu položku koše.",
+  "error.reason.JOB_RECYCLE_ENTRY_NOT_FOUND": "Položka koše nebyla nalezena.",
+  "error.reason.JOB_RECYCLE_OPERATION_ALREADY_RUNNING":
+    "Pro tuto položku koše už probíhá operace.",
+  "error.reason.JOB_RECYCLE_PURGE_JOBS_INVALID":
+    "Úlohy trvalého odstranění z koše je nutné spouštět mutací koše.",
+  "error.reason.JOB_RECYCLE_RESTORE_ALREADY_RUNNING":
+    "Pro tuto položku koše už probíhá obnovení.",
+  "error.reason.JOB_RECYCLE_RESTORE_ALREADY_RUNNING_ONE_SELECTED_DESTINATIONS":
+    "Pro jeden z vybraných cílů už probíhá obnovení z koše.",
+  "error.reason.JOB_RECYCLE_RESTORE_JOBS_INVALID":
+    "Úlohy obnovení z koše je nutné spouštět mutací obnovení z koše.",
+  "error.reason.JOB_RECYCLE_RESTORE_PREVIEW_STALE":
+    "Náhled obnovení z koše je zastaralý; znovu zkontrolujte volbu při konfliktu.",
+  "error.reason.JOB_REGULAR_FILE_REQUIRED":
+    "Cíl obnovení nebyl nahrazen, protože to není běžný soubor.",
+  "error.reason.JOB_REPLACE_RECYCLE_BIN_UNAVAILABLE":
+    "Soubor nebyl nahrazen, protože koš není dostupný.",
+  "error.reason.JOB_RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION":
+    "Cíl obnovení se po potvrzení změnil; zobrazte náhled a zkuste tuto položku znovu.",
+  "error.reason.JOB_SCHEDULED_SCRIPT_ALREADY_RUNNING":
+    "Tento plánovaný skript už běží.",
+  "error.reason.JOB_SCHEDULED_SCRIPT_DISABLED":
+    "Tento plánovaný skript je vypnutý.",
+  "error.reason.JOB_SCHEDULED_SCRIPT_NO_LONGER_EXISTS":
+    "Tento plánovaný skript už neexistuje.",
+  "error.reason.JOB_SCRIPT_NOT_FOUND": "Skript nebyl nalezen.",
+  "error.reason.JOB_SCRIPT_NOT_SCHEDULED_SCRIPT":
+    "Tento skript není plánovaný skript.",
+  "error.reason.JOB_SELECTED_RECYCLE_ENTRIES_CANNOT_SHARE_SAME_RESTORE_DESTINATION":
+    "Vybrané položky koše nemohou mít stejný cíl obnovení.",
+  "error.reason.JOB_SELECT_FILES_SEASONS_TITLES_REFRESH_SCORES":
+    "Vyberte soubory, sezóny nebo tituly, jejichž skóre chcete obnovit.",
+  "error.reason.JOB_SYMLINK_REFUSED":
+    "Cíl obnovení nebyl nahrazen, protože je to symbolický odkaz.",
+  "error.reason.JOB_TITLE_DELETION_JOBS_INVALID":
+    "Úlohy mazání titulu je nutné spouštět mutací mazání titulu.",
+  "error.reason.JOB_TITLE_RENAME_JOBS_INVALID":
+    "Úlohy přejmenování titulu je nutné spouštět mutací přejmenování.",
+  "error.reason.JOB_VIEW_RECYCLE_BIN_PERMISSION_DENIED":
+    "Nemáte oprávnění zobrazit koš.",
+  "error.reason.LIBRARY_AUTOMATIC_TITLE_DISCOVERY_DEPTH_LIMIT_REACHED":
+    "Bylo dosaženo limitu hloubky automatického vyhledávání titulů.",
+  "error.reason.LIBRARY_BATCH_SIZE_OUT_OF_RANGE":
+    "Velikost dávky musí být kladná.",
+  "error.reason.LIBRARY_COLLECTION_DOES_NOT_BELONG_TITLE":
+    "Kolekce nepatří k tomuto titulu.",
+  "error.reason.LIBRARY_CONFIGURED_ROOT_FOLDER_INVALID":
+    "Nastavená kořenová složka je neplatná.",
+  "error.reason.LIBRARY_DEFAULT_LIBRARIES_CANNOT_DELETED":
+    "Výchozí knihovny nelze smazat.",
+  "error.reason.LIBRARY_DEFAULT_LIBRARY_NOT_FOUND":
+    "Tento typ médií nemá výchozí knihovnu.",
+  "error.reason.LIBRARY_DEFAULT_MONITOR_TYPE_INVALID":
+    "Zvolte výchozí sledování, které tato knihovna podporuje.",
+  "error.reason.LIBRARY_DELETE_TARGET_NOT_FILE":
+    "Mazání jednoho souboru nesmaže složku.",
+  "error.reason.LIBRARY_DELETE_TARGET_OUTSIDE_ROOTS":
+    "Tuto cestu nelze smazat, protože je mimo nastavené kořenové složky.",
+  "error.reason.LIBRARY_DELETE_TARGET_PARENT_REQUIRED":
+    "Tuto cestu nelze smazat, protože nemá nadřazenou složku.",
+  "error.reason.LIBRARY_DELETION_ALREADY_RUNNING": "Tato knihovna se už maže.",
+  "error.reason.LIBRARY_DESTINATION_FOLDER_CONTAINS_INDEPENDENT_UNRESOLVED_TITLE_BOUNDARY":
+    "Cílová složka obsahuje nezávislou nebo nevyřešenou hranici titulu.",
+  "error.reason.LIBRARY_DESTINATION_OCCUPIED":
+    "Tento soubor z koše nelze obnovit, protože jeho cíl je obsazený.",
+  "error.reason.LIBRARY_EPISODE_FOLDER_OPTIONAL_GROUP_INVALID":
+    "Neplatná volitelná skupina ve složce epizod.",
+  "error.reason.LIBRARY_EPISODE_FOLDER_PATTERN_INVALID":
+    "Neplatný vzor složky epizod.",
+  "error.reason.LIBRARY_EPISODE_ID_REQUIRED":
+    "Je vyžadováno alespoň jedno ID epizody.",
+  "error.reason.LIBRARY_EPISODE_SELECTION_REQUIRED":
+    "Je nutné vybrat alespoň jednu epizodu.",
+  "error.reason.LIBRARY_EXTERNAL_SUBTITLE_NOT_FOUND":
+    "Externí titulky nebyly nalezeny.",
+  "error.reason.LIBRARY_FAILED_ATTACH_PENDING_IMPORT_FILE_SELECTED_MOVIE":
+    "Čekající soubor importu se nepodařilo připojit k vybranému filmu.",
+  "error.reason.LIBRARY_FAILED_BIND_PENDING_IMPORT_FILE_SELECTED_EPISODES":
+    "Čekající soubor importu se nepodařilo přiřadit k vybraným epizodám.",
+  "error.reason.LIBRARY_FOLDER_NOT_TITLE_BOUNDARY":
+    "Cílová složka už obsahuje jiné složky titulů; je to organizační složka, ne složka titulu.",
+  "error.reason.LIBRARY_FOLDER_OWNERSHIP_CONFLICT":
+    "Konflikty vlastnictví složek nelze přiřadit ani převzít.",
+  "error.reason.LIBRARY_LINKED_FOLDER_REQUIRES_EXPLICIT_OWNERSHIP_RESOLUTION_BEFORE_SCANNING":
+    "Propojená složka vyžaduje před skenováním výslovné vyřešení vlastnictví.",
   "error.reason.INTEGRATION_DOWNLOAD_NOT_GRABBED":
     "Toto stahování nemá ověřenou historii stažení ze Scryeru. Nebylo přidáno na seznam blokovaných ani smazáno a nebylo požádáno o vyhledání náhrady.",
+  "error.reason.INTEGRATION_IMPORT_TRACKING_DOWNLOAD_CHANGED":
+    "Tato položka klienta teď patří jinému stahování. Obnovte frontu a zkuste to znovu.",
+  "error.reason.INTEGRATION_IMPORT_TRACKING_ALREADY_RESOLVED":
+    "Toto stahování už bylo importováno, selhalo nebo bylo ignorováno, takže jeho varování už nelze změnit.",
   "error.reason.STANDBY_NOT_FOUND": "Tento uložený kandidát již neexistuje.",
   "error.reason.STANDBY_NOT_AVAILABLE":
     "Tento uložený kandidát již není dostupný. Obnovte seznam a zkuste to znovu.",
@@ -24,6 +582,391 @@ const cs: LocaleDictionary = {
     "Toto vydání už je ve frontě stahování.",
   "error.reason.STANDBY_TITLE_BUSY":
     "Pro tento titul právě probíhá jiné hledání nebo zařazení do fronty. Zkuste to znovu, až skončí.",
+  "error.reason.SECURITY_ACCOUNT_NO_PASSWORD_SET": "Účet nemá nastavené heslo.",
+  "error.reason.SECURITY_ACTOR_CAPABILITY_CLAIM_UNKNOWN":
+    "Neznámý nárok na schopnost aktéra.",
+  "error.reason.SECURITY_ADMIN_DISABLED_SCRYER_DISABLE_DEFAULT_ADMIN":
+    "Účet admin je vypnut proměnnou SCRYER_DISABLE_DEFAULT_ADMIN; před použitím výchozího správce toto nastavení odeberte a restartujte.",
+  "error.reason.SECURITY_ADMIN_PASSWORD_REQUIRED": "Heslo správce je povinné.",
+  "error.reason.SECURITY_ADMIN_RESET_PASSWORD_REQUIRED":
+    "SCRYER_ADMIN_PASSWORD_RESET vyžaduje SCRYER_ADMIN_PASSWORD nebo SCRYER_ADMIN_PASSWORD_FILE.",
+  "error.reason.SECURITY_ADMIN_USERNAME_REQUIRED":
+    "Uživatelské jméno správce je povinné.",
+  "error.reason.SECURITY_ALTERNATIVE_LOCAL_ADMIN_REQUIRED":
+    "SCRYER_DISABLE_DEFAULT_ADMIN vyžaduje jiného zapnutého místního plného správce s použitelným heslem.",
+  "error.reason.SECURITY_ANONYMOUS_RESERVED_AUTHLESS_AUDIT_ATTRIBUTION":
+    "Jméno Anonymous je vyhrazeno pro přiřazení auditu v režimu bez ověření.",
+  "error.reason.SECURITY_AUTHENTICATION_SESSION_INVALIDATED":
+    "Relace ověření byla zneplatněna.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_ENCRYPTED_REQUIRES_PASSWORD":
+    "Tento balík zálohy je šifrovaný a vyžaduje heslo.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_ENTRY_TYPE_UNSUPPORTED":
+    "Tato záloha obsahuje něco jiného než soubory a složky, takže ji nelze obnovit.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_INVALID": "Balík zálohy je neplatný.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_NOT_FOUND":
+    "Balík zálohy nebyl nalezen.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_SCRATCH_SPACE_LOW":
+    "Na disku není dost volného místa na rozbalení této zálohy pro obnovu.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_STILL_BEING_CREATED":
+    "Balík zálohy se stále vytváří.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_TABLE_SET_DOES_NOT_MATCH_CURRENT_RESTORE_CATALOG":
+    "Tabulky zálohy neodpovídají tomu, co tato verze Scryeru umí obnovit.",
+  "error.reason.SECURITY_BACKUP_BUNDLE_TOO_MANY_ENTRIES":
+    "Tato záloha obsahuje více položek, než má záloha Scryeru, takže ji nelze obnovit.",
+  "error.reason.SECURITY_BACKUP_CHECKSUM_MANIFEST_INCOMPLETE":
+    "Manifest kontrolních součtů zálohy je neúplný.",
+  "error.reason.SECURITY_BACKUP_CHECKSUM_MISMATCH":
+    "Kontrolní součet zálohy neodpovídá.",
+  "error.reason.SECURITY_BACKUP_CREATION_FAILED":
+    "Zálohu se nepodařilo vytvořit.",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_SUBJECT_UNKNOWN":
+    "Neznámý subjekt stažení zálohy.",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_FILENAME_DOES_NOT_MATCH_REQUEST":
+    "Název souboru v tokenu pro stažení zálohy neodpovídá požadavku.",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_INVALID":
+    "Neplatný token pro stažení zálohy.",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_KIND_INVALID":
+    "Neplatný druh tokenu pro stažení zálohy.",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_SUBJECT_DOES_NOT_MATCH_ACTOR":
+    "Subjekt tokenu pro stažení zálohy neodpovídá aktérovi.",
+  "error.reason.SECURITY_BACKUP_DOWNLOAD_TOKEN_SUBJECT_EMPTY":
+    "Subjekt tokenu pro stažení zálohy je prázdný.",
+  "error.reason.SECURITY_BACKUP_ENCRYPTION_METADATA_INVALID":
+    "Šifrovací metadata zálohy jsou neplatná.",
+  "error.reason.SECURITY_BACKUP_EXPORT_REQUIRES_CONFIGURED_ENCRYPTION_MASTER_KEY":
+    "Export zálohy vyžaduje nastavený hlavní šifrovací klíč.",
+  "error.reason.SECURITY_BACKUP_EXPORT_REQUIRES_NON_EMPTY_PASSWORD":
+    "Export zálohy vyžaduje neprázdné heslo.",
+  "error.reason.SECURITY_BACKUP_FILENAME_INVALID":
+    "Neplatný název souboru zálohy.",
+  "error.reason.SECURITY_BACKUP_FORMAT_VERSION_UNSUPPORTED":
+    "Tato verze formátu zálohy není podporována.",
+  "error.reason.SECURITY_BACKUP_MANIFEST_INVALID":
+    "Manifest zálohy je neplatný.",
+  "error.reason.SECURITY_BACKUP_MANIFEST_MISSING": "Chybí manifest zálohy.",
+  "error.reason.SECURITY_BACKUP_METADATA_NOT_FOUND":
+    "Metadata zálohy nebyla nalezena.",
+  "error.reason.SECURITY_BACKUP_PART_PATH_ESCAPES_BUNDLE_ROOT":
+    "Cesta části zálohy vede mimo kořen balíku.",
+  "error.reason.SECURITY_BACKUP_PART_PATH_INVALID":
+    "Cesta části zálohy musí být běžný soubor.",
+  "error.reason.SECURITY_BACKUP_PART_PATH_UNREADABLE":
+    "Cestu části zálohy nelze přečíst.",
+  "error.reason.SECURITY_BACKUP_PASSWORD_REQUIRED_FULL_BACKUPS":
+    "Pro úplné zálohy je heslo zálohy povinné.",
+  "error.reason.SECURITY_BACKUP_SECRETS_PAYLOAD_INVALID":
+    "Data tajných údajů zálohy jsou neplatná.",
+  "error.reason.SECURITY_BACKUP_SECRETS_PAYLOAD_MISSING":
+    "Chybí data tajných údajů zálohy.",
+  "error.reason.SECURITY_BOOTSTRAP_ADMINISTRATOR_NO_USABLE_CREDENTIALS":
+    "Počáteční správce nemá použitelné přihlašovací údaje.",
+  "error.reason.SECURITY_BOOTSTRAP_ADMIN_PASSWORD_REQUIRED":
+    "Nový počáteční správce vyžaduje SCRYER_ADMIN_PASSWORD nebo SCRYER_ADMIN_PASSWORD_FILE.",
+  "error.reason.SECURITY_CANNOT_CHANGE_LOGIN_STATUS_CURRENT_USER":
+    "U aktuálního uživatele nelze změnit stav přihlášení.",
+  "error.reason.SECURITY_CANNOT_CREATE_ADMIN_WHILE_SCRYER_DISABLE_DEFAULT_ADMIN_TRUE":
+    "Účet admin nelze vytvořit, dokud je SCRYER_DISABLE_DEFAULT_ADMIN nastaveno na true.",
+  "error.reason.SECURITY_CANNOT_DELETE_CURRENT_USER":
+    "Aktuálního uživatele nelze smazat.",
+  "error.reason.SECURITY_CANNOT_DELETE_DEFAULT_ADMIN":
+    "Výchozího správce nelze smazat; místo toho mu vypněte přihlášení.",
+  "error.reason.SECURITY_CANNOT_DELETE_LAST_FULL_ADMINISTRATOR":
+    "Posledního plného správce nelze smazat.",
+  "error.reason.SECURITY_CANNOT_DEMOTE_LAST_FULL_ADMINISTRATOR":
+    "Poslednímu plnému správci nelze snížit oprávnění.",
+  "error.reason.SECURITY_CANNOT_DISABLE_ADMIN_WITHOUT_ANOTHER_USABLE_ADMINISTRATOR":
+    "Účet admin nelze vypnout bez jiného použitelného správce.",
+  "error.reason.SECURITY_CANNOT_DISABLE_LAST_USABLE_FULL_ADMINISTRATOR":
+    "Posledního použitelného plného správce nelze vypnout.",
+  "error.reason.SECURITY_CANNOT_PROVISION_SELECT_ADMIN_WHILE_SCRYER_DISABLE_DEFAULT_ADMIN_TRUE":
+    "Účet admin nelze zřídit ani vybrat, dokud je SCRYER_DISABLE_DEFAULT_ADMIN nastaveno na true.",
+  "error.reason.SECURITY_CANNOT_REMOVE_OWN_USER_MANAGEMENT_PERMISSION_MANAGEMENT_ACCESS":
+    "Nemůžete si odebrat vlastní přístup ke správě uživatelů nebo oprávnění.",
+  "error.reason.SECURITY_CANNOT_RESET_OWN_AUTHENTICATION_FACTORS":
+    "Nemůžete resetovat vlastní ověřovací faktory.",
+  "error.reason.SECURITY_CANNOT_RESOLVE_BACKUP_DOWNLOAD_SIGNING_KEY_ACTOR":
+    "Pro tohoto uživatele nelze určit podpisový klíč pro stažení zálohy.",
+  "error.reason.SECURITY_CANNOT_RESOLVE_RELEASE_CANDIDATE_SIGNING_KEY_ACTOR":
+    "Pro tohoto uživatele nelze určit podpisový klíč kandidáta vydání.",
+  "error.reason.SECURITY_CONNECTION_DISABLED":
+    "Toto připojení pro přihlášení je vypnuté.",
+  "error.reason.SECURITY_CONNECTION_NOT_CONFIGURED":
+    "Toto připojení není nastaveno pro externí přihlášení.",
+  "error.reason.SECURITY_COULD_NOT_ALLOCATE_SCRYER_USERNAME_EXTERNAL_ACCOUNT":
+    "Pro externí účet se nepodařilo přidělit uživatelské jméno Scryeru.",
+  "error.reason.SECURITY_CREDENTIALS_INVALID": "Neplatné přihlašovací údaje.",
+  "error.reason.SECURITY_CREDENTIALS_UNAVAILABLE":
+    "Přihlašovací údaje nejsou dostupné.",
+  "error.reason.SECURITY_CURRENT_PASSWORD_INCORRECT":
+    "Aktuální heslo je nesprávné.",
+  "error.reason.SECURITY_CURRENT_PASSWORD_INVALID": "Neplatné aktuální heslo.",
+  "error.reason.SECURITY_CURRENT_PASSWORD_REQUIRED":
+    "Aktuální heslo je povinné.",
+  "error.reason.SECURITY_CURRENT_PASSWORD_REQUIRED_REAUTHENTICATION":
+    "Pro opětovné ověření je nutné aktuální heslo.",
+  "error.reason.SECURITY_DISCOVERABLE_PASSKEY_CREDENTIAL_CHANGED_DURING_AUTHENTICATION":
+    "Zjistitelný přístupový klíč se během ověřování změnil.",
+  "error.reason.SECURITY_DISCOVERABLE_PASSKEY_CREDENTIAL_DOES_NOT_BELONG_RESOLVED_USER":
+    "Zjistitelný přístupový klíč nepatří zjištěnému uživateli.",
+  "error.reason.SECURITY_DISCOVERABLE_PASSKEY_CREDENTIAL_NOT_FOUND":
+    "Zjistitelný přístupový klíč nebyl nalezen.",
+  "error.reason.SECURITY_EMBY_ACCOUNT_ALREADY_LINKED_INVITED":
+    "Účet Emby už je propojen nebo pozván.",
+  "error.reason.SECURITY_EMBY_CONNECTION_NO_VERIFIED_SERVER_IDENTITY":
+    "Připojení Emby nemá ověřenou identitu serveru.",
+  "error.reason.SECURITY_EMBY_CONNECT_SIGN_DISABLED_CONNECTION":
+    "Přihlášení přes Emby Connect je pro toto připojení vypnuto.",
+  "error.reason.SECURITY_EMBY_INVITES_REQUIRE_SAVED_INTEGRATION_API_KEY":
+    "Pozvánky Emby vyžadují uložený integrační klíč API.",
+  "error.reason.SECURITY_EMBY_INVITES_REQUIRE_SELECTING_EMBY_USER_PICKER":
+    "Pozvánky Emby vyžadují výběr uživatele Emby ze seznamu.",
+  "error.reason.SECURITY_EMBY_SIGN_FAILED": "Přihlášení přes Emby selhalo.",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_HEADER_TRUNCATED":
+    "Hlavička šifrované zálohy je zkrácená.",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_METADATA_HEADER_TRUNCATED":
+    "Hlavička metadat šifrované zálohy je zkrácená.",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_METADATA_TRUNCATED":
+    "Metadata šifrované zálohy jsou zkrácená.",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_PAYLOAD_LENGTH_INVALID":
+    "Délka dat šifrované zálohy je neplatná.",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_PAYLOAD_LENGTH_TRUNCATED":
+    "Délka dat šifrované zálohy je zkrácená.",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_PAYLOAD_TRUNCATED_INVALID":
+    "Data šifrované zálohy jsou zkrácená nebo neplatná.",
+  "error.reason.SECURITY_ENCRYPTED_BACKUP_VERSION_UNSUPPORTED":
+    "Tato verze šifrované zálohy není podporována.",
+  "error.reason.SECURITY_EXTERNALLY_MANAGED_USERS_CANNOT_SET_SCRYER_PASSWORD":
+    "Externě spravovaní uživatelé si nemohou nastavit heslo Scryeru.",
+  "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED": "Externí účet je vypnutý.",
+  "error.reason.SECURITY_EXTERNAL_ACCOUNT_DISABLED_INVALID":
+    "Externí účet je vypnutý a musí ho opravit správce.",
+  "error.reason.SECURITY_EXTERNAL_ACCOUNT_NOT_FOUND":
+    "Externí účet nebyl nalezen.",
+  "error.reason.SECURITY_EXTERNAL_ACCOUNT_NOT_INVITED":
+    "Externí účet není pozván.",
+  "error.reason.SECURITY_FAILED_COMPUTE_NEXT_BACKUP_DAY":
+    "Den příští zálohy se nepodařilo vypočítat.",
+  "error.reason.SECURITY_FAILED_DECRYPT_BACKUP_BUNDLE":
+    "Balík zálohy se nepodařilo dešifrovat: nesprávné heslo nebo poškozená data.",
+  "error.reason.SECURITY_FAILED_DERIVE_BACKUP_ENCRYPTION_KEY_PASSWORD":
+    "Z hesla se nepodařilo odvodit šifrovací klíč zálohy.",
+  "error.reason.SECURITY_FAILED_FINISH_DISCOVERABLE_PASSKEY_AUTHENTICATION":
+    "Ověření zjistitelným přístupovým klíčem se nepodařilo dokončit.",
+  "error.reason.SECURITY_FAILED_FINISH_PASSKEY_AUTHENTICATION":
+    "Ověření přístupovým klíčem se nepodařilo dokončit.",
+  "error.reason.SECURITY_FAILED_FINISH_PASSKEY_REGISTRATION":
+    "Registraci přístupového klíče se nepodařilo dokončit.",
+  "error.reason.SECURITY_FAILED_IDENTIFY_DISCOVERABLE_PASSKEY_AUTHENTICATION":
+    "Ověření zjistitelným přístupovým klíčem se nepodařilo identifikovat.",
+  "error.reason.SECURITY_FAILED_RESOLVE_CONFIGURED_LOCAL_BACKUP_TIME":
+    "Nastavený místní čas zálohy se nepodařilo určit.",
+  "error.reason.SECURITY_FAILED_START_DISCOVERABLE_PASSKEY_AUTHENTICATION":
+    "Ověření zjistitelným přístupovým klíčem se nepodařilo zahájit.",
+  "error.reason.SECURITY_FAILED_START_PASSKEY_AUTHENTICATION":
+    "Ověření přístupovým klíčem se nepodařilo zahájit.",
+  "error.reason.SECURITY_FAILED_START_PASSKEY_REGISTRATION":
+    "Registraci přístupového klíče se nepodařilo zahájit.",
+  "error.reason.SECURITY_JELLYFIN_ACCOUNT_ALREADY_LINKED_INVITED":
+    "Účet Jellyfin už je propojen nebo pozván.",
+  "error.reason.SECURITY_JELLYFIN_CONNECTION_AUTHORIZATION_CHANGED":
+    "Autorizace připojení Jellyfin se změnila.",
+  "error.reason.SECURITY_JELLYFIN_CONNECTION_UNAVAILABLE":
+    "Připojení Jellyfin není dostupné.",
+  "error.reason.SECURITY_JELLYFIN_CREDENTIALS_INVALID":
+    "Neplatné přihlašovací údaje Jellyfin.",
+  "error.reason.SECURITY_JELLYFIN_INVITES_REQUIRE_SELECTING_JELLYFIN_USER_PICKER":
+    "Pozvánky Jellyfin vyžadují výběr uživatele Jellyfin ze seznamu.",
+  "error.reason.SECURITY_JELLYFIN_INVITE_API_KEY_REQUIRED":
+    "Pozvánky Jellyfin vyžadují uložený klíč API Jellyfin, aby Scryer mohl zjistit neměnné ID uživatele.",
+  "error.reason.SECURITY_JELLYFIN_LINK_AUTHORIZATION_CHANGED":
+    "Autorizace propojení Jellyfin se změnila.",
+  "error.reason.SECURITY_JELLYFIN_USER_ID_INVALID":
+    "ID uživatele Jellyfin je neplatné.",
+  "error.reason.SECURITY_JELLYFIN_USER_VERIFICATION_FAILED":
+    "Ověření uživatele Jellyfin selhalo.",
+  "error.reason.SECURITY_LAST_EXTERNAL_LOGIN_REMOVAL_FORBIDDEN":
+    "Poslední externí přihlášení nelze odpojit bez místního hesla nebo přístupového klíče.",
+  "error.reason.SECURITY_LOGIN_VERIFICATION_CHALLENGE_ALREADY_USED":
+    "Výzva k ověření přihlášení už byla použita.",
+  "error.reason.SECURITY_LOGIN_VERIFICATION_CHALLENGE_EXPIRED":
+    "Platnost výzvy k ověření přihlášení vypršela.",
+  "error.reason.SECURITY_LOGIN_VERIFICATION_CHALLENGE_INVALIDATED":
+    "Výzva k ověření přihlášení byla zneplatněna.",
+  "error.reason.SECURITY_LOGIN_VERIFICATION_CHALLENGE_UNAVAILABLE":
+    "Výzva k ověření přihlášení není dostupná.",
+  "error.reason.SECURITY_LOGIN_VERIFICATION_USER_UNAVAILABLE":
+    "Uživatel ověření přihlášení není dostupný.",
+  "error.reason.SECURITY_MALFORMED_BACKUP_DOWNLOAD_TOKEN":
+    "Token pro stažení zálohy má chybný formát.",
+  "error.reason.SECURITY_MALFORMED_TOKEN": "Token má chybný formát.",
+  "error.reason.SECURITY_MANUAL_BACKUP_ALREADY_RUNNING":
+    "Ruční záloha už probíhá.",
+  "error.reason.SECURITY_NEW_PASSWORD_MUST_DIFFER_TEMPORARY_PASSWORD":
+    "Nové heslo se musí lišit od dočasného hesla.",
+  "error.reason.SECURITY_NOT_ENABLED":
+    "Tento poskytovatel přihlášení není pro toto použití zapnutý.",
+  "error.reason.SECURITY_OAUTH_CLIENT_UNAVAILABLE":
+    "Klient OAuth není dostupný.",
+  "error.reason.SECURITY_OAUTH_GRANT_UNAVAILABLE":
+    "Oprávnění OAuth není způsobilé pro propojení s Jellyfin.",
+  "error.reason.SECURITY_OAUTH_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES":
+    "Tokeny OAuth nemohou nést schopnosti aktéra.",
+  "error.reason.SECURITY_OAUTH_TOKENS_CANNOT_CARRY_APP_PERMISSIONS":
+    "Tokeny OAuth nemohou nést oprávnění aplikace.",
+  "error.reason.SECURITY_OAUTH_TOKEN_CLAIMS_INVALID":
+    "Neplatné nároky tokenu OAuth.",
+  "error.reason.SECURITY_PASSKEY_AUTHENTICATION_NOT_CONFIGURED":
+    "Ověření přístupovým klíčem není nastaveno.",
+  "error.reason.SECURITY_PASSKEY_AUTHENTICATION_RESPONSE_PAYLOAD_INVALID":
+    "Neplatná data odpovědi ověření přístupovým klíčem.",
+  "error.reason.SECURITY_PASSKEY_AUTHENTICATION_UNAVAILABLE_WHILE_FORM_LOGIN_DISABLED":
+    "Ověření přístupovým klíčem není dostupné, dokud je přihlášení formulářem vypnuto.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_DOES_NOT_BELONG_CURRENT_USER":
+    "Výzva přístupového klíče nepatří aktuálnímu uživateli.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_DOES_NOT_BELONG_LOGIN_VERIFICATION":
+    "Výzva přístupového klíče nepatří k tomuto ověření přihlášení.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_EXPIRED":
+    "Platnost výzvy přístupového klíče vypršela.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_NOT_ACTOR_BOUND":
+    "Výzva přístupového klíče není vázána na aktéra.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_NOT_AUTHENTICATION_CEREMONY":
+    "Výzva přístupového klíče není ověřovacím úkonem.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_NOT_FOUND":
+    "Výzva přístupového klíče nebyla nalezena.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_NOT_REGISTRATION_CEREMONY":
+    "Výzva přístupového klíče není registračním úkonem.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_SESSION_INVALIDATED":
+    "Relace výzvy přístupového klíče byla zneplatněna.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_STORED_AUTHENTICATION_CEREMONY":
+    "Výzva přístupového klíče uložila ověřovací úkon.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_STORED_REGISTRATION_CEREMONY":
+    "Výzva přístupového klíče uložila registrační úkon.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_UNEXPECTED_AUTHENTICATION_PURPOSE":
+    "Výzva přístupového klíče má neočekávaný účel ověření.",
+  "error.reason.SECURITY_PASSKEY_CHALLENGE_UNEXPECTED_REGISTRATION_PURPOSE":
+    "Výzva přístupového klíče má neočekávaný účel registrace.",
+  "error.reason.SECURITY_PASSKEY_CREDENTIAL_CHANGED_DURING_AUTHENTICATION":
+    "Přístupový klíč se během ověřování změnil.",
+  "error.reason.SECURITY_PASSKEY_CREDENTIAL_DOES_NOT_BELONG_CHALLENGE_USER":
+    "Přístupový klíč nepatří uživateli výzvy.",
+  "error.reason.SECURITY_PASSKEY_CREDENTIAL_DOES_NOT_BELONG_LOGIN_VERIFICATION":
+    "Přístupový klíč nepatří k tomuto ověření přihlášení.",
+  "error.reason.SECURITY_PASSKEY_CREDENTIAL_ID_ALREADY_REGISTERED":
+    "Přístupový klíč s tímto ID už je zaregistrován.",
+  "error.reason.SECURITY_PASSKEY_CREDENTIAL_NOT_FOUND":
+    "Přístupový klíč nebyl nalezen.",
+  "error.reason.SECURITY_PASSKEY_FACTOR_UNAVAILABLE":
+    "Faktor přístupového klíče už není dostupný.",
+  "error.reason.SECURITY_PASSKEY_REAUTHENTICATION_CHALLENGE_BELONGS_ANOTHER_USER":
+    "Výzva k opětovnému ověření přístupovým klíčem patří jinému uživateli.",
+  "error.reason.SECURITY_PASSKEY_REAUTHENTICATION_UNAVAILABLE_ACCOUNT":
+    "Opětovné ověření přístupovým klíčem není pro tento účet dostupné.",
+  "error.reason.SECURITY_PASSKEY_REGISTRATION_RESPONSE_PAYLOAD_INVALID":
+    "Neplatná data odpovědi registrace přístupového klíče.",
+  "error.reason.SECURITY_PASSWORD_CHANGE_ENROLLMENT_TOKEN_CLAIMS_INVALID":
+    "Neplatné nároky tokenu pro změnu hesla.",
+  "error.reason.SECURITY_PASSWORD_HASH_VERSION_UNSUPPORTED":
+    "Nepodporovaná verze hashe hesla.",
+  "error.reason.SECURITY_PASSWORD_OUT_OF_RANGE":
+    "Heslo musí mít alespoň {{minLength}} znaků.",
+  "error.passwordLengthRequirement":
+    "Heslo nesplňuje nastavený požadavek na délku.",
+  "error.reason.SECURITY_PASSWORD_REAUTHENTICATION_UNAVAILABLE_ACCOUNT":
+    "Opětovné ověření heslem není pro tento účet dostupné.",
+  "error.reason.SECURITY_PASSWORD_REQUIRED": "Heslo je povinné.",
+  "error.reason.SECURITY_PLEX_ACCOUNT_ALREADY_LINKED_INVITED":
+    "Účet Plex už je propojen nebo pozván.",
+  "error.reason.SECURITY_PLEX_INVITES_REQUIRE_SELECTING_PLEX_USER_PICKER":
+    "Pozvánky Plex vyžadují výběr uživatele Plex ze seznamu.",
+  "error.reason.SECURITY_PLEX_INVITE_TOKEN_REQUIRED":
+    "Pozvánky Plex vyžadují uložený token Plex, aby Scryer mohl zjistit neměnné ID uživatele.",
+  "error.reason.SECURITY_PLEX_SERVER_DISCOVERY_REQUIRED_BEFORE_USING_PLEX_AUTH":
+    "Před použitím Plexu k ověřování je nutné vyhledat server Plex.",
+  "error.reason.SECURITY_PREPARED_BACKUP_DIRECTORY_CONTAINS_UNSUPPORTED_ENTRY":
+    "Připravená složka zálohy obsahuje nepodporovanou položku.",
+  "error.reason.SECURITY_RECOVERY_ADMIN_LOGIN_MANAGED_ENVIRONMENT":
+    "Přihlášení záchranného správce spravuje prostředí.",
+  "error.reason.SECURITY_RECOVERY_ADMIN_USER_EXTERNALLY_MANAGED_CANNOT_REPAIRED_LOCAL_LOGIN":
+    "Uživatel záchranného správce je spravován externě a nelze ho opravit pro místní přihlášení.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_EXPIRED":
+    "Platnost kandidáta vydání vypršela; hledejte znovu.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_EMPTY_EPISODE_SET_SCOPE":
+    "Token kandidáta vydání má prázdný rozsah sady epizod.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_KIND_INVALID":
+    "Neplatný druh tokenu kandidáta vydání.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_MISSING_COLLECTION_SCOPE_ID":
+    "Tokenu kandidáta vydání chybí ID rozsahu kolekce.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_MISSING_EPISODE_SCOPE_ID":
+    "Tokenu kandidáta vydání chybí ID rozsahu epizody.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_MISSING_EPISODE_SET_SCOPE_ID":
+    "Tokenu kandidáta vydání chybí ID rozsahu sady epizod.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_MISSING_SERIES_MOVIE_SCOPE_ID":
+    "Tokenu kandidáta vydání chybí ID rozsahu filmu seriálu.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_REQUIRES_SOURCE_HINT":
+    "Token kandidáta vydání vyžaduje nápovědu zdroje.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_REQUIRES_SOURCE_TITLE":
+    "Token kandidáta vydání vyžaduje zdrojový titul.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_SCOPE_DOES_NOT_MATCH_REQUEST":
+    "Rozsah tokenu kandidáta vydání neodpovídá požadavku.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_SUBJECT_DOES_NOT_MATCH_ACTOR":
+    "Subjekt tokenu kandidáta vydání neodpovídá aktérovi.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_TITLE_DOES_NOT_MATCH_REQUEST":
+    "Titul tokenu kandidáta vydání neodpovídá požadavku.",
+  "error.reason.SECURITY_RELEASE_CANDIDATE_TOKEN_UNKNOWN_SCOPE":
+    "Token kandidáta vydání má neznámý rozsah.",
+  "error.reason.SECURITY_RELEASE_REPORTS_SEEDERS_BELOW_MINIMUM_INDEXER":
+    "Vydání hlásí méně seederů, než je minimum pro tento indexer.",
+  "error.reason.SECURITY_REQUESTED_LOGIN_VERIFICATION_FACTOR_UNAVAILABLE":
+    "Požadovaný faktor ověření přihlášení není dostupný.",
+  "error.reason.SECURITY_RESERVED_INSTANCE_RECOVERY":
+    "Uživatelské jméno recovery-admin je vyhrazeno pro obnovu instance.",
+  "error.reason.SECURITY_RESTRICTED_AUTHENTICATION_TOKENS_CANNOT_CARRY_ACTOR_CAPABILITIES":
+    "Omezené ověřovací tokeny nemohou nést schopnosti aktéra.",
+  "error.reason.SECURITY_SCRYER_ADMIN_USERNAME_CONFLICTS_EXISTING_USERNAME":
+    "SCRYER_ADMIN_USERNAME je v konfliktu s existujícím uživatelským jménem; použijte přesně jeho uložený zápis.",
+  "error.reason.SECURITY_SCRYER_ADMIN_USERNAME_MUST_NAME_NON_RESERVED_LOCAL_ADMINISTRATOR":
+    "SCRYER_ADMIN_USERNAME musí označovat nevyhrazeného místního správce.",
+  "error.reason.SECURITY_SELECTED_BOOTSTRAP_ACCOUNT_MUST_ALREADY_ENABLED_LOCAL_FULL_ADMINISTRATOR":
+    "Vybraný počáteční účet už musí být zapnutým místním plným správcem; při zablokování použijte obnovu.",
+  "error.reason.SECURITY_SELECTED_EMBY_USER_NOT_FOUND_CONFIGURED_SERVER":
+    "Vybraný uživatel Emby nebyl na nastaveném serveru nalezen.",
+  "error.reason.SECURITY_SELECTED_JELLYFIN_USER_NOT_FOUND_CONFIGURED_SERVER":
+    "Vybraný uživatel Jellyfin nebyl na nastaveném serveru nalezen.",
+  "error.reason.SECURITY_SELECTED_PLEX_USER_NOT_FOUND_CONFIGURED_ACCOUNT":
+    "Vybraný uživatel Plex nebyl v nastaveném účtu nalezen.",
+  "error.reason.SECURITY_SESSION_DURATION_OUT_OF_RANGE":
+    "Délka relace musí být 1 až 365 dní.",
+  "error.reason.SECURITY_TOKEN_INVALID": "Neplatný token.",
+  "error.reason.SECURITY_TOKEN_SUBJECT_NO_LONGER_EXISTS":
+    "Subjekt tokenu už neexistuje.",
+  "error.reason.SECURITY_TOKEN_SUBJECT_UNKNOWN": "Neznámý subjekt tokenu.",
+  "error.reason.SECURITY_TOTP_ALREADY_ENABLED": "TOTP už je zapnuté.",
+  "error.reason.SECURITY_TOTP_CHALLENGE_NOT_FOUND":
+    "Výzva TOTP vypršela nebo neexistuje. Přihlaste se znovu.",
+  "error.reason.SECURITY_TOTP_ENROLLMENT_CHALLENGE_EXPIRED":
+    "Platnost výzvy k registraci TOTP vypršela.",
+  "error.reason.SECURITY_USERNAME_REQUIRED": "Uživatelské jméno je povinné.",
+  "error.reason.SECURITY_USER_ALREADY_EXISTS": "Tento uživatel už existuje.",
+  "error.reason.SECURITY_USER_NOT_FOUND": "Uživatel nebyl nalezen.",
+  "error.reason.SECURITY_USE_CHANGE_OWN_PASSWORD_UPDATE_OWN_PASSWORD":
+    "Vlastní heslo změňte ve svém profilu, ne ve správě uživatelů.",
+  "error.reason.SECURITY_V2_PASSWORD_HASH_INVALID": "Neplatný hash hesla v2.",
+  "error.reason.SECURITY_VERIFIED_EXTERNAL_IDENTITY_CONNECTION_DID_NOT_MATCH_REQUESTED_CONNECTION":
+    "Připojení ověřené externí identity neodpovídá požadovanému připojení.",
+  "error.reason.SECURITY_VERIFIED_EXTERNAL_IDENTITY_PROVIDER_DID_NOT_MATCH_REQUESTED_PROVIDER":
+    "Poskytovatel ověřené externí identity neodpovídá požadovanému poskytovateli.",
+  "error.reason.SERVICES_ACTION_PERMISSION_DENIED":
+    "K provedení této akce nemáte oprávnění.",
+  "error.reason.SERVICES_COMPLETED_DOWNLOAD_NOT_FOUND":
+    "Dokončené stahování nebylo nalezeno.",
+  "error.reason.SERVICES_DOWNLOAD_CLIENT_ASSIGNED_PROXY_WHICH_DISABLED":
+    "Klient pro stahování má přiřazenou proxy, která je vypnutá.",
+  "error.reason.SERVICES_DOWNLOAD_CLIENT_ITEM_ID_REQUIRED":
+    "ID položky klienta pro stahování je povinné.",
+  "error.reason.SERVICES_DOWNLOAD_CLIENT_REFERENCES_PROXY_CONFIGURATION_WHICH_NOT_FOUND":
+    "Tento klient pro stahování používá proxy, která už neexistuje. Vyberte pro něj jinou proxy.",
+  "error.reason.SERVICES_LIBRARY_ACCESS_DENIED":
+    "K této knihovně nemáte přístup.",
   "wanted.downloadStandby": "Stáhnout",
   "wanted.downloadStandbyLabel": "Stáhnout {{name}}",
   "wanted.standbyConflictTitle": "Stahování již probíhá",
@@ -42,6 +985,96 @@ const cs: LocaleDictionary = {
     "Kopírování se nezdařilo. Text je vybraný; stiskněte Ctrl+C nebo ⌘C.",
   "status.copyFailed":
     "Kopírování se nezdařilo: prohlížeč odmítl přístup ke schránce.",
+  "pendingImports.conflict.returnToConflicts": "Zpět na konflikty složek",
+  "error.reason.LIBRARY_RENAME_ADDITIONAL_FOLDER_MOVE_BLOCKED":
+    "Toto přejmenování složky by ponechalo doplňkový soubor filmu mimo složku titulu. Ponechte název složky, nebo před přejmenováním přesuňte titul i s doplňkovými soubory.",
+  "pendingImports.conflict.taskMissing":
+    "Tato úloha řešení už není dostupná. Operace s umístěním najdete v Aktivitě, nebo tento panel průběhu zavřete.",
+  "pendingImports.conflict.hideProgress": "Skrýt průběh",
+  "pendingImports.conflict.showFiles": "Zobrazit soubory",
+  "pendingImports.conflict.sampledFiles":
+    "Zobrazen je jen vzorek cest; počty zahrnují všechny soubory.",
+  "pendingImports.conflict.ownershipHelp":
+    "Tento titul už vlastní {{folder}}. Zobrazte náhled možností Převzít vše nebo Ponechat jednu a vyřešte jeho složky, nebo použijte Opravit shodu, pokud tato složka patří jinému titulu.",
+  "error.reason.LOCATION_CONFLICT_SELECTION_INVALID":
+    "Vyberte čekající konflikty složek, které chcete vyřešit.",
+  "error.reason.LOCATION_CONFLICT_NOT_FOUND":
+    "Vybraný konflikt už neexistuje. Obnovte stránku.",
+  "error.reason.LOCATION_CONFLICT_UNSUPPORTED":
+    "Tento konflikt nelze tímto postupem vyřešit.",
+  "error.reason.LOCATION_CONFLICT_PATH_MISSING":
+    "Soubor nebo složka konfliktu už neexistuje. Obnovte přístup nebo knihovnu znovu naskenujte.",
+  "error.reason.LOCATION_CONFLICT_PATH_NOT_DIRECTORY":
+    "Cesta ke složce konfliktu ukazuje na soubor, ne na adresář.",
+  "error.reason.LOCATION_CONFLICT_PATH_PERMISSION_DENIED":
+    "Scryer nemá oprávnění číst soubor nebo složku konfliktu.",
+  "error.reason.LOCATION_CONFLICT_PATH_IO_FAILED":
+    "Soubor nebo složku konfliktu se nepodařilo přečíst. Zkontrolujte přístup k úložišti a obnovte náhled.",
+  "error.reason.LOCATION_CONFLICT_PLAN_FAILED":
+    "Náhled konfliktu se nepodařilo připravit. Obnovte náhled, a pokud chyba přetrvá, zkontrolujte protokoly serveru.",
+  "pendingImports.conflict.actionableCount":
+    "{{failed}} nelze vyřešit a budou přeskočeny.",
+  "error.reason.LOCATION_CONFLICT_FOLDER_UNSAFE":
+    "Složka je mimo povolené kořenové složky nebo k ní nelze bezpečně přistupovat.",
+  "error.reason.LOCATION_CONFLICT_OWNERSHIP_CHANGED":
+    "Vlastnictví složky se změnilo. Obnovte náhled.",
+  "error.reason.LOCATION_CONFLICT_MEDIA_MISSING":
+    "Média potřebná k vyřešení tohoto konfliktu chybí.",
+  "error.reason.LOCATION_CONFLICT_PLAN_CHANGED":
+    "Soubory nebo vlastnictví složky se změnily. Před použitím obnovte náhled.",
+  "error.reason.LOCATION_CONFLICT_PERMANENT_CONFIRMATION_REQUIRED":
+    "Před pokračováním potvrďte uvedená trvalá smazání.",
+  "error.reason.LOCATION_CONFLICT_FILE_CHANGED":
+    "Soubor se od náhledu změnil. Obnovte náhled.",
+  "error.reason.LOCATION_CONFLICT_RECYCLE_UNAVAILABLE":
+    "Cíl koše není dostupný. Obnovte přístup a zkuste to znovu.",
+  "error.reason.LOCATION_CONFLICT_FOLDER_HOLDS_OTHER_WORKS":
+    "Složka konfliktu obsahuje film, který odkazuje na jiný titul. Přesuňte každý film do vlastní složky a pak obnovte náhled.",
+  "error.reason.LOCATION_CONFLICT_MULTI_PART_MEDIA":
+    "Tento titul je rozdělen na části, takže ponechání jednoho souboru by odstranilo ostatní. Použijte místo toho Převzít vše.",
+  "pendingImports.conflict.select": "Vybrat konflikt",
+  "pendingImports.conflict.adoptAll": "Převzít vše",
+  "pendingImports.conflict.keepOne": "Ponechat jednu",
+  "pendingImports.conflict.title": "Vyřešit konflikty složek",
+  "pendingImports.conflict.policy": "Zásady pro média",
+  "pendingImports.conflict.leftovers": "Zbývající soubory",
+  "pendingImports.conflict.preserveAll": "Zachovat všechny soubory",
+  "pendingImports.conflict.mediaOnly": "Zachovat jen soubory médií",
+  "pendingImports.conflict.preview": "Obnovit náhled",
+  "pendingImports.conflict.sampled":
+    "Toto je vzorek. Počty zahrnují celý výběr.",
+  "pendingImports.conflict.titleColumn": "Titul",
+  "pendingImports.conflict.primary": "Hlavní soubor",
+  "pendingImports.conflict.moveBytes": "K přesunu",
+  "pendingImports.conflict.recycleBytes": "Do koše",
+  "pendingImports.conflict.leftoverFiles": "Zbývající soubory",
+  "pendingImports.conflict.renamedFiles": "Přejmenováno: {{count}}",
+  "pendingImports.conflict.filesBytes": "Soubory: {{count}} · {{bytes}}",
+  "pendingImports.conflict.apply": "Použít řešení",
+  "pendingImports.conflict.permanentTitle": "Trvale smazat soubory?",
+  "pendingImports.conflict.permanentDescription":
+    "Není nastaven žádný koš. {{count}} souborů z náhledu ({{bytes}}) bude trvale smazáno. Tuto akci nelze vrátit zpět.",
+  "pendingImports.conflict.permanentConfirm": "Trvale smazat",
+  "pendingImports.conflict.previewFailed":
+    "Náhled těchto konfliktů se nepodařilo zobrazit. Zkuste to znovu.",
+  "pendingImports.conflict.applyFailed":
+    "Řešení konfliktů se nepodařilo spustit. Obnovte náhled a zkuste to znovu.",
+  "pendingImports.conflict.progress":
+    "Vyřešeno {{settled}} z {{total}} konfliktů; {{failed}} selhalo.",
+  "pendingImports.conflict.completed":
+    "Řešení dokončeno: vyřešeno {{settled}} z {{total}}; {{failed}} selhalo.",
+  "pendingImports.conflict.progressUnavailable":
+    "Průběh je dočasně nedostupný. Úloha na pozadí může pokračovat; podívejte se do Aktivity.",
+  "pendingImports.conflict.operation": "Zobrazit operaci {{id}}",
+  "pendingImports.conflict.selectPage": "Vybrat konflikty na této stránce",
+  "pendingImports.conflict.selected": "Vybráno: {{count}}",
+  "pendingImports.conflict.selectedConflicts": "Konflikty složek: {{count}}",
+  "pendingImports.conflict.resolveSelected": "Vyřešit vybrané",
+  "move.operationType.FOLDER_CONSOLIDATION": "Sloučení složek",
+  "move.operationType.FOLDER_KEEP_ONE": "Ponechat jednu složku",
+  "settings.copyVerificationTitle": "Ověření kopie",
+  "settings.copyVerificationScope":
+    "Platí pro importy z klientů pro stahování a pro přesuny knihoven a kořenových složek. Výchozí je Rychlá. Zvolte Úplná při přesunu z disku, který chcete vymazat.",
   "error.reason.MEDIA_UNVERIFIED_REPLACEMENT":
     "Médium se nepodařilo ověřit, a proto nemůže nahradit existující soubor v knihovně.",
   "error.reason.MEDIA_REFERENCES_REQUIRE_REVIEW":
@@ -52,9 +1085,341 @@ const cs: LocaleDictionary = {
     "Struktura média je poškozená. Před importem zkontrolujte zdrojový soubor.",
   "error.reason.MEDIA_PROBE_ENCRYPTED":
     "Médium je zašifrované a nelze je ověřit.",
+  "error.reason.MEDIA_IMPORT_MATCHES_BAD_FILE":
+    "Tento soubor je pro titul označen jako vadný, proto nebyl importován.",
+  "error.reason.MEDIA_BAD_FILE_LOOKUP_FAILED":
+    "Vadné soubory titulu se nepodařilo zkontrolovat, proto import čeká na kontrolu.",
 
   "error.reason.METADATA_GATEWAY_CLOCK_SKEW":
     "Scryer se nemůže připojit k bráně metadat, protože se systémové hodiny liší o více než 5 minut. Synchronizujte systémové hodiny a restartujte Scryer.",
+  "initialAuth.title": "Nastavení přístupu ke Scryeru",
+  "initialAuth.description":
+    "Než budete pokračovat, zvolte, zda tato instance vyžaduje přihlášení.",
+  "initialAuth.choose": "Jak mají lidé přistupovat ke Scryeru?",
+  "initialAuth.passwordMode": "Vyžadovat heslo správce",
+  "initialAuth.noAuthMode": "Pokračovat bez ověřování",
+  "initialAuth.environment":
+    "Vaše spouštěcí prostředí omezuje dostupný režim ověřování.",
+  "initialAuth.admin":
+    "Nastavte heslo pro účet admin. Použijte alespoň {{minLength}} znaků.",
+  "initialAuth.password": "Nové heslo",
+  "initialAuth.confirm": "Potvrzení hesla",
+  "initialAuth.mismatch": "Hesla se neshodují.",
+  "initialAuth.acknowledge":
+    "Beru na vědomí, že kdokoli, kdo se k této instanci bez ověřování dostane, může jednat jako správce. Stávající síťová omezení nadále platí.",
+  "initialAuth.networkHeading": "Kdo se může ke Scryeru připojit?",
+  "initialAuth.networkLocal": "Jen tento počítač",
+  "initialAuth.networkLocalBody": "Dostupné na adrese localhost.",
+  "initialAuth.networkOther": "Ke Scryeru se mohou připojit i jiné počítače",
+  "initialAuth.networkOtherBody":
+    "Ke Scryeru se mohou připojit další zařízení ve vaší síti. Projeví se po restartu.",
+  "initialAuth.networkContainer":
+    "Síťový přístup určují porty, které váš kontejner zveřejňuje.",
+  "initialAuth.networkEnvironment":
+    "Tato instalace pevně nastavuje adresu Scryeru pomocí SCRYER_BIND.",
+  "initialAuth.noAuthNetworkWarning":
+    "Bez ověřování získá každý ve vaší síti, kdo se ke Scryeru připojí, plný přístup správce, a přístup bez ověřování z jiných počítačů je zastaralý. Pokud mají Scryer používat i jiné počítače, zvolte místo toho „Vyžadovat heslo správce“.",
+  "initialAuth.restartTitle": "Restartovat Scryer",
+  "initialAuth.restartBody":
+    "Nastavení je uloženo. Jiné počítače se ke Scryeru připojí po jeho restartu.",
+  "initialAuth.restartNow": "Restartovat nyní",
+  "initialAuth.restartLater": "Restartovat později",
+  "initialAuth.restarting": "Restartování Scryeru…",
+  "initialAuth.restartUnreachable":
+    "Scryer neodpovídá už 45 sekund. Zkontrolujte výstup serveru a pak tuto stránku znovu načtěte.",
+  "initialAuth.code": "Instalační kód",
+  "initialAuth.codeHelp":
+    "Jednorázový kód najdete v konzoli serveru nebo ve výstupu kontejneru či služby. Na desktopu otevřete logs/console.log v datové složce Scryeru. Restart Scryeru kód nahradí.",
+  "initialAuth.continue": "Uložit heslo a pokračovat",
+  "initialAuth.continueWithout": "Potvrdit bez ověřování a pokračovat",
+  "initialAuth.saving": "Ukládání…",
+  "initialAuth.loadFailed":
+    "Stav nastavení ověřování se nepodařilo načíst. Pro pokračování to zkuste znovu.",
+  "initialAuth.retry": "Zkusit znovu",
+  "initialAuth.saveFailed": "Nastavení ověřování se nepodařilo uložit.",
+  "initialAuth.required": "Před pokračováním dokončete nastavení ověřování.",
+  "initialAuth.alreadyCompleted":
+    "Nastavení ověřování už bylo dokončeno. Pro pokračování stránku obnovte.",
+  "initialAuth.replaceRequired":
+    "Přihlaste se dočasným heslem správce a nahraďte ho.",
+  "initialAuth.invalidCode":
+    "Zadejte instalační kód z konzole serveru, nebo na desktopu ze souboru logs/console.log v datové složce Scryeru.",
+  "initialAuth.rateLimited":
+    "Příliš mnoho nesprávných instalačních kódů. Počkejte minutu a zkuste to znovu.",
+  "initialAuth.modeConflict":
+    "Tato volba je v rozporu se spouštěcím prostředím nebo zadaným heslem.",
+  "initialAuth.acknowledgeRequired":
+    "Potvrďte, že chcete pokračovat bez ověřování.",
+  "initialAuth.sessionExpired":
+    "Tato dočasná relace vypršela. Pro pokračování se znovu přihlaste.",
+  "initialAuth.replacementTitle": "Zvolte nové heslo",
+  "initialAuth.replacementDescription":
+    "K přihlášení bylo použito dočasné heslo správce. Nahraďte ho jiným heslem, které znáte jen vy.",
+  "initialAuth.showPasswords": "Zobrazit hesla",
+  "initialAuth.signOut": "Odhlásit se",
+  "error.reason.EXTERNAL_ACCOUNT_LINK_FAILED":
+    "Externí účet se nepodařilo propojit.",
+  "error.reason.CATALOG_TAG_INVALID": "Štítek titulu je neplatný.",
+  "error.reason.NETWORK_BIND_HOST_INVALID":
+    "Zadejte IP adresu, například 127.0.0.1 nebo 192.168.1.20, bez portu.",
+  "error.reason.NETWORK_BIND_ENV_PINNED":
+    "Adresu Scryeru v této instalaci nastavuje SCRYER_BIND, takže ji zde nelze změnit.",
+  "error.reason.NETWORK_BIND_SAVE_AND_RESET":
+    "Zvolte adresu, nebo výchozí hodnotu, ne obojí.",
+  "error.reason.NETWORK_RESTART_NOT_REQUIRED":
+    "Scryer už toto síťové nastavení používá, restart tedy není potřeba.",
+  "error.reason.NETWORK_RESTART_UNAVAILABLE":
+    "Scryer se zde nemůže restartovat sám. Restartujte ho stejným způsobem, jakým jste ho spustili.",
+  "error.reason.SETTINGS_DELAY_PROFILE_CATALOG_INVALID":
+    "Katalog profilů zpoždění je neplatný.",
+  "error.reason.SETTINGS_TRUSTED_PROXY_POLICY_INVALID":
+    "Zásady důvěryhodných proxy jsou neplatné.",
+  "error.reason.INTEGRATION_SEEDING_PROFILE_INVALID":
+    "Profil seedování je neplatný.",
+  "error.reason.PLUGIN_DESCRIPTOR_SDK_INCOMPATIBLE":
+    "Deskriptor pluginu není kompatibilní s tímto SDK.",
+  "error.reason.PLUGIN_DESCRIPTOR_HOST_PERMISSIONS_INVALID":
+    "Deskriptor pluginu požaduje neplatná oprávnění hostitele.",
+  "error.reason.HTTP_WEBSOCKET_API_KEY_UNSUPPORTED":
+    "Klíče API nejsou pro připojení WebSocket podporovány.",
+  "error.reason.HTTP_WEBSOCKET_CLIENT_PROOF_REQUIRED":
+    "Pro přístup k WebSocketu bez ověřování je vyžadován důkaz webového klienta Scryer.",
+  "error.reason.SETTINGS_LOCAL_TRUST_HOST_INVALID":
+    "Povolený název hostitele je neplatný. Zadejte až 64 názvů hostitelů bez schématu, portu nebo cesty.",
+  "error.reason.SETTINGS_LOCAL_TRUST_HOSTS_WOULD_LOCK_OUT":
+    "V tomto seznamu chybí název hostitele, který tato stránka používá, takže by vás jeho uložení z této stránky vyloučilo. Nejprve tento název přidejte.",
+  "error.reason.SETTINGS_LOCAL_TRUST_PROXY_LIST_EMPTY":
+    "Než začnete důvěřovat přeposlaným adresám jen od důvěryhodných proxy, přidejte důvěryhodnou proxy.",
+  "error.reason.HTTP_LOCAL_TRUST_HOST_NOT_ALLOWED":
+    "Scryer byl otevřen přes název hostitele, který není na seznamu povolených názvů hostitelů.",
+  "error.reason.PLUGIN_ARTIFACT_DESTINATION_FORBIDDEN":
+    "URL artefaktu se překládá na soukromý nebo jinak zakázaný cíl.",
+  "error.reason.PLUGIN_ARTIFACT_HOST_UNAVAILABLE":
+    "Hostitele artefaktu se nepodařilo přeložit.",
+  "error.reason.INDEXER_CATEGORY_MISMATCH":
+    "Kategorie indexeru neodpovídá předmětu vydání.",
+  "importHistory.skipReason.SCENE_SUBTITLE_PENDING":
+    "Scénové titulky se stále připravují",
+  "importHistory.skipReason.ALREADY_IMPORTED": "Již importováno",
+  "importHistory.skipReason.DUPLICATE_FILE": "Duplicitní soubor",
+  "importHistory.skipReason.POST_DOWNLOAD_RULE_BLOCKED":
+    "Zablokováno pravidlem po stažení",
+  "importHistory.skipReason.POLICY_MISMATCH": "Neodpovídá zásadám importu",
+  "importHistory.skipReason.UNRESOLVED_IDENTITY":
+    "Identitu titulu se nepodařilo určit",
+  "importHistory.skipReason.UNPARSEABLE_EPISODE":
+    "Epizodu se nepodařilo identifikovat",
+  "importHistory.skipReason.NO_VIDEO_FILES":
+    "Nebyly nalezeny žádné video soubory",
+  "importHistory.skipReason.UNWANTED_EXECUTABLES":
+    "Stažený obsah obsahuje nežádoucí spustitelné soubory",
+  "importHistory.skipReason.DOWNLOAD_IN_PROGRESS": "Stahování stále probíhá",
+  "importHistory.skipReason.SOURCE_CHANGED": "Zdroj se po kontrole změnil",
+  "importHistory.skipReason.SOURCE_UNAVAILABLE": "Zdroj je dočasně nedostupný",
+  "importHistory.skipReason.DISK_FULL": "Nedostatek místa na disku",
+  "importHistory.skipReason.PERMISSION_DENIED": "Přístup odepřen",
+  "importHistory.skipReason.PASSWORD_REQUIRED": "Archiv vyžaduje heslo",
+  "importHistory.skipReason.ARCHIVE_EXTRACTION_PLUGIN_REQUIRED":
+    "Je potřeba nástroj pro rozbalení archivu",
+  "importHistory.skipReason.ARCHIVE_EXTRACTION_TIMED_OUT":
+    "Časový limit rozbalení archivu vypršel",
+  "importHistory.skipReason.ARCHIVE_EXTRACTION_BLOCKED":
+    "Rozbalení archivu je zablokováno, dokud import nezopakujete",
+  "importHistory.skipReason.TITLE_FOLDER_CONFLICT":
+    "Složka titulu vyžaduje pozornost",
+  "error.reason.LIST_SOURCE_RATE_LIMITED":
+    "Poskytovatel seznamu požádal o méně požadavků.",
+  "error.reason.LIST_SOURCE_UNAVAILABLE":
+    "Poskytovatele seznamu se nepodařilo kontaktovat.",
+  "error.reason.LIST_SOURCE_FAILED": "Poskytovatel nevrátil čitelný seznam.",
+  "error.fallback.accountSecurityVerificationFailed":
+    "Ověření zabezpečení účtu selhalo.",
+  "error.fallback.connectedAppCouldNotBeRevoked":
+    "Propojenou aplikaci se nepodařilo odvolat.",
+  "error.fallback.connectedAppsCouldNotBeLoaded":
+    "Propojené aplikace se nepodařilo načíst.",
+  "error.fallback.connectionFailed": "Připojení selhalo",
+  "error.fallback.connectionSucceededButProwlarrDiscoveryCouldNotStart":
+    "Připojení bylo úspěšné, ale zjišťování z Prowlarru se nepodařilo spustit",
+  "error.fallback.connectionTestFailed": "Test připojení selhal",
+  "error.fallback.embyConnectTestFailed": "Test Emby Connect selhal",
+  "error.fallback.failedToCompleteSetup": "Nastavení se nepodařilo dokončit",
+  "error.fallback.failedToCreateLibrary": "Knihovnu se nepodařilo vytvořit",
+  "error.fallback.failedToFinalizeImport": "Import se nepodařilo dokončit",
+  "error.fallback.failedToLoadImportActivity":
+    "Aktivitu importu se nepodařilo načíst.",
+  "error.fallback.failedToLoadImportProgress":
+    "Průběh importu se nepodařilo načíst",
+  "error.fallback.failedToLoadPreview": "Náhled se nepodařilo načíst",
+  "error.fallback.failedToLoadProwlarrDiscoveryStatus":
+    "Stav zjišťování z Prowlarru se nepodařilo načíst",
+  "error.fallback.failedToLoadQueue": "Frontu se nepodařilo načíst.",
+  "error.fallback.failedToLoadWarmupProgress":
+    "Průběh zahřívání se nepodařilo načíst",
+  "error.fallback.failedToRestartProwlarrDiscovery":
+    "Zjišťování z Prowlarru se nepodařilo restartovat",
+  "error.fallback.failedToSave": "Uložení se nezdařilo",
+  "error.fallback.failedToUpdateFacetVisibility":
+    "Nepodařilo se změnit, které typy médií se zobrazují.",
+  "error.fallback.failedToUpdateSponsorPreference":
+    "Předvolbu sponzora se nepodařilo změnit.",
+  "error.fallback.importFailed": "Import selhal",
+  "error.fallback.theCreateResultIsUncertainReloadOAuthApplicationsBeforeTryingAgain":
+    "Výsledek vytvoření není jistý. Před dalším pokusem znovu načtěte aplikace OAuth.",
+  "error.fallback.thisOAuthRequestHasAnInvalidClientOrRedirectURI":
+    "Tento požadavek OAuth má neplatného klienta nebo URI přesměrování.",
+  "error.fallback.unableToAuthorizeThisIntegration":
+    "Tuto integraci nelze autorizovat.",
+  "error.fallback.unableToCancelImport": "Import nelze zrušit.",
+  "error.fallback.unableToCreateAPIKey": "Klíč API nelze vytvořit.",
+  "error.fallback.unableToDeleteOAuthApplication":
+    "Aplikaci OAuth nelze smazat.",
+  "error.fallback.unableToLoadAPIKeys": "Klíče API nelze načíst.",
+  "error.fallback.unableToLoadOAuthApplications":
+    "Aplikace OAuth nelze načíst.",
+  "error.fallback.unableToRevokeAPIKey": "Klíč API nelze odvolat.",
+  "error.fallback.unableToSaveOAuthApplication": "Aplikaci OAuth nelze uložit.",
+  "error.reason.ACQUISITION_ANOTHER_SEARCH_RUNNING":
+    "Probíhá jiné hledání. Než spustíte toto hledání, počkejte na jeho dokončení nebo ho zrušte.",
+  "error.reason.ACQUISITION_ARTIFACT_REDIRECT_BUDGET_EXHAUSTED":
+    "Smyčka přesměrování artefaktu ke stažení byla vyčerpána.",
+  "error.reason.ACQUISITION_ARTIFACT_REDIRECT_LIMIT_EXCEEDED":
+    "Artefakt ke stažení překročil limit přesměrování.",
+  "error.reason.ACQUISITION_ARTIFACT_REDIRECT_LOOP":
+    "Přesměrování artefaktu ke stažení se zacyklilo.",
+  "error.reason.ACQUISITION_ARTIFACT_REDIRECT_SCHEME_UNSUPPORTED":
+    "Přesměrování artefaktu ke stažení musí používat URL HTTP(S) nebo magnet.",
+  "error.reason.ACQUISITION_ARTIFACT_RESOLVER_UNAVAILABLE":
+    "Stahování artefaktů není podporováno: není zapojen žádný překladač artefaktů indexeru.",
+  "error.reason.ACQUISITION_AUTOMATIC_SEARCH_REQUIRES_TITLE":
+    "Automatické hledání vyžaduje titul.",
+  "error.reason.ACQUISITION_AUTOMATIC_SEARCH_REQUIRES_TITLE_CANNOT_SELECT_WANTED_ITEM":
+    "Automatické hledání vyžaduje titul a nemůže vybrat požadovanou položku.",
+  "error.reason.ACQUISITION_BANDWIDTH_LIMIT_NEGATIVE":
+    "Limit šířky pásma musí být nula nebo větší.",
+  "error.reason.ACQUISITION_CANONICAL_DOWNLOAD_SUBMISSION_REQUIRES_DOWNLOAD_ID":
+    "Kanonické odeslání stahování vyžaduje ID stahování.",
+  "error.reason.ACQUISITION_CLIENT_ID_REQUIRED": "ID klienta je povinné.",
+  "error.reason.ACQUISITION_CONNECTION_TEST_UNSUPPORTED":
+    "Test připojení není pro tento typ klienta pro stahování podporován.",
+  "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_LOCATION_INVALID":
+    "Cíl přesměrování artefaktu ke stažení byl neplatný.",
+  "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_REDIRECT_MISSING_LOCATION":
+    "Přesměrování artefaktu ke stažení nemělo cíl.",
+  "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_REQUIRED":
+    "Vydání nemá žádný artefakt ke stažení.",
+  "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_TYPE_UNSUPPORTED":
+    "URL ke stažení bylo přeloženo, ale výsledkem nebylo NZB, magnet URI ani soubor torrent.",
+  "error.reason.ACQUISITION_DOWNLOAD_ARTIFACT_URL_INVALID":
+    "URL artefaktu ke stažení je neplatné.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_BASE_URL_INVALID":
+    "Klient pro stahování nemá platnou základní URL.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CONFIG_INVALID":
+    "Neplatný konfigurační JSON klienta pro stahování.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CONFIG_NOT_FOUND":
+    "Konfiguraci klienta pro stahování se nepodařilo najít.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_CREDENTIALS_REQUIRED":
+    "SABnzbd potřebuje klíč API nebo uživatelské jméno a heslo.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_DISABLED":
+    "Klient pro stahování je vypnutý.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_HOST_REQUIRED":
+    "Z konfigurace nelze sestavit základní URL – hostitel je povinný.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_ITEM_NOT_FOUND":
+    "Položku klienta pro stahování se nepodařilo najít.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_NOT_FOUND":
+    "Klienta pro stahování se nepodařilo najít.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_TYPE_NOT_FOUND":
+    "Pro tento typ není nastaven žádný klient pro stahování.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_TYPE_UNSUPPORTED":
+    "Tento typ klienta pro stahování není podporován.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_UNAVAILABLE":
+    "Klient pro stahování chybí nebo je vypnutý.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_UPDATE_EMPTY":
+    "Je nutné zadat alespoň jedno pole konfigurace klienta pro stahování.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_URL_CREDENTIALS_FORBIDDEN":
+    "URL nesmí obsahovat vložené přihlašovací údaje.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_URL_HOST_REQUIRED":
+    "URL musí obsahovat hostitele.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_URL_INVALID": "Neplatná URL.",
+  "error.reason.ACQUISITION_DOWNLOAD_CLIENT_URL_SCHEME_UNSUPPORTED":
+    "URL musí používat http nebo https.",
+  "error.reason.ACQUISITION_DOWNLOAD_DIRECTORY_NOT_ABSOLUTE":
+    "HTTP stahovač vyžaduje absolutní cestu ke složce pro stahování.",
+  "error.reason.ACQUISITION_DOWNLOAD_DIRECTORY_NOT_DIRECTORY":
+    "Složka pro stahování není adresář.",
+  "error.reason.ACQUISITION_DOWNLOAD_DIRECTORY_NOT_WRITABLE":
+    "Do složky pro stahování nelze zapisovat.",
+  "error.reason.ACQUISITION_DOWNLOAD_DIRECTORY_REQUIRED":
+    "HTTP stahovač potřebuje složku pro stahování.",
+  "error.reason.ACQUISITION_DOWNLOAD_DIRECTORY_UNREACHABLE":
+    "Složka pro stahování není dostupná.",
+  "error.reason.ACQUISITION_DOWNLOAD_NOT_PAUSABLE":
+    "Stahování nelze pozastavit.",
+  "error.reason.ACQUISITION_DOWNLOAD_NOT_RESUMABLE": "Stahování nelze obnovit.",
+  "error.reason.ACQUISITION_DOWNLOAD_ORIGIN_MISMATCH":
+    "URL stahování přes proxy neodpovídá přiřazenému původu indexeru.",
+  "error.reason.ACQUISITION_DOWNLOAD_PROXY_DISABLED":
+    "Přiřazená proxy klienta pro stahování je vypnutá.",
+  "error.reason.ACQUISITION_DOWNLOAD_PROXY_NOT_FOUND":
+    "Proxy pro stahování se nepodařilo najít.",
+  "error.reason.ACQUISITION_DOWNLOAD_ROUTING_STALE":
+    "Vybraný klient pro stahování už nesplňuje podmínky. Obnovte směrování a zkuste to znovu.",
+  "error.reason.ACQUISITION_DOWNLOAD_SOURCE_NOT_NZB_URL":
+    "Zdrojem stahování musí být URL NZB.",
+  "error.reason.ACQUISITION_DOWNLOAD_SOURCE_REQUIRED":
+    "K zařazení stahování do fronty je nutné uvést zdroj.",
+  "error.reason.ACQUISITION_DOWNLOAD_SUBMISSION_NOT_FOUND":
+    "Odeslané stahování nebylo nalezeno.",
+  "error.reason.ACQUISITION_EPISODE_VALUE_INVALID": "Neplatná hodnota epizody.",
+  "error.reason.ACQUISITION_HTTP_ARTIFACT_REDIRECT_SCHEME_UNSUPPORTED":
+    "Přesměrování artefaktu ke stažení musí používat URL HTTP(S).",
+  "error.reason.ACQUISITION_HTTP_DOWNLOAD_ALREADY_SUBMITTED":
+    "Toto stahování už bylo HTTP stahovači odesláno.",
+  "error.reason.ACQUISITION_HTTP_DOWNLOAD_NOT_FOUND":
+    "HTTP stahování se nepodařilo najít.",
+  "error.reason.ACQUISITION_HTTP_QUEUE_NOT_WRITABLE":
+    "Do fronty HTTP stahovače nelze zapisovat.",
+  "error.reason.ACQUISITION_HTTP_QUEUE_UNREADABLE":
+    "Frontu HTTP stahovače nelze prohlédnout.",
+  "error.reason.ACQUISITION_HTTP_SETTING_OUT_OF_RANGE":
+    "Nastavení HTTP stahovače je mimo povolený rozsah.",
+  "error.reason.ACQUISITION_ID_SEARCH_FACET_UNSUPPORTED":
+    "Nepodporovaný typ média pro hledání podle ID.",
+  "error.reason.ACQUISITION_INDEXER_ARTIFACT_SOURCE_REQUIRED":
+    "Je vyžadován zdroj artefaktu indexeru.",
+  "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_INVALID":
+    "Základní URL indexeru není platná.",
+  "error.reason.ACQUISITION_INDEXER_CAPS_BASE_URL_REQUIRED":
+    "Obnovení možností indexeru vyžaduje jeho základní URL.",
+  "error.reason.ACQUISITION_INDEXER_CAPS_PROXY_REQUIRED":
+    "Obnovení schopností indexeru nedostalo přiřazenou proxy; přímé odeslání bylo odmítnuto.",
+  "error.reason.ACQUISITION_INDEXER_CONFIG_JSON_INVALID":
+    "Nastavení indexeru nejsou platná.",
+  "error.reason.ACQUISITION_INDEXER_CONFIG_NOT_FOUND":
+    "Konfiguraci indexeru se nepodařilo najít.",
+  "error.reason.ACQUISITION_INDEXER_ERROR_CURSOR_INVALID":
+    "Neplatný kurzor chyb indexeru.",
+  "error.reason.ACQUISITION_INDEXER_MAPPING_CHANGED":
+    "Mapování indexeru se změnilo; obnovte směrování a zkuste to znovu.",
+  "error.reason.ACQUISITION_INDEXER_NOT_FOUND": "Indexer se nepodařilo najít.",
+  "error.reason.ACQUISITION_INDEXER_PROVIDER_UNSUPPORTED":
+    "Tento poskytovatel indexeru není podporován.",
+  "error.reason.ACQUISITION_INDEXER_PROXY_DISABLED":
+    "Proxy je pro tento indexer vypnutá.",
+  "error.reason.ACQUISITION_INDEXER_PROXY_NOT_FOUND":
+    "Proxy indexeru se nepodařilo najít.",
+  "error.reason.ACQUISITION_INDEXER_RESOLVED_DIFFERENT_ITEM":
+    "Indexer vrátil jinou položku; odeslání bylo odmítnuto.",
+  "error.reason.ACQUISITION_INDEXER_RESOLVED_DIFFERENT_PAGE":
+    "Indexer vrátil jinou stránku; odeslání bylo odmítnuto.",
+  "error.reason.ACQUISITION_INDEXER_ROUTING_UNAVAILABLE":
+    "Směrování indexerů není dostupné.",
+  "error.reason.ACQUISITION_INDEXER_SETTINGS_STALE":
+    "Nastavení indexeru se během ověřování změnilo; načtěte je znovu a zkuste to znovu.",
+  "error.reason.ACQUISITION_INDEXER_UPDATE_EMPTY":
+    "Je nutné zadat alespoň jedno pole konfigurace indexeru.",
+  "error.reason.ACQUISITION_MAGNET_REQUIRES_TORRENT_PROTOCOL":
+    "Magnet vyžaduje protokol torrent.",
   "httpRelease.refusal.detailsUnavailable":
     "Podrobnosti tohoto vydání už nejsou dostupné. Vyhledejte ho znovu a stáhněte ho.",
   "httpRelease.refusal.live":
@@ -70,20 +1435,29 @@ const cs: LocaleDictionary = {
     "Toto vydání neobsahuje žádný mediální soubor ke stažení.",
   "httpRelease.refusal.noSubtitleResource":
     "K tomuto vydání nejsou nabízeny titulky v požadovaném jazyce.",
+  "httpRelease.refusal.noAudioResource":
+    "Požadovaným jazykům zvuku nevyhovuje žádný zdroj médií.",
+  "httpRelease.refusal.unsupportedAuth":
+    "Tento zdroj vyžaduje přihlášení u poskytovatele, které HTTP stahování nedokáže zajistit.",
+  "httpRelease.refusal.unknownContainer":
+    "Stažená data se nepodařilo rozpoznat jako podporovaný videokontejner. Částečný soubor byl zachován.",
+  "httpRelease.refusal.destinationExists":
+    "Cíl už existuje. Existující soubory zůstaly nedotčeny.",
+  "httpRelease.refusal.publicationFailed":
+    "Stažený soubor se na tomto souborovém systému nepodařilo bezpečně zveřejnit. Částečný soubor byl zachován.",
+  "httpRelease.refusal.recoveryUnverified":
+    "Existující výstup se nepodařilo ověřit vůči tomuto stahování. Byl zachován ke kontrole.",
   "palette.title": "Barevná paleta",
   "palette.description": "Zvolte vzhled pro svůj účet na všech zařízeních.",
-  "palette.classic": "Klasický",
   "palette.scryerDefault": "Výchozí Scryer",
-  "palette.slate": "Slate",
-  "palette.ocean": "Ocean",
-  "palette.forest": "Forest",
-  "palette.plum": "Plum",
-  "palette.ember": "Ember",
-  "palette.graphite": "Graphite",
+  "palette.slate": "Břidlice",
+  "palette.ocean": "Oceán",
+  "palette.forest": "Les",
+  "palette.plum": "Švestka",
+  "palette.ember": "Žhavé uhlíky",
+  "palette.graphite": "Grafit",
   "palette.papyrus": "Papyrus",
-  "palette.classicMode": "Klasický vzhled",
   "palette.choose": "Zvolit barevnou paletu",
-  "palette.useAccent": "Použít akcentní barvu palety",
   "palette.saveFailed":
     "Vzhled se nepodařilo uložit. Byl obnoven předchozí výběr.",
   "titleDelete.refusal.selection": "Vyberte tituly bez duplicit.",
@@ -119,7 +1493,7 @@ const cs: LocaleDictionary = {
     "Limit přenosové rychlosti (KiB/s)",
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Omezuje stahování do tohoto počítače a sdílí ho všechna stahování tohoto klienta. Prázdné nebo 0 znamená bez omezení.",
-  "settings.downloadClientTorboxApiKey": "API token",
+  "settings.downloadClientTorboxApiKey": "Token API",
   "settings.downloadClientTorboxApiKeyHelp": "API token účtu TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Jen z mezipaměti",
   "settings.downloadClientTorboxCachedOnlyHelp":
@@ -136,6 +1510,8 @@ const cs: LocaleDictionary = {
     "Server opakovaně odmítal odkazy ke stažení souboru.",
   "httpRelease.refusal.linkUnavailable":
     "Pro soubor nebyl dostupný žádný odkaz ke stažení.",
+  "httpRelease.refusal.diskFull":
+    "Během stahování souboru došlo místo na disku.",
   "error.reason.TORBOX_TOKEN_REJECTED": "TorBox odmítl API token.",
   "error.reason.TORBOX_PLAN_RESTRICTED": "Tarif TorBox tuto funkci nezahrnuje.",
   "error.reason.TORBOX_ACTIVE_LIMIT":
@@ -218,6 +1594,40 @@ const cs: LocaleDictionary = {
   "settings.publicUrlEffective": "Veřejná URL",
   "settings.publicUrlBasePath": "Základní cesta",
   "settings.publicUrlBindAddress": "Vázaná adresa",
+  "settings.publicUrlBindPending": "Adresa naslouchání po restartu",
+  "settings.networkGroupTitle": "Síť",
+  "settings.networkTitle": "Kdo se ke Scryeru dostane",
+  "settings.networkHelp":
+    "Zvolte, zda Scryer může otevřít jen tento počítač, nebo i jiné počítače ve vaší síti. Změny se projeví po restartu Scryeru.",
+  "settings.networkAdvanced": "Pokročilé",
+  "settings.networkCustom": "Konkrétní adresa tohoto počítače",
+  "settings.networkCustomLabel": "IP adresa",
+  "settings.networkCustomHelp":
+    "Zadejte IP adresu, která patří tomuto počítači, například jeho adresu ve vaší síti. Scryer ponechá svůj aktuální port.",
+  "settings.networkPinnedEnvironment":
+    "Tyto ovládací prvky jsou vypnuté, protože SCRYER_BIND v konfiguraci spouštění Scryeru toto nastavení přepisuje. Vývojová spuštění přes cargo xtask serve ho nastavují automaticky. Změňte adresu v konfiguraci spouštění a restartujte Scryer, nebo přepsání odeberte a spravujte ho zde.",
+  "settings.networkPinnedContainer":
+    "O síťovém přístupu rozhodují porty, které váš kontejner publikuje, takže ho zde nelze změnit.",
+  "settings.networkClear": "Použít výchozí",
+  "settings.networkSaved": "Síťový přístup byl uložen.",
+  "settings.networkLoadError": "Síťový přístup se nepodařilo načíst.",
+  "settings.networkSaveError": "Síťový přístup se nepodařilo uložit.",
+  "settings.networkPendingSource": "Po restartu",
+  "settings.networkRestartPending":
+    "Po restartu bude Scryer naslouchat na {{address}}.",
+  "settings.networkRestartNow": "Restartovat nyní",
+  "settings.networkRestarting": "Restartování Scryeru…",
+  "settings.networkRestartUnreachable":
+    "Scryer neodpověděl 45 sekund. Pokud jste změnili, kdo se k němu dostane, otevřete ho na nové adrese ({{address}}) nebo zkontrolujte výstup serveru.",
+  "settings.networkRestartFailed": "Scryer se nepodařilo restartovat.",
+  "settings.networkFallbackTitle":
+    "Scryer naslouchá na {{address}} místo na nastavené adrese.",
+  "settings.networkFallback.unbindable":
+    "Scryer nemohl použít {{address}}, takže zůstal dostupný jen z tohoto počítače. Ověřte, že adresa patří tomuto počítači, a zvolte znovu.",
+  "settings.networkFallback.storedInvalid":
+    "Uložená síťová adresa není platná, takže Scryer použil výchozí. Zvolte znovu a nahraďte ji.",
+  "settings.networkFallback.storedUnreadable":
+    "Uloženou síťovou adresu se nepodařilo přečíst, takže Scryer použil výchozí. Zvolte znovu a nahraďte ji.",
   "settings.publicUrlTrustedProxies": "Důvěryhodné proxy servery",
   "settings.publicUrlPasskeyRpId": "ID relying party pro přístupový klíč",
   "settings.publicUrlPasskeyRpOrigin": "Origin přístupového klíče",
@@ -371,6 +1781,10 @@ const cs: LocaleDictionary = {
   "folderBrowser.error": "Cestu se nepodařilo procházet.",
   "folderBrowser.browseRoot": "Procházet /",
   "folderBrowser.selectFolder": "Vybrat složku",
+  "folderBrowser.newFolder": "Nová složka",
+  "folderBrowser.newFolderName": "Název složky",
+  "folderBrowser.create": "Vytvořit",
+  "folderBrowser.newFolderFailed": "Složku se nepodařilo vytvořit.",
   "label.discard": "Zahodit změny",
   "label.clear": "Vymazat",
   "label.add": "Přidat",
@@ -470,7 +1884,7 @@ const cs: LocaleDictionary = {
   "dashboard.viewAll": "Vše",
   "dashboard.approveRequest": "Schválit {{name}}",
   "dashboard.dismissRequest": "Zamítnout {{name}}",
-  "dashboard.upgradeBadge": "Upgrade",
+  "dashboard.upgradeBadge": "Vylepšení",
   "dashboard.newImportBadge": "Nový import",
   "dashboard.emptyRequests": "Nečekají žádné žádosti.",
   "dashboard.emptyImports": "Žádné importy nevyžadují pozornost.",
@@ -501,15 +1915,98 @@ const cs: LocaleDictionary = {
   "dashboard.rootCountOne": "1 kořenová složka",
   "dashboard.storageFree": "volno {{size}}",
   "dashboard.storageUnavailable": "Využití nedostupné",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "{{size}} v této knihovně",
   "dashboard.storageLibraryUsageHint":
-    "Knihovna zabírá {{library}} TB; na svazku je obsazeno {{used}} TB",
-  "dashboard.storageLegend": "OK · 65 %+ · 80 %+ · 90 %+",
+    "Knihovna zabírá {{library}} TiB; na svazku je obsazeno {{used}} TiB",
   "dashboard.tagLow": "NÍZKÉ",
   "dashboard.tagCrit": "KRIT",
   "dashboard.queueCount": "Aktivních: {{count}}",
   "dashboard.queueCountOne": "1 aktivní",
+  "dashboard.columnType": "Typ",
+  "dashboard.requestedBy": "Požaduje {{names}}",
+  "dashboard.panel.stats": "Na první pohled",
+  "dashboard.panel.statsDescription":
+    "Velikost knihovny a stažení a importy za posledních 24 hodin.",
+  "dashboard.panel.requestsDescription":
+    "Žádosti čekající na schválení, od nejstarší.",
+  "dashboard.panel.manualImportsDescription":
+    "Stažení, která se nepodařilo importovat automaticky.",
+  "dashboard.panel.recentlyImportedDescription":
+    "Nejnovější tituly a epizody přidané do knihovny.",
+  "dashboard.panel.indexersDescription":
+    "Stav indexerů, hledání, stažení a kvóta API.",
+  "dashboard.panel.downloadClientsDescription":
+    "Stav klientů pro stahování a aktuální aktivita.",
+  "dashboard.panel.storageDescription":
+    "Využité místo v každé kořenové složce.",
+  "dashboard.panel.activeQueueDescription":
+    "Co se právě stahuje a kolik zbývá.",
+  "dashboard.recycleBin": "Čeká na smazání",
+  "dashboard.panel.recycleBinDescription":
+    "Soubory v koši, které budou trvale smazány během příštích 72 hodin, včetně položek po termínu.",
+  "dashboard.recycleBinEmpty":
+    "Během příštích 72 hodin nemají být smazány žádné položky z koše.",
+  "dashboard.recycleBinWindow": "Příštích 72 hodin",
+  "dashboard.recycleBinDueNow": "Nyní",
+  "dashboard.recycleBinDueIn": "Za {{hours}} h",
+  "dashboard.lifecycleUpcoming": "Nadcházející akce životního cyklu",
+  "dashboard.panel.lifecycleUpcomingDescription":
+    "Akce, které se zapnutá pravidla životního cyklu chystají provést, od nejbližší. Přidejte panel vícekrát, chcete-li sledovat různé akce.",
+  "dashboard.lifecycleUpcomingEmpty":
+    "Žádné zapnuté pravidlo životního cyklu nemá nadcházející akci.",
+  "dashboard.lifecycleUpcomingEmptyFiltered":
+    "Žádné zapnuté pravidlo životního cyklu nemá nadcházející žádnou z těchto akcí.",
+  "dashboard.lifecycleUpcomingOff":
+    "Pravidla životního cyklu jsou pro tuto instanci vypnutá, takže nenastanou žádné akce.",
+  "dashboard.lifecycleUpcomingPaused": "Akce pozastaveny",
+  "dashboard.lifecycleUpcomingSettingsDescription":
+    "Zvolte, které akce tento panel sleduje a jak se jmenuje.",
+  "dashboard.lifecycleUpcomingName": "Název panelu",
+  "dashboard.lifecycleUpcomingAllActions": "Všechny akce",
+  "dashboard.layout.edit": "Upravit přehled",
+  "dashboard.layout.editing": "Úprava přehledu",
+  "dashboard.layout.editHint":
+    "Panely přesunete přetažením a velikost změníte tažením za okraj nebo roh.",
+  "dashboard.layout.editHintStacked": "Pořadí panelů změníte přetažením.",
+  "dashboard.layout.panels": "Panely",
+  "dashboard.layout.reset": "Obnovit výchozí",
+  "dashboard.layout.resetConfirmTitle": "Obnovit přehled?",
+  "dashboard.layout.resetConfirmDescription":
+    "Všechny velikosti obrazovky se vrátí k výchozímu rozvržení. Vaše uložené uspořádání bude odstraněno.",
+  "dashboard.layout.unsavedTitle": "Neuložené změny přehledu",
+  "dashboard.layout.unsavedDescription":
+    "Přehled jste přeuspořádali bez uložení. Odejít a tyto změny zahodit?",
+  "dashboard.layout.trayTitle": "Panely přehledu",
+  "dashboard.layout.trayDescription":
+    "Přetáhněte panel do přehledu nebo ho přidejte na konec.",
+  "dashboard.layout.placed": "V přehledu",
+  "dashboard.layout.addPanel": "Přidat {{name}}",
+  "dashboard.layout.dragPanel": "Přetáhnout {{name}} do přehledu",
+  "dashboard.layout.movePanel": "Přesunout {{name}}",
+  "dashboard.layout.removePanel": "Odebrat {{name}}",
+  "dashboard.layout.configurePanel": "Nastavit {{name}}",
+  "dashboard.layout.applyPanelSettings": "Použít",
+  "dashboard.layout.empty":
+    "V přehledu nejsou žádné panely. Přidejte je přes Panely.",
+  "dashboard.layout.saved": "Rozvržení přehledu bylo uloženo.",
+  "dashboard.layout.saveFailed": "Rozvržení přehledu se nepodařilo uložit.",
+  "dashboard.layout.resetDone": "Přehled byl obnoven na výchozí rozvržení.",
+  "dashboard.layout.resetFailed": "Rozvržení přehledu se nepodařilo obnovit.",
+  "dashboard.layout.refusal.columnsOutOfRange":
+    "Toto rozvržení používá počet sloupců, který server nepřijímá.",
+  "dashboard.layout.refusal.tooManyPanels":
+    "Toto rozvržení má více panelů, než server povoluje.",
+  "dashboard.layout.refusal.panelIdInvalid":
+    "Toto rozvržení uvádí panel, který server nezná.",
+  "dashboard.layout.refusal.panelIdDuplicate":
+    "Toto rozvržení umisťuje stejný panel dvakrát.",
+  "dashboard.layout.refusal.outsideGrid":
+    "Panel v tomto rozvržení leží mimo mřížku.",
+  "dashboard.layout.refusal.sizeInvalid":
+    "Panel v tomto rozvržení nemá šířku nebo výšku.",
+  "dashboard.layout.refusal.panelSettingsInvalid":
+    "Panel v tomto rozvržení má nastavení, která server nemůže uložit.",
   "discovery.failedToLoad": "Objevování se nepodařilo načíst",
   "discovery.featured": "Doporučené",
   "discovery.add": "Přidat",
@@ -559,22 +2056,35 @@ const cs: LocaleDictionary = {
   "settings.backups": "Zálohy",
   "settings.enableFormLogin": "Zapnout přihlašování",
   "settings.securityLoginSettings": "Nastavení přihlašování",
-  "settings.securityEnableFormLoginHelp":
-    "Je-li zapnuto, Scryer vyžaduje ověřenou relaci uživatele. Je-li vypnuto, požadavky se řeší jako výchozí administrátorský uživatel.",
   "settings.securityPasswordMinLength": "Minimální délka hesla",
   "settings.securitySessionDuration": "Platnost přihlášení",
-  "settings.securitySessionDurationHelp":
-    "Platí pro nová přihlášení všech uživatelů na této instanci. Se zapnutou volbou Zůstat přihlášen přežijí relace restart prohlížeče až do vypršení platnosti. Stávající relace si zachovají původní platnost.",
   "settings.securitySessionDurationInvalid":
     "Doba platnosti relace musí být celé číslo od 1 do 365 dnů.",
-  "settings.securityPasswordMinLengthHelp":
-    "Platí jen pro nová nebo změněná hesla Scryer. Stávající kratší hesla fungují dál. Minimum: {{min}}.",
   "settings.securityPasswordMinLengthInvalid":
     "Minimální délka hesla musí být alespoň {{min}}.",
   "settings.openMediaServers": "Otevřít mediální servery",
   "settings.securitySkipLocalIps": "Přeskočit pro místní IP adresy",
   "settings.securitySkipLocalIpsHelp":
     "Je-li zapnuto, volající z 10.0.0.0/8, 172.16.0.0/12 nebo 192.168.0.0/16 mohou přistupovat ke Scryeru bez přihlášení.",
+  "settings.securityMcpEnabled": "Povolit server MCP",
+  "settings.securityMcpEnabledHelp":
+    "Umožní agentům pro programování používat dovednosti Scryeru přes MCP na /mcp s klíčem API. Je-li vypnuto, každý požadavek MCP je odmítnut; klíče API dál fungují s GraphQL API.",
+  "settings.securityMcpEnvOverride":
+    "Je nastavena proměnná SCRYER_MCP_ENABLED, která rozhoduje, zda server MCP odpovídá. Uložená volba platí až po odebrání proměnné.",
+  "settings.securityLocalTrust": "Důvěra v místní síť",
+  "settings.securityLocalTrustHelp":
+    "Otevřený režim správce a Přeskočit pro místní IP důvěřují požadavku podle adresy, ze které přichází. Tato nastavení tuto důvěru zužují.",
+  "settings.securityLocalTrustProxyWarning":
+    "Nebezpečné za reverzní proxy, která nepředává adresy klientů. Každý požadavek pak přichází z místní adresy proxy a přeskočí přihlášení.",
+  "settings.securityAuthlessProxyWarning":
+    "Bez přihlášení Scryer pustí každého volajícího z místní adresy. Za reverzní proxy, která nepředává adresy klientů, přichází každý návštěvník z místní adresy proxy a získá plný přístup.",
+  "settings.securityRestrictLocalTrustToProxies":
+    "Důvěřovat předaným adresám jen od důvěryhodných proxy",
+  "settings.securityRestrictLocalTrustToProxiesHelp":
+    "Je-li zapnuto, uvedená důvěryhodná proxy se počítá jako místní, jen když předá místní adresu klienta, a hlavičkám předávání od jiných volajících se nedůvěřuje. Místní volající připojení přímo se dál počítají jako místní. Vyžaduje alespoň jednu důvěryhodnou proxy.",
+  "settings.securityLocalTrustAllowedHosts": "Povolené názvy hostitelů",
+  "settings.securityLocalTrustAllowedHostsHelp":
+    "Požadavky, kterým se důvěřuje podle adresy, musí uvádět IP adresu, localhost, hostitele veřejné URL nebo jeden z těchto názvů hostitelů. To blokuje DNS rebinding. Jeden název na řádek; prázdné pole kontrolu vypne.",
   "settings.securityMfaConfigStepUp":
     "Vyžadovat vícefaktorové ověření pro změny konfigurace",
   "settings.securityMfaConfigStepUpHelp":
@@ -676,8 +2186,71 @@ const cs: LocaleDictionary = {
   "settings.users": "Uživatelé",
   "settings.indexers": "Indexery",
   "settings.indexerSearch": "Vyhledávání indexerů",
-  "settings.indexerSearchBetaNotice":
-    "Vyhledávání indexerů je ve fázi beta. Jeho chování a výsledky se mohou mezi vydáními ještě měnit.",
+  "settings.indexerClients": "Správa klientů",
+  "indexerClients.endpoints": "Koncové body",
+  "indexerClients.existing": "Klienti indexeru",
+  "indexerClients.none": "Zatím žádní klienti indexeru.",
+  "indexerClients.key": "Klíč",
+  "indexerClients.protocol.newznab": "Newznab",
+  "indexerClients.protocol.torznab": "Torznab",
+  "indexerClients.rotateConfirmTitle": "Obnovit klíč pro {{name}}?",
+  "indexerClients.revokeConfirmTitle": "Odvolat klíč pro {{name}}?",
+  "indexerClients.mfaTitle": "Ověření pro změnu klientů indexeru",
+  "indexerClients.mfaDescription":
+    "Pro pokračování ve změnách klientů indexeru zadejte kód z ověřovací aplikace nebo kód pro obnovení.",
+  "indexerClients.secretOnce": "Uložte si tento klíč nyní. Znovu se nezobrazí.",
+  "indexerClients.apiKey": "Klíč API",
+  "indexerClients.keyActive": "Klíč aktivní",
+  "indexerClients.keyRevoked": "Klíč odvolán",
+  "indexerClients.lastUsed": "Naposledy použito",
+  "indexerClients.never": "Nikdy",
+  "indexerClients.outcome.caps": "Odpověď se schopnostmi připravena",
+  "indexerClients.outcome.search": "Odpověď hledání připravena",
+  "indexerClients.outcome.partial": "Částečná odpověď hledání připravena",
+  "indexerClients.outcome.artifact": "Stažený soubor načten",
+  "indexerClients.outcome.refused": "Požadavek odmítnut",
+  "indexerClients.outcome.unavailable": "Požadavek dočasně nedostupný",
+  "indexerClients.outcome.failed": "Požadavek selhal",
+  "indexerClients.outcome.unknown": "Výsledek není k dispozici",
+  "indexerClients.edit": "Upravit klienta",
+  "indexerClients.rotate": "Obnovit klíč",
+  "indexerClients.revoke": "Odvolat klíč",
+  "indexerClients.create": "Vytvořit klienta",
+  "indexerClients.name": "Název klienta",
+  "indexerClients.protocols": "Povolené protokoly",
+  "indexerClients.grants": "Povolené indexery",
+  "indexerClients.allCategories": "Povolit všechny kategorie tohoto indexeru",
+  "indexerClients.grantAll": "Povolit všechny indexery",
+  "indexerClients.grantIndexer": "Indexer",
+  "indexerClients.granted": "Povoleno",
+  "indexerClients.grantAllCategories": "Všechny kategorie",
+  "indexerClients.enableRequiresKey":
+    "Před zapnutím tohoto klienta obnovte klíč.",
+  "indexerClients.error.enableRequiresKey":
+    "Klíč tohoto klienta byl odvolán. Před zapnutím klíč obnovte.",
+  "indexerClients.categories": "Povolené kategorie",
+  "indexerClients.noCategories":
+    "Nejsou vybrány žádné kategorie: tento indexer klientovi nevrátí žádné výsledky.",
+  "indexerClients.save": "Uložit klienta",
+  "indexerClients.keyChangeWarning":
+    "Současný klíč a jeho odkazy ke stažení okamžitě přestanou fungovat. Pro obnovení přístupu aktualizujte nástroj novým klíčem.",
+  "indexerClients.error.session":
+    "Pro správu klientů indexeru se přihlaste svým účtem. Přeskočení přihlášení pro místní IP se na klíče klientů nevztahuje.",
+  "indexerClients.error.permissions":
+    "Správa klientů indexeru vyžaduje všechna oprávnění aplikace.",
+  "indexerClients.error.key":
+    "Klíč klienta je neplatný, odvolaný nebo vypnutý.",
+  "indexerClients.error.unavailable": "Správa klientů indexeru není dostupná.",
+  "indexerClients.error.missing":
+    "Tento klient už neexistuje. Obnovte seznam klientů.",
+  "indexerClients.error.changed":
+    "Tento klient se změnil. Před uložením obnovte seznam klientů a znovu ho otevřete.",
+  "indexerClients.error.name":
+    "Zadejte název klienta o délce 1 až 120 bajtů bez řídicích znaků.",
+  "indexerClients.error.grant":
+    "Vyberte existující jednotlivé indexery, každý jen jednou, s platnými omezeními kategorií.",
+  "indexerClients.error.revision":
+    "Kapacita revizí tohoto klienta je vyčerpána.",
   "settings.proxies": "Proxy servery",
   "settings.proxyUsername": "Uživatelské jméno",
   "settings.proxyPassword": "Heslo",
@@ -702,8 +2275,8 @@ const cs: LocaleDictionary = {
   "settings.proxyHealthHealthy": "V pořádku",
   "settings.proxyHealthUnhealthy": "Nefunkční",
   "settings.proxyEmpty": "Nejsou nastaveny žádné proxy servery.",
-  "settings.proxyTest": "Test",
-  "settings.proxyTestTitle": "Test {{name}}",
+  "settings.proxyTest": "Otestovat",
+  "settings.proxyTestTitle": "Otestovat {{name}}",
   "settings.proxyTestUrl": "Testovací URL",
   "settings.proxyTestDescription":
     "Načte tuto URL přes uložený proxy server a zobrazí veřejnou IP adresu nahlášenou koncovým bodem.",
@@ -762,8 +2335,6 @@ const cs: LocaleDictionary = {
   "status.editingProxy": "Úprava proxy {{name}}.",
   "status.proxyHostKeyReset":
     "Klíč hostitele pro {{name}} resetován. Další připojení jej znovu připne.",
-  "settings.proxyEndpointHelpHttp3":
-    "https://host:port (výchozí 443). Používá HTTP/3 CONNECT přes QUIC s ověřeným TLS. Testujte trasu přiřazením indexeru.",
   "settings.proxyEndpointHelpWireguard":
     "wireguard://host:port. Když port vynecháte, použije se port 51820.",
   "settings.proxyPrivateKeyHelpWireguard":
@@ -884,12 +2455,25 @@ const cs: LocaleDictionary = {
   "settings.libraryDeleteButton": "Smazat knihovnu",
   "settings.libraryDeleteConfirm":
     "Smazat {{name}}? Mediální soubory na disku nebudou odstraněny.",
+  "settings.libraryRemoveRootsTitle": "Odebrat kořenové složky",
+  "settings.libraryRemoveRootsConfirm":
+    "Odebráním {{paths}} se z katalogu odeberou i všechny tituly v nich. Soubory médií na disku odstraněny nebudou.",
+  "settings.libraryRemoveRootsEntry": "{{path}} (titulů: {{count}})",
+  "settings.libraryRemoveRootsEntry.one": "{{path}} ({{count}} titul)",
+  "settings.libraryRootsRemovedTitles":
+    "Knihovna uložena. Tituly odebrané z katalogu: {{count}}.",
   "settings.libraryEmpty": "Nejsou dostupné žádné knihovny.",
   "settings.libraryCreated": "Knihovna vytvořena.",
   "settings.librarySaved": "Knihovna uložena.",
   "settings.libraryDeleted": "Knihovna smazána.",
   "settings.librarySaveFailed": "Uložení knihovny se nezdařilo.",
   "settings.libraryDeleteFailed": "Smazání knihovny se nezdařilo.",
+  "settings.libraryDeleteQueued":
+    "Knihovna se maže. Zůstane v seznamu, dokud nebudou odebrány její tituly.",
+  "settings.libraryDeleteProgressClearing":
+    "Mazání záznamů titulů: {{processed}} z {{total}}",
+  "settings.libraryDeleteProgressDeleting":
+    "Odebírání titulů: {{processed}} z {{total}}",
   "settings.librarySettingsLoadFailed":
     "Načtení nastavení knihovny se nezdařilo.",
   "settings.libraryRequiredAudioLabel": "Požadovaný zvuk",
@@ -986,6 +2570,7 @@ const cs: LocaleDictionary = {
   "jobs.fullHashBackfillFailures": "Soubory, které se nepodařilo hashovat",
   "jobs.fullHashBackfillFailuresMore": "…a další nezobrazené: {{count}}",
   "jobs.nextRunPrefix": "Příští běh: {{value}}",
+  "jobs.nothingToDo": "Nic k provedení, zkontrolováno {{value}}",
   "jobs.startedAt": "Spuštěno {{value}}",
   "jobs.completedAt": "Dokončeno {{value}}",
   "jobs.failedToTrigger": "Spuštění úlohy se nezdařilo",
@@ -995,7 +2580,15 @@ const cs: LocaleDictionary = {
   "jobs.column.lastRun": "Poslední běh",
   "jobs.column.status": "Stav",
   "jobs.action.run": "Spustit",
+  "jobs.scheduleReason.SCRIPTS_SCHEDULE_INVALID":
+    "Tento plán už není platný, takže podle něj skript nebude spuštěn. Upravte skript a zvolte nový plán.",
+  "jobs.scheduleReason.unknown":
+    "Tento plán nelze vyhodnotit, takže podle něj skript nebude spuštěn.",
   "jobs.action.runNow": "Spustit nyní",
+  "jobs.cancelSearchRequested":
+    "Zrušení vyžádáno. Aktuální krok hledání se dokončí a pak se zbývající kroky zastaví.",
+  "jobs.cancelSearchNotRunning": "Toto hledání už neběží.",
+  "jobs.cancelSearchFailed": "Hledání se nepodařilo zrušit.",
   "jobs.action.runArtworkNow": "Spustit nyní (přepsat plán)",
   "jobs.status.idle": "Nečinná",
   "jobs.status.queued": "Ve frontě",
@@ -1004,6 +2597,12 @@ const cs: LocaleDictionary = {
   "jobs.status.completed": "Dokončeno",
   "jobs.status.warning": "Varování",
   "jobs.status.failed": "Selhalo",
+  "jobs.healthCheckReason.ARCHIVE_WORKSPACE_SCRATCH_IN_USE":
+    "Pracovní prostory stahování ({{workspaces}}) obsahují {{bytes}} bajtů rozbalených archivů",
+  "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED":
+    "Stažení, která se nepodařilo rozbalit při žádném pokusu: {{blocked}}; zopakujte jejich import a zkuste to znovu",
+  "jobs.healthCheckReason.ARCHIVE_WORKSPACE_UNMARKED_ENTRIES":
+    "Položky ve složkách .scry-ex kořenových složek knihoven, které nevytvořil Scryer, a proto zůstávají na místě: {{unmarked}}",
   "jobs.triggerSource.manual": "Ručně",
   "jobs.triggerSource.scheduledStartup": "Naplánováno při spuštění",
   "jobs.triggerSource.scheduledInterval": "Naplánovaný interval",
@@ -1062,6 +2661,23 @@ const cs: LocaleDictionary = {
     "Katalog profilů kvality není platný JSON.",
   "settings.qualityProfileUnknown": "Neznámé ID profilu kvality „{{id}}“.",
   "settings.qualitySettingsSaved": "Nastavení kvality uloženo.",
+  "settings.audioLanguagePreferences": "Preference jazyka zvuku",
+  "settings.audioLanguagePreferencesInfo":
+    "Řadí vydání podle jazyka zvuku, aniž by některá odmítala. Na rozdíl od povinných jazyků se vydání bez těchto jazyků přesto vezme, pokud nic lepšího není, a nahradí se, jakmile se objeví lepší.",
+  "settings.libraryAudioLanguagePreferencesHelp":
+    "Přepsání pro tuto knihovnu. Prázdný seznam nebo volba dědění použije výchozí nastavení katalogu.",
+  "settings.audioPreferredLanguages": "Preferované jazyky",
+  "settings.audioPreferredLanguagesHint":
+    "V pořadí preference. Vydání s prvním jazykem se řadí výše než vydání jen s druhým atd. Soubor bez kteréhokoli z nich zůstává cílem vylepšení.",
+  "settings.audioPreferredMoveUp": "Posunout {{language}} nahoru",
+  "settings.audioPreferredMoveDown": "Posunout {{language}} dolů",
+  "settings.audioOptionalLanguages": "Volitelné jazyky",
+  "settings.audioOptionalLanguagesHint":
+    "Hodí se. Mezi vydáními stejné kvality vyhrává to, které obsahuje více těchto jazyků.",
+  "settings.audioOptionalKeepSearching":
+    "Pokračovat v hledání volitelných jazyků",
+  "settings.audioOptionalKeepSearchingHint":
+    "Je-li zapnuto, soubor bez volitelných jazyků zůstává cílem vylepšení. Je-li vypnuto, taková vydání ho při nalezení stále nahradí, ale aktivně se nehledají.",
   "settings.downloadClientRoutingSaved":
     "Směrování klientů pro stahování uloženo.",
   "settings.downloadClientRoutingSavedFor":
@@ -1094,6 +2710,15 @@ const cs: LocaleDictionary = {
     "Interval vyhledávacího průchodu (sekundy)",
   "settings.acquisitionWalkIntervalSecondsHelp":
     "Jak často se knihovna kontroluje na chybějící a vylepšitelná média a vyhledá se dávka titulů. Přidání titulu, úprava profilu kvality a podobné změny spustí průchod okamžitě. Průchod nikdy neběží častěji než interval kontroly.",
+  "settings.acquisitionWalkIntensity": "Intenzita procházení hledání",
+  "settings.acquisitionWalkIntensityHelp":
+    "Kolik výkonu počítače smí procházení hledání použít. Normální se samo přepne na Tiché, jakmile chybí nebo je pod cutoffem více než 10 000 položek, takže velká knihovna zůstane na pozadí. Horlivé se nepřepíná nikdy.",
+  "settings.acquisitionWalkIntensity.QUIET":
+    "Tiché: asi desetina času, jeden titul najednou",
+  "settings.acquisitionWalkIntensity.NORMAL":
+    "Normální: asi pětina času, dva tituly najednou",
+  "settings.acquisitionWalkIntensity.EAGER":
+    "Horlivé: asi polovina času, čtyři tituly najednou",
   "settings.acquisitionMaxScopesPerCycle":
     "Max. počet položek vyhodnocených za cyklus",
   "settings.acquisitionMaxScopesPerCycleHelp":
@@ -1163,9 +2788,6 @@ const cs: LocaleDictionary = {
   "settings.delayProfileTorrentDelay": "Zpoždění torrentu (minuty)",
   "settings.delayProfileTorrentDelayHelp":
     "Jak dlouho zadržet torrentová vydání před stažením. 0 = stáhnout okamžitě.",
-  "settings.delayProfilePreferred": "Preferovaný protokol",
-  "settings.delayProfilePreferredHelp":
-    "Obejití na základě skóre platí pouze pro vydání na preferovaném protokolu.",
   "settings.delayProfileProtocolModeLabel": "Režim protokolu",
   "settings.delayProfileProtocolModeHelp":
     "Zpoždění se měří od okamžiku, kdy indexer vydání zveřejnil. Preferovaný protokol rozhoduje mezi jinak rovnocennými vydáními a určuje nárok na obejití.",
@@ -1224,6 +2846,13 @@ const cs: LocaleDictionary = {
   "settings.seedingProfileRatioLabel": "Poměr",
   "settings.seedingProfileRatioHelp":
     "Zastavit seedování po dosažení tohoto poměru sdílení. Prázdné ponechává vlastní limit klienta pro stahování.",
+  "settings.seedingProfileNameRequired": "Zadejte název tohoto profilu.",
+  "settings.seedingProfileRatioInvalid":
+    "Zadejte číslo nula nebo větší, nebo pole nechte prázdné.",
+  "settings.seedingProfileDurationInvalid":
+    "Zadejte dobu jako 90m, 36h, 1d 12h nebo 2w, nebo pole nechte prázdné.",
+  "settings.seedingProfileMinimumSeedersInvalid":
+    "Zadejte celé číslo 0 nebo větší, nebo pole nechte prázdné.",
   "settings.seedingProfileSeedTimeFormatHint":
     "Doba trvání, například 90m, 36h, 1d 12h nebo 2w. Obyčejné číslo znamená minuty.",
   "settings.seedingProfileSeedTimeLabel": "Čas seedování",
@@ -1335,7 +2964,6 @@ const cs: LocaleDictionary = {
     "Zahodit aktuální úpravy mediálního serveru?",
   "settings.mediaServerConfirmDiscardDescription":
     "Aktuální úpravy mediálního serveru budou ztraceny.",
-  "settings.mediaServerEnabled": "Zapnout připojení mediálního serveru",
   "settings.mediaServerAuthCapabilities": "Oprávnění",
   "settings.mediaServerAutoAddEnabled":
     "Automaticky přidávat nové ověřené uživatele",
@@ -1439,9 +3067,6 @@ const cs: LocaleDictionary = {
     "„Odebrat neúspěšné“ platí pro stahování, která selhala v klientovi. Torrent, jehož import Scryer odmítl, se vždy uklidí jako importovaný: seeduje do svého cíle a pak ho klient odebere.",
   "settings.downloadClientUseSslInfo":
     "Při připojování k tomuto klientovi pro stahování použít SSL/TLS.",
-  "settings.downloadClientEnabledInfo":
-    "Když je vypnuto, tento klient se při směrování stahování přeskočí.",
-  "settings.downloadClientEnabledLabel": "Zapnout klienta pro stahování",
   "settings.downloadClientFilesystemPathMapping":
     "Mapování cesty v souborovém systému (pokročilé)",
   "settings.downloadClientFilesystemPathMappingHelp":
@@ -1491,7 +3116,6 @@ const cs: LocaleDictionary = {
   "settings.noDownloadClientsFound":
     "Nebyli nalezeni žádní klienti pro stahování.",
   "settings.indexerRoutingScope": "Metadata indexeru pro {{scope}}",
-  "settings.indexerRoutingPriority": "Priorita",
   "settings.indexerRoutingCategories": "Kategorie",
   "settings.indexerRoutingGloballyEnabled": "Globálně zapnuto",
   "settings.indexerRoutingEnabled": "Zapnuto",
@@ -1602,9 +3226,15 @@ const cs: LocaleDictionary = {
   "settings.renameTokenMalId": "MAL ID",
   "settings.renameTokenAnilistId": "AniList ID",
   "settings.renameTokenSource": "Zdroj (např. BluRay, WEB-DL)",
+  "settings.renameTokenDynamicRange":
+    "Dynamický rozsah (např. HDR10, DV, HDR10+)",
+  "settings.renameTokenRevision": "Revize vydání (Proper/REPACK)",
+  "settings.renameTokenIs3d": "Označení 3D",
   "settings.renameTokenVideoCodec": "Video kodek (např. x265)",
   "settings.renameTokenAudioCodec": "Zvukový kodek (např. DTS)",
   "settings.renameTokenAudioChannels": "Zvukové kanály (např. 5.1)",
+  "settings.renameTokenAudioLanguages": "Jazyky zvukových stop (např. JPN+ENG)",
+  "settings.renameTokenVideoBitDepth": "Bitová hloubka videa (např. 10)",
   "settings.renameTokenSeason": "Číslo řady",
   "settings.renameTokenSeasonOrder": "Pořadí řady (narativní pozice)",
   "settings.renameTokenSeasonName": "Název řady podle komunitního číslování",
@@ -1673,12 +3303,87 @@ const cs: LocaleDictionary = {
   "settings.personalizedDiscoveryLabel": "Personalizované objevování",
   "settings.personalizedDiscoveryHelp":
     "Odesílá přehled vaší knihovny do brány metadat, aby mohlo Objevování doporučovat tituly podle toho, co vlastníte. Vypněte, aby Objevování zůstalo jen u veřejných zdrojů.",
+  "settings.disabledFacetsLabel": "Typy médií",
+  "settings.disabledFacetsHelp":
+    "Vypne typ média pro všechny. Zmizí z navigace, objevování, hledání a výběrů a jeho hledání, skenování a obnovy se zastaví. Tituly, které už máte, zůstanou dostupné.",
+  "settings.disabledFacetsLastEnabled":
+    "Alespoň jeden typ média musí zůstat zapnutý.",
   "settings.srrdbFilenameRecoveryLabel":
     "Obnovit zamaskované názvy souborů ze srrdb.com",
   "settings.srrdbFilenameRecoveryHelp":
     "Když automatický import ze SABnzbd nebo NZBGet obsahuje video soubory se zamaskovanými názvy, Scryer odešle kontrolní součet CRC-32 a velikost každého souboru na srrdb.com, službu třetí strany, aby vyhledala původní název souboru. Nic jiného o vaší knihovně ani o souboru se neodesílá. Soubory na disku se nikdy nepřejmenovávají.",
   "discovery.personalizedDisabled":
     "Personalizované objevování je pro tuto instanci vypnuto.",
+  "discovery.browseBy.action": "Akční",
+  "discovery.browseBy.adventure": "Dobrodružné",
+  "discovery.browseBy.comedy": "Komedie",
+  "discovery.browseBy.crime": "Krimi",
+  "discovery.browseBy.documentary": "Dokumenty",
+  "discovery.browseBy.drama": "Drama",
+  "discovery.browseBy.family": "Rodinné",
+  "discovery.browseBy.fantasy": "Fantasy",
+  "discovery.browseBy.history": "Historické",
+  "discovery.browseBy.horror": "Horory",
+  "discovery.browseBy.mystery": "Mysteriózní",
+  "discovery.browseBy.romance": "Romantické",
+  "discovery.browseBy.science-fiction": "Sci-fi",
+  "discovery.browseBy.thriller": "Thrillery",
+  "discovery.browseBy.war": "Válečné",
+  "discovery.browseBy.western": "Westerny",
+  "discovery.browseBy.sports": "Sportovní",
+  "discovery.browseBy.supernatural": "Nadpřirozené",
+  "discovery.browseBy.coming-of-age": "Dospívání",
+  "discovery.browseBy.found-family": "Nalezená rodina",
+  "discovery.browseBy.revenge": "Pomsta",
+  "discovery.browseBy.heist": "Loupeže",
+  "discovery.browseBy.time-travel": "Cestování časem",
+  "discovery.browseBy.dystopia": "Dystopie",
+  "discovery.browseBy.cyberpunk": "Kyberpunk",
+  "discovery.browseBy.superhero": "Superhrdinové",
+  "discovery.browseBy.vampire": "Upíři",
+  "discovery.browseBy.zombie": "Zombie",
+  "discovery.browseBy.survival": "Přežití",
+  "discovery.browseBy.space": "Vesmír",
+  "discovery.browseBy.detective": "Detektivky",
+  "discovery.browseBy.organized-crime": "Organizovaný zločin",
+  "discovery.browseBy.period-drama": "Dobová dramata",
+  "discovery.browseBy.psychological": "Psychologické",
+  "discovery.browseBy.mythology": "Mytologie",
+  "discovery.browseBy.isekai": "Isekai",
+  "discovery.browseBy.mecha": "Mecha",
+  "discovery.browseBy.martial-arts": "Bojová umění",
+  "discovery.browseBy.music": "Hudba",
+  "discovery.browseBy.workplace": "Pracoviště",
+  "discovery.browseBy.medical": "Lékařské",
+  "discovery.browseBy.military": "Vojenské",
+  "discovery.browseBy.spy": "Špionáž",
+  "discovery.browseBy.royal-politics": "Královské intriky",
+  "discovery.browseBy.first-love": "První láska",
+  "discovery.browseBy.forbidden-love": "Zakázaná láska",
+  "discovery.browseBy.lgbtq": "LGBTQ+",
+  "discovery.browseBy.samurai": "Samurajové",
+  "discovery.browseBy.magical-girl": "Kouzelné dívky",
+  "discovery.browseBy.genreHeading": "Procházet podle žánru",
+  "discovery.browseBy.themeHeading": "Procházet podle tématu",
+  "discovery.browseBy.titleCount": "Titulů: {{count}}",
+  "discovery.railScroll.right": "{{heading}}: posunout doprava",
+  "discovery.railScroll.left": "{{heading}}: posunout doleva",
+  "discovery.section.seeAll": "Zobrazit vše",
+  "discovery.section.seeAllLabel": "Zobrazit vše: {{section}}",
+  "discovery.section.backToDiscovery": "Zpět na objevování",
+  "discovery.section.titleCount": "Titulů: {{count}}",
+  "discovery.section.sortLabel": "Řadit podle",
+  "discovery.section.sort.relevance": "Relevance",
+  "discovery.section.sort.popularity": "Popularita",
+  "discovery.section.sort.rating": "Hodnocení",
+  "discovery.section.sort.releaseDate": "Datum vydání",
+  "discovery.section.sort.title": "Název",
+  "discovery.section.hideOwned": "Skrýt vlastněné",
+  "discovery.section.hideRequested": "Skrýt požadované",
+  "discovery.section.empty": "Těmto filtrům neodpovídají žádné tituly.",
+  "discovery.section.loadMore": "Načíst další",
+  "discovery.section.preferenceSaveFailed":
+    "Předvolbu mřížky se nepodařilo uložit.",
   "discovery.rail.becauseYouLike.action": "Protože máte rádi akci",
   "discovery.rail.becauseYouLike.adventure": "Protože máte rádi dobrodružství",
   "discovery.rail.becauseYouLike.comedy": "Protože máte rádi komedie",
@@ -1805,7 +3510,6 @@ const cs: LocaleDictionary = {
   "theme.light": "Světlý",
   "theme.dark": "Tmavý",
   "theme.system": "Systémový",
-  "theme.switchLabel": "Přepnout motiv (aktuální: {{theme}})",
   "search.globalPlaceholder": "Hledat filmy, seriály, anime, akce a nastavení…",
   "search.globalPlaceholderNoLibrary":
     "Hledat filmy, seriály, anime, akce a nastavení…",
@@ -1886,6 +3590,8 @@ const cs: LocaleDictionary = {
   "search.monitorType.futureEpisodes": "Budoucí epizody",
   "search.monitorType.missingAndFutureEpisodes": "Chybějící a budoucí epizody",
   "search.monitorType.allEpisodes": "Všechny epizody",
+  "search.monitorType.pilot": "Pilotní epizoda",
+  "search.monitorType.allSeasonPilots": "První epizoda každé řady",
   "search.monitorType.none": "Žádné",
   "search.monitorType.advanced": "Pokročilé",
   "monitorSelection.seasons": "Řady",
@@ -1957,6 +3663,7 @@ const cs: LocaleDictionary = {
   "title.monitorAction": "Sledovat",
   "title.unmonitorAction": "Přestat sledovat",
   "title.renameAction": "Přejmenovat",
+  "title.moveAction": "Přesunout",
   "title.filterPlaceholder": "Filtrovat spravované tituly",
   "title.loading": "Žádná data nenačtena",
   "title.noManaged": "Pro tuto sekci nebyly nalezeny žádné tituly.",
@@ -1975,6 +3682,7 @@ const cs: LocaleDictionary = {
   "title.hideTitleList": "Skrýt seznam",
   "title.contextForYouTitle": "Objevovat",
   "title.contextForYouTop": "Nejlepší",
+  "title.contextPopular": "Populární",
   "title.contextForYouTopMoviesThisWeek": "Nejlepší filmy tohoto týdne",
   "title.contextForYouTopSeriesThisWeek": "Nejlepší seriály tohoto týdne",
   "title.contextForYouTopAnimeThisWeek": "Nejlepší anime tohoto týdne",
@@ -2000,6 +3708,12 @@ const cs: LocaleDictionary = {
   "title.clearBlockedRelease": "Odebrat {{releaseName}} z blokovacího seznamu",
   "title.clearBlockedReleaseHint":
     "Odebrat toto vydání z blokovacího seznamu, aby mohlo být znovu staženo",
+  "title.markedBadFile": "Označeno jako vadné",
+  "title.badFileEntry": "Vadný soubor ({{size}})",
+  "title.unmarkBadFile": "Zrušit označení vadného souboru {{releaseName}}",
+  "title.unmarkBadFileAction": "Zrušit označení vadného",
+  "title.unmarkBadFileHint":
+    "Zrušte označení tohoto souboru, aby bylo možné stejný obsah znovu importovat.",
   "title.contextAdded": "Přidáno",
   "title.columns": "Sloupce",
   "title.toggleColumns": "Přepnout sloupce",
@@ -2032,16 +3746,11 @@ const cs: LocaleDictionary = {
   "title.viewModePoster": "Zobrazení plakátů",
   "title.viewModeGraph": "Zobrazení grafu",
   "libraryGraph.regionLabel": "Graf knihovny",
-  "libraryGraph.sizeByLabel": "Velikost podle",
-  "libraryGraph.sizeBy.ratingEvidence": "Podklad hodnocení",
-  "libraryGraph.sizeBy.rating": "Hodnocení",
-  "libraryGraph.sizeBy.popularity": "Popularita",
   "libraryGraph.resetView": "Přizpůsobit graf",
   "libraryGraph.clustersLabel": "Skupiny",
   "libraryGraph.clusterAroundTitle": "Kolem titulu {{title}}",
   "libraryGraph.unplaced": "Nezařazené tituly",
   "libraryGraph.collapsedCluster": "{{name}} (titulů: {{count}})",
-  "libraryGraph.collapseCluster": "Sbalit {{name}}",
   "libraryGraph.linkedBy": "Propojeno přes",
   "libraryGraph.empty":
     "Žádný titul v tomto zobrazení zatím není v grafu knihovny.",
@@ -2068,8 +3777,6 @@ const cs: LocaleDictionary = {
   "libraryGraph.recommendationGroupsLabel": "Skupiny doporučení",
   "libraryGraph.notInLibrary": "Není ve vaší knihovně",
   "libraryGraph.inLibrary": "Ve vaší knihovně",
-  "libraryGraph.openTitle": "Otevřít titul",
-  "libraryGraph.exploredGroup": "Prozkoumáno",
   "libraryGraph.focusedOutsideLibrary": "{{title}}, není ve vaší knihovně",
   "libraryGraph.trailLabel": "Prozkoumáno",
   "libraryGraph.canvasLabel":
@@ -2078,8 +3785,6 @@ const cs: LocaleDictionary = {
   "title.bulkSelectionPanelTitle": "Hromadný výběr",
   "title.bulkEditTitle": "Upravit vybrané tituly",
   "title.bulkEditDescription": "Použít změny na vybrané tituly ({{count}}).",
-  "title.editOptionsTitle": "Upravit možnosti titulu",
-  "title.editOptionsDescription": "Změnit možnosti pro {{name}}.",
   "title.bulkDeleteTitle": "Smazat vybrané tituly",
   "title.bulkDeleteDescription":
     "Odebrat vybrané tituly ({{count}}) z katalogu.",
@@ -2096,7 +3801,6 @@ const cs: LocaleDictionary = {
   "title.noTrackedSeasons":
     "Pro tento seriál zatím nejsou sledovány žádné řady.",
   "title.fetchingData": "Načítání dat",
-  "title.filesOnDisk": "Soubory na disku",
   "title.files": "Soubory",
   "title.noFilesTracked": "Nejsou sledovány žádné soubory.",
   "title.noFilesTrackedHint":
@@ -2116,7 +3820,6 @@ const cs: LocaleDictionary = {
   "title.episodeRange": "Epizody {{start}} – {{end}}",
   "title.episodeCountOne": "{{count}} epizoda",
   "title.episodeCountOther": "Epizod: {{count}}",
-  "title.searchingReleases": "Hledání vydání na indexerech…",
   "title.contextReleaseSearchSummary":
     "{{releaseCount}} vydání · prohledáno indexerů: {{indexerCount}}",
   "title.contextReleaseSearchProgress":
@@ -2131,15 +3834,26 @@ const cs: LocaleDictionary = {
     "Částečně prohledáno indexerů kvůli limitu dotazů: {{count}} ({{names}})",
   "title.contextReleaseSearchIndexerRetryAfter":
     "{{name}}: znovu za {{seconds}} s",
+  "title.contextReleaseSearchUnroutable.noUsenetClient":
+    "Skrytá vydání Usenet ({{count}}), žádný zapnutý klient pro stahování z Usenetu: {{names}}",
+  "title.contextReleaseSearchUnroutable.noTorrentClient":
+    "Skrytá torrentová vydání ({{count}}), žádný zapnutý torrentový klient pro stahování: {{names}}",
+  "title.contextReleaseSearchUnroutable.noHttpClient":
+    "Skrytá vydání k přímému stažení ({{count}}), žádný zapnutý klient pro stahování přes HTTP: {{names}}",
+  "title.contextReleaseSearchUnroutable.usenetClientPluginUnavailable":
+    "Skrytá vydání Usenet ({{count}}), plugin zapnutého klienta pro stahování není načten: {{names}}",
+  "title.contextReleaseSearchUnroutable.torrentClientPluginUnavailable":
+    "Skrytá torrentová vydání ({{count}}), plugin zapnutého klienta pro stahování není načten: {{names}}",
+  "title.contextReleaseSearchUnroutable.httpClientPluginUnavailable":
+    "Skrytá vydání k přímému stažení ({{count}}), plugin zapnutého klienta pro stahování není načten: {{names}}",
+  "title.contextReleaseSearchUnroutable.unknown":
+    "Skrytá vydání ({{count}}), žádný zapnutý klient pro stahování je nepřijímá: {{names}}",
   "title.noReleasesFound": "Pro {{name}} nebyla nalezena žádná vydání.",
   "title.searchNeedsDownloadClientTitle":
     "Vyhledávání vyžaduje klienta pro stahování",
   "title.searchNeedsDownloadClientDescription":
     "Před použitím vyhledávání nebo interaktivního vyhledávání na této stránce titulu nastavte alespoň jednoho klienta pro stahování.",
   "title.searchNeedsDownloadClientAction": "Otevřít klienty pro stahování",
-  "title.blockedReleases": "Blokovaná vydání",
-  "title.noBlockedReleases":
-    "Pro tento film nejsou zaznamenána žádná blokovaná vydání.",
   "title.qualityProfile": "Profil kvality",
   "title.rootFolder": "Kořenová složka",
   "title.catalogFilters.allRootFolders": "Všechny kořenové složky",
@@ -2160,6 +3874,261 @@ const cs: LocaleDictionary = {
   "title.preferredAudioLanguages": "Preferované jazyky zvuku",
   "error.reason.SETTINGS_AUDIO_LANGUAGE_UNKNOWN":
     "Tento jazyk zvuku Scryer nezná.",
+  "error.reason.SETTINGS_AUTOMATIC_BACKUPS_REQUIRE_BACKUP_KEY":
+    "Automatické zálohy vyžadují klíč zálohy.",
+  "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_CLEARED_WHILE_AUTOMATIC_BACKUPS_DISABLED":
+    "Klíč automatických záloh nelze vymazat, dokud jsou automatické zálohy zapnuté. Nejprve automatické zálohy vypněte.",
+  "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_CANNOT_REPLACED_CLEARED_SAME_REQUEST":
+    "Klíč automatické zálohy nelze ve stejném požadavku nahradit i vymazat.",
+  "error.reason.SETTINGS_AUTOMATIC_BACKUP_KEY_OUT_OF_RANGE":
+    "Klíč automatické zálohy musí mít alespoň 8 znaků, které nejsou mezery.",
+  "error.reason.SETTINGS_BACKUP_PATH_INVALID": "Cesta zálohy musí být složka.",
+  "error.reason.SETTINGS_BACKUP_PATH_NOT_WRITABLE":
+    "Do cesty zálohy nelze zapisovat.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_GLOBAL_DEFAULT":
+    "Tento profil kvality nelze odebrat, protože je globálním výchozím.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_ALLOWS_REQUESTS":
+    "Tento profil kvality nelze odebrat, protože ho knihovna povoluje pro žádosti.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_REFERENCES":
+    "Tento profil kvality nelze odebrat, protože ho používá knihovna.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_NOT_CONFIGURED":
+    "Tento profil kvality nelze odebrat, protože je nastaveným profilem pro typ média.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_PENDING_MEDIA_REQUEST_S_REFERENCE":
+    "Tento profil kvality nelze odebrat, protože ho používají čekající žádosti o média.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_TITLE_S_REFERENCE":
+    "Tento profil kvality nelze odebrat, protože ho používají tituly.",
+  "error.reason.SETTINGS_CANNOT_SAVE_RESET_TRUSTED_PROXIES_TOGETHER":
+    "Důvěryhodné proxy nelze současně uložit a resetovat.",
+  "error.reason.SETTINGS_CATALOG_VIEW_COLUMNS_INVALID":
+    "Sloupce zobrazení katalogu musí odpovídat uložené třídě zařízení a typu média.",
+  "error.reason.SETTINGS_CERTIFICATE_BUNDLE_EMPTY":
+    "Sada důvěryhodných certifikátů neobsahovala žádný čitelný certifikát X.509.",
+  "error.reason.SETTINGS_CHANGE_DEFAULT_ADMIN_PASSWORD_BEFORE_ENABLING_FORM_LOGIN":
+    "Před zapnutím přihlášení formulářem změňte výchozí heslo správce.",
+  "error.reason.SETTINGS_CONFIGURE_ENABLED_FULL_ADMINISTRATOR_LOGIN_BEFORE_ENABLING_FORM_LOGIN":
+    "Před zapnutím přihlášení formulářem nastavte přihlášení zapnutého plného správce.",
+  "error.reason.SETTINGS_CONVERGENCE_PER_CYCLE_SCOPE_CEILING_OUT_OF_RANGE":
+    "Strop rozsahu sbíhání na cyklus musí být alespoň 1.",
+  "error.reason.SETTINGS_DEFAULT_LIBRARY_NOT_FOUND":
+    "Tento typ médií nemá výchozí knihovnu.",
+  "error.reason.SETTINGS_DEFAULT_MOVIE_AVAILABILITY_INVALID":
+    "Výchozí dostupnost filmů musí být jedna z hodnot announced, in_cinemas nebo released.",
+  "error.reason.SETTINGS_DELAY_PROFILE_ID_REQUIRED":
+    "ID profilu zpoždění je povinné.",
+  "error.reason.SETTINGS_DELAY_PROFILE_NAMES_UNKNOWN_LIBRARY":
+    "Profil zpoždění uvádí neznámou knihovnu.",
+  "error.reason.SETTINGS_DELAY_PROFILE_NOT_FOUND":
+    "Profil zpoždění nebyl nalezen.",
+  "error.reason.SETTINGS_DOWNLOAD_CLIENT_ROUTING_ENTRY_REQUIRES_CLIENT_ID":
+    "Každá položka směrování klientů pro stahování musí určovat klienta pro stahování.",
+  "error.reason.SETTINGS_EACH_TRUSTED_CERTIFICATE_ENTRY_INVALID":
+    "Každá položka důvěryhodného certifikátu musí obsahovat právě jeden certifikát X.509.",
+  "error.reason.SETTINGS_FAILED_CREATE_BACKUP_DIRECTORY":
+    "Složku záloh se nepodařilo vytvořit.",
+  "error.reason.SETTINGS_FAILED_PARSE_TRAILING_PEM_CONTENT_TRUSTED_CERTIFICATE":
+    "Koncový obsah PEM důvěryhodného certifikátu se nepodařilo zpracovat.",
+  "error.reason.SETTINGS_FAILED_PARSE_TRUSTED_CERTIFICATE_PEM_BLOCK":
+    "Blok PEM důvěryhodného certifikátu se nepodařilo zpracovat.",
+  "error.reason.SETTINGS_FAILED_REMOVE_BACKUP_PATH_PROBE":
+    "Zkušební soubor v cestě zálohy se nepodařilo odstranit.",
+  "error.reason.SETTINGS_FORM_LOGIN_REQUIRED_DEFAULT_ADMIN_DISABLED":
+    "Přihlášení formulářem nelze vypnout, dokud je SCRYER_DISABLE_DEFAULT_ADMIN nastaveno na true, protože provoz bez přihlášení používá výchozí účet správce; nejprve toto nastavení odeberte a restartujte.",
+  "error.reason.SETTINGS_HISTORY_RETENTION_DAYS_OUT_OF_RANGE":
+    "Počet dní uchování historie musí být alespoň 1.",
+  "error.reason.SETTINGS_IMAGE_CACHE_MAXIMUM_SIZE_OUT_OF_RANGE":
+    "Maximální velikost mezipaměti obrázků musí být alespoň 1 MiB.",
+  "error.reason.SETTINGS_INDEXER_ROUTING_ENTRY_REQUIRES_INDEXER_ID":
+    "Každá položka směrování indexerů musí určovat indexer.",
+  "error.reason.SETTINGS_LANGUAGE_OUT_OF_RANGE":
+    "Jazyk musí být kód jazyka o nejvýše 16 písmenech, číslicích nebo spojovnících.",
+  "error.reason.SETTINGS_LIBRARY_ACCESS_DENIED":
+    "K této knihovně nemáte přístup.",
+  "error.reason.SETTINGS_LIBRARY_NOT_FOUND": "Knihovna nebyla nalezena.",
+  "error.reason.SETTINGS_LIMIT_REQUIRED_OUT_OF_RANGE":
+    "Limit je povinný a musí být větší než nula.",
+  "error.reason.SETTINGS_MEDIA_SETTING_CHANGE_REQUIRED":
+    "Je nutná alespoň jedna změna nastavení médií.",
+  "error.reason.SETTINGS_METADATA_LANGUAGE_INVALID":
+    "Jazyk metadat musí být jeden z: eng, spa, fra, deu, ita, por, kor, zho, jpn, nld, ces nebo rus.",
+  "error.reason.SETTINGS_MONITOR_SPECIALS_ONLY_VALID_ANIME_LIBRARIES":
+    "Volba Sledovat speciály a OVA je dostupná jen pro knihovny anime.",
+  "error.reason.SETTINGS_MOVIES_TABLE_SETTINGS_CANNOT_INCLUDE_EPISODES_COLUMN":
+    "Nastavení tabulky filmů nemůže obsahovat sloupec epizod.",
+  "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_MOVIE_LIBRARY":
+    "Nastavení dostupnosti filmů vyžaduje knihovnu filmů.",
+  "error.reason.SETTINGS_MOVIE_AVAILABILITY_SETTINGS_REQUIRE_SCOPE_MOVIE":
+    "Nastavení dostupnosti filmů vyžaduje rozsah film.",
+  "error.reason.SETTINGS_MOVIE_RELEASE_MARKET_INVALID":
+    "Trh vydání filmu musí být dvoupísmenný kód země ISO-3166.",
+  "error.reason.SETTINGS_MUST_ABSOLUTE_PATH_COMMAND_NAME_WITHOUT_PATH_SEPARATORS":
+    "Interpret musí být absolutní cesta nebo název příkazu bez oddělovačů cesty.",
+  "error.reason.SETTINGS_MUST_RRGGBB_HEX_COLOR":
+    "Barva musí být šestnáctková barva ve tvaru #RRGGBB.",
+  "error.reason.SETTINGS_PASSWORD_MINIMUM_LENGTH_OUT_OF_RANGE":
+    "Minimální délka hesla musí být alespoň 8.",
+  "error.reason.SETTINGS_PERMISSIONS_CHOWN_GROUP_SETTING_VALUE_INVALID":
+    "Skupina oprávnění je neplatná: její číselné ID skupiny je mimo rozsah.",
+  "error.reason.SETTINGS_PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
+    "Pokud toto nastavení nedědí z globálního, vyberte personu.",
+  "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME":
+    "Volba Zapsat .plexmatch při importu je dostupná jen pro seriály a anime.",
+  "error.reason.SETTINGS_PLEXMATCH_WRITE_IMPORT_ONLY_VALID_SERIES_ANIME_LIBRARIES":
+    "Volba Zapsat .plexmatch při importu je dostupná jen pro knihovny seriálů a anime.",
+  "error.reason.SETTINGS_PROFILE_ID_REQUIRED": "Je vyžadován profil kvality.",
+  "error.reason.SETTINGS_PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE":
+    "Pokud toto nastavení nedědí z globálního, vyberte profil kvality.",
+  "error.reason.SETTINGS_QUALITY_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE":
+    "Dvě ID profilů kvality se liší jen velikostí písmen.",
+  "error.reason.SETTINGS_QUALITY_PROFILE_ID_AMBIGUOUS_PROFILE_IDS_DIFFER_ONLY_ASCII_CASE":
+    "Toto ID profilu kvality je nejednoznačné, protože se ID profilů liší jen velikostí písmen.",
+  "error.reason.SETTINGS_QUALITY_PROFILE_ID_REQUIRED":
+    "ID profilu kvality je povinné.",
+  "error.reason.SETTINGS_QUALITY_PROFILE_NOT_FOUND":
+    "Profil kvality nebyl nalezen.",
+  "error.reason.SETTINGS_QUALITY_PROFILE_UNKNOWN": "Profil kvality je neznámý.",
+  "error.reason.SETTINGS_RECYCLE_BIN_PATH_UNSAFE":
+    "Cesta ke koši není bezpečná nebo se překrývá se spravovanými médii.",
+  "error.reason.SETTINGS_RECYCLE_BIN_RETENTION_OUT_OF_RANGE":
+    "Doba uchování v koši musí být 1 až 3650 dní.",
+  "error.reason.SETTINGS_REQUEST_QUALITY_PROFILE_UNKNOWN":
+    "Profil kvality pro žádosti je neznámý.",
+  "error.reason.SETTINGS_RE_CONVERGE_BACKSTOP_CANNOT_NEGATIVE":
+    "Pojistka opětovného sbíhání nesmí být záporná.",
+  "error.reason.SETTINGS_ROOT_FOLDER_PATH_REQUIRED":
+    "Cesta kořenové složky je povinná.",
+  "error.reason.SETTINGS_ROOT_REQUIRED":
+    "Je nutná alespoň jedna kořenová složka.",
+  "error.reason.SETTINGS_SEASON_FOLDERS_ONLY_VALID_SERIES_ANIME_LIBRARIES":
+    "Složky řad platí jen pro knihovny seriálů a anime.",
+  "error.reason.SETTINGS_SEASON_FOLDER_TEMPLATES_ONLY_SUPPORTED_SERIES_ANIME":
+    "Šablony složek řad jsou podporovány jen pro seriály a anime.",
+  "error.reason.SETTINGS_SESSION_DURATION_OUT_OF_RANGE":
+    "Délka relace musí být 1 až 365 dní.",
+  "error.reason.SETTINGS_SETTING_VALUE_INVALID":
+    "Tato hodnota nastavení je neplatná. Maska oprávnění přijímá trojmístné nebo čtyřmístné osmičkové číslo.",
+  "error.reason.SETTINGS_SOURCE_REQUIRED": "Zdroj je povinný.",
+  "error.reason.SETTINGS_SUBTITLE_MINIMUM_SCORE_PERCENTAGES_OUT_OF_RANGE":
+    "Procenta minimálního skóre titulků musí být mezi 0 a 100.",
+  "error.reason.SETTINGS_SUBTITLE_SEARCH_INTERVAL_OUT_OF_RANGE":
+    "Interval hledání titulků musí být alespoň 1 hodina.",
+  "error.reason.SETTINGS_SUBTITLE_SYNC_MAX_OFFSET_CANNOT_NEGATIVE":
+    "Maximální posun synchronizace titulků nesmí být záporný.",
+  "error.reason.SETTINGS_SUBTITLE_SYNC_THRESHOLD_PERCENTAGES_OUT_OF_RANGE":
+    "Procenta prahu synchronizace titulků musí být mezi 0 a 100.",
+  "error.reason.SETTINGS_TABLE_COLUMN_ORDER_OUT_OF_RANGE":
+    "Pořadí sloupce tabulky musí být větší nebo rovno 0.",
+  "error.reason.SETTINGS_TABLE_COLUMN_UNSUPPORTED":
+    "Sloupec tabulky není podporován.",
+  "error.reason.SETTINGS_TITLE_IMAGE_CACHE_REFRESH_ALREADY_RUNNING":
+    "Obnovení mezipaměti obrázků titulů už probíhá.",
+  "error.reason.SETTINGS_TRUSTED_CERTIFICATE_BUNDLE_INVALID":
+    "Sada důvěryhodných certifikátů musí obsahovat certifikáty X.509 v kódování PEM.",
+  "error.reason.SETTINGS_TRUSTED_CERTIFICATE_BUNDLE_MAY_ONLY_CONTAIN_X_509_CERTIFICATE_PEM_BLOCKS":
+    "Sada důvěryhodných certifikátů smí obsahovat jen bloky PEM certifikátů X.509.",
+  "error.reason.SETTINGS_UI_ALL_FACETS_HIDDEN":
+    "Alespoň jeden typ média musí zůstat viditelný.",
+  "error.reason.SETTINGS_ALL_FACETS_DISABLED":
+    "Alespoň jeden typ média musí zůstat zapnutý.",
+  "error.reason.SETTINGS_FACET_DISABLED":
+    "Tento typ média je pro tuto instanci vypnutý.",
+  "error.reason.SETTINGS_UI_TABLE_COLUMN_SETTING_COLUMN_DUPLICATED":
+    "Nastavení sloupců tabulky uvádí stejný sloupec více než jednou.",
+  "error.reason.SETTINGS_VIEW_QUALITY_PROFILES_PERMISSION_DENIED":
+    "Nemáte oprávnění zobrazit profily kvality.",
+  "error.reason.SETTINGS_VIEW_RECYCLE_BIN_SETTINGS_PERMISSION_DENIED":
+    "Nemáte oprávnění zobrazit nastavení koše.",
+  "error.reason.SETTINGS_VIEW_VERIFICATION_SETTINGS_PERMISSION_DENIED":
+    "Nemáte oprávnění zobrazit nastavení ověřování.",
+  "error.reason.SUBTITLES_ARCHIVE_PLUGIN_DOES_NOT_SUPPORT_SUBTITLE_ARCHIVE_FORMAT":
+    "Archivní plugin nepodporuje tento formát archivu titulků.",
+  "error.reason.SUBTITLES_ARCHIVE_PLUGIN_OUTPUT_ESCAPED_OUTPUT_ROOT":
+    "Výstup archivního pluginu opustil výstupní kořenovou složku.",
+  "error.reason.SUBTITLES_ARCHIVE_SUBTITLE_NOT_FOUND":
+    "Archiv titulků neobsahoval podporovaný soubor titulků.",
+  "error.reason.SUBTITLES_FILE_TOO_SMALL_SUBTITLE_FILE_HASH":
+    "Soubor je příliš malý pro hash souboru titulků.",
+  "error.reason.SUBTITLES_MEDIA_FILE_NOT_FOUND": "Soubor média nebyl nalezen.",
+  "error.reason.SUBTITLES_NO_ENABLED_SUBTITLE_PROVIDERS_NOT_CONFIGURED":
+    "Nejsou nastaveni žádní zapnutí poskytovatelé titulků.",
+  "error.reason.SUBTITLES_SIDECAR_SYMLINK_FORBIDDEN":
+    "Doprovodný soubor titulků nesmí být symbolický odkaz.",
+  "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_CONTAINS_TOO_MANY_FILES":
+    "Archiv titulků obsahuje příliš mnoho souborů.",
+  "error.reason.SUBTITLES_SUBTITLE_ARCHIVE_MULTIPLE_EQUALLY_RANKED_SUBTITLE_FILES":
+    "Archiv titulků obsahuje více stejně hodnocených souborů titulků.",
+  "error.reason.SUBTITLES_SUBTITLE_ARTIFACTS_CONTAIN_TOO_MANY_FILES":
+    "Artefakty titulků obsahují příliš mnoho souborů.",
+  "error.reason.SUBTITLES_SUBTITLE_ARTIFACT_EXCEEDS_NESTING_INPUT_LIMITS":
+    "Artefakt titulků překračuje limity vnoření nebo vstupu.",
+  "error.reason.SUBTITLES_SUBTITLE_ARTIFACT_EXPANDS_BEYOND_BYTE_LIMIT":
+    "Artefakt titulků se po rozbalení zvětší nad limit 128 MiB.",
+  "error.reason.SUBTITLES_SUBTITLE_ARTIFACT_FORMAT_UNSUPPORTED":
+    "Nepodporovaný formát artefaktu titulků.",
+  "error.reason.SUBTITLES_SUBTITLE_FORMAT_UNSUPPORTED":
+    "Nepodporovaný formát titulků.",
+  "error.reason.SUBTITLES_SUBTITLE_LANGUAGE_CODE_INVALID":
+    "Neplatný kód jazyka titulků.",
+  "error.reason.SUBTITLES_SUBTITLE_PLUGIN_PROVIDER_TYPE_NOT_FOUND":
+    "Žádný nainstalovaný plugin titulků tento typ poskytovatele nepodporuje.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_FIELD_REQUIRED":
+    "Je nutné zadat alespoň jedno pole konfigurace poskytovatele titulků.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_JSON_INVALID":
+    "Nastavení poskytovatele titulků musí být platný objekt JSON.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NAME_REQUIRED":
+    "Název konfigurace poskytovatele titulků nesmí být prázdný.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":
+    "Konfigurace poskytovatele titulků nebyla nalezena.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_NOT_NOT_FOUND":
+    "Tento poskytovatel titulků není nastaven.",
+  "error.reason.SUBTITLES_SUBTITLE_PROVIDER_TYPE_REQUIRED":
+    "Typ poskytovatele titulků nesmí být prázdný.",
+  "error.reason.SUBTITLES_SUBTITLE_SIDECAR_CHANGED_DURING_CONTENT_PROBE":
+    "Doprovodný soubor titulků se během zkoumání obsahu změnil.",
+  "error.reason.SUBTITLES_SUBTITLE_SIDECAR_EXCEEDS_CONTENT_PROBE_SIZE_LIMIT":
+    "Doprovodný soubor titulků překračuje limit velikosti pro zkoumání obsahu.",
+  "error.reason.SUBTITLES_SUBTITLE_SIDECAR_INVALID":
+    "Doprovodný soubor titulků musí být běžný soubor.",
+  "error.reason.SUBTITLES_TITLE_NOT_FOUND": "Titul nebyl nalezen.",
+  "error.reason.TITLE_NOT_FOUND": "Titul nebyl nalezen.",
+  "error.reason.WORKFLOW_ACQUISITION_RECEIPT_REQUIRED":
+    "Hledání v životním cyklu vyžaduje přijaté potvrzení pro běh úlohy získávání.",
+  "error.reason.WORKFLOW_CLEANUP_IDENTITY_REQUIRED":
+    "Ruční úklid vyžaduje titul a typ média.",
+  "error.reason.WORKFLOW_DOWNLOAD_AWAITING_RETRY_RECONCILIATION":
+    "Stahování čeká na sladění opakovaného pokusu.",
+  "error.reason.WORKFLOW_DOWNLOAD_BINDING_CHANGED_DURING_RETRY":
+    "Vazba stahování se během opakovaného pokusu změnila; je nutné sladění.",
+  "error.reason.WORKFLOW_DOWNLOAD_IDENTITY_UNRESOLVED":
+    "Toto stahování zatím nemá stabilní identitu; jeho zdroje zůstávají zadržené.",
+  "error.reason.WORKFLOW_DOWNLOAD_RETRY_OWNERSHIP_LOST":
+    "Opakovaný pokus o stažení už tuto úlohu nevlastní.",
+  "error.reason.WORKFLOW_DOWNLOAD_SUBMISSION_NOT_FOUND":
+    "Odeslání ke stažení nebylo nalezeno.",
+  "error.reason.WORKFLOW_IMPORT_NOT_FOUND": "Import nebyl nalezen.",
+  "error.reason.WORKFLOW_IMPORT_RELEASE_STALE":
+    "Import se změnil během požadavku na uvolnění; obnovte frontu.",
+  "error.reason.WORKFLOW_IMPORT_RETRY_DOWNLOAD_NOT_FOUND":
+    "Stahování pro opakovaný import nebylo nalezeno.",
+  "error.reason.WORKFLOW_IMPORT_RUNNING":
+    "Toto stahování se stále importuje; jeho zdroje uvolněte, až import skončí.",
+  "error.reason.WORKFLOW_IMPORT_SOURCES_HELD":
+    "Zdroje tohoto stahování drží jiný import; obnovte frontu.",
+  "error.reason.WORKFLOW_OPERATION_NOT_FOUND": "Operace nebyla nalezena.",
+  "error.reason.WORKFLOW_PASSWORD_RETRY_AWAITING_RECONCILIATION":
+    "Opakovaný pokus s heslem čeká na sladění; vazba byla zachována.",
+  "error.reason.WORKFLOW_RETRY_DOWNLOAD_MISMATCH":
+    "Odpověď na opakovaný pokus patří jinému stahování; je nutné sladění.",
+  "error.reason.WORKFLOW_RETRY_PROGRESS_CONFLICT":
+    "Odpověď na opakovaný pokus je v rozporu se zjištěným průběhem; je nutné sladění.",
+  "error.reason.WORKFLOW_SOURCE_CLEANUP_ALREADY_CLAIMED":
+    "Toto stahování už vlastní úklid zdroje.",
+  "error.ruleUnknownInputPath":
+    "Neznámá vstupní cesta pravidla: {{path}}. Zvolte zdokumentované pole.",
+  "error.ruleDynamicInputPath":
+    "Tuto vstupní cestu pravidla nelze staticky určit: {{path}}. Uveďte pole přímo.",
+  "error.rulePackageRequired": "Pravidlo musí deklarovat přidělený balíček.",
+  "error.ruleInputImportUnsupported":
+    "Na vstup pravidla odkazujte přímo, místo abyste ho importovali pod jiným názvem.",
   "lists.refusal.routeAudioLanguageUnknown":
     "Jazyk zvuku u trasy Scryer nezná.",
   "requests.requestedAudioLanguages": "Požadované jazyky zvuku",
@@ -2169,7 +4138,6 @@ const cs: LocaleDictionary = {
   "title.originalAudioLanguagePerTitle": "Původní jazyk (podle titulu)",
   "title.requiredAudioLanguagesFacetInfo":
     "Tyto jazyky se vynucují při výběru vydání a při ověřování importu pro tuto oblast.",
-  "title.requiredAudioResetInherit": "Obnovit na dědění",
   "title.fixMatchHeading": "Opravit shodu metadat",
   "title.fixMatchAction": "Opravit shodu",
   "title.fixMatchDescriptionMovie":
@@ -2279,6 +4247,13 @@ const cs: LocaleDictionary = {
   "pendingImports.ignoredSection": "Ignorované importy",
   "pendingImports.ignore": "Ignorovat",
   "pendingImports.ignoreConfirmTitle": "Ignorovat import?",
+  "pendingImports.selectItem": "Vybrat {{name}}",
+  "pendingImports.selectAll": "Vybrat všechny importy",
+  "pendingImports.bulkIgnoreConfirmTitle": "Ignorovat vybrané importy?",
+  "pendingImports.bulkIgnoreConfirmDescription":
+    "Přesunout vybrané importy ({{count}}) do Ignorovaných importů?",
+  "pendingImports.bulkIgnoreResult":
+    "Ignorováno importů: {{ignored}}; selhalo: {{failed}}.",
   "pendingImports.ignoreSuccess": "Import pro {{name}} byl ignorován.",
   "pendingImports.ignoreFailed": "Ignorování čekajícího importu se nezdařilo.",
   "pendingImports.resolveSuccess": "Čekající import pro {{name}} byl vyřešen.",
@@ -2322,6 +4297,12 @@ const cs: LocaleDictionary = {
   "tvdb.searchPrompt": "Vyhledejte metadata zadáním titulu výše.",
   "tvdb.searchByTvdb": "Hledat metadata",
   "nzb.searchResultsFor": "Výsledky NZB pro {{name}}",
+  "nzb.audioLanguagePreferred": "Preferovaný jazyk",
+  "nzb.audioLanguagePreferredRank": "Preferovaný jazyk č. {{rank}}",
+  "nzb.audioLanguageNotPreferred": "Žádný preferovaný jazyk",
+  "nzb.audioLanguageOptionalHits": "+{{count}} volitelných",
+  "nzb.audioLanguageHint":
+    "Jak se toto vydání řadí podle preferencí jazyka zvuku",
   "nzb.noResultsYet": "Zatím žádné shody vydání.",
   "nzb.currentFile": "Aktuální soubor",
   "nzb.searchFailed": "Vyhledání vydání se nezdařilo.",
@@ -2349,7 +4330,6 @@ const cs: LocaleDictionary = {
   "activity.import": "Import",
   "activity.activity": "Aktivita",
   "activity.history": "Historie",
-  "activity.importFilter.importing": "Importuje se",
   "activity.importFilter.pending": "Čeká",
   "activity.importFilter.blocked": "Blokováno",
   "activity.importFilter.failed": "Selhalo",
@@ -2360,15 +4340,12 @@ const cs: LocaleDictionary = {
   "activity.activityFilter.seeding": "Seeduje se",
   "activity.activityFilter.warning": "Varování",
   "activity.historyFilter.all": "Vše",
-  "activity.historyFilter.success": "Úspěch",
-  "activity.historyFilter.failed": "Selhalo",
   "activity.scryerSubmitted": "Odesláno do Scryeru",
   "activity.selectAllImportItems": "Vybrat všechny položky importu",
   "activity.selectImportItem": "Vybrat položku importu",
   "activity.selectedImportCount": "Vybráno: {{count}}",
   "activity.importEmpty": "Žádné položky importu.",
   "activity.activityEmpty": "Žádná aktivní stahování.",
-  "activity.historyEmpty": "Žádné položky historie.",
   "activity.queueStale":
     "Data fronty jsou zastaralá; zobrazuje se poslední úspěšné obnovení.",
   "queue.title": "Titul",
@@ -2468,6 +4445,17 @@ const cs: LocaleDictionary = {
   "queue.assignTitleBeforeImport":
     "Před spuštěním ručního importu přiřaďte titul.",
   "queue.ignore": "Ignorovat",
+  "queue.dismissImportWarning": "Zavřít varování — pokračovat v seedování",
+  "queue.resumeImportTracking": "Obnovit sledování importu",
+  "queue.state.importDismissed": "Varování importu zavřeno",
+  "activity.importFilter.dismissed": "Zavřená varování",
+  "queue.importTrackingFailed": "Sledování importu se nepodařilo změnit.",
+  "queue.importDismissedSuccess":
+    "Varování zavřeno. Položka v klientovi pro stahování, seedování i soubory zůstaly beze změny. Sledování obnovíte v Zavřených varováních.",
+  "queue.importTrackingResumed":
+    "Sledování importu obnoveno. Běžné kontroly importu stále platí.",
+  "error.reason.INTEGRATION_IMPORT_TRACKING_STATE_NOT_ELIGIBLE":
+    "Zavřít lze jen zablokovaný import a obnovit jen zavřený import. Obnovte frontu a zkuste to znovu.",
   "queue.ignoreSuccess": "Stažení ignorováno.",
   "queue.ignoreFailed": "Ignorování stažení se nezdařilo.",
   "queue.releaseHeldSources": "Uvolnit zadržené zdroje",
@@ -2587,9 +4575,7 @@ const cs: LocaleDictionary = {
   "system.auditLoaded": "Protokol auditu načten.",
   "system.auditEmpty": "Nebyly nalezeny žádné auditní události.",
   "system.auditTarget": "Cíl",
-  "system.auditStream": "Stream",
-  "system.notLoaded": "Stav systému nebyl načten.",
-  "system.refreshing": "Obnovování",
+  "system.auditStream": "Proud",
   "system.loaded": "Stav systému načten.",
   "system.notReady": "Služba není připravena.",
   "system.serviceReady": "Služba připravena",
@@ -2615,7 +4601,6 @@ const cs: LocaleDictionary = {
     "Heslo je příliš krátké. Minimální počet znaků: {{min}}.",
   "settings.permissions": "Oprávnění",
   "settings.noUsers": "Nebyli načteni žádní uživatelé.",
-  "settings.updatePassword": "Aktualizovat",
   "settings.temporaryPassword": "Dočasné heslo",
   "settings.resetPassword": "Obnovit heslo",
   "settings.setTemporaryPassword": "Nastavit dočasné heslo",
@@ -2673,7 +4658,6 @@ const cs: LocaleDictionary = {
   "settings.managesIndexerCount": "Spravuje indexerů: {{count}}",
   "settings.managedIndexerReadOnly":
     "Spravované indexery jsou řízeny synchronizací s nadřazeným indexerem a nelze je upravovat přímo.",
-  "settings.managedIndexerReadOnlyShort": "Pouze pro čtení",
   "settings.indexerRateLimits": "Omezení četnosti požadavků",
   "settings.indexerDownloadClient": "Klient pro stahování",
   "settings.indexerDownloadClientLabel": "Klient pro stahování pro {{name}}",
@@ -2699,8 +4683,6 @@ const cs: LocaleDictionary = {
     "Přiřazený klient pro stahování není dostupný. Zvolte platného klienta nebo Automaticky.",
   "settings.downloadClientDeleteConfirmDescription":
     "Smazat {{name}}? Indexery přiřazené k němu se vrátí na Automaticky.",
-  "settings.newPassword": "Nové heslo",
-  "settings.passwordManagedExternally": "Spravováno externě",
   "settings.mfa": "MFA",
   "settings.passkey": "Přístupový klíč",
   "settings.setUp": "Nastavit",
@@ -2737,7 +4719,6 @@ const cs: LocaleDictionary = {
     "Aktuální úpravy pravidla budou ztraceny.",
   "settings.ruleDescription": "Popis",
   "settings.ruleRegoSource": "Zdrojový kód Rego",
-  "settings.rulePriority": "Priorita",
   "settings.ruleAppliedFacets": "Platí pro oblasti",
   "settings.ruleAppliedFacetsHelp":
     "Ponechte prázdné pro použití na všechny typy médií.",
@@ -2748,10 +4729,20 @@ const cs: LocaleDictionary = {
   "settings.ruleLibraryDescription":
     "Předpřipravená pravidla, která lze přidat jedním kliknutím. Výběrem šablony naplníte editor.",
   "settings.ruleLibraryAll": "Vše",
+  "settings.scoringNavRules": "Pravidla",
+  "settings.scoringNavCommunity": "Komunita",
+  "settings.communityRulePacks": "Dostupné balíčky pravidel",
+  "settings.communityRulePacksAllInstalled":
+    "Všechny komunitní balíčky pravidel už jsou nainstalovány.",
+  "settings.rulePackAuthor": "Autor",
+  "settings.rulePackInstall": "Instalovat",
+  "settings.rulePackInstalling": "Instalace…",
+  "settings.rulePackTagFilter": "Filtr podle štítků",
+  "settings.rulePackTagFilterAll": "Všechny tituly",
   "settings.ruleLibraryCommunityEmpty":
     "Nejsou dostupné žádné komunitní balíčky pravidel. Obnovte registr pluginů a zkontrolujte nové balíčky.",
   "settings.arrImportAction": "Importovat z Arr",
-  "settings.ruleAiPrompt": "AI prompt",
+  "settings.ruleAiPrompt": "Výzva pro AI",
   "settings.ruleAiPromptTitle": "Vytvořit pravidlo pomocí AI",
   "settings.ruleAiPromptDescription":
     "Popište požadovaný výsledek a poté prompt zkopírujte do AI asistenta.",
@@ -2761,8 +4752,6 @@ const cs: LocaleDictionary = {
   "settings.ruleAiPromptCopy": "Zkopírovat prompt",
   "settings.ruleAiPromptCopied": "Zkopírováno",
   "settings.arrImportTitle": "Import vlastních formátů z Arr",
-  "settings.arrImportDescription":
-    "Vložte export vlastního formátu ze Sonarru nebo Radarru a vytvořte z něj koncept nového pravidla Rego.",
   "settings.arrImportSource": "Zdrojová aplikace",
   "settings.arrImportJson": "JSON vlastního formátu",
   "settings.arrImportJsonPlaceholder":
@@ -2794,12 +4783,8 @@ const cs: LocaleDictionary = {
     "Název formátu označuje něco nežádoucího.",
   "settings.arrImportScoreReasonExtras":
     "Formát pravděpodobně označuje bonusy nebo ukázky.",
-  "settings.arrImportScoreSuggestionHelp":
-    "Návrhy jsou upravitelným výchozím bodem. Skóre odpovídajících formátů se sčítá; penalizace lze vyvážit jinými skóre.",
   "settings.arrImportAmbiguousScore":
     "Tento formát má více navrhovaných skóre. Zvolte skóre, které chcete použít.",
-  "settings.arrImportBlockScoreHelp":
-    "Celkové skóre musí být vyšší než -9000 a splňovat minimum profilu. Povinné požadavky platí i nadále.",
   "settings.arrImportTranslate": "Přeložit do Rego",
   "settings.arrImportTranslationFailed":
     "Překlad se nezdařil. Vložený JSON je stále dostupný ke kontrole nebo opakování.",
@@ -2810,6 +4795,115 @@ const cs: LocaleDictionary = {
     "Importováno z JSON vlastního formátu Arr.",
   "settings.arrImportDiagnostics": "Poznámky k překladu",
   "settings.arrImportApply": "Použít importovaný koncept",
+  "settings.arrImportDialogDescription":
+    "Importujte vlastní formáty ze Sonarru nebo Radarru jako pravidla hodnocení.",
+  "settings.arrImportTabConnect": "Připojit",
+  "settings.arrImportTabPaste": "Vložit JSON",
+  "settings.arrImportBaseUrl": "Základní URL",
+  "settings.arrImportApiKey": "Klíč API",
+  "settings.arrImportStart": "Spustit import",
+  "settings.arrImportStartAnother": "Importovat znovu",
+  "settings.arrImportRunning": "Importování vlastních formátů…",
+  "settings.arrImportRunFailed":
+    "Import se zastavil dřív, než mohl uložit jakákoli pravidla.",
+  "settings.arrImportCounts":
+    "Vlastní formáty: {{total}}; uloženo {{saved}}, ke kontrole {{review}}, přeskočeno {{skipped}}, selhalo {{failed}}",
+  "settings.arrImportStateSaved": "Uloženo, vypnuto",
+  "settings.arrImportStateNeedsReview": "Uloženo, vypnuto, vyžaduje kontrolu",
+  "settings.arrImportStateSavedFailedTranslation": "Uloženo bez převodu",
+  "settings.arrImportStateSkipped": "Už existuje, přeskočeno",
+  "settings.arrImportStatePending": "Čeká",
+  "settings.arrImportStateFailed": "Neimportováno",
+  "settings.arrImportUnmatchedProfiles":
+    "Profily kvality bez stejnojmenného profilu ve Scryeru: {{names}}",
+  "settings.arrImportDuplicateProfiles":
+    "Názvy profilů kvality, které zdroj opakuje s různými skóre: {{names}}",
+  "settings.arrImportDiagnosticAt": "{{message}} ({{location}})",
+  "settings.maintainerrImportAction": "Migrovat z Maintainerru",
+  "settings.maintainerrImportTitle": "Migrovat z Maintainerru",
+  "settings.maintainerrImportDescription":
+    "Scryer přečte skupiny pravidel běžícího Maintainerru a každou uloží jako pravidlo životního cyklu.",
+  "settings.maintainerrImportBaseUrl": "URL Maintainerru",
+  "settings.maintainerrImportStart": "Spustit import",
+  "settings.maintainerrImportStartAnother": "Importovat znovu",
+  "settings.maintainerrImportRunning": "Importování skupin pravidel…",
+  "settings.maintainerrImportRunningCount":
+    "Importování skupin pravidel… {{done}} z {{total}}",
+  "settings.maintainerrImportRunFailed":
+    "Import se zastavil dřív, než byly uloženy všechny skupiny pravidel.",
+  "settings.maintainerrImportCounts":
+    "Skupiny pravidel: {{total}}; uloženo {{saved}}, uloženo bez převodu {{untranslated}}, přeskočeno {{skipped}}, neimportováno {{failed}}",
+  "settings.maintainerrImportStateSaved": "Uloženo, vypnuto",
+  "settings.maintainerrImportStateSavedFailedTranslation":
+    "Uloženo bez převodu, vypnuto",
+  "settings.maintainerrImportStateSkipped": "Už existuje, přeskočeno",
+  "settings.maintainerrImportStatePending": "Čeká",
+  "settings.maintainerrImportStateFailed": "Neimportováno",
+  "settings.maintainerrImportSeverityError": "Nepřevedeno",
+  "settings.maintainerrImportSeverityWarning": "Zkontrolovat",
+  "settings.maintainerrImportDiagnostic": "{{severity}}: {{message}}",
+  "settings.maintainerrImportDiagnosticAtRule":
+    "{{severity}}: {{message}} (pravidlo {{rule}})",
+  "settings.maintainerrImportCode.groupInvalid":
+    "Pravidla skupiny, jak je Maintainerr kombinuje, nemohou nikdy vyhovět.",
+  "settings.maintainerrImportCode.groupRulesDisabled":
+    "Skupina nepoužívá pravidla.",
+  "settings.maintainerrImportCode.groupRulesEmpty":
+    "Skupina nemá žádná pravidla.",
+  "settings.maintainerrImportCode.groupRulesTooMany":
+    "Skupina má více pravidel, než pojme jedno pravidlo životního cyklu.",
+  "settings.maintainerrImportCode.groupMediaTypeUnsupported":
+    "Typ média skupiny není takový, se kterým Scryer pracuje.",
+  "settings.maintainerrImportCode.ruleInvalid": "Pravidlo má chybný formát.",
+  "settings.maintainerrImportCode.ruleSecondValueMissing":
+    "Pravidlo porovnává s jinou vlastností, která chybí.",
+  "settings.maintainerrImportCode.ruleUsernameMissing":
+    "Pravidlo pro uživatele neuvádí žádného uživatele.",
+  "settings.maintainerrImportCode.applicationUnknown":
+    "Pravidlo čte aplikaci, kterou Maintainerr neuvádí, obvykle takovou, ke které není připojen.",
+  "settings.maintainerrImportCode.propertyUnknown":
+    "Pravidlo čte vlastnost, kterou Maintainerr neuvádí.",
+  "settings.maintainerrImportCode.propertyUnmapped":
+    "Pravidlo čte vlastnost, pro kterou Scryer nemá odpovídající údaj.",
+  "settings.maintainerrImportCode.propertyCollectionUnsupported":
+    "Pravidlo čte kolekce, playlisty nebo štítky mediálního serveru.",
+  "settings.maintainerrImportCode.propertyLevelUnsupported":
+    "Pravidlo čte vlastnost, kterou Scryer má jen pro jiný typ média.",
+  "settings.maintainerrImportCode.comparatorUnsupported":
+    "Porovnání v pravidle nelze ve Scryeru vyjádřit přesně.",
+  "settings.maintainerrImportCode.comparatorDateEqualityUnsupported":
+    "Pravidlo porovnává data na rovnost, což závisí na časovém pásmu Maintainerru.",
+  "settings.maintainerrImportCode.comparatorPartialListWidens":
+    "Pravidlo čte seznam, který Scryer má jen zčásti, způsobem, který by mohl vyhovět titulům, kterým by Maintainerr nevyhověl.",
+  "settings.maintainerrImportCode.comparatorAbsenceWidens":
+    "Pravidlo vyhovuje chybějící hodnotě, která může ve Scryeru chybět tam, kde ji Maintainerr má.",
+  "settings.maintainerrImportCode.comparatorDateDriftWidens":
+    "Pravidlo porovnává datum, které Scryer může zaznamenat jinak než Maintainerr, a to směrem, který by mohl vyhovět titulům, kterým by Maintainerr nevyhověl.",
+  "settings.maintainerrImportCode.usernameUnknownWidens":
+    "Pravidlo uvádí uživatele, který ve Scryeru neexistuje, a vyhovělo by každému titulu, který tento uživatel nepřehrál.",
+  "settings.maintainerrImportCode.scopeAllLibraries":
+    "Skupina v Maintainerru platí pro jednu knihovnu mediálního serveru; importované pravidlo platí pro každou knihovnu Scryeru.",
+  "settings.maintainerrImportCode.customValueInvalid":
+    "Hodnotu pravidla nelze přečíst tak, jak ji čte Maintainerr.",
+  "settings.maintainerrImportCode.actionMissing": "Skupina nemá žádnou akci.",
+  "settings.maintainerrImportCode.actionUnsupported":
+    "Akce skupiny nemá pro svůj typ média ve Scryeru obdobu.",
+  "settings.maintainerrImportCode.qualityProfileUnresolved":
+    "Profil kvality skupiny není mezi profily, které uvádí Sonarr nebo Radarr.",
+  "settings.maintainerrImportCode.qualityProfileNotInScryer":
+    "Žádný profil kvality ve Scryeru nemá název profilu kvality skupiny.",
+  "settings.maintainerrImportCode.sourceTooLarge":
+    "Převedené pravidlo je větší, než smí být pravidlo životního cyklu.",
+  "settings.maintainerrImportCode.sourceInvalid":
+    "Převedené pravidlo neprošlo ověřením pravidel životního cyklu.",
+  "settings.maintainerrImportCode.usernameUnknown":
+    "Pravidlo uvádí uživatele, který ve Scryeru neexistuje, takže pro tohoto uživatele nevyhoví ničemu.",
+  "settings.maintainerrImportCode.factApproximate":
+    "Pravidlo čte údaj Scryeru, který se mírně liší od údaje Maintainerru.",
+  "settings.maintainerrImportCode.actionApproximate":
+    "Akce skupiny odpovídá akcím Scryeru, které se mírně liší od akcí Maintainerru.",
+  "settings.arrImportDiagnosticAtCondition":
+    "{{message}} (podmínka {{number}})",
   "settings.refTitle": "Referenční přehled vstupního kontextu",
   "settings.refSubtitle":
     "Kliknutím rozbalíte celý referenční přehled polí dostupných vašim pravidlům Rego.",
@@ -2831,7 +4925,6 @@ const cs: LocaleDictionary = {
   "settings.refReleaseAudio":
     "Hlavní zvukový kodek (např. DDP, AAC, TRUEHD, DTSMA)",
   "settings.refReleaseAudioCodecs": "Všechny zjištěné zvukové kodeky jako pole",
-  "settings.refReleaseGuideFacts": "Fakta z průvodce zjištěná z metadat vydání",
   "settings.refReleaseNormalizedTokens":
     "Seřazené, normalizované tokeny vytvořené parserem vydání",
   "settings.refReleaseAudioChannels":
@@ -2913,6 +5006,9 @@ const cs: LocaleDictionary = {
     "Počet záporných hlasů z indexeru. Fakt ze záznamu indexeru zmrazený v okamžiku stažení vydání; null, pokud indexer hlasy neuváděl, a null pro soubory naskenované, přejaté nebo importované před zachováním snímků záznamů",
   "settings.refReleaseExtra":
     "Atributy záznamu specifické pro indexer (ploché hodnoty a seznamy hodnot), dostupné jako input.release.extra.<key>. Fakta ze záznamu indexeru zmrazená v okamžiku stažení vydání; u souborů naskenovaných, přejatých nebo importovaných před zachováním snímků záznamů jde o prázdný objekt, takže každé vyhledání input.release.extra.<key> je nedefinované (nikoli null) a porovnání jako == null nic nenajde",
+  "settings.refReleaseProtocol":
+    "Protokol stahování: usenet, torrent nebo http; null, pokud není znám. Zachycen z výpisu pro import a pozdější přehodnocení. Historické soubory zůstávají neznámé, pokud jejich výpis nezachoval metadata protokolu.",
+  "settings.ruleTestListingProtocol": "Protokol stahování",
   "settings.ruleTestModeLabel": "Co otestovat",
   "settings.ruleTestModeRelease": "Název vydání",
   "settings.ruleTestModeStoredFile": "Otestovat uložený soubor",
@@ -3211,18 +5307,11 @@ const cs: LocaleDictionary = {
   "settings.pp.descriptionLabel": "Popis",
   "settings.pp.descriptionPlaceholder": "Co tento skript dělá?",
   "settings.pp.scriptType": "Typ skriptu",
-  "settings.pp.inline": "Vložený shell",
   "settings.pp.filePath": "Cesta k souboru",
-  "settings.pp.inlineHelp":
-    "Zadejte shellový příkaz, který se spustí přes shell serveru.",
   "settings.pp.filePathHelp":
     "Absolutní cesta ke spustitelnému skriptu na serveru. Argumenty, přesměrování a shellová expanze se nepoužívají.",
   "settings.pp.blocking": "Blokující",
-  "settings.pp.fireAndForget": "Fire & Forget",
-  "settings.pp.blockingHelp":
-    "Běží v pořadí podle priority. Další skript čeká, až tento skončí.",
-  "settings.pp.fireAndForgetHelp":
-    "Běží na pozadí bez blokování importu. Výstup lze stále zachytit, pokud je to zapnuto.",
+  "settings.pp.fireAndForget": "Spustit a nečekat",
   "settings.pp.executionMode": "Režim spouštění",
   "settings.pp.timeout": "Časový limit (sekundy)",
   "settings.pp.timeoutLabel": "Časový limit",
@@ -3230,8 +5319,6 @@ const cs: LocaleDictionary = {
   "settings.pp.priorityHelp": "Nižší číslo se spustí dřív.",
   "settings.pp.facets": "Platí pro",
   "settings.pp.debug": "Zachytávat výstup skriptu",
-  "settings.pp.debugHelp":
-    "Je-li zapnuto, uloží se stdout a stderr každého běhu, včetně běhů na pozadí. Užitečné pro řešení problémů.",
   "settings.pp.runHistory": "Historie spuštění",
   "settings.pp.noRuns": "Zatím žádná spuštění.",
   "settings.pp.outputNotCaptured":
@@ -3263,7 +5350,7 @@ const cs: LocaleDictionary = {
     "Je-li zapnuto, plánované obnovení katalogu pluginů (nebo ruční spuštění této úlohy) aktualizuje oficiální pluginy na nejnovější opravnou verzi, např. 1.0.1 → 1.0.2, a nainstaluje optimalizované sestavení dané verze, pokud je dostupné. Vedlejší a hlavní verze zůstávají v rukou provozovatele.",
   "settings.pluginsUpdateAll": "Aktualizovat vše",
   "settings.pluginsUpdatingAll": "Aktualizace všeho…",
-  "settings.host": "Host",
+  "settings.host": "Hostitel",
   "settings.port": "Port",
   "settings.baseUrl": "Základní URL",
   "settings.externalUrl": "Externí URL",
@@ -3294,7 +5381,7 @@ const cs: LocaleDictionary = {
   "settings.pluginRevertToBundled": "Vrátit k výchozí verzi",
   "settings.pluginRevert": "Vrátit",
   "settings.pluginUninstallWarning":
-    "smazáním tohoto pluginu se smažou i všechna nastavení s ním spojená",
+    "Odinstalací tohoto pluginu se trvale smažou všechna jeho nastavení. Pokud chcete nastavení zachovat, plugin raději vypněte.",
   "settings.pluginRevertToBundledWarning":
     "Tím se odstraní stažené přepsání pro „{{name}}“ a vrátí se vestavěný plugin dodávaný se Scryer.",
   "settings.pluginBuiltin": "Vestavěný",
@@ -3341,10 +5428,6 @@ const cs: LocaleDictionary = {
   "status.pluginInstalled": "Plugin „{{name}}“ nainstalován.",
   "status.pluginInstallAlreadyInProgress":
     "Plugin „{{name}}“ se už instaluje nebo upgraduje.",
-  "status.pluginInstallFailedChecksumMismatch":
-    "Instalace pluginu „{{name}}“ selhala: publikovaný artefakt už neodpovídá kontrolnímu součtu registru. Obnovte registr nebo to zkuste znovu později.",
-  "status.pluginInstallFailedSdkMetadataMismatch":
-    "Instalace pluginu „{{name}}“ selhala: publikovaný artefakt neodpovídá metadatům kompatibility SDK v registru. Obnovte registr nebo to zkuste znovu později.",
   "status.pluginInstallFailedWithReason":
     "Instalace pluginu „{{name}}“ selhala: {{reason}}",
   "status.pluginRevertedToBundled":
@@ -3402,7 +5485,6 @@ const cs: LocaleDictionary = {
   "qualityProfile.moveQualityTierUp": "Posunout {{value}} nahoru",
   "qualityProfile.moveQualityTierDown": "Posunout {{value}} dolů",
   "qualityProfile.dragQualityTier": "Přetažením změnit pořadí {{value}}",
-  "qualityProfile.allowedQualityTiers": "Povolené úrovně kvality (vybrané)",
   "qualityProfile.noQualityTiersSelected":
     "Nejsou vybrány žádné úrovně kvality.",
   "qualityProfile.removeQualityTier": "Odebrat úroveň kvality {{value}}",
@@ -3427,7 +5509,7 @@ const cs: LocaleDictionary = {
   "qualityProfile.preferRemux": "Preferovat Remux",
   "qualityProfile.preferRemuxInfo":
     "Remux jsou plnohodnotné kopie fyzických médií. To je užitečné hlavně s personou Audiophile.",
-  "qualityProfile.allowBdDisk": "BD disk",
+  "qualityProfile.allowBdDisk": "Disk BD",
   "qualityProfile.allowBdDiskInfo":
     "Povolit vydání typu BD/obraz disku (ISO/Blu-ray disková vydání), aby prošla profilem.",
   "qualityProfile.allowDv": "Dolby Vision",
@@ -3461,7 +5543,7 @@ const cs: LocaleDictionary = {
   "qualityProfile.scoringPersonaInfo":
     "Přednastavené váhy hodnocení upřednostňující různé vlastnosti vydání. Pro většinu uživatelů se doporučuje Vyvážená.",
   "qualityProfile.personaBalanced": "Vyvážená",
-  "qualityProfile.personaAudiophile": "Audiophile",
+  "qualityProfile.personaAudiophile": "Audiofil",
   "qualityProfile.personaEfficient": "Efektivní",
   "qualityProfile.personaCompatible": "Kompatibilní",
   "qualityProfile.scoringOverrides": "Přepsání hodnocení",
@@ -3507,7 +5589,7 @@ const cs: LocaleDictionary = {
   "episode.noBlockedReleases":
     "Pro tuto epizodu nejsou zaznamenána žádná blokovaná vydání.",
   "episode.untitledRelease": "Vydání bez názvu",
-  "episode.filler": "Filler",
+  "episode.filler": "Výplň",
   "episode.recap": "Shrnutí",
   "episode.titleTba": "Bude upřesněno",
   "episode.special": "Speciál",
@@ -3518,9 +5600,10 @@ const cs: LocaleDictionary = {
   "seasonSection.noEpisodeRecords":
     "Pro tuto řadu nejsou žádné záznamy epizod.",
   "seriesOverview.selectColumn": "Vybrat",
+  "seriesOverview.layoutSeasonOther": "Ostatní epizody",
+  "seriesOverview.officialEpisodeNumber": "Oficiální číslo: {{number}}",
   "seriesOverview.selectEpisodeForDelete": "Vybrat {{name}}",
   "seriesOverview.selectSeasonForDelete": "Vybrat všechny epizody v {{name}}",
-  "seriesOverview.clearEpisodeSelection": "Zrušit výběr",
   "seriesOverview.deleteSelectedEpisodeFiles": "Smazat vybrané ({{count}})",
   "seriesOverview.deleteEpisodeFilesTitle": "Smazat soubory vybraných epizod",
   "seriesOverview.deleteEpisodeFilesDescription":
@@ -3534,7 +5617,6 @@ const cs: LocaleDictionary = {
   "mediaFile.reviewRequired": "Vyžaduje kontrolu",
   "mediaFile.discReviewInventory":
     "Tituly z poslední inspekce. Uložený výběr a mapování epizod zůstávají v platnosti, dokud neuložíte ověřenou volbu.",
-  "mediaFile.score": "Skóre {{score}}",
   "scoring.current": "Aktuální skóre",
   "scoring.score": "Skóre",
   "scoring.previous": "Předchozí skóre",
@@ -3543,7 +5625,6 @@ const cs: LocaleDictionary = {
   "scoring.manualOverride": "Ruční výběr",
   "scoring.needsRefresh": "Vyžaduje obnovení",
   "scoring.timeSensitive": "Časově citlivé",
-  "scoring.breakdown": "Rozpis skóre",
   "scoring.customRule": "Vlastní pravidlo",
   "scoring.systemRule": "Systémové pravidlo",
   "scoring.rejected": "Zamítnuto",
@@ -3664,6 +5745,103 @@ const cs: LocaleDictionary = {
     "Některé rozsahy nebo upozornění byly vynechány, protože byl dosažen limit hlášení.",
   "mediaFile.subtitleCount": "Titulky: {{count}}",
   "mediaFile.delete": "Smazat soubor",
+  "mediaFile.markBad": "Označit jako vadné",
+  "mediaFile.markBadFile": "Označit jako vadné: {{file}}",
+  "mediaFile.numberedVersion": "Verze souboru {{number}}",
+  "mediaFile.markBadDescription":
+    "Nahlásit {{file}} jako vadný. O dalším postupu rozhodnou pravidla hlášení nebo operátor.",
+  "mediaFile.markBadOnly": "Jen označit jako vadné",
+  "mediaFile.markBadOnlyHint":
+    "Ponechat soubor na disku a označit ho jako vadný, aby se stejný soubor pro tento titul znovu neimportoval.",
+  "mediaFile.markBadDeleteSearch": "Označit jako vadné, smazat a hledat",
+  "mediaFile.markBadDeleteSearchHint":
+    "Navíc požádat operátora o smazání souboru a hledání náhrady.",
+  "mediaFile.markBadReason": "Co je s tímto souborem špatně?",
+  "mediaIssue.reasonLabel": "Důvod",
+  "mediaIssue.reason.corrupted": "Nepřehrává se nebo se přehrává poškozeně",
+  "mediaIssue.reason.wrongContent": "Nesprávný film nebo epizoda",
+  "mediaIssue.reason.wrongLanguage": "Nesprávný jazyk zvuku",
+  "mediaIssue.reason.audioOutOfSync": "Zvuk není synchronizovaný",
+  "mediaIssue.reason.poorQuality": "Mnohem horší, než naznačuje jeho kvalita",
+  "mediaIssue.reason.other": "Něco jiného",
+  "mediaFile.submitBadReport": "Odeslat hlášení",
+  "mediaFile.markBadSubmitted": "Hlášení vadného média bylo odesláno",
+  "mediaFile.markBadSubmitFailed":
+    "Hlášení se nepodařilo odeslat. Ověřte, že je tato verze stále dostupná, a zkuste to znovu.",
+  "mediaIssue.reviewTitle": "Kontrola vadných médií",
+  "mediaIssue.reviewHint":
+    "Označení vadného souboru lze zrušit v blokovaných vydáních jeho titulu.",
+  "mediaIssue.library": "Knihovna",
+  "mediaIssue.reviewStatus": "Stav kontroly",
+  "mediaIssue.pending": "Čeká na kontrolu",
+  "mediaIssue.approved": "Přijato",
+  "mediaIssue.rejected": "Zamítnuto",
+  "mediaIssue.canceled": "Zrušeno",
+  "mediaIssue.allReports": "Všechna hlášení",
+  "mediaIssue.noPending": "V této knihovně nečekají na kontrolu žádná hlášení.",
+  "mediaIssue.noReports": "V této knihovně nejsou žádná hlášení vadných médií.",
+  "mediaIssue.reportsFailed":
+    "Hlášení se nepodařilo načíst. Obnovte stránku a zkuste to znovu.",
+  "mediaIssue.previousPage": "Předchozí stránka",
+  "mediaIssue.nextPage": "Další stránka",
+  "mediaIssue.viewReport": "Zobrazit hlášení",
+  "mediaIssue.hideReport": "Skrýt hlášení",
+  "mediaIssue.episodes": "Epizody",
+  "mediaIssue.requestedAction": "Požadovaná akce",
+  "mediaIssue.approvedAction": "Provedená akce",
+  "mediaIssue.executionError": "Chyba provedení",
+  "mediaIssue.notStarted": "Žádná akce nezahájena",
+  "mediaIssue.blocked": "Označeno jako vadné",
+  "mediaIssue.deleting": "Mazání",
+  "mediaIssue.deleteFailed": "Smazání selhalo",
+  "mediaIssue.noEligibleRelease": "Žádné vhodné náhradní vydání",
+  "mediaIssue.downloadQueued": "Stažení náhrady zařazeno do fronty",
+  "mediaIssue.replacementImported": "Náhrada importována",
+  "mediaIssue.searching": "Hledání náhrady",
+  "mediaIssue.delete": "Smazat",
+  "mediaIssue.deleteTitle": "Smazat tento soubor a hledat znovu?",
+  "mediaIssue.deleteHint":
+    "Soubor se označí jako vadný a smaže se, spolu s případnou kopií ve složce stahování. Scryer pak vyhledá náhradu.",
+  "mediaIssue.deleteRecycleHint":
+    "Soubor se označí jako vadný a přesune do koše, spolu s případnou kopií ve složce stahování. Scryer pak vyhledá náhradu.",
+  "mediaIssue.deletePermanentHint":
+    "Koš je vypnutý. Soubor se označí jako vadný a trvale smaže, spolu s případnou kopií ve složce stahování. Scryer pak vyhledá náhradu.",
+  "mediaIssue.deleteAndSearch": "Smazat a hledat",
+  "mediaIssue.markBadKeepFile": "Označit jako vadné, ponechat soubor",
+  "mediaIssue.markBadTitle": "Označit tento soubor jako vadný?",
+  "mediaIssue.markBadHint":
+    "Soubor zůstane na disku. Stejný soubor se pro tento titul znovu neimportuje.",
+  "mediaIssue.rejectTitle": "Zamítnout toto hlášení?",
+  "mediaIssue.hardLinkedPair":
+    "Tento soubor je pevně propojen se svou kopií ve složce stahování, takže oba názvy ukazují na stejná data. Smazání uvolní místo, jen pokud zmizí oba názvy. Smažte oba názvy, nebo akci zrušte.",
+  "mediaIssue.deleteBothNames": "Smazat oba názvy",
+  "mediaIssue.unexpectedPreviewScope":
+    "Náhled neurčuje právě jeden soubor média, takže tento soubor nelze smazat.",
+  "mediaIssue.reviewSaved":
+    "Kontrola uložena. Stav provedení uvidíte v sekci Všechna hlášení.",
+  "mediaIssue.recycleBinUnavailable":
+    "Koš je zapnutý, ale nelze ho použít, takže nic nebylo smazáno. Zkontrolujte jeho nastavení, nebo soubor označte jako vadný a ponechte ho.",
+  "mediaIssue.remediationUnavailable":
+    "Toto hlášení není způsobilé pro vybranou akci.",
+  "mediaIssue.reportedFileChanged":
+    "Nahlášený soubor už neodpovídá hlášení. Požádejte o nové hlášení pro aktuální soubor.",
+  "mediaIssue.reject": "Zamítnout",
+  "mediaIssue.rejectHint":
+    "Soubor nebude označen jako vadný a na disku se nic nezmění.",
+  "subtitle.batchProgress":
+    "Hledání titulků: zpracováno {{completed}} z {{total}}.",
+  "subtitle.batchCompleted":
+    "Hledání titulků dokončeno: staženo {{downloaded}}, položky s varováním: {{warnings}}.",
+  "subtitle.batchRunFailed":
+    "Hledání titulků selhalo. Zkontrolujte podrobnosti úlohy a zkuste to znovu.",
+  "subtitle.batchSearch": "Hledat titulky",
+  "subtitle.batchQueued": "Hledání titulků bylo zařazeno do fronty na pozadí.",
+  "subtitle.batchFailed": "Hledání titulků se nepodařilo zařadit do fronty.",
+  "subtitle.batchSelectionInvalid":
+    "Vyberte jednu až 1000 epizod ze stejného seriálu.",
+  "subtitle.batchLanguagesRequired":
+    "Před hledáním nastavte požadované jazyky titulků.",
+  "subtitle.batchAlreadyRunning": "Dávka titulků epizod už běží.",
   "subtitle.search": "Hledat titulky",
   "subtitle.searching": "Hledání…",
   "subtitle.download": "Stáhnout",
@@ -3706,6 +5884,16 @@ const cs: LocaleDictionary = {
   "settings.releaseNumberingOfficial": "Oficiální pořadí",
   "settings.releaseNumberingAlternate": "Alternativní pořadí",
   "settings.releaseNumberingDvd": "Pořadí dle DVD",
+  "settings.releaseNumberingHelper":
+    "Jak se čtou čísla epizod v názvech vydání.",
+  "settings.libraryNumberingLabel": "Číslování knihovny",
+  "settings.libraryNumberingOfficial": "Oficiální řady",
+  "settings.libraryNumberingCommunity": "Komunitní řady",
+  "settings.libraryNumberingSameAsOfficial":
+    "U tohoto seriálu stejné jako oficiální",
+  "settings.libraryNumberingSwitchTitle":
+    "Přejmenovat soubory podle nového číslování knihovny",
+  "settings.libraryNumberingSwitched": "Číslování knihovny změněno",
   "settings.monitorSpecialsLabel": "Sledovat speciály a OVA",
   "settings.monitorSpecialsDescription":
     "Při přidání anime automaticky sledovat speciální epizody a OVA",
@@ -3794,7 +5982,6 @@ const cs: LocaleDictionary = {
     "Platnost výsledků hledání vypršela, vyhledejte prosím znovu",
   "status.deleteCatalogConfirm":
     "Odebrat {{name}} z katalogu? Pomocí volby níže lze také odstranit lokální soubory.",
-  "status.titleDeleted": "{{name}} odebráno z katalogu.",
   "status.bulkMonitorSuccess": "Sledováno titulů: {{count}}.",
   "status.bulkMonitorPartial":
     "Sledováno titulů: {{count}}; selhalo: {{failed}}.",
@@ -3950,6 +6137,11 @@ const cs: LocaleDictionary = {
   "status.autoSearchAllRejected":
     "Pro {{name}} nebylo nalezeno žádné vydání: automatické vyhledávání odmítlo všechny kandidáty ({{count}}). {{reasons}}",
   "status.queueFailed": "Operace s frontou selhala.",
+  "status.grabFailed": "Stažení selhalo.",
+  "status.grabResultUnavailable":
+    "Stažení skončilo, ale jeho výsledek už není k dispozici. Zkontrolujte frontu stahování.",
+  "status.grabOutcomeUnknown":
+    "Stažení se nepodařilo sledovat až do konce. Zkontrolujte frontu stahování.",
   "status.apiError": "Požadavek selhal",
   "status.permissionDenied": "K této akci nemáte oprávnění.",
   "user.created": "Uživatel {{name}} vytvořen.",
@@ -3958,6 +6150,14 @@ const cs: LocaleDictionary = {
   "user.mfaReset": "Ověřovací faktory pro {{name}} resetovány.",
   "profile.accountInfo": "Účet",
   "profile.appearance": "Vzhled",
+  "profile.facetVisibility": "Typy médií",
+  "profile.facetVisibilityDescription":
+    "Zvolte, které typy médií se zobrazují v navigaci, objevování, hledání a výběrech. Tituly, které už máte, zůstanou dostupné.",
+  "profile.facetVisibilityLastVisible":
+    "Alespoň jeden typ média musí zůstat viditelný.",
+  "profile.facetVisibilityDisabledByAdmin":
+    "Správce tento typ média vypnul pro všechny.",
+  "profile.facetVisibilitySaved": "Předvolba typů médií uložena.",
   "profile.appearanceDescription":
     "Přizpůsobte si, jak Scryer vypadá pro váš účet.",
   "profile.highlightColor": "Zvýrazňovací barva",
@@ -3976,19 +6176,12 @@ const cs: LocaleDictionary = {
   "color.teal": "Petrolejová",
   "color.emerald": "Smaragdová",
   "color.green": "Zelená",
-  "color.amber": "Jantarová",
   "color.cyan": "Azurová",
   "color.rose": "Růžová",
   "color.red": "Červená",
   "color.fuchsia": "Fuchsiová",
   "color.magenta": "Purpurová",
   "color.crab": "Krabí",
-  "profile.glow": "Záře",
-  "profile.glowDescription":
-    "Zobrazit jemnou záři v barvě zvýraznění za rozhraním.",
-  "profile.glowToggle": "Zobrazit záři",
-  "profile.glowSaved": "Nastavení záře uloženo.",
-  "profile.glowSaveFailed": "Aktualizace nastavení záře se nezdařila.",
   "profile.changePassword": "Změnit heslo",
   "profile.currentPassword": "Současné heslo",
   "profile.newPassword": "Nové heslo",
@@ -3998,7 +6191,6 @@ const cs: LocaleDictionary = {
   "profile.passkeys": "Přístupové klíče",
   "profile.passkeysDescription":
     "Přidejte nebo odeberte přístupové klíče pro rychlejší přihlášení na vašich zařízeních.",
-  "profile.passkeysEmpty": "Zatím nebyl přidán žádný přístupový klíč.",
   "profile.passkeyAdd": "Přidat přístupový klíč",
   "profile.passkeyAdding": "Přidává se přístupový klíč…",
   "profile.passkeyLabel": "Přístupový klíč",
@@ -4032,9 +6224,6 @@ const cs: LocaleDictionary = {
   "profile.totpRegenerateRecoveryCodes": "Nové záložní kódy",
   "profile.totpRecoveryCodesRegenerated": "Záložní kódy byly obnoveny.",
   "profile.totpOperationFailed": "Požadavek na autentikátor selhal.",
-  "profile.linkedAccounts": "Propojené účty",
-  "profile.linkedAccountsDescription":
-    "Spravujte identity Jellyfin propojené s tímto účtem Scryer.",
   "profile.linkedAccountsEmpty": "Zatím není propojen žádný externí účet.",
   "profile.linkedAccountsLoadFailed": "Načtení propojených účtů se nezdařilo.",
   "profile.linkAccountLoadFailed": "Načtení možností propojení se nezdařilo.",
@@ -4070,7 +6259,6 @@ const cs: LocaleDictionary = {
   "auth.signInRateLimited":
     "Příliš mnoho pokusů o přihlášení. Počkejte chvíli a zkuste to znovu.",
   "auth.signInWithScryerPassword": "Přihlásit se heslem Scryer",
-  "auth.signInWithPasskey": "Přihlásit se přístupovým klíčem",
   "auth.signInWithJellyfin": "Přihlásit se přes Jellyfin / Silo",
   "auth.jellyfinFailed": "Přihlášení přes Jellyfin se nezdařilo.",
   "auth.signInWithPlex": "Přihlásit se přes Plex",
@@ -4087,7 +6275,6 @@ const cs: LocaleDictionary = {
   "auth.mfaSetupStartFailed": "Nastavení MFA se nepodařilo spustit.",
   "auth.mfaSetupCompleteFailed": "Nastavení MFA se nepodařilo dokončit.",
   "auth.mfaSetupCancel": "Zpět na přihlášení",
-  "auth.mfaSetupRestart": "Spustit nastavení MFA znovu",
   "auth.mfaRecoveryCodesDescription":
     "Uložte si tyto záložní kódy na bezpečném místě. Každý kód lze použít jednou, pokud se nedostanete k autentikátoru.",
   "auth.continue": "Pokračovat",
@@ -4122,6 +6309,192 @@ const cs: LocaleDictionary = {
   "requests.queueTitle": "Fronta požadavků",
   "requests.myTitle": "Moje požadavky",
   "requests.status.dismissed": "Zamítnuto",
+  "label.movie": "Film",
+  "label.all": "Vše",
+  "calendar.locale": "cs",
+  "calendar.today": "Dnes",
+  "calendar.month": "Měsíc",
+  "calendar.week": "Týden",
+  "calendar.type.anime": "Anime",
+  "calendar.type.movie": "Film",
+  "calendar.type.series": "Seriál",
+  "calendar.seasonEpisode": "Řada {{season}}, epizoda {{episode}}",
+  "calendar.episode": "Epizoda {{episode}}",
+  "calendar.library": "Knihovna: {{library}}",
+  "calendar.typeLabel": "Typ: {{type}}",
+  "calendar.notMonitored": "(Nesledováno)",
+  "calendar.dateAtTime": "{{date}} v {{time}}",
+  "oauth.ui.OAuth_application_updated": "Aplikace OAuth aktualizována.",
+  "oauth.ui.OAuth_application_created": "Aplikace OAuth vytvořena.",
+  "oauth.ui.Enter_a_valid_public_HTTPS_Jellyfin_base_URL":
+    "Zadejte platnou veřejnou základní URL Jellyfinu s HTTPS.",
+  "oauth.ui.Multiple_custom_OAuth_clients_use_this_exact_Jellyfin_callback_Remove_duplicates_before_continuing":
+    "Toto přesné zpětné volání Jellyfinu používá více vlastních klientů OAuth. Před pokračováním odstraňte duplicity.",
+  "oauth.ui.Jellyfin_plugin_OAuth_client_is_already_configured":
+    "Klient OAuth pluginu Jellyfin už je nakonfigurován.",
+  "oauth.ui.The_create_result_is_uncertain_Reloading_OAuth_applications_before_another_create_is_allowed":
+    "Výsledek vytvoření je nejistý. Před dalším vytvořením se znovu načtou aplikace OAuth.",
+  "oauth.ui.Jellyfin_plugin_OAuth_client_created":
+    "Klient OAuth pluginu Jellyfin vytvořen.",
+  "oauth.ui.OAuth_application_deleted_and_its_grants_revoked":
+    "Aplikace OAuth smazána a její oprávnění odvolána.",
+  "oauth.ui.reconciling_the_created_client": "slaďování vytvořeného klienta",
+  "oauth.ui.ambiguous_multiple_custom_clients_use_this_exact_callback_remove_duplicates_before_continuing":
+    "nejednoznačné: toto přesné zpětné volání používá více vlastních klientů; před pokračováním odstraňte duplicity",
+  "oauth.ui.not_configured_for_this_callback":
+    "pro toto zpětné volání není nakonfigurováno",
+  "oauth.ui.ambiguous_more_than_one_eligible_Jellyfin_connection_matches_this_public_URL":
+    "nejednoznačné: této veřejné URL odpovídá více než jedno vhodné připojení k Jellyfinu",
+  "oauth.ui.connection_status_unavailable": "stav připojení není k dispozici",
+  "oauth.ui.enter_a_public_HTTPS_URL_to_check_connection_binding":
+    "zadejte veřejnou URL s HTTPS pro kontrolu vazby připojení",
+  "oauth.ui.requires_exactly_one_enabled_Jellyfin_connection_with_linking_an_API_key_and_this_exact_public_URL":
+    "vyžaduje právě jedno zapnuté připojení k Jellyfinu s propojováním, klíčem API a přesně touto veřejnou URL",
+  "oauth.ui.Enter_a_public_HTTPS_URL_to_derive_the_exact_callback":
+    "Zadejte veřejnou URL s HTTPS, ze které se odvodí přesné zpětné volání.",
+  "oauth.ui.Uses_Scryer_s_built_in_native_callback_policy":
+    "Používá vestavěnou nativní zásadu zpětného volání Scryeru.",
+  "oauth.ui.Register_an_application": "Registrovat aplikaci",
+  "oauth.ui.Save_application": "Uložit aplikaci",
+  "oauth.ui.Create_application": "Vytvořit aplikaci",
+  "oauth.ui.Delete_application": "Smazat aplikaci",
+  "rules.template.freeleech-bonus.title": "Zvýhodnit vydání freeleech",
+  "rules.template.freeleech-bonus.description":
+    "Přidat 500 bodů vydáním freeleech z indexerů Torznab",
+  "rules.template.halfleech-bonus.title": "Zvýhodnit vydání half-leech",
+  "rules.template.halfleech-bonus.description":
+    "Přidat 200 bodů vydáním half-leech (50% stahování)",
+  "rules.template.well-seeded-bonus.title":
+    "Upřednostnit dobře seedované torrenty",
+  "rules.template.well-seeded-bonus.description":
+    "Zvýhodnit vydání s 10 a více seedery, penalizovat ta s méně než 3. Počty jsou ty, které indexer uváděl při nalezení nebo stažení vydání",
+  "rules.template.block-exe-torrents.title": "Žádné torrenty .exe",
+  "rules.template.block-exe-torrents.description":
+    "Silně penalizovat torrenty, jejichž název uvádí příponu spustitelného souboru",
+  "rules.template.prefer-web-dl.title": "Upřednostnit WEB-DL před WEBRip",
+  "rules.template.prefer-web-dl.description":
+    "Zvýhodnit vydání ze zdroje WEB-DL o 100 bodů",
+  "rules.template.prefer-hevc.title": "Upřednostnit HEVC",
+  "rules.template.prefer-hevc.description":
+    "Zvýhodnit vydání HEVC o 100 bodů a penalizovat x264 ve 4K o 200",
+  "rules.template.size-limits.title":
+    "Upřednostnit kompaktní vydání, penalizovat příliš velká",
+  "rules.template.size-limits.description":
+    "Zvýhodnit vydání pod 5 GiB; nad 100 GiB použít -10000",
+  "rules.template.prefer-atmos-audio.title": "Upřednostnit zvuk Atmos",
+  "rules.template.prefer-atmos-audio.description":
+    "Přidat malý bonus vydáním s Atmos a mírnou penalizaci, když Atmos chybí",
+  "rules.template.release-group-scores.title": "Upřednostnit skupiny vydání",
+  "rules.template.release-group-scores.description":
+    "Zvýhodnit vydání od skupin, které uvedete; záporným skóre je místo toho penalizujete",
+  "rules.template.block-old-releases.title":
+    "Penalizovat vydání starší než 1 rok",
+  "rules.template.block-old-releases.description":
+    "Silně penalizovat vydání, která byla při nalezení nebo stažení starší než 365 dní. Stáří se zmrazí při stažení, takže soubor nikdy nezestárne tím, že leží v knihovně. Vydání s neznámým stářím se nepenalizuje",
+  "rules.template.block-obfuscated-retagged.title":
+    "Penalizovat zastřená nebo přeznačená vydání",
+  "rules.template.block-obfuscated-retagged.description":
+    "Silně penalizovat vydání s normalizovanými signály zastření nebo přeznačení",
+  "rules.template.block-hardcoded-subs.title": "Penalizovat vypálené titulky",
+  "rules.template.block-hardcoded-subs.description":
+    "Silně penalizovat vydání s napevno vypálenými titulky",
+  "rules.category.All": "Vše",
+  "rules.category.Torrent": "Torrent",
+  "rules.category.Quality": "Kvalita",
+  "rules.category.Size": "Velikost",
+  "rules.category.Audio": "Zvuk",
+  "rules.category.Groups": "Skupiny",
+  "rules.category.Penalties": "Penalizace",
+  "jobs.builtin.LibraryScanMovies.name": "Prohledání knihovny: filmy",
+  "jobs.builtin.LibraryScanMovies.description":
+    "Prohledat knihovnu filmů a importovat chybějící soubory filmů.",
+  "jobs.builtin.LibraryScanSeries.name": "Prohledání knihovny: seriály",
+  "jobs.builtin.LibraryScanSeries.description":
+    "Prohledat knihovnu seriálů a sladit soubory epizod.",
+  "jobs.builtin.LibraryScanAnime.name": "Prohledání knihovny: anime",
+  "jobs.builtin.LibraryScanAnime.description":
+    "Prohledat knihovnu anime a sladit soubory epizod.",
+  "jobs.builtin.BackgroundLibraryRefreshMovies.name":
+    "Obnova knihovny na pozadí: filmy",
+  "jobs.builtin.BackgroundLibraryRefreshMovies.description":
+    "Odlehčená obnova knihovny filmů pro nově nalezené složky nebo soubory.",
+  "jobs.builtin.BackgroundLibraryRefreshSeries.name":
+    "Obnova knihovny na pozadí: seriály",
+  "jobs.builtin.BackgroundLibraryRefreshSeries.description":
+    "Odlehčená obnova seriálů, která nachází nové složky a přidané soubory.",
+  "jobs.builtin.BackgroundLibraryRefreshAnime.name":
+    "Obnova knihovny na pozadí: anime",
+  "jobs.builtin.BackgroundLibraryRefreshAnime.description":
+    "Odlehčená obnova anime, která nachází nové složky a přidané soubory.",
+  "jobs.builtin.ProwlarrSync.name": "Synchronizace Prowlarru",
+  "jobs.builtin.ProwlarrSync.description":
+    "Synchronizovat zapnuté spravované nadřazené instance Prowlarru a sladit podřízené indexery.",
+  "jobs.builtin.RssSync.name": "Synchronizace RSS",
+  "jobs.builtin.RssSync.description":
+    "Načíst kanály RSS ze zapnutých indexerů a vyhodnotit nová vydání.",
+  "jobs.builtin.SubtitleSearch.name": "Hledání titulků",
+  "jobs.builtin.SubtitleSearch.description":
+    "Hledat chybějící titulky pro sledovaná média.",
+  "jobs.builtin.PluginRegistryRefresh.name": "Obnova katalogu pluginů",
+  "jobs.builtin.PluginRegistryRefresh.description":
+    "Obnovit metadata katalogu nainstalovaných pluginů.",
+  "jobs.builtin.Housekeeping.name": "Údržba",
+  "jobs.builtin.Housekeeping.description":
+    "Vyčistit zastaralé záznamy a odstranit artefakty s prošlou platností.",
+  "jobs.builtin.HealthChecks.name": "Kontroly stavu",
+  "jobs.builtin.HealthChecks.description":
+    "Spustit nakonfigurované kontroly stavu systému.",
+  "jobs.builtin.AutoBackup.name": "Automatická záloha",
+  "jobs.builtin.AutoBackup.description":
+    "Vytvořit denní snímek zálohy a ponechat nejnovější úspěšné automatické zálohy.",
+  "jobs.builtin.PendingReleaseProcessing.name": "Zpracování čekajících vydání",
+  "jobs.builtin.PendingReleaseProcessing.description":
+    "Úloha pro kompatibilitu; čekající vydání se znovu vyhodnocují během synchronizace RSS.",
+  "jobs.builtin.StagedNzbPrune.name": "Pročištění připravených NZB",
+  "jobs.builtin.StagedNzbPrune.description":
+    "Odstranit připravené artefakty NZB s prošlou platností.",
+  "jobs.builtin.FullHashBackfill.name": "Doplnění úplných otisků",
+  "jobs.builtin.FullHashBackfill.description":
+    "Pozvolna vypočítat chybějící otisky obsahu celých souborů, aby detekce duplicit a ověřování přesunů měly s čím porovnávat.",
+  "jobs.builtin.DiscoverySync.name": "Synchronizace objevování",
+  "jobs.builtin.DiscoverySync.description":
+    "Vyhodnotit aktuálnost místního objevování a obnovit snímky objevování ze SMG.",
+  "jobs.builtin.ArtworkEncoding.name": "Kódování obrázků",
+  "jobs.builtin.ArtworkEncoding.description":
+    "Kódovat čekající obrázky přes noc; Spustit nyní obejde noční okno.",
+  "jobs.builtin.TitleImageCacheRefresh.name":
+    "Obnova mezipaměti obrázků titulů",
+  "jobs.builtin.TitleImageCacheRefresh.description":
+    "Obnovit URL vzdálených obrázků ze SMG a znovu vytvořit místně zpracované obrázky titulů.",
+  "jobs.builtin.TitleDeletion.name": "Mazání titulů",
+  "jobs.builtin.TitleDeletion.description": "Smazat vybrané tituly z katalogu.",
+  "jobs.builtin.LibraryDeletion.name": "Mazání knihovny",
+  "jobs.builtin.LibraryDeletion.description":
+    "Smazat knihovnu a odebrat její tituly z katalogu, soubory na disku ponechat.",
+  "jobs.builtin.TitleRename.name": "Přejmenování titulů",
+  "jobs.builtin.TitleRename.description":
+    "Přejmenovat soubory vybraných titulů.",
+  "jobs.builtin.MediaFileRescore.name": "Obnova skóre souborů",
+  "jobs.builtin.MediaFileRescore.description":
+    "Vyhodnotit vybrané soubory podle aktuálních pravidel hodnocení.",
+  "jobs.builtin.MediaFileDeletion.name": "Mazání souboru média",
+  "jobs.builtin.MediaFileDeletion.description":
+    "Smazat soubor média z disku a z katalogu.",
+  "jobs.builtin.RecycleBinRestore.name": "Obnovení z koše",
+  "jobs.builtin.RecycleBinRestore.description":
+    "Obnovit soubor z koše do jeho knihovny.",
+  "jobs.builtin.RecycleBinPurge.name": "Vysypání koše",
+  "jobs.builtin.RecycleBinPurge.description":
+    "Trvale smazat vybrané soubory v koši.",
+  "jobs.builtin.AcquisitionSearch.name": "Hledání pro získávání",
+  "jobs.builtin.AcquisitionSearch.description":
+    "Interaktivní hledání pro získávání ve vybraných rozsazích požadovaných a vylepšení.",
+  "jobs.builtin.ReleaseGrab.name": "Stažení vydání",
+  "jobs.builtin.ReleaseGrab.description":
+    "Předat jedno vydání zvolené operátorem klientovi pro stahování na pozadí.",
+  "jobs.builtin.ApplicationUpgrade.name": "Aktualizace aplikace",
+  "jobs.builtin.ApplicationUpgrade.description":
+    "Stáhnout, ověřit a použít podepsanou aktualizaci aplikace.",
   "status.requestApproved": "{{name}} schváleno.",
   "status.requestApprovedSearchFailed":
     "{{name}} schváleno, ale vyhledávání požadovaného titulu nebylo zařazeno do fronty: {{error}}",
@@ -4192,6 +6565,7 @@ const cs: LocaleDictionary = {
   "wanted.decision.upgradeRejected": "Upgrade odmítnut",
   "wanted.decision.pendingDelay": "Čeká na zpoždění",
   "wanted.decision.alreadyActive": "Již aktivní",
+  "wanted.decision.queuedItemBlocksUpgrade": "Čeká na aktuální stahování",
   "wanted.decision.acceptInitial": "Přijmout počáteční",
   "wanted.decision.acceptUpgrade": "Přijmout upgrade",
   "wanted.decision.rejectInsufficientDelta": "Nedostatečný rozdíl",
@@ -4231,9 +6605,11 @@ const cs: LocaleDictionary = {
   "wanted.decSize": "Velikost",
   "wanted.decDate": "Datum",
   "wanted.scoreBreakdown": "Rozpis hodnocení",
-  "wanted.scoreCode": "Kód",
   "wanted.tabWanted": "Požadované položky",
   "wanted.tabCutoff": "Nesplněný cutoff",
+  "wanted.tabWaiting": "Čeká na dostupnost",
+  "waiting.title": "Čeká na dostupnost",
+  "waiting.noItems": "Žádné sledované filmy nečekají na dostupnost.",
   "cutoff.title": "Upgrady",
   "cutoff.searchAll": "Hledat vše",
   "cutoff.searchProgress": "Hledání {{current}} z {{total}}…",
@@ -4245,7 +6621,6 @@ const cs: LocaleDictionary = {
   "cutoff.totalCount": "Položek pod cutoff: {{count}}",
   "cutoff.filterFacet": "Typ",
   "cutoff.allFacets": "Všechny typy",
-  "cutoff.searchTriggered": "Vyhledání upgradu pro {{name}} bylo spuštěno",
   "settings.notifications": "Oznámení",
   "settings.notificationChannels": "Kanály",
   "settings.notificationSubscriptions": "Odběry",
@@ -4275,7 +6650,7 @@ const cs: LocaleDictionary = {
   "settings.notificationScopeId": "ID rozsahu",
   "settings.notificationScopeIdPlaceholderTitle": "ID titulu",
   "settings.notificationChannel": "Kanál",
-  "settings.notificationTest": "Test",
+  "settings.notificationTest": "Otestovat",
   "settings.notificationTestSuccess":
     "Testovací oznámení bylo úspěšně odesláno.",
   "settings.notificationTestFailed": "Testovací oznámení se nezdařilo.",
@@ -4372,21 +6747,10 @@ const cs: LocaleDictionary = {
   "setup.stepConnect": "Připojit",
   "setup.stepRestore": "Obnovit",
   "setup.restoreTitle": "Obnovit z balíčku zálohy",
-  "setup.restoreDescription":
-    "Nahrajte balíček zálohy Scryeru, prohlédněte si jeho manifest a obnovte jej do této nové instance.",
-  "setup.restoreSelectBundle": "Balíček zálohy",
   "setup.restoreDropTargetTitle": "Přetáhněte sem balíček zálohy",
-  "setup.restoreDropTargetDescription":
-    "Vyberte soubor zálohy ze svého zařízení nebo jej sem přetáhněte pro prohlédnutí před obnovením.",
-  "setup.restoreDropTargetSelected":
-    "Balíček vybrán a připraven k prohlédnutí.",
-  "setup.restoreDropTargetEncryptedSelected":
-    "Vybrán šifrovaný balíček. Pro pokračování zadejte heslo použité při vytvoření zálohy.",
   "setup.restoreDropTargetFormats": "Podporované formáty: .tar.zst a .enc",
   "setup.restoreSelectFile": "Vybrat soubor",
   "setup.restoreClearFile": "Zrušit výběr",
-  "setup.restorePasswordHelp":
-    "Zadejte heslo použité při vytvoření této šifrované zálohy.",
   "setup.restoreNoFile": "Pro pokračování vyberte balíček zálohy.",
   "setup.restorePasswordRequired": "Před pokračováním zadejte heslo balíčku.",
   "setup.restoreInspect": "Prohlédnout balíček",
@@ -4395,6 +6759,8 @@ const cs: LocaleDictionary = {
   "setup.restoreSummaryTitle": "Obsah balíčku",
   "setup.restoreConfirmDescription":
     "Tím se nahradí databáze nového nastavení, zapíší se obnovené tajné klíče instance a Scryer se restartuje do obnovené instance.",
+  "setup.restoreRefusal.deadlineExceeded":
+    "Obnova překročila svůj hodinový limit a byla bezpečně zastavena. Zkuste to znovu.",
   "setup.restoreCreatedAt": "Vytvořeno",
   "setup.restoreSourceVersion": "Zdrojová verze",
   "setup.restoreSourceEngine": "Zdrojový engine",
@@ -4422,7 +6788,6 @@ const cs: LocaleDictionary = {
   "setup.pluginsBuiltInTitle": "Již součástí",
   "setup.pluginsBuiltInDescription":
     "NZBGet a SABnzbd jsou připraveny ke konfiguraci bez instalace čehokoli navíc.",
-  "setup.pluginsAvailableHeading": "Oficiální pluginy",
   "setup.pluginsAvailableHint":
     "Nainstalujte oficiální pluginy, které na tomto hostiteli plánujete používat. Později je stále můžete změnit v Nastavení.",
   "setup.pluginsNoneFound":
@@ -4470,6 +6835,8 @@ const cs: LocaleDictionary = {
   "setup.mediaPathNotReachable": "Zatím nedostupná",
   "setup.mediaPathsNotReachableWarning":
     "Některé cesty k médiím nejsou zatím dostupné. Byly uloženy a lze je později změnit v Nastavení.",
+  "setup.mediaPathsStoredRootsLoaded":
+    "Uložené složky vašich knihoven se načetly a nahradily seznam. Zkontrolujte složky a znovu stiskněte Další.",
   "setup.mediaPathsVerificationUnavailable":
     "Tyto cesty se nepodařilo ověřit. Můžete pokračovat a změnit je později v Nastavení.",
   "setup.downloadClientTitle": "Přidat klienta pro stahování",
@@ -4657,6 +7024,12 @@ const cs: LocaleDictionary = {
   "setup.importAppliedDetail":
     "Stav sledování všech importovaných titulů byl zapsán do vašich knihoven.",
   "setup.importFinalizeFailedTitle": "Dokončení importu se nezdařilo",
+  "setup.importFileEvidence":
+    "{{source}} poskytl údaje o vydání přímo pro {{direct}} souborů a pro dalších {{history}} pomocí historie stahování.",
+  "setup.importFileEvidencePartial":
+    "Některé údaje o souborech nebo historii stahování se nepodařilo přečíst. Prohledávání použije dostupné údaje o vydání.",
+  "settings.libraryScanArrEvidence":
+    "Údaje o vydání pocházely ze souborů Arr pro {{direct}} souborů a z propojené historie pro dalších {{history}}. Přeskočené konflikty: {{conflicts}}.",
   "setup.titlesApplied": "Tituly: {{applied}} / {{total}}",
   "setup.importUnmappedRootsNotice":
     "Některé nalezené zdrojové složky stále potřebují knihovnu. Před dokončením se vraťte na krok Knihovny a namapujte je.",
@@ -4667,11 +7040,9 @@ const cs: LocaleDictionary = {
   "history.retry": "Zkusit znovu",
   "history.event": "Událost",
   "history.initial": "Počáteční",
-  "history.upgrade": "Upgrade",
+  "history.upgrade": "Vylepšení",
   "history.prospectiveEpisodes": "Očekávané epizody",
   "history.titleColumn": "Titul",
-  "history.sourceTitle": "Zdrojový titul",
-  "history.quality": "Kvalita",
   "history.date": "Datum",
   "history.actor": "Aktér",
   "history.allEvents": "Všechny události",
@@ -4700,7 +7071,7 @@ const cs: LocaleDictionary = {
   "history.subtitleDeleted": "Titulky smazány",
   "history.subtitleBlocklisted": "Titulky na černé listině",
   "history.downloadIgnored": "Ignorováno",
-  "history.facet": "Oblast",
+  "history.downloadMissing": "V klientovi není vidět",
   "history.actions": "Akce",
   "history.expandDetails": "Rozbalit podrobnosti události",
   "history.collapseDetails": "Sbalit podrobnosti události",
@@ -4711,6 +7082,18 @@ const cs: LocaleDictionary = {
   "history.noMore": "Žádné další události",
   "history.pageRange": "{{start}}–{{end}}",
   "history.loadMore": "Načíst další",
+  "history.placement": "Umístění",
+  "history.placementHardLink": "Pevný odkaz",
+  "history.placementCopy": "Zkopírováno",
+  "history.placementSymlink": "Symbolický odkaz",
+  "history.placementRenamed": "Přesunuto na místo",
+  "history.placementAlreadyPresent": "Už v knihovně",
+  "history.linkFallbackFailed": "Zkopírováno, protože pevný odkaz selhal",
+  "history.linkFallbackNotPossible":
+    "Zkopírováno, protože zde pevný odkaz není možný",
+  "history.linkFallbackUnverifiable":
+    "Zkopírováno, protože pevný odkaz se nepodařilo ověřit",
+  "history.linkFallbackError": "chyba {{code}}",
   "indexerErrors.title": "Historie chyb indexeru",
   "indexerErrors.scopedTitle": "{{indexer}} — historie chyb",
   "indexerErrors.history": "Historie chyb",
@@ -4754,8 +7137,6 @@ const cs: LocaleDictionary = {
     "Tato odpověď o velikosti {{size}} není platné UTF-8. Stáhněte ji, chcete-li prohlédnout zachycená data.",
   "indexerErrors.downloadFullBody": "Stáhnout celé tělo",
   "settings.autoBackupsTitle": "Automatické zálohy",
-  "settings.autoBackupsDescription":
-    "Zapněte, pokud chcete jednu systémovou zálohu denně v čase podle serveru. Automatické zálohy mají časový limit 30 minut a Scryer uchovává posledních 5 úspěšných automatických záloh.",
   "settings.autoBackupsDisabledMissingKeyToastTitle":
     "Automatické zálohy byly vypnuty",
   "settings.autoBackupsDisabledMissingKeyToastDescription":
@@ -4764,17 +7145,20 @@ const cs: LocaleDictionary = {
   "settings.autoBackupsTime": "Čas denní zálohy",
   "settings.autoBackupsHour": "Hodina",
   "settings.autoBackupsMinute": "Minuta",
-  "settings.autoBackupsTimeHelp": "Používá místní časové pásmo serveru.",
   "settings.autoBackupsNextRun": "Příští automatická záloha",
-  "settings.autoBackupsNextRunHelp":
-    "Uložením změn aktualizujete plánovač. Vypnuté automatické zálohy se nespouští.",
+  "settings.autoBackupsNextRunNeedsKey": "Vypnuto (nejprve uložte heslo)",
   "settings.autoBackupsKeyLabel": "Klíč automatické zálohy",
   "settings.autoBackupsKeyHelpLabel": "O klíči automatické zálohy",
   "settings.autoBackupsSetKey": "Nastavit klíč automatické zálohy",
   "settings.autoBackupsKeyAlreadySetHint": "(záložní klíč je již nastaven)",
-  "settings.autoBackupsClearKey": "Vymazat uložený klíč automatické zálohy",
-  "settings.autoBackupsClearKeyHelp":
-    "Po uložení odstraní uložený klíč. Před vymazáním klíče vypněte automatické zálohy.",
+  "settings.autoBackupsKeyCleared": "Klíč zálohy vymazán.",
+  "settings.autoBackupsClearKeyTitle": "Vymazat klíč zálohy?",
+  "settings.autoBackupsClearKeyConfirm":
+    "Uložený klíč automatické zálohy bude odebrán. Existující zálohy vytvořené s ním ho k obnovení stále potřebují.",
+  "settings.autoBackupsClearKeyConfirmBackupsOff":
+    "Uložený klíč automatické zálohy bude odebrán a automatické zálohy se vypnou, dokud nebude uložen nový klíč. Existující zálohy vytvořené s ním ho k obnovení stále potřebují.",
+  "settings.autoBackupsKeyClearedBackupsOff":
+    "Klíč zálohy vymazán. Automatické zálohy jsou vypnuté, dokud nebude uložen nový klíč.",
   "settings.autoBackupsKeyHelp":
     "Pole nechte prázdné, chcete-li ponechat stávající uložený klíč. Pro jeho nahrazení zadejte novou hodnotu. Minimální počet znaků kromě mezer: {{count}}.",
   "settings.autoBackupsKeyRequired":
@@ -4785,30 +7169,23 @@ const cs: LocaleDictionary = {
   "settings.autoBackupsHideKey": "Skrýt klíč automatické zálohy",
   "settings.autoBackupsSaved": "Nastavení automatických záloh uloženo.",
   "settings.backupLocationTitle": "Umístění záloh",
-  "settings.backupLocationDescription":
-    "Vyberte, kam bude Scryer na serveru ukládat záložní balíčky.",
   "settings.backupLocationCustomPath": "Vlastní cesta k zálohám",
   "settings.backupLocationBrowse": "Procházet",
   "settings.backupLocationEffectivePath": "Aktivní cesta",
-  "settings.backupLocationHelp":
-    "Použijte cestu na serveru nebo v kontejneru. Změna přepne aktivní záložní složku; stávající zálohy se nepřesunou a budou skryté, dokud se nevrátíte zpět.",
   "settings.backupLocationReset": "Použít výchozí",
+  "settings.backupLocationResetTitle": "Použít výchozí složku záloh?",
+  "settings.backupLocationResetConfirm":
+    "Nové zálohy se budou ukládat do {{path}}. Existující zálohy zůstanou, kde jsou, a budou skryté, dokud se nepřepnete zpět.",
   "settings.backupLocationPickerTitle": "Vybrat záložní složku",
   "settings.backupLocationSaved": "Umístění záloh uloženo.",
-  "settings.backupsSection":
-    "Vytvářejte obnovitelné záložní balíčky Scryer. Ruční zálohy běží na pozadí, takže můžete pokračovat v práci, zatímco se balíček připravuje, i když už běží automatická záloha.",
   "settings.backupsEmpty": "Zatím nebyly vytvořeny žádné zálohy.",
   "settings.backupsCreate": "Vytvořit zálohu",
   "settings.backupsCreateTitle": "Vytvořit záložní balíček",
   "settings.backupsCreateDescription":
     "Chraňte tuto zálohu heslem. Stejné heslo bude vyžadováno při obnově.",
-  "settings.backupsRequiredPassword": "Povinná ochrana heslem",
   "settings.backupsConfirmPassword": "Potvrdit heslo",
   "settings.backupsPasswordMismatch": "Hesla se neshodují",
-  "settings.backupsPasswordHelp":
-    "Úplné záložní balíčky obsahují tajné údaje instancí a musí být zašifrovány.",
   "settings.backupsQueued": "Vytváření zálohy bylo spuštěno na pozadí.",
-  "settings.backupsDeleted": "Záloha smazána.",
   "settings.backupsDeletedCount": "Smazáno záloh: {{count}}.",
   "settings.backupsDeleteFailedCount": "Nepodařilo se smazat záloh: {{count}}.",
   "settings.backupsCreating": "Vytváří se",
@@ -4826,7 +7203,6 @@ const cs: LocaleDictionary = {
   "settings.backupsDeleteSelected": "Smazat vybrané",
   "settings.backupsDeleteSelectedConfirm":
     "Smazat vybrané záložní balíčky ze serveru ({{count}})? Žádné stažené kopie nebudou ovlivněny.",
-  "settings.backupsSelectedCount": "Vybráno: {{count}}",
   "settings.backupsSelect": "Vybrat {{name}}",
   "settings.backupsSelectAll": "Vybrat všechny zálohy",
   "settings.unsavedBackupChangesTitle": "Neuložené nastavení záloh",
@@ -4886,6 +7262,12 @@ const cs: LocaleDictionary = {
   "settings.recycleBinSelectTitle": "Vybrat {{title}}",
   "settings.recycleBinSelectFile": "Vybrat {{name}}",
   "settings.recycleBinUnassociatedFiles": "Nepřiřazené soubory",
+  "settings.recycleBinHistory": "Související historie titulu",
+  "settings.recycleBinHistoryFor": "Zobrazit související historii pro {{name}}",
+  "settings.recycleBinHistoryEmpty":
+    "V této instanci není dostupná žádná propojená historie. Titul nebo události mohou chybět, nebo položka může být starší než uchovávaná propojení souborů a získávání.",
+  "settings.recycleBinHistoryTruncated":
+    "Tento souhrn zobrazuje až 50 souvisejících událostí z posledních 5 000 událostí získávání a souborů pro titul. Starší související historie nemusí být zahrnuta.",
   "settings.recycleBinFileCountOne": "{{count}} soubor",
   "settings.recycleBinFileCountOther": "Souborů: {{count}}",
   "settings.recycleBinBatchLimit":
@@ -4907,6 +7289,12 @@ const cs: LocaleDictionary = {
     "Obnovit {{count}} vybraný soubor na jeho původní cestu.",
   "settings.recycleBinRestoreDescriptionOther":
     "Obnovit vybrané soubory ({{count}}) na jejich původní cesty.",
+  "settings.recycleBinRestoreBadFileOne":
+    "1 položka je soubor označený jako vadný pro svůj titul.",
+  "settings.recycleBinRestoreBadFileOther":
+    "Položky označené pro své tituly jako vadné soubory: {{count}}.",
+  "settings.recycleBinRestoreClearBadFiles":
+    "Přesto je obnovit a zrušit jejich označení. Vyžaduje oprávnění ke správě těchto titulů.",
   "settings.recycleBinDeleteSelectedConfirmOne":
     "Trvale smazat {{count}} vybraný soubor v koši. Tuto akci nelze vrátit zpět.",
   "settings.recycleBinDeleteSelectedConfirmOther":
@@ -4920,7 +7308,6 @@ const cs: LocaleDictionary = {
   "settings.recycleBinReplaceExisting": "Nahradit existující",
   "settings.recycleBinReplaceExistingDescription":
     "Přesunout každý aktuální soubor do koše a poté na jeho místo obnovit vybraný soubor.",
-  "status.recycleBinEmptied": "Koš vyprázdněn (odstraněno položek: {{count}}).",
   "status.recycleBinSettingsSaved": "Nastavení koše uloženo.",
   "settings.recycleBinRelocatedOne":
     "Přesunuta {{count}} položka z koše do nové složky.",
@@ -5120,8 +7507,6 @@ const cs: LocaleDictionary = {
   "settings.lifecycleRuleViewTitle": "Zobrazit vestavěné pravidlo",
   "settings.lifecycleRuleSystemOwnedNote":
     "Toto pravidlo je součástí Scryeru a nelze ho upravit. Jeho stav změníte v seznamu pravidel.",
-  "settings.expiredRequestLeasesHelp":
-    "Smaže požadovaný titul a jeho soubory poté, co vyprší nárok žádosti a uplyne ochranná doba. Změna ochranné doby nastaví pravidlo na zkušební běh, dokud jej znovu nezapnete. Stejně jako každé pravidlo životního cyklu funguje jen tehdy, když je životní cyklus zapnutý.",
   "settings.lifecycleSwitchEnabled": "Životní cyklus",
   "settings.lifecycleSwitchEnabledHelp":
     "Vyhodnocuje pravidla a zobrazuje jejich kandidáty na této instanci.",
@@ -5188,7 +7573,6 @@ const cs: LocaleDictionary = {
   "settings.lifecycleCountdownOverdueMinutes": "{{count}} min po splatnosti",
   "settings.lifecycleCountdownOverdueHours": "{{count}} h po splatnosti",
   "settings.lifecycleCountdownOverdueDays": "{{count}} d po splatnosti",
-  "settings.lifecycleRunsTitle": "Běhy a historie",
   "settings.lifecycleRunScope": "Rozsah",
   "settings.lifecycleRunScopeAll": "Každé pravidlo",
   "settings.lifecycleRunEvaluationNow": "Vyhodnotit nyní",
@@ -5213,11 +7597,10 @@ const cs: LocaleDictionary = {
   "settings.lifecycleRunColStatus": "Stav",
   "settings.lifecycleRunColCounts": "Počty",
   "settings.lifecycleRunColDuration": "Doba trvání",
-  "settings.lifecycleRunColError": "Chyba",
   "settings.lifecycleRunCounts":
     "Vyhodnoceno {{evaluated}} · shoda {{matched}} · bez shody {{noMatch}} · neznámé {{unknown}} · chyb {{errors}}",
   "settings.lifecycleRunDuration": "{{seconds}} s",
-  "settings.lifecycleRunRevision": "rev {{revision}}",
+  "settings.lifecycleRunRevision": "rev. {{revision}}",
   "settings.lifecycleRunStatusRunning": "Probíhá",
   "settings.lifecycleRunStatusSucceeded": "Úspěšné",
   "settings.lifecycleRunStatusFailed": "Neúspěšné",
@@ -5225,7 +7608,6 @@ const cs: LocaleDictionary = {
   "settings.lifecycleRunStatusAlreadySatisfied": "Již splněno",
   "settings.lifecycleRunStatusSkipped": "Přeskočeno",
   "settings.lifecycleActionRunColAttempt": "Pokus",
-  "settings.lifecycleActionRunColHoldReason": "Důvod pozdržení",
   "settings.lifecycleExclusionsTitle": "Výjimky",
   "settings.lifecycleExclusionsSubtitle":
     "Tituly, na které pravidlo životního cyklu nesmí nikdy jednat. Globální výjimka platí pro každé pravidlo.",
@@ -5278,6 +7660,7 @@ const cs: LocaleDictionary = {
   "settings.lifecycleRuleTemplatePlaceholder": "Začít od šablony",
   "settings.lifecycleFileDeleted": "Smazáno",
   "settings.lifecycleFilePending": "Čeká",
+  "settings.lifecycleFileColPath": "Soubor",
   "settings.lifecycleFileResults": "Výsledky souborů",
   "settings.lifecycleFileProgress":
     "Smazáno: {{completed}} · zbývá: {{remaining}}",
@@ -5302,12 +7685,12 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleLibraryId": "Identifikátor knihovny obsahující subjekt",
   "settings.refLifecycleLibraryName": "Zobrazovaný název této knihovny",
   "settings.refLifecycleSectionSeason": "Řada (jen akce pro řadu)",
-  "settings.refLifecycleSeasonId": "Id posuzované řady.",
+  "settings.refLifecycleSeasonId": "ID posuzované řady.",
   "settings.refLifecycleSeasonFacts":
     "Vlastní údaje řady, které čtou akce pro řadu, například delete_season_files.",
   "settings.refLifecycleSeasonObservations": "Obálky pozorování údajů řady.",
   "settings.refLifecycleSectionEpisode": "Epizoda (jen akce pro epizodu)",
-  "settings.refLifecycleEpisodeId": "Id posuzované epizody.",
+  "settings.refLifecycleEpisodeId": "ID posuzované epizody.",
   "settings.refLifecycleEpisodeNumber": "Číslo epizody v řadě, je-li známé.",
   "settings.refLifecycleEpisodeFacts":
     "Vlastní údaje epizody, které čtou akce pro epizodu, například delete_episode_files.",
@@ -5316,7 +7699,7 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleFactsStorageRoots":
     "Jedna položka pro každý nastavený kořen, na kterém jsou soubory subjektu, s volným místem daného kořene. Neznámé, pokud některý z těchto kořenů nelze přečíst.",
   "settings.refLifecycleSectionStorageRoots": "Kořen úložiště",
-  "settings.refLifecycleStorageRootId": "Id nastaveného kořene.",
+  "settings.refLifecycleStorageRootId": "ID nastaveného kořene.",
   "settings.refLifecycleStorageRootPath": "Cesta nastaveného kořene.",
   "settings.refLifecycleStorageRootAvailableBytes":
     "Volné bajty na svazku kořene.",
@@ -5343,6 +7726,7 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleFactsRequestedByUserIds":
     "Uživatelé, kteří subjekt požadovali: zadavatel plus případní další žadatelé",
   "settings.refLifecycleFactsRequestedByUsernames": "Jména těchto žadatelů",
+  "settings.refLifecycleFactsRequestedAt": "Kdy byl titul poprvé vyžádán",
   "settings.refLifecycleFactsFirstImportedAt":
     "Kdy byl pro subjekt poprvé importován soubor",
   "settings.refLifecycleFactsLastUpgradedAt":
@@ -5359,6 +7743,8 @@ const cs: LocaleDictionary = {
     "Kolik z těchto epizod má soubor",
   "settings.refLifecycleFactsMonitoredEpisodeCount":
     "Kolik z těchto epizod je sledováno",
+  "settings.refLifecycleFactsPolicySkippedEpisodeCount":
+    "Kolik z těchto epizod není sledováno, protože je přeskakuje zásada pro výplňové epizody nebo rekapitulace",
   "settings.refLifecycleFactsEpisodePositionByAirDate":
     "Pořadí epizody podle data vysílání v rámci seriálu",
   "settings.refLifecycleFactsSeasonPositionByAirDate":
@@ -5369,6 +7755,10 @@ const cs: LocaleDictionary = {
     "Uživatelé, kteří subjekt shlédli. U řady nebo celého seriálu jen uživatelé, kteří shlédli každou odvysílanou epizodu v něm, včetně epizod s chybějícími soubory. Budoucí epizody jsou vyloučeny; nevyřešená data vysílání nebo neúplné signály jsou neznámé. Řada nebo seriál bez odvysílaných epizod není nikdy dokončen.",
   "settings.refLifecycleFactsLastWatchedAt":
     "Kdy byl subjekt naposledy přehrán kýmkoli",
+  "settings.refLifecycleFactsWatchedByUsernames":
+    "Jména uživatelů, kteří subjekt zhlédli",
+  "settings.refLifecycleFactsWatchedByUsers":
+    "Každý uživatel, který subjekt zhlédl, s jeho posledním přehráním a počtem přehrání",
   "settings.refLifecycleFactsWatchedByAnyRequester":
     "Zda jej přehrál alespoň jeden ze žadatelů o subjekt",
   "settings.refLifecycleFactsWatchedByAllRequesters":
@@ -5442,6 +7832,8 @@ const cs: LocaleDictionary = {
     "Identifikátory žadatelů, bez duplicit; prázdný seznam, pokud subjekt nebyl požadován",
   "settings.refLifecycleFactsRequestedByUsernamesValue":
     "Uživatelská jména žadatelů; unknown s důvodem user_not_found, pokud některý z těchto účtů zanikl",
+  "settings.refLifecycleFactsRequestedAtValue":
+    "Čas RFC 3339 nejstarší žádosti, která titul vytvořila; chybí s důvodem title_not_requested, pokud ho žádná žádost nevytvořila",
   "settings.refLifecycleFactsFirstImportedAtValue":
     "Časové razítko RFC3339 prvního importu",
   "settings.refLifecycleFactsLastUpgradedAtValue":
@@ -5458,6 +7850,8 @@ const cs: LocaleDictionary = {
     "Počet z těchto epizod, které mají soubor",
   "settings.refLifecycleFactsMonitoredEpisodeCountValue":
     "Počet z těchto epizod, které jsou sledovány",
+  "settings.refLifecycleFactsPolicySkippedEpisodeCountValue":
+    "Počet těchto epizod ponechaných nesledovaných zásadou pro výplňové epizody nebo rekapitulace; u titulu, který není anime, vždy 0",
   "settings.refLifecycleFactsEpisodePositionByAirDateValue":
     "Pořadí 1 má nejnovější způsobilá stažená, odvysílaná nespeciální epizoda. Při shodě dat vysílání rozhoduje číslo řady a epizody, poté stabilní ID.",
   "settings.refLifecycleFactsSeasonPositionByAirDateValue":
@@ -5466,6 +7860,10 @@ const cs: LocaleDictionary = {
     "Vždy unknown s důvodem not_yet_collected: stav stahování se zatím nenačítá, takže pravidlo, které tuto hodnotu čte, je pozdrženo",
   "settings.refLifecycleFactsWatchedByUserIdsValue":
     "Identifikátory všech, kdo to přehráli, seřazené a bez duplicit; prázdný seznam znamená, že to nikdo neudělal. U řady nebo seriálu se osoba počítá až poté, co shlédne každou odvysílanou epizodu v něm, včetně chybějících souborů. Budoucí epizody jsou vyloučeny; chybějící historie epizod nebo nevyřešená data vysílání jsou neznámé. Fakty sledování jsou neznámé, když není připojen žádný mediální server (no_media_server_connection), když se připojení nikdy čistě nesynchronizovalo (signal_sync_never_succeeded), když je poslední čistá synchronizace starší než 48 hodin (signals_stale), když nikdo nemá ověřený propojený účet mediálního serveru (no_linked_participants), když propojené účty existují, ale žádná synchronizace je ještě nenačetla (participants_not_yet_swept), a když přehrání nelze přiřadit uživateli Scryer (signal_identity_missing).",
+  "settings.refLifecycleFactsWatchedByUsernamesValue":
+    "Uživatelská jména pro watched_by_user_ids ve stejném pořadí; neznámá, kdykoli jsou neznámá tato ID, a neznámá s důvodem user_not_found, pokud některý z těchto účtů zmizel",
+  "settings.refLifecycleFactsWatchedByUsersValue":
+    "Jedna položka na uživatele ve watched_by_user_ids ve stejném pořadí, sloučená přes všechny sledované mediální servery; neznámá, kdykoli je neznámé watched_by_usernames",
   "settings.refLifecycleFactsLastWatchedAtValue":
     "Časové razítko RFC3339 posledního přehrání; chybí s důvodem never_watched, pokud to nikdo nepřehrál, a unknown s důvodem play_time_missing, pokud přehrání nemá zaznamenaný čas",
   "settings.refLifecycleFactsWatchedByAnyRequesterValue":
@@ -5537,6 +7935,7 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleFactsCountry": "Země původu",
   "settings.refLifecycleFactsPopularity":
     "Skóre popularity od poskytovatele metadat",
+  "settings.refLifecycleFactsReleaseDate": "Datum vydání filmu (RRRR-MM-DD)",
   "settings.refLifecycleFactsDaysSinceAdded": "Celé dny od přidání subjektu",
   "settings.refLifecycleFactsMaxVideoHeight":
     "Nejvyšší video stopa mezi soubory subjektu, v pixelech",
@@ -5580,6 +7979,20 @@ const cs: LocaleDictionary = {
     "Zda subjekt kterýkoli uživatel označil jako oblíbený v Jellyfinu nebo Emby",
   "settings.refLifecycleFactsFavoritedByAnyRequester":
     "Zda subjekt některý z žadatelů titulu označil jako oblíbený v Jellyfinu nebo Emby",
+  "settings.refLifecycleFactsSeasonProgress":
+    "Jedna položka na každou řadu v rozsahu s tím, jak daleko se diváci dostali, bez speciálů",
+  "settings.refLifecycleFactsRequesterFurthestSeasonNumber":
+    "Řada nejvzdálenější epizody, kterou některý ze žadatelů titulu přehrál nebo právě přehrává",
+  "settings.refLifecycleFactsRequesterFurthestEpisodeNumber":
+    "Číslo nejvzdálenější epizody v rámci její řady, kterou některý ze žadatelů titulu přehrál nebo právě přehrává",
+  "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercent":
+    "Podíl odvysílaných epizod této nejvzdálenější řady, které žadatel přehrál, od 0 do 100; neznámý, pokud má řada epizodu, u které nelze určit odvysílání",
+  "settings.refLifecycleFactsRequesterLastWatchedSeasonNumber":
+    "Řada epizody, kterou žadatel přehrál nebo přehrává naposledy",
+  "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumber":
+    "Číslo epizody v rámci její řady, kterou žadatel přehrál nebo přehrává naposledy",
+  "settings.refLifecycleFactsWatchProgressByUser":
+    "Jedna položka na propojeného uživatele, který přehrál epizodu v rozsahu, s tím, jak daleko se dostal",
   "settings.refLifecycleFileAudioCodec":
     "Zvukový kodek hlavní zvukové stopy souboru",
   "settings.refLifecycleFileAudioChannels": "Počet zvukových kanálů",
@@ -5592,6 +8005,49 @@ const cs: LocaleDictionary = {
     "— Jedna položka na každé externí hodnocení v input.facts.ratings",
   "settings.refLifecycleSectionObsRatings":
     "— Jedna položka na každé externí hodnocení v input.observations.ratings.value",
+  "settings.refLifecycleSectionWatchedByUsers":
+    "— Jedna položka na diváka v input.facts.watched_by_users",
+  "settings.refLifecycleSectionObsWatchedByUsers":
+    "— Jedna položka na diváka v input.observations.watched_by_users.value",
+  "settings.refLifecycleWatcherUserId": "ID uživatele Scryeru.",
+  "settings.refLifecycleWatcherUsername": "Uživatelské jméno uživatele Scryeru",
+  "settings.refLifecycleWatcherLastPlayedAt":
+    "Kdy subjekt naposledy přehrál; null, pokud některé z jeho přehrání nemá čas",
+  "settings.refLifecycleWatcherPlayCount":
+    "Kolikrát subjekt přehrál, sečteno přes mediální servery",
+  "settings.refLifecycleSectionSeasonProgress":
+    "— Jedna položka na řadu v input.facts.season_progress",
+  "settings.refLifecycleSectionObsSeasonProgress":
+    "— Jedna položka na řadu v input.observations.season_progress.value",
+  "settings.refLifecycleSectionWatchProgressByUser":
+    "— Jedna položka na diváka v input.facts.watch_progress_by_user",
+  "settings.refLifecycleSectionObsWatchProgressByUser":
+    "— Jedna položka na diváka v input.observations.watch_progress_by_user.value",
+  "settings.refLifecycleSeasonProgressSeasonNumber": "Číslo řady",
+  "settings.refLifecycleSeasonProgressAiredEpisodeCount":
+    "Odvysílané epizody řady; null, pokud má řada epizodu, u které nelze určit odvysílání",
+  "settings.refLifecycleSeasonProgressRequesterWatchedEpisodeCount":
+    "Nejvyšší počet odvysílaných epizod řady, které přehrál jeden žadatel; null, pokud titul nikdo nevyžádal nebo je počet odvysílaných null",
+  "settings.refLifecycleSeasonProgressRequesterFurthestEpisodeNumber":
+    "Nejvyšší epizoda řady, kterou jeden žadatel přehrál nebo právě přehrává, bez ohledu na datum vysílání; null, pokud žádnou",
+  "settings.refLifecycleSeasonProgressAnyoneLinkedWatchedEpisodeCount":
+    "Odvysílané epizody řady, které přehrál kterýkoli propojený uživatel; null, pokud je počet odvysílaných null",
+  "settings.refLifecycleWatchProgressUserId": "ID uživatele Scryeru.",
+  "settings.refLifecycleWatchProgressUsername":
+    "Uživatelské jméno uživatele Scryeru",
+  "settings.refLifecycleWatchProgressIsRequester": "Zda uživatel titul vyžádal",
+  "settings.refLifecycleWatchProgressWatchedEpisodeCount":
+    "Epizody v rozsahu, které uživatel přehrál, odvysílané i neodvysílané",
+  "settings.refLifecycleWatchProgressFurthestSeasonNumber":
+    "Řada nejvzdálenější epizody, kterou uživatel přehrál nebo právě přehrává",
+  "settings.refLifecycleWatchProgressFurthestEpisodeNumber":
+    "Číslo nejvzdálenější epizody v rámci její řady, kterou uživatel přehrál nebo právě přehrává",
+  "settings.refLifecycleWatchProgressLastWatchedSeasonNumber":
+    "Řada posledního přehrání uživatele, včetně právě přehrávané epizody; null, pokud některé z jeho přehrání nemá čas",
+  "settings.refLifecycleWatchProgressLastWatchedEpisodeNumber":
+    "Číslo epizody posledního přehrání uživatele, včetně právě přehrávané epizody; null, pokud některé z jeho přehrání nemá čas",
+  "settings.refLifecycleWatchProgressLastPlayedAt":
+    "Kdy uživatel naposledy přehrál epizodu v rozsahu, nebo byl naposledy viděn při jejím přehrávání; null, pokud některé z jeho přehrání nemá čas",
   "settings.refLifecycleRatingSource": "Zdroj hodnocení",
   "settings.refLifecycleRatingValue":
     "Hodnocení na vlastní stupnici zdroje, pokud ji zdroj uvádí",
@@ -5615,6 +8071,8 @@ const cs: LocaleDictionary = {
     "Země původu; chybí, pokud poskytovatel hodnotu neuvedl",
   "settings.refLifecycleFactsPopularityValue":
     "Skóre popularity; chybí, pokud poskytovatel hodnotu neuvedl",
+  "settings.refLifecycleFactsReleaseDateValue":
+    "Datum vydání (RRRR-MM-DD): nejdřívější datum vydání filmu, které Scryer zná, jakéhokoli druhu a z jakéhokoli trhu. Chybí u seriálu nebo když načtená data vydání žádné neobsahují; neznámé s důvodem not_yet_collected, dokud film nemá datum a jeho data vydání nebyla načtena",
   "settings.refLifecycleFactsDaysSinceAddedValue":
     "Celé dny od přidání subjektu, počítané podle hodin vyhodnocení",
   "settings.refLifecycleFactsMaxVideoHeightValue":
@@ -5641,6 +8099,50 @@ const cs: LocaleDictionary = {
     "Souhrnné hodnocení; chybí, pokud titul žádný zdroj nehodnotil, unknown s důvodem metadata_unreadable, pokud nelze přečíst úložiště hodnocení",
   "settings.refLifecycleFactsRatingsValue":
     "Jedna položka na každé externí hodnocení; unknown s důvodem metadata_unreadable, pokud nelze přečíst úložiště hodnocení",
+  "settings.refLifecycleFactsAgeRating":
+    "Minimální věk z uložených věkových hodnocení titulu",
+  "settings.refLifecycleFactsCertifications":
+    "Každé hodnocení z uložených věkových hodnocení titulu; viz input.facts.certifications[] níže",
+  "settings.refLifecycleFactsCertificationLabel":
+    "Označení hodnocení v USA (například G, PG, PG-13, R)",
+  "settings.refLifecycleFactsCertificationRank":
+    "Toto označení jako číslo, od nejnižšího, aby pravidla mohla porovnávat místo vyjmenovávání označení",
+  "settings.refLifecycleFactsAwardCount":
+    "Kolik ocenění titul získal, podle uložených metadat",
+  "settings.refLifecycleFactsAwards":
+    "Každé ocenění, které titul získal; viz input.facts.awards[] níže",
+  "settings.refLifecycleFactsAgeRatingValue":
+    "Minimální věk podle uložených věkových hodnocení, s přednostním hodnocením z USA; chybí s důvodem no_age_rating, pokud ho žádné neuvádí, neznámý s důvodem metadata_not_stored, dokud metadata titulu nebyla uložena od chvíle, kdy je Scryer začal uchovávat, nebo znovu po opětovném spárování, a s důvodem metadata_unreadable, pokud úložiště nebylo možné přečíst",
+  "settings.refLifecycleFactsCertificationsValue":
+    "Jedna položka na hodnocení; chybí s důvodem no_certifications, pokud žádná nejsou, neznámé s důvodem metadata_not_stored, dokud metadata titulu nebyla uložena od chvíle, kdy je Scryer začal uchovávat, nebo znovu po opětovném spárování, a s důvodem metadata_unreadable, pokud úložiště nebylo možné přečíst",
+  "settings.refLifecycleFactsCertificationLabelValue":
+    "Označení hodnocení v USA; chybí s důvodem no_us_certification, pokud žádné není, neznámé s důvodem metadata_not_stored, dokud metadata titulu nebyla uložena od chvíle, kdy je Scryer začal uchovávat, nebo znovu po opětovném spárování, a s důvodem metadata_unreadable, pokud úložiště nebylo možné přečíst",
+  "settings.refLifecycleFactsCertificationRankValue":
+    "Toto označení jako číslo, od nejnižšího; chybí s důvodem no_us_certification, pokud neexistuje označení z USA, a unrankable_certification, pokud ho Scryer neřadí, neznámé s důvodem metadata_not_stored, dokud metadata titulu nebyla uložena od chvíle, kdy je Scryer začal uchovávat, nebo znovu po opětovném spárování, a s důvodem metadata_unreadable, pokud úložiště nebylo možné přečíst",
+  "settings.refLifecycleFactsAwardCountValue":
+    "Počet získaných ocenění; známá nula, pokud žádné nezískal, neznámý s důvodem metadata_not_stored, dokud metadata titulu nebyla uložena od chvíle, kdy je Scryer začal uchovávat, nebo znovu po opětovném spárování, a s důvodem metadata_unreadable, pokud úložiště nebylo možné přečíst",
+  "settings.refLifecycleFactsAwardsValue":
+    "Jedna položka na získané ocenění; známý prázdný seznam, pokud žádné nezískal, neznámé s důvodem metadata_not_stored, dokud metadata titulu nebyla uložena od chvíle, kdy je Scryer začal uchovávat, nebo znovu po opětovném spárování, a s důvodem metadata_unreadable, pokud úložiště nebylo možné přečíst",
+  "settings.refLifecycleSectionCertifications":
+    "— Jedna položka na hodnocení v input.facts.certifications",
+  "settings.refLifecycleSectionObsCertifications":
+    "— Jedna položka na hodnocení v input.observations.certifications.value",
+  "settings.refLifecycleSectionAwards":
+    "— Jedna položka na získané ocenění v input.facts.awards",
+  "settings.refLifecycleSectionObsAwards":
+    "— Jedna položka na získané ocenění v input.observations.awards.value",
+  "settings.refLifecycleCertCountry": "Země, ve které bylo hodnocení vydáno",
+  "settings.refLifecycleCertValue": "Samotné hodnocení (například PG-13)",
+  "settings.refLifecycleCertSource": "Odkud hodnocení pochází",
+  "settings.refLifecycleAwardName": "Název ocenění",
+  "settings.refLifecycleAwardId":
+    "ID ocenění ve Wikidatech (například Q102427)",
+  "settings.refLifecycleAwardYear": "Rok získání ocenění, pokud je znám",
+  "settings.refLifecycleAwardRecipient":
+    "Kdo ho získal: samotný titul, nebo osoba, která ho za titul získala",
+  "settings.refLifecycleAwardRecipientId": "ID příjemce ve Wikidatech",
+  "settings.refLifecycleAwardGivenTo":
+    "work, pokud ho získal titul, person, pokud ho za titul získala osoba",
   "settings.refLifecycleFactsPlayCountTotalValue":
     "Součet přehrání všemi účty na všech povolených mediálních serverech, ať jsou propojeny s uživatelem Scryeru, nebo ne. Unknown s důvodem audience_not_read, dokud nejsou nedávno přečteny všechny účty, a s obvyklými důvody, kdykoli jsou fakta o sledování neznámá.",
   "settings.refLifecycleFactsWatchlistedByUserIdsValue":
@@ -5663,6 +8165,20 @@ const cs: LocaleDictionary = {
     "Pravda, když subjekt pokrývá oblíbení načtené z Jellyfinu nebo Emby, počítáno jako u favorited_by_user_ids, ať je účet propojen s uživatelem Scryeru, nebo ne. Nepravda, když byla oblíbená každého účtu na každém zapnutém serveru Jellyfin a Emby nedávno načtena celá a žádné subjekt nepokrývá. Neznámé s důvodem audience_favorites_not_read, dokud některý účet na takovém serveru nemá nedávné úplné načtení, s důvodem audience_favorites_unsupported, dokud je zapnutý server Plex, protože účty Plexu mohou mít oblíbené, které Scryer nepřečte, a s důvodem favorites_unsupported, favorite_member_unobservable nebo favorites_unreadable jako u favorited_by_user_ids.",
   "settings.refLifecycleFactsFavoritedByAnyRequesterValue":
     "Pravda, když subjekt označil jako oblíbený některý žadatel, počítáno jako u favorited_by_user_ids; chybí s důvodem title_not_requested, když titul nikdo nevyžádal, neznámé s důvodem requester_not_linked, když žadatel nemá propojený účet mediálního serveru, s důvodem favorites_member_not_read, když oblíbené žadatele nebyly nedávno načteny celé, a s důvodem favorites_unsupported, favorite_member_unobservable nebo favorites_unreadable jako u favorited_by_user_ids.",
+  "settings.refLifecycleFactsSeasonProgressValue":
+    "Jedna položka na každou řadu v rozsahu, podle čísla řady. Přehraná epizoda se započítá do toho, jak daleko se divák dostal, bez ohledu na datum vysílání; řada s epizodou, u které nelze určit odvysílání, má počty odvysílaných a zhlédnutých null. Údaje žadatele jsou údaje nejlepšího jednotlivého žadatele a null, pokud titul nikdo nevyžádal. Neznámé s důvodem requester_not_linked nebo requester_not_yet_swept, pokud žadatele nelze sledovat. Neznámé, dokud jsou signály sledování neúplné nebo zastaralé, nebo dokud přehraná položka nemá propojeného uživatele; u filmu chybí s důvodem not_a_series.",
+  "settings.refLifecycleFactsRequesterFurthestSeasonNumberValue":
+    "Nejvyšší řada a epizoda, kterou některý žadatel přehrál nebo právě přehrává; opětovné zhlédnutí dřívější epizody ji nikdy nesníží. Chybí s důvodem title_not_requested, pokud titul nikdo nevyžádal, a s důvodem never_watched, pokud žádný žadatel nepřehrál ani nepřehrává epizodu v rozsahu; neznámé s důvodem requester_not_linked nebo requester_not_yet_swept, pokud žadatele nelze sledovat. Neznámé, dokud jsou signály sledování neúplné nebo zastaralé, nebo dokud přehraná položka nemá propojeného uživatele; u filmu chybí s důvodem not_a_series.",
+  "settings.refLifecycleFactsRequesterFurthestEpisodeNumberValue":
+    "Číslo nejvzdálenější epizody z requester_furthest_season_number, v rámci její řady. Chybí s důvodem title_not_requested, pokud titul nikdo nevyžádal, a s důvodem never_watched, pokud žádný žadatel nepřehrál ani nepřehrává epizodu v rozsahu; neznámé s důvodem requester_not_linked nebo requester_not_yet_swept, pokud žadatele nelze sledovat. Neznámé, dokud jsou signály sledování neúplné nebo zastaralé, nebo dokud přehraná položka nemá propojeného uživatele; u filmu chybí s důvodem not_a_series.",
+  "settings.refLifecycleFactsRequesterFurthestSeasonProgressPercentValue":
+    "Odvysílané epizody nejvzdálenější řady, které tamní žadatel přehrál, jako procento odvysílaných epizod řady. Právě přehrávaná epizoda posune nejvzdálenější řadu, ale za přehranou se počítá až poté, co průchod přehrání zaznamená. Neznámé s důvodem episode_air_date_unresolved, pokud má tato řada epizodu, u které nelze určit odvysílání. Chybí s důvodem title_not_requested, pokud titul nikdo nevyžádal, a s důvodem never_watched, pokud žádný žadatel nepřehrál ani nepřehrává epizodu v rozsahu; neznámé s důvodem requester_not_linked nebo requester_not_yet_swept, pokud žadatele nelze sledovat. Neznámé, dokud jsou signály sledování neúplné nebo zastaralé, nebo dokud přehraná položka nemá propojeného uživatele; u filmu chybí s důvodem not_a_series.",
+  "settings.refLifecycleFactsRequesterLastWatchedSeasonNumberValue":
+    "Řada posledního přehrání žadatele, včetně právě přehrávané epizody. Neznámé s důvodem episode_play_time_missing, pokud některé z jeho přehrání nemá čas. Chybí s důvodem title_not_requested, pokud titul nikdo nevyžádal, a s důvodem never_watched, pokud žádný žadatel nepřehrál ani nepřehrává epizodu v rozsahu; neznámé s důvodem requester_not_linked nebo requester_not_yet_swept, pokud žadatele nelze sledovat. Neznámé, dokud jsou signály sledování neúplné nebo zastaralé, nebo dokud přehraná položka nemá propojeného uživatele; u filmu chybí s důvodem not_a_series.",
+  "settings.refLifecycleFactsRequesterLastWatchedEpisodeNumberValue":
+    "Číslo epizody posledního přehrání žadatele, včetně právě přehrávané epizody, v rámci její řady. Neznámé s důvodem episode_play_time_missing, pokud některé z jeho přehrání nemá čas. Chybí s důvodem title_not_requested, pokud titul nikdo nevyžádal, a s důvodem never_watched, pokud žádný žadatel nepřehrál ani nepřehrává epizodu v rozsahu; neznámé s důvodem requester_not_linked nebo requester_not_yet_swept, pokud žadatele nelze sledovat. Neznámé, dokud jsou signály sledování neúplné nebo zastaralé, nebo dokud přehraná položka nemá propojeného uživatele; u filmu chybí s důvodem not_a_series.",
+  "settings.refLifecycleFactsWatchProgressByUserValue":
+    "Jedna položka na propojeného uživatele, který přehrál epizodu v rozsahu, podle ID uživatele. Neznámé s důvodem user_not_found, pokud některý z nich už neexistuje. Neznámé, dokud jsou signály sledování neúplné nebo zastaralé, nebo dokud přehraná položka nemá propojeného uživatele; u filmu chybí s důvodem not_a_series.",
   "settings.refLifecycleFileAudioLanguages": "Jazyky zvuku přítomné v souboru",
   "settings.refLifecycleFileSubtitleLanguages":
     "Jazyky titulků přítomné v souboru",
@@ -5892,6 +8408,22 @@ const cs: LocaleDictionary = {
     "Přidáno seznamem a nikdy nezhlédnuto",
   "settings.lifecycleTemplateListAddedUnwatchedDescription":
     "Přidá štítek „needs-review“ titulům, které seznam přidal před více než 90 dny a nikdo je nepřehrál. Pozdrží se vždy, když je obraz sledování neúplný. Nic se nemaže.",
+  "settings.lifecycleTemplateRollingSeasonsTitle":
+    "Další řada, jakmile je žadatel na 80 %",
+  "settings.lifecycleTemplateRollingSeasonsDescription":
+    "Začne sledovat řadu, jakmile žadatel dosáhne 80 % odvysílaných epizod předchozí řady, například epizody 8 z 10, čímž ji také vyhledá. Stane se to přibližně do 15 minut od chvíle, kdy žadatel tuto epizodu spustí. Vyžádejte jen první řadu a každá další bude následovat, jak se sleduje. Řada, kterou žadatel už dokončil, zůstane beze změny. Pozastaví se, kdykoli je obraz sledování neúplný. Nic se nemaže.",
+  "settings.lifecycleTemplatePulsarrPilotRollingTitle":
+    "Pulsarr: Pilot Rolling",
+  "settings.lifecycleTemplatePulsarrPilotRollingDescription":
+    "Pro seriály přidané s typem sledování Pilotní epizoda. Jakmile kterýkoli divák spustí pilotní díl, začne se sledovat zbytek 1. řady a každá další řada se začne sledovat, jakmile je kterýkoli divák dvě epizody před koncem předchozí řady. Sledování řady ji také vyhledá. Stane se to přibližně do 15 minut od spuštění této epizody. Řada, kterou už někdo dokončil, zůstane beze změny. Pozastaví se, kdykoli je obraz sledování neúplný. Nic se nemaže.",
+  "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
+    "Pulsarr: First Season Rolling",
+  "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
+    "Pro seriály přidané jen se sledovanou 1. řadou. Každá další řada se začne sledovat, jakmile je kterýkoli divák dvě epizody před koncem předchozí řady, čímž se také vyhledá. Stane se to přibližně do 15 minut od spuštění této epizody. Řada, která už je celá sledovaná nebo kterou už někdo dokončil, zůstane beze změny. Pozastaví se, kdykoli je obraz sledování neúplný. Nic se nemaže.",
+  "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
+    "Pulsarr: All Season Pilot Rolling",
+  "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
+    "Pro seriály přidané s typem sledování První epizoda každé řady. Jakmile kterýkoli divák spustí první epizodu řady, začne se sledovat zbytek této řady, čímž se také vyhledá. Stane se to přibližně do 15 minut od spuštění této epizody. Řada, kterou už někdo dokončil, zůstane beze změny. Pozastaví se, kdykoli je obraz sledování neúplný. Nic se nemaže.",
   "settings.requestRules": "Pravidla žádostí",
   "settings.noRequestRulesFound": "Zatím žádná pravidla žádostí.",
   "settings.requestRulesDefault":
@@ -5958,6 +8490,7 @@ const cs: LocaleDictionary = {
     "Zatím nejsou zaznamenána žádná rozhodnutí.",
   "settings.requestDecisionsPolicySaid": "Pravidla rozhodla: {{outcome}}.",
   "settings.requestDecisionNoVotes": "Žádné pravidlo nehlasovalo.",
+  "settings.requestDecisionOtherRules": "Další vyhodnocená pravidla: {{count}}",
   "settings.requestDecisionHeld": "pozdrženo",
   "settings.requestTemplateGallery": "Úvodní pravidla",
   "settings.requestTemplateGalleryTagNote":
@@ -6034,6 +8567,226 @@ const cs: LocaleDictionary = {
   "requests.preflightTags": "Bude označeno štítky {{tags}}.",
   "error.ruleVoteRequired":
     "Definujte pro toto pravidlo požadavků hlas (approve, deny nebo manual), hodnotu upravující schválení, nebo add_tags.",
+  "error.reason.INTERFACE_ACTION_DEFINITION_CONFLICT":
+    "Zvolte akci, nebo sekvenci akcí, ne obojí.",
+  "error.reason.INTERFACE_ACTION_DEFINITION_REQUIRED":
+    "Zvolte akci nebo sekvenci akcí.",
+  "error.reason.INTERFACE_ACTION_SEQUENCE_INPUT_REQUIRED":
+    "K vytvoření sekvence použijte vstup sekvence akcí.",
+  "error.reason.INTERFACE_ACTION_SCHEMA_VERSION_INVALID":
+    "Verze schématu sekvence akcí nesmí být záporná.",
+  "error.reason.INTERFACE_ACTION_UNMONITOR_PARAMETERS_INVALID":
+    "Krok zrušení sledování přijímá jen volbu potomků.",
+  "error.reason.INTERFACE_ACTION_UNMONITOR_DESCENDANTS_REQUIRED":
+    "Zvolte, zda krok zrušení sledování zahrnuje potomky.",
+  "error.reason.INTERFACE_ACTION_QUALITY_PARAMETERS_INVALID":
+    "Krok profilu kvality přijímá jen cílový profil.",
+  "error.reason.INTERFACE_ACTION_QUALITY_PROFILE_REQUIRED":
+    "Zvolte pro krok cílový profil kvality.",
+  "error.reason.INTERFACE_ACTION_SEARCH_PARAMETERS_INVALID":
+    "Krok hledání přijímá jen podmínku hledání.",
+  "error.reason.INTERFACE_ACTION_SEARCH_CONDITION_REQUIRED":
+    "Zvolte pro krok podmínku hledání.",
+  "error.reason.INTERFACE_ACTION_TAG_PARAMETERS_INVALID":
+    "Krok štítků přijímá jen štítky.",
+  "error.reason.INTERFACE_ACTION_TAGS_REQUIRED": "Zvolte pro krok štítky.",
+  "error.reason.INTERFACE_ACTION_PARAMETERS_UNEXPECTED":
+    "Tento krok akce nepřijímá parametry.",
+  "error.reason.INTERFACE_REQUEST_SAMPLE_LEASE_CONFLICT":
+    "Zvolte délku pronájmu pro náhled, nebo neomezený pronájem, ne obojí.",
+  "error.reason.INTERFACE_MINIMUM_AVAILABILITY_INVALID":
+    "Zvolte dostupnost: oznámeno, v kinech, nebo vydáno.",
+  "error.reason.INTERFACE_MINIMUM_AVAILABILITY_FACET_UNSUPPORTED":
+    "Minimální dostupnost lze nastavit jen u filmu.",
+  "error.reason.INTERFACE_SEASON_FOLDERS_FACET_UNSUPPORTED":
+    "Složky řad lze nastavit jen pro seriály nebo anime.",
+  "error.reason.INTERFACE_RELEASE_NUMBERING_FACET_UNSUPPORTED":
+    "Číslování vydání lze nastavit jen pro seriály nebo anime.",
+  "error.reason.INTERFACE_LIBRARY_NUMBERING_FACET_UNSUPPORTED":
+    "Číslování knihovny lze nastavit jen pro seriály nebo anime.",
+  "error.reason.INTERFACE_MONITOR_SELECTION_FACET_UNSUPPORTED":
+    "Pokročilé sledování lze nastavit jen pro seriály nebo anime.",
+  "error.reason.INTERFACE_MONITOR_SELECTION_REQUIRED":
+    "Pro pokročilé sledování zvolte alespoň jednu řadu nebo film seriálu.",
+  "error.reason.INTERFACE_MONITOR_SELECTION_MODE_INVALID":
+    "K výběru řad nebo filmů seriálu použijte pokročilé sledování.",
+  "error.reason.INTERFACE_METADATA_LANGUAGE_UNSUPPORTED":
+    "Zvolte podporovaný jazyk metadat.",
+  "error.reason.INTERFACE_SEARCH_OPTIONS_LIMIT_EXCEEDED":
+    "Zvolte nejvýše 32 možností hledání.",
+  "error.reason.INTERFACE_SEARCH_ALIAS_INVALID":
+    "Aliasy hledání musí mít 1 až 200 znaků bez řídicích znaků.",
+  "error.reason.INTERFACE_ROOT_FOLDER_NOT_FOUND":
+    "Zvolte nastavenou kořenovou složku knihovny.",
+  "error.reason.INTERFACE_ROOT_FOLDER_LIBRARY_MISMATCH":
+    "Zvolte kořenovou složku v knihovně titulu.",
+  "error.reason.INTERFACE_TITLE_LIBRARY_UNAVAILABLE":
+    "Knihovna titulu není dostupná.",
+  "error.reason.INTERFACE_SEARCH_LANGUAGE_UNSUPPORTED":
+    "Zvolte podporovaný jazyk vyhledávání.",
+  "error.reason.INTERFACE_CONFIG_JSON_INVALID":
+    "Konfigurace musí být platný JSON.",
+  "error.reason.INTERFACE_NOTIFICATION_JSON_INVALID":
+    "Konfigurace oznámení musí být platný JSON.",
+  "error.reason.INTERFACE_LOGIN_FORM_REQUIRED":
+    "Před zapnutím přihlášení přes mediální server zapněte přihlášení formulářem.",
+  "error.reason.INTERFACE_OAUTH_SESSION_REQUIRED":
+    "Pro tuto operaci použijte relaci OAuth.",
+  "error.reason.INTERFACE_BROWSE_DIRECTORY_MISSING": "Složka neexistuje.",
+  "error.reason.INTERFACE_BROWSE_DIRECTORY_UNREADABLE": "Složku nelze přečíst.",
+  "error.reason.INTERFACE_BROWSE_DIRECTORY_UNAVAILABLE":
+    "Složku nelze otevřít.",
+  "error.reason.INTERFACE_RULE_ACTION_INVALID":
+    "Definice akce životního cyklu je neplatná.",
+  "error.reason.INTERFACE_REQUEST_RULE_SAMPLE_INVALID":
+    "Ukázka pravidla žádosti je neplatná.",
+  "error.reason.INTERFACE_ACQUISITION_SCOPE_INVALID":
+    "Automatické hledání vyžaduje titul a volitelně řadu, bez filtrů Požadovaných.",
+  "error.reason.INTERFACE_BROWSE_PATH_NOT_ABSOLUTE":
+    "Zvolte absolutní cestu ke složce.",
+  "error.reason.INTERFACE_BROWSE_PATH_NOT_DIRECTORY": "Zvolte složku.",
+  "error.reason.FOLDER_CREATE_NAME_REQUIRED": "Zadejte název složky.",
+  "error.reason.FOLDER_CREATE_NAME_RESERVED":
+    "Tento název je vyhrazený a nelze ho pro složku použít.",
+  "error.reason.FOLDER_CREATE_NAME_INVALID_CHARACTERS":
+    'Názvy složek nesmí obsahovat / \\ : * ? " < > | ani řídicí znaky.',
+  "error.reason.FOLDER_CREATE_NAME_TRAILING_DOT":
+    "Názvy složek nesmí končit tečkou.",
+  "error.reason.FOLDER_CREATE_NAME_HIDDEN":
+    "Názvy složek nesmí začínat tečkou, protože by složka byla skrytá.",
+  "error.reason.FOLDER_CREATE_NAME_TOO_LONG":
+    "Tento název je pro tuto jednotku příliš dlouhý.",
+  "error.reason.FOLDER_CREATE_NAME_NOT_ALLOWED":
+    "Tato jednotka tento název nepřijímá. Zkuste jednodušší.",
+  "error.reason.FOLDER_CREATE_PARENT_NOT_ABSOLUTE":
+    "Zvolte absolutní cestu ke složce.",
+  "error.reason.FOLDER_CREATE_PARENT_MISSING":
+    "Složka, ve které jste, už neexistuje nebo není dostupná.",
+  "error.reason.FOLDER_CREATE_PARENT_NOT_DIRECTORY":
+    "Cesta, ve které jste, je soubor, ne složka.",
+  "error.reason.FOLDER_CREATE_ALREADY_EXISTS":
+    "Soubor nebo složka s tímto názvem už zde je. Některé jednotky nerozlišují velká a malá písmena.",
+  "error.reason.FOLDER_CREATE_PERMISSION_DENIED":
+    "Scryer zde nesmí vytvářet složky. Zkontrolujte oprávnění složky pro uživatele, pod kterým Scryer běží (PUID a PGID v Dockeru).",
+  "error.reason.FOLDER_CREATE_READ_ONLY":
+    "Tato jednotka je jen pro čtení. Pokud Scryer běží v Dockeru, ověřte, že svazek není připojen jen pro čtení (:ro).",
+  "error.reason.FOLDER_CREATE_DISK_FULL":
+    "Jednotka je plná nebo je vyčerpána její kvóta úložiště.",
+  "error.reason.FOLDER_CREATE_FOLDER_FULL":
+    "Tato složka už obsahuje tolik podsložek, kolik její jednotka povoluje.",
+  "error.reason.FOLDER_CREATE_NOT_SUPPORTED":
+    "Toto umístění nepodporuje vytváření složek.",
+  "error.reason.FOLDER_CREATE_DRIVE_UNAVAILABLE":
+    "Jednotka nebo síťové sdílení neodpovídá. Zkontrolujte, zda je připojeno.",
+  "error.reason.FOLDER_CREATE_FAILED":
+    "Scryer nemohl složku vytvořit. Podrobnosti jsou v protokolu serveru.",
+  "error.reason.INTERFACE_CATALOG_FILTER_BLANK":
+    "Položky filtru katalogu nesmí být prázdné.",
+  "error.reason.INTERFACE_CATALOG_RATING_INVALID":
+    "Zvolte minimální hodnocení mezi 0 a 10.",
+  "error.reason.INTERFACE_CATALOG_TAG_FILTER_INVALID":
+    "Zvolte platné štítky katalogu.",
+  "error.reason.INTERFACE_CATALOG_YEARS_INVALID":
+    "Minimální rok nesmí být větší než maximální rok.",
+  "error.reason.INTERFACE_CONFIG_KEY_REQUIRED": "Zadejte klíč konfigurace.",
+  "error.reason.INTERFACE_CONFIG_NUMBER_INVALID":
+    "Zadejte platné konečné číslo.",
+  "error.reason.INTERFACE_CONFIG_VALUE_AMBIGUOUS":
+    "Zadejte právě jednu hodnotu konfigurace.",
+  "error.reason.INTERFACE_CONFIG_VALUE_OUT_OF_RANGE":
+    "Hodnota konfigurace je mimo povolený rozsah.",
+  "error.reason.INTERFACE_CUSTOM_JOB_ID_REQUIRED":
+    "Zvolte vlastní úlohu ke spuštění.",
+  "error.reason.INTERFACE_CUSTOM_JOB_ID_UNEXPECTED":
+    "Identifikátor vlastní úlohy lze použít jen s vlastní úlohou.",
+  "error.reason.INTERFACE_DISCOVERY_FACET_UNSUPPORTED":
+    "Zvolte podporovaný typ média.",
+  "error.reason.INTERFACE_DISCOVERY_FILTER_BLANK":
+    "Položky filtru objevování nesmí být prázdné.",
+  "error.reason.INTERFACE_DISCOVERY_LIMIT_INVALID":
+    "Zvolte platný počet výsledků na sekci.",
+  "error.reason.INTERFACE_DISCOVERY_SECTION_BLANK":
+    "Zvolte sekci objevování, kterou chcete otevřít.",
+  "error.reason.INTERFACE_DISCOVERY_RATING_INVALID":
+    "Zvolte minimální hodnocení mezi 0 a 10.",
+  "error.reason.INTERFACE_DISCOVERY_SURFACE_UNSUPPORTED":
+    "Zvolte podporovanou plochu objevování.",
+  "error.reason.INTERFACE_DISCOVERY_YEARS_INVALID":
+    "Minimální rok nesmí být větší než maximální rok.",
+  "error.reason.INTERFACE_DOWNLOAD_CLIENT_NOT_FOUND":
+    "Klient pro stahování nebyl nalezen.",
+  "error.reason.INTERFACE_DOWNLOAD_CLIENT_PROVIDER_MISMATCH":
+    "Vybraný klient pro stahování používá jiný typ poskytovatele.",
+  "error.reason.INTERFACE_DOWNLOAD_ID_INVALID":
+    "Identifikátor stahování je neplatný.",
+  "error.reason.INTERFACE_HISTORY_EVENT_TYPE_INVALID":
+    "Zvolte podporovaný typ události historie titulu.",
+  "error.reason.INTERFACE_IDEMPOTENCY_KEY_DUPLICATE":
+    "Každý požadavek musí mít jedinečný klíč idempotence.",
+  "error.reason.INTERFACE_IDEMPOTENCY_KEY_REQUIRED":
+    "Klíč idempotence je povinný.",
+  "error.reason.INTERFACE_IMPORT_LIBRARY_FACET_MISMATCH":
+    "Vybraná knihovna má jiný typ média.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_DUPLICATE":
+    "Každou zdrojovou kořenovou složku lze namapovat jen jednou.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_FACET_MISMATCH":
+    "Mapování má nekompatibilní typ média.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_INCOMPLETE":
+    "Než budete pokračovat, namapujte každou zdrojovou kořenovou složku.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_REQUIRED":
+    "Připojte zdroj nebo přidejte mapování.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_ROOT_UNKNOWN":
+    "Před mapováním se znovu připojte, aby se zdrojová kořenová složka zjistila.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_SOURCE_INCOMPLETE":
+    "Mapování zdroje vyžaduje klíč a typ zdroje.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_SOURCE_MISMATCH":
+    "Mapování neodpovídá připojenému zdroji.",
+  "error.reason.INTERFACE_IMPORT_MAPPING_SOURCE_UNSELECTED":
+    "Mapování odkazuje na zdroj, který nebyl vybrán.",
+  "error.reason.INTERFACE_IMPORT_PROWLARR_SOURCE_CONFLICT":
+    "Zvolte jeden zdroj Prowlarr.",
+  "error.reason.INTERFACE_IMPORT_ROOT_LIBRARY_MISMATCH":
+    "Zvolte kořenovou složku patřící k vybrané knihovně.",
+  "error.reason.INTERFACE_IMPORT_SOURCE_NOT_READY":
+    "Než budete pokračovat, počkejte na dokončení zjišťování zdroje.",
+  "error.reason.INTERFACE_IMPORT_SOURCE_REQUIRED":
+    "Připojte alespoň jeden zdroj Arr nebo Prowlarr.",
+  "error.reason.INTERFACE_IMPORT_URL_REQUIRED":
+    "Zadejte základní URL instance Arr.",
+  "error.reason.INTERFACE_INDEXER_ERROR_LIMIT_INVALID":
+    "Zvolte 1 až 100 chyb indexeru.",
+  "error.reason.INTERFACE_INTERACTIVE_SESSION_REQUIRED":
+    "Pro pokračování se přihlaste interaktivní relací.",
+  "error.reason.INTERFACE_LIST_EPISODE_POLICY_INVALID":
+    "Zvolte jednu zásadu epizod pro seznam seriálů nebo anime.",
+  "error.reason.INTERFACE_LIST_EXCLUSIONS_INVALID":
+    "Zvolte platné kanonické výjimky.",
+  "error.reason.INTERFACE_LIST_EXCLUSION_TARGET_REQUIRED":
+    "Zvolte seznam k vyloučení.",
+  "error.reason.INTERFACE_LIST_FACET_REQUIRED":
+    "Zvolte typ média pro tento filtr seznamu.",
+  "error.reason.INTERFACE_LIST_LANGUAGE_UNSUPPORTED":
+    "Zvolte podporovaný původní jazyk.",
+  "error.reason.INTERFACE_LIST_NOT_PUBLIC":
+    "Sledovat zde lze jen veřejné seznamy.",
+  "error.reason.INTERFACE_LIST_RATING_LIMIT_EXCEEDED":
+    "Snižte počet filtrů minimálního hodnocení.",
+  "error.reason.INTERFACE_LIST_RATING_OUT_OF_RANGE":
+    "Zvolte minimální hodnocení v rámci stupnice zdroje.",
+  "error.reason.INTERFACE_LIST_RATING_SCALE_REQUIRED":
+    "Zvolte stupnici pro filtr hodnocení.",
+  "error.reason.INTERFACE_LIST_RATING_SOURCE_UNSUPPORTED":
+    "Zvolte podporovaný zdroj hodnocení.",
+  "error.reason.INTERFACE_LIST_RATING_VALUE_REQUIRED":
+    "Zadejte hodnotu filtru hodnocení.",
+  "error.reason.INTERFACE_LOCATION_DESTINATION_INVALID":
+    "Zvolte cílovou cestu, nebo kořenovou složku, ne obojí.",
+  "error.reason.INTERFACE_LOCATION_TARGET_INVALID":
+    "Zvolte buď tituly, nebo kořenovou složku knihovny.",
+  "error.reason.INTERFACE_LOGIN_MFA_CONFLICT":
+    "Zvolte pro tento způsob přihlášení konzistentní požadavky na MFA.",
+  "error.reason.INTERFACE_LOGIN_MFA_REQUIRED":
+    "Zvolte požadavek na MFA pro přihlášení přes Jellyfin.",
   "error.ruleActionValueNotLiteral":
     "Přiřaďte této hlavě prostý literál: řetězec v uvozovkách, celé číslo pro set_lease_days nebo seznam řetězců v uvozovkách pro hlavy štítků a jazyků zvuku.",
   "error.ruleActionValueInvalid":
@@ -6046,7 +8799,12 @@ const cs: LocaleDictionary = {
     "Nastavit výpůjčku, kterou schválení zapíše, když fakt platí.",
   "settings.regoSnippet.tagRequest":
     "Označit požadovaný titul štítkem, když fakt platí.",
-  "requests.preflightShaping": "Při schválení se změní na: {{changes}}.",
+  "error.ruleHostHelperRedefined":
+    "days_since poskytuje Scryer a nelze ji předefinovat. Pojmenujte vlastní pomocnou funkci jinak.",
+  "error.ruleUnreferencedRule":
+    "Toto pravidlo není akce a nic jiného ve zdroji ho nepoužívá. Pokud mělo být akcí, zkontrolujte pravopis.",
+  "error.ruleMatchRequired":
+    "Pro tento porovnávač životního cyklu definujte logické pravidlo match.",
   "requests.shapingTitle": "Schválení by se změnilo na",
   "requests.shapingSetBy": "nastavilo {{rule}}",
   "requests.shapingConflict":
@@ -6058,6 +8816,37 @@ const cs: LocaleDictionary = {
     "Pravidla nastavila pro totéž různé hodnoty, takže rozhodne člověk.",
   "requests.fallbackShapingInvalid":
     "Pravidla by schválila, ale hodnotu, kterou nastavila, nelze na tento požadavek použít, takže rozhodne člověk.",
+  "requests.fallbackReportConflict":
+    "Pravidla hlášení se v tomto hlášení neshodují, takže rozhodne člověk.",
+  "settings.refReqSectionReport":
+    "— Hlášení vadného souboru, o kterém rozhoduje pravidlo hlášení; u žádosti o médium chybí",
+  "settings.refReqReportReason":
+    "corrupted, wrong_content, wrong_language, audio_out_of_sync, poor_quality nebo other",
+  "settings.refReqReportRemediation":
+    "Co oznamovatel požadoval: mark_bad nebo recycle_and_search",
+  "settings.refReqReportProvenance":
+    "grabbed, pokud soubor pochází ze známého stažení, jinak unknown",
+  "settings.refReqReportHasDetails": "Zda oznamovatel problém popsal",
+  "settings.refReqReportTitleId": "Titul nahlášeného souboru",
+  "settings.refReqReportMediaFileId":
+    "Nahlášený soubor; cesty nejsou zpřístupněny",
+  "settings.refReqReportAffectedEpisodeIds":
+    "Epizody, které nahlášený soubor obsahuje",
+  "settings.refReqReportAffectedSeriesMovieLinkIds":
+    "Propojení seriálu s filmem, která nahlášený soubor obsluhuje",
+  "settings.refReqSectionReportFacts": "— Co Scryer ví o oznamovateli a médiu",
+  "settings.refReqSectionReportObservations":
+    "— Zda je každý údaj hlášení znám",
+  "settings.refReqReportFactsReporterRequestedMedia":
+    "True, pokud titul vytvořila schválená žádost oznamovatele, která zahrnovala nahlášené médium",
+  "settings.refReqReportFactsReporterRequestedMediaValue":
+    "Hodnota údaje, pokud je známa",
+  "settings.requestPreviewReportReview":
+    "Odeslání tohoto ukázkového hlášení by ho ponechalo ke kontrole.",
+  "settings.requestPreviewReportReject":
+    "Odeslání tohoto ukázkového hlášení by ho zamítlo.",
+  "settings.requestPreviewReportMarkBad":
+    "Odeslání tohoto ukázkového hlášení by soubor označilo jako vadný. Požadované smazání a hledání by stále čekalo na operátora.",
   "error.reason.REQUEST_RULE_ENGINE_BUILD_FAILED":
     "Nepodařilo se sestavit modul pravidel požadavků.",
   "error.reason.REQUEST_RULE_FIELD_REQUIRED": "Povinné pole je prázdné.",
@@ -6096,6 +8885,112 @@ const cs: LocaleDictionary = {
   "error.reason.REQUEST_RULE_TAG_REQUIRED": "Štítek nesmí být prázdný.",
   "error.reason.REQUEST_RULE_TAG_USES_RESERVED_PREFIX":
     "Štítek nesmí začínat vyhrazenou předponou 'scryer:'.",
+  "error.reason.RULE_AUTOMATIC_RULE_PACK_UPDATES_REQUIRE_STABLE_PATCH_INSTALLED_MAJOR_MINOR":
+    "Automatické aktualizace balíčků pravidel vyžadují stabilní opravnou verzi v rámci nainstalované hlavní/vedlejší verze.",
+  "error.reason.RULE_BUNDLED_RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
+    "Instalace přibaleného balíčku pravidel se střetla s jinou změnou.",
+  "error.reason.RULE_BUNDLED_TRASH_PACK_CONTAINS_NO_TEMPLATES":
+    "Přibalený balíček TRaSH neobsahuje žádné šablony.",
+  "error.reason.RULE_BUNDLED_TRASH_PACK_INVALID":
+    "Neplatný přibalený balíček TRaSH.",
+  "error.reason.RULE_BUNDLED_TRASH_PACK_UNSUPPORTED_IDENTITY_SCHEMA":
+    "Přibalený balíček TRaSH má nepodporovanou identitu nebo schéma.",
+  "error.reason.RULE_CANNOT_ADOPT_DUPLICATE_LEGACY_LOCALE_RULES":
+    "Pro tuto šablonu nelze převzít duplicitní starší pravidla jazykového prostředí.",
+  "error.reason.RULE_COPYING_TRACKED_RULE_REQUIRES_DISABLING_SOURCE":
+    "Kopírování sledovaného pravidla vyžaduje vypnutí jeho zdroje.",
+  "error.reason.RULE_COPY_DISABLES_SOURCE_REQUIRES_COPY_SOURCE_RULE_SET":
+    "Vypnutí původního pravidla vyžaduje pravidlo, ze kterého se kopíruje.",
+  "error.reason.RULE_ENABLED_TEMPLATES_INVALID":
+    "Zapnuté šablony musí být jedinečnými členy vybraného balíčku.",
+  "error.reason.RULE_EPISODE_CANNOT_SELECTED_WHEN_TESTING_MOVIE_RULE":
+    "Při testování pravidla pro filmy nelze vybrat epizodu.",
+  "error.reason.RULE_EPISODE_DOES_NOT_BELONG_TITLE":
+    "Epizoda nepatří k tomuto titulu.",
+  "error.reason.RULE_EPISODE_NOT_FOUND": "Epizoda nebyla nalezena.",
+  "error.reason.RULE_EPISODE_REQUIRED_WHEN_TESTING_SERIES_ANIME_RULE":
+    "Při testování pravidla pro seriály nebo anime je nutná epizoda.",
+  "error.reason.RULE_FAILED_BUILD_RULES_ENGINE":
+    "Modul pravidel se nepodařilo sestavit.",
+  "error.reason.RULE_INDEXER_LANGUAGES_TOO_LARGE_SCORING_PREVIEW":
+    "Jazyky indexeru jsou pro náhled skóre příliš velké.",
+  "error.reason.RULE_INPUT_RETIRED": "Pravidlo používá vyřazené vstupní pole.",
+  "error.reason.RULE_MANAGED_CONVENIENCE_SETTING":
+    "Toto pravidlo spravuje zjednodušené nastavení. Místo přímé úpravy pravidla změňte toto nastavení.",
+  "error.reason.RULE_MANAGED_LOCALE_FILTER_FORBIDDEN":
+    "Spravované jazykové balíčky TRaSH Guides používají své předdefinované jazykové zásady a nelze je filtrovat.",
+  "error.reason.RULE_MANAGED_TRACKED_RULES_INVALID":
+    "Spravovaná nebo sledovaná pravidla je nutné před úpravou zkopírovat.",
+  "error.reason.RULE_MEDIA_FILE_DOES_NOT_COVER_EPISODE":
+    "Soubor média nepokrývá tuto epizodu.",
+  "error.reason.RULE_MEDIA_FILE_NOT_FOUND":
+    "Tento mediální soubor u titulu nebyl nalezen.",
+  "error.reason.RULE_ONLY_ONE_ENABLED_RULE_MAY_USE_EXCLUSIVE_GROUP":
+    "Výlučnou skupinu smí používat jen jedno zapnuté pravidlo.",
+  "error.reason.RULE_PACK_ALREADY_INSTALLED":
+    "Tento balíček pravidel už je nainstalován.",
+  "error.reason.RULE_PACK_FACET_INVALID":
+    "Typ média balíčku pravidel je neplatný.",
+  "error.reason.RULE_PACK_INSTALLATION_CONFLICTED_ANOTHER_CHANGE":
+    "Instalace balíčku pravidel se střetla s jinou změnou.",
+  "error.reason.RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED":
+    "Duplicitní ID prioritní šablony balíčku pravidel.",
+  "error.reason.RULE_PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE":
+    "Nastavení balíčku pravidel odkazuje na neznámou nebo odebranou šablonu.",
+  "error.reason.RULE_PACK_TEMPLATE_ID_DUPLICATED":
+    "Duplicitní ID šablony balíčku pravidel.",
+  "error.reason.RULE_PACK_UPDATE_INVALID":
+    "Aktualizace balíčku pravidel musí být novější verze.",
+  "error.reason.RULE_PACK_UP_TO_DATE": "Balíček pravidel je už aktuální.",
+  "error.reason.RULE_PACK_VERSION_DIGEST_DID_NOT_MATCH_VERIFIED_CATALOG_RELEASE":
+    "Verze nebo otisk balíčku pravidel neodpovídá ověřenému vydání v katalogu.",
+  "error.reason.RULE_PREVIEW_CANNOT_EDIT_COPY_RULE_SAME_TIME":
+    "Náhled nemůže pravidlo současně upravovat a kopírovat.",
+  "error.reason.RULE_PREVIEW_REQUIRES_EITHER_DRAFT_SAVED_RULE_SET":
+    "Náhled vyžaduje buď koncept, nebo uloženou sadu pravidel.",
+  "error.reason.RULE_PUBLISHED_INVALID":
+    "Čas zveřejnění musí být časové razítko RFC 2822 nebo RFC 3339.",
+  "error.reason.RULE_RELEASE_NAME_TOO_LARGE_SCORING_PREVIEW":
+    "Název vydání je pro náhled skóre příliš dlouhý.",
+  "error.reason.RULE_RULES_PACK_CANNOT_COPIED":
+    "Pravidla z tohoto balíčku nelze kopírovat.",
+  "error.reason.RULE_SET_FIELD_REQUIRED":
+    "Je nutné zadat alespoň jedno pole sady pravidel.",
+  "error.reason.RULE_SET_NOT_FOUND": "Sada pravidel nebyla nalezena.",
+  "error.reason.RULE_SET_NOT_TRACKED_RULE_PACK":
+    "Sada pravidel není sledována balíčkem pravidel.",
+  "error.reason.RULE_SIZE_BYTES_CANNOT_NEGATIVE":
+    "Velikost v bajtech nesmí být záporná.",
+  "error.reason.RULE_SOURCE_INVALID": "Zdroj pravidla je neplatný.",
+  "error.reason.RULE_SOURCE_USES_RETIRED_FIELDS":
+    "Zdroj pravidla používá vyřazená pole.",
+  "error.reason.RULE_STORED_MEDIA_FILE_SCORED_OWN_SIZE_LISTING_FACTS":
+    "Uložený soubor média se hodnotí podle vlastní velikosti a údajů z výpisu; vstupy velikosti a výpisu platí jen pro název vydání.",
+  "error.reason.RULE_TAG_FILTER_ONLY_APPLIES_MANAGED_RULE_SETS":
+    "Filtr štítků platí jen pro spravované sady pravidel.",
+  "error.reason.RULE_TARGETS_PERSON":
+    "Pravidla žádostí nemohou cílit na osobu.",
+  "error.reason.RULE_TESTING_SAVED_RULE_CANNOT_INCLUDE_DRAFT_EDIT_COPY_CONTEXT":
+    "Testování uloženého pravidla nemůže obsahovat kontext konceptu, úpravy ani kopie.",
+  "error.reason.RULE_TEST_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_NOT_BOTH":
+    "Testujte buď název vydání, nebo uložený soubor média, ne obojí.",
+  "error.reason.RULE_TITLE_EITHER_RELEASE_NAME_STORED_MEDIA_FILE_REQUIRED":
+    "Je nutný titul a buď název vydání, nebo uložený soubor média.",
+  "error.reason.RULE_TITLE_REQUIRED": "Titul je povinný.",
+  "error.reason.RULE_TRACKED_COMMUNITY_PACK":
+    "Toto pravidlo sleduje komunitní balíček. Změňte jeho nastavení přes sledovaný balíček, aby revize členství zůstaly atomické, nebo ho zkopírujte a upravte jeho obsah.",
+  "error.reason.RULE_TRACKED_RULE_PACK_AUTOMATIC_UPDATES_DISABLED":
+    "Automatické aktualizace sledovaného balíčku pravidel jsou vypnuté.",
+  "error.reason.RULE_TRACKED_RULE_PACK_CHANGED":
+    "Sledovaný balíček pravidel se změnil; znovu načtěte a zkuste to znovu.",
+  "error.reason.RULE_TRACKED_RULE_PACK_NOT_FOUND":
+    "Sledovaný balíček pravidel nebyl nalezen.",
+  "error.reason.RULE_TRACKED_RULE_REQUIRED": "Chybí sledované pravidlo.",
+  "error.reason.RULE_VALIDATION_ERROR": "Chyba ověření pravidla.",
+  "error.reason.RULE_VALIDATION_FAILED": "Ověření pravidla selhalo.",
+  "error.reason.RULE_VERSION_INVALID": "Verze není platná sémantická verze.",
+  "error.reason.RULE_VOTES_CANNOT_NEGATIVE": "Počet hlasů nesmí být záporný.",
+  "error.reason.SCRIPTS_SCHEDULE_INVALID": "Plán skriptu je neplatný.",
   "requests.preflightReason": "Důvod: {{reason}}.",
   "requests.preflightMetadataPartial":
     "Scryeru se nepodařilo zjistit vše o tomto titulu, takže rozhodne člověk.",
@@ -6121,12 +9016,15 @@ const cs: LocaleDictionary = {
   "requests.voteManual": "k posouzení",
   "requests.voteAbstain": "bez stanoviska",
   "requests.voteNone": "žádný hlas",
+  "requests.voteFailed": "selhalo při spuštění",
   "requests.fallbackRuleManual":
     "Pravidlo požádalo, aby se na to podíval člověk.",
   "requests.fallbackHeld":
     "Pravidlo nedokázalo rozhodnout, protože hodnota, kterou čte, byla neznámá.",
   "requests.fallbackError":
     "Pravidlo se nepodařilo spustit, takže žádost šla k člověku.",
+  "requests.fallbackErrorRules":
+    "{{rules}} selhalo při spuštění, takže žádost přešla na člověka.",
   "requests.fallbackNoRuleMatched":
     "Žádné pravidlo se na tuto žádost nevztahovalo.",
   "requests.fallbackLibraryPermission":
@@ -6406,6 +9304,22 @@ const cs: LocaleDictionary = {
     "Celé dny od vydání nebo prvního vysílání",
   "settings.refReqFactsAwardCountValue":
     "Počet zaznamenaných ocenění; potvrzená nula, pokud žádná nejsou",
+  "settings.refReqFactsAwards":
+    "Každé ocenění, které titul získal; viz input.facts.awards[] níže",
+  "settings.refReqFactsAwardsValue":
+    "Jedna položka na získané ocenění; známý prázdný seznam, pokud žádné nezískal. Viz input.observations.awards.value[] níže",
+  "settings.refReqSectionAwards":
+    "— Jedna položka na získané ocenění v input.facts.awards",
+  "settings.refReqSectionObsAwards":
+    "— Jedna položka na získané ocenění v input.observations.awards.value",
+  "settings.refReqAwardName": "Název ocenění",
+  "settings.refReqAwardId": "ID ocenění ve Wikidatech (například Q102427)",
+  "settings.refReqAwardYear": "Rok získání ocenění, pokud je znám",
+  "settings.refReqAwardRecipient":
+    "Kdo ho získal: samotný titul, nebo osoba, která ho za titul získala",
+  "settings.refReqAwardRecipientId": "ID příjemce ve Wikidatech",
+  "settings.refReqAwardGivenTo":
+    "work, pokud ho získal titul, person, pokud ho za titul získala osoba",
   "settings.refReqFactsQualityProfileTiersValue":
     "Názvy úrovní ve zvoleném profilu, v pořadí profilu",
   "settings.refReqFactsQualityProfileMaxResolutionValue":
@@ -6488,15 +9402,11 @@ const cs: LocaleDictionary = {
     "Tato knihovna nemá žádnou jinou kořenovou složku, kam přesunout. Přidejte ji do knihovny, nebo přesuňte titul do jiné knihovny.",
   "move.back": "Zpět",
   "move.next": "Další",
-  "move.destinationRootHelp":
-    "Změna cíle otevře průvodce přesunem místo uložení titulu.",
   "move.destinationNoSelection": "Nejsou vybrány žádné tituly.",
   "move.destinationMixedSourceLibraries":
     "Výběr zahrnuje více knihoven; přesouvejte po jedné knihovně.",
   "move.destinationCrossLibraryNotice":
     "Tyto tituly opustí svou současnou knihovnu a stanou se součástí {{library}}.",
-  "move.destinationLibraryInMoveWorkflow":
-    "Vyberte jinou knihovnu v průvodci přesunem, po výběru cílového kořene.",
   "move.transferIntoLibrary": "Přesouvá se do {{library}}.",
   "move.sameNameWarning":
     "{{library}} už má titul s názvem „{{title}}“. Scryer tituly podle jména nikdy neslučuje, takže po tomto přesunu budou existovat dva tituly se stejným názvem.",
@@ -6527,13 +9437,6 @@ const cs: LocaleDictionary = {
   "move.mergeRoleGroup.COLLAPSED_SOURCE_EPISODES":
     "Tyto soubory jsou zde uvedeny pod dvěma epizodami, které jsou v cíli jednou epizodou. Tam je každý uveden jednou.",
   "move.mergeRoleUnnamedFile": "soubor {{id}}",
-  "move.modeHeading": "Jak se tam mají soubory dostat?",
-  "move.mode.MOVE_WITH_SCRYER": "Přesunout pomocí Scryeru",
-  "move.mode.FILES_ALREADY_THERE": "Soubory jsou již tam",
-  "move.modeHelp.MOVE_WITH_SCRYER":
-    "Scryer soubory přesune nebo zkopíruje a každý z nich ověří dřív, než se změní katalog.",
-  "move.modeHelp.FILES_ALREADY_THERE":
-    "Scryer prohledá cíl a převezme soubory, které jste přesunuli sami.",
   "move.catalogOnlyFastPath":
     "Tyto tituly nemají žádné soubory na disku, takže jde jen o změnu v katalogu: nic se nepřesouvá a žádný režim není potřeba.",
   "move.selectDestinationPrompt": "Vyberte cílový kořen pro zobrazení plánu.",
@@ -6576,38 +9479,21 @@ const cs: LocaleDictionary = {
   "move.freeSpaceNotProbed": "Objem cíle se nepodařilo změřit.",
   "move.freeSpaceRecycleOtherVolume":
     "Koš je na jiném svazku a potřebuje {{required}}.",
-  "move.verificationStatementFull":
-    "Všechny soubory ({{files}}, {{bytes}}) budou plně přečteny zpět a porovnány.",
-  "move.verificationStatementQuick":
-    "Všechny soubory ({{files}}, {{bytes}}) budou zkontrolovány podle začátku, konce a velikosti.",
-  "move.verificationNotApplicable":
-    "Žádné soubory se nepřesouvají, takže není co ověřovat.",
   "move.typedConfirmationPrompt": "Pro potvrzení napište frázi",
   "move.confirm": "Spustit přesun",
   "move.startFailed": "Spuštění přesunu se nezdařilo.",
   "move.operationLoading": "Načítá se operace…",
   "move.operationLoadFailed": "Načtení operace se nezdařilo.",
   "move.operationMissing": "Tato operace už neexistuje.",
-  "move.operationDismiss": "Zavřít",
   "move.operationProgress": "Tituly {{titles}} · Soubory {{files}} · {{bytes}}",
-  "move.counterMerges": "Sloučeno",
-  "move.counterDedups": "Deduplikováno",
-  "move.counterRenames": "Přejmenováno",
-  "move.counterNoOps": "Beze změny",
-  "move.counterUnresolved": "Nevyřešeno",
-  "move.counterBlocked": "Blokováno",
-  "move.checkpointsHeading": "Tituly",
-  "move.checkpointsPending":
-    "Tituly se zde objeví, jakmile vstoupí do operace.",
-  "move.checkpointsShowAll": "Zobrazit všechny tituly ({{count}})",
-  "move.checkpointsShowLess": "Zobrazit méně titulů",
   "move.transferShowMore": "Zobrazit více",
+  "move.groupShowing": "Zobrazeno {{shown}} z {{total}}",
+  "move.groupShowMore": "Zobrazit dalších {{count}}",
   "move.transferFilesForTitle": "Zobrazit soubory pro {{title}}",
   "move.transferFilePath": "Soubor",
   "move.transferCopyProgress": "Umístění",
   "move.transferPlacementAwaitingComparison": "Čeká se na porovnání",
   "move.transferVerifyProgress": "Ověřování",
-  "move.transferVerificationBytes": "Ověřeno {{done}} / {{total}}",
   "move.transferNoFiles": "Pro tento titul nejsou žádné přenosy souborů.",
   "move.transferFileState.QUEUED": "Ve frontě",
   "move.transferFileState.WAITING_FOR_STORAGE":
@@ -6616,6 +9502,7 @@ const cs: LocaleDictionary = {
   "move.transferFileState.MOVING": "Přesouvá se",
   "move.transferFileState.VERIFYING": "Ověřuje se",
   "move.transferFileState.COMPARING": "Porovnávají se soubory",
+  "move.transferFileState.RECORDING": "Zaznamenávání výsledku",
   "move.transferFileState.DONE": "Hotovo",
   "move.transferFileState.FAILED": "Chyba",
   "move.transferFileState.BLOCKED": "Blokováno",
@@ -6634,23 +9521,13 @@ const cs: LocaleDictionary = {
   "move.transferRange": "{{from}}–{{to}} z {{total}}",
   "move.transferPrevious": "Předchozí",
   "move.transferNext": "Další",
-  "move.transferException": "Zobrazit výjimku pro {{title}}",
   "move.transferActive": "{{copying}} se přesouvá · {{verifying}} se ověřuje",
+  "move.transferActiveRecording":
+    "přesouvání {{copying}} · ověřování {{verifying}} · zaznamenávání {{recording}}",
+  "move.transferTitleRecording": "Zaznamenávání výsledků",
   "move.transferDetailPending": "Žádné další podrobnosti nejsou k dispozici.",
-  "move.checkpointClass": "Klasifikováno jako",
-  "move.checkpointFrom": "Odkud",
-  "move.checkpointTo": "Kam",
-  "move.checkpointMergedInto": "Sloučeno do",
-  "move.checkpointVerified": "Ověřeno",
-  "move.checkpointVerifiedValue": "Souborů: {{files}} · {{bytes}}",
-  "move.checkpointDetail": "Podrobnosti",
-  "move.assetsHeading": "Přejmenované a deduplikované soubory",
   "move.assetRenamedAs": "{{from}} → {{to}}",
   "move.assetDeduplicatedAgainst": "{{from}} deduplikováno vůči {{to}}",
-  "move.assetUnknownCounterpart": "nepojmenovaný soubor",
-  "move.assetProvenance": "(z {{library}})",
-  "move.assetStateDone": "Hotovo",
-  "move.assetStatePlanned": "Plánováno",
   "move.cancelAction": "Zrušit operaci",
   "move.cancelRequested":
     "Zrušení požadováno; probíhající práce se bezpečně dokončí.",
@@ -6901,27 +9778,36 @@ const cs: LocaleDictionary = {
     "Cílový kořen teď není čitelný, takže jeho stávající obsah nelze zohlednit.",
   "rootChange.refusal.root_consolidation_mode_not_supported":
     "Sloučení vždy soubory přesune; možnost „soubory už tam jsou“ zde není nabízena.",
-  "indexerSearch.searchWithThisIndexer": "Hledat s tímto indexerem",
   "indexerSearch.queryPlaceholder": "Hledat vydání ve všech indexerech…",
-  "indexerSearch.kindLabel": "Druh",
-  "indexerSearch.kind.movie": "Film",
-  "indexerSearch.kind.series": "Seriál",
-  "indexerSearch.kind.anime": "Anime",
-  "indexerSearch.kind.raw": "Surové",
   "indexerSearch.scope.indexers": "Indexery",
   "indexerSearch.scope.indexersAll": "Všechny ({{count}})",
   "indexerSearch.scope.indexersSome": "Vybráno: {{count}}",
   "indexerSearch.scope.indexersAllOption": "Všechny indexery",
   "indexerSearch.scope.categories": "Kategorie",
-  "indexerSearch.scope.categoriesDefault": "Všechny kategorie",
-  "indexerSearch.scope.categoriesHelp":
-    "ID kategorií Newznab oddělená čárkami. Ponechte prázdné pro výchozí hodnoty podle vybraného druhu.",
   "indexerSearch.advanced": "Pokročilé",
   "indexerSearch.advanced.minSize": "Min. velikost",
   "indexerSearch.advanced.maxSize": "Max. velikost",
   "indexerSearch.advanced.minSeeders": "Min. počet seederů",
   "indexerSearch.advanced.maxAge": "Max. stáří",
   "indexerSearch.advanced.limit": "Limit výsledků",
+  "indexerSearch.page.next": "Další stránka",
+  "indexerSearch.page.localSort":
+    "Řazení a filtry platí pro tuto stránku. Každá nová stránka sleduje pořadí serveru od nejnovějších.",
+  "indexerSearch.page.pending":
+    "Některé indexery stále hledají. Pokračujte a zkontrolujte další výsledky.",
+  "indexerSearch.error.capacity":
+    "Mezipaměť hledání je plná. Spusťte nové hledání, až skončí jiná hledání.",
+  "indexerSearch.error.cursor":
+    "Indexer zopakoval kurzor stránky a nemůže v tomto hledání pokračovat.",
+  "indexerSearch.error.offset":
+    "Toto pokračování hledání je neplatné. Spusťte hledání znovu.",
+  "indexerSearch.error.cancelled": "Toto hledání bylo zrušeno.",
+  "indexerSearch.error.expired":
+    "Platnost této stránky vypršela. Spusťte hledání znovu.",
+  "indexerSearch.error.limited":
+    "Všechny vybrané indexery jsou v ochranné pauze. Zkuste to později.",
+  "indexerSearch.error.unavailable":
+    "Žádný vybraný indexer nemohl na toto hledání odpovědět.",
   "indexerSearch.unit.gib": "GiB",
   "indexerSearch.unit.days": "dní",
   "indexerSearch.unit.perIndexer": "na indexer",
@@ -6951,6 +9837,20 @@ const cs: LocaleDictionary = {
     "Překročen limit dotazů, znovu za {{seconds}} s",
   "indexerSearch.queryBudget.partlySearched":
     "Prohledáno částečně: limit dotazů zastavil zbývající požadavky. Výsledky odeslaných požadavků zůstávají.",
+  "indexerSearch.caps.fresh": "Schopnosti z uloženého snímku",
+  "indexerSearch.caps.managed": "Schopnosti ze spravovaného indexeru",
+  "indexerSearch.caps.refreshed": "Schopnosti obnoveny",
+  "indexerSearch.caps.stale": "Používají se předchozí schopnosti",
+  "indexerSearch.caps.permissive":
+    "Schopnosti neznámé; zkouší se požadované hledání",
+  "indexerSearch.caps.provider": "Schopnosti deklarované poskytovatelem",
+  "indexerSearch.caps.unknown": "Zdroj schopností není k dispozici",
+  "indexerSearch.caps.refreshFailed": "Obnovení schopností selhalo",
+  "indexerSearch.caps.refreshDeferred": "Obnovení schopností odloženo",
+  "indexerSearch.caps.refreshUnavailable":
+    "Obnovení schopností není k dispozici",
+  "indexerSearch.caps.retryAfter":
+    "Prodleva opakování podle poskytovatele: {{seconds}} s",
   "indexerSearch.refine.title": "Upřesnit",
   "indexerSearch.refine.reset": "Obnovit výchozí",
   "indexerSearch.facet.protocol": "Protokol",
@@ -6969,6 +9869,7 @@ const cs: LocaleDictionary = {
   "indexerSearch.facet.dolbyVision": "Dolby Vision",
   "indexerSearch.facet.hdr": "HDR",
   "indexerSearch.facet.freeleech": "Freeleech",
+  "indexerSearch.facet.uploadFactor": "{{factor}}× odesílání",
   "indexerSearch.facet.proper": "Proper",
   "indexerSearch.sizeRange": "{{min}} – {{max}} GiB",
   "indexerSearch.results.matched": "Zobrazeno: {{count}}",
@@ -6986,21 +9887,25 @@ const cs: LocaleDictionary = {
   "indexerSearch.row.expand": "Zobrazit podrobnosti",
   "indexerSearch.row.collapse": "Skrýt podrobnosti",
   "indexerSearch.row.grabs": "{{count}} stažení",
+  "indexerSearch.row.swarm":
+    "seedeři {{seeders}} · leecheři {{leechers}} · peery {{peers}}",
   "indexerSearch.protocol.nzb": "NZB",
   "indexerSearch.protocol.torrent": "Torrent",
   "indexerSearch.protocol.http": "HTTP",
   "indexerSearch.detail.title": "Podrobnosti vydání",
   "indexerSearch.detail.publishDate": "Zveřejněno",
-  "indexerSearch.detail.releaseGroup": "Release group",
+  "indexerSearch.detail.releaseGroup": "Skupina vydání",
   "indexerSearch.detail.openOnIndexer": "Otevřít na indexeru",
   "indexerSearch.detail.notAvailable": "Neuvedeno",
+  "indexerSearch.detail.leechers": "Leecheři",
+  "indexerSearch.detail.volumeFactors": "Faktor stahování / odesílání",
+  "indexerSearch.detail.minimumSeedRatio": "Minimální poměr seedování",
+  "indexerSearch.detail.minimumSeedTime": "Minimální doba seedování",
   "indexerSearch.age.hours": "{{count}} h",
   "indexerSearch.age.days": "{{count}} d",
   "indexerSearch.age.months": "{{count}} měs.",
   "indexerSearch.age.years": "{{count}} r.",
   "indexerSearch.footer.selected": "Vybráno: {{count}}",
-  "indexerSearch.footer.nothingQueued":
-    "Dokud nic nestáhnete, nic se nezařadí do fronty.",
   "indexerSearch.footer.grabSelected": "Stáhnout vybrané",
   "indexerSearch.footer.downloadSelected": "Stáhnout {{count}}",
   "indexerSearch.empty.prompt": "Zadejte dotaz a prohledejte své indexery.",
@@ -7008,8 +9913,6 @@ const cs: LocaleDictionary = {
   "indexerSearch.empty.noResults": "Žádné vydání neodpovídá.",
   "grabDialog.title.one": "Stáhnout vydání",
   "grabDialog.title.many": "Stáhnout {{count}} vydání",
-  "grabDialog.subtitle":
-    "Odeslat vydání do klienta pro stahování, volitelně s přiřazením k titulu v knihovně.",
   "grabDialog.summary.mix": "MIX",
   "grabDialog.summary.mixed": "Vybraná vydání: {{count}}",
   "grabDialog.assign.label": "Přiřadit k titulu",
@@ -7017,8 +9920,6 @@ const cs: LocaleDictionary = {
   "grabDialog.assign.count": "{{shown}} z {{total}} titulů",
   "grabDialog.assign.loading": "Hledají se tituly…",
   "grabDialog.assign.empty": "Žádný titul v knihovně neodpovídá.",
-  "grabDialog.assign.unlinked":
-    "Stáhnout bez propojení — přímo do klienta, přiřazení později v Importu",
   "grabDialog.gap.missing": "chybí {{count}}",
   "grabDialog.gap.complete": "Kompletní",
   "grabDialog.gap.wanted": "Požadované",
@@ -7037,20 +9938,11 @@ const cs: LocaleDictionary = {
   "grabDialog.footer.partial": "Odesláno: {{count}}",
   "grabDialog.cta.grab": "Stáhnout",
   "grabDialog.client": "Klient pro stahování",
-  "grabDialog.client.routed": "Podle mapování indexeru",
   "grabDialog.client.placeholder": "Vyberte klienta pro stahování",
   "grabDialog.client.none": "Není zapnutý žádný klient pro stahování.",
   "grabDialog.option.replace": "Nahradit existující soubor tímto vydáním",
   "grabDialog.option.acknowledge":
     "Beru na vědomí, že toto vydání je zamítnuto podle {{codes}}",
-  "grabDialog.footer.linked": "Vybraný titul: {{name}}",
-  "grabDialog.footer.unlinked":
-    "Nic se nepřiřadí — přiřaďte to později v Importu",
-  "grabDialog.footer.pickTitle":
-    "Vyberte titul z knihovny, nebo stáhněte bez propojení.",
-  "grabDialog.cta.assign": "Stáhnout a přiřadit",
-  "grabDialog.cta.assignAll": "Stáhnout a přiřadit vše",
-  "grabDialog.cta.unlinked": "Stáhnout bez propojení",
   "grabDialog.conflict": "{{name}} už má stahování v průběhu.",
   "grabDialog.status.unlinked": "{{name}} odesláno do {{client}}",
   "grabDialog.status.failed": "{{name}}: {{reason}}",
@@ -7065,7 +9957,7 @@ const cs: LocaleDictionary = {
   "settings.titleTagsNone": "Zatím nejsou definovány žádné štítky.",
   "settings.titleTagsLoadError": "Štítky se nepodařilo načíst.",
   "settings.titleTagLabelLabel": "Popisek",
-  "settings.titleTagLabelPlaceholder": "keep",
+  "settings.titleTagLabelPlaceholder": "ponechat",
   "settings.titleTagLabelHelp":
     "Ukládá se malými písmeny s odstraněnými nadbytečnými mezerami. Maximálně 64 znaků.",
   "settings.titleTagDescriptionLabel": "Popis",
@@ -7103,19 +9995,15 @@ const cs: LocaleDictionary = {
   "title.tagsLabel": "Štítky",
   "title.tagsNone": "Bez štítků",
   "title.tagsAdd": "Přidat štítek…",
-  "title.tagsAllApplied": "Všechny definované štítky jsou už uplatněny",
   "title.tagsRemove": "Odebrat {{label}}",
   "title.tagsEmptyRegistry":
     "Zatím nejsou definovány žádné štítky. Definuje je administrátor v Nastavení > Štítky.",
-  "title.tagsNoneDefined": "Zatím nejsou definovány žádné štítky",
-  "title.tagsCreateMore": "Vytvořit další štítky…",
   "title.bulkAddTags": "Přidat štítky",
   "title.bulkRemoveTags": "Odebrat štítky",
   "title.catalogFilters.themes": "Témata",
   "title.catalogFilters.selectThemes": "Vybrat témata...",
   "title.catalogFilters.userTags": "Štítky",
   "title.catalogFilters.selectUserTags": "Vybrat štítky...",
-  "title.catalogFilters.files": "Soubory",
   "title.catalogFilters.incompleteFiles": "Chybějící nebo částečné",
   "title.catalogFilters.onDiskFiles": "Kompletní nebo vyžadující pozornost",
   "title.catalogFilters.presenceMissing": "Chybí",
@@ -7176,7 +10064,7 @@ const cs: LocaleDictionary = {
   "mediaInfo.masteringDisplay": "Jas mastering displeje",
   "mediaInfo.dolbyVision": "Profil Dolby Vision",
   "mediaInfo.sceneName": "Scénový název",
-  "mediaInfo.releaseGroup": "Release group",
+  "mediaInfo.releaseGroup": "Skupina vydání",
   "mediaInfo.sourceType": "Zdroj",
   "mediaInfo.parsedResolution": "Rozpoznané rozlišení",
   "mediaInfo.parsedVideoCodec": "Rozpoznaný video kodek",
@@ -7186,7 +10074,6 @@ const cs: LocaleDictionary = {
   "mediaInfo.grabbedTitle": "Stažené vydání",
   "mediaInfo.grabbedAt": "Staženo",
   "mediaInfo.acquisitionScore": "Skóre získání",
-  "mediaInfo.scoringLog": "Protokol hodnocení",
   "mediaInfo.sectionReleaseListing": "Záznam z indexeru",
   "mediaInfo.listingPublishedAt": "Zveřejněno",
   "mediaInfo.listingAgeAtGrab": "Stáří při stažení",
@@ -7226,7 +10113,6 @@ const cs: LocaleDictionary = {
   "lists.tab.exclusions": "Výjimky",
   "lists.exclusions.commandDescription":
     "Tituly, které žádný seznam nesmí přidat.",
-  "lists.action.enabled": "Sledovat {{name}}",
   "lists.action.retry": "Zkusit znovu",
   "lists.action.syncAll": "Synchronizovat vše",
   "lists.action.syncNow": "Synchronizovat nyní",
@@ -7359,18 +10245,11 @@ const cs: LocaleDictionary = {
   "lists.follow.kinds": "Zahrnout",
   "lists.follow.modeHeading": "Když se objeví nový titul",
   "lists.follow.routesHeading": "Kam se tituly ukládají",
-  "lists.follow.routesHelp":
-    "Každý typ titulu potřebuje knihovnu. Typy bez knihovny se nikdy nepřidávají.",
   "lists.follow.filtersHeading": "Filtry",
   "lists.follow.syncHeading": "Synchronizace",
   "lists.follow.maxPerSync": "Nejvíce titulů na synchronizaci",
   "lists.follow.maxPerSyncPlaceholder": "Bez limitu",
-  "lists.follow.maxPerSyncHelp":
-    "Tituly nad limit čekají na další synchronizaci.",
   "lists.follow.onLeave": "Když titul opustí seznam",
-  "lists.follow.onLeaveHelp":
-    "Platí jen pro tituly, které přidal tento seznam a nedrží je žádný jiný seznam. Seznamy nikdy tituly nemažou.",
-  "lists.follow.interval": "Rozvrh určuje poskytovatel: každých {{interval}}.",
   "lists.follow.problem.name": "Zadejte název seznamu.",
   "lists.follow.problem.kinds": "Zahrňte alespoň jeden typ titulu.",
   "lists.follow.problem.mode": "Zvolte, co se stane s novými tituly.",
@@ -7412,8 +10291,6 @@ const cs: LocaleDictionary = {
   "lists.preview.heading": "Náhled",
   "lists.preview.nextSyncHeading": "Příští synchronizace by přidala",
   "lists.preview.run": "Náhled",
-  "lists.preview.notRun":
-    "Zobrazte náhled seznamu a uvidíte, co by přidala první synchronizace.",
   "lists.preview.failed": "Náhled tohoto seznamu se nezdařil.",
   "lists.preview.total": "Na seznamu",
   "lists.preview.inLibrary": "V knihovně",
@@ -7615,9 +10492,6 @@ const cs: LocaleDictionary = {
     "Poskytovatel připojí ten účet, který je u něj právě přihlášený. Chcete-li přidat jiný, přihlaste se k němu v okně poskytovatele.",
   "lists.accounts.notConnected": "Nepřipojeno",
   "lists.accounts.needsReconnect": "Je třeba znovu připojit",
-  "lists.accounts.manage": "Spravovat",
-  "lists.accounts.manageTitle": "Spravovat účet {{provider}}",
-  "lists.accounts.private": "Tyto seznamy a údaje o účtu vidíte jen vy.",
   "lists.accounts.waiting":
     "Dokončete autorizaci v okně poskytovatele. Schválení se kontroluje automaticky.",
   "lists.accounts.key.checking": "Ověřování klíče u poskytovatele…",
@@ -7642,19 +10516,12 @@ const cs: LocaleDictionary = {
   "lists.accounts.finishing": "Dokončování připojení účtu…",
   "lists.accounts.linked": "Účet připojen.",
   "lists.accounts.returnToLists": "Zpět na vaše osobní seznamy",
-  "lists.accounts.noProviders":
-    "Nejsou nainstalováni žádní poskytovatelé osobních seznamů.",
-  "lists.accounts.ownedLists": "Vaše seznamy",
-  "lists.accounts.statuses": "Dostupné stavy: {{statuses}}",
   "lists.accounts.unlink": "Odpojit účet",
   "lists.accounts.confirmUnlink": "Potvrdit odpojení",
   "lists.accounts.unlinkHelp":
     "Odpojením se odeberou odběry používající tento účet. Soubory ve vaší knihovně zůstanou zachovány.",
   "lists.accounts.unlinked": "Účet odpojen.",
-  "lists.accounts.personalRouting":
-    "Osobní seznamy patří vám. Režimy Přidat a Požádat vyžadují přístup ke správě titulů v každé zvolené knihovně. Žádosti se řídí vaší zásadou seznamů a pravidly žádostí.",
   "lists.providerApps.heading": "Vlastní OAuth",
-  "lists.providerApps.settingsLabel": "Seznamy · Vlastní OAuth",
   "lists.providerApps.copy":
     "Výchozí aplikace projektu fungují bez registrace. Volitelně můžete zaregistrovat vlastní aplikaci Trakt, AniList nebo MyAnimeList pro přímé připojení z této instance.",
   "lists.providerApps.simklDefault": "Simkl používá výchozí aplikaci projektu.",
@@ -7705,10 +10572,6 @@ const cs: LocaleDictionary = {
   "script.editor.fileRequired": "Před uložením vyberte soubor skriptu.",
   "script.editor.required": "Jsou vyžadovány název a skript.",
   "script.editor.schedule": "Plán",
-  "script.editor.blockingHelp":
-    "Čeká na dokončení skriptu a zaznamená jeho návratový kód a výstup.",
-  "script.editor.fireAndForgetHelp":
-    "Spustí skript a zaznamená jen to, že byl spuštěn.",
   "script.language.shell": "Shell",
   "script.language.python": "Python",
   "script.language.powershell": "PowerShell",
@@ -7816,6 +10679,12 @@ const cs: LocaleDictionary = {
     "Přesun souboru pod novým názvem se nezdařil. Soubor i jeho epizody zůstaly beze změny.",
   "pendingImports.reason.anime_numbering_ambiguous":
     "Číslování epizod je nejednoznačné",
+  "pendingImports.reason.library_layout_choice_required":
+    "Tyto soubory mohou odpovídat oficiálním i komunitním řadám",
+  "pendingImports.layoutChoice.official": "Soubory používají oficiální řady",
+  "pendingImports.layoutChoice.community": "Soubory používají komunitní řady",
+  "pendingImports.layoutChoice.failed":
+    "Číslování knihovny se nepodařilo uložit.",
   "settings.lifecycleExecutionReason.playbackHold":
     "Pozdrženo: tento titul se přehrává na mediálním serveru.",
   "settings.lifecycleExecutionReason.playbackUnknown":
@@ -7834,6 +10703,52 @@ const cs: LocaleDictionary = {
     "Odeslání hledání životního cyklu vyžaduje přijatý záměr potvrzení.",
   "error.reason.ACQUISITION_LIFECYCLE_SEARCH_DISPATCH_REQUIRES_PREALLOCATED_JOB_RUN_ID":
     "Odeslání hledání životního cyklu vyžaduje předem přidělené ID běhu úlohy.",
+  "error.reason.ACQUISITION_MATCHED_TITLE_NO_LONGER_EXISTS_NOT_FOUND":
+    "Odpovídající titul nebyl nalezen.",
+  "error.reason.ACQUISITION_MATCHING_EPISODES_PAUSED_ALREADY_DOWNLOADING":
+    "Odpovídající epizody jsou pozastavené nebo se už stahují. Obnovte pozastavené získávání nebo počkejte na dokončení stahování.",
+  "error.reason.ACQUISITION_NO_ROUTABLE_DOWNLOAD_CLIENT":
+    "Směrování nepovoluje žádný zapnutý kompatibilní klient pro stahování.",
+  "error.reason.ACQUISITION_NZBGET_JOB_ID_INVALID":
+    "ID úlohy NZBGet není platné.",
+  "error.reason.ACQUISITION_NZBGET_KEEP_HISTORY_DISABLED":
+    "Nastavení KeepHistory v NZBGet je 0, takže dokončená stahování jsou odstraněna dřív, než je Scryer stihne importovat. Nastavte v NZBGet KeepHistory alespoň na 1.",
+  "error.reason.ACQUISITION_NZBGET_METHOD_UNAVAILABLE":
+    "NZBGet tuto signaturu požadavku nepodporuje.",
+  "error.reason.ACQUISITION_NZBGET_QUEUE_ID_INVALID":
+    "ID fronty NZBGet není platné.",
+  "error.reason.ACQUISITION_NZBGET_VERSION_UNSUPPORTED":
+    "Tato verze NZBGet je příliš stará. Scryer potřebuje NZBGet 12.0 nebo novější.",
+  "error.reason.ACQUISITION_NZB_ARTIFACT_TOO_LARGE":
+    "Přeložený artefakt NZB překračuje limit velikosti.",
+  "error.reason.ACQUISITION_NZB_COMPRESSION_UNSUPPORTED":
+    "Obsah stahování NZB je soubor; připravit lze jen nekomprimované NZB nebo NZB ve formátu gzip, zlib či zstd.",
+  "error.reason.ACQUISITION_NZB_DECOMPRESSION_FAILED":
+    "Komprimovaný obsah NZB se nepodařilo dekomprimovat.",
+  "error.reason.ACQUISITION_NZB_PAYLOAD_NOT_XML":
+    "Obsah stahování NZB nevypadal jako xml.",
+  "error.reason.ACQUISITION_NZB_ROOT_INVALID":
+    "Kořenový prvek obsahu stahování NZB musí být <nzb>.",
+  "error.reason.ACQUISITION_NZB_TEXT_DECODE_FAILED":
+    "Dekódování textu XML NZB selhalo.",
+  "error.reason.ACQUISITION_NZB_TRAILING_CONTENT":
+    "Obsah stahování NZB obsahuje data mimo kořenový prvek.",
+  "error.reason.ACQUISITION_NZB_XML_INVALID":
+    "Obsah stahování NZB nebyl platné xml: neočekávaný konec souboru.",
+  "error.reason.ACQUISITION_OUTPUT_FILENAME_INVALID":
+    "Výstupní název není prostý název souboru.",
+  "error.reason.ACQUISITION_PASSWORD_RETRY_INPUT_REQUIRED":
+    "ID úlohy a náhradní heslo jsou povinné.",
+  "error.reason.ACQUISITION_PAUSED_CONTENT_COVERED_RELEASE":
+    "Získávání je pozastaveno pro obsah, který toto vydání pokrývá. Před hledáním ho obnovte.",
+  "error.reason.ACQUISITION_PAUSED_WHILE_SEARCH_WAITING":
+    "Získávání bylo pozastaveno, zatímco toto hledání čekalo. Před hledáním ho obnovte.",
+  "error.reason.ACQUISITION_PROWLARR_AUTH_FAILED":
+    "Prowlarr odmítl nastavené přihlašovací údaje.",
+  "error.reason.ACQUISITION_PROWLARR_CONFIG_INVALID":
+    "Konfigurace Prowlarru je neplatná.",
+  "error.reason.ACQUISITION_PROWLARR_PARENT_SEARCH_UNSUPPORTED":
+    "Nadřazené konfigurace Prowlarru slouží jen ke správě; hledejte přes synchronizované podřízené indexery.",
   "error.reason.CONFIGURATION_LIFECYCLE_ATTEMPT_RESULT_REQUIRED":
     "Dokončení kroku akce životního cyklu musí nést výsledek pokusu.",
   "error.reason.CONFIGURATION_LIFECYCLE_CANDIDATE_ALREADY_ACTIVE":
@@ -7872,12 +10787,1336 @@ const cs: LocaleDictionary = {
     "Koncová značka sekvence životního cyklu a koncový stav kandidáta se neshodují.",
   "error.reason.CONFIGURATION_LIFECYCLE_TERMINAL_STEP_IDS_INVALID":
     "Koncová značka sekvence životního cyklu má neplatná očekávaná ID kroků.",
+  "error.reason.CONFIGURATION_PLUGIN_NOT_INSTALLED":
+    "Plugin už není nainstalován.",
+  "error.reason.CONFIGURATION_PLUGIN_SETTINGS_PLUGIN_REQUIRED":
+    "Nastavení pluginu vyžadují nainstalovaný plugin.",
+  "error.reason.CONFIGURATION_QUALITY_PROFILE_REPLACEMENT_SCOPE_REQUIRED":
+    "K nahrazení profilů kvality je nutné zadat rozsah.",
+  "error.reason.CONFIGURATION_QUALITY_PROFILE_SCOPE_REQUIRED":
+    "K výpisu profilů kvality je nutné zadat rozsah.",
+  "error.reason.CONFIGURATION_RULE_COPY_SOURCE_NOT_USER_RULE":
+    "Kopírované sady pravidel musí být běžná uživatelská pravidla.",
+  "error.reason.CONFIGURATION_RULE_PACK_OWNERSHIP_MISMATCH":
+    "Sada pravidel nepatří požadovanému balíčku.",
+  "error.reason.CONFIGURATION_SETTING_DELETE_IDENTITY_REQUIRED":
+    "K odstranění přepsání nastavení je potřeba rozsah a klíč nastavení.",
+  "error.reason.CONFIGURATION_SETTING_KEY_AMBIGUOUS":
+    "Tento klíč nastavení existuje ve více než jedné kategorii.",
+  "error.reason.CONFIGURATION_SETTING_READ_IDENTITY_REQUIRED":
+    "Ke čtení nastavení je potřeba rozsah a klíč nastavení.",
+  "error.reason.CONFIGURATION_SETTING_UPDATE_IDENTITY_REQUIRED":
+    "K aktualizaci nastavení je potřeba rozsah a klíč nastavení.",
+  "error.reason.CONFIGURATION_SETTING_VALUE_EMPTY":
+    "Hodnota nastavení nesmí být prázdná.",
+  "error.reason.CONFIGURATION_SUBTITLE_PROVIDER_CONFIG_NOT_FOUND":
+    "Konfiguraci poskytovatele titulků se nepodařilo najít.",
+  "error.reason.CONFIGURATION_SUBTITLE_PROVIDER_UPDATE_EMPTY":
+    "Je nutné zadat alespoň jedno pole konfigurace poskytovatele titulků.",
+  "error.reason.CONFIGURATION_UNKNOWN_SETTING_KEY": "Neznámý klíč nastavení.",
+  "error.reason.DATASTORE_BACKUP_BLOB_BASE64_INVALID":
+    "Obsah blobu zálohy není platné base64.",
+  "error.reason.DATASTORE_BACKUP_BLOB_BYTES_MISSING":
+    "V obsahu blobu zálohy chybí bajty base64.",
+  "error.reason.DATASTORE_BACKUP_BYTEA_UNSUPPORTED":
+    "Řádek zálohy obsahuje nepodporovanou hodnotu PostgreSQL bytea.",
+  "error.reason.DATASTORE_BACKUP_FOREIGN_KEY_INVALID":
+    "Obnovená databáze neprošla kontrolou cizích klíčů.",
+  "error.reason.DATASTORE_BACKUP_INTEGER_OUT_OF_RANGE":
+    "Řádek zálohy obsahuje celé číslo mimo rozsah SQLite i64.",
+  "error.reason.DATASTORE_BACKUP_NUMBER_UNSUPPORTED":
+    "Řádek zálohy obsahuje nepodporovanou číselnou hodnotu.",
+  "error.reason.DATASTORE_BACKUP_REQUIRED_COLUMN_MISSING":
+    "V řádku zálohy chybí povinný sloupec.",
+  "error.reason.DATASTORE_BACKUP_REQUIRED_COLUMN_NULL":
+    "Řádek zálohy obsahuje null v povinném sloupci.",
+  "error.reason.DATASTORE_BACKUP_ROW_IMPORT_FAILED":
+    "Řádek zálohy se nepodařilo importovat.",
+  "error.reason.DATASTORE_BACKUP_ROW_INVALID": "Neplatný řádek zálohy.",
+  "error.reason.DATASTORE_BACKUP_ROW_NOT_OBJECT":
+    "Řádek zálohy musí být objekt.",
+  "error.reason.DATASTORE_BACKUP_ROW_UNREADABLE":
+    "Řádek zálohy se nepodařilo přečíst.",
+  "error.reason.DATASTORE_BACKUP_TABLE_MISSING": "Chybí obsah tabulky zálohy.",
+  "error.reason.DATASTORE_BACKUP_TABLE_SET_MISMATCH":
+    "Sada tabulek zálohy neodpovídá aktuálnímu katalogu obnovy.",
+  "error.reason.DATASTORE_BACKUP_TIMESTAMP_BLANK":
+    "Řádek zálohy obsahuje prázdné povinné časové razítko.",
+  "error.reason.DATASTORE_DATABASE_MIGRATION_CHECK_FAILED":
+    "Kontrola migrací databáze selhala; existují čekající migrace.",
+  "error.reason.DATASTORE_DIRECTORY_RESTORE_ENGINE_UNSUPPORTED":
+    "Obnova z připravené složky zálohy je podporována jen pro PostgreSQL.",
+  "error.reason.DATASTORE_PASSWORD_FILE_EMPTY":
+    "SCRYER_DB_PASSWORD_FILE neobsahoval heslo.",
+  "error.reason.DATASTORE_PASSWORD_FILE_UNREADABLE":
+    "SCRYER_DB_PASSWORD_FILE se nepodařilo přečíst.",
+  "error.reason.DATASTORE_POSTGRES_DATABASE_REQUIRED":
+    "URL úložiště PostgreSQL musí obsahovat název databáze.",
+  "error.reason.DATASTORE_POSTGRES_HOST_REQUIRED":
+    "URL úložiště PostgreSQL musí obsahovat hostitele.",
+  "error.reason.DATASTORE_POSTGRES_PASSWORD_INVALID":
+    "Heslo PostgreSQL se nepodařilo nastavit v URL úložiště.",
+  "error.reason.DATASTORE_POSTGRES_PASSWORD_REQUIRED":
+    "Úložiště PostgreSQL vyžaduje SCRYER_DB_PASSWORD, SCRYER_DB_PASSWORD_FILE nebo heslo v URL.",
+  "error.reason.DATASTORE_POSTGRES_SSLMODE_REQUIRED":
+    "URL úložiště PostgreSQL musí obsahovat výslovné sslmode.",
+  "error.reason.DATASTORE_POSTGRES_SSLMODE_UNSUPPORTED":
+    "Režim SSL PostgreSQL není podporován.",
+  "error.reason.DATASTORE_POSTGRES_USERNAME_INVALID":
+    "Uživatelské jméno PostgreSQL se nepodařilo nastavit v URL úložiště.",
+  "error.reason.DATASTORE_POSTGRES_USERNAME_REQUIRED":
+    "Úložiště PostgreSQL vyžaduje SCRYER_DB_USER nebo uživatelské jméno v URL.",
+  "error.reason.DATASTORE_RESTORED_EVENT_INVALID":
+    "Obsah obnovené doménové události se nepodařilo zakódovat.",
+  "error.reason.DATASTORE_RESTORED_EXPLANATION_COMPACTION_FAILED":
+    "Obnovené vysvětlení vydání se nepodařilo zhustit.",
+  "error.reason.DATASTORE_RESTORED_EXPLANATION_INVALID":
+    "Obnovené vysvětlení vydání se nepodařilo zakódovat.",
+  "error.reason.DATASTORE_RESTORED_EXPLANATION_NULL":
+    "Přítomné obnovené vysvětlení vydání bylo zakódováno jako null.",
+  "error.reason.DATASTORE_RESTORED_JSON_INVALID":
+    "Obnovená hodnota obsahuje neplatný JSON.",
+  "error.reason.DATASTORE_RESTORED_REQUIRED_VALUE_NULL":
+    "Povinná obnovená hodnota je null.",
+  "error.reason.DATASTORE_RESTORED_TABLE_ROW_COUNT_MISMATCH":
+    "Počet řádků obnovené tabulky neodpovídá záloze.",
+  "error.reason.DATASTORE_URL_INVALID": "Neplatná SCRYER_DB_URL.",
+  "error.reason.DATASTORE_URL_SCHEME_UNSUPPORTED":
+    "URL úložiště musí používat SQLite nebo PostgreSQL.",
+  "error.reason.DISCOVERY_CONTEXT_CHANGE_TYPE_UNSUPPORTED":
+    "Typ změny kontextu objevování není podporován.",
+  "error.reason.DISCOVERY_HOME_HERO_NOT_FOUND":
+    "Hlavní položka domovské stránky objevování nebyla nalezena.",
+  "error.reason.DISCOVERY_INCREMENTAL_RELOAD_RESOLVES_CHANGED_SUBJECTS_ABOVE_SMG_LIMIT":
+    "Přírůstkové znovunačtení objevování zahrnuje více než 250 změněných položek, což překračuje limit SMG.",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_CHANGE_INVALID_PREVIOUS_SUBJECT_JSON":
+    "Čekající změna objevování má neplatný JSON předchozí položky.",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_CHANGE_INVALID_RAW_SUBJECT_JSON":
+    "Čekající změna objevování má neplatný nezpracovaný JSON položky.",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_CHANGE_MISSING_RAW_SUBJECT_JSON":
+    "Čekající změně objevování chybí nezpracovaný JSON položky.",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_CHANGE_MISSING_SUBJECT_KEY":
+    "Čekající změně objevování chybí klíč položky.",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_REMATCH_MISSING_PREVIOUS_SUBJECT_KEY":
+    "Čekajícímu novému přiřazení v objevování chybí klíč předchozí položky.",
+  "error.reason.DISCOVERY_PENDING_DISCOVERY_REMOVAL_MISSING_SUBJECT_KEY":
+    "Čekajícímu odebrání z objevování chybí klíč položky.",
+  "error.reason.DOWNLOAD_CLIENT_CONFIG_JSON_INVALID":
+    "Neplatný konfigurační JSON klienta pro stahování.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_DOWNLOAD_CLIENT_CONFIG_JSON_INVALID":
+    "Neplatný konfigurační JSON klienta pro stahování.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_INVALID":
+    "Uložená mapování vzdálených cest nejsou platná.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_DUPLICATES_EXISTING_REMOTE_PATH_ROOT":
+    "Řádek mapování vzdálené cesty opakuje vzdálenou cestu, která už je namapována.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_INVALID":
+    "Každý řádek mapování vzdálené cesty musí mít formát REMOTE => LOCAL.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_LOCAL_PATH_INVALID":
+    "Místní cesta mapování vzdálené cesty musí být absolutní.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REMOTE_PATH_CANNOT_END_WHITESPACE":
+    "Vzdálená cesta mapování nesmí končit mezerou.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REMOTE_PATH_CANNOT_START_WHITESPACE":
+    "Vzdálená cesta mapování nesmí začínat mezerou.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REQUIRES_LOCAL_PATH":
+    "V řádku mapování vzdálené cesty chybí místní cesta.",
+  "error.reason.DOWNLOAD_PATH_MAPPING_REMOTE_PATH_MAPPINGS_LINE_REQUIRES_REMOTE_PATH":
+    "V řádku mapování vzdálené cesty chybí vzdálená cesta.",
+  "error.reason.EVENTS_ACTIVE_PLUGIN_INSTALL_PROGRESS_NOT_FOUND":
+    "U tohoto pluginu neprobíhá žádná instalace.",
+  "error.reason.EVENTS_EPISODE_NOT_FOUND": "Epizoda nebyla nalezena.",
+  "error.reason.EVENTS_LIBRARY_ACCESS_DENIED":
+    "K této knihovně nemáte přístup.",
+  "error.reason.EXTERNAL_ACCOUNT_IDENTITY_MISMATCH":
+    "Externí účet je už propojen s jinou identitou poskytovatele.",
+  "error.reason.EXTERNAL_ACCOUNT_LINKED_ELSEWHERE":
+    "Tento účet je už propojen s jiným uživatelem.",
+  "error.reason.EXTERNAL_IMPORT_API_VERSION_EXPECTED_ONE_UNSUPPORTED":
+    "Verze API externí aplikace není podporována.",
+  "error.reason.EXTERNAL_IMPORT_COULD_NOT_DETERMINE_VERSION":
+    "Verzi externí aplikace se nepodařilo zjistit.",
+  "error.reason.EXTERNAL_IMPORT_DID_NOT_REPORT_API_VERSION":
+    "Externí aplikace neuvedla verzi API.",
+  "error.reason.EXTERNAL_IMPORT_INVALID_HOST":
+    "Zdrojová URL má neplatného hostitele.",
+  "error.reason.EXTERNAL_IMPORT_SESSION_GONE":
+    "Relace importu už neexistuje. Připojte se znovu.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_APPLICATION_MISMATCH":
+    "Zdrojová URL patří jiné aplikaci.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_URL_INVALID":
+    "Zdrojová URL je neplatná.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_URL_QUERY_OR_FRAGMENT":
+    "Zdrojová URL nesmí obsahovat řetězec dotazu ani fragment.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_UNREACHABLE":
+    "Zdrojovou aplikaci se nepodařilo kontaktovat. Zkontrolujte URL a to, že aplikace běží.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_UNAUTHORIZED":
+    "Zdrojová aplikace odmítla klíč API.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_RATE_LIMITED":
+    "Příliš mnoho požadavků na zdrojovou aplikaci. Zkuste to za chvíli znovu.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_ENDPOINT_MISSING":
+    "Zdrojová aplikace nenabízí očekávané API. Zkontrolujte URL a její základní cestu.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_UNEXPECTED_RESPONSE":
+    "Zdrojová aplikace vrátila odpověď, kterou Scryer nedokázal přečíst.",
+  "error.reason.EXTERNAL_IMPORT_SOURCE_RESPONSE_TOO_LARGE":
+    "Zdrojová aplikace vrátila více dat, než Scryer přijímá.",
+  "error.reason.RULE_IMPORT_INVALID_REQUEST":
+    "Tento požadavek na import pravidel je neplatný.",
+  "error.reason.RULE_IMPORT_REQUEST_CHANGED":
+    "Tento import už byl spuštěn s jiným zdrojem. Spusťte nový import.",
+  "error.reason.RULE_IMPORT_NOT_OWNED":
+    "Tento import pravidel neexistuje nebo patří jinému uživateli.",
+  "error.reason.RULE_IMPORT_QUEUE_FULL":
+    "Běží příliš mnoho importů pravidel. Počkejte, až jeden skončí.",
+  "error.reason.RULE_IMPORT_API_KEY_REQUIRED":
+    "Pro tento zdroj je vyžadován klíč API.",
+  "error.reason.RULE_IMPORT_TRANSLATOR_UNAVAILABLE":
+    "Scryer zatím neumí převádět pravidla z tohoto zdroje.",
+  "error.reason.RULE_IMPORT_FETCH_FAILED":
+    "Pravidla ze zdrojové aplikace se nepodařilo přečíst.",
+  "error.reason.RULE_IMPORT_TOO_MANY_ITEMS":
+    "Zdroj obsahuje více pravidel, než jeden import přijme.",
+  "error.reason.RULE_IMPORT_INTERRUPTED":
+    "Import pravidel byl přerušen před dokončením.",
+  "error.reason.RULE_IMPORT_ALREADY_EXISTS":
+    "Pravidlo s tímto názvem už existuje, proto bylo přeskočeno.",
+  "error.reason.RULE_IMPORT_ITEM_FAILED":
+    "Toto pravidlo se nepodařilo importovat.",
+  "error.reason.RULE_IMPORT_PROFILES_UNAVAILABLE":
+    "Některé profily kvality se ze zdroje nepodařilo přečíst.",
+  "error.reason.RULE_IMPORT_TOO_MANY_PROFILE_SOURCES":
+    "Zdroj odkazuje na více propojených aplikací, než jeden import přečte.",
+  "error.reason.RULE_IMPORT_FORMAT_UNTRANSLATABLE":
+    "Tento vlastní formát používá podmínky, které Scryer neumí převést, proto nebylo uloženo žádné pravidlo.",
+  "error.reason.RULE_IMPORT_FORMAT_UNREADABLE":
+    "Tento vlastní formát se nepodařilo přečíst, proto nebylo uloženo žádné pravidlo.",
+  "error.reason.RULE_IMPORT_PROFILE_SCORES_UNMATCHED":
+    "Profily kvality hodnotí tento formát různě a Scryer některé z nich nedokáže přiřadit k jednomu profilu kvality Scryeru. Pravidlo má skóre 0, dokud ho nezkontrolujete.",
+  "error.reason.RULE_IMPORT_PLAN_FAILED":
+    "Scryer nedokázal připravit import ze svých vlastních nastavení. Žádná pravidla nebyla uložena.",
+  "error.reason.RULE_IMPORT_PROFILE_SCORES_APPLIED":
+    "Skóre odpovídá profilu kvality Scryeru se stejným názvem.",
+  "error.reason.RULE_IMPORT_FORMAT_UNSCORED":
+    "Všechny profily kvality hodnotí tento formát 0, takže pravidlo má skóre 0.",
+  "error.reason.RULE_IMPORT_GROUP_UNTRANSLATABLE":
+    "Tuto skupinu pravidel se nepodařilo převést, proto byla uložena jako výchozí pravidlo k ručnímu dokončení.",
+  "error.reason.MAINTAINERR_IMPORT_JSON_TOO_LARGE":
+    "Maintainerr vrátil více dat, než jeden import přečte.",
+  "error.reason.MAINTAINERR_IMPORT_GROUPS_JSON_INVALID":
+    "Skupiny pravidel z Maintainerr se nepodařilo přečíst.",
+  "error.reason.MAINTAINERR_IMPORT_CONSTANTS_JSON_INVALID":
+    "Katalog pravidel z Maintainerr se nepodařilo přečíst.",
+  "error.reason.MAINTAINERR_IMPORT_GROUPS_TOO_MANY":
+    "Maintainerr obsahuje více skupin pravidel, než jeden import přijme.",
+  "error.reason.MAINTAINERR_IMPORT_PROFILES_JSON_INVALID":
+    "Profily kvality Sonarr nebo Radarr vrácené z Maintainerr se nepodařilo přečíst.",
+  "error.reason.EXTERNAL_IMPORT_VERSION_EXPECTED_MAJOR_NEWER_UNSUPPORTED":
+    "Tato verze externí aplikace není podporována; je vyžadována novější hlavní verze.",
+  "error.reason.FOLDER_OWNERSHIP_CANNOT_CLAIM_LIBRARY_ROOT_TITLE_FOLDER":
+    "Kořenovou složku knihovny nelze převzít jako složku titulu.",
+  "error.reason.FOLDER_OWNERSHIP_CANNOT_COMPARE_FOLDER_FOLDER_OWNED_TITLE":
+    "Složku nelze porovnat se složkou, kterou vlastní jiný titul.",
+  "error.reason.FOLDER_OWNERSHIP_CANNOT_INSPECT_FOLDER_OWNED_ANOTHER_TITLE":
+    "Složku, kterou vlastní jiný titul, nelze prohlédnout.",
+  "error.reason.FOLDER_OWNERSHIP_CANNOT_INSPECT_TITLE_FOLDER":
+    "Složku titulu nelze prohlédnout.",
+  "error.reason.FOLDER_OWNERSHIP_CANNOT_RESOLVE_TITLE_FOLDER":
+    "Složku titulu nelze určit.",
+  "error.reason.FOLDER_OWNERSHIP_FOLDER_ALREADY_OWNED_TITLE":
+    "Složku už vlastní jiný titul.",
+  "error.reason.FOLDER_OWNERSHIP_FOLDER_NOT_TITLE_BOUNDARY":
+    "Zaznamenaná složka titulu je kořenová složka knihovny, ne složka titulu; nejprve opravte složku titulu.",
+  "error.reason.FOLDER_OWNERSHIP_FOLDER_OVERLAPS_FOLDER_OWNED_TITLE":
+    "Složka se překrývá se složkou, kterou vlastní jiný titul.",
+  "error.reason.FOLDER_OWNERSHIP_PATH_OUTSIDE_LIBRARY_ROOT":
+    "Složku titulu mimo kořenové složky jeho knihovny nelze převzít.",
+  "error.reason.FOLDER_OWNERSHIP_RECYCLE_RESTORE_DESTINATION_OVERLAPS_ANOTHER_TITLE_S_OWNED_FOLDER":
+    "Cíl obnovení z koše se překrývá se složkou jiného titulu; soubory v koši byly zachovány.",
+  "error.reason.FOLDER_OWNERSHIP_RECYCLE_RESTORE_PATH_OUTSIDE_TITLE_S_CURRENT_OWNED_FOLDER":
+    "Cesta obnovení z koše je mimo aktuální složku titulu; před obnovením vyřešte změnu složky.",
+  "error.reason.FOLDER_OWNERSHIP_TITLE_ALREADY_OWNS_ANOTHER_FOLDER":
+    "Tento titul už vlastní jinou složku.",
+  "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_CHANGED":
+    "Složka titulu se během ukládání změnila. Načtěte stránku znovu a zkuste to znovu.",
+  "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_INVALID":
+    "Složka titulu musí být absolutní cesta bez přechodu do nadřazené složky.",
+  "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_NO_EXISTING_ANCESTOR":
+    "Jednotka nebo svazek složky titulu chybí.",
+  "error.missingDriveNamed":
+    "Složka titulu {{titleFolder}} není dostupná: chybí jednotka nebo svazek {{missingDrive}}.",
+  "error.weaverVersionUnsupportedNamed":
+    "Torrenty vyžadují Weaver {{requiredVersion}} nebo novější; tento Weaver hlásí verzi {{reportedVersion}}.",
+  "error.unprovenLinkLeftBehindNamed":
+    "U odkazu vytvořeného v cíli se nepodařilo prokázat, že odpovídá zdroji, a nepodařilo se ho odstranit, takže stále existuje v {{leftBehindPath}}. Zdroj byl zachován; před dalším pokusem tuto cestu zkontrolujte.",
+  "error.reason.FOLDER_OWNERSHIP_TITLE_FOLDER_PATH_REQUIRED":
+    "Cesta ke složce titulu je povinná.",
+  "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_EMPTY":
+    "Nastavená kořenová složka médií je prázdná.",
+  "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_NOT_DIRECTORY":
+    "Nastavená kořenová složka médií není adresář.",
+  "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_SYMLINK":
+    "Nastavená kořenová složka médií je symbolický odkaz.",
+  "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNAVAILABLE":
+    "Nastavená kořenová složka médií není dostupná.",
+  "error.reason.FS_SAFETY_CONFIGURED_MEDIA_ROOT_UNREADABLE":
+    "Nastavenou kořenovou složku médií nelze číst.",
+  "error.reason.HTTP_API_EXPLORER_DISABLED": "Průzkumník API je vypnutý.",
+  "error.reason.HTTP_API_EXPLORER_MODE_DUPLICATE":
+    "Duplicitní režim přístupu průzkumníka API.",
+  "error.reason.HTTP_API_EXPLORER_MODE_INVALID":
+    "Neplatný režim přístupu průzkumníka API.",
+  "error.reason.HTTP_API_EXPLORER_SESSION_CHANGED":
+    "Relace průzkumníka API se změnila.",
+  "error.reason.HTTP_API_EXPLORER_WEB_SESSION_REQUIRED":
+    "Průzkumník API vyžaduje webovou relaci.",
+  "error.reason.HTTP_AUTHORIZATION_HEADER_INVALID":
+    "Neplatná autorizační hlavička.",
+  "error.reason.HTTP_BACKUP_BUNDLE_NOT_FOUND":
+    "Balík zálohy se nepodařilo najít.",
+  "error.reason.HTTP_BACKUP_DOWNLOAD_AUTHORIZATION_INVALID":
+    "Autorizace ke stažení zálohy je neplatná.",
+  "error.reason.HTTP_BACKUP_DOWNLOAD_AUTHORIZATION_REQUIRED":
+    "Ke stažení zálohy je vyžadována autorizace.",
+  "error.reason.HTTP_BACKUP_FILENAME_INVALID": "Neplatný název souboru zálohy.",
+  "error.reason.HTTP_BACKUP_METADATA_NOT_FOUND":
+    "Metadata zálohy se nepodařilo najít.",
+  "error.reason.HTTP_BACKUP_TICKET_QUERY_FORBIDDEN":
+    "Lístek ke stažení zálohy v dotazu URL není přijímán.",
+  "error.reason.HTTP_RELEASE_DOWNLOAD_REQUEST_INVALID":
+    "Neplatný požadavek na stažení vydání.",
+  "error.reason.IDENTITY_ADMINISTRATOR_BOOTSTRAP_SEED_STALE":
+    "Výchozí údaje správce se během inicializace změnily.",
+  "error.reason.IDENTITY_API_KEY_NOT_ENVIRONMENT_MANAGED":
+    "Klíč API s tímto vyhledávacím ID není spravován z prostředí.",
+  "error.reason.IDENTITY_AUTHENTICATION_SESSION_INVALIDATED":
+    "Relace ověření byla zneplatněna.",
+  "error.reason.IDENTITY_EMBY_ACCOUNT_DISABLED": "Účet Emby je deaktivován.",
+  "error.reason.IDENTITY_EMBY_API_KEY_LIST_ACCESS_DENIED":
+    "Správce Emby nemůže vypsat klíče API.",
+  "error.reason.IDENTITY_EMBY_AVATAR_ID_INVALID":
+    "Neplatný identifikátor avataru Emby.",
+  "error.reason.IDENTITY_EMBY_BASE_URL_INVALID":
+    "Základní URL Emby je neplatná.",
+  "error.reason.IDENTITY_EMBY_BASE_URL_PATH_FORBIDDEN":
+    "Základní URL Emby nesmí obsahovat segmenty cesty.",
+  "error.reason.IDENTITY_EMBY_BASE_URL_UNSAFE":
+    "Základní URL Emby musí být absolutní URL HTTP(S) bez přihlašovacích údajů, dotazu a fragmentu.",
+  "error.reason.IDENTITY_EMBY_CONNECT_CREDENTIALS_INVALID":
+    "Neplatné přihlašovací údaje Emby Connect.",
+  "error.reason.IDENTITY_EMBY_CONNECT_SERVER_ACCESS_DENIED":
+    "Účet Emby Connect nemá přístup k nastavenému serveru.",
+  "error.reason.IDENTITY_EMBY_CONNECT_SIGN_IN_FAILED":
+    "Přihlášení přes Emby Connect selhalo.",
+  "error.reason.IDENTITY_EMBY_CREDENTIALS_INVALID":
+    "Neplatné přihlašovací údaje Emby.",
+  "error.reason.IDENTITY_EMBY_CREDENTIAL_INVALID":
+    "Přihlašovací údaj Emby je neplatný.",
+  "error.reason.IDENTITY_EMBY_ENDPOINT_URL_INVALID":
+    "URL koncového bodu Emby je neplatná.",
+  "error.reason.IDENTITY_EMBY_LOCAL_ADMINISTRATOR_REQUIRED":
+    "Účet Emby musí být místní správce.",
+  "error.reason.IDENTITY_EMBY_SERVER_IDENTITY_MISMATCH":
+    "Identita serveru Emby neodpovídá uloženému připojení.",
+  "error.reason.IDENTITY_EMBY_SERVER_NOT_RECOGNIZED":
+    "Zadaná URL nepatří serveru Emby.",
+  "error.reason.IDENTITY_EMBY_USER_LIST_ACCESS_DENIED":
+    "Klíč API Emby je neplatný nebo nemůže vypsat uživatele.",
+  "error.reason.IDENTITY_EMBY_USER_VERIFICATION_FAILED":
+    "Ověření uživatele Emby selhalo.",
+  "error.reason.IDENTITY_EXTERNAL_ACCOUNT_IDENTITY_REQUIRED":
+    "Při převzetí musí být uvedena identita externího účtu.",
+  "error.reason.IDENTITY_EXTERNAL_ACCOUNT_NOT_FOUND":
+    "Externí účet se nepodařilo najít.",
+  "error.reason.IDENTITY_JELLYFIN_ADMINISTRATOR_REQUIRED":
+    "K vytvoření klíče API pro Scryer musí být účet Jellyfin správcem.",
+  "error.reason.IDENTITY_JELLYFIN_ADMIN_CREDENTIALS_INVALID":
+    "Neplatné přihlašovací údaje správce Jellyfin.",
+  "error.reason.IDENTITY_JELLYFIN_API_KEY_LIST_ACCESS_DENIED":
+    "Token správce Jellyfin nemůže vypsat klíče API.",
+  "error.reason.IDENTITY_JELLYFIN_API_KEY_UNAVAILABLE":
+    "Klíč API Jellyfin není dostupný.",
+  "error.reason.IDENTITY_JELLYFIN_API_KEY_URL_INVALID":
+    "URL klíče API Jellyfin je neplatná.",
+  "error.reason.IDENTITY_JELLYFIN_API_KEY_USER_LIST_ACCESS_DENIED":
+    "Klíč API Jellyfin je neplatný nebo nemá přístup k seznamu uživatelů.",
+  "error.reason.IDENTITY_JELLYFIN_AUTHENTICATION_URL_INVALID":
+    "URL ověřování Jellyfin je neplatná.",
+  "error.reason.IDENTITY_JELLYFIN_BASE_URL_INVALID":
+    "Základní URL Jellyfin je neplatná.",
+  "error.reason.IDENTITY_JELLYFIN_BASE_URL_QUERY_FRAGMENT_FORBIDDEN":
+    "Základní URL připojení Jellyfin nesmí obsahovat dotaz ani fragment.",
+  "error.reason.IDENTITY_JELLYFIN_CREDENTIALS_INVALID":
+    "Neplatné přihlašovací údaje Jellyfin.",
+  "error.reason.IDENTITY_JELLYFIN_SERVER_NOT_RECOGNIZED":
+    "Zadaná URL se neidentifikovala jako server Jellyfin.",
+  "error.reason.IDENTITY_JELLYFIN_SYSTEM_INFO_URL_INVALID":
+    "URL systémových informací Jellyfin je neplatná.",
+  "error.reason.IDENTITY_JELLYFIN_USERS_URL_INVALID":
+    "URL uživatelů Jellyfin je neplatná.",
+  "error.reason.IDENTITY_JELLYFIN_USER_ID_INVALID":
+    "ID uživatele Jellyfin je neplatné.",
+  "error.reason.IDENTITY_JELLYFIN_USER_LIST_ACCESS_DENIED":
+    "Klíč API Jellyfin je neplatný nebo nemůže vypsat uživatele.",
+  "error.reason.IDENTITY_JELLYFIN_USER_URL_INVALID":
+    "URL uživatele Jellyfin je neplatná.",
+  "error.reason.IDENTITY_JELLYFIN_USER_VERIFICATION_FAILED":
+    "Ověření uživatele Jellyfin selhalo.",
+  "error.reason.IDENTITY_LAST_SIGN_IN_METHOD_REQUIRED":
+    "Poslední dostupný způsob přihlášení nelze odebrat.",
+  "error.reason.IDENTITY_LOGIN_VERIFICATION_CHALLENGE_NOT_FOUND":
+    "Výzvu k ověření přihlášení se nepodařilo najít.",
+  "error.reason.IDENTITY_MEDIA_SERVER_BASE_URL_INVALID":
+    "Základní URL mediálního serveru je neplatná.",
+  "error.reason.IDENTITY_MEDIA_SERVER_REFRESH_API_KEY_REQUIRED":
+    "Obnovení mediálního serveru vyžaduje klíč API.",
+  "error.reason.IDENTITY_MEDIA_SERVER_SCAN_API_KEY_REQUIRED":
+    "Skenování katalogu mediálního serveru vyžaduje klíč API.",
+  "error.reason.IDENTITY_MEDIA_SERVER_SIGNAL_USER_ID_REQUIRED":
+    "Čtení signálů z mediálního serveru vyžaduje ID uživatele u poskytovatele.",
+  "error.reason.IDENTITY_OAUTH_CLIENT_DISABLED_UNAVAILABLE":
+    "Klient OAuth je vypnutý nebo nedostupný.",
+  "error.reason.IDENTITY_OAUTH_GRANT_NOT_FOUND":
+    "Udělení OAuth se nepodařilo najít.",
+  "error.reason.IDENTITY_PASSKEY_DELETION_SESSION_STALE":
+    "Relace mazání přístupového klíče už není aktuální.",
+  "error.reason.IDENTITY_PASSKEY_ENROLLMENT_SESSION_STALE":
+    "Relace registrace přístupového klíče už není aktuální.",
+  "error.reason.IDENTITY_PASSWORD_CHANGE_NOT_REQUIRED":
+    "Změna hesla už není vyžadována.",
+  "error.reason.IDENTITY_PLEX_AUTH_TOKEN_INVALID":
+    "Neplatný ověřovací token Plex.",
+  "error.reason.IDENTITY_PLEX_AUTH_TOKEN_REQUIRED":
+    "Ověřovací token Plex je povinný.",
+  "error.reason.IDENTITY_PLEX_REFRESH_SERVER_REQUIRED":
+    "Obnovení Plex vyžaduje vybraný server.",
+  "error.reason.IDENTITY_PLEX_SCAN_SERVER_REQUIRED":
+    "Skenování katalogu Plex vyžaduje vybraný server.",
+  "error.reason.IDENTITY_PLEX_SERVER_ACCESS_DENIED":
+    "Účet Plex nemá přístup k nastavenému serveru.",
+  "error.reason.IDENTITY_PLEX_USER_LIST_ACCESS_DENIED":
+    "Token Plex je neplatný nebo nemůže vypsat uživatele.",
+  "error.reason.IDENTITY_RECOVERY_CODE_SESSION_STALE":
+    "Relace nahrazení obnovovacích kódů už není aktuální.",
+  "error.reason.IDENTITY_TOTP_CHALLENGE_NOT_FOUND":
+    "Výzvu TOTP se nepodařilo najít.",
+  "error.reason.IDENTITY_TOTP_CREDENTIAL_NOT_FOUND":
+    "Přihlašovací údaj TOTP se nepodařilo najít.",
+  "error.reason.IDENTITY_TOTP_DISABLEMENT_SESSION_STALE":
+    "Relace vypnutí TOTP už není aktuální.",
+  "error.reason.IDENTITY_TOTP_ENROLLMENT_SESSION_STALE":
+    "Relace registrace TOTP už není aktuální.",
+  "error.reason.IDENTITY_USER_NOT_FOUND": "Uživatele se nepodařilo najít.",
+  "error.reason.IDENTITY_USER_UI_SETTINGS_NOT_FOUND":
+    "Nastavení rozhraní uživatele se nepodařilo najít.",
+  "error.reason.IDENTITY_WEBAUTHN_CHALLENGE_NOT_FOUND":
+    "Výzvu WebAuthn se nepodařilo najít.",
+  "error.reason.IDENTITY_WEBAUTHN_CREDENTIAL_NOT_FOUND":
+    "Přihlašovací údaj WebAuthn se nepodařilo najít.",
+  "error.reason.IMPORT_ACTIVE_IMPORT_STREAM_NOT_FOUND":
+    "Aktivní stream importu nebyl nalezen.",
+  "error.reason.IMPORT_ARCHIVE_DISCOVERY_DIRECTORY_DEPTH_LIMIT_EXCEEDED":
+    "Byl překročen limit složek nebo hloubky při procházení archivu.",
+  "error.reason.IMPORT_ARCHIVE_DISCOVERY_ENTRY_LIMIT_EXCEEDED":
+    "Byl překročen limit položek při procházení archivu.",
+  "error.reason.IMPORT_ARCHIVE_ENTRY_ESCAPES_EXTRACTION_DIRECTORY":
+    "Položka archivu míří mimo složku pro rozbalení.",
+  "error.reason.ARCHIVE_EXTRACTION_IN_PROGRESS":
+    "Archivy stahování se rozbalují; import na ně čeká.",
+  "error.reason.ARCHIVE_EXTRACTION_WORKSPACE_OCCUPIED":
+    "Složka pro rozbalení stahování obsahuje něco, co pro ni Scryer nevytvořil; obsah zůstane na místě. Vyprázdněte ji a pak import zopakujte.",
+  "error.reason.ARCHIVE_EXTRACTION_WAITING":
+    "Dřívější rozbalení archivů stahování selhalo; další pokus ještě nenastal.",
+  "error.reason.ARCHIVE_EXTRACTION_FAILED":
+    "Archivy stahování se nepodařilo rozbalit; import to zkusí později znovu.",
+  "error.reason.ARCHIVE_EXTRACTION_TIMED_OUT":
+    "Rozbalování archivů stahování trvalo příliš dlouho; import to zkusí později znovu.",
+  "error.reason.ARCHIVE_EXTRACTION_BLOCKED":
+    "Archivy stahování se nepodařilo rozbalit při žádném pokusu; pro další pokus import zopakujte.",
+  "error.reason.ARCHIVE_EXTRACTION_HELD":
+    "Rozbalení archivů stahování bylo dříve zablokováno; pro další pokus import zopakujte.",
+  "error.reason.BLOCKLIST_IMPORT_NOT_AN_UPGRADE":
+    "Staženo, ale soubor nebyl lepší než ten, který už je v knihovně. Zablokováno na všech indexerech, aby se znovu nestahoval.",
+  "error.reason.IMPORT_ARCHIVE_EXTRACTION_REQUIRES_RESOLVED_IMPORT_DESTINATION_BEFORE_STAGING_OUTPUT":
+    "Rozbalení archivu vyžaduje před přípravou výstupu určený cíl importu.",
+  "error.reason.IMPORT_ARCHIVE_HOLDS_ARCHIVES_NESTED_MORE_LEVELS_DEEP":
+    "Archiv obsahuje archivy vnořené hlouběji než do 2 úrovní.",
+  "error.reason.IMPORT_ARCHIVE_HOLDS_MORE_NESTED_ARCHIVES":
+    "Archiv obsahuje více než 16 vnořených archivů.",
+  "error.reason.IMPORT_ARCHIVE_MATCHED_TITLE_BUT_EXTRACTED_WORKSPACE_COULD_NOT_MOVED_WITHOUT_COPYING":
+    "Archiv odpovídá titulu, ale jeho rozbalené soubory nebylo možné přesunout do cíle titulu bez kopírování.",
+  "error.reason.IMPORT_ARCHIVE_OUTPUT_DIRECTORY_NOT_INSIDE_STAGING_WORKSPACE":
+    "Výstupní složka archivu není uvnitř přípravného pracovního prostoru.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_DOES_NOT_SUPPORT_EXTRACTION":
+    "Plugin pro archivy nepodporuje rozbalení tohoto formátu archivu.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_MANIFEST_OUTPUT_NOT_REGULAR_FILE":
+    "Výstup v manifestu pluginu pro archivy není běžný soubor.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_MANIFEST_SIZE_MISMATCH":
+    "Manifest pluginu pro archivy uvádí u rozbaleného souboru jinou velikost.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_CONTAINS_SYMLINK":
+    "Výstup pluginu pro archivy obsahuje symbolický odkaz.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_DIRECTORIES":
+    "Výstup pluginu pro archivy obsahuje příliš mnoho složek.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_ENTRIES":
+    "Výstup pluginu pro archivy obsahuje příliš mnoho položek.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_CONTAINS_TOO_MANY_FILES":
+    "Výstup pluginu pro archivy obsahuje příliš mnoho souborů.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_EXCEEDS_BYTES":
+    "Výstup pluginu pro archivy překračuje limit 2 TiB.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_NOT_REGULAR_FILE":
+    "Výstup pluginu pro archivy není běžný soubor.",
+  "error.reason.IMPORT_ARCHIVE_PLUGIN_OUTPUT_TOO_LARGE":
+    "Výstup pluginu pro archivy je příliš velký.",
+  "error.reason.IMPORT_ARCHIVE_REEXTRACTION_FAILED":
+    "Archiv odpovídá titulu, ale nepodařilo se ho znovu rozbalit do cíle titulu.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_LIES_INSIDE_OWN_EXTRACTION_OUTPUT":
+    "Zdroj archivu leží uvnitř vlastního výstupu rozbalení.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_METADATA_ESCAPES_SOURCE_DIRECTORY":
+    "Metadata zdroje archivu míří mimo zdrojovou složku.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_METADATA_EXCEEDS_ENTRY_LIMIT":
+    "Metadata zdroje archivu překračují limit položek.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_METADATA_MUST_IDENTIFY_REGULAR_FILE":
+    "Metadata zdroje archivu musí určovat běžný soubor.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_NOT_REGULAR_DIRECTORY":
+    "Zdroj archivu není běžná složka.",
+  "error.reason.IMPORT_ARCHIVE_SOURCE_SYMLINK_FORBIDDEN":
+    "Zdroj archivu nesmí být symbolický odkaz.",
+  "error.reason.IMPORT_ARCHIVE_STAGING_OUTPUT_DIRECTORY_NOT_EMPTY":
+    "Přípravná výstupní složka archivu není prázdná.",
+  "error.reason.IMPORT_ARR_SOURCE_WARMUP_RESULT_NOT_FOUND":
+    "Výsledky kontroly importu ze Sonarru nebo Radarru už nejsou k dispozici. Spusťte kontrolu znovu.",
+  "error.reason.IMPORT_CHANGED_WHILE_RETRY_REQUESTED":
+    "Import se změnil během žádosti o opakování; obnovte jeho historii.",
+  "error.reason.IMPORT_CLEANUP_ATTRIBUTION_MISSING":
+    "Zaznamenaný úklid nemá platné přiřazení směrování.",
+  "error.reason.IMPORT_CLEANUP_LOCATOR_REUSED_IDENTITY_AMBIGUOUS":
+    "Lokátor úklidu je použit opakovaně nebo je identita nejednoznačná.",
+  "error.reason.IMPORT_CLEANUP_STATE_INVALID":
+    "Zaznamenaný stav úklidu je neplatný.",
+  "error.reason.IMPORT_CLEANUP_TARGET_IS_OUTPUT_ROOT":
+    "Výstupní kořenová složka klienta pro stahování nebude smazána.",
+  "error.reason.IMPORT_CLEANUP_TARGET_OVERLAPS_LIBRARY_ROOT":
+    "Obsah klienta pro stahování nebude smazán, protože se překrývá s nastavenou kořenovou složkou knihovny.",
+  "error.reason.IMPORT_CLIENT_DOES_NOT_REPORT_COMPLETED_DOWNLOAD":
+    "Klient nehlásí dokončené stahování; opakování importu nemůže znovu spustit neúspěšné nebo probíhající stahování.",
+  "error.reason.IMPORT_CLIENT_JOB_ID_NOW_BELONGS_DIFFERENT_DOWNLOAD":
+    "ID úlohy klienta teď patří jinému stahování; pro zachované soubory použijte ruční import.",
+  "error.reason.IMPORT_CLIENT_REPORTED_SUBTITLE_NOT_REGULAR_FILE":
+    "Titulky hlášené klientem nejsou běžný soubor.",
+  "error.reason.IMPORT_CLIENT_REPORTED_SUBTITLE_REPARSE_POINT":
+    "Titulky hlášené klientem jsou bod opětovného zpracování (reparse point).",
+  "error.reason.IMPORT_CLIENT_RETURNED_DIFFERENT_DOWNLOAD_IDENTITY":
+    "Klient vrátil jinou identitu stahování; obnovte a zkuste to znovu.",
+  "error.reason.IMPORT_COMPLETED_DOWNLOAD_NOT_OBSERVED_YET":
+    "Dokončené stahování ještě nebylo zaznamenáno; uvolněte ho znovu, až bude.",
+  "error.reason.IMPORT_COMPLETED_SOURCE_NO_TRUSTWORTHY_DOWNLOAD_IDENTITY":
+    "Dokončený zdroj nemá důvěryhodnou identitu stahování; použijte ruční import.",
+  "error.reason.IMPORT_COPY_KEPT_SOURCE_GONE":
+    "Kopie byla v cíli ponechána, protože zdroj už soubor neobsahuje.",
+  "error.reason.IMPORT_DESTINATION_ALIAS_UNKNOWN":
+    "Nepodařilo se zjistit, zda existující cíl není samotný zdrojový soubor. Nic nebylo odstraněno. Pokud je zobrazena ponechaná cesta, zdroj je tam, a ne pod svým vlastním názvem.",
+  "error.reason.IMPORT_DESTINATION_IS_SOURCE":
+    "Existující cíl je samotný zdrojový soubor, takže odstraněním zdroje by zmizela jediná kopie. Nic nebylo odstraněno.",
+  "error.reason.IMPORT_DESTINATION_OCCUPIED":
+    "V cíli už je soubor, který tento import neumístil. Nic tam nebylo nahrazeno.",
+  "error.reason.IMPORT_DISC_IMPORT_TARGETS_INVALID":
+    "Cíle importu disku musí přesně odpovídat jeho výslovným mapováním epizod.",
+  "error.reason.IMPORT_DISC_SELECTION_CANNOT_INCLUDE_SEPARATE_EPISODE_SERIES_MOVIE_TARGET":
+    "Výběr disku nemůže obsahovat samostatný cíl epizody nebo filmu ze seriálu.",
+  "error.reason.IMPORT_DISC_SELECTION_MAPPING_LIMIT_EXCEEDED_INVALID":
+    "Neplatný výběr disku nebo překročený limit mapování.",
+  "error.reason.IMPORT_DISC_TITLES_REQUIRE_DISTINCT_EXPLICIT_SINGLE_EPISODE_MAPPINGS":
+    "Tituly disku vyžadují odlišná, výslovná mapování na jednotlivé epizody.",
+  "error.reason.IMPORT_DISK_FULL":
+    "Na disku není dost místa pro import souboru.",
+  "error.reason.IMPORT_DOWNLOAD_ALREADY_BEING_IMPORTED":
+    "Toto stahování se už importuje.",
+  "error.reason.IMPORT_DOWNLOAD_ALREADY_SETTLED":
+    "Stahování je už vyřízeno; obnovte jeho historii.",
+  "error.reason.IMPORT_DOWNLOAD_AWAITING_IMPORT_RETRY_RECONCILIATION":
+    "Toto stahování čeká na sladění opakovaného importu.",
+  "error.reason.IMPORT_DOWNLOAD_BUSY_IMPORT_CHANGED":
+    "Stahování je zaneprázdněné nebo se import změnil; obnovte a zkuste to znovu.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_COMPLETED_DOWNLOAD_NOT_FOUND":
+    "Dokončené stahování klienta pro stahování není pro úklid obsahu dostupné.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_CONFIGURATION_NO_LONGER_MATCHES_SOURCE":
+    "Konfigurace klienta pro stahování už tomuto zdroji neodpovídá; použijte ruční import.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_NOT_FOUND":
+    "Klient pro stahování nebyl nalezen.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PATH_MAPPING_UNUSABLE_LOCAL_ROOT":
+    "Mapování cest klienta pro stahování má nepoužitelnou místní kořenovou složku.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_CLEANUP_CHECKPOINT_NOT_DIRECTORY":
+    "Kontrolní bod úklidu obsahu klienta pro stahování není složka.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_CLEANUP_REQUIRES_CONFIGURED_CLIENT_ID":
+    "Úklid obsahu klienta pro stahování vyžaduje nastavené ID klienta.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_INVALID":
+    "Cesta k obsahu klienta pro stahování musí být absolutní.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_NOT_FILE_DIRECTORY_SYMLINK":
+    "Cesta k obsahu klienta pro stahování není soubor, složka ani symbolický odkaz.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_OUTSIDE_OUTPUT_ROOT":
+    "Cesta k obsahu klienta pro stahování je mimo výstupní kořenovou složku klienta.",
+  "error.reason.IMPORT_DOWNLOAD_CLIENT_PAYLOAD_PATH_TRAVERSES_SYMLINK":
+    "Cesta k obsahu klienta pro stahování prochází symbolickým odkazem.",
+  "error.reason.IMPORT_DOWNLOAD_FAILED":
+    "Stahování selhalo; před importem stahování zopakujte.",
+  "error.reason.IMPORT_DOWNLOAD_HOLDS_MORE_ARCHIVE_SETS":
+    "Stahování obsahuje více než 256 sad archivů.",
+  "error.reason.IMPORT_DOWNLOAD_NO_STABLE_IDENTITY_YET":
+    "Toto stahování zatím nemá stabilní identitu; jeho zdroje zůstávají zadržené.",
+  "error.reason.IMPORT_DOWNLOAD_NO_TITLE_AUTHORIZE_RELEASE_AGAINST":
+    "Import tohoto stahování nemá titul, vůči kterému by bylo možné uvolnění autorizovat.",
+  "error.reason.IMPORT_DOWNLOAD_PAYLOAD_DIRECTORY_NO_LONGER_REAL_DIRECTORY":
+    "Složka obsahu stahování už není skutečnou složkou.",
+  "error.reason.IMPORT_DOWNLOAD_PAYLOAD_DIRECTORY_TOO_MANY_ENTRIES_INVENTORY_SAFELY":
+    "Složka obsahu stahování má příliš mnoho položek pro bezpečnou inventuru.",
+  "error.reason.IMPORT_DOWNLOAD_PAYLOAD_INVENTORY_ENTRY_NOT_SAFE_RELATIVE_PATH":
+    "Položka inventury obsahu stahování není bezpečná relativní cesta.",
+  "error.reason.IMPORT_DOWNLOAD_STATE_UNAVAILABLE":
+    "Aktuální stav stahování v klientovi se nepodařilo zjistit; zkuste to znovu, až bude jeho historie dostupná.",
+  "error.reason.IMPORT_DOWNLOAD_STILL_BEING_IMPORTED":
+    "Toto stahování se stále importuje; jeho zdroje uvolněte po dokončení.",
+  "error.reason.IMPORT_DO_NOT_ACCESS_ANY_LIBRARIES":
+    "Nemáte přístup k žádné knihovně.",
+  "error.reason.IMPORT_EPISODE_LOOKUP_FAILED": "Epizodu se nepodařilo načíst.",
+  "error.reason.IMPORT_EPISODE_NOT_FOUND": "Epizoda nebyla nalezena.",
+  "error.reason.IMPORT_EPISODIC_DISCS_REQUIRE_PLAYBACK_TITLE_MAPPINGS":
+    "Disky s epizodami vyžadují mapování titulů přehrávání; filmové disky nemohou mapovat epizody.",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_DEDUPKEY_DUPLICATED":
+    "Nastavení externího importu uvádí stejnou položku vícekrát.",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_INSTANCEID_DUPLICATED":
+    "Duplicitní instanceId v nastavení externího importu.",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_CANNOT_EMPTY":
+    "Koncept tajemství v nastavení externího importu nesmí být prázdný; místo toho koncept vymažte.",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_OUT_OF_RANGE":
+    "Tajemství v nastavení externího importu je příliš dlouhé.",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_REQUIRED":
+    "Tajemství v nastavení externího importu nesmí být prázdné.",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_SUPPORTS_MOST":
+    "Nastavení externího importu podporuje nejvýše 500 přepsání každého druhu.",
+  "error.reason.IMPORT_EXTERNAL_IMPORT_SETUP_SECRET_DRAFT_SUPPORTS_MOST_INSTANCE_API_KEYS":
+    "Nastavení externího importu podporuje nejvýše 25 klíčů API instancí.",
+  "error.reason.IMPORT_EXTRACTED_ARCHIVE_WORKSPACE_UNAVAILABLE":
+    "Pracovní prostor rozbaleného archivu není přístupný.",
+  "error.reason.IMPORT_FILE_NOT_FOUND": "Zdrojový soubor nebyl nalezen.",
+  "error.reason.IMPORT_FILE_PAYLOAD_CHANGED_SINCE_IMPORT":
+    "Obsah souboru se od importu změnil; zdroj i položka v klientovi zůstávají zachovány.",
+  "error.reason.IMPORT_FILE_PAYLOAD_CLEANUP_REQUIRES_DURABLE_JOB_OWNERSHIP":
+    "Úklid obsahu souboru vyžaduje trvalé vlastnictví úlohy.",
+  "error.reason.IMPORT_FILE_PAYLOAD_OWNERSHIP_UNVERIFIED":
+    "Vlastnictví obsahu souboru není ověřeno; zdroj i položka v klientovi zůstávají zachovány.",
+  "error.reason.IMPORT_GRAB_DOWNLOAD_CAME_COULD_NOT_RESOLVED":
+    "Stažení, ze kterého toto stahování pochází, se nepodařilo dohledat; uvolněte ho znovu, až to bude možné.",
+  "error.reason.IMPORT_IMPORTED_VIDEO_NO_FILENAME_STEM":
+    "Importované video nemá základ názvu souboru.",
+  "error.reason.IMPORT_IMPORTED_VIDEO_NO_PARENT_DIRECTORY":
+    "Importované video nemá nadřazenou složku.",
+  "error.reason.IMPORT_INSUFFICIENT_DISK_ALLOWANCE_SCENE_SUBTITLES":
+    "Nedostatečný diskový limit pro scénové titulky; pracovní prostor byl zachován.",
+  "error.reason.IMPORT_IO_FAILED": "Operace se souborovým systémem selhala.",
+  "error.reason.IMPORT_LIBRARY_ACCESS_DENIED":
+    "K této knihovně nemáte přístup.",
+  "error.reason.IMPORT_MANUAL_IMPORT_CANDIDATE_IDS_INVALID":
+    "ID kandidátů ručního importu musí být jedinečná.",
+  "error.reason.IMPORT_MANUAL_IMPORT_CANDIDATE_ID_REQUIRED":
+    "ID kandidáta ručního importu je povinné.",
+  "error.reason.IMPORT_MANUAL_IMPORT_CANDIDATE_REQUIRED":
+    "Je vyžadován alespoň jeden kandidát ručního importu.",
+  "error.reason.IMPORT_MANUAL_IMPORT_EPISODE_TARGET_DOES_NOT_BELONG_TITLE":
+    "Cílová epizoda ručního importu nepatří k tomuto titulu.",
+  "error.reason.IMPORT_MANUAL_IMPORT_EPISODE_TARGET_UNAVAILABLE":
+    "Cílová epizoda ručního importu není dostupná.",
+  "error.reason.IMPORT_MANUAL_IMPORT_FILE_INVALID":
+    "Soubor ručního importu musí mít název.",
+  "error.reason.IMPORT_MANUAL_IMPORT_FILE_OUTSIDE_TRUSTED_SOURCE_ROOT":
+    "Soubor ručního importu je mimo důvěryhodnou zdrojovou kořenovou složku.",
+  "error.reason.IMPORT_MANUAL_IMPORT_FILE_PATH_OUTSIDE_TRUSTED_SOURCE_ROOT":
+    "Cesta k souboru ručního importu je mimo důvěryhodnou zdrojovou kořenovou složku.",
+  "error.reason.IMPORT_MANUAL_IMPORT_FILE_UNAVAILABLE":
+    "Soubor ručního importu není přístupný.",
+  "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_CANNOT_INCLUDE_BOTH_EPISODE_ID_SERIES_MOVIE_LINK_ID":
+    "Mapování ručního importu může cílit na epizodu, nebo na propojený film, ne na obojí.",
+  "error.reason.IMPORT_MANUAL_IMPORT_MAPPING_REQUIRES_EPISODE_ID_SERIES_MOVIE_LINK_ID":
+    "Mapování ručního importu musí cílit na epizodu, nebo na propojený film.",
+  "error.reason.IMPORT_MANUAL_IMPORT_PATH_UNAVAILABLE":
+    "Cesta ručního importu není přístupná.",
+  "error.reason.IMPORT_MANUAL_IMPORT_REQUEST_ACTOR_NO_LONGER_EXISTS":
+    "Aktér požadavku na ruční import už neexistuje.",
+  "error.reason.IMPORT_MANUAL_IMPORT_REQUEST_MISSING_ACTOR":
+    "V požadavku na ruční import chybí aktér.",
+  "error.reason.IMPORT_MANUAL_IMPORT_SERIES_MOVIE_TARGET_DOES_NOT_BELONG_TITLE":
+    "Cílový film ze seriálu pro ruční import nepatří k tomuto titulu.",
+  "error.reason.IMPORT_MANUAL_IMPORT_SERIES_MOVIE_TARGET_UNAVAILABLE":
+    "Cílový film ze seriálu pro ruční import není dostupný.",
+  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_CONFLICTING_CANONICAL_DOWNLOAD_IDENTITY":
+    "Zdroj ručního importu má konfliktní kanonickou identitu stahování.",
+  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_NOT_FILE":
+    "Zdroj ručního importu není soubor.",
+  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_NOT_FILE_DIRECTORY":
+    "Zdrojová kořenová složka ručního importu není soubor ani složka.",
+  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_REQUIRED":
+    "Zdrojová kořenová složka ručního importu je povinná.",
+  "error.reason.IMPORT_MANUAL_IMPORT_SOURCE_ROOT_UNAVAILABLE":
+    "Zdrojová kořenová složka ručního importu není přístupná.",
+  "error.reason.IMPORT_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
+    "Titul ručního importu neodpovídá odeslání ze Scryeru, které toto stahování získalo.",
+  "error.reason.IMPORT_MANUAL_TITLE_OUTSIDE_DURABLE_SCRYER_SUBMISSION_TITLE":
+    "Ručně zvolený titul není ten, pro který bylo toto stahování odesláno.",
+  "error.reason.IMPORT_MAPPED_DISC_EPISODE_NO_LONGER_BELONGS_IMPORT_TITLE":
+    "Namapovaná epizoda disku už nepatří k titulu importu.",
+  "error.reason.IMPORT_MEDIA_FILE_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
+    "Soubor médií se změnil dřív, než byla zveřejněna metadata importu.",
+  "error.reason.IMPORT_MEDIA_FILE_NOT_FOUND": "Soubor médií nebyl nalezen.",
+  "error.reason.IMPORT_MEDIA_ROOT_REQUIRED":
+    "Tento soubor nelze bezpečně vylepšit, protože se nepodařilo určit žádnou nastavenou kořenovou složku médií.",
+  "error.reason.IMPORT_MULTIPLE_SCENE_SUBTITLES_MAP_SAME_DESTINATION":
+    "Více scénových titulků míří do stejného cíle; zdroje byly zachovány.",
+  "error.reason.IMPORT_NEWER_IMPORT_ATTEMPT_OWNS_DOWNLOAD":
+    "Toto stahování vlastní novější pokus o import; obnovte jeho historii.",
+  "error.reason.IMPORT_NOT_HOLDING_SOURCES":
+    "Tento import nezadržuje své zdroje.",
+  "error.reason.IMPORT_NO_COMPLETED_IMPORT_ATTEMPT_UNAVAILABLE":
+    "Není k dispozici žádný dokončený pokus o import, který by šlo zopakovat; použijte ruční import.",
+  "error.reason.IMPORT_NZBGET_CLEANUP_IDENTITY_CHANGED":
+    "Identita úklidu NZBGet se změnila.",
+  "error.reason.IMPORT_NZBGET_HISTORY_REMOVAL_WOULD_DELETE_RETAINED_UNVERIFIED_DATA":
+    "Odebrání z historie NZBGet by smazalo zachovaná nebo neověřená data.",
+  "error.reason.IMPORT_NZBGET_NATIVE_DELETION_PARENT_UNAVAILABLE":
+    "Nadřazená složka pro nativní mazání NZBGet není dostupná.",
+  "error.reason.IMPORT_NZBGET_NATIVE_DELETION_PATH_UNVERIFIED":
+    "Cesta pro nativní mazání NZBGet není ověřena.",
+  "error.reason.IMPORT_NZBGET_TERMINAL_CLEANUP_METADATA_NOT_FOUND":
+    "Údaje NZBGet pro úklid tohoto stahování už nejsou k dispozici.",
+  "error.reason.IMPORT_PATH_OUTSIDE_LIBRARY_ROOT":
+    "Upgrade byl odmítnut, protože starý soubor je mimo aktuální kořenové složky médií; ponechte starou kořenovou složku nastavenou, dokud nebudou existující soubory přesunuty, nahrazeny nebo smazány.",
+  "error.reason.IMPORT_PAYLOAD_DIRECTORY_OWNERSHIP_UNVERIFIED":
+    "Vlastnictví složky obsahu není ověřeno; smazání sdílené složky bylo odmítnuto.",
+  "error.reason.IMPORT_PAYLOAD_OVERLAPS_RECYCLE_ROOT":
+    "Obsah se překrývá s kořenovou složkou koše.",
+  "error.reason.IMPORT_PAYLOAD_PATH_UNSAFE":
+    "Cesta k obsahu klienta pro stahování nesmí být kořen souborového systému ani obsahovat přechody mezi složkami.",
+  "error.reason.IMPORT_PERMISSION_DENIED":
+    "Souborový systém odepřel importu přístup.",
+  "error.reason.IMPORT_PROWLARR_WARMUP_RESULT_NOT_FOUND":
+    "Výsledky kontroly importu z Prowlarru už nejsou k dispozici. Spusťte kontrolu znovu.",
+  "error.reason.IMPORT_RECORD_CONFLICTS_COMPLETED_SOURCE_IDENTITY":
+    "Záznam importu je v rozporu s identitou dokončeného zdroje; použijte ruční import.",
+  "error.reason.IMPORT_RECYCLE_BIN_CONFIG_REQUIRED":
+    "Upgrade byl odmítnut, protože pro kořenovou složku starého souboru se nepodařilo určit nastavení koše.",
+  "error.reason.IMPORT_REGULAR_FILE_REQUIRED":
+    "Starý soubor nebyl během upgradu nahrazen, protože to není běžný soubor.",
+  "error.reason.IMPORT_RELEASING_THESE_SOURCES_ALSO_RELEASES_IMPORT_TITLE_MAY_NOT_RESOLVE_IMPORTS":
+    "Uvolnění těchto zdrojů uvolní také import titulu, pro který nesmíte řešit importy.",
+  "error.reason.IMPORT_RESOURCE_NOT_FOUND": "Import nebyl nalezen.",
+  "error.reason.IMPORT_RETRY_ALREADY_RUNNING_AWAITING_RECONCILIATION":
+    "Toto opakování importu už běží nebo čeká na sladění.",
+  "error.reason.IMPORT_RETRY_IMPORT_RECORD_NOT_FOUND":
+    "Záznam opakovaného importu nebyl nalezen.",
+  "error.reason.IMPORT_RETRY_LIMIT_REACHED":
+    "Automatické opakování importu bylo zastaveno: opakované pokusy nepřinesly žádný pokrok. Po odstranění příčiny import zopakujte.",
+  "error.reason.IMPORT_SAVED_DISC_SELECTION_CHANGED_BEFORE_IMPORT_METADATA_PUBLISHED":
+    "Uložený výběr disku se změnil dřív, než byla zveřejněna metadata importu.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_AGGREGATE_SIZE_LIMIT_EXCEEDED":
+    "Byl překročen limit celkové velikosti scénových titulků; pracovní prostor byl zachován.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_DELIVERY_CONTEXT_UNAVAILABLE":
+    "Kontext doručení scénových titulků není dostupný.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_DESTINATION_ALREADY_EXISTS_DIFFERENT_CONTENTS":
+    "Cíl scénových titulků už existuje s jiným obsahem; zdroj byl zachován.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_DIRECTORY_ENTRY_LIMIT_EXCEEDED":
+    "Byl překročen limit položek ve složce scénových titulků.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_DIRECTORY_NESTING_LIMIT_EXCEEDED":
+    "Byl překročen limit zanoření složek scénových titulků.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_FILE_COUNT_LIMIT_EXCEEDED":
+    "Byl překročen limit počtu souborů scénových titulků; pracovní prostor byl zachován.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_HANDLE_LIES_OUTSIDE_OWNED_WORKSPACE_REPARSE_POINT":
+    "Popisovač scénových titulků leží mimo vlastní pracovní prostor nebo je bodem opětovného zpracování.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_HANDLE_PATH_INVALID_UTF_16":
+    "Cesta popisovače scénových titulků není platné UTF-16.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_LIES_OUTSIDE_OWNED_WORKSPACE":
+    "Scénové titulky leží mimo vlastní pracovní prostor.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_NOT_BOUNDED_REGULAR_FILE":
+    "Scénové titulky nejsou běžný soubor omezené velikosti.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_NOT_REGULAR_FILE":
+    "Scénové titulky nejsou běžný soubor.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_PATH_COMPONENT_INVALID":
+    "Neplatná část cesty scénových titulků.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_PATH_CONTAINS_SYMLINK":
+    "Cesta scénových titulků obsahuje symbolický odkaz.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_PATH_INVALID":
+    "Neplatná cesta scénových titulků.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_PATH_NO_FILENAME":
+    "Cesta scénových titulků nemá název souboru.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_SIZE_LIMIT_EXCEEDED":
+    "Byl překročen limit velikosti scénových titulků.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_STAGING_REQUIRES_OWNED_ARCHIVE_WORKSPACE":
+    "Příprava scénových titulků vyžaduje vlastní pracovní prostor archivu.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_STAGING_WORKSPACE_UNAVAILABLE":
+    "Přípravný pracovní prostor scénových titulků není dostupný.",
+  "error.reason.IMPORT_SCENE_SUBTITLE_WORKSPACE_IDENTITY_CHANGED":
+    "Identita pracovního prostoru scénových titulků se změnila.",
+  "error.reason.IMPORT_SCHEDULED_SCRIPTS_REQUIRE_SCHEDULE":
+    "Plánované skripty vyžadují plán.",
+  "error.reason.IMPORT_SCRIPT_NOT_FOUND": "Skript nebyl nalezen.",
+  "error.reason.IMPORT_SCRIPT_S_TRIGGER_CANNOT_CHANGED_AFTER_CREATED":
+    "Spouštěč skriptu nelze po jeho vytvoření změnit.",
+  "error.reason.IMPORT_SOURCE_JOB_FAILED": "Zdrojové stahování selhalo.",
+  "error.reason.IMPORT_SOURCE_UNAVAILABLE":
+    "Zdroj ručního importu není dostupný.",
+  "error.reason.IMPORT_STATUS_ONLY_FAILED_SKIPPED_IMPORTS_RETRIED":
+    "Zopakovat lze jen neúspěšné nebo přeskočené importy.",
+  "error.reason.IMPORT_SYMLINK_REFUSED":
+    "Starý soubor nebyl během upgradu nahrazen, protože je to symbolický odkaz.",
+  "error.reason.IMPORT_UNAVAILABLE": "Import už nelze zrušit.",
+  "error.reason.IMPORT_UNSAFE_ARCHIVE_ENTRY_PATH":
+    "Nebezpečná cesta položky archivu.",
+  "error.reason.IMPORT_UPGRADE_PREPARATION_FAILED":
+    "Existující soubor byl ponechán, protože příprava jeho náhrady selhala.",
+  "error.reason.IMPORT_UPGRADE_RECYCLE_BIN_PATH_UNSAFE":
+    "Upgrade byl odmítnut, protože cesta ke koši není bezpečná.",
+  "error.reason.INTEGRATION_ACTION_PERMISSION_DENIED":
+    "K provedení této akce nemáte oprávnění.",
+  "error.reason.INTEGRATION_API_KEY_APPEARS_MASKED_PLACEHOLDER_ENTER_REAL_KEY":
+    "Klíč API vypadá jako maskovaný zástupný text – zadejte skutečný klíč.",
+  "error.reason.INTEGRATION_ASSIGN_INDEXER_TEST_HTTP_3_CONNECT_THROUGH_DESTINATION":
+    "K otestování HTTP/3 CONNECT přes cíl přiřaďte indexer.",
+  "error.reason.INTEGRATION_BASE_URL_CREDENTIALS_FORBIDDEN":
+    "Základní URL nesmí obsahovat vložené přihlašovací údaje.",
+  "error.reason.INTEGRATION_BASE_URL_HOST_REQUIRED":
+    "Základní URL musí obsahovat hostitele.",
+  "error.reason.INTEGRATION_BASE_URL_INVALID":
+    "Základní URL musí používat http nebo https.",
+  "error.reason.INTEGRATION_CHALLENGE_SOLVER_PROXIES_DO_NOT_ACCEPT_USERNAME_PASSWORD":
+    "Proxy pro řešení výzev nepřijímají uživatelské jméno ani heslo.",
+  "error.reason.INTEGRATION_CLIENT_ID_REQUIRED": "ID klienta je povinné.",
+  "error.reason.INTEGRATION_CLIENT_NAME_REQUIRED":
+    "Název klienta nesmí být prázdný.",
+  "error.reason.INTEGRATION_CLIENT_TYPE_REQUIRED": "Typ klienta je povinný.",
+  "error.reason.INTEGRATION_DOWNLOAD_ALREADY_BEING_PROCESSED":
+    "Toto stahování se už zpracovává.",
+  "error.reason.INTEGRATION_DOWNLOAD_ALREADY_RESOLVED":
+    "Stahování je už vyřešeno; není co ignorovat.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONFIG_INVALID":
+    "Konfigurace klienta pro stahování je neplatná.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONFIG_NOT_FOUND":
+    "Konfigurace klienta pro stahování nebyla nalezena.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_DOES_NOT_SUPPORT_ALL_PROTOCOL_FAMILIES_REQUIRED_INDEXER":
+    "Klient pro stahování nepodporuje všechny rodiny protokolů, které indexer vyžaduje.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_DOES_NOT_SUPPORT_PASSWORD_RETRIES":
+    "Tento klient pro stahování nepodporuje opakování s heslem.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_FIELD_REQUIRED":
+    "Je nutné zadat alespoň jedno pole klienta pro stahování.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_ITEM_ID_REQUIRED":
+    "ID položky klienta pro stahování je povinné.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_NAME_REQUIRED":
+    "Název klienta pro stahování je povinný.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_TYPE_UNSUPPORTED":
+    "Tento typ klienta pro stahování není podporován.",
+  "error.reason.INTEGRATION_DOWNLOAD_NOT_STATE_IMPORTED_HAND_RIGHT_NOW":
+    "Toto stahování teď není ve stavu, kdy by ho šlo importovat ručně.",
+  "error.reason.INTEGRATION_DOWNLOAD_SUBMISSION_NOT_FOUND":
+    "Odeslané stahování nebylo nalezeno.",
+  "error.reason.INTEGRATION_DOWNLOAD_UNAVAILABLE":
+    "Stahování už není k dispozici pro ruční import.",
+  "error.reason.INTEGRATION_ENABLE_PROXY_BEFORE_TESTING_OUTBOUND_ROUTE":
+    "Před testováním odchozí trasy tuto proxy zapněte.",
+  "error.reason.INTEGRATION_FIELD_REQUIRED": "Povinné pole je prázdné.",
+  "error.reason.INTEGRATION_HELD_SOURCES_COULD_NOT_SETTLED":
+    "Zadržené zdroje se nepodařilo vyřídit.",
+  "error.reason.INTEGRATION_HTTP_3_CONNECT_ENDPOINT_INVALID":
+    "Koncový bod HTTP/3 CONNECT musí mít tvar https://host[:port] bez cesty, dotazu a fragmentu.",
+  "error.reason.INTEGRATION_HTTP_3_CONNECT_REQUIRES_HTTPS_ENDPOINT":
+    "HTTP/3 CONNECT vyžaduje koncový bod https.",
+  "error.reason.INTEGRATION_HTTP_PROXY_BASE_URL_INVALID":
+    "Základní URL HTTP proxy musí používat http nebo https.",
+  "error.reason.INTEGRATION_INDEXER_CONFIG_ID_REQUIRED":
+    "ID konfigurace indexeru je povinné.",
+  "error.reason.INTEGRATION_INDEXER_CONFIG_INVALID":
+    "Konfigurace indexeru je neplatná.",
+  "error.reason.INTEGRATION_INDEXER_CONFIG_JSON_INVALID":
+    "Nastavení indexeru musí být objekt JSON.",
+  "error.reason.INTEGRATION_INDEXER_CONFIG_NOT_FOUND":
+    "Konfigurace indexeru nebyla nalezena.",
+  "error.reason.INTEGRATION_INDEXER_CONNECTION_TEST_DID_NOT_RETURN_VALID_NEWZNAB_CAPS_DOCUMENT":
+    "Test připojení indexeru nevrátil platný dokument schopností Newznab.",
+  "error.reason.INTEGRATION_INDEXER_CONNECTION_TEST_FAILED":
+    "Test připojení indexeru selhal.",
+  "error.reason.INTEGRATION_DOWNLOAD_CLIENT_CONNECTION_TEST_FAILED":
+    "Test připojení klienta pro stahování selhal.",
+  "error.reason.INTEGRATION_INDEXER_CONNECTION_UNREACHABLE":
+    "Indexer se nepodařilo kontaktovat.",
+  "error.reason.INTEGRATION_INDEXER_CONNECTION_URL_REQUIRED":
+    "URL připojení indexeru je povinná.",
+  "error.reason.INTEGRATION_INDEXER_DOES_NOT_SUPPORT_TORRENTS_SO_SEEDING_PROFILE_CANNOT_ASSIGNED":
+    "Tento indexer nepodporuje torrenty, proto mu nelze přiřadit profil seedování.",
+  "error.reason.INTEGRATION_INDEXER_FIELD_REQUIRED":
+    "Je nutné zadat alespoň jedno pole indexeru.",
+  "error.reason.INTEGRATION_INDEXER_ID_REQUIRED": "ID indexeru je povinné.",
+  "error.reason.INTEGRATION_INDEXER_NAME_REQUIRED":
+    "Název indexeru nesmí být prázdný.",
+  "error.reason.INTEGRATION_INDEXER_PROVIDER_DECLARES_MULTIPLE_CONNECTION_URL_CONFIG_FIELDS":
+    "Plugin indexeru deklaruje více než jedno pole URL připojení.",
+  "error.reason.INTEGRATION_INDEXER_PROVIDER_DOES_NOT_DECLARE_SUPPORTED_PROTOCOL_FAMILY":
+    "Poskytovatel indexeru nedeklaruje podporovanou rodinu protokolů.",
+  "error.reason.INTEGRATION_INDEXER_PROVIDER_TYPE_UNSUPPORTED":
+    "Tento typ poskytovatele indexeru není podporován.",
+  "error.reason.INTEGRATION_INDEXER_PROVIDER_UNAVAILABLE":
+    "Poskytovatel indexeru není dostupný.",
+  "error.reason.INTEGRATION_INDEXER_REQUEST_REJECTED":
+    "Indexer požadavek odmítl.",
+  "error.reason.INTEGRATION_INDEXER_SETTINGS_CHANGED_DURING_VALIDATION":
+    "Nastavení indexeru se během ověřování změnilo; načtěte je znovu a otestujte znovu.",
+  "error.reason.INTEGRATION_LIBRARY_ACCESS_DENIED":
+    "K této knihovně nemáte přístup.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_INDEXERS_CANNOT_SYNCED_DIRECTLY":
+    "Spravované podřízené indexery nelze synchronizovat přímo.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_INDEXERS_CONTROLLED_THEIR_PARENT_SYNC":
+    "Spravované podřízené indexery řídí synchronizace jejich nadřazeného indexeru.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_INDEXERS_CONTROLLED_THEIR_PARENT_SYNC_CANNOT_EDITED_DIRECTLY":
+    "Spravované podřízené indexery řídí synchronizace jejich nadřazeného indexeru a nelze je upravovat přímo.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_INDEXER_REQUIRES_CHILD_KEY":
+    "Spravovaný podřízený indexer vyžaduje podřízený klíč.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_INDEXER_REQUIRES_PARENT":
+    "Spravovaný podřízený indexer vyžaduje nadřazený indexer.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_CONTAINS_DUPLICATE_CHILD_KEY":
+    "Plán spravovaných podřízených indexerů uvádí stejný podřízený klíč vícekrát.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_PLAN_ENTRIES_REQUIRE_CHILD_KEY":
+    "Každá položka spravovaného podřízeného indexeru potřebuje podřízený klíč.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_REQUIRES_NAME":
+    "Spravovaný podřízený indexer vyžaduje název.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_REQUIRES_PROVIDER_TYPE":
+    "Spravovaný podřízený indexer vyžaduje typ poskytovatele.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_ROUTING_CONTAINS_DUPLICATE_SCOPE":
+    "Směrování spravovaného podřízeného indexeru uvádí stejný rozsah vícekrát.",
+  "error.reason.INTEGRATION_MANAGED_CHILD_ROUTING_SCOPE_UNSUPPORTED":
+    "Rozsah směrování spravovaného podřízeného indexeru není podporován.",
+  "error.reason.INTEGRATION_MANAGED_INDEXERS_CANNOT_USE_PROXY":
+    "Spravované indexery nemohou používat proxy; řešení výzev zajišťuje spravující aplikace.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_CANDIDATE_UNAVAILABLE":
+    "Kandidát ručního importu není dostupný.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_FILES_UNAVAILABLE":
+    "Soubory ručního importu už nejsou dostupné.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_CHANGED":
+    "Výběr ručního importu se změnil; znovu otevřete dialog importu.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_TITLE_UNAVAILABLE":
+    "Titul výběru ručního importu není dostupný.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_SELECTION_UNAVAILABLE":
+    "Výběr ručního importu není dostupný; znovu otevřete dialog importu.",
+  "error.reason.INTEGRATION_MANUAL_IMPORT_TITLE_DOES_NOT_MATCH_SCRYER_SUBMISSION_GRABBED_DOWNLOAD":
+    "Titul ručního importu neodpovídá odeslání ze Scryeru, které toto stahování získalo.",
+  "error.reason.INTEGRATION_MAPPED_DOWNLOAD_CLIENT_NO_LONGER_EXISTS":
+    "Namapovaný klient pro stahování už neexistuje.",
+  "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_OUT_OF_RANGE":
+    "Maximální počet dotazů za minutu musí být alespoň 1, nebo prázdný pro neomezený počet.",
+  "error.reason.INTEGRATION_MAX_QUERIES_PER_MINUTE_SET_EACH_MANAGED_INDEXER_NOT_INDEXER_SYNCS_THEM":
+    "Maximální počet dotazů za minutu se nastavuje u každého spravovaného indexeru, ne u indexeru, který je synchronizuje.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FILE_CHANGED":
     "Soubor určený ke smazání pravidly životního cyklu se změnil; je nutné nové vyhodnocení.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_FINGERPRINT_CHANGED":
     "Otisk mazání pravidly životního cyklu se změnil.",
   "error.reason.LIBRARY_LIFECYCLE_DELETION_TARGETS_CHANGED":
     "Cíle mazání pravidly životního cyklu se změnily; je nutné nové vyhodnocení.",
+  "error.reason.LIBRARY_MEDIA_FILE_NOT_FOUND": "Soubor médií nebyl nalezen.",
+  "error.reason.LIBRARY_MEDIA_IDENTITY_CONFLICTS_PROPOSED_TITLE_FOLDER":
+    "Identita média je v rozporu s navrženou složkou titulu.",
+  "error.reason.LIBRARY_MEDIA_ROOT_REQUIRED":
+    "Tento soubor nelze smazat ani obnovit, protože nejsou dostupné žádné nastavené kořenové složky médií.",
+  "error.reason.LIBRARY_NAME_REQUIRED": "Název knihovny je povinný.",
+  "error.reason.LIBRARY_NO_ROOT_FOLDERS_UNAVAILABLE":
+    "Pro bezpečné mazání nejsou dostupné žádné nastavené kořenové složky.",
+  "error.reason.LIBRARY_NUMBERING_CHANGE_REQUIRES_RENAME":
+    "Tento titul má soubory, takže jeho číslování v knihovně se mění jen společně s přejmenováním, které je přesune.",
+  "error.reason.LIBRARY_NUMBERING_CHOICE_NOT_PENDING":
+    "Tento čekající import nečeká na volbu číslování v knihovně.",
+  "error.reason.LIBRARY_NUMBERING_SWITCH_PLAN_BLOCKED":
+    "Některé soubory nelze přesunout podle nového číslování, proto nebylo změněno.",
+  "error.reason.LIBRARY_LAYOUT_NOT_WRITTEN":
+    "Rozložení epizod pro toto číslování se nepodařilo uložit, takže číslování i soubory zůstaly beze změny.",
+  "error.reason.LIBRARY_NUMBERING_RESTORE_FAILED":
+    "Číslování bylo změněno, ale jeho rozložení epizod se nepodařilo uložit a předchozí číslování se nepodařilo obnovit. Žádné soubory nebyly přesunuty.",
+  "error.reason.LIBRARY_ONE_MORE_SELECTED_EPISODES_DO_NOT_BELONG_TARGET_TITLE":
+    "Jedna nebo více vybraných epizod nepatří k cílovému titulu.",
+  "error.reason.LIBRARY_ONLY_PROVIDER_BACKED_DOWNLOADED_SUBTITLES_BLOCKLISTED":
+    "Na seznam blokovaných lze přidat jen titulky stažené od poskytovatele.",
+  "error.reason.LIBRARY_OWNED_FOLDER_UNAVAILABLE":
+    "Vlastněná složka není dostupná.",
+  "error.reason.LIBRARY_PATH_CANNOT_ESCAPE_ROOT":
+    "Cesta nesmí vést mimo svou kořenovou složku.",
+  "error.reason.LIBRARY_PATH_COMPONENT_INVALID":
+    "Cesta nebo šablona pojmenování obsahuje neplatnou část cesty; používejte jen relativní, neprázdné části jiné než . a ..",
+  "error.reason.LIBRARY_PATH_INVALID": "Cesta musí být absolutní.",
+  "error.reason.LIBRARY_PATH_NOT_DIRECTORY": "Cesta knihovny není složka.",
+  "error.reason.LIBRARY_PATH_OUTSIDE_LIBRARY_ROOT":
+    "Tuto cestu nelze smazat ani obnovit, protože je mimo nastavené kořenové složky médií.",
+  "error.reason.LIBRARY_PENDING_IMPORT_ALREADY_BEING_RESOLVED":
+    "Tento čekající import se už řeší.",
+  "error.reason.LIBRARY_PENDING_IMPORT_DIRECTORY_CONTAINS_NO_FILES_ATTACH":
+    "Složka čekajícího importu neobsahuje žádné soubory k připojení.",
+  "error.reason.LIBRARY_PENDING_IMPORT_DOES_NOT_KNOWN_TITLE":
+    "Čekající import nemá známý titul.",
+  "error.reason.LIBRARY_PENDING_IMPORT_FILE_UNAVAILABLE":
+    "Soubor čekajícího importu není dostupný.",
+  "error.reason.LIBRARY_PENDING_IMPORT_ID_REQUIRED":
+    "ID čekajícího importu je povinné.",
+  "error.reason.LIBRARY_PENDING_IMPORT_IGNORE_BATCH_TOO_LARGE":
+    "Příliš mnoho čekajících importů k ignorování najednou.",
+  "error.reason.LIBRARY_PENDING_IMPORT_NOT_FOUND":
+    "Čekající import nebyl nalezen.",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_FOLDER_NOT_FILE_SO_CANNOT_BOUND_EPISODES":
+    "Cesta čekajícího importu je složka, ne soubor, takže ji nelze přiřadit k epizodám; její zastaralé propojení s titulem bylo zrušeno, proto znovu načtěte čekající importy a připojte složku k titulu znovu.",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_INVALID":
+    "Cesta čekajícího importu chybí nebo je neplatná.",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_NOT_FILE":
+    "Cesta čekajícího importu není soubor.",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_NOT_FILE_DIRECTORY":
+    "Cesta čekajícího importu není soubor ani složka.",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_NO_PARENT_FOLDER":
+    "Cesta čekajícího importu nemá nadřazenou složku.",
+  "error.reason.LIBRARY_PENDING_IMPORT_PATH_UNAVAILABLE":
+    "Cesta čekajícího importu není dostupná.",
+  "error.reason.LIBRARY_PENDING_IMPORT_REQUIRES_EXPLICIT_EPISODE_BINDING":
+    "Čekající import vyžaduje výslovné přiřazení epizod.",
+  "error.reason.LIBRARY_RECORDED_MEDIA_PATH_NO_FOLDER":
+    "Zaznamenaná cesta média nemá složku.",
+  "error.reason.LIBRARY_RECORDED_MEDIA_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER":
+    "Zaznamenaná cesta média je mimo složku jeho titulu.",
+  "error.reason.LIBRARY_RECORDED_SUBTITLE_PATH_OUTSIDE_TITLE_S_OWNED_FOLDER":
+    "Zaznamenaná cesta titulků je mimo složku jejich titulu.",
+  "error.reason.LIBRARY_RECYCLE_BIN_PATH_UNSAFE":
+    "Tento soubor nelze přesunout do koše, protože cesta ke koši není bezpečná.",
+  "error.reason.LIBRARY_RECYCLE_ENTRY_ID_NOT_VALID_OPAQUE_ID":
+    "ID položky koše není platné neprůhledné ID.",
+  "error.reason.LIBRARY_REGULAR_FILE_REQUIRED":
+    "Tento soubor nelze smazat ani obnovit, protože to není běžný soubor.",
+  "error.reason.LIBRARY_RENAMER_DISABLED":
+    "Přejmenování je pro tento typ médií vypnuté.",
+  "error.reason.LIBRARY_RENAME_ALREADY_RUNNING":
+    "Pro tento titul už probíhá přejmenování.",
+  "error.reason.LIBRARY_RENAME_FOLDERS_OVERLAP":
+    "Vybrané složky titulů se překrývají.",
+  "error.reason.LIBRARY_RENAME_PATH_OUTSIDE_ROOT":
+    "Navržená cesta přejmenování leží mimo kořenovou složku knihovny.",
+  "error.reason.LIBRARY_RENAME_STALE_PLAN":
+    "Soubory se po náhledu přejmenování změnily. Zobrazte náhled přejmenování znovu.",
+  "error.reason.LIBRARY_REQUESTED_FACET_DOES_NOT_MATCH_TITLE_FACET":
+    "Požadovaný typ média neodpovídá typu média titulu.",
+  "error.reason.LIBRARY_RESOURCE_NOT_FOUND": "Knihovna nebyla nalezena.",
+  "error.reason.LIBRARY_ROOTS_NOT_CONFIGURED":
+    "Pro tento typ média nejsou nastaveny žádné kořenové složky knihovny.",
+  "error.reason.LIBRARY_ROOT_ALREADY_ASSIGNED":
+    "Tuto kořenovou složku už používá jiná knihovna.",
+  "error.reason.LIBRARY_ROOT_CANNOT_USED":
+    "Tuto kořenovou složku nelze použít.",
+  "error.reason.LIBRARY_ROOT_DUPLICATED":
+    "Kořenové složky musí být v rámci knihovny jedinečné.",
+  "error.reason.LIBRARY_ROOT_ID_DUPLICATED":
+    "Stejná kořenová složka je uvedena dvakrát. Ponechte pro každou kořenovou složku jednu položku.",
+  "error.reason.LIBRARY_ROOT_REMOVAL_MISMATCH":
+    "Kořenové složky potvrzené k odebrání už neodpovídají ukládaným změnám. Znovu načtěte knihovnu a zkuste to znovu.",
+  "error.reason.LIBRARY_ROOT_REMOVAL_NOT_ACKNOWLEDGED":
+    "Toto uložení by odebralo kořenové složky, které nebyly potvrzeny. Znovu načtěte knihovnu a před uložením kořenové složky zkontrolujte.",
+  "error.reason.LIBRARY_ROOT_ID_REQUIRED":
+    "Tato složka už je kořenovou složkou této knihovny. Ponechte stávající kořenovou složku místo jejího opětovného přidání.",
+  "error.reason.LIBRARY_ROOT_REQUIRED":
+    "Knihovny vyžadují alespoň jednu kořenovou složku.",
+  "error.reason.LIBRARY_ROOT_TITLES_BUSY":
+    "Titul v odebírané kořenové složce se právě přesouvá nebo maže. Zkuste to znovu po dokončení.",
+  "error.reason.LIBRARY_SCAN_ALREADY_RUNNING": "Skenování knihovny už probíhá.",
+  "error.reason.LIBRARY_SCAN_CANCEL_UNAVAILABLE":
+    "Relaci skenování knihovny nelze zrušit.",
+  "error.reason.LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID":
+    "Složka není platnou hranicí titulu pro skenování.",
+  "error.reason.LIBRARY_SCAN_SESSION_NOT_FOUND":
+    "Relace skenování knihovny nebyla nalezena.",
+  "error.reason.LIBRARY_SCAN_UNSUPPORTED":
+    "Skenování knihovny není pro tento typ média podporováno.",
+  "error.reason.LIBRARY_SCOPED_POLICY_DELETION_CANNOT_REMOVE_DIRECTORIES":
+    "Mazání podle zásad s rozsahem nemůže odstraňovat složky.",
+  "error.reason.LIBRARY_SELECTED_FOLDER_ORGANIZING_FOLDER_MIXED_TITLE_LAYOUT":
+    "Vybraná složka je organizační složka nebo má smíšené uspořádání titulů; vyberte složku titulu, která obsahuje jeho média.",
+  "error.reason.LIBRARY_SYMLINK_REFUSED":
+    "Tento soubor nelze smazat ani obnovit, protože je to symbolický odkaz.",
+  "error.reason.LIBRARY_TEMPLATE_BRACES_UNBALANCED":
+    "Šablona pojmenování obsahuje nespárovanou závorku.",
+  "error.reason.LIBRARY_TEMPLATE_IDENTITY_TOKEN_REQUIRED":
+    "Šablona pojmenování musí obsahovat token identity.",
+  "error.reason.LIBRARY_TEMPLATE_OPTIONAL_GROUP_INVALID":
+    "Volitelná skupina šablony je neplatná.",
+  "error.reason.LIBRARY_TEMPLATE_REQUIRED": "Šablona přejmenování je povinná.",
+  "error.reason.LIBRARY_TEMPLATE_TOKEN_UNSUPPORTED":
+    "Šablona pojmenování používá nepodporovaný token.",
+  "error.reason.LIBRARY_TITLE_ALREADY_EXISTS_LIBRARY":
+    "Titul už v této knihovně existuje.",
+  "error.reason.LIBRARY_TITLE_DIRECTORY_NOT_DIRECTORY":
+    "Složka titulu není složka.",
+  "error.reason.LIBRARY_TITLE_FOLDER_OVERLAPS_ANOTHER_TITLE":
+    "Složka titulu se překrývá s jiným titulem; mazání médií bylo odmítnuto.",
+  "error.reason.LIBRARY_TITLE_IDENTITY_REQUIRED": "Identita titulu je povinná.",
+  "error.reason.LIBRARY_TITLE_ID_RENAME_REQUEST_DUPLICATED":
+    "Duplicitní ID titulu v požadavku na přejmenování.",
+  "error.reason.LIBRARY_TITLE_LIBRARY_SCAN_ONLY_SUPPORTED_EPISODIC_TITLES":
+    "Skenování knihovny titulu je podporováno jen pro tituly s epizodami.",
+  "error.reason.LIBRARY_TITLE_NO_OWNED_FOLDER": "Titul nemá vlastní složku.",
+  "error.reason.LIBRARY_TITLE_NO_RECORDED_MEDIA":
+    "Titul nemá žádná zaznamenaná média.",
+  "error.reason.LIBRARY_TITLE_REQUIRED":
+    "K přejmenování je nutný alespoň jeden titul.",
+  "error.reason.LIBRARY_UNCLOSED_EPISODE_FOLDER_TOKEN":
+    "Neuzavřený token složky epizod.",
+  "error.reason.LIST_ACCOUNT_DISABLED": "Účet je deaktivován.",
+  "error.reason.LIST_ACCOUNT_LINK_NOT_FOUND":
+    "Propojení účtu se seznamy nebylo nalezeno.",
+  "error.reason.LIST_ACCOUNT_NOT_FOUND": "Účet seznamů nebyl nalezen.",
+  "error.reason.LIST_ADD_SEARCH_NEED_TITLE_MANAGEMENT_PERMISSION":
+    "Přidávání a hledání vyžadují oprávnění ke správě titulů.",
+  "error.reason.LIST_COULD_NOT_START_ACCOUNT_LINK":
+    "Propojení účtu se nepodařilo zahájit.",
+  "error.reason.LIST_DEPARTURE_CHANGES_NEED_TITLE_MANAGEMENT_PERMISSION":
+    "Změny při odchodu ze seznamu vyžadují oprávnění ke správě titulů.",
+  "error.reason.LIST_EXCLUSION_NOT_FOUND": "Výjimka seznamu nebyla nalezena.",
+  "error.reason.LIST_OWNER_DISABLED": "Vlastník seznamu je deaktivován.",
+  "error.reason.LIST_OWNER_NOT_FOUND": "Vlastník seznamu nebyl nalezen.",
+  "error.reason.LIST_PERSONAL_LISTS_NOT_ALLOWED_MEMBER":
+    "Osobní seznamy nejsou pro tohoto člena povoleny.",
+  "error.reason.LIST_PROVIDER_NOT_FOUND": "Poskytovatel seznamu nebyl nalezen.",
+  "error.reason.LIST_SUBSCRIPTION_CHANGED_NOT_FOUND":
+    "Účet tohoto seznamu se během požadavku změnil. Obnovte stránku a zkuste to znovu.",
+  "error.reason.LIST_SUBSCRIPTION_NOT_FOUND": "Odběr seznamu nebyl nalezen.",
+  "error.reason.LIST_TITLE_NOT_FOUND": "Titul nebyl nalezen.",
+  "error.reason.LIST_USER_NOT_FOUND": "Uživatel nebyl nalezen.",
+  "error.reason.LOCATION_CATALOG_CANNOT_MAP_FILE_OUTSIDE_RECORDED_FOLDER":
+    "Katalog nemůže namapovat soubor mimo zaznamenanou složku titulu. Nejprve opravte mapování jeho složky.",
+  "error.reason.LOCATION_CATALOG_PATH_AMBIGUOUS":
+    "Cesta tohoto titulu v katalogu je nejednoznačná. Před přesunem opravte mapování jeho složky.",
+  "error.reason.LOCATION_CONFIRMED_PLAN_NO_INSTRUCTIONS_TITLE":
+    "Potvrzený plán nemá pro tento titul žádné pokyny.",
+  "error.reason.LOCATION_COULD_NOT_COMPARE":
+    "Soubory se nepodařilo porovnat. Zkontrolujte, zda jsou čitelné, a zkuste to znovu; zdroj byl zachován.",
+  "error.reason.LOCATION_DESTINATION_CHANGED_DURING_COMPARISON":
+    "Cíl se během porovnávání změnil. Zdroj byl zachován; zkuste to znovu, až se soubory přestanou měnit.",
+  "error.reason.LOCATION_DESTINATION_COPY_NO_LONGER_HOLDS_CONTENT_MOVE_PROVED_IDENTICAL_SOURCE":
+    "Kopie v cíli už neobsahuje obsah, u kterého tento přesun prokázal shodu se zdrojem. Zdroj byl zachován; zkuste to znovu, aby se soubory znovu porovnaly.",
+  "error.reason.LOCATION_DESTINATION_NO_SPACE":
+    "V cíli není pro tento soubor dost volného místa. Zdroj byl zachován; uvolněte tam místo a zkuste to znovu.",
+  "error.reason.LOCATION_DESTINATION_OCCUPIED":
+    "Přípravnou cestu v cíli obsadil soubor, který tento přesun nezapsal. Oba soubory byly zachovány; tento soubor přesuňte nebo odstraňte a zkuste to znovu.",
+  "error.reason.LOCATION_DESTINATION_PERMISSION_DENIED":
+    "Scryer nemá povolení zapsat tento soubor do cíle. Zdroj byl zachován; zkontrolujte oprávnění složky a zkuste to znovu.",
+  "error.reason.LOCATION_DESTINATION_REQUIRED":
+    "Zvolte cílovou knihovnu nebo kořenovou složku.",
+  "error.reason.LOCATION_DESTINATION_TITLE_NOT_FOUND":
+    "Cílový titul nebyl nalezen.",
+  "error.reason.LOCATION_EXISTING_PATH_NOT_REGULAR_FILE":
+    "Existující cesta není běžný soubor. Vyřešte konfliktní cestu a zkuste to znovu; zdroj byl zachován.",
+  "error.reason.LOCATION_FILE_CHANGED_BEFORE_SOURCE_CLEANUP":
+    "Soubor se změnil před úklidem zdroje. Zdroj byl zachován; zkuste to znovu, aby se znovu porovnal.",
+  "error.reason.LOCATION_FILE_CHANGED_WHILE_BEING_COMPARED":
+    "Soubor se změnil během porovnávání. Zdroj byl zachován; zkuste to znovu, až se soubory přestanou měnit.",
+  "error.reason.LOCATION_FILE_CHANGED_WHILE_HASHING":
+    "Soubor se změnil během výpočtu hashe.",
+  "error.reason.LOCATION_FOLDER_ALREADY_OWNED_TITLE":
+    "Složku už vlastní jiný titul; zvolte prohození nebo převzetí.",
+  "error.reason.LOCATION_FOLDER_NOT_INSIDE_ROOT_LIBRARY":
+    "Složka není uvnitř kořenové složky této knihovny.",
+  "error.reason.LOCATION_FOLDER_NOT_OWNED_ANOTHER_TITLE":
+    "Složku nevlastní jiný titul, takže toto řešení neplatí.",
+  "error.reason.LOCATION_FOLDER_NOT_TITLE_BOUNDARY":
+    "Složka je kořenová složka knihovny, ne složka titulu.",
+  "error.reason.LOCATION_FOLDER_PATH_REQUIRED": "Cesta ke složce je povinná.",
+  "error.reason.LOCATION_FULL_HASH_BACKFILL_ALREADY_RUNNING":
+    "Doplňování úplných hashů už běží.",
+  "error.reason.LOCATION_FULL_HASH_BACKFILL_CANCELLED":
+    "Doplňování úplných hashů bylo zrušeno.",
+  "error.reason.LOCATION_LIBRARY_NOT_FOUND": "Knihovna nebyla nalezena.",
+  "error.reason.LOCATION_LIBRARY_ROOT_NOT_FOUND":
+    "Kořenová složka knihovny nebyla nalezena.",
+  "error.reason.LOCATION_MERGE_TITLE_INTO_BLOCKED":
+    "Sloučení těchto titulů je zablokováno.",
+  "error.reason.LOCATION_MERGE_UNAVAILABLE":
+    "Sloučení nemá platné mapování identity.",
+  "error.reason.LOCATION_MORE_ONE_CATALOG_RECORD_WOULD_POINT":
+    "Na stejnou cestu by odkazoval více než jeden záznam katalogu. Před potvrzením ručního přesunu tento konflikt v katalogu vyřešte.",
+  "error.reason.LOCATION_OPERATION_NOT_FOUND":
+    "Operace s umístěním nebyla nalezena.",
+  "error.reason.LOCATION_OPERATION_SOURCE_LIBRARIES_UNAVAILABLE":
+    "Zdrojové knihovny operace s umístěním nejsou dostupné.",
+  "error.reason.LOCATION_OPERATION_STILL_RUNNING":
+    "Tato operace s umístěním stále běží; nejprve ji zrušte nebo počkejte, až skončí.",
+  "error.reason.LOCATION_OWNERSHIP_BUSY":
+    "Tyto položky aktuálně vlastní operace s umístěním.",
+  "error.reason.LOCATION_PATH_COMPONENT_INVALID":
+    "Složka nesmí obsahovat části . ani ..",
+  "error.reason.LOCATION_PATH_NOT_FOUND": "Cesta nebyla nalezena.",
+  "error.reason.LOCATION_PATH_OUTSIDE_LIBRARY_ROOT":
+    "Vybraná složka vede mimo kořenovou složku knihovny.",
+  "error.reason.LOCATION_RECORDED_FOLDER_LIBRARY_ROOT_NOT_FOLDER_SWAP":
+    "Zaznamenaná složka titulu je kořenová složka knihovny, ne složka k prohození; místo toho složku převezměte.",
+  "error.reason.LOCATION_RECOVERY_ALREADY_RUNNING": "Obnova už probíhá.",
+  "error.reason.LOCATION_RECOVERY_COMMIT_RECEIPT_REQUIRED":
+    "Obnova už byla potvrzena; chybějící potvrzení nemůže povolit další kopii.",
+  "error.reason.LOCATION_RECOVERY_CONTENT_DISCOVERY_LIMIT_REACHED":
+    "Bylo dosaženo limitu vyhledávání obsahu.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_ANCESTOR_NOT_FOUND":
+    "Žádná z nadřazených složek cíle obnovy neexistuje.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_BOUNDARY_INVALID":
+    "Cíl obnovy není platná složka titulu.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_CHANGED":
+    "Cíl se během vyhledávání obsahu změnil.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_CLAIM_FAILED":
+    "Cíl se nepodařilo převzít; původní i připravené soubory byly zachovány.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_CONTENT_MISMATCH":
+    "Obsah cíle neodpovídá; oba soubory byly zachovány.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_AMBIGUOUS":
+    "Hashi chybějícího zdroje odpovídá více cílových souborů.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_HASH_NOT_FOUND":
+    "Žádný cílový soubor neodpovídá hashi celého obsahu chybějícího zdroje.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_NAME_SIZE_AMBIGUOUS":
+    "Název a velikost chybějícího zdroje má více než jeden cílový soubor.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_NAME_SIZE_NOT_FOUND":
+    "Žádný cílový soubor nemá název a velikost chybějícího zdroje.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_INVENTORY_LIMIT_REACHED":
+    "Byl překročen limit inventury vygenerovaného cíle.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_NOT_FOUND":
+    "Plán obnovy nemá cíl.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_OUTSIDE_LIBRARY":
+    "Cíl je mimo knihovnu titulu.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_OWNERSHIP_CONFLICT":
+    "Překrývající se cílovou složku vlastní jiný titul.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_PARENT_NOT_DIRECTORY":
+    "Nadřazená položka cíle obnovy není složka.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_PARENT_REQUIRED":
+    "Cíl nemá nadřazenou složku.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_PATH_INVALID":
+    "Cíle souborů obnovy kolidují nebo vedou mimo složku titulu.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_RECORD_CONFLICT":
+    "Cíl je už přiřazen k jinému záznamu média.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_ROOT_UNPROVEN":
+    "Žádná prokázaná kořenová složka cíle.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_UNPROVEN": "Žádný prokázaný cíl.",
+  "error.reason.LOCATION_RECOVERY_DESTINATION_UNRELATED_CONTENT":
+    "Vygenerovaný cíl obsahuje nesouvisející obsah; vlastnictví zůstává nevyřešené.",
+  "error.reason.LOCATION_RECOVERY_DOT_SEGMENT_PATH_FORBIDDEN":
+    "Obnova nesleduje cesty s tečkovými segmenty.",
+  "error.reason.LOCATION_RECOVERY_FILE_IDENTITY_UNAVAILABLE":
+    "Identita v souborovém systému není dostupná.",
+  "error.reason.LOCATION_RECOVERY_FILE_IDENTITY_UNSUPPORTED":
+    "Identita v souborovém systému není podporována.",
+  "error.reason.LOCATION_RECOVERY_FILE_NOT_IN_PLAN":
+    "Soubor obnovy není v uloženém plánu.",
+  "error.reason.LOCATION_RECOVERY_FILE_OWNERSHIP_CONFLICT":
+    "Zdrojový nebo cílový soubor sleduje jiný titul.",
+  "error.reason.LOCATION_RECOVERY_FOLDER_DISCOVERY_LIMIT_REACHED":
+    "Bylo dosaženo limitu vyhledávání složek; žádná automatická oprava.",
+  "error.reason.LOCATION_RECOVERY_FOLDER_IDENTITY_AMBIGUOUS":
+    "Tento titul identifikuje více složek.",
+  "error.reason.LOCATION_RECOVERY_FOLDER_IDENTITY_CHANGED":
+    "Přesná identita složky se změnila; vlastnictví zůstává nevyřešené.",
+  "error.reason.LOCATION_RECOVERY_FOLDER_OWNERSHIP_UNPROVEN":
+    "Vlastnictví neprokazuje žádné médium ani složka s přesným ID.",
+  "error.reason.LOCATION_RECOVERY_FOLDER_TITLE_IDENTITY_MISMATCH":
+    "Identita sledované složky je v rozporu s titulem.",
+  "error.reason.LOCATION_RECOVERY_FULL_HASH_REQUIRED": "Chybí úplný hash.",
+  "error.reason.LOCATION_RECOVERY_GENERATED_DESTINATION_IDENTITY_MISMATCH":
+    "Vygenerovaný cíl není zaznamenanou složkou této obnovy.",
+  "error.reason.LOCATION_RECOVERY_GENERATED_DESTINATION_NOT_DIRECTORY":
+    "Vygenerovaný cíl není složka.",
+  "error.reason.LOCATION_RECOVERY_GENERATED_DESTINATION_UNCLAIMED":
+    "Vygenerovaný cíl už existuje bez dokladu o vlastnictví.",
+  "error.reason.LOCATION_RECOVERY_IDENTITY_EVIDENCE_CONFLICT":
+    "Doklady o identitě složky si odporují.",
+  "error.reason.LOCATION_RECOVERY_IDENTITY_SIDECAR_INVALID":
+    "Doprovodný soubor identity není podporován nebo je příliš velký.",
+  "error.reason.LOCATION_RECOVERY_INDEPENDENT_COPY_REQUIRED":
+    "Obnova vyžaduje nezávislou kopii v cíli, ne pevný odkaz.",
+  "error.reason.LOCATION_RECOVERY_MEDIA_NOT_LOOSE_AT_ANCESTOR":
+    "Médium neleží volně v poškozené nadřazené složce.",
+  "error.reason.LOCATION_RECOVERY_MEDIA_PARENT_REQUIRED":
+    "Médium nemá nadřazenou složku.",
+  "error.reason.LOCATION_RECOVERY_NATIVE_ABSOLUTE_PATH_REQUIRED":
+    "Obnova vyžaduje absolutní nativní cestu v souborovém systému.",
+  "error.reason.LOCATION_RECOVERY_OWNERSHIP_CHANGED":
+    "Vlastnictví titulu se změnilo; originály byly zachovány.",
+  "error.reason.LOCATION_RECOVERY_PATH_UNAVAILABLE":
+    "Cesta obnovy není dostupná.",
+  "error.reason.LOCATION_RECOVERY_PLAN_NOT_FOUND": "Plán obnovy nebyl nalezen.",
+  "error.reason.LOCATION_RECOVERY_PLAN_UNSUPPORTED":
+    "Nepodporovaný plán obnovy.",
+  "error.reason.LOCATION_RECOVERY_RECYCLE_STORAGE_OVERLAP":
+    "Cíl obnovy se překrývá s nastaveným úložištěm koše.",
+  "error.reason.LOCATION_RECOVERY_REGULAR_FILE_REQUIRED":
+    "Obnova vyžaduje běžný soubor.",
+  "error.reason.LOCATION_RECOVERY_REPARSE_POINT_FORBIDDEN":
+    "Obnova nesleduje body opětovného zpracování.",
+  "error.reason.LOCATION_RECOVERY_ROOTS_CHANGED":
+    "Kořenové složky knihovny se změnily; obnova potřebuje nový plán.",
+  "error.reason.LOCATION_RECOVERY_ROOTS_REQUIRED":
+    "Knihovna titulu nemá nastavené kořenové složky.",
+  "error.reason.LOCATION_RECOVERY_ROOT_CORRUPTION_REQUIRED":
+    "Vlastnictví titulu není případem poškozené kořenové složky.",
+  "error.reason.LOCATION_RECOVERY_ROOT_NOT_FOUND":
+    "Kořen knihovny pro tuto obnovu už není nastaven.",
+  "error.reason.LOCATION_RECOVERY_SELECTED_ROOT_NOT_FOUND":
+    "Vybraná kořenová složka nebyla nalezena.",
+  "error.reason.LOCATION_RECOVERY_SELECTED_ROOT_OUTSIDE_ANCESTOR":
+    "Vybraná kořenová složka není pod poškozenou nadřazenou složkou.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_AND_DESTINATION_NOT_FOUND":
+    "Chybí zdroj i cíl.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_CHANGED":
+    "Zdroj se během ověřování změnil.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_CONTENT_PROOF_REQUIRED":
+    "Chybějící zdroj nemá doklad o celém obsahu.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_FILENAME_REQUIRED":
+    "Název zdrojového souboru není dostupný.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_FULL_HASH_REQUIRED":
+    "Chybějící zdroj nemá ověřený úplný hash.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_LOCATION_UNPROVEN":
+    "Sledovaný zdroj není v prokázané složce ani volně v poškozené nadřazené složce.",
+  "error.reason.LOCATION_RECOVERY_SOURCE_PARENT_UNAVAILABLE":
+    "Nadřazená složka zdroje není dostupná.",
+  "error.reason.LOCATION_RECOVERY_SYMLINK_FORBIDDEN":
+    "Obnova nesleduje symbolické odkazy.",
+  "error.reason.LOCATION_RECOVERY_TITLE_CHANGED":
+    "Titul se během obnovy změnil; původní mapování byla zachována.",
+  "error.reason.LOCATION_RECOVERY_TITLE_NOT_FOUND": "Titul nebyl nalezen.",
+  "error.reason.LOCATION_RECOVERY_TRACKED_MEDIA_CHANGED":
+    "Sledovaná média se změnila; originály byly zachovány.",
+  "error.reason.LOCATION_RELATED_MEDIA_FILE_COULD_NOT_TRANSFERRED":
+    "Související soubor médií se nepodařilo přenést. Jeho doprovodné soubory byly zachovány.",
+  "error.reason.LOCATION_RELATED_MEDIA_TRANSFER_INTERRUPTED":
+    "Přenos souvisejících médií byl přerušen. Zdroj byl zachován.",
+  "error.reason.LOCATION_ROOT_MOVE_SPANS_ONE_LIBRARY":
+    "Přesun kořenové složky se týká jedné knihovny; pro výběr z více knihoven zvolte cílovou knihovnu.",
+  "error.reason.LOCATION_ROOT_NEW_PATH_REQUIRED":
+    "Zvolte pro tuto kořenovou složku novou cestu.",
+  "error.reason.LOCATION_ROOT_NOT_FOUND":
+    "Tato kořenová složka není nastaveným kořenem knihovny.",
+  "error.reason.LOCATION_SELECTED_FOLDER_OVERLAPS_ANOTHER_TITLE_S_FOLDER":
+    "Vybraná složka se překrývá se složkou jiného titulu; vlastnictví nebylo změněno.",
+  "error.reason.LOCATION_SELECTION_NOTHING_MOVE":
+    "V tomto výběru není nic k přesunu.",
+  "error.reason.LOCATION_SET_ASIDE_SOURCE_NOT_PUT_BACK":
+    "Úklid odložil zdroj stranou, aby ho odlišil od kopie, a nepodařilo se ho vrátit pod jeho vlastní název. Zůstává tam, kam byl odložen, a nic nebylo odstraněno.",
+  "error.setAsideSourceKeptNamed":
+    "Úklid odložil zdroj stranou, aby ho odlišil od kopie, a nepodařilo se ho vrátit pod jeho vlastní název. Zůstává v {{leftBehindPath}} a nic nebylo odstraněno.",
+  "error.reason.LOCATION_SOURCE_CHANGED_BEFORE_CLEANUP":
+    "Zdroj se před úklidem změnil; byl zachován.",
+  "error.reason.LOCATION_SOURCE_CHANGED_DURING_FILE_PLACEMENT":
+    "Zdroj se změnil během umísťování souboru.",
+  "error.reason.LOCATION_SOURCE_CHANGED_DURING_TRANSFER":
+    "Zdroj se během přenosu změnil. Byl zachován; zkuste to znovu, až se soubor přestane měnit.",
+  "error.reason.LOCATION_SOURCE_DESTINATION_CHANGED_BEFORE_CLEANUP":
+    "Zdroj nebo cíl se před úklidem změnil.",
+  "error.reason.LOCATION_SOURCE_DESTINATION_SAME_PATH":
+    "Zdroj a cíl jsou stejná cesta.",
+  "error.reason.LOCATION_STALE_PLAN": "Plán se změnil. Zobrazte znovu náhled.",
+  "error.reason.LOCATION_TITLE_OWNS_NO_FOLDER_SWAP":
+    "Tento titul nevlastní žádnou složku k prohození; místo toho složku převezměte.",
+  "error.reason.LOCATION_TITLE_SELECTION_REQUIRED":
+    "Vyberte alespoň jeden titul k přesunu.",
+  "error.reason.LOCATION_TRANSFERRED_FILE_NEEDS_VERIFIED_AGAIN_BEFORE_CATALOG_ENTRY_UPDATED":
+    "Přenesený soubor je nutné znovu ověřit, než bude možné aktualizovat jeho záznam v katalogu.",
+  "error.reason.LOCATION_TRANSFERRED_FILE_NOT_FINISHED_VERIFICATION":
+    "Ověření přeneseného souboru ještě neskončilo. Jeho záznam v katalogu zůstal beze změny.",
+  "error.reason.LOCATION_UNPROVEN_LINK_NOT_REMOVED":
+    "U odkazu vytvořeného v cíli se nepodařilo prokázat, že odpovídá zdroji, a nepodařilo se ho odstranit, takže tam stále je. Zdroj byl zachován; před dalším pokusem tuto cestu zkontrolujte.",
+  "error.reason.LOCATION_VERIFICATION_FAILED":
+    "Ověření přeneseného souboru selhalo.",
+  "error.reason.LOCATION_VERIFICATION_MISMATCH": "Cíl neprošel ověřením.",
   "error.reason.LIFECYCLE_RULE_DELETE_HAS_ACTION_HISTORY":
     "Toto pravidlo už ve vaší knihovně provedlo akce a jeho smazání by vymazalo záznam o tom, co udělalo. Místo toho ho nastavte na Vypnuto: pravidlo se okamžitě zastaví a jeho historie zůstane.",
   "error.reason.LIFECYCLE_FILE_COVERAGE_AMBIGUOUS":
@@ -7944,22 +12183,1064 @@ const cs: LocaleDictionary = {
     "Subjekt životního cyklu nebyl nalezen, nebo už k tomuto titulu nepatří.",
   "error.reason.LIFECYCLE_CANDIDATE_TITLE_MISMATCH":
     "Identita kandidáta na zrušení sledování neodpovídá jeho titulu.",
+  "error.reason.MEDIA_ANALYSIS_INVALID": "Výsledek analýzy médií je neplatný.",
+  "error.reason.MEDIA_ARTWORK_WORKER_COUNT_INVALID":
+    "Počet pracovních procesů pro obrázky musí být dva nebo čtyři.",
+  "error.reason.MEDIA_CACHED_AVIF_INVALID":
+    "Kodér JPEG z mezipaměti vrátil neplatný AVIF.",
+  "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG": "Obrázek v mezipaměti není JPEG.",
+  "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED":
+    "JPEG z mezipaměti se nepodařilo dekódovat.",
+  "error.reason.MEDIA_CACHED_JPEG_DIMENSIONS_INVALID":
+    "Neplatná velikost JPEG v mezipaměti nebo cílová šířka.",
+  "error.reason.MEDIA_CACHED_JPEG_KIND_UNSUPPORTED":
+    "Nepodporovaný druh JPEG v mezipaměti.",
+  "error.reason.MEDIA_CACHED_JPEG_TOO_LARGE":
+    "JPEG v mezipaměti překračuje limit velikosti zdroje.",
+  "error.reason.MEDIA_CLAIM_EXTENSION_NOT_FUTURE":
+    "Prodloužení nároku musí být v budoucnosti.",
+  "error.reason.MEDIA_CLAIM_EXTENSION_NOT_LONGER":
+    "Prodloužení nároku musí prodloužit platný konečný pronájem.",
+  "error.reason.MEDIA_COLLECTION_NOT_FOUND": "Kolekce nebyla nalezena.",
+  "error.reason.MEDIA_COLLECTION_UPDATE_EMPTY":
+    "Je nutné zadat alespoň jedno pole kolekce.",
+  "error.reason.MEDIA_DESTINATION_LIBRARY_NOT_FOUND":
+    "Cílová knihovna nebyla nalezena.",
+  "error.reason.MEDIA_DISC_ANALYSIS_REQUIRES_REVIEW_BEFORE_EPISODES_MADE_AVAILABLE":
+    "Analýza disku vyžaduje kontrolu, než budou epizody zpřístupněny.",
+  "error.reason.MEDIA_DISC_EPISODE_MAPPINGS_REQUIRE_ISO_IMAGE":
+    "Mapování epizod disku vyžaduje obraz ISO.",
+  "error.reason.MEDIA_DISC_EPISODE_MAPPING_DUPLICATE":
+    "Duplicitní mapování epizody disku.",
+  "error.reason.MEDIA_DISC_EPISODE_MAPPING_INVALID":
+    "Neplatné nebo neúplné mapování epizody disku.",
+  "error.reason.MEDIA_DISC_EPISODE_MAPPING_LIMIT_EXCEEDED":
+    "Byl překročen limit mapování epizod disku.",
+  "error.reason.MEDIA_DISC_EPISODE_TITLE_MISMATCH":
+    "Epizoda disku patří k jinému titulu nebo už neexistuje.",
+  "error.reason.MEDIA_DISC_SELECTION_REQUIRES_ISO_IMAGE":
+    "Výběr z disku vyžaduje obraz ISO.",
+  "error.reason.MEDIA_DISC_TITLE_RUNTIME_SECONDS_IMPLAUSIBLE_EPISODE":
+    "Délka titulu disku je nepravděpodobná pro epizodu, ke které je namapován.",
+  "error.reason.MEDIA_EACH_EPISODE_DISTINCT_PLAYBACK_TITLE_OCCUR_ONLY_ONE_MAPPING":
+    "Každá epizoda a každý odlišný titul přehrávání se může objevit jen v jednom mapování.",
+  "error.reason.MEDIA_EPISODE_MAPPINGS_REQUIRE_SERIES_TITLE":
+    "Mapování epizod vyžaduje titul seriálu.",
+  "error.reason.MEDIA_EPISODE_NOT_FOUND": "Epizoda nebyla nalezena.",
+  "error.reason.MEDIA_EPISODE_UPDATE_EMPTY":
+    "Je nutné zadat alespoň jedno pole epizody.",
+  "error.reason.MEDIA_EXTERNAL_ID_AMBIGUOUS":
+    "Externí ID už odpovídají více titulům.",
+  "error.reason.MEDIA_FACET_LIBRARY_NOT_FOUND":
+    "Knihovna pro typ média nebyla nalezena.",
+  "error.reason.MEDIA_FILE_NOT_FOUND": "Soubor média nebyl nalezen.",
+  "error.reason.MEDIA_FILE_OWNERSHIP_CHANGED":
+    "Vlastnictví souboru média se změnilo.",
+  "error.reason.MEDIA_IMAGE_DECODE_FAILED": "Obrázek se nepodařilo dekódovat.",
+  "error.reason.MEDIA_IMAGE_DIMENSIONS_EMPTY":
+    "Rozměry obrázku musí být nenulové.",
+  "error.reason.MEDIA_IMAGE_DIMENSIONS_TOO_LARGE":
+    "Tento obrázek má víc pixelů, než smí mít obrázek titulu.",
+  "error.reason.MEDIA_IMAGE_FORMAT_DETECTION_FAILED":
+    "Formát obrázku se nepodařilo zjistit.",
+  "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
+    "Nepodporovaný formát obrázku.",
+  "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
+    "Obraz neobsahuje žádné rozpoznané tituly disku.",
+  "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
+    "Data odpovědi proxy obrázků neodpovídají jejímu typu obsahu.",
+  "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_UNSUPPORTED":
+    "Nepodporovaný typ obsahu proxy obrázků.",
+  "error.reason.MEDIA_IMAGE_PROXY_RESPONSE_TOO_LARGE":
+    "Odpověď proxy obrázků je příliš velká.",
+  "error.reason.MEDIA_IMAGE_PROXY_SOURCE_UNAPPROVED":
+    "Neschválený zdroj proxy obrázků.",
+  "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
+    "Zdroj obrázku neprošel ověřením veřejné HTTP adresy URL.",
+  "error.reason.MEDIA_LIBRARY_NOT_FOUND": "Knihovna nebyla nalezena.",
+  "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY":
+    "Cesta knihovny musí být složka.",
+  "error.reason.MEDIA_LIBRARY_PATH_UNAVAILABLE": "Chyba cesty knihovny.",
+  "error.reason.MEDIA_LIBRARY_ROOT_ALREADY_CONFIGURED":
+    "Tato kořenová složka knihovny už je nastavena.",
+  "error.reason.MEDIA_LIBRARY_ROOT_NOT_FOUND":
+    "Kořenová složka knihovny nebyla nalezena.",
+  "error.reason.MEDIA_LIBRARY_ROOT_ID_REQUIRED":
+    "Tato složka už je kořenovou složkou této knihovny. Ponechte stávající kořenovou složku místo jejího opětovného přidání.",
+  "error.reason.MEDIA_LIBRARY_ROOT_PATH_EMPTY":
+    "Cesta kořenové složky knihovny nesmí být prázdná.",
+  "error.reason.MEDIA_LIBRARY_ROOT_REFERENCED":
+    "Kořenovou složku knihovny nelze odebrat, dokud na ni odkazují tituly.",
   "error.reason.MEDIA_LIFECYCLE_CLAIM_NOT_LIVE":
     "Nárok životního cyklu už není živý.",
+  "error.reason.MEDIA_LIST_ACCOUNT_NOT_FOUND": "Účet seznamů nebyl nalezen.",
+  "error.reason.MEDIA_LIST_EXCLUSION_NOT_FOUND":
+    "Výjimka seznamu nebyla nalezena.",
+  "error.reason.MEDIA_LIST_MOVIE_SELECTION_MISSING":
+    "Chybí výběr filmu ze seznamu.",
+  "error.reason.MEDIA_LIST_SUBSCRIPTION_NOT_FOUND":
+    "Odběr seznamu nebyl nalezen.",
+  "error.reason.MEDIA_LOCATION_OPERATION_NOT_FOUND":
+    "Operace s umístěním nebyla nalezena.",
+  "error.reason.MEDIA_MAPPED_DISC_TITLE_INCOMPLETE_UNSUPPORTED_ANALYSIS":
+    "Namapovaný titul disku má neúplnou nebo nepodporovanou analýzu.",
+  "error.reason.MEDIA_MAPPED_DISC_TITLE_NO_ESTABLISHED_RUNTIME":
+    "Namapovaný titul disku nemá zjištěnou délku.",
+  "error.reason.MEDIA_MAPPED_DISC_TITLE_NO_LONGER_EXISTS":
+    "Namapovaný titul disku už neexistuje; zkontrolujte mapování.",
+  "error.reason.MEDIA_MAPPED_EPISODE_DOES_NOT_BELONG_TITLE":
+    "Namapovaná epizoda nepatří k tomuto titulu.",
+  "error.reason.MEDIA_MAP_EACH_COMPLETE_DISC_TITLE_ONE_EPISODE":
+    "Namapujte každý úplný titul disku na jednu epizodu; spojené epizody vyžadují samostatně vytvořené tituly přehrávání.",
+  "error.reason.MEDIA_MOST_SEARCH_LANGUAGES_ALLOWED":
+    "Povoleno je nejvýše 16 jazyků vyhledávání.",
+  "error.reason.MEDIA_MOVIE_IDENTITY_UNSUPPORTED":
+    "Vybraný film nemá podporovanou identitu.",
+  "error.reason.MEDIA_NATIVE_DIAGNOSTICS_NOT_COMPILED_INTO_TARGET":
+    "Nativní diagnostika není v tomto cíli zkompilována.",
+  "error.reason.MEDIA_NUMERIC_DISC_TITLE_IDENTITY_INVALID":
+    "Neplatná číselná identita titulu disku.",
+  "error.reason.MEDIA_PENDING_IMPORT_UNRESOLVED":
+    "Čekající import pro titul se nepodařilo vyřešit.",
+  "error.reason.MEDIA_PLAYBACK_CONNECTION_MISMATCH":
+    "ID připojení v mapování přehrávání neodpovídá cíli uložení.",
+  "error.reason.MEDIA_RECOVERY_CANCELED_BEFORE_COMMIT":
+    "Obnova byla zrušena před zápisem do katalogu; původní mapování byla zachována.",
+  "error.reason.MEDIA_RECOVERY_CATALOG_EVIDENCE_LIMIT_EXCEEDED":
+    "Byl překročen limit dokladů katalogu pro obnovu; nebyly provedeny žádné změny.",
+  "error.reason.MEDIA_RECOVERY_IDENTITY_CHANGED": "Identita obnovy se změnila.",
+  "error.reason.MEDIA_RECOVERY_MEDIA_CHANGED": "Média se během obnovy změnila.",
+  "error.reason.MEDIA_RECOVERY_NOT_REPLANNABLE":
+    "Obnovu nelze v jejím aktuálním stavu znovu naplánovat.",
+  "error.reason.MEDIA_RECOVERY_OPERATION_INVALID": "Neplatná operace obnovy.",
+  "error.reason.MEDIA_RECOVERY_OPERATION_NOT_FOUND":
+    "Operace obnovy nebyla nalezena.",
+  "error.reason.MEDIA_RECOVERY_PLAN_UNRESOLVED":
+    "Plán obnovy se změnil nebo zůstává nevyřešený.",
+  "error.reason.MEDIA_RECOVERY_ROOT_MISSING": "Chybí kořenová složka obnovy.",
+  "error.reason.MEDIA_RECOVERY_STAGING_EVIDENCE_LIMIT_EXCEEDED":
+    "Byl překročen limit dokladů přípravy obnovy.",
+  "error.reason.MEDIA_RECOVERY_TITLE_NOT_FOUND": "Titul obnovy nebyl nalezen.",
+  "error.reason.MEDIA_RECOVERY_VERIFICATION_MISMATCH":
+    "Obnova vyžaduje odpovídající potvrzení úplného ověření.",
+  "error.reason.MEDIA_RECOVERY_VERIFICATION_RECEIPT_REQUIRED":
+    "Soubor obnovy nemá trvalé potvrzení ověření.",
+  "error.reason.MEDIA_REGISTERED_MEDIA_PATH_CHANGED_BEFORE_INSPECTION":
+    "Registrovaná cesta média se před kontrolou změnila.",
+  "error.reason.MEDIA_RENAME_TARGET_PATH_REQUIRED":
+    "Pro akce přesunu je nutná cílová cesta přejmenování.",
+  "error.reason.MEDIA_REQUESTED_DISC_TITLE_COULD_NOT_ESTABLISHED":
+    "Požadovaný titul disku se nepodařilo zjistit; zkontrolujte stav jeho kontroly.",
+  "error.reason.MEDIA_REQUESTED_DISC_TITLE_DOES_NOT_EXIST":
+    "Požadovaný titul disku neexistuje.",
+  "error.reason.MEDIA_REQUEST_ADVANCED_MONITORING_ONLY_VALID_SERIES_ANIME_TITLES":
+    "Pokročilé sledování platí jen pro tituly seriálů a anime.",
+  "error.reason.MEDIA_REQUEST_APPROVAL_TITLE_CHANGED":
+    "Titul žádosti se během schvalování změnil; zkuste to znovu.",
+  "error.reason.MEDIA_REQUEST_APPROVED_QUALITY_PROFILE_NAME_REQUIRED":
+    "Název schváleného profilu kvality je povinný.",
+  "error.reason.MEDIA_REQUEST_APPROVED_QUALITY_PROFILE_REQUIRED":
+    "Schválený profil kvality je povinný.",
+  "error.reason.MEDIA_REQUEST_CLAIM_EXTENSION_MUST_LENGTHEN_FINITE_LEASE_INTO_FUTURE":
+    "Prodloužení nároku musí prodloužit konečný pronájem do budoucnosti.",
+  "error.reason.MEDIA_REQUEST_DO_NOT_OWN_MEDIA_REQUEST":
+    "Tato žádost o média vám nepatří.",
+  "error.reason.MEDIA_REQUEST_EXTERNAL_IDS_MAP_MULTIPLE_TITLES":
+    "Externí ID odpovídají více titulům.",
+  "error.reason.MEDIA_REQUEST_ID_REQUIRED": "ID žádosti o média je povinné.",
+  "error.reason.MEDIA_REQUEST_LIBRARY_FACET_DOES_NOT_MATCH_REQUESTED_MEDIA_FACET":
+    "Typ média knihovny neodpovídá požadovanému typu média.",
+  "error.reason.MEDIA_REQUEST_LIBRARY_NOT_FOUND": "Knihovna nebyla nalezena.",
   "error.reason.MEDIA_REQUEST_LIFECYCLE_CLAIM_NOT_FOUND":
     "Nárok životního cyklu nebyl nalezen.",
+  "error.reason.MEDIA_REQUEST_LIST_MOVIE_APPROVAL_MUST_RETAIN_SELECTED_MOVIE":
+    "Schválení filmu ze seznamu musí zachovat vybraný film.",
+  "error.reason.MEDIA_REQUEST_LIST_MOVIE_REQUEST_MUST_RETAIN_SELECTED_MOVIE":
+    "Žádost o film ze seznamu musí zachovat vybraný film.",
+  "error.reason.MEDIA_REQUEST_MEDIA_REQUESTS_INVALID":
+    "Žádosti o média musí obsahovat vyhledatelný identifikátor SMG.",
+  "error.reason.MEDIA_REQUEST_MONITORING_TARGET_REQUIRED":
+    "Pokročilé sledování vyžaduje alespoň jednu řadu nebo film seriálu.",
+  "error.reason.MEDIA_REQUEST_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG pro tento film nevrátil žádná metadata.",
+  "error.reason.MEDIA_REQUEST_NOT_DISMISSED":
+    "Znovu otevřít lze jen zamítnutou žádost o média.",
+  "error.reason.MEDIA_REQUEST_NOT_FOUND": "Žádost nebyla nalezena.",
+  "error.reason.MEDIA_REQUEST_NOT_PENDING": "Žádost už nečeká na vyřízení.",
+  "error.reason.MEDIA_REQUEST_NO_LONGER_PENDING":
+    "Žádost o média už nečeká na vyřízení.",
+  "error.reason.MEDIA_REQUEST_ONLY_DISMISSED_MEDIA_REQUEST_REOPENED":
+    "Znovu otevřít lze jen zamítnutou žádost o média.",
+  "error.reason.MEDIA_REQUEST_QUALITY_PROFILE_ID_REQUIRED":
+    "ID profilu kvality je povinné.",
+  "error.reason.MEDIA_REQUEST_QUALITY_PROFILE_UNKNOWN":
+    "Vybraný profil kvality je neznámý.",
+  "error.reason.MEDIA_REQUEST_RELEASE_REASON_REQUIRED":
+    "Důvod uvolnění je povinný.",
+  "error.reason.MEDIA_REQUEST_REQUESTED_QUALITY_PROFILE_NOT_ALLOWED_LIBRARY":
+    "Požadovaný profil kvality není pro tuto knihovnu povolen.",
+  "error.reason.MEDIA_REQUEST_REQUEST_MONITOR_TYPE_UNSUPPORTED":
+    "Typ sledování v žádosti není podporován.",
+  "error.reason.MEDIA_REQUEST_REQUEST_TITLE_REQUIRED":
+    "Titul žádosti je povinný.",
+  "error.reason.MEDIA_REQUEST_RESOURCE_NOT_FOUND":
+    "Žádost o média nebyla nalezena.",
+  "error.reason.MEDIA_REQUEST_STATE_NOT_PENDING":
+    "Žádost o média už nečeká na vyřízení.",
+  "error.reason.MEDIA_REQUEST_TITLE_ALREADY_EXISTS_TARGET_LIBRARY":
+    "Titul už v cílové knihovně existuje.",
+  "error.reason.MEDIA_REQUEST_TITLE_BEING_MODIFIED":
+    "Titul se právě upravuje; zkuste schválení znovu.",
+  "error.reason.MEDIA_REQUEST_TITLE_CHANGED_DURING_APPROVAL":
+    "Titul se během schvalování změnil; zkuste to znovu.",
+  "error.reason.MEDIA_REQUEST_TITLE_NOT_FOUND": "Titul nebyl nalezen.",
+  "error.reason.MEDIA_SCAN_BATCH_SIZE_INVALID":
+    "Velikost dávky musí být větší než 0.",
+  "error.reason.MEDIA_SEARCH_LANGUAGE_CHOOSE_LANGUAGE_OFFERED_SEARCH_LANGUAGE_PICKER_UNKNOWN":
+    "Jazyk vyhledávání je neznámý; zvolte jazyk nabízený ve výběru jazyka vyhledávání.",
+  "error.reason.MEDIA_SELECTED_ROOT_CHANGED":
+    "Vybraná kořenová složka se změnila.",
+  "error.reason.MEDIA_SERIES_MOVIE_LINK_NOT_FOUND":
+    "Propojení filmu se seriálem nebylo nalezeno.",
+  "error.reason.MEDIA_SERVER_ACCOUNT_LISTING_REQUIRES_JELLYFIN_OR_EMBY_CONNECTION":
+    "Účty lze vybírat jen ze serveru Jellyfin nebo Emby; účty Plex se propojují přihlášením přes Plex.",
+  "error.reason.MEDIA_SERVER_BASE_URL_INVALID":
+    "Základní URL mediálního serveru musí být adresa HTTP nebo HTTPS.",
+  "error.reason.MEDIA_SERVER_BASE_URL_QUERY_OR_FRAGMENT":
+    "Základní URL mediálního serveru nesmí obsahovat dotaz ani fragment.",
+  "error.reason.MEDIA_SERVER_BASE_URL_REQUIRED":
+    "Základní URL mediálního serveru je povinná.",
+  "error.reason.MEDIA_SERVER_BOTH_EMBY_ADMINISTRATOR_USERNAME_PASSWORD_REQUIRED":
+    "Je nutné zadat uživatelské jméno i heslo správce Emby.",
+  "error.reason.MEDIA_SERVER_BOTH_JELLYFIN_ADMIN_USERNAME_PASSWORD_REQUIRED":
+    "Je nutné zadat uživatelské jméno i heslo správce Jellyfin.",
+  "error.reason.MEDIA_SERVER_CANNOT_CHANGE_PROVIDER_CONNECTION_LINKED_ACCOUNTS":
+    "U připojení s propojenými účty nelze změnit poskytovatele.",
+  "error.reason.MEDIA_SERVER_CHANGING_EMBY_SERVER_URL_REQUIRES_STORED_API_KEY":
+    "Změna URL serveru Emby vyžaduje uložený klíč API.",
+  "error.reason.MEDIA_SERVER_CHOOSE_EITHER_EMBY_API_KEY_LOCAL_ADMINISTRATOR_CREDENTIALS_NOT_BOTH":
+    "Zvolte buď klíč API Emby, nebo přihlašovací údaje místního správce, ne obojí.",
+  "error.reason.MEDIA_SERVER_CHOOSE_EITHER_JELLYFIN_API_KEY_JELLYFIN_ADMIN_LOGIN_CREDENTIALS_NOT_BOTH":
+    "Zvolte buď klíč API Jellyfin, nebo přihlašovací údaje správce Jellyfin, ne obojí.",
+  "error.reason.MEDIA_SERVER_CONNECTION_ID_REQUIRED":
+    "ID připojení k mediálnímu serveru je povinné.",
+  "error.reason.MEDIA_SERVER_CONNECTION_NOT_FOUND":
+    "Připojení k serveru nebylo nalezeno.",
+  "error.reason.MEDIA_SERVER_CONNECTION_REFERENCED_LINKED_ACCOUNTS":
+    "Na připojení k mediálnímu serveru odkazují propojené účty; místo toho ho vypněte.",
+  "error.reason.MEDIA_SERVER_CONNECTION_REFERENCED_NOTIFICATION_CHANNELS":
+    "Na připojení k mediálnímu serveru odkazují kanály oznámení; místo toho ho vypněte.",
+  "error.reason.MEDIA_SERVER_DISCOVER_SELECT_PLEX_SERVER_BEFORE_ENABLING_LOGIN_LINKING_AUTO_ADD":
+    "Před zapnutím přihlášení, propojení nebo automatického přidávání vyhledejte a vyberte server Plex.",
+  "error.reason.MEDIA_SERVER_EMBY_API_KEY_REQUIRED":
+    "Klíč API Emby je povinný.",
+  "error.reason.MEDIA_SERVER_EMBY_AVATAR_NOT_FOUND":
+    "Avatar Emby nebyl nalezen.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECTION_NO_VERIFIED_SERVER_IDENTITY":
+    "Připojení Emby nemá ověřenou identitu serveru.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECTION_REQUIRES_VERIFIED_INTEGRATION_API_KEY":
+    "Připojení Emby vyžaduje ověřený integrační klíč API.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECTION_TEST_REQUIRES_SAVED_INTEGRATION_API_KEY":
+    "Test připojení Emby vyžaduje uložený integrační klíč API.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_LOCAL_CREDENTIALS_FORBIDDEN":
+    "Nastavení Emby Connect nepřijímá vložený klíč API ani přihlašovací údaje místního správce.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_LOGIN_REQUIRES_VERIFIED_SERVER_IDENTITY":
+    "Přihlášení přes Emby Connect vyžaduje ověřenou identitu serveru.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_PASSWORD_REQUIRED":
+    "Heslo Emby Connect je povinné.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_SIGN_DISABLED_CONNECTION":
+    "Přihlášení přes Emby Connect je pro toto připojení vypnuto.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_TEST_REQUIRES_EMBY_CONNECTION":
+    "Test Emby Connect vyžaduje připojení Emby.",
+  "error.reason.MEDIA_SERVER_EMBY_CONNECT_USERNAME_EMAIL_REQUIRED":
+    "Uživatelské jméno nebo e-mail Emby Connect je povinné.",
+  "error.reason.MEDIA_SERVER_EMBY_SERVER_IDENTITY_DOES_NOT_MATCH_SAVED_CONNECTION":
+    "Identita serveru Emby neodpovídá uloženému připojení.",
+  "error.reason.MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_EMBY_CONNECTION":
+    "Výpis uživatelů Emby vyžaduje připojení Emby.",
+  "error.reason.MEDIA_SERVER_EMBY_USER_LISTING_REQUIRES_SAVED_INTEGRATION_API_KEY":
+    "Výpis uživatelů Emby vyžaduje uložený integrační klíč API.",
+  "error.reason.MEDIA_SERVER_ENABLED_EMBY_CONNECTION_MUST_RETAIN_VERIFIED_API_KEY":
+    "Zapnuté připojení Emby musí zachovat ověřený klíč API.",
+  "error.reason.MEDIA_SERVER_EPISODE_NOT_FOUND": "Epizoda nebyla nalezena.",
+  "error.reason.MEDIA_SERVER_EXTERNAL_URL_CREDENTIALS_FORBIDDEN":
+    "Externí URL mediálního serveru nesmí obsahovat přihlašovací údaje.",
+  "error.reason.MEDIA_SERVER_EXTERNAL_URL_INVALID":
+    "Externí URL mediálního serveru musí být adresa HTTP nebo HTTPS.",
+  "error.reason.MEDIA_SERVER_EXTERNAL_URL_QUERY_OR_FRAGMENT":
+    "Externí URL mediálního serveru nesmí obsahovat dotaz ani fragment.",
+  "error.reason.MEDIA_SERVER_JELLYFIN_USER_LISTING_REQUIRES_JELLYFIN_CONNECTION":
+    "Výpis uživatelů Jellyfin vyžaduje připojení Jellyfin.",
+  "error.reason.MEDIA_SERVER_JELLYFIN_USER_LISTING_REQUIRES_SAVED_API_KEY":
+    "Výpis uživatelů Jellyfin vyžaduje uložený klíč API; pro načtení uživatelů Jellyfin uložte klíč API.",
+  "error.reason.MEDIA_SERVER_LOCAL_EMBY_SETUP_DOES_NOT_ACCEPT_EMBY_CONNECT_CREDENTIALS":
+    "Místní nastavení Emby nepřijímá přihlašovací údaje Emby Connect.",
+  "error.reason.MEDIA_SERVER_PATH_MAPPINGS_INVALID":
+    "Mapování cest mediálního serveru musí mít jedinečné zdrojové cesty.",
+  "error.reason.MEDIA_SERVER_PLEX_ACCOUNT_DOES_NOT_ACCESS_SELECTED_SERVER":
+    "Účet Plex nemá přístup k vybranému serveru.",
+  "error.reason.MEDIA_SERVER_PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT":
+    "Plex pro tento účet nevrátil žádné dostupné servery.",
+  "error.reason.MEDIA_SERVER_SELECTED_EMBY_CONNECT_SERVER_IDENTITY_DOES_NOT_MATCH_REACHABLE_SERVER":
+    "Identita vybraného serveru Emby Connect neodpovídá dostupnému serveru.",
+  "error.reason.MEDIA_SERVER_SELECTED_PLEX_SERVER_NOT_RETURNED_PLEX_DISCOVERY":
+    "Vybraný server Plex nebyl vrácen vyhledáváním Plex.",
+  "error.reason.MEDIA_SERVER_SELECT_EMBY_CONNECT_SERVER":
+    "Vyberte server Emby Connect.",
+  "error.reason.MEDIA_SERVER_SELECT_PLEX_SERVER_BEFORE_SAVING_CONNECTION":
+    "Před uložením tohoto připojení vyberte server Plex.",
+  "error.reason.MEDIA_SERVER_SIGN_PLEX_BEFORE_SELECTING_PLEX_SERVER":
+    "Před výběrem serveru Plex se přihlaste přes Plex.",
+  "error.reason.MEDIA_SERVER_SIGN_PLEX_TEST_CONNECTION":
+    "Pro otestování tohoto připojení se přihlaste přes Plex.",
+  "error.reason.MEDIA_SOURCE_CHANGED_DURING_INSPECTION":
+    "Zdroj médií se během kontroly změnil.",
+  "error.reason.MEDIA_SOURCE_SELECTION_CHANGED_DURING_INSPECTION":
+    "Zdroj médií nebo výběr se během kontroly změnil; obnovte a zkuste to znovu.",
+  "error.reason.MEDIA_SOURCE_SELECTION_CHANGED_DURING_MAPPING":
+    "Zdroj médií nebo výběr se během mapování změnil; obnovte a zkuste to znovu.",
+  "error.reason.MEDIA_TITLE_FACET_CHANGE_UNSUPPORTED":
+    "Změna typu média titulu není podporována, protože tituly nelze přesouvat mezi knihovnami.",
+  "error.reason.MEDIA_TITLE_IMAGE_CONTENT_TYPE_UNSUPPORTED":
+    "Nepodporovaný typ obsahu obrázku titulu.",
+  "error.reason.MEDIA_TITLE_IMAGE_HOST_UNAPPROVED":
+    "Hostitel obrázku titulu není schváleným poskytovatelem obrázků.",
+  "error.reason.MEDIA_TITLE_IMAGE_REDIRECT_FORBIDDEN":
+    "Přesměrování obrázků titulů nejsou povolena.",
+  "error.reason.MEDIA_TITLE_IMAGE_TOO_LARGE":
+    "Obrázek titulu je větší než maximální povolená velikost.",
+  "error.reason.MEDIA_TITLE_IMAGE_URL_CREDENTIALS_FORBIDDEN":
+    "URL obrázku titulu nesmí obsahovat přihlašovací údaje.",
+  "error.reason.MEDIA_TITLE_IMAGE_URL_EMPTY":
+    "URL obrázku titulu nesmí být prázdná.",
+  "error.reason.MEDIA_TITLE_IMAGE_URL_HOST_REQUIRED":
+    "URL obrázku titulu musí obsahovat hostitele.",
+  "error.reason.MEDIA_TITLE_IMAGE_URL_INVALID": "Neplatná URL obrázku titulu.",
+  "error.reason.MEDIA_TITLE_IMAGE_URL_SCHEME_UNSUPPORTED":
+    "URL obrázku titulu musí používat http nebo https.",
+  "error.reason.MEDIA_TITLE_MERGE_BLOCKED": "Vybrané tituly nelze sloučit.",
+  "error.reason.MEDIA_TITLE_NAME_EMPTY": "Název titulu nesmí být prázdný.",
+  "error.reason.MEDIA_TITLE_SLUG_AMBIGUOUS":
+    "Slug titulu odpovídá více titulům.",
+  "error.reason.MEDIA_TITLE_TAG_LIMIT_EXCEEDED": "Titul dosáhl limitu štítků.",
+  "error.reason.MEDIA_TITLE_TAG_NOT_FOUND": "Štítek titulu nebyl nalezen.",
+  "error.reason.MEDIA_TITLE_UPDATE_EMPTY":
+    "Je nutné zadat alespoň jedno pole titulu.",
+  "error.reason.MEDIA_TRANSFER_DESTINATION_REQUIRED":
+    "Přenos vyžaduje cílovou knihovnu i cílovou kořenovou složku.",
+  "error.reason.MEDIA_VIDEO_NOT_FOUND":
+    "Ve vybraném médiu nebyl nalezen žádný video stream.",
+  "error.reason.NOTIFICATION_CHANNELS_CANNOT_REFERENCE_MEDIA_SERVER_CONNECTIONS":
+    "Kanály oznámení nemohou odkazovat na připojení k mediálním serverům.",
+  "error.reason.NOTIFICATION_CHANNEL_DISABLED": "Kanál oznámení je vypnutý.",
+  "error.reason.NOTIFICATION_CHANNEL_MEDIA_SERVER_CONNECTION_PROVIDER_DOES_NOT_MATCH_CHANNEL_TYPE":
+    "Poskytovatel připojení k mediálnímu serveru u kanálu oznámení neodpovídá typu kanálu.",
+  "error.reason.NOTIFICATION_CHANNEL_NAME_REQUIRED":
+    "Název kanálu nesmí být prázdný.",
+  "error.reason.NOTIFICATION_CHANNEL_NOT_FOUND": "Kanál nebyl nalezen.",
+  "error.reason.NOTIFICATION_CHANNEL_TYPE_INVALID": "Neplatný typ kanálu.",
+  "error.reason.NOTIFICATION_CONFIGURATION_INVALID":
+    "Konfigurace oznámení musí být objekt JSON.",
+  "error.reason.NOTIFICATION_EVENT_TYPE_NOT_SUBSCRIBABLE":
+    "K tomuto typu události oznámení se nelze přihlásit.",
+  "error.reason.NOTIFICATION_EVENT_TYPE_UNKNOWN":
+    "Neznámý typ události oznámení.",
+  "error.reason.NOTIFICATION_MEDIA_SERVER_CONNECTION_DISABLED":
+    "Připojení k mediálnímu serveru je vypnuté.",
+  "error.reason.NOTIFICATION_MEDIA_SERVER_CONNECTION_NOT_FOUND":
+    "Připojení k mediálnímu serveru nebylo nalezeno.",
+  "error.reason.NOTIFICATION_MEDIA_SERVER_NOTIFICATION_PROVIDERS_INVALID":
+    "Poskytovatelé oznámení mediálních serverů musí být cíleni přes připojení k mediálním serverům.",
+  "error.reason.NOTIFICATION_MEDIA_SERVER_NOTIFICATION_TARGETS_INVALID":
+    "Cíle oznámení mediálních serverů se musí spravovat v sekci Mediální servery.",
+  "error.reason.NOTIFICATION_MEDIA_SERVER_PROVIDER_INVALID":
+    "Poskytovatel mediálního serveru je neplatný.",
+  "error.reason.NOTIFICATION_PLEX_MEDIA_SERVER_BASE_URL_INVALID":
+    "Základní URL mediálního serveru Plex je neplatná.",
+  "error.reason.NOTIFICATION_PLUGIN_CHANNEL_TYPE_NOT_FOUND":
+    "Žádný nainstalovaný plugin oznámení tento typ kanálu nepodporuje.",
+  "error.reason.NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_EVENT":
+    "Tento poskytovatel oznámení nepodporuje jednu z vybraných událostí.",
+  "error.reason.NOTIFICATION_PROVIDER_DOES_NOT_SUPPORT_TEST_NOTIFICATIONS":
+    "Tento poskytovatel oznámení nepodporuje testovací oznámení.",
+  "error.reason.NOTIFICATION_PROVIDER_REQUIRES":
+    "Tomuto poskytovateli oznámení chybí povinné nastavení.",
+  "error.reason.NOTIFICATION_PROVIDER_UNAVAILABLE":
+    "Tento poskytovatel oznámení není dostupný.",
+  "error.reason.NOTIFICATION_SUBSCRIPTION_NOT_FOUND": "Odběr nebyl nalezen.",
+  "error.reason.NOTIFICATION_SUBSCRIPTION_TARGET_REQUIRED":
+    "Cíl odběru oznámení je povinný.",
+  "error.reason.NOTIFICATION_TARGET_ID_REQUIRED_TARGET_KIND":
+    "Pro tento druh cíle je ID cíle oznámení povinné.",
+  "error.reason.NOTIFICATION_TARGET_KIND_INVALID":
+    "Neplatný druh cíle oznámení.",
+  "error.reason.NOTIFICATION_TARGET_KIND_REQUIRED_WHEN_TARGET_ID_PROVIDED":
+    "Je-li zadáno ID cíle, je druh cíle oznámení povinný.",
+  "error.reason.OAUTH_AUTHLESS_AUTHORIZATION_CODE_NO_LONGER_ALLOWED":
+    "Autorizační kód bez ověření už není povolen.",
+  "error.reason.OAUTH_AUTHLESS_REFRESH_GRANT_NO_LONGER_ALLOWED":
+    "Obnovovací oprávnění bez ověření už není povoleno.",
+  "error.reason.OAUTH_AUTHORIZATION_CODE_BINDING_MISMATCH":
+    "Vazba autorizačního kódu neodpovídá.",
+  "error.reason.OAUTH_AUTHORIZATION_CODE_EXPIRED_ALREADY_USED":
+    "Platnost autorizačního kódu vypršela nebo už byl použit.",
+  "error.reason.OAUTH_AUTHORIZATION_CODE_INVALID":
+    "Autorizační kód je neplatný.",
+  "error.reason.OAUTH_AUTHORIZATION_CODE_SESSION_UNAVAILABLE":
+    "Relace autorizačního kódu už není platná.",
+  "error.reason.OAUTH_AUTHORIZATION_CODE_UNAVAILABLE":
+    "Autorizační kód už není platný.",
+  "error.reason.OAUTH_CLIENT_DISABLED_UNAVAILABLE":
+    "Klient OAuth je vypnutý nebo nedostupný.",
+  "error.reason.OAUTH_CLIENT_DISPLAY_NAME_REQUIRED":
+    "Zobrazovaný název klienta OAuth je povinný.",
+  "error.reason.OAUTH_CLIENT_DISPLAY_NAME_TOO_LONG":
+    "Zobrazovaný název klienta OAuth nesmí přesáhnout 120 znaků.",
+  "error.reason.OAUTH_CLIENT_NOT_FOUND": "Klienta OAuth se nepodařilo najít.",
+  "error.reason.OAUTH_CLIENT_UNKNOWN": "Neznámý klient OAuth.",
+  "error.reason.OAUTH_CODE_CHALLENGE_INVALID":
+    "Parametr code_challenge musí být platná hodnota S256 v base64url.",
+  "error.reason.OAUTH_CODE_CHALLENGE_METHOD_INVALID":
+    "Parametr code_challenge_method musí být S256.",
+  "error.reason.OAUTH_CODE_VERIFIER_INVALID":
+    "Parametr code_verifier musí mít 43 až 128 nerezervovaných znaků podle RFC 7636.",
+  "error.reason.OAUTH_CUSTOM_OAUTH_REDIRECT_URIS_INVALID":
+    "Vlastní URI přesměrování OAuth musí být absolutní adresy HTTPS bez přihlašovacích údajů.",
+  "error.reason.OAUTH_GRANT_REVOKED_UNAVAILABLE":
+    "Oprávnění OAuth bylo odvoláno nebo není dostupné.",
+  "error.reason.OAUTH_INVALID_SCOPE":
+    "Požadovaný rozsah autorizace není podporován.",
+  "error.reason.OAUTH_JELLYFIN_CONNECTION_AMBIGUOUS":
+    "Odpovídá více než jedno připojení Jellyfin. Zvolte připojení.",
+  "error.reason.OAUTH_PKCE_VERIFICATION_FAILED": "Ověření PKCE selhalo.",
+  "error.reason.OAUTH_REDIRECT_URIS_INVALID":
+    "URI přesměrování OAuth musí být jedinečné.",
+  "error.reason.OAUTH_REDIRECT_URI_FRAGMENT_FORBIDDEN":
+    "Parametr redirect_uri nesmí obsahovat fragment.",
+  "error.reason.OAUTH_REDIRECT_URI_INVALID": "Neplatné URI přesměrování OAuth.",
+  "error.reason.OAUTH_REDIRECT_URI_NOT_ALLOWED_OAUTH_CLIENT":
+    "Tento redirect_uri není pro tohoto klienta OAuth povolen.",
+  "error.reason.OAUTH_REDIRECT_URI_REQUIRED":
+    "Je nutné alespoň jedno URI přesměrování OAuth.",
+  "error.reason.OAUTH_REFRESH_TOKEN_CLIENT_MISMATCH":
+    "Klient obnovovacího tokenu neodpovídá.",
+  "error.reason.OAUTH_REFRESH_TOKEN_INVALID": "Obnovovací token je neplatný.",
+  "error.reason.OAUTH_REFRESH_TOKEN_REUSED":
+    "Obnovovací token byl použit opakovaně.",
+  "error.reason.OAUTH_REFRESH_TOKEN_REVOKED": "Obnovovací token byl odvolán.",
+  "error.reason.OAUTH_REFRESH_TOKEN_SESSION_UNAVAILABLE":
+    "Relace obnovovacího tokenu už není platná.",
+  "error.reason.OAUTH_TOKEN_MALFORMED": "Token OAuth má chybný formát.",
+  "error.reason.OAUTH_USER_NO_LONGER_EXISTS": "Uživatel OAuth už neexistuje.",
+  "error.reason.PLUGIN_ALREADY_INSTALLED": "Tento plugin už je nainstalován.",
+  "error.reason.PLUGIN_ALREADY_VERSION_SELECTED_RELEASE":
+    "Plugin už má verzi vybraného vydání.",
+  "error.reason.PLUGIN_ARCHIVE_EXTRACTOR_CONFLICT":
+    "Tento formát podporuje více zapnutých pluginů pro rozbalování archivů. Jeden z nich vypněte v Nastavení → Pluginy.",
+  "error.reason.PLUGIN_ARCHIVE_PATH_OUTSIDE_ROOT":
+    "Cesta archivního pluginu je mimo povolenou kořenovou složku.",
+  "error.reason.PLUGIN_ARCHIVE_PATH_UNSAFE":
+    "Cesta archivního pluginu není bezpečná relativní cesta.",
+  "error.reason.PLUGIN_ARTIFACT_DIGEST_REQUIRED":
+    "Artefakt pluginu musí obsahovat alespoň jeden otisk.",
+  "error.reason.PLUGIN_ARTIFACT_REDIRECTS_NOT_ALLOWED":
+    "Přesměrování nejsou pro tento artefakt pluginu povolena.",
+  "error.reason.PLUGIN_ARTIFACT_REDIRECT_DID_NOT_INCLUDE_LOCATION_HEADER":
+    "Přesměrování artefaktu pluginu neobsahovalo hlavičku Location.",
+  "error.reason.PLUGIN_ARTIFACT_REDIRECT_INCLUDED_INVALID_LOCATION_HEADER":
+    "Přesměrování artefaktu pluginu obsahovalo neplatnou hlavičku Location.",
+  "error.reason.PLUGIN_ARTIFACT_REDIRECT_INCLUDED_INVALID_LOCATION_URL":
+    "Přesměrování artefaktu pluginu obsahovalo neplatnou URL v Location.",
+  "error.reason.PLUGIN_ARTIFACT_REDIRECT_LIMIT_EXCEEDED":
+    "Stahování artefaktu pluginu bylo přesměrováno příliš mnohokrát.",
+  "error.reason.PLUGIN_ARTIFACT_UNTRUSTED":
+    "Artefaktu pluginu nelze důvěřovat.",
+  "error.reason.PLUGIN_BLOCKED_VERSION_SCRYER_SO_CANNOT_TESTED":
+    "Tento plugin je v této verzi Scryeru zablokován, takže ho nelze otestovat.",
+  "error.reason.PLUGIN_BROTLI_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
+    "Dekomprese brotli pro pluginy není v tomto cíli zkompilována.",
+  "error.reason.PLUGIN_BUNDLED_PLUGIN":
+    "Toto je přibalený plugin; před nahráním místního sestavení odinstalujte případnou staženou náhradu.",
+  "error.reason.PLUGIN_CANNOT_REVERT_BUILT_PLUGIN_NO_BUNDLED_DEFINITION_UNAVAILABLE":
+    "Tento vestavěný plugin nelze vrátit, protože není k dispozici žádná přibalená definice.",
+  "error.reason.PLUGIN_CANNOT_UNINSTALL_BUILT_PLUGINS":
+    "Vestavěné pluginy nelze odinstalovat; místo toho je vypněte.",
+  "error.reason.PLUGIN_CATALOG_ARTIFACTS_MISSING":
+    "Přesměrování katalogu pluginů neobsahovalo žádné artefakty.",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_CATALOG_VERSION_OUT_OF_RANGE":
+    "Hodnota catalog_version v přesměrování katalogu pluginů musí být větší než nula.",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_DID_NOT_YIELD_USABLE_CATALOG":
+    "Přesměrování katalogu pluginů nevedlo k použitelnému katalogu.",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_JSON_INVALID":
+    "Neplatný JSON přesměrování katalogu pluginů.",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_OUT_OF_RANGE":
+    "Přesměrování katalogu pluginů musí obsahovat alespoň jeden artefakt.",
+  "error.reason.PLUGIN_CATALOG_REDIRECT_SCHEMA_UNSUPPORTED":
+    "Přesměrování katalogu pluginů používá nepodporované schéma.",
+  "error.reason.PLUGIN_CATALOG_SCHEMA_UNSUPPORTED":
+    "Katalog pluginů používá nepodporované schéma.",
+  "error.reason.PLUGIN_CATALOG_V3_JSON_INVALID":
+    "Neplatný JSON katalogu pluginů v3.",
+  "error.reason.PLUGIN_CATALOG_VERSION_INVALID": "Verze katalogu je neplatná.",
+  "error.reason.PLUGIN_CATALOG_VERSION_OUT_OF_RANGE":
+    "Verze katalogu pluginů musí být větší než nula.",
+  "error.reason.PLUGIN_CHANGED_WHILE_RUNTIME_BEING_PREPARED":
+    "Plugin se změnil během přípravy jeho běhového prostředí.",
+  "error.reason.PLUGIN_CLIENT_CONFIG_JSON_INVALID":
+    "Nastavení klienta pro stahování nejsou platná.",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_APPROVED_TIER_INVALID":
+    "Schválená úroveň komunitního zdroje katalogu musí být verified_community.",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_MUST_PUBLISH_EXACTLY_ONE_PLUGIN":
+    "Komunitní zdroj katalogu musí publikovat právě jeden plugin.",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_PUBLISHED_PLUGIN":
+    "Komunitní zdroj katalogu publikoval jiný plugin, než pro který byl schválen.",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_SIGNER_REPO_DOES_NOT_MATCH_APPROVED_REPO":
+    "Repozitář podepisujícího u komunitního zdroje katalogu neodpovídá schválenému repozitáři.",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_SOURCE_REPO_DOES_NOT_MATCH_APPROVED_REPO":
+    "Zdrojový repozitář komunitního zdroje katalogu neodpovídá schválenému repozitáři.",
+  "error.reason.PLUGIN_COMMUNITY_CATALOG_SOURCE_SUPPORT_TIER_DOES_NOT_MATCH_APPROVED_TIER":
+    "Úroveň podpory komunitního zdroje katalogu neodpovídá schválené úrovni.",
+  "error.reason.PLUGIN_COMMUNITY_RULE_PACK_PUBLISH_FORBIDDEN":
+    "Komunitní zdroj katalogu nesmí publikovat balíčky pravidel.",
+  "error.reason.PLUGIN_COMMUNITY_SOURCE_ID_PLUGIN_CATALOG_DUPLICATED":
+    "Katalog pluginů uvádí stejné ID komunitního zdroje více než jednou.",
+  "error.reason.PLUGIN_COMMUNITY_SOURCE_NESTING_FORBIDDEN":
+    "Komunitní zdroj katalogu nesmí publikovat vnořené komunitní zdroje.",
+  "error.reason.PLUGIN_COMMUNITY_SOURCE_SUPPORT_TIER_INVALID":
+    "Úroveň podpory komunitního zdroje musí být verified_community.",
+  "error.reason.PLUGIN_COMPONENT_DESCRIPTOR_DIFFERS_PERSISTED_METADATA":
+    "Deskriptor komponenty se liší od uložených metadat.",
+  "error.reason.PLUGIN_COMPONENT_DESCRIPTOR_MISMATCH":
+    "Inicializovaný deskriptor komponenty se liší od vložených metadat.",
+  "error.reason.PLUGIN_COMPONENT_REPLACEMENT_CHANGED_PLUGIN_IDENTITY":
+    "Náhrada komponenty změnila identitu pluginu.",
+  "error.reason.PLUGIN_COMPONENT_UPGRADE_BLOCKED":
+    "Aktualizaci pluginu blokují nainstalované komponenty.",
+  "error.reason.PLUGIN_DECOMPRESSED_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
+    "Dekomprimovaná data překračují maximální velikost.",
+  "error.reason.PLUGIN_DECOMPRESSED_SIZE_LIMIT_EXCEEDS_PLATFORM_S_MAXIMUM_BUFFER_SIZE":
+    "Limit dekomprimované velikosti překračuje maximální velikost vyrovnávací paměti této platformy.",
+  "error.reason.PLUGIN_DESCRIPTOR_ID_MISMATCH":
+    "ID deskriptoru staženého pluginu neodpovídá ID v registru.",
+  "error.reason.PLUGIN_DIGEST_ALGORITHM_REQUIRED": "Chybí algoritmus otisku.",
+  "error.reason.PLUGIN_DIGEST_MISMATCH":
+    "Otisk blake3 artefaktu pluginu neodpovídá.",
+  "error.reason.PLUGIN_DIGEST_STRING_INVALID": "Řetězec otisku je neplatný.",
+  "error.reason.PLUGIN_DIGEST_VALUE_INVALID":
+    "Hodnota otisku musí být šestnáctková.",
+  "error.reason.PLUGIN_DIGEST_VALUE_REQUIRED": "Chybí hodnota otisku.",
+  "error.reason.PLUGIN_DOES_NOT_INCLUDE_BLAKE3_DIGEST":
+    "Artefakt pluginu neobsahuje otisk blake3.",
+  "error.reason.PLUGIN_DOWNLOADED_PLUGIN_PLUGIN_TYPE_BUT_REGISTRY_EXPECTS":
+    "Typ staženého pluginu neodpovídá tomu, co očekává registr.",
+  "error.reason.PLUGIN_DOWNLOADED_PLUGIN_PROVIDER_TYPE_BUT_REGISTRY_EXPECTS":
+    "Typ poskytovatele staženého pluginu neodpovídá tomu, co očekává registr.",
+  "error.reason.PLUGIN_DOWNLOADED_PLUGIN_SDK_VERSION_BUT_SELECTED_RELEASE":
+    "Verze SDK staženého pluginu neodpovídá vybranému vydání.",
+  "error.reason.PLUGIN_DOWNLOADED_PLUGIN_VERSION_BUT_SELECTED_RELEASE":
+    "Verze staženého pluginu neodpovídá vybranému vydání.",
+  "error.reason.PLUGIN_FIELD_REQUIRED": "Povinné pole je prázdné.",
+  "error.reason.PLUGIN_GITHUB_OWNER_REQUIRED": "Chybí vlastník na GitHubu.",
+  "error.reason.PLUGIN_GITHUB_REPOSITORY_INVALID":
+    "Repozitář GitHub musí obsahovat vlastníka a název repozitáře.",
+  "error.reason.PLUGIN_GITHUB_REPOSITORY_URL_INVALID":
+    "Neplatná URL repozitáře GitHub.",
+  "error.reason.PLUGIN_GITHUB_REPO_NAME_REQUIRED":
+    "Chybí název repozitáře GitHub.",
+  "error.reason.PLUGIN_ID_PLUGIN_CATALOG_DUPLICATED":
+    "Katalog pluginů uvádí stejné ID pluginu více než jednou.",
+  "error.reason.PLUGIN_INDEXER_HOST_FORBIDDEN":
+    "Hostitel indexeru není pro tuto instanci povolen.",
+  "error.reason.PLUGIN_INSTALLED_PACK_VERSION_INVALID":
+    "Neplatná verze nainstalovaného balíčku.",
+  "error.reason.PLUGIN_INSTALLED_PLUGIN_SETTINGS_DESCRIPTOR_UNAVAILABLE":
+    "Deskriptor nastavení nainstalovaného pluginu není dostupný.",
+  "error.reason.PLUGIN_INSTALLED_VERSION_INVALID":
+    "Nainstalovaná verze je neplatná.",
+  "error.reason.PLUGIN_INVALID_PERSISTED_DESCRIPTOR_JSON":
+    "Uložený deskriptor pluginu je neplatný.",
+  "error.reason.PLUGIN_LIST_LINKED_ACCOUNT_REQUIRED":
+    "Poskytovatel seznamů čte jen vlastní seznamy člena a potřebuje jeho propojený účet.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_CATALOG_NOT_UTF_8":
+    "Ruční katalog pluginů není v kódování UTF-8.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_CATALOG_SOURCE_MISSING_GITHUB_REPO":
+    "Zdroji ručního katalogu pluginů chybí repozitář GitHub.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_MISSING_SOURCE_REPO":
+    "Ručnímu pluginu chybí zdrojový repozitář.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_REPOSITORIES_INVALID":
+    "Repozitáře ručních pluginů musí být hostovány na github.com.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_REPO_MUST_PUBLISH_EXACTLY_ONE_PLUGIN_ENTRY":
+    "Repozitář ručního pluginu musí publikovat právě jednu položku pluginu.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_REPO_NO_SDK_COMPATIBLE_RELEASE":
+    "Repozitář ručního pluginu nemá žádné vydání kompatibilní se SDK.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_REPO_PUBLISHED_PLUGIN_SOURCE_REPO":
+    "Repozitář ručního pluginu publikoval plugin z jiného zdrojového repozitáře.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_UPLOAD_FILE_NAME_REQUIRED":
+    "Název souboru pro ruční nahrání pluginu je povinný.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_UPLOAD_INVALID":
+    "Ručně nahraný plugin musí být soubor .wasm nebo .wasm.zst.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_UPLOAD_PAYLOAD_INVALID":
+    "Data ručně nahraného pluginu nejsou platný base64.",
+  "error.reason.PLUGIN_MANUAL_PLUGIN_UPLOAD_REQUIRES_EXPLICIT_RISK_ACKNOWLEDGEMENT":
+    "Ruční nahrání pluginu vyžaduje výslovné potvrzení rizika.",
+  "error.reason.PLUGIN_MISSING_PERSISTED_DESCRIPTOR_JSON":
+    "Pluginu chybí uložený deskriptor.",
+  "error.reason.PLUGIN_MISSING_PERSISTED_WASM_DIGEST_ALGORITHM":
+    "Pluginu chybí uložený algoritmus otisku WASM.",
+  "error.reason.PLUGIN_MISSING_PERSISTED_WASM_DIGEST_VALUE":
+    "Pluginu chybí uložená hodnota otisku WASM.",
+  "error.reason.PLUGIN_MISSING_PERSISTED_WASM_PAYLOAD":
+    "Pluginu chybí uložená data WASM.",
+  "error.reason.PLUGIN_MISSING_USABLE_BLAKE3_DIGEST":
+    "Artefaktu pluginu chybí použitelný otisk blake3.",
+  "error.reason.PLUGIN_MUST_USE_SUPPORTED_ALGORITHM_HEX_DIGEST":
+    "Otisk musí používat podporovaný formát <algoritmus>:<hex>.",
+  "error.reason.PLUGIN_NETWORK_ENDPOINT_RESOLUTION_FAILED":
+    "Nastavené koncové body indexeru se nepodařilo přeložit.",
+  "error.reason.PLUGIN_NEWZNAB_PROFILE_INVALID":
+    "Vybraný profil poskytovatele Newznab je neplatný.",
+  "error.reason.PLUGIN_NOT_AVAILABLE_PLUGIN_CATALOG_NOT_FOUND":
+    "Tento plugin není v katalogu pluginů k dispozici.",
+  "error.reason.PLUGIN_NO_LONGER_HOST_COMPATIBLE_RELEASE_SCRYER_VERSION":
+    "Plugin už nemá vydání kompatibilní s touto verzí Scryeru.",
+  "error.reason.PLUGIN_NO_LONGER_INSTALLED_NOT_FOUND":
+    "Tento plugin už není nainstalován.",
+  "error.reason.PLUGIN_OFFICIAL_NZBGEEK_PLUGIN_NOT_AVAILABLE_BUILTIN_MIGRATION_NOT_FOUND":
+    "Oficiální plugin NZBgeek není pro přechod z vestavěného indexeru k dispozici.",
+  "error.reason.PLUGIN_PAYLOAD_EXCEEDS_MAXIMUM_SIZE_BYTES":
+    "Data překračují maximální velikost.",
+  "error.reason.PLUGIN_PAYLOAD_TOO_LARGE_VALIDATE_DECOMPRESSED_SIZE":
+    "Data jsou příliš velká na ověření jejich dekomprimované velikosti.",
+  "error.reason.PLUGIN_PROVIDER_TYPE_RESERVED_FIRST_PARTY_CODE":
+    "Tento typ poskytovatele je vyhrazen pro vlastní kód projektu.",
+  "error.reason.PLUGIN_PROXY_CONFIGURATION_NOT_FOUND":
+    "Konfigurace proxy nebyla nalezena.",
+  "error.reason.PLUGIN_PROXY_DISABLED_DOWNLOAD_CLIENT":
+    "Proxy je pro tohoto klienta pro stahování vypnutá.",
+  "error.reason.PLUGIN_RELEASE_ARTIFACT_BYTES_OUT_OF_RANGE":
+    "Velikost artefaktu vydání pluginu musí být větší než nula.",
+  "error.reason.PLUGIN_RELEASE_ARTIFACT_INVALID":
+    "Artefakt vydání pluginu musí obsahovat wasm_digests.",
+  "error.reason.PLUGIN_RELEASE_DUPLICATE_ARTIFACT_VARIANT_ENCODING_ROWS":
+    "Vydání pluginu má duplicitní řádky varianty a kódování artefaktu.",
+  "error.reason.PLUGIN_RELEASE_INVALID_MAX_SCRYER_VERSION":
+    "Vydání pluginu má neplatnou max_scryer_version.",
+  "error.reason.PLUGIN_RELEASE_INVALID_MIN_SCRYER_VERSION":
+    "Vydání pluginu má neplatnou min_scryer_version.",
+  "error.reason.PLUGIN_RELEASE_MIN_SCRYER_VERSION_GREATER_MAX_SCRYER_VERSION":
+    "Vydání pluginu má min_scryer_version větší než max_scryer_version.",
+  "error.reason.PLUGIN_RELEASE_OUT_OF_RANGE":
+    "Vydání musí obsahovat alespoň jeden artefakt.",
+  "error.reason.PLUGIN_RELEASE_VERSION_INVALID":
+    "Verze vydání pluginu je neplatná.",
+  "error.reason.PLUGIN_RELEASE_VERSION_PLUGIN_DUPLICATED":
+    "Plugin uvádí stejnou verzi vydání více než jednou.",
+  "error.reason.PLUGIN_REQUESTS_HOST_PROCESS_CAPABILITY_WHICH_RESERVED_OFFICIAL_PLUGINS":
+    "Plugin požaduje schopnost hostitelského procesu, která je vyhrazena oficiálním pluginům.",
+  "error.reason.PLUGIN_REQUIRED_PLUGIN_SETTING_REQUIRED":
+    "Chybí povinné nastavení pluginu.",
+  "error.reason.PLUGIN_RESOURCE_NOT_FOUND": "Tento plugin není nainstalován.",
+  "error.reason.PLUGIN_RULE_PACK_CATALOG_CHANGED_DURING_DOWNLOAD":
+    "Katalog balíčků pravidel se během stahování změnil.",
+  "error.reason.PLUGIN_RULE_PACK_CONTAINS_DUPLICATE_RULE_ID":
+    "Balíček pravidel obsahuje duplicitní ID pravidla.",
+  "error.reason.PLUGIN_RULE_PACK_CONTAINS_NO_RULES":
+    "Balíček pravidel neobsahuje žádná pravidla.",
+  "error.reason.PLUGIN_RULE_PACK_CONTAINS_RULE_REQUIRED_FIELDS_MISSING":
+    "Balíček pravidel obsahuje pravidlo s chybějícími povinnými poli.",
+  "error.reason.PLUGIN_RULE_PACK_DOES_NOT_MATCH_CATALOG_ID_VERSION":
+    "Balíček pravidel neodpovídá ID a verzi v katalogu.",
+  "error.reason.PLUGIN_RULE_PACK_EMPTY":
+    "Balíček pravidel má prázdné povinné pole.",
+  "error.reason.PLUGIN_RULE_PACK_ID_PLUGIN_CATALOG_DUPLICATED":
+    "Katalog pluginů uvádí stejné ID balíčku pravidel více než jednou.",
+  "error.reason.PLUGIN_RULE_PACK_INVALID_MIN_SCRYER_VERSION":
+    "Balíček pravidel má neplatnou min_scryer_version.",
+  "error.reason.PLUGIN_RULE_PACK_NOT_FOUND": "Balíček pravidel nebyl nalezen.",
+  "error.reason.PLUGIN_RULE_PACK_NO_COMPATIBLE_ARTIFACT":
+    "Balíček pravidel nemá žádný kompatibilní artefakt.",
+  "error.reason.PLUGIN_RULE_PACK_RELEASE_INVALID":
+    "Vydání balíčku pravidel musí obsahovat rule_pack_digests.",
+  "error.reason.PLUGIN_RULE_PACK_RELEASE_VERSION_DUPLICATED":
+    "Balíček pravidel uvádí stejnou verzi vydání více než jednou.",
+  "error.reason.PLUGIN_RULE_PACK_SELECTED_ARTIFACT_UNSUPPORTED_ENCODING":
+    "Vybraný artefakt balíčku pravidel má nepodporované kódování.",
+  "error.reason.PLUGIN_RULE_PACK_USES_UNSUPPORTED_SCHEMA_VERSION":
+    "Balíček pravidel používá nepodporovanou verzi schématu.",
+  "error.reason.PLUGIN_SDK_CONSTRAINT_PLUGIN_INVALID":
+    "Plugin má neplatné sdk_constraint.",
+  "error.reason.PLUGIN_SELECTED_ARTIFACT_BYTES_MISMATCH":
+    "Vybraný artefakt pluginu nemá velikost uvedenou v katalogu.",
+  "error.reason.PLUGIN_SELECTED_ARTIFACT_TOO_LARGE_VALIDATE_BYTES":
+    "Vybraný artefakt pluginu je příliš velký na ověření.",
+  "error.reason.PLUGIN_SELECTED_ARTIFACT_UNSUPPORTED_ENCODING":
+    "Vybraný artefakt pluginu má nepodporované kódování.",
+  "error.reason.PLUGIN_SETTING_UNKNOWN": "Neznámé nastavení pluginu.",
+  "error.reason.PLUGIN_SETTING_VALUE_INVALID":
+    "Neplatná hodnota nastavení pluginu.",
+  "error.reason.PLUGIN_SIGNATURE_VERIFICATION_NOT_COMPILED_INTO_TARGET":
+    "Ověřování podpisů pluginů není v tomto cíli zkompilováno.",
+  "error.reason.PLUGIN_SIGNER_REPO_DOES_NOT_MATCH_SOURCE_REPO":
+    "Repozitář podepisujícího pluginu neodpovídá jeho zdrojovému repozitáři.",
+  "error.reason.PLUGIN_SUBTITLE_CONFIG_NOT_OBJECT":
+    "Nastavení poskytovatele titulků musí být objekt JSON.",
+  "error.reason.PLUGIN_SUBTITLE_HOST_BINDING_REQUIRED":
+    "Poskytovateli titulků chybí povinná vazba na hostitele.",
+  "error.reason.PLUGIN_SUBTITLE_INPUT_FILENAME_REQUIRED":
+    "Vstupní cesta titulků musí uvádět soubor.",
+  "error.reason.PLUGIN_SUBTITLE_INPUT_TOO_LARGE":
+    "Vstup titulků překračuje limit velikosti.",
+  "error.reason.PLUGIN_SUBTITLE_INPUT_TOO_LONG":
+    "Vstup titulků překračuje limit délky.",
+  "error.reason.PLUGIN_SUBTITLE_SYNC_FILENAME_REQUIRED":
+    "Cesta synchronizace titulků musí uvádět soubor.",
+  "error.reason.PLUGIN_SUBTITLE_SYNC_OUTPUT_NOT_FILE":
+    "Výstup pluginu pro synchronizaci titulků není běžný soubor.",
+  "error.reason.PLUGIN_SUBTITLE_SYNC_OUTPUT_OUTSIDE_DIRECTORY":
+    "Výstup pluginu pro synchronizaci titulků vede mimo výstupní složku.",
+  "error.reason.PLUGIN_SUBTITLE_SYNC_OUTPUT_PATH_MISMATCH":
+    "Plugin pro synchronizaci titulků vrátil neočekávanou výstupní cestu.",
+  "error.reason.PLUGIN_SUBTITLE_SYNC_OUTPUT_TOO_LARGE":
+    "Výstup synchronizace titulků překračuje limit velikosti.",
+  "error.reason.PLUGIN_TEST_CONNECTION_UNSUPPORTED":
+    "Test připojení není pro tento typ klienta podporován.",
+  "error.reason.PLUGIN_TYPE_BUILT_PREPARATION_UNSUPPORTED":
+    "Tento typ pluginu není podporován pro přípravu vestavěných pluginů.",
+  "error.reason.PLUGIN_TYPE_BUILT_RESTORE_UNSUPPORTED":
+    "Tento typ pluginu není podporován pro obnovení vestavěných pluginů.",
+  "error.reason.PLUGIN_TYPE_RUNTIME_REMOVAL_UNSUPPORTED":
+    "Tento typ pluginu nepodporuje odebrání za běhu.",
+  "error.reason.PLUGIN_TYPE_RUNTIME_UPSERT_UNSUPPORTED":
+    "Tento typ pluginu nepodporuje instalaci ani aktualizaci za běhu.",
+  "error.reason.PLUGIN_URL_INVALID":
+    "URL je neplatná; musí používat http nebo https.",
+  "error.reason.PLUGIN_USES_UNSUPPORTED_DIGEST_ALGORITHM":
+    "Otisk používá nepodporovaný algoritmus.",
+  "error.reason.PLUGIN_WASM_ARTIFACT_TOO_LARGE":
+    "Artefakt WASM pluginu je větší než limit 128 MiB.",
+  "error.reason.PLUGIN_ZSTD_COMPRESSION_NOT_COMPILED_INTO_TARGET":
+    "Komprese zstd pro pluginy není v tomto cíli zkompilována.",
+  "error.reason.PLUGIN_ZSTD_DECOMPRESSION_NOT_COMPILED_INTO_TARGET":
+    "Dekomprese zstd pro pluginy není v tomto cíli zkompilována.",
+  "error.reason.PORTS_ARTIFACT_DOWNLOAD_UNSUPPORTED":
+    "Tento klient nepodporuje stahování artefaktů.",
+  "error.reason.PORTS_CACHED_JPEG_ENCODING_UNAVAILABLE":
+    "Kódování JPEG do mezipaměti není dostupné.",
+  "error.reason.PORTS_CATEGORY_OUT_OF_RANGE":
+    "Kategorie může mít nejvýše 255 bajtů a nesmí obsahovat řídicí znaky.",
+  "error.reason.PORTS_CLIENT_ROUTING_DISCOVERY_UNSUPPORTED":
+    "Zjišťování směrování klienta není podporováno.",
+  "error.reason.PORTS_DISC_TITLE_SELECTION_UNSUPPORTED_ANALYZER":
+    "Tento analyzátor nepodporuje výběr titulu disku.",
+  "error.reason.PORTS_INDEXER_CONFIGURATION_NOT_FOUND":
+    "Konfigurace indexeru nebyla nalezena.",
+  "error.reason.PORTS_INDEXER_SETTINGS_CHANGED_DURING_VALIDATION":
+    "Nastavení indexeru se během ověřování změnilo; znovu načtěte a zkuste to znovu.",
+  "error.reason.PORTS_MULTIPLE_TITLES_FOUND_SLUG_LOOKUP":
+    "Pro vyhledání podle slugu bylo nalezeno více titulů.",
+  "error.reason.PORTS_SELECT_DOWNLOAD_CLIENT": "Vyberte klienta pro stahování.",
+  "error.reason.PORTS_STRUCTURAL_DIAGNOSTICS_UNSUPPORTED_ANALYZER":
+    "Tento analyzátor nepodporuje strukturální diagnostiku.",
+  "error.reason.QUALITY_FILE_NOT_FOUND": "Vybraný soubor nebyl nalezen.",
+  "error.reason.QUALITY_FILE_SCORE_EVALUATION_FAILED":
+    "Vyhodnocení skóre souboru selhalo; předchozí vyhodnocení bylo zachováno.",
+  "error.reason.QUALITY_FILE_SCORING_INPUTS_CHANGED":
+    "Vstupy pro skóre souboru se změnily; obnovte znovu.",
+  "error.reason.QUALITY_MEDIA_FILE_NOT_FOUND": "Soubor média nebyl nalezen.",
+  "error.reason.QUALITY_MEDIA_TITLE_NOT_FOUND": "Titul média nebyl nalezen.",
+  "error.reason.QUALITY_SCORE_REFRESH_BELONGS_ANOTHER_USER":
+    "Obnovení skóre patří jinému uživateli.",
+  "error.reason.QUALITY_SCORE_REFRESH_QUEUE_FULL":
+    "Fronta obnovení skóre je plná.",
+  "error.reason.QUALITY_SCORE_REFRESH_USER_NO_LONGER_EXISTS":
+    "Uživatel obnovení skóre už neexistuje.",
+  "error.reason.QUALITY_SEASON_NOT_FOUND": "Vybraná řada nebyla nalezena.",
+  "error.reason.QUALITY_SELECT_BETWEEN_1_1000_FILES_SEASONS_TITLES":
+    "Vyberte 1 až 1000 souborů, řad nebo titulů.",
+  "error.reason.QUALITY_TITLE_NOT_FOUND": "Vybraný titul nebyl nalezen.",
+  "error.reason.RELEASE_TOKEN_EXPIRED":
+    "Platnost výsledků hledání vypršela. Hledejte znovu.",
+  "error.reason.RELEASE_TOKEN_INVALID":
+    "Výběr vydání se nepodařilo ověřit. Hledejte znovu.",
   "error.reason.SERVICES_MAINTENANCE_OPERATION_PROGRESS":
     "Probíhá operace údržby.",
+  "error.reason.SERVICES_MOVIE_METADATA_RESPONSE_MISSING_TITLE_NOT_FOUND":
+    "SMG pro tento film nevrátil žádná metadata.",
+  "error.reason.SERVICES_TITLE_IDENTITY_REQUIRED":
+    "Identita titulu je povinná.",
+  "error.reason.SERVICES_TITLE_IDS_OUT_OF_RANGE": "ID titulů musí být kladná.",
+  "error.reason.SETTINGS_ACQUISITION_POLL_INTERVAL_OUT_OF_RANGE":
+    "Interval dotazování získávání musí být alespoň 1 sekunda.",
+  "error.reason.SETTINGS_ACQUISITION_THRESHOLDS_CANNOT_NEGATIVE":
+    "Prahy získávání nesmí být záporné.",
+  "error.reason.SETTINGS_ACQUISITION_WALK_INTERVAL_OUT_OF_RANGE":
+    "Interval procházení získávání musí být alespoň 1 sekunda.",
+  "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_ANIME_LIBRARY":
+    "Nastavení specifická pro anime vyžadují knihovnu anime.",
+  "error.reason.SETTINGS_ANIME_SPECIFIC_SETTINGS_REQUIRE_SCOPE_ANIME":
+    "Nastavení specifická pro anime vyžadují rozsah anime.",
   "error.reason.INTERFACE_LIFECYCLE_RULE_NOT_FOUND":
     "Pravidlo životního cyklu nebylo nalezeno.",
+  "error.reason.INTERFACE_METADATA_DATE_INVALID":
+    "Zadejte platné datum metadat.",
+  "error.reason.INTERFACE_METADATA_ID_INVALID":
+    "Zadejte platný identifikátor metadat.",
+  "error.reason.INTERFACE_NOTIFICATION_CHANNEL_NOT_FOUND":
+    "Kanál oznámení nebyl nalezen.",
+  "error.reason.INTERFACE_PROXY_PROTOCOL_UNSUPPORTED":
+    "Zvolte podporovaný protokol proxy.",
+  "error.reason.INTERFACE_PROXY_PROVIDER_UNSUPPORTED":
+    "Zvolte podporovaného poskytovatele proxy.",
+  "error.reason.INTERFACE_PROXY_TIMEOUT_INVALID":
+    "Časový limit požadavku musí být kladný.",
+  "error.reason.INTERFACE_QUALITY_PROFILE_ID_REQUIRED":
+    "Zadejte identifikátor profilu kvality.",
+  "error.reason.INTERFACE_QUALITY_PROFILE_NAME_REQUIRED":
+    "Zadejte název profilu kvality.",
+  "error.reason.INTERFACE_QUALITY_PROFILE_PACK_MIN_MISSING_EPISODES_INVALID":
+    "Zadejte alespoň 1 jako minimální počet chybějících epizod pro balík.",
+  "error.reason.INTERFACE_QUALITY_PROFILE_SERIES_PACK_MIN_MISSING_PERCENT_INVALID":
+    "Pro balíky více řad zadejte procento od 0 do 100.",
+  "error.reason.INTERFACE_QUALITY_PROFILE_TIERS_REQUIRED":
+    "Přidejte alespoň jednu úroveň kvality.",
+  "error.reason.INTERFACE_QUALITY_PROFILE_VALUE_INVALID":
+    "Zadejte platnou hodnotu profilu kvality.",
+  "error.reason.INTERFACE_RELEASE_EXTRA_INVALID":
+    "Doplňující data vydání musí být objekt JSON.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_EPISODE_INCOMPLETE":
+    "Zvolte řadu i epizodu.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_MOVIE_SCOPE_INVALID":
+    "Hledání filmu seriálu nemůže obsahovat řadu ani epizodu.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED":
+    "Toto hledání přijímá titul, ne volný text. Hledání volného textu spusťte jako interaktivní hledání.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_TITLE_REQUIRED":
+    "Zvolte titul, pro který chcete hledat vydání.",
+  "error.reason.INTERFACE_REQUEST_LEASE_CONFLICT":
+    "Zvolte délku pronájmu, nebo neomezený pronájem, ne obojí.",
+  "error.reason.INTERFACE_RESERVED_TAG":
+    "Vyhrazené štítky měňte v možnostech titulu.",
+  "error.reason.INTERFACE_RESTORE_SETUP_REQUIRED":
+    "Obnova je dostupná jen před dokončením nastavení.",
+  "error.reason.INTERFACE_RESTORE_UNAVAILABLE":
+    "Obnova není pro tuto instalaci dostupná.",
+  "error.reason.INTERFACE_RESTORE_UPLOAD_ID_INVALID":
+    "Než budete pokračovat, zkontrolujte balík obnovy znovu.",
+  "error.reason.INTERFACE_RESTORE_UPLOAD_INVALID":
+    "Nahraný balík obnovy je neplatný.",
+  "error.reason.INTERFACE_RESTORE_UPLOAD_NOT_FOUND":
+    "Nahraný soubor obnovy nebyl nalezen. Zkontrolujte balík znovu.",
+  "error.reason.INTERFACE_ROOT_FOLDER_REQUIRED": "Zvolte kořenovou složku.",
+  "error.reason.INTERFACE_RULE_EXCLUSION_SUBJECT_REQUIRED":
+    "Zvolte subjekt pro výjimky epizod nebo řad.",
+  "error.reason.INTERFACE_RULE_PREVIEW_TARGET_CONFLICT":
+    "Zvolte uložené pravidlo, nebo neuložený porovnávač, ne obojí.",
+  "error.reason.INTERFACE_RULE_PREVIEW_TARGET_REQUIRED":
+    "Zvolte uložené pravidlo nebo zadejte koncept s jeho akcí.",
+  "error.reason.INTERFACE_RULE_SCOPE_CONFLICT":
+    "Zvolte tituly, nebo knihovnu, ne obojí.",
+  "error.reason.INTERFACE_RULE_SCOPE_REQUIRED":
+    "Zvolte tituly nebo knihovnu pro náhled.",
+  "error.reason.INTERFACE_RULE_SOURCE_REQUIRED":
+    "Pro náhled tohoto porovnávače zadejte zdroj pravidla.",
+  "error.reason.INTERFACE_RULE_SUBJECT_SELECTION_INVALID":
+    "Při výběru subjektů vyberte tituly, bez výběru knihovny.",
+  "error.reason.INTERFACE_SCRIPT_ACKNOWLEDGEMENT_REQUIRED":
+    "Potvrďte spuštění vloženého shellového skriptu.",
+  "error.reason.INTERFACE_SCRIPT_NOT_FOUND": "Skript nebyl nalezen.",
+  "error.reason.INTERFACE_SCRIPT_PATH_NOT_ABSOLUTE":
+    "Cesta ke skriptu musí být absolutní.",
+  "error.reason.INTERFACE_SCRIPT_PATH_REQUIRED":
+    "Zadejte cestu k souboru skriptu.",
+  "error.reason.INTERFACE_SCRIPT_SCHEDULE_INCOMPLETE":
+    "Vyplňte pole povinná pro tento plán.",
+  "error.reason.INTERFACE_SCRIPT_TRIGGER_IMMUTABLE":
+    "Pro jiný spouštěč vytvořte nový skript.",
+  "error.reason.INTERFACE_SCRIPT_TYPE_INVALID":
+    "Zvolte podporovaný typ skriptu následného zpracování.",
+  "error.reason.INTERFACE_SUBTITLE_DELETE_CONFIRMATION_REQUIRED":
+    "Před smazáním souborů titulků si je prohlédněte a potvrďte.",
+  "error.reason.INTERFACE_TAG_NOT_FOUND": "Štítek titulu nebyl nalezen.",
+  "error.reason.INTERFACE_TIMESTAMP_INVALID": "Zadejte platné časové razítko.",
+  "error.reason.INTERFACE_UPGRADE_INELIGIBLE":
+    "Tato instalace není způsobilá pro požadovanou aktualizaci.",
+  "error.libraryScanAlreadyRunning": "Skenování knihovny už probíhá.",
+  "error.externalImportSessionGone":
+    "Platnost této relace importu vypršela. Pro pokračování se znovu připojte.",
+  "error.tagAlreadyExists": "Štítek s tímto názvem už existuje.",
+  "error.ruleTargetsPerson":
+    "Použití polí žadatele v pravidle vyžaduje oprávnění ke správě oprávnění.",
+  "error.rulePackUpToDate": "Tento balíček pravidel je už aktuální.",
   "error.lifecycleArmCountMismatch":
     "Počet kandidátů se změnil. Zkontrolujte aktuální počet a znovu ho potvrďte.",
+  "error.mfaStepUpRequired":
+    "Platnost ověření pro nastavení vypršela. Pro pokračování zadejte kód z ověřovací aplikace.",
+  "error.reauthenticationRequired": "Pro pokračování ověřte svou identitu.",
+  "error.rateLimited": "Příliš mnoho požadavků. Zkuste to za chvíli znovu.",
+  "error.authenticationRequired": "Pro pokračování se přihlaste.",
+  "error.internal": "Interní chyba serveru",
+  "error.internalReference": "Interní chyba serveru. Referenční ID: {{id}}",
+  "error.disconnected": "Odpojeno",
   "setup.restoreRefusal.maintenanceActive":
     "Obnova nebo zotavení už probíhá. Počkejte, až skončí.",
+  "setup.restoreRefusal.interrupted":
+    "Obnova byla přerušena před dokončením. Zkuste to znovu.",
+  "setup.restoreRefusal.attemptNotFound":
+    "Tento pokus o obnovu už neexistuje. Spusťte obnovu znovu.",
+  "setup.restoreRefusal.recoveryRequired":
+    "Bezpečnost obnovy se nepodařilo potvrdit. Před dalším pokusem zkontrolujte protokoly serveru.",
+  "setup.restoreRefusal.operationInvalid":
+    "Požadavky na obnovu je nutné odesílat samostatně. Znovu načtěte stránku a zkuste to znovu.",
+  "setup.restoreRefusal.restartFailed":
+    "Obnova byla připravena, ale Scryer se do ní nepodařilo restartovat. Opakování obnovy znovu provede restart bez dalšího připravování zálohy, nebo restartujte Scryer a dokončete ji.",
   "jobs.builtin.LifecycleRuleEvaluation.name":
     "Vyhodnocení pravidel životního cyklu",
   "jobs.builtin.LifecycleRuleEvaluation.description":
     "Podle plánu zahajuje a ukončuje zápůjčky požadavků. Každé pravidlo životního cyklu se vyhodnocuje podle vlastního plánu; spuštění teď vyhodnotí všechna zapnutá pravidla a nikdy neprovede akci.",
+  "jobs.builtin.MediaServerSignalSync.name":
+    "Synchronizace signálů mediálních serverů",
+  "jobs.builtin.MediaServerSignalSync.description":
+    "Přečíst stav přehrání ověřených propojených účtů na zapnutých připojeních k mediálním serverům a uložit ho jako normalizované signály sledování.",
+  "jobs.builtin.ListSync.name": "Synchronizace seznamů",
+  "jobs.builtin.ListSync.description":
+    "Přečíst splatné odběry seznamů a pak jejich tituly přidat, vyžádat nebo zaznamenat podle nastavení každého seznamu.",
+  "jobs.builtin.LocationOperation.name": "Operace s umístěním",
+  "jobs.builtin.LocationOperation.description":
+    "Přesunout obsah titulů a jejich umístění v katalogu mezi kořeny nebo knihovnami.",
+  "jobs.builtin.ExternalRuleImport.name": "Import externích pravidel",
+  "jobs.builtin.ExternalRuleImport.description":
+    "Importovat vlastní formáty Sonarru nebo Radarru, nebo skupiny pravidel Maintainerru, jako vypnutá pravidla.",
+  "jobs.builtin.CustomJob.name": "Vlastní úloha",
+  "jobs.builtin.CustomJob.description":
+    "Spouštět skript definovaný uživatelem podle vlastního plánu.",
+  "jobs.builtinText.Manual_only": "Jen ručně",
+  "jobs.builtinText.Every_2_hours": "Každé 2 hodiny",
+  "jobs.builtinText.Every_6_hours": "Každých 6 hodin",
+  "jobs.builtinText.Every_8_hours": "Každých 8 hodin",
+  "jobs.builtinText.Every_12_hours": "Každých 12 hodin",
+  "jobs.builtinText.Every_24_hours": "Každých 24 hodin",
+  "jobs.builtinText.Every_15_minutes": "Každých 15 minut",
+  "jobs.builtinText.Every_hour": "Každou hodinu",
+  "jobs.builtinText.Daily_at_configured_local_time":
+    "Denně v nastaveném místním čase",
+  "jobs.builtinText.Dynamic_discovery_evaluator_with_daily_backstop":
+    "Dynamické vyhodnocování objevování s denní pojistkou",
+  "jobs.builtinText.Every_30_minutes_02_00_06_00_host_local_time":
+    "Každých 30 minut, 02:00–06:00 místního času hostitele",
+  "jobs.builtinText.Re_evaluated_during_RSS_sync":
+    "Znovu vyhodnoceno během synchronizace RSS",
+  "jobs.builtinText.Scheduler_paced_per_indexer_15_minute_target":
+    "Tempo řídí plánovač pro každý indexer (cíl 15 minut)",
+  "jobs.builtinText.Based_on_subtitle_settings_interval":
+    "Podle intervalu v nastavení titulků",
+  "jobs.builtinText.Encode_pending_artwork_Run_now_overrides_the_nightly_window_Waiting_for_pending_artwork":
+    "Kódovat čekající obrázky. Spustit nyní obejde noční okno. Čeká se na obrázky ke zpracování.",
+  "providerConfig.Known_provider": "Známý poskytovatel",
+  "providerConfig.Base_URL": "Základní URL",
+  "providerConfig.API_Key": "Klíč API",
+  "providerConfig.API_key": "Klíč API",
+  "providerConfig.API_Path": "Cesta API",
+  "providerConfig.API_path": "Cesta API",
+  "providerConfig.Host": "Hostitel",
+  "providerConfig.Hostname": "Název hostitele",
+  "providerConfig.Port": "Port",
+  "providerConfig.Username": "Uživatelské jméno",
+  "providerConfig.Password": "Heslo",
+  "providerConfig.Category": "Kategorie",
+  "providerConfig.Categories": "Kategorie",
+  "providerConfig.Tags": "Štítky",
+  "providerConfig.Priority": "Priorita",
+  "providerConfig.Default": "Výchozí",
+  "providerConfig.Custom": "Vlastní",
+  "providerConfig.None": "Žádné",
+  "providerConfig.Timeout": "Časový limit",
+  "providerConfig.Request_timeout": "Časový limit požadavku",
+  "providerConfig.Use_SSL": "Použít SSL",
+  "providerConfig.Verify_SSL": "Ověřovat SSL",
+  "providerConfig.Verify_SSL_certificate": "Ověřovat certifikát SSL",
+  "providerConfig.URL_Base": "Základ URL",
+  "providerConfig.URL_base": "Základ URL",
+  "providerConfig.URL_Path": "Cesta URL",
+  "providerConfig.Download_directory": "Adresář stahování",
+  "providerConfig.Completed_directory": "Adresář dokončených",
+  "providerConfig.Polling_interval": "Interval dotazování",
+  "providerConfig.Rate_limit": "Limit četnosti",
+  "providerConfig.Search_limit": "Limit hledání",
+  "providerConfig.Page_size": "Velikost stránky",
+  "providerConfig.Proxy": "Proxy",
+  "providerConfig.Enable_RSS": "Zapnout RSS",
+  "providerConfig.Enable_search": "Zapnout hledání",
+  "providerConfig.Seed_ratio": "Poměr seedování",
+  "providerConfig.Seed_time": "Doba seedování",
+  "providerConfig.Minimum_seeders": "Minimum seederů",
+  "providerConfig.about": "O {{label}}",
+  "providerConfig.browse": "Procházet {{label}}",
+  "providerConfig.select": "Vybrat {{label}}",
+  "jobs.artworkWindow":
+    "Denně {{start}}–{{end}} místního času hostitele; na hostiteli je nyní {{clock}}",
+  "uiAttr.Replace_download": "Nahradit stahování",
+  "uiAttr.Keep_current": "Ponechat aktuální",
+  "uiAttr.Revoke_key": "Odvolat klíč",
+  "uiAttr.Cancel": "Zrušit",
+  "uiAttr.All": "Vše",
+  "uiAttr.Global": "Globální",
+  "uiAttr.Apply_update": "Použít aktualizaci",
+  "uiAttr.Uninstall": "Odinstalovat",
+  "uiAttr.Back": "Zpět",
+  "permissions.MANAGE_USERS": "Spravovat uživatele",
+  "permissions.MANAGE_PERMISSIONS": "Spravovat oprávnění",
+  "permissions.MANAGE_SYSTEM_SETTINGS": "Spravovat systémová nastavení",
+  "permissions.MANAGE_CATALOG_SETTINGS": "Spravovat nastavení katalogu",
+  "permissions.MANAGE_LISTS": "Spravovat seznamy",
+  "permissions.VIEW": "Zobrazit",
+  "permissions.MANAGE_TITLES": "Spravovat tituly",
+  "permissions.RESOLVE_IMPORTS": "Řešit importy",
+  "permissions.MANAGE_LIBRARY": "Spravovat knihovnu",
+  "permissions.REQUEST": "Žádat",
+  "permissions.AUTO_APPROVE_REQUESTS": "Automaticky schvalovat žádosti",
+  "permissions.MANAGE_SUBTITLES": "Spravovat titulky",
+  "permissions.selectAll": "Vybrat vše",
+  "permissions.unselectAll": "Zrušit výběr",
+  "permissions.facet.MOVIE": "Film",
+  "permissions.facet.SERIES": "Seriál",
+  "permissions.facet.ANIME": "Anime",
+  "apiKeys.ui.Revoked": "Odvoláno",
+  "apiKeys.ui.Expired": "Vypršelo",
+  "apiKeys.ui.Policy_disabled": "Zakázáno zásadou",
+  "apiKeys.ui.Active": "Aktivní",
+  "apiKeys.ui.Enter_a_name_for_this_API_key": "Zadejte název tohoto klíče API.",
+  "apiKeys.ui.API_key_copied": "Klíč API zkopírován",
+  "apiKeys.ui.Copy_API_key": "Kopírovat klíč API",
+  "apiKeys.ui.30_days": "30 dní",
+  "apiKeys.ui.90_days": "90 dní",
+  "apiKeys.ui.1_year": "1 rok",
+  "apiKeys.ui.Never": "Nikdy",
+  "apiKeys.ui.Creating": "Vytváření…",
+  "apiKeys.ui.Create_API_key": "Vytvořit klíč API",
+  "apiKeys.ui.Revoking": "Odvolávání…",
+  "apiKeys.ui.Revoke": "Odvolat",
+  "jobs.artworkWait.nightly":
+    "Kódovat čekající obrázky. Spustit nyní obejde noční okno. Čeká se na noční okno.",
+  "jobs.artworkWait.scan":
+    "Kódovat čekající obrázky. Spustit nyní obejde noční okno. Čeká se na prohledání knihoven.",
+  "auth.mfaVerify": "Ověřit",
+  "auth.mfaVerifying": "Ověřování",
+  "oauth.authorizeClient": "Autorizovat {{name}}",
+  "oauth.authorizeIntegration": "Autorizovat integraci",
+  "oauth.ui.ready": "připraveno",
+  "oauth.ui.exactCallback": "Přesné zpětné volání: {{url}}",
+  "oauth.ui.editApplication": "Upravit {{name}}",
+  "apiKeys.ui.Action": "Akce",
+  "apiKeys.ui.Managed": "Spravováno",
+  "apiKeys.ui.Actor": "Původce",
+  "apiKeys.ui.Created": "Vytvořeno",
+  "apiKeys.ui.Last_used": "Naposledy použito",
+  "apiKeys.ui.revokeDescription":
+    "„{{label}}“ okamžitě přestane fungovat. Tuto akci nelze vrátit.",
+  "routeError.serverStatusText":
+    "Server vrátil chybu ({{status}} {{statusText}}).",
+  "routeError.technicalDetails": "Technické podrobnosti",
+  "routeError.retry": "Zkusit znovu",
+  "mediaFile.bitDepthValue": "{{depth}} bitů",
   "settings.lifecycleExecutionReason.watchRecheckNewerFavorite":
     "Pozdrženo: od posledního načtení oblíbených označil účet na mediálním serveru jako oblíbenou tuto položku, nebo seriál či sérii kontrolovaných epizod.",
   "settings.lifecycleExecutionReason.ruleNotEligible":
@@ -8034,10 +13315,18 @@ const cs: LocaleDictionary = {
     "Pozdrženo: kořenová složka, kterou tento přesun uvádí, nepatří do knihovny titulu.",
   "settings.lifecycleExecutionReason.moveRefused":
     "Pozdrženo: přesun byl odmítnut nebo jeho plán zastaral. Soubory zůstávají na místě a přesun se zopakuje.",
+  "settings.lifecycleExecutionCause.staleMovePlan":
+    "Plán přesunu se změnil dřív, než mohl začít. Při dalším průchodu se naplánuje znovu.",
+  "settings.lifecycleExecutionCause.blockedItems":
+    "Některé soubory vyžadují rozhodnutí, než je lze přesunout.",
+  "settings.lifecycleExecutionCause.insufficientSpace":
+    "V cíli není pro tyto soubory dost místa.",
   "error.ruleActionRequired":
     "Definujte alespoň jednu akci, například unmonitor, delete_files nebo add_tags, aby pravidlo mohlo něco udělat.",
   "error.ruleActionHeadFunction":
     "Akci nelze zapsat jako funkci. Zapište ji jako pravidlo.",
+  "error.ruleMixesReportAndRequestHeads":
+    "Pravidlo rozhoduje buď o žádostech o média, nebo o hlášeních vadných souborů, ne o obojím. Přesuňte hlavy hlášení (mark_bad, reject_report) do samostatného pravidla.",
   "error.ruleForeignDataReference":
     "Toto pravidlo čte data mimo svůj balíček. Použijte místo toho input.",
   "error.ruleWithTargetNotAllowed":
@@ -8082,6 +13371,267 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleFactsLastWatchedByAnyoneAtValue":
     "Časové razítko RFC3339 posledního přehrání kterýmkoli účtem; chybí s důvodem never_watched, když ji nikdo nepřehrál, a je neznámé s důvodem play_time_missing (episode_play_time_missing u sérií a seriálů), když přehrání nemá zaznamenaný čas, nebo audience_not_read, když nebyly přečteny všechny účty",
   "settings.lifecyclePreviewFacts": "Fakta, která pravidlo četlo",
+  "uiText.tables": "Tabulky",
+  "uiText.table": "Tabulka",
+  "uiText.rows": "Řádky",
+  "uiText.restoreWarnings": "Varování obnovy",
+  "uiText.libraryTitle": "Titul v knihovně",
+  "uiText.sizeGiBOptional": "Velikost (GiB, nepovinné)",
+  "uiText.inputsChangedResultIsStale":
+    "Vstupy se změnily; výsledek je zastaralý.",
+  "uiText.incompleteScoringPreview": "Neúplný náhled hodnocení",
+  "uiText.thisResultIncludesEvaluationErrorsSoItCannotDetermineDownloadAdmission":
+    "Tento výsledek obsahuje chyby vyhodnocení, takže nemůže určit povolení stahování.",
+  "uiText.profile": "Profil:",
+  "uiText.context": "Kontext:",
+  "uiText.tags": "Štítky:",
+  "uiText.evaluationErrors": "Chyby vyhodnocení",
+  "uiText.createAnIntegrationAPIKeyInWeaver":
+    "Vytvořte integrační klíč API ve Weaveru:",
+  "uiText.openWeaverSecuritySettings": "otevřít nastavení zabezpečení Weaveru",
+  "uiText.finishTheWeaverURLAboveToGenerateTheLink":
+    "dokončete výše URL Weaveru, aby se vygeneroval odkaz.",
+  "uiText.discoveringProwlarrIndexers": "Zjišťování indexerů Prowlarru…",
+  "uiText.sponsor": "Podpořit",
+  "uiText.social": "Sociální sítě",
+  "uiText.kbps": "kb/s",
+  "uiText.forced": "[Vynucené]",
+  "uiText.default": "[Výchozí]",
+  "uiText.matchFilesToEpisodesOrSeriesMoviesFor":
+    "Přiřadit soubory k epizodám nebo filmům seriálu pro",
+  "uiText.openDownloadClientsSettings":
+    "Otevřít nastavení klientů pro stahování",
+  "uiText.thisDownloadContainsArchivesExtractThemBeforeMappingMediaFiles":
+    "Toto stahování obsahuje archivy. Před přiřazením souborů médií je rozbalte.",
+  "uiText.extractArchivesPreview": "Rozbalit archivy a zobrazit náhled",
+  "uiText.theVideoFilesInThisDownloadDoNotHaveARecognizedExtension":
+    "Video soubory v tomto stahování nemají rozpoznanou příponu.",
+  "uiText.queueing": "Zařazování do fronty...",
+  "uiText.more": "další",
+  "uiText.noSubs": "Bez titulků",
+  "uiText.mON": "SLED.",
+  "uiText.oAuthApplications": "Aplikace OAuth",
+  "uiText.jellyfinPluginOAuth": "OAuth pro plugin Jellyfin",
+  "uiText.createAStandaloneOAuthClientForTheJellyfinPluginThisDoesNotRequireAJellyfinMediaServerConnectionOrAccountLinking":
+    "Vytvořte samostatného klienta OAuth pro plugin Jellyfin. Nevyžaduje to připojení k mediálnímu serveru Jellyfin ani propojení účtů.",
+  "uiText.oAuthClient": "Klient OAuth:",
+  "uiText.automaticAccountLinking": "Automatické propojení účtů:",
+  "uiText.accountLinkingCannotUseThisPublicURL":
+    "Propojení účtů nemůže použít tuto veřejnou URL:",
+  "uiText.thePluginStillSignsInItGrantsLibraryAccessOnlyUntilThisIsFixed":
+    "Plugin se stále přihlásí; přístup ke knihovně uděluje jen do doby, než se to opraví.",
+  "uiText.moreThanOneOAuthClientIsRegisteredAsTheJellyfinPluginDeleteAllButOneBeforeThePluginSignsIn":
+    "Jako plugin Jellyfin je registrován více než jeden klient OAuth. Než se plugin přihlásí, smažte všechny kromě jednoho.",
+  "uiText.thisClientHasNoCallbackURLRegisteredEditItToAddThePluginCallback":
+    "Tento klient nemá registrovanou URL zpětného volání. Upravte ho a přidejte zpětné volání pluginu.",
+  "uiText.publicJellyfinBaseURL": "Veřejná základní URL Jellyfinu",
+  "uiText.createJellyfinPluginClient": "Vytvořit klienta pluginu Jellyfin",
+  "uiText.jellyfinPluginOAuthClientReconciliationPending":
+    "Sladění klienta OAuth pluginu Jellyfin čeká",
+  "uiText.retryClientList": "Znovu načíst seznam klientů",
+  "uiText.managedApplications": "Spravované aplikace",
+  "uiText.managedByScryer": "Spravováno Scryerem",
+  "uiText.customApplications": "Vlastní aplikace",
+  "uiText.noCustomOAuthApplicationsAreRegistered":
+    "Nejsou registrovány žádné vlastní aplikace OAuth.",
+  "uiText.displayName": "Zobrazovaný název",
+  "uiText.hTTPSCallbackURLs": "URL zpětného volání HTTPS",
+  "uiText.oneExactHTTPSURLPerLine": "Jedna přesná URL HTTPS na řádek.",
+  "uiText.multiFactorAuthentication": "Vícefaktorové ověření",
+  "uiText.local": "· místní",
+  "uiText.theSelectedEmbyConnectUserMustBeALocalAdministratorForSetup":
+    "Vybraný uživatel Emby Connect musí být pro nastavení místním správcem.",
+  "uiText.embyConnectUsernameOrEmail":
+    "Uživatelské jméno nebo e-mail Emby Connect",
+  "uiText.embyServer": "Server Emby",
+  "uiText.remote": "· vzdálený",
+  "uiText.allowUsersToSignInThroughEmbyConnect":
+    "Povolit uživatelům přihlášení přes Emby Connect",
+  "uiText.testConnect": "Otestovat Connect",
+  "uiText.defaultPermissions": "Výchozí oprávnění",
+  "uiText.allowed": "Povoleno",
+  "uiText.denied": "Zamítnuto",
+  "uiText.aPIKeys": "Klíče API",
+  "uiText.copyThisKeyNow": "Zkopírujte tento klíč hned",
+  "uiText.forYourSecurityScryerWillNotDisplayItAgain":
+    "Kvůli vašemu zabezpečení ho Scryer znovu nezobrazí.",
+  "uiText.copyKey": "Kopírovat klíč",
+  "uiText.aPIKeyCreationIsDisabledByTheCurrentSecurityPolicy":
+    "Vytváření klíčů API je zakázáno aktuální zásadou zabezpečení.",
+  "uiText.loadingAPIKeys": "Načítání klíčů API…",
+  "uiText.noAPIKeysYet": "Zatím žádné klíče API.",
+  "uiText.expires": "Vyprší",
+  "uiText.sponsorButton": "Tlačítko podpory",
+  "uiText.showTheSponsorLinkInTheNavigationFooter":
+    "Zobrazit odkaz na podporu v zápatí navigace.",
+  "uiText.connectedApps": "Připojené aplikace",
+  "uiText.oAuthIntegrationsAuthorizedToAccessScryerAsYou":
+    "Integrace OAuth oprávněné přistupovat ke Scryeru vaším jménem.",
+  "uiText.noConnectedApps": "Žádné připojené aplikace.",
+  "uiText.authorized": "Autorizováno:",
+  "uiText.lastUsed": "Naposledy použito:",
+  "uiText.revoke": "Odvolat",
+  "uiText.linkEmbyAccount": "Propojit účet Emby",
+  "uiText.verifyAccountSecurity": "Ověřit zabezpečení účtu",
+  "uiText.verifyACurrentFactorBeforeManagingPasskeysTOTPOrRecoveryCodes":
+    "Před správou přístupových klíčů, TOTP nebo kódů pro obnovení ověřte aktuální faktor.",
+  "uiText.tOTPOrRecoveryCode": "TOTP nebo kód pro obnovení",
+  "uiText.verifyPassword": "Ověřit heslo",
+  "uiText.verifyWithPasskey": "Ověřit přístupovým klíčem",
+  "uiText.verifyCode": "Ověřit kód",
+  "uiText.thisAccountHasNoAvailableReauthenticationFactorSignOutAndSignInAgainThenRetryTheAccountSecurityChange":
+    "Tento účet nemá k dispozici žádný faktor pro opětovné ověření. Odhlaste se a znovu přihlaste, pak změnu zabezpečení účtu zopakujte.",
+  "uiText.managedByThePackAuthor": "Spravováno autorem balíčku.",
+  "uiText.toNotifyAMediaServerIeJellyfinFirstCreateA":
+    "Chcete-li upozorňovat mediální server (např. Jellyfin), nejprve vytvořte",
+  "uiText.mediaServerConnection": "připojení k mediálnímu serveru",
+  "uiText.enterDetailsManually": "Zadat údaje ručně",
+  "uiText.bundle": "Balík",
+  "uiText.filesystem": "Souborový systém",
+  "uiText.serviceHealth": "Stav služby",
+  "uiText.datastore": "Datové úložiště",
+  "uiText.migration": "Migrace",
+  "uiText.indexerStatsLast24h": "Statistiky indexerů (posledních 24 h)",
+  "uiText.countsCoverRequestsScryerSendsProwlarrChildCountsDoNotIncludeRequestsProwlarrMakesInternally":
+    "Počty zahrnují požadavky, které odesílá Scryer. Počty podřízených indexerů Prowlarru nezahrnují požadavky, které Prowlarr provádí interně.",
+  "uiText.lastQuery": "Poslední dotaz:",
+  "uiText.observedCallsToday": "Zaznamenaná volání dnes:",
+  "uiText.since": "(od",
+  "uiText.observedSince": "Zaznamenáváno od",
+  "uiText.searchRuns": "Běhy hledání:",
+  "uiText.failed": "selhalo)",
+  "uiText.providerAPIUsage": "Využití API poskytovatele:",
+  "uiText.providerGrabUsage": "Využití stahování u poskytovatele:",
+  "uiText.noIndexerActivityInTheLast24Hours":
+    "Za posledních 24 hodin žádná aktivita indexerů.",
+  "uiText.eventsLoaded": "načtených událostí",
+  "uiText.movie": "film",
+  "uiText.wantedItem": "Požadovaná položka",
+  "uiText.confirmItSYou": "Potvrďte, že jste to vy",
+  "uiText.completeAnEnrolledAuthenticationFactorToFinishSigningIn":
+    "Dokončete přihlášení pomocí zaregistrovaného faktoru ověření.",
+  "uiText.useAnAuthenticatorOrRecoveryCodeInstead":
+    "Použít místo toho ověřovací aplikaci nebo kód pro obnovení",
+  "uiText.canTUseYourPasskeyContactAnAdministratorToRecoverYourAccount":
+    "Nemůžete použít přístupový klíč? Požádejte správce o obnovení účtu.",
+  "uiText.backToSignIn": "Zpět na přihlášení",
+  "uiText.protectYourAccountWithAPasskeyOrAnAuthenticatorApp":
+    "Chraňte svůj účet přístupovým klíčem nebo ověřovací aplikací.",
+  "uiText.createAPasskey": "Vytvořit přístupový klíč",
+  "uiText.useAnAuthenticatorAppInstead": "Použít místo toho ověřovací aplikaci",
+  "uiText.keepMeSignedIn": "Zůstat přihlášen",
+  "uiText.signInWithEmby": "Přihlásit se přes Emby",
+  "uiText.completingAuthorization": "Dokončování autorizace…",
+  "uiText.scopes": "Rozsahy",
+  "uiText.libraryAccess": "Přístup ke knihovně",
+  "uiText.jellyfinAccountLinking": "Propojení účtu Jellyfin",
+  "uiText.accountLinkingNotGrantedNoEligibleJellyfinConnection":
+    "Propojení účtu nebylo uděleno: žádné vhodné připojení k Jellyfinu.",
+  "uiText.retryValidation": "Znovu ověřit",
+  "uiText.deny": "Zamítnout",
+  "uiText.isReadyToApply": "je připraveno k použití.",
+  "uiText.installedRulePacks": "Nainstalované balíčky pravidel",
+  "uiText.pack": "Balíček",
+  "uiText.lastUpdated": "Naposledy aktualizováno",
+  "uiText.autoUpdate": "Automatická aktualizace",
+  "uiText.available": "k dispozici",
+  "uiText.updateFailed": "Aktualizace selhala",
+  "uiText.check": "Zkontrolovat",
+  "uiText.removedUpstream": "Odebráno ve zdroji",
+  "uiText.serviceIsRestarting": "Služba se restartuje…",
+  "uiText.noArt": "Bez obrázku",
+  "uiText.loadingView": "Načítání zobrazení…",
+  "uiText.loadingLibrary": "Načítání knihovny...",
+  "uiText.checkingYourTitlesAndLibrarySetup":
+    "Kontrola vašich titulů a nastavení knihovny.",
+  "uiText.currentDownload": "Aktuální stahování:",
+  "uiText.state": "Stav:",
+  "uiText.pageNotFound": "Stránka nenalezena",
+  "uiText.thePageYouRequestedDoesNotExist": "Požadovaná stránka neexistuje.",
+  "uiText.goToHome": "Přejít na úvod",
+  "uiText.liveServiceOutput": "Živý výstup služby",
+  "uiText.buffered": "ve vyrovnávací paměti",
+  "uiText.line": "Řádek",
+  "uiText.shown": "zobrazeno ·",
+  "uiText.matching": "odpovídajících",
+  "uiText.noLogsAvailableYet": "Zatím nejsou k dispozici žádné protokoly.",
+  "uiText.thisLegacyTextLogLineHasNoJSONEventPayload":
+    "Tento starší textový řádek protokolu nemá data události JSON.",
+  "uiText.aPIExplorerIsUnavailable": "Průzkumník API není k dispozici.",
+  "uiText.home": "Úvod",
+  "uiText.managedTRaSHGuides": "Spravované TRaSH Guides",
+  "uiText.scoreOnlyLocalePackFor": "jazykový balíček pouze pro skóre pro",
+  "routeError.notFoundDetail":
+    "Hledaná stránka neexistuje nebo byla přesunuta.",
+  "routeError.requestFailed": "Požadavek selhal",
+  "routeError.serverStatus": "Server vrátil chybu ({{status}}).",
+  "routeError.somethingWrong": "Něco se pokazilo",
+  "routeError.unexpected": "Neočekávaná chyba",
+  "routeError.unknownDetail":
+    "Při načítání této stránky došlo k neznámé chybě.",
+  "auth.embyConnectMode": "Emby Connect",
+  "rules.previewSavedSafety":
+    "Jen náhled hodnocení. Toto pravidlo se neuloží, nepovolí stahování ani nevytvoří historii.",
+  "rules.previewDraftSafety":
+    "Jen náhled hodnocení. Tento koncept se neuloží, nepovolí stahování ani nevytvoří historii.",
+  "uiAttr.18_and_over": "18 a více",
+  "uiAttr.My_Indexer": "Můj indexer",
+  "uiAttr.Select_provider": "Vyberte poskytovatele",
+  "uiAttr.My_Download_Client": "Můj klient pro stahování",
+  "uiAttr.Social_links": "Odkazy na sociální sítě",
+  "uiAttr.Cancel_import": "Zrušit import",
+  "uiAttr.This_stops_the_queued_or_active_import_Source_files_are_preserved_and_only_temporary_import_output_is_removed":
+    "Tím se zastaví import ve frontě nebo probíhající import. Zdrojové soubory zůstanou zachovány a odstraní se jen dočasný výstup importu.",
+  "uiAttr.Calendar_monitoring_filter": "Filtr sledování v kalendáři",
+  "uiAttr.Calendar_media_types": "Typy médií v kalendáři",
+  "uiAttr.Refresh_requests": "Obnovit žádosti",
+  "uiAttr.Request_filters": "Filtry žádostí",
+  "uiAttr.Level": "Úroveň",
+  "uiAttr.Filter_log_text": "Filtrovat text protokolu...",
+  "uiAttr.App": "Aplikace",
+  "uiAttr.Replace_in_progress_download": "Nahradit probíhající stahování?",
+  "uiAttr.API_explorer": "Průzkumník API",
+  "uiAttr.Search_movies_shows_and_anime": "Hledat filmy, seriály a anime",
+  "uiAttr.Library_title": "Titul v knihovně",
+  "uiAttr.Episode": "Epizoda",
+  "uiAttr.Unknown": "Neznámé",
+  "uiAttr.New_API_key": "Nový klíč API",
+  "uiAttr.e_g_Home_automation": "např. Domácí automatizace",
+  "uiAttr.Expires": "Vyprší",
+  "uiAttr.Revoke_API_key": "Odvolat klíč API?",
+  "uiAttr.Copy_Jellyfin_plugin_callback_URL":
+    "Kopírovat URL zpětného volání pluginu Jellyfin",
+  "uiAttr.Example_integration": "Ukázková integrace",
+  "uiAttr.Enabled": "Zapnuto",
+  "uiAttr.Disabling_immediately_revokes_all_existing_grants_and_tokens_for_this_application":
+    "Vypnutí okamžitě odvolá všechna existující oprávnění a tokeny této aplikace.",
+  "uiAttr.Delete_OAuth_application": "Smazat aplikaci OAuth?",
+  "uiAttr.Deleting_this_application_immediately_revokes_its_existing_OAuth_grants_and_tokens_This_cannot_be_undone":
+    "Smazání této aplikace okamžitě odvolá její existující oprávnění a tokeny OAuth. Tuto akci nelze vrátit.",
+  "uiAttr.Copy_OAuth_client_ID": "Kopírovat ID klienta OAuth",
+  "uiAttr.Current_password": "Aktuální heslo",
+  "uiAttr.TOTP_or_recovery_code": "TOTP nebo kód pro obnovení",
+  "uiAttr.Restrict_API_keys_to_system_settings_users":
+    "Omezit klíče API na uživatele se systémovým nastavením",
+  "uiAttr.Require_MFA_for_Emby_login": "Vyžadovat MFA pro přihlášení přes Emby",
+  "uiAttr.Show_Sponsor_button": "Zobrazit tlačítko podpory",
+  "uiAttr.Permissions": "Oprávnění",
+  "uiAttr.Block_releases_over_100_GiB": "Blokovat vydání nad 100 GiB",
+  "uiAttr.My_Webhook": "Můj webhook",
+  "uiAttr.Installed_rule_packs": "Nainstalované balíčky pravidel",
+  "uiAttr.Apply_rule_pack_update": "Použít aktualizaci balíčku pravidel",
+  "uiAttr.Uninstall_rule_pack": "Odinstalovat balíček pravidel",
+  "uiAttr.Select_a_server": "Vyberte server",
+  "uiAttr.Preparing_authorization": "Příprava autorizace",
+  "uiAttr.Granted_scopes": "Udělené rozsahy",
+  "uiAttr.Authenticator_or_recovery_code":
+    "Ověřovací kód nebo kód pro obnovení",
+  "uiAttr.Enter_a_code_from_your_authenticator_app_or_a_recovery_code":
+    "Zadejte kód z ověřovací aplikace nebo kód pro obnovení.",
+  "catalog.summary.movie": "Titulů: {{formattedCount}}",
+  "catalog.summary.movies": "Titulů: {{formattedCount}}",
+  "catalog.summary.series": "Seriálů: {{formattedCount}}",
+  "catalog.summary.anime": "Anime: {{formattedCount}}",
   "setup.sourceImportProgress": "Import zdrojů",
   "setup.sourceImportInvalidRequest":
     "Vybraný zdroj není dostupný. Obnovte vyhledávání zdrojů a vyberte ho znovu.",
@@ -8276,7 +13826,7 @@ const cs: LocaleDictionary = {
     "{{names}} si ponechá svůj název a soubor zůstane na disku.",
   "deletePreview.linkedFilm.bothNames": "Odebrat oba názvy",
   "deletePreview.linkedFilm.bothNamesTitleHint":
-    "Smaže také filmový soubor u {{names}}; {{names}} zůstane v knihovně. Soubor zmizí z disku.",
+    "Odebere také soubor filmu u {{names}}, který zůstane v knihovně. Soubor zmizí z disku.",
   "deletePreview.linkedFilm.bothNamesFileHint":
     "Smaže také soubor filmu u {{names}}. Oba tituly zůstanou.",
   "deletePreview.linkedFilm.otherTitleSummary":
@@ -8344,6 +13894,22 @@ const cs: LocaleDictionary = {
     "Sdílený soubor filmu nelze zpracovat kvůli neočekávané chybě.",
   "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
     "Tím by se nahradil soubor označený u titulu jako vadný, proto čeká na kontrolu.",
+  "error.reason.MEDIA_REMEDIATION_NOT_AVAILABLE":
+    "Toto hlášení nelze použít pro vybranou akci.",
+  "error.reason.MEDIA_RECYCLE_FAILED": "Soubor se nepodařilo smazat.",
+  "error.reason.MEDIA_DETAILS_TOO_LONG":
+    "Podrobnosti jsou příliš dlouhé. Použijte nejvýše 4096 znaků.",
+  "error.reason.MEDIA_REASON_REQUIRES_DETAILS":
+    "Pokud je důvodem Něco jiného, popište problém.",
+  "error.reason.MEDIA_REASON_UNKNOWN": "Tento důvod hlášení není rozpoznán.",
+  "error.reason.MEDIA_RECYCLE_HARDLINKED_FILE":
+    "Tento soubor má další pevné odkazy, takže jeho smazání by neuvolnilo místo. Místo toho ho označte jako vadný.",
+  "error.reason.MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY":
+    "Tento soubor je pevně propojen se svou kopií ve stažených souborech. Smažte oba názvy, nebo akci zrušte.",
+  "error.reason.MEDIA_RECYCLE_UNSUPPORTED_PLATFORM":
+    "Mazání nahlášeného souboru není na této platformě podporováno. Místo toho ho označte jako vadný.",
+  "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
+    "Tato položka je soubor označený pro svůj titul jako vadný. Potvrďte jeho obnovení a zrušení označení.",
   "settings.posterOverlays.pushItemSeasons": "Plakáty řad:",
   "settings.posterOverlays.pushItemEpisodes": "Titulní karty epizod:",
   "settings.posterOverlays.pushItemBadged": "{{count}} s odpočtem",

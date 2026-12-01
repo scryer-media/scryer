@@ -4696,3 +4696,20 @@ kind = "sql"
 file = "postgres/migrations/0379_poster_overlay_item_state.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 380
+description = "UI catalog view sort"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0380_ui_catalog_view_sort.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0380_ui_catalog_view_sort.sql"
+engine = "postgres"
+scope = "all"

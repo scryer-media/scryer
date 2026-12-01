@@ -290,6 +290,11 @@ fn from_tracked_rule_pack(
                                 .collect()
                         })
                         .unwrap_or_default(),
+                    managed_tag_filter: rule_set
+                        .and_then(|rule_set| rule_set.managed_tag_filter.clone()),
+                    tag_filter_supported: rule_set.is_some_and(|rule_set| {
+                        scryer_application::reads_configured_tags(&rule_set.rego_source)
+                    }),
                 }
             })
             .collect(),
@@ -632,6 +637,9 @@ fn wanted_kind_to_application(value: WantedKindValue) -> scryer_application::Wan
     match value {
         WantedKindValue::Missing => scryer_application::WantedKind::Missing,
         WantedKindValue::CutoffUpgrade => scryer_application::WantedKind::CutoffUpgrade,
+        WantedKindValue::AwaitingAvailability => {
+            scryer_application::WantedKind::AwaitingAvailability
+        }
     }
 }
 
@@ -4307,7 +4315,7 @@ impl SystemQueries {
 #[allow(clippy::too_many_arguments)]
 #[Object]
 impl AcquisitionQueries {
-    /// Return Missing or Cutoff Upgrade targets with activity state and per-scope convergence progress.
+    /// Return Missing or Cutoff Upgrade targets with activity state and per-scope convergence progress, or the movies awaiting availability.
     async fn wanted_items(
         &self,
         ctx: &Context<'_>,

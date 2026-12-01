@@ -11,12 +11,17 @@ import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
 import type { Translate } from "@/components/root/types";
 import { buildViewPath } from "@/lib/utils/routing";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import {
   selectorId,
   wantedItemRowId,
   wantedItemSearchNowId,
 } from "@/lib/utils/dom-ids";
+import {
+  isHeldOnAvailability,
+  movieAvailabilityHold,
+} from "@/lib/utils/movie-availability-hold";
 import { parseDecisionExplanation } from "@/lib/utils/release-decision-explanation";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -33,6 +38,7 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import {
+  CalendarClock,
   ChevronDown,
   ChevronRight,
   Clock,
@@ -299,11 +305,10 @@ function formatDate(iso: string | null, dateTimeFormat: UiDateTimeFormat) {
 
 function formatBytes(bytes: number | null) {
   if (bytes == null) return "—";
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024)
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  return formatByteCount(bytes, {
+    fractionDigits: (_, unit) => (unit === "GiB" ? 2 : 1),
+    maxUnit: "GiB",
+  });
 }
 
 function isSeasonPackRelease(title: string) {
@@ -421,6 +426,44 @@ function StandbyChip({
   );
 }
 
+/**
+ * How far search has got with the item: its convergence, or, for a movie
+ * automatic search is waiting on, the hold the overview shows in its place.
+ */
+function WantedProgress({ item }: { item: WantedItem }) {
+  const t = useTranslate();
+  // A missing row is a monitored scope with no file, so the hold applies.
+  const hold = movieAvailabilityHold(item.movieAvailability, t, {
+    monitored: true,
+    hasFile: false,
+  });
+  if (!hold) {
+    return (
+      <ConvergenceBadge
+        state={item.convergenceState}
+        indexersCovered={item.indexersCovered}
+        indexersRouted={item.indexersRouted}
+        recencyLane={item.recencyLane}
+      />
+    );
+  }
+  return (
+    <span
+      data-ui="wanted-item-availability"
+      data-status={hold.status}
+      title={t("settings.movieAvailability")}
+      className="inline-flex max-w-full items-start gap-1.5 rounded bg-[var(--scry-warning-bg-strong)] px-2 py-0.5 text-left text-xs font-medium text-[var(--scry-warning-text)]"
+    >
+      <Clock className="mt-px h-3.5 w-3.5 shrink-0" />
+      <span className="min-w-0 break-words">
+        {[hold.statusLabel, hold.dateLabel, hold.reasonLabel]
+          .filter(Boolean)
+          .join(" · ")}
+      </span>
+    </span>
+  );
+}
+
 function NoStandbyCandidates({ item }: { item: WantedItem }) {
   const t = useTranslate();
   if (
@@ -480,10 +523,18 @@ export function WantedView({
     {
       section: "wanted",
       label: t("wanted.title"),
-      count: wantedState.total,
+      count: section === "waiting" ? null : wantedState.total,
       icon: ListChecks,
       to: buildViewPath("wanted", undefined, undefined, undefined, "wanted"),
       active: section === "wanted",
+    },
+    {
+      section: "waiting",
+      label: t("waiting.title"),
+      count: section === "waiting" ? wantedState.total : null,
+      icon: CalendarClock,
+      to: buildViewPath("wanted", undefined, undefined, undefined, "waiting"),
+      active: section === "waiting",
     },
     {
       section: "cutoff",
@@ -557,6 +608,11 @@ export function WantedView({
             ) : (
               <WantedItemsCard
                 state={wantedState}
+                emptyMessage={
+                  section === "waiting"
+                    ? t("waiting.noItems")
+                    : t("wanted.noItems")
+                }
                 onOpenOverview={onOpenOverview}
               />
             )}
@@ -569,9 +625,11 @@ export function WantedView({
 
 function WantedItemsCard({
   state,
+  emptyMessage,
   onOpenOverview,
 }: {
   state: WantedViewState;
+  emptyMessage: string;
   onOpenOverview?: (
     targetView: ViewId,
     overviewTarget: OverviewTitleTarget,
@@ -688,7 +746,7 @@ function WantedItemsCard({
         {isMobile ? (
           items.length === 0 && !loading ? (
             <p className="text-center text-[var(--scry-muted3)]">
-              {t("wanted.noItems")}
+              {emptyMessage}
             </p>
           ) : (
             <div className="space-y-3">
@@ -721,12 +779,7 @@ function WantedItemsCard({
                       </button>
                       <div className="mt-2 flex flex-wrap gap-2">
                         {statusBadge(item.status, t)}
-                        <ConvergenceBadge
-                          state={item.convergenceState}
-                          indexersCovered={item.indexersCovered}
-                          indexersRouted={item.indexersRouted}
-                          recencyLane={item.recencyLane}
-                        />
+                        <WantedProgress item={item} />
                         <NoStandbyCandidates item={item} />
                         <StandbyChip
                           item={item}
@@ -786,15 +839,17 @@ function WantedItemsCard({
                     </div>
                   </div>
                   <div className="mt-3 flex flex-wrap gap-2">
-                    <Button
-                      size="sm"
-                      variant="secondary"
-                      className="flex-1"
-                      onClick={() => void triggerSearch(item.id)}
-                    >
-                      <Search className="h-4 w-4" />
-                      <span>{t("wanted.searchNow")}</span>
-                    </Button>
+                    {isHeldOnAvailability(item.movieAvailability) ? null : (
+                      <Button
+                        size="sm"
+                        variant="secondary"
+                        className="flex-1"
+                        onClick={() => void triggerSearch(item.id)}
+                      >
+                        <Search className="h-4 w-4" />
+                        <span>{t("wanted.searchNow")}</span>
+                      </Button>
+                    )}
                     {item.status === "PAUSED" ? (
                       <Button
                         size="sm"
@@ -1047,12 +1102,7 @@ function WantedItemsCard({
                         {statusBadge(item.status, t)}
                       </TableCell>
                       <TableCell className="text-center">
-                        <ConvergenceBadge
-                          state={item.convergenceState}
-                          indexersCovered={item.indexersCovered}
-                          indexersRouted={item.indexersRouted}
-                          recencyLane={item.recencyLane}
-                        />
+                        <WantedProgress item={item} />
                         <NoStandbyCandidates item={item} />
                       </TableCell>
                       <TableCell className="text-center text-xs">
@@ -1084,17 +1134,21 @@ function WantedItemsCard({
                       </TableCodeCell>
                       <TableActionsCell className="min-w-[120px]">
                         <div className="flex flex-wrap justify-center gap-1">
-                          <IconButton
-                            id={wantedItemSearchNowId(item.id)}
-                            data-ui="wanted-item-search-now"
-                            data-wanted-item-id={item.id}
-                            label={t("wanted.searchNow")}
-                            appearance="ghost"
-                            className="h-7 w-7"
-                            onClick={() => void triggerSearch(item.id)}
-                          >
-                            <Search className="h-3.5 w-3.5" />
-                          </IconButton>
+                          {isHeldOnAvailability(
+                            item.movieAvailability,
+                          ) ? null : (
+                            <IconButton
+                              id={wantedItemSearchNowId(item.id)}
+                              data-ui="wanted-item-search-now"
+                              data-wanted-item-id={item.id}
+                              label={t("wanted.searchNow")}
+                              appearance="ghost"
+                              className="h-7 w-7"
+                              onClick={() => void triggerSearch(item.id)}
+                            >
+                              <Search className="h-3.5 w-3.5" />
+                            </IconButton>
+                          )}
                           {item.status === "PAUSED" ? (
                             <IconButton
                               label={t("wanted.resume")}
@@ -1273,7 +1327,7 @@ function WantedItemsCard({
                       colSpan={11}
                       className="text-center text-muted-foreground"
                     >
-                      {t("wanted.noItems")}
+                      {emptyMessage}
                     </TableCell>
                   </TableRow>
                 )}

@@ -925,6 +925,22 @@ impl MediaFileRepository for MockMediaFileRepo {
         Ok(vec![])
     }
 
+    async fn list_episode_ids_with_files_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<String>> {
+        let mut episode_ids = Vec::new();
+        for entry in self.store.lock().await.iter() {
+            if entry.title_id == title_id
+                && let Some(episode_id) = &entry.episode_id
+                && !episode_ids.contains(episode_id)
+            {
+                episode_ids.push(episode_id.clone());
+            }
+        }
+        Ok(episode_ids)
+    }
+
     async fn list_title_media_size_summaries(
         &self,
         _title_ids: &[String],

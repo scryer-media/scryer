@@ -28,6 +28,7 @@ mod downloads;
 pub(crate) use downloads::RecordingDownloadRegistry;
 mod episode_file_delete;
 mod episode_metadata_refresh;
+mod facet_disabled_jobs;
 mod file_privacy;
 mod film_file_link;
 mod folder_match;
@@ -106,6 +107,7 @@ mod unconfirmed_grab_release;
 mod user_permissions;
 mod users_admin_titles;
 mod verification_settings;
+mod wanted_availability_hold;
 mod wanted_scope_lookup;
 
 mod request_rules_support;

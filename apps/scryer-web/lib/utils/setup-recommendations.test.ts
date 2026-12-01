@@ -58,6 +58,8 @@ function pack(
         name: null,
         description: null,
         appliedFacets: [],
+        managedTagFilter: null,
+        tagFilterSupported: false,
       },
       {
         templateId: "b",
@@ -68,6 +70,8 @@ function pack(
         name: null,
         description: null,
         appliedFacets: [],
+        managedTagFilter: null,
+        tagFilterSupported: false,
       },
       {
         templateId: "gone",
@@ -78,6 +82,8 @@ function pack(
         name: null,
         description: null,
         appliedFacets: [],
+        managedTagFilter: null,
+        tagFilterSupported: false,
       },
     ],
     ...overrides,

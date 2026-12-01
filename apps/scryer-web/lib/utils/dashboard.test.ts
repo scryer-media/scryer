@@ -7,7 +7,7 @@ import {
   compareProviderRows,
   formatCompactAge,
   formatStorageSize,
-  formatTerabytes,
+  formatTebibytes,
   groupStorageRootsByLibrary,
   isBreakingVersionChange,
   storageTileUsedBytes,
@@ -40,21 +40,21 @@ test("usage percent reports unknown rather than zero when a figure is missing", 
   assert.equal(usagePercent(300, 200), 100);
 });
 
-test("terabytes keep one decimal and unknown sizes stay unknown", () => {
-  assert.equal(formatTerabytes(11_600_000_000_000), "11.6");
-  assert.equal(formatTerabytes(0), "0.0");
-  assert.equal(formatTerabytes(null), null);
-  assert.equal(formatTerabytes(-1), null);
+test("tebibytes keep one decimal and unknown sizes stay unknown", () => {
+  assert.equal(formatTebibytes(11.6 * 1024 ** 4), "11.6");
+  assert.equal(formatTebibytes(0), "0.0");
+  assert.equal(formatTebibytes(null), null);
+  assert.equal(formatTebibytes(-1), null);
 });
 
-test("storage sizes use GB below one TB and TB at or above one TB", () => {
-  assert.deepEqual(formatStorageSize(999_000_000_000), {
+test("storage sizes use GiB below one TiB and TiB at or above one TiB", () => {
+  assert.deepEqual(formatStorageSize(999 * 1024 ** 3), {
     value: "999.0",
-    unit: "GB",
+    unit: "GiB",
   });
-  assert.deepEqual(formatStorageSize(1_000_000_000_000), {
+  assert.deepEqual(formatStorageSize(1024 ** 4), {
     value: "1.0",
-    unit: "TB",
+    unit: "TiB",
   });
   assert.equal(formatStorageSize(null), null);
   assert.equal(formatStorageSize(-1), null);

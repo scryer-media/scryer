@@ -5,8 +5,10 @@ import {
   catalogColumnsInput,
   catalogDeviceClass,
   catalogFacetForView,
+  catalogSortInput,
   catalogViewModeOptions,
   catalogViewModeToProfile,
+  savedCatalogSort,
   savedCatalogViewMode,
   savedCatalogVisibleColumns,
 } from "./catalog-view-preferences.ts";
@@ -42,9 +44,24 @@ function columnsFor(
 test("view modes are kept per device class and facet", () => {
   const settings: Pick<UiSettings, "catalogViews"> = {
     catalogViews: [
-      { deviceClass: "DESKTOP", facet: "SERIES", viewMode: "COMPACT" },
-      { deviceClass: "MOBILE", facet: "SERIES", viewMode: "POSTER" },
-      { deviceClass: "DESKTOP", facet: "MOVIES", viewMode: "POSTER_TABLE" },
+      {
+        deviceClass: "DESKTOP",
+        facet: "SERIES",
+        viewMode: "COMPACT",
+        sort: null,
+      },
+      {
+        deviceClass: "MOBILE",
+        facet: "SERIES",
+        viewMode: "POSTER",
+        sort: null,
+      },
+      {
+        deviceClass: "DESKTOP",
+        facet: "MOVIES",
+        viewMode: "POSTER_TABLE",
+        sort: null,
+      },
     ],
   };
   assert.equal(savedCatalogViewMode(settings, "DESKTOP", "SERIES"), "compact");
@@ -70,6 +87,7 @@ test("view mode and facet mappings round trip", () => {
             deviceClass: "DESKTOP",
             facet: "MOVIES",
             viewMode: catalogViewModeToProfile(mode),
+            sort: null,
           },
         ],
       },
@@ -199,7 +217,7 @@ test("the graph view mode is saved and read back", () => {
   assert.equal(catalogViewModeToProfile("graph"), "GRAPH");
   const settings: Pick<UiSettings, "catalogViews"> = {
     catalogViews: [
-      { deviceClass: "DESKTOP", facet: "ANIME", viewMode: "GRAPH" },
+      { deviceClass: "DESKTOP", facet: "ANIME", viewMode: "GRAPH", sort: null },
     ],
   };
   assert.equal(savedCatalogViewMode(settings, "DESKTOP", "ANIME"), "graph");
@@ -212,4 +230,47 @@ test("the graph is always offered alongside the other catalog views", () => {
     "poster",
     "graph",
   ]);
+});
+
+test("sorts are kept per device class and facet and unknown keys are ignored", () => {
+  const isKey = (key: string): key is "alpha" | "beta" =>
+    key === "alpha" || key === "beta";
+  const settings: Pick<UiSettings, "catalogViews"> = {
+    catalogViews: [
+      {
+        deviceClass: "DESKTOP",
+        facet: "SERIES",
+        viewMode: "COMPACT",
+        sort: { key: "alpha", direction: "DESC" },
+      },
+      {
+        deviceClass: "MOBILE",
+        facet: "SERIES",
+        viewMode: "POSTER",
+        sort: { key: "gamma", direction: "ASC" },
+      },
+      {
+        deviceClass: "DESKTOP",
+        facet: "MOVIES",
+        viewMode: "POSTER",
+        sort: null,
+      },
+    ],
+  };
+  assert.deepEqual(savedCatalogSort(settings, "DESKTOP", "SERIES", isKey), {
+    key: "alpha",
+    direction: "desc",
+  });
+  // A key this version does not sort by falls back to the default.
+  assert.equal(savedCatalogSort(settings, "MOBILE", "SERIES", isKey), null);
+  assert.equal(savedCatalogSort(settings, "DESKTOP", "MOVIES", isKey), null);
+  assert.equal(savedCatalogSort(settings, "DESKTOP", "ANIME", isKey), null);
+  assert.deepEqual(catalogSortInput({ key: "beta", direction: "desc" }), {
+    key: "beta",
+    direction: "DESC",
+  });
+  assert.deepEqual(catalogSortInput({ key: "beta", direction: "asc" }), {
+    key: "beta",
+    direction: "ASC",
+  });
 });
