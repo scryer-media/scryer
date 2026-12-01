@@ -1699,6 +1699,7 @@ mod tests {
         let neither = ManualImportCandidateMapping {
             disc_selection: None,
             candidate_id: "candidate-1".to_string(),
+            profile_slot: None,
             episode_ids: Vec::new(),
             series_movie_link_id: None,
         };
@@ -1709,6 +1710,7 @@ mod tests {
         let both = ManualImportCandidateMapping {
             disc_selection: None,
             candidate_id: "candidate-1".to_string(),
+            profile_slot: None,
             episode_ids: vec!["episode-1".to_string()],
             series_movie_link_id: Some("series-movie-link-1".to_string()),
         };
@@ -1719,6 +1721,7 @@ mod tests {
         let series_movie = ManualImportCandidateMapping {
             disc_selection: None,
             candidate_id: "candidate-1".to_string(),
+            profile_slot: None,
             episode_ids: Vec::new(),
             series_movie_link_id: Some("series-movie-link-1".to_string()),
         };
@@ -1732,6 +1735,7 @@ mod tests {
         let movie = ManualImportCandidateMapping {
             disc_selection: None,
             candidate_id: "candidate-1".to_string(),
+            profile_slot: None,
             episode_ids: Vec::new(),
             series_movie_link_id: None,
         };
@@ -1743,6 +1747,7 @@ mod tests {
         let movie_with_both = ManualImportCandidateMapping {
             disc_selection: None,
             candidate_id: "candidate-1".to_string(),
+            profile_slot: None,
             episode_ids: vec!["episode-1".to_string()],
             series_movie_link_id: Some("series-movie-link-1".to_string()),
         };
@@ -1756,6 +1761,7 @@ mod tests {
         let duplicate = ManualImportCandidateMapping {
             disc_selection: None,
             candidate_id: "candidate-1".to_string(),
+            profile_slot: None,
             episode_ids: vec!["episode-1".to_string()],
             series_movie_link_id: None,
         };

@@ -2533,12 +2533,14 @@ async fn graphql_manual_import_schema_exposes_candidate_only_contract() {
         field_names("mappingInput"),
         // `episodeId` is deprecated in favour of `episodeIds` (a file can hold
         // more than one episode) and introspection hides deprecated input
-        // fields by default; it is still accepted.
+        // fields by default; it is still accepted. `qualityProfileKey` names
+        // the title's quality profile the file is imported for.
         [
             "candidateId",
             "episodeIds",
             "seriesMovieLinkId",
-            "discSelection"
+            "discSelection",
+            "qualityProfileKey"
         ]
     );
     assert_eq!(

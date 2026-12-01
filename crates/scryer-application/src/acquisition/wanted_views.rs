@@ -944,9 +944,9 @@ pub(crate) struct AcquisitionSearchScope {
     /// The convergence scope key this row resolved to, so a plan that runs the
     /// staged walk can restrict the walk to exactly the scopes the request
     /// narrowed to.
-    scope_key: String,
+    pub(crate) scope_key: String,
     /// The quality profile the scope is searched and grabbed for.
-    profile_slot: scryer_domain::ProfileSlot,
+    pub(crate) profile_slot: scryer_domain::ProfileSlot,
     /// Human label for the progress `currentTitle` field.
     label: String,
 }
@@ -1011,6 +1011,9 @@ pub struct AcquisitionSearchRequest {
     pub title_id: Option<String>,
     pub season_number: Option<i32>,
     pub wanted_item_id: Option<String>,
+    /// The quality profile an automatic search acts for; `None` is the main
+    /// quality profile.
+    pub profile_slot: Option<scryer_domain::ProfileSlot>,
 }
 
 /// `Missing` is the default target set for the interactive search request — matching the `wantedItems` query default. Defined here because that's
@@ -1640,8 +1643,8 @@ impl AppUseCase {
                 current_title: None,
             })
             .ok(),
-            summary_json: Some(
-                serde_json::json!({
+            summary_json: Some({
+                let mut summary = serde_json::json!({
                     "schema_version": 1,
                     "system_actor": actor.is_system_execution_actor(),
                     "maintenance_action_request": {
@@ -1653,9 +1656,17 @@ impl AppUseCase {
                         "season_number": request.season_number,
                         "wanted_item_id": request.wanted_item_id,
                     }
-                })
-                .to_string(),
-            ),
+                });
+                if let Some(profile_slot) = request
+                    .profile_slot
+                    .as_ref()
+                    .filter(|profile_slot| !profile_slot.is_main())
+                {
+                    summary["maintenance_action_request"]["profile_slot"] =
+                        serde_json::Value::String(profile_slot.as_str().to_string());
+                }
+                summary.to_string()
+            }),
             summary_text: None,
             error_text: None,
             started_at: now,
@@ -1777,6 +1788,8 @@ impl AppUseCase {
                         title_id: Option<String>,
                         season_number: Option<i32>,
                         wanted_item_id: Option<String>,
+                        #[serde(default)]
+                        profile_slot: Option<String>,
                     }
                     let summary: serde_json::Value =
                         serde_json::from_str(persisted.summary_json.as_deref().unwrap_or(""))
@@ -1808,6 +1821,11 @@ impl AppUseCase {
                         title_id: saved.title_id,
                         season_number: saved.season_number,
                         wanted_item_id: saved.wanted_item_id,
+                        profile_slot: saved
+                            .profile_slot
+                            .as_deref()
+                            .map(crate::library::profile_slots::parse_quality_profile_key)
+                            .transpose()?,
                     };
                     // A lifecycle sequence dispatches its Search step as the
                     // synthetic system actor, which has no persisted user row.
@@ -2088,6 +2106,9 @@ impl AppUseCase {
                     ));
                 }
             }
+            let profile_slot = request.profile_slot.clone().unwrap_or_default();
+            self.ensure_title_profile_slot_exists(&title, &profile_slot)
+                .await?;
             let targets = self
                 .derive_acquisition_candidates_for_search(
                     &chrono::Utc::now(),
@@ -2099,6 +2120,7 @@ impl AppUseCase {
             let mut skipped = 0;
             let scopes: Vec<_> = targets
                 .into_iter()
+                .filter(|target| target.profile_slot == profile_slot)
                 .filter(|target| {
                     request.season_number.is_none_or(|season| {
                         target
@@ -2144,7 +2166,7 @@ impl AppUseCase {
             .map(str::trim)
             .filter(|value| !value.is_empty())
         {
-            let (title_id, scope, profile_slot) = self
+            let (title_id, scope, mut profile_slot) = self
                 .resolve_scope_identifier(identifier)
                 .await?
                 .ok_or_else(|| {
@@ -2153,6 +2175,35 @@ impl AppUseCase {
                         format!("no acquisition scope for '{identifier}'"),
                     )
                 })?;
+            // A scope named without its quality profile searches for the one
+            // the request names; a scope that names its own keeps it.
+            if let Some(requested) = request
+                .profile_slot
+                .as_ref()
+                .filter(|requested| !requested.is_main() && **requested != profile_slot)
+            {
+                if !profile_slot.is_main() {
+                    return Err(AppError::validation_refused(
+                        crate::error_reasons::profile_slots::UNKNOWN_KEY,
+                        "That scope belongs to another quality profile of this title.",
+                    ));
+                }
+                let title = self
+                    .services
+                    .catalog
+                    .titles
+                    .get_by_id(&title_id)
+                    .await?
+                    .ok_or_else(|| {
+                        AppError::not_found_reason(
+                            crate::error_reasons::acquisition::TITLE_NO_LONGER_EXISTS_NOT_FOUND,
+                            "This title no longer exists.",
+                        )
+                    })?;
+                self.ensure_title_profile_slot_exists(&title, requested)
+                    .await?;
+                profile_slot = requested.clone();
+            }
             let label = self.acquisition_scope_label(&title_id, &scope).await;
             let scope_key = convergence_scope_key(&scope, &title_id)
                 .map(|base| profile_slot.scope_key(&base))

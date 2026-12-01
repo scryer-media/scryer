@@ -845,8 +845,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The template list carries names only; one template is read whole
     // through `posterOverlayTemplate`: 218->219.
     assert!(query_field_names.contains(&"posterOverlayTemplate"));
+    // A library's added quality profiles are read through
+    // `libraryAddedQualityProfiles`: 219->220.
+    assert!(query_field_names.contains(&"libraryAddedQualityProfiles"));
     assert_eq!(
-        query_field_count, 219,
+        query_field_count, 220,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -1020,8 +1023,23 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // setting, not a mutation of their own.
     assert!(mutation_field_names.contains(&"setPosterPushConnection"));
     assert!(!mutation_field_names.contains(&"setLifecycleRuleShowDeletionDateOnPosters"));
+    // More than one quality profile per title adds the library's add/change
+    // and remove, the title's own choice and its clearing, and moving a file
+    // to another quality profile: 323->328.
+    for name in [
+        "setLibraryAddedQualityProfile",
+        "removeLibraryAddedQualityProfile",
+        "setTitleQualityProfileChoice",
+        "clearTitleQualityProfileChoice",
+        "moveMediaFileToQualityProfile",
+    ] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing mutation {name}"
+        );
+    }
     assert_eq!(
-        mutation_field_count, 323,
+        mutation_field_count, 328,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1746,7 +1764,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     assert_eq!(
         public_types.len(),
-        1122,
+        1132,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1767,7 +1785,24 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Rule-picked seasons add RequestShapedNumberList: OBJECT 591->592.
     // The library numbering switch adds SwitchLibraryNumberingPayload:
     // OBJECT 592->593.
-    assert_eq!(kind_count("OBJECT"), 609);
+    // More than one quality profile per title adds five objects, three inputs
+    // and two enums: OBJECT 609->614, INPUT_OBJECT 270->273, ENUM 231->233,
+    // public types 1122->1132.
+    for name in [
+        "LibraryQualityProfilePayload",
+        "TitleQualityProfilePayload",
+        "QualityProfileAssignmentPayload",
+        "MoveMediaFileToQualityProfilePayload",
+        "LocationMergeQualityProfileBlockPayload",
+        "SetLibraryAddedQualityProfileInput",
+        "SetTitleQualityProfileChoiceInput",
+        "MoveMediaFileToQualityProfileInput",
+        "QualityProfilePlacementValue",
+        "TitleQualityProfileOriginValue",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    assert_eq!(kind_count("OBJECT"), 614);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -1775,14 +1810,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"SetLibraryFullHashBackfillInput"));
     // Library numbering adds its switch, preview and pending-choice inputs:
     // INPUT_OBJECT 260->263, and poster overlays add five: 263->268.
-    assert_eq!(kind_count("INPUT_OBJECT"), 270);
+    assert_eq!(kind_count("INPUT_OBJECT"), 273);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
     // outcome enums, and manual-import verdicts add ManualImportVerdictValue:
     // ENUM 223->229.
     // Library numbering adds LibraryNumberingValue: ENUM 229->230.
-    assert_eq!(kind_count("ENUM"), 231);
+    assert_eq!(kind_count("ENUM"), 233);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

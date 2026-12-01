@@ -315,6 +315,13 @@ impl crate::ports::QualityProfileSlotRepository for NullQualityProfileSlotReposi
             .collect())
     }
 
+    async fn title_profile_slot_rows(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, crate::ports::TitleProfileSlotRows>> {
+        Ok(std::collections::HashMap::new())
+    }
+
     async fn list_all_library_profile_slots(
         &self,
     ) -> AppResult<Vec<scryer_domain::LibraryProfileSlot>> {
@@ -496,6 +503,43 @@ impl crate::ports::QualityProfileSlotRepository for InMemoryQualityProfileSlotRe
                     title_id.clone(),
                     scryer_domain::effective_profile_slots(&library_slots, &overrides),
                 )
+            })
+            .collect())
+    }
+
+    async fn title_profile_slot_rows(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, crate::ports::TitleProfileSlotRows>> {
+        self.effective_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let state = self.state.lock().expect("profile slot test state");
+        Ok(title_ids
+            .iter()
+            .filter_map(|title_id| {
+                let library_id = state.title_libraries.get(title_id)?;
+                let library_slots = state
+                    .library_slots
+                    .iter()
+                    .filter(|slot| &slot.library_id == library_id)
+                    .cloned()
+                    .collect::<Vec<_>>();
+                if library_slots.is_empty() {
+                    return None;
+                }
+                let title_choices = state
+                    .overrides
+                    .iter()
+                    .filter(|choice| &choice.title_id == title_id)
+                    .cloned()
+                    .collect::<Vec<_>>();
+                Some((
+                    title_id.clone(),
+                    crate::ports::TitleProfileSlotRows {
+                        library_slots,
+                        title_choices,
+                    },
+                ))
             })
             .collect())
     }

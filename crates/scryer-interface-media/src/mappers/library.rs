@@ -1038,6 +1038,7 @@ pub fn from_reassign_episode_file_result(
 
 pub fn from_title_media_file(file: scryer_application::TitleMediaFile) -> TitleMediaFilePayload {
     TitleMediaFilePayload {
+        profile_slot: file.profile_slot,
         analysis: file.analysis_details.into(),
         analysis_attempt: file.analysis_attempt.map(Into::into),
         id: file.id.into(),

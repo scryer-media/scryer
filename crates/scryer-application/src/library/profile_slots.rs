@@ -37,6 +37,65 @@ pub struct TitleProfileSlotOverrideInput {
     pub quality_profile_id: Option<String>,
 }
 
+/// A library's added quality profile with the name of the profile behind it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LibraryProfileSlotView {
+    pub slot: LibraryProfileSlot,
+    /// `None` when the quality profile no longer exists.
+    pub quality_profile_name: Option<String>,
+}
+
+/// Where the quality profile a title keeps files under comes from.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TitleQualityProfileOrigin {
+    /// The title's main quality profile.
+    Main,
+    /// An added quality profile as the title's library defines it.
+    Library,
+    /// An added quality profile the title fills with a quality profile of
+    /// its own choosing.
+    Title,
+}
+
+/// One quality profile of a title, for display and for the title's own
+/// choices.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleQualityProfileView {
+    pub profile_slot: ProfileSlot,
+    /// The quality profile behind the key. For the main profile it is
+    /// resolved only when the title's library adds a quality profile.
+    pub quality_profile_id: Option<String>,
+    pub quality_profile_name: Option<String>,
+    pub origin: TitleQualityProfileOrigin,
+    /// Whether the title keeps files under this quality profile now. An
+    /// added profile the title switched off, or whose quality profile another
+    /// of its keys already uses, is listed but not enabled.
+    pub enabled: bool,
+    /// Whether the title has its own choice for this added quality profile.
+    pub has_title_choice: bool,
+}
+
+/// A quality profile key as a client names it: empty for the main quality
+/// profile, else the generated key of an added one.
+pub fn parse_quality_profile_key(key: &str) -> AppResult<ProfileSlot> {
+    let key = key.trim();
+    if key.is_empty() {
+        return Ok(ProfileSlot::main());
+    }
+    parse_added_key(key)
+}
+
+fn main_only_quality_profiles() -> Vec<TitleQualityProfileView> {
+    vec![TitleQualityProfileView {
+        profile_slot: ProfileSlot::main(),
+        quality_profile_id: None,
+        quality_profile_name: None,
+        origin: TitleQualityProfileOrigin::Main,
+        enabled: true,
+        has_title_choice: false,
+    }]
+}
+
 fn parse_added_key(key: &str) -> AppResult<ProfileSlot> {
     ProfileSlot::parse_added(key.trim()).ok_or_else(|| {
         AppError::validation_refused(
@@ -215,6 +274,155 @@ impl AppUseCase {
             .quality_profile_slots
             .list_library_profile_slots(&library.id)
             .await
+    }
+
+    /// [`Self::list_library_profile_slots`] with the name of each quality
+    /// profile, from one read of the profile catalog.
+    pub async fn list_library_profile_slot_views(
+        &self,
+        actor: &User,
+        library_id: &str,
+    ) -> AppResult<Vec<LibraryProfileSlotView>> {
+        let slots = self.list_library_profile_slots(actor, library_id).await?;
+        self.library_profile_slot_views(slots).await
+    }
+
+    pub(crate) async fn library_profile_slot_views(
+        &self,
+        slots: Vec<LibraryProfileSlot>,
+    ) -> AppResult<Vec<LibraryProfileSlotView>> {
+        if slots.is_empty() {
+            return Ok(Vec::new());
+        }
+        let catalog = self.load_quality_profiles().await?;
+        slots
+            .into_iter()
+            .map(|slot| {
+                let quality_profile_name = crate::settings::runtime::quality_profile_by_id(
+                    &catalog,
+                    &slot.quality_profile_id,
+                )?
+                .map(|profile| profile.name.clone());
+                Ok(LibraryProfileSlotView {
+                    slot,
+                    quality_profile_name,
+                })
+            })
+            .collect()
+    }
+
+    /// Each visible title's quality profiles: the main one first, then every
+    /// added quality profile its library defines, in the library's order,
+    /// including those the title switched off. Titles the actor cannot see
+    /// are left out.
+    ///
+    /// Reads nothing while no library adds a quality profile. Otherwise one
+    /// read of the titles, one of their library profiles and choices, and
+    /// the cached profile catalog and settings; the main profile is resolved
+    /// only for titles whose library adds one.
+    pub async fn title_quality_profiles(
+        &self,
+        actor: &User,
+        title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, Vec<TitleQualityProfileView>>> {
+        let mut ids = title_ids.to_vec();
+        ids.sort();
+        ids.dedup();
+        if ids.is_empty() {
+            return Ok(std::collections::HashMap::new());
+        }
+        if self.added_profile_keys().await?.is_empty() {
+            return Ok(ids
+                .into_iter()
+                .map(|title_id| (title_id, main_only_quality_profiles()))
+                .collect());
+        }
+        let titles = self.get_titles_by_ids(actor, &ids).await?;
+        let visible_ids = titles
+            .iter()
+            .map(|title| title.id.clone())
+            .collect::<Vec<_>>();
+        let mut rows = self
+            .services
+            .library
+            .quality_profile_slots
+            .title_profile_slot_rows(&visible_ids)
+            .await?;
+        let catalog = if rows.is_empty() {
+            Vec::new()
+        } else {
+            self.load_quality_profiles().await?
+        };
+        let profile_name = |profile_id: &str| -> AppResult<Option<String>> {
+            Ok(
+                crate::settings::runtime::quality_profile_by_id(&catalog, profile_id)?
+                    .map(|profile| profile.name.clone()),
+            )
+        };
+        let mut by_title = std::collections::HashMap::with_capacity(titles.len());
+        for title in titles {
+            let Some(crate::ports::TitleProfileSlotRows {
+                mut library_slots,
+                title_choices,
+            }) = rows.remove(&title.id)
+            else {
+                by_title.insert(title.id.clone(), main_only_quality_profiles());
+                continue;
+            };
+            library_slots.sort_by(|left, right| {
+                (left.position, &left.profile_slot).cmp(&(right.position, &right.profile_slot))
+            });
+            let effective = scryer_domain::effective_profile_slots(&library_slots, &title_choices);
+            let main = match self.resolve_quality_profile_for_title(&title).await {
+                Ok(profile) => Some(profile),
+                Err(error) => {
+                    tracing::debug!(
+                        title_id = title.id.as_str(),
+                        error = %error,
+                        "the main quality profile could not be resolved for display"
+                    );
+                    None
+                }
+            };
+            let mut views = Vec::with_capacity(library_slots.len() + 1);
+            views.push(TitleQualityProfileView {
+                profile_slot: ProfileSlot::main(),
+                quality_profile_id: main.as_ref().map(|profile| profile.id.clone()),
+                quality_profile_name: main.map(|profile| profile.name),
+                origin: TitleQualityProfileOrigin::Main,
+                enabled: true,
+                has_title_choice: false,
+            });
+            for slot in library_slots {
+                let choice = title_choices
+                    .iter()
+                    .find(|choice| choice.profile_slot == slot.profile_slot);
+                let chosen_profile = choice.and_then(|choice| choice.quality_profile_id.clone());
+                let origin = if chosen_profile.is_some() {
+                    TitleQualityProfileOrigin::Title
+                } else {
+                    TitleQualityProfileOrigin::Library
+                };
+                let quality_profile_id = chosen_profile.unwrap_or(slot.quality_profile_id);
+                let enabled = effective.iter().any(|effective| {
+                    matches!(
+                        effective,
+                        EffectiveProfileSlot::Added { profile_slot, .. }
+                            if profile_slot == &slot.profile_slot
+                    )
+                });
+                views.push(TitleQualityProfileView {
+                    quality_profile_name: profile_name(&quality_profile_id)?,
+                    quality_profile_id: Some(quality_profile_id),
+                    profile_slot: slot.profile_slot,
+                    origin,
+                    enabled,
+                    has_title_choice: choice.is_some(),
+                });
+            }
+            by_title.insert(title.id.clone(), views);
+        }
+        Ok(by_title)
     }
 
     /// Add a quality profile to a library's titles, or change the one behind

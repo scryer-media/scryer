@@ -646,7 +646,7 @@ impl AppUseCase {
         library_filter: Option<Vec<String>>,
         title_id: Option<&str>,
     ) -> AppResult<Vec<CutoffUnmetItem>> {
-        self.compute_cutoff_unmet_items_for_search(facet, library_filter, title_id, true, false)
+        self.compute_cutoff_unmet_items_for_search(facet, library_filter, title_id, true, true)
             .await
     }
 

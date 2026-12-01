@@ -6,7 +6,7 @@ use scryer_application::{
     AppError, AppResult, EffectiveProfileSlot, LibraryProfileSlot, ProfileSlot,
     ProfileSlotPlacement, ProfileSlotRetireScope, ProfileSlotRetirement,
     QualityProfileSlotReference, QualityProfileSlotRepository, TitleProfileSlotOverride,
-    effective_profile_slots,
+    TitleProfileSlotRows, effective_profile_slots,
 };
 
 use scryer_application::error_reasons::profile_slots as reasons;
@@ -406,6 +406,42 @@ impl QualityProfileSlotRepository for QualityProfileSlotStore {
                 (
                     title_id.clone(),
                     effective_slots_from_rows(&slots_by_title, title_id),
+                )
+            })
+            .collect())
+    }
+
+    /// The same statements as [`Self::effective_profile_slots_for_titles`],
+    /// kept unfolded so switched-off choices stay visible.
+    async fn title_profile_slot_rows(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<HashMap<String, TitleProfileSlotRows>> {
+        let exec = self.datastore.read_exec();
+        let max_binds = max_binds(&exec);
+        let (statement_ids, per_statement) = id_list_statements(
+            title_ids,
+            1,
+            0,
+            max_binds,
+            TITLES_PER_STATEMENT.min(max_binds),
+        );
+        let mut slots_by_title = SlotRowsByTitle::new();
+        for chunk in statement_ids.chunks(per_statement) {
+            if chunk.is_empty() {
+                continue;
+            }
+            fetch_title_slot_rows(self.datastore.read_exec(), chunk, &mut slots_by_title).await?;
+        }
+        Ok(slots_by_title
+            .into_iter()
+            .map(|(title_id, (library_slots, title_choices))| {
+                (
+                    title_id,
+                    TitleProfileSlotRows {
+                        library_slots,
+                        title_choices,
+                    },
                 )
             })
             .collect())

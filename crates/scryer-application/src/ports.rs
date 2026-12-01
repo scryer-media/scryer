@@ -6603,6 +6603,19 @@ pub trait QualityProfileSlotRepository: Send + Sync {
         title_ids: &[String],
     ) -> AppResult<std::collections::HashMap<String, Vec<scryer_domain::EffectiveProfileSlot>>>;
 
+    /// Each title's library quality profiles and its own choices for them,
+    /// as stored, by title id, for a view that also shows the added quality
+    /// profiles a title switched off. A title whose library adds none, or
+    /// that does not exist, has no entry.
+    async fn title_profile_slot_rows(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, TitleProfileSlotRows>> {
+        Err(crate::AppError::Repository(
+            "reading titles' added quality profiles is unavailable".to_string(),
+        ))
+    }
+
     /// Every library's added quality profiles, for a pass that walks many
     /// libraries at once.
     async fn list_all_library_profile_slots(
@@ -6642,6 +6655,13 @@ pub struct QualityProfileSlotReference {
 pub enum ProfileSlotRetireScope {
     Library(String),
     Title(String),
+}
+
+/// One title's library quality profiles and its own choices for them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TitleProfileSlotRows {
+    pub library_slots: Vec<scryer_domain::LibraryProfileSlot>,
+    pub title_choices: Vec<scryer_domain::TitleProfileSlotOverride>,
 }
 
 /// What retiring an added quality profile removed.

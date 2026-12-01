@@ -3202,6 +3202,11 @@ type CutoffUnmetItemPayload {
 	Number of indexers selected by routing.
 	"""
 	indexersRouted: Int!
+	"""
+	Quality profile whose cutoff the target falls short of, or null when
+	the title is no longer visible to the caller.
+	"""
+	qualityProfile: QualityProfileAssignmentPayload
 }
 
 """
@@ -10924,6 +10929,12 @@ input IssueInteractiveReleaseCandidateTokenInput {
 	Optional episode label or number for an episode target; requires `season`.
 	"""
 	episode: String
+	"""
+	Key of the title's quality profile the release is grabbed for; omitted
+	or empty grabs it for the main quality profile. Pass the key the
+	search was run for.
+	"""
+	qualityProfileKey: String
 }
 
 """
@@ -11700,6 +11711,34 @@ enum LibraryPermissionValue {
 	titles in the library, using the providers an administrator configured.
 	"""
 	MANAGE_SUBTITLES
+}
+
+"""
+A quality profile a library adds to every title it holds, beside each
+title's main quality profile.
+"""
+type LibraryQualityProfilePayload {
+	"""
+	Opaque key of this added quality profile. Files, searches and imports
+	name it to address this profile.
+	"""
+	key: String!
+	"""
+	The quality profile titles keep files under.
+	"""
+	qualityProfileId: ID!
+	"""
+	Name of the quality profile, or null when it no longer exists.
+	"""
+	qualityProfileName: String
+	"""
+	Where the profile's files are kept.
+	"""
+	placement: QualityProfilePlacementValue!
+	"""
+	Order among the library's added quality profiles, lowest first.
+	"""
+	position: Int!
 }
 
 """
@@ -15894,6 +15933,34 @@ type LocationMergePreviewPayload {
 	rows retire with it.
 	"""
 	sourceRecordsDropped: Long!
+	"""
+	Files of the merging title kept for an added quality profile the
+	surviving title does not have. Each one blocks the merge.
+	"""
+	qualityProfileBlocks: [LocationMergeQualityProfileBlockPayload!]!
+}
+
+"""
+A file of the merging title kept for an added quality profile the
+surviving title does not have.
+"""
+type LocationMergeQualityProfileBlockPayload {
+	"""
+	The blocking media file.
+	"""
+	fileId: ID!
+	"""
+	The file's name on disk, or null when the catalog could not name it.
+	"""
+	fileName: String
+	"""
+	Key of the merging title's quality profile the file is kept for.
+	"""
+	qualityProfileKey: String!
+	"""
+	Stable reason code: `LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION`.
+	"""
+	reasonCode: String!
 }
 
 """
@@ -17668,6 +17735,12 @@ input ManualImportCandidateMappingInput {
 	Explicit playback title and episode mappings for one intact ISO image.
 	"""
 	discSelection: MediaDiscSelectionInput
+	"""
+	Key of the title's quality profile the file is imported for; omitted
+	keeps the download's own: the profile it was grabbed for, or the main
+	one.
+	"""
+	qualityProfileKey: String
 }
 
 """
@@ -17824,6 +17897,11 @@ input ManualImportVerdictRequestInput {
 	Episode IDs the candidate is mapped to; IDs outside the selection's title are ignored.
 	"""
 	episodeIds: [ID!]!
+	"""
+	Key of the title's quality profile the candidate would be imported
+	for; omitted keeps the download's own.
+	"""
+	qualityProfileKey: String
 }
 
 """
@@ -20855,6 +20933,48 @@ enum MonitorTypeValue {
 	Explicitly select no episodes; exposed as `NONE` in GraphQL.
 	"""
 	NONE
+}
+
+"""
+Move a file to another of its title's quality profiles.
+"""
+input MoveMediaFileToQualityProfileInput {
+	"""
+	File to move.
+	"""
+	mediaFileId: ID!
+	"""
+	Key of the quality profile to move it to; empty for the main one.
+	"""
+	qualityProfileKey: String!
+}
+
+"""
+A file moved to another of its title's quality profiles.
+"""
+type MoveMediaFileToQualityProfilePayload {
+	"""
+	The file as stored now: its quality profile, role and path.
+	"""
+	file: TitleMediaFilePayload!
+	"""
+	Where the file was before the move.
+	"""
+	previousPath: String!
+	"""
+	Key of the quality profile the file left; empty for the main one.
+	"""
+	previousQualityProfileKey: String!
+	"""
+	Whether the file is a primary file under its new quality profile. It
+	arrives as an additional file where that profile already has one.
+	"""
+	arrivedAsPrimary: Boolean!
+	"""
+	Whether the file was a primary file under the quality profile it left,
+	which then wants a file again.
+	"""
+	leftPrimary: Boolean!
 }
 
 """
@@ -24294,6 +24414,67 @@ type MutationRoot {
 	management permission.
 	"""
 	syncPlexCollections: Boolean!
+	"""
+	Add a quality profile to every title of a library, or change an added
+	one, and return the library's added quality profiles.
+	"""
+	setLibraryAddedQualityProfile(
+		"""
+		Library, optional key of the profile to change, and the quality profile.
+		"""
+		input: SetLibraryAddedQualityProfileInput!
+	): [LibraryQualityProfilePayload!]!
+	"""
+	Remove an added quality profile from a library and return the
+	library's remaining added quality profiles. Its files stay on disk and
+	in the catalog; titles stop searching and importing for it.
+	"""
+	removeLibraryAddedQualityProfile(
+		"""
+		Library the quality profile was added to.
+		"""
+		libraryId: ID!,
+		"""
+		Key of the added quality profile.
+		"""
+		key: String!
+	): [LibraryQualityProfilePayload!]!
+	"""
+	Set a title's own choice for one of its added quality profiles: switch
+	it off or on, or fill it with another quality profile. Returns the
+	title's quality profiles.
+	"""
+	setTitleQualityProfileChoice(
+		"""
+		Title, key of the added quality profile, and the choice.
+		"""
+		input: SetTitleQualityProfileChoiceInput!
+	): [TitleQualityProfilePayload!]!
+	"""
+	Drop a title's own choice for an added quality profile, so the
+	library's stands again. Returns the title's quality profiles.
+	"""
+	clearTitleQualityProfileChoice(
+		"""
+		Title the choice applies to.
+		"""
+		titleId: ID!,
+		"""
+		Key of the added quality profile.
+		"""
+		key: String!
+	): [TitleQualityProfilePayload!]!
+	"""
+	Move a file to another of its title's quality profiles. The file is
+	renamed for that profile when the naming template asks for it; nothing
+	is deleted.
+	"""
+	moveMediaFileToQualityProfile(
+		"""
+		File and the key of the quality profile to move it to.
+		"""
+		input: MoveMediaFileToQualityProfileInput!
+	): MoveMediaFileToQualityProfilePayload!
 }
 
 """
@@ -27162,6 +27343,36 @@ enum QualityDecisionGateValue {
 }
 
 """
+The quality profile a file, wanted item or decision belongs to.
+"""
+type QualityProfileAssignmentPayload {
+	"""
+	Opaque key of the quality profile on its title; empty for the main
+	quality profile.
+	"""
+	key: String!
+	"""
+	Whether this is the title's main quality profile.
+	"""
+	isMain: Boolean!
+	"""
+	The quality profile behind the key. Null for the main quality profile
+	of a title whose library adds none, and for a key the title no longer
+	has.
+	"""
+	qualityProfileId: ID
+	"""
+	Name of the quality profile, under the same conditions as its id.
+	"""
+	qualityProfileName: String
+	"""
+	Whether the title has more than one quality profile, so the profile is
+	worth showing.
+	"""
+	titleHasMultipleQualityProfiles: Boolean!
+}
+
+"""
 Quality constraints and scoring rules for release selection.
 """
 input QualityProfileCriteriaInput {
@@ -27457,6 +27668,20 @@ type QualityProfilePayload {
 }
 
 """
+Where an added quality profile keeps its files.
+"""
+enum QualityProfilePlacementValue {
+	"""
+	In the title's own folder, beside the main quality profile's files.
+	"""
+	SAME_FOLDER
+	"""
+	Under a second root folder. Not available yet; adding one is refused.
+	"""
+	SECOND_ROOT
+}
+
+"""
 Quality profile selection for a content scope.
 """
 input QualityProfileSelectionInput {
@@ -27585,6 +27810,17 @@ type QueryRoot {
 		"""
 		rootFolderIds: [ID!]
 	): TitleCatalogFilterOptionsPayload!
+	"""
+	The quality profiles a library adds to every title it holds, beside
+	each title's main quality profile. Requires permission to manage the
+	library.
+	"""
+	libraryAddedQualityProfiles(
+		"""
+		Library whose added quality profiles are listed.
+		"""
+		libraryId: ID!
+	): [LibraryQualityProfilePayload!]!
 	"""
 	List libraries visible to the caller that grant at least the requested permission; root folders are empty unless the caller has management access to the library.
 	"""
@@ -28048,8 +28284,9 @@ type QueryRoot {
 	): WantedItemPayload
 	"""
 	Search indexers for a title, series movie link, or episode and return at most 200 results.
-	A free-text `query` is refused with `INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED`;
-	run it with `startInteractiveReleaseSearch` instead.
+	A free-text `query` is refused with `INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED`,
+	and a `qualityProfileKey` with `INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED`;
+	run either with `startInteractiveReleaseSearch` instead.
 	"""
 	searchReleases(
 		"""
@@ -30503,6 +30740,12 @@ type ReleaseDecisionPayload {
 	Time when the decision was recorded, in UTC.
 	"""
 	createdAt: DateTime!
+	"""
+	The title's quality profile the release was judged for: that of the
+	wanted scope it was judged for. Null when that scope is no longer
+	available to the caller.
+	"""
+	qualityProfile: QualityProfileAssignmentPayload
 	"""
 	Title associated with this release decision, or null when it is no longer available to the caller.
 	"""
@@ -33040,6 +33283,13 @@ input SearchReleasesInput {
 	Optional newznab categories a `query` search sends as given; none when omitted.
 	"""
 	categories: [String!]
+	"""
+	Key of the title's quality profile to judge releases for; omitted or
+	empty judges them for the main quality profile. Interactive title
+	searches only: `searchReleases` refuses it with
+	`INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED`.
+	"""
+	qualityProfileKey: String
 }
 
 """
@@ -33543,6 +33793,33 @@ input SetIndexerSeedingProfileInput {
 }
 
 """
+Add a quality profile to a library's titles, or change an added one.
+"""
+input SetLibraryAddedQualityProfileInput {
+	"""
+	Library whose titles get the quality profile.
+	"""
+	libraryId: ID!
+	"""
+	Key of the added quality profile to change; omit to add a new one.
+	"""
+	key: String
+	"""
+	The quality profile titles keep files under.
+	"""
+	qualityProfileId: ID!
+	"""
+	Order among the library's added quality profiles; omit to keep the
+	current order, or to add after the others.
+	"""
+	position: Int
+	"""
+	Where the profile's files are kept; defaults to the title's own folder.
+	"""
+	placement: QualityProfilePlacementValue
+}
+
+"""
 Turns the background full-hash job on or off for one library.
 """
 input SetLibraryFullHashBackfillInput {
@@ -33757,6 +34034,29 @@ input SetTitleMonitoredInput {
 	Whether the title is monitored.
 	"""
 	monitored: Boolean!
+}
+
+"""
+A title's own choice for one of its added quality profiles.
+"""
+input SetTitleQualityProfileChoiceInput {
+	"""
+	Title the choice applies to.
+	"""
+	titleId: ID!
+	"""
+	Key of the added quality profile.
+	"""
+	key: String!
+	"""
+	Whether the title keeps files under this quality profile.
+	"""
+	enabled: Boolean!
+	"""
+	Quality profile the title uses in place of the library's; omit to keep
+	the library's.
+	"""
+	qualityProfileId: ID
 }
 
 """
@@ -36256,6 +36556,10 @@ type TitleMediaFilePayload {
 	"""
 	releaseListing: ReleaseListingPayload
 	"""
+	The title's quality profile this file is kept under.
+	"""
+	qualityProfile: QualityProfileAssignmentPayload!
+	"""
 	Read saved evidence and its freshness; reading never runs the scorer.
 	"""
 	currentScoreEvaluation: FileScoreEvaluationPayload
@@ -36527,6 +36831,11 @@ type TitlePayload {
 	false for a title on `OFFICIAL` numbering.
 	"""
 	libraryLayoutApplied: Boolean!
+	"""
+	The title's quality profiles: the main one first, then each quality
+	profile its library adds, including those the title switched off.
+	"""
+	qualityProfiles: [TitleQualityProfilePayload!]!
 	"""
 	Effective movie availability for the instance's configured market and delay.
 	"""
@@ -36805,6 +37114,63 @@ type TitlePosterCountdownPayload {
 	after it for the following one.
 	"""
 	rolloverAt: String!
+}
+
+"""
+Where a title's quality profile comes from.
+"""
+enum TitleQualityProfileOriginValue {
+	"""
+	The title's main quality profile.
+	"""
+	MAIN
+	"""
+	An added quality profile as the title's library defines it.
+	"""
+	LIBRARY
+	"""
+	An added quality profile the title fills with a quality profile of its
+	own choosing.
+	"""
+	TITLE
+}
+
+"""
+One quality profile a title keeps files under.
+"""
+type TitleQualityProfilePayload {
+	"""
+	Opaque key of this quality profile on the title; empty for the main
+	quality profile.
+	"""
+	key: String!
+	"""
+	Whether this is the title's main quality profile.
+	"""
+	isMain: Boolean!
+	"""
+	The quality profile behind the key. Null for the main quality profile
+	of a title whose library adds none, and when it cannot be resolved.
+	"""
+	qualityProfileId: ID
+	"""
+	Name of the quality profile, under the same conditions as its id.
+	"""
+	qualityProfileName: String
+	"""
+	Where the quality profile comes from.
+	"""
+	origin: TitleQualityProfileOriginValue!
+	"""
+	Whether the title keeps files under this quality profile now. False
+	when the title switched it off, or when another of its quality
+	profiles already uses the same profile.
+	"""
+	enabled: Boolean!
+	"""
+	Whether the title has its own choice for this added quality profile.
+	"""
+	hasTitleChoice: Boolean!
 }
 
 """
@@ -37388,6 +37754,13 @@ input TriggerAcquisitionSearchInput {
 	Optional wanted-scope identity for searching exactly one scope.
 	"""
 	wantedItemId: ID
+	"""
+	Key of the title's quality profile an automatic search, or a search
+	of one `wantedItemId`, acts for; omitted or empty acts for the main
+	quality profile. A wanted item that already names another quality
+	profile is refused with `PROFILE_SLOTS_UNKNOWN_KEY`.
+	"""
+	qualityProfileKey: String
 }
 
 """
@@ -39715,6 +40088,11 @@ type WantedItemPayload {
 	Set on every row of the AWAITING_AVAILABILITY view; automatic search skips a held movie while it waits.
 	"""
 	movieAvailability: MovieAvailabilityPayload
+	"""
+	The title's quality profile this scope is wanted for. Search, pause
+	and resume of this item act for this profile.
+	"""
+	qualityProfile: QualityProfileAssignmentPayload!
 	"""
 	Title targeted by this wanted scope, or null when it is no longer available to the caller.
 	"""

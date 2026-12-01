@@ -854,6 +854,11 @@ pub struct SearchReleasesInput {
     pub indexer_ids: Option<Vec<ID>>,
     /// Optional newznab categories a `query` search sends as given; none when omitted.
     pub categories: Option<Vec<String>>,
+    /// Key of the title's quality profile to judge releases for; omitted or
+    /// empty judges them for the main quality profile. Interactive title
+    /// searches only: `searchReleases` refuses it with
+    /// `INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED`.
+    pub quality_profile_key: Option<String>,
 }
 
 #[derive(InputObject)]
@@ -869,6 +874,10 @@ pub struct IssueInteractiveReleaseCandidateTokenInput {
     pub season: Option<String>,
     /// Optional episode label or number for an episode target; requires `season`.
     pub episode: Option<String>,
+    /// Key of the title's quality profile the release is grabbed for; omitted
+    /// or empty grabs it for the main quality profile. Pass the key the
+    /// search was run for.
+    pub quality_profile_key: Option<String>,
 }
 
 #[derive(InputObject)]
@@ -983,6 +992,11 @@ pub struct TriggerAcquisitionSearchInput {
     pub season_number: Option<i32>,
     /// Optional wanted-scope identity for searching exactly one scope.
     pub wanted_item_id: Option<ID>,
+    /// Key of the title's quality profile an automatic search, or a search
+    /// of one `wantedItemId`, acts for; omitted or empty acts for the main
+    /// quality profile. A wanted item that already names another quality
+    /// profile is refused with `PROFILE_SLOTS_UNKNOWN_KEY`.
+    pub quality_profile_key: Option<String>,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -1610,6 +1624,9 @@ pub struct ManualImportVerdictRequestInput {
     pub candidate_id: ID,
     /// Episode IDs the candidate is mapped to; IDs outside the selection's title are ignored.
     pub episode_ids: Vec<ID>,
+    /// Key of the title's quality profile the candidate would be imported
+    /// for; omitted keeps the download's own.
+    pub quality_profile_key: Option<String>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1668,6 +1685,10 @@ pub struct ManualImportCandidateMappingInput {
     pub series_movie_link_id: Option<ID>,
     /// Explicit playback title and episode mappings for one intact ISO image.
     pub disc_selection: Option<super::MediaDiscSelectionInput>,
+    /// Key of the title's quality profile the file is imported for; omitted
+    /// keeps the download's own: the profile it was grabbed for, or the main
+    /// one.
+    pub quality_profile_key: Option<String>,
 }
 
 // --- Wanted Items / Acquisition ---
@@ -1732,6 +1753,9 @@ pub struct CutoffUnmetItemPayload {
     pub indexers_covered: i32,
     /// Number of indexers selected by routing.
     pub indexers_routed: i32,
+    /// Quality profile whose cutoff the target falls short of, or null when
+    /// the title is no longer visible to the caller.
+    pub quality_profile: Option<crate::QualityProfileAssignmentPayload>,
 }
 
 #[derive(SimpleObject, Clone)]

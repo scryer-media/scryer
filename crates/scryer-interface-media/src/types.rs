@@ -26,6 +26,23 @@ pub struct SwitchLibraryNumberingPayload {
     pub rename: Option<MediaRenameApplyPayload>,
 }
 
+/// A file moved to another of its title's quality profiles.
+#[derive(SimpleObject, Clone)]
+pub struct MoveMediaFileToQualityProfilePayload {
+    /// The file as stored now: its quality profile, role and path.
+    pub file: TitleMediaFilePayload,
+    /// Where the file was before the move.
+    pub previous_path: String,
+    /// Key of the quality profile the file left; empty for the main one.
+    pub previous_quality_profile_key: String,
+    /// Whether the file is a primary file under its new quality profile. It
+    /// arrives as an additional file where that profile already has one.
+    pub arrived_as_primary: bool,
+    /// Whether the file was a primary file under the quality profile it left,
+    /// which then wants a file again.
+    pub left_primary: bool,
+}
+
 /// Current-rule evaluation, separate from the score recorded on acquisition.
 #[derive(SimpleObject, Clone)]
 pub struct FileScoreEvaluationPayload {
@@ -731,6 +748,8 @@ pub struct EpisodePayload {
 #[graphql(complex)]
 /// A title media file with raw scan data and parsed acquisition metadata.
 pub struct TitleMediaFilePayload {
+    #[graphql(skip)]
+    pub profile_slot: scryer_domain::ProfileSlot,
     /// Versioned analysis retained from the last successful inspection.
     pub analysis: scryer_interface_media_types::MediaAnalysisDetailsPayload,
     /// Latest probe attempt, including failures that did not replace successful metadata.
@@ -1408,6 +1427,8 @@ pub struct ManualImportSelectionPayload {
 #[graphql(complex)]
 /// Acquisition target for a title scope, including missing and upgrade states.
 pub struct WantedItemPayload {
+    #[graphql(skip)]
+    pub profile_slot: scryer_domain::ProfileSlot,
     /// Stable identifier for this scope, or an addressable key such as `episode:<id>`, `title:<id>`, or `series_movie:<id>`.
     pub id: ID,
     /// Identifier of the title targeted for acquisition.

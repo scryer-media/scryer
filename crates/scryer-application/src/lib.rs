@@ -1632,13 +1632,16 @@ pub(crate) mod lib_tests;
 #[cfg(test)]
 pub(crate) mod test_wait;
 
-pub use library::profile_slots::{LibraryProfileSlotInput, TitleProfileSlotOverrideInput};
+pub use library::profile_slots::{
+    LibraryProfileSlotInput, LibraryProfileSlotView, TitleProfileSlotOverrideInput,
+    TitleQualityProfileOrigin, TitleQualityProfileView, parse_quality_profile_key,
+};
 pub use ports::TitleCounts;
 pub use ports::TitleEpisodeShape;
 pub use ports::TitleRecyclePurge;
 pub use ports::{LIBRARY_FILE_UNSETTLED_PAYLOAD_KEY, UnsettledLibraryFile};
 pub use ports::{
     ProfileSlotRetireScope, ProfileSlotRetirement, QualityProfileSlotReference,
-    QualityProfileSlotRepository,
+    QualityProfileSlotRepository, TitleProfileSlotRows,
 };
 pub use types::{DashboardImportEvidence, DashboardImportKind, DashboardRecentImport};

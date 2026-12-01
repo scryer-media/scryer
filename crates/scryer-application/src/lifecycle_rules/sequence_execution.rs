@@ -2052,6 +2052,7 @@ impl AppUseCase {
             title_id: Some(candidate.title_id.clone()),
             season_number: None,
             wanted_item_id: None,
+            profile_slot: None,
         };
         let receipt = match self
             .start_lifecycle_acquisition_search_job(

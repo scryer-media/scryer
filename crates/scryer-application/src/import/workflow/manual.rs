@@ -658,6 +658,9 @@ pub struct ManualImportCandidateMapping {
     pub episode_ids: Vec<String>,
     pub series_movie_link_id: Option<String>,
     pub disc_selection: Option<scryer_media_types::DiscSelection>,
+    /// The title's quality profile this file is imported for. `None` keeps
+    /// the download's own.
+    pub profile_slot: Option<scryer_domain::ProfileSlot>,
 }
 
 async fn manual_import_preview_targets(

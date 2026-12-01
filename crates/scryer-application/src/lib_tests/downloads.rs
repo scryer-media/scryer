@@ -2446,12 +2446,14 @@ async fn queued_manual_import_rejects_observed_targets_before_consuming_or_queue
     for mapping in [
         crate::ManualImportCandidateMapping {
             candidate_id: "candidate-1".to_string(),
+            profile_slot: None,
             episode_ids: vec![observed_episode.id],
             disc_selection: None,
             series_movie_link_id: None,
         },
         crate::ManualImportCandidateMapping {
             candidate_id: "candidate-1".to_string(),
+            profile_slot: None,
             episode_ids: Vec::new(),
             series_movie_link_id: Some(observed_series_movie.id),
             disc_selection: None,

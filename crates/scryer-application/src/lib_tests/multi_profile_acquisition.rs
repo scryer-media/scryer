@@ -1548,3 +1548,110 @@ async fn each_quality_profile_is_an_episode_cutoff_target_by_its_own_files() {
     assert!(found[0].profile_slot.is_main());
     assert_eq!(found[0].scope_key, scope_key(&ProfileSlot::main()));
 }
+
+#[tokio::test]
+async fn an_automatic_search_reaches_only_the_quality_profile_it_names() {
+    let fixture = multi_profile_fixture(true).await;
+    let added = fixture.added.clone().expect("added key");
+    let request = |profile_slot: Option<ProfileSlot>| AcquisitionSearchRequest {
+        automatic: true,
+        title_id: Some(fixture.title.id.clone()),
+        profile_slot,
+        ..Default::default()
+    };
+
+    for (asked, expected) in [
+        (None, ProfileSlot::main()),
+        (Some(ProfileSlot::main()), ProfileSlot::main()),
+        (Some(added.clone()), added.clone()),
+    ] {
+        let scopes = fixture
+            .app
+            .resolve_acquisition_search_scopes(&fixture.user, &request(asked.clone()))
+            .await
+            .expect("scopes");
+        assert_eq!(scopes.len(), 1, "{asked:?}: {scopes:?}");
+        assert_eq!(scopes[0].profile_slot, expected, "{asked:?}");
+    }
+
+    let unknown = fixture
+        .app
+        .resolve_acquisition_search_scopes(
+            &fixture.user,
+            &request(Some(
+                ProfileSlot::parse_added("q00000000000000ff").expect("generated form"),
+            )),
+        )
+        .await
+        .expect_err("a key the title does not have");
+    assert_eq!(
+        unknown.validation_reason(),
+        Some(crate::error_reasons::profile_slots::UNKNOWN_KEY)
+    );
+}
+
+#[tokio::test]
+async fn a_search_of_one_scope_takes_the_quality_profile_it_names() {
+    let fixture = multi_profile_fixture(true).await;
+    let added = fixture.added.clone().expect("added key");
+    let base = format!("title:{}", fixture.title.id);
+    let request =
+        |wanted_item_id: String, profile_slot: Option<ProfileSlot>| AcquisitionSearchRequest {
+            wanted_item_id: Some(wanted_item_id),
+            profile_slot,
+            ..Default::default()
+        };
+
+    for (identifier, asked, expected) in [
+        (base.clone(), None, ProfileSlot::main()),
+        (base.clone(), Some(added.clone()), added.clone()),
+        (added.scope_key(&base), None, added.clone()),
+        (added.scope_key(&base), Some(added.clone()), added.clone()),
+    ] {
+        let scopes = fixture
+            .app
+            .resolve_acquisition_search_scopes(
+                &fixture.user,
+                &request(identifier.clone(), asked.clone()),
+            )
+            .await
+            .expect("scopes");
+        assert_eq!(scopes.len(), 1, "{identifier} {asked:?}");
+        assert_eq!(scopes[0].profile_slot, expected, "{identifier} {asked:?}");
+        assert_eq!(
+            scopes[0].scope_key,
+            expected.scope_key(&base),
+            "{identifier} {asked:?}"
+        );
+    }
+
+    let unknown = fixture
+        .app
+        .resolve_acquisition_search_scopes(
+            &fixture.user,
+            &request(
+                base.clone(),
+                Some(ProfileSlot::parse_added("q00000000000000ff").expect("generated form")),
+            ),
+        )
+        .await
+        .expect_err("a key the title does not have");
+    assert_eq!(
+        unknown.validation_reason(),
+        Some(crate::error_reasons::profile_slots::UNKNOWN_KEY)
+    );
+
+    let other = ProfileSlot::parse_added("q00000000000000ee").expect("generated form");
+    let conflicting = fixture
+        .app
+        .resolve_acquisition_search_scopes(
+            &fixture.user,
+            &request(added.scope_key(&base), Some(other)),
+        )
+        .await
+        .expect_err("a scope that names another profile");
+    assert_eq!(
+        conflicting.validation_reason(),
+        Some(crate::error_reasons::profile_slots::UNKNOWN_KEY)
+    );
+}

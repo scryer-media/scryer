@@ -18242,6 +18242,7 @@ async fn a_system_lifecycle_search_stores_no_actor_id_and_still_recovers() {
         title_id: None,
         season_number: None,
         wanted_item_id: None,
+        profile_slot: None,
     };
     app.start_lifecycle_acquisition_search_job(&User::system_execution_actor(), request, receipt)
         .await

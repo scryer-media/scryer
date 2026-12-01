@@ -1731,6 +1731,32 @@ impl AppUseCase {
         season: Option<String>,
         episode: Option<String>,
     ) -> AppResult<IndexerSearchResult> {
+        self.issue_interactive_release_candidate_token_for_profile(
+            actor,
+            search_id,
+            download_url,
+            title_id,
+            season,
+            episode,
+            &scryer_domain::ProfileSlot::main(),
+        )
+        .await
+    }
+
+    /// [`Self::issue_interactive_release_candidate_token`] for one of the
+    /// title's quality profiles: the release is judged and its token minted
+    /// for that profile, so a grab of it lands there.
+    #[allow(clippy::too_many_arguments)]
+    pub async fn issue_interactive_release_candidate_token_for_profile(
+        &self,
+        actor: &User,
+        search_id: &str,
+        download_url: &str,
+        title_id: &str,
+        season: Option<String>,
+        episode: Option<String>,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<IndexerSearchResult> {
         validate_interactive_search_subject_shape(None, season.as_deref(), episode.as_deref())?;
         let mut result = self
             .find_interactive_search_result(actor, search_id, download_url)
@@ -1754,7 +1780,7 @@ impl AppUseCase {
             scryer_domain::LibraryPermission::ManageTitles,
         )
         .await?;
-        let (title_for_search, subject, preserve_subject_scope) = self
+        let (title_for_search, mut subject, preserve_subject_scope) = self
             .resolve_interactive_search_title_subject(
                 &title,
                 None,
@@ -1762,6 +1788,9 @@ impl AppUseCase {
                 episode.as_deref(),
             )
             .await?;
+        self.ensure_title_profile_slot_exists(&title, profile_slot)
+            .await?;
+        subject.profile_slot = profile_slot.clone();
         self.attach_candidate_tokens(
             actor,
             &title_for_search,
