@@ -1789,6 +1789,154 @@ async fn a_series_movie_follows_only_a_monitored_movie_title_of_a_linked_pair() 
 }
 
 #[tokio::test]
+async fn following_series_movies_read_together_match_each_series_read_alone() {
+    let fixture = PairFixture::new().await;
+    let app = &fixture.app;
+    async fn add(fixture: &PairFixture, name: &str, facet: MediaFacet, monitored: bool) -> String {
+        fixture
+            .app
+            .add_title(
+                &fixture.user,
+                NewTitle {
+                    name: name.to_string(),
+                    facet,
+                    monitored,
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("create the title")
+            .id
+    }
+    async fn link(fixture: &PairFixture, series_id: &str, name: &str) -> String {
+        fixture
+            .app
+            .services
+            .catalog
+            .shows
+            .upsert_series_movie_link(test_series_movie_link(series_id, name, None, None, None))
+            .await
+            .expect("create the series movie")
+            .id
+    }
+    async fn pair(
+        fixture: &PairFixture,
+        link_id: &str,
+        series_id: &str,
+        movie_id: &str,
+        state: FilmFileLinkState,
+    ) {
+        fixture
+            .app
+            .services
+            .catalog
+            .shows
+            .set_film_file_link(&FilmFileLink {
+                series_movie_link_id: link_id.to_string(),
+                series_title_id: series_id.to_string(),
+                movie_title_id: movie_id.to_string(),
+                state,
+                reason: None,
+                linked_at: None,
+            })
+            .await
+            .expect("record the pair");
+    }
+
+    // The fixture pair follows a monitored movie title.
+    fixture.record_linked().await;
+    // A second series with one series movie following a monitored movie and
+    // one paired with an unmonitored movie.
+    let second = add(&fixture, "Saltmarsh Lanterns", MediaFacet::Series, true).await;
+    let watched = add(
+        &fixture,
+        "Saltmarsh Lanterns Film One",
+        MediaFacet::Movie,
+        true,
+    )
+    .await;
+    let unwatched = add(
+        &fixture,
+        "Saltmarsh Lanterns Film Two",
+        MediaFacet::Movie,
+        false,
+    )
+    .await;
+    let follows = link(&fixture, &second, "Saltmarsh Lanterns Film One").await;
+    let grabs = link(&fixture, &second, "Saltmarsh Lanterns Film Two").await;
+    pair(
+        &fixture,
+        &follows,
+        &second,
+        &watched,
+        FilmFileLinkState::Linked,
+    )
+    .await;
+    pair(
+        &fixture,
+        &grabs,
+        &second,
+        &unwatched,
+        FilmFileLinkState::Linked,
+    )
+    .await;
+    // A third series whose only pair is broken.
+    let third = add(&fixture, "Copperfen Tides", MediaFacet::Series, true).await;
+    let broken_movie = add(&fixture, "Copperfen Tides Film", MediaFacet::Movie, true).await;
+    let broken = link(&fixture, &third, "Copperfen Tides Film").await;
+    pair(
+        &fixture,
+        &broken,
+        &third,
+        &broken_movie,
+        FilmFileLinkState::Broken,
+    )
+    .await;
+    // A series without series movies.
+    let fourth = add(&fixture, "Brindle Shoals", MediaFacet::Series, true).await;
+
+    let title_ids = vec![
+        fixture.series.id.clone(),
+        second.clone(),
+        third.clone(),
+        fourth.clone(),
+        fixture.movie.id.clone(),
+        watched,
+    ];
+    let together = crate::import_workflow::film_link::following_series_movie_link_ids_for_titles(
+        app, &title_ids,
+    )
+    .await
+    .expect("read the following series movies together");
+
+    for title_id in &title_ids {
+        let alone =
+            crate::import_workflow::film_link::following_series_movie_link_ids(app, title_id)
+                .await
+                .expect("read one series");
+        assert_eq!(
+            together.get(title_id).cloned().unwrap_or_default(),
+            alone,
+            "{title_id}"
+        );
+    }
+    let expected = HashMap::from([
+        (
+            fixture.series.id.clone(),
+            HashSet::from([fixture.link.id.clone()]),
+        ),
+        (second, HashSet::from([follows])),
+    ]);
+    assert_eq!(together, expected);
+    assert!(
+        crate::import_workflow::film_link::following_series_movie_link_ids_for_titles(app, &[])
+            .await
+            .expect("no titles")
+            .is_empty()
+    );
+}
+
+#[tokio::test]
 async fn a_multi_title_delete_preview_lists_the_other_film_file_both_names_also_removes() {
     let fixture = PairFixture::new().await;
     let (series_id, ..) = linked_pair(&fixture).await;

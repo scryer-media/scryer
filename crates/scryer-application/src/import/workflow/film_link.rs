@@ -106,19 +106,42 @@ pub(crate) async fn following_series_movie_link_ids(
     app: &AppUseCase,
     series_title_id: &str,
 ) -> AppResult<HashSet<String>> {
+    Ok(
+        following_series_movie_link_ids_for_titles(app, &[series_title_id.to_string()])
+            .await?
+            .remove(series_title_id)
+            .unwrap_or_default(),
+    )
+}
+
+/// [`following_series_movie_link_ids`] for many series at once, keyed by
+/// series title id; a series with none is left out. One read of the pairs,
+/// and one of their movie titles only when any pair is linked.
+pub(crate) async fn following_series_movie_link_ids_for_titles(
+    app: &AppUseCase,
+    series_title_ids: &[String],
+) -> AppResult<HashMap<String, HashSet<String>>> {
+    if series_title_ids.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let wanted = series_title_ids
+        .iter()
+        .map(String::as_str)
+        .collect::<HashSet<_>>();
     let records = app
         .services
         .catalog
         .shows
-        .list_film_file_links_for_titles(&[series_title_id.to_string()])
+        .list_film_file_links_for_titles(series_title_ids)
         .await?
         .into_iter()
         .filter(|record| {
-            record.series_title_id == series_title_id && record.state == FilmFileLinkState::Linked
+            wanted.contains(record.series_title_id.as_str())
+                && record.state == FilmFileLinkState::Linked
         })
         .collect::<Vec<_>>();
     if records.is_empty() {
-        return Ok(HashSet::new());
+        return Ok(HashMap::new());
     }
     let mut movie_ids = records
         .iter()
@@ -136,11 +159,16 @@ pub(crate) async fn following_series_movie_link_ids(
         .filter(|title| title.monitored)
         .map(|title| title.id)
         .collect::<HashSet<_>>();
-    Ok(records
-        .into_iter()
-        .filter(|record| monitored.contains(&record.movie_title_id))
-        .map(|record| record.series_movie_link_id)
-        .collect())
+    let mut following = HashMap::<String, HashSet<String>>::new();
+    for record in records {
+        if monitored.contains(&record.movie_title_id) {
+            following
+                .entry(record.series_title_id)
+                .or_default()
+                .insert(record.series_movie_link_id);
+        }
+    }
+    Ok(following)
 }
 
 /// Load the series movie and both titles of a pair, without a permission
