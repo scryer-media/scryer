@@ -185,6 +185,35 @@ fn plex_upload_id(image: &[u8]) -> String {
         })
 }
 
+/// Where Plex files an item's uploads under [`UPLOAD_POSTER_PREFIX`], ahead
+/// of the upload id: nothing for a movie, show or collection,
+/// `seasons/<season>/` for a season and `seasons/<season>/episodes/<episode>/`
+/// for an episode. `None` when Plex did not give the numbers.
+fn plex_upload_scope(metadata: &Value) -> Option<String> {
+    let index = || json_string(metadata.get("index"));
+    match metadata.get("type").and_then(Value::as_str) {
+        Some("season") => Some(format!("seasons/{}/", index()?)),
+        Some("episode") => Some(format!(
+            "seasons/{}/episodes/{}/",
+            json_string(metadata.get("parentIndex"))?,
+            index()?
+        )),
+        _ => Some(String::new()),
+    }
+}
+
+/// The item a Plex metadata entry describes.
+fn plex_poster_item(metadata: &Value, rating_key: &str) -> PlexPosterItem {
+    PlexPosterItem {
+        rating_key: json_string(metadata.get("ratingKey"))
+            .unwrap_or_else(|| rating_key.to_string()),
+        item_type: json_string(metadata.get("type")).unwrap_or_default(),
+        section_id: json_string(metadata.get("librarySectionID")).unwrap_or_default(),
+        thumb: json_string(metadata.get("thumb")),
+        thumb_locked: field_locked(metadata, "thumb"),
+    }
+}
+
 /// Whether the item's `Field` list marks `name` locked. Plex lists only the
 /// locked fields, as `{"name": "thumb", "locked": true}`.
 fn field_locked(metadata: &Value, name: &str) -> bool {
@@ -219,45 +248,10 @@ impl PosterOverlayPlexClient for HttpPlexPosterClient {
         connection: &MediaServerConnection,
         rating_key: &str,
     ) -> AppResult<Option<PlexPosterItem>> {
-        let url = self
-            .server_url(connection, &format!("library/metadata/{rating_key}"))
-            .await?;
-        let response = self
-            .client
-            .get(url)
-            .header("Accept", "application/json")
-            .header("X-Plex-Token", token(connection)?)
-            .send()
-            .await
-            .map_err(|error| request_failed("item read", error))?;
-        if response.status() == StatusCode::NOT_FOUND {
-            return Ok(None);
-        }
-        if !response.status().is_success() {
-            return Err(bad_status("item read", response.status()));
-        }
-        let body = response
-            .json::<Value>()
-            .await
-            .map_err(|_| AppError::Repository("Plex item read returned unreadable JSON".into()))?;
-        let Some(metadata) = body
-            .get("MediaContainer")
-            .and_then(|container| container.get("Metadata"))
-            .and_then(Value::as_array)
-            .and_then(|items| items.first())
-        else {
-            return Ok(None);
-        };
-        let item_type = json_string(metadata.get("type")).unwrap_or_default();
-        let section_id = json_string(metadata.get("librarySectionID")).unwrap_or_default();
-        Ok(Some(PlexPosterItem {
-            rating_key: json_string(metadata.get("ratingKey"))
-                .unwrap_or_else(|| rating_key.to_string()),
-            item_type,
-            section_id,
-            thumb: json_string(metadata.get("thumb")),
-            thumb_locked: field_locked(metadata, "thumb"),
-        }))
+        Ok(self
+            .item_metadata(connection, rating_key)
+            .await?
+            .map(|metadata| plex_poster_item(&metadata, rating_key)))
     }
 
     async fn find_movie_versions(
@@ -717,6 +711,42 @@ impl HttpPlexPosterClient {
             .await
     }
 
+    /// One item's metadata entry as Plex returns it; `None` when Plex has no
+    /// such item.
+    async fn item_metadata(
+        &self,
+        connection: &MediaServerConnection,
+        rating_key: &str,
+    ) -> AppResult<Option<Value>> {
+        let url = self
+            .server_url(connection, &format!("library/metadata/{rating_key}"))
+            .await?;
+        let response = self
+            .client
+            .get(url)
+            .header("Accept", "application/json")
+            .header("X-Plex-Token", token(connection)?)
+            .send()
+            .await
+            .map_err(|error| request_failed("item read", error))?;
+        if response.status() == StatusCode::NOT_FOUND {
+            return Ok(None);
+        }
+        if !response.status().is_success() {
+            return Err(bad_status("item read", response.status()));
+        }
+        let mut body = response
+            .json::<Value>()
+            .await
+            .map_err(|_| AppError::Repository("Plex item read returned unreadable JSON".into()))?;
+        Ok(body
+            .get_mut("MediaContainer")
+            .and_then(|container| container.get_mut("Metadata"))
+            .and_then(Value::as_array_mut)
+            .and_then(|items| items.first_mut())
+            .map(Value::take))
+    }
+
     /// Upload `image` to `item` and confirm the item shows it. One upload and
     /// one item read when Plex shows the upload; when the item's `thumb` is
     /// unchanged, one select of the upload by its id. No call is repeated.
@@ -757,15 +787,22 @@ impl HttpPlexPosterClient {
             status if !status.is_success() => return Err(bad_status(action, status)),
             _ => {}
         }
-        let Some(shown) = self.item(connection, &item.rating_key).await? else {
+        let Some(metadata) = self.item_metadata(connection, &item.rating_key).await? else {
             return Ok(PlexUpload::NotFound);
         };
+        let shown = plex_poster_item(&metadata, &item.rating_key);
         if shown.thumb.is_some() && shown.thumb != item.thumb {
             return Ok(PlexUpload::Shown(shown));
         }
         // The thumb did not change: Plex kept the earlier image selected, or
         // the upload was the image already shown. Plex files an upload under
-        // the SHA-1 of its bytes, so it is selected by that id directly.
+        // the SHA-1 of its bytes, below the season and episode numbers for
+        // those items, so it is selected by that name directly.
+        let scope = plex_upload_scope(&metadata).ok_or_else(|| {
+            AppError::Repository(format!(
+                "Plex {action}: the item has no season or episode number to select its upload by"
+            ))
+        })?;
         let mut select = self
             .server_url(
                 connection,
@@ -774,7 +811,7 @@ impl HttpPlexPosterClient {
             .await?;
         select
             .query_pairs_mut()
-            .append_pair("url", &format!("{UPLOAD_POSTER_PREFIX}{upload_id}"));
+            .append_pair("url", &format!("{UPLOAD_POSTER_PREFIX}{scope}{upload_id}"));
         self.send_edit(connection, select, "poster select").await?;
         Ok(PlexUpload::Selected)
     }
@@ -909,7 +946,8 @@ mod tests {
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
                 "MediaContainer": {"Metadata": [{
                     "ratingKey": item.rating_key, "type": item.item_type,
-                    "librarySectionID": item.section_id, "thumb": thumb
+                    "librarySectionID": item.section_id, "thumb": thumb,
+                    "index": 3, "parentIndex": 2
                 }]}
             })))
             .up_to_n_times(times)
@@ -1719,7 +1757,7 @@ mod tests {
             .and(path("/library/metadata/501/poster"))
             .and(query_param(
                 "url",
-                format!("upload://posters/{JPEG_UPLOAD_ID}").as_str(),
+                format!("upload://posters/seasons/3/{JPEG_UPLOAD_ID}").as_str(),
             ))
             .respond_with(ResponseTemplate::new(200))
             .expect(1)
@@ -1754,6 +1792,27 @@ mod tests {
                 locked: false,
             }
         );
+    }
+
+    #[test]
+    fn an_upload_is_filed_under_its_season_and_episode_numbers() {
+        let scope = |metadata: Value| plex_upload_scope(&metadata);
+        assert_eq!(scope(json!({"type": "movie"})).as_deref(), Some(""));
+        assert_eq!(
+            scope(json!({"type": "show", "index": 1})).as_deref(),
+            Some("")
+        );
+        assert_eq!(scope(json!({"type": "collection"})).as_deref(), Some(""));
+        assert_eq!(
+            scope(json!({"type": "season", "index": 0})).as_deref(),
+            Some("seasons/0/")
+        );
+        assert_eq!(
+            scope(json!({"type": "episode", "parentIndex": 2, "index": "14"})).as_deref(),
+            Some("seasons/2/episodes/14/")
+        );
+        assert_eq!(scope(json!({"type": "season"})), None);
+        assert_eq!(scope(json!({"type": "episode", "index": 14})), None);
     }
 
     #[tokio::test]
