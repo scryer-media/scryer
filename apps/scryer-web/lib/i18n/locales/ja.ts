@@ -10561,6 +10561,11 @@ const ja: LocaleDictionary = {
   "settings.refLifecycleSectionLibrary": "— 対象が属するライブラリ",
   "settings.refLifecycleLibraryId": "対象を保持しているライブラリの識別子",
   "settings.refLifecycleLibraryName": "そのライブラリの表示名",
+  "settings.refLifecycleSectionQualityProfile": "— この評価の対象となる品質プロファイル",
+  "settings.refLifecycleQualityProfileId": "品質プロファイルの ID（判明している場合）",
+  "settings.refLifecycleQualityProfileName": "品質プロファイルの名前（判明している場合）",
+  "settings.refLifecycleQualityProfileMain": "タイトルのメイン品質プロファイルかどうか",
+  "settings.refLifecycleQualityProfileEvaluation": "\"title\" はすべてのファイルを対象にタイトル全体のアクションを決定し、\"quality_profile\" はこのプロファイルのファイルだけを対象にファイル、検索、品質プロファイル、字幕のアクションを決定します",
   "settings.refLifecycleSectionSeason": "シーズン（シーズンのヘッドのみ）",
   "settings.refLifecycleSeasonId": "判定中のシーズンの ID。",
   "settings.refLifecycleSeasonFacts":
@@ -13185,6 +13190,10 @@ const ja: LocaleDictionary = {
     "保留: この移動が指定するルートフォルダーは、タイトルのライブラリのルートではありません。",
   "settings.lifecycleExecutionReason.moveRefused":
     "保留: 移動が拒否されたか、計画が古くなりました。ファイルはそのまま残り、移動は再試行されます。",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "未処理: 判断の対象だった品質プロファイルは、もうこのタイトルのものではありません。削除されたか、オフにされました。",
+  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
+    "保留: 追加の品質プロファイルでは、シーズンやエピソードのファイルを削除できません。削除できるのは、そのプロファイルのタイトル全体のファイルだけです。",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "移動の計画が開始前に変わりました。次回の処理で再度計画されます。",
   "settings.lifecycleExecutionCause.blockedItems":

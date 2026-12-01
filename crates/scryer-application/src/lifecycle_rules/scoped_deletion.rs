@@ -436,12 +436,13 @@ impl AppUseCase {
     /// is unambiguous; series-movie links are deliberately left untouched.
     /// Unambiguously title-owned files for storage summaries and policy
     /// manifests. Linked movies and files with any foreign episode association
-    /// are excluded rather than treated as title coverage. Only the main
-    /// quality profile's files are covered; an added profile's files are
-    /// never a deletion target here.
-    pub(crate) async fn lifecycle_title_deletion_files(
+    /// are excluded rather than treated as title coverage. Only `profile`'s
+    /// files are covered: the main profile's, or an added profile's for a
+    /// candidate decided for that profile.
+    pub(crate) async fn lifecycle_title_deletion_files_of(
         &self,
         title: &Title,
+        profile: &scryer_domain::ProfileSlot,
     ) -> AppResult<Vec<crate::types::TitleMediaFile>> {
         let mut files: HashMap<String, crate::types::TitleMediaFile> = self
             .services
@@ -453,7 +454,7 @@ impl AppUseCase {
             .filter(|file| {
                 file.title_id == title.id
                     && file.series_movie_link_ids.is_empty()
-                    && file.profile_slot.is_main()
+                    && file.profile_slot == *profile
             })
             .map(|file| (file.id.clone(), file))
             .collect();
@@ -506,7 +507,7 @@ impl AppUseCase {
                     disqualified_file_ids.insert(file.id);
                     continue;
                 }
-                if disqualified_file_ids.contains(&file.id) || !file.profile_slot.is_main() {
+                if disqualified_file_ids.contains(&file.id) || file.profile_slot != *profile {
                     continue;
                 }
                 proven_file_ids.insert(file.id.clone());
@@ -524,10 +525,19 @@ impl AppUseCase {
         candidate: &LifecycleCandidate,
         title: &Title,
     ) -> AppResult<(String, Vec<crate::types::TitleMediaFile>)> {
+        let profile = candidate_deletion_profile(candidate)?;
         if candidate.subject_kind == Scope::Title.as_storage_str() {
             return Ok((
                 title.name.clone(),
-                self.lifecycle_title_deletion_files(title).await?,
+                self.lifecycle_title_deletion_files_of(title, &profile)
+                    .await?,
+            ));
+        }
+        // An added profile's files are deleted only for the whole title.
+        if !profile.is_main() {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::lifecycle::QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED,
+                "a season's or an episode's files cannot be deleted for an added quality profile",
             ));
         }
         // The manifest is the subject's catalog files and their ownership;
@@ -541,11 +551,11 @@ impl AppUseCase {
                 "ambiguous lifecycle file coverage",
             ));
         }
-        // An added quality profile's files are never a deletion target.
+        // Only the candidate's quality profile's files are a target.
         let files = subject
             .files
             .into_iter()
-            .filter(|file| file.profile_slot.is_main())
+            .filter(|file| file.profile_slot == profile)
             .collect();
         Ok((subject.label, files))
     }
@@ -620,6 +630,15 @@ impl AppUseCase {
                 crate::error_reasons::lifecycle::CANDIDATE_TITLE_MISMATCH,
                 "lifecycle unmonitoring candidate identity does not match its title",
             ));
+        }
+        // A candidate of an added quality profile switches that profile off
+        // for the title instead of unmonitoring it. Its files may be deleted
+        // only once the title no longer keeps that profile.
+        if let Some(profile) = candidate_added_profile(candidate) {
+            return Ok(self
+                .lifecycle_added_profile_is_effective(&title.id, &profile)
+                .await?
+                .is_none());
         }
         if candidate.subject_kind != Scope::Title.as_storage_str() {
             // Monitoring is a catalog question: no media file is read.
@@ -700,6 +719,8 @@ impl AppUseCase {
         let libraries = context.libraries;
         let tag_conflicts = context.tag_conflicts;
         let recheck_shared = context.recheck_shared;
+        // Only the candidate's quality profile's files are ever a target.
+        let deletion_profile = candidate_deletion_profile(candidate)?;
         let (subject_label, subject_files) = self
             .lifecycle_policy_deletion_files(candidate, title)
             .await?;
@@ -950,7 +971,7 @@ impl AppUseCase {
                     return Ok(());
                 };
                 if catalog_proof(&file) != saved.catalog_proof
-                    || !file.profile_slot.is_main()
+                    || file.profile_slot != deletion_profile
                     || !fresh_files.iter().any(|current| current.id == file.id)
                 {
                     return Err(AppError::validation_refused(
@@ -993,6 +1014,32 @@ impl AppUseCase {
             detail: serde_json::to_value(checkpoint)
                 .map_err(|error| AppError::Repository(error.to_string()))?,
         })
+    }
+}
+
+/// The added quality profile a candidate was decided for, if it was.
+pub(super) fn candidate_added_profile(
+    candidate: &LifecycleCandidate,
+) -> Option<scryer_domain::ProfileSlot> {
+    scryer_domain::LifecycleEvaluationKey::from_stored(&candidate.profile_slot)
+        .profile_slot()
+        .filter(|profile| !profile.is_main())
+        .cloned()
+}
+
+/// The quality profile whose files a candidate's delete may remove: the main
+/// profile's for a candidate of a title with one quality profile or of its
+/// main profile, or the added profile's its evaluation was for. A candidate of
+/// the whole-title evaluation never deletes files.
+pub(super) fn candidate_deletion_profile(
+    candidate: &LifecycleCandidate,
+) -> AppResult<scryer_domain::ProfileSlot> {
+    match scryer_domain::LifecycleEvaluationKey::from_stored(&candidate.profile_slot) {
+        scryer_domain::LifecycleEvaluationKey::Profile(profile) => Ok(profile),
+        scryer_domain::LifecycleEvaluationKey::WholeTitle => Err(AppError::validation_refused(
+            crate::error_reasons::lifecycle::WHOLE_TITLE_FILE_DELETE_REFUSED,
+            "files are deleted only for one quality profile",
+        )),
     }
 }
 
@@ -1043,6 +1090,7 @@ mod hold_detail_tests {
             title_id: "synthetic-title".to_string(),
             subject_kind: "title".to_string(),
             subject_id: "synthetic-title".to_string(),
+            profile_slot: String::new(),
             action_kind: "delete_files".to_string(),
             match_generation: 1,
             idempotency_key: "synthetic-key".to_string(),

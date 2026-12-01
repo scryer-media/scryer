@@ -10753,6 +10753,11 @@ const fr: LocaleDictionary = {
   "settings.refLifecycleLibraryId":
     "Identifiant de la bibliothèque contenant le sujet",
   "settings.refLifecycleLibraryName": "Nom d'affichage de cette bibliothèque",
+  "settings.refLifecycleSectionQualityProfile": "— Le profil de qualité concerné par cette évaluation",
+  "settings.refLifecycleQualityProfileId": "ID du profil de qualité, s'il est connu",
+  "settings.refLifecycleQualityProfileName": "Nom du profil de qualité, s'il est connu",
+  "settings.refLifecycleQualityProfileMain": "Indique s'il s'agit du profil de qualité principal du titre",
+  "settings.refLifecycleQualityProfileEvaluation": "\"title\" décide des actions sur tout le titre, tous fichiers confondus ; \"quality_profile\" décide des actions de fichiers, de recherche, de profil de qualité et de sous-titres pour les seuls fichiers de ce profil",
   "settings.refLifecycleSectionSeason": "Saison (têtes de saison uniquement)",
   "settings.refLifecycleSeasonId": "ID de la saison en cours de décision.",
   "settings.refLifecycleSeasonFacts":
@@ -13464,6 +13469,10 @@ const fr: LocaleDictionary = {
     "Retenu : le dossier racine nommé par ce déplacement n'est pas une racine de la bibliothèque du titre.",
   "settings.lifecycleExecutionReason.moveRefused":
     "Retenu : le déplacement a été refusé ou son plan est devenu obsolète. Les fichiers restent en place et le déplacement sera réessayé.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "Non traité : le profil de qualité pour lequel cela a été décidé n'appartient plus au titre. Il a été retiré ou désactivé.",
+  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
+    "Retenu : les fichiers d'une saison ou d'un épisode ne peuvent pas être supprimés pour un profil de qualité ajouté. Seuls les fichiers du titre entier dans ce profil peuvent l'être.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "Le plan de déplacement a changé avant de pouvoir démarrer. Il sera replanifié au prochain passage.",
   "settings.lifecycleExecutionCause.blockedItems":

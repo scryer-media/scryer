@@ -59,6 +59,8 @@ test("the client translates exactly the server's execution reasons", () => {
     "pass_high_risk_step_budget",
     "playback_hold",
     "playback_unknown",
+    "quality_profile_gone",
+    "quality_profile_partial_delete_unsupported",
     "quality_profile_unresolved",
     "retry_pending",
     "rule_not_eligible",

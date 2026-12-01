@@ -13,8 +13,8 @@ pub mod title_normalization;
 pub use lists::*;
 mod profile_slot;
 pub use profile_slot::{
-    EffectiveProfileSlot, LibraryProfileSlot, ProfileSlot, ProfileSlotPlacement,
-    TitleProfileSlotOverride, effective_profile_slots,
+    EffectiveProfileSlot, LibraryProfileSlot, LifecycleEvaluationKey, ProfileSlot,
+    ProfileSlotPlacement, TitleProfileSlotOverride, effective_profile_slots,
 };
 mod season_numbering;
 pub use season_numbering::season_ordinal_from_title;
@@ -7360,6 +7360,12 @@ pub struct LifecycleCandidate {
     pub subject_kind: String,
     /// Title, collection, or episode ID, according to `subject_kind`.
     pub subject_id: String,
+    /// Which evaluation of the title this candidate belongs to, as
+    /// [`LifecycleEvaluationKey::as_stored`] writes it. Empty for the main
+    /// quality profile, which is also the only evaluation of a title with no
+    /// added quality profile.
+    #[serde(default)]
+    pub profile_slot: String,
     /// Increments per (rule, subject kind, subject ID) for each fresh candidate, so
     /// a cancel-then-rematch is distinguishable from a continuing membership.
     pub match_generation: i64,
@@ -7537,6 +7543,9 @@ pub struct LifecycleActionRun {
     pub title_id: String,
     pub subject_kind: String,
     pub subject_id: String,
+    /// The candidate's evaluation key, copied from it.
+    #[serde(default)]
+    pub profile_slot: String,
     /// Catalog wire name of the action, as stored on the candidate.
     pub action_kind: String,
     pub match_generation: i64,
@@ -7862,6 +7871,9 @@ pub struct LifecycleSequenceTerminalMembership {
     pub title_id: String,
     pub subject_kind: String,
     pub subject_id: String,
+    /// The candidate's evaluation key, copied from it.
+    #[serde(default)]
+    pub profile_slot: String,
     pub match_generation: i64,
     pub sequence_content_hash: String,
     pub outcome: LifecycleSequenceTerminalOutcome,

@@ -10662,6 +10662,11 @@ const de: LocaleDictionary = {
   "settings.refLifecycleLibraryId":
     "Kennung der Bibliothek, die das Element enthält",
   "settings.refLifecycleLibraryName": "Anzeigename dieser Bibliothek",
+  "settings.refLifecycleSectionQualityProfile": "— Das Qualitätsprofil, für das diese Auswertung gilt",
+  "settings.refLifecycleQualityProfileId": "ID des Qualitätsprofils, sofern bekannt",
+  "settings.refLifecycleQualityProfileName": "Name des Qualitätsprofils, sofern bekannt",
+  "settings.refLifecycleQualityProfileMain": "Ob es das Hauptqualitätsprofil des Titels ist",
+  "settings.refLifecycleQualityProfileEvaluation": "\"title\" entscheidet titelweite Aktionen über alle Dateien; \"quality_profile\" entscheidet Datei-, Such-, Qualitätsprofil- und Untertitelaktionen nur für die Dateien dieses Profils",
   "settings.refLifecycleSectionSeason": "Staffel (nur Staffel-Aktionsköpfe)",
   "settings.refLifecycleSeasonId": "ID der Staffel, über die entschieden wird.",
   "settings.refLifecycleSeasonFacts":
@@ -13370,6 +13375,10 @@ const de: LocaleDictionary = {
     "Angehalten: Der Stammordner, den diese Verschiebung nennt, ist kein Stammordner der Bibliothek des Titels.",
   "settings.lifecycleExecutionReason.moveRefused":
     "Angehalten: Die Verschiebung wurde abgelehnt oder ihr Plan ist veraltet. Die Dateien bleiben, wo sie sind, und die Verschiebung wird erneut versucht.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "Nicht ausgeführt: Das Qualitätsprofil, für das entschieden wurde, gehört nicht mehr zum Titel. Es wurde entfernt oder ausgeschaltet.",
+  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
+    "Angehalten: Die Dateien einer Staffel oder Folge können für ein zusätzliches Qualitätsprofil nicht gelöscht werden. Nur die Dateien des ganzen Titels in diesem Profil können gelöscht werden.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "Der Verschiebeplan hat sich geändert, bevor er starten konnte. Er wird beim nächsten Durchlauf neu geplant.",
   "settings.lifecycleExecutionCause.blockedItems":

@@ -4460,6 +4460,11 @@ const ru: LocaleDictionary = {
   "settings.refLifecycleLibraryId":
     "Идентификатор библиотеки, содержащей субъект",
   "settings.refLifecycleLibraryName": "Отображаемое имя этой библиотеки",
+  "settings.refLifecycleSectionQualityProfile": "— Профиль качества, для которого выполняется эта оценка",
+  "settings.refLifecycleQualityProfileId": "ID профиля качества, если известен",
+  "settings.refLifecycleQualityProfileName": "Название профиля качества, если известно",
+  "settings.refLifecycleQualityProfileMain": "Является ли он основным профилем качества тайтла",
+  "settings.refLifecycleQualityProfileEvaluation": "\"title\" решает действия для всего тайтла по всем файлам; \"quality_profile\" решает действия с файлами, поиском, профилем качества и субтитрами только для файлов этого профиля",
   "settings.refLifecycleSectionSeason": "Сезон (только действия для сезона)",
   "settings.refLifecycleSeasonId": "ID рассматриваемого сезона.",
   "settings.refLifecycleSeasonFacts":
@@ -6679,6 +6684,10 @@ const ru: LocaleDictionary = {
     "Отложено: корневая папка, указанная для перемещения, не принадлежит библиотеке тайтла.",
   "settings.lifecycleExecutionReason.moveRefused":
     "Отложено: перемещение отклонено или его план устарел. Файлы остаются на месте, перемещение будет повторено.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "Не выполнено: профиль качества, для которого принято решение, больше не относится к тайтлу. Он удалён или выключен.",
+  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
+    "Отложено: файлы сезона или эпизода нельзя удалить для добавленного профиля качества. Удалить можно только файлы всего тайтла в этом профиле.",
   "error.ruleActionRequired":
     "Определите хотя бы одно действие, например unmonitor, delete_files или add_tags, чтобы правило могло что-то делать.",
   "error.ruleActionHeadFunction":

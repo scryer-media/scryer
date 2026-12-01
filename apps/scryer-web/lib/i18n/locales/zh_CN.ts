@@ -9410,6 +9410,11 @@ const zh_CN: LocaleDictionary = {
   "settings.refLifecycleSectionLibrary": "— 主体所属的媒体库",
   "settings.refLifecycleLibraryId": "容纳该主体的媒体库标识符",
   "settings.refLifecycleLibraryName": "该媒体库的显示名称",
+  "settings.refLifecycleSectionQualityProfile": "— 本次评估针对的质量配置文件",
+  "settings.refLifecycleQualityProfileId": "质量配置文件的 ID（如已知）",
+  "settings.refLifecycleQualityProfileName": "质量配置文件的名称（如已知）",
+  "settings.refLifecycleQualityProfileMain": "是否为该作品的主质量配置文件",
+  "settings.refLifecycleQualityProfileEvaluation": "\"title\" 基于所有文件决定整个作品的操作；\"quality_profile\" 仅针对此配置文件的文件决定文件、搜索、质量配置文件和字幕操作",
   "settings.refLifecycleSectionSeason": "季（仅限季动作）",
   "settings.refLifecycleSeasonId": "正在判断的季 ID。",
   "settings.refLifecycleSeasonFacts":
@@ -11812,6 +11817,10 @@ const zh_CN: LocaleDictionary = {
     "已暂缓：此移动指定的根文件夹不属于作品的媒体库。",
   "settings.lifecycleExecutionReason.moveRefused":
     "已暂缓：移动遭拒，或其计画已过时。文件保留在原处，移动会重试。",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "未执行：做出决定时针对的质量配置文件已不再属于该作品。它已被移除或关闭。",
+  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
+    "已暂缓：无法为添加的质量配置文件删除一季或一集的文件。只能删除该配置文件中整部作品的文件。",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "移动计画在开始前已变更。下一轮会重新规划。",
   "settings.lifecycleExecutionCause.blockedItems":

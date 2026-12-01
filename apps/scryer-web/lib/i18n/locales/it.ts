@@ -10672,6 +10672,11 @@ const it: LocaleDictionary = {
   "settings.refLifecycleLibraryId":
     "Identificatore della libreria che contiene il soggetto",
   "settings.refLifecycleLibraryName": "Nome visualizzato di quella libreria",
+  "settings.refLifecycleSectionQualityProfile": "— Il profilo di qualità a cui si riferisce questa valutazione",
+  "settings.refLifecycleQualityProfileId": "ID del profilo di qualità, se noto",
+  "settings.refLifecycleQualityProfileName": "Nome del profilo di qualità, se noto",
+  "settings.refLifecycleQualityProfileMain": "Se è il profilo di qualità principale del titolo",
+  "settings.refLifecycleQualityProfileEvaluation": "\"title\" decide le azioni sull'intero titolo su tutti i file; \"quality_profile\" decide le azioni su file, ricerca, profilo di qualità e sottotitoli solo per i file di questo profilo",
   "settings.refLifecycleSectionSeason": "Stagione (solo head di stagione)",
   "settings.refLifecycleSeasonId": "ID della stagione in fase di decisione.",
   "settings.refLifecycleSeasonFacts":
@@ -13361,6 +13366,10 @@ const it: LocaleDictionary = {
     "Trattenuto: la cartella radice indicata da questo spostamento non è una radice della libreria del titolo.",
   "settings.lifecycleExecutionReason.moveRefused":
     "Trattenuto: lo spostamento è stato rifiutato o il suo piano non è più valido. I file restano dove sono e lo spostamento verrà ritentato.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "Non eseguito: il profilo di qualità per cui è stato deciso non appartiene più al titolo. È stato rimosso o disattivato.",
+  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
+    "Trattenuto: i file di una stagione o di un episodio non possono essere eliminati per un profilo di qualità aggiunto. Si possono eliminare solo i file dell'intero titolo in quel profilo.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "Il piano di spostamento è cambiato prima che potesse iniziare. Verrà pianificato di nuovo al prossimo passaggio.",
   "settings.lifecycleExecutionCause.blockedItems":

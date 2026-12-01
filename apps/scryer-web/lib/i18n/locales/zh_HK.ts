@@ -7209,6 +7209,11 @@ const zh_HK: LocaleDictionary = {
   "settings.refLifecycleSectionLibrary": "— 主體所屬的媒體庫",
   "settings.refLifecycleLibraryId": "容納該主體的媒體庫標識符",
   "settings.refLifecycleLibraryName": "該媒體庫的顯示名稱",
+  "settings.refLifecycleSectionQualityProfile": "— 本次評估針對的質素設定檔",
+  "settings.refLifecycleQualityProfileId": "質素設定檔的 ID（如已知）",
+  "settings.refLifecycleQualityProfileName": "質素設定檔的名稱（如已知）",
+  "settings.refLifecycleQualityProfileMain": "是否為該作品的主質素設定檔",
+  "settings.refLifecycleQualityProfileEvaluation": "\"title\" 根據所有檔案決定整個作品的操作；\"quality_profile\" 只針對此設定檔的檔案決定檔案、搜尋、質素設定檔和字幕操作",
   "settings.refLifecycleSectionSeason": "季（只限季動作）",
   "settings.refLifecycleSeasonId": "正在判斷的季 ID。",
   "settings.refLifecycleSeasonFacts":
@@ -12097,6 +12102,10 @@ const zh_HK: LocaleDictionary = {
     "已暫緩：此移動指定的根資料夾不屬於作品的媒體庫。",
   "settings.lifecycleExecutionReason.moveRefused":
     "已暫緩：移動遭拒，或其計畫已過時。文件保留在原處，移動會重試。",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "未執行：作出決定時針對的質素設定檔已不再屬於該作品。它已被移除或關閉。",
+  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
+    "已暫緩：無法為加入的質素設定檔刪除一季或一集的檔案。只能刪除該設定檔中整部作品的檔案。",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "移動計畫在開始前已變更。下一輪會重新規劃。",
   "settings.lifecycleExecutionCause.blockedItems":

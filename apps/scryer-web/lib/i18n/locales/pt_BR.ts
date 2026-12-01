@@ -10648,6 +10648,11 @@ const pt_BR: LocaleDictionary = {
   "settings.refLifecycleLibraryId":
     "Identificador da biblioteca que contém o sujeito",
   "settings.refLifecycleLibraryName": "Nome de exibição dessa biblioteca",
+  "settings.refLifecycleSectionQualityProfile": "— O perfil de qualidade a que esta avaliação se refere",
+  "settings.refLifecycleQualityProfileId": "ID do perfil de qualidade, quando conhecido",
+  "settings.refLifecycleQualityProfileName": "Nome do perfil de qualidade, quando conhecido",
+  "settings.refLifecycleQualityProfileMain": "Se é o perfil de qualidade principal do título",
+  "settings.refLifecycleQualityProfileEvaluation": "\"title\" decide ações do título inteiro sobre todos os arquivos; \"quality_profile\" decide ações de arquivos, busca, perfil de qualidade e legendas apenas para os arquivos deste perfil",
   "settings.refLifecycleSectionSeason":
     "Temporada (somente heads de temporada)",
   "settings.refLifecycleSeasonId": "ID da temporada em decisão.",
@@ -13337,6 +13342,10 @@ const pt_BR: LocaleDictionary = {
     "Retido: a pasta raiz indicada nesta movimentação não é uma raiz da biblioteca do título.",
   "settings.lifecycleExecutionReason.moveRefused":
     "Retido: a movimentação foi recusada ou seu plano ficou desatualizado. Os arquivos permanecem onde estão e a movimentação será tentada novamente.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "Nenhuma ação executada: o perfil de qualidade para o qual isso foi decidido não pertence mais ao título. Ele foi removido ou desativado.",
+  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
+    "Retido: os arquivos de uma temporada ou episódio não podem ser excluídos para um perfil de qualidade adicionado. Só os arquivos do título inteiro nesse perfil podem ser excluídos.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "O plano de movimentação mudou antes de poder começar. Ele será planejado novamente na próxima passagem.",
   "settings.lifecycleExecutionCause.blockedItems":

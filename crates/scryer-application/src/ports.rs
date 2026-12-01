@@ -12711,14 +12711,18 @@ pub struct LifecycleCandidateMatch {
 /// when an active candidate already exists.
 #[async_trait]
 pub trait LifecycleCandidateRepository: Send + Sync {
+    /// The non-terminal candidate of one subject's evaluation, `profile_slot`
+    /// being the evaluation's stored key.
     async fn get_active_subject_candidate(
         &self,
         rule_set_id: &str,
         subject_kind: &str,
         subject_id: &str,
+        profile_slot: &str,
     ) -> AppResult<Option<scryer_domain::LifecycleCandidate>>;
 
-    /// The non-terminal candidate of each listed subject that has one, in no
+    /// The non-terminal candidates of the listed subjects, one per subject
+    /// and evaluation, in no
     /// particular order. One read for a whole page of subjects; any number of
     /// ids is accepted.
     async fn list_active_subject_candidates(
@@ -13197,6 +13201,7 @@ pub trait LifecycleSequenceCompletionRepository: Send + Sync {
         revision_number: i64,
         subject_kind: &str,
         subject_id: &str,
+        profile_slot: &str,
     ) -> AppResult<Option<scryer_domain::LifecycleSequenceTerminalMembership>>;
 
     /// Verify the durable per-step evidence and atomically write the terminal
@@ -13219,6 +13224,7 @@ pub trait LifecycleSequenceCompletionRepository: Send + Sync {
         revision_number: i64,
         subject_kind: &str,
         subject_id: &str,
+        profile_slot: &str,
         released_at: DateTime<Utc>,
     ) -> AppResult<bool>;
 }

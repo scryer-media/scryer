@@ -48,26 +48,26 @@ const CANDIDATE_COLUMNS: &str = "id, rule_set_id, revision_number, source_conten
     library_id, facet, subject_kind, subject_id, match_generation, state, state_reason, reason_codes,
     action_kind, grace_days, first_matched_at, last_matched_at, due_at, last_evaluated_at,
     held_since, action_attempts, created_at, updated_at, decided_actions_json, actions_conflict_json,
-    state_cause_code";
+    state_cause_code, profile_slot";
 
 const INSERT_CANDIDATE_SQL: &str = "INSERT INTO lifecycle_candidates
         (id, rule_set_id, revision_number, source_content_hash, title_id, library_id, facet,
          subject_kind, subject_id, match_generation, state, state_reason, reason_codes, action_kind,
          grace_days, first_matched_at, last_matched_at, due_at, last_evaluated_at, held_since,
          action_attempts, created_at, updated_at, decided_actions_json, actions_conflict_json,
-         state_cause_code)
-     VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})";
+         state_cause_code, profile_slot)
+     VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})";
 
 const ACTION_RUN_COLUMNS: &str =
     "id, candidate_id, rule_set_id, revision_number, title_id, subject_kind, subject_id,
     action_kind, match_generation, idempotency_key, attempt, status, hold_reason, error,
-    detail, started_at, finished_at, created_at, cause_code";
+    detail, started_at, finished_at, created_at, cause_code, profile_slot";
 
 const INSERT_ACTION_RUN_SQL: &str = "INSERT INTO lifecycle_action_runs
         (id, candidate_id, rule_set_id, revision_number, title_id, subject_kind, subject_id, action_kind,
          match_generation, idempotency_key, attempt, status, hold_reason, error, detail,
-         started_at, finished_at, created_at, cause_code)
-     VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})";
+         started_at, finished_at, created_at, cause_code, profile_slot)
+     VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})";
 
 const ACTION_STEP_COLUMNS: &str = "candidate_id, match_generation, revision_number, step_id,
     rule_set_id, title_id, subject_kind, subject_id, sequence_content_hash, step_kind,
@@ -81,7 +81,7 @@ const ACTION_JOB_RECEIPT_COLUMNS: &str = "candidate_id, match_generation, revisi
 const SEQUENCE_TERMINAL_MEMBERSHIP_COLUMNS: &str = "id, candidate_id, rule_set_id,
     revision_number, source_content_hash, title_id, subject_kind, subject_id, match_generation,
     sequence_content_hash, outcome, expected_step_ids_json, completed_step_ids_json,
-    terminal_step_id, created_at, released_at";
+    terminal_step_id, created_at, released_at, profile_slot";
 
 const EXCLUSION_COLUMNS: &str =
     "id, rule_set_id, title_id, subject_kind, subject_id, reason, created_by, created_at";
@@ -271,12 +271,14 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         rule_set_id: &str,
         subject_kind: &str,
         subject_id: &str,
+        profile_slot: &str,
     ) -> AppResult<Option<LifecycleCandidate>> {
         let (predicate, mut args) = active_state_predicate();
         let sql = format!(
             "SELECT {CANDIDATE_COLUMNS}
                FROM lifecycle_candidates
-              WHERE rule_set_id = {{}} AND subject_kind = {{}} AND subject_id = {{}} AND {predicate}
+              WHERE rule_set_id = {{}} AND subject_kind = {{}} AND subject_id = {{}}
+                AND profile_slot = {{}} AND {predicate}
               ORDER BY match_generation DESC
               LIMIT 1"
         );
@@ -284,6 +286,7 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
             SqlArg::Text(rule_set_id.to_string()),
             SqlArg::Text(subject_kind.to_string()),
             SqlArg::Text(subject_id.to_string()),
+            SqlArg::Text(profile_slot.to_string()),
         ];
         bound.append(&mut args);
 
@@ -447,13 +450,15 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         let (predicate, mut predicate_args) = active_state_predicate();
         let exists_sql = format!(
             "SELECT id FROM lifecycle_candidates
-              WHERE rule_set_id = {{}} AND subject_kind = {{}} AND subject_id = {{}} AND {predicate}
+              WHERE rule_set_id = {{}} AND subject_kind = {{}} AND subject_id = {{}}
+                AND profile_slot = {{}} AND {predicate}
               LIMIT 1"
         );
         let mut exists_args = vec![
             SqlArg::Text(candidate.rule_set_id.clone()),
             SqlArg::Text(candidate.subject_kind.clone()),
             SqlArg::Text(candidate.subject_id.clone()),
+            SqlArg::Text(candidate.profile_slot.clone()),
         ];
         exists_args.append(&mut predicate_args);
         let insert_args = candidate_args(candidate)?;
@@ -462,6 +467,7 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         let revision_number = candidate.revision_number;
         let subject_kind = candidate.subject_kind.clone();
         let subject_id = candidate.subject_id.clone();
+        let profile_slot = candidate.profile_slot.clone();
         let action_kind = candidate.action_kind.clone();
 
         SqlRuntime::run_in_transaction(&self.datastore, "create_lifecycle_candidate", move |tx| {
@@ -472,6 +478,7 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
             let title_id = title_id.clone();
             let subject_kind = subject_kind.clone();
             let subject_id = subject_id.clone();
+            let profile_slot = profile_slot.clone();
             let action_kind = action_kind.clone();
             Box::pin(async move {
                 if SqlRuntime::fetch_optional(SqlExec::Tx(tx), &exists_sql, &exists_args)
@@ -487,13 +494,15 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
                         SqlExec::Tx(tx),
                         "SELECT id FROM lifecycle_sequence_terminal_memberships
                           WHERE rule_set_id = {} AND revision_number = {}
-                            AND subject_kind = {} AND subject_id = {} AND released_at IS NULL
+                            AND subject_kind = {} AND subject_id = {} AND profile_slot = {}
+                            AND released_at IS NULL
                           LIMIT 1",
                         &[
                             SqlArg::Text(rule_set_id.clone()),
                             SqlArg::I64(revision_number),
                             SqlArg::Text(subject_kind),
                             SqlArg::Text(subject_id),
+                            SqlArg::Text(profile_slot),
                         ],
                     )
                     .await?
@@ -1207,7 +1216,8 @@ fn poster_counted_candidates_predicate(
                          AND EXISTS (
                              SELECT 1 FROM episodes ep
                               WHERE ep.id = c.subject_id
-                                AND ep.collection_id = e.subject_id))))",
+                                AND ep.collection_id = e.subject_id))))
+         AND c.profile_slot IN ({{}}, {{}})",
         states = id_placeholders(COUNTED_STATES.len()),
     );
     let mut args: Vec<SqlArg> = COUNTED_STATES
@@ -1219,6 +1229,14 @@ fn poster_counted_candidates_predicate(
             .as_storage_str()
             .to_string(),
     ));
+    // A poster's date is the title's: an added quality profile's own
+    // deletion removes only that profile's files, so it is not counted.
+    for scope in [
+        scryer_domain::LifecycleEvaluationKey::main(),
+        scryer_domain::LifecycleEvaluationKey::WholeTitle,
+    ] {
+        args.push(SqlArg::Text(scope.as_stored().to_string()));
+    }
     (sql, args)
 }
 
@@ -1882,6 +1900,7 @@ impl LifecycleSequenceCompletionRepository for LifecycleEvaluationStore {
         revision_number: i64,
         subject_kind: &str,
         subject_id: &str,
+        profile_slot: &str,
     ) -> AppResult<Option<LifecycleSequenceTerminalMembership>> {
         SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
@@ -1889,7 +1908,8 @@ impl LifecycleSequenceCompletionRepository for LifecycleEvaluationStore {
                 "SELECT {SEQUENCE_TERMINAL_MEMBERSHIP_COLUMNS}
                    FROM lifecycle_sequence_terminal_memberships
                   WHERE rule_set_id = {{}} AND revision_number = {{}}
-                    AND subject_kind = {{}} AND subject_id = {{}} AND released_at IS NULL
+                    AND subject_kind = {{}} AND subject_id = {{}} AND profile_slot = {{}}
+                    AND released_at IS NULL
                   LIMIT 1"
             ),
             &[
@@ -1897,6 +1917,7 @@ impl LifecycleSequenceCompletionRepository for LifecycleEvaluationStore {
                 SqlArg::I64(revision_number),
                 SqlArg::Text(subject_kind.to_string()),
                 SqlArg::Text(subject_id.to_string()),
+                SqlArg::Text(profile_slot.to_string()),
             ],
         )
         .await?
@@ -1945,8 +1966,9 @@ impl LifecycleSequenceCompletionRepository for LifecycleEvaluationStore {
                         "INSERT INTO lifecycle_sequence_terminal_memberships
                          (id, candidate_id, rule_set_id, revision_number, source_content_hash, title_id,
                           subject_kind, subject_id, match_generation, sequence_content_hash, outcome,
-                          expected_step_ids_json, completed_step_ids_json, terminal_step_id, created_at, released_at)
-                         VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
+                          expected_step_ids_json, completed_step_ids_json, terminal_step_id, created_at, released_at,
+                          profile_slot)
+                         VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})
                          ON CONFLICT DO NOTHING",
                         &terminal_membership_args(&membership)?,
                     )
@@ -2006,6 +2028,7 @@ impl LifecycleSequenceCompletionRepository for LifecycleEvaluationStore {
         revision_number: i64,
         subject_kind: &str,
         subject_id: &str,
+        profile_slot: &str,
         released_at: DateTime<Utc>,
     ) -> AppResult<bool> {
         // Evaluation calls this for every confirmed non-match of a sequence
@@ -2018,13 +2041,15 @@ impl LifecycleSequenceCompletionRepository for LifecycleEvaluationStore {
             "SELECT 1 AS releasable
                FROM lifecycle_sequence_terminal_memberships
               WHERE rule_set_id = {} AND revision_number = {} AND subject_kind = {}
-                AND subject_id = {} AND released_at IS NULL AND created_at <= {}
+                AND subject_id = {} AND profile_slot = {} AND released_at IS NULL
+                AND created_at <= {}
               LIMIT 1",
             &[
                 SqlArg::Text(rule_set_id.to_string()),
                 SqlArg::I64(revision_number),
                 SqlArg::Text(subject_kind.to_string()),
                 SqlArg::Text(subject_id.to_string()),
+                SqlArg::Text(profile_slot.to_string()),
                 SqlArg::Timestamp(released_at),
             ],
         )
@@ -2039,13 +2064,15 @@ impl LifecycleSequenceCompletionRepository for LifecycleEvaluationStore {
             "UPDATE lifecycle_sequence_terminal_memberships
                 SET released_at = {}
               WHERE rule_set_id = {} AND revision_number = {} AND subject_kind = {}
-                AND subject_id = {} AND released_at IS NULL AND created_at <= {}",
+                AND subject_id = {} AND profile_slot = {} AND released_at IS NULL
+                AND created_at <= {}",
             vec![
                 SqlArg::Timestamp(released_at),
                 SqlArg::Text(rule_set_id.to_string()),
                 SqlArg::I64(revision_number),
                 SqlArg::Text(subject_kind.to_string()),
                 SqlArg::Text(subject_id.to_string()),
+                SqlArg::Text(profile_slot.to_string()),
                 SqlArg::Timestamp(released_at),
             ],
         )
@@ -2305,6 +2332,7 @@ fn candidate_args(candidate: &LifecycleCandidate) -> AppResult<Vec<SqlArg>> {
         SqlArg::OptText(candidate.decided_actions_json.clone()),
         SqlArg::OptText(actions_conflict_text(candidate.actions_conflict.as_ref())?),
         SqlArg::OptText(candidate.state_cause_code.clone()),
+        SqlArg::Text(candidate.profile_slot.clone()),
     ])
 }
 
@@ -2346,6 +2374,7 @@ fn action_run_args(run: &LifecycleActionRun) -> Vec<SqlArg> {
         SqlArg::OptTimestamp(run.finished_at),
         SqlArg::Timestamp(run.created_at),
         SqlArg::OptText(run.cause_code.clone()),
+        SqlArg::Text(run.profile_slot.clone()),
     ]
 }
 
@@ -2844,6 +2873,7 @@ fn terminal_membership_args(
         SqlArg::OptText(membership.terminal_step_id.clone()),
         SqlArg::Timestamp(membership.created_at),
         SqlArg::OptTimestamp(membership.released_at),
+        SqlArg::Text(membership.profile_slot.clone()),
     ])
 }
 
@@ -2925,6 +2955,7 @@ fn row_to_sequence_terminal_membership(
         title_id: row.text("title_id")?,
         subject_kind: row.text("subject_kind")?,
         subject_id: row.text("subject_id")?,
+        profile_slot: row.text("profile_slot")?,
         match_generation: row.i64("match_generation")?,
         sequence_content_hash: row.text("sequence_content_hash")?,
         outcome: LifecycleSequenceTerminalOutcome::parse_storage(&outcome_raw).ok_or_else(
@@ -2955,6 +2986,7 @@ fn row_to_action_run(row: &SqlRow) -> AppResult<LifecycleActionRun> {
         title_id: row.text("title_id")?,
         subject_kind: row.text("subject_kind")?,
         subject_id: row.text("subject_id")?,
+        profile_slot: row.text("profile_slot")?,
         action_kind: row.text("action_kind")?,
         match_generation: row.i64("match_generation")?,
         idempotency_key: row.text("idempotency_key")?,
@@ -2981,6 +3013,7 @@ fn row_to_candidate(row: &SqlRow) -> AppResult<LifecycleCandidate> {
         facet: row.text("facet")?,
         subject_kind: row.text("subject_kind")?,
         subject_id: row.text("subject_id")?,
+        profile_slot: row.text("profile_slot")?,
         match_generation: row.i64("match_generation")?,
         // An unrecognized stored state was written by a newer build. Reading it
         // back as `Blocked` would be a lie about what happened; `Observing` is

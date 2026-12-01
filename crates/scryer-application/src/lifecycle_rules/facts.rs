@@ -23,8 +23,9 @@ use scryer_domain::{
 };
 use scryer_rules::lifecycle::{
     LIFECYCLE_INPUT_SCHEMA_VERSION, LifecycleFactsDoc, LifecycleFileDoc, LifecycleInput,
-    LifecycleLibraryDoc, LifecycleSeasonProgressDoc, LifecycleSeriesMovieDoc, LifecycleSubjectDoc,
-    LifecycleSubjectKind, LifecycleWatchProgressDoc, LifecycleWatcherDoc, Observation,
+    LifecycleLibraryDoc, LifecycleQualityProfileDoc, LifecycleSeasonProgressDoc,
+    LifecycleSeriesMovieDoc, LifecycleSubjectDoc, LifecycleSubjectKind, LifecycleWatchProgressDoc,
+    LifecycleWatcherDoc, Observation,
 };
 
 use crate::ports::AudiencePlay;
@@ -694,6 +695,12 @@ pub fn build_title_input(
             id: library.id.clone(),
             name: library.name.clone(),
         },
+        // The evaluation that knows the title's quality profiles names the
+        // one it is for; until then it is the main profile the title names.
+        quality_profile: LifecycleQualityProfileDoc::main(
+            title_quality_profile_id(&title.tags),
+            None,
+        ),
         facts: build_facts(
             evaluation_time,
             title,
@@ -1108,13 +1115,16 @@ pub(super) fn user_title_tags(tags: &[String]) -> Vec<String> {
 /// title carries no such tag, which is a confirmed "no profile assigned"
 /// rather than a lookup Scryer failed to perform.
 pub(super) fn quality_profile_observation(tags: &[String]) -> Observation<String> {
+    title_quality_profile_id(tags).map_or_else(Observation::absent, Observation::known)
+}
+
+/// The quality profile a title names in its tags, if any.
+pub(crate) fn title_quality_profile_id(tags: &[String]) -> Option<String> {
     tags.iter()
         .find_map(|tag| tag.strip_prefix(QUALITY_PROFILE_TAG_PREFIX))
         .map(str::trim)
         .filter(|profile_id| !profile_id.is_empty())
-        .map_or_else(Observation::absent, |profile_id| {
-            Observation::known(profile_id.to_string())
-        })
+        .map(str::to_string)
 }
 
 /// Who added the title, as an id and as a name.

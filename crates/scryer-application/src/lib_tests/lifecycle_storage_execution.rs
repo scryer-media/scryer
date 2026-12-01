@@ -542,7 +542,7 @@ async fn narrow_subject_resolvers_match_the_full_resolver() {
         assert_eq!(monitoring(&monitored), monitoring(&full), "{kind} {id}");
 
         let (subject, title_subject) = app
-            .lifecycle_resolve_subject_with_title(kind, id, &title, &files, true)
+            .lifecycle_resolve_subject_with_title(kind, id, &title, &files, true, None)
             .await
             .expect("shared subject");
         assert_eq!(whole(&subject), whole(&full), "{kind} {id}");
@@ -563,7 +563,14 @@ async fn narrow_subject_resolvers_match_the_full_resolver() {
     }
     // A subject the title no longer holds is not found the same way.
     let gone = app
-        .lifecycle_resolve_subject_with_title("episode", "no-such-episode", &title, &files, true)
+        .lifecycle_resolve_subject_with_title(
+            "episode",
+            "no-such-episode",
+            &title,
+            &files,
+            true,
+            None,
+        )
         .await
         .expect_err("unknown episode");
     let gone_full = app

@@ -337,6 +337,13 @@ pub mod execution_reason {
     /// The move's plan was refused, or it went stale between the preview and
     /// the start. The files stay where they are and the step retries.
     pub const MOVE_REFUSED: &str = "move_refused";
+    /// The quality profile the candidate was decided for is no longer one of
+    /// the title's: it was removed or switched off since.
+    pub const QUALITY_PROFILE_GONE: &str = "quality_profile_gone";
+    /// A season's or an episode's files were decided for deletion under an
+    /// added quality profile, which only the whole title's files support.
+    pub const QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED: &str =
+        "quality_profile_partial_delete_unsupported";
 
     /// Every code above.
     pub const ALL: &[&str] = &[
@@ -376,6 +383,8 @@ pub mod execution_reason {
         ACTIONS_CHANGED_AT_EXECUTION,
         ACTION_NOT_DECLARED,
         MONITORING_CONFLICT,
+        QUALITY_PROFILE_GONE,
+        QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED,
     ];
 
     #[cfg(test)]
@@ -400,7 +409,7 @@ pub mod execution_reason {
                     "{reason} has a stray underscore"
                 );
             }
-            assert_eq!(ALL.len(), 36);
+            assert_eq!(ALL.len(), 38);
         }
     }
 }
@@ -1850,6 +1859,12 @@ impl AppUseCase {
                 Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
             }
         }
+        // A candidate of a whole-title or added quality profile evaluation
+        // is not acted on yet: its re-evaluation does not rebuild that
+        // evaluation, so it holds rather than act on the main profile.
+        if !candidate.profile_slot.is_empty() {
+            return SafetyDecision::Hold(execution_reason::ACTION_NOT_FULLY_SUPPORTED);
+        }
         let action_subject = match candidate.subject_kind.as_str() {
             "title" if title.facet == scryer_domain::MediaFacet::Movie => ActionSubjectKind::Movie,
             "title" => ActionSubjectKind::Show,
@@ -1981,6 +1996,7 @@ impl AppUseCase {
                 &title,
                 files,
                 presence == RecheckFilePresence::Probe,
+                None,
             )
             .await
         {
@@ -3173,6 +3189,7 @@ mod monitoring_conflict_lookup_tests {
             facet: "movie".to_string(),
             subject_kind: "title".to_string(),
             subject_id: title_id.to_string(),
+            profile_slot: String::new(),
             match_generation: 1,
             state: LifecycleCandidateState::Due,
             state_reason: "due".to_string(),

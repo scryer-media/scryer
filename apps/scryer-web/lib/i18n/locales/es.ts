@@ -10729,6 +10729,11 @@ const es: LocaleDictionary = {
   "settings.refLifecycleLibraryId":
     "Identificador de la biblioteca que contiene el sujeto",
   "settings.refLifecycleLibraryName": "Nombre visible de esa biblioteca",
+  "settings.refLifecycleSectionQualityProfile": "— El perfil de calidad al que corresponde esta evaluación",
+  "settings.refLifecycleQualityProfileId": "ID del perfil de calidad, si se conoce",
+  "settings.refLifecycleQualityProfileName": "Nombre del perfil de calidad, si se conoce",
+  "settings.refLifecycleQualityProfileMain": "Si es el perfil de calidad principal del título",
+  "settings.refLifecycleQualityProfileEvaluation": "\"title\" decide las acciones de todo el título sobre todos los archivos; \"quality_profile\" decide las acciones de archivos, búsqueda, perfil de calidad y subtítulos solo para los archivos de este perfil",
   "settings.refLifecycleSectionSeason":
     "Temporada (solo cabeceras de temporada)",
   "settings.refLifecycleSeasonId": "ID de la temporada que se está decidiendo.",
@@ -13421,6 +13426,10 @@ const es: LocaleDictionary = {
     "Retenido: la carpeta raíz que indica este movimiento no es una raíz de la biblioteca del título.",
   "settings.lifecycleExecutionReason.moveRefused":
     "Retenido: el movimiento se rechazó o su plan quedó desactualizado. Los archivos se quedan donde están y el movimiento se reintenta.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "Sin acción: el perfil de calidad para el que se decidió ya no es del título. Se quitó o se desactivó.",
+  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
+    "Retenido: los archivos de una temporada o un episodio no se pueden eliminar para un perfil de calidad añadido. Solo se pueden eliminar los archivos de todo el título en ese perfil.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "El plan de movimiento cambió antes de poder empezar. Se vuelve a planificar en la próxima pasada.",
   "settings.lifecycleExecutionCause.blockedItems":

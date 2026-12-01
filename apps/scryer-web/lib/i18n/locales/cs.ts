@@ -7691,6 +7691,11 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleSectionLibrary": "— Knihovna, ve které subjekt žije",
   "settings.refLifecycleLibraryId": "Identifikátor knihovny obsahující subjekt",
   "settings.refLifecycleLibraryName": "Zobrazovaný název této knihovny",
+  "settings.refLifecycleSectionQualityProfile": "— Profil kvality, pro který je toto vyhodnocení",
+  "settings.refLifecycleQualityProfileId": "ID profilu kvality, pokud je známé",
+  "settings.refLifecycleQualityProfileName": "Název profilu kvality, pokud je známý",
+  "settings.refLifecycleQualityProfileMain": "Zda jde o hlavní profil kvality titulu",
+  "settings.refLifecycleQualityProfileEvaluation": "\"title\" rozhoduje o akcích pro celý titul nad všemi soubory; \"quality_profile\" rozhoduje o akcích se soubory, hledání, profilem kvality a titulky jen pro soubory tohoto profilu",
   "settings.refLifecycleSectionSeason": "Řada (jen akce pro řadu)",
   "settings.refLifecycleSeasonId": "ID posuzované řady.",
   "settings.refLifecycleSeasonFacts":
@@ -13319,6 +13324,10 @@ const cs: LocaleDictionary = {
     "Pozdrženo: kořenová složka, kterou tento přesun uvádí, nepatří do knihovny titulu.",
   "settings.lifecycleExecutionReason.moveRefused":
     "Pozdrženo: přesun byl odmítnut nebo jeho plán zastaral. Soubory zůstávají na místě a přesun se zopakuje.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "Neprovedeno: profil kvality, pro který bylo rozhodnuto, už k titulu nepatří. Byl odebrán nebo vypnut.",
+  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
+    "Pozdrženo: soubory série nebo epizody nelze smazat pro přidaný profil kvality. Smazat lze jen soubory celého titulu v tomto profilu.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "Plán přesunu se změnil dřív, než mohl začít. Při dalším průchodu se naplánuje znovu.",
   "settings.lifecycleExecutionCause.blockedItems":

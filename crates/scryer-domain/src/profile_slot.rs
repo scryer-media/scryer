@@ -89,6 +89,66 @@ impl ProfileSlot {
     }
 }
 
+/// Stored key of a lifecycle rule's whole-title evaluation of a title that has
+/// added quality profiles. It is never a quality profile's key: those are
+/// empty or have [`ProfileSlot::new_added`]'s form.
+const WHOLE_TITLE_EVALUATION_KEY: &str = "*";
+
+/// Which evaluation of its title a lifecycle candidate belongs to.
+///
+/// A title with no added quality profile has one evaluation, stored as the
+/// main quality profile's key, so rows written before titles had more than
+/// one quality profile keep reading as it. A title with added quality
+/// profiles has a whole-title evaluation, which sees every file, and one
+/// evaluation per quality profile, main included, which sees only that
+/// profile's files.
+#[derive(Clone, Debug, PartialEq, Eq, Hash)]
+pub enum LifecycleEvaluationKey {
+    /// Every file of a title that has added quality profiles.
+    WholeTitle,
+    /// One quality profile's files. The main quality profile's evaluation is
+    /// also the only evaluation of a title with no added quality profile.
+    Profile(ProfileSlot),
+}
+
+impl LifecycleEvaluationKey {
+    pub fn main() -> Self {
+        Self::Profile(ProfileSlot::main())
+    }
+
+    /// Decode a stored key. Text that is neither the whole-title key nor the
+    /// main key is kept as an added key, so a damaged row stays apart from
+    /// every real evaluation.
+    pub fn from_stored(key: &str) -> Self {
+        if key == WHOLE_TITLE_EVALUATION_KEY {
+            Self::WholeTitle
+        } else {
+            Self::Profile(ProfileSlot::from_stored(key.to_string()))
+        }
+    }
+
+    pub fn as_stored(&self) -> &str {
+        match self {
+            Self::WholeTitle => WHOLE_TITLE_EVALUATION_KEY,
+            Self::Profile(slot) => slot.as_str(),
+        }
+    }
+
+    /// The quality profile whose files this evaluation acts on, or `None`
+    /// for the whole-title evaluation.
+    pub fn profile_slot(&self) -> Option<&ProfileSlot> {
+        match self {
+            Self::WholeTitle => None,
+            Self::Profile(slot) => Some(slot),
+        }
+    }
+
+    /// Whether this is an added quality profile's evaluation.
+    pub fn is_added_profile(&self) -> bool {
+        matches!(self, Self::Profile(slot) if !slot.is_main())
+    }
+}
+
 impl fmt::Display for ProfileSlot {
     fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
         formatter.write_str(&self.0)

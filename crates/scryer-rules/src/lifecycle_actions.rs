@@ -211,6 +211,17 @@ impl LifecycleActionHead {
         )
     }
 
+    /// Whether the head acts on one quality profile's files of a title rather
+    /// than on the whole title. On a title with more than one quality profile
+    /// these heads are decided once per profile, from that profile's files;
+    /// every other head is decided once, for the whole title.
+    pub const fn acts_per_quality_profile(self) -> bool {
+        matches!(
+            self.base(),
+            Self::DeleteFiles | Self::Search | Self::SetQualityProfile | Self::FetchSubtitles
+        )
+    }
+
     /// Whether the head removes media.
     pub const fn is_destructive(self) -> bool {
         matches!(
@@ -337,6 +348,26 @@ impl LifecycleActions {
     /// True when the rule decided nothing at all.
     pub fn is_empty(&self) -> bool {
         *self == Self::default()
+    }
+
+    /// Keep only the actions that act per quality profile (see
+    /// [`LifecycleActionHead::acts_per_quality_profile`]).
+    pub fn retain_per_quality_profile(&mut self) {
+        *self = Self {
+            delete_files: self.delete_files,
+            search: self.search,
+            set_quality_profile: self.set_quality_profile.take(),
+            fetch_subtitles: self.fetch_subtitles,
+            ..Self::default()
+        };
+    }
+
+    /// Keep only the actions that act on the whole title.
+    pub fn retain_whole_title(&mut self) {
+        self.delete_files = false;
+        self.search = false;
+        self.set_quality_profile = None;
+        self.fetch_subtitles = false;
     }
 
     /// True when the rule decided to delete files or the whole title.

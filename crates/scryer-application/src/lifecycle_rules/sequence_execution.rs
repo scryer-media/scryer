@@ -2468,6 +2468,7 @@ impl AppUseCase {
                 title_id: candidate.title_id.clone(),
                 subject_kind: candidate.subject_kind.clone(),
                 subject_id: candidate.subject_id.clone(),
+                profile_slot: candidate.profile_slot.clone(),
                 action_kind: candidate.action_kind.clone(),
                 match_generation: candidate.match_generation,
                 idempotency_key: format!(
@@ -2981,6 +2982,7 @@ fn sequence_terminal_membership(
         title_id: candidate.title_id.clone(),
         subject_kind: candidate.subject_kind.clone(),
         subject_id: candidate.subject_id.clone(),
+        profile_slot: candidate.profile_slot.clone(),
         match_generation: candidate.match_generation,
         sequence_content_hash: sequence
             .content_hash()

@@ -284,6 +284,7 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
         rule_set_id: &str,
         subject_kind: &str,
         subject_id: &str,
+        profile_slot: &str,
     ) -> AppResult<Option<LifecycleCandidate>> {
         self.single_subject_candidate_reads
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -296,6 +297,7 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
                 candidate.rule_set_id == rule_set_id
                     && candidate.subject_kind == subject_kind
                     && candidate.subject_id == subject_id
+                    && candidate.profile_slot == profile_slot
                     && !candidate.state.is_terminal()
             })
             .cloned())
@@ -431,6 +433,7 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
                         && membership.revision_number == candidate.revision_number
                         && membership.subject_kind == candidate.subject_kind
                         && membership.subject_id == candidate.subject_id
+                        && membership.profile_slot == candidate.profile_slot
                         && membership.released_at.is_none()
                 })
         {
@@ -443,6 +446,7 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
             row.rule_set_id == candidate.rule_set_id
                 && row.subject_kind == candidate.subject_kind
                 && row.subject_id == candidate.subject_id
+                && row.profile_slot == candidate.profile_slot
                 && !row.state.is_terminal()
         }) {
             return Err(AppError::Validation(format!(
@@ -1266,6 +1270,7 @@ impl LifecycleSequenceCompletionRepository for InMemoryLifecycleEvaluationRepo {
         revision_number: i64,
         subject_kind: &str,
         subject_id: &str,
+        profile_slot: &str,
     ) -> AppResult<Option<LifecycleSequenceTerminalMembership>> {
         Ok(self
             .sequence_terminal_memberships
@@ -1277,6 +1282,7 @@ impl LifecycleSequenceCompletionRepository for InMemoryLifecycleEvaluationRepo {
                     && membership.revision_number == revision_number
                     && membership.subject_kind == subject_kind
                     && membership.subject_id == subject_id
+                    && membership.profile_slot == profile_slot
                     && membership.released_at.is_none()
             })
             .cloned())
@@ -1390,6 +1396,7 @@ impl LifecycleSequenceCompletionRepository for InMemoryLifecycleEvaluationRepo {
                 && existing.revision_number == membership.revision_number
                 && existing.subject_kind == membership.subject_kind
                 && existing.subject_id == membership.subject_id
+                && existing.profile_slot == membership.profile_slot
                 && existing.released_at.is_none()
         }) {
             return Ok(false);
@@ -1420,6 +1427,7 @@ impl LifecycleSequenceCompletionRepository for InMemoryLifecycleEvaluationRepo {
         revision_number: i64,
         subject_kind: &str,
         subject_id: &str,
+        profile_slot: &str,
         released_at: DateTime<Utc>,
     ) -> AppResult<bool> {
         let mut memberships = self.sequence_terminal_memberships.lock().await;
@@ -1428,6 +1436,7 @@ impl LifecycleSequenceCompletionRepository for InMemoryLifecycleEvaluationRepo {
                 && membership.revision_number == revision_number
                 && membership.subject_kind == subject_kind
                 && membership.subject_id == subject_id
+                && membership.profile_slot == profile_slot
                 && membership.released_at.is_none()
                 && membership.created_at <= released_at
         }) else {
@@ -1449,6 +1458,7 @@ fn same_terminal_membership(
         && left.title_id == right.title_id
         && left.subject_kind == right.subject_kind
         && left.subject_id == right.subject_id
+        && left.profile_slot == right.profile_slot
         && left.match_generation == right.match_generation
         && left.sequence_content_hash == right.sequence_content_hash
         && left.outcome == right.outcome

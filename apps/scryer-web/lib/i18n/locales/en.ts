@@ -10563,6 +10563,11 @@ const en: LocaleDictionary = {
   "settings.refLifecycleLibraryId":
     "Identifier of the library holding the subject",
   "settings.refLifecycleLibraryName": "Display name of that library",
+  "settings.refLifecycleSectionQualityProfile": "— The quality profile this evaluation is for",
+  "settings.refLifecycleQualityProfileId": "ID of the quality profile, when known",
+  "settings.refLifecycleQualityProfileName": "Name of the quality profile, when known",
+  "settings.refLifecycleQualityProfileMain": "Whether it is the title's main quality profile",
+  "settings.refLifecycleQualityProfileEvaluation": "\"title\" decides title-wide actions over every file; \"quality_profile\" decides file, search, quality profile and subtitle actions for this profile's files only",
   "settings.refLifecycleSectionSeason": "Season (season heads only)",
   "settings.refLifecycleSeasonId": "ID of the season being decided.",
   "settings.refLifecycleSeasonFacts":
@@ -13332,6 +13337,10 @@ const en: LocaleDictionary = {
     "Held: the root folder this move names is not a root of the title's library.",
   "settings.lifecycleExecutionReason.moveRefused":
     "Held: the move was refused or its plan went stale. The files stay where they are and the move retries.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "Not acted on: the quality profile this was decided for is no longer one of the title's. It was removed or switched off.",
+  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
+    "Held: a season's or an episode's files cannot be deleted for an added quality profile. Only the whole title's files of that profile can be.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "The move plan changed before it could start. It is planned again on the next pass.",
   "settings.lifecycleExecutionCause.blockedItems":

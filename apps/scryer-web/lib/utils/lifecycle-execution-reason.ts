@@ -62,6 +62,10 @@ export const LIFECYCLE_EXECUTION_REASON_KEYS: Readonly<Record<string, string>> =
     move_root_not_in_library:
       "settings.lifecycleExecutionReason.moveRootNotInLibrary",
     move_refused: "settings.lifecycleExecutionReason.moveRefused",
+    quality_profile_gone:
+      "settings.lifecycleExecutionReason.qualityProfileGone",
+    quality_profile_partial_delete_unsupported:
+      "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported",
   };
 
 /** A hold or state reason for display: translated when known, else as given. */

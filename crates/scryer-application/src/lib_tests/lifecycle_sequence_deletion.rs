@@ -275,6 +275,7 @@ fn terminal_membership(
         title_id: candidate.title_id.clone(),
         subject_kind: candidate.subject_kind.clone(),
         subject_id: candidate.subject_id.clone(),
+        profile_slot: candidate.profile_slot.clone(),
         match_generation: candidate.match_generation,
         sequence_content_hash: sequence.content_hash().expect("sequence hash"),
         outcome,
@@ -1009,6 +1010,7 @@ async fn completed_storage_sequence_releases_its_exact_marker_after_root_filter_
                 candidate.revision_number,
                 &candidate.subject_kind,
                 &candidate.subject_id,
+                &candidate.profile_slot,
             )
             .await
             .expect("read terminal membership")
@@ -1031,6 +1033,7 @@ async fn completed_storage_sequence_releases_its_exact_marker_after_root_filter_
                 candidate.revision_number,
                 &candidate.subject_kind,
                 &candidate.subject_id,
+                &candidate.profile_slot,
             )
             .await
             .expect("read released terminal membership")
@@ -1053,6 +1056,7 @@ async fn completed_storage_sequence_releases_its_exact_marker_after_root_filter_
             &candidate.rule_set_id,
             &candidate.subject_kind,
             &candidate.subject_id,
+            &candidate.profile_slot,
         )
         .await
         .expect("read re-import candidate")
@@ -1113,6 +1117,7 @@ async fn unmonitor_only_storage_sequence_releases_after_its_catalog_membership_d
                 candidate.revision_number,
                 &candidate.subject_kind,
                 &candidate.subject_id,
+                &candidate.profile_slot,
             )
             .await
             .expect("read unmonitor-only terminal membership")
@@ -1173,6 +1178,7 @@ async fn failed_storage_sequence_releases_after_its_exact_subject_is_omitted() {
                 candidate.revision_number,
                 &candidate.subject_kind,
                 &candidate.subject_id,
+                &candidate.profile_slot,
             )
             .await
             .expect("read failed terminal membership")
@@ -1250,6 +1256,7 @@ async fn storage_omission_sweep_reaches_a_terminal_marker_after_one_hundred_reta
                 candidate.revision_number,
                 &candidate.subject_kind,
                 &candidate.subject_id,
+                &candidate.profile_slot,
             )
             .await
             .expect("read terminal marker after keyset sweep")

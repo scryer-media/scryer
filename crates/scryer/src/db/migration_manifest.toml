@@ -4764,3 +4764,20 @@ kind = "sql"
 file = "postgres/migrations/0383_title_quality_profile_slot_profile_index.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 384
+description = "lifecycle quality profile evaluations"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0384_lifecycle_quality_profile_evaluations.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0384_lifecycle_quality_profile_evaluations.sql"
+engine = "postgres"
+scope = "all"

@@ -2098,6 +2098,14 @@ pub mod lifecycle {
     /// A request to act now named no rule. Rules act only through their own
     /// fires, so acting now needs the rule to act for.
     pub const ACTION_RUN_RULE_REQUIRED: &str = "LIFECYCLE_ACTION_RUN_RULE_REQUIRED";
+    /// A season's or an episode's files were to be deleted for an added
+    /// quality profile. Only the whole title's files of an added profile can
+    /// be deleted, which switches that profile off for the title.
+    pub const QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED: &str =
+        "LIFECYCLE_QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED";
+    /// An evaluation of the whole title reached a file deletion. Files are
+    /// deleted only per quality profile.
+    pub const WHOLE_TITLE_FILE_DELETE_REFUSED: &str = "LIFECYCLE_WHOLE_TITLE_FILE_DELETE_REFUSED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         ARM_COUNT_MISMATCH,
@@ -2146,6 +2154,8 @@ pub mod lifecycle {
         RULE_MAX_TITLES_PER_RUN_REQUIRED,
         RULE_MAX_TITLES_PER_RUN_INVALID,
         ACTION_RUN_RULE_REQUIRED,
+        QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED,
+        WHOLE_TITLE_FILE_DELETE_REFUSED,
     ];
 
     /// The deleting action heads that make a rule's per-run maximum required.

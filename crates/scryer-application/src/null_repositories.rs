@@ -2131,6 +2131,7 @@ impl crate::ports::LifecycleCandidateRepository for NullLifecycleEvaluationRepos
         _rule_set_id: &str,
         _subject_kind: &str,
         _subject_id: &str,
+        _profile_slot: &str,
     ) -> AppResult<Option<scryer_domain::LifecycleCandidate>> {
         Ok(None)
     }
@@ -2410,6 +2411,7 @@ impl crate::ports::LifecycleSequenceCompletionRepository for NullLifecycleEvalua
         _revision_number: i64,
         _subject_kind: &str,
         _subject_id: &str,
+        _profile_slot: &str,
     ) -> AppResult<Option<scryer_domain::LifecycleSequenceTerminalMembership>> {
         Ok(None)
     }
@@ -2434,6 +2436,7 @@ impl crate::ports::LifecycleSequenceCompletionRepository for NullLifecycleEvalua
         _revision_number: i64,
         _subject_kind: &str,
         _subject_id: &str,
+        _profile_slot: &str,
         _released_at: DateTime<Utc>,
     ) -> AppResult<bool> {
         Err(AppError::Repository(

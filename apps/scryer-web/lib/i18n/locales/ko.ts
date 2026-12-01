@@ -10304,6 +10304,11 @@ const ko: LocaleDictionary = {
   "settings.refLifecycleSectionLibrary": "— 대상이 있는 라이브러리",
   "settings.refLifecycleLibraryId": "대상을 보유한 라이브러리의 식별자",
   "settings.refLifecycleLibraryName": "해당 라이브러리의 표시 이름",
+  "settings.refLifecycleSectionQualityProfile": "— 이 평가의 대상 품질 프로필",
+  "settings.refLifecycleQualityProfileId": "품질 프로필 ID(알려진 경우)",
+  "settings.refLifecycleQualityProfileName": "품질 프로필 이름(알려진 경우)",
+  "settings.refLifecycleQualityProfileMain": "타이틀의 기본 품질 프로필인지 여부",
+  "settings.refLifecycleQualityProfileEvaluation": "\"title\"은 모든 파일을 기준으로 타이틀 전체 작업을 결정하고, \"quality_profile\"은 이 프로필의 파일만 대상으로 파일, 검색, 품질 프로필, 자막 작업을 결정합니다",
   "settings.refLifecycleSectionSeason": "시즌(시즌 헤드 전용)",
   "settings.refLifecycleSeasonId": "판단 중인 시즌의 ID입니다.",
   "settings.refLifecycleSeasonFacts":
@@ -12855,6 +12860,10 @@ const ko: LocaleDictionary = {
     "보류됨: 이 이동이 지정한 루트 폴더는 타이틀 라이브러리의 루트가 아닙니다.",
   "settings.lifecycleExecutionReason.moveRefused":
     "보류됨: 이동이 거부되었거나 계획이 오래되었습니다. 파일은 그대로 있으며 이동을 재시도합니다.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "작업 안 함: 결정 대상이던 품질 프로필이 더 이상 이 타이틀의 것이 아닙니다. 제거되었거나 꺼졌습니다.",
+  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
+    "보류됨: 추가 품질 프로필에서는 시즌이나 에피소드의 파일을 삭제할 수 없습니다. 해당 프로필의 타이틀 전체 파일만 삭제할 수 있습니다.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "이동 계획이 시작 전에 바뀌었습니다. 다음 패스에서 다시 계획합니다.",
   "settings.lifecycleExecutionCause.blockedItems":

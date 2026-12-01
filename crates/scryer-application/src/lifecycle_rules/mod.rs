@@ -30,6 +30,7 @@ pub mod maintainerr;
 pub(crate) mod playback_watch;
 pub mod poster_badges;
 pub mod poster_dates;
+pub(crate) mod profile_evaluations;
 pub mod safety;
 pub(crate) mod scoped_deletion;
 pub(crate) mod sequence_execution;
