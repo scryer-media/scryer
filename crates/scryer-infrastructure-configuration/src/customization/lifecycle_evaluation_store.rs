@@ -948,17 +948,25 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         let (counted, counted_args) = poster_counted_candidates_predicate(&self.datastore);
         let mut rows = Vec::new();
         for chunk in title_ids.chunks(CANDIDATE_ID_LIST_CHUNK) {
-            // Served by the candidates' title index; the rule-set and
+            // Served by `idx_lifecycle_candidates_title`; the rule-set and
             // collection joins are primary-key lookups, and the exclusion
             // check reads the exclusions' title index.
+            //
+            // The CROSS JOIN keeps SQLite reading the page's candidates
+            // first. With an inner join and sampled statistics it starts
+            // from the rule sets instead and walks every counted candidate
+            // of each one through `idx_lifecycle_candidates_rule_state`,
+            // which grows with the whole library rather than the page.
+            // Postgres plans an explicit CROSS JOIN like any inner join.
             let sql = format!(
                 "SELECT c.title_id, c.subject_kind, c.subject_id,
                         col.collection_index AS season_index, MIN(c.due_at) AS due_at
                    FROM lifecycle_candidates c
-                   JOIN lifecycle_rule_sets rs ON rs.id = c.rule_set_id
+                  CROSS JOIN lifecycle_rule_sets rs
                    LEFT JOIN collections col
                      ON c.subject_kind = 'season' AND col.id = c.subject_id
                   WHERE c.title_id IN ({ids})
+                    AND rs.id = c.rule_set_id
                     AND {counted}
                   GROUP BY c.title_id, c.subject_kind, c.subject_id, col.collection_index",
                 ids = id_placeholders(chunk.len()),

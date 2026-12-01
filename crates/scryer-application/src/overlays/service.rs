@@ -1498,6 +1498,28 @@ impl AppUseCase {
         }
     }
 
+    /// The ETag `poster_overlay_image` answers with, without reading the
+    /// image, so a revalidation can be answered before the file is read.
+    pub async fn poster_overlay_image_etag(
+        &self,
+        title_id: &str,
+        variant: &str,
+    ) -> AppResult<Option<String>> {
+        let Some(overlays) = self.poster_overlays() else {
+            return Ok(None);
+        };
+        if !overlays.any_library_enabled.load(Ordering::Relaxed)
+            || PosterOverlayVariant::from_route(variant).is_none()
+        {
+            return Ok(None);
+        }
+        Ok(overlays
+            .repository
+            .active_output_hash(title_id)
+            .await?
+            .map(|output_hash| format!("overlay:{output_hash}")))
+    }
+
     /// The overlaid poster behind a `/images/media/{token}` URL. Title posters
     /// reach the client through the image proxy, keyed by a token that
     /// records the owning title; when that title has an overlay it is served

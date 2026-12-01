@@ -3760,6 +3760,289 @@ async fn poster_deletion_dates_take_the_earliest_counting_candidate_per_subject(
     let _ = std::fs::remove_file(db);
 }
 
+/// The poster-date read as it was written before its join order was pinned:
+/// an inner join SQLite may start from the rule sets.
+const POSTER_DATES_INNER_JOIN_SQL: &str = "SELECT c.title_id, c.subject_kind, c.subject_id,
+        col.collection_index AS season_index, MIN(c.due_at) AS due_at
+   FROM lifecycle_candidates c
+   JOIN lifecycle_rule_sets rs ON rs.id = c.rule_set_id
+   LEFT JOIN collections col
+     ON c.subject_kind = 'season' AND col.id = c.subject_id
+  WHERE c.title_id IN (SELECT value FROM json_each(?1))
+    AND c.state IN ('observing', 'pending_action', 'due', 'executing')
+    AND c.held_since IS NULL
+    AND c.actions_conflict_json IS NULL
+    AND rs.show_deletion_date_on_posters = 1
+    AND rs.state = 'enabled'
+    AND rs.destructive_confirmed_revision = rs.current_revision_number
+    AND c.revision_number = rs.current_revision_number
+    AND (decided_actions_json IS NOT NULL
+         AND CASE WHEN json_valid(decided_actions_json) THEN (
+             json_extract(decided_actions_json, '$.delete_title') = 1
+             OR (json_extract(decided_actions_json, '$.delete_files') = 1
+                 AND COALESCE(json_extract(decided_actions_json, '$.delete_title'), 0) <> 1)
+         ) ELSE 0 END)
+    AND NOT EXISTS (
+        SELECT 1 FROM lifecycle_rule_exclusions e
+         WHERE e.title_id = c.title_id
+           AND (e.rule_set_id IS NULL OR e.rule_set_id = c.rule_set_id)
+           AND (e.subject_kind = 'title'
+                OR (e.subject_kind = c.subject_kind AND e.subject_id = c.subject_id)
+                OR (e.subject_kind = 'season'
+                    AND c.subject_kind = 'episode'
+                    AND EXISTS (
+                        SELECT 1 FROM episodes ep
+                         WHERE ep.id = c.subject_id
+                           AND ep.collection_id = e.subject_id))))
+  GROUP BY c.title_id, c.subject_kind, c.subject_id, col.collection_index";
+
+/// Over a library where one rule holds most candidates, and with the sampled
+/// statistics a production startup leaves, the read returns exactly the
+/// rows, in the same order, that the inner-join form of it returned.
+#[tokio::test]
+async fn poster_deletion_dates_match_the_inner_join_read_on_sampled_statistics() {
+    let (services, db) = temp_services("scryer_lifecycle_poster_dates_plan").await;
+    let store = evaluation_store(&services);
+    let catalog = title_store(&services);
+    let shows = show_store(&services);
+
+    let mut show = make_test_title("fixture-plan-show", None);
+    show.facet = MediaFacet::Series;
+    show.library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+    TitleRepository::create(&catalog, show.clone())
+        .await
+        .expect("show inserts");
+    let season = Collection {
+        id: "fixture-plan-season-1".to_string(),
+        title_id: show.id.clone(),
+        collection_type: CollectionType::Season,
+        collection_index: "1".to_string(),
+        label: None,
+        ordered_path: None,
+        narrative_order: None,
+        first_episode_number: None,
+        last_episode_number: None,
+        monitored: true,
+        created_at: Utc::now(),
+    };
+    ShowRepository::create_collection(&shows, season.clone())
+        .await
+        .expect("season inserts");
+    for (id, collection_id) in [
+        ("fixture-plan-e1", Some(season.id.clone())),
+        ("fixture-plan-e2", None),
+    ] {
+        ShowRepository::create_episode(
+            &shows,
+            Episode {
+                layout: None,
+                id: id.to_string(),
+                title_id: show.id.clone(),
+                collection_id,
+                episode_type: scryer_domain::EpisodeType::Standard,
+                episode_number: Some("1".to_string()),
+                season_number: Some("1".to_string()),
+                episode_label: None,
+                title: None,
+                air_date: None,
+                duration_seconds: None,
+                has_multi_audio: false,
+                has_subtitle: false,
+                is_filler: false,
+                is_recap: false,
+                absolute_number: None,
+                contiguous_absolute_number: None,
+                overview: None,
+                tvdb_id: None,
+                tmdb_id: None,
+                image_url: None,
+                monitored: true,
+                created_at: Utc::now(),
+            },
+        )
+        .await
+        .expect("episode inserts");
+    }
+
+    seed_poster_rule(&services, "rule-bulk", true, true).await;
+    seed_poster_rule(&services, "rule-small", true, true).await;
+    seed_poster_rule(&services, "rule-hidden", false, true).await;
+
+    // The fixture show: a title, its season, an episode inside the season
+    // (excluded through the season under one rule) and one outside it.
+    for row in [
+        poster_candidate(
+            "p-show",
+            "rule-small",
+            &show.id,
+            "title",
+            &show.id,
+            5,
+            deletes_title(),
+        ),
+        poster_candidate(
+            "p-season",
+            "rule-bulk",
+            &show.id,
+            "season",
+            &season.id,
+            4,
+            deletes_files(),
+        ),
+        poster_candidate(
+            "p-e1",
+            "rule-small",
+            &show.id,
+            "episode",
+            "fixture-plan-e1",
+            2,
+            deletes_files(),
+        ),
+        poster_candidate(
+            "p-e2",
+            "rule-small",
+            &show.id,
+            "episode",
+            "fixture-plan-e2",
+            3,
+            deletes_files(),
+        ),
+    ] {
+        store
+            .create_candidate(&row)
+            .await
+            .expect("create candidate");
+    }
+    store
+        .create_exclusion(&LifecycleRuleExclusion {
+            id: "plan-excl-season".to_string(),
+            rule_set_id: Some("rule-small".to_string()),
+            title_id: show.id.clone(),
+            subject_kind: LifecycleRuleSubjectKind::Season,
+            subject_id: season.id.clone(),
+            reason: String::new(),
+            created_by: None,
+            created_at: Utc::now(),
+        })
+        .await
+        .expect("create exclusion");
+
+    // Bulk: one rule holds most candidates, across titles, seasons and
+    // episodes, with some held, blocked, non-deleting and malformed rows.
+    let deletes = decided_json(deletes_title()).expect("decided json");
+    let files = decided_json(deletes_files()).expect("decided json");
+    sqlx::query(
+        "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 6000)
+         INSERT INTO lifecycle_candidates
+             (id, rule_set_id, revision_number, title_id, library_id, facet,
+              subject_kind, subject_id, state, decided_actions_json, due_at, held_since)
+         SELECT 'bulk-' || i,
+                CASE WHEN i % 10 = 0 THEN 'rule-hidden' ELSE 'rule-bulk' END,
+                1,
+                'plan-title-' || (i / 3),
+                'lib', 'series',
+                CASE i % 3 WHEN 0 THEN 'title' WHEN 1 THEN 'season' ELSE 'episode' END,
+                CASE i % 3 WHEN 0 THEN 'plan-title-' || (i / 3) ELSE 'plan-subject-' || i END,
+                CASE WHEN i % 17 = 0 THEN 'blocked' ELSE 'observing' END,
+                CASE WHEN i % 23 = 0 THEN '{not json'
+                     WHEN i % 29 = 0 THEN NULL
+                     WHEN i % 2 = 0 THEN ?1 ELSE ?2 END,
+                strftime('%Y-%m-%dT%H:%M:%SZ', '2026-12-01', '+' || (i % 40) || ' days'),
+                CASE WHEN i % 31 = 0 THEN '2026-11-01T00:00:00Z' END
+           FROM n",
+    )
+    .bind(&deletes)
+    .bind(&files)
+    .execute(&services.pool)
+    .await
+    .expect("seed bulk candidates");
+    sqlx::query(
+        "INSERT INTO lifecycle_rule_exclusions (id, rule_set_id, title_id, subject_kind, subject_id)
+         VALUES ('plan-excl-title', NULL, 'plan-title-7', 'title', 'plan-title-7')",
+    )
+    .execute(&services.pool)
+    .await
+    .expect("seed title exclusion");
+    {
+        // The limit is per connection, so both run on the same one.
+        let mut connection = services.pool.acquire().await.expect("connection");
+        sqlx::query("PRAGMA analysis_limit = 1000")
+            .execute(&mut *connection)
+            .await
+            .expect("sample statistics");
+        sqlx::query("ANALYZE")
+            .execute(&mut *connection)
+            .await
+            .expect("analyze");
+    }
+
+    let mut title_ids = vec![show.id.clone(), "plan-unknown".to_string()];
+    title_ids.extend((0..400).map(|i| format!("plan-title-{i}")));
+    let expected: Vec<(String, String, String, Option<String>, String)> =
+        sqlx::query_as(POSTER_DATES_INNER_JOIN_SQL)
+            .bind(serde_json::to_string(&title_ids).expect("ids json"))
+            .fetch_all(&services.pool)
+            .await
+            .expect("inner join read");
+    assert!(expected.len() > 300, "{}", expected.len());
+    for kind in ["title", "season", "episode"] {
+        assert!(expected.iter().any(|row| row.1 == kind), "{kind}");
+    }
+    assert!(
+        !expected
+            .iter()
+            .any(|row| row.2 == "fixture-plan-e1" || row.0 == "plan-title-7"),
+        "exclusions apply"
+    );
+    assert!(expected.iter().any(|row| row.3.as_deref() == Some("1")));
+
+    let found = store
+        .list_poster_deletion_dates(&title_ids)
+        .await
+        .expect("read poster dates");
+    let found: Vec<(
+        String,
+        String,
+        String,
+        Option<String>,
+        chrono::DateTime<Utc>,
+    )> = found
+        .into_iter()
+        .map(|row| {
+            (
+                row.title_id,
+                row.subject_kind,
+                row.subject_id,
+                row.season_index,
+                row.due_at,
+            )
+        })
+        .collect();
+    let expected: Vec<(
+        String,
+        String,
+        String,
+        Option<String>,
+        chrono::DateTime<Utc>,
+    )> = expected
+        .into_iter()
+        .map(|(title_id, kind, subject_id, season_index, due_at)| {
+            (
+                title_id,
+                kind,
+                subject_id,
+                season_index,
+                chrono::DateTime::parse_from_rfc3339(&due_at)
+                    .expect("due_at")
+                    .with_timezone(&Utc),
+            )
+        })
+        .collect();
+    assert_eq!(found, expected);
+
+    let _ = std::fs::remove_file(db);
+}
+
 #[tokio::test]
 async fn the_poster_switch_writes_only_a_change() {
     let (services, db) = temp_services("scryer_lifecycle_poster_switch").await;
