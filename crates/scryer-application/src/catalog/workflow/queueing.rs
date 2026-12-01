@@ -174,6 +174,7 @@ fn submission_for_scope(title_id: &str, scope: &SubmissionScope) -> DownloadSubm
         purpose: DownloadSubmissionPurpose::Standard,
         scope: scope.clone(),
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 async fn episode_ids_for_queue_scope(app: &AppUseCase, scope: &SubmissionScope) -> Vec<String> {
@@ -400,7 +401,8 @@ impl AppUseCase {
             .await?;
         let release_listing_json = self.listing_json_at_grab(verified.listing);
         let http_release = verified.http_release;
-        let (queued_release, scope) = (verified.selection, verified.scope);
+        let (queued_release, scope, profile_slot) =
+            (verified.selection, verified.scope, verified.profile_slot);
         if announced_size_bytes.is_some_and(|size| queued_release.size_bytes != Some(size)) {
             return Err(AppError::validation_refused(crate::error_reasons::catalog::RELEASE_SIZE_DOES_NOT_MATCH_SIGNED_CANDIDATE, "release size does not match the signed candidate"));
         }
@@ -439,7 +441,9 @@ impl AppUseCase {
             });
         }
         if replacement {
-            self.blocklist_replaced_primary_release(&title, &scope)
+            self.ensure_title_profile_slot_exists(&title, &profile_slot)
+                .await?;
+            self.blocklist_replaced_primary_release(&title, &scope, &profile_slot)
                 .await;
         }
         let purpose = if replacement {
@@ -456,6 +460,7 @@ impl AppUseCase {
                 conflict_policy,
                 purpose,
                 Some(routing),
+                profile_slot,
                 release_listing_json,
                 http_release,
             )
@@ -481,6 +486,7 @@ impl AppUseCase {
         scope: SubmissionScope,
         conflict_policy: SubmissionConflictPolicy,
         purpose: DownloadSubmissionPurpose,
+        profile_slot: scryer_domain::ProfileSlot,
         release_listing_json: Option<String>,
         http_release: Option<scryer_plugin_sdk::PluginHttpRelease>,
     ) -> AppResult<QueueDownloadOutcome> {
@@ -492,6 +498,7 @@ impl AppUseCase {
             conflict_policy,
             purpose,
             None,
+            profile_slot,
             release_listing_json,
             http_release,
         )
@@ -511,10 +518,13 @@ impl AppUseCase {
         conflict_policy: SubmissionConflictPolicy,
         purpose: DownloadSubmissionPurpose,
         routing: Option<crate::IndexerGrabSelection>,
+        profile_slot: scryer_domain::ProfileSlot,
         release_listing_json: Option<String>,
         http_release: Option<scryer_plugin_sdk::PluginHttpRelease>,
     ) -> AppResult<QueueDownloadOutcome> {
         validate_manual_queue_purpose(purpose, title, &scope)?;
+        self.ensure_title_profile_slot_exists(title, &profile_slot)
+            .await?;
         let QueuedReleaseSelection {
             indexer_id,
             source_hint,
@@ -618,6 +628,7 @@ impl AppUseCase {
                 source_provider_name: source_provider_name.clone(),
                 release_size_bytes: size_bytes,
                 release_listing_json: release_listing_json.clone(),
+                profile_slot: profile_slot.clone(),
             })
             .await;
 
@@ -812,6 +823,7 @@ impl AppUseCase {
                     .into_iter()
                     .map(|(mut candidate, _)| {
                         candidate.id = Id::new().0;
+                        candidate.profile_slot = profile_slot.clone();
                         candidate.created_at = grabbed_at.clone();
                         candidate.updated_at = grabbed_at.clone();
                         candidate
@@ -927,6 +939,7 @@ impl AppUseCase {
                 SubmissionScope::Title,
                 SubmissionConflictPolicy::Abort,
                 DownloadSubmissionPurpose::OperatorQueued,
+                scryer_domain::ProfileSlot::main(),
                 // The caller hands over a resolved source, not an indexer listing.
                 None,
                 None,
@@ -994,6 +1007,7 @@ impl AppUseCase {
             scope,
             conflict_policy,
             purpose,
+            scryer_domain::ProfileSlot::main(),
             // The caller hands over a resolved source, not an indexer listing.
             None,
             None,
@@ -1027,6 +1041,7 @@ impl AppUseCase {
         scope: SubmissionScope,
         conflict_policy: SubmissionConflictPolicy,
         purpose: DownloadSubmissionPurpose,
+        profile_slot: scryer_domain::ProfileSlot,
         release_listing_json: Option<String>,
         http_release: Option<scryer_plugin_sdk::PluginHttpRelease>,
     ) -> AppResult<QueueDownloadOutcome> {
@@ -1050,6 +1065,7 @@ impl AppUseCase {
             scope,
             conflict_policy,
             purpose,
+            profile_slot,
             release_listing_json,
             http_release,
         )
@@ -1076,6 +1092,7 @@ impl AppUseCase {
             queued_release,
             scope,
             conflict_policy,
+            scryer_domain::ProfileSlot::main(),
             // The caller hands over a resolved source, not an indexer listing.
             None,
             None,
@@ -1091,6 +1108,7 @@ impl AppUseCase {
         queued_release: QueuedReleaseSelection,
         scope: SubmissionScope,
         conflict_policy: SubmissionConflictPolicy,
+        profile_slot: scryer_domain::ProfileSlot,
         release_listing_json: Option<String>,
         http_release: Option<scryer_plugin_sdk::PluginHttpRelease>,
     ) -> AppResult<QueueDownloadOutcome> {
@@ -1107,7 +1125,9 @@ impl AppUseCase {
             scryer_domain::LibraryPermission::ManageTitles,
         )
         .await?;
-        self.blocklist_replaced_primary_release(&title, &scope)
+        self.ensure_title_profile_slot_exists(&title, &profile_slot)
+            .await?;
+        self.blocklist_replaced_primary_release(&title, &scope, &profile_slot)
             .await;
         self.queue_manual_release_for_title(
             actor,
@@ -1116,6 +1136,7 @@ impl AppUseCase {
             scope,
             conflict_policy,
             DownloadSubmissionPurpose::ManualReplacement,
+            profile_slot,
             release_listing_json,
             http_release,
         )
@@ -1137,7 +1158,8 @@ impl AppUseCase {
             .await?;
         let release_listing_json = self.listing_json_at_grab(verified.listing);
         let http_release = verified.http_release;
-        let (queued_release, signed_scope) = (verified.selection, verified.scope);
+        let (queued_release, signed_scope, profile_slot) =
+            (verified.selection, verified.scope, verified.profile_slot);
         if let Some(announced_size_bytes) = announced_size_bytes
             && queued_release.size_bytes != Some(announced_size_bytes)
         {
@@ -1150,6 +1172,7 @@ impl AppUseCase {
                 queued_release.clone(),
                 signed_scope,
                 conflict_policy,
+                profile_slot,
                 release_listing_json,
                 http_release,
             )
@@ -1165,7 +1188,12 @@ impl AppUseCase {
 
     /// Blocklist the release(s) that produced the primary file(s) being replaced,
     /// so the auto-poller does not re-download them over a manual replacement.
-    async fn blocklist_replaced_primary_release(&self, title: &Title, scope: &SubmissionScope) {
+    async fn blocklist_replaced_primary_release(
+        &self,
+        title: &Title,
+        scope: &SubmissionScope,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) {
         let episode_ids = episode_ids_for_queue_scope(self, scope).await;
         let primary_files: Vec<crate::TitleMediaFile> = if episode_ids.is_empty() {
             self.services
@@ -1175,7 +1203,7 @@ impl AppUseCase {
                 .await
                 .unwrap_or_default()
                 .into_iter()
-                .filter(|file| file.role.is_primary())
+                .filter(|file| file.role.is_primary() && file.profile_slot == *profile_slot)
                 .collect()
         } else {
             self.services
@@ -1186,7 +1214,7 @@ impl AppUseCase {
                 .unwrap_or_default()
                 .into_iter()
                 .map(|scoped| scoped.media_file)
-                .filter(|file| file.role.is_primary())
+                .filter(|file| file.role.is_primary() && file.profile_slot == *profile_slot)
                 .collect()
         };
 
@@ -1278,7 +1306,8 @@ impl AppUseCase {
             .await?;
         let release_listing_json = self.listing_json_at_grab(verified.listing);
         let http_release = verified.http_release;
-        let (queued_release, signed_scope) = (verified.selection, verified.scope);
+        let (queued_release, signed_scope, profile_slot) =
+            (verified.selection, verified.scope, verified.profile_slot);
         if let Some(announced_size_bytes) = announced_size_bytes
             && queued_release.size_bytes != Some(announced_size_bytes)
         {
@@ -1292,6 +1321,7 @@ impl AppUseCase {
                 signed_scope,
                 conflict_policy,
                 purpose,
+                profile_slot,
                 release_listing_json,
                 http_release,
             )
@@ -1529,6 +1559,7 @@ impl AppUseCase {
             queue_scope,
             conflict_policy,
             DownloadSubmissionPurpose::Standard,
+            scryer_domain::ProfileSlot::main(),
             release_listing_json,
             best.http.clone(),
         )

@@ -730,10 +730,14 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
+    /// The title's wanted rows a submission over `scope` for `profile_slot`
+    /// covers. Rows of the title's other quality profiles are never covered:
+    /// a grab for one profile leaves the others wanted.
     pub(crate) async fn covered_wanted_item_ids_for_submission_scope(
         &self,
         title_id: &str,
         scope: &SubmissionScope,
+        profile_slot: &scryer_domain::ProfileSlot,
         fallback_wanted_item_id: &str,
     ) -> AppResult<Vec<String>> {
         let title_ids = [title_id.to_string()];
@@ -776,6 +780,7 @@ impl AppUseCase {
             request_signature: None,
             scope: scope.clone(),
             release_listing_json: None,
+            profile_slot: profile_slot.clone(),
         };
 
         let mut covered = items
@@ -788,7 +793,12 @@ impl AppUseCase {
                         .and_then(|episode| episode.collection_id.as_deref())
                 });
                 item.id == fallback_wanted_item_id
-                    || submission_blocks_wanted_item(&fake_submission, item, episode_collection_id)
+                    || (item.profile_slot == *profile_slot
+                        && submission_blocks_wanted_item(
+                            &fake_submission,
+                            item,
+                            episode_collection_id,
+                        ))
             })
             .map(|item| item.id.clone())
             .collect::<Vec<_>>();
@@ -811,14 +821,15 @@ impl AppUseCase {
         &self,
         title_id: &str,
         scope: &SubmissionScope,
+        profile_slot: &scryer_domain::ProfileSlot,
         kept: Option<&SubmissionScope>,
     ) -> AppResult<()> {
         let mut wanted_item_ids = self
-            .covered_wanted_item_ids_for_submission_scope(title_id, scope, "")
+            .covered_wanted_item_ids_for_submission_scope(title_id, scope, profile_slot, "")
             .await?;
         if let Some(kept) = kept {
             let held = self
-                .covered_wanted_item_ids_for_submission_scope(title_id, kept, "")
+                .covered_wanted_item_ids_for_submission_scope(title_id, kept, profile_slot, "")
                 .await?;
             wanted_item_ids.retain(|id| !held.contains(id));
         }

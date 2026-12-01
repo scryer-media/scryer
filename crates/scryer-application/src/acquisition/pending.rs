@@ -231,6 +231,7 @@ impl AppUseCase {
             release_age_unknown: false,
             // Test-only helper built from loose fields: no listing in hand.
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
 
         match self
@@ -302,13 +303,18 @@ impl AppUseCase {
             releases.sort_by_key(|release| std::cmp::Reverse(release.release_score));
             return;
         };
-        let Ok(profile) = self.resolve_quality_profile_for_title(&title).await else {
+        // The rows rank under the profile they wait for.
+        let Ok(profile) = self
+            .resolve_quality_profile_for_title_in_slot(&title, None, &wanted.profile_slot)
+            .await
+        else {
             releases.sort_by_key(|release| std::cmp::Reverse(release.release_score));
             return;
         };
         let context = self
             .resolve_canonical_scoring_context(&title, &profile)
-            .await;
+            .await
+            .for_profile_slot(wanted.profile_slot.clone());
         let catalog_episodes = self
             .services
             .catalog
@@ -555,6 +561,7 @@ impl AppUseCase {
             ),
             release_age_unknown: false,
             release_listing_json: ReleaseListingSnapshot::json_for_candidate(candidate, now),
+            profile_slot: wanted.profile_slot.clone(),
         };
 
         match self
@@ -1438,7 +1445,14 @@ impl AppUseCase {
         // is resolved before the series-pack check so that check reads its
         // missing-share threshold from the same profile the grab scores under.
         let upgrade_context = match self
-            .resolve_upgrade_context_for_scope(&title, None, &existing_files, &cutoff_scope)
+            .resolve_upgrade_context_for_scope_in_slot(
+                &title,
+                None,
+                &existing_files,
+                &cutoff_scope,
+                &wanted.profile_slot,
+                Some(&reads),
+            )
             .await
         {
             Ok(context) => context,
@@ -1525,7 +1539,8 @@ impl AppUseCase {
         // queued — the wait is exactly when the library can have moved on.
         let scoring_context = self
             .resolve_canonical_scoring_context(&title, &upgrade_context.profile)
-            .await;
+            .await
+            .for_profile_slot(wanted.profile_slot.clone());
 
         // **Re-scored, not remembered** (D13/D20). The stored `release_score` was
         // written when the release was parked, under whatever profile, persona,
@@ -1909,6 +1924,7 @@ impl AppUseCase {
             source_provider_name: pr.indexer_source.clone(),
             release_size_bytes: pr.release_size_bytes,
             release_listing_json: release_listing_json.clone(),
+            profile_slot: wanted.profile_slot.clone(),
         };
         let canonical_result = if trigger == PendingGrabTrigger::StandbyOperator {
             self.submit_canonical_download_locked(intent, true).await
@@ -2003,6 +2019,7 @@ impl AppUseCase {
                     .covered_wanted_item_ids_for_submission_scope(
                         &title.id,
                         &submission_scope,
+                        &wanted.profile_slot,
                         &wanted.id,
                     )
                     .await?;

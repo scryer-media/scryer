@@ -1132,6 +1132,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
         request_signature: None,
         scope: SubmissionScope::Title,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     let terminal_submission = DownloadSubmission {
         download_id: scryer_domain::download_identity::DownloadId::new(),
@@ -1151,6 +1152,7 @@ async fn delete_title_leaves_active_submission_for_unmatched_import() {
         request_signature: None,
         scope: SubmissionScope::Title,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     download_submissions
         .record_submission(active_submission.clone())
@@ -1367,6 +1369,7 @@ fn deleted_title_submission(
         request_signature: None,
         release_listing_json: None,
         scope: SubmissionScope::Title,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 

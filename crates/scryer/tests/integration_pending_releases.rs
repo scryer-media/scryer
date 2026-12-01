@@ -164,6 +164,7 @@ async fn seed_pending_release(
         last_decision_code: None,
         release_age_unknown: false,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     let store =
         scryer_infrastructure_library::media::libraries::state_store::PendingReleaseStore::new(
@@ -370,6 +371,7 @@ async fn pending_release_roundtrips_indexer_provenance() {
         last_decision_code: None,
         release_age_unknown: false,
         release_listing_json: Some(FIRST_SIGHTING_LISTING.to_string()),
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     let observation = scryer_application::PendingReleaseObservation {
         eligible_at: release.delay_until.clone(),
@@ -866,6 +868,7 @@ fn release_age_unknown_sighting(
         last_decision_code: None,
         release_age_unknown: true,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     let observation = scryer_application::PendingReleaseObservation {
         eligible_at: release.delay_until.clone(),
@@ -1296,6 +1299,7 @@ async fn download_submission_roundtrips_episode_scope() {
                 episode_id: "episode-1".to_string(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");

@@ -37,6 +37,7 @@ pub(crate) struct TitleCatalogReads {
     collection_external_ids: Mutex<HashMap<String, Arc<Vec<ScopedExternalId>>>>,
     episode_external_ids: OnceCell<Arc<HashMap<String, Vec<ScopedExternalId>>>>,
     scoped_media_files: Mutex<HashMap<Vec<String>, Arc<Vec<EpisodeScopedMediaFile>>>>,
+    effective_profile_slots: OnceCell<Arc<Vec<scryer_domain::EffectiveProfileSlot>>>,
 }
 
 impl TitleCatalogReads {
@@ -54,6 +55,7 @@ impl TitleCatalogReads {
             collection_external_ids: Mutex::new(HashMap::new()),
             episode_external_ids: OnceCell::new(),
             scoped_media_files: Mutex::new(HashMap::new()),
+            effective_profile_slots: OnceCell::new(),
         }
     }
 
@@ -97,6 +99,36 @@ impl TitleCatalogReads {
             })
             .await
             .cloned()
+    }
+
+    /// The title's quality profiles (main first), read once per memo.
+    pub(crate) async fn effective_profile_slots(
+        &self,
+        app: &AppUseCase,
+    ) -> AppResult<Arc<Vec<scryer_domain::EffectiveProfileSlot>>> {
+        self.effective_profile_slots
+            .get_or_try_init(|| async {
+                let mut by_title = app
+                    .services
+                    .library
+                    .quality_profile_slots
+                    .effective_profile_slots_for_titles(std::slice::from_ref(&self.title_id))
+                    .await?;
+                Ok(Arc::new(
+                    by_title.remove(&self.title_id).unwrap_or_default(),
+                ))
+            })
+            .await
+            .cloned()
+    }
+
+    /// Seed the title's quality profiles from a batch read that already
+    /// covers it. A memo that already holds them keeps its own.
+    pub(crate) fn seed_effective_profile_slots(
+        &self,
+        slots: Vec<scryer_domain::EffectiveProfileSlot>,
+    ) {
+        let _ = self.effective_profile_slots.set(Arc::new(slots));
     }
 
     pub(crate) async fn anime_numbering_bridge(

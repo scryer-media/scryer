@@ -40,9 +40,19 @@ pub(crate) struct ResolvedScoringContext {
     /// the compiled engine, so a lane that scores many files or releases
     /// against one context pays for it once, as the search lane does.
     rule_batch: std::sync::Mutex<Option<crate::canonical_scoring::RuleEvaluationBatch>>,
+    /// The quality profile key this context judges for. Only files and
+    /// releases under this key are compared with a candidate; main by default.
+    profile_slot: scryer_domain::ProfileSlot,
 }
 
 impl ResolvedScoringContext {
+    /// Judge for one of the title's added quality profiles: only its own
+    /// files and releases are incumbents.
+    pub(crate) fn for_profile_slot(mut self, profile_slot: scryer_domain::ProfileSlot) -> Self {
+        self.profile_slot = profile_slot;
+        self
+    }
+
     /// Run `score` with this context's rule batch.
     ///
     /// Scoring is synchronous, so the lock is held only for one score. A
@@ -148,8 +158,13 @@ impl ResolvedScoringContext {
             default_runtime_minutes,
             // Derived from `rules`; it carries no scoring input of its own.
             rule_batch: _,
+            profile_slot,
         } = self;
         hasher.update(&SCORER_VERSION.to_le_bytes());
+        // Main hashes as it always has; an added key keeps its own bars.
+        if !profile_slot.is_main() {
+            hasher.update(profile_slot.as_str().as_bytes());
+        }
         // The whole profile, ranking fields included, with the persona this
         // context resolved already substituted into it.
         hash_json(
@@ -509,6 +524,7 @@ impl AppUseCase {
             rules,
             default_runtime_minutes: title.runtime_minutes,
             rule_batch: std::sync::Mutex::new(None),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -624,8 +640,10 @@ impl AppUseCase {
         // must beat it like any other. Import keeps it out: an import admitted
         // over an incumbent replaces that file, and a file awaiting review is
         // not replaced by an import.
+        // A file under another quality profile is never this one's incumbent.
         let counts_as_incumbent = |file: &crate::TitleMediaFile| {
-            intent == SubjectIntent::Grab || file.scan_status != "review_required"
+            file.profile_slot == context.profile_slot
+                && (intent == SubjectIntent::Grab || file.scan_status != "review_required")
         };
 
         match scope {
@@ -918,7 +936,12 @@ impl AppUseCase {
                     catalog_collections,
                     context,
                 );
+                // A release held for another quality profile only stops the
+                // same release being fetched twice.
+                let held_for_profile = (submission.profile_slot != context.profile_slot)
+                    .then(|| submission.profile_slot.clone());
                 Some(crate::admission::QueuedRelease {
+                    held_for_profile,
                     missing_history: false,
                     // The job is still in the client's working queue, the same
                     // test the submission conflict check applies.
@@ -980,6 +1003,18 @@ impl AppUseCase {
             ))
             .await?;
         let now = chrono::Utc::now();
+        // Releases waiting for another of the title's quality profiles. Only a
+        // title with a wanted row under another key can hold one, so a title
+        // with main alone reads nothing more.
+        let other_profile_pending = if states
+            .iter()
+            .any(|state| state.profile_slot != context.profile_slot)
+        {
+            self.other_profile_pending_holds(title, membership, context, &states)
+                .await?
+        } else {
+            Vec::new()
+        };
         let mut claims = Vec::new();
         for state in &states {
             if !crate::acquisition::acquisition::submission_scope_intersects(
@@ -1029,6 +1064,8 @@ impl AppUseCase {
                         .cutoff_score
                         .is_none_or(|cutoff| facts.score >= cutoff);
                 crate::admission::QueuedRelease {
+                    held_for_profile: (state.profile_slot != context.profile_slot)
+                        .then(|| state.profile_slot.clone()),
                     missing_history: state.status == crate::AcquisitionScopeStatus::Wanted,
                     // The ledger's memory of a grab; a job the client is still
                     // working appears as its own submission claim.
@@ -1056,6 +1093,58 @@ impl AppUseCase {
                     release_key: crate::admission::release_key(&record.title),
                     title: record.title,
                 }
+            })
+            .chain(other_profile_pending)
+            .collect())
+    }
+
+    /// Releases waiting in the pending queue for another of the title's
+    /// quality profiles over `membership`, as holds that only stop the same
+    /// release being fetched twice.
+    async fn other_profile_pending_holds(
+        &self,
+        title: &Title,
+        membership: &crate::acquisition::acquisition::ScopeMembership<'_>,
+        context: &ResolvedScoringContext,
+        states: &[crate::AcquisitionScopeState],
+    ) -> crate::AppResult<Vec<crate::admission::QueuedRelease>> {
+        let pending = self
+            .services
+            .workflow
+            .pending_releases
+            .list_pending_releases_for_title(&title.id)
+            .await?;
+        let states_by_id = states
+            .iter()
+            .map(|state| (state.id.as_str(), state))
+            .collect::<std::collections::HashMap<_, _>>();
+        Ok(pending
+            .into_iter()
+            .filter(|release| release.status.is_open_for_review())
+            .filter_map(|release| {
+                let state = states_by_id.get(release.wanted_item_id.as_str())?;
+                if state.profile_slot == context.profile_slot
+                    || !crate::acquisition::acquisition::submission_scope_intersects(
+                        &submission_scope_for_acquisition_scope_state(state),
+                        membership,
+                    )
+                {
+                    return None;
+                }
+                Some(crate::admission::QueuedRelease {
+                    held_for_profile: Some(state.profile_slot.clone()),
+                    missing_history: false,
+                    blocks_submission: false,
+                    history_cutoff_reached: false,
+                    release_group: None,
+                    covers: Vec::new(),
+                    tier_index: None,
+                    revision: 0,
+                    score: release.release_score,
+                    language: Default::default(),
+                    release_key: crate::admission::release_key(&release.release_title),
+                    title: release.release_title,
+                })
             })
             .collect())
     }
@@ -1787,6 +1876,7 @@ score_entry["seen_subtotal"] := 1 if {
             rules,
             default_runtime_minutes: title.runtime_minutes,
             rule_batch: std::sync::Mutex::new(None),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 

@@ -42,7 +42,7 @@ const APPEND_DOMAIN_EVENT_INSERT_SQL: &str = "INSERT INTO domain_events (
             media_file_delete_reason, download_id, import_skip_reason,
             media_request_id
          ) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})";
-pub const DOWNLOAD_SUBMISSION_COLUMNS: &str = "id, title_id, facet, download_client_id, download_client_type, download_client_item_id, source_hint, source_provider_id, source_provider_name, source_kind, source_title, info_hash, release_size_bytes, release_listing_json, request_signature, purpose, episode_id, collection_id, series_movie_link_id";
+pub const DOWNLOAD_SUBMISSION_COLUMNS: &str = "id, title_id, facet, download_client_id, download_client_type, download_client_item_id, source_hint, source_provider_id, source_provider_name, source_kind, source_title, info_hash, release_size_bytes, release_listing_json, request_signature, purpose, episode_id, collection_id, series_movie_link_id, profile_slot";
 pub const IMPORT_COLUMNS: &str = "id, source_client_id, source_system, source_ref, import_type, status, payload_json, result_json, download_id, import_transfer_phase, import_transfer_bytes, import_transfer_total_bytes, import_transfer_started_at, import_transfer_updated_at, started_at, finished_at, created_at, updated_at";
 pub const DOWNLOAD_QUEUE_COMMAND_COLUMNS: &str = "id, action, canonical_download_id, client_id, client_type, download_client_item_id, is_history, status, error_text, requested_by_user_id, started_at, finished_at, created_at, updated_at";
 
@@ -393,9 +393,9 @@ const DOWNLOAD_SUBMISSION_INSERT_COLUMNS: &str = "id, title_id, facet, download_
     download_client_type, download_client_item_id, source_hint, source_provider_id,
     source_provider_name, source_kind, source_title, info_hash, release_size_bytes,
     release_listing_json, request_signature, purpose, episode_id, collection_id,
-    series_movie_link_id";
+    series_movie_link_id, profile_slot";
 const DOWNLOAD_SUBMISSION_INSERT_VALUES: &str =
-    "{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}";
+    "{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}";
 
 /// The binds for [`DOWNLOAD_SUBMISSION_INSERT_COLUMNS`]: the client item and
 /// the scope (episode, collection, series-movie link) come from the caller.
@@ -429,6 +429,7 @@ fn download_submission_insert_args(
         SqlArg::OptText(episode_id.map(str::to_string)),
         SqlArg::OptText(collection_id.map(str::to_string)),
         SqlArg::OptText(series_movie_link_id.map(str::to_string)),
+        SqlArg::Text(submission.profile_slot.as_str().to_string()),
     ]
 }
 
@@ -2191,6 +2192,10 @@ pub fn download_submission_from_row(row: &SqlRow) -> AppResult<DownloadSubmissio
             .as_deref()
             .map(scryer_application::DownloadSubmissionPurpose::from_label)
             .unwrap_or_default(),
+        // Rows read through a column list without the key are main's.
+        profile_slot: opt_text_lenient(row, "profile_slot")?
+            .map(scryer_domain::ProfileSlot::from_stored)
+            .unwrap_or_else(scryer_domain::ProfileSlot::main),
     })
 }
 

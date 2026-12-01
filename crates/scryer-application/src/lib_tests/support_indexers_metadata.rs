@@ -549,6 +549,9 @@ pub(super) struct FixedReleaseIndexerClient {
     pub(super) published_at: String,
     /// Listing facts a grab freezes into its snapshot; off by default.
     pub(super) with_listing_facts: bool,
+    /// When set, the release names the first fired indexer as its source,
+    /// as a real indexer's result does; otherwise `indexer-a`.
+    pub(super) stamp_fired_indexer: bool,
 }
 
 impl FixedReleaseIndexerClient {
@@ -562,7 +565,14 @@ impl FixedReleaseIndexerClient {
             seeders: None,
             published_at: "1970-01-01T00:00:00Z".to_string(),
             with_listing_facts: false,
+            stamp_fired_indexer: false,
         }
+    }
+
+    /// Name the first fired indexer as the release's source.
+    pub(super) fn stamping_fired_indexer(mut self) -> Self {
+        self.stamp_fired_indexer = true;
+        self
     }
 
     /// Report votes and an indexer-specific attribute on the release, so a
@@ -711,7 +721,15 @@ impl IndexerClient for FixedReleaseIndexerClient {
             completion: crate::IndexerSearchCompletion::Complete,
 
             indexer_outcomes,
-            results: vec![self.release()],
+            results: vec![{
+                let mut release = self.release();
+                if self.stamp_fired_indexer
+                    && let Some(indexer_id) = self.fired_indexer_ids.first()
+                {
+                    release.indexer_id = Some(indexer_id.clone());
+                }
+                release
+            }],
             api_current: None,
             api_max: None,
             grab_current: None,

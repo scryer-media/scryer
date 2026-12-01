@@ -5618,7 +5618,11 @@ pub mod admission {
     /// an automatic grab is never submitted beside a download the client is
     /// still working, so it is refused before it is parked or sent.
     pub const QUEUED_ITEM_BLOCKS_UPGRADE: &str = "ADMISSION_QUEUED_ITEM_BLOCKS_UPGRADE";
-    pub const ALL: &[&str] = &[QUEUED_ITEM_BLOCKS_UPGRADE];
+    /// The candidate is the very release the title already holds, downloads
+    /// or keeps waiting for another of its quality profiles, so it is not
+    /// fetched a second time.
+    pub const HELD_FOR_OTHER_PROFILE: &str = "ADMISSION_HELD_FOR_OTHER_PROFILE";
+    pub const ALL: &[&str] = &[QUEUED_ITEM_BLOCKS_UPGRADE, HELD_FOR_OTHER_PROFILE];
 }
 
 /// What the archive workspace health check reports. Each result carries its

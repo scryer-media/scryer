@@ -817,6 +817,24 @@ pub(crate) struct ConvergenceInputMemo {
     pack_thresholds: std::sync::Mutex<
         std::collections::HashMap<QualityProfileContextKey, AcquisitionThresholds>,
     >,
+    /// Each title's quality profiles, read once per walk for its added
+    /// profiles' stages.
+    profile_slots: std::sync::Mutex<
+        std::collections::HashMap<String, std::sync::Arc<Vec<scryer_domain::EffectiveProfileSlot>>>,
+    >,
+}
+
+impl ConvergenceInputMemo {
+    /// Seed a title's quality profiles from a batch read that covers it.
+    pub(crate) fn seed_profile_slots(
+        &self,
+        title_id: &str,
+        slots: Vec<scryer_domain::EffectiveProfileSlot>,
+    ) {
+        memo_lock(&self.profile_slots)
+            .entry(title_id.to_string())
+            .or_insert_with(|| std::sync::Arc::new(slots));
+    }
 }
 
 /// Every title field the quality profile lookup reads
@@ -1050,7 +1068,10 @@ impl AppUseCase {
         title: &Title,
         subject: &ResolvedReleaseSearchSubject,
     ) -> Option<ScopeConvergence> {
-        let scope_key = convergence_scope_key(&subject.submission_scope, &subject.title_id)?;
+        let scope_key = subject.profile_slot.scope_key(&convergence_scope_key(
+            &subject.submission_scope,
+            &subject.title_id,
+        )?);
         self.resolve_scope_convergence_for_key(title, subject, scope_key, None)
             .await
     }
@@ -1065,7 +1086,10 @@ impl AppUseCase {
         subject: &ResolvedReleaseSearchSubject,
         memo: &ConvergenceInputMemo,
     ) -> Option<ScopeConvergence> {
-        let scope_key = convergence_scope_key(&subject.submission_scope, &subject.title_id)?;
+        let scope_key = subject.profile_slot.scope_key(&convergence_scope_key(
+            &subject.submission_scope,
+            &subject.title_id,
+        )?);
         self.resolve_scope_convergence_for_key(title, subject, scope_key, Some(memo))
             .await
     }
@@ -1083,6 +1107,45 @@ impl AppUseCase {
             .await
     }
 
+    /// The quality profile a convergence stage is fingerprinted under: main
+    /// as before, an added profile from the walk's memo of the title's
+    /// quality profiles when there is one.
+    async fn convergence_quality_profile(
+        &self,
+        title: &Title,
+        subject: &ResolvedReleaseSearchSubject,
+        memo: Option<&ConvergenceInputMemo>,
+    ) -> AppResult<crate::QualityProfile> {
+        let Some(memo) = memo.filter(|_| !subject.profile_slot.is_main()) else {
+            return self
+                .resolve_quality_profile_for_title_in_slot(
+                    title,
+                    Some(subject.category.as_str()),
+                    &subject.profile_slot,
+                )
+                .await;
+        };
+        let cached = memo_lock(&memo.profile_slots).get(&title.id).cloned();
+        let slots = match cached {
+            Some(slots) => slots,
+            None => {
+                let slots = std::sync::Arc::new(
+                    self.services
+                        .library
+                        .quality_profile_slots
+                        .effective_profile_slots_for_titles(std::slice::from_ref(&title.id))
+                        .await?
+                        .remove(&title.id)
+                        .unwrap_or_default(),
+                );
+                memo_lock(&memo.profile_slots).insert(title.id.clone(), slots.clone());
+                slots
+            }
+        };
+        self.added_quality_profile_from_slots(&slots, &subject.profile_slot)
+            .await
+    }
+
     /// Only the quality *profile* feeds the fingerprint, so this resolves the
     /// profile alone — through the same helper, category and precedence the
     /// full upgrade context uses — and never the scoring persona or the
@@ -1097,10 +1160,7 @@ impl AppUseCase {
     ) -> Option<ScopeConvergence> {
         let facet = subject.owner_facet.as_str().to_string();
 
-        let profile = match self
-            .resolve_quality_profile_for_title_with_category(title, Some(subject.category.as_str()))
-            .await
-        {
+        let profile = match self.convergence_quality_profile(title, subject, memo).await {
             Ok(profile) => profile,
             Err(error) => {
                 tracing::warn!(
@@ -1111,7 +1171,9 @@ impl AppUseCase {
                 return None;
             }
         };
-        if let Some(memo) = memo {
+        // The pack memo holds the main profile's thresholds; packs are searched
+        // for main only.
+        if let Some(memo) = memo.filter(|_| subject.profile_slot.is_main()) {
             memo_lock(&memo.pack_thresholds).insert(
                 QualityProfileContextKey::for_lookup(title, Some(subject.category.as_str())),
                 AcquisitionThresholds::for_profile(&profile.criteria),

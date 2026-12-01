@@ -20,6 +20,10 @@ pub(crate) struct WalkSearchContext {
     pub(crate) reads: Option<Arc<crate::acquisition::title_reads::TitleCatalogReads>>,
     pub(crate) rss_yield: Option<CancellationToken>,
     pub(crate) interrupted: bool,
+    /// When set, every indexer answer the walk's searches receive is copied
+    /// here before scoring, so another quality profile of the same scope can
+    /// score it without asking the indexer again.
+    pub(crate) captured_raw_results: Option<Vec<IndexerSearchResult>>,
 }
 
 impl WalkSearchContext {
@@ -2309,6 +2313,7 @@ impl AppUseCase {
             restrict_to_indexer_ids,
             background_value,
             scoring_now,
+            quality_profile_override,
         } = request;
         let identity = (title_id.to_string(), owner_facet.clone());
         if context.reads.is_none() || context.search_identity.as_ref() != Some(&identity) {
@@ -2325,7 +2330,10 @@ impl AppUseCase {
             tvdb_id: tvdb_id.as_deref(),
             category_hint: Some(owner_facet.as_str()),
         };
-        let quality_profile = self.resolve_quality_profile(quality_profile_lookup).await?;
+        let quality_profile = match quality_profile_override {
+            Some(profile) => profile,
+            None => self.resolve_quality_profile(quality_profile_lookup).await?,
+        };
 
         let scope_id = self.quality_profile_scope_id(quality_profile_lookup);
         let mut indexer_routing = self
@@ -2616,6 +2624,9 @@ impl AppUseCase {
 
         let mut unroutable_by_indexer = HashMap::new();
         let mut quota_exhausted_by_indexer = HashMap::new();
+        if let Some(captured) = context.captured_raw_results.as_mut() {
+            captured.extend(scored_results.iter().cloned());
+        }
         if !scored_results.is_empty() {
             let batch = self
                 .score_release_results_with_prepared(
@@ -3069,6 +3080,9 @@ impl AppUseCase {
         context: &mut WalkSearchContext,
     ) -> AppResult<ScoredSearchOutcome> {
         let tagged_aliases = release_search_tagged_aliases(title);
+        let quality_profile_override = self
+            .added_quality_profile_for_subject(title, subject, context.reads.as_deref())
+            .await?;
         self.search_and_score_releases_with_context(
             ReleaseSearchRequest {
                 queries: subject.queries.clone(),
@@ -3117,10 +3131,92 @@ impl AppUseCase {
                 restrict_to_indexer_ids,
                 background_value,
                 scoring_now,
+                quality_profile_override,
             },
             context,
         )
         .await
+    }
+
+    /// The added quality profile `subject` is searched for, or `None` for the
+    /// main profile.
+    async fn added_quality_profile_for_subject(
+        &self,
+        title: &Title,
+        subject: &ResolvedReleaseSearchSubject,
+        reads: Option<&crate::acquisition::title_reads::TitleCatalogReads>,
+    ) -> AppResult<Option<QualityProfile>> {
+        if subject.profile_slot.is_main() {
+            return Ok(None);
+        }
+        self.resolve_quality_profile_for_title_in_slot_with_reads(
+            title,
+            Some(subject.owner_facet.as_str()),
+            &subject.profile_slot,
+            reads,
+        )
+        .await
+        .map(Some)
+    }
+
+    /// Score indexer answers another of the title's quality profiles already
+    /// fetched for this scope in the same walk, under `subject`'s profile, the
+    /// way the walk's own search would have scored them. No indexer is asked.
+    pub(crate) async fn score_shared_scope_results(
+        &self,
+        title: &Title,
+        subject: &ResolvedReleaseSearchSubject,
+        raw_results: Vec<IndexerSearchResult>,
+        background_value: Option<f64>,
+        scoring_now: chrono::DateTime<chrono::Utc>,
+        context: &mut WalkSearchContext,
+    ) -> AppResult<Vec<IndexerSearchResult>> {
+        if raw_results.is_empty() {
+            return Ok(Vec::new());
+        }
+        let quality_profile_lookup = QualityProfileLookup {
+            title_tags: &subject.title_tags,
+            library_id: Some(title.library_id.as_str()),
+            imdb_id: subject.imdb_id.as_deref(),
+            tvdb_id: subject.tvdb_id.as_deref(),
+            category_hint: Some(subject.owner_facet.as_str()),
+        };
+        let quality_profile = match self
+            .added_quality_profile_for_subject(title, subject, context.reads.as_deref())
+            .await?
+        {
+            Some(profile) => profile,
+            None => self.resolve_quality_profile(quality_profile_lookup).await?,
+        };
+        let scope_id = self.quality_profile_scope_id(quality_profile_lookup);
+        let indexer_routing = self
+            .resolve_indexer_routing(Some(title.library_id.as_str()), scope_id.as_deref())
+            .await;
+        let batch = self
+            .score_release_results_with_prepared(
+                raw_results,
+                &quality_profile,
+                subject.title_id.as_str(),
+                indexer_routing.as_ref(),
+                subject.runtime_minutes,
+                &subject.title_evidence.parse_context,
+                subject.season.filter(|season| *season > 0),
+                subject.episode,
+                subject.absolute_episode,
+                &mut context.prepared,
+                context.reads.as_deref(),
+                true,
+                None,
+                scoring_now,
+                match background_value {
+                    Some(value) => ScoringLane::Walk {
+                        cap: self.background_evaluation_cap(value),
+                    },
+                    None => ScoringLane::Full,
+                },
+            )
+            .await?;
+        Ok(batch.results)
     }
 
     pub(crate) async fn finalize_evaluated_search_session(
@@ -3266,6 +3362,7 @@ impl AppUseCase {
                     &title.id,
                     &scope,
                     &selection,
+                    &subject.profile_slot,
                     Some(
                         crate::quality::release_listing::ReleaseListingSnapshot::capture_from_search_result(
                             result, now,
@@ -3659,6 +3756,9 @@ pub(crate) struct ReleaseSearchRequest<'a> {
     /// the listing snapshot they carry is captured at it, so a grab or park
     /// stamped with the same instant persists exactly what was scored.
     pub(crate) scoring_now: chrono::DateTime<chrono::Utc>,
+    /// The added quality profile the results are scored under. `None` scores
+    /// under the title's main profile, resolved as before.
+    pub(crate) quality_profile_override: Option<QualityProfile>,
 }
 
 /// The configured scope that supplied an effective quality profile.
@@ -3791,7 +3891,7 @@ impl AppUseCase {
         })
     }
 
-    async fn load_quality_profiles(&self) -> AppResult<Vec<QualityProfile>> {
+    pub(crate) async fn load_quality_profiles(&self) -> AppResult<Vec<QualityProfile>> {
         self.services
             .config
             .quality_profiles

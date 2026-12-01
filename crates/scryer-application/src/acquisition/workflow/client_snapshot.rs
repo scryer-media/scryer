@@ -1004,7 +1004,10 @@ async fn check_grabbed_for_failures(app: &AppUseCase, dl_snapshot: &DownloadClie
         let mut failed = submissions
             .iter()
             .filter(|submission| {
-                submission_blocks_wanted_item(submission, item, episode_collection_id)
+                // A download for another of the title's quality profiles
+                // never fails this profile's scope.
+                submission.profile_slot == item.profile_slot
+                    && submission_blocks_wanted_item(submission, item, episode_collection_id)
             })
             .filter_map(|submission| {
                 dl_snapshot
@@ -2827,6 +2830,7 @@ fn standby_row(
         last_decision_code: None,
         release_age_unknown: false,
         release_listing_json: ReleaseListingSnapshot::json_for_candidate(candidate, *now),
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 
@@ -3098,6 +3102,7 @@ mod client_snapshot_tests {
             last_decision_code: None,
             release_age_unknown: false,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -3405,6 +3410,7 @@ mod client_snapshot_tests {
                 episode_id: "ep-1".to_string(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 

@@ -506,3 +506,108 @@ async fn moving_a_title_drops_its_choices_for_keys_the_new_library_lacks() {
         2
     );
 }
+
+async fn texts(datastore: &StoreDatastore, sql: &str) -> Vec<String> {
+    SqlRuntime::fetch_all(datastore.read_exec(), sql, &[])
+        .await
+        .expect("fixture read")
+        .iter()
+        .map(|row| row.text("value").expect("value column"))
+        .collect()
+}
+
+#[tokio::test]
+async fn retiring_an_added_profile_leaves_the_main_one_and_other_keys_alone() {
+    let (store, datastore) = test_store().await;
+    insert_library(&datastore, "library-retire").await;
+    insert_title(&datastore, "title-retire", "library-retire").await;
+    let dropped = key("dropped");
+    let kept = key("kept");
+    for (id, slot) in [
+        ("wanted-main", ""),
+        ("wanted-dropped", dropped.as_str()),
+        ("wanted-kept", kept.as_str()),
+    ] {
+        run(
+            &datastore,
+            "INSERT INTO wanted_items (id, title_id, media_type, status, created_at, updated_at,
+                                       profile_slot)
+             VALUES ({}, 'title-retire', 'movie', 'wanted', '2026-01-01T00:00:00Z',
+                     '2026-01-01T00:00:00Z', {})",
+            vec![SqlArg::Text(id.to_string()), SqlArg::Text(slot.to_string())],
+        )
+        .await;
+        run(
+            &datastore,
+            "INSERT INTO pending_releases (id, wanted_item_id, title_id, release_title,
+                                           release_score, added_at, delay_until, status,
+                                           release_identity, profile_slot)
+             VALUES ({}, {}, 'title-retire', 'Synthetic.Retire.Fixture', 1,
+                     '2026-01-01T00:00:00Z', '2026-12-31T00:00:00Z', 'waiting', {}, {})",
+            vec![
+                SqlArg::Text(format!("pending-{id}")),
+                SqlArg::Text(id.to_string()),
+                SqlArg::Text(format!("identity-{id}")),
+                SqlArg::Text(slot.to_string()),
+            ],
+        )
+        .await;
+        let scope_key = ProfileSlot::from_stored(slot.to_string()).scope_key("title:title-retire");
+        run(
+            &datastore,
+            "INSERT INTO scope_indexer_coverage (scope_key, facet, indexer_id, fingerprint,
+                                                 searched_at)
+             VALUES ({}, 'movie', 'indexer-a', 'fp', '2026-01-01T00:00:00Z')",
+            vec![SqlArg::Text(scope_key)],
+        )
+        .await;
+    }
+
+    let retired = store
+        .retire_profile_slot_state(
+            &ProfileSlotRetireScope::Title("title-retire".to_string()),
+            &dropped,
+        )
+        .await
+        .expect("retire the dropped key");
+
+    assert_eq!(
+        (
+            retired.wanted_items,
+            retired.pending_releases,
+            retired.coverage_rows
+        ),
+        (1, 1, 1)
+    );
+    assert_eq!(
+        texts(
+            &datastore,
+            "SELECT id AS value FROM wanted_items ORDER BY id"
+        )
+        .await,
+        vec!["wanted-kept".to_string(), "wanted-main".to_string()]
+    );
+    assert_eq!(
+        texts(
+            &datastore,
+            "SELECT id || ':' || status AS value FROM pending_releases ORDER BY id"
+        )
+        .await,
+        vec![
+            "pending-wanted-dropped:dismissed".to_string(),
+            "pending-wanted-kept:waiting".to_string(),
+            "pending-wanted-main:waiting".to_string(),
+        ]
+    );
+    assert_eq!(
+        texts(
+            &datastore,
+            "SELECT scope_key AS value FROM scope_indexer_coverage ORDER BY scope_key"
+        )
+        .await,
+        vec![
+            "title:title-retire".to_string(),
+            kept.scope_key("title:title-retire"),
+        ]
+    );
+}

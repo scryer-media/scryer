@@ -206,6 +206,7 @@ async fn record_grab_submission(
             purpose: DownloadSubmissionPurpose::Standard,
             scope,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record grab submission");

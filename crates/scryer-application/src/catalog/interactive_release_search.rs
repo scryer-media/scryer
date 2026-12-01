@@ -349,6 +349,9 @@ pub struct InteractiveReleaseSearchRequest {
     pub indexer_ids: Option<Vec<String>>,
     /// Newznab categories a query subject sends; none when omitted.
     pub categories: Option<Vec<String>>,
+    /// The added quality profile a title search is scored for. None searches
+    /// for the title's main profile; ignored by a query search.
+    pub profile_slot: Option<String>,
 }
 
 /// What an unlinked grab reports back: the download the client accepted,
@@ -441,13 +444,25 @@ fn interactive_release_search_scope_key(request: &InteractiveReleaseSearchReques
     indexer_ids.dedup();
     match request.query.as_deref() {
         Some(query) => format!("q|{}|{}", query.trim(), indexer_ids.join(",")),
-        None => format!(
-            "{}|{}|{}|{}",
-            request.title_id.as_deref().unwrap_or("-"),
-            request.series_movie_link_id.as_deref().unwrap_or("-"),
-            request.season.as_deref().unwrap_or("-"),
-            request.episode.as_deref().unwrap_or("-"),
-        ),
+        None => {
+            let base = format!(
+                "{}|{}|{}|{}",
+                request.title_id.as_deref().unwrap_or("-"),
+                request.series_movie_link_id.as_deref().unwrap_or("-"),
+                request.season.as_deref().unwrap_or("-"),
+                request.episode.as_deref().unwrap_or("-"),
+            );
+            // A search for an added profile is its own subject; the main
+            // profile keeps the key it always had.
+            match request
+                .profile_slot
+                .as_deref()
+                .filter(|key| !key.is_empty())
+            {
+                Some(key) => format!("{base}|{key}"),
+                None => base,
+            }
+        }
     }
 }
 
@@ -523,7 +538,7 @@ impl AppUseCase {
                     scryer_domain::LibraryPermission::ManageTitles,
                 )
                 .await?;
-                let (title_for_search, subject, preserve_subject_scope) = self
+                let (title_for_search, mut subject, preserve_subject_scope) = self
                     .resolve_interactive_search_title_subject(
                         &title,
                         request.series_movie_link_id.as_deref(),
@@ -531,6 +546,22 @@ impl AppUseCase {
                         request.episode.as_deref(),
                     )
                     .await?;
+                if let Some(key) = request
+                    .profile_slot
+                    .as_deref()
+                    .filter(|key| !key.is_empty())
+                {
+                    let profile_slot =
+                        scryer_domain::ProfileSlot::parse_added(key).ok_or_else(|| {
+                            AppError::validation_refused(
+                                crate::error_reasons::profile_slots::UNKNOWN_KEY,
+                                "This title has no such added quality profile.",
+                            )
+                        })?;
+                    self.ensure_title_profile_slot_exists(&title, &profile_slot)
+                        .await?;
+                    subject.profile_slot = profile_slot;
+                }
 
                 let lookup = QualityProfileLookup {
                     title_tags: &subject.title_tags,
@@ -2052,6 +2083,7 @@ impl AppUseCase {
             release_listing_json: ReleaseListingSnapshot::capture_json_from_search_result(
                 &result, now,
             ),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let wire_id = download_id.to_wire();
         let identity = crate::download_identity::accepted_download_submission_identity(

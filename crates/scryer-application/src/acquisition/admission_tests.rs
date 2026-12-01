@@ -1037,6 +1037,7 @@ fn queued(title: &str, tier_index: Option<usize>, revision: i32, score: i32) -> 
         score,
         language: Default::default(),
         release_key: crate::admission::release_key(title),
+        held_for_profile: None,
     }
 }
 

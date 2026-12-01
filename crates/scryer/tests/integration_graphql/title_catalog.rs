@@ -4821,6 +4821,7 @@ async fn graphql_wanted_items_reports_standby_count_for_the_scope_anchor() {
                 last_decision_code: None,
                 release_age_unknown: false,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
             .await
             .expect("seed standby release");
@@ -4933,6 +4934,7 @@ async fn graphql_delete_title_cleans_title_workflow_state() {
         last_decision_code: None,
         release_age_unknown: false,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     })
     .await
     .expect("seed pending release");
@@ -4956,6 +4958,7 @@ async fn graphql_delete_title_cleans_title_workflow_state() {
             purpose: scryer_application::DownloadSubmissionPurpose::Standard,
             scope: scryer_application::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed download submission");

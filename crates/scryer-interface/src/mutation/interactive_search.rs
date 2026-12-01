@@ -44,6 +44,7 @@ impl InteractiveSearchMutations {
             indexer_ids: indexer_ids
                 .map(|ids| ids.into_iter().map(String::from).collect::<Vec<_>>()),
             categories,
+            profile_slot: None,
         };
         let snapshot = app
             .start_interactive_release_search(&actor, request)

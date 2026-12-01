@@ -69,6 +69,7 @@ mod media_analysis;
 mod media_requests;
 mod media_server_signals;
 mod metadata_search;
+mod multi_profile_acquisition;
 mod multilingual_title_matching;
 mod profile_slots;
 mod queueing;

@@ -11252,8 +11252,13 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
         &self,
         item: &AcquisitionScopeState,
     ) -> AppResult<String> {
+        // One row per scope and quality profile key.
         if let Some(existing) = self
-            .get_acquisition_scope_state_for_scope(&item.title_id, AcquisitionScopeKey::of(item))
+            .get_acquisition_scope_state_for_scope_in_slot(
+                &item.title_id,
+                AcquisitionScopeKey::of(item),
+                &item.profile_slot,
+            )
             .await?
         {
             return Ok(existing.id);

@@ -3211,6 +3211,7 @@ mod seed_goal_tests {
             scope: SubmissionScope::Title,
             purpose: DownloadSubmissionPurpose::Standard,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -4643,6 +4644,7 @@ mod seed_goal_tests {
             request_signature: Some("ambiguous-signature".to_string()),
             purpose: DownloadSubmissionPurpose::Standard,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -5678,6 +5680,7 @@ mod seed_goal_tests {
             scope: SubmissionScope::Orphan,
             purpose: DownloadSubmissionPurpose::Standard,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 

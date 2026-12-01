@@ -2452,6 +2452,7 @@ async fn a_queued_releases_announced_size_affects_fit_without_creating_score_upg
             score: queued_facts.score,
             language: Default::default(),
             release_key: None,
+            held_for_profile: None,
         }]);
     let grab_policy = AdmissionPolicy {
         allow_upgrades: true,
@@ -2572,6 +2573,7 @@ async fn a_queued_release_the_profile_now_vetoes_still_holds_its_scope() {
             score: facts.score,
             language: Default::default(),
             release_key: None,
+            held_for_profile: None,
         }]);
     let policy = AdmissionPolicy {
         allow_upgrades: true,
@@ -2824,7 +2826,14 @@ async fn a_season_with_a_missing_episode_has_not_reached_cutoff() {
         .expect("list media files");
     let cutoff_scope = app.cutoff_scope_for(&scope).await;
     let context = app
-        .resolve_upgrade_context_for_scope(&title, None, &existing_files, &cutoff_scope)
+        .resolve_upgrade_context_for_scope_in_slot(
+            &title,
+            None,
+            &existing_files,
+            &cutoff_scope,
+            &scryer_domain::ProfileSlot::main(),
+            None,
+        )
         .await
         .expect("resolve upgrade context");
     assert_eq!(
@@ -2866,7 +2875,14 @@ async fn a_season_with_a_missing_episode_has_not_reached_cutoff() {
         .await
         .expect("list media files");
     let context = app
-        .resolve_upgrade_context_for_scope(&title, None, &existing_files, &cutoff_scope)
+        .resolve_upgrade_context_for_scope_in_slot(
+            &title,
+            None,
+            &existing_files,
+            &cutoff_scope,
+            &scryer_domain::ProfileSlot::main(),
+            None,
+        )
         .await
         .expect("resolve upgrade context");
     assert!(context.cutoff_reached, "every member is at cutoff");

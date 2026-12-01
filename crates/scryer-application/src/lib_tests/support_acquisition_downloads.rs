@@ -667,7 +667,9 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
             .lock()
             .await
             .iter()
-            .find(|item| item.title_id == title_id && scope.matches(item))
+            .find(|item| {
+                item.title_id == title_id && item.profile_slot.is_main() && scope.matches(item)
+            })
             .cloned())
     }
 
@@ -676,12 +678,31 @@ impl AcquisitionScopeStateRepository for TrackingAcquisitionScopeStateRepo {
         title_id: &str,
         scope: AcquisitionScopeKey<'_>,
     ) -> AppResult<Option<AcquisitionScopeState>> {
+        self.get_acquisition_scope_state_for_scope_in_slot(
+            title_id,
+            scope,
+            &scryer_domain::ProfileSlot::main(),
+        )
+        .await
+    }
+
+    async fn get_acquisition_scope_state_for_scope_in_slot(
+        &self,
+        title_id: &str,
+        scope: AcquisitionScopeKey<'_>,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<Option<AcquisitionScopeState>> {
+        // Like the SQL: one row per scope and quality profile key.
         Ok(self
             .store
             .lock()
             .await
             .iter()
-            .find(|item| item.title_id == title_id && scope.matches(item))
+            .find(|item| {
+                item.title_id == title_id
+                    && item.profile_slot == *profile_slot
+                    && scope.matches(item)
+            })
             .cloned())
     }
 
@@ -2038,6 +2059,7 @@ impl DownloadSubmissionRepository for TrackingDownloadSubmissionRepo {
                 request_signature: None,
                 scope: SubmissionScope::Orphan,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             });
         }
         Ok(())

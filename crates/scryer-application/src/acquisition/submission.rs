@@ -22,6 +22,8 @@ pub(crate) struct CanonicalDownloadSubmissionIntent {
     /// The HTTP-family release the indexer attached to the grabbed result.
     /// Submission resolves it and builds the client `http` block from it.
     pub http_release: Option<scryer_plugin_sdk::PluginHttpRelease>,
+    /// The quality profile the release is grabbed for.
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 pub(crate) enum CanonicalDownloadSubmissionOutcome {
@@ -76,6 +78,7 @@ fn submission_for_grab(
         request_signature: intent.request_signature.clone(),
         purpose: request.purpose,
         scope: intent.scope.clone(),
+        profile_slot: intent.profile_slot.clone(),
     }
 }
 
@@ -798,6 +801,7 @@ impl AppUseCase {
                 request_signature: intent.request_signature.clone(),
                 purpose: request.purpose,
                 scope: intent.scope.clone(),
+                profile_slot: intent.profile_slot.clone(),
             })
             .await?;
         // Retire cached ownership before any subsequent fallible write.
@@ -859,6 +863,7 @@ impl AppUseCase {
                             request_signature: intent.request_signature.clone(),
                             purpose: request.purpose,
                             scope: intent.scope.clone(),
+                            profile_slot: intent.profile_slot.clone(),
                         },
                     );
                     let persisted = if let Some(ambiguous) = ambiguous.as_ref() {
@@ -918,6 +923,7 @@ impl AppUseCase {
                 request_signature: intent.request_signature.clone(),
                 purpose: request.purpose,
                 scope: intent.scope.clone(),
+                profile_slot: intent.profile_slot.clone(),
             };
             if self
                 .services
@@ -1493,6 +1499,7 @@ mod grab_metrics_tests {
                 scope: SubmissionScope::Title,
                 state: None,
                 replaceable: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
         ))
     }

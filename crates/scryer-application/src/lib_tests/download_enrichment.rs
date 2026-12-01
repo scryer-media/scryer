@@ -27,6 +27,7 @@ fn submission(n: usize) -> DownloadSubmission {
             episode_id: format!("episode-{n}"),
         },
         release_listing_json: Some("not retained in the projection".into()),
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 async fn calls(repo: &TrackingDownloadSubmissionRepo) -> Vec<(&'static str, usize)> {

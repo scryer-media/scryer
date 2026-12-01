@@ -125,6 +125,7 @@ impl UnconfirmedGrabFixture {
                 request_signature: None,
                 scope: SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
             .await
             .expect("record the grab intent");

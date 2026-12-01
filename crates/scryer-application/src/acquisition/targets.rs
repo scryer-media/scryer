@@ -136,6 +136,9 @@ pub struct AcquisitionTarget {
     /// `wanted_items.current_score.is_some()` as a proxy for "something landed",
     /// which was true in only one of that column's five lifecycle states.
     pub occupied: bool,
+    /// The quality profile this target acquires for; main unless the title
+    /// keeps files under an added quality profile too.
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 /// Whether `date` (RFC3339 or `YYYY-MM-DD`) falls within the trailing
@@ -813,7 +816,120 @@ impl AppUseCase {
             )
             .await?;
         let mut targets = Vec::new();
+        let main = scryer_domain::ProfileSlot::main();
+        self.push_missing_targets(
+            candidates,
+            now,
+            &movie_availability,
+            transitions,
+            &main,
+            &mut targets,
+        )
+        .await;
 
+        // Each added quality profile is acquired on its own: a title keeps
+        // wanting it while its main profile is satisfied, and the other way
+        // round. One candidate read per added key, and one batched read of
+        // which titles keep which keys; a pass with no added profile reads
+        // nothing more.
+        let added_keys = self.added_profile_keys().await?;
+        if !added_keys.is_empty() {
+            let mut per_key = Vec::with_capacity(added_keys.len());
+            for key in added_keys {
+                let candidates = self
+                    .services
+                    .library
+                    .media_files
+                    .list_missing_scope_candidates_for_slot(
+                        title_id,
+                        respect_title_monitoring,
+                        follow_linked_movies,
+                        &key,
+                    )
+                    .await?;
+                per_key.push((key, candidates));
+            }
+            let mut title_ids = per_key
+                .iter()
+                .flat_map(|(_, candidates)| {
+                    candidates
+                        .episodes
+                        .iter()
+                        .map(|episode| episode.title_id.clone())
+                        .chain(candidates.titles.iter().map(|title| title.title_id.clone()))
+                        .chain(
+                            candidates
+                                .series_movie_links
+                                .iter()
+                                .map(|link| link.title_id.clone()),
+                        )
+                })
+                .collect::<Vec<_>>();
+            title_ids.sort();
+            title_ids.dedup();
+            let effective = self
+                .services
+                .library
+                .quality_profile_slots
+                .effective_profile_slots_for_titles(&title_ids)
+                .await?;
+            let keeps = |title_id: &str, key: &scryer_domain::ProfileSlot| {
+                effective
+                    .get(title_id)
+                    .is_some_and(|slots| slots.iter().any(|slot| &slot.profile_slot() == key))
+            };
+            for (key, mut candidates) in per_key {
+                candidates
+                    .episodes
+                    .retain(|episode| keeps(&episode.title_id, &key));
+                candidates
+                    .titles
+                    .retain(|title| keeps(&title.title_id, &key));
+                candidates
+                    .series_movie_links
+                    .retain(|link| keeps(&link.title_id, &key));
+                self.push_missing_targets(
+                    candidates,
+                    now,
+                    &movie_availability,
+                    transitions,
+                    &key,
+                    &mut targets,
+                )
+                .await;
+            }
+        }
+
+        Ok(targets)
+    }
+
+    /// Every added quality profile key any library holds, each once.
+    pub(crate) async fn added_profile_keys(&self) -> AppResult<Vec<scryer_domain::ProfileSlot>> {
+        let mut keys = self
+            .services
+            .library
+            .quality_profile_slots
+            .list_all_library_profile_slots()
+            .await?
+            .into_iter()
+            .map(|slot| slot.profile_slot)
+            .filter(|key| !key.is_main())
+            .collect::<Vec<_>>();
+        keys.sort();
+        keys.dedup();
+        Ok(keys)
+    }
+
+    /// The missing targets `candidates` yield under one quality profile key.
+    async fn push_missing_targets(
+        &self,
+        candidates: crate::MissingScopeCandidates,
+        now: &DateTime<Utc>,
+        movie_availability: &crate::settings::runtime::MovieAvailabilityPolicies,
+        transitions: &mut TargetTransitions,
+        profile_slot: &scryer_domain::ProfileSlot,
+        targets: &mut Vec<AcquisitionTarget>,
+    ) {
         for episode in candidates.episodes {
             let Some(facet) = MediaFacet::parse(&episode.title_facet) else {
                 continue;
@@ -846,6 +962,7 @@ impl AppUseCase {
             let Some(scope_key) = convergence_scope_key(&scope, &episode.title_id) else {
                 continue;
             };
+            let scope_key = profile_slot.scope_key(&scope_key);
             let hot_by_air_date = date_is_recent(
                 episode.air_date.as_deref(),
                 now,
@@ -868,6 +985,7 @@ impl AppUseCase {
                 );
             targets.push(AcquisitionTarget {
                 occupied: false,
+                profile_slot: profile_slot.clone(),
                 scope_key,
                 title_id: episode.title_id,
                 library_id: episode.library_id,
@@ -920,6 +1038,7 @@ impl AppUseCase {
             else {
                 continue;
             };
+            let scope_key = profile_slot.scope_key(&scope_key);
             let release_date = availability
                 .effective_date
                 .as_deref()
@@ -936,6 +1055,7 @@ impl AppUseCase {
                 );
             targets.push(AcquisitionTarget {
                 occupied: false,
+                profile_slot: profile_slot.clone(),
                 scope_key,
                 title_id: title.title_id,
                 library_id: title.library_id,
@@ -985,6 +1105,7 @@ impl AppUseCase {
             let Some(scope_key) = convergence_scope_key(&scope, &link.title_id) else {
                 continue;
             };
+            let scope_key = profile_slot.scope_key(&scope_key);
             let hot_by_air_date =
                 movie_release_is_hot(link.movie_digital_release_date.as_deref(), now);
             transitions.note_movie_release_window(
@@ -1001,6 +1122,7 @@ impl AppUseCase {
                 );
             targets.push(AcquisitionTarget {
                 occupied: false,
+                profile_slot: profile_slot.clone(),
                 scope_key,
                 title_id: link.title_id,
                 library_id: link.library_id,
@@ -1015,8 +1137,6 @@ impl AppUseCase {
                 hot_by_air_date,
             });
         }
-
-        Ok(targets)
     }
 
     /// Cutoff-upgrade targets across every library (§D1): scopes whose primary
@@ -1102,6 +1222,7 @@ impl AppUseCase {
                     episode_number: item.episode_number,
                     is_hot: false,
                     hot_by_air_date: false,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 })
             })
             .collect();
@@ -1404,6 +1525,7 @@ impl AppUseCase {
                     episode_number: summary.episode_number.clone(),
                     is_hot: false,
                     hot_by_air_date: false,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 });
             }
         }
@@ -1634,6 +1756,7 @@ mod tests {
             episode_number: None,
             is_hot,
             hot_by_air_date: is_hot,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 

@@ -312,6 +312,7 @@ mod tests {
                 purpose: DownloadSubmissionPurpose::Standard,
                 scope,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             identity: None,
         }))

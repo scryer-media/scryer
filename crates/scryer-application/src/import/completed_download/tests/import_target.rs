@@ -77,6 +77,7 @@ fn submission_row(
         request_signature: None,
         scope,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 

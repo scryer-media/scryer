@@ -1771,7 +1771,7 @@ impl MediaFileRepository for MediaFileStore {
         let sql = format!(
             "SELECT mf.id, mf.file_path, mf.original_file_path, mf.scene_name,
                     mf.grabbed_release_title, fem.episode_id, {} AS series_movie_link_ids_json,
-                    mf.quality_id, mf.resolution, mf.created_at
+                    mf.quality_id, mf.resolution, mf.created_at, mf.profile_slot
              FROM media_files mf
              LEFT JOIN file_episode_map fem ON fem.file_id = mf.id
              WHERE mf.title_id = {{}} AND {}
@@ -1803,6 +1803,7 @@ impl MediaFileRepository for MediaFileStore {
                 quality_label: row.opt_text("quality_id")?,
                 resolution: row.opt_text("resolution")?,
                 created_at: row.timestamp_text("created_at")?,
+                profile_slot: scryer_domain::ProfileSlot::from_stored(row.text("profile_slot")?),
             })
         })
         .collect()

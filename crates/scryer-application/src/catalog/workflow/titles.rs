@@ -1276,6 +1276,7 @@ impl AppUseCase {
                     scope: submission.scope.clone(),
                     state: Some(DownloadQueueState::Queued),
                     replaceable: false,
+                    profile_slot: submission.profile_slot.clone(),
                 });
                 continue;
             }
@@ -1318,6 +1319,7 @@ impl AppUseCase {
                 scope: submission.scope.clone(),
                 state: Some(queue_item.state),
                 replaceable: queue_state_is_replaceable(queue_item.state),
+                profile_slot: submission.profile_slot.clone(),
             });
         }
 
@@ -1398,6 +1400,7 @@ impl AppUseCase {
         self.reset_wanted_items_for_submission_scope(
             &conflict.title_id,
             &conflict.scope,
+            &conflict.profile_slot,
             queued_in_place,
         )
         .await

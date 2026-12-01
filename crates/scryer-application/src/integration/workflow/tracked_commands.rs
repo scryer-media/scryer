@@ -855,11 +855,13 @@ pub(crate) fn scope_rows_released_by_ignored_submission<'a>(
                     .find(|episode| &episode.id == episode_id)
                     .and_then(|episode| episode.collection_id.as_deref())
             });
-            if !crate::acquisition_workflow::submission_blocks_wanted_item(
-                submission,
-                row,
-                episode_collection_id,
-            ) {
+            if row.profile_slot != submission.profile_slot
+                || !crate::acquisition_workflow::submission_blocks_wanted_item(
+                    submission,
+                    row,
+                    episode_collection_id,
+                )
+            {
                 return false;
             }
             if let Some(recorded_id) = row
@@ -1062,6 +1064,7 @@ impl AppUseCase {
             // Filled from the existing row by the assignment command, like
             // the release name.
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let actor_snapshot = crate::domain_events::DomainEventActor::from(actor)
             .into_download_submission_actor_snapshot();
@@ -4733,6 +4736,7 @@ mod ignored_submission_scope_release_tests {
             request_signature: None,
             scope,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 

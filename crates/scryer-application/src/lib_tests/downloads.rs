@@ -873,6 +873,7 @@ async fn list_download_queue_reads_cached_observed_items_without_client_calls() 
             request_signature: None,
             scope: SubmissionScope::Orphan,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record stub submission");
@@ -1079,6 +1080,7 @@ async fn list_download_queue_for_title_filters_the_shared_cache() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");
@@ -1341,6 +1343,7 @@ async fn local_password_retry_action_requires_current_identity_failure_and_libra
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .unwrap();
@@ -1902,6 +1905,7 @@ async fn synthetic_download_import_rows_are_enriched_from_submissions_before_per
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record download submission");
@@ -1995,6 +1999,7 @@ async fn find_download_queue_scope_ignores_stale_submission_titles() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record stale submission");
@@ -2044,6 +2049,7 @@ async fn find_download_queue_scope_returns_orphan_without_title_lookup() {
             request_signature: None,
             scope: SubmissionScope::Orphan,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record orphan submission");
@@ -2111,6 +2117,7 @@ async fn manual_import_source_allows_orphan_submission_but_rejects_managed_reass
             request_signature: None,
             scope: SubmissionScope::Orphan,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record observed submission");
@@ -2133,6 +2140,7 @@ async fn manual_import_source_allows_orphan_submission_but_rejects_managed_reass
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record managed submission");
@@ -2285,6 +2293,7 @@ async fn manual_import_source_uses_retained_tracked_source_when_live_history_is_
             request_signature: None,
             scope: SubmissionScope::Orphan,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record orphan submission");
@@ -2543,6 +2552,7 @@ async fn run_manual_import_beside_a_prior_import(
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");
@@ -2797,6 +2807,7 @@ async fn tracked_title_assignment_fixture() -> TrackedTitleAssignmentFixture {
         request_signature: None,
         scope: SubmissionScope::Title,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
 
     TrackedTitleAssignmentFixture {
@@ -3533,6 +3544,7 @@ async fn download_queue_poller_retries_imported_cleanup_from_facet_routing_until
                 request_signature: None,
                 scope: SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             submission_identity,
             None,
@@ -3732,6 +3744,7 @@ async fn external_failed_snapshot_dispatches_failure_worker_without_completed_ro
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed download submission");
@@ -5530,6 +5543,7 @@ async fn import_completed_download_ignores_stale_item_id_import_when_request_ide
                 request_signature: None,
                 scope: SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             DownloadSubmissionIdentity {
                 download_id: Some("scryer-download:fresh".to_string()),
@@ -9754,6 +9768,7 @@ async fn record_pack_identity_submission_for(
             request_signature: None,
             scope,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record series submission");
@@ -12001,6 +12016,7 @@ async fn replacement_import_names_dated_release_from_assigned_episode_season() {
                     episode_id: episode.id.clone(),
                 },
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             accepted_identity,
             None,
@@ -12892,6 +12908,7 @@ async fn an_imported_file_remembers_the_announced_size_it_was_scored_on() {
                     episode_id: episode.id.clone(),
                 },
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
             .await
             .expect("record series submission");
@@ -12982,6 +12999,7 @@ async fn an_imported_episode_keeps_the_grab_listing_snapshot() {
                         episode_id: episode.id.clone(),
                     },
                     release_listing_json: Some(GRAB_LISTING_SNAPSHOT.to_string()),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 })
                 .await
                 .expect("record series submission");
@@ -13237,6 +13255,7 @@ async fn completed_import_imports_additional_series_movie_file_from_submission_s
                 series_movie_link_id: link.id.clone(),
             },
             release_listing_json: Some(GRAB_LISTING_SNAPSHOT.to_string()),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record additional series movie submission");
@@ -13746,6 +13765,7 @@ async fn completed_import_retry_reuses_existing_additional_movie_file() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record additional movie submission");
@@ -13978,6 +13998,7 @@ async fn completed_import_retry_from_a_new_source_folder_reuses_the_additional_c
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record additional movie submission");
@@ -14131,6 +14152,7 @@ async fn completed_import_retry_reuses_existing_additional_episode_file() {
                 episode_id: episode.id.clone(),
             },
             release_listing_json: Some(GRAB_LISTING_SNAPSHOT.to_string()),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record additional episode submission");
@@ -14494,6 +14516,7 @@ async fn completed_import_uses_durable_scope_over_stale_origin_parameters() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed durable submission");
@@ -15386,6 +15409,7 @@ async fn legacy_queue_delete_ends_binding_that_predates_the_command() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record matching submission");
@@ -15938,6 +15962,7 @@ async fn ignore_tracked_download_uses_durable_fallback_idempotently() {
                 request_signature: None,
                 scope: SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             DownloadSubmissionIdentity {
                 download_id: Some("scryer-download:evicted-job-1".to_string()),
@@ -16035,6 +16060,7 @@ async fn record_settled_submission(
                 request_signature: None,
                 scope: SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             DownloadSubmissionIdentity::default(),
             None,
@@ -16288,6 +16314,7 @@ async fn ignoring_a_download_retires_memoized_observations_only_when_the_state_m
                 request_signature: None,
                 scope: crate::SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             crate::DownloadSubmissionIdentity {
                 download_id: Some("scryer-download:generation-job-1".to_string()),
@@ -16376,6 +16403,7 @@ async fn finalize_ignore_preserves_an_imported_outcome() {
                 request_signature: None,
                 scope: SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             identity.clone(),
             None,
@@ -16830,6 +16858,7 @@ async fn disposition_fixture(name: &str, release_title: &str) -> DispositionFixt
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");
@@ -18785,6 +18814,7 @@ async fn a_manual_episode_import_of_a_grabbed_download_keeps_its_listing_snapsho
                 episode_id: episode.id.clone(),
             },
             release_listing_json: Some(GRAB_LISTING_SNAPSHOT.to_string()),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record series submission");
@@ -18919,6 +18949,7 @@ async fn a_grabbed_series_movie_link_import_keeps_the_listing_snapshot() {
                 series_movie_link_id: link.id.clone(),
             },
             release_listing_json: Some(GRAB_LISTING_SNAPSHOT.to_string()),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record series movie submission");
@@ -19152,6 +19183,7 @@ async fn series_movie_link_upgrade_finds_its_incumbent_at_another_path() {
                 series_movie_link_id: link.id.clone(),
             },
             release_listing_json: Some(GRAB_LISTING_SNAPSHOT.to_string()),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record series movie submission");
@@ -19594,6 +19626,7 @@ score_entry["operator_refuses_this_file"] := -10000 if {
                 series_movie_link_id: link.id.clone(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record series movie submission");
@@ -22245,6 +22278,7 @@ async fn missing_download_with_import_pending_reason(reason: Option<&str>) -> bo
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed download submission");
@@ -22397,6 +22431,7 @@ async fn exercise_missing_download_recovery(fail_event_append: bool) {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed download submission");
@@ -22546,6 +22581,7 @@ async fn exercise_missing_download_recovery(fail_event_append: bool) {
         release_size_bytes: None,
         release_listing_json: None,
         http_release: None,
+        profile_slot: crate::ProfileSlot::main(),
     };
     for release in [
         "Fixture.Vanished.2026.1080p.WEB-DL",
@@ -22691,6 +22727,7 @@ async fn an_already_imported_job_keeps_its_outcome_when_it_leaves_the_client() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed download submission");
@@ -28441,6 +28478,7 @@ async fn a_bound_download_imports_despite_a_typo_in_its_folder_name() {
                 request_signature: None,
                 scope: SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             DownloadSubmissionIdentity::default(),
             None,

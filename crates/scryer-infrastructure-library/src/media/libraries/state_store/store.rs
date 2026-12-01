@@ -2625,7 +2625,7 @@ const PENDING_RELEASE_COLUMNS: &str =
     added_at, last_observed_at, delay_until, status, grabbed_at, source_password, published_at, info_hash,
     minimum_seed_ratio, minimum_seed_time_minutes, season_pack_seed_ratio,
     season_pack_seed_time_minutes, seeders, release_identity, coverage_identity, role,
-    last_decision_code, release_age_unknown, release_listing_json, http_release_json";
+    last_decision_code, release_age_unknown, release_listing_json, http_release_json, profile_slot";
 
 /// Same columns as [`PENDING_RELEASE_COLUMNS`] but qualified with the `pr` alias
 /// so the paged read can JOIN `titles` for library scoping without ambiguous
@@ -2637,7 +2637,7 @@ const PENDING_RELEASE_COLUMNS_PR: &str =
     pr.minimum_seed_ratio, pr.minimum_seed_time_minutes, pr.season_pack_seed_ratio,
     pr.season_pack_seed_time_minutes, pr.seeders, pr.release_identity, pr.coverage_identity,
     pr.role, pr.last_decision_code, pr.release_age_unknown, pr.release_listing_json,
-    pr.http_release_json";
+    pr.http_release_json, pr.profile_slot";
 
 fn pending_release_row_to_item(
     row: &SqlRow,
@@ -2695,6 +2695,7 @@ fn pending_release_row_to_item(
         // Rows parked before the column, and every non-HTTP release, read
         // back as `None`; an unreadable payload is reported, not swallowed.
         http_release: decode_pending_release_http_release(row.opt_text("http_release_json")?)?,
+        profile_slot: ProfileSlot::from_stored(row.text("profile_slot")?),
     })
 }
 
@@ -2782,6 +2783,8 @@ fn pending_release_insert_args(
         SqlArg::OptText(encode_pending_release_http_release(
             release.http_release.as_ref(),
         )?),
+        // The key is always the wanted row's.
+        SqlArg::Text(release.wanted_item_id.clone()),
     ])
 }
 
@@ -2888,9 +2891,11 @@ impl PendingReleaseRepository for PendingReleaseStore {
               added_at, last_observed_at, delay_until, status, grabbed_at, source_password, published_at, info_hash,
               minimum_seed_ratio, minimum_seed_time_minutes, season_pack_seed_ratio,
               season_pack_seed_time_minutes, seeders, release_identity, coverage_identity, role,
-              last_decision_code, release_age_unknown, release_listing_json, http_release_json)
+              last_decision_code, release_age_unknown, release_listing_json, http_release_json,
+              profile_slot)
              VALUES ({{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}},
-                     {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}})
+                     {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}}, {{}},
+                     COALESCE((SELECT w.profile_slot FROM wanted_items w WHERE w.id = {{}}), ''))
              ON CONFLICT(release_identity, profile_slot)
              WHERE status IN {PENDING_RELEASE_ACTIVE_STATUSES_SQL}
              DO UPDATE SET
@@ -2933,11 +2938,16 @@ impl PendingReleaseRepository for PendingReleaseStore {
             &format!(
                 "SELECT id FROM pending_releases
                   WHERE release_identity = {{}}
+                    AND profile_slot = COALESCE(
+                        (SELECT w.profile_slot FROM wanted_items w WHERE w.id = {{}}), '')
                     AND status IN {PENDING_RELEASE_ACTIVE_STATUSES_SQL}
                   ORDER BY added_at ASC, id ASC
                   LIMIT 1"
             ),
-            &[SqlArg::Text(observation.release_identity.clone())],
+            &[
+                SqlArg::Text(observation.release_identity.clone()),
+                SqlArg::Text(release.wanted_item_id.clone()),
+            ],
         )
         .await?
         .into_iter()
@@ -4743,6 +4753,7 @@ mod pending_release_fill_tests {
             last_decision_code: None,
             release_age_unknown: true,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let observation = PendingReleaseObservation {
             eligible_at: release.delay_until.clone(),

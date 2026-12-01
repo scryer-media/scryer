@@ -960,6 +960,8 @@ pub struct MediaFileCutoffSummary {
     /// has no quality label.
     pub resolution: Option<String>,
     pub created_at: String,
+    /// The quality profile the file is filed under.
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 impl From<&TitleMediaFile> for MediaFileCutoffSummary {
@@ -975,6 +977,7 @@ impl From<&TitleMediaFile> for MediaFileCutoffSummary {
             quality_label: file.quality_label.clone(),
             resolution: file.resolution.clone(),
             created_at: file.created_at.clone(),
+            profile_slot: file.profile_slot.clone(),
         }
     }
 }
@@ -2203,6 +2206,8 @@ pub struct PendingRelease {
     /// parked, so the delayed grab can resolve and submit it. `None` for
     /// every other protocol family and for rows parked before the column.
     pub http_release: Option<scryer_plugin_sdk::PluginHttpRelease>,
+    /// The quality profile the release waits for; always its wanted row's.
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 impl PendingReleaseObservation {
@@ -4274,6 +4279,10 @@ pub(crate) struct ReleaseCandidateTokenClaims {
     /// that token's short TTL.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seeders: Option<i64>,
+    /// The quality profile key the candidate was searched for. Empty for the
+    /// title's main profile and on tokens minted before added profiles existed.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub profile_slot: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]

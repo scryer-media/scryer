@@ -255,6 +255,7 @@ async fn check_with_lookup_matches_qbit_torrent_hash_download_id() {
                 ),
                 scope: crate::SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             accepted_identity,
             None,

@@ -302,6 +302,7 @@ async fn failed_grab_retries_standby_candidate(
             last_decision_code: None,
             release_age_unknown: false,
             release_listing_json: Some(STANDBY_LISTING_SNAPSHOT.to_string()),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed standby");
@@ -325,6 +326,7 @@ async fn failed_grab_retries_standby_candidate(
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed submission");
@@ -502,6 +504,7 @@ async fn a_gone_standby_link_expires_and_grabs_the_next_row_in_the_same_walk() {
         .await
         .expect("seed wanted scope");
     let standby = |title_suffix: &str, score| PendingRelease {
+        profile_slot: scryer_domain::ProfileSlot::main(),
         http_release: None,
         id: Id::new().0,
         wanted_item_id: wanted.id.clone(),
@@ -897,6 +900,7 @@ async fn an_upgrade_waits_while_the_queued_movie_download_is_live() {
         request_signature: None,
         scope: SubmissionScope::Title,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     let identity = ClientJobLocator::from_submission(&submission);
     app.services
@@ -1590,6 +1594,7 @@ async fn acquisition_failure_fallback_skips_failed_submission_for_another_episod
                     episode_id: episode_id.to_string(),
                 },
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
             .await
             .expect("record episode submission");
@@ -1746,6 +1751,7 @@ async fn import_gate_rejection_blocklists_under_its_own_reason_and_reopens_the_s
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");
@@ -1875,6 +1881,7 @@ async fn fail_grab_from_indexer_a(kind: FailedGrabKind) -> (AppUseCase, String) 
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");
@@ -2105,6 +2112,7 @@ async fn tracked_download_failure_reuses_standby_recovery_policy() {
             last_decision_code: None,
             release_age_unknown: false,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed standby");
@@ -2128,6 +2136,7 @@ async fn tracked_download_failure_reuses_standby_recovery_policy() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed submission");
@@ -2366,6 +2375,7 @@ async fn tracked_download_failure_keeps_standby_when_submit_unavailable() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed submission");
@@ -2586,6 +2596,7 @@ async fn process_download_failure_returns_already_handled_for_duplicate_failed_d
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed submission");
@@ -2802,6 +2813,7 @@ async fn operator_client_failure_is_recorded_without_reopening_scope() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed submission");
@@ -2912,6 +2924,7 @@ async fn process_download_failure_dedupes_same_release_title_across_client_item_
                 request_signature: None,
                 scope: SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
             .await
             .expect("record failed submission");
@@ -3032,6 +3045,7 @@ async fn tracked_download_failure_prefers_tracked_source_title_for_blocklist_ide
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed submission");
@@ -3146,6 +3160,7 @@ async fn password_failed_download_emits_retryable_history_without_blocklisting()
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .unwrap();
@@ -3522,6 +3537,7 @@ async fn season_pack_failure_processed_twice_only_requeues_once_and_blocklists_o
                 collection_id: season.id.clone(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed season pack submission");
@@ -3821,6 +3837,7 @@ async fn episode_set_pack_failure_reopens_only_its_covered_wanted_items() {
                     .collect(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed episode-set submission");
@@ -3955,6 +3972,7 @@ async fn acquisition_cycle_reads_no_grabbed_scope_for_a_failed_item_without_a_su
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record shared submission");
@@ -4084,6 +4102,7 @@ async fn acquisition_cycle_handles_a_failed_grab_older_than_the_newest_two_hundr
                 episode_id: "grabbed-run-episode-000".to_string(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record the oldest scope's submission");
@@ -4400,6 +4419,7 @@ async fn acquisition_cycle_records_failed_collection_submission_once() {
                 collection_id: season.id.clone(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed collection submission");
@@ -4676,6 +4696,7 @@ async fn acquisition_cycle_episode_submission_blocks_only_matching_episode() {
                 episode_id: episode_one.id.clone(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record active episode submission");
@@ -4919,6 +4940,7 @@ async fn acquisition_cycle_collection_submission_blocks_same_season_only() {
                 collection_id: season_one.id.clone(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record active season pack submission");
@@ -5642,6 +5664,7 @@ fn series_pack_anchor_standby(
         last_decision_code: None,
         release_age_unknown: false,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 
@@ -5827,6 +5850,7 @@ async fn in_flight_series_episodes_count_as_owned_for_the_pack_ratio_gate() {
             episode_ids: season_one_episode_ids,
         },
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     let active_identity = ClientJobLocator::from_submission(&active_submission);
     app.services
@@ -7454,6 +7478,7 @@ async fn pruning_keeps_saved_results_only_for_open_scopes() {
                 last_decision_code: None,
                 release_age_unknown: false,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
             .await
             .expect("seed standby");
@@ -8645,6 +8670,7 @@ async fn acquisition_cycle_skips_recently_failed_season_pack_from_submission_rel
                 collection_id: season.id.clone(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed season pack submission");
@@ -10138,6 +10164,7 @@ async fn pending_release_submit_unavailable_records_pending_without_failed_signa
             last_decision_code: None,
             release_age_unknown: false,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed pending release");
@@ -11446,6 +11473,7 @@ async fn standby_reacquisition_re_judges_the_swarm_before_grabbing() {
         .expect("seed wanted item");
 
     let standby = |release_title: &str, score: i32, seeders: Option<i64>| PendingRelease {
+        profile_slot: scryer_domain::ProfileSlot::main(),
         http_release: None,
         id: Id::new().0,
         wanted_item_id: wanted.id.clone(),
@@ -11525,6 +11553,7 @@ async fn standby_reacquisition_re_judges_the_swarm_before_grabbing() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed submission");
@@ -12421,6 +12450,7 @@ async fn acquisition_cycle_title_submission_still_blocks_movie_search() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record active movie submission");
@@ -13073,6 +13103,7 @@ async fn acquisition_cycle_retries_standby_candidate_during_unrelated_active_sca
             last_decision_code: None,
             release_age_unknown: false,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed standby");
@@ -13096,6 +13127,7 @@ async fn acquisition_cycle_retries_standby_candidate_during_unrelated_active_sca
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record failed submission");
@@ -13221,6 +13253,7 @@ async fn acquisition_cycle_keeps_an_old_saved_result_for_an_in_flight_grab() {
             last_decision_code: None,
             release_age_unknown: false,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed stale standby");
@@ -13649,6 +13682,7 @@ async fn acquisition_cycle_drops_saved_results_of_a_completed_scope() {
             last_decision_code: None,
             release_age_unknown: false,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed stale standby");
@@ -16198,6 +16232,7 @@ async fn assert_pending_release_submit_decision(
             last_decision_code: None,
             release_age_unknown: false,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed pending release");
@@ -20642,6 +20677,7 @@ async fn a_saved_pack_waits_while_an_episode_it_covers_is_downloading() {
             episode_id: episode_id.clone(),
         },
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     let identity = ClientJobLocator::from_submission(&submission);
     app.services

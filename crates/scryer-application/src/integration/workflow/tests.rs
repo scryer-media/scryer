@@ -697,6 +697,7 @@ mod tests {
             purpose: DownloadSubmissionPurpose::Standard,
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 

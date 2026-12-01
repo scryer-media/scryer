@@ -232,6 +232,9 @@ pub struct DownloadSubmission {
     pub request_signature: Option<String>,
     pub purpose: DownloadSubmissionPurpose,
     pub scope: SubmissionScope,
+    /// The quality profile the release was grabbed for; the main one unless
+    /// the grab searched an added quality profile.
+    pub profile_slot: ProfileSlot,
 }
 
 /// A grab intent no client job has bound yet, with the moment it was
@@ -948,6 +951,8 @@ pub struct SubmissionScopeConflict {
     pub scope: SubmissionScope,
     pub state: Option<DownloadQueueState>,
     pub replaceable: bool,
+    /// The quality profile the conflicting download was made for.
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -2245,6 +2250,7 @@ mod tests {
             request_signature: None,
             purpose: super::DownloadSubmissionPurpose::Standard,
             scope: super::SubmissionScope::Orphan,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 

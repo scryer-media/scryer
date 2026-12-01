@@ -136,6 +136,10 @@ pub(crate) struct QueuedRelease {
     /// is already in flight" from "an equal one". `None` when the queued
     /// title is unknown.
     pub release_key: Option<u64>,
+    /// Set when the release is held for another of the title's quality
+    /// profiles. Such a release is never compared with the candidate; it only
+    /// stops the same release being fetched a second time.
+    pub held_for_profile: Option<scryer_domain::ProfileSlot>,
 }
 
 /// The identity a release name carries for the "already grabbed" refusal:
@@ -502,6 +506,13 @@ pub(crate) enum AdmissionRejectionReason {
         incumbent_score: i32,
         cutoff_score: i32,
     },
+    /// The candidate is the very release the title already holds, downloads
+    /// or keeps waiting for another of its quality profiles. One release is
+    /// never fetched twice for one title.
+    HeldForOtherProfile {
+        held_title: String,
+        profile_slot: scryer_domain::ProfileSlot,
+    },
 }
 
 impl AdmissionRejectionReason {
@@ -527,7 +538,8 @@ impl AdmissionRejectionReason {
             | Self::SeasonIncomplete
             | Self::QueuedEqualOrBetter { .. }
             | Self::QueuedSameRelease { .. }
-            | Self::QueuedItemBlocksUpgrade { .. } => None,
+            | Self::QueuedItemBlocksUpgrade { .. }
+            | Self::HeldForOtherProfile { .. } => None,
         }
     }
 
@@ -536,6 +548,9 @@ impl AdmissionRejectionReason {
         match self {
             Self::QueuedItemBlocksUpgrade { .. } => {
                 Some(crate::error_reasons::admission::QUEUED_ITEM_BLOCKS_UPGRADE)
+            }
+            Self::HeldForOtherProfile { .. } => {
+                Some(crate::error_reasons::admission::HELD_FOR_OTHER_PROFILE)
             }
             _ => None,
         }
@@ -641,6 +656,9 @@ pub(crate) struct AdmissionSubject {
     /// In-flight submissions covering this scope; see [`QueuedRelease`]. Only
     /// the grab policy consults them.
     queued: Vec<QueuedRelease>,
+    /// Releases the title holds for its other quality profiles over this
+    /// scope; see [`QueuedRelease::held_for_profile`].
+    other_profile_holds: Vec<QueuedRelease>,
 }
 
 impl AdmissionSubject {
@@ -673,12 +691,19 @@ impl AdmissionSubject {
             scope,
             incumbents,
             queued: Vec::new(),
+            other_profile_holds: Vec::new(),
         }
     }
 
-    /// Attach the scope's in-flight submissions as pseudo-incumbents.
+    /// Attach the scope's in-flight submissions as pseudo-incumbents. A
+    /// release held for another quality profile is kept apart: it only stops
+    /// the same release being fetched twice.
     pub(crate) fn with_queued(mut self, queued: Vec<QueuedRelease>) -> Self {
+        let (other_profile_holds, queued) = queued
+            .into_iter()
+            .partition(|queued| queued.held_for_profile.is_some());
         self.queued = queued;
+        self.other_profile_holds = other_profile_holds;
         self
     }
 
@@ -831,6 +856,30 @@ fn queued_item_blocks_upgrade(queued: &QueuedRelease) -> AdmissionRejection {
         incumbent_file_id: String::new(),
         incumbent_file_path: String::new(),
     }
+}
+
+fn held_for_other_profile_rejection(
+    subject: &AdmissionSubject,
+    candidate: CandidateFacts,
+) -> Option<AdmissionRejection> {
+    let release_key = candidate.release_key?;
+    let held = subject
+        .other_profile_holds
+        .iter()
+        .find(|held| held.release_key == Some(release_key))?;
+    let profile_slot = held.held_for_profile.clone()?;
+    Some(AdmissionRejection {
+        message: format!(
+            "{} is already held for another quality profile of this title; the same release is not fetched twice",
+            held.title
+        ),
+        reason: AdmissionRejectionReason::HeldForOtherProfile {
+            held_title: held.title.clone(),
+            profile_slot,
+        },
+        incumbent_file_id: String::new(),
+        incumbent_file_path: String::new(),
+    })
 }
 
 fn queued_rejection(
@@ -1211,6 +1260,14 @@ pub(crate) fn evaluate_admission(
     candidate: CandidateFacts,
     policy: &AdmissionPolicy,
 ) -> AdmissionVerdict {
+    // The same release is never fetched twice for one title, whichever of its
+    // quality profiles asks, and an operator's choice does not change that.
+    if policy.applies_to_queue
+        && let Some(rejection) = held_for_other_profile_rejection(subject, candidate)
+    {
+        return AdmissionVerdict::Reject(rejection);
+    }
+
     // Before anything about the library: a scope with a better release already
     // downloading has nothing to gain from this one, whatever is on disk.
     if !subject.per_member
