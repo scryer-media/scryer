@@ -16,7 +16,7 @@ impl IndexerClient for ControlledClient {
     ) -> AppResult<IndexerSearchResponse> {
         let (sender, receiver) = oneshot::channel();
         self.0.send((request, sender)).unwrap();
-        Ok(tokio::time::timeout(Duration::from_secs(120), receiver)
+        Ok(tokio::time::timeout(Duration::from_mins(2), receiver)
             .await
             .unwrap()
             .unwrap())
@@ -106,7 +106,7 @@ async fn generation(
 }
 
 async fn read(receiver: &mut mpsc::UnboundedReceiver<Read>) -> Read {
-    tokio::time::timeout(Duration::from_secs(60), receiver.recv())
+    tokio::time::timeout(Duration::from_mins(1), receiver.recv())
         .await
         .unwrap()
         .unwrap()
@@ -287,7 +287,7 @@ async fn restore_refuses_outstanding_source_work_and_drains_late_completion() {
     // cannot allow restore merely because its page consumer disconnected.
     complete.send(response([7], Some("more"))).unwrap();
     tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         generation.coordinator.drain(&crate::RestoreDeadline::new()),
     )
     .await
@@ -655,7 +655,7 @@ async fn all_silent_sources_return_nonterminal_page_and_explicit_cancel_ends_rea
     assert!(page.rows.is_empty() && page.deadline_reached && !page.terminal);
     assert!(page.sources.iter().all(|source| source.pending));
     generation.cancel.cancel();
-    tokio::time::timeout(Duration::from_secs(60), async {
+    tokio::time::timeout(Duration::from_mins(1), async {
         first_source.closed().await;
         second_source.closed().await;
     })
@@ -862,7 +862,7 @@ async fn repeated_content_preserves_a_refill_rate_limit_and_retry_delay() {
 }
 
 async fn released(budget: &RawSearchBudget) {
-    tokio::time::timeout(Duration::from_secs(60), async {
+    tokio::time::timeout(Duration::from_mins(1), async {
         while budget.used() != 0 {
             tokio::task::yield_now().await;
         }
@@ -960,7 +960,7 @@ async fn dropped_rebuild_reader_keeps_successor_until_completion_or_explicit_can
         } else {
             answer.send(response([10, 11], None)).unwrap();
             let (joined, page) =
-                tokio::time::timeout(Duration::from_secs(60), generation.page_or_rebuild(0, 2))
+                tokio::time::timeout(Duration::from_mins(1), generation.page_or_rebuild(0, 2))
                     .await
                     .unwrap()
                     .unwrap();

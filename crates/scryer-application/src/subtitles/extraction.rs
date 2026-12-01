@@ -268,7 +268,7 @@ async fn normalize_with_archive_plugin(
     let mut attempt = 0usize;
     let output_dir = loop {
         let remaining_time =
-            std::time::Duration::from_secs(60 * 60).saturating_sub(budget.execution_time);
+            std::time::Duration::from_hours(1).saturating_sub(budget.execution_time);
         if remaining_time.is_zero() {
             return Err(AppError::archive_extraction_timed_out(
                 "subtitle execution budget exhausted",

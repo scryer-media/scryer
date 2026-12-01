@@ -359,7 +359,7 @@ impl IndexerClient for TrackingIndexerClient {
                     outcome: crate::IndexerSearchOutcome::Partial {
                         empty: self.empty_results,
                         reason: Some(crate::IndexerSearchIncompleteReason::PageCeilingReached),
-                        retry_after: Some(std::time::Duration::from_secs(3_600)),
+                        retry_after: Some(std::time::Duration::from_hours(1)),
                     },
                 })
                 .collect()

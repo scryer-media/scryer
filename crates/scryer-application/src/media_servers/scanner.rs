@@ -11,13 +11,13 @@ use tokio::time::Instant;
 use super::*;
 use crate::{MediaServerCatalogItem, MediaServerCatalogItemKind};
 
-const PLAYBACK_RECONCILIATION_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
+const PLAYBACK_RECONCILIATION_INTERVAL: Duration = Duration::from_hours(24);
 const PLAYBACK_EVENT_SUBSCRIBER: &str = "media-server-playback-refresh";
 const PLAYBACK_EVENT_BATCH_LIMIT: usize = 100;
 const PLAYBACK_INCREMENTAL_DELAYS: [Duration; 3] = [
-    Duration::from_secs(2 * 60),
-    Duration::from_secs(5 * 60),
-    Duration::from_secs(20 * 60),
+    Duration::from_mins(2),
+    Duration::from_mins(5),
+    Duration::from_mins(20),
 ];
 /// A library scan broadcasts hundreds of thousands of domain events. Each one
 /// used to wake this loop into a `media_server_connections.list` plus an
@@ -824,7 +824,7 @@ mod tests {
         // The loop clears the deadline once the poll has drained the stream.
         poll_due_at = None;
 
-        let later = now + Duration::from_secs(60);
+        let later = now + Duration::from_mins(1);
         schedule_event_poll(&mut poll_due_at, later);
         assert_eq!(
             poll_due_at,

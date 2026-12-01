@@ -139,14 +139,14 @@ struct MemoizedObservationResolution {
 }
 
 /// Longest a memoized resolution is trusted, regardless of registry generation.
-pub(crate) const OBSERVATION_MEMO_TTL: std::time::Duration = std::time::Duration::from_secs(600);
+pub(crate) const OBSERVATION_MEMO_TTL: std::time::Duration = std::time::Duration::from_mins(10);
 
 /// How often a live binding's `last_seen_at` is refreshed while its row keeps
 /// being observed. Mirrors the 60 s throttle the resolving transaction applies
 /// (`observation_timestamp_write_required`), so memoizing a row does not stop
 /// its freshness being recorded.
 pub(crate) const OBSERVATION_TOUCH_INTERVAL: std::time::Duration =
-    std::time::Duration::from_secs(60);
+    std::time::Duration::from_mins(1);
 
 /// Hard cap on the process-wide memo. Reaching it means far more distinct rows
 /// than any client set observes in a TTL window, so the whole memo is dropped

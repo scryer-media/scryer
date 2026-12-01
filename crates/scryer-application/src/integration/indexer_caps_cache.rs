@@ -472,7 +472,7 @@ impl CapsRequestCache {
                 entries.insert(
                     key,
                     CapsEntry::Failed {
-                        expires: now + std::time::Duration::from_secs(3600),
+                        expires: now + std::time::Duration::from_hours(1),
                         result: fetched.clone(),
                     },
                 );
@@ -597,7 +597,7 @@ mod tests {
                 .unwrap()
                 .is_some()
         );
-        tokio::time::advance(std::time::Duration::from_secs(3600)).await;
+        tokio::time::advance(std::time::Duration::from_hours(1)).await;
         assert!(
             cache
                 .fetch(&config, async { Ok(Some("caps".into())) })

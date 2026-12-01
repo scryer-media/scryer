@@ -32,7 +32,7 @@ const ARCHIVE_STAGING_OUTPUT_DIR: &str = "out";
 const ARCHIVE_WORKSPACE_OWNER_FILE: &str = ".workspace-owner.json";
 const ARCHIVE_WORKSPACE_RELEASED_FILE: &str = ".workspace-released";
 const ARCHIVE_STAGING_CREATE_ATTEMPTS: usize = 16;
-const STALE_ARCHIVE_STAGING_AFTER: Duration = Duration::from_secs(24 * 60 * 60);
+const STALE_ARCHIVE_STAGING_AFTER: Duration = Duration::from_hours(24);
 const MAX_PLUGIN_OUTPUT_FILES: usize = 20_000;
 const MAX_PLUGIN_OUTPUT_DIRECTORIES: usize = 20_000;
 const MAX_PLUGIN_OUTPUT_ENTRIES: usize = MAX_PLUGIN_OUTPUT_FILES + MAX_PLUGIN_OUTPUT_DIRECTORIES;
@@ -4722,13 +4722,13 @@ mod tests {
             )
             .await
         });
-        let root = tokio::time::timeout(Duration::from_secs(60), ready)
+        let root = tokio::time::timeout(Duration::from_mins(1), ready)
             .await
             .unwrap()
             .unwrap();
         task.abort();
         assert!(
-            tokio::time::timeout(Duration::from_secs(60), task)
+            tokio::time::timeout(Duration::from_mins(1), task)
                 .await
                 .unwrap()
                 .unwrap_err()

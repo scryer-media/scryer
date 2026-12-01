@@ -617,7 +617,7 @@ async fn backfill_time_limit_preserves_progress_between_files() {
     })
     .await;
     tokio::time::pause();
-    tokio::time::advance(Duration::from_secs(30 * 60)).await;
+    tokio::time::advance(Duration::from_mins(30)).await;
     tokio::time::resume();
     checkpoint.add_permits(3);
     let summary = within_deadline("time-limited backfill", task)

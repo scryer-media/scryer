@@ -50,7 +50,7 @@ struct SourceFormat {
 
 fn corpus_limits() -> RuntimeLimits {
     RuntimeLimits {
-        max_execution_time: std::time::Duration::from_secs(60),
+        max_execution_time: std::time::Duration::from_mins(1),
         ..RuntimeLimits::release_defaults()
     }
 }

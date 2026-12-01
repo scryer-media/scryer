@@ -100,7 +100,7 @@ mod tests {
         OpenProcess, SYNCHRONIZATION_SYNCHRONIZE, WaitForSingleObject,
     };
 
-    const BOUND: Duration = Duration::from_secs(60);
+    const BOUND: Duration = Duration::from_mins(1);
 
     async fn stops_descendant(mode: &str, capture_output: bool) {
         let fixture = tempfile::tempdir().expect("script fixture");
@@ -128,7 +128,7 @@ $client.Dispose()
             },
             env: vec![],
             cwd: fixture.path().into(),
-            timeout: Duration::from_secs(600),
+            timeout: Duration::from_mins(10),
             capture_output,
             interpreters: InterpreterConfig {
                 powershell: Some("powershell.exe".into()),

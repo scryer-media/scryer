@@ -56,7 +56,7 @@ const LIST_EXCLUSION_RESOURCE: &str = "list_exclusion";
 const LIST_MEMBER_POLICY_RESOURCE: &str = "list_member_policy";
 /// How long a chart catalog the gateway returned is served without asking
 /// again.
-const LIST_CHART_CATALOG_TTL: std::time::Duration = std::time::Duration::from_secs(10 * 60);
+const LIST_CHART_CATALOG_TTL: std::time::Duration = std::time::Duration::from_mins(10);
 /// How long after a failed chart catalog fetch readers are answered without
 /// asking the gateway again, so readers queued behind a failing fetch do not
 /// each wait out their own failure.

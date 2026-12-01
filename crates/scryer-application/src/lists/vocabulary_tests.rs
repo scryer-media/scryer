@@ -168,7 +168,7 @@ async fn stale_demand_unchanged_and_failure_cooldown_preserve_snapshot() {
     runtime.snapshot.write().await.as_mut().unwrap().checked_at =
         Utc::now() - chrono::Duration::hours(31);
     gateway.fail.store(true, Ordering::SeqCst);
-    tokio::time::advance(Duration::from_secs(3600)).await;
+    tokio::time::advance(Duration::from_hours(1)).await;
     assert_eq!(
         gateway.calls.lock().unwrap().len(),
         2,

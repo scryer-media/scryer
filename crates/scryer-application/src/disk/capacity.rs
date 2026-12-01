@@ -53,8 +53,7 @@ pub(crate) use scryer_disk::capacity::CapacityProbeReading;
 /// filesystem per hour while a rule's view of a root stays minutes old.
 /// Weaver samples every five seconds because a download writes continuously;
 /// a library root does not.
-pub const STORAGE_CAPACITY_SAMPLE_INTERVAL: std::time::Duration =
-    std::time::Duration::from_secs(5 * 60);
+pub const STORAGE_CAPACITY_SAMPLE_INTERVAL: std::time::Duration = std::time::Duration::from_mins(5);
 
 /// How old a sample may be and still be read: two sampling intervals, as in
 /// Weaver, so one late or failed pass does not make every root unknown while a
@@ -1043,7 +1042,7 @@ mod tests {
             let capacity = capacity.clone();
             tokio::spawn(async move {
                 capacity
-                    .refresh("/srv/fixture-media", std::time::Duration::from_secs(86_400))
+                    .refresh("/srv/fixture-media", std::time::Duration::from_hours(24))
                     .await
             })
         };
@@ -1055,7 +1054,7 @@ mod tests {
             let capacity = capacity.clone();
             tokio::spawn(async move {
                 capacity
-                    .refresh("/srv/fixture-media", std::time::Duration::from_secs(86_400))
+                    .refresh("/srv/fixture-media", std::time::Duration::from_hours(24))
                     .await
             })
         });

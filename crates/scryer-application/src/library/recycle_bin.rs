@@ -5720,7 +5720,7 @@ mod tests {
         );
 
         let restored = tokio::time::timeout(
-            std::time::Duration::from_secs(120),
+            std::time::Duration::from_mins(2),
             proven_copy(
                 &recycled,
                 &original,

@@ -274,12 +274,12 @@ mod tests {
     fn parses_retry_after_seconds_from_flattened_plugin_errors() {
         let signal = RateLimitSignal::from_text("HTTP 429: rate limited; retry_after_seconds=900")
             .expect("retry after should parse");
-        assert_eq!(signal.retry_after, Some(Duration::from_secs(900)));
+        assert_eq!(signal.retry_after, Some(Duration::from_mins(15)));
         assert_eq!(signal.source, RateLimitSignalSource::RetryAfterSecondsText);
 
         let signal = RateLimitSignal::from_text("Prowlarr rate limited (retry after 120s)")
             .expect("Prowlarr retry after should parse");
-        assert_eq!(signal.retry_after, Some(Duration::from_secs(120)));
+        assert_eq!(signal.retry_after, Some(Duration::from_mins(2)));
         assert_eq!(signal.source, RateLimitSignalSource::RetryAfterText);
     }
 

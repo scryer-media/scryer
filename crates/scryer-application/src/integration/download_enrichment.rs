@@ -9,8 +9,8 @@ use tokio::time::Instant;
 
 const MAX_ENTRIES: usize = 8_192;
 const MAX_BYTES: usize = 16 * 1024 * 1024;
-const POSITIVE_TTL: Duration = Duration::from_secs(600);
-const NEGATIVE_TTL: Duration = Duration::from_secs(60);
+const POSITIVE_TTL: Duration = Duration::from_mins(10);
+const NEGATIVE_TTL: Duration = Duration::from_mins(1);
 
 /// Only fields used by the queue projection, never listing payloads or secrets.
 #[derive(Clone, Debug)]

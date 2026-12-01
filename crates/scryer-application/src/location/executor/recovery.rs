@@ -20,7 +20,7 @@ pub(super) struct RecoverySchedule {
 impl RecoverySchedule {
     pub(super) const QUICK: Duration = Duration::from_secs(5);
     const QUICK_PROBES: u32 = 12;
-    pub(super) const CAP: Duration = Duration::from_secs(60);
+    pub(super) const CAP: Duration = Duration::from_mins(1);
 
     /// The delay to sleep before the next probe, advancing the schedule.
     pub(super) fn next_delay(&mut self) -> Duration {

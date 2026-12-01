@@ -836,9 +836,9 @@ async fn artwork_scheduler_bounds_retries_of_persistent_repository_errors() {
             tokio::task::yield_now().await;
         }
         assert_eq!(images.list_calls.load(Ordering::SeqCst), attempt);
-        tokio::time::advance(Duration::from_secs(60)).await;
+        tokio::time::advance(Duration::from_mins(1)).await;
     }
-    tokio::time::advance(Duration::from_secs(600)).await;
+    tokio::time::advance(Duration::from_mins(10)).await;
     for _ in 0..20 {
         tokio::task::yield_now().await;
     }

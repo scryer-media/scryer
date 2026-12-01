@@ -14,7 +14,7 @@ const MAX_SUBTITLE_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_SUBTITLE_FILES: usize = 512;
 const MAX_TOTAL_SUBTITLE_BYTES: u64 = 128 * 1024 * 1024;
 const SUBTITLE_DISK_RESERVE_BYTES: u64 = 10 * 1024 * 1024;
-const SUBTITLE_IO_TIMEOUT: Duration = Duration::from_secs(300);
+const SUBTITLE_IO_TIMEOUT: Duration = Duration::from_mins(5);
 
 #[derive(Clone)]
 struct IoControl {

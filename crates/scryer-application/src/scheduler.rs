@@ -48,40 +48,40 @@ mod tests {
             "instance-a",
             "background_library_refresh",
             "movie",
-            Duration::from_secs(7200),
+            Duration::from_hours(2),
         );
         let second = stable_jitter_offset(
             "instance-a",
             "background_library_refresh",
             "movie",
-            Duration::from_secs(7200),
+            Duration::from_hours(2),
         );
         let different_stream = stable_jitter_offset(
             "instance-a",
             "background_library_refresh",
             "series",
-            Duration::from_secs(7200),
+            Duration::from_hours(2),
         );
 
         assert_eq!(first, second);
         assert_ne!(first, different_stream);
-        assert!(first < Duration::from_secs(7200));
+        assert!(first < Duration::from_hours(2));
     }
 
     #[test]
     fn next_jittered_cycle_delay_advances_to_next_offset_slot() {
-        let cadence = Duration::from_secs(4 * 60 * 60);
-        let offset = Duration::from_secs(2 * 60 * 60);
-        let before_offset = UNIX_EPOCH + Duration::from_secs(60 * 60);
-        let after_offset = UNIX_EPOCH + Duration::from_secs(3 * 60 * 60);
+        let cadence = Duration::from_hours(4);
+        let offset = Duration::from_hours(2);
+        let before_offset = UNIX_EPOCH + Duration::from_hours(1);
+        let after_offset = UNIX_EPOCH + Duration::from_hours(3);
 
         assert_eq!(
             next_jittered_cycle_delay(before_offset, cadence, offset, Duration::ZERO),
-            Duration::from_secs(60 * 60)
+            Duration::from_hours(1)
         );
         assert_eq!(
             next_jittered_cycle_delay(after_offset, cadence, offset, Duration::ZERO),
-            Duration::from_secs(3 * 60 * 60)
+            Duration::from_hours(3)
         );
     }
 }

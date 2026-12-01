@@ -35,7 +35,7 @@ use crate::{AppError, AppResult};
 pub(crate) const DISCOVERY_AFFINITY_CACHE_ENTRIES: usize = 32;
 
 /// The least time between two rebuilds of one scope's profile.
-pub(crate) const DISCOVERY_AFFINITY_REBUILD_COOLDOWN: Duration = Duration::from_secs(5 * 60);
+pub(crate) const DISCOVERY_AFFINITY_REBUILD_COOLDOWN: Duration = Duration::from_mins(5);
 
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
 pub(crate) struct DiscoveryAffinityCacheScope {

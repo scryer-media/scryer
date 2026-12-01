@@ -13774,7 +13774,7 @@ async fn external_intake_delay_survives_reconstruction_without_indexer_polling()
 
 #[tokio::test]
 async fn external_intake_series_and_anime_packs_preserve_scope_and_permissions() {
-    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+    tokio::time::timeout(std::time::Duration::from_mins(2), async {
         for facet in [MediaFacet::Series, MediaFacet::Anime] {
             let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
             let wanted = Arc::new(TrackingAcquisitionScopeStateRepo::default());
@@ -17077,7 +17077,7 @@ async fn a_contained_indexer_is_held_until_due_without_coverage_or_deferral() {
         "a contained hold is not a deferral"
     );
     assert!(
-        held.deferred_retry_delay(std::time::Duration::from_secs(300))
+        held.deferred_retry_delay(std::time::Duration::from_mins(5))
             .is_none(),
         "a contained hold must not re-arm the poller"
     );
@@ -17197,7 +17197,7 @@ async fn the_background_cycle_skips_a_title_an_interactive_walk_holds() {
     );
     assert!(
         outcome
-            .deferred_retry_delay(std::time::Duration::from_secs(60))
+            .deferred_retry_delay(std::time::Duration::from_mins(1))
             .is_none(),
         "a title-lock skip must not arm the retry timer"
     );

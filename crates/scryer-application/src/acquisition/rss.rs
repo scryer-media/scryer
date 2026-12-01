@@ -149,8 +149,7 @@ fn rss_seen_guid_indexer(result: &IndexerSearchResult) -> &str {
 }
 
 /// The shipped healthy-quota RSS cadence.
-pub const DEFAULT_RSS_TARGET_INTERVAL: std::time::Duration =
-    std::time::Duration::from_secs(15 * 60);
+pub const DEFAULT_RSS_TARGET_INTERVAL: std::time::Duration = std::time::Duration::from_mins(15);
 /// Shortens (or lengthens) the healthy-quota RSS cadence. Automatic upgrades
 /// ride RSS, so a test harness that cannot wait a quarter of an hour between
 /// polls has no other way to exercise them.
@@ -163,7 +162,7 @@ pub const MINIMUM_RSS_TARGET_INTERVAL: std::time::Duration = std::time::Duration
 /// Every cycle considers all due indexers, with bounded poll concurrency.
 /// The scheduler still owns per-indexer quota/backoff and learned cadence.
 /// Shortened test cadences pull the worker interval down with them.
-pub const DEFAULT_RSS_SYNC_TICK: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+pub const DEFAULT_RSS_SYNC_TICK: std::time::Duration = std::time::Duration::from_mins(15);
 /// Shortens (or lengthens) how often the sync worker wakes, independently of
 /// the cadence itself. A harness that shortens the cadence normally wants the
 /// tick to follow it, which happens automatically; this exists for the reverse
@@ -4728,7 +4727,7 @@ mod tests {
             None,
             "this test asserts the unset default; the suite must not set the override"
         );
-        assert_eq!(DEFAULT_RSS_SYNC_TICK, std::time::Duration::from_secs(900));
+        assert_eq!(DEFAULT_RSS_SYNC_TICK, std::time::Duration::from_mins(15));
         assert_eq!(rss_sync_tick_period(), DEFAULT_RSS_SYNC_TICK);
         assert_eq!(
             rss_sync_tick_period_for(DEFAULT_RSS_TARGET_INTERVAL, DEFAULT_RSS_SYNC_TICK),
@@ -4739,7 +4738,7 @@ mod tests {
     #[test]
     fn a_cadence_longer_than_the_tick_never_slows_the_worker_down() {
         assert_eq!(
-            rss_sync_tick_period_for(std::time::Duration::from_secs(3600), DEFAULT_RSS_SYNC_TICK),
+            rss_sync_tick_period_for(std::time::Duration::from_hours(1), DEFAULT_RSS_SYNC_TICK),
             DEFAULT_RSS_SYNC_TICK,
             "how often an indexer is due is the scheduler's decision, not the worker's"
         );
@@ -4792,7 +4791,7 @@ mod tests {
         assert_eq!(
             rss_sync_tick_period_for(
                 std::time::Duration::from_secs(30),
-                std::time::Duration::from_secs(900)
+                std::time::Duration::from_mins(15)
             ),
             std::time::Duration::from_secs(30),
             "a cadence shorter than the tick still pulls the tick down"
@@ -4824,7 +4823,7 @@ mod tests {
         );
         assert_eq!(
             parse_rss_sync_tick(Some("7200")),
-            std::time::Duration::from_secs(7200)
+            std::time::Duration::from_hours(2)
         );
     }
 

@@ -6200,7 +6200,7 @@ async fn background_acquisition_within_budget_walks_the_whole_batch() {
     let (app, indexer_client) = covered_movies_ahead_of_an_open_movie_in_batches_of(3, 3).await;
 
     let outcome = app
-        .run_background_acquisition_cycle_with_budget_once(std::time::Duration::from_secs(3600))
+        .run_background_acquisition_cycle_with_budget_once(std::time::Duration::from_hours(1))
         .await;
 
     assert_eq!(outcome.titles_walked, 4);

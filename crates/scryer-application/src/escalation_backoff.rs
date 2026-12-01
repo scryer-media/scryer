@@ -414,18 +414,16 @@ mod tests {
 
     #[test]
     fn a_retry_after_climbs_to_the_rung_that_covers_it() {
-        let covering =
-            INDEXER_BACKOFF_LADDER.level_covering(0, std::time::Duration::from_secs(12 * 60));
+        let covering = INDEXER_BACKOFF_LADDER.level_covering(0, std::time::Duration::from_mins(12));
 
         assert_eq!(covering, 2, "15 minutes is the first rung over 12");
         assert_eq!(
-            INDEXER_BACKOFF_LADDER
-                .level_covering(0, std::time::Duration::from_secs(365 * 24 * 60 * 60)),
+            INDEXER_BACKOFF_LADDER.level_covering(0, std::time::Duration::from_hours(24 * 365)),
             INDEXER_BACKOFF_LADDER.max_level(),
             "an absurd delay is capped, never honored literally"
         );
         assert_eq!(
-            INDEXER_BACKOFF_LADDER.level_covering(3, std::time::Duration::from_secs(60)),
+            INDEXER_BACKOFF_LADDER.level_covering(3, std::time::Duration::from_mins(1)),
             3,
             "a short delay never walks the level back down"
         );

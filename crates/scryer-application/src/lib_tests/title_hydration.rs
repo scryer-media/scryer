@@ -857,7 +857,7 @@ async fn movie_smg_identity_backfill_backs_off_while_the_gateway_fails_and_reset
 #[tokio::test]
 async fn movie_smg_identity_backfill_waits_out_a_gateway_retry_after() {
     let gateway = Arc::new(MovieTitleResolutionGateway::default());
-    *gateway.resolve_failure.lock().unwrap() = Some(Some(std::time::Duration::from_secs(12 * 60)));
+    *gateway.resolve_failure.lock().unwrap() = Some(Some(std::time::Duration::from_mins(12)));
     let (app, user, _titles) = bootstrap_with_metadata_gateway_and_titles(gateway.clone());
     app.add_title_with_outcome(&user, hydration_test_title("Retry After", 951_103))
         .await

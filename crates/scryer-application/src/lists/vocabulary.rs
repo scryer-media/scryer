@@ -154,7 +154,7 @@ impl VocabularyRuntime {
             let _guard = guard;
             let result = runtime.refresh_now(store.as_ref(), gateway.as_ref()).await;
             if result.is_err() {
-                *runtime.retry_at.lock().await = Some(Instant::now() + Duration::from_secs(900));
+                *runtime.retry_at.lock().await = Some(Instant::now() + Duration::from_mins(15));
             }
             runtime
                 .failed

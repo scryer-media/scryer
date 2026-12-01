@@ -55,7 +55,7 @@ impl Auth {
 }
 /// The pause a rate-limited fixture renewal asks for: longer than the
 /// subscription interval, so a sync pause is observable.
-const RATE_LIMIT_PAUSE: Duration = Duration::from_secs(12 * 3600);
+const RATE_LIMIT_PAUSE: Duration = Duration::from_hours(12);
 fn token() -> ListAccountCredential {
     ListAccountCredential {
         access_token: "fixture-access".into(),
@@ -1468,7 +1468,7 @@ async fn private_account_transient_refresh_failures_keep_the_account_linked_and_
                 let retry_after = retry_after.expect("a retry hint");
                 assert!(retry_after > Duration::ZERO, "{code}");
                 if code == RATE_LIMITED {
-                    assert!(retry_after > Duration::from_secs(5 * 60), "{code}");
+                    assert!(retry_after > Duration::from_mins(5), "{code}");
                 }
             }
             other => panic!("{code}: expected a temporary failure, got {other:?}"),

@@ -3708,7 +3708,7 @@ mod tests {
             tokio::time::sleep(Duration::from_secs(30)).await;
             std::fs::rename(placement.detached.as_ref().unwrap(), &placement.destination).unwrap();
         };
-        let (result, ()) = tokio::time::timeout(Duration::from_secs(600), async {
+        let (result, ()) = tokio::time::timeout(Duration::from_mins(10), async {
             tokio::join!(runner.run("op-1", &plan), reconnect)
         })
         .await
@@ -3737,7 +3737,7 @@ mod tests {
         let hub = crate::location::live::TransferHub::default();
         let runner = LocationOperationRunner::new(&store, &mover, &admission, &reconciler)
             .with_transfers(&hub);
-        let result = tokio::time::timeout(Duration::from_secs(600), runner.run("op-1", &plan))
+        let result = tokio::time::timeout(Duration::from_mins(10), runner.run("op-1", &plan))
             .await
             .expect("a given-up media file never strands its companion")
             .unwrap();
@@ -3792,7 +3792,7 @@ mod tests {
             }
             store.request_cancel("op-1");
         };
-        let (result, ()) = tokio::time::timeout(Duration::from_secs(60), async {
+        let (result, ()) = tokio::time::timeout(Duration::from_mins(1), async {
             tokio::join!(runner.run("op-1", &plan), cancel)
         })
         .await
