@@ -2170,7 +2170,7 @@ mod tests {
                 &fingerprint,
             )
             .await;
-            if n % 4 == 0 {
+            if n.is_multiple_of(4) {
                 continue;
             }
             for (source, value) in [("tvdb", "20"), ("imdb", "tt2"), ("tvdb", "10")] {

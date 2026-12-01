@@ -9338,7 +9338,7 @@ mod tests {
             .unwrap();
         assert_eq!(loaded.len(), owners.len());
         for (index, owner) in owners.iter().enumerate() {
-            let ashgrove = if index % 2 == 0 {
+            let ashgrove = if index.is_multiple_of(2) {
                 expected_tag("ashgrove", "genre", "Ashgrove", &["tmdb", "tvdb"], &[])
             } else {
                 expected_tag("ashgrove", "genre", "Ashgrove", &["tvdb", "tmdb"], &[])
@@ -9346,7 +9346,7 @@ mod tests {
             let key = format!("key-{index}");
             let cinderwake =
                 expected_tag("cinderwake", "genre", "Cinderwake", &[], &[key.as_str()]);
-            let expected = if index % 2 == 0 {
+            let expected = if index.is_multiple_of(2) {
                 vec![cinderwake, ashgrove]
             } else {
                 vec![ashgrove, cinderwake]

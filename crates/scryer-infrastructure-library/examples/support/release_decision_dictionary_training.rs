@@ -97,15 +97,15 @@ fn synthetic_samples() -> Vec<Vec<u8>> {
             let group = groups[index % groups.len()];
             let raw_title = format!(
                 "{stem}.{quality}.x265.{}-{group}",
-                if index % 3 == 0 { "PROPER" } else { "AAC" }
+                if index.is_multiple_of(3) { "PROPER" } else { "AAC" }
             );
             let scoring_log = [
                 json!({"code": "quality_tier", "delta": 800 + (index % 4) * 100}),
-                json!({"code": "preferred_protocol", "delta": if index % 2 == 0 { 50 } else { 0 }}),
+                json!({"code": "preferred_protocol", "delta": if index.is_multiple_of(2) { 50 } else { 0 }}),
                 json!({"code": "release_group", "delta": (index % 7) as i32 - 3}),
-                json!({"code": "revision", "delta": if index % 3 == 0 { 25 } else { 0 }}),
+                json!({"code": "revision", "delta": if index.is_multiple_of(3) { 25 } else { 0 }}),
             ];
-            let parsed = (index % 11 != 0).then(|| {
+            let parsed = (!index.is_multiple_of(11)).then(|| {
                 json!({
                     "raw_title": raw_title,
                     "normalized_title": stem.replace('.', " ").to_lowercase(),
@@ -117,11 +117,11 @@ fn synthetic_samples() -> Vec<Vec<u8>> {
                     "quality": quality,
                     "source": if quality.contains("Bluray") { "BluRay" } else { "Web" },
                     "release_group": group,
-                    "disposition": if index % 5 == 0 { "NeedsReview" } else { "Parsed" },
+                    "disposition": if index.is_multiple_of(5) { "NeedsReview" } else { "Parsed" },
                     "parse_family": if stem.contains("Movie") { "Movie" } else { "Episode" },
                     "parse_confidence": 0.70 + ((index % 30) as f64 / 100.0),
-                    "is_ambiguous": index % 5 == 0,
-                    "parse_hints": if index % 5 == 0 {
+                    "is_ambiguous": index.is_multiple_of(5),
+                    "parse_hints": if index.is_multiple_of(5) {
                         vec!["synthetic ambiguous numbering", "synthetic title alias"]
                     } else {
                         vec!["synthetic exact identity"]
@@ -131,11 +131,11 @@ fn synthetic_samples() -> Vec<Vec<u8>> {
             serde_json::to_vec(&json!({
                 "candidate": {
                     "source": format!("synthetic-indexer-{}-{source}", index % 6),
-                    "source_kind": if index % 2 == 0 { "torrent" } else { "usenet" },
+                    "source_kind": if index.is_multiple_of(2) { "torrent" } else { "usenet" },
                     "guid": format!("synthetic-guid-{index:04}"),
-                    "download_url_present": index % 7 != 0,
-                    "link_present": index % 9 != 0,
-                    "external_id_conflicts": if index % 13 == 0 {
+                    "download_url_present": !index.is_multiple_of(7),
+                    "link_present": !index.is_multiple_of(9),
+                    "external_id_conflicts": if index.is_multiple_of(13) {
                         Some(json!([{"source": "tvdb", "expected": "100", "found": "200"}]))
                     } else {
                         None
