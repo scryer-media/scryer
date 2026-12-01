@@ -3822,8 +3822,34 @@ impl BlocklistRepository for BlocklistStore {
         limit: usize,
         offset: usize,
     ) -> AppResult<Vec<MediaIssue>> {
-        super::bad_file_store::list_media_issues(&self.datastore, library_id, status, limit, offset)
-            .await
+        super::bad_file_store::list_media_issues(
+            &self.datastore,
+            &[library_id.to_owned()],
+            status,
+            None,
+            limit,
+            offset,
+        )
+        .await
+    }
+
+    async fn list_media_issue_queue(
+        &self,
+        library_ids: &[String],
+        status: Option<scryer_domain::MediaIssueStatus>,
+        reporter_user_id: Option<&str>,
+        limit: usize,
+        offset: usize,
+    ) -> AppResult<Vec<MediaIssue>> {
+        super::bad_file_store::list_media_issues(
+            &self.datastore,
+            library_ids,
+            status,
+            reporter_user_id,
+            limit,
+            offset,
+        )
+        .await
     }
 
     async fn confirm_media_issue(&self, confirm: ConfirmMediaIssue<'_>) -> AppResult<bool> {

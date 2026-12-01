@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { useClient } from "urql";
 
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
+import { SingleSelectField } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -17,9 +18,6 @@ import {
   mediaIssueRefusalKey,
 } from "@/lib/utils/media-issue-review";
 
-const selectClass =
-  "h-9 max-w-full rounded-md border border-input bg-background px-2 text-sm focus-visible:outline-2 focus-visible:outline-ring";
-
 export function ReportMediaIssueDialog({
   file,
   onClose,
@@ -30,6 +28,7 @@ export function ReportMediaIssueDialog({
   const client = useClient();
   const t = useTranslate();
   const setGlobalStatus = useGlobalStatus();
+  const reasonId = useId();
   const choiceId = useId();
   const [remediation, setRemediation] =
     useState<MediaIssueRemediation>("RECYCLE_AND_SEARCH");
@@ -95,23 +94,23 @@ export function ReportMediaIssueDialog({
       }}
     >
       <div className="space-y-4">
-        <label className="grid gap-1.5 text-sm font-medium">
-          {t("mediaIssue.reasonLabel")}
-          <select
-            className={selectClass}
-            value={reason}
-            disabled={busy}
-            onChange={(event) =>
-              setReason(event.target.value as MediaIssueReason)
-            }
-          >
-            {MEDIA_ISSUE_REASONS.map((value) => (
-              <option key={value} value={value}>
-                {t(mediaIssueReasonKey(value))}
-              </option>
-            ))}
-          </select>
-        </label>
+        <SingleSelectField
+          id={reasonId}
+          label={t("mediaIssue.reasonLabel")}
+          chrome="dialog"
+          value={reason}
+          disabled={busy}
+          options={MEDIA_ISSUE_REASONS.map((value) => ({
+            value,
+            label: t(mediaIssueReasonKey(value)),
+          }))}
+          onValueChange={(value) => {
+            const selected = MEDIA_ISSUE_REASONS.find(
+              (reason) => reason === value,
+            );
+            if (selected) setReason(selected);
+          }}
+        />
         <fieldset disabled={busy} className="space-y-2">
           <legend className="mb-2 text-sm font-medium">
             {t("mediaIssue.requestedAction")}

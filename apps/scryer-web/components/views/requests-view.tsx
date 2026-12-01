@@ -11,12 +11,10 @@ import {
   RefreshCw,
   RotateCcw,
   ScrollText,
-  ShieldX,
   SlidersVertical,
   Timer,
   User,
   X,
-  type LucideIcon,
 } from "lucide-react";
 
 import {
@@ -40,7 +38,6 @@ import {
   type CatalogAudioLanguageDraft,
 } from "@/lib/utils/catalog-audio-languages";
 import { UnderlineFilterButton } from "@/components/common/underline-filter-button";
-import { TitlePoster } from "@/components/title-poster";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -66,7 +63,15 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
+  SingleSelectField,
 } from "@/components/ui/select";
+import { MixedRequestQueue } from "@/components/views/media-issue-review";
+import {
+  RequestQueueCard,
+  RequestQueueFact,
+  RequestQueueFacts,
+  RequestQueueStatus,
+} from "@/components/views/request-queue-card";
 import { formatAudioLanguageLabels } from "@/lib/constants/audio-languages";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
@@ -74,6 +79,7 @@ import {
   requestCountByFacet,
   requestCountByStatus,
   requestsWithStatus,
+  type RequestQueueType,
   type RequesterFilterOption,
 } from "@/lib/utils/media-request-filters";
 import { mediaRequestRowActions } from "@/lib/utils/media-request-actions";
@@ -142,12 +148,7 @@ import {
   titleClaimReleaseId,
   titleClaimRowId,
 } from "@/lib/utils/dom-ids";
-import {
-  selectBackdropVariantUrl,
-  selectPosterVariantUrl,
-} from "@/lib/utils/poster-images";
 import { normalizeTitleExternalRating } from "@/lib/utils/title-ratings";
-import { cn } from "@/lib/utils";
 import { LoadingMark } from "@/components/common/loading-mark";
 import { HelpLabel, InfoHelp } from "@/components/common/info-help";
 import { useFacets } from "@/lib/facets/use-facets";
@@ -163,6 +164,11 @@ type RequestsMode = "admin" | "mine";
 /// sentinel that no user id can take.
 const ALL_REQUESTERS_VALUE = "__all_requesters__";
 type RequestStatusFilter = "all" | MediaRequestRecord["status"];
+const queueTypes = [
+  { value: "all", label: "requests.type.all" },
+  { value: "title", label: "requests.type.title" },
+  { value: "report", label: "requests.type.reports" },
+] as const;
 type RequestFacetFilter = MediaRequestRecord["facet"];
 
 type RequestMonitorType =
@@ -216,7 +222,10 @@ type RequestsViewProps = {
   mode: RequestsMode;
   canShowAdminMode: boolean;
   canShowRequesterMode: boolean;
-  mediaIssueReview?: React.ReactNode;
+  canReviewMediaIssues: boolean;
+  reportContextKey: string;
+  queueType: RequestQueueType;
+  onQueueTypeChange: (type: RequestQueueType) => void;
   onModeChange: (mode: RequestsMode) => void;
   statusFilter: RequestStatusFilter;
   onStatusFilterChange: (status: RequestStatusFilter) => void;
@@ -417,60 +426,6 @@ function requestProfileOptionsForLibrary(
       name: profile?.name ?? profileId,
     };
   });
-}
-
-function requestStatusLabel(
-  t: ReturnType<typeof useTranslate>,
-  status: MediaRequestRecord["status"],
-): string {
-  switch (status) {
-    case "PENDING":
-      return t("requests.status.pending");
-    case "APPROVED":
-      return t("requests.status.approved");
-    case "REJECTED":
-      return t("requests.status.dismissed");
-    case "CANCELED":
-      return t("requests.status.canceled");
-    default:
-      return status;
-  }
-}
-
-function requestStatusTone(
-  t: ReturnType<typeof useTranslate>,
-  status: MediaRequestRecord["status"],
-): { label: string; Icon: LucideIcon; className: string } {
-  switch (status) {
-    case "PENDING":
-      return {
-        label: requestStatusLabel(t, status),
-        Icon: Clock,
-        className:
-          "border-[var(--scry-warning-border)] bg-[var(--scry-warning-bg)] text-[var(--scry-warning-text)]",
-      };
-    case "APPROVED":
-      return {
-        label: requestStatusLabel(t, status),
-        Icon: Check,
-        className:
-          "border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text)]",
-      };
-    case "REJECTED":
-      return {
-        label: requestStatusLabel(t, status),
-        Icon: X,
-        className:
-          "border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] text-[var(--scry-danger-text)]",
-      };
-    case "CANCELED":
-    default:
-      return {
-        label: requestStatusLabel(t, status),
-        Icon: ShieldX,
-        className: "border-border bg-background text-muted-foreground",
-      };
-  }
 }
 
 function statusFilterOptions(
@@ -796,7 +751,10 @@ export function RequestsView({
   mode,
   canShowAdminMode,
   canShowRequesterMode,
-  mediaIssueReview,
+  canReviewMediaIssues,
+  reportContextKey,
+  queueType,
+  onQueueTypeChange,
   onModeChange,
   statusFilter,
   onStatusFilterChange,
@@ -838,6 +796,8 @@ export function RequestsView({
       ? null
       : "Track the titles you've asked Scryer to grab. You'll be notified when they're available.";
   const filters = statusFilterOptions(mode, t);
+  const showReports = canReviewMediaIssues && queueType !== "title";
+  const showTitleRequests = !canReviewMediaIssues || queueType !== "report";
   const [adminFacetFilters, setAdminFacetFilters] = React.useState<
     Record<RequestFacetFilter, boolean>
   >({ MOVIE: true, SERIES: true, ANIME: true });
@@ -847,10 +807,23 @@ export function RequestsView({
   );
   const displayedRequests = React.useMemo(
     () =>
-      mode === "admin"
-        ? statusRequests.filter((request) => adminFacetFilters[request.facet])
-        : statusRequests,
-    [adminFacetFilters, mode, statusRequests],
+      !showTitleRequests
+        ? []
+        : mode === "admin"
+          ? statusRequests.filter((request) => adminFacetFilters[request.facet])
+          : statusRequests,
+    [adminFacetFilters, mode, showTitleRequests, statusRequests],
+  );
+  const selectedLibraries = new Set(selectedLibraryIds);
+  const facetsWithRequests = new Set(
+    showTitleRequests ? statusRequests.map(({ facet }) => facet) : [],
+  );
+  const canFilterFacet = (facet: RequestFacetFilter) =>
+    isFacetVisible(facet) || facetsWithRequests.has(facet);
+  const reportLibraries = libraries.filter(
+    (library) =>
+      (selectedLibraries.size === 0 || selectedLibraries.has(library.id)) &&
+      (!canFilterFacet(library.facet) || adminFacetFilters[library.facet]),
   );
   const [approvalRequest, setApprovalRequest] =
     React.useState<MediaRequestRecord | null>(null);
@@ -1151,12 +1124,6 @@ export function RequestsView({
   };
 
   const renderRequestCard = (request: MediaRequestRecord) => {
-    const posterUrl = selectPosterVariantUrl(request.posterUrl, "w250");
-    // Background art when the provider had it; the poster is only a fallback.
-    const backgroundArtUrl =
-      selectBackdropVariantUrl(request.backgroundUrl, "w1280") ??
-      selectPosterVariantUrl(request.posterUrl, "original") ??
-      posterUrl;
     const requesters = requesterLabel(request);
     const imdbId = requestExternalIdValue(request, "imdb");
     const tvdbId = requestExternalIdValue(request, "tvdb");
@@ -1180,8 +1147,6 @@ export function RequestsView({
     // hits a disabled button and is silently dropped.
     const actionsDisabled = actionRequestId !== null;
     const approveDisabled = actionRequestId !== null;
-    const statusMeta = requestStatusTone(t, request.status);
-    const StatusIcon = statusMeta.Icon;
     const rowActions = mediaRequestRowActions(mode, request.status);
     const canResolveRequest = rowActions.resolve;
     const canEditOwnRequest = rowActions.editOwn;
@@ -1249,345 +1214,281 @@ export function RequestsView({
       .join(" · ");
 
     return (
-      <article
+      <RequestQueueCard
         key={request.id}
         id={mediaRequestRowId(request.id)}
+        title={request.title}
+        poster={request.posterUrl}
+        background={request.backgroundUrl}
         data-request-status={request.status}
         data-request-title={request.title}
         data-request-facet={request.facet.toLowerCase()}
         data-request-imdb-id={requestExternalIdValue(request, "imdb")}
         data-request-tvdb-id={requestExternalIdValue(request, "tvdb")}
         data-request-tmdb-id={requestExternalIdValue(request, "tmdb")}
-        className="relative overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]"
       >
-        {backgroundArtUrl ? (
-          <div
-            aria-hidden="true"
-            className="absolute inset-0 bg-cover bg-center opacity-60"
-            style={{ backgroundImage: `url(${backgroundArtUrl})` }}
-          />
-        ) : null}
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-[linear-gradient(90deg,var(--scry-surf)_0%,rgba(7,11,24,0.84)_38%,rgba(7,11,24,0.52)_100%)]"
-        />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 bg-[linear-gradient(0deg,rgba(4,7,16,0.76)_0%,rgba(4,7,16,0.22)_58%,rgba(255,255,255,0.04)_100%)]"
-        />
-        <div className="relative z-10 flex flex-col sm:flex-row">
-          {/* The poster floats over the full-bleed art: a fixed 2:3 frame,
-              vertically centred against the details column. */}
-          <div className="flex w-full shrink-0 items-center justify-center p-4 sm:w-[236px] sm:pr-0">
-            <div className="aspect-[2/3] w-[200px] shrink-0 overflow-hidden rounded-[9px] border border-[#2a3556] bg-[var(--scry-inset)] shadow-[0_8px_22px_rgba(0,0,0,0.5)]">
-              {posterUrl ? (
-                <TitlePoster
-                  src={posterUrl}
-                  alt={t("media.posterAlt", { name: request.title })}
-                  className="h-full w-full object-cover"
-                  loading="lazy"
-                />
-              ) : (
-                <div className="flex h-full w-full items-center justify-center text-xs text-[var(--scry-muted3)]">
-                  {t("label.noArt")}
-                </div>
-              )}
-            </div>
-          </div>
-          <div className="flex min-w-0 flex-1 flex-col gap-4 p-4 sm:p-5">
-            <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
-              <div className="min-w-0">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h2 className="text-[19px] font-semibold leading-tight text-[var(--scry-ink2)]">
-                    {request.title}
-                  </h2>
-                  <span
-                    id={mediaRequestStatusId(request.id)}
-                    data-request-status={request.status}
-                    className={cn(
-                      "inline-flex items-center gap-1.5 rounded-[7px] border px-2 py-1 text-[11px] font-bold uppercase",
-                      statusMeta.className,
-                    )}
-                  >
-                    <StatusIcon className="h-3 w-3" />
-                    {statusMeta.label}
-                  </span>
-                  <RequestLeaseBadge
-                    request={request}
-                    dateTimeFormat={dateTimeFormat}
-                  />
-                  {decision ? (
-                    <RequestDecisionChip
-                      request={request}
-                      decision={decision}
-                    />
-                  ) : null}
-                </div>
-                {request.status === "PENDING" && policyTags.length > 0 ? (
-                  <div
-                    id={mediaRequestPolicyTagsId(request.id)}
-                    className="mt-2 flex flex-wrap items-center gap-1"
-                  >
-                    <span className="text-[11px] text-[var(--scry-faint)]">
-                      {t("requests.policyTagsLabel")}
-                    </span>
-                    {policyTags.map((tag) => (
-                      <Badge key={tag} tone="info" className="text-[10px]">
-                        {tag}
-                      </Badge>
-                    ))}
-                  </div>
-                ) : null}
-                {denyReasons.length > 0 ? (
-                  <p
-                    id={mediaRequestDenyReasonId(request.id)}
-                    className="mt-2 text-xs text-[var(--scry-danger-text)]"
-                  >
-                    {t("requests.denyReason", {
-                      reasons: denyReasons
-                        .map((reason) => reason.code)
-                        .join(", "),
-                    })}
-                  </p>
-                ) : null}
-                <p className="mt-1 text-xs text-[var(--scry-muted3)]">
-                  {request.year ?? t("label.yearUnknown")}
-                </p>
-              </div>
-              <div className="flex flex-wrap gap-2 xl:justify-end">
-                {canResolveRequest ? (
-                  <>
-                    <Button
-                      id={mediaRequestApproveId(request.id)}
-                      type="button"
-                      size="sm"
-                      variant="primary"
-                      onClick={() => openApprovalDialog(request)}
-                      disabled={approveDisabled}
-                    >
-                      {isResolving ? (
-                        <LoadingMark className="h-4 w-4" />
-                      ) : (
-                        <Check className="h-4 w-4" />
-                      )}
-                      {t("requests.approve")}
-                    </Button>
-                    <Button
-                      id={mediaRequestDismissId(request.id)}
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => onDismiss(request)}
-                      disabled={actionsDisabled}
-                    >
-                      <X className="h-4 w-4" />
-                      {t("requests.dismiss")}
-                    </Button>
-                  </>
-                ) : null}
-                {canReopenRequest ? (
-                  <Button
-                    id={mediaRequestReopenId(request.id)}
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => onReopen(request)}
-                    disabled={actionsDisabled}
-                  >
-                    {isResolving ? (
-                      <LoadingMark className="h-4 w-4" />
-                    ) : (
-                      <RotateCcw className="h-4 w-4" />
-                    )}
-                    {t("requests.reopen")}
-                  </Button>
-                ) : null}
-                {canEditOwnRequest ? (
-                  <>
-                    <Button
-                      id={mediaRequestEditId(request.id)}
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => openEditDialog(request)}
-                      disabled={actionsDisabled}
-                    >
-                      <Pencil className="h-4 w-4" />
-                      {t("requests.modify")}
-                    </Button>
-                    <Button
-                      id={mediaRequestCancelId(request.id)}
-                      type="button"
-                      size="sm"
-                      variant="secondary"
-                      onClick={() => onCancelRequest(request)}
-                      disabled={actionsDisabled}
-                    >
-                      {isResolving ? (
-                        <LoadingMark className="h-4 w-4" />
-                      ) : (
-                        <X className="h-4 w-4" />
-                      )}
-                      {t("requests.cancelRequest")}
-                    </Button>
-                  </>
-                ) : null}
-                {canManageClaims ? (
-                  <Button
-                    id={mediaRequestClaimsToggleId(request.id)}
-                    type="button"
-                    size="sm"
-                    variant="secondary"
-                    onClick={() => toggleClaimsPanel(request)}
-                  >
-                    <Timer className="h-4 w-4" />
-                    {claimsOpen
-                      ? t("requests.claimsHide")
-                      : t("requests.claimsShow")}
-                  </Button>
-                ) : null}
-              </div>
-            </div>
-            {canManageClaims && claimsOpen ? (
-              <RequestClaimsPanel
-                request={request}
-                claims={claimsByRequestId[request.id]}
-                loading={claimsLoadingRequestId === request.id}
-                claimActionId={claimActionId}
-                dateTimeFormat={dateTimeFormat}
-                onConvertClaim={onConvertClaim}
-                onStartExtend={(claim) =>
-                  setPendingClaimAction({
-                    kind: "extend",
-                    claim,
-                    expiresAt: "",
-                  })
-                }
-                onStartRelease={(claim) =>
-                  setPendingClaimAction({ kind: "release", claim, reason: "" })
-                }
+        <div className="flex flex-col gap-3 xl:flex-row xl:items-start xl:justify-between">
+          <div className="min-w-0">
+            <div className="flex flex-wrap items-center gap-2">
+              <h2 className="text-[19px] font-semibold leading-tight text-[var(--scry-ink2)]">
+                {request.title}
+              </h2>
+              <RequestQueueStatus
+                id={mediaRequestStatusId(request.id)}
+                status={request.status}
               />
-            ) : null}
-            <p className="line-clamp-4 max-w-[80ch] text-sm leading-6 text-[var(--scry-muted2)]">
-              {request.overview || t("title.descriptionUnavailable")}
-            </p>
-            <TitleRatingsDisplay
-              externalRatings={externalRatings}
-              fallbackRating={request.rating ?? null}
-              fallbackSources={request.ratingSources}
-            />
-            {hasExternalLink ? (
-              <div className="flex flex-wrap items-center gap-2">
-                <ImdbExternalLink imdbId={imdbId} size="compact" />
-                {request.facet === "MOVIE" ? (
-                  <TvdbMovieExternalLink
-                    tvdbId={tvdbId}
-                    slug={request.slug}
-                    size="compact"
-                  />
-                ) : (
-                  <TvdbSeriesExternalLink
-                    tvdbId={tvdbId}
-                    slug={request.slug}
-                    size="compact"
-                  />
-                )}
-                <TmdbExternalLink
-                  mediaType={request.facet === "MOVIE" ? "movie" : "tv"}
-                  tmdbId={tmdbId}
-                  size="compact"
-                />
-                <MalExternalLink malId={malId} size="compact" />
-                <AnilistExternalLink anilistId={anilistId} size="compact" />
-                <AnidbExternalLink anidbId={anidbId} size="compact" />
-              </div>
-            ) : null}
-            <div className="grid gap-2 text-xs text-[var(--scry-muted3)] sm:grid-cols-2 xl:grid-cols-4">
-              <div className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2">
-                <div className="mb-1 flex items-center gap-1.5 text-[var(--scry-faint)]">
-                  <User className="h-3.5 w-3.5" />
-                  {t("requests.requesters")}
-                </div>
-                <div className="flex items-center gap-1.5 text-[var(--scry-ink2)]">
-                  <RequesterAvatarStack request={request} />
-                  <span>{requesters || t("label.unknown")}</span>
-                </div>
-              </div>
-              <div className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2">
-                <div className="mb-1 flex items-center gap-1.5 text-[var(--scry-faint)]">
-                  <BookOpen className="h-3.5 w-3.5" />
-                  {t("nav.library")}
-                </div>
-                <div className="text-[var(--scry-ink2)]">{libraryLabel}</div>
-              </div>
-              <div className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2">
-                <div className="mb-1 flex items-center gap-1.5 text-[var(--scry-faint)]">
-                  <SlidersVertical className="h-3.5 w-3.5" />
-                  {t("requests.requestedQualityProfile")}
-                </div>
-                <div className="text-[var(--scry-ink2)]">
-                  {requestedProfile}
-                </div>
-              </div>
-              <div className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2">
-                <div className="mb-1 flex items-center gap-1.5 text-[var(--scry-faint)]">
-                  <History className="h-3.5 w-3.5" />
-                  {t("requests.updated")}
-                </div>
-                <div className="text-[var(--scry-ink2)]">
-                  {formatUiDateTime(request.updatedAt, dateTimeFormat)}
-                </div>
-              </div>
-              {requestedMonitorType ? (
-                <div className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 sm:col-span-2 xl:col-span-4">
-                  <div className="mb-1 flex items-center gap-1.5 text-[var(--scry-faint)]">
-                    <CircleCheck className="h-3.5 w-3.5" />
-                    {t("requests.requestedMonitorType")}
-                  </div>
-                  <div className="text-[var(--scry-ink2)]">
-                    {requestedMonitorType}
-                  </div>
-                  {requestedSelectionSummary ? (
-                    <div
-                      id={mediaRequestMonitorSelectionId(request.id)}
-                      className="mt-1 text-[var(--scry-ink2)]"
-                    >
-                      {t("monitorSelection.summaryPrefix", {
-                        selection: requestedSelectionSummary,
-                      })}
-                    </div>
-                  ) : null}
-                </div>
-              ) : null}
-              {requestedRequiredAudio || requestedPreferredAudio ? (
-                <div
-                  id={mediaRequestAudioLanguagesId(request.id)}
-                  className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 sm:col-span-2 xl:col-span-4"
-                >
-                  <div className="mb-1 flex items-center gap-1.5 text-[var(--scry-faint)]">
-                    <Languages className="h-3.5 w-3.5" />
-                    {t("requests.requestedAudioLanguages")}
-                  </div>
-                  {requestedRequiredAudio ? (
-                    <div className="text-[var(--scry-ink2)]">
-                      {t("requests.requestedRequiredAudio", {
-                        languages: requestedRequiredAudio,
-                      })}
-                    </div>
-                  ) : null}
-                  {requestedPreferredAudio ? (
-                    <div className="text-[var(--scry-ink2)]">
-                      {t("requests.requestedPreferredAudio", {
-                        languages: requestedPreferredAudio,
-                      })}
-                    </div>
-                  ) : null}
-                </div>
+              <RequestLeaseBadge
+                request={request}
+                dateTimeFormat={dateTimeFormat}
+              />
+              {decision ? (
+                <RequestDecisionChip request={request} decision={decision} />
               ) : null}
             </div>
+            {request.status === "PENDING" && policyTags.length > 0 ? (
+              <div
+                id={mediaRequestPolicyTagsId(request.id)}
+                className="mt-2 flex flex-wrap items-center gap-1"
+              >
+                <span className="text-[11px] text-[var(--scry-faint)]">
+                  {t("requests.policyTagsLabel")}
+                </span>
+                {policyTags.map((tag) => (
+                  <Badge key={tag} tone="info" className="text-[10px]">
+                    {tag}
+                  </Badge>
+                ))}
+              </div>
+            ) : null}
+            {denyReasons.length > 0 ? (
+              <p
+                id={mediaRequestDenyReasonId(request.id)}
+                className="mt-2 text-xs text-[var(--scry-danger-text)]"
+              >
+                {t("requests.denyReason", {
+                  reasons: denyReasons.map((reason) => reason.code).join(", "),
+                })}
+              </p>
+            ) : null}
+            <p className="mt-1 text-xs text-[var(--scry-muted3)]">
+              {request.year ?? t("label.yearUnknown")}
+            </p>
+          </div>
+          <div className="flex flex-wrap gap-2 xl:justify-end">
+            {canResolveRequest ? (
+              <>
+                <Button
+                  id={mediaRequestApproveId(request.id)}
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  onClick={() => openApprovalDialog(request)}
+                  disabled={approveDisabled}
+                >
+                  {isResolving ? (
+                    <LoadingMark className="h-4 w-4" />
+                  ) : (
+                    <Check className="h-4 w-4" />
+                  )}
+                  {t("requests.approve")}
+                </Button>
+                <Button
+                  id={mediaRequestDismissId(request.id)}
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => onDismiss(request)}
+                  disabled={actionsDisabled}
+                >
+                  <X className="h-4 w-4" />
+                  {t("requests.dismiss")}
+                </Button>
+              </>
+            ) : null}
+            {canReopenRequest ? (
+              <Button
+                id={mediaRequestReopenId(request.id)}
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => onReopen(request)}
+                disabled={actionsDisabled}
+              >
+                {isResolving ? (
+                  <LoadingMark className="h-4 w-4" />
+                ) : (
+                  <RotateCcw className="h-4 w-4" />
+                )}
+                {t("requests.reopen")}
+              </Button>
+            ) : null}
+            {canEditOwnRequest ? (
+              <>
+                <Button
+                  id={mediaRequestEditId(request.id)}
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => openEditDialog(request)}
+                  disabled={actionsDisabled}
+                >
+                  <Pencil className="h-4 w-4" />
+                  {t("requests.modify")}
+                </Button>
+                <Button
+                  id={mediaRequestCancelId(request.id)}
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => onCancelRequest(request)}
+                  disabled={actionsDisabled}
+                >
+                  {isResolving ? (
+                    <LoadingMark className="h-4 w-4" />
+                  ) : (
+                    <X className="h-4 w-4" />
+                  )}
+                  {t("requests.cancelRequest")}
+                </Button>
+              </>
+            ) : null}
+            {canManageClaims ? (
+              <Button
+                id={mediaRequestClaimsToggleId(request.id)}
+                type="button"
+                size="sm"
+                variant="secondary"
+                onClick={() => toggleClaimsPanel(request)}
+              >
+                <Timer className="h-4 w-4" />
+                {claimsOpen
+                  ? t("requests.claimsHide")
+                  : t("requests.claimsShow")}
+              </Button>
+            ) : null}
           </div>
         </div>
-      </article>
+        {canManageClaims && claimsOpen ? (
+          <RequestClaimsPanel
+            request={request}
+            claims={claimsByRequestId[request.id]}
+            loading={claimsLoadingRequestId === request.id}
+            claimActionId={claimActionId}
+            dateTimeFormat={dateTimeFormat}
+            onConvertClaim={onConvertClaim}
+            onStartExtend={(claim) =>
+              setPendingClaimAction({
+                kind: "extend",
+                claim,
+                expiresAt: "",
+              })
+            }
+            onStartRelease={(claim) =>
+              setPendingClaimAction({ kind: "release", claim, reason: "" })
+            }
+          />
+        ) : null}
+        <p className="line-clamp-4 max-w-[80ch] text-sm leading-6 text-[var(--scry-muted2)]">
+          {request.overview || t("title.descriptionUnavailable")}
+        </p>
+        <TitleRatingsDisplay
+          externalRatings={externalRatings}
+          fallbackRating={request.rating ?? null}
+          fallbackSources={request.ratingSources}
+        />
+        {hasExternalLink ? (
+          <div className="flex flex-wrap items-center gap-2">
+            <ImdbExternalLink imdbId={imdbId} size="compact" />
+            {request.facet === "MOVIE" ? (
+              <TvdbMovieExternalLink
+                tvdbId={tvdbId}
+                slug={request.slug}
+                size="compact"
+              />
+            ) : (
+              <TvdbSeriesExternalLink
+                tvdbId={tvdbId}
+                slug={request.slug}
+                size="compact"
+              />
+            )}
+            <TmdbExternalLink
+              mediaType={request.facet === "MOVIE" ? "movie" : "tv"}
+              tmdbId={tmdbId}
+              size="compact"
+            />
+            <MalExternalLink malId={malId} size="compact" />
+            <AnilistExternalLink anilistId={anilistId} size="compact" />
+            <AnidbExternalLink anidbId={anidbId} size="compact" />
+          </div>
+        ) : null}
+        <RequestQueueFacts>
+          <RequestQueueFact icon={User} label={t("requests.requesters")}>
+            <div className="flex items-center gap-1.5">
+              <RequesterAvatarStack request={request} />
+              <span>{requesters || t("label.unknown")}</span>
+            </div>
+          </RequestQueueFact>
+          <RequestQueueFact icon={BookOpen} label={t("nav.library")}>
+            {libraryLabel}
+          </RequestQueueFact>
+          <RequestQueueFact
+            icon={SlidersVertical}
+            label={t("requests.requestedQualityProfile")}
+          >
+            {requestedProfile}
+          </RequestQueueFact>
+          <RequestQueueFact icon={History} label={t("requests.updated")}>
+            {formatUiDateTime(request.updatedAt, dateTimeFormat)}
+          </RequestQueueFact>
+          {requestedMonitorType ? (
+            <div className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 sm:col-span-2 xl:col-span-4">
+              <div className="mb-1 flex items-center gap-1.5 text-[var(--scry-faint)]">
+                <CircleCheck className="h-3.5 w-3.5" />
+                {t("requests.requestedMonitorType")}
+              </div>
+              <div className="text-[var(--scry-ink2)]">
+                {requestedMonitorType}
+              </div>
+              {requestedSelectionSummary ? (
+                <div
+                  id={mediaRequestMonitorSelectionId(request.id)}
+                  className="mt-1 text-[var(--scry-ink2)]"
+                >
+                  {t("monitorSelection.summaryPrefix", {
+                    selection: requestedSelectionSummary,
+                  })}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+          {requestedRequiredAudio || requestedPreferredAudio ? (
+            <div
+              id={mediaRequestAudioLanguagesId(request.id)}
+              className="rounded-[10px] border border-[var(--scry-border3)] bg-[var(--scry-inset)] px-3 py-2 sm:col-span-2 xl:col-span-4"
+            >
+              <div className="mb-1 flex items-center gap-1.5 text-[var(--scry-faint)]">
+                <Languages className="h-3.5 w-3.5" />
+                {t("requests.requestedAudioLanguages")}
+              </div>
+              {requestedRequiredAudio ? (
+                <div className="text-[var(--scry-ink2)]">
+                  {t("requests.requestedRequiredAudio", {
+                    languages: requestedRequiredAudio,
+                  })}
+                </div>
+              ) : null}
+              {requestedPreferredAudio ? (
+                <div className="text-[var(--scry-ink2)]">
+                  {t("requests.requestedPreferredAudio", {
+                    languages: requestedPreferredAudio,
+                  })}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
+        </RequestQueueFacts>
+      </RequestQueueCard>
     );
   };
 
@@ -1617,7 +1518,6 @@ export function RequestsView({
               {headingCopy}
             </p>
           </div>
-          {mediaIssueReview}
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
@@ -1627,6 +1527,25 @@ export function RequestsView({
             onSelectedLibraryIdsChange={onSelectedLibraryIdsChange}
             triggerClassName="h-10 w-full rounded-[11px] sm:w-64"
           />
+          {canReviewMediaIssues ? (
+            <SingleSelectField
+              id="requests-type-filter"
+              label={
+                <span className="sr-only">{t("requests.type.label")}</span>
+              }
+              chrome="toolbar"
+              className="w-full sm:w-48"
+              value={queueType}
+              onValueChange={(value) => {
+                const next = queueTypes.find((type) => type.value === value);
+                if (next) onQueueTypeChange(next.value);
+              }}
+              options={queueTypes.map(({ value, label }) => ({
+                value,
+                label: t(label),
+              }))}
+            />
+          ) : null}
           {mode === "admin" &&
           (requesterOptions.length > 0 || selectedRequesterId !== null) ? (
             <Select
@@ -1707,17 +1626,17 @@ export function RequestsView({
                 )
                   // A hidden facet keeps its toggle only while requests for it
                   // exist: those are records to act on, not a choice.
-                  .filter(
-                    ([facet]) =>
-                      isFacetVisible(facet) ||
-                      requestCountByFacet(statusRequests, facet) > 0,
-                  )
+                  .filter(([facet]) => canFilterFacet(facet))
                   .map(([facet, label]) => (
                     <UnderlineFilterButton
                       key={facet}
                       selected={adminFacetFilters[facet]}
                       label={label}
-                      count={requestCountByFacet(statusRequests, facet)}
+                      count={
+                        showReports
+                          ? undefined
+                          : requestCountByFacet(statusRequests, facet)
+                      }
                       aria-pressed={adminFacetFilters[facet]}
                       onClick={() =>
                         setAdminFacetFilters((current) => ({
@@ -1733,7 +1652,11 @@ export function RequestsView({
                 key={filter.value}
                 selected={statusFilter === filter.value}
                 label={filter.label}
-                count={requestCountByStatus(requests, filter.value)}
+                count={
+                  showReports
+                    ? undefined
+                    : requestCountByStatus(requests, filter.value)
+                }
                 onClick={() => onStatusFilterChange(filter.value)}
               />
             ))}
@@ -1741,7 +1664,30 @@ export function RequestsView({
         </div>
 
         <div className="grid gap-4">
-          {displayedRequests.length === 0 && !loading ? (
+          {showReports ? (
+            <MixedRequestQueue
+              key={JSON.stringify([
+                reportContextKey,
+                reportLibraries.map(({ id }) => id),
+                statusFilter,
+                selectedRequesterId,
+              ])}
+              libraries={reportLibraries}
+              status={statusFilter === "all" ? null : statusFilter}
+              reporterUserId={selectedRequesterId}
+              requests={displayedRequests}
+              renderRequest={renderRequestCard}
+              loading={loading}
+              empty={
+                <div
+                  id="requests-empty-admin"
+                  className="rounded-[14px] border border-dashed border-[var(--scry-border2)] bg-[var(--scry-surf)] px-4 py-8 text-center text-sm text-[var(--scry-muted3)]"
+                >
+                  {t("requests.noMatchingQueueItems")}
+                </div>
+              }
+            />
+          ) : displayedRequests.length === 0 && !loading ? (
             <div
               id={
                 mode === "admin"
@@ -1754,7 +1700,7 @@ export function RequestsView({
             </div>
           ) : null}
 
-          {displayedRequests.map(renderRequestCard)}
+          {showReports ? null : displayedRequests.map(renderRequestCard)}
         </div>
       </div>
       <Dialog

@@ -831,8 +831,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Switching a title's library numbering previews its moves through
     // `libraryNumberingSwitchPreview`: 210->211.
     assert!(query_field_names.contains(&"libraryNumberingSwitchPreview"));
+    // The mixed request queue pages bad-media reports across selected libraries.
+    assert!(query_field_names.contains(&"mediaIssueQueue"));
     assert_eq!(
-        query_field_count, 211,
+        query_field_count, 212,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host

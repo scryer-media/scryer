@@ -1,6 +1,7 @@
 import type { MediaRequestRecord } from "@/lib/types/titles";
 
 export type MediaRequestStatusFilter = "all" | MediaRequestRecord["status"];
+export type RequestQueueType = "all" | "title" | "report";
 
 // The requests page loads every status at once and filters here, so each tab's
 // count comes from the same list the other tabs are drawn from. Counting a list
