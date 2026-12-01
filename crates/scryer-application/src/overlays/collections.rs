@@ -309,7 +309,15 @@ impl AppPosterOverlayServices {
         if connections.is_empty() {
             return counts;
         }
-        let members = match self.repository.list_plex_collection_members().await {
+        let connection_ids = connections
+            .iter()
+            .map(|connection| connection.id.clone())
+            .collect::<Vec<_>>();
+        let members = match self
+            .repository
+            .list_plex_collection_members_for_connections(&connection_ids)
+            .await
+        {
             Ok(members) => members,
             Err(error) => {
                 tracing::warn!(%error, "could not read Plex collection members");
@@ -1162,26 +1170,27 @@ impl AppUseCase {
             .await?
             .into_iter()
             .collect::<HashMap<_, _>>();
-        let members = overlays.repository.list_plex_collection_members().await?;
-        let mut statuses = Vec::new();
+        let subscription_ids = subscriptions
+            .iter()
+            .map(|subscription| subscription.id.clone())
+            .collect::<Vec<_>>();
+        let summaries = overlays
+            .repository
+            .plex_collection_member_summaries(&subscription_ids)
+            .await?;
+        let title_counts = self
+            .services
+            .lists
+            .memberships
+            .count_active_titles_by_subscriptions(&subscription_ids)
+            .await?;
+        let custom_logos = overlays.engine.collection_logo_ids().await?;
+        let mut statuses = Vec::with_capacity(subscriptions.len());
         for subscription in subscriptions {
-            let rows = self
-                .services
-                .lists
-                .memberships
-                .list_by_subscription(&subscription.id)
-                .await?;
-            let own = members
-                .iter()
-                .filter(|member| member.subscription_id == subscription.id)
-                .collect::<Vec<_>>();
+            let summary = summaries.get(&subscription.id).cloned().unwrap_or_default();
             let place = places.get(&subscription.id).copied();
             let list = enabled.get(&subscription.id);
-            let poster_custom_logo = overlays
-                .engine
-                .read_collection_logo(&subscription.id)
-                .await?
-                .is_some();
+            let poster_custom_logo = custom_logos.contains(&subscription.id);
             statuses.push(PlexCollectionListStatus {
                 poster_logo_source: list.map_or(LogoChoice::Provider, |list| {
                     LogoChoice::of(list.poster_logo_source.as_deref(), list.poster_logo)
@@ -1198,16 +1207,13 @@ impl AppUseCase {
                 poster_logo: list.is_none_or(|list| list.poster_logo),
                 poster_logo_available: provider_poster_logo(&subscription.source.provider)
                     .is_some(),
-                titles: member_title_ids(&rows).len(),
-                pushed_items: own
-                    .iter()
-                    .filter(|member| member.pushed_at.is_some() && member.last_error.is_none())
-                    .count(),
-                failed_items: own
-                    .iter()
-                    .filter(|member| member.last_error.is_some())
-                    .count(),
-                last_error: own.iter().find_map(|member| member.last_error.clone()),
+                titles: title_counts
+                    .get(&subscription.id)
+                    .copied()
+                    .unwrap_or_default(),
+                pushed_items: summary.pushed_items,
+                failed_items: summary.failed_items,
+                last_error: summary.last_error,
                 slot: place
                     .map(|place| place.slot)
                     .or_else(|| slots.get(&subscription.source.provider).copied()),

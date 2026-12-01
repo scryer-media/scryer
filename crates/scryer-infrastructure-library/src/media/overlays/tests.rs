@@ -1243,6 +1243,34 @@ async fn collection_logos_are_stored_per_list_and_replaced_in_place() {
     );
 }
 
+#[tokio::test]
+async fn logo_listing_agrees_with_reading_each_logo() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    // No folder yet: no logos, as each read finds none.
+    assert!(engine.collection_logo_ids().await.unwrap().is_empty());
+    for list in ["list-1", "list-3"] {
+        engine
+            .store_collection_logo(list, red_logo(40, 20))
+            .await
+            .unwrap();
+    }
+    // Strays that are not a list's logo.
+    let logos = dir.path().join("overlays/collection-logos");
+    std::fs::write(logos.join(".list-4.png.tmp"), b"partial").unwrap();
+    std::fs::write(logos.join("notes.txt"), b"not a logo").unwrap();
+
+    let listed = engine.collection_logo_ids().await.unwrap();
+    for list in ["list-1", "list-2", "list-3", "list-4"] {
+        assert_eq!(
+            listed.contains(list),
+            engine.read_collection_logo(list).await.unwrap().is_some(),
+            "{list}"
+        );
+    }
+    assert_eq!(listed.len(), 2);
+}
+
 // ── Format logos ───────────────────────────────────────────────────────────
 
 /// The numbers of attribute `name` on the first `<use>` of `logo`.

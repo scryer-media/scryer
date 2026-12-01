@@ -247,6 +247,40 @@ pub struct PlexCollectionMember {
     pub last_error: Option<String>,
 }
 
+/// How a list's collection items stand across every server.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct PlexCollectionMemberSummary {
+    /// Items put in the collection with no error since.
+    pub pushed_items: usize,
+    pub failed_items: usize,
+    /// The first error in `(connection id, provider item id)` order.
+    pub last_error: Option<String>,
+}
+
+impl PlexCollectionMemberSummary {
+    /// Summaries for members given in `(connection id, subscription id,
+    /// provider item id)` order; the first error met is the one kept.
+    pub fn of_members<'a>(
+        members: impl IntoIterator<Item = &'a PlexCollectionMember>,
+    ) -> HashMap<String, Self> {
+        let mut summaries: HashMap<String, Self> = HashMap::new();
+        for member in members {
+            let summary = summaries.entry(member.subscription_id.clone()).or_default();
+            match &member.last_error {
+                Some(error) => {
+                    summary.failed_items += 1;
+                    if summary.last_error.is_none() {
+                        summary.last_error = Some(error.clone());
+                    }
+                }
+                None if member.pushed_at.is_some() => summary.pushed_items += 1,
+                None => {}
+            }
+        }
+        summaries
+    }
+}
+
 /// The dates lifecycle rules will delete titles on, for countdown badges.
 #[async_trait]
 pub trait PosterOverlayDeletionDates: Send + Sync {
@@ -407,6 +441,35 @@ pub trait PosterOverlayRepository: Send + Sync {
     /// Every item Scryer put in a list's collection, on every server.
     async fn list_plex_collection_members(&self) -> AppResult<Vec<PlexCollectionMember>> {
         Ok(Vec::new())
+    }
+    /// [`Self::list_plex_collection_members`] narrowed to these servers, in
+    /// the same order.
+    async fn list_plex_collection_members_for_connections(
+        &self,
+        connection_ids: &[String],
+    ) -> AppResult<Vec<PlexCollectionMember>> {
+        let wanted = connection_ids
+            .iter()
+            .collect::<std::collections::HashSet<_>>();
+        let mut members = self.list_plex_collection_members().await?;
+        members.retain(|member| wanted.contains(&member.connection_id));
+        Ok(members)
+    }
+    /// Counts and first error of each of these lists' collection items. A
+    /// list with no items is absent.
+    async fn plex_collection_member_summaries(
+        &self,
+        subscription_ids: &[String],
+    ) -> AppResult<HashMap<String, PlexCollectionMemberSummary>> {
+        let wanted = subscription_ids
+            .iter()
+            .collect::<std::collections::HashSet<_>>();
+        let members = self.list_plex_collection_members().await?;
+        Ok(PlexCollectionMemberSummary::of_members(
+            members
+                .iter()
+                .filter(|member| wanted.contains(&member.subscription_id)),
+        ))
     }
     /// Save these members and remove those keyed in `deleted`, as
     /// `(connection id, subscription id, provider item id)`, in one
@@ -757,6 +820,11 @@ pub trait PosterOverlayEngine: Send + Sync {
     /// The list's uploaded logo as PNG, if it has one.
     async fn read_collection_logo(&self, _subscription_id: &str) -> AppResult<Option<Vec<u8>>> {
         Ok(None)
+    }
+    /// The lists that have an uploaded logo, from one listing of the logo
+    /// folder; no logo is read.
+    async fn collection_logo_ids(&self) -> AppResult<std::collections::HashSet<String>> {
+        Ok(std::collections::HashSet::new())
     }
     /// CPU work on the artwork pool: a collection poster encoded as
     /// `format`.
