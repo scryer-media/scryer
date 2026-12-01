@@ -210,6 +210,15 @@ export function usePosterOverlays() {
         updatePosterOverlaySettingsMutation,
         { input: { reconcileIntervalSeconds, showDeletionDates } },
         "settings.posterOverlays.saveError",
+        (data, current) => ({
+          ...current,
+          settings: {
+            ...current.settings,
+            showDeletionDates,
+            ...(data.updatePosterOverlaySettings as Partial<PosterOverlaySettings>),
+          },
+        }),
+        true,
       );
       return saved !== null;
     },
