@@ -7371,7 +7371,7 @@ mod seed_goal_tests {
             )
             .await
             .unwrap();
-            if index % 3 != 0 {
+            if !index.is_multiple_of(3) {
                 let native = match index % 5 {
                     0 => "NULL".to_string(),
                     1 => "''".to_string(),
@@ -7411,7 +7411,7 @@ mod seed_goal_tests {
                 .await
                 .unwrap();
             }
-            if index % 5 == 0 {
+            if index.is_multiple_of(5) {
                 SqlRuntime::execute_write(
                     &store.datastore,
                     "seed_equivalence_fixture",
