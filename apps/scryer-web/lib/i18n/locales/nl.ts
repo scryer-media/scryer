@@ -7415,6 +7415,10 @@ const nl: LocaleDictionary = {
   "media.posterCountdown.tomorrow": "Morgen",
   "media.posterCountdown.inDays": "Over {{count}} dagen",
   "media.posterCountdown.inDays.one": "Over {{count}} dag",
+  "media.posterCountdown.leavingToday": "Verdwijnt vandaag",
+  "media.posterCountdown.leavingTomorrow": "Verdwijnt morgen",
+  "media.posterCountdown.leavingInDays": "Verdwijnt over {{count}} dagen",
+  "media.posterCountdown.leavingInDays.one": "Verdwijnt over {{count}} dag",
 
   "activity.filterBarLabel": "Filter downloadactiviteit",
   "activity.import": "Import",

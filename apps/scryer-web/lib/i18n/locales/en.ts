@@ -7091,6 +7091,10 @@ const en: LocaleDictionary = {
   "media.posterCountdown.tomorrow": "Tomorrow",
   "media.posterCountdown.inDays": "In {{count}} days",
   "media.posterCountdown.inDays.one": "In {{count}} day",
+  "media.posterCountdown.leavingToday": "Leaving today",
+  "media.posterCountdown.leavingTomorrow": "Leaving tomorrow",
+  "media.posterCountdown.leavingInDays": "Leaving in {{count}} days",
+  "media.posterCountdown.leavingInDays.one": "Leaving in {{count}} day",
 
   "activity.filterBarLabel": "Download activity filter",
   "activity.import": "Import",

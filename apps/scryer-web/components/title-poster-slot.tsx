@@ -2,6 +2,7 @@ import * as React from "react";
 import type { ComponentProps } from "react";
 
 import { ArtworkFallback } from "@/components/artwork-fallback";
+import type { Translate } from "@/components/root/types";
 import { TitlePoster } from "@/components/title-poster";
 import { useTranslate } from "@/lib/context/translate-context";
 import type { ArtworkFallbackTone } from "@/lib/utils/artwork-fallback";
@@ -51,14 +52,49 @@ const COUNTDOWN_KEYS = {
   inDays: "media.posterCountdown.inDays",
 } as const;
 
+// Episode title cards read as one line, as the pushed card does.
+const ONE_LINE_COUNTDOWN_KEYS = {
+  today: "media.posterCountdown.leavingToday",
+  tomorrow: "media.posterCountdown.leavingTomorrow",
+  inDays: "media.posterCountdown.leavingInDays",
+} as const;
+
 // The default countdown assets' geometry. Posters, on a 1000x1500 canvas: a
 // band from y=930 to y=1180, a 60-unit label over a 130-unit main line
 // fitted to 920 units of width. Episode title cards, on 1920x1080: a band
-// from y=850 to the bottom edge.
+// from y=850 to the bottom edge holding one 130-unit line and no label.
 const BAND_GEOMETRY = {
-  portrait: { top: "62%", height: "16.667%", labelCqh: 4, mainCqh: 8.667 },
-  landscape: { top: "78.704%", height: "21.296%", labelCqh: 5, mainCqh: 10 },
+  portrait: {
+    top: "62%",
+    height: "16.667%",
+    labelCqh: 4,
+    mainCqh: 8.667,
+    oneLine: false,
+  },
+  landscape: {
+    top: "78.704%",
+    height: "21.296%",
+    labelCqh: 0,
+    mainCqh: 12,
+    oneLine: true,
+  },
 } as const;
+
+/** The band's text: a label over the main line, or one line alone. */
+export function posterCountdownBandText(
+  t: Translate,
+  days: number,
+  oneLine: boolean,
+): { label: string | null; main: string } {
+  const keys = oneLine ? ONE_LINE_COUNTDOWN_KEYS : COUNTDOWN_KEYS;
+  const main =
+    days === 0
+      ? t(keys.today)
+      : days === 1
+        ? t(keys.tomorrow)
+        : t(keys.inDays, { count: days });
+  return { label: oneLine ? null : t(COUNTDOWN_KEYS.label), main };
+}
 // Roughly the advance of a bold glyph, as a share of the font size: Latin
 // and Cyrillic, then the full-width CJK scripts.
 const GLYPH_ADVANCE = 0.62;
@@ -139,32 +175,28 @@ export function PosterCountdownBand({
     return null;
   }
   const geometry = BAND_GEOMETRY[shape];
-  const label = t(COUNTDOWN_KEYS.label);
-  const main =
-    days === 0
-      ? t(COUNTDOWN_KEYS.today)
-      : days === 1
-        ? t(COUNTDOWN_KEYS.tomorrow)
-        : t(COUNTDOWN_KEYS.inDays, { count: days });
+  const { label, main } = posterCountdownBandText(t, days, geometry.oneLine);
   const fitCqw = 92 / lineAdvance(main);
   return (
     <div
       className="pointer-events-none absolute inset-0 [container-type:size]"
       data-poster-countdown-days={days}
       role="note"
-      aria-label={`${label} ${main}`}
+      aria-label={label === null ? main : `${label} ${main}`}
     >
       <div
         className="absolute inset-x-0 flex flex-col items-center justify-center gap-[0.6cqh] bg-[#b3261e]/92 font-bold uppercase leading-none text-white @max-[100px]:top-[58%]! @max-[100px]:h-[24%]!"
         style={{ top: geometry.top, height: geometry.height }}
         aria-hidden="true"
       >
-        <span
-          className="tracking-[0.17em] @max-[100px]:hidden"
-          style={{ fontSize: `${geometry.labelCqh}cqh` }}
-        >
-          {label}
-        </span>
+        {label === null ? null : (
+          <span
+            className="tracking-[0.17em] @max-[100px]:hidden"
+            style={{ fontSize: `${geometry.labelCqh}cqh` }}
+          >
+            {label}
+          </span>
+        )}
         <span
           className="whitespace-nowrap @max-[100px]:text-[length:min(12cqh,var(--countdown-fit))]!"
           style={

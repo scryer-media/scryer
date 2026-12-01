@@ -83,6 +83,28 @@ test("title posters carry the countdown band only for a title with a deletion da
     assert.equal(band(undated), null);
     assert.doesNotMatch(undated, /posterCountdown/);
     assert.match(undated, /<img/);
+
+    // Episode title cards read as one line, with no label above it.
+    const Band = slot.PosterCountdownBand as ComponentType<{
+      countdown: PosterCountdown;
+      shape?: "portrait" | "landscape";
+    }>;
+    const card = (daysLeft: number) =>
+      renderToStaticMarkup(
+        createElement(
+          TranslateContext.Provider,
+          { value: translate },
+          createElement(Band, {
+            countdown: dated(daysLeft),
+            shape: "landscape",
+          }),
+        ),
+      );
+    const cardToday = card(0);
+    assert.match(cardToday, /\[media\.posterCountdown\.leavingToday\]/);
+    assert.doesNotMatch(cardToday, /posterCountdown\.label/);
+    assert.match(card(1), /\[media\.posterCountdown\.leavingTomorrow\]/);
+    assert.match(card(5), /\[media\.posterCountdown\.leavingInDays#5\]/);
   } finally {
     await server.close();
   }
