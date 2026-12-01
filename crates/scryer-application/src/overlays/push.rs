@@ -32,21 +32,25 @@
 //! upload, or by its marker. Any other poster after a confirmed upload was
 //! changed on the server, and Scryer leaves it alone from then on.
 //!
-//! Before the first upload to an item, the poster the server shows is kept
-//! on disk, beside the season and episode originals, and a push is refused
-//! when it cannot be read or kept. A poster that is Scryer's, or that
-//! matches the bytes last sent, is never kept.
+//! Nothing the server shows is read or kept before the first upload to an
+//! item: the copy is uploaded over it.
 //!
 //! No server is asked to delete anything. When a connection's switch is
 //! turned off, a title's library no longer has overlays, the title is gone
-//! or the connection is deleted, the poster kept from the server is uploaded
-//! back, and on Plex the poster field is unlocked. Records pushed before
-//! posters were kept get Scryer's stored source poster back instead.
+//! or the connection is deleted, an item that still shows Scryer's poster
+//! gets Scryer's stored source poster back, not the poster it showed before
+//! the first upload, and on Plex the poster field is unlocked.
 //!
-//! Deletion: a kept poster is removed, one file at a time, only after it is
-//! back on the server, or once the server shows a poster that is not
-//! Scryer's, and only once the record change is written. A record whose item
-//! left the server is dropped and its kept poster stays on disk.
+//! Deletion: a record written by an earlier build may name a poster kept
+//! from the server under `overlays/server-posters`. That poster is put back
+//! instead of the source poster, once, and its file is removed, one at a
+//! time, after it is back on the server, or once the server shows a poster
+//! that is not Scryer's, and only once the record change is written, with
+//! the directories it leaves empty. A record whose item left the server is
+//! dropped and its file stays until the connection is deleted. Deleting a
+//! connection removes its whole `server-posters` and `item-originals`
+//! directories after its posters and images were restored where they could
+//! be.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
@@ -243,10 +247,11 @@ enum Shows {
     /// a copy carrying Scryer's marker. `exact` when it is the tag recorded
     /// or the bytes last sent.
     Ours { exact: bool },
-    /// The poster kept from the server before the first upload.
+    /// The poster an earlier build kept from the server before its first
+    /// upload.
     Original,
-    /// Another poster, with its bytes when they could be read whole.
-    Other(Option<ItemArtwork>),
+    /// Another poster.
+    Other,
     /// No poster.
     Nothing,
 }
@@ -895,12 +900,12 @@ impl AppPosterOverlayServices {
                             == Some(pushed_bytes_digest(&artwork.bytes).as_str()),
                     },
                     SeenImage::Original => Shows::Original,
-                    SeenImage::Other => Shows::Other(Some(artwork)),
+                    SeenImage::Other => Shows::Other,
                 },
             ),
             ItemArtworkRead::Missing => Ok(Shows::Nothing),
             // Scryer's copies are never larger than the server takes back.
-            ItemArtworkRead::TooLarge => Ok(Shows::Other(None)),
+            ItemArtworkRead::TooLarge => Ok(Shows::Other),
             ItemArtworkRead::Unsupported => Err(AppError::validation_refused(
                 reasons::SERVER_POSTER_UNREADABLE,
                 "Scryer cannot read the poster the server shows",
@@ -908,10 +913,10 @@ impl AppPosterOverlayServices {
         }
     }
 
-    /// Bring one item's poster up to date. Before the first upload, the
-    /// poster the server shows is kept on disk; a poster that cannot be
-    /// read or kept means no upload. `state` carries everything learned, so
-    /// a failure is recorded with it.
+    /// Bring one item's poster up to date. The poster is read only after a
+    /// confirmed upload, to tell whether someone changed it since; before
+    /// one, nothing is read or kept and the copy is uploaded. `state`
+    /// carries everything learned, so a failure is recorded with it.
     #[allow(clippy::too_many_arguments)]
     async fn push_poster(
         &self,
@@ -923,55 +928,28 @@ impl AppPosterOverlayServices {
         copies: &mut PushCopies,
         state: &mut PosterPushState,
     ) -> AppResult<Pushed> {
-        let confirmed = state.pushed_input_hash.is_some();
-        match self.shows(connection, server, state, tag).await? {
-            // An upload whose tag was not read back: the server shows the
-            // copy last sent for what the title shows now, so its tag, if it
-            // reports one, is taken instead of uploading again. Plex reads
-            // its thumb back with each upload and is locked after it, so it
-            // uploads again.
-            Shows::Ours { exact: true }
-                if !matches!(server, Server::Plex(..))
-                    && state.pushed_input_hash.as_deref() == Some(target.change_key.as_str()) =>
-            {
-                state.pushed_thumb = tag.map(str::to_string);
-                state.last_error = None;
-                return Ok(Pushed::Current);
-            }
-            Shows::Ours { .. } => {}
-            // After a confirmed upload, anything but Scryer's poster was put
-            // there by someone else.
-            Shows::Original | Shows::Other(_) | Shows::Nothing if confirmed => {
-                return Ok(Pushed::Changed);
-            }
-            // The upload never landed: the server still shows the poster
-            // kept, or none.
-            Shows::Original | Shows::Nothing => {}
-            // Bytes went out with no answer: what the server shows may be
-            // them, so the poster kept is not replaced.
-            Shows::Other(_) if state.pushed_bytes_hash.is_some() && state.has_original() => {
-                return Err(original_uncertain());
-            }
-            Shows::Other(None) => {
-                return Err(AppError::validation_refused(
-                    reasons::SERVER_POSTER_UNREADABLE,
-                    "the server's poster is larger than it takes back, so it was not kept",
-                ));
-            }
-            Shows::Other(Some(artwork)) => {
-                // Kept before anything is uploaded; a failed write means no
-                // upload.
-                self.engine
-                    .store_server_poster(
-                        &connection.id,
-                        &state.title_id,
-                        &state.provider_item_id,
-                        artwork.bytes.clone(),
-                    )
-                    .await?;
-                state.original_tag = artwork.tag;
-                state.original_digest = Some(source_digest(&artwork.bytes));
-                state.captured_at = Some(Utc::now());
+        if state.pushed_input_hash.is_some() {
+            match self.shows(connection, server, state, tag).await? {
+                // An upload whose tag was not read back: the server shows the
+                // copy last sent for what the title shows now, so its tag, if it
+                // reports one, is taken instead of uploading again. Plex reads
+                // its thumb back with each upload and is locked after it, so it
+                // uploads again.
+                Shows::Ours { exact: true }
+                    if !matches!(server, Server::Plex(..))
+                        && state.pushed_input_hash.as_deref()
+                            == Some(target.change_key.as_str()) =>
+                {
+                    state.pushed_thumb = tag.map(str::to_string);
+                    state.last_error = None;
+                    return Ok(Pushed::Current);
+                }
+                Shows::Ours { .. } => {}
+                // After a confirmed upload, anything but Scryer's poster was
+                // put there by someone else.
+                Shows::Original | Shows::Other | Shows::Nothing => {
+                    return Ok(Pushed::Changed);
+                }
             }
         }
         let locked = self
@@ -980,11 +958,9 @@ impl AppPosterOverlayServices {
         Ok(Pushed::Uploaded { locked })
     }
 
-    /// Put the poster from before Scryer's first upload back on one item,
-    /// only when the item shows Scryer's. A record pushed before posters
-    /// were kept gets Scryer's stored source poster, or, as before, nothing
-    /// when that is gone. Returns whether a poster was put back; on Plex the
-    /// poster field is unlocked as well.
+    /// Put Scryer's stored source poster back on one item, only when the
+    /// item shows Scryer's, or nothing when that is gone. Returns whether a
+    /// poster was put back; on Plex the poster field is unlocked as well.
     async fn restore_poster(
         &self,
         connection: &MediaServerConnection,
@@ -996,7 +972,7 @@ impl AppPosterOverlayServices {
             Shows::Ours { .. } => {}
             // Bytes went out with no answer and the server shows something
             // else: it may be them, so the record and the poster kept stay.
-            Shows::Other(_)
+            Shows::Other
                 if state.pushed_input_hash.is_none()
                     && state.pushed_bytes_hash.is_some()
                     && state.has_original() =>
@@ -1005,24 +981,31 @@ impl AppPosterOverlayServices {
             }
             _ => return Ok(false),
         }
-        let poster = if state.has_original() {
-            Some(
-                self.engine
-                    .read_server_poster(&connection.id, &state.title_id, &state.provider_item_id)
-                    .await?
-                    .filter(|bytes| !self.engine.has_marker(bytes))
-                    .ok_or_else(|| {
-                        AppError::validation_refused(
-                            reasons::SERVER_POSTER_UNAVAILABLE,
-                            "the poster kept from the server is missing",
-                        )
-                    })?,
-            )
+        // A poster an earlier build kept from the server is put back once;
+        // the record's removal then takes the file. Otherwise, and when that
+        // file is gone, Scryer's stored source poster goes back.
+        let kept = if state.has_original() {
+            match self
+                .engine
+                .read_server_poster(&connection.id, &state.title_id, &state.provider_item_id)
+                .await
+            {
+                Ok(kept) => kept,
+                Err(error) => {
+                    tracing::warn!(connection_id = %connection.id, title_id = %state.title_id, %error, "could not read a poster kept from a media server");
+                    None
+                }
+            }
         } else {
-            self.engine
+            None
+        };
+        let poster = match kept.filter(|bytes| !self.engine.has_marker(bytes)) {
+            Some(kept) => Some(kept),
+            None => self
+                .engine
                 .read_original(&state.title_id)
                 .await?
-                .filter(|bytes| !self.engine.has_marker(bytes))
+                .filter(|bytes| !self.engine.has_marker(bytes)),
         };
         let put_back = poster.is_some();
         match server {
@@ -1999,10 +1982,19 @@ impl AppPosterOverlayServices {
                 connection_id = %connection.id,
                 connection = %connection.display_name,
                 posters = left,
-                "posters on a deleted media server connection could not be restored; the posters kept from it stay on disk"
+                "posters on a deleted media server connection could not be restored"
             );
         }
         left
+    }
+
+    /// After `connection` is deleted and its posters and images were put
+    /// back where they could be, remove every image kept from its server.
+    /// A failure is logged and never fails the delete.
+    pub async fn remove_captures_after_delete(&self, connection: &MediaServerConnection) {
+        if let Err(error) = self.engine.remove_connection_captures(&connection.id).await {
+            tracing::warn!(connection_id = %connection.id, %error, "could not remove the images kept from a deleted media server connection");
+        }
     }
 
     async fn restore_states(

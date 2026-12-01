@@ -168,7 +168,7 @@ enum PlexUpload {
     TooLarge,
 }
 
-/// How Plex names an uploaded poster in an item's poster list.
+/// How Plex addresses an uploaded poster, followed by its upload id.
 const UPLOAD_POSTER_PREFIX: &str = "upload://posters/";
 
 /// The id Plex files an uploaded poster under: the SHA-1 of its bytes, in
@@ -183,34 +183,6 @@ fn plex_upload_id(image: &[u8]) -> String {
             let _ = write!(hex, "{byte:02x}");
             hex
         })
-}
-
-/// The entries of an item's poster list, which Plex sends as `Metadata` or
-/// `Photo`.
-fn poster_entries(list: &Value) -> impl Iterator<Item = &Value> {
-    let container = list.get("MediaContainer");
-    container
-        .and_then(|container| container.get("Metadata"))
-        .or_else(|| container.and_then(|container| container.get("Photo")))
-        .and_then(Value::as_array)
-        .into_iter()
-        .flatten()
-}
-
-/// The upload id of a poster list entry: from its `ratingKey`, else its
-/// `key`, else the `url` parameter of its `key`. `None` for an entry that is
-/// not an upload.
-fn uploaded_poster_id(entry: &Value) -> Option<String> {
-    let field = |name: &str| entry.get(name).and_then(Value::as_str).unwrap_or_default();
-    for text in [field("ratingKey"), field("key")] {
-        if let Some(id) = text.strip_prefix(UPLOAD_POSTER_PREFIX) {
-            return Some(id.to_string());
-        }
-    }
-    let (_, query) = field("key").split_once('?')?;
-    url::form_urlencoded::parse(query.as_bytes())
-        .find(|(name, _)| name == "url")
-        .and_then(|(_, value)| value.strip_prefix(UPLOAD_POSTER_PREFIX).map(str::to_string))
 }
 
 /// Whether the item's `Field` list marks `name` locked. Plex lists only the
@@ -747,8 +719,7 @@ impl HttpPlexPosterClient {
 
     /// Upload `image` to `item` and confirm the item shows it. One upload and
     /// one item read when Plex shows the upload; when the item's `thumb` is
-    /// unchanged, one read of its poster list and, unless the upload is
-    /// already the selected entry, one select. No call is repeated.
+    /// unchanged, one select of the upload by its id. No call is repeated.
     async fn upload_and_show(
         &self,
         connection: &MediaServerConnection,
@@ -793,28 +764,8 @@ impl HttpPlexPosterClient {
             return Ok(PlexUpload::Shown(shown));
         }
         // The thumb did not change: Plex kept the earlier image selected, or
-        // the upload was the image already shown.
-        let posters = self
-            .get_json(
-                connection,
-                self.server_url(
-                    connection,
-                    &format!("library/metadata/{}/posters", item.rating_key),
-                )
-                .await?,
-                "poster list",
-            )
-            .await?;
-        let entry = poster_entries(&posters)
-            .find(|entry| uploaded_poster_id(entry).as_deref() == Some(upload_id.as_str()))
-            .ok_or_else(|| {
-                AppError::Repository(format!(
-                    "Plex {action}: the item still shows its earlier image and its poster list has no entry for the upload"
-                ))
-            })?;
-        if entry.get("selected").and_then(Value::as_bool) == Some(true) {
-            return Ok(PlexUpload::Shown(shown));
-        }
+        // the upload was the image already shown. Plex files an upload under
+        // the SHA-1 of its bytes, so it is selected by that id directly.
         let mut select = self
             .server_url(
                 connection,
@@ -1707,55 +1658,30 @@ mod tests {
     }
 
     #[test]
-    fn the_upload_id_is_the_sha1_of_the_bytes_and_is_read_from_each_entry_form() {
+    fn the_upload_id_is_the_sha1_of_the_bytes() {
         assert_eq!(
             plex_upload_id(b"abc"),
             "a9993e364706816aba3e25717850c26c9cd0d89d"
         );
-        let id = |entry: Value| uploaded_poster_id(&entry);
-        assert_eq!(
-            id(json!({"ratingKey": "upload://posters/abc1", "key": "/x"})),
-            Some("abc1".into())
-        );
-        assert_eq!(
-            id(json!({"key": "upload://posters/abc2"})),
-            Some("abc2".into())
-        );
-        assert_eq!(
-            id(json!({
-                "ratingKey": "metadata://posters/agent",
-                "key": "/library/metadata/42/file?url=upload%3A%2F%2Fposters%2Fabc3"
-            })),
-            Some("abc3".into())
-        );
-        assert_eq!(
-            id(
-                json!({"ratingKey": "https://image.example.test/p.jpg", "key": "https://image.example.test/p.jpg"})
-            ),
-            None
-        );
+        assert_eq!(plex_upload_id(JPEG), JPEG_UPLOAD_ID);
     }
 
-    /// A poster list with an agent poster, another upload, and the upload of
-    /// `ours`, selected or not.
-    async fn poster_list(server: &MockServer, rating_key: &str, ours: &[u8], ours_selected: bool) {
+    /// The id Plex files [`JPEG`] under when it is uploaded: the lowercase
+    /// hex SHA-1 of its bytes.
+    const JPEG_UPLOAD_ID: &str = "461f84c2b4ecbfc2c938560766883fbb8111e531";
+
+    /// The poster list is never read: an upload is selected by its id.
+    async fn refuse_poster_list(server: &MockServer, rating_key: &str) {
         Mock::given(method("GET"))
             .and(path(format!("/library/metadata/{rating_key}/posters")))
-            .and(header("x-plex-token", "plex-token"))
-            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
-                "MediaContainer": {"Metadata": [
-                    {"ratingKey": "metadata://posters/agent_1", "key": "/library/metadata/42/file?url=metadata%3A%2F%2Fposters%2Fagent_1", "selected": false},
-                    {"ratingKey": "upload://posters/0000000000000000000000000000000000000000", "selected": !ours_selected},
-                    {"key": format!("/library/metadata/{rating_key}/file?url=upload%3A%2F%2Fposters%2F{}", plex_upload_id(ours)), "selected": ours_selected}
-                ]}
-            })))
-            .expect(1)
+            .respond_with(ResponseTemplate::new(200))
+            .expect(0)
             .mount(server)
             .await;
     }
 
     #[tokio::test]
-    async fn an_upload_plex_does_not_show_is_selected_from_the_poster_list() {
+    async fn an_upload_plex_does_not_show_is_selected_by_its_sha1() {
         let server = MockServer::start().await;
         refuse_title_edits(&server).await;
         // A title: the thumb is unchanged after the upload.
@@ -1766,12 +1692,13 @@ mod tests {
             .mount(&server)
             .await;
         item_shows(&server, &movie(), movie().thumb.as_deref().unwrap(), 1).await;
-        poster_list(&server, "42", JPEG, false).await;
+        item_shows(&server, &movie(), "/library/metadata/42/thumb/1803", 1).await;
+        refuse_poster_list(&server, "42").await;
         Mock::given(method("PUT"))
             .and(path("/library/metadata/42/poster"))
             .and(query_param(
                 "url",
-                format!("upload://posters/{}", plex_upload_id(JPEG)).as_str(),
+                format!("upload://posters/{JPEG_UPLOAD_ID}").as_str(),
             ))
             .and(header("x-plex-token", "plex-token"))
             .respond_with(ResponseTemplate::new(200))
@@ -1787,12 +1714,12 @@ mod tests {
             .await;
         item_shows(&server, &season(), season().thumb.as_deref().unwrap(), 1).await;
         item_shows(&server, &season(), "/library/metadata/501/thumb/1802", 1).await;
-        poster_list(&server, "501", JPEG, false).await;
+        refuse_poster_list(&server, "501").await;
         Mock::given(method("PUT"))
             .and(path("/library/metadata/501/poster"))
             .and(query_param(
                 "url",
-                format!("upload://posters/{}", plex_upload_id(JPEG)).as_str(),
+                format!("upload://posters/{JPEG_UPLOAD_ID}").as_str(),
             ))
             .respond_with(ResponseTemplate::new(200))
             .expect(1)
@@ -1801,10 +1728,17 @@ mod tests {
 
         let client = HttpPlexPosterClient::new();
         let connection = connection(&server.uri());
-        client
+        match client
             .upload_poster(&connection, &movie(), JPEG.to_vec())
             .await
-            .unwrap();
+            .unwrap()
+        {
+            PlexPosterUpload::Shown(shown) => assert_eq!(
+                shown.thumb.as_deref(),
+                Some("/library/metadata/42/thumb/1803")
+            ),
+            other => panic!("expected the selected upload shown, got {other:?}"),
+        }
         assert_eq!(
             client
                 .restore_item_artwork(
@@ -1823,19 +1757,8 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn an_upload_already_selected_or_missing_from_the_list_is_not_selected() {
+    async fn a_refused_select_is_an_error() {
         let server = MockServer::start().await;
-        // The image already shown was uploaded again: Plex lists it as the
-        // selected entry, so nothing is selected.
-        Mock::given(method("POST"))
-            .and(path("/library/metadata/501/posters"))
-            .respond_with(ResponseTemplate::new(200))
-            .expect(1)
-            .mount(&server)
-            .await;
-        item_shows(&server, &season(), season().thumb.as_deref().unwrap(), 1).await;
-        poster_list(&server, "501", JPEG, true).await;
-        // The list has no entry for this upload: nothing is guessed.
         Mock::given(method("POST"))
             .and(path("/library/metadata/42/posters"))
             .respond_with(ResponseTemplate::new(200))
@@ -1843,40 +1766,26 @@ mod tests {
             .mount(&server)
             .await;
         item_shows(&server, &movie(), movie().thumb.as_deref().unwrap(), 1).await;
-        poster_list(&server, "42", b"other bytes", false).await;
-        for rating_key in ["501", "42"] {
-            Mock::given(method("PUT"))
-                .and(path(format!("/library/metadata/{rating_key}/poster")))
-                .respond_with(ResponseTemplate::new(200))
-                .expect(0)
-                .mount(&server)
-                .await;
-        }
+        refuse_poster_list(&server, "42").await;
+        // Plex has no upload under that id.
+        Mock::given(method("PUT"))
+            .and(path("/library/metadata/42/poster"))
+            .and(query_param(
+                "url",
+                format!("upload://posters/{JPEG_UPLOAD_ID}").as_str(),
+            ))
+            .respond_with(ResponseTemplate::new(400))
+            .expect(1)
+            .mount(&server)
+            .await;
 
         let client = HttpPlexPosterClient::new();
         let connection = connection(&server.uri());
-        assert_eq!(
-            client
-                .upload_item_artwork(
-                    &connection,
-                    ItemArtworkKind::Season,
-                    &season(),
-                    JPEG.to_vec()
-                )
-                .await
-                .unwrap(),
-            ItemArtworkUpload::Stored {
-                tag: season().thumb,
-                locked: false,
-            }
-        );
-        let error = client
-            .upload_poster(&connection, &movie(), JPEG.to_vec())
-            .await
-            .unwrap_err();
         assert!(
-            error.to_string().contains("no entry for the upload"),
-            "{error}"
+            client
+                .upload_poster(&connection, &movie(), JPEG.to_vec())
+                .await
+                .is_err()
         );
     }
 

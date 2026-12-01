@@ -15,21 +15,26 @@
 //!                                         media server showed it before the
 //!                                         first countdown badge
 //! overlays/server-posters/{connection_id}/{title_id}/{item_id}
-//!                                         a title poster as the media
-//!                                         server showed it before Scryer's
-//!                                         first upload to that item
+//!                                         a title poster an earlier build
+//!                                         kept from the media server; no
+//!                                         longer written, only read back
+//!                                         once and removed
 //! ```
 //!
 //! Copies pushed to media servers are never written here: they are encoded
-//! in memory when a push needs one. Neither kind of captured image is ever
-//! one carrying Scryer's marker.
+//! in memory when a push needs one. A captured image never carries Scryer's
+//! marker.
 //!
 //! Deletion is limited to the three fixed output file names, their temp
-//! siblings, and the then-empty output directory of one title, and to one
+//! siblings, and the then-empty output directory of one title; to one
 //! captured season, episode or title image at a time, which a pass removes
 //! only once that image is back on the server or the server shows one that
-//! is not Scryer's. Title originals are only ever replaced by an atomic
-//! rename, never deleted.
+//! is not Scryer's, followed by the directories that leaves empty, up to the
+//! connection's own (for title posters, up to `server-posters` itself); and,
+//! once a connection is deleted, to that connection's own directory under
+//! `item-originals` and `server-posters`, then `server-posters` when empty.
+//! Title originals are only ever replaced by an atomic rename, never
+//! deleted.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -143,15 +148,15 @@ impl OverlayEngine {
     ) -> AppResult<(PathBuf, String)> {
         let dir = self
             .root
-            .join("item-originals")
+            .join(ITEM_ORIGINALS_DIR)
             .join(checked_title_id(connection_id)?)
             .join(kind.as_str());
         Ok((dir, checked_title_id(entity_id)?.to_string()))
     }
 
-    /// The directory and file name of a title poster a server showed before
-    /// Scryer's first upload to one of its items. Every component is a
-    /// checked id, so the path stays under `overlays/server-posters`.
+    /// The directory and file name of a title poster an earlier build kept
+    /// from a server before its first upload. Every component is a checked
+    /// id, so the path stays under `overlays/server-posters`.
     fn server_poster_path(
         &self,
         connection_id: &str,
@@ -160,7 +165,7 @@ impl OverlayEngine {
     ) -> AppResult<(PathBuf, String)> {
         let dir = self
             .root
-            .join("server-posters")
+            .join(SERVER_POSTERS_DIR)
             .join(checked_title_id(connection_id)?)
             .join(checked_title_id(title_id)?);
         Ok((dir, checked_title_id(item_id)?.to_string()))
@@ -178,6 +183,11 @@ impl OverlayEngine {
             .await
     }
 }
+
+/// Captured season and episode images, one directory per connection.
+const ITEM_ORIGINALS_DIR: &str = "item-originals";
+/// Title posters kept by earlier builds, one directory per connection.
+const SERVER_POSTERS_DIR: &str = "server-posters";
 
 /// Title ids become path components, so only a conservative character set is
 /// accepted. Anything else is refused before a path is built.
@@ -261,6 +271,29 @@ async fn remove_if_present(path: &Path) -> AppResult<()> {
         Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
         Err(error) => Err(io_error("remove", path, error)),
     }
+}
+
+/// Remove `dir` and then up to `levels - 1` of its lexical ancestors, each
+/// only when empty, stopping at the first that is not. Non-recursive: a
+/// directory that still holds anything, or is a symlink, stays.
+async fn remove_empty_dirs(dir: &Path, levels: usize) {
+    for dir in dir.ancestors().take(levels) {
+        if tokio::fs::remove_dir(dir).await.is_err() {
+            return;
+        }
+    }
+}
+
+/// Remove a directory and everything in it, or a symlink in its place
+/// without following it. Missing is fine. Runs on the blocking pool.
+async fn remove_tree(target: PathBuf) -> AppResult<()> {
+    tokio::task::spawn_blocking(move || match std::fs::remove_dir_all(&target) {
+        Ok(()) => Ok(()),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
+        Err(error) => Err(io_error("remove", &target, error)),
+    })
+    .await
+    .map_err(|error| AppError::Repository(format!("removing kept images failed: {error}")))?
 }
 
 #[async_trait]
@@ -481,31 +514,23 @@ impl PosterOverlayEngine for OverlayEngine {
         read_optional(&dir.join(name)).await
     }
 
-    async fn store_server_poster(
-        &self,
-        connection_id: &str,
-        title_id: &str,
-        item_id: &str,
-        bytes: Vec<u8>,
-    ) -> AppResult<()> {
-        refuse_marked(&bytes)?;
-        let (dir, name) = self.server_poster_path(connection_id, title_id, item_id)?;
-        write_atomic(&dir, &name, &bytes).await
-    }
-
     async fn remove_server_poster(
         &self,
         connection_id: &str,
         title_id: &str,
         item_id: &str,
     ) -> AppResult<()> {
-        // Deletion: the one captured poster this key names, written by
-        // `store_server_poster`, and its temp sibling. Callers remove it only
-        // after it is back on the server or the server was seen showing a
-        // poster that is not Scryer's. No directory is removed.
+        // Deletion: the one poster this key names, kept by an earlier build,
+        // and its temp sibling. Callers remove it only after it is back on
+        // the server or the server was seen showing a poster that is not
+        // Scryer's. Then the title's and the connection's directories and the
+        // `server-posters` directory, which nothing writes any more, each
+        // only when empty.
         let (dir, name) = self.server_poster_path(connection_id, title_id, item_id)?;
         remove_if_present(&dir.join(&name)).await?;
-        remove_if_present(&dir.join(temp_name(&name))).await
+        remove_if_present(&dir.join(temp_name(&name))).await?;
+        remove_empty_dirs(&dir, 3).await;
+        Ok(())
     }
 
     async fn remove_item_original(
@@ -517,10 +542,37 @@ impl PosterOverlayEngine for OverlayEngine {
         // Deletion: the one captured image this key names, written by
         // `store_item_original`, and its temp sibling. Callers remove it only
         // after the image is back on the server or the server was seen
-        // showing one that is not Scryer's. No directory is removed.
+        // showing one that is not Scryer's. Then the kind's and the
+        // connection's directories, each only when empty.
         let (dir, name) = self.item_original_path(connection_id, kind, entity_id)?;
         remove_if_present(&dir.join(&name)).await?;
-        remove_if_present(&dir.join(temp_name(&name))).await
+        remove_if_present(&dir.join(temp_name(&name))).await?;
+        remove_empty_dirs(&dir, 2).await;
+        Ok(())
+    }
+
+    async fn remove_connection_captures(&self, connection_id: &str) -> AppResult<()> {
+        // Deletion: once the connection is deleted, its own directory under
+        // each of the two fixed capture roots, and nothing else. The id is a
+        // checked single path component, so each target is a direct child
+        // of its root; a symlink there is removed, never followed.
+        let connection_id = checked_title_id(connection_id)?;
+        let mut failed = None;
+        for root in [SERVER_POSTERS_DIR, ITEM_ORIGINALS_DIR] {
+            let base = self.root.join(root);
+            let target = base.join(connection_id);
+            if target.parent() != Some(base.as_path()) {
+                return Err(AppError::Validation(format!(
+                    "connection id is not usable as an overlay path: {connection_id:?}"
+                )));
+            }
+            if let Err(error) = remove_tree(target).await {
+                failed = Some(error);
+            }
+        }
+        // Nothing writes `server-posters` any more: it goes once empty.
+        remove_empty_dirs(&self.root.join(SERVER_POSTERS_DIR), 1).await;
+        failed.map_or(Ok(()), Err)
     }
 
     async fn render_item_badge(
