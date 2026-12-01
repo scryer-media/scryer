@@ -1233,47 +1233,70 @@ impl AppUseCase {
     /// place, and no episode's layout changed since the plan was built. The
     /// layout check and the tag write hold the layout write lock, so a layout
     /// written meanwhile either shows up in the check or clears the tag after
-    /// it. Reads the episodes once per such title; touches no file.
+    /// it. Reads the episodes of every such title in one read and tags them
+    /// in one write, replayed title by title only when that write fails;
+    /// touches no file.
     async fn record_layouts_applied(
         &self,
         checks: &[RenameLayoutCheck],
         results: &[RenameApplyItemResult],
     ) {
-        if checks.is_empty() {
+        let placement = rename_results_in_place(results);
+        let candidates = checks
+            .iter()
+            .filter(|check| check.files_follow_layout(&placement))
+            .collect::<Vec<_>>();
+        if candidates.is_empty() {
             return;
         }
-        let placement = rename_results_in_place(results);
-        for check in checks {
-            if !check.files_follow_layout(&placement) {
-                continue;
+        let _layout_writes = crate::catalog::workflow::library_layout_write_lock()
+            .lock()
+            .await;
+        let title_ids = candidates
+            .iter()
+            .map(|check| check.title_id.clone())
+            .collect::<Vec<_>>();
+        let episodes = match self
+            .services
+            .catalog
+            .shows
+            .list_episodes_for_titles(&title_ids)
+            .await
+        {
+            Ok(episodes) => episodes,
+            Err(error) => {
+                warn!(titles = title_ids.len(), %error, "could not re-read the layouts after a rename");
+                return;
             }
-            let _layout_writes = crate::catalog::workflow::library_layout_write_lock()
-                .lock()
-                .await;
-            let episodes = match self
-                .services
-                .catalog
-                .shows
-                .list_episodes_for_title(&check.title_id)
-                .await
-            {
-                Ok(episodes) => episodes,
-                Err(error) => {
-                    warn!(title_id = %check.title_id, %error, "could not re-read the layout after a rename");
-                    continue;
+        };
+        let mut episodes_by_title = HashMap::<String, Vec<Episode>>::new();
+        for episode in episodes {
+            episodes_by_title
+                .entry(episode.title_id.clone())
+                .or_default()
+                .push(episode);
+        }
+        let applied = candidates
+            .iter()
+            .filter(|check| {
+                let episodes = episodes_by_title
+                    .get(check.title_id.as_str())
+                    .map(Vec::as_slice)
+                    .unwrap_or_default();
+                check.layouts_unchanged(episodes)
+            })
+            .map(|check| check.title_id.clone())
+            .collect::<Vec<_>>();
+        if applied.is_empty() {
+            return;
+        }
+        let titles = &self.services.catalog.titles;
+        if let Err(error) = titles.set_library_layout_applied_for_titles(&applied).await {
+            warn!(titles = applied.len(), %error, "could not record the applied layouts together; recording them one by one");
+            for title_id in &applied {
+                if let Err(error) = titles.set_library_layout_applied(title_id).await {
+                    warn!(title_id = %title_id, %error, "could not record that the files follow the layout");
                 }
-            };
-            if !check.layouts_unchanged(&episodes) {
-                continue;
-            }
-            if let Err(error) = self
-                .services
-                .catalog
-                .titles
-                .set_library_layout_applied(&check.title_id)
-                .await
-            {
-                warn!(title_id = %check.title_id, %error, "could not record that the files follow the layout");
             }
         }
     }
