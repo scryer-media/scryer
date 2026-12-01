@@ -1022,6 +1022,38 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         Ok(dates)
     }
 
+    async fn list_poster_dated_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<std::collections::HashSet<String>> {
+        let (counted, counted_args) =
+            poster_counted_candidates_predicate(&self.datastore, CANDIDATE_STATE_UNINDEXED);
+        let mut dated = std::collections::HashSet::new();
+        for chunk in title_ids.chunks(CANDIDATE_ID_LIST_CHUNK) {
+            // `list_poster_deletion_dates` asked only whether a title has a
+            // counted candidate: each title stops at its first one instead of
+            // reading every season and episode row.
+            let sql = format!(
+                "WITH page(id) AS (VALUES {ids})
+                 SELECT page.id AS title_id FROM page
+                  WHERE EXISTS (
+                        SELECT 1
+                          FROM lifecycle_candidates c
+                         CROSS JOIN lifecycle_rule_sets rs
+                         WHERE c.title_id = page.id
+                           AND rs.id = c.rule_set_id
+                           AND {counted})",
+                ids = vec!["({})"; chunk.len()].join(", "),
+            );
+            let mut args: Vec<SqlArg> = chunk.iter().cloned().map(SqlArg::Text).collect();
+            args.extend(counted_args.iter().cloned());
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                dated.insert(row.text("title_id")?);
+            }
+        }
+        Ok(dated)
+    }
+
     async fn list_poster_deletion_date_libraries(&self) -> AppResult<Vec<String>> {
         let (counted, args) = poster_counted_candidates_predicate(&self.datastore, CANDIDATE_STATE);
         // Driven from the few enabled rule sets with deletion confirmed:
@@ -1073,6 +1105,11 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
         // statistics it otherwise reads every counted candidate through
         // `idx_lifecycle_candidates_rule_state` or `_state_due` and sorts
         // them for each page.
+        //
+        // A title comes only under the first rule set that dates it: the
+        // HAVING probe reads the title's candidates of earlier rule sets
+        // through `idx_lifecycle_candidates_title`, stops at the first one
+        // counted, and checks each by primary key.
         let sql = format!(
             "SELECT c.rule_set_id, c.title_id
                FROM lifecycle_candidates c
@@ -1081,6 +1118,17 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
                 AND rs.id = c.rule_set_id
                 AND {counted}{library_filter}{skip_filter}
               GROUP BY c.rule_set_id, c.title_id
+             HAVING NOT EXISTS (
+                    SELECT 1 FROM lifecycle_candidates earlier
+                     WHERE earlier.title_id = c.title_id
+                       AND earlier.rule_set_id < c.rule_set_id
+                       AND EXISTS (
+                           SELECT 1
+                             FROM lifecycle_candidates c
+                            CROSS JOIN lifecycle_rule_sets rs
+                            WHERE c.id = earlier.id
+                              AND rs.id = c.rule_set_id
+                              AND {counted}{library_filter}{skip_filter}))
               ORDER BY c.rule_set_id, c.title_id
               LIMIT {{}}"
         );
@@ -1089,11 +1137,13 @@ impl LifecycleCandidateRepository for LifecycleEvaluationStore {
             SqlArg::Text(after_rule.to_string()),
             SqlArg::Text(after_title.to_string()),
         ];
-        args.extend(counted_args);
+        let mut filter_args = counted_args;
         if let Some(library_id) = library_id {
-            args.push(SqlArg::Text(library_id.to_string()));
+            filter_args.push(SqlArg::Text(library_id.to_string()));
         }
-        args.extend(skip_libraries.iter().cloned().map(SqlArg::Text));
+        filter_args.extend(skip_libraries.iter().cloned().map(SqlArg::Text));
+        args.extend(filter_args.iter().cloned());
+        args.extend(filter_args);
         args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
         SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
             .await?
