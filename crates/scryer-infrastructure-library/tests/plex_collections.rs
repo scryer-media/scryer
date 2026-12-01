@@ -14,9 +14,9 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
-    AppPosterOverlayServices, CollectionPosterRequest, PlexCollectionRef, PlexCollectionSource,
-    PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem, PosterOverlayPlexClient,
-    PosterOverlayRepository,
+    AppPosterOverlayServices, CollectionPosterRequest, PlexCollectionMember,
+    PlexCollectionMemberSummary, PlexCollectionRef, PlexCollectionSource, PlexMaintenanceWindow,
+    PlexMovieVersion, PlexPosterItem, PosterOverlayPlexClient, PosterOverlayRepository,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{
@@ -604,6 +604,170 @@ async fn lists_become_plex_collections(datastore: StoreDatastore, data_dir: &std
             .await
             .unwrap()
             .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn bounded_member_reads_match_the_full_read_sqlite() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    bounded_member_reads_match_the_full_read(services.datastore()).await;
+}
+
+#[tokio::test]
+async fn bounded_member_reads_match_the_full_read_postgres() {
+    let Some(admin_url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+    else {
+        eprintln!(
+            "skipping PostgreSQL Plex collection member read test; SCRYER_TEST_POSTGRES_URL is not set"
+        );
+        return;
+    };
+    let database = format!("scryer_collections_{}", uuid::Uuid::new_v4().simple());
+    let admin = sqlx::PgPool::connect(&admin_url)
+        .await
+        .expect("postgres admin");
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE DATABASE {database}")))
+        .execute(&admin)
+        .await
+        .expect("create test database");
+    let mut url = url::Url::parse(&admin_url).expect("postgres url");
+    url.set_path(&format!("/{database}"));
+    {
+        let services = PostgresServices::new_with_mode(url.as_str(), MigrationMode::Apply)
+            .await
+            .expect("postgres services");
+        bounded_member_reads_match_the_full_read(services.datastore()).await;
+    }
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DROP DATABASE {database} WITH (FORCE)"
+    )))
+    .execute(&admin)
+    .await
+    .expect("drop test database");
+}
+
+/// The per-server and per-list reads give what the whole-table read gave
+/// the two callers: the same rows in the same order, and the same counts and
+/// first error per list.
+async fn bounded_member_reads_match_the_full_read(datastore: StoreDatastore) {
+    seed(&datastore).await;
+    let now = Utc::now();
+    exec(
+        &datastore,
+        "INSERT INTO media_server_connections (id, provider, display_name, base_url, created_at, updated_at)
+         VALUES ('plex-2', 'plex', 'Plex 2', 'http://plex-two.local:32400', {}, {})",
+        vec![SqlArg::Timestamp(now), SqlArg::Timestamp(now)],
+    )
+    .await;
+    let store = PosterOverlayStore::new(datastore.clone());
+    let member = |connection: &str, list: &str, item: &str, pushed: bool, error: Option<&str>| {
+        PlexCollectionMember {
+            connection_id: connection.into(),
+            subscription_id: list.into(),
+            provider_item_id: item.into(),
+            title_id: MAPPED_TITLE.into(),
+            collection_name: "Fixture Collection".into(),
+            pushed_at: pushed.then_some(now),
+            last_error: error.map(str::to_string),
+        }
+    };
+    store
+        .write_plex_collection_members(
+            &[
+                member("plex-2", LIST, "300", true, None),
+                member("plex-2", LIST, "120", false, Some("second server refused")),
+                member(CONNECTION, LIST, "500", true, Some("late error")),
+                member(CONNECTION, LIST, "110", false, Some("first error")),
+                member(CONNECTION, LIST, "100", true, None),
+                member(CONNECTION, LIST, "105", false, None),
+                member(CONNECTION, "list-2", "100", true, None),
+                // A list that is gone: still read for its server so the
+                // next pass can take the item back out.
+                member("plex-2", "list-gone", "130", true, None),
+            ],
+            &[],
+        )
+        .await
+        .unwrap();
+    let all = store.list_plex_collection_members().await.unwrap();
+    assert_eq!(all.len(), 8);
+
+    // The sync pass's read, per server set.
+    for connections in [
+        vec![CONNECTION.to_string()],
+        vec!["plex-2".to_string()],
+        vec!["plex-2".to_string(), CONNECTION.to_string()],
+        vec!["plex-missing".to_string()],
+        vec![],
+    ] {
+        let expected = all
+            .iter()
+            .filter(|member| connections.contains(&member.connection_id))
+            .cloned()
+            .collect::<Vec<_>>();
+        assert_eq!(
+            store
+                .list_plex_collection_members_for_connections(&connections)
+                .await
+                .unwrap(),
+            expected,
+            "{connections:?}"
+        );
+    }
+
+    // The collection list's per-list figures, computed as it did before.
+    let lists = [LIST, "list-2", "list-gone", "list-empty"].map(str::to_string);
+    let mut expected = HashMap::new();
+    for list in &lists {
+        let own = all
+            .iter()
+            .filter(|member| &member.subscription_id == list)
+            .collect::<Vec<_>>();
+        if own.is_empty() {
+            continue;
+        }
+        expected.insert(
+            list.clone(),
+            PlexCollectionMemberSummary {
+                pushed_items: own
+                    .iter()
+                    .filter(|member| member.pushed_at.is_some() && member.last_error.is_none())
+                    .count(),
+                failed_items: own
+                    .iter()
+                    .filter(|member| member.last_error.is_some())
+                    .count(),
+                last_error: own.iter().find_map(|member| member.last_error.clone()),
+            },
+        );
+    }
+    assert_eq!(
+        expected[LIST],
+        PlexCollectionMemberSummary {
+            pushed_items: 2,
+            failed_items: 3,
+            last_error: Some("first error".into()),
+        }
+    );
+    assert_eq!(
+        store
+            .plex_collection_member_summaries(&lists)
+            .await
+            .unwrap(),
+        expected
+    );
+    // Only the lists asked for.
+    assert_eq!(
+        store
+            .plex_collection_member_summaries(&["list-2".to_string()])
+            .await
+            .unwrap(),
+        HashMap::from([("list-2".to_string(), expected["list-2"].clone())])
     );
 }
 

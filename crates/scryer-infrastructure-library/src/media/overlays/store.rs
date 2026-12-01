@@ -1098,6 +1098,96 @@ impl PosterOverlayRepository for PosterOverlayStore {
         .collect()
     }
 
+    /// Served by the primary key's `connection_id` prefix.
+    async fn list_plex_collection_members_for_connections(
+        &self,
+        connection_ids: &[String],
+    ) -> AppResult<Vec<PlexCollectionMember>> {
+        let mut connection_ids = connection_ids.to_vec();
+        connection_ids.sort();
+        connection_ids.dedup();
+        self.fetch_by_ids(
+            "SELECT connection_id, subscription_id, provider_item_id, title_id, collection_name,
+                    pushed_at, last_error
+               FROM plex_collection_members
+              WHERE connection_id IN ({ids})
+              ORDER BY connection_id, subscription_id, provider_item_id",
+            &[],
+            &connection_ids,
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(PlexCollectionMember {
+                connection_id: row.text("connection_id")?,
+                subscription_id: row.text("subscription_id")?,
+                provider_item_id: row.text("provider_item_id")?,
+                title_id: row.text("title_id")?,
+                collection_name: row.text("collection_name")?,
+                pushed_at: row.opt_timestamp("pushed_at")?,
+                last_error: row.opt_text("last_error")?,
+            })
+        })
+        .collect()
+    }
+
+    /// Served by `idx_plex_collection_members_subscription`: one grouped
+    /// count, and only the first failed row of each list.
+    async fn plex_collection_member_summaries(
+        &self,
+        subscription_ids: &[String],
+    ) -> AppResult<HashMap<String, scryer_application::overlays::PlexCollectionMemberSummary>> {
+        let mut summaries: HashMap<
+            String,
+            scryer_application::overlays::PlexCollectionMemberSummary,
+        > = HashMap::new();
+        let counts = self
+            .fetch_by_ids(
+                "SELECT subscription_id,
+                        SUM(CASE WHEN pushed_at IS NOT NULL AND last_error IS NULL
+                                 THEN 1 ELSE 0 END) AS pushed_items,
+                        SUM(CASE WHEN last_error IS NOT NULL THEN 1 ELSE 0 END) AS failed_items
+                   FROM plex_collection_members
+                  WHERE subscription_id IN ({ids})
+                  GROUP BY subscription_id",
+                &[],
+                subscription_ids,
+            )
+            .await?;
+        for row in &counts {
+            summaries.insert(
+                row.text("subscription_id")?,
+                scryer_application::overlays::PlexCollectionMemberSummary {
+                    pushed_items: usize::try_from(row.i64("pushed_items")?).unwrap_or_default(),
+                    failed_items: usize::try_from(row.i64("failed_items")?).unwrap_or_default(),
+                    last_error: None,
+                },
+            );
+        }
+        // The first error in the order the full member read gives.
+        let errors = self
+            .fetch_by_ids(
+                "SELECT subscription_id, last_error
+                   FROM (SELECT subscription_id, last_error,
+                                ROW_NUMBER() OVER (PARTITION BY subscription_id
+                                                   ORDER BY connection_id, provider_item_id)
+                                    AS position
+                           FROM plex_collection_members
+                          WHERE subscription_id IN ({ids})
+                            AND last_error IS NOT NULL) failed
+                  WHERE position = 1",
+                &[],
+                subscription_ids,
+            )
+            .await?;
+        for row in &errors {
+            if let Some(summary) = summaries.get_mut(&row.text("subscription_id")?) {
+                summary.last_error = row.opt_text("last_error")?;
+            }
+        }
+        Ok(summaries)
+    }
+
     async fn write_plex_collection_members(
         &self,
         saved: &[PlexCollectionMember],
