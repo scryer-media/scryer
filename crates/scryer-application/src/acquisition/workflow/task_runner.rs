@@ -2365,9 +2365,12 @@ async fn plan_series_pack_for_title(
             return Ok(None);
         }
     };
+    // The title pack is main's: only main's own files and downloads own an
+    // episode.
     let mut owned_episode_ids = match reads.primary_file_cutoffs(app).await {
         Ok(files) => files
             .iter()
+            .filter(|file| file.profile_slot.is_main())
             .filter_map(|file| file.episode_id.clone())
             .collect::<HashSet<_>>(),
         Err(error) => {
@@ -2382,6 +2385,7 @@ async fn plan_series_pack_for_title(
     owned_episode_ids.extend(
         crate::acquisition_coverage::in_flight_series_pack_episode_ids(
             &episodes,
+            &scryer_domain::ProfileSlot::main(),
             submissions,
             tracked_states,
             dl_snapshot,
@@ -5529,7 +5533,12 @@ async fn process_single_target(
                     .insert_pending_release_observation(&pending, &observation)
                     .await
                 {
-                    Ok(_) => next_pending_role = PendingReleaseRole::Fallback,
+                    Ok(_) => {
+                        // Later scopes of this walk hold it for their own
+                        // quality profiles without reading the queue again.
+                        context.reads.note_pending_release(&pending).await;
+                        next_pending_role = PendingReleaseRole::Fallback;
+                    }
                     Err(error) => {
                         warn!(
                             error = %error,
@@ -5587,9 +5596,13 @@ async fn process_single_target(
     {
         // Claimed even though no sibling scope can want these episodes: the
         // pack proposals held back for the end of the walk are committed *after*
-        // this, and their overlap guard reads the claim set.
+        // this, and their overlap guard reads the claim set. The claim set is
+        // main's: an added profile's grab never makes main skip an episode or
+        // drop a season pack.
         session.stats.inline_grabs += 1;
-        cycle.claim_episode_ids(claimed_episode_ids);
+        if item.profile_slot.is_main() {
+            cycle.claim_episode_ids(claimed_episode_ids);
+        }
         return Ok(());
     }
 
@@ -8445,6 +8458,69 @@ mod task_runner_tests {
             history_listing_failed: false,
             unreadable_client_ids: Default::default(),
         }
+    }
+
+    fn pack_episode(id: &str, number: &str) -> scryer_domain::Episode {
+        scryer_domain::Episode {
+            layout: None,
+            id: id.to_string(),
+            title_id: "title-bluey".to_string(),
+            collection_id: Some("season-1".to_string()),
+            episode_type: scryer_domain::EpisodeType::Standard,
+            episode_number: Some(number.to_string()),
+            season_number: Some("1".to_string()),
+            episode_label: None,
+            title: None,
+            air_date: None,
+            duration_seconds: Some(1_500),
+            has_multi_audio: false,
+            has_subtitle: false,
+            is_filler: false,
+            is_recap: false,
+            absolute_number: None,
+            contiguous_absolute_number: None,
+            overview: None,
+            tvdb_id: None,
+            tmdb_id: None,
+            image_url: None,
+            monitored: true,
+            created_at: chrono::Utc::now(),
+        }
+    }
+
+    /// A download in flight for one quality profile covers that profile's
+    /// episodes only: another profile's season pack still counts them missing.
+    #[test]
+    fn an_added_profile_download_in_flight_covers_only_its_own_profile() {
+        let added =
+            scryer_domain::ProfileSlot::parse_added("q0123456789abcdef").expect("added key");
+        let episodes = vec![pack_episode("ep-1", "1"), pack_episode("ep-2", "2")];
+        let mut submission = episode_submission("title-bluey", "ep-1", "job-added");
+        submission.profile_slot = added.clone();
+        let snapshot = snapshot_with_job("job-added", false);
+        let tracked = HashMap::new();
+        let submissions = vec![submission];
+
+        let for_main = crate::acquisition_coverage::in_flight_series_pack_episode_ids(
+            &episodes,
+            &scryer_domain::ProfileSlot::main(),
+            &submissions,
+            &tracked,
+            &snapshot,
+        );
+        let for_added = crate::acquisition_coverage::in_flight_series_pack_episode_ids(
+            &episodes,
+            &added,
+            &submissions,
+            &tracked,
+            &snapshot,
+        );
+
+        assert!(for_main.is_empty(), "{for_main:?}");
+        assert_eq!(
+            for_added,
+            std::collections::HashSet::from(["ep-1".to_string()])
+        );
     }
 
     #[test]

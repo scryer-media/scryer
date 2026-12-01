@@ -1105,6 +1105,8 @@ pub struct AcquisitionScopeCoordinates {
     pub episode_id: Option<String>,
     pub collection_id: Option<String>,
     pub series_movie_link_id: Option<String>,
+    /// The quality profile the row is kept under.
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 /// The acquisition state rows of one title in one status, counted.

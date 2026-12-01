@@ -465,7 +465,7 @@ impl AppUseCase {
         let membership = self
             .scope_membership_for_with_reads(title, scope, reads)
             .await;
-        self.queued_releases_with_grabbed_claims(
+        self.queued_releases_with_grabbed_claims_with_reads(
             queued,
             title,
             &membership.view(),
@@ -475,6 +475,7 @@ impl AppUseCase {
                 collections: catalog_collections,
             },
             include_recent_missing,
+            reads,
         )
         .await
     }
@@ -1466,8 +1467,10 @@ impl AppUseCase {
             }
         };
         if is_series_pack && trigger != PendingGrabTrigger::StandbyOperator {
+            // Only this profile's own files and downloads own an episode.
             let mut owned_episode_ids = existing_files
                 .iter()
+                .filter(|file| file.profile_slot == wanted.profile_slot)
                 .filter_map(|file| file.episode_id.clone())
                 .collect::<std::collections::HashSet<_>>();
             let submissions = match self
@@ -1517,6 +1520,7 @@ impl AppUseCase {
             owned_episode_ids.extend(
                 crate::acquisition_coverage::in_flight_series_pack_episode_ids(
                     &catalog_episodes,
+                    &wanted.profile_slot,
                     &submissions,
                     &tracked_states,
                     &dl_snapshot,

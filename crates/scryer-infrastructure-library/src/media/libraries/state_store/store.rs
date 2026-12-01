@@ -1457,7 +1457,7 @@ impl AcquisitionScopeStateRepository for WantedStore {
             return Ok(Vec::new());
         }
         let sql = format!(
-            "SELECT title_id, episode_id, collection_id, series_movie_link_id
+            "SELECT title_id, episode_id, collection_id, series_movie_link_id, profile_slot
                FROM wanted_items
               WHERE status IN ({})",
             placeholders(statuses.len())
@@ -1475,6 +1475,7 @@ impl AcquisitionScopeStateRepository for WantedStore {
                     episode_id: row.opt_text("episode_id")?,
                     collection_id: row.opt_text("collection_id")?,
                     series_movie_link_id: row.opt_text("series_movie_link_id")?,
+                    profile_slot: ProfileSlot::from_stored(row.text("profile_slot")?),
                 })
             })
             .collect()

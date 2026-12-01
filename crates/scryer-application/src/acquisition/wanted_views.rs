@@ -435,8 +435,9 @@ impl AppUseCase {
                 item.series_movie_link_id,
                 None,
             );
+            // Keyed the way the projection keys each quality profile's view.
             if let Some(scope_key) = convergence_scope_key(&scope, &item.title_id) {
-                excluded.insert(scope_key);
+                excluded.insert(item.profile_slot.scope_key(&scope_key));
             }
         }
         Ok(excluded)
@@ -513,7 +514,9 @@ impl AppUseCase {
                 state.series_movie_link_id.clone(),
                 None,
             );
-            let Some(scope_key) = convergence_scope_key(&scope, &state.title_id) else {
+            let Some(scope_key) = convergence_scope_key(&scope, &state.title_id)
+                .map(|base| state.profile_slot.scope_key(&base))
+            else {
                 continue;
             };
             if wanted_scope_keys.contains(scope_key.as_str()) {
@@ -885,6 +888,8 @@ pub(crate) struct AcquisitionSearchScope {
     /// staged walk can restrict the walk to exactly the scopes the request
     /// narrowed to.
     scope_key: String,
+    /// The quality profile the scope is searched and grabbed for.
+    profile_slot: scryer_domain::ProfileSlot,
     /// Human label for the progress `currentTitle` field.
     label: String,
 }
@@ -1960,7 +1965,7 @@ impl AppUseCase {
             return Ok(self
                 .resolve_scope_identifier(identifier)
                 .await?
-                .map(|(title_id, _)| title_id));
+                .map(|(title_id, _, _)| title_id));
         }
         Ok(None)
     }
@@ -2065,6 +2070,7 @@ impl AppUseCase {
                         None,
                     ),
                     scope_key: target.scope_key,
+                    profile_slot: target.profile_slot,
                 })
                 .collect();
             if scopes.is_empty() && skipped > 0 {
@@ -2081,7 +2087,7 @@ impl AppUseCase {
             .map(str::trim)
             .filter(|value| !value.is_empty())
         {
-            let (title_id, scope) = self
+            let (title_id, scope, profile_slot) = self
                 .resolve_scope_identifier(identifier)
                 .await?
                 .ok_or_else(|| {
@@ -2091,11 +2097,14 @@ impl AppUseCase {
                     )
                 })?;
             let label = self.acquisition_scope_label(&title_id, &scope).await;
-            let scope_key = convergence_scope_key(&scope, &title_id).unwrap_or_default();
+            let scope_key = convergence_scope_key(&scope, &title_id)
+                .map(|base| profile_slot.scope_key(&base))
+                .unwrap_or_default();
             return Ok(vec![AcquisitionSearchScope {
                 title_id,
                 scope,
                 scope_key,
+                profile_slot,
                 label,
             }]);
         }
@@ -2162,6 +2171,7 @@ impl AppUseCase {
                     title_id: view.title_id.clone(),
                     scope,
                     scope_key: view.scope_key.clone(),
+                    profile_slot: scryer_domain::ProfileSlot::split_scope_key(&view.scope_key).1,
                 })
             })
             .collect();
@@ -2169,12 +2179,13 @@ impl AppUseCase {
     }
 
     /// Resolve a wanted identifier — a state-row id, else a convergence scope key —
-    /// into `(title_id, SubmissionScope)`. Scope-key prefixes are parsed directly;
-    /// an `episode:` key loads the episode to recover its title.
+    /// into `(title_id, SubmissionScope, quality profile)`. Scope-key prefixes are
+    /// parsed directly, after an added profile's `#key` suffix is split off; an
+    /// `episode:` key loads the episode to recover its title.
     pub(crate) async fn resolve_scope_identifier(
         &self,
         identifier: &str,
-    ) -> AppResult<Option<(String, SubmissionScope)>> {
+    ) -> AppResult<Option<(String, SubmissionScope, scryer_domain::ProfileSlot)>> {
         let identifier = identifier.trim();
         if identifier.is_empty() {
             return Ok(None);
@@ -2195,10 +2206,21 @@ impl AppUseCase {
                 item.series_movie_link_id.clone(),
                 None,
             );
-            return Ok(Some((item.title_id, scope)));
+            return Ok(Some((item.title_id, scope, item.profile_slot)));
         }
 
-        // Otherwise a convergence scope key.
+        // Otherwise a convergence scope key, under the profile its suffix names.
+        let (identifier, profile_slot) = scryer_domain::ProfileSlot::split_scope_key(identifier);
+        let resolved = self.resolve_base_scope_key(identifier).await?;
+        Ok(resolved.map(|(title_id, scope)| (title_id, scope, profile_slot)))
+    }
+
+    /// A convergence scope key without a profile suffix, as
+    /// `(title_id, SubmissionScope)`.
+    async fn resolve_base_scope_key(
+        &self,
+        identifier: &str,
+    ) -> AppResult<Option<(String, SubmissionScope)>> {
         if let Some(episode_id) = identifier.strip_prefix("episode:") {
             let Some(episode) = self
                 .services
@@ -2275,7 +2297,9 @@ impl AppUseCase {
             return Ok(Some(item));
         }
 
-        let Some((title_id, scope)) = self.resolve_scope_identifier(identifier).await? else {
+        let Some((title_id, scope, profile_slot)) =
+            self.resolve_scope_identifier(identifier).await?
+        else {
             return Ok(None);
         };
         // Already a row for this scope? (e.g. an episode key whose row exists.)
@@ -2290,11 +2314,12 @@ impl AppUseCase {
             _ => (None, None, None),
         };
         if let Some(existing) = self
-            .find_wanted_state_for_scope(
+            .find_wanted_state_for_scope_in_slot(
                 &title_id,
                 episode_id.as_deref(),
                 collection_id.as_deref(),
                 series_movie_link_id.as_deref(),
+                &profile_slot,
             )
             .await?
         {
@@ -2304,6 +2329,9 @@ impl AppUseCase {
         let Some(title) = self.services.catalog.titles.get_by_id(&title_id).await? else {
             return Ok(None);
         };
+        // A row is created only under a profile the title still keeps.
+        self.ensure_title_profile_slot_exists(&title, &profile_slot)
+            .await?;
         let (media_type, season_number) = match &scope {
             SubmissionScope::Episode { episode_id } => {
                 let episode = self
@@ -2318,7 +2346,7 @@ impl AppUseCase {
             SubmissionScope::Collection { .. } => ("episode", None),
             _ => ("movie", None),
         };
-        let view = self.new_wanted_state_view(
+        let mut view = self.new_wanted_state_view(
             &title,
             media_type,
             episode_id,
@@ -2326,6 +2354,7 @@ impl AppUseCase {
             series_movie_link_id,
             season_number,
         );
+        view.profile_slot = profile_slot;
         let row_id = self
             .services
             .workflow
@@ -2423,11 +2452,12 @@ impl AppUseCase {
             // coverage via the search hook. A search that finds nothing grabbable is
             // a completed search, not a failure.
             match self
-                .queue_best_release(
+                .queue_best_release_in_slot(
                     &actor,
                     &scope.title_id,
                     scope.scope.clone(),
                     SubmissionConflictPolicy::Skip,
+                    &scope.profile_slot,
                 )
                 .await
             {

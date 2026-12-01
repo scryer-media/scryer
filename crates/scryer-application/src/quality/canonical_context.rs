@@ -53,6 +53,11 @@ impl ResolvedScoringContext {
         self
     }
 
+    /// The quality profile key this context judges for.
+    pub(crate) fn profile_slot(&self) -> &scryer_domain::ProfileSlot {
+        &self.profile_slot
+    }
+
     /// Run `score` with this context's rule batch.
     ///
     /// Scoring is synchronous, so the lock is held only for one score. A
@@ -985,6 +990,7 @@ impl AppUseCase {
     /// an import, a failure, a blocklist, or an operator remove/ignore moves
     /// it out. Missing jobs retain their grab facts for twelve hours in automatic
     /// admission, following Sonarr's recent-history guard without declaring failure.
+    #[cfg(test)]
     pub(crate) async fn grabbed_release_claims_for_scope(
         &self,
         title: &Title,
@@ -994,6 +1000,43 @@ impl AppUseCase {
         catalog_collections: &[scryer_domain::Collection],
         include_recent_missing: bool,
     ) -> crate::AppResult<Vec<crate::admission::QueuedRelease>> {
+        let reads = crate::acquisition::title_reads::TitleCatalogReads::new(&title.id);
+        self.grabbed_release_claims_for_scope_with_reads(
+            title,
+            membership,
+            context,
+            catalog_episodes,
+            catalog_collections,
+            include_recent_missing,
+            &reads,
+        )
+        .await
+    }
+
+    /// [`Self::grabbed_release_claims_for_scope`] through the caller's
+    /// per-operation reads, so the holds of the title's other quality
+    /// profiles are read once for every scope of the operation.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the ledger claims plus the operation's memoized title reads"
+    )]
+    pub(crate) async fn grabbed_release_claims_for_scope_with_reads(
+        &self,
+        title: &Title,
+        membership: &crate::acquisition::acquisition::ScopeMembership<'_>,
+        context: &ResolvedScoringContext,
+        catalog_episodes: &[scryer_domain::Episode],
+        catalog_collections: &[scryer_domain::Collection],
+        include_recent_missing: bool,
+        reads: &crate::acquisition::title_reads::TitleCatalogReads,
+    ) -> crate::AppResult<Vec<crate::admission::QueuedRelease>> {
+        let fresh;
+        let reads = if reads.covers(&title.id) {
+            reads
+        } else {
+            fresh = crate::acquisition::title_reads::TitleCatalogReads::new(&title.id);
+            &fresh
+        };
         let states = self
             .services
             .workflow
@@ -1003,15 +1046,28 @@ impl AppUseCase {
             ))
             .await?;
         let now = chrono::Utc::now();
-        // Releases waiting for another of the title's quality profiles. Only a
-        // title with a wanted row under another key can hold one, so a title
-        // with main alone reads nothing more.
+        // Releases waiting for, or already kept as files of, another of the
+        // title's quality profiles. Only a title with a wanted row under
+        // another key can hold one, so a title with main alone reads nothing
+        // more.
         let other_profile_pending = if states
             .iter()
             .any(|state| state.profile_slot != context.profile_slot)
         {
-            self.other_profile_pending_holds(title, membership, context, &states)
-                .await?
+            let mut holds = self
+                .other_profile_pending_holds(membership, context, &states, reads)
+                .await?;
+            holds.extend(
+                other_profile_file_holds(&reads.media_files(self).await?, context)
+                    .into_iter()
+                    .filter(|held| {
+                        !holds
+                            .iter()
+                            .any(|existing| existing.release_key == held.release_key)
+                    })
+                    .collect::<Vec<_>>(),
+            );
+            holds
         } else {
             Vec::new()
         };
@@ -1103,17 +1159,12 @@ impl AppUseCase {
     /// release being fetched twice.
     async fn other_profile_pending_holds(
         &self,
-        title: &Title,
         membership: &crate::acquisition::acquisition::ScopeMembership<'_>,
         context: &ResolvedScoringContext,
         states: &[crate::AcquisitionScopeState],
+        reads: &crate::acquisition::title_reads::TitleCatalogReads,
     ) -> crate::AppResult<Vec<crate::admission::QueuedRelease>> {
-        let pending = self
-            .services
-            .workflow
-            .pending_releases
-            .list_pending_releases_for_title(&title.id)
-            .await?;
+        let pending = reads.pending_releases(self).await?;
         let states_by_id = states
             .iter()
             .map(|state| (state.id.as_str(), state))
@@ -1152,7 +1203,36 @@ impl AppUseCase {
     /// The client's live view plus the ledger's recorded grabs, one entry per
     /// release. A grab the client still shows is already in `queued`; the
     /// ledger only adds what the client cannot see this pass.
+    #[cfg(test)]
     pub(crate) async fn queued_releases_with_grabbed_claims(
+        &self,
+        queued: Vec<crate::admission::QueuedRelease>,
+        title: &Title,
+        membership: &crate::acquisition::acquisition::ScopeMembership<'_>,
+        context: &ResolvedScoringContext,
+        catalog: ReleaseCoverageCatalog<'_>,
+        include_recent_missing: bool,
+    ) -> crate::AppResult<Vec<crate::admission::QueuedRelease>> {
+        let reads = crate::acquisition::title_reads::TitleCatalogReads::new(&title.id);
+        self.queued_releases_with_grabbed_claims_with_reads(
+            queued,
+            title,
+            membership,
+            context,
+            catalog,
+            include_recent_missing,
+            &reads,
+        )
+        .await
+    }
+
+    /// [`Self::queued_releases_with_grabbed_claims`] through the caller's
+    /// per-operation reads.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the queued claims plus the operation's memoized title reads"
+    )]
+    pub(crate) async fn queued_releases_with_grabbed_claims_with_reads(
         &self,
         mut queued: Vec<crate::admission::QueuedRelease>,
         title: &Title,
@@ -1160,15 +1240,17 @@ impl AppUseCase {
         context: &ResolvedScoringContext,
         catalog: ReleaseCoverageCatalog<'_>,
         include_recent_missing: bool,
+        reads: &crate::acquisition::title_reads::TitleCatalogReads,
     ) -> crate::AppResult<Vec<crate::admission::QueuedRelease>> {
         let recorded = self
-            .grabbed_release_claims_for_scope(
+            .grabbed_release_claims_for_scope_with_reads(
                 title,
                 membership,
                 context,
                 catalog.episodes,
                 catalog.collections,
                 include_recent_missing,
+                reads,
             )
             .await?;
         for claim in recorded {
@@ -1203,7 +1285,12 @@ impl AppUseCase {
             .await?;
         let now = chrono::Utc::now();
         let mut recent_states = Vec::new();
-        for state in &states {
+        // Only this quality profile's own vanished grab defers its grab; the
+        // others' are held apart by the other-profile holds.
+        for state in states
+            .iter()
+            .filter(|state| state.profile_slot == intent.profile_slot)
+        {
             if recent_missing_grab_record(state, now)?.is_some() {
                 recent_states.push(state);
             }
@@ -1231,23 +1318,26 @@ impl AppUseCase {
             return Ok(());
         }
         let upgrade = self
-            .resolve_upgrade_context_for_title_with_category_and_quality(
+            .resolve_upgrade_context_for_title_in_slot(
                 title,
                 intent.request.category.as_deref(),
-                None,
+                &intent.profile_slot,
+                &reads,
             )
             .await?;
         let context = self
             .resolve_canonical_scoring_context(title, &upgrade.profile)
-            .await;
+            .await
+            .for_profile_slot(intent.profile_slot.clone());
         let queued = self
-            .grabbed_release_claims_for_scope(
+            .grabbed_release_claims_for_scope_with_reads(
                 title,
                 &membership.view(),
                 &context,
                 &episodes,
                 &collections,
                 true,
+                &reads,
             )
             .await?;
         let release_title = intent.request.release_title.as_deref()
@@ -2060,4 +2150,49 @@ score_entry["seen_subtotal"] := 1 if {
         assert_eq!(contended, expected);
         assert_eq!(counter.evaluators.load(Ordering::SeqCst), 2);
     }
+}
+
+/// The releases the title already keeps as files under another quality
+/// profile, as holds: the same release is never fetched a second time for
+/// this one. A file names its release by the release it was grabbed as, and
+/// by its scene name when that differs.
+pub(crate) fn other_profile_file_holds(
+    files: &[crate::TitleMediaFile],
+    context: &ResolvedScoringContext,
+) -> Vec<crate::admission::QueuedRelease> {
+    let mut holds: Vec<crate::admission::QueuedRelease> = Vec::new();
+    for file in files
+        .iter()
+        .filter(|file| file.profile_slot != context.profile_slot)
+    {
+        for name in [
+            file.grabbed_release_title.as_deref(),
+            file.scene_name.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        {
+            let release_key = crate::admission::release_key(name);
+            if release_key.is_none() || holds.iter().any(|held| held.release_key == release_key) {
+                continue;
+            }
+            holds.push(crate::admission::QueuedRelease {
+                held_for_profile: Some(file.profile_slot.clone()),
+                missing_history: false,
+                blocks_submission: false,
+                history_cutoff_reached: false,
+                release_group: None,
+                covers: Vec::new(),
+                tier_index: None,
+                revision: 0,
+                score: 0,
+                language: Default::default(),
+                release_key,
+                title: name.to_string(),
+            });
+        }
+    }
+    holds
 }

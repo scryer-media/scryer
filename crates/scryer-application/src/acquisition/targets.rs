@@ -832,7 +832,18 @@ impl AppUseCase {
         // round. One candidate read per added key, and one batched read of
         // which titles keep which keys; a pass with no added profile reads
         // nothing more.
-        let added_keys = self.added_profile_keys().await?;
+        // A failed read of the added keys never costs main its targets: the
+        // pass goes on with main alone and tries the added keys next time.
+        let added_keys = match self.added_profile_keys().await {
+            Ok(keys) => keys,
+            Err(error) => {
+                tracing::warn!(
+                    error = %error,
+                    "added quality profiles could not be read; this pass searches main profiles only"
+                );
+                Vec::new()
+            }
+        };
         if !added_keys.is_empty() {
             let mut per_key = Vec::with_capacity(added_keys.len());
             for key in added_keys {
@@ -903,8 +914,15 @@ impl AppUseCase {
         Ok(targets)
     }
 
-    /// Every added quality profile key any library holds, each once.
+    /// Every added quality profile key any library holds, each once. Read
+    /// from the store only when the kept answer is missing or was invalidated
+    /// by a change to a library's added profiles.
     pub(crate) async fn added_profile_keys(&self) -> AppResult<Vec<scryer_domain::ProfileSlot>> {
+        let cache = &self.runtime.acquisition.added_profile_keys;
+        let generation = cache.generation();
+        if let Some(keys) = cache.get() {
+            return Ok(keys);
+        }
         let mut keys = self
             .services
             .library
@@ -917,6 +935,7 @@ impl AppUseCase {
             .collect::<Vec<_>>();
         keys.sort();
         keys.dedup();
+        cache.store(generation, keys.clone());
         Ok(keys)
     }
 
@@ -2087,5 +2106,78 @@ mod tests {
             "released",
             &now
         ));
+    }
+}
+
+/// The added quality profile keys every library holds, kept between passes.
+///
+/// A store that raced an invalidation is discarded, so a change made while
+/// the keys were being read is never hidden by the older answer.
+#[derive(Debug, Default)]
+pub(crate) struct AddedProfileKeysCache {
+    generation: std::sync::atomic::AtomicU64,
+    keys: std::sync::Mutex<Option<(u64, Vec<scryer_domain::ProfileSlot>)>>,
+}
+
+impl AddedProfileKeysCache {
+    pub(crate) fn generation(&self) -> u64 {
+        self.generation.load(std::sync::atomic::Ordering::Acquire)
+    }
+
+    pub(crate) fn get(&self) -> Option<Vec<scryer_domain::ProfileSlot>> {
+        let current = self.generation();
+        let guard = self
+            .keys
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        guard
+            .as_ref()
+            .filter(|(generation, _)| *generation == current)
+            .map(|(_, keys)| keys.clone())
+    }
+
+    pub(crate) fn store(&self, read_at_generation: u64, keys: Vec<scryer_domain::ProfileSlot>) {
+        let mut guard = self
+            .keys
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        if read_at_generation == self.generation() {
+            *guard = Some((read_at_generation, keys));
+        }
+    }
+
+    pub(crate) fn invalidate(&self) {
+        self.generation
+            .fetch_add(1, std::sync::atomic::Ordering::AcqRel);
+    }
+}
+
+#[cfg(test)]
+mod added_profile_keys_cache_tests {
+    use super::AddedProfileKeysCache;
+    use scryer_domain::ProfileSlot;
+
+    fn key() -> ProfileSlot {
+        ProfileSlot::parse_added("q00000000000000a1").expect("generated form")
+    }
+
+    #[test]
+    fn a_kept_answer_is_served_until_invalidated() {
+        let cache = AddedProfileKeysCache::default();
+        assert_eq!(cache.get(), None);
+        let generation = cache.generation();
+        cache.store(generation, vec![key()]);
+        assert_eq!(cache.get(), Some(vec![key()]));
+        cache.invalidate();
+        assert_eq!(cache.get(), None);
+    }
+
+    #[test]
+    fn an_answer_read_before_an_invalidation_is_not_kept() {
+        let cache = AddedProfileKeysCache::default();
+        let generation = cache.generation();
+        cache.invalidate();
+        cache.store(generation, vec![key()]);
+        assert_eq!(cache.get(), None);
     }
 }

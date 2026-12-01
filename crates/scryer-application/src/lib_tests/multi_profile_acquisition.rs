@@ -1,8 +1,6 @@
 //! Acquisition for a title that keeps more than one quality profile: each
-//! profile is wanted, searched, judged and grabbed on its own.
-//!
-//! A download made for an added profile still imports under the main one;
-//! these tests stop at the submission.
+//! profile is wanted, searched, judged and grabbed on its own. These tests
+//! stop at the submission.
 
 use super::*;
 use crate::null_repositories::InMemoryQualityProfileSlotRepository;
@@ -16,16 +14,33 @@ struct MultiProfileFixture {
     title: Title,
     wanted: Arc<TrackingAcquisitionScopeStateRepo>,
     submissions: Arc<TrackingDownloadSubmissionRepo>,
+    download_client: Arc<StubDownloadClient>,
     indexer: FixedReleaseIndexerClient,
     added: Option<ProfileSlot>,
+    user: User,
+    media_files: Arc<MockMediaFileRepo>,
+    pending: Arc<TrackingPendingReleaseRepo>,
 }
 
 /// A movie under the main profile `p720`, and when `with_added_profile`, the
 /// library adds `p1080` beside it. Every key of the title is wanted.
 async fn multi_profile_fixture(with_added_profile: bool) -> MultiProfileFixture {
+    multi_profile_fixture_with_main(with_added_profile, "p720").await
+}
+
+/// [`multi_profile_fixture`] with `main_profile_id` as the main profile; an
+/// id missing from the catalog makes main's profile fail to resolve.
+async fn multi_profile_fixture_with_main(
+    with_added_profile: bool,
+    main_profile_id: &str,
+) -> MultiProfileFixture {
     let settings = Arc::new(StoredSettingsRepo::default());
     settings
-        .set_value(SETTINGS_SCOPE_SYSTEM, QUALITY_PROFILE_ID_KEY, r#""p720""#)
+        .set_value(
+            SETTINGS_SCOPE_SYSTEM,
+            QUALITY_PROFILE_ID_KEY,
+            &format!("{main_profile_id:?}"),
+        )
         .await;
     let quality_profiles = Arc::new(StoredQualityProfileRepo::default());
     quality_profiles
@@ -39,10 +54,12 @@ async fn multi_profile_fixture(with_added_profile: bool) -> MultiProfileFixture 
         .stamping_fired_indexer();
     let wanted = Arc::new(TrackingAcquisitionScopeStateRepo::default());
     let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
-    let (app, user, _, _) = bootstrap_acquisition_tracking_with_profiles(
-        Arc::new(StubDownloadClient::default()),
+    let download_client = Arc::new(StubDownloadClient::default());
+    let pending = Arc::new(TrackingPendingReleaseRepo::default());
+    let (app, user, _, repos) = bootstrap_acquisition_tracking_with_profiles(
+        download_client.clone(),
         submissions.clone(),
-        Arc::new(TrackingPendingReleaseRepo::default()),
+        pending.clone(),
         wanted.clone(),
         Arc::new(indexer.clone()),
         settings,
@@ -100,8 +117,12 @@ async fn multi_profile_fixture(with_added_profile: bool) -> MultiProfileFixture 
         title,
         wanted,
         submissions,
+        download_client,
         indexer,
         added,
+        user,
+        media_files: repos.media_files,
+        pending,
     }
 }
 
@@ -293,4 +314,622 @@ async fn an_operator_grab_for_an_unknown_added_profile_is_refused() {
         .ensure_title_profile_slot_exists(&fixture.title, &ProfileSlot::main())
         .await
         .expect("the main profile always exists");
+}
+
+/// A download for `profile_slot` that the client is running now.
+async fn seed_running_download(
+    fixture: &MultiProfileFixture,
+    profile_slot: ProfileSlot,
+    job_id: &str,
+    release: &str,
+) {
+    fixture
+        .submissions
+        .record_submission(DownloadSubmission {
+            download_id: scryer_domain::download_identity::DownloadId::new(),
+            title_id: fixture.title.id.clone(),
+            purpose: crate::DownloadSubmissionPurpose::Standard,
+            facet: "movie".to_string(),
+            download_client_id: Some("primary".to_string()),
+            download_client_type: "nzbget".to_string(),
+            download_client_item_id: job_id.to_string(),
+            source_hint: None,
+            source_provider_id: None,
+            source_provider_name: None,
+            source_kind: Some(DownloadSourceKind::NzbUrl),
+            source_title: Some(release.to_string()),
+            info_hash: None,
+            release_size_bytes: None,
+            request_signature: None,
+            scope: SubmissionScope::Title,
+            release_listing_json: None,
+            profile_slot,
+        })
+        .await
+        .expect("record submission");
+    fixture
+        .download_client
+        .queue_items
+        .lock()
+        .await
+        .push(queue_history_fixture_item(
+            job_id,
+            DownloadQueueState::Downloading,
+            0,
+        ));
+}
+
+#[tokio::test]
+async fn a_running_main_download_neither_blocks_nor_is_replaced_by_an_added_profile_grab() {
+    let fixture = multi_profile_fixture(true).await;
+    let added = fixture.added.clone().expect("added key");
+    // Main already has a different release downloading, and its row says so.
+    seed_running_download(
+        &fixture,
+        ProfileSlot::main(),
+        "main-job",
+        "Synthetic.Profile.Harbor.2024.720p.WEB-DL-OTHER",
+    )
+    .await;
+    {
+        let mut rows = fixture.wanted.store.lock().await;
+        let main = rows
+            .iter_mut()
+            .find(|row| row.profile_slot.is_main())
+            .expect("main row");
+        main.status = AcquisitionScopeStatus::Grabbed;
+    }
+    let main_before = row_for(&fixture.wanted.store.lock().await, &ProfileSlot::main()).clone();
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    // The added profile grabbed its own release beside main's download.
+    let submissions = fixture.submissions.store.lock().await.clone();
+    assert_eq!(submissions.len(), 2, "{submissions:?}");
+    let added_submission = submissions
+        .iter()
+        .find(|submission| submission.profile_slot == added)
+        .expect("the added profile's grab");
+    assert_eq!(added_submission.source_title.as_deref(), Some(RELEASE));
+    let rows = fixture.wanted.store.lock().await.clone();
+    assert_eq!(
+        row_for(&rows, &added).status,
+        AcquisitionScopeStatus::Grabbed
+    );
+    // Main's download and row are untouched.
+    assert!(
+        submissions.iter().any(
+            |submission| submission.download_client_item_id == "main-job"
+                && submission.profile_slot.is_main()
+        ),
+        "{submissions:?}"
+    );
+    assert!(
+        fixture
+            .download_client
+            .deleted_items
+            .lock()
+            .await
+            .is_empty(),
+        "main's download was not cancelled"
+    );
+    let main_after = row_for(&rows, &ProfileSlot::main());
+    assert_eq!(main_after.status, main_before.status);
+    assert_eq!(main_after.id, main_before.id);
+}
+
+#[tokio::test]
+async fn a_main_grab_that_replaces_early_leaves_an_added_profile_download_running() {
+    let fixture = multi_profile_fixture(true).await;
+    let added = fixture.added.clone().expect("added key");
+    seed_running_download(
+        &fixture,
+        added.clone(),
+        "added-job",
+        "Synthetic.Profile.Harbor.2024.2160p.WEB-DL-OTHER",
+    )
+    .await;
+
+    let outcome = fixture
+        .app
+        .queue_existing_title_download(
+            &fixture.user,
+            &fixture.title.id,
+            QueuedReleaseSelection {
+                indexer_id: None,
+                source_hint: Some("https://example.invalid/main.nzb".to_string()),
+                source_kind: Some(DownloadSourceKind::NzbUrl),
+                source_title: Some(RELEASE.to_string()),
+                source_password: None,
+                info_hash_hint: None,
+                size_bytes: None,
+                seeders: None,
+            },
+            SubmissionScope::Title,
+            SubmissionConflictPolicy::ReplaceEarly,
+        )
+        .await
+        .expect("main grab");
+    assert!(
+        matches!(outcome, QueueDownloadOutcome::Queued(_)),
+        "the added profile's download does not block main"
+    );
+    assert!(
+        fixture
+            .download_client
+            .deleted_items
+            .lock()
+            .await
+            .is_empty(),
+        "the added profile's download was not cancelled"
+    );
+    let submissions = fixture.submissions.store.lock().await.clone();
+    assert_eq!(submissions.len(), 2, "{submissions:?}");
+    assert!(submissions.iter().any(|submission| {
+        submission.download_client_item_id == "added-job" && submission.profile_slot == added
+    }));
+    let rows = fixture.wanted.store.lock().await.clone();
+    assert_eq!(
+        row_for(&rows, &added).status,
+        AcquisitionScopeStatus::Wanted,
+        "the added profile's row is not reset by main's grab"
+    );
+}
+
+#[tokio::test]
+async fn a_main_grab_that_replaces_early_still_replaces_main_own_download() {
+    let fixture = multi_profile_fixture(true).await;
+    seed_running_download(
+        &fixture,
+        ProfileSlot::main(),
+        "main-old-job",
+        "Synthetic.Profile.Harbor.2024.720p.WEB-DL-OTHER",
+    )
+    .await;
+
+    fixture
+        .app
+        .queue_existing_title_download(
+            &fixture.user,
+            &fixture.title.id,
+            QueuedReleaseSelection {
+                indexer_id: None,
+                source_hint: Some("https://example.invalid/main.nzb".to_string()),
+                source_kind: Some(DownloadSourceKind::NzbUrl),
+                source_title: Some(RELEASE.to_string()),
+                source_password: None,
+                info_hash_hint: None,
+                size_bytes: None,
+                seeders: None,
+            },
+            SubmissionScope::Title,
+            SubmissionConflictPolicy::ReplaceEarly,
+        )
+        .await
+        .expect("main grab");
+    assert_eq!(
+        fixture
+            .download_client
+            .deleted_items
+            .lock()
+            .await
+            .as_slice(),
+        &[("main-old-job".to_string(), false)]
+    );
+}
+
+#[tokio::test]
+async fn a_release_kept_as_a_file_of_main_is_not_grabbed_again_for_an_added_profile() {
+    let fixture = multi_profile_fixture(true).await;
+    let added = fixture.added.clone().expect("added key");
+    let files = fixture.media_files.clone();
+    // Main already imported the release the indexer offers, as its primary.
+    files
+        .insert_media_file(&crate::InsertMediaFileInput {
+            title_id: fixture.title.id.clone(),
+            file_path: "/synthetic/main/Synthetic.Profile.Harbor.2024.1080p.mkv".into(),
+            size_bytes: 1_000,
+            quality_label: Some("1080p".into()),
+            grabbed_release_title: Some(RELEASE.into()),
+            role: crate::MediaFileRole::Primary,
+            profile_slot: ProfileSlot::main(),
+            ..Default::default()
+        })
+        .await
+        .expect("seed main's file");
+    {
+        let mut rows = fixture.wanted.store.lock().await;
+        let main = rows
+            .iter_mut()
+            .find(|row| row.profile_slot.is_main())
+            .expect("main row");
+        main.status = AcquisitionScopeStatus::Completed;
+    }
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    let submissions = fixture.submissions.store.lock().await.clone();
+    assert!(
+        submissions.is_empty(),
+        "the release main keeps is not fetched again: {submissions:?}"
+    );
+    let rows = fixture.wanted.store.lock().await.clone();
+    let added_row = row_for(&rows, &added);
+    assert_eq!(added_row.status, AcquisitionScopeStatus::Wanted);
+    let decisions = fixture.wanted.release_decisions.lock().await.clone();
+    assert!(
+        decisions
+            .iter()
+            .any(|decision| {
+                decision.wanted_item_id == added_row.id
+            && decision.decision_code
+                == crate::acquisition_release_search::ReleaseAutoDecisionCode::HeldForOtherProfile
+                    .as_str()
+            }),
+        "the added profile's decision says the release is held: {decisions:?}"
+    );
+}
+
+#[tokio::test]
+async fn the_pending_holds_of_other_profiles_are_read_once_per_title_per_pass() {
+    let fixture = multi_profile_fixture(true).await;
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    // Both keys judge the title's releases; the title's pending queue is
+    // read for that once, not once per key.
+    let reads = fixture
+        .pending
+        .title_history_reads
+        .load(std::sync::atomic::Ordering::SeqCst);
+    assert_eq!(reads, 1, "pending reads for the title in one pass");
+}
+
+struct SeriesPackFixture {
+    app: AppUseCase,
+    added: ProfileSlot,
+    episode_ids: Vec<String>,
+    submissions: Arc<TrackingDownloadSubmissionRepo>,
+}
+
+/// A four-episode series whose indexer offers `pack` for its season. Main
+/// wants the episodes in `main_wants`, the added profile those in
+/// `added_wants` (episode numbers, 1-based).
+async fn series_pack_fixture(
+    pack: &str,
+    main_wants: &[u32],
+    added_wants: &[u32],
+) -> SeriesPackFixture {
+    let settings = Arc::new(StoredSettingsRepo::default());
+    settings
+        .set_value(SETTINGS_SCOPE_SYSTEM, QUALITY_PROFILE_ID_KEY, r#""p720""#)
+        .await;
+    let quality_profiles = Arc::new(StoredQualityProfileRepo::default());
+    quality_profiles
+        .set_profiles(vec![
+            cutoff_projection_test_profile("p720", "720P"),
+            cutoff_projection_test_profile("p1080", "1080P"),
+        ])
+        .await;
+    let indexer =
+        Arc::new(TrackingIndexerClient::default().with_season_pack_titles([pack.to_string()]));
+    let wanted = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let (app, user, _, _) = bootstrap_acquisition_tracking_with_profiles(
+        Arc::new(StubDownloadClient::default().with_unique_job_ids()),
+        submissions.clone(),
+        Arc::new(TrackingPendingReleaseRepo::default()),
+        wanted.clone(),
+        indexer,
+        settings,
+        quality_profiles,
+    );
+    let slots = Arc::new(InMemoryQualityProfileSlotRepository::default());
+    let app =
+        app.with_test_overrides(|builder| builder.with_quality_profile_slot_store(slots.clone()));
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Synthetic Profile Reef".into(),
+                facet: MediaFacet::Series,
+                monitored: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create series");
+    slots.place_title(&title.id, &title.library_id);
+    let added = ProfileSlot::parse_added("q00000000000000b2").expect("generated form");
+    slots
+        .upsert_library_profile_slot(&LibraryProfileSlot {
+            library_id: title.library_id.clone(),
+            profile_slot: added.clone(),
+            quality_profile_id: "p1080".to_string(),
+            position: 0,
+            placement: ProfileSlotPlacement::SameFolder,
+        })
+        .await
+        .expect("add the profile");
+    let season = app
+        .services
+        .catalog
+        .shows
+        .create_collection(Collection {
+            id: Id::new().0,
+            title_id: title.id.clone(),
+            collection_type: CollectionType::Season,
+            collection_index: "1".to_string(),
+            label: Some("Season 1".to_string()),
+            ordered_path: None,
+            narrative_order: Some("1".to_string()),
+            first_episode_number: Some("1".to_string()),
+            last_episode_number: Some("4".to_string()),
+            monitored: true,
+            created_at: Utc::now(),
+        })
+        .await
+        .expect("create season");
+    let mut episode_ids = Vec::new();
+    for number in 1..=4u32 {
+        let episode = app
+            .services
+            .catalog
+            .shows
+            .create_episode(Episode {
+                layout: None,
+                id: Id::new().0,
+                title_id: title.id.clone(),
+                collection_id: Some(season.id.clone()),
+                episode_type: scryer_domain::EpisodeType::Standard,
+                episode_number: Some(number.to_string()),
+                season_number: Some("1".to_string()),
+                episode_label: Some(format!("S01E{number:02}")),
+                title: Some(format!("S01E{number:02}")),
+                air_date: Some("2024-01-01".to_string()),
+                duration_seconds: Some(1_440),
+                has_multi_audio: false,
+                has_subtitle: false,
+                is_filler: false,
+                is_recap: false,
+                absolute_number: None,
+                contiguous_absolute_number: None,
+                overview: None,
+                tvdb_id: None,
+                tmdb_id: None,
+                image_url: None,
+                monitored: true,
+                created_at: Utc::now(),
+            })
+            .await
+            .expect("create episode");
+        let mut keys = Vec::new();
+        if main_wants.contains(&number) {
+            keys.push(ProfileSlot::main());
+        }
+        if added_wants.contains(&number) {
+            keys.push(added.clone());
+        }
+        for key in keys {
+            wanted
+                .upsert_acquisition_scope_state(&AcquisitionScopeState {
+                    episode_id: Some(episode.id.clone()),
+                    collection_id: Some(season.id.clone()),
+                    season_number: Some("1".to_string()),
+                    episode_number: Some(number.to_string()),
+                    media_type: "episode".to_string(),
+                    title_facet: Some("series".to_string()),
+                    ..movie_wanted_row(&title, key)
+                })
+                .await
+                .expect("seed wanted episode");
+        }
+        episode_ids.push(episode.id.clone());
+    }
+    SeriesPackFixture {
+        app,
+        added,
+        episode_ids,
+        submissions,
+    }
+}
+
+/// An episode an added profile grabs on its own never takes the episode from
+/// main: main's season pack, held back for the end of the walk, still goes.
+#[tokio::test]
+async fn an_added_profile_episode_grab_leaves_main_season_pack_standing() {
+    let pack = "Synthetic.Profile.Reef.S01.1080p.WEB-DL-PACK";
+    // Main wants the whole season; the added profile wants the first episode
+    // only.
+    let SeriesPackFixture {
+        app,
+        added,
+        episode_ids,
+        submissions,
+        ..
+    } = series_pack_fixture(pack, &[1, 2, 3, 4], &[1]).await;
+    let first_episode_id = episode_ids[0].clone();
+
+    app.run_background_acquisition_cycle_once().await;
+
+    let submissions = submissions.store.lock().await.clone();
+    assert!(
+        submissions.iter().any(|submission| submission.profile_slot == added
+            && matches!(&submission.scope, SubmissionScope::Episode { episode_id } if *episode_id == first_episode_id)),
+        "the added profile grabbed its episode: {submissions:?}"
+    );
+    assert!(
+        submissions
+            .iter()
+            .any(|submission| submission.profile_slot.is_main()
+                && submission.source_title.as_deref() == Some(pack)),
+        "main's season pack still goes: {submissions:?}"
+    );
+}
+
+/// Main's grab that vanished from its client defers only main's next grab:
+/// an added profile's own grab is judged by its own rows and profile.
+#[tokio::test]
+async fn a_main_grab_missing_from_its_client_does_not_defer_an_added_profile_grab() {
+    let fixture = multi_profile_fixture(true).await;
+    let added = fixture.added.clone().expect("added key");
+    {
+        let mut rows = fixture.wanted.store.lock().await;
+        let main = rows
+            .iter_mut()
+            .find(|row| row.profile_slot.is_main())
+            .expect("main row");
+        main.grabbed_release = Some(
+            serde_json::json!({
+                "title": "Synthetic.Profile.Harbor.2024.720p.WEB-DL-OLD",
+                "score": 100,
+                "grabbed_at": Utc::now() - chrono::Duration::hours(1),
+                "missing_download_id": scryer_domain::download_identity::DownloadId::new(),
+            })
+            .to_string(),
+        );
+    }
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    let submissions = fixture.submissions.store.lock().await.clone();
+    assert!(
+        submissions
+            .iter()
+            .any(|submission| submission.profile_slot == added
+                && submission.source_title.as_deref() == Some(RELEASE)),
+        "the added profile grabbed its release: {submissions:?}"
+    );
+    assert!(
+        !submissions
+            .iter()
+            .any(|submission| submission.profile_slot.is_main()),
+        "main's own grab stays deferred: {submissions:?}"
+    );
+}
+
+/// The wanted list keys each quality profile's view apart: pausing one
+/// profile hides only its own view, and each view carries its own row.
+#[tokio::test]
+async fn the_wanted_list_keeps_each_profile_view_and_row_apart() {
+    let fixture = multi_profile_fixture(true).await;
+    let added = fixture.added.clone().expect("added key");
+    let base = format!("title:{}", fixture.title.id);
+    {
+        let mut rows = fixture.wanted.store.lock().await;
+        let added_row = rows
+            .iter_mut()
+            .find(|row| row.profile_slot == added)
+            .expect("added row");
+        added_row.status = AcquisitionScopeStatus::Paused;
+    }
+    let main_id = row_for(&fixture.wanted.store.lock().await, &ProfileSlot::main())
+        .id
+        .clone();
+
+    let (views, total) = fixture
+        .app
+        .list_wanted_scope_views(
+            &fixture.user,
+            WantedKind::Missing,
+            None,
+            Vec::new(),
+            None,
+            50,
+            0,
+        )
+        .await
+        .expect("wanted list");
+
+    assert_eq!(total, 1, "{views:?}");
+    assert_eq!(views[0].scope_key, base, "main's view stays listed");
+    assert_eq!(
+        views[0].state.as_ref().map(|state| state.id.as_str()),
+        Some(main_id.as_str()),
+        "main's view carries main's row"
+    );
+}
+
+/// An action on an added profile's wanted entry acts on that profile's row.
+#[tokio::test]
+async fn pausing_an_added_profile_scope_key_pauses_only_that_row() {
+    let fixture = multi_profile_fixture(true).await;
+    let added = fixture.added.clone().expect("added key");
+    let key = added.scope_key(&format!("title:{}", fixture.title.id));
+
+    let resolved = fixture
+        .app
+        .resolve_scope_identifier(&key)
+        .await
+        .expect("resolve")
+        .expect("a scope");
+    assert_eq!(resolved.0, fixture.title.id);
+    assert_eq!(resolved.1, SubmissionScope::Title);
+    assert_eq!(resolved.2, added);
+
+    fixture
+        .app
+        .pause_wanted_item(&fixture.user, &key)
+        .await
+        .expect("pause the added profile");
+
+    let rows = fixture.wanted.store.lock().await.clone();
+    assert_eq!(rows.len(), 2, "no row was created: {rows:?}");
+    assert_eq!(
+        row_for(&rows, &added).status,
+        AcquisitionScopeStatus::Paused
+    );
+    assert_eq!(
+        row_for(&rows, &ProfileSlot::main()).status,
+        AcquisitionScopeStatus::Wanted
+    );
+}
+
+/// A scope key naming a profile the title does not keep creates no row.
+#[tokio::test]
+async fn a_scope_key_for_an_unknown_added_profile_creates_no_row() {
+    let fixture = multi_profile_fixture(false).await;
+    let stray = ProfileSlot::parse_added("q00000000000000ff").expect("generated form");
+    let error = fixture
+        .app
+        .pause_wanted_item(
+            &fixture.user,
+            &stray.scope_key(&format!("title:{}", fixture.title.id)),
+        )
+        .await
+        .expect_err("the title has no such profile");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::profile_slots::UNKNOWN_KEY)
+    );
+    assert_eq!(fixture.wanted.store.lock().await.len(), 1);
+}
+
+/// RSS judges each of a title's quality profiles on its own: main's failure
+/// to judge the feed never costs the added profile its turn.
+#[tokio::test]
+async fn an_rss_failure_for_main_still_lets_the_added_profile_judge_the_feed() {
+    let fixture = multi_profile_fixture_with_main(true, "p-missing").await;
+    let added = fixture.added.clone().expect("added key");
+
+    fixture
+        .app
+        .run_scheduled_rss_sync()
+        .await
+        .expect("run RSS sync");
+
+    let submissions = fixture.submissions.store.lock().await.clone();
+    assert!(
+        submissions
+            .iter()
+            .any(|submission| submission.profile_slot == added
+                && submission.source_title.as_deref() == Some(RELEASE)),
+        "the added profile grabbed from the feed: {submissions:?}"
+    );
+    assert!(
+        !submissions
+            .iter()
+            .any(|submission| submission.profile_slot.is_main()),
+        "{submissions:?}"
+    );
 }

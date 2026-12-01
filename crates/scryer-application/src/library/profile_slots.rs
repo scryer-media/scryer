@@ -218,6 +218,8 @@ impl AppUseCase {
             .quality_profile_slots
             .upsert_library_profile_slot(&slot)
             .await?;
+        self.runtime.acquisition.added_profile_keys.invalidate();
+        self.runtime.acquisition.target_cache.mark_everything();
         Ok(slot)
     }
 
@@ -241,9 +243,12 @@ impl AppUseCase {
                 &profile_slot,
             )
             .await?;
-        slots
+        let removed = slots
             .delete_library_profile_slot(&library.id, &profile_slot)
-            .await
+            .await;
+        self.runtime.acquisition.added_profile_keys.invalidate();
+        self.runtime.acquisition.target_cache.mark_everything();
+        removed
     }
 
     pub async fn list_title_profile_slot_overrides(

@@ -38,6 +38,10 @@ pub(crate) struct TitleCatalogReads {
     episode_external_ids: OnceCell<Arc<HashMap<String, Vec<ScopedExternalId>>>>,
     scoped_media_files: Mutex<HashMap<Vec<String>, Arc<Vec<EpisodeScopedMediaFile>>>>,
     effective_profile_slots: OnceCell<Arc<Vec<scryer_domain::EffectiveProfileSlot>>>,
+    /// The title's pending releases, read once for the holds other quality
+    /// profiles place, and extended by every release this operation parks
+    /// so a later scope of the same operation sees it.
+    pending_releases: tokio::sync::Mutex<Option<Vec<crate::PendingRelease>>>,
 }
 
 impl TitleCatalogReads {
@@ -56,6 +60,7 @@ impl TitleCatalogReads {
             episode_external_ids: OnceCell::new(),
             scoped_media_files: Mutex::new(HashMap::new()),
             effective_profile_slots: OnceCell::new(),
+            pending_releases: tokio::sync::Mutex::new(None),
         }
     }
 
@@ -167,6 +172,39 @@ impl TitleCatalogReads {
 
     /// Every live media file of the title, as `list_media_files_for_title`
     /// returns them (one row per file-episode link).
+    /// The title's pending releases, read once per operation. Releases this
+    /// operation parks afterwards are added through
+    /// [`Self::note_pending_release`].
+    pub(crate) async fn pending_releases(
+        &self,
+        app: &AppUseCase,
+    ) -> AppResult<Vec<crate::PendingRelease>> {
+        let mut cached = self.pending_releases.lock().await;
+        if let Some(rows) = cached.as_ref() {
+            return Ok(rows.clone());
+        }
+        let rows = app
+            .services
+            .workflow
+            .pending_releases
+            .list_pending_releases_for_title(&self.title_id)
+            .await?;
+        *cached = Some(rows.clone());
+        Ok(rows)
+    }
+
+    /// Record a release this operation just parked, so the memoized pending
+    /// list stays what the store now holds. Nothing is read when the list
+    /// was never loaded.
+    pub(crate) async fn note_pending_release(&self, release: &crate::PendingRelease) {
+        if release.title_id != self.title_id {
+            return;
+        }
+        if let Some(rows) = self.pending_releases.lock().await.as_mut() {
+            rows.push(release.clone());
+        }
+    }
+
     pub(crate) async fn media_files(
         &self,
         app: &AppUseCase,

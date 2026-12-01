@@ -11587,6 +11587,7 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
                 episode_id: state.episode_id,
                 collection_id: state.collection_id,
                 series_movie_link_id: state.series_movie_link_id,
+                profile_slot: state.profile_slot,
             })
             .collect())
     }

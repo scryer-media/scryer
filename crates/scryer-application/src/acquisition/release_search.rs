@@ -3184,7 +3184,7 @@ impl AppUseCase {
         // The ledger's recorded grab claims the scope even when the client
         // shows nothing for it this pass.
         let queued = self
-            .queued_releases_with_grabbed_claims(
+            .queued_releases_with_grabbed_claims_with_reads(
                 queued,
                 title,
                 &membership.view(),
@@ -3194,6 +3194,7 @@ impl AppUseCase {
                     collections: &catalog_collections,
                 },
                 include_recent_missing,
+                reads,
             )
             .await?;
         admission = admission.with_queued(queued);
@@ -3321,7 +3322,7 @@ impl AppUseCase {
                     )
                     .await;
                 let queued = self
-                    .queued_releases_with_grabbed_claims(
+                    .queued_releases_with_grabbed_claims_with_reads(
                         queued,
                         title,
                         &membership.view(),
@@ -3331,6 +3332,7 @@ impl AppUseCase {
                             collections: &catalog_collections,
                         },
                         include_recent_missing,
+                        reads,
                     )
                     .await?;
                 self.admission_subject_for_scope_with_reads(

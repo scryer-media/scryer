@@ -2590,7 +2590,9 @@ impl AppUseCase {
                         error = %err,
                         "RSS sync: failed to load movie acquisition state"
                     );
-                    return;
+                    // One profile's failure never costs the title's others
+                    // their turn at the feed.
+                    continue;
                 }
             };
             // A user pause is honored even against a monitored missing scope (§D5).
@@ -2627,6 +2629,7 @@ impl AppUseCase {
                     None,
                     None,
                     quality_profile_override,
+                    &profile_slot,
                     *now,
                 )
                 .await
@@ -2638,7 +2641,7 @@ impl AppUseCase {
                         error = %err,
                         "RSS sync: failed to score releases"
                     );
-                    return;
+                    continue;
                 }
             };
 
@@ -2890,6 +2893,7 @@ impl AppUseCase {
                             .and_then(|value| value.parse::<u32>().ok()),
                         absolute_episode,
                         quality_profile_override,
+                        profile_slot,
                         *now,
                     )
                     .await
@@ -3079,6 +3083,7 @@ impl AppUseCase {
                 None,
                 None,
                 None,
+                &scryer_domain::ProfileSlot::main(),
                 *now,
             )
             .await
@@ -3281,6 +3286,7 @@ impl AppUseCase {
                 .score_release_results_with_prepared(
                     matched_releases,
                     &quality_profile,
+                    &scryer_domain::ProfileSlot::main(),
                     &subject.title_id,
                     indexer_routing.as_ref(),
                     subject.runtime_minutes,
@@ -3351,6 +3357,7 @@ impl AppUseCase {
         episode: Option<u32>,
         absolute_episode: Option<u32>,
         quality_profile_override: Option<crate::QualityProfile>,
+        profile_slot: &scryer_domain::ProfileSlot,
         now: DateTime<Utc>,
     ) -> AppResult<Vec<IndexerSearchResult>> {
         let quality_profile_lookup = crate::app_usecase_discovery::QualityProfileLookup {
@@ -3372,6 +3379,7 @@ impl AppUseCase {
         self.score_release_results_with_prepared(
             releases.to_vec(),
             &quality_profile,
+            profile_slot,
             title_id,
             indexer_routing.as_ref(),
             runtime_minutes,
@@ -3577,7 +3585,7 @@ impl AppUseCase {
         // job the client is post-processing (or has not surfaced yet) cannot
         // read as "nothing in flight" and be fetched again.
         let Ok(queued) = self
-            .queued_releases_with_grabbed_claims(
+            .queued_releases_with_grabbed_claims_with_reads(
                 queued,
                 title,
                 &membership.view(),
@@ -3587,6 +3595,7 @@ impl AppUseCase {
                     collections: &catalog_collections,
                 },
                 true,
+                reads,
             )
             .await
         else {
@@ -3665,7 +3674,7 @@ impl AppUseCase {
                     Vec::new()
                 };
                 let Ok(queued) = self
-                    .queued_releases_with_grabbed_claims(
+                    .queued_releases_with_grabbed_claims_with_reads(
                         queued,
                         title,
                         &membership.view(),
@@ -3675,6 +3684,7 @@ impl AppUseCase {
                             collections: &catalog_collections,
                         },
                         true,
+                        reads,
                     )
                     .await
                 else {
@@ -4076,6 +4086,7 @@ impl AppUseCase {
                     .await
                 {
                     Ok(id) => {
+                        reads.note_pending_release(&pending).await;
                         if let Some(outcome) = report.external_outcome.as_mut() {
                             outcome.status = external::ExternalReleaseStatus::Held;
                             outcome.pending_id = Some(id);
@@ -5037,6 +5048,7 @@ mod tests {
                     None,
                     None,
                     None,
+                    &scryer_domain::ProfileSlot::main(),
                     rss_now,
                 )
                 .await

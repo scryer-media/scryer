@@ -1944,6 +1944,7 @@ impl AppUseCase {
         self.score_release_results_with_prepared(
             raw_results,
             quality_profile,
+            &scryer_domain::ProfileSlot::main(),
             title_id,
             indexer_routing,
             runtime_minutes,
@@ -1970,6 +1971,9 @@ impl AppUseCase {
         &self,
         mut raw_results: Vec<IndexerSearchResult>,
         quality_profile: &QualityProfile,
+        // The quality profile key the results are judged for: only its own
+        // files own an episode when a series pack is judged.
+        profile_slot: &scryer_domain::ProfileSlot,
         title_id: &str,
         // The library and settings scope used to be resolved here; the canonical
         // scoring context resolves them from the title, the same way import
@@ -2018,6 +2022,7 @@ impl AppUseCase {
         if prepared.as_ref().is_some_and(|inputs| {
             inputs.title.id != title_id
                 || inputs.quality_profile != *quality_profile
+                || inputs.canonical_context.profile_slot() != profile_slot
                 || inputs.routing_priorities != routing_priorities
         }) {
             *prepared = None;
@@ -2075,7 +2080,8 @@ impl AppUseCase {
                 delay_profile.map(|profile| (profile.enable_usenet, profile.enable_torrent));
             let canonical_context = self
                 .resolve_canonical_scoring_context(&scored_title, quality_profile)
-                .await;
+                .await
+                .for_profile_slot(profile_slot.clone());
             let rule_evaluation_batch = crate::canonical_scoring::RuleEvaluationBatch::from_context(
                 &canonical_context
                     .view(crate::quality_profile::CoverageSizeBasis::default(), false),
@@ -2195,6 +2201,7 @@ impl AppUseCase {
                 Ok(files) => Some(
                     files
                         .iter()
+                        .filter(|file| file.profile_slot == *profile_slot)
                         .filter_map(|file| file.episode_id.clone())
                         .collect::<std::collections::HashSet<_>>(),
                 ),
@@ -2314,6 +2321,7 @@ impl AppUseCase {
             background_value,
             scoring_now,
             quality_profile_override,
+            profile_slot,
         } = request;
         let identity = (title_id.to_string(), owner_facet.clone());
         if context.reads.is_none() || context.search_identity.as_ref() != Some(&identity) {
@@ -2632,6 +2640,7 @@ impl AppUseCase {
                 .score_release_results_with_prepared(
                     scored_results,
                     &quality_profile,
+                    &profile_slot,
                     title_id,
                     indexer_routing.as_ref(),
                     runtime_minutes,
@@ -3132,6 +3141,7 @@ impl AppUseCase {
                 background_value,
                 scoring_now,
                 quality_profile_override,
+                profile_slot: subject.profile_slot.clone(),
             },
             context,
         )
@@ -3196,6 +3206,7 @@ impl AppUseCase {
             .score_release_results_with_prepared(
                 raw_results,
                 &quality_profile,
+                &subject.profile_slot,
                 subject.title_id.as_str(),
                 indexer_routing.as_ref(),
                 subject.runtime_minutes,
@@ -3759,6 +3770,8 @@ pub(crate) struct ReleaseSearchRequest<'a> {
     /// The added quality profile the results are scored under. `None` scores
     /// under the title's main profile, resolved as before.
     pub(crate) quality_profile_override: Option<QualityProfile>,
+    /// The quality profile key the results are judged for.
+    pub(crate) profile_slot: scryer_domain::ProfileSlot,
 }
 
 /// The configured scope that supplied an effective quality profile.

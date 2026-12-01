@@ -1349,6 +1349,26 @@ impl AppUseCase {
         scope: SubmissionScope,
         conflict_policy: SubmissionConflictPolicy,
     ) -> AppResult<QueueDownloadOutcome> {
+        self.queue_best_release_in_slot(
+            actor,
+            title_id,
+            scope,
+            conflict_policy,
+            &scryer_domain::ProfileSlot::main(),
+        )
+        .await
+    }
+
+    /// [`Self::queue_best_release`] for one of the title's quality profiles:
+    /// the release is judged by that profile and grabbed under its key.
+    pub(crate) async fn queue_best_release_in_slot(
+        &self,
+        actor: &User,
+        title_id: &str,
+        scope: SubmissionScope,
+        conflict_policy: SubmissionConflictPolicy,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<QueueDownloadOutcome> {
         let title = self
             .services
             .catalog
@@ -1362,8 +1382,10 @@ impl AppUseCase {
             scryer_domain::LibraryPermission::ManageTitles,
         )
         .await?;
+        self.ensure_title_profile_slot_exists(&title, profile_slot)
+            .await?;
 
-        let (search_title, subject) = match &scope {
+        let (search_title, mut subject) = match &scope {
             SubmissionScope::Title | SubmissionScope::Orphan => (
                 title.clone(),
                 self.resolve_release_search_subject_for_title(&title)
@@ -1416,21 +1438,27 @@ impl AppUseCase {
             }
         };
 
+        subject.profile_slot = profile_slot.clone();
+
         let wanted = match &scope {
             SubmissionScope::Title => {
-                self.resolve_or_create_wanted_state_row(&format!("title:{}", title.id))
-                    .await?
+                self.resolve_or_create_wanted_state_row(
+                    &profile_slot.scope_key(&format!("title:{}", title.id)),
+                )
+                .await?
             }
             SubmissionScope::Episode { episode_id } => {
-                self.resolve_or_create_wanted_state_row(&format!("episode:{episode_id}"))
-                    .await?
+                self.resolve_or_create_wanted_state_row(
+                    &profile_slot.scope_key(&format!("episode:{episode_id}")),
+                )
+                .await?
             }
             SubmissionScope::SeriesMovie {
                 series_movie_link_id,
             } => {
-                self.resolve_or_create_wanted_state_row(&format!(
-                    "series_movie:{series_movie_link_id}"
-                ))
+                self.resolve_or_create_wanted_state_row(
+                    &profile_slot.scope_key(&format!("series_movie:{series_movie_link_id}")),
+                )
                 .await?
             }
             SubmissionScope::Orphan
@@ -1559,7 +1587,7 @@ impl AppUseCase {
             queue_scope,
             conflict_policy,
             DownloadSubmissionPurpose::Standard,
-            scryer_domain::ProfileSlot::main(),
+            profile_slot.clone(),
             release_listing_json,
             best.http.clone(),
         )

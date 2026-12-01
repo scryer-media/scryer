@@ -7335,6 +7335,7 @@ async fn title_walk_preparation_refreshes_changed_profile_routing_and_blocklist(
                 app.score_release_results_with_prepared(
                     vec![release.clone()],
                     &profile,
+                    &scryer_domain::ProfileSlot::main(),
                     &title.id,
                     Some(&routing),
                     Some(24),
@@ -7575,6 +7576,7 @@ async fn chunked_scoring_decides_every_release_as_scoring_it_alone_does() {
                 app.score_release_results_with_prepared(
                     $results,
                     &profile,
+                    &scryer_domain::ProfileSlot::main(),
                     &title.id,
                     None,
                     Some(24),
@@ -7698,6 +7700,7 @@ async fn a_capped_walk_search_scores_a_round_from_every_indexer() {
         app.score_release_results_with_prepared(
             releases,
             &profile,
+            &scryer_domain::ProfileSlot::main(),
             &title.id,
             None,
             Some(24),
@@ -7779,6 +7782,7 @@ async fn scoring_without_a_torrent_client_tallies_dropped_torrents_per_indexer()
         app.score_release_results_with_prepared(
             raw_results,
             &profile,
+            &scryer_domain::ProfileSlot::main(),
             &title.id,
             None,
             Some(24),
@@ -7882,6 +7886,7 @@ async fn scoring_reports_an_unavailable_client_plugin_instead_of_a_missing_clien
         app.score_release_results_with_prepared(
             vec![nzb, torrent],
             &profile,
+            &scryer_domain::ProfileSlot::main(),
             &title.id,
             None,
             Some(24),
@@ -7960,6 +7965,7 @@ async fn auto_scoring_counts_releases_set_aside_at_the_grab_limit_per_indexer() 
                 app.score_release_results_with_prepared(
                     raw_results.clone(),
                     &profile,
+                    &scryer_domain::ProfileSlot::main(),
                     &title.id,
                     None,
                     Some(24),

@@ -442,6 +442,35 @@ impl AppUseCase {
         Ok(upgrade_context_for_profile(profile, analyzed_quality))
     }
 
+    /// [`Self::resolve_upgrade_context_for_title_with_category_and_quality`]
+    /// under one of the title's keys, with no analyzed quality.
+    pub(crate) async fn resolve_upgrade_context_for_title_in_slot(
+        &self,
+        title: &Title,
+        category_hint: Option<&str>,
+        profile_slot: &scryer_domain::ProfileSlot,
+        reads: &crate::acquisition::title_reads::TitleCatalogReads,
+    ) -> AppResult<ResolvedUpgradeContext> {
+        if profile_slot.is_main() {
+            return self
+                .resolve_upgrade_context_for_title_with_category_and_quality(
+                    title,
+                    category_hint,
+                    None,
+                )
+                .await;
+        }
+        let profile = self
+            .resolve_quality_profile_for_title_in_slot_with_reads(
+                title,
+                category_hint,
+                profile_slot,
+                Some(reads),
+            )
+            .await?;
+        Ok(upgrade_context_for_profile(profile, None))
+    }
+
     pub(crate) async fn resolve_upgrade_context_for_title_with_category_and_quality(
         &self,
         title: &Title,

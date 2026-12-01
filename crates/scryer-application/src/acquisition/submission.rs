@@ -672,6 +672,7 @@ impl AppUseCase {
             Self::find_blocking_download_submissions_in_state(
                 &intent.request.title,
                 &intent.scope,
+                &intent.profile_slot,
                 &state.submissions,
                 snapshot,
                 &state.episodes,

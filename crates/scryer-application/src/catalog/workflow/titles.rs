@@ -1188,6 +1188,7 @@ impl AppUseCase {
         &self,
         title: &Title,
         scope: &SubmissionScope,
+        profile_slot: &scryer_domain::ProfileSlot,
     ) -> AppResult<Vec<SubmissionScopeConflict>> {
         let submissions = self
             .services
@@ -1206,14 +1207,21 @@ impl AppUseCase {
             .list_snapshot_outcome_excluding_client_types(100, &[])
             .await?;
 
-        self.find_blocking_download_submissions_from_snapshot(title, scope, &submissions, &snapshot)
-            .await
+        self.find_blocking_download_submissions_from_snapshot(
+            title,
+            scope,
+            profile_slot,
+            &submissions,
+            &snapshot,
+        )
+        .await
     }
 
     pub(crate) async fn find_blocking_download_submissions_from_snapshot(
         &self,
         title: &Title,
         scope: &SubmissionScope,
+        profile_slot: &scryer_domain::ProfileSlot,
         submissions: &[DownloadSubmission],
         snapshot: &DownloadClientSnapshotOutcome,
     ) -> AppResult<Vec<SubmissionScopeConflict>> {
@@ -1231,6 +1239,7 @@ impl AppUseCase {
         Self::find_blocking_download_submissions_in_state(
             title,
             scope,
+            profile_slot,
             submissions,
             snapshot,
             &episodes,
@@ -1245,9 +1254,15 @@ impl AppUseCase {
     /// simply gone (Sonarr's `QueueSpecification` reads only the live queue).
     /// Only while a client is blocked is its silence uninformative, and only
     /// then does an overlapping row hold the scope.
+    ///
+    /// Only downloads for `profile_slot`, the quality profile the new grab is
+    /// for, block or are replaced by it: each profile of a title keeps its own
+    /// copy, and a second copy of the same release is stopped by the
+    /// other-profile hold, not here.
     pub(crate) fn find_blocking_download_submissions_in_state(
         title: &Title,
         scope: &SubmissionScope,
+        profile_slot: &scryer_domain::ProfileSlot,
         submissions: &[DownloadSubmission],
         snapshot: &DownloadClientSnapshotOutcome,
         episodes: &[scryer_domain::Episode],
@@ -1260,7 +1275,9 @@ impl AppUseCase {
 
         let mut conflicts = Vec::new();
         for submission in submissions {
-            if !submission_scopes_overlap(&title.id, &submission.scope, scope, episodes) {
+            if submission.profile_slot != *profile_slot
+                || !submission_scopes_overlap(&title.id, &submission.scope, scope, episodes)
+            {
                 continue;
             }
 
