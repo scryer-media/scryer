@@ -36,8 +36,19 @@ CREATE TABLE poster_overlay_state (
     fields_json TEXT,
     rendered_at TEXT,
     last_error TEXT,
+    -- The output is the deletion countdown alone, drawn because a lifecycle
+    -- rule dates the title while its library has overlays off.
+    countdown_only INTEGER NOT NULL DEFAULT 0,
     updated_at TEXT NOT NULL
 );
+
+-- Pages through the countdown-only titles a pass checks for a date.
+CREATE INDEX idx_poster_overlay_state_countdown_only
+    ON poster_overlay_state(countdown_only, title_id);
+
+-- Pages through the titles a rule dates, one rule at a time.
+CREATE INDEX idx_lifecycle_candidates_rule_title
+    ON lifecycle_candidates(rule_set_id, title_id);
 
 -- Media-server connections that receive rendered posters. A connection
 -- without a row does not. `push_format` is the image format the server last

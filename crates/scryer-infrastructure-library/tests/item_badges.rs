@@ -20,11 +20,11 @@ use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
     AppPosterOverlayServices, ItemArtwork, ItemArtworkKind, ItemArtworkRead, ItemArtworkState,
     ItemArtworkUpload, ItemBadgeCounts, ItemBadgeDate, ItemBadgePlan, ItemBadgeSource,
-    ItemBadgeTarget, ItemBadges, OverlayCountdown, OverlayPass, PosterOverlayInputs,
-    PosterOverlayJellyfinClient, PosterOverlayLibraryConfig, PosterOverlayPreviewPoster,
-    PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts,
-    PosterOverlayTemplate, PosterPushConnection, PosterPushConnectionCounts, PosterPushState,
-    PushImageFormat, reasons,
+    ItemBadgeTarget, ItemBadges, OverlayCountdown, OverlayPass, PosterOverlayDeletionDates,
+    PosterOverlayInputs, PosterOverlayJellyfinClient, PosterOverlayLibraryConfig,
+    PosterOverlayPreviewPoster, PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState,
+    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushConnection,
+    PosterPushConnectionCounts, PosterPushState, PushImageFormat, reasons,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{
@@ -661,11 +661,22 @@ impl PosterOverlayRepository for CountingStore {
     }
     async fn list_item_state_title_ids(
         &self,
+        library_id: Option<&str>,
         after_title_id: Option<&str>,
         limit: usize,
     ) -> AppResult<Vec<String>> {
         self.inner
-            .list_item_state_title_ids(after_title_id, limit)
+            .list_item_state_title_ids(library_id, after_title_id, limit)
+            .await
+    }
+    async fn list_countdown_only_title_ids(
+        &self,
+        library_id: Option<&str>,
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        self.inner
+            .list_countdown_only_title_ids(library_id, after_title_id, limit)
             .await
     }
     async fn list_item_states_for_connection(
@@ -1192,4 +1203,140 @@ async fn removing_a_captured_original_touches_nothing_else() {
             .is_err()
     );
     assert!(folder.join("season-2").is_file());
+}
+
+/// Titles with a dated season or episode, as the lifecycle walk gives
+/// them; none has a date of its own. Every title is in [`LIBRARY`].
+#[derive(Default)]
+struct DatedTitles(Mutex<Vec<String>>);
+
+#[async_trait]
+impl PosterOverlayDeletionDates for DatedTitles {
+    async fn title_deletion_dates(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<HashMap<String, DateTime<Utc>>> {
+        Ok(HashMap::new())
+    }
+
+    async fn dated_title_ids(
+        &self,
+        library_id: Option<&str>,
+        skip_libraries: &[String],
+        after: Option<(&str, &str)>,
+        limit: usize,
+    ) -> AppResult<Vec<(String, String)>> {
+        if library_id.is_some_and(|id| id != LIBRARY)
+            || skip_libraries.iter().any(|id| id == LIBRARY)
+        {
+            return Ok(Vec::new());
+        }
+        let mut ids = self
+            .0
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|id| after.is_none_or(|(_, after)| id.as_str() > after))
+            .cloned()
+            .collect::<Vec<_>>();
+        ids.sort();
+        ids.truncate(limit);
+        Ok(ids
+            .into_iter()
+            .map(|id| ("rule-1".to_string(), id))
+            .collect())
+    }
+}
+
+#[tokio::test]
+async fn seasons_and_episodes_are_badged_in_a_library_with_overlays_off() {
+    let h = Harness::new(&[TITLE, "title-2"]).await;
+    h.store
+        .set_library_config(LIBRARY, false, None)
+        .await
+        .unwrap();
+    let season = season_art(40);
+    let episode = card_art(60);
+    h.server.show("jf-season-1", Some(season.clone()));
+    h.server.show("jf-episode-1", Some(episode.clone()));
+    h.source.set(plan(vec![
+        target(TITLE, ItemArtworkKind::Season, "season-1", 3),
+        target("title-2", ItemArtworkKind::Episode, "episode-1", 3),
+    ]));
+    let dated = Arc::new(DatedTitles::default());
+    *dated.0.lock().unwrap() = vec![TITLE.into(), "title-2".into()];
+    let pass = OverlayPass {
+        deletion_dates: Some(dated.clone()),
+        ..h.pass()
+    };
+
+    // A library pass finds the dated titles without walking the library.
+    let summary = h
+        .overlays
+        .process_library_titles(LIBRARY, &pass)
+        .await
+        .unwrap();
+    assert_eq!(summary.items.badged, 2, "{:?}", summary.items);
+    assert!(has_marker(&h.server.shown("jf-season-1").unwrap()));
+    assert!(has_marker(&h.server.shown("jf-episode-1").unwrap()));
+    assert_eq!(h.original("season", "season-1"), Some(season.clone()));
+
+    // A full pass keeps them and makes no call.
+    let calls = h.server.calls();
+    let summary = h.overlays.reconcile_in(&pass).await.unwrap();
+    assert_eq!(
+        (summary.items.badged, summary.items.restored),
+        (0, 0),
+        "{:?}",
+        summary.items
+    );
+    assert_eq!(h.server.calls().2, calls.2, "no upload");
+
+    // The episode's date goes: its title is no longer dated, and the card
+    // comes back from its badge record alone.
+    h.source.set(plan(vec![target(
+        TITLE,
+        ItemArtworkKind::Season,
+        "season-1",
+        3,
+    )]));
+    *dated.0.lock().unwrap() = vec![TITLE.into()];
+    let summary = h.overlays.reconcile_in(&pass).await.unwrap();
+    assert_eq!(summary.items.restored, 1, "{:?}", summary.items);
+    assert_eq!(h.server.shown("jf-episode-1"), Some(episode));
+    assert!(has_marker(&h.server.shown("jf-season-1").unwrap()));
+
+    // No rule shows dates any more: everything comes back.
+    let off = OverlayPass {
+        item_badges: ItemBadges::Off,
+        ..OverlayPass::default()
+    };
+    let summary = h.overlays.reconcile_in(&off).await.unwrap();
+    assert_eq!(summary.items.restored, 1, "{:?}", summary.items);
+    assert_eq!(h.server.shown("jf-season-1"), Some(season));
+    assert!(h.rows().await.is_empty());
+    assert!(h.original("season", "season-1").is_none());
+}
+
+#[tokio::test]
+async fn a_library_with_overlays_off_and_no_dates_makes_no_call() {
+    let h = Harness::new(&[TITLE]).await;
+    h.store
+        .set_library_config(LIBRARY, false, None)
+        .await
+        .unwrap();
+    h.server.show("jf-season-1", Some(season_art(40)));
+    let pass = OverlayPass {
+        deletion_dates: Some(Arc::new(DatedTitles::default())),
+        ..h.pass()
+    };
+    let summary = h.overlays.reconcile_in(&pass).await.unwrap();
+    assert!(summary.items.is_quiet(), "{:?}", summary.items);
+    assert_eq!(h.server.calls(), (0, 0, 0));
+    assert!(h.rows().await.is_empty());
+    assert!(h.source.reads.lock().unwrap().is_empty(), "no date read");
+    assert!(
+        h.counting.item_reads.lock().unwrap().is_empty(),
+        "no record read"
+    );
 }
