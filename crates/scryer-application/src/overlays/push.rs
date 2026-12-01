@@ -140,11 +140,12 @@ pub(super) fn is_format_refusal(error: &AppError) -> bool {
     error.validation_reason() == Some(reasons::PUSH_FORMAT_UNSUPPORTED)
 }
 
-/// The `thumb` Plex shows an upload under; an item gone or an image refused
-/// as too large is an error.
-pub(super) fn plex_upload_thumb(upload: PlexPosterUpload) -> AppResult<Option<String>> {
+/// The `thumb` Plex shows an upload under, and whether the item read back
+/// after it has its poster locked; an item gone or an image refused as too
+/// large is an error.
+pub(super) fn plex_upload_thumb(upload: PlexPosterUpload) -> AppResult<(Option<String>, bool)> {
     match upload {
-        PlexPosterUpload::Shown(item) => Ok(item.thumb),
+        PlexPosterUpload::Shown(item) => Ok((item.thumb, item.thumb_locked)),
         PlexPosterUpload::NotFound => Err(AppError::Repository(
             "Plex no longer has the item the poster was uploaded to".into(),
         )),
@@ -252,7 +253,9 @@ enum Shows {
 
 /// What a push did to one item.
 enum Pushed {
-    Uploaded,
+    /// `locked`: the item read back after the upload has its poster locked
+    /// already. Only Plex reports it.
+    Uploaded { locked: bool },
     /// The poster was changed on the server and is left alone.
     Changed,
     /// The server already shows the copy last sent; only its tag was taken.
@@ -725,7 +728,8 @@ impl AppPosterOverlayServices {
     /// `state` before it is sent, so a copy whose answer is lost is still
     /// known as Scryer's; a copy the server answered it did not keep is
     /// forgotten. On success `state` records the upload, with Plex's thumb
-    /// or Silo's thumbhash for the stored image.
+    /// or Silo's thumbhash for the stored image. Returns whether the item
+    /// read back after the upload has its poster locked (Plex only).
     async fn send_poster(
         &self,
         connection: &MediaServerConnection,
@@ -734,7 +738,7 @@ impl AppPosterOverlayServices {
         target: &Target<'_>,
         copies: &mut PushCopies,
         state: &mut PosterPushState,
-    ) -> AppResult<()> {
+    ) -> AppResult<bool> {
         let mut refusal = None;
         for &format in PushServer::of(connection).formats_from(*remembered) {
             let bytes = self.push_copy(copies, target, format).await?;
@@ -750,16 +754,15 @@ impl AppPosterOverlayServices {
                     .client
                     .upload_primary(connection, &target.item_id, image)
                     .await
-                    .map(|()| None),
-                Server::Silo(jellyfin) => {
-                    jellyfin
-                        .client
-                        .silo_upload_poster(connection, &target.item_id, image)
-                        .await
-                }
+                    .map(|()| (None, false)),
+                Server::Silo(jellyfin) => jellyfin
+                    .client
+                    .silo_upload_poster(connection, &target.item_id, image)
+                    .await
+                    .map(|thumb| (thumb, false)),
             };
             match sent {
-                Ok(thumb) => {
+                Ok((thumb, locked)) => {
                     self.remember_push_format(&connection.id, remembered, format)
                         .await;
                     state.pushed_input_hash = Some(target.change_key.clone());
@@ -768,7 +771,7 @@ impl AppPosterOverlayServices {
                     state.pushed_at = Some(Utc::now());
                     state.changed_on_server = false;
                     state.last_error = None;
-                    return Ok(());
+                    return Ok(locked);
                 }
                 Err(error) if is_format_refusal(&error) => {
                     state.pushed_bytes_hash = previous;
@@ -943,9 +946,10 @@ impl AppPosterOverlayServices {
                 state.captured_at = Some(Utc::now());
             }
         }
-        self.send_poster(connection, remembered, server, target, copies, state)
+        let locked = self
+            .send_poster(connection, remembered, server, target, copies, state)
             .await?;
-        Ok(Pushed::Uploaded)
+        Ok(Pushed::Uploaded { locked })
     }
 
     /// Put the poster from before Scryer's first upload back on one item,
@@ -1175,7 +1179,7 @@ impl AppPosterOverlayServices {
             return Ok(None);
         };
         // The upload confirms Plex shows the copy and reads its thumb back.
-        match self
+        let locked = match self
             .push_poster(
                 connection,
                 remembered,
@@ -1191,13 +1195,17 @@ impl AppPosterOverlayServices {
                 writes.changed(state.clone());
                 return Ok(Some(false));
             }
-            Pushed::Uploaded | Pushed::Current => {}
-        }
+            Pushed::Uploaded { locked } => locked,
+            Pushed::Current => false,
+        };
         // `state` already records the upload, so a failed lock leaves the
-        // record of what Plex shows, kept pending to lock again.
-        plex.client
-            .set_poster_locked(connection, &item, true)
-            .await?;
+        // record of what Plex shows, kept pending to lock again. A poster
+        // the read-back shows locked is not locked again.
+        if !locked {
+            plex.client
+                .set_poster_locked(connection, &item, true)
+                .await?;
+        }
         writes.saved.push(state.clone());
         Ok(Some(true))
     }
@@ -1216,10 +1224,13 @@ impl AppPosterOverlayServices {
         else {
             return Ok(Vec::new());
         };
-        let versions = plex
-            .client
-            .find_movie_versions(connection, name, tmdb_id)
-            .await?;
+        let versions = super::pass_memo::plex_versions(
+            &connection.id,
+            name,
+            tmdb_id,
+            plex.client.find_movie_versions(connection, name, tmdb_id),
+        )
+        .await?;
         // A single item is the catalog scan's to match.
         if versions.len() < 2 {
             return Ok(Vec::new());
@@ -1450,7 +1461,7 @@ impl AppPosterOverlayServices {
                 )
                 .await
             {
-                Ok(Pushed::Uploaded) => uploaded.push(state),
+                Ok(Pushed::Uploaded { .. }) => uploaded.push(state),
                 Ok(Pushed::Current) => {
                     writes.saved.push(state);
                     counts.unchanged += 1;
@@ -1594,8 +1605,14 @@ impl AppPosterOverlayServices {
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect::<Vec<_>>();
+        // Ids this pass already found absent are not asked about again.
+        let candidates = super::pass_memo::silo_unknown(&connection.id, candidates);
+        if candidates.is_empty() {
+            return resolved;
+        }
         match jellyfin.client.silo_existing(connection, &candidates).await {
             Ok(existing) => {
+                super::pass_memo::silo_answered(&connection.id, &candidates, &existing);
                 for title in unresolved {
                     if let Some(content_id) = silo_content_ids(title.inputs)
                         .into_iter()
@@ -1661,7 +1678,7 @@ impl AppPosterOverlayServices {
                 )
                 .await
             {
-                Ok(Some(Pushed::Uploaded)) => counts.pushed += 1,
+                Ok(Some(Pushed::Uploaded { .. })) => counts.pushed += 1,
                 Ok(Some(Pushed::Current)) => counts.unchanged += 1,
                 Ok(Some(Pushed::Changed)) => counts.changed_on_server += 1,
                 Ok(None) => {}
@@ -1717,12 +1734,12 @@ impl AppPosterOverlayServices {
             Pushed::Changed => writes.changed(state.clone()),
             // A thumbhash not read back keeps the record pending, so the
             // next pass reads the poster and takes its thumbhash.
-            Pushed::Uploaded if state.pushed_thumb.is_none() => {
+            Pushed::Uploaded { .. } if state.pushed_thumb.is_none() => {
                 state.last_error =
                     Some("Silo did not report a thumbhash for the uploaded poster".into());
                 writes.saved.push(state.clone());
             }
-            Pushed::Uploaded | Pushed::Current => writes.saved.push(state.clone()),
+            Pushed::Uploaded { .. } | Pushed::Current => writes.saved.push(state.clone()),
         }
         Ok(Some(pushed))
     }

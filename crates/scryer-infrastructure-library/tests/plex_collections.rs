@@ -104,6 +104,7 @@ impl PosterOverlayPlexClient for FakePlex {
                 item_type: "movie".into(),
                 section_id: "1".into(),
                 thumb: None,
+                thumb_locked: false,
             }))
     }
 
@@ -124,6 +125,7 @@ impl PosterOverlayPlexClient for FakePlex {
                     item_type: "movie".into(),
                     section_id: "1".into(),
                     thumb: None,
+                    thumb_locked: false,
                 },
                 edition_title: None,
                 files: Vec::new(),

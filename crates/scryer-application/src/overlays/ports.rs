@@ -2,6 +2,7 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use super::fields::{OverlayCountdown, OverlayFields, OverlayMediaFacts};
 use super::item_artwork::{
@@ -326,6 +327,15 @@ impl PlexCollectionMemberSummary {
     }
 }
 
+/// One page's deletion dates.
+#[derive(Clone, Debug, Default)]
+pub struct PageDeletionDates {
+    /// The earliest title-level date of each dated title.
+    pub titles: HashMap<String, DateTime<Utc>>,
+    /// Every dated subject of the page's titles, when the source read them.
+    pub rows: Option<Arc<Vec<crate::ports::LifecyclePosterDeletionDateRow>>>,
+}
+
 /// The dates lifecycle rules will delete titles on, for countdown badges.
 #[async_trait]
 pub trait PosterOverlayDeletionDates: Send + Sync {
@@ -336,6 +346,16 @@ pub trait PosterOverlayDeletionDates: Send + Sync {
         &self,
         title_ids: &[String],
     ) -> AppResult<HashMap<String, DateTime<Utc>>>;
+
+    /// [`Self::title_deletion_dates`] for one page, with the rows it was
+    /// read from when the source has them, so the page's season and episode
+    /// badges are planned without reading the dates again.
+    async fn page_deletion_dates(&self, title_ids: &[String]) -> AppResult<PageDeletionDates> {
+        Ok(PageDeletionDates {
+            titles: self.title_deletion_dates(title_ids).await?,
+            rows: None,
+        })
+    }
 
     /// The titles with any dated subject (the title, a season or an
     /// episode), as `(rule set id, title id)` keyset-paged in that order. A
@@ -364,6 +384,31 @@ pub trait PosterOverlayRepository: Send + Sync {
     ) -> AppResult<()>;
 
     async fn list_templates(&self) -> AppResult<Vec<PosterOverlayTemplate>>;
+    /// Every template as a list shows it, by name: its `svg` is left empty.
+    async fn list_template_summaries(&self) -> AppResult<Vec<PosterOverlayTemplate>> {
+        Ok(self
+            .list_templates()
+            .await?
+            .into_iter()
+            .map(|template| PosterOverlayTemplate {
+                svg: String::new(),
+                ..template
+            })
+            .collect())
+    }
+    /// The SVGs of the templates among `template_ids` that exist, by id.
+    async fn get_template_svgs(
+        &self,
+        template_ids: &[String],
+    ) -> AppResult<HashMap<String, String>> {
+        Ok(self
+            .list_templates()
+            .await?
+            .into_iter()
+            .filter(|template| template_ids.contains(&template.id))
+            .map(|template| (template.id, template.svg))
+            .collect())
+    }
     async fn get_template(&self, template_id: &str) -> AppResult<Option<PosterOverlayTemplate>>;
     async fn save_template(&self, template: &PosterOverlayTemplate) -> AppResult<()>;
     async fn delete_template(&self, template_id: &str) -> AppResult<bool>;
@@ -378,6 +423,16 @@ pub trait PosterOverlayRepository: Send + Sync {
             .into_iter()
             .next())
     }
+    /// What putting season and episode badges back reads about each title:
+    /// its library, whether overlays are on there, its facet and its TMDB,
+    /// TVDB and IMDb ids. Every other field is left at its default. A title
+    /// that no longer exists is absent.
+    async fn load_badge_inputs_many(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<PosterOverlayInputs>> {
+        self.load_inputs_many(title_ids).await
+    }
     /// Titles in overlay-enabled libraries, keyset-paged by id, leaving out
     /// titles of `excluded_facets`.
     async fn list_enabled_title_ids(
@@ -386,17 +441,6 @@ pub trait PosterOverlayRepository: Send + Sync {
         limit: usize,
         excluded_facets: &[String],
     ) -> AppResult<Vec<String>>;
-    /// Titles of one overlay-enabled library, leaving out titles of
-    /// `excluded_facets`, as `(name key, id)` keyset-paged in the library's
-    /// name order: pass the last pair back as `after`. Nothing when the
-    /// library does not have overlays enabled.
-    async fn list_enabled_library_title_ids(
-        &self,
-        library_id: &str,
-        after: Option<(&str, &str)>,
-        limit: usize,
-        excluded_facets: &[String],
-    ) -> AppResult<Vec<(String, String)>>;
     /// Overlay state rows, keyset-paged by title id.
     async fn list_states(
         &self,
@@ -416,6 +460,16 @@ pub trait PosterOverlayRepository: Send + Sync {
     async fn list_countdown_only_title_ids(
         &self,
         _library_id: Option<&str>,
+        _after_title_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+    /// Titles of `library_id` with a pushed copy whose change key carries a
+    /// countdown stamp, keyset-paged by id.
+    async fn list_countdown_pushed_title_ids(
+        &self,
+        _library_id: &str,
         _after_title_id: Option<&str>,
         _limit: usize,
     ) -> AppResult<Vec<String>> {
@@ -783,6 +837,10 @@ pub struct PlexPosterItem {
     /// Path of the selected poster, such as `/library/metadata/1/thumb/1700`.
     /// Plex gives it a new value whenever a different poster is selected.
     pub thumb: Option<String>,
+    /// Whether the poster field is locked, so metadata refreshes keep the
+    /// selected poster. Read from the item's `Field` list; `false` when the
+    /// read did not say.
+    pub thumb_locked: bool,
 }
 
 /// One version of a movie in Plex: its own item, with the edition Plex

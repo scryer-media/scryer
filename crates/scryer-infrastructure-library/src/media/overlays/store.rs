@@ -335,6 +335,32 @@ impl PosterOverlayRepository for PosterOverlayStore {
         rows.iter().map(template_from_row).collect()
     }
 
+    async fn list_template_summaries(&self) -> AppResult<Vec<PosterOverlayTemplate>> {
+        let rows = SqlRuntime::fetch_all(
+            self.read(),
+            "SELECT id, name, '' AS svg, content_hash, created_at, updated_at
+               FROM poster_overlay_templates ORDER BY name, id",
+            &[],
+        )
+        .await?;
+        rows.iter().map(template_from_row).collect()
+    }
+
+    async fn get_template_svgs(
+        &self,
+        template_ids: &[String],
+    ) -> AppResult<HashMap<String, String>> {
+        self.fetch_by_ids(
+            "SELECT id, svg FROM poster_overlay_templates WHERE id IN ({ids})",
+            &[],
+            template_ids,
+        )
+        .await?
+        .iter()
+        .map(|row| Ok((row.text("id")?, row.text("svg")?)))
+        .collect()
+    }
+
     async fn get_template(&self, template_id: &str) -> AppResult<Option<PosterOverlayTemplate>> {
         SqlRuntime::fetch_optional(
             self.read(),
@@ -475,6 +501,50 @@ impl PosterOverlayRepository for PosterOverlayStore {
             .collect()
     }
 
+    async fn load_badge_inputs_many(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<PosterOverlayInputs>> {
+        let titles = self
+            .fetch_by_ids(
+                "SELECT t.id, t.library_id, t.facet,
+                        (SELECT MIN(x.external_id) FROM title_external_ids x
+                          WHERE x.title_id = t.id AND x.source = 'tmdb') AS tmdb_id,
+                        (SELECT MIN(x.external_id) FROM title_external_ids x
+                          WHERE x.title_id = t.id AND x.source = 'tvdb') AS tvdb_id,
+                        (SELECT MIN(x.external_id) FROM title_external_ids x
+                          WHERE x.title_id = t.id AND x.source = 'imdb') AS imdb_id,
+                        pol.enabled
+                   FROM titles t
+                   LEFT JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+                  WHERE t.id IN ({ids})",
+                &[],
+                title_ids,
+            )
+            .await?;
+        // Keep the caller's order.
+        let mut by_id = titles
+            .into_iter()
+            .map(|row| Ok((row.text("id")?, row)))
+            .collect::<AppResult<HashMap<_, _>>>()?;
+        title_ids
+            .iter()
+            .filter_map(|title_id| by_id.remove(title_id))
+            .map(|title| {
+                Ok(PosterOverlayInputs {
+                    title_id: title.text("id")?,
+                    library_id: title.opt_text("library_id")?,
+                    overlay_enabled: title.opt_bool("enabled")?.unwrap_or(false),
+                    facet: title.opt_text("facet")?,
+                    tmdb_id: title.opt_text("tmdb_id")?,
+                    tvdb_id: title.opt_text("tvdb_id")?,
+                    imdb_id: title.opt_text("imdb_id")?,
+                    ..PosterOverlayInputs::default()
+                })
+            })
+            .collect()
+    }
+
     async fn list_enabled_title_ids(
         &self,
         after_title_id: Option<&str>,
@@ -489,11 +559,17 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 bind_placeholders(excluded_facets.len())
             )
         };
+        // The CROSS JOIN keeps SQLite walking the titles' primary key in id
+        // order, checking each title's library by its primary key, so a page
+        // stops after `limit` rows. Joined the other way it reads every title
+        // of the enabled libraries and sorts them for each page. Postgres
+        // plans an explicit CROSS JOIN like any inner join.
         let sql = format!(
             "SELECT t.id
                FROM titles t
-               JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
-              WHERE pol.enabled = {{}} AND t.id > {{}}{facet_filter}
+              CROSS JOIN poster_overlay_libraries pol
+              WHERE pol.library_id = t.library_id
+                AND pol.enabled = {{}} AND t.id > {{}}{facet_filter}
               ORDER BY t.id
               LIMIT {{}}"
         );
@@ -507,48 +583,6 @@ impl PosterOverlayRepository for PosterOverlayStore {
             .await?
             .iter()
             .map(|row| row.text("id"))
-            .collect()
-    }
-
-    async fn list_enabled_library_title_ids(
-        &self,
-        library_id: &str,
-        after: Option<(&str, &str)>,
-        limit: usize,
-        excluded_facets: &[String],
-    ) -> AppResult<Vec<(String, String)>> {
-        let facet_filter = if excluded_facets.is_empty() {
-            String::new()
-        } else {
-            format!(
-                " AND t.facet NOT IN ({})",
-                bind_placeholders(excluded_facets.len())
-            )
-        };
-        // Walks idx_titles_library_name (library_id, LOWER(name), id), so a
-        // page reads only its own rows.
-        let sql = format!(
-            "SELECT LOWER(t.name) AS name_key, t.id
-               FROM titles t
-               JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
-              WHERE t.library_id = {{}} AND pol.enabled = {{}}
-                AND (LOWER(t.name), t.id) > ({{}}, {{}}){facet_filter}
-              ORDER BY LOWER(t.name), t.id
-              LIMIT {{}}"
-        );
-        let (after_key, after_id) = after.unwrap_or(("", ""));
-        let mut args = vec![
-            SqlArg::Text(library_id.to_string()),
-            SqlArg::Bool(true),
-            SqlArg::Text(after_key.to_string()),
-            SqlArg::Text(after_id.to_string()),
-        ];
-        args.extend(excluded_facets.iter().cloned().map(SqlArg::Text));
-        args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
-        SqlRuntime::fetch_all(self.read(), &sql, &args)
-            .await?
-            .iter()
-            .map(|row| Ok((row.text("name_key")?, row.text("id")?)))
             .collect()
     }
 
@@ -642,6 +676,36 @@ impl PosterOverlayRepository for PosterOverlayStore {
             .collect()
     }
 
+    async fn list_countdown_pushed_title_ids(
+        &self,
+        library_id: &str,
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        // Walks the partial idx_poster_overlay_push_state_countdown, which
+        // holds only the rows whose change key carries a countdown stamp;
+        // the predicate is repeated literally so both engines match it. The
+        // library check is a primary-key lookup per row.
+        let sql = "SELECT DISTINCT p.title_id
+                     FROM poster_overlay_push_state p
+                     JOIN titles t ON t.id = p.title_id
+                    WHERE p.pushed_input_hash LIKE '%+%'
+                      AND p.title_id > {}
+                      AND t.library_id = {}
+                    ORDER BY p.title_id
+                    LIMIT {}";
+        let args = [
+            SqlArg::Text(after_title_id.unwrap_or("").to_string()),
+            SqlArg::Text(library_id.to_string()),
+            SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
+        ];
+        SqlRuntime::fetch_all(self.read(), sql, &args)
+            .await?
+            .iter()
+            .map(|row| row.text("title_id"))
+            .collect()
+    }
+
     async fn preview_posters(
         &self,
         facet: Option<&str>,
@@ -674,25 +738,43 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 return Ok(pinned);
             }
         }
+        // A random point in the id space, then the next titles from there
+        // along the primary key, wrapping round to the start: each pick
+        // reads about `limit` rows however many titles there are. Title ids
+        // are random UUIDs, so every title is about as likely to be picked.
         let facet = facet.unwrap_or("").to_string();
-        decode(
-            SqlRuntime::fetch_all(
-                self.read(),
+        let pivot = uuid::Uuid::new_v4().to_string();
+        let mut picked = Vec::new();
+        for side in [">=", "<"] {
+            let wanted = limit.saturating_sub(picked.len());
+            if wanted == 0 {
+                break;
+            }
+            let sql = format!(
                 "SELECT t.id, t.name
                    FROM poster_overlay_state s
                    JOIN titles t ON t.id = s.title_id
-                  WHERE s.original_path IS NOT NULL
-                    AND ({} = '' OR t.facet = {})
-                  ORDER BY RANDOM()
-                  LIMIT {}",
-                &[
-                    SqlArg::Text(facet.clone()),
-                    SqlArg::Text(facet),
-                    SqlArg::I64(limit as i64),
-                ],
-            )
-            .await?,
-        )
+                  WHERE s.title_id {side} {{}}
+                    AND s.original_path IS NOT NULL
+                    AND ({{}} = '' OR t.facet = {{}})
+                  ORDER BY s.title_id
+                  LIMIT {{}}"
+            );
+            picked.extend(decode(
+                SqlRuntime::fetch_all(
+                    self.read(),
+                    &sql,
+                    &[
+                        SqlArg::Text(pivot.clone()),
+                        SqlArg::Text(facet.clone()),
+                        SqlArg::Text(facet.clone()),
+                        SqlArg::I64(i64::try_from(wanted).unwrap_or(i64::MAX)),
+                    ],
+                )
+                .await?,
+            )?);
+        }
+        Ok(picked)
     }
 
     async fn get_states(&self, title_ids: &[String]) -> AppResult<Vec<PosterOverlayState>> {
@@ -1032,6 +1114,9 @@ impl PosterOverlayRepository for PosterOverlayStore {
         limit: usize,
     ) -> AppResult<Vec<PosterPushState>> {
         let (after_connection, after_title, after_item) = after.unwrap_or(("", "", ""));
+        // The row-value keyset seeks the primary key past the last row on
+        // both engines; spelled as ORs, SQLite scans it from the start for
+        // every page.
         SqlRuntime::fetch_all(
             self.read(),
             &format!(
@@ -1042,10 +1127,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                           ON pc.connection_id = p.connection_id
                    LEFT JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
                    LEFT JOIN poster_overlay_state s ON s.title_id = p.title_id
-                  WHERE (p.connection_id > {{}}
-                         OR (p.connection_id = {{}} AND p.title_id > {{}})
-                         OR (p.connection_id = {{}} AND p.title_id = {{}}
-                             AND p.provider_item_id > {{}}))
+                  WHERE (p.connection_id, p.title_id, p.provider_item_id) > ({{}}, {{}}, {{}})
                     AND (t.id IS NULL
                          OR pc.enabled IS NULL OR pc.enabled = {{}}
                          OR s.title_id IS NULL
@@ -1056,9 +1138,6 @@ impl PosterOverlayRepository for PosterOverlayStore {
                   LIMIT {{}}"
             ),
             &[
-                SqlArg::Text(after_connection.to_string()),
-                SqlArg::Text(after_connection.to_string()),
-                SqlArg::Text(after_title.to_string()),
                 SqlArg::Text(after_connection.to_string()),
                 SqlArg::Text(after_title.to_string()),
                 SqlArg::Text(after_item.to_string()),

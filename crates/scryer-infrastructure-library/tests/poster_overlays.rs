@@ -16,9 +16,9 @@ use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
     AppPosterOverlayServices, ItemArtwork, ItemArtworkRead, OverlayPass, PlexMaintenanceWindow,
     PlexMovieVersion, PlexPosterItem, PlexPosterUpload, PosterOverlayDeletionDates,
-    PosterOverlayJellyfinClient, PosterOverlayOutcome, PosterOverlayPlexClient,
-    PosterOverlayRepository, PosterPushState, PushImageFormat, image_content_type,
-    overlay_title_for_proxy_source, reasons,
+    PosterOverlayImageRead, PosterOverlayJellyfinClient, PosterOverlayOutcome,
+    PosterOverlayPlexClient, PosterOverlayRepository, PosterPushState, PushImageFormat,
+    image_content_type, overlay_title_for_proxy_source, reasons,
 };
 use scryer_application::{
     AppError, AppResult, ImageProxyKind, ImageProxyRegistration, ImageProxyRepository,
@@ -245,6 +245,27 @@ async fn render_then_rebuild_only_when_inputs_change(
     assert_eq!(served.content_type, "image/avif");
     assert_eq!(image_content_type(&served.bytes), Some("image/avif"));
     assert_eq!(served.etag, format!("overlay:{first}"));
+    // A revalidation is offered the same ETag and, when it answers, no image
+    // is read; when it does not, the same image is served.
+    match overlays
+        .image_or_answer(TITLE, "w250", |etag| Some(etag.to_string()))
+        .await
+        .unwrap()
+    {
+        PosterOverlayImageRead::Answered(etag) => assert_eq!(etag, served.etag),
+        other => panic!("expected an answer from the ETag, got {other:?}"),
+    }
+    match overlays
+        .image_or_answer(TITLE, "w250", |_| None::<()>)
+        .await
+        .unwrap()
+    {
+        PosterOverlayImageRead::Image(image) => {
+            assert_eq!(image.etag, served.etag);
+            assert_eq!(image.bytes, served.bytes);
+        }
+        other => panic!("expected the overlay, got {other:?}"),
+    }
     assert_eq!(
         poster_path().await.as_deref(),
         Some(format!("/images/titles/{TITLE}/poster/w250?v={}", &first[..16]).as_str())
@@ -760,6 +781,8 @@ struct FakePlex {
     unreadable: std::sync::atomic::AtomicBool,
     /// Locking the poster field fails; unlocking still works.
     lock_fails: std::sync::atomic::AtomicBool,
+    /// Lock calls made, failed ones included.
+    lock_calls: std::sync::atomic::AtomicUsize,
 }
 
 impl FakePlex {
@@ -785,6 +808,7 @@ impl FakePlex {
                 "/library/metadata/{PLEX_ITEM}/thumb/{}",
                 item.version
             )),
+            thumb_locked: item.locked,
         }
     }
 }
@@ -857,6 +881,9 @@ impl PosterOverlayPlexClient for FakePlex {
         _item: &PlexPosterItem,
         locked: bool,
     ) -> AppResult<()> {
+        if locked {
+            self.lock_calls.fetch_add(1, Ordering::SeqCst);
+        }
         if locked && self.lock_fails.load(Ordering::SeqCst) {
             return Err(AppError::Repository(
                 "Plex could not lock the poster".into(),
@@ -1179,6 +1206,7 @@ async fn pushes_to_plex_only_on_change_and_respects_posters_changed_there(
     let (shown, locked, uploads) = plex.snapshot();
     assert!(has_marker(&shown) && locked);
     assert_eq!(uploads, 1);
+    assert_eq!(plex.lock_calls.load(Ordering::SeqCst), 1);
     assert_eq!(push_totals(&store, PLEX_CONNECTION).await, (1, 0, 0));
 
     // Nothing changed: no upload, and no write.
@@ -1222,6 +1250,9 @@ async fn pushes_to_plex_only_on_change_and_respects_posters_changed_there(
     .with_plex(Arc::new(FakeConnections { mapped: true }), plex.clone());
     overlays.reconcile(&[]).await.unwrap();
     assert_eq!(plex.snapshot().2, 2);
+    // The read-back after the upload shows the poster still locked, so it
+    // is not locked again.
+    assert_eq!(plex.lock_calls.load(Ordering::SeqCst), 1);
     let pushed = plex.snapshot().0;
     assert_eq!(image_content_type(&pushed), Some("image/webp"));
 
@@ -1311,6 +1342,7 @@ impl FakeVersionedPlex {
                 item_type: "movie".into(),
                 section_id: "1".into(),
                 thumb: None,
+                thumb_locked: false,
             },
             edition_title: edition.map(Into::into),
             files: vec![file.into()],
@@ -1344,6 +1376,7 @@ impl PosterOverlayPlexClient for FakeVersionedPlex {
                     "/library/metadata/{rating_key}/thumb/{}",
                     item.version
                 )),
+                thumb_locked: item.locked,
             }))
     }
 
@@ -1387,6 +1420,7 @@ impl PosterOverlayPlexClient for FakeVersionedPlex {
                 "/library/metadata/{rating_key}/thumb/{}",
                 stored.version
             )),
+            thumb_locked: stored.locked,
             ..item.clone()
         }))
     }
@@ -2662,6 +2696,80 @@ fn dated_pass(dates: &Arc<ScriptedDates>, now: DateTime<Utc>) -> OverlayPass {
 }
 
 #[tokio::test]
+async fn the_days_rollover_visits_only_titles_a_countdown_concerns() {
+    let (f, server) = jellyfin_kept_fixture().await;
+    for (id, name) in [("title-2", "Second"), ("title-3", "Third")] {
+        exec(
+            &f.datastore,
+            "INSERT INTO titles (id, name, facet, created_at, library_id, root_folder_id)
+             VALUES ({}, {}, 'movie', {}, {}, 'root-1')",
+            vec![
+                SqlArg::Text(id.into()),
+                SqlArg::Text(name.into()),
+                SqlArg::Timestamp(Utc::now()),
+                SqlArg::Text(LIBRARY.into()),
+            ],
+        )
+        .await;
+    }
+    let visited = |summary: &scryer_application::overlays::PosterOverlayPassSummary| {
+        summary.rendered + summary.unchanged + summary.skipped + summary.no_artwork + summary.failed
+    };
+    let now = local_noon();
+    let dates = Arc::new(ScriptedDates::default());
+    dates
+        .dates
+        .lock()
+        .unwrap()
+        .insert(TITLE.into(), now + Duration::days(3));
+    let summary = f
+        .overlays
+        .reconcile_in(&dated_pass(&dates, now))
+        .await
+        .unwrap();
+    assert_eq!(
+        visited(&summary),
+        3,
+        "a reconcile walks the library: {summary:?}"
+    );
+    assert_eq!(summary.push.pushed, 1);
+
+    // The day moves on: only the dated title is visited, and its pushed
+    // copy follows the day.
+    let tomorrow = now + Duration::days(1);
+    let summary = f
+        .overlays
+        .process_library_titles(LIBRARY, &dated_pass(&dates, tomorrow))
+        .await
+        .unwrap();
+    assert_eq!(visited(&summary), 1, "{summary:?}");
+    assert_eq!(summary.push.pushed, 1, "{summary:?}");
+    let key = marker_input_hash(&server.snapshot().0).expect("marker");
+    assert!(key.ends_with(".2"), "two days left: {key}");
+
+    // The date goes without its title being named: the pushed copy still
+    // shows a countdown, so the title is visited and the countdown comes off.
+    dates.dates.lock().unwrap().clear();
+    let summary = f
+        .overlays
+        .process_library_titles(LIBRARY, &dated_pass(&dates, tomorrow))
+        .await
+        .unwrap();
+    assert_eq!(visited(&summary), 1, "{summary:?}");
+    assert_eq!(summary.push.pushed, 1, "{summary:?}");
+    let key = marker_input_hash(&server.snapshot().0).expect("marker");
+    assert!(!key.contains('+'), "no countdown: {key}");
+
+    // Nothing shows a countdown any more: nothing is visited.
+    let summary = f
+        .overlays
+        .process_library_titles(LIBRARY, &dated_pass(&dates, tomorrow))
+        .await
+        .unwrap();
+    assert_eq!(visited(&summary), 0, "{summary:?}");
+}
+
+#[tokio::test]
 async fn overlays_off_shows_the_countdown_alone_until_the_date_goes() {
     use scryer_application::overlays::{
         OverlayFields, PosterOverlayEngine, input_hash, template_version,
@@ -3044,5 +3152,430 @@ async fn a_day_rollover_changes_the_pushed_copy_and_nothing_scryer_serves() {
     assert_eq!(std::fs::read(&output).unwrap(), served);
     for (title, before) in titles.iter().zip(before) {
         assert_eq!(stored_state(&f, title).await, before, "{title}");
+    }
+}
+
+/// Libraries with overlays on and off, titles of two facets in each, push
+/// records on connections switched on and off, and overlay states of every
+/// kind, for comparing the store's walks with reference statements.
+async fn seed_walks(datastore: &StoreDatastore) {
+    let now = Utc::now();
+    for (library, enabled) in [("walk-a", true), ("walk-b", false), ("walk-c", true)] {
+        exec(
+            datastore,
+            "INSERT INTO libraries (id, facet, name, slug, created_at, updated_at)
+             VALUES ({}, 'movie', {}, {}, {}, {})",
+            vec![
+                SqlArg::Text(library.into()),
+                SqlArg::Text(library.into()),
+                SqlArg::Text(library.into()),
+                SqlArg::Timestamp(now),
+                SqlArg::Timestamp(now),
+            ],
+        )
+        .await;
+        exec(
+            datastore,
+            "INSERT INTO library_roots (id, library_id, path, normalized_path, created_at, updated_at)
+             VALUES ({}, {}, {}, {}, {}, {})",
+            vec![
+                SqlArg::Text(format!("{library}-root")),
+                SqlArg::Text(library.into()),
+                SqlArg::Text(format!("/{library}")),
+                SqlArg::Text(format!("/{library}")),
+                SqlArg::Timestamp(now),
+                SqlArg::Timestamp(now),
+            ],
+        )
+        .await;
+        exec(
+            datastore,
+            "INSERT INTO poster_overlay_libraries (library_id, enabled, updated_at) VALUES ({}, {}, {})",
+            vec![
+                SqlArg::Text(library.into()),
+                SqlArg::Bool(enabled),
+                SqlArg::Timestamp(now),
+            ],
+        )
+        .await;
+    }
+    for (connection, enabled) in [
+        ("walk-on", Some(true)),
+        ("walk-off", Some(false)),
+        ("walk-none", None),
+    ] {
+        exec(
+            datastore,
+            "INSERT INTO media_server_connections (id, provider, display_name, base_url, created_at, updated_at)
+             VALUES ({}, 'jellyfin', {}, 'http://walk.local', {}, {})",
+            vec![
+                SqlArg::Text(connection.into()),
+                SqlArg::Text(connection.into()),
+                SqlArg::Timestamp(now),
+                SqlArg::Timestamp(now),
+            ],
+        )
+        .await;
+        if let Some(enabled) = enabled {
+            exec(
+                datastore,
+                "INSERT INTO poster_overlay_push_connections (connection_id, enabled, updated_at)
+                 VALUES ({}, {}, {})",
+                vec![
+                    SqlArg::Text(connection.into()),
+                    SqlArg::Bool(enabled),
+                    SqlArg::Timestamp(now),
+                ],
+            )
+            .await;
+        }
+    }
+    // Ids interleave the libraries so a walk in id order crosses them.
+    for n in 0..120u32 {
+        let id = format!("walk-{:03}", (n * 37) % 120);
+        let library = ["walk-a", "walk-b", "walk-c"][(n % 3) as usize];
+        let facet = if n % 4 == 0 { "series" } else { "movie" };
+        exec(
+            datastore,
+            "INSERT INTO titles (id, name, facet, created_at, library_id, root_folder_id)
+             VALUES ({}, {}, {}, {}, {}, {})",
+            vec![
+                SqlArg::Text(id.clone()),
+                SqlArg::Text(format!("Walk {n}")),
+                SqlArg::Text(facet.into()),
+                SqlArg::Timestamp(now),
+                SqlArg::Text(library.into()),
+                SqlArg::Text(format!("{library}-root")),
+            ],
+        )
+        .await;
+        // No state, a drawn state, a countdown-only state with and without
+        // an output.
+        if n % 5 != 0 {
+            exec(
+                datastore,
+                "INSERT INTO poster_overlay_state (title_id, output_hash, countdown_only, updated_at)
+                 VALUES ({}, {}, {}, {})",
+                vec![
+                    SqlArg::Text(id.clone()),
+                    SqlArg::OptText((n % 7 != 0).then(|| format!("hash-{n}"))),
+                    SqlArg::Bool(n % 3 == 1),
+                    SqlArg::Timestamp(now),
+                ],
+            )
+            .await;
+        }
+        for (k, connection) in ["walk-on", "walk-off", "walk-none"].iter().enumerate() {
+            if (n as usize + k) % 2 == 0 {
+                for item in 0..(1 + n % 2) {
+                    push_row(datastore, connection, &id, &format!("item-{item}"), n).await;
+                }
+            }
+        }
+    }
+    // Records of titles that are gone.
+    for n in 0..6u32 {
+        push_row(datastore, "walk-on", &format!("walk-gone-{n}"), "item-0", n).await;
+    }
+}
+
+async fn push_row(
+    datastore: &StoreDatastore,
+    connection: &str,
+    title_id: &str,
+    item: &str,
+    n: u32,
+) {
+    exec(
+        datastore,
+        "INSERT INTO poster_overlay_push_state (connection_id, title_id, provider_item_id, pushed_input_hash, updated_at)
+         VALUES ({}, {}, {}, {}, {})",
+        vec![
+            SqlArg::Text(connection.into()),
+            SqlArg::Text(title_id.into()),
+            SqlArg::Text(item.into()),
+            SqlArg::Text(if n % 4 == 1 {
+                format!("hash-{n}+2026-01-01.3")
+            } else {
+                format!("hash-{n}")
+            }),
+            SqlArg::Timestamp(Utc::now()),
+        ],
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn store_walks_match_their_reference_statements() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed_walks(&datastore).await;
+    let store = PosterOverlayStore::new(datastore.clone());
+    let reference = |sql: &'static str, args: Vec<SqlArg>| {
+        let datastore = datastore.clone();
+        async move {
+            SqlRuntime::fetch_all(datastore.read_exec(), sql, &args)
+                .await
+                .unwrap()
+        }
+    };
+    const PAGE: usize = 7;
+
+    // Titles of overlay-enabled libraries, in id order.
+    for excluded in [Vec::new(), vec!["series".to_string()]] {
+        let mut walked = Vec::new();
+        let mut after: Option<String> = None;
+        loop {
+            let page = store
+                .list_enabled_title_ids(after.as_deref(), PAGE, &excluded)
+                .await
+                .unwrap();
+            let Some(last) = page.last().cloned() else {
+                break;
+            };
+            walked.extend(page);
+            after = Some(last);
+        }
+        let expected = reference(
+            "SELECT t.id FROM titles t
+               JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+              WHERE pol.enabled = {} AND t.facet NOT IN ({})
+              ORDER BY t.id",
+            vec![
+                SqlArg::Bool(true),
+                SqlArg::Text(excluded.first().cloned().unwrap_or_default()),
+            ],
+        )
+        .await
+        .iter()
+        .map(|row| row.text("id").unwrap())
+        .collect::<Vec<_>>();
+        assert!(!expected.is_empty());
+        assert_eq!(walked, expected, "excluding {excluded:?}");
+    }
+
+    // Push records to take back, in key order.
+    let mut walked = Vec::new();
+    let mut after: Option<(String, String, String)> = None;
+    loop {
+        let page = store
+            .list_inactive_push_states(
+                after
+                    .as_ref()
+                    .map(|(c, t, i)| (c.as_str(), t.as_str(), i.as_str())),
+                PAGE,
+            )
+            .await
+            .unwrap();
+        let Some(last) = page.last() else {
+            break;
+        };
+        after = Some((
+            last.connection_id.clone(),
+            last.title_id.clone(),
+            last.provider_item_id.clone(),
+        ));
+        walked.extend(
+            page.into_iter()
+                .map(|state| (state.connection_id, state.title_id, state.provider_item_id)),
+        );
+    }
+    let expected = reference(
+        "SELECT p.connection_id, p.title_id, p.provider_item_id
+           FROM poster_overlay_push_state p
+           LEFT JOIN titles t ON t.id = p.title_id
+           LEFT JOIN poster_overlay_push_connections pc ON pc.connection_id = p.connection_id
+           LEFT JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+           LEFT JOIN poster_overlay_state s ON s.title_id = p.title_id
+          WHERE t.id IS NULL
+             OR pc.enabled IS NULL OR pc.enabled = {}
+             OR s.title_id IS NULL
+             OR (s.countdown_only = {}
+                 AND (s.output_hash IS NULL OR pol.enabled IS NULL OR pol.enabled = {}))
+          ORDER BY p.connection_id, p.title_id, p.provider_item_id",
+        vec![
+            SqlArg::Bool(false),
+            SqlArg::Bool(false),
+            SqlArg::Bool(false),
+        ],
+    )
+    .await
+    .iter()
+    .map(|row| {
+        (
+            row.text("connection_id").unwrap(),
+            row.text("title_id").unwrap(),
+            row.text("provider_item_id").unwrap(),
+        )
+    })
+    .collect::<Vec<_>>();
+    assert!(expected.len() > PAGE * 3, "{}", expected.len());
+    assert_eq!(walked, expected);
+
+    // Titles of one library whose pushed copy carries a countdown stamp.
+    for library in ["walk-a", "walk-b", "walk-c"] {
+        let mut walked = Vec::new();
+        let mut after: Option<String> = None;
+        loop {
+            let page = store
+                .list_countdown_pushed_title_ids(library, after.as_deref(), PAGE)
+                .await
+                .unwrap();
+            let Some(last) = page.last().cloned() else {
+                break;
+            };
+            walked.extend(page);
+            after = Some(last);
+        }
+        let expected = reference(
+            "SELECT DISTINCT p.title_id FROM poster_overlay_push_state p
+               JOIN titles t ON t.id = p.title_id
+              WHERE t.library_id = {} AND p.pushed_input_hash LIKE '%+%'
+              ORDER BY p.title_id",
+            vec![SqlArg::Text(library.into())],
+        )
+        .await
+        .iter()
+        .map(|row| row.text("title_id").unwrap())
+        .collect::<Vec<_>>();
+        assert!(!expected.is_empty(), "{library}");
+        assert_eq!(walked, expected, "{library}");
+    }
+}
+
+#[tokio::test]
+async fn badge_inputs_match_the_fields_of_the_full_read() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed_walks(&datastore).await;
+    // Some titles carry ids, one source per title or several.
+    for n in 0..40u32 {
+        let title = format!("walk-{n:03}");
+        for (k, source) in ["tmdb", "tvdb", "imdb"].iter().enumerate() {
+            if (n as usize + k) % 3 != 0 {
+                let id = if *source == "imdb" {
+                    format!("tt{:07}", 100 + n)
+                } else {
+                    format!("{}", 100 + n)
+                };
+                exec(
+                    &datastore,
+                    "INSERT INTO title_external_ids (id, title_id, source, external_id, created_at)
+                     VALUES ({}, {}, {}, {}, {})",
+                    vec![
+                        SqlArg::Text(format!("ext-{title}-{source}")),
+                        SqlArg::Text(title.clone()),
+                        SqlArg::Text((*source).into()),
+                        SqlArg::Text(id),
+                        SqlArg::Timestamp(Utc::now()),
+                    ],
+                )
+                .await;
+            }
+        }
+    }
+    let store = PosterOverlayStore::new(datastore.clone());
+    // Out of id order, with a title that does not exist.
+    let ids = (0..60u32)
+        .rev()
+        .map(|n| format!("walk-{n:03}"))
+        .chain(["walk-missing".to_string()])
+        .collect::<Vec<_>>();
+    let full = store.load_inputs_many(&ids).await.unwrap();
+    let narrow = store.load_badge_inputs_many(&ids).await.unwrap();
+    assert_eq!(full.len(), 60);
+    let fields = |inputs: &scryer_application::overlays::PosterOverlayInputs| {
+        (
+            inputs.title_id.clone(),
+            inputs.library_id.clone(),
+            inputs.overlay_enabled,
+            inputs.facet.clone(),
+            inputs.tmdb_id.clone(),
+            inputs.tvdb_id.clone(),
+            inputs.imdb_id.clone(),
+        )
+    };
+    assert_eq!(
+        narrow.iter().map(fields).collect::<Vec<_>>(),
+        full.iter().map(fields).collect::<Vec<_>>()
+    );
+    assert!(full.iter().any(|inputs| inputs.tmdb_id.is_some()));
+    assert!(full.iter().any(|inputs| !inputs.overlay_enabled));
+}
+
+#[tokio::test]
+async fn a_preview_pick_is_a_bounded_run_of_usable_posters() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed_walks(&datastore).await;
+    // Most titles with a state have a stored original; a few do not.
+    exec(
+        &datastore,
+        "UPDATE poster_overlay_state SET original_path = 'originals/' || title_id
+          WHERE output_hash IS NOT NULL",
+        vec![],
+    )
+    .await;
+    let store = PosterOverlayStore::new(datastore.clone());
+    let usable = |facet: &'static str| {
+        let datastore = datastore.clone();
+        async move {
+            SqlRuntime::fetch_all(
+                datastore.read_exec(),
+                "SELECT s.title_id AS value FROM poster_overlay_state s
+                   JOIN titles t ON t.id = s.title_id
+                  WHERE s.original_path IS NOT NULL AND ({} = '' OR t.facet = {})
+                  ORDER BY s.title_id",
+                &[SqlArg::Text(facet.into()), SqlArg::Text(facet.into())],
+            )
+            .await
+            .unwrap()
+            .iter()
+            .map(|row| row.text("value").unwrap())
+            .collect::<Vec<_>>()
+        }
+    };
+    for facet in ["", "movie", "series"] {
+        let usable = usable(facet).await;
+        assert!(usable.len() > 8, "{facet}: the seed has enough posters");
+        for _ in 0..20 {
+            let picked = store
+                .preview_posters((!facet.is_empty()).then_some(facet), None, 8)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|poster| poster.title_id)
+                .collect::<Vec<_>>();
+            // Eight usable posters of the facet, next to one another in id
+            // order, wrapping round from the last to the first.
+            assert_eq!(picked.len(), 8, "{facet}");
+            let start = usable
+                .iter()
+                .position(|id| *id == picked[0])
+                .expect("a usable poster");
+            let run = (0..8)
+                .map(|k| usable[(start + k) % usable.len()].clone())
+                .collect::<Vec<_>>();
+            assert_eq!(picked, run, "{facet}");
+        }
+        // Asking for more than there are returns each of them once.
+        let mut all = store
+            .preview_posters((!facet.is_empty()).then_some(facet), None, 10_000)
+            .await
+            .unwrap()
+            .into_iter()
+            .map(|poster| poster.title_id)
+            .collect::<Vec<_>>();
+        all.sort();
+        assert_eq!(all, usable, "{facet}");
     }
 }

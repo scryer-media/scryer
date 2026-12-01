@@ -3787,6 +3787,83 @@ async fn overlay_passes_read_title_dates_only_while_a_rule_shows_them() {
 }
 
 #[tokio::test]
+async fn an_overlay_page_reads_its_dates_once_for_titles_and_item_badges() {
+    use std::sync::atomic::Ordering;
+
+    let fixture = evaluation_app();
+    open_lifecycle(&fixture.app).await;
+    *fixture
+        .evaluation
+        .poster_dates
+        .lock()
+        .expect("poster dates") = vec![
+        poster_date_row("title-1", "title", "title-1", None, "2026-03-09T15:00:00Z"),
+        poster_date_row("title-1", "title", "title-1", None, "2026-03-08T15:00:00Z"),
+        poster_date_row(
+            "title-1",
+            "season",
+            "season-1",
+            Some("1"),
+            "2026-03-05T15:00:00Z",
+        ),
+        poster_date_row(
+            "title-2",
+            "episode",
+            "episode-1",
+            None,
+            "2026-03-04T15:00:00Z",
+        ),
+        poster_date_row(
+            "title-3",
+            "season",
+            "season-3",
+            Some("2"),
+            "2026-03-07T15:00:00Z",
+        ),
+    ];
+    fixture.deleting_rule(true).await;
+    let reads = || fixture.evaluation.poster_date_reads.load(Ordering::SeqCst);
+    let now = DateTime::parse_from_rfc3339("2026-03-03T12:00:00Z")
+        .unwrap()
+        .with_timezone(&Utc);
+    let page = ["title-1", "title-2", "title-3", "title-4"].map(String::from);
+    // A title left out of item badges, as a frozen facet's would be.
+    let eligible = ["title-1", "title-2", "title-4"].map(String::from);
+    let pass = fixture.app.overlay_pass().await.expect("overlay pass");
+    let dates = pass.deletion_dates.clone().expect("dates source");
+    let crate::overlays::ItemBadges::On(items) = pass.item_badges.clone() else {
+        panic!("item badges follow the dates");
+    };
+
+    // Read apart, as before: one read each.
+    let titles_apart = dates.title_deletion_dates(&page).await.expect("dates");
+    let plan_apart = items.item_badges(&eligible, now).await.expect("plan");
+    assert_eq!(reads(), 2);
+
+    // Read once for the page and shared.
+    let shared = dates.page_deletion_dates(&page).await.expect("dates");
+    let rows = shared
+        .rows
+        .clone()
+        .expect("the lifecycle source keeps its rows");
+    let plan_shared = items
+        .item_badges_from(&eligible, Some(rows.as_slice()), now)
+        .await
+        .expect("plan");
+    assert_eq!(reads(), 3, "one read for the page");
+    assert_eq!(shared.titles, titles_apart);
+    assert_eq!(plan_shared, plan_apart);
+    assert!(
+        plan_shared
+            .dated
+            .iter()
+            .all(|date| date.title_id != "title-3"),
+        "titles outside the eligible set stay out: {plan_shared:?}"
+    );
+    assert_eq!(plan_shared.dated.len(), 2, "{plan_shared:?}");
+}
+
+#[tokio::test]
 async fn poster_countdowns_read_a_page_once_and_nothing_while_dates_are_hidden() {
     use std::sync::atomic::Ordering;
 

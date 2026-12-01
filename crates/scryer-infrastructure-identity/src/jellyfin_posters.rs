@@ -549,7 +549,10 @@ impl HttpJellyfinPosterClient {
                 status,
             ));
         }
-        Ok(ItemArtworkUpload::Stored { tag: None })
+        Ok(ItemArtworkUpload::Stored {
+            tag: None,
+            locked: false,
+        })
     }
 
     /// Put back the image read before the first overlay, bytes unchanged.
@@ -680,6 +683,7 @@ impl HttpJellyfinPosterClient {
             .map_err(|error| request_error("Silo", error))?;
         Ok(ItemArtworkUpload::Stored {
             tag: Some(applied.thumbhash).filter(|hash| !hash.is_empty()),
+            locked: false,
         })
     }
 
@@ -1235,7 +1239,10 @@ mod tests {
                     .upload_primary_artwork(&connection, "season-1", WEBP.to_vec())
                     .await
                     .unwrap(),
-                ItemArtworkUpload::Stored { tag: None }
+                ItemArtworkUpload::Stored {
+                    tag: None,
+                    locked: false
+                }
             );
             assert_eq!(
                 client.primary_tags(&connection, &ids).await.unwrap(),
@@ -1246,7 +1253,10 @@ mod tests {
                     .restore_primary_artwork(&connection, "season-1", JPEG.to_vec())
                     .await
                     .unwrap(),
-                ItemArtworkUpload::Stored { tag: None }
+                ItemArtworkUpload::Stored {
+                    tag: None,
+                    locked: false
+                }
             );
             assert_eq!(
                 client.primary_tags(&connection, &ids).await.unwrap(),
@@ -1454,14 +1464,20 @@ mod tests {
                         .upload_primary_artwork(&connection, item, WEBP.to_vec())
                         .await
                         .unwrap(),
-                    ItemArtworkUpload::Stored { tag: None }
+                    ItemArtworkUpload::Stored {
+                        tag: None,
+                        locked: false
+                    }
                 );
                 assert_eq!(
                     client
                         .restore_primary_artwork(&connection, item, original.bytes)
                         .await
                         .unwrap(),
-                    ItemArtworkUpload::Stored { tag: None }
+                    ItemArtworkUpload::Stored {
+                        tag: None,
+                        locked: false
+                    }
                 );
             }
         }
@@ -1634,7 +1650,8 @@ mod tests {
                 .await
                 .unwrap(),
             ItemArtworkUpload::Stored {
-                tag: Some("hash-ours".into())
+                tag: Some("hash-ours".into()),
+                locked: false,
             }
         );
         assert_eq!(
@@ -1648,7 +1665,8 @@ mod tests {
                 .await
                 .unwrap(),
             ItemArtworkUpload::Stored {
-                tag: Some("hash-back".into())
+                tag: Some("hash-back".into()),
+                locked: false,
             }
         );
     }

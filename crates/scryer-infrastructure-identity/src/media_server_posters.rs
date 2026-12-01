@@ -213,6 +213,25 @@ fn uploaded_poster_id(entry: &Value) -> Option<String> {
         .and_then(|(_, value)| value.strip_prefix(UPLOAD_POSTER_PREFIX).map(str::to_string))
 }
 
+/// Whether the item's `Field` list marks `name` locked. Plex lists only the
+/// locked fields, as `{"name": "thumb", "locked": true}`.
+fn field_locked(metadata: &Value, name: &str) -> bool {
+    metadata
+        .get("Field")
+        .and_then(Value::as_array)
+        .is_some_and(|fields| {
+            fields.iter().any(|field| {
+                field.get("name").and_then(Value::as_str) == Some(name)
+                    && match field.get("locked") {
+                        Some(Value::Bool(locked)) => *locked,
+                        Some(Value::Number(number)) => number.as_i64() == Some(1),
+                        Some(Value::String(text)) => text == "1" || text == "true",
+                        _ => false,
+                    }
+            })
+        })
+}
+
 fn json_string(value: Option<&Value>) -> Option<String> {
     match value? {
         Value::String(text) if !text.is_empty() => Some(text.clone()),
@@ -265,6 +284,7 @@ impl PosterOverlayPlexClient for HttpPlexPosterClient {
             item_type,
             section_id,
             thumb: json_string(metadata.get("thumb")),
+            thumb_locked: field_locked(metadata, "thumb"),
         }))
     }
 
@@ -336,6 +356,7 @@ impl PosterOverlayPlexClient for HttpPlexPosterClient {
                         item_type: "movie".into(),
                         section_id: json_string(item.get("librarySectionID")).unwrap_or_default(),
                         thumb: json_string(item.get("thumb")),
+                        thumb_locked: field_locked(item, "thumb"),
                     },
                     edition_title: json_string(item.get("editionTitle")),
                     files,
@@ -705,7 +726,10 @@ impl HttpPlexPosterClient {
             PlexUpload::NotFound => return Ok(ItemArtworkUpload::NotFound),
             PlexUpload::TooLarge => return Ok(ItemArtworkUpload::TooLarge),
         };
-        Ok(ItemArtworkUpload::Stored { tag: shown.thumb })
+        Ok(ItemArtworkUpload::Stored {
+            tag: shown.thumb,
+            locked: shown.thumb_locked,
+        })
     }
 
     /// Put back the image read before the first overlay: its bytes are
@@ -921,6 +945,7 @@ mod tests {
             item_type: "movie".into(),
             section_id: "3".into(),
             thumb: Some("/library/metadata/42/thumb/1700".into()),
+            thumb_locked: false,
         }
     }
 
@@ -984,6 +1009,64 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(item, Some(movie()));
+    }
+
+    #[tokio::test]
+    async fn an_upload_reports_the_poster_lock_the_read_back_shows() {
+        let server = MockServer::start().await;
+        Mock::given(method("POST"))
+            .and(path("/library/metadata/501/posters"))
+            .respond_with(ResponseTemplate::new(200))
+            .expect(2)
+            .mount(&server)
+            .await;
+        // Plex lists only locked fields; the second read back lists none.
+        Mock::given(method("GET"))
+            .and(path("/library/metadata/501"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "MediaContainer": {"Metadata": [{
+                    "ratingKey": "501", "type": "season", "librarySectionID": 7,
+                    "thumb": "/library/metadata/501/thumb/1801",
+                    "Field": [{"locked": true, "name": "title"}, {"locked": true, "name": "thumb"}]
+                }]}
+            })))
+            .up_to_n_times(1)
+            .expect(1)
+            .mount(&server)
+            .await;
+        Mock::given(method("GET"))
+            .and(path("/library/metadata/501"))
+            .respond_with(ResponseTemplate::new(200).set_body_json(json!({
+                "MediaContainer": {"Metadata": [{
+                    "ratingKey": "501", "type": "season", "librarySectionID": 7,
+                    "thumb": "/library/metadata/501/thumb/1802",
+                    "Field": [{"locked": true, "name": "title"}]
+                }]}
+            })))
+            .expect(1)
+            .mount(&server)
+            .await;
+        refuse_poster_select(&server, &season()).await;
+        let client = HttpPlexPosterClient::new();
+        let connection = connection(&server.uri());
+        let item = season();
+        let upload = || {
+            client.upload_item_artwork(&connection, ItemArtworkKind::Season, &item, JPEG.to_vec())
+        };
+        assert_eq!(
+            upload().await.unwrap(),
+            ItemArtworkUpload::Stored {
+                tag: Some("/library/metadata/501/thumb/1801".into()),
+                locked: true,
+            }
+        );
+        assert_eq!(
+            upload().await.unwrap(),
+            ItemArtworkUpload::Stored {
+                tag: Some("/library/metadata/501/thumb/1802".into()),
+                locked: false,
+            }
+        );
     }
 
     #[tokio::test]
@@ -1107,6 +1190,7 @@ mod tests {
             item_type: "season".into(),
             section_id: "7".into(),
             thumb: Some("/library/metadata/501/thumb/1800".into()),
+            thumb_locked: false,
         }
     }
 
@@ -1116,6 +1200,7 @@ mod tests {
             item_type: "episode".into(),
             section_id: "7".into(),
             thumb: Some("/library/metadata/601/thumb/1900".into()),
+            thumb_locked: false,
         }
     }
 
@@ -1208,7 +1293,8 @@ mod tests {
                     .await
                     .unwrap(),
                 ItemArtworkUpload::Stored {
-                    tag: Some(format!("{thumb}1"))
+                    tag: Some(format!("{thumb}1")),
+                    locked: false,
                 }
             );
             client
@@ -1226,7 +1312,8 @@ mod tests {
                     .await
                     .unwrap(),
                 ItemArtworkUpload::Stored {
-                    tag: Some(format!("{thumb}2"))
+                    tag: Some(format!("{thumb}2")),
+                    locked: false,
                 }
             );
             client
@@ -1587,6 +1674,7 @@ mod tests {
             item_type: "collection".into(),
             section_id: "1".into(),
             thumb: None,
+            thumb_locked: false,
         };
         item_shows(&server, &shown, "/library/metadata/900/thumb/1", 1).await;
         refuse_poster_select(&server, &shown).await;
@@ -1604,6 +1692,7 @@ mod tests {
             item_type: "collection".into(),
             section_id: "1".into(),
             thumb: None,
+            thumb_locked: false,
         };
         let client = HttpPlexPosterClient::new();
         let connection = connection(&server.uri());
@@ -1727,7 +1816,8 @@ mod tests {
                 .await
                 .unwrap(),
             ItemArtworkUpload::Stored {
-                tag: Some("/library/metadata/501/thumb/1802".into())
+                tag: Some("/library/metadata/501/thumb/1802".into()),
+                locked: false,
             }
         );
     }
@@ -1776,7 +1866,8 @@ mod tests {
                 .await
                 .unwrap(),
             ItemArtworkUpload::Stored {
-                tag: season().thumb
+                tag: season().thumb,
+                locked: false,
             }
         );
         let error = client
