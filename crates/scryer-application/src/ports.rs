@@ -12628,6 +12628,18 @@ pub trait LifecycleCandidateRepository: Send + Sync {
         ))
     }
 
+    /// The earliest whole-title date [`Self::list_poster_deletion_dates`]
+    /// gives each of `title_ids`, for the titles that have one. Season and
+    /// episode dates are not read.
+    async fn list_poster_title_deletion_dates(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, DateTime<Utc>>> {
+        Ok(crate::overlays::earliest_title_dates(
+            self.list_poster_deletion_dates(title_ids).await?,
+        ))
+    }
+
     /// The libraries with at least one candidate that
     /// [`Self::list_poster_deletion_dates`] would count, by id.
     async fn list_poster_deletion_date_libraries(&self) -> AppResult<Vec<String>> {
