@@ -10,22 +10,28 @@ use std::collections::BTreeMap;
 use std::io::Cursor;
 use std::sync::Arc;
 
+use image::buffer::ConvertBuffer;
 use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::{CompressionType, FilterType as PngFilter, PngEncoder};
 use image::codecs::webp::WebPEncoder;
 use image::imageops::FilterType;
-use image::{DynamicImage, ExtendedColorType, ImageEncoder, RgbaImage};
+use image::{
+    DynamicImage, ExtendedColorType, ImageBuffer, ImageEncoder, RgbImage, Rgba, RgbaImage,
+};
 use resvg::{tiny_skia, usvg};
 use scryer_application::overlays::{
     MAX_PUSH_SIZE_STEPS, PUSH_SIZE_STEP_PERCENT, PosterOverlayRendered, PosterOverlayVariant,
-    PushComposeSource, PushImageFormat, PushPixels, PushShape, fit_within, output_digest,
+    PushComposeSource, PushImageFormat, PushPixels, PushShape, fit_within, output_digest_of_pixels,
 };
 use scryer_application::{AppError, AppResult};
 
 use super::template;
 use crate::media::images::processor::{
-    build_width_variant, decode_artwork, encode_artwork_avif, resize_rgba_linear_box,
+    build_width_variant, decode_artwork, encode_artwork_avif, resize_rgba_linear_box_owned,
 };
+
+/// RGBA pixels borrowed from a buffer someone else keeps.
+type RgbaView<'a> = ImageBuffer<Rgba<u8>, &'a [u8]>;
 
 /// Inter Bold, SIL Open Font License 1.1: `assets/overlays/Inter-OFL.txt`.
 static EMBEDDED_FONT: &[u8] = include_bytes!("../../../assets/overlays/Inter-Bold.ttf");
@@ -141,7 +147,8 @@ impl OverlayRenderer {
         keep_push_base: bool,
     ) -> AppResult<PosterOverlayRendered> {
         let composed = self.compose(original, template_svg, values)?;
-        let output_hash = output_digest(&pixel_identity(&composed));
+        let output_hash =
+            output_digest_of_pixels(composed.width(), composed.height(), composed.as_raw());
         let mut variants = Vec::new();
         if avif_enabled {
             for variant in PosterOverlayVariant::ALL {
@@ -181,9 +188,13 @@ impl OverlayRenderer {
                 self.draw_layer(&mut base, template_svg, values)?;
                 fitted_for_push(base)?
             }
-            PushComposeSource::Overlay(pixels) => rgba_image(&pixels)?,
+            // Undated, the overlay is the copy: nothing to draw, nothing to copy.
+            PushComposeSource::Overlay(pixels) if !dates_on_top(template_svg, values) => {
+                return Ok(pixels);
+            }
+            PushComposeSource::Overlay(pixels) => owned_image(pixels)?,
         };
-        if is_dated(values) && !template::uses_lifecycle_fields(template_svg) {
+        if dates_on_top(template_svg, values) {
             self.draw_layer(&mut base, COUNTDOWN_TEMPLATE, values)?;
         }
         Ok(push_pixels(base))
@@ -197,8 +208,10 @@ impl OverlayRenderer {
         format: PushImageFormat,
         change_key: &str,
     ) -> AppResult<Vec<u8>> {
+        // The pixels are shared with the other formats' copies: borrowed,
+        // not copied.
         encode_push(
-            rgba_image(pixels)?,
+            pixel_view(pixels)?,
             PushShape::Portrait,
             format,
             Some(change_key),
@@ -242,6 +255,12 @@ fn is_dated(values: &BTreeMap<&'static str, String>) -> bool {
         .is_some_and(|days| !days.is_empty())
 }
 
+/// True when the built-in countdown is drawn over `template_svg`: the title
+/// is dated and the template shows none of the lifecycle fields itself.
+fn dates_on_top(template_svg: &str, values: &BTreeMap<&'static str, String>) -> bool {
+    is_dated(values) && !template::uses_lifecycle_fields(template_svg)
+}
+
 /// `image` fitted within the portrait push bounds, never enlarged.
 fn fitted_for_push(image: RgbaImage) -> AppResult<RgbaImage> {
     let (width, height) = fit_within(image.width(), image.height(), PushShape::Portrait.bounds());
@@ -256,13 +275,23 @@ fn push_pixels(image: RgbaImage) -> PushPixels {
     }
 }
 
-fn rgba_image(pixels: &PushPixels) -> AppResult<RgbaImage> {
-    RgbaImage::from_raw(pixels.width, pixels.height, pixels.rgba.as_ref().clone())
-        .ok_or_else(|| AppError::Repository("a composed poster has the wrong size".into()))
+fn wrong_size() -> AppError {
+    AppError::Repository("a composed poster has the wrong size".into())
+}
+
+/// The pixels to draw on, copied only when someone else still holds them.
+fn owned_image(pixels: PushPixels) -> AppResult<RgbaImage> {
+    let rgba = Arc::try_unwrap(pixels.rgba).unwrap_or_else(|shared| shared.as_ref().clone());
+    RgbaImage::from_raw(pixels.width, pixels.height, rgba).ok_or_else(wrong_size)
+}
+
+fn pixel_view(pixels: &PushPixels) -> AppResult<RgbaView<'_>> {
+    RgbaView::from_raw(pixels.width, pixels.height, pixels.rgba.as_slice()).ok_or_else(wrong_size)
 }
 
 /// Width, height and RGBA pixels, so two composites hash alike only when
-/// they are the same image.
+/// they are the same image. The render hashes them without this copy.
+#[cfg(test)]
 pub(super) fn pixel_identity(image: &RgbaImage) -> Vec<u8> {
     let mut bytes = Vec::with_capacity(8 + image.as_raw().len());
     bytes.extend_from_slice(&image.width().to_le_bytes());
@@ -274,18 +303,23 @@ pub(super) fn pixel_identity(image: &RgbaImage) -> Vec<u8> {
 /// Fit `image` within `shape`, encode it as `format`, and while the result is
 /// over `max_bytes`, shrink each edge to [`PUSH_SIZE_STEP_PERCENT`] and encode
 /// again, at most [`MAX_PUSH_SIZE_STEPS`] times. The format never changes.
-pub(crate) fn encode_push(
-    image: RgbaImage,
+pub(crate) fn encode_push<C: std::ops::Deref<Target = [u8]>>(
+    image: ImageBuffer<Rgba<u8>, C>,
     shape: PushShape,
     format: PushImageFormat,
     marker: Option<&str>,
     max_bytes: usize,
 ) -> AppResult<Vec<u8>> {
     let (width, height) = fit_within(image.width(), image.height(), shape.bounds());
-    let mut image = resized(image, width, height)?;
+    let mut image = if image.dimensions() == (width, height) {
+        PushImage::Source(image)
+    } else {
+        PushImage::Resized(resize_rgba_linear_box_owned(image, width, height)?)
+    };
     let mut steps = 0;
     loop {
-        let bytes = encode_image(&image, format, marker)?;
+        let bytes = image.encode(format, marker)?;
+        let (width, height) = image.dimensions();
         if bytes.len() <= max_bytes {
             return Ok(bytes);
         }
@@ -293,35 +327,64 @@ pub(crate) fn encode_push(
             return Err(AppError::validation_refused(
                 scryer_application::overlays::reasons::PUSH_IMAGE_TOO_LARGE,
                 format!(
-                    "the poster is {} bytes at {}x{}, over the {max_bytes} bytes a pushed poster may have",
+                    "the poster is {} bytes at {width}x{height}, over the {max_bytes} bytes a pushed poster may have",
                     bytes.len(),
-                    image.width(),
-                    image.height()
                 ),
             ));
         }
         steps += 1;
-        let width = (image.width() * PUSH_SIZE_STEP_PERCENT / 100).max(1);
-        let height = (image.height() * PUSH_SIZE_STEP_PERCENT / 100).max(1);
-        image = resized(image, width, height)?;
+        let width = (width * PUSH_SIZE_STEP_PERCENT / 100).max(1);
+        let height = (height * PUSH_SIZE_STEP_PERCENT / 100).max(1);
+        image = PushImage::Resized(image.resized(width, height)?);
+    }
+}
+
+/// A pushed copy's pixels: the ones given, until they are shrunk.
+enum PushImage<C> {
+    Source(ImageBuffer<Rgba<u8>, C>),
+    Resized(RgbaImage),
+}
+
+impl<C: std::ops::Deref<Target = [u8]>> PushImage<C> {
+    fn dimensions(&self) -> (u32, u32) {
+        match self {
+            Self::Source(image) => image.dimensions(),
+            Self::Resized(image) => image.dimensions(),
+        }
+    }
+
+    fn encode(&self, format: PushImageFormat, marker: Option<&str>) -> AppResult<Vec<u8>> {
+        match self {
+            Self::Source(image) => encode_image(image, format, marker),
+            Self::Resized(image) => encode_image(image, format, marker),
+        }
+    }
+
+    /// At `width` x `height`, dropping these pixels before resizing.
+    fn resized(self, width: u32, height: u32) -> AppResult<RgbaImage> {
+        match self {
+            Self::Source(image) => resize_rgba_linear_box_owned(image, width, height),
+            Self::Resized(image) => resized(image, width, height),
+        }
     }
 }
 
 /// `image` at `width` x `height` through the pipeline's linear light box
-/// filter, or unchanged when already that size.
+/// filter, or unchanged when already that size. `image` is dropped before
+/// the resize, so it is not held alongside the resize's buffers.
 fn resized(image: RgbaImage, width: u32, height: u32) -> AppResult<RgbaImage> {
     if image.dimensions() == (width, height) {
         Ok(image)
     } else {
-        resize_rgba_linear_box(&image, width, height)
+        resize_rgba_linear_box_owned(image, width, height)
     }
 }
 
 /// Encode `image` as `format`, with the marker when given. WebP is always
 /// lossless (VP8L); PNG is lossless at the encoder's high compression with
 /// adaptive filtering. Both keep alpha; JPEG drops it.
-pub(crate) fn encode_image(
-    image: &RgbaImage,
+pub(crate) fn encode_image<C: std::ops::Deref<Target = [u8]>>(
+    image: &ImageBuffer<Rgba<u8>, C>,
     format: PushImageFormat,
     marker: Option<&str>,
 ) -> AppResult<Vec<u8>> {
@@ -370,7 +433,7 @@ pub(crate) fn encode_image(
                 .map_err(failed)?;
         }
         PushImageFormat::Jpeg => {
-            let rgb = DynamicImage::ImageRgba8(image.clone()).to_rgb8();
+            let rgb: RgbImage = image.convert();
             let mut encoder = JpegEncoder::new_with_quality(&mut out, JPEG_QUALITY);
             if let Some(exif) = exif {
                 encoder.set_exif_metadata(exif).map_err(unsupported)?;
@@ -399,7 +462,7 @@ impl OverlayRenderer {
         values: &BTreeMap<&'static str, String>,
     ) -> AppResult<()> {
         self.draw_layer(base, template_svg, values)?;
-        if is_dated(values) && !template::uses_lifecycle_fields(template_svg) {
+        if dates_on_top(template_svg, values) {
             self.draw_layer(base, COUNTDOWN_TEMPLATE, values)?;
         }
         Ok(())
