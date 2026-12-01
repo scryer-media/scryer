@@ -783,6 +783,12 @@ struct FakePlex {
     lock_fails: std::sync::atomic::AtomicBool,
     /// Lock calls made, failed ones included.
     lock_calls: std::sync::atomic::AtomicUsize,
+    /// Unlock calls made.
+    unlock_calls: std::sync::atomic::AtomicUsize,
+    /// Reads of the selected poster, failed ones included.
+    poster_reads: std::sync::atomic::AtomicUsize,
+    /// Uploads fail as a dropped connection does.
+    upload_fails: std::sync::atomic::AtomicBool,
 }
 
 impl FakePlex {
@@ -828,6 +834,7 @@ impl PosterOverlayPlexClient for FakePlex {
         _connection: &MediaServerConnection,
         _item: &PlexPosterItem,
     ) -> AppResult<Option<Vec<u8>>> {
+        self.poster_reads.fetch_add(1, Ordering::SeqCst);
         if self.unreadable.load(Ordering::SeqCst) {
             return Err(AppError::Repository(
                 "Plex could not send the poster".into(),
@@ -844,6 +851,9 @@ impl PosterOverlayPlexClient for FakePlex {
     ) -> AppResult<PlexPosterUpload> {
         let content_type = image_content_type(&image).unwrap_or("unknown");
         self.attempts.lock().unwrap().push(content_type);
+        if self.upload_fails.load(Ordering::SeqCst) {
+            return Err(AppError::Repository("Plex closed the connection".into()));
+        }
         if self.refused.lock().unwrap().contains(&content_type) {
             return Err(AppError::validation_refused(
                 reasons::PUSH_FORMAT_UNSUPPORTED,
@@ -883,6 +893,8 @@ impl PosterOverlayPlexClient for FakePlex {
     ) -> AppResult<()> {
         if locked {
             self.lock_calls.fetch_add(1, Ordering::SeqCst);
+        } else {
+            self.unlock_calls.fetch_add(1, Ordering::SeqCst);
         }
         if locked && self.lock_fails.load(Ordering::SeqCst) {
             return Err(AppError::Repository(
@@ -1751,6 +1763,8 @@ struct FakeJellyfin {
     /// The first tag read after an upload fails.
     readback_fails: std::sync::atomic::AtomicBool,
     uploaded_since_read: std::sync::atomic::AtomicBool,
+    /// Reads of a poster's bytes, Jellyfin's and Silo's.
+    poster_reads: AtomicUsize,
 }
 
 impl FakeJellyfin {
@@ -1882,6 +1896,7 @@ impl PosterOverlayJellyfinClient for FakeJellyfin {
         tag: Option<&str>,
     ) -> AppResult<ItemArtworkRead> {
         assert!(!connection.is_silo());
+        self.poster_reads.fetch_add(1, Ordering::SeqCst);
         let item = self.item.lock().unwrap();
         if item_id != JELLYFIN_ITEM || item.poster.is_empty() || tag.is_none() {
             return Ok(ItemArtworkRead::Missing);
@@ -1898,6 +1913,7 @@ impl PosterOverlayJellyfinClient for FakeJellyfin {
         content_id: &str,
     ) -> AppResult<ItemArtworkRead> {
         assert!(connection.is_silo());
+        self.poster_reads.fetch_add(1, Ordering::SeqCst);
         let poster = self.silo_poster.lock().unwrap().clone();
         if content_id != SILO_CONTENT_ID || poster.is_empty() {
             return Ok(ItemArtworkRead::Missing);
@@ -2270,6 +2286,9 @@ async fn pushes_to_silo_only_on_change_and_respects_posters_changed_there(
     assert_eq!(summary.push.pushed, 1);
     assert!(has_marker(&silo.silo_shown()));
     assert_eq!(silo.silo_uploads(), 1);
+    // Nothing is read or kept before the first upload.
+    assert_eq!(silo.poster_reads.load(Ordering::SeqCst), 0);
+    assert!(!data_dir.join("overlays").join("server-posters").exists());
     assert_eq!(push_totals(&store, SILO_CONNECTION).await, (1, 0, 0));
     assert_eq!(push_totals(&store, PLEX_CONNECTION).await, (0, 0, 0));
 
@@ -2344,12 +2363,16 @@ async fn pushes_to_silo_only_on_change_and_respects_posters_changed_there(
     assert_eq!(summary.push.changed_on_server, 0);
 }
 
-// ── Posters kept from the server ──────────────────────────────────────────
+// ── Reverting pushed posters ──────────────────────────────────────────────
 
-/// The poster each server shows before Scryer's first upload; Scryer's own
-/// source poster is `poster(10)`.
+/// The poster each server shows before Scryer's first upload.
 fn servers_own() -> Vec<u8> {
     poster(77)
+}
+
+/// Scryer's stored source poster for the title, as the fixtures fetch it.
+fn source() -> Vec<u8> {
+    poster(10)
 }
 
 struct KeptFixture {
@@ -2361,15 +2384,33 @@ struct KeptFixture {
 }
 
 impl KeptFixture {
-    /// The poster kept from `connection_id` for `item_id` of the title.
-    fn kept(&self, connection_id: &str, item_id: &str) -> std::path::PathBuf {
-        self.dir
-            .path()
-            .join("overlays")
+    fn overlays_dir(&self) -> std::path::PathBuf {
+        self.dir.path().join("overlays")
+    }
+
+    /// Where an earlier build kept the poster `connection_id` showed for
+    /// `item_id` of the title.
+    fn leftover(&self, connection_id: &str, item_id: &str) -> std::path::PathBuf {
+        self.overlays_dir()
             .join("server-posters")
             .join(connection_id)
             .join(TITLE)
             .join(item_id)
+    }
+
+    /// A poster kept by an earlier build, and the record that says so.
+    async fn plant_leftover(&self, connection_id: &str, item_id: &str, bytes: &[u8]) {
+        let path = self.leftover(connection_id, item_id);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, bytes).unwrap();
+        exec(
+            &self.datastore,
+            "UPDATE poster_overlay_push_state SET original_digest = 'kept-by-an-earlier-build'
+             WHERE connection_id = {}",
+            vec![SqlArg::Text(connection_id.into())],
+        )
+        .await;
+        assert!(self.record(connection_id).await.has_original());
     }
 
     async fn record(&self, connection_id: &str) -> PosterPushState {
@@ -2464,54 +2505,120 @@ async fn jellyfin_kept_fixture() -> (KeptFixture, Arc<FakeJellyfin>) {
 }
 
 #[tokio::test]
-async fn the_servers_poster_is_kept_before_the_first_push_and_put_back() {
+async fn a_plex_push_keeps_nothing_and_a_revert_puts_the_source_back() {
     let (f, plex) = plex_kept_fixture().await;
-    let kept = f.kept(PLEX_CONNECTION, PLEX_ITEM);
 
+    // The first push reads nothing from Plex and writes nothing of its own.
     let summary = f.overlays.reconcile(&[]).await.unwrap();
     assert_eq!(summary.push.pushed, 1);
-    assert!(has_marker(&plex.snapshot().0));
-    // Kept before the upload, exactly as Plex showed it.
-    assert_eq!(std::fs::read(&kept).unwrap(), servers_own());
+    let (shown, locked, uploads) = plex.snapshot();
+    assert!(has_marker(&shown) && locked);
+    assert_eq!(uploads, 1);
+    assert_eq!(plex.poster_reads.load(Ordering::SeqCst), 0);
+    assert!(!f.overlays_dir().join("server-posters").exists());
     let record = f.record(PLEX_CONNECTION).await;
-    assert!(record.has_original() && record.captured_at.is_some());
+    assert!(!record.has_original() && record.captured_at.is_none());
 
-    // A later overlay never replaces what was kept.
+    // A later overlay replaces Scryer's own copy, still without a read.
     f.redraw(3840).await;
     f.overlays.reconcile(&[]).await.unwrap();
     assert_eq!(plex.snapshot().2, 2);
-    assert_eq!(std::fs::read(&kept).unwrap(), servers_own());
+    assert_eq!(plex.poster_reads.load(Ordering::SeqCst), 0);
 
-    // Switched off: Plex gets its own poster back, not Scryer's source.
+    // Switched off: Plex gets Scryer's stored source poster, not the one it
+    // showed before the first push, and its poster field is unlocked.
+    set_push(&f.store, &f.overlays, PLEX_CONNECTION, false).await;
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.restored, 1);
+    let (shown, locked, _) = plex.snapshot();
+    assert_eq!(shown, source());
+    assert_ne!(shown, servers_own());
+    assert!(!locked);
+    assert_eq!(plex.unlock_calls.load(Ordering::SeqCst), 1);
+    assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
+    assert!(!f.overlays_dir().join("server-posters").exists());
+}
+
+#[tokio::test]
+async fn a_jellyfin_push_keeps_nothing_and_a_revert_puts_the_source_back() {
+    let (f, server) = jellyfin_kept_fixture().await;
+
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.pushed, 1);
+    assert!(has_marker(&server.snapshot().0));
+    assert_eq!(server.poster_reads.load(Ordering::SeqCst), 0);
+    assert!(!f.overlays_dir().join("server-posters").exists());
+    assert!(!f.record(JELLYFIN_CONNECTION).await.has_original());
+
+    set_push(&f.store, &f.overlays, JELLYFIN_CONNECTION, false).await;
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.restored, 1);
+    assert_eq!(server.snapshot(), (source(), 2));
+    assert!(push_records(&f.store, JELLYFIN_CONNECTION).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_server_poster_that_cannot_be_read_does_not_hold_back_a_first_push() {
+    let (f, plex) = plex_kept_fixture().await;
+
+    plex.unreadable.store(true, Ordering::SeqCst);
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((summary.push.pushed, summary.push.failed), (1, 0));
+    assert!(has_marker(&plex.snapshot().0));
+    assert!(!f.overlays_dir().join("server-posters").exists());
+}
+
+#[tokio::test]
+async fn a_leftover_kept_poster_is_put_back_once_and_removed() {
+    let (f, plex) = plex_kept_fixture().await;
+    f.overlays.reconcile(&[]).await.unwrap();
+    f.plant_leftover(PLEX_CONNECTION, PLEX_ITEM, &servers_own())
+        .await;
+    let leftover = f.leftover(PLEX_CONNECTION, PLEX_ITEM);
+    let server_posters = f.overlays_dir().join("server-posters");
+    let sibling = server_posters.join("another-connection").join(TITLE);
+    std::fs::create_dir_all(&sibling).unwrap();
+    std::fs::write(sibling.join("item-9"), poster(55)).unwrap();
+
+    // The poster an earlier build kept goes back once, then its file and
+    // the directories it leaves empty go.
     set_push(&f.store, &f.overlays, PLEX_CONNECTION, false).await;
     let summary = f.overlays.reconcile(&[]).await.unwrap();
     assert_eq!(summary.push.restored, 1);
     let (shown, locked, _) = plex.snapshot();
     assert_eq!(shown, servers_own());
     assert!(!locked);
-    assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
-    assert!(!kept.exists());
+    assert!(!leftover.exists());
+    assert!(!server_posters.join(PLEX_CONNECTION).exists());
+    // Another connection's leftover keeps `server-posters` in place.
+    assert_eq!(std::fs::read(sibling.join("item-9")).unwrap(), poster(55));
+
+    // Pushed and reverted again: nothing kept now, so the source goes back.
+    set_push(&f.store, &f.overlays, PLEX_CONNECTION, true).await;
+    f.overlays.reconcile(&[]).await.unwrap();
+    assert!(!f.record(PLEX_CONNECTION).await.has_original());
+    set_push(&f.store, &f.overlays, PLEX_CONNECTION, false).await;
+    f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(plex.snapshot().0, source());
 }
 
 #[tokio::test]
-async fn a_push_is_refused_while_the_servers_poster_cannot_be_read() {
+async fn a_leftover_kept_poster_is_released_when_the_server_poster_changed() {
     let (f, plex) = plex_kept_fixture().await;
-    let kept = f.kept(PLEX_CONNECTION, PLEX_ITEM);
+    f.overlays.reconcile(&[]).await.unwrap();
+    f.plant_leftover(PLEX_CONNECTION, PLEX_ITEM, &servers_own())
+        .await;
+    let leftover = f.leftover(PLEX_CONNECTION, PLEX_ITEM);
 
-    plex.unreadable.store(true, Ordering::SeqCst);
+    let chosen = poster(200);
+    plex.select(chosen.clone());
+    f.redraw(3840).await;
     let summary = f.overlays.reconcile(&[]).await.unwrap();
-    assert_eq!((summary.push.pushed, summary.push.failed), (0, 1));
-    assert_eq!(plex.snapshot(), (servers_own(), false, 0));
-    assert!(!kept.exists());
-    let record = f.record(PLEX_CONNECTION).await;
-    assert!(record.last_error.is_some());
-    assert!(record.pushed_bytes_hash.is_none() && !record.has_original());
-
-    // Readable again: kept first, then pushed.
-    plex.unreadable.store(false, Ordering::SeqCst);
-    let summary = f.overlays.reconcile(&[]).await.unwrap();
-    assert_eq!(summary.push.pushed, 1);
-    assert_eq!(std::fs::read(&kept).unwrap(), servers_own());
+    assert_eq!(summary.push.changed_on_server, 1);
+    assert_eq!(plex.snapshot().0, chosen);
+    assert!(!f.record(PLEX_CONNECTION).await.has_original());
+    assert!(!leftover.exists());
+    assert!(!f.overlays_dir().join("server-posters").exists());
 }
 
 /// Mark every row of `table` as written long ago, so a later write shows.
@@ -2544,7 +2651,7 @@ async fn a_push_failing_the_same_way_is_written_once() {
     let (f, plex) = plex_kept_fixture().await;
     let error = || async { f.record(PLEX_CONNECTION).await.last_error };
 
-    plex.unreadable.store(true, Ordering::SeqCst);
+    plex.upload_fails.store(true, Ordering::SeqCst);
     assert_eq!(f.overlays.reconcile(&[]).await.unwrap().push.failed, 1);
     let first = error().await.expect("the failure is recorded");
     backdate(&f.datastore, TABLE).await;
@@ -2555,7 +2662,7 @@ async fn a_push_failing_the_same_way_is_written_once() {
     assert_eq!(write_times(&f.datastore, TABLE).await, written);
 
     // Failing another way: written once.
-    plex.unreadable.store(false, Ordering::SeqCst);
+    plex.upload_fails.store(false, Ordering::SeqCst);
     plex.refused
         .lock()
         .unwrap()
@@ -2632,11 +2739,9 @@ async fn a_render_failing_the_same_way_is_written_once() {
 }
 
 #[tokio::test]
-async fn a_poster_changed_on_the_server_is_left_alone_and_its_kept_copy_released() {
+async fn a_poster_changed_on_the_server_is_left_alone() {
     let (f, plex) = plex_kept_fixture().await;
-    let kept = f.kept(PLEX_CONNECTION, PLEX_ITEM);
     f.overlays.reconcile(&[]).await.unwrap();
-    assert!(kept.exists());
 
     let chosen = poster(200);
     plex.select(chosen.clone());
@@ -2647,19 +2752,19 @@ async fn a_poster_changed_on_the_server_is_left_alone_and_its_kept_copy_released
     assert_eq!(plex.snapshot().2, 1);
     let record = f.record(PLEX_CONNECTION).await;
     assert!(record.changed_on_server && !record.has_original());
-    assert!(!kept.exists());
 
-    // Switched off: the chosen poster stays and the record goes.
+    // Switched off: the chosen poster stays, nothing is uploaded and the
+    // record goes.
     set_push(&f.store, &f.overlays, PLEX_CONNECTION, false).await;
     f.overlays.reconcile(&[]).await.unwrap();
     assert_eq!(plex.snapshot().0, chosen);
+    assert_eq!(plex.snapshot().2, 1);
     assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
 }
 
 #[tokio::test]
 async fn a_deleted_titles_poster_is_put_back() {
     let (f, plex) = plex_kept_fixture().await;
-    let kept = f.kept(PLEX_CONNECTION, PLEX_ITEM);
     f.overlays.reconcile(&[]).await.unwrap();
     assert!(has_marker(&plex.snapshot().0));
 
@@ -2673,16 +2778,14 @@ async fn a_deleted_titles_poster_is_put_back() {
     let summary = f.overlays.reconcile(&[]).await.unwrap();
     assert_eq!(summary.push.restored, 1);
     let (shown, locked, _) = plex.snapshot();
-    assert_eq!(shown, servers_own());
+    assert_eq!(shown, source());
     assert!(!locked);
     assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
-    assert!(!kept.exists());
 }
 
 #[tokio::test]
 async fn a_failed_tag_read_back_keeps_the_push_pending_and_restorable() {
     let (f, server) = jellyfin_kept_fixture().await;
-    let kept = f.kept(JELLYFIN_CONNECTION, JELLYFIN_ITEM);
 
     // The upload lands but its tag cannot be read back: the record stays
     // pending instead of looking finished.
@@ -2695,13 +2798,12 @@ async fn a_failed_tag_read_back_keeps_the_push_pending_and_restorable() {
     assert!(record.last_error.is_some());
 
     // Switched off now: the upload is still known as Scryer's, and the
-    // server's own poster goes back.
+    // source poster goes back.
     set_push(&f.store, &f.overlays, JELLYFIN_CONNECTION, false).await;
     let summary = f.overlays.reconcile(&[]).await.unwrap();
     assert_eq!(summary.push.restored, 1);
-    assert_eq!(server.snapshot(), (servers_own(), 2));
+    assert_eq!(server.snapshot(), (source(), 2));
     assert!(push_records(&f.store, JELLYFIN_CONNECTION).await.is_empty());
-    assert!(!kept.exists());
 
     // Pushed again with the read-back failing once: the next pass takes the
     // tag from the poster it reads, without uploading again.
@@ -2722,7 +2824,6 @@ async fn a_failed_tag_read_back_keeps_the_push_pending_and_restorable() {
 #[tokio::test]
 async fn a_failed_plex_lock_keeps_the_push_recorded_and_restorable() {
     let (f, plex) = plex_kept_fixture().await;
-    let kept = f.kept(PLEX_CONNECTION, PLEX_ITEM);
 
     plex.lock_fails.store(true, Ordering::SeqCst);
     let summary = f.overlays.reconcile(&[]).await.unwrap();
@@ -2732,15 +2833,14 @@ async fn a_failed_plex_lock_keeps_the_push_recorded_and_restorable() {
     assert_eq!(uploads, 1);
     let record = f.record(PLEX_CONNECTION).await;
     assert!(record.pushed_input_hash.is_some() && record.pushed_thumb.is_some());
-    assert!(record.last_error.is_some() && record.has_original());
+    assert!(record.last_error.is_some() && !record.has_original());
 
-    // Switched off: the upload is recorded, so Plex gets its poster back.
+    // Switched off: the upload is recorded, so Plex gets the source back.
     set_push(&f.store, &f.overlays, PLEX_CONNECTION, false).await;
     let summary = f.overlays.reconcile(&[]).await.unwrap();
     assert_eq!(summary.push.restored, 1);
-    assert_eq!(plex.snapshot().0, servers_own());
+    assert_eq!(plex.snapshot().0, source());
     assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
-    assert!(!kept.exists());
 
     // Pushed again: a lock that fails is tried again on the next pass.
     set_push(&f.store, &f.overlays, PLEX_CONNECTION, true).await;
@@ -2750,31 +2850,85 @@ async fn a_failed_plex_lock_keeps_the_push_recorded_and_restorable() {
     assert_eq!((summary.push.pushed, summary.push.failed), (1, 0));
     let (shown, locked, _) = plex.snapshot();
     assert!(has_marker(&shown) && locked);
-    assert_eq!(std::fs::read(&kept).unwrap(), servers_own());
+    assert!(!f.overlays_dir().join("server-posters").exists());
 }
 
 #[tokio::test]
 async fn deleting_a_connection_puts_its_posters_back_first() {
     let (f, plex) = plex_kept_fixture().await;
-    let kept = f.kept(PLEX_CONNECTION, PLEX_ITEM);
+    let overlays_dir = f.overlays_dir();
+    // Images kept for this connection, for another one, and beside them.
+    let plant = |path: std::path::PathBuf| {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, poster(55)).unwrap();
+        path
+    };
+    let item_original = overlays_dir
+        .join("item-originals")
+        .join(PLEX_CONNECTION)
+        .join("season")
+        .join("season-1");
+    let others = [
+        overlays_dir
+            .join("server-posters")
+            .join("another-connection")
+            .join(TITLE)
+            .join("item-9"),
+        overlays_dir
+            .join("item-originals")
+            .join("another-connection")
+            .join("episode")
+            .join("episode-1"),
+        overlays_dir.join("server-posters").join("a-file-beside"),
+        overlays_dir.join("originals").join("title-2"),
+        f.dir.path().join("outside-overlays"),
+    ];
+    let assert_others_kept = || {
+        for other in &others {
+            assert_eq!(std::fs::read(other).unwrap(), poster(55), "{other:?}");
+        }
+    };
     f.overlays.reconcile(&[]).await.unwrap();
     assert!(has_marker(&plex.snapshot().0));
+    plant(item_original.clone());
+    for other in &others {
+        plant(other.clone());
+    }
 
+    // Every poster goes back, the records go with the connection, and then
+    // the images kept from it.
     let left = f
         .overlays
         .restore_posters_before_delete(&plex_connection())
         .await;
     assert_eq!(left, 0);
     let (shown, locked, _) = plex.snapshot();
-    assert_eq!(shown, servers_own());
+    assert_eq!(shown, source());
     assert!(!locked);
     assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
-    assert!(!kept.exists());
+    f.overlays
+        .remove_captures_after_delete(&plex_connection())
+        .await;
+    assert!(
+        !overlays_dir
+            .join("item-originals")
+            .join(PLEX_CONNECTION)
+            .exists()
+    );
+    assert!(
+        !overlays_dir
+            .join("server-posters")
+            .join(PLEX_CONNECTION)
+            .exists()
+    );
+    assert_others_kept();
 
-    // A connection Scryer cannot reach keeps the poster it kept on disk; the
-    // records go with the connection.
+    // A connection Scryer cannot reach leaves its posters as they are, and
+    // the images kept from it still go once it is deleted.
     f.overlays.reconcile(&[]).await.unwrap();
-    assert!(kept.exists());
+    f.plant_leftover(PLEX_CONNECTION, PLEX_ITEM, &servers_own())
+        .await;
+    plant(item_original.clone());
     let unreachable = MediaServerConnection {
         enabled: false,
         ..plex_connection()
@@ -2789,7 +2943,232 @@ async fn deleting_a_connection_puts_its_posters_back_first() {
     )
     .await;
     assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
-    assert_eq!(std::fs::read(&kept).unwrap(), servers_own());
+    f.overlays.remove_captures_after_delete(&unreachable).await;
+    assert!(!f.leftover(PLEX_CONNECTION, PLEX_ITEM).exists());
+    assert!(
+        !overlays_dir
+            .join("item-originals")
+            .join(PLEX_CONNECTION)
+            .exists()
+    );
+    assert!(
+        !overlays_dir
+            .join("server-posters")
+            .join(PLEX_CONNECTION)
+            .exists()
+    );
+    assert_others_kept();
+}
+
+/// An engine over a fresh data directory, with files under its overlays
+/// directory and beside it.
+fn capture_tree() -> (tempfile::TempDir, OverlayEngine) {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = OverlayEngine::new(dir.path(), Arc::new(ScriptedFetch::default())).unwrap();
+    for path in [
+        "overlays/server-posters/connection-1/title-1/item-1",
+        "overlays/item-originals/connection-1/season/season-1",
+        "overlays/server-posters/connection-2/title-1/item-1",
+        "overlays/item-originals/connection-2/episode/episode-1",
+        "overlays/server-posters/connection-1-other",
+        "overlays/originals/title-1",
+        "connection-1/outside",
+    ] {
+        let path = dir.path().join(path);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, b"kept").unwrap();
+    }
+    (dir, engine)
+}
+
+fn exists(dir: &tempfile::TempDir, path: &str) -> bool {
+    dir.path().join(path).exists()
+}
+
+#[tokio::test]
+async fn removing_a_connections_captures_leaves_everything_else() {
+    use scryer_application::overlays::PosterOverlayEngine;
+    let (dir, engine) = capture_tree();
+
+    engine
+        .remove_connection_captures("connection-1")
+        .await
+        .unwrap();
+    assert!(!exists(&dir, "overlays/server-posters/connection-1"));
+    assert!(!exists(&dir, "overlays/item-originals/connection-1"));
+    for kept in [
+        "overlays/server-posters/connection-2/title-1/item-1",
+        "overlays/item-originals/connection-2/episode/episode-1",
+        "overlays/server-posters/connection-1-other",
+        "overlays/originals/title-1",
+        "connection-1/outside",
+    ] {
+        assert!(exists(&dir, kept), "{kept}");
+    }
+
+    // Removing again finds nothing and is fine.
+    engine
+        .remove_connection_captures("connection-1")
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn an_unusable_connection_id_removes_nothing() {
+    use scryer_application::overlays::PosterOverlayEngine;
+    let (dir, engine) = capture_tree();
+
+    for id in [
+        "",
+        ".",
+        "..",
+        "../..",
+        "connection-1/title-1",
+        "connection-1\\title-1",
+        "/connection-1",
+        "connection-1/..",
+    ] {
+        assert!(
+            engine.remove_connection_captures(id).await.is_err(),
+            "{id:?}"
+        );
+    }
+    for kept in [
+        "overlays/server-posters/connection-1/title-1/item-1",
+        "overlays/item-originals/connection-1/season/season-1",
+        "overlays/server-posters/connection-2/title-1/item-1",
+        "overlays/originals/title-1",
+        "connection-1/outside",
+    ] {
+        assert!(exists(&dir, kept), "{kept}");
+    }
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_symlinked_connection_directory_is_removed_without_following_it() {
+    use scryer_application::overlays::PosterOverlayEngine;
+    let (dir, engine) = capture_tree();
+    let elsewhere = dir.path().join("elsewhere");
+    std::fs::create_dir_all(&elsewhere).unwrap();
+    std::fs::write(elsewhere.join("precious"), b"not Scryer's").unwrap();
+    let link = dir.path().join("overlays/item-originals/connection-3");
+    std::os::unix::fs::symlink(&elsewhere, &link).unwrap();
+
+    engine
+        .remove_connection_captures("connection-3")
+        .await
+        .unwrap();
+    assert!(std::fs::symlink_metadata(&link).is_err(), "the link goes");
+    assert_eq!(
+        std::fs::read(elsewhere.join("precious")).unwrap(),
+        b"not Scryer's"
+    );
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_capture_that_cannot_be_removed_is_reported_and_the_rest_still_goes() {
+    use scryer_application::overlays::PosterOverlayEngine;
+    use std::os::unix::fs::PermissionsExt;
+    let (dir, engine) = capture_tree();
+    let stuck = dir
+        .path()
+        .join("overlays/server-posters/connection-1/title-1");
+    std::fs::set_permissions(&stuck, std::fs::Permissions::from_mode(0o555)).unwrap();
+
+    let result = engine.remove_connection_captures("connection-1").await;
+    std::fs::set_permissions(&stuck, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(result.is_err());
+    assert!(!exists(&dir, "overlays/item-originals/connection-1"));
+    assert!(exists(
+        &dir,
+        "overlays/server-posters/connection-1/title-1/item-1"
+    ));
+}
+
+#[cfg(unix)]
+#[tokio::test]
+async fn a_failed_removal_after_a_connection_delete_is_only_logged() {
+    use std::os::unix::fs::PermissionsExt;
+    let (f, _plex) = plex_kept_fixture().await;
+    f.overlays.reconcile(&[]).await.unwrap();
+    f.plant_leftover(PLEX_CONNECTION, PLEX_ITEM, &servers_own())
+        .await;
+    let item_original = f
+        .overlays_dir()
+        .join("item-originals")
+        .join(PLEX_CONNECTION)
+        .join("season")
+        .join("season-1");
+    std::fs::create_dir_all(item_original.parent().unwrap()).unwrap();
+    std::fs::write(&item_original, poster(55)).unwrap();
+    let stuck = f.leftover(PLEX_CONNECTION, PLEX_ITEM);
+    let stuck = stuck.parent().unwrap();
+    std::fs::set_permissions(stuck, std::fs::Permissions::from_mode(0o555)).unwrap();
+
+    // Returns normally: the caller's delete has already succeeded.
+    f.overlays
+        .remove_captures_after_delete(&plex_connection())
+        .await;
+    std::fs::set_permissions(stuck, std::fs::Permissions::from_mode(0o755)).unwrap();
+    assert!(
+        !f.overlays_dir()
+            .join("item-originals")
+            .join(PLEX_CONNECTION)
+            .exists()
+    );
+}
+
+#[tokio::test]
+async fn removing_a_capture_takes_the_directories_it_leaves_empty() {
+    use scryer_application::overlays::{ItemArtworkKind, PosterOverlayEngine};
+    let dir = tempfile::tempdir().unwrap();
+    let engine = OverlayEngine::new(dir.path(), Arc::new(ScriptedFetch::default())).unwrap();
+    for id in ["season-1", "season-2"] {
+        engine
+            .store_item_original("connection-1", ItemArtworkKind::Season, id, poster(55))
+            .await
+            .unwrap();
+    }
+    let originals = dir.path().join("overlays/item-originals");
+
+    // The season directory still holds another image: it stays.
+    engine
+        .remove_item_original("connection-1", ItemArtworkKind::Season, "season-1")
+        .await
+        .unwrap();
+    assert!(!originals.join("connection-1/season/season-1").exists());
+    assert!(originals.join("connection-1/season/season-2").exists());
+
+    // The last one goes with its season and connection directories; the
+    // fixed root stays.
+    engine
+        .remove_item_original("connection-1", ItemArtworkKind::Season, "season-2")
+        .await
+        .unwrap();
+    assert!(!originals.join("connection-1").exists());
+    assert!(originals.exists());
+
+    // Title posters kept by an earlier build: the same, up to the
+    // `server-posters` directory itself.
+    let posters = dir.path().join("overlays/server-posters");
+    for item in ["item-1", "item-2"] {
+        let path = posters.join("connection-1/title-1").join(item);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, poster(55)).unwrap();
+    }
+    engine
+        .remove_server_poster("connection-1", "title-1", "item-1")
+        .await
+        .unwrap();
+    assert!(posters.join("connection-1/title-1/item-2").exists());
+    engine
+        .remove_server_poster("connection-1", "title-1", "item-2")
+        .await
+        .unwrap();
+    assert!(!posters.exists());
+    assert!(dir.path().join("overlays").exists());
 }
 
 /// Noon today in the local zone, so N days on is N calendar days on.
@@ -2897,7 +3276,6 @@ async fn overlays_off_shows_the_countdown_alone_until_the_date_goes() {
         .set_library_config(LIBRARY, false, None)
         .await
         .unwrap();
-    let kept = f.kept(JELLYFIN_CONNECTION, JELLYFIN_ITEM);
     let poster_path = || {
         text(
             &f.datastore,
@@ -2963,7 +3341,7 @@ async fn overlays_off_shows_the_countdown_alone_until_the_date_goes() {
         ),
         "the countdown alone, three days out"
     );
-    assert_eq!(std::fs::read(&kept).unwrap(), servers_own());
+    assert!(!f.overlays_dir().join("server-posters").exists());
 
     // Unchanged: no render, no upload and no write.
     let uploads = server.snapshot().1;
@@ -2973,7 +3351,7 @@ async fn overlays_off_shows_the_countdown_alone_until_the_date_goes() {
     assert_eq!(f.store.get_state(TITLE).await.unwrap().unwrap(), state);
 
     // The date goes: Scryer serves the stored poster again and the server
-    // gets back the poster it showed before the first push.
+    // gets that stored source poster back.
     dates.dates.lock().unwrap().clear();
     let summary = f.overlays.reconcile_in(&pass).await.unwrap();
     assert_eq!(summary.push.restored, 1, "{summary:?}");
@@ -2987,9 +3365,8 @@ async fn overlays_off_shows_the_countdown_alone_until_the_date_goes() {
     );
     assert!(f.overlays.image(TITLE, "w250").await.unwrap().is_none());
     assert_eq!(poster_path().await.as_deref(), Some(ORIGINAL_POSTER_PATH));
-    assert_eq!(server.snapshot().0, servers_own());
+    assert_eq!(server.snapshot().0, source());
     assert!(push_records(&f.store, JELLYFIN_CONNECTION).await.is_empty());
-    assert!(!kept.exists());
 
     // Idle afterwards: nothing to do and no call.
     let uploads = server.snapshot().1;

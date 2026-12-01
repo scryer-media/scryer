@@ -1163,8 +1163,9 @@ pub trait PosterOverlayEngine: Send + Sync {
     ) -> AppResult<Option<Vec<u8>>> {
         Ok(None)
     }
-    /// The poster a server showed for a title's item before Scryer's first
-    /// upload there, if kept.
+    /// The poster an earlier build kept from a server for a title's item
+    /// before Scryer's first upload there, if its file is still on disk.
+    /// Nothing writes these any more.
     async fn read_server_poster(
         &self,
         _connection_id: &str,
@@ -1173,20 +1174,8 @@ pub trait PosterOverlayEngine: Send + Sync {
     ) -> AppResult<Option<Vec<u8>>> {
         Ok(None)
     }
-    /// Atomically write the poster a server shows for a title's item before
-    /// Scryer's first upload there, replacing any earlier one. Bytes that
-    /// carry Scryer's marker are refused.
-    async fn store_server_poster(
-        &self,
-        _connection_id: &str,
-        _title_id: &str,
-        _item_id: &str,
-        _bytes: Vec<u8>,
-    ) -> AppResult<()> {
-        Err(item_badges_unsupported())
-    }
-    /// Remove a poster [`Self::store_server_poster`] wrote. Nothing else is
-    /// touched.
+    /// Remove a poster an earlier build kept from a server, and the
+    /// directories that leaves empty. Nothing else is touched.
     async fn remove_server_poster(
         &self,
         _connection_id: &str,
@@ -1208,7 +1197,8 @@ pub trait PosterOverlayEngine: Send + Sync {
         Err(item_badges_unsupported())
     }
     /// Remove the captured original of a season or episode image, a file
-    /// [`Self::store_item_original`] wrote. Nothing else is touched.
+    /// [`Self::store_item_original`] wrote, and the directories that leaves
+    /// empty. Nothing else is touched.
     async fn remove_item_original(
         &self,
         _connection_id: &str,
@@ -1216,6 +1206,13 @@ pub trait PosterOverlayEngine: Send + Sync {
         _entity_id: &str,
     ) -> AppResult<()> {
         Err(item_badges_unsupported())
+    }
+    /// Once a connection is deleted, remove every image captured from its
+    /// server: its directories under `overlays/server-posters` and
+    /// `overlays/item-originals`. A symlink in their place is removed, never
+    /// followed. Nothing else is touched.
+    async fn remove_connection_captures(&self, _connection_id: &str) -> AppResult<()> {
+        Ok(())
     }
     /// CPU work on the artwork pool: the countdown badge alone drawn over a
     /// captured season or episode image, fitted within `shape` and encoded

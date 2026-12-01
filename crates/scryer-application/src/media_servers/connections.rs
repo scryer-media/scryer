@@ -509,23 +509,29 @@ impl AppUseCase {
         }
         // Posters pushed to the server, and season and episode images badged
         // there, get their originals back while it can still be reached; the
-        // records go with the connection.
-        if let Some(overlays) = self.poster_overlays()
-            && let Some(connection) = self
+        // records go with the connection, and then the images kept from it.
+        let overlays = match self.poster_overlays() {
+            Some(overlays) => self
                 .services
                 .integrations
                 .media_server_connections
                 .get_by_id(id)
                 .await?
-        {
-            overlays.restore_posters_before_delete(&connection).await;
-            overlays.restore_items_before_delete(&connection).await;
+                .map(|connection| (overlays, connection)),
+            None => None,
+        };
+        if let Some((overlays, connection)) = &overlays {
+            overlays.restore_posters_before_delete(connection).await;
+            overlays.restore_items_before_delete(connection).await;
         }
         self.services
             .integrations
             .media_server_connections
             .delete(id)
             .await?;
+        if let Some((overlays, connection)) = &overlays {
+            overlays.remove_captures_after_delete(connection).await;
+        }
         self.emit_configuration_changed_event(
             actor,
             "media_server_connection",

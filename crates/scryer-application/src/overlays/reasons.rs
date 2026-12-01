@@ -55,12 +55,10 @@ pub const ITEM_ORIGINAL_UNAVAILABLE: &str = "OVERLAY_ITEM_ORIGINAL_UNAVAILABLE";
 /// is neither Scryer's nor the captured original. The original is kept and
 /// nothing is uploaded or put back.
 pub const ORIGINAL_UNCERTAIN: &str = "OVERLAY_ORIGINAL_UNCERTAIN";
-/// The poster a media server shows for a title cannot be read whole, so it
-/// is not kept and Scryer's poster is not uploaded over it.
+/// The poster a media server shows for a title after Scryer's upload cannot
+/// be read, so Scryer cannot tell whether it is still its own and neither
+/// uploads over it nor puts anything back.
 pub const SERVER_POSTER_UNREADABLE: &str = "OVERLAY_SERVER_POSTER_UNREADABLE";
-/// A title's item shows Scryer's poster, and the poster kept from the server
-/// before Scryer's first upload is missing, so it cannot be put back.
-pub const SERVER_POSTER_UNAVAILABLE: &str = "OVERLAY_SERVER_POSTER_UNAVAILABLE";
 
 /// Every reason owned by this area.
 pub const ALL: &[&str] = &[
@@ -88,7 +86,6 @@ pub const ALL: &[&str] = &[
     ITEM_ORIGINAL_UNAVAILABLE,
     ORIGINAL_UNCERTAIN,
     SERVER_POSTER_UNREADABLE,
-    SERVER_POSTER_UNAVAILABLE,
 ];
 
 #[cfg(test)]
