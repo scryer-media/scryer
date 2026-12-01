@@ -647,7 +647,6 @@ fn rule_set(id: &str, library_ids: Vec<String>) -> LifecycleRuleSet {
         current_revision_number: 1,
         schedule: scryer_domain::default_lifecycle_rule_schedule(),
         max_titles_per_run: None,
-        show_deletion_date_on_posters: false,
         created_at: now,
         updated_at: now,
     }

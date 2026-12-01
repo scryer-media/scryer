@@ -6,6 +6,7 @@
 //! action will eventually fire on, so a test that only checks the happy
 //! transition would not notice the clock being silently restarted.
 
+use super::overlay_settings_store::{SettingsOnlyOverlayStore, settings_only_overlays};
 use super::*;
 use std::sync::atomic::AtomicBool;
 
@@ -3171,18 +3172,28 @@ async fn deletion_date_announcements(
 }
 
 impl EvaluationFixture {
-    /// An enabled rule that deletes the titles it matches, with the poster
-    /// date set as given.
-    async fn deleting_rule(&self, show_on_posters: bool) -> String {
+    /// An enabled rule that deletes the titles it matches, its deletion
+    /// confirmed.
+    async fn deleting_rule(&self) -> String {
+        self.enabled_rule(
+            scryer_rules::lifecycle_actions::LifecycleActionHead::DeleteTitle,
+            Some(0),
+        )
+        .await
+    }
+
+    /// An enabled rule that runs `head` on the titles it matches.
+    async fn enabled_rule(
+        &self,
+        head: scryer_rules::lifecycle_actions::LifecycleActionHead,
+        ack: Option<i64>,
+    ) -> String {
         let created = self
             .app
             .create_lifecycle_rule_set(
                 &self.user,
                 LifecycleRuleDraft {
-                    rego_source: crate::lib_tests::heads_source(
-                        MONITORED_SOURCE,
-                        &[scryer_rules::lifecycle_actions::LifecycleActionHead::DeleteTitle],
-                    ),
+                    rego_source: crate::lib_tests::heads_source(MONITORED_SOURCE, &[head]),
                     ..draft(MONITORED_SOURCE, 7)
                 },
             )
@@ -3194,24 +3205,41 @@ impl EvaluationFixture {
             &self.user,
             &id,
             LifecycleRuleState::Enabled,
-            Some(0),
+            ack,
         )
         .await;
-        if show_on_posters {
-            self.app
-                .set_lifecycle_rule_show_deletion_date_on_posters(&self.user, &id, true)
-                .await
-                .expect("show deletion date");
-        }
         id
+    }
+
+    /// Give the app poster overlays whose settings show deletion dates.
+    fn show_poster_dates(&mut self) -> Arc<SettingsOnlyOverlayStore> {
+        let store = Arc::new(SettingsOnlyOverlayStore::default());
+        store.settings.lock().expect("settings").show_deletion_dates = true;
+        let overlays = settings_only_overlays(store.clone());
+        self.app = self
+            .app
+            .with_test_overrides(|services| services.with_poster_overlays(Some(overlays)));
+        store
+    }
+
+    /// Turn deletion dates on posters on or off through the settings.
+    async fn set_poster_dates(&self, show: bool) {
+        let interval = crate::overlays::DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS;
+        let settings = self
+            .app
+            .update_poster_overlay_settings(&self.user, interval, Some(show))
+            .await
+            .expect("update overlay settings");
+        assert_eq!(settings.show_deletion_dates, show);
     }
 }
 
 #[tokio::test]
 async fn a_pass_that_moves_a_poster_date_announces_its_titles_once() {
-    let fixture = evaluation_app();
+    let mut fixture = evaluation_app();
+    fixture.show_poster_dates();
     let title = seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
-    fixture.deleting_rule(true).await;
+    fixture.deleting_rule().await;
     fixture.open_evaluation_gate().await;
     let before = deletion_date_announcements(&fixture).await.len();
 
@@ -3236,10 +3264,12 @@ async fn a_pass_that_moves_a_poster_date_announces_its_titles_once() {
 }
 
 #[tokio::test]
-async fn a_rule_that_does_not_show_dates_announces_nothing() {
-    let fixture = evaluation_app();
+async fn a_deleting_rule_announces_nothing_while_posters_show_no_dates() {
+    let mut fixture = evaluation_app();
+    let store = fixture.show_poster_dates();
+    store.settings.lock().expect("settings").show_deletion_dates = false;
     seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
-    fixture.deleting_rule(false).await;
+    fixture.deleting_rule().await;
     fixture.open_evaluation_gate().await;
 
     fixture.evaluate().await;
@@ -3249,15 +3279,16 @@ async fn a_rule_that_does_not_show_dates_announces_nothing() {
 }
 
 #[tokio::test]
-async fn a_dry_run_rule_that_shows_dates_announces_nothing() {
-    let fixture = evaluation_app();
+async fn a_rule_that_does_not_delete_announces_nothing() {
+    let mut fixture = evaluation_app();
+    fixture.show_poster_dates();
     seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
-    let id = fixture.armed_rule(MONITORED_SOURCE, 7).await;
     fixture
-        .app
-        .set_lifecycle_rule_show_deletion_date_on_posters(&fixture.user, &id, true)
-        .await
-        .expect("show deletion date");
+        .enabled_rule(
+            scryer_rules::lifecycle_actions::LifecycleActionHead::Unmonitor,
+            None,
+        )
+        .await;
     fixture.open_evaluation_gate().await;
     let before = deletion_date_announcements(&fixture).await.len();
 
@@ -3268,60 +3299,70 @@ async fn a_dry_run_rule_that_shows_dates_announces_nothing() {
 }
 
 #[tokio::test]
-async fn the_poster_switch_announces_only_a_change() {
-    let fixture = evaluation_app();
-    let id = fixture.deleting_rule(false).await;
+async fn a_dry_run_rule_announces_nothing() {
+    let mut fixture = evaluation_app();
+    fixture.show_poster_dates();
+    seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
+    fixture.armed_rule(MONITORED_SOURCE, 7).await;
+    fixture.open_evaluation_gate().await;
+    let before = deletion_date_announcements(&fixture).await.len();
+
+    fixture.evaluate().await;
+
+    assert_eq!(fixture.evaluation.all_candidates().await.len(), 1);
+    assert_eq!(deletion_date_announcements(&fixture).await.len(), before);
+}
+
+#[tokio::test]
+async fn the_poster_date_setting_announces_only_a_change() {
+    let mut fixture = evaluation_app();
+    let store = fixture.show_poster_dates();
+    store.settings.lock().expect("settings").show_deletion_dates = false;
     assert!(deletion_date_announcements(&fixture).await.is_empty());
 
-    let shown = fixture
-        .app
-        .set_lifecycle_rule_show_deletion_date_on_posters(&fixture.user, &id, true)
-        .await
-        .expect("show deletion date");
-    assert!(shown.show_deletion_date_on_posters);
-    let rule_wide = scryer_domain::LifecycleDeletionDatesChangedEventData {
+    fixture.set_poster_dates(true).await;
+    let everything = scryer_domain::LifecycleDeletionDatesChangedEventData {
         library_id: None,
         title_ids: Vec::new(),
     };
     assert_eq!(
         deletion_date_announcements(&fixture).await,
-        [rule_wide.clone()]
+        [everything.clone()]
     );
 
-    fixture
+    fixture.set_poster_dates(true).await;
+    // Saving only the interval keeps the setting and says nothing.
+    let kept = fixture
         .app
-        .set_lifecycle_rule_show_deletion_date_on_posters(&fixture.user, &id, true)
+        .update_poster_overlay_settings(
+            &fixture.user,
+            crate::overlays::DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS,
+            None,
+        )
         .await
-        .expect("show deletion date again");
+        .expect("update overlay settings");
+    assert!(kept.show_deletion_dates);
     assert_eq!(
         deletion_date_announcements(&fixture).await.len(),
         1,
-        "setting the value it already has announces nothing"
+        "saving the value it already has announces nothing"
     );
 
-    let hidden = fixture
-        .app
-        .set_lifecycle_rule_show_deletion_date_on_posters(&fixture.user, &id, false)
-        .await
-        .expect("hide deletion date");
-    assert!(!hidden.show_deletion_date_on_posters);
+    fixture.set_poster_dates(false).await;
     assert_eq!(
         deletion_date_announcements(&fixture).await,
-        [rule_wide.clone(), rule_wide]
+        [everything.clone(), everything]
     );
 }
 
 #[tokio::test]
-async fn a_global_exclusion_announces_only_when_an_enabled_rule_shows_dates() {
-    let fixture = evaluation_app();
+async fn a_global_exclusion_announces_only_while_posters_show_dates() {
+    let mut fixture = evaluation_app();
+    let store = fixture.show_poster_dates();
+    store.settings.lock().expect("settings").show_deletion_dates = false;
     let title = seed_title(&fixture.app, &fixture.user, "Monitored", true).await;
-    // Shows dates but only dry runs, so posters count none of its candidates.
-    let dry_run = fixture.armed_rule(MONITORED_SOURCE, 7).await;
-    fixture
-        .app
-        .set_lifecycle_rule_show_deletion_date_on_posters(&fixture.user, &dry_run, true)
-        .await
-        .expect("show deletion date");
+    fixture.deleting_rule().await;
+    open_lifecycle(&fixture.app).await;
     let before = deletion_date_announcements(&fixture).await.len();
 
     let quiet = fixture
@@ -3337,10 +3378,10 @@ async fn a_global_exclusion_announces_only_when_an_enabled_rule_shows_dates() {
     assert_eq!(
         deletion_date_announcements(&fixture).await.len(),
         before,
-        "no counted rule, so neither change moves a poster"
+        "posters show no dates, so neither change moves a poster"
     );
 
-    fixture.deleting_rule(true).await;
+    store.settings.lock().expect("settings").show_deletion_dates = true;
     let before = deletion_date_announcements(&fixture).await.len();
     let counted = fixture
         .app
@@ -3497,7 +3538,8 @@ async fn badge_targets_put_each_date_on_its_own_subjects_items_only() {
     use chrono_tz::America::New_York;
     use scryer_domain::MediaServerPlaybackEntityKind as Kind;
 
-    let fixture = evaluation_app();
+    let mut fixture = evaluation_app();
+    fixture.show_poster_dates();
     open_lifecycle(&fixture.app).await;
     *fixture
         .evaluation
@@ -3649,7 +3691,8 @@ async fn badge_targets_put_each_date_on_its_own_subjects_items_only() {
 
 #[tokio::test]
 async fn badge_targets_are_empty_while_lifecycle_is_off() {
-    let fixture = evaluation_app();
+    let mut fixture = evaluation_app();
+    fixture.show_poster_dates();
     *fixture
         .evaluation
         .poster_dates
@@ -3671,7 +3714,9 @@ async fn badge_targets_are_empty_while_lifecycle_is_off() {
 
 #[tokio::test]
 async fn the_rollover_announces_only_libraries_with_dates() {
-    let fixture = evaluation_app();
+    let mut fixture = evaluation_app();
+    let store = fixture.show_poster_dates();
+    store.settings.lock().expect("settings").show_deletion_dates = false;
     open_lifecycle(&fixture.app).await;
     *fixture
         .evaluation
@@ -3685,13 +3730,13 @@ async fn the_rollover_announces_only_libraries_with_dates() {
             .load(std::sync::atomic::Ordering::SeqCst)
     };
 
-    // No rule shows dates: nothing is read past that, nothing is said.
-    fixture.deleting_rule(false).await;
+    // Posters show no dates: nothing is read past that, nothing is said.
+    fixture.deleting_rule().await;
     fixture.app.announce_lifecycle_badge_rollover().await;
     assert_eq!(reads(), 0);
     assert!(deletion_date_announcements(&fixture).await.is_empty());
 
-    fixture.deleting_rule(true).await;
+    store.settings.lock().expect("settings").show_deletion_dates = true;
     let before = deletion_date_announcements(&fixture).await.len();
     fixture.app.announce_lifecycle_badge_rollover().await;
     assert_eq!(reads(), 1);
@@ -3724,10 +3769,12 @@ async fn the_rollover_announces_only_libraries_with_dates() {
 }
 
 #[tokio::test]
-async fn overlay_passes_read_title_dates_only_while_a_rule_shows_them() {
+async fn overlay_passes_read_title_dates_only_while_posters_show_them() {
     use std::sync::atomic::Ordering;
 
-    let fixture = evaluation_app();
+    let mut fixture = evaluation_app();
+    let store = fixture.show_poster_dates();
+    store.settings.lock().expect("settings").show_deletion_dates = false;
     open_lifecycle(&fixture.app).await;
     *fixture
         .evaluation
@@ -3754,15 +3801,26 @@ async fn overlay_passes_read_title_dates_only_while_a_rule_shows_them() {
     ];
     let reads = || fixture.evaluation.poster_date_reads.load(Ordering::SeqCst);
 
-    // No rule shows dates: the pass has no source of dates at all.
+    let settings_reads = || store.settings_reads.load(Ordering::SeqCst);
+
+    // Posters show no dates: the pass has no source of dates at all, even
+    // with a deleting rule in force.
+    fixture.deleting_rule().await;
+    let settings_before = settings_reads();
     let pass = fixture.app.overlay_pass().await.expect("overlay pass");
     assert!(pass.deletion_dates.is_none());
+    assert_eq!(
+        settings_reads(),
+        settings_before + 1,
+        "one settings read per pass"
+    );
 
-    fixture.deleting_rule(true).await;
+    // On: every deleting rule's dates show, with no opt-in per rule.
+    store.settings.lock().expect("settings").show_deletion_dates = true;
     let pass = fixture.app.overlay_pass().await.expect("overlay pass");
     let dates = pass
         .deletion_dates
-        .expect("dates are read while a rule shows them");
+        .expect("dates are read while posters show them");
     let due = dates
         .title_deletion_dates(&["title-1".to_string(), "title-2".to_string()])
         .await

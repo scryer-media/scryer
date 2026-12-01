@@ -414,58 +414,6 @@ impl LifecycleRuleSetRepository for LifecycleRuleSetStore {
         .await
     }
 
-    async fn set_rule_set_show_deletion_date_on_posters(
-        &self,
-        id: &str,
-        show: bool,
-        updated_at: DateTime<Utc>,
-    ) -> AppResult<bool> {
-        let id = id.to_string();
-        SqlRuntime::run_in_transaction(
-            &self.datastore,
-            "set_lifecycle_rule_set_show_deletion_date_on_posters",
-            move |tx| {
-                let id = id.clone();
-                Box::pin(async move {
-                    // Only a row whose value differs is written, so the caller
-                    // learns whether anything changed.
-                    let changed = SqlRuntime::execute(
-                        SqlExec::Tx(tx),
-                        "UPDATE lifecycle_rule_sets
-                            SET show_deletion_date_on_posters = {}, updated_at = {}
-                          WHERE id = {} AND show_deletion_date_on_posters <> {}",
-                        &[
-                            SqlArg::Bool(show),
-                            SqlArg::Timestamp(updated_at),
-                            SqlArg::Text(id),
-                            SqlArg::Bool(show),
-                        ],
-                    )
-                    .await?;
-                    Ok(changed == 1)
-                })
-            },
-        )
-        .await
-    }
-
-    async fn any_rule_set_shows_deletion_dates(&self) -> AppResult<bool> {
-        let row = SqlRuntime::fetch_optional(
-            self.datastore.read_exec(),
-            "SELECT 1 AS present FROM lifecycle_rule_sets
-              WHERE show_deletion_date_on_posters = {}
-                AND state = {}
-                AND destructive_confirmed_revision = current_revision_number
-              LIMIT 1",
-            &[
-                SqlArg::Bool(true),
-                SqlArg::Text(LifecycleRuleState::Enabled.as_storage_str().to_string()),
-            ],
-        )
-        .await?;
-        Ok(row.is_some())
-    }
-
     async fn delete_rule_set(&self, id: &str) -> AppResult<()> {
         execute_write(
             &self.datastore,
@@ -652,7 +600,7 @@ fn disarm_args() -> [SqlArg; 4] {
 
 // Fetch metadata and scope in one snapshot, including global rules with no scope rows.
 const RULE_SET_SELECT: &str = "SELECT id, name, description, state, edited_since_enabled, destructive_confirmed_revision,
-    system_owned, current_revision_number, schedule_json, max_titles_per_run, show_deletion_date_on_posters, created_at, updated_at, scope.library_id AS scope_library_id
+    system_owned, current_revision_number, schedule_json, max_titles_per_run, created_at, updated_at, scope.library_id AS scope_library_id
     FROM lifecycle_rule_sets
     LEFT JOIN lifecycle_rule_set_libraries scope ON scope.rule_set_id = lifecycle_rule_sets.id";
 
@@ -666,8 +614,8 @@ const REVISION_KEY_CHUNK: usize = 400;
 const INSERT_RULE_SET_SQL: &str = "INSERT INTO lifecycle_rule_sets
         (id, name, description, state, edited_since_enabled, destructive_confirmed_revision,
          system_owned, current_revision_number, schedule_json, max_titles_per_run,
-         show_deletion_date_on_posters, created_at, updated_at)
-     VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})";
+         created_at, updated_at)
+     VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})";
 
 const INSERT_REVISION_SQL: &str = "INSERT INTO lifecycle_rule_revisions
         (id, rule_set_id, revision_number, rego_source, declared_actions_json,
@@ -703,7 +651,6 @@ fn rule_set_args(rule_set: &LifecycleRuleSet) -> AppResult<Vec<SqlArg>> {
         SqlArg::I64(rule_set.current_revision_number),
         SqlArg::Text(schedule_json(&rule_set.schedule)?),
         SqlArg::OptI64(rule_set.max_titles_per_run.map(i64::from)),
-        SqlArg::Bool(rule_set.show_deletion_date_on_posters),
         SqlArg::Timestamp(rule_set.created_at),
         SqlArg::Timestamp(rule_set.updated_at),
     ])
@@ -770,7 +717,6 @@ fn row_to_rule_set(row: &SqlRow) -> AppResult<LifecycleRuleSet> {
         max_titles_per_run: row
             .opt_i64("max_titles_per_run")?
             .map(|max| u32::try_from(max.max(0)).unwrap_or(u32::MAX)),
-        show_deletion_date_on_posters: row.bool("show_deletion_date_on_posters")?,
         created_at: row.timestamp_or_now("created_at")?,
         updated_at: row.timestamp_or_now("updated_at")?,
     })

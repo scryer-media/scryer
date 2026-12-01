@@ -149,8 +149,7 @@ impl LifecycleRuleMutations {
         let app = app_from_ctx(ctx)?;
         let actor = require_config_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
         let schedule = rule_schedule(input.schedule)?;
-        let show_deletion_date_on_posters = input.show_deletion_date_on_posters.unwrap_or(false);
-        let mut detail = app
+        let detail = app
             .create_lifecycle_rule_set_with_schedule(
                 &actor,
                 LifecycleRuleDraft {
@@ -166,12 +165,6 @@ impl LifecycleRuleMutations {
             )
             .await
             .map_err(to_gql_error)?;
-        if show_deletion_date_on_posters {
-            detail.rule_set = app
-                .set_lifecycle_rule_show_deletion_date_on_posters(&actor, &detail.rule_set.id, true)
-                .await
-                .map_err(to_gql_error)?;
-        }
 
         // A new rule starts disabled, so it has no next run yet.
         Ok(crate::mappers::from_lifecycle_rule_set_detail(detail, None))
@@ -369,38 +362,6 @@ impl LifecycleRuleMutations {
             )
             .await
             .map_err(to_gql_error)?;
-
-        Ok(crate::mappers::from_lifecycle_rule_set(
-            &detail,
-            app.lifecycle_rule_next_run_at(&detail.rule_set.id),
-        ))
-    }
-
-    /// Show or hide the date this rule will delete a title, season or episode
-    /// on its poster. It changes only what posters show, never what the rule
-    /// does, so it leaves the rule's state alone and shipped rules accept it.
-    async fn set_lifecycle_rule_show_deletion_date_on_posters(
-        &self,
-        ctx: &Context<'_>,
-        #[graphql(desc = "Rule-set ID.")] rule_set_id: ID,
-        #[graphql(desc = "Whether posters show the rule's deletion date.")] show: bool,
-    ) -> GqlResult<LifecycleRuleSet> {
-        let app = app_from_ctx(ctx)?;
-        let actor = require_config_app_permission(ctx, AppPermission::ManageSystemSettings).await?;
-
-        app.set_lifecycle_rule_show_deletion_date_on_posters(&actor, rule_set_id.as_ref(), show)
-            .await
-            .map_err(to_gql_error)?;
-        let detail = app
-            .get_lifecycle_rule_set(&actor, rule_set_id.as_ref())
-            .await
-            .map_err(to_gql_error)?
-            .ok_or_else(|| {
-                to_gql_error(AppError::not_found_reason(
-                    scryer_interface_core::refusal::INTERFACE_LIFECYCLE_RULE_NOT_FOUND,
-                    format!("lifecycle rule set {} not found", rule_set_id.as_str()),
-                ))
-            })?;
 
         Ok(crate::mappers::from_lifecycle_rule_set(
             &detail,

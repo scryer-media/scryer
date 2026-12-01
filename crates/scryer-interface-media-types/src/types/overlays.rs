@@ -24,6 +24,10 @@ pub struct PosterOverlaySettingsPayload {
     /// Seconds between safety-net passes that pick up missed changes and new
     /// upstream artwork.
     pub reconcile_interval_seconds: i64,
+    /// Titles, seasons and episodes a lifecycle rule is about to delete show
+    /// a "leaving in N days" badge, in Scryer and on media servers with
+    /// poster push on, whether or not a library has overlays turned on.
+    pub show_deletion_dates: bool,
 }
 
 impl From<PosterOverlaySettings> for PosterOverlaySettingsPayload {
@@ -31,6 +35,7 @@ impl From<PosterOverlaySettings> for PosterOverlaySettingsPayload {
         Self {
             reconcile_interval_seconds: i64::try_from(value.reconcile_interval_seconds)
                 .unwrap_or(i64::MAX),
+            show_deletion_dates: value.show_deletion_dates,
         }
     }
 }
@@ -393,6 +398,10 @@ pub struct SetPosterOverlayLibraryInput {
 pub struct UpdatePosterOverlaySettingsInput {
     /// Seconds between safety-net passes.
     pub reconcile_interval_seconds: i64,
+    /// Whether titles, seasons and episodes a lifecycle rule is about to
+    /// delete show a "leaving in N days" badge. Omitted keeps the current
+    /// value.
+    pub show_deletion_dates: Option<bool>,
 }
 
 /// A custom template to create or replace.

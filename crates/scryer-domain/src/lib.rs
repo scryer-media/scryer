@@ -7160,10 +7160,6 @@ pub struct LifecycleRuleSet {
     /// Titles past it wait for the next fire.
     #[serde(default)]
     pub max_titles_per_run: Option<u32>,
-    /// Posters show when this rule will delete a title, season or episode.
-    /// Display only: it changes nothing the rule matches or does.
-    #[serde(default)]
-    pub show_deletion_date_on_posters: bool,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -7194,12 +7190,6 @@ impl LifecycleRuleSet {
     pub fn destructive_confirmed(&self) -> bool {
         self.state == LifecycleRuleState::Enabled
             && self.destructive_confirmed_revision == Some(self.current_revision_number)
-    }
-
-    /// Whether posters count this rule's candidates: it shows deletion dates
-    /// and may delete.
-    pub fn shows_deletion_dates(&self) -> bool {
-        self.show_deletion_date_on_posters && self.destructive_confirmed()
     }
 
     /// What a source or scope edit does to the rule's state: an enabled rule

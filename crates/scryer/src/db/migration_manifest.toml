@@ -4631,7 +4631,7 @@ scope = "all"
 
 [[migration]]
 version = 376
-description = "lifecycle poster deletion date"
+description = "no-op, kept for contiguous versions"
 checksum_algo = "blake3"
 
 [[migration.steps]]

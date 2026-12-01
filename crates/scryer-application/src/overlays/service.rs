@@ -1112,11 +1112,14 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// Update the reconcile interval.
+    /// Update the reconcile interval, and whether posters show lifecycle
+    /// deletion dates (`None` keeps it). Turning dates on or off announces
+    /// it once, so badges appear or come off without waiting for a pass.
     pub async fn update_poster_overlay_settings(
         &self,
         actor: &User,
         reconcile_interval_seconds: u64,
+        show_deletion_dates: Option<bool>,
     ) -> AppResult<PosterOverlaySettings> {
         self.require_app_permission(actor, AppPermission::ManageCatalogSettings)
             .await?;
@@ -1129,10 +1132,20 @@ impl AppUseCase {
                 ),
             ));
         }
+        let shown_before = overlays
+            .repository
+            .get_settings()
+            .await?
+            .show_deletion_dates;
         let settings = PosterOverlaySettings {
             reconcile_interval_seconds,
+            show_deletion_dates: show_deletion_dates.unwrap_or(shown_before),
         };
         overlays.repository.save_settings(&settings).await?;
+        if settings.show_deletion_dates != shown_before {
+            self.announce_every_lifecycle_deletion_date_changed(actor)
+                .await;
+        }
         Ok(settings)
     }
 
@@ -1377,17 +1390,11 @@ impl AppUseCase {
 
     /// What every overlay pass reads once before it starts: the facets
     /// turned off for the instance, and whether countdowns are drawn. They
-    /// are when a lifecycle rule shows dates on posters and lifecycle is on;
+    /// are when the overlay settings show dates and lifecycle is on;
     /// otherwise no date is read.
     pub(crate) async fn overlay_pass(&self) -> AppResult<OverlayPass> {
         let excluded_facets = self.overlay_excluded_facets().await?;
-        let shows_dates = self
-            .services
-            .customization
-            .lifecycle_rule_sets
-            .any_rule_set_shows_deletion_dates()
-            .await?
-            && self.load_lifecycle_gates().await?.enabled();
+        let shows_dates = self.posters_show_lifecycle_deletion_dates().await?;
         let (deletion_dates, item_badges) = if shows_dates {
             let candidates = self.services.customization.lifecycle_evaluation.clone();
             (

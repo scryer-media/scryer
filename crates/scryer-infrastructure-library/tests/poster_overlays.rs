@@ -2614,3 +2614,27 @@ async fn deleting_a_connection_puts_its_posters_back_first() {
     assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
     assert_eq!(std::fs::read(&kept).unwrap(), servers_own());
 }
+
+#[tokio::test]
+async fn the_deletion_date_setting_starts_off_and_is_kept() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let store = PosterOverlayStore::new(services.datastore());
+
+    let initial = store.get_settings().await.expect("read settings");
+    assert!(
+        !initial.show_deletion_dates,
+        "off until an operator turns it on"
+    );
+
+    let wanted = scryer_application::overlays::PosterOverlaySettings {
+        reconcile_interval_seconds: 7_200,
+        show_deletion_dates: true,
+    };
+    store.save_settings(&wanted).await.expect("save settings");
+    let stored = store.get_settings().await.expect("read settings");
+    assert_eq!(stored.reconcile_interval_seconds, 7_200);
+    assert!(stored.show_deletion_dates);
+}

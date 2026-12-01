@@ -21,6 +21,9 @@ CREATE TABLE poster_overlay_libraries (
 CREATE TABLE poster_overlay_settings (
     id text PRIMARY KEY NOT NULL,
     reconcile_interval_seconds bigint NOT NULL DEFAULT 21600,
+    -- Posters show when a lifecycle rule will delete a title, season or
+    -- episode.
+    show_deletion_dates boolean NOT NULL DEFAULT false,
     updated_at timestamptz NOT NULL
 );
 

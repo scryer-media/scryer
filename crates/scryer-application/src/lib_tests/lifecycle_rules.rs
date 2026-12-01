@@ -346,33 +346,6 @@ impl LifecycleRuleSetRepository for InMemoryLifecycleRuleRepo {
         Ok(())
     }
 
-    async fn set_rule_set_show_deletion_date_on_posters(
-        &self,
-        id: &str,
-        show: bool,
-        updated_at: DateTime<Utc>,
-    ) -> AppResult<bool> {
-        let mut rule_sets = self.rule_sets.lock().await;
-        let Some(rule_set) = rule_sets
-            .iter_mut()
-            .find(|rule_set| rule_set.id == id && rule_set.show_deletion_date_on_posters != show)
-        else {
-            return Ok(false);
-        };
-        rule_set.show_deletion_date_on_posters = show;
-        rule_set.updated_at = updated_at;
-        Ok(true)
-    }
-
-    async fn any_rule_set_shows_deletion_dates(&self) -> AppResult<bool> {
-        Ok(self
-            .rule_sets
-            .lock()
-            .await
-            .iter()
-            .any(LifecycleRuleSet::shows_deletion_dates))
-    }
-
     async fn update_rule_set_state(
         &self,
         id: &str,

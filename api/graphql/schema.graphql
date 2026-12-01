@@ -2582,11 +2582,6 @@ input CreateLifecycleRuleSetInput {
 	limit otherwise.
 	"""
 	maxTitlesPerRun: Int
-	"""
-	Whether posters show the date the rule will delete a title, season
-	or episode. Omitted means off.
-	"""
-	showDeletionDateOnPosters: Boolean
 }
 
 """
@@ -13372,11 +13367,6 @@ type LifecycleRuleSet {
 	"""
 	maxTitlesPerRun: Int
 	"""
-	Whether posters show the date this rule will delete a title, season
-	or episode. Display only; it never changes what the rule does.
-	"""
-	showDeletionDateOnPosters: Boolean!
-	"""
 	UTC time of the next scheduled run. Null while the rule is disabled,
 	when its schedule is manual, or before the scheduler has loaded it.
 	"""
@@ -23113,21 +23103,6 @@ type MutationRoot {
 		confirmation: LifecycleRuleArmingConfirmationInput
 	): LifecycleRuleSet!
 	"""
-	Show or hide the date this rule will delete a title, season or episode
-	on its poster. It changes only what posters show, never what the rule
-	does, so it leaves the rule's state alone and shipped rules accept it.
-	"""
-	setLifecycleRuleShowDeletionDateOnPosters(
-		"""
-		Rule-set ID.
-		"""
-		ruleSetId: ID!,
-		"""
-		Whether posters show the rule's deletion date.
-		"""
-		show: Boolean!
-	): LifecycleRuleSet!
-	"""
 	Fire one rule now instead of waiting for its next scheduled fire: it is
 	evaluated first, as a scheduled fire does, then its due titles are
 	acted on, including any the evaluation adds that are already due.
@@ -24164,7 +24139,8 @@ type MutationRoot {
 		input: SetPosterOverlayLibraryInput!
 	): Boolean!
 	"""
-	Change the safety-net reconcile interval.
+	Change the safety-net reconcile interval, and whether lifecycle
+	deletion dates show on posters.
 	"""
 	updatePosterOverlaySettings(
 		"""
@@ -26422,6 +26398,12 @@ type PosterOverlaySettings {
 	upstream artwork.
 	"""
 	reconcileIntervalSeconds: Int!
+	"""
+	Titles, seasons and episodes a lifecycle rule is about to delete show
+	a "leaving in N days" badge, in Scryer and on media servers with
+	poster push on, whether or not a library has overlays turned on.
+	"""
+	showDeletionDates: Boolean!
 }
 
 """
@@ -38741,6 +38723,12 @@ input UpdatePosterOverlaySettingsInput {
 	Seconds between safety-net passes.
 	"""
 	reconcileIntervalSeconds: Int!
+	"""
+	Whether titles, seasons and episodes a lifecycle rule is about to
+	delete show a "leaving in N days" badge. Omitted keeps the current
+	value.
+	"""
+	showDeletionDates: Boolean
 }
 
 """
