@@ -273,7 +273,7 @@ fn canonical_request_path_and_query(url: &reqwest::Url) -> String {
 }
 
 /// Minimum interval between cert-rejection re-enrollment attempts.
-const REENROLLMENT_COOLDOWN: Duration = Duration::from_secs(60);
+const REENROLLMENT_COOLDOWN: Duration = Duration::from_mins(1);
 const METADATA_GATEWAY_MAX_RETRIES: u32 = 3;
 const METADATA_GATEWAY_RATE_LIMIT_BASE_DELAY: Duration = Duration::from_secs(2);
 const METADATA_GATEWAY_RATE_LIMIT_MAX_DELAY: Duration = Duration::from_secs(30);
@@ -290,8 +290,8 @@ const METADATA_GATEWAY_MAX_TITLE_BULK_BATCH: usize = METADATA_GATEWAY_MAX_METADA
 /// per request. Scryer's own search contract accepts 1..=100, so requests above
 /// this cap are served at the cap instead of failing.
 const METADATA_GATEWAY_MAX_TITLE_SEARCH_LIMIT: i32 = 25;
-const METADATA_GATEWAY_COMPATIBILITY_POLL_INTERVAL: Duration = Duration::from_secs(6 * 60 * 60);
-const METADATA_GATEWAY_COMPATIBILITY_STARTUP_GUARD: Duration = Duration::from_secs(30 * 60);
+const METADATA_GATEWAY_COMPATIBILITY_POLL_INTERVAL: Duration = Duration::from_hours(6);
+const METADATA_GATEWAY_COMPATIBILITY_STARTUP_GUARD: Duration = Duration::from_mins(30);
 const METADATA_GATEWAY_VERSION_COMPATIBILITY_PATH: &str = "/api/version-compatibility";
 const SCRYER_RUNTIME_VERSION: &str = env!("CARGO_PKG_VERSION");
 
@@ -4971,7 +4971,7 @@ mod tests {
             1,
         );
 
-        assert_eq!(delay, Duration::from_secs(60));
+        assert_eq!(delay, Duration::from_mins(1));
     }
 
     #[test]
@@ -4981,17 +4981,16 @@ mod tests {
         let different = compatibility_poll_phase("instance-b");
 
         assert_eq!(first, second);
-        assert!(first < Duration::from_secs(6 * 60 * 60));
-        assert!(different < Duration::from_secs(6 * 60 * 60));
+        assert!(first < Duration::from_hours(6));
+        assert!(different < Duration::from_hours(6));
     }
 
     #[test]
     fn next_version_compatibility_poll_delay_skips_slots_inside_startup_guard() {
         let now = std::time::UNIX_EPOCH + Duration::from_secs(6 * 60 * 60 + 5 * 60);
-        let phase = Duration::from_secs(10 * 60);
+        let phase = Duration::from_mins(10);
 
-        let delay =
-            next_version_compatibility_poll_delay_at(now, phase, Duration::from_secs(30 * 60));
+        let delay = next_version_compatibility_poll_delay_at(now, phase, Duration::from_mins(30));
 
         assert_eq!(delay, Duration::from_secs(6 * 60 * 60 + 5 * 60));
     }
@@ -4999,11 +4998,11 @@ mod tests {
     #[test]
     fn next_version_compatibility_poll_delay_uses_next_ring_slot_without_guard() {
         let now = SystemTime::UNIX_EPOCH + Duration::from_secs(6 * 60 * 60 + 5 * 60);
-        let phase = Duration::from_secs(10 * 60);
+        let phase = Duration::from_mins(10);
 
         let delay = next_version_compatibility_poll_delay_at(now, phase, Duration::from_secs(0));
 
-        assert_eq!(delay, Duration::from_secs(5 * 60));
+        assert_eq!(delay, Duration::from_mins(5));
     }
 
     #[test]
@@ -6962,7 +6961,7 @@ fn enrollment_retry_delay(error: &smg_enrollment::EnrollmentError, attempt: u32)
         return retry_after;
     }
 
-    bounded_exponential_backoff(attempt, Duration::from_secs(30), Duration::from_secs(300))
+    bounded_exponential_backoff(attempt, Duration::from_secs(30), Duration::from_mins(5))
 }
 
 fn metadata_gateway_transient_delay(attempt: u32) -> Duration {
