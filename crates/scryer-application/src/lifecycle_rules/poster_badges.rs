@@ -12,6 +12,7 @@
 //! title's seasons or episodes, nor a season date to its episodes.
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use chrono::{DateTime, Local, NaiveDate, TimeZone, Utc};
 use scryer_domain::{
@@ -20,9 +21,15 @@ use scryer_domain::{
 use tracing::warn;
 
 use crate::helpers::{HashDomain, blake3_identity_hex};
-use crate::lifecycle_rules::poster_dates::{LifecycleDeletionDate, LifecycleDeletionSubject};
+use crate::lifecycle_rules::poster_dates::{
+    LifecycleDeletionDate, LifecycleDeletionSubject, deletion_dates_from_rows,
+};
+use crate::overlays::{
+    ItemArtworkKind, ItemBadgeDate, ItemBadgePlan, ItemBadgeSource, ItemBadgeTarget,
+    OverlayCountdown,
+};
 use crate::scripts::schedule::resolve_scheduled_time_in;
-use crate::{AppResult, AppUseCase};
+use crate::{AppResult, AppUseCase, MediaServerConnectionRepository};
 
 /// One media-server item that shows a deletion countdown.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -169,64 +176,176 @@ impl AppUseCase {
         now: DateTime<Utc>,
     ) -> AppResult<LifecyclePosterBadgeTargets> {
         let dates = self.lifecycle_deletion_dates_for_titles(title_ids).await?;
-        if dates.is_empty() {
-            return Ok(LifecyclePosterBadgeTargets::default());
-        }
-        let dates = earliest_per_subject(dates);
-        let entities: Vec<(MediaServerPlaybackEntityKind, String)> =
-            dates.keys().cloned().collect();
-        let items = self
-            .services
-            .integrations
-            .media_server_connections
-            .list_playback_items_for_entities_on_connection(connection_id, &entities)
-            .await?;
+        badge_targets_in(
+            tz,
+            dates,
+            self.services.integrations.media_server_connections.as_ref(),
+            connection_id,
+            now,
+        )
+        .await
+    }
+}
 
-        let mut items_by_entity: HashMap<(MediaServerPlaybackEntityKind, &str), Vec<_>> =
-            HashMap::new();
-        for item in &items {
-            if item.provider_item_id.trim().is_empty() {
-                continue;
-            }
-            items_by_entity
-                .entry((item.entity_kind, item.entity_id.as_str()))
-                .or_default()
-                .push(item);
-        }
+/// The badges for `dates` on `connection_id` alone or on every connection:
+/// one read of the items mapped to every dated subject at once.
+async fn badge_targets_in<Tz: TimeZone + Sync>(
+    tz: &Tz,
+    dates: Vec<LifecycleDeletionDate>,
+    media_servers: &dyn MediaServerConnectionRepository,
+    connection_id: Option<&str>,
+    now: DateTime<Utc>,
+) -> AppResult<LifecyclePosterBadgeTargets> {
+    if dates.is_empty() {
+        return Ok(LifecyclePosterBadgeTargets::default());
+    }
+    let dates = earliest_per_subject(dates);
+    let entities: Vec<(MediaServerPlaybackEntityKind, String)> = dates.keys().cloned().collect();
+    let items = media_servers
+        .list_playback_items_for_entities_on_connection(connection_id, &entities)
+        .await?;
 
-        let mut badges = LifecyclePosterBadgeTargets::default();
-        for ((kind, entity_id), date) in &dates {
-            let Some(mapped) = items_by_entity.get(&(*kind, entity_id.as_str())) else {
-                badges.unmapped_subjects += 1;
-                if *kind == MediaServerPlaybackEntityKind::Season {
-                    badges.unmapped_seasons += 1;
-                }
-                continue;
-            };
-            let days_left = lifecycle_badge_days_left_in(tz, date.due_at, now);
-            let state_key = lifecycle_badge_state_key(date, days_left);
-            for item in mapped {
-                badges.targets.push(LifecyclePosterBadgeTarget {
-                    connection_id: item.connection_id.clone(),
-                    provider_item_id: item.provider_item_id.clone(),
-                    title_id: date.title_id.clone(),
-                    subject: date.subject.clone(),
-                    due_at: date.due_at,
-                    days_left,
-                    state_key: state_key.clone(),
-                });
-            }
+    let mut items_by_entity: HashMap<(MediaServerPlaybackEntityKind, &str), Vec<_>> =
+        HashMap::new();
+    for item in &items {
+        if item.provider_item_id.trim().is_empty() {
+            continue;
         }
-        badges.targets.sort_by(|a, b| {
-            a.connection_id
-                .cmp(&b.connection_id)
-                .then_with(|| a.title_id.cmp(&b.title_id))
-                .then_with(|| subject_order(&a.subject).cmp(&subject_order(&b.subject)))
-                .then_with(|| a.provider_item_id.cmp(&b.provider_item_id))
-        });
-        Ok(badges)
+        items_by_entity
+            .entry((item.entity_kind, item.entity_id.as_str()))
+            .or_default()
+            .push(item);
     }
 
+    let mut badges = LifecyclePosterBadgeTargets::default();
+    for ((kind, entity_id), date) in &dates {
+        let Some(mapped) = items_by_entity.get(&(*kind, entity_id.as_str())) else {
+            badges.unmapped_subjects += 1;
+            if *kind == MediaServerPlaybackEntityKind::Season {
+                badges.unmapped_seasons += 1;
+            }
+            continue;
+        };
+        let days_left = lifecycle_badge_days_left_in(tz, date.due_at, now);
+        let state_key = lifecycle_badge_state_key(date, days_left);
+        for item in mapped {
+            badges.targets.push(LifecyclePosterBadgeTarget {
+                connection_id: item.connection_id.clone(),
+                provider_item_id: item.provider_item_id.clone(),
+                title_id: date.title_id.clone(),
+                subject: date.subject.clone(),
+                due_at: date.due_at,
+                days_left,
+                state_key: state_key.clone(),
+            });
+        }
+    }
+    badges.targets.sort_by(|a, b| {
+        a.connection_id
+            .cmp(&b.connection_id)
+            .then_with(|| a.title_id.cmp(&b.title_id))
+            .then_with(|| subject_order(&a.subject).cmp(&subject_order(&b.subject)))
+            .then_with(|| a.provider_item_id.cmp(&b.provider_item_id))
+    });
+    Ok(badges)
+}
+
+/// Season and episode badges for overlay passes, read the way
+/// [`AppUseCase::lifecycle_poster_badge_targets_for_titles`] reads them once
+/// the pass has checked that a rule shows dates and lifecycle is on.
+pub(crate) struct LifecycleItemBadges {
+    pub(crate) candidates: Arc<dyn crate::ports::LifecycleEvaluationRepository>,
+    pub(crate) media_servers: Arc<dyn MediaServerConnectionRepository>,
+}
+
+#[async_trait::async_trait]
+impl ItemBadgeSource for LifecycleItemBadges {
+    async fn item_badges(
+        &self,
+        title_ids: &[String],
+        now: DateTime<Utc>,
+    ) -> AppResult<ItemBadgePlan> {
+        item_badges_in(
+            &Local,
+            self.candidates.as_ref(),
+            self.media_servers.as_ref(),
+            title_ids,
+            now,
+        )
+        .await
+    }
+}
+
+/// [`LifecycleItemBadges::item_badges`] in `tz`: two reads whatever the
+/// number of titles. Title dates are left out; they badge title posters.
+pub(crate) async fn item_badges_in<Tz: TimeZone + Sync>(
+    tz: &Tz,
+    candidates: &dyn crate::ports::LifecycleEvaluationRepository,
+    media_servers: &dyn MediaServerConnectionRepository,
+    title_ids: &[String],
+    now: DateTime<Utc>,
+) -> AppResult<ItemBadgePlan> {
+    if title_ids.is_empty() {
+        return Ok(ItemBadgePlan::default());
+    }
+    let dates = deletion_dates_from_rows(candidates.list_poster_deletion_dates(title_ids).await?)
+        .into_iter()
+        .filter(|date| date.subject != LifecycleDeletionSubject::Title)
+        .collect::<Vec<_>>();
+    if dates.is_empty() {
+        return Ok(ItemBadgePlan::default());
+    }
+    let mut plan = ItemBadgePlan::default();
+    for date in earliest_per_subject(dates.clone()).into_values() {
+        let (kind, entity_id) = subject_entity(&date);
+        let Some(kind) = ItemArtworkKind::of(kind) else {
+            continue;
+        };
+        let days_left = lifecycle_badge_days_left_in(tz, date.due_at, now);
+        plan.dated.push(ItemBadgeDate {
+            title_id: date.title_id.clone(),
+            kind,
+            entity_id: entity_id.to_string(),
+            season_number: match &date.subject {
+                LifecycleDeletionSubject::Season { season_number, .. } => *season_number,
+                _ => None,
+            },
+            countdown: OverlayCountdown::until_in(tz, date.due_at, now),
+            state_key: lifecycle_badge_state_key(&date, days_left),
+        });
+    }
+    let targets = badge_targets_in(tz, dates, media_servers, None, now).await?;
+    for target in targets.targets {
+        let (kind, entity_id) = match &target.subject {
+            LifecycleDeletionSubject::Title => continue,
+            LifecycleDeletionSubject::Season { collection_id, .. } => {
+                (ItemArtworkKind::Season, collection_id.clone())
+            }
+            LifecycleDeletionSubject::Episode { episode_id } => {
+                (ItemArtworkKind::Episode, episode_id.clone())
+            }
+        };
+        plan.targets.push(ItemBadgeTarget {
+            connection_id: target.connection_id,
+            kind,
+            entity_id,
+            title_id: target.title_id,
+            provider_item_id: Some(target.provider_item_id),
+            countdown: OverlayCountdown::until_in(tz, target.due_at, now),
+            state_key: target.state_key,
+        });
+    }
+    plan.dated.sort_by(|a, b| {
+        (a.title_id.as_str(), a.kind, a.entity_id.as_str()).cmp(&(
+            b.title_id.as_str(),
+            b.kind,
+            b.entity_id.as_str(),
+        ))
+    });
+    Ok(plan)
+}
+
+impl AppUseCase {
     /// At local midnight every countdown moves on a day. Announce it for
     /// each library that has a dated subject, and say nothing when no rule
     /// shows dates, lifecycle is off, or nothing is dated.

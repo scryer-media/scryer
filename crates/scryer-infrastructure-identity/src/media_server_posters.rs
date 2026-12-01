@@ -21,7 +21,7 @@ use std::time::{Duration, Instant};
 use async_trait::async_trait;
 use reqwest::StatusCode;
 use scryer_application::overlays::{
-    PlexCollectionRef, PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem,
+    PlexCollectionRef, PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem, PlexPosterUpload,
     PosterOverlayPlexClient, image_content_type, reasons,
 };
 use scryer_application::{AppError, AppResult};
@@ -390,15 +390,41 @@ impl PosterOverlayPlexClient for HttpPlexPosterClient {
         connection: &MediaServerConnection,
         item: &PlexPosterItem,
         image: Vec<u8>,
-    ) -> AppResult<()> {
-        match self
-            .upload_and_show(connection, item, image, "poster upload")
-            .await?
-        {
-            PlexUpload::Shown(_) | PlexUpload::Selected => Ok(()),
-            PlexUpload::NotFound => Err(bad_status("poster upload", StatusCode::NOT_FOUND)),
-            PlexUpload::TooLarge => Err(bad_status("poster upload", StatusCode::PAYLOAD_TOO_LARGE)),
-        }
+    ) -> AppResult<PlexPosterUpload> {
+        Ok(
+            match self
+                .upload_and_show(connection, item, image, "poster upload")
+                .await?
+            {
+                PlexUpload::Shown(shown) => PlexPosterUpload::Shown(shown),
+                // The select changed the thumb; read it once.
+                PlexUpload::Selected => match self.item(connection, &item.rating_key).await? {
+                    Some(shown) => PlexPosterUpload::Shown(shown),
+                    None => PlexPosterUpload::NotFound,
+                },
+                PlexUpload::NotFound => PlexPosterUpload::NotFound,
+                PlexUpload::TooLarge => PlexPosterUpload::TooLarge,
+            },
+        )
+    }
+
+    async fn read_item_artwork(
+        &self,
+        connection: &MediaServerConnection,
+        kind: ItemArtworkKind,
+        item: &PlexPosterItem,
+    ) -> AppResult<ItemArtworkRead> {
+        Self::read_item_artwork(self, connection, kind, item).await
+    }
+
+    async fn upload_item_artwork(
+        &self,
+        connection: &MediaServerConnection,
+        kind: ItemArtworkKind,
+        item: &PlexPosterItem,
+        image: Vec<u8>,
+    ) -> AppResult<ItemArtworkUpload> {
+        Self::upload_item_artwork(self, connection, kind, item, image).await
     }
 
     async fn maintenance_window(
@@ -1789,11 +1815,13 @@ mod tests {
                 .unwrap(),
             ItemArtworkUpload::TooLarge
         );
-        let error = client
-            .upload_poster(&connection, &movie(), JPEG.to_vec())
-            .await
-            .unwrap_err();
-        assert!(error.to_string().contains("413"), "{error}");
+        assert_eq!(
+            client
+                .upload_poster(&connection, &movie(), JPEG.to_vec())
+                .await
+                .unwrap(),
+            PlexPosterUpload::TooLarge
+        );
     }
 
     #[tokio::test]

@@ -5,6 +5,8 @@
 mod collection_order;
 mod collections;
 mod fields;
+mod item_artwork;
+mod item_badges;
 mod plex;
 mod ports;
 mod push;
@@ -32,9 +34,16 @@ pub use fields::{
     edition_token, input_hash, is_possible_condition_value, output_digest, pushed_bytes_digest,
     source_digest, template_digest, template_version,
 };
+pub use item_artwork::{
+    ItemArtwork, ItemArtworkKind, ItemArtworkRead, ItemArtworkState, ItemArtworkUpload,
+    ItemBadgeCounts, PlexPosterUpload, SeenImage,
+};
+pub use item_badges::{
+    ItemBadgeDate, ItemBadgePassCounts, ItemBadgePlan, ItemBadgeSource, ItemBadgeTarget, ItemBadges,
+};
 pub use plex::maintenance_remaining;
 pub use ports::{
-    CollectionPosterRequest, DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS,
+    CollectionPosterRequest, DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS, ItemBadgeRenderRequest,
     MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS, PlexCollectionList, PlexCollectionMember,
     PlexCollectionMemberSummary, PlexCollectionRef, PlexCollectionTitle, PlexMaintenanceWindow,
     PlexMovieVersion, PlexPosterItem, PosterOverlayDeletionDates, PosterOverlayEngine,
@@ -56,4 +65,4 @@ pub use service::{
     PosterOverlayPreview, PosterOverlayPreviewChoice, PosterPushTarget,
     overlay_title_for_proxy_source,
 };
-pub use silo::silo_content_ids;
+pub use silo::{silo_content_ids, silo_season_content_id};

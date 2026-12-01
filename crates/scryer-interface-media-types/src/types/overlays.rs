@@ -1,16 +1,17 @@
 //! GraphQL types for poster overlays: per-library enablement, custom SVG
 //! templates, render settings and progress counts.
 
-use async_graphql::{ID, InputObject, SimpleObject};
+use async_graphql::{Enum, ID, InputObject, SimpleObject};
 use chrono::{DateTime, Utc};
 use scryer_application::AppError;
 use scryer_application::overlays::reasons;
 use scryer_application::overlays::{
-    CHANNEL_LAYOUTS, LogoChoice, OverlayAudio, OverlayHdr, OverlayResolution, OverlaySampleValues,
-    OverlaySeriesStatus, OverlaySource, OverlayVideoCodec, PlexCollectionListStatus,
-    PosterOverlayLibraryConfig, PosterOverlayOverview, PosterOverlayPassProgress,
-    PosterOverlayPreviewChoice, PosterOverlaySettings, PosterOverlayStatusCounts,
-    PosterOverlayTemplate, PosterPushTarget, TEMPLATE_FIELDS, TEMPLATE_SPEC_VERSION,
+    CHANNEL_LAYOUTS, ItemArtworkKind, ItemBadgeCounts, LogoChoice, OverlayAudio, OverlayHdr,
+    OverlayResolution, OverlaySampleValues, OverlaySeriesStatus, OverlaySource, OverlayVideoCodec,
+    PlexCollectionListStatus, PosterOverlayLibraryConfig, PosterOverlayOverview,
+    PosterOverlayPassProgress, PosterOverlayPreviewChoice, PosterOverlaySettings,
+    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushTarget, TEMPLATE_FIELDS,
+    TEMPLATE_SPEC_VERSION,
 };
 use scryer_domain::MediaServerProvider;
 
@@ -144,6 +145,53 @@ pub struct PosterPushTargetPayload {
     pub changed: i64,
     /// Items whose last push or restore failed.
     pub failed: i64,
+    /// Countdown badges on season posters and episode title cards, one
+    /// entry per kind that has any.
+    pub item_badges: Vec<PosterItemBadgeCountsPayload>,
+}
+
+/// The kind of media-server image a countdown badge is drawn on.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(name = "PosterItemKind", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum PosterItemKindValue {
+    /// A season poster.
+    Season,
+    /// An episode title card.
+    Episode,
+}
+
+/// Countdown badge totals of one kind on one media-server connection.
+#[derive(SimpleObject, Clone)]
+#[graphql(name = "PosterItemBadgeCounts")]
+pub struct PosterItemBadgeCountsPayload {
+    /// Season posters or episode title cards.
+    pub kind: PosterItemKindValue,
+    /// Items showing a countdown badge Scryer uploaded.
+    pub badged: i64,
+    /// Items the server takes no image for, such as Silo episodes.
+    pub unsupported: i64,
+    /// Items with no image to draw on, or one too large to put back.
+    pub skipped: i64,
+    /// Items whose image was changed on the server and left alone.
+    pub changed: i64,
+    /// Items whose last badge or restore failed.
+    pub failed: i64,
+}
+
+impl From<ItemBadgeCounts> for PosterItemBadgeCountsPayload {
+    fn from(value: ItemBadgeCounts) -> Self {
+        Self {
+            kind: match value.kind {
+                ItemArtworkKind::Season => PosterItemKindValue::Season,
+                ItemArtworkKind::Episode => PosterItemKindValue::Episode,
+            },
+            badged: value.badged,
+            unsupported: value.unsupported,
+            skipped: value.skipped,
+            changed: value.changed,
+            failed: value.failed,
+        }
+    }
 }
 
 impl From<PosterPushTarget> for PosterPushTargetPayload {
@@ -162,6 +210,7 @@ impl From<PosterPushTarget> for PosterPushTargetPayload {
             pushed: value.counts.pushed,
             changed: value.counts.changed,
             failed: value.counts.failed,
+            item_badges: value.items.into_iter().map(Into::into).collect(),
         }
     }
 }

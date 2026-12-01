@@ -16,7 +16,8 @@ use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
     AppPosterOverlayServices, CollectionPosterRequest, PlexCollectionMember,
     PlexCollectionMemberSummary, PlexCollectionRef, PlexCollectionSource, PlexMaintenanceWindow,
-    PlexMovieVersion, PlexPosterItem, PosterOverlayPlexClient, PosterOverlayRepository,
+    PlexMovieVersion, PlexPosterItem, PlexPosterUpload, PosterOverlayPlexClient,
+    PosterOverlayRepository,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{
@@ -143,16 +144,19 @@ impl PosterOverlayPlexClient for FakePlex {
         _connection: &MediaServerConnection,
         item: &PlexPosterItem,
         image: Vec<u8>,
-    ) -> AppResult<()> {
+    ) -> AppResult<PlexPosterUpload> {
         assert_eq!(item.item_type, "collection", "only collections get posters");
         assert!(image::load_from_memory(&image).is_ok(), "a real image");
-        *self
-            .poster_uploads
-            .lock()
-            .unwrap()
-            .entry(item.rating_key.clone())
-            .or_default() += 1;
-        Ok(())
+        let mut uploads = self.poster_uploads.lock().unwrap();
+        let count = uploads.entry(item.rating_key.clone()).or_default();
+        *count += 1;
+        Ok(PlexPosterUpload::Shown(PlexPosterItem {
+            thumb: Some(format!(
+                "/library/metadata/{}/thumb/{count}",
+                item.rating_key
+            )),
+            ..item.clone()
+        }))
     }
 
     async fn maintenance_window(

@@ -24,13 +24,27 @@
 //!
 //! A poster is uploaded again only when what it shows changed. A pass that
 //! finds every push current reads its records and makes no remote call. The
-//! server's image tag is read only before an upload or a restore: a tag other
-//! than the one recorded at upload means someone changed the poster on the
-//! server, and Scryer leaves it alone from then on.
+//! server's image tag is read only before an upload or a restore. When it is
+//! not the tag recorded at upload, the poster itself is read: Scryer's copy
+//! is known by the digest of the bytes last sent, recorded before each
+//! upload, or by its marker. Any other poster after a confirmed upload was
+//! changed on the server, and Scryer leaves it alone from then on.
+//!
+//! Before the first upload to an item, the poster the server shows is kept
+//! on disk, beside the season and episode originals, and a push is refused
+//! when it cannot be read or kept. A poster that is Scryer's, or that
+//! matches the bytes last sent, is never kept.
 //!
 //! No server is asked to delete anything. When a connection's switch is
-//! turned off, or a title's library no longer has overlays, the stored
-//! original is uploaded back, and on Plex the poster field is unlocked.
+//! turned off, a title's library no longer has overlays, the title is gone
+//! or the connection is deleted, the poster kept from the server is uploaded
+//! back, and on Plex the poster field is unlocked. Records pushed before
+//! posters were kept get Scryer's stored source poster back instead.
+//!
+//! Deletion: a kept poster is removed, one file at a time, only after it is
+//! back on the server, or once the server shows a poster that is not
+//! Scryer's, and only once the record change is written. A record whose item
+//! left the server is dropped and its kept poster stays on disk.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet, VecDeque};
 use std::sync::Arc;
@@ -43,6 +57,8 @@ use super::fields::{
     OverlayMediaFacts, edition_token, input_hash, pushed_bytes_digest, source_digest,
     template_version,
 };
+use super::item_artwork::{ItemArtwork, ItemArtworkRead, PlexPosterUpload, SeenImage};
+use super::item_badges::original_uncertain;
 use super::plex::{PlexPush, is_pushable};
 use super::ports::{
     PlexPosterItem, PosterOverlayInputs, PosterOverlayJellyfinClient, PosterOverlayRenderRequest,
@@ -99,6 +115,21 @@ impl PushCopies {
 /// image's format.
 pub(super) fn is_format_refusal(error: &AppError) -> bool {
     error.validation_reason() == Some(reasons::PUSH_FORMAT_UNSUPPORTED)
+}
+
+/// The `thumb` Plex shows an upload under; an item gone or an image refused
+/// as too large is an error.
+pub(super) fn plex_upload_thumb(upload: PlexPosterUpload) -> AppResult<Option<String>> {
+    match upload {
+        PlexPosterUpload::Shown(item) => Ok(item.thumb),
+        PlexPosterUpload::NotFound => Err(AppError::Repository(
+            "Plex no longer has the item the poster was uploaded to".into(),
+        )),
+        PlexPosterUpload::TooLarge => Err(AppError::validation_refused(
+            reasons::PUSH_IMAGE_TOO_LARGE,
+            "Plex refused the poster as too large",
+        )),
+    }
 }
 
 /// Pushes to Jellyfin, Emby and Silo.
@@ -168,40 +199,89 @@ struct Target<'a> {
     state: Option<PosterPushState>,
 }
 
-/// What an upload sent.
-struct Sent {
-    format: PushImageFormat,
-    bytes_hash: String,
-}
-
-/// Where an upload goes.
-enum Upload<'a> {
+/// The server a title's poster is read from and uploaded to.
+#[derive(Clone, Copy)]
+enum Server<'a> {
     Plex(&'a PlexPush, &'a PlexPosterItem),
     Jellyfin(&'a JellyfinPush),
     Silo(&'a JellyfinPush),
 }
 
-/// Push record changes, written in one transaction per page.
+/// What a title's item shows, as a push or a restore sees it.
+enum Shows {
+    /// Scryer's poster: the tag recorded at upload, the bytes last sent, or
+    /// a copy carrying Scryer's marker. `exact` when it is the tag recorded
+    /// or the bytes last sent.
+    Ours { exact: bool },
+    /// The poster kept from the server before the first upload.
+    Original,
+    /// Another poster, with its bytes when they could be read whole.
+    Other(Option<ItemArtwork>),
+    /// No poster.
+    Nothing,
+}
+
+/// What a push did to one item.
+enum Pushed {
+    Uploaded,
+    /// The poster was changed on the server and is left alone.
+    Changed,
+    /// The server already shows the copy last sent; only its tag was taken.
+    Current,
+}
+
+/// Push record changes, written in one transaction per page, and the kept
+/// posters to remove once they are.
 #[derive(Default)]
 struct Writes {
     saved: Vec<PosterPushState>,
     deleted: Vec<(String, String, String)>,
+    files: Vec<(String, String, String)>,
+}
+
+fn record_key(state: &PosterPushState) -> (String, String, String) {
+    (
+        state.connection_id.clone(),
+        state.title_id.clone(),
+        state.provider_item_id.clone(),
+    )
 }
 
 impl Writes {
-    fn delete(&mut self, state: &PosterPushState) {
-        self.deleted.push((
-            state.connection_id.clone(),
-            state.title_id.clone(),
-            state.provider_item_id.clone(),
-        ));
+    /// Drop a record whose item left the server. Its kept poster, if any,
+    /// stays on disk.
+    fn forget(&mut self, state: &PosterPushState) {
+        self.deleted.push(record_key(state));
     }
 
-    fn fail(&mut self, base: PosterPushState, error: &AppError) {
-        self.saved.push(PosterPushState {
-            last_error: Some(error.to_string()),
-            ..base
-        });
+    /// Drop a record whose poster is back on the server, or whose item
+    /// shows a poster that is not Scryer's, with its kept poster.
+    fn done(&mut self, mut state: PosterPushState) {
+        self.release(&mut state);
+        self.deleted.push(record_key(&state));
+    }
+
+    /// The server shows a poster Scryer did not put there after a confirmed
+    /// upload: the record stays so it is left alone, and the poster kept
+    /// from before is no longer needed.
+    fn changed(&mut self, mut state: PosterPushState) {
+        state.changed_on_server = true;
+        state.last_error = None;
+        self.release(&mut state);
+        self.saved.push(state);
+    }
+
+    fn release(&mut self, state: &mut PosterPushState) {
+        if state.original_digest.take().is_some() {
+            state.original_tag = None;
+            state.captured_at = None;
+            self.files.push(record_key(state));
+        }
+    }
+
+    fn fail(&mut self, mut state: PosterPushState, error: &AppError) {
+        state.last_error = Some(error.to_string());
+        self.saved.push(state);
     }
 }
 
@@ -240,7 +320,7 @@ fn state_key(connection_id: &str, title_id: &str) -> (String, String) {
 impl AppPosterOverlayServices {
     /// Connections whose push switch is on and that can take a poster,
     /// reused for a minute so a pass reads them once.
-    async fn push_targets(&self) -> AppResult<Vec<PushConnection>> {
+    pub(super) async fn push_targets(&self) -> AppResult<Vec<PushConnection>> {
         if let Ok(cache) = self.push_targets.lock()
             && let Some((at, targets)) = cache.as_ref()
             && at.elapsed() < PUSH_TARGET_CACHE_TTL
@@ -467,8 +547,23 @@ impl AppPosterOverlayServices {
             .write_push_states(&writes.saved, &writes.deleted)
             .await
         {
+            // The records stay, so the kept posters stay with them.
             tracing::warn!(%error, "could not record poster pushes");
             counts.failed += 1;
+            return;
+        }
+        // Deletion: only posters this feature kept from a server, each for a
+        // record this write just removed or cleared after the poster was put
+        // back, or after the server was seen showing a poster that is not
+        // Scryer's. Nothing else is removed.
+        for (connection_id, title_id, item_id) in writes.files {
+            if let Err(error) = self
+                .engine
+                .remove_server_poster(&connection_id, &title_id, &item_id)
+                .await
+            {
+                tracing::warn!(%connection_id, %title_id, %item_id, %error, "could not remove a poster kept from a media server");
+            }
         }
     }
 
@@ -561,32 +656,37 @@ impl AppPosterOverlayServices {
     /// Upload the target's copy in the first format the server takes,
     /// starting from the one it last took. A server that refuses a format as
     /// unsupported gets the next one in its row, each at most once, and the
-    /// format it takes is remembered. Returns what was sent, with Silo's
-    /// thumbhash for the stored image.
+    /// format it takes is remembered. The digest of each copy is recorded on
+    /// `state` before it is sent, so a copy whose answer is lost is still
+    /// known as Scryer's; a copy the server answered it did not keep is
+    /// forgotten. On success `state` records the upload, with Plex's thumb
+    /// or Silo's thumbhash for the stored image.
     async fn send_poster(
         &self,
         connection: &MediaServerConnection,
         remembered: &mut Option<PushImageFormat>,
-        upload: Upload<'_>,
+        server: Server<'_>,
         target: &Target<'_>,
         copies: &mut PushCopies,
-    ) -> AppResult<(Sent, Option<String>)> {
+        state: &mut PosterPushState,
+    ) -> AppResult<()> {
         let mut refusal = None;
         for &format in PushServer::of(connection).formats_from(*remembered) {
             let bytes = self.push_copy(copies, target, format).await?;
             let image = bytes.as_ref().clone();
-            let sent = match upload {
-                Upload::Plex(plex, item) => plex
+            let previous = state.pushed_bytes_hash.replace(pushed_bytes_digest(&bytes));
+            let sent = match server {
+                Server::Plex(plex, item) => plex
                     .client
                     .upload_poster(connection, item, image)
                     .await
-                    .map(|()| None),
-                Upload::Jellyfin(jellyfin) => jellyfin
+                    .and_then(plex_upload_thumb),
+                Server::Jellyfin(jellyfin) => jellyfin
                     .client
                     .upload_primary(connection, &target.item_id, image)
                     .await
                     .map(|()| None),
-                Upload::Silo(jellyfin) => {
+                Server::Silo(jellyfin) => {
                     jellyfin
                         .client
                         .silo_upload_poster(connection, &target.item_id, image)
@@ -597,13 +697,16 @@ impl AppPosterOverlayServices {
                 Ok(thumb) => {
                     self.remember_push_format(&connection.id, remembered, format)
                         .await;
-                    let sent = Sent {
-                        format,
-                        bytes_hash: pushed_bytes_digest(&bytes),
-                    };
-                    return Ok((sent, thumb));
+                    state.pushed_input_hash = Some(target.change_key.clone());
+                    state.pushed_format = Some(format);
+                    state.pushed_thumb = thumb;
+                    state.pushed_at = Some(Utc::now());
+                    state.changed_on_server = false;
+                    state.last_error = None;
+                    return Ok(());
                 }
                 Err(error) if is_format_refusal(&error) => {
+                    state.pushed_bytes_hash = previous;
                     tracing::info!(
                         connection_id = %connection.id,
                         format = format.as_str(),
@@ -611,7 +714,12 @@ impl AppPosterOverlayServices {
                     );
                     refusal = Some(error);
                 }
-                Err(error) => return Err(error),
+                Err(error) => {
+                    if error.validation_reason() == Some(reasons::PUSH_IMAGE_TOO_LARGE) {
+                        state.pushed_bytes_hash = previous;
+                    }
+                    return Err(error);
+                }
             }
         }
         Err(refusal.unwrap_or_else(|| {
@@ -620,26 +728,6 @@ impl AppPosterOverlayServices {
                 "the server takes none of the formats posters are pushed in",
             )
         }))
-    }
-
-    fn pushed_state(
-        connection: &MediaServerConnection,
-        target: &Target<'_>,
-        sent: Sent,
-        thumb: Option<String>,
-    ) -> PosterPushState {
-        PosterPushState {
-            connection_id: connection.id.clone(),
-            title_id: target.title_id.clone(),
-            provider_item_id: target.item_id.clone(),
-            pushed_input_hash: Some(target.change_key.clone()),
-            pushed_format: Some(sent.format),
-            pushed_bytes_hash: Some(sent.bytes_hash),
-            pushed_thumb: thumb,
-            pushed_at: Some(Utc::now()),
-            changed_on_server: false,
-            last_error: None,
-        }
     }
 
     fn base_state(connection: &MediaServerConnection, target: &Target<'_>) -> PosterPushState {
@@ -651,11 +739,223 @@ impl AppPosterOverlayServices {
         })
     }
 
-    fn changed_state(state: &PosterPushState) -> PosterPushState {
-        PosterPushState {
-            changed_on_server: true,
-            last_error: None,
-            ..state.clone()
+    /// The poster `item_id` shows, read as shown under `tag`.
+    async fn read_poster(
+        &self,
+        connection: &MediaServerConnection,
+        server: Server<'_>,
+        item_id: &str,
+        tag: Option<&str>,
+    ) -> AppResult<ItemArtworkRead> {
+        match server {
+            Server::Plex(plex, item) => {
+                Ok(match plex.client.current_poster(connection, item).await? {
+                    Some(bytes) => ItemArtworkRead::Found(ItemArtwork {
+                        bytes,
+                        tag: item.thumb.clone(),
+                    }),
+                    None => ItemArtworkRead::Missing,
+                })
+            }
+            Server::Jellyfin(jellyfin) => {
+                jellyfin
+                    .client
+                    .read_primary_artwork(connection, item_id, tag)
+                    .await
+            }
+            Server::Silo(jellyfin) => {
+                jellyfin
+                    .client
+                    .silo_read_poster_artwork(connection, item_id)
+                    .await
+            }
+        }
+    }
+
+    /// What the record's item shows. `tag` is the server's tag for it now;
+    /// the poster is read only when that is not the tag recorded at a
+    /// confirmed upload.
+    async fn shows(
+        &self,
+        connection: &MediaServerConnection,
+        server: Server<'_>,
+        state: &PosterPushState,
+        tag: Option<&str>,
+    ) -> AppResult<Shows> {
+        if state.pushed_input_hash.is_some()
+            && state.pushed_thumb.is_some()
+            && tag == state.pushed_thumb.as_deref()
+        {
+            return Ok(Shows::Ours { exact: true });
+        }
+        match self
+            .read_poster(connection, server, &state.provider_item_id, tag)
+            .await?
+        {
+            ItemArtworkRead::Found(artwork) => Ok(
+                match state.see(&artwork.bytes, self.engine.has_marker(&artwork.bytes)) {
+                    SeenImage::Ours => Shows::Ours {
+                        exact: state.pushed_bytes_hash.as_deref()
+                            == Some(pushed_bytes_digest(&artwork.bytes).as_str()),
+                    },
+                    SeenImage::Original => Shows::Original,
+                    SeenImage::Other => Shows::Other(Some(artwork)),
+                },
+            ),
+            ItemArtworkRead::Missing => Ok(Shows::Nothing),
+            // Scryer's copies are never larger than the server takes back.
+            ItemArtworkRead::TooLarge => Ok(Shows::Other(None)),
+            ItemArtworkRead::Unsupported => Err(AppError::validation_refused(
+                reasons::SERVER_POSTER_UNREADABLE,
+                "Scryer cannot read the poster the server shows",
+            )),
+        }
+    }
+
+    /// Bring one item's poster up to date. Before the first upload, the
+    /// poster the server shows is kept on disk; a poster that cannot be
+    /// read or kept means no upload. `state` carries everything learned, so
+    /// a failure is recorded with it.
+    #[allow(clippy::too_many_arguments)]
+    async fn push_poster(
+        &self,
+        connection: &MediaServerConnection,
+        remembered: &mut Option<PushImageFormat>,
+        server: Server<'_>,
+        tag: Option<&str>,
+        target: &Target<'_>,
+        copies: &mut PushCopies,
+        state: &mut PosterPushState,
+    ) -> AppResult<Pushed> {
+        let confirmed = state.pushed_input_hash.is_some();
+        match self.shows(connection, server, state, tag).await? {
+            // An upload whose tag was not read back: the server shows the
+            // copy last sent for what the title shows now, so its tag, if it
+            // reports one, is taken instead of uploading again. Plex reads
+            // its thumb back with each upload and is locked after it, so it
+            // uploads again.
+            Shows::Ours { exact: true }
+                if !matches!(server, Server::Plex(..))
+                    && state.pushed_input_hash.as_deref() == Some(target.change_key.as_str()) =>
+            {
+                state.pushed_thumb = tag.map(str::to_string);
+                state.last_error = None;
+                return Ok(Pushed::Current);
+            }
+            Shows::Ours { .. } => {}
+            // After a confirmed upload, anything but Scryer's poster was put
+            // there by someone else.
+            Shows::Original | Shows::Other(_) | Shows::Nothing if confirmed => {
+                return Ok(Pushed::Changed);
+            }
+            // The upload never landed: the server still shows the poster
+            // kept, or none.
+            Shows::Original | Shows::Nothing => {}
+            // Bytes went out with no answer: what the server shows may be
+            // them, so the poster kept is not replaced.
+            Shows::Other(_) if state.pushed_bytes_hash.is_some() && state.has_original() => {
+                return Err(original_uncertain());
+            }
+            Shows::Other(None) => {
+                return Err(AppError::validation_refused(
+                    reasons::SERVER_POSTER_UNREADABLE,
+                    "the server's poster is larger than it takes back, so it was not kept",
+                ));
+            }
+            Shows::Other(Some(artwork)) => {
+                // Kept before anything is uploaded; a failed write means no
+                // upload.
+                self.engine
+                    .store_server_poster(
+                        &connection.id,
+                        &state.title_id,
+                        &state.provider_item_id,
+                        artwork.bytes.clone(),
+                    )
+                    .await?;
+                state.original_tag = artwork.tag;
+                state.original_digest = Some(source_digest(&artwork.bytes));
+                state.captured_at = Some(Utc::now());
+            }
+        }
+        self.send_poster(connection, remembered, server, target, copies, state)
+            .await?;
+        Ok(Pushed::Uploaded)
+    }
+
+    /// Put the poster from before Scryer's first upload back on one item,
+    /// only when the item shows Scryer's. A record pushed before posters
+    /// were kept gets Scryer's stored source poster, or, as before, nothing
+    /// when that is gone. Returns whether a poster was put back; on Plex the
+    /// poster field is unlocked as well.
+    async fn restore_poster(
+        &self,
+        connection: &MediaServerConnection,
+        server: Server<'_>,
+        tag: Option<&str>,
+        state: &PosterPushState,
+    ) -> AppResult<bool> {
+        match self.shows(connection, server, state, tag).await? {
+            Shows::Ours { .. } => {}
+            // Bytes went out with no answer and the server shows something
+            // else: it may be them, so the record and the poster kept stay.
+            Shows::Other(_)
+                if state.pushed_input_hash.is_none()
+                    && state.pushed_bytes_hash.is_some()
+                    && state.has_original() =>
+            {
+                return Err(original_uncertain());
+            }
+            _ => return Ok(false),
+        }
+        let poster = if state.has_original() {
+            Some(
+                self.engine
+                    .read_server_poster(&connection.id, &state.title_id, &state.provider_item_id)
+                    .await?
+                    .filter(|bytes| !self.engine.has_marker(bytes))
+                    .ok_or_else(|| {
+                        AppError::validation_refused(
+                            reasons::SERVER_POSTER_UNAVAILABLE,
+                            "the poster kept from the server is missing",
+                        )
+                    })?,
+            )
+        } else {
+            self.engine
+                .read_original(&state.title_id)
+                .await?
+                .filter(|bytes| !self.engine.has_marker(bytes))
+        };
+        let put_back = poster.is_some();
+        match server {
+            Server::Plex(plex, item) => {
+                if let Some(poster) = poster {
+                    plex_upload_thumb(plex.client.upload_poster(connection, item, poster).await?)?;
+                }
+                plex.client
+                    .set_poster_locked(connection, item, false)
+                    .await?;
+                Ok(true)
+            }
+            Server::Jellyfin(jellyfin) => {
+                if let Some(poster) = poster {
+                    jellyfin
+                        .client
+                        .upload_primary(connection, &state.provider_item_id, poster)
+                        .await?;
+                }
+                Ok(put_back)
+            }
+            Server::Silo(jellyfin) => {
+                if let Some(poster) = poster {
+                    jellyfin
+                        .client
+                        .silo_upload_poster(connection, &state.provider_item_id, poster)
+                        .await?;
+                }
+                Ok(put_back)
+            }
         }
     }
 
@@ -756,8 +1056,11 @@ impl AppPosterOverlayServices {
             return counts;
         }
         for target in pending {
+            let mut state = Self::base_state(connection, &target);
             match self
-                .push_plex_one(plex, connection, remembered, &target, copies, writes)
+                .push_plex_one(
+                    plex, connection, remembered, &target, copies, writes, &mut state,
+                )
                 .await
             {
                 Ok(Some(true)) => counts.pushed += 1,
@@ -770,7 +1073,7 @@ impl AppPosterOverlayServices {
                         %error,
                         "poster overlay push to Plex failed"
                     );
-                    writes.fail(Self::base_state(connection, &target), &error);
+                    writes.fail(state, &error);
                     counts.failed += 1;
                 }
             }
@@ -784,6 +1087,7 @@ impl AppPosterOverlayServices {
 
     /// `Some(true)` when uploaded, `Some(false)` when the poster was changed
     /// in Plex, `None` when the item is gone.
+    #[allow(clippy::too_many_arguments)]
     async fn push_plex_one(
         &self,
         plex: &PlexPush,
@@ -792,64 +1096,41 @@ impl AppPosterOverlayServices {
         target: &Target<'_>,
         copies: &mut PushCopies,
         writes: &mut Writes,
+        state: &mut PosterPushState,
     ) -> AppResult<Option<bool>> {
         let Some(item) = plex.client.item(connection, &target.item_id).await? else {
             // The next catalog scan or version lookup finds its replacement.
             if let Some(state) = target.state.as_ref() {
-                writes.delete(state);
+                writes.forget(state);
             }
             return Ok(None);
         };
-        if let Some(state) = target.state.as_ref()
-            && state.pushed_thumb.is_some()
-            && item.thumb != state.pushed_thumb
-            && !self
-                .plex_shows_our_poster(plex, connection, &item, state)
-                .await?
-        {
-            writes.saved.push(Self::changed_state(state));
-            return Ok(Some(false));
-        }
-        let (sent, _) = self
-            .send_poster(
+        // The upload confirms Plex shows the copy and reads its thumb back.
+        match self
+            .push_poster(
                 connection,
                 remembered,
-                Upload::Plex(plex, &item),
+                Server::Plex(plex, &item),
+                item.thumb.as_deref(),
                 target,
                 copies,
+                state,
             )
-            .await?;
+            .await?
+        {
+            Pushed::Changed => {
+                writes.changed(state.clone());
+                return Ok(Some(false));
+            }
+            Pushed::Uploaded | Pushed::Current => {}
+        }
+        // `state` already records the upload, so a failed lock leaves the
+        // record of what Plex shows, kept pending to lock again.
         plex.client
             .set_poster_locked(connection, &item, true)
             .await?;
-        let thumb = plex
-            .client
-            .item(connection, &target.item_id)
-            .await?
-            .and_then(|item| item.thumb);
-        writes
-            .saved
-            .push(Self::pushed_state(connection, target, sent, thumb));
+        writes.saved.push(state.clone());
         Ok(Some(true))
-    }
-
-    /// Whether the poster Plex shows now is one Scryer pushed: the bytes
-    /// uploaded for this record, or any copy carrying Scryer's marker.
-    async fn plex_shows_our_poster(
-        &self,
-        plex: &PlexPush,
-        connection: &MediaServerConnection,
-        item: &PlexPosterItem,
-        state: &PosterPushState,
-    ) -> AppResult<bool> {
-        Ok(plex
-            .client
-            .current_poster(connection, item)
-            .await?
-            .is_some_and(|bytes| {
-                state.pushed_bytes_hash.as_deref() == Some(pushed_bytes_digest(&bytes).as_str())
-                    || self.engine.has_marker(&bytes)
-            }))
     }
 
     /// One item per version of the movie on this connection, each with its
@@ -940,9 +1221,9 @@ impl AppPosterOverlayServices {
         Ok(items)
     }
 
-    /// Put the original back on each item and unlock its poster; a poster
-    /// changed in Plex is left as it is, unless Scryer's overlay was selected
-    /// there again. Records are removed once done.
+    /// Put the poster kept from Plex back on each item and unlock it; a
+    /// poster changed in Plex is left as it is, unless Scryer's overlay was
+    /// selected there again. Records are removed once done.
     async fn restore_plex(
         &self,
         plex: &PlexPush,
@@ -952,8 +1233,8 @@ impl AppPosterOverlayServices {
     ) -> PosterPushCounts {
         let mut counts = PosterPushCounts::default();
         for state in states {
-            if state.pushed_input_hash.is_none() {
-                writes.delete(&state);
+            if !state.may_show_ours() && !state.has_original() {
+                writes.done(state);
                 continue;
             }
             let restored = async {
@@ -962,37 +1243,25 @@ impl AppPosterOverlayServices {
                     .item(connection, &state.provider_item_id)
                     .await?
                 else {
-                    return Ok(false);
+                    return Ok(None);
                 };
-                let ours = item.thumb.is_some() && item.thumb == state.pushed_thumb
-                    || self
-                        .plex_shows_our_poster(plex, connection, &item, &state)
-                        .await?;
-                if !ours {
-                    return Ok(false);
-                }
-                // The original goes back exactly as it was fetched.
-                if let Some(original) = self
-                    .engine
-                    .read_original(&state.title_id)
-                    .await?
-                    .filter(|bytes| !self.engine.has_marker(bytes))
-                {
-                    plex.client
-                        .upload_poster(connection, &item, original)
-                        .await?;
-                }
-                plex.client
-                    .set_poster_locked(connection, &item, false)
-                    .await?;
-                AppResult::Ok(true)
+                self.restore_poster(
+                    connection,
+                    Server::Plex(plex, &item),
+                    item.thumb.as_deref(),
+                    &state,
+                )
+                .await
+                .map(Some)
             }
             .await;
             match restored {
-                Ok(changed) => {
+                Ok(Some(changed)) => {
                     counts.restored += usize::from(changed);
-                    writes.delete(&state);
+                    writes.done(state);
                 }
+                // The item left Plex.
+                Ok(None) => writes.forget(&state),
                 Err(error) => {
                     tracing::warn!(
                         title_id = %state.title_id,
@@ -1091,29 +1360,32 @@ impl AppPosterOverlayServices {
                 // The item left the server; the next catalog scan finds its
                 // replacement.
                 if let Some(state) = target.state.as_ref() {
-                    writes.delete(state);
+                    writes.forget(state);
                 }
                 continue;
             };
-            if let Some(state) = target.state.as_ref()
-                && state.pushed_thumb.is_some()
-                && *tag != state.pushed_thumb
-            {
-                writes.saved.push(Self::changed_state(state));
-                counts.changed_on_server += 1;
-                continue;
-            }
+            let mut state = Self::base_state(connection, &target);
             match self
-                .send_poster(
+                .push_poster(
                     connection,
                     remembered,
-                    Upload::Jellyfin(jellyfin),
+                    Server::Jellyfin(jellyfin),
+                    tag.as_deref(),
                     &target,
                     copies,
+                    &mut state,
                 )
                 .await
             {
-                Ok((sent, _)) => uploaded.push((target, sent)),
+                Ok(Pushed::Uploaded) => uploaded.push(state),
+                Ok(Pushed::Current) => {
+                    writes.saved.push(state);
+                    counts.unchanged += 1;
+                }
+                Ok(Pushed::Changed) => {
+                    writes.changed(state);
+                    counts.changed_on_server += 1;
+                }
                 Err(error) => {
                     tracing::warn!(
                         title_id = %target.title_id,
@@ -1121,7 +1393,7 @@ impl AppPosterOverlayServices {
                         %error,
                         "poster overlay push failed"
                     );
-                    writes.fail(Self::base_state(connection, &target), &error);
+                    writes.fail(state, &error);
                     counts.failed += 1;
                 }
             }
@@ -1130,20 +1402,25 @@ impl AppPosterOverlayServices {
             return counts;
         }
         // The upload's answer carries no tag; read the ones the images got.
+        // A tag not read keeps the record pending, so the next pass reads
+        // the poster and takes its tag.
         let item_ids = uploaded
             .iter()
-            .map(|(target, _)| target.item_id.clone())
+            .map(|state| state.provider_item_id.clone())
             .collect::<Vec<_>>();
-        let tags = jellyfin
-            .client
-            .primary_tags(connection, &item_ids)
-            .await
-            .unwrap_or_default();
-        for (target, sent) in uploaded {
-            let tag = tags.get(&target.item_id).cloned().flatten();
-            writes
-                .saved
-                .push(Self::pushed_state(connection, &target, sent, tag));
+        let tags = jellyfin.client.primary_tags(connection, &item_ids).await;
+        for mut state in uploaded {
+            match &tags {
+                Ok(tags) => match tags.get(&state.provider_item_id).cloned().flatten() {
+                    Some(tag) => state.pushed_thumb = Some(tag),
+                    None => {
+                        state.last_error =
+                            Some("the server did not report a tag for the uploaded poster".into());
+                    }
+                },
+                Err(error) => state.last_error = Some(error.to_string()),
+            }
+            writes.saved.push(state);
             counts.pushed += 1;
         }
         counts
@@ -1157,13 +1434,13 @@ impl AppPosterOverlayServices {
         writes: &mut Writes,
     ) -> PosterPushCounts {
         let mut counts = PosterPushCounts::default();
+        // A poster changed on the server is left alone, and a record that
+        // never sent anything changed nothing.
         let (live, done): (Vec<_>, Vec<_>) = states.into_iter().partition(|state| {
-            state.pushed_input_hash.is_some()
-                && state.pushed_thumb.is_some()
-                && !state.changed_on_server
+            !state.changed_on_server && (state.may_show_ours() || state.has_original())
         });
-        for state in &done {
-            writes.delete(state);
+        for state in done {
+            writes.done(state);
         }
         if live.is_empty() {
             return counts;
@@ -1184,28 +1461,23 @@ impl AppPosterOverlayServices {
             }
         };
         for state in live {
-            // A poster changed on the server, or an item gone, is left alone.
-            if tags.get(&state.provider_item_id) != Some(&state.pushed_thumb) {
-                writes.delete(&state);
+            let Some(tag) = tags.get(&state.provider_item_id) else {
+                // The item left the server.
+                writes.forget(&state);
                 continue;
-            }
-            let result = async {
-                match self.engine.read_original(&state.title_id).await? {
-                    Some(original) if !self.engine.has_marker(&original) => {
-                        jellyfin
-                            .client
-                            .upload_primary(connection, &state.provider_item_id, original)
-                            .await?;
-                        AppResult::Ok(true)
-                    }
-                    _ => Ok(false),
-                }
-            }
-            .await;
+            };
+            let result = self
+                .restore_poster(
+                    connection,
+                    Server::Jellyfin(jellyfin),
+                    tag.as_deref(),
+                    &state,
+                )
+                .await;
             match result {
                 Ok(changed) => {
                     counts.restored += usize::from(changed);
-                    writes.delete(&state);
+                    writes.done(state);
                 }
                 Err(error) => {
                     tracing::warn!(title_id = %state.title_id, %error, "could not restore a poster");
@@ -1308,12 +1580,16 @@ impl AppPosterOverlayServices {
             }
         }
         for target in Self::pending(targets, &mut counts) {
+            let mut state = Self::base_state(connection, &target);
             match self
-                .push_silo_one(jellyfin, connection, remembered, &target, copies, writes)
+                .push_silo_one(
+                    jellyfin, connection, remembered, &target, copies, writes, &mut state,
+                )
                 .await
             {
-                Ok(Some(true)) => counts.pushed += 1,
-                Ok(Some(false)) => counts.changed_on_server += 1,
+                Ok(Some(Pushed::Uploaded)) => counts.pushed += 1,
+                Ok(Some(Pushed::Current)) => counts.unchanged += 1,
+                Ok(Some(Pushed::Changed)) => counts.changed_on_server += 1,
                 Ok(None) => {}
                 Err(error) => {
                     tracing::warn!(
@@ -1322,7 +1598,7 @@ impl AppPosterOverlayServices {
                         %error,
                         "poster overlay push to Silo failed"
                     );
-                    writes.fail(Self::base_state(connection, &target), &error);
+                    writes.fail(state, &error);
                     counts.failed += 1;
                 }
             }
@@ -1330,6 +1606,8 @@ impl AppPosterOverlayServices {
         counts
     }
 
+    /// `None` when the title is no longer in Silo.
+    #[allow(clippy::too_many_arguments)]
     async fn push_silo_one(
         &self,
         jellyfin: &JellyfinPush,
@@ -1338,37 +1616,41 @@ impl AppPosterOverlayServices {
         target: &Target<'_>,
         copies: &mut PushCopies,
         writes: &mut Writes,
-    ) -> AppResult<Option<bool>> {
+        state: &mut PosterPushState,
+    ) -> AppResult<Option<Pushed>> {
         let Some(thumbhash) = jellyfin
             .client
             .silo_poster_thumbhash(connection, &target.item_id)
             .await?
         else {
             if let Some(state) = target.state.as_ref() {
-                writes.delete(state);
+                writes.forget(state);
             }
             return Ok(None);
         };
-        if let Some(state) = target.state.as_ref()
-            && state.pushed_thumb.is_some()
-            && thumbhash != state.pushed_thumb
-        {
-            writes.saved.push(Self::changed_state(state));
-            return Ok(Some(false));
-        }
-        let (sent, thumb) = self
-            .send_poster(
+        let pushed = self
+            .push_poster(
                 connection,
                 remembered,
-                Upload::Silo(jellyfin),
+                Server::Silo(jellyfin),
+                thumbhash.as_deref(),
                 target,
                 copies,
+                state,
             )
             .await?;
-        writes
-            .saved
-            .push(Self::pushed_state(connection, target, sent, thumb));
-        Ok(Some(true))
+        match pushed {
+            Pushed::Changed => writes.changed(state.clone()),
+            // A thumbhash not read back keeps the record pending, so the
+            // next pass reads the poster and takes its thumbhash.
+            Pushed::Uploaded if state.pushed_thumb.is_none() => {
+                state.last_error =
+                    Some("Silo did not report a thumbhash for the uploaded poster".into());
+                writes.saved.push(state.clone());
+            }
+            Pushed::Uploaded | Pushed::Current => writes.saved.push(state.clone()),
+        }
+        Ok(Some(pushed))
     }
 
     async fn restore_silo(
@@ -1380,38 +1662,32 @@ impl AppPosterOverlayServices {
     ) -> PosterPushCounts {
         let mut counts = PosterPushCounts::default();
         for state in states {
-            if state.pushed_input_hash.is_none()
-                || state.pushed_thumb.is_none()
-                || state.changed_on_server
-            {
-                writes.delete(&state);
+            // A poster changed on the server is left alone, and a record
+            // that never sent anything changed nothing.
+            if state.changed_on_server || (!state.may_show_ours() && !state.has_original()) {
+                writes.done(state);
                 continue;
             }
             let result = async {
-                let shown = jellyfin
+                let Some(shown) = jellyfin
                     .client
                     .silo_poster_thumbhash(connection, &state.provider_item_id)
-                    .await?;
-                if shown != Some(state.pushed_thumb.clone()) {
-                    return Ok(false);
-                }
-                match self.engine.read_original(&state.title_id).await? {
-                    Some(original) if !self.engine.has_marker(&original) => {
-                        jellyfin
-                            .client
-                            .silo_upload_poster(connection, &state.provider_item_id, original)
-                            .await?;
-                        AppResult::Ok(true)
-                    }
-                    _ => Ok(false),
-                }
+                    .await?
+                else {
+                    return Ok(None);
+                };
+                self.restore_poster(connection, Server::Silo(jellyfin), shown.as_deref(), &state)
+                    .await
+                    .map(Some)
             }
             .await;
             match result {
-                Ok(changed) => {
+                Ok(Some(changed)) => {
                     counts.restored += usize::from(changed);
-                    writes.delete(&state);
+                    writes.done(state);
                 }
+                // The title left Silo.
+                Ok(None) => writes.forget(&state),
                 Err(error) => {
                     tracing::warn!(title_id = %state.title_id, %error, "could not restore a Silo poster");
                     writes.fail(state, &error);
@@ -1494,6 +1770,70 @@ impl AppPosterOverlayServices {
             self.flush(writes, &mut counts).await;
         }
         counts
+    }
+
+    /// Before `connection` is deleted, put back every title poster Scryer
+    /// pushed to it, where Scryer can reach it. Returns how many records
+    /// could not be restored; their kept posters stay on disk and their
+    /// records go with the connection.
+    pub async fn restore_posters_before_delete(&self, connection: &MediaServerConnection) -> usize {
+        let reachable = self.can_push_to(connection);
+        let mut counts = PosterPushCounts::default();
+        let mut left = 0;
+        let mut after: Option<(String, String)> = None;
+        loop {
+            let page = match self
+                .repository
+                .list_push_states_for_connection(
+                    &connection.id,
+                    after.as_ref().map(|(t, i)| (t.as_str(), i.as_str())),
+                    OVERLAY_PASS_PAGE,
+                )
+                .await
+            {
+                Ok(page) => page,
+                Err(error) => {
+                    tracing::warn!(connection_id = %connection.id, %error, "could not list poster pushes to restore");
+                    left += 1;
+                    break;
+                }
+            };
+            let Some(last) = page.last() else {
+                break;
+            };
+            after = Some((last.title_id.clone(), last.provider_item_id.clone()));
+            let size = page.len();
+            if !reachable {
+                left += size;
+                continue;
+            }
+            let mut writes = Writes::default();
+            counts.merge(self.restore_states(connection, page, &mut writes).await);
+            let written = writes.deleted.len();
+            let before = counts.failed;
+            self.flush(writes, &mut counts).await;
+            left += if counts.failed > before {
+                size
+            } else {
+                size - written
+            };
+        }
+        if counts.restored > 0 {
+            tracing::info!(
+                connection_id = %connection.id,
+                restored = counts.restored,
+                "restored posters before deleting a media server connection"
+            );
+        }
+        if left > 0 {
+            tracing::warn!(
+                connection_id = %connection.id,
+                connection = %connection.display_name,
+                posters = left,
+                "posters on a deleted media server connection could not be restored; the posters kept from it stay on disk"
+            );
+        }
+        left
     }
 
     async fn restore_states(

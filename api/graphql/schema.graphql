@@ -26201,6 +26201,50 @@ type PostProcessingScriptRunPayload {
 }
 
 """
+Countdown badge totals of one kind on one media-server connection.
+"""
+type PosterItemBadgeCounts {
+	"""
+	Season posters or episode title cards.
+	"""
+	kind: PosterItemKind!
+	"""
+	Items showing a countdown badge Scryer uploaded.
+	"""
+	badged: Int!
+	"""
+	Items the server takes no image for, such as Silo episodes.
+	"""
+	unsupported: Int!
+	"""
+	Items with no image to draw on, or one too large to put back.
+	"""
+	skipped: Int!
+	"""
+	Items whose image was changed on the server and left alone.
+	"""
+	changed: Int!
+	"""
+	Items whose last badge or restore failed.
+	"""
+	failed: Int!
+}
+
+"""
+The kind of media-server image a countdown badge is drawn on.
+"""
+enum PosterItemKind {
+	"""
+	A season poster.
+	"""
+	SEASON
+	"""
+	An episode title card.
+	"""
+	EPISODE
+}
+
+"""
 Progress across overlay-enabled libraries.
 """
 type PosterOverlayCounts {
@@ -26507,6 +26551,11 @@ type PosterPushTarget {
 	Items whose last push or restore failed.
 	"""
 	failed: Int!
+	"""
+	Countdown badges on season posters and episode title cards, one
+	entry per kind that has any.
+	"""
+	itemBadges: [PosterItemBadgeCounts!]!
 }
 
 """

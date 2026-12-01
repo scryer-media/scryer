@@ -11,6 +11,8 @@ use super::fields::{
     OverlayCountdown, OverlayFields, OverlaySampleValues, input_hash, source_digest,
     template_digest, template_version,
 };
+use super::item_artwork::ItemBadgeCounts;
+use super::item_badges::{ItemBadgePassCounts, ItemBadges};
 use super::plex::PlexPush;
 use super::ports::{
     MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS, PosterOverlayDeletionDates, PosterOverlayEngine,
@@ -49,6 +51,8 @@ pub struct OverlayPass {
     pub deletion_dates: Option<Arc<dyn PosterOverlayDeletionDates>>,
     /// The moment countdowns count from; the time of each page when `None`.
     pub now: Option<DateTime<Utc>>,
+    /// What happens to season and episode badges.
+    pub item_badges: ItemBadges,
 }
 
 impl OverlayPass {
@@ -58,6 +62,7 @@ impl OverlayPass {
             excluded_facets: excluded_facets.to_vec(),
             deletion_dates: None,
             now: None,
+            item_badges: ItemBadges::Skip,
         }
     }
 }
@@ -373,6 +378,9 @@ impl AppPosterOverlayServices {
             })
             .collect::<Vec<_>>();
         summary.push.merge(self.push_page(&titles).await);
+        summary
+            .items
+            .merge(self.item_badge_page(title_ids, &page.inputs, pass).await);
         (summary, outcomes)
     }
 
@@ -640,6 +648,11 @@ impl AppPosterOverlayServices {
         }
 
         summary.push.merge(self.restore_inactive_posters().await);
+        if !matches!(pass.item_badges, ItemBadges::Skip) {
+            summary
+                .items
+                .merge(self.restore_item_badges(excluded_facets).await);
+        }
 
         if summary.rendered + summary.failed > 0 {
             tracing::info!(
@@ -658,6 +671,18 @@ impl AppPosterOverlayServices {
                 deferred_for_maintenance = push.deferred,
                 failed = push.failed,
                 "poster overlay push finished"
+            );
+        }
+        let items = summary.items;
+        if !items.is_quiet() {
+            tracing::info!(
+                badged = items.badged,
+                restored = items.restored,
+                changed_on_server = items.changed,
+                unsupported = items.unsupported,
+                deferred_for_maintenance = items.deferred,
+                failed = items.failed,
+                "season and episode badges finished"
             );
         }
         if summary.no_artwork > 0 {
@@ -804,6 +829,8 @@ pub struct PosterPushTarget {
     /// credential, and a Plex connection has a server selected.
     pub available: bool,
     pub counts: PosterPushConnectionCounts,
+    /// Season and episode badge totals, one entry per kind with records.
+    pub items: Vec<ItemBadgeCounts>,
 }
 
 /// A template rendered for the editor.
@@ -886,6 +913,8 @@ pub struct PosterOverlayPassSummary {
     pub failed: usize,
     /// What the pass did on media servers.
     pub push: PosterPushCounts,
+    /// What the pass did to season and episode badges.
+    pub items: ItemBadgePassCounts,
 }
 
 impl PosterOverlayPassSummary {
@@ -896,6 +925,7 @@ impl PosterOverlayPassSummary {
         self.no_artwork += other.no_artwork;
         self.failed += other.failed;
         self.push.merge(other.push);
+        self.items.merge(other.items);
     }
 
     fn record(&mut self, outcome: &PosterOverlayOutcome) {
@@ -975,6 +1005,13 @@ impl AppUseCase {
             .into_iter()
             .map(|counts| (counts.connection_id.clone(), counts))
             .collect::<HashMap<_, _>>();
+        let mut items: HashMap<String, Vec<ItemBadgeCounts>> = HashMap::new();
+        for row in overlays.repository.item_badge_counts().await? {
+            items
+                .entry(row.connection_id.clone())
+                .or_default()
+                .push(row);
+        }
         Ok(media_servers
             .list(None)
             .await?
@@ -989,6 +1026,7 @@ impl AppUseCase {
                         ..PosterPushConnectionCounts::default()
                     }
                 }),
+                items: items.remove(&connection.id).unwrap_or_default(),
                 connection_id: connection.id,
                 display_name: connection.display_name,
                 provider: connection.provider,
@@ -1259,8 +1297,11 @@ impl AppUseCase {
         let overlays = self.require_poster_overlays()?;
         let reverted = overlays.revert_all().await?;
         // Every library is disabled now, so every poster pushed to a media
-        // server is inactive and gets its original back.
+        // server is inactive and gets its original back, and so does every
+        // season and episode image.
         overlays.restore_inactive_posters().await;
+        let excluded_facets = self.overlay_excluded_facets().await?;
+        overlays.restore_item_badges(&excluded_facets).await;
         Ok(reverted)
     }
 
@@ -1318,27 +1359,37 @@ impl AppUseCase {
     /// otherwise no date is read.
     pub(crate) async fn overlay_pass(&self) -> AppResult<OverlayPass> {
         let excluded_facets = self.overlay_excluded_facets().await?;
-        let deletion_dates = if self
+        let shows_dates = self
             .services
             .customization
             .lifecycle_rule_sets
             .any_rule_set_shows_deletion_dates()
             .await?
-            && self.load_lifecycle_gates().await?.enabled()
-        {
-            Some(Arc::new(LifecycleTitleDeletionDates {
-                candidates: self.services.customization.lifecycle_evaluation.clone(),
-            }) as Arc<dyn PosterOverlayDeletionDates>)
+            && self.load_lifecycle_gates().await?.enabled();
+        let (deletion_dates, item_badges) = if shows_dates {
+            let candidates = self.services.customization.lifecycle_evaluation.clone();
+            (
+                Some(Arc::new(LifecycleTitleDeletionDates {
+                    candidates: candidates.clone(),
+                }) as Arc<dyn PosterOverlayDeletionDates>),
+                ItemBadges::On(Arc::new(LifecycleItemBadges {
+                    candidates,
+                    media_servers: self.services.integrations.media_server_connections.clone(),
+                })),
+            )
         } else {
-            None
+            (None, ItemBadges::Off)
         };
         Ok(OverlayPass {
             excluded_facets,
             deletion_dates,
             now: None,
+            item_badges,
         })
     }
 }
+
+use crate::lifecycle_rules::poster_badges::LifecycleItemBadges;
 
 /// Scores for previewing a ratings badge when no library poster is available.
 fn sample_ratings() -> Vec<crate::TitleExternalRating> {

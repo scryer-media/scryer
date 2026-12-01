@@ -9,11 +9,11 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::overlays::{
-    OverlayMediaFacts, PlexCollectionList, PlexCollectionMember, PlexCollectionTitle,
-    PosterOverlayInputs, PosterOverlayLibraryConfig, PosterOverlayPreviewPoster,
-    PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts,
-    PosterOverlayTemplate, PosterPushConnection, PosterPushConnectionCounts, PosterPushState,
-    PushImageFormat,
+    ItemArtworkKind, ItemArtworkState, ItemBadgeCounts, OverlayMediaFacts, PlexCollectionList,
+    PlexCollectionMember, PlexCollectionTitle, PosterOverlayInputs, PosterOverlayLibraryConfig,
+    PosterOverlayPreviewPoster, PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState,
+    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushConnection,
+    PosterPushConnectionCounts, PosterPushState, PushImageFormat,
 };
 use scryer_application::{AppResult, TitleImageKind};
 
@@ -23,6 +23,7 @@ use crate::media::images::synthesize_local_title_image_url;
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
 
 const SETTINGS_ID: &str = "default";
+const ITEM_UNSUPPORTED: &str = scryer_application::overlays::reasons::ITEM_ARTWORK_UNSUPPORTED;
 const PRESENTED_VARIANT: &str = "w250";
 /// Ids per `IN (...)` statement once a list is too long for one.
 const ID_CHUNK: usize = 900;
@@ -162,13 +163,51 @@ fn push_state_from_row(row: &SqlRow) -> AppResult<PosterPushState> {
         pushed_at: row.opt_timestamp("pushed_at")?,
         changed_on_server: row.bool("changed_on_server")?,
         last_error: row.opt_text("last_error")?,
+        original_tag: row.opt_text("original_tag")?,
+        original_digest: row.opt_text("original_digest")?,
+        captured_at: row.opt_timestamp("captured_at")?,
     })
 }
 
 const PUSH_STATE_COLUMNS: &str = "p.connection_id, p.title_id, p.provider_item_id,
                     p.pushed_input_hash, p.pushed_format, p.pushed_bytes_hash, p.pushed_thumb,
                     p.pushed_at, p.changed_on_server,
-                    p.last_error";
+                    p.last_error, p.original_tag, p.original_digest, p.captured_at";
+
+fn item_state_from_row(row: &SqlRow) -> AppResult<ItemArtworkState> {
+    let kind = row.text("entity_kind")?;
+    Ok(ItemArtworkState {
+        connection_id: row.text("connection_id")?,
+        entity_kind: ItemArtworkKind::parse(&kind).ok_or_else(|| {
+            scryer_application::AppError::Repository(format!(
+                "unknown poster overlay item kind {kind}"
+            ))
+        })?,
+        entity_id: row.text("entity_id")?,
+        title_id: row.text("title_id")?,
+        provider_item_id: row.opt_text("provider_item_id")?,
+        original_tag: row.opt_text("original_tag")?,
+        original_digest: row.opt_text("original_digest")?,
+        original_format: row.opt_text("original_format")?,
+        state_key: row.opt_text("state_key")?,
+        pushed_format: row
+            .opt_text("pushed_format")?
+            .as_deref()
+            .and_then(PushImageFormat::parse),
+        pushed_bytes_digest: row.opt_text("pushed_bytes_digest")?,
+        pushed_tag: row.opt_text("pushed_tag")?,
+        skip_reason: row.opt_text("skip_reason")?,
+        changed_on_server: row.bool("changed_on_server")?,
+        last_error: row.opt_text("last_error")?,
+        captured_at: row.opt_timestamp("captured_at")?,
+        pushed_at: row.opt_timestamp("pushed_at")?,
+    })
+}
+
+const ITEM_STATE_COLUMNS: &str = "connection_id, entity_kind, entity_id, title_id,
+                    provider_item_id, original_tag, original_digest, original_format, state_key,
+                    pushed_format, pushed_bytes_digest, pushed_tag, skip_reason,
+                    changed_on_server, last_error, captured_at, pushed_at";
 
 fn media_facts_from_row(row: &SqlRow) -> AppResult<OverlayMediaFacts> {
     Ok(OverlayMediaFacts {
@@ -867,14 +906,15 @@ impl PosterOverlayRepository for PosterOverlayStore {
             .collect::<Vec<_>>();
         statements.extend(saved.iter().map(|state| {
             (
-                // A title or connection deleted in the meantime is skipped.
+                // A connection deleted in the meantime is skipped. A title
+                // deleted in the meantime keeps its record, so the poster
+                // Scryer uploaded for it is still put back.
                 "INSERT INTO poster_overlay_push_state
                     (connection_id, title_id, provider_item_id, pushed_input_hash, pushed_format,
                      pushed_bytes_hash, pushed_thumb, pushed_at, changed_on_server, last_error,
-                     updated_at)
-                 SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
-                  WHERE EXISTS (SELECT 1 FROM titles WHERE id = {})
-                    AND EXISTS (SELECT 1 FROM media_server_connections WHERE id = {})
+                     original_tag, original_digest, captured_at, updated_at)
+                 SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+                  WHERE EXISTS (SELECT 1 FROM media_server_connections WHERE id = {})
                  ON CONFLICT (connection_id, title_id, provider_item_id) DO UPDATE SET
                     pushed_input_hash = excluded.pushed_input_hash,
                     pushed_format = excluded.pushed_format,
@@ -883,6 +923,9 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     pushed_at = excluded.pushed_at,
                     changed_on_server = excluded.changed_on_server,
                     last_error = excluded.last_error,
+                    original_tag = excluded.original_tag,
+                    original_digest = excluded.original_digest,
+                    captured_at = excluded.captured_at,
                     updated_at = excluded.updated_at"
                     .to_string(),
                 vec![
@@ -900,13 +943,45 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     SqlArg::OptTimestamp(state.pushed_at),
                     SqlArg::Bool(state.changed_on_server),
                     SqlArg::OptText(state.last_error.clone()),
+                    SqlArg::OptText(state.original_tag.clone()),
+                    SqlArg::OptText(state.original_digest.clone()),
+                    SqlArg::OptTimestamp(state.captured_at),
                     SqlArg::Timestamp(now),
-                    SqlArg::Text(state.title_id.clone()),
                     SqlArg::Text(state.connection_id.clone()),
                 ],
             )
         }));
         self.write_all("write_poster_push_states", statements).await
+    }
+
+    async fn list_push_states_for_connection(
+        &self,
+        connection_id: &str,
+        after: Option<(&str, &str)>,
+        limit: usize,
+    ) -> AppResult<Vec<PosterPushState>> {
+        let (after_title, after_item) = after.unwrap_or(("", ""));
+        SqlRuntime::fetch_all(
+            self.read(),
+            &format!(
+                "SELECT {PUSH_STATE_COLUMNS} FROM poster_overlay_push_state p
+                  WHERE p.connection_id = {{}}
+                    AND (p.title_id > {{}} OR (p.title_id = {{}} AND p.provider_item_id > {{}}))
+                  ORDER BY p.title_id, p.provider_item_id
+                  LIMIT {{}}"
+            ),
+            &[
+                SqlArg::Text(connection_id.to_string()),
+                SqlArg::Text(after_title.to_string()),
+                SqlArg::Text(after_title.to_string()),
+                SqlArg::Text(after_item.to_string()),
+                SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
+            ],
+        )
+        .await?
+        .iter()
+        .map(push_state_from_row)
+        .collect()
     }
 
     async fn list_inactive_push_states(
@@ -920,7 +995,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
             &format!(
                 "SELECT {PUSH_STATE_COLUMNS}
                    FROM poster_overlay_push_state p
-                   JOIN titles t ON t.id = p.title_id
+                   LEFT JOIN titles t ON t.id = p.title_id
                    LEFT JOIN poster_overlay_push_connections pc
                           ON pc.connection_id = p.connection_id
                    LEFT JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
@@ -929,7 +1004,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
                          OR (p.connection_id = {{}} AND p.title_id > {{}})
                          OR (p.connection_id = {{}} AND p.title_id = {{}}
                              AND p.provider_item_id > {{}}))
-                    AND (pc.enabled IS NULL OR pc.enabled = {{}}
+                    AND (t.id IS NULL
+                         OR pc.enabled IS NULL OR pc.enabled = {{}}
                          OR pol.enabled IS NULL OR pol.enabled = {{}}
                          OR s.output_hash IS NULL)
                   ORDER BY p.connection_id, p.title_id, p.provider_item_id
@@ -950,6 +1026,200 @@ impl PosterOverlayRepository for PosterOverlayStore {
         .await?
         .iter()
         .map(push_state_from_row)
+        .collect()
+    }
+
+    async fn list_item_states_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<ItemArtworkState>> {
+        self.fetch_by_ids(
+            &format!(
+                "SELECT {ITEM_STATE_COLUMNS} FROM poster_overlay_item_state
+                  WHERE title_id IN ({{ids}})"
+            ),
+            &[],
+            title_ids,
+        )
+        .await?
+        .iter()
+        .map(item_state_from_row)
+        .collect()
+    }
+
+    async fn write_item_states(
+        &self,
+        saved: &[ItemArtworkState],
+        deleted: &[(String, ItemArtworkKind, String)],
+    ) -> AppResult<()> {
+        let now = Utc::now();
+        let mut statements = deleted
+            .iter()
+            .map(|(connection_id, kind, entity_id)| {
+                (
+                    "DELETE FROM poster_overlay_item_state
+                      WHERE connection_id = {} AND entity_kind = {} AND entity_id = {}"
+                        .to_string(),
+                    vec![
+                        SqlArg::Text(connection_id.clone()),
+                        SqlArg::Text(kind.as_str().to_string()),
+                        SqlArg::Text(entity_id.clone()),
+                    ],
+                )
+            })
+            .collect::<Vec<_>>();
+        statements.extend(saved.iter().map(|state| {
+            (
+                // A connection deleted in the meantime is skipped.
+                "INSERT INTO poster_overlay_item_state
+                    (connection_id, entity_kind, entity_id, title_id, provider_item_id,
+                     original_tag, original_digest, original_format, state_key, pushed_format,
+                     pushed_bytes_digest, pushed_tag, skip_reason, changed_on_server,
+                     last_error, captured_at, pushed_at, updated_at)
+                 SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+                  WHERE EXISTS (SELECT 1 FROM media_server_connections WHERE id = {})
+                 ON CONFLICT (connection_id, entity_kind, entity_id) DO UPDATE SET
+                    title_id = excluded.title_id,
+                    provider_item_id = excluded.provider_item_id,
+                    original_tag = excluded.original_tag,
+                    original_digest = excluded.original_digest,
+                    original_format = excluded.original_format,
+                    state_key = excluded.state_key,
+                    pushed_format = excluded.pushed_format,
+                    pushed_bytes_digest = excluded.pushed_bytes_digest,
+                    pushed_tag = excluded.pushed_tag,
+                    skip_reason = excluded.skip_reason,
+                    changed_on_server = excluded.changed_on_server,
+                    last_error = excluded.last_error,
+                    captured_at = excluded.captured_at,
+                    pushed_at = excluded.pushed_at,
+                    updated_at = excluded.updated_at"
+                    .to_string(),
+                vec![
+                    SqlArg::Text(state.connection_id.clone()),
+                    SqlArg::Text(state.entity_kind.as_str().to_string()),
+                    SqlArg::Text(state.entity_id.clone()),
+                    SqlArg::Text(state.title_id.clone()),
+                    SqlArg::OptText(state.provider_item_id.clone()),
+                    SqlArg::OptText(state.original_tag.clone()),
+                    SqlArg::OptText(state.original_digest.clone()),
+                    SqlArg::OptText(state.original_format.clone()),
+                    SqlArg::OptText(state.state_key.clone()),
+                    SqlArg::OptText(
+                        state
+                            .pushed_format
+                            .map(|format| format.as_str().to_string()),
+                    ),
+                    SqlArg::OptText(state.pushed_bytes_digest.clone()),
+                    SqlArg::OptText(state.pushed_tag.clone()),
+                    SqlArg::OptText(state.skip_reason.clone()),
+                    SqlArg::Bool(state.changed_on_server),
+                    SqlArg::OptText(state.last_error.clone()),
+                    SqlArg::OptTimestamp(state.captured_at),
+                    SqlArg::OptTimestamp(state.pushed_at),
+                    SqlArg::Timestamp(now),
+                    SqlArg::Text(state.connection_id.clone()),
+                ],
+            )
+        }));
+        self.write_all("write_poster_overlay_item_states", statements)
+            .await
+    }
+
+    async fn list_item_state_title_ids(
+        &self,
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        SqlRuntime::fetch_all(
+            self.read(),
+            "SELECT DISTINCT title_id FROM poster_overlay_item_state
+              WHERE title_id > {}
+              ORDER BY title_id
+              LIMIT {}",
+            &[
+                SqlArg::Text(after_title_id.unwrap_or_default().to_string()),
+                SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
+            ],
+        )
+        .await?
+        .iter()
+        .map(|row| row.text("title_id"))
+        .collect()
+    }
+
+    async fn list_item_states_for_connection(
+        &self,
+        connection_id: &str,
+        after: Option<(ItemArtworkKind, &str)>,
+        limit: usize,
+    ) -> AppResult<Vec<ItemArtworkState>> {
+        let (after_kind, after_entity) = after
+            .map(|(kind, entity)| (kind.as_str(), entity))
+            .unwrap_or(("", ""));
+        SqlRuntime::fetch_all(
+            self.read(),
+            &format!(
+                "SELECT {ITEM_STATE_COLUMNS} FROM poster_overlay_item_state
+                  WHERE connection_id = {{}}
+                    AND (entity_kind > {{}} OR (entity_kind = {{}} AND entity_id > {{}}))
+                  ORDER BY entity_kind, entity_id
+                  LIMIT {{}}"
+            ),
+            &[
+                SqlArg::Text(connection_id.to_string()),
+                SqlArg::Text(after_kind.to_string()),
+                SqlArg::Text(after_kind.to_string()),
+                SqlArg::Text(after_entity.to_string()),
+                SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
+            ],
+        )
+        .await?
+        .iter()
+        .map(item_state_from_row)
+        .collect()
+    }
+
+    async fn item_badge_counts(&self) -> AppResult<Vec<ItemBadgeCounts>> {
+        SqlRuntime::fetch_all(
+            self.read(),
+            "SELECT connection_id, entity_kind,
+                    COALESCE(SUM(CASE WHEN pushed_at IS NOT NULL AND last_error IS NULL
+                                       AND changed_on_server = {}
+                                      THEN 1 ELSE 0 END), 0) AS badged,
+                    COALESCE(SUM(CASE WHEN skip_reason = {} AND last_error IS NULL
+                                      THEN 1 ELSE 0 END), 0) AS unsupported,
+                    COALESCE(SUM(CASE WHEN skip_reason IS NOT NULL AND skip_reason <> {}
+                                       AND last_error IS NULL
+                                      THEN 1 ELSE 0 END), 0) AS skipped,
+                    COALESCE(SUM(CASE WHEN changed_on_server = {} THEN 1 ELSE 0 END), 0)
+                        AS changed,
+                    COALESCE(SUM(CASE WHEN last_error IS NOT NULL THEN 1 ELSE 0 END), 0)
+                        AS failed
+               FROM poster_overlay_item_state
+              GROUP BY connection_id, entity_kind
+              ORDER BY connection_id, entity_kind",
+            &[
+                SqlArg::Bool(false),
+                SqlArg::Text(ITEM_UNSUPPORTED.to_string()),
+                SqlArg::Text(ITEM_UNSUPPORTED.to_string()),
+                SqlArg::Bool(true),
+            ],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            let kind = row.text("entity_kind")?;
+            Ok(ItemBadgeCounts {
+                connection_id: row.text("connection_id")?,
+                kind: ItemArtworkKind::parse(&kind).unwrap_or_default(),
+                badged: row.i64("badged")?,
+                unsupported: row.i64("unsupported")?,
+                skipped: row.i64("skipped")?,
+                changed: row.i64("changed")?,
+                failed: row.i64("failed")?,
+            })
+        })
         .collect()
     }
 

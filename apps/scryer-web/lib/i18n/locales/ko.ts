@@ -3949,6 +3949,11 @@ const ko: LocaleDictionary = {
     "예기치 않은 오류로 공유된 영화 파일을 처리하지 못했습니다.",
   "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
     "타이틀에서 불량으로 표시된 파일을 교체하게 되므로 검토를 기다립니다.",
+  "settings.posterOverlays.pushItemSeasons": "시즌 포스터:",
+  "settings.posterOverlays.pushItemEpisodes": "에피소드 타이틀 카드:",
+  "settings.posterOverlays.pushItemBadged": "카운트다운 표시: {{count}}",
+  "settings.posterOverlays.pushItemUnsupported": "서버에서 지원하지 않음: {{count}}",
+  "settings.posterOverlays.pushItemSkipped": "건너뜀: {{count}}",
 };
 
 export default ko;

@@ -6641,5 +6641,8 @@ export const validatePosterOverlayTemplateQuery = `query ValidatePosterOverlayTe
 }`;
 
 export const posterPushTargetsQuery = `query PosterPushTargets {
-  posterPushTargets { connectionId displayName provider silo enabled available pushed changed failed }
+  posterPushTargets {
+    connectionId displayName provider silo enabled available pushed changed failed
+    itemBadges { kind badged unsupported skipped changed failed }
+  }
 }`;

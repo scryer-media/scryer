@@ -4132,6 +4132,11 @@ const it: LocaleDictionary = {
     "Il file del film condiviso non è stato gestito a causa di un errore imprevisto.",
   "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
     "Questo sostituirebbe un file contrassegnato come difettoso per il titolo, quindi resta in attesa di revisione.",
+  "settings.posterOverlays.pushItemSeasons": "Poster delle stagioni:",
+  "settings.posterOverlays.pushItemEpisodes": "Immagini degli episodi:",
+  "settings.posterOverlays.pushItemBadged": "{{count}} con conto alla rovescia",
+  "settings.posterOverlays.pushItemUnsupported": "{{count}} non supportati dal server",
+  "settings.posterOverlays.pushItemSkipped": "{{count}} saltati",
 };
 
 export default it;

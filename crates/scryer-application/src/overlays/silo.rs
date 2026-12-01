@@ -33,6 +33,23 @@ pub fn silo_content_ids(inputs: &PosterOverlayInputs) -> Vec<String> {
         .collect()
 }
 
+/// The content id Silo gives a season of the series `series_content_id`:
+/// `season-<provider>-<id>-<number>`, built the way Silo builds it from a
+/// provider-anchored series id such as `series-tvdb-296762`. `None` for any
+/// other series id, whose seasons Silo keys by ids that cannot be built.
+pub fn silo_season_content_id(series_content_id: &str, season_number: u32) -> Option<String> {
+    let body = series_content_id.trim().strip_prefix("series-")?;
+    let (provider, id) = body.split_once('-')?;
+    let canonical = match provider {
+        "tmdb" | "tvdb" => !id.is_empty() && id.bytes().all(|b| b.is_ascii_digit()),
+        "imdb" => id
+            .strip_prefix("tt")
+            .is_some_and(|digits| !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit())),
+        _ => false,
+    };
+    canonical.then(|| format!("season-{provider}-{id}-{season_number}"))
+}
+
 /// A numeric provider ID as Silo keeps it: trimmed, otherwise unchanged.
 fn digits(id: Option<&str>) -> Option<String> {
     let id = id?.trim();

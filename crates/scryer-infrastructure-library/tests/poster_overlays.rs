@@ -14,10 +14,11 @@ use chrono::{DateTime, Duration, Utc};
 use image::{ImageFormat, Rgb, RgbImage};
 use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
-    AppPosterOverlayServices, OverlayPass, PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem,
-    PosterOverlayDeletionDates, PosterOverlayJellyfinClient, PosterOverlayOutcome,
-    PosterOverlayPlexClient, PosterOverlayRepository, PosterPushState, PushImageFormat,
-    image_content_type, overlay_title_for_proxy_source, reasons,
+    AppPosterOverlayServices, ItemArtwork, ItemArtworkRead, OverlayPass, PlexMaintenanceWindow,
+    PlexMovieVersion, PlexPosterItem, PlexPosterUpload, PosterOverlayDeletionDates,
+    PosterOverlayJellyfinClient, PosterOverlayOutcome, PosterOverlayPlexClient,
+    PosterOverlayRepository, PosterPushState, PushImageFormat, image_content_type,
+    overlay_title_for_proxy_source, reasons,
 };
 use scryer_application::{
     AppError, AppResult, ImageProxyKind, ImageProxyRegistration, ImageProxyRepository,
@@ -438,6 +439,7 @@ async fn a_deletion_date_badges_the_poster_until_it_goes_away() {
         excluded_facets: Vec::new(),
         deletion_dates: Some(dates.clone()),
         now: Some(now),
+        ..OverlayPass::default()
     };
     let output_hash = || async {
         store
@@ -728,6 +730,10 @@ struct FakePlex {
     refused: Mutex<Vec<&'static str>>,
     /// The type of every upload attempt, refused ones included.
     attempts: Mutex<Vec<&'static str>>,
+    /// Reading the selected poster fails.
+    unreadable: std::sync::atomic::AtomicBool,
+    /// Locking the poster field fails; unlocking still works.
+    lock_fails: std::sync::atomic::AtomicBool,
 }
 
 impl FakePlex {
@@ -772,6 +778,11 @@ impl PosterOverlayPlexClient for FakePlex {
         _connection: &MediaServerConnection,
         _item: &PlexPosterItem,
     ) -> AppResult<Option<Vec<u8>>> {
+        if self.unreadable.load(Ordering::SeqCst) {
+            return Err(AppError::Repository(
+                "Plex could not send the poster".into(),
+            ));
+        }
         Ok(Some(self.item.lock().unwrap().poster.clone()))
     }
 
@@ -780,7 +791,7 @@ impl PosterOverlayPlexClient for FakePlex {
         _connection: &MediaServerConnection,
         _item: &PlexPosterItem,
         image: Vec<u8>,
-    ) -> AppResult<()> {
+    ) -> AppResult<PlexPosterUpload> {
         let content_type = image_content_type(&image).unwrap_or("unknown");
         self.attempts.lock().unwrap().push(content_type);
         if self.refused.lock().unwrap().contains(&content_type) {
@@ -789,11 +800,13 @@ impl PosterOverlayPlexClient for FakePlex {
                 "Plex does not take this image format",
             ));
         }
-        let mut item = self.item.lock().unwrap();
-        item.poster = image;
-        item.version += 1;
-        item.uploads += 1;
-        Ok(())
+        {
+            let mut item = self.item.lock().unwrap();
+            item.poster = image;
+            item.version += 1;
+            item.uploads += 1;
+        }
+        Ok(PlexPosterUpload::Shown(self.plex_item()))
     }
 
     async fn maintenance_window(
@@ -818,6 +831,11 @@ impl PosterOverlayPlexClient for FakePlex {
         _item: &PlexPosterItem,
         locked: bool,
     ) -> AppResult<()> {
+        if locked && self.lock_fails.load(Ordering::SeqCst) {
+            return Err(AppError::Repository(
+                "Plex could not lock the poster".into(),
+            ));
+        }
         self.item.lock().unwrap().locked = locked;
         Ok(())
     }
@@ -1331,13 +1349,20 @@ impl PosterOverlayPlexClient for FakeVersionedPlex {
         _connection: &MediaServerConnection,
         item: &PlexPosterItem,
         image: Vec<u8>,
-    ) -> AppResult<()> {
+    ) -> AppResult<PlexPosterUpload> {
         let mut items = self.items.lock().unwrap();
-        let item = items.get_mut(&item.rating_key).unwrap();
-        item.poster = image;
-        item.version += 1;
-        item.uploads += 1;
-        Ok(())
+        let rating_key = item.rating_key.clone();
+        let stored = items.get_mut(&rating_key).unwrap();
+        stored.poster = image;
+        stored.version += 1;
+        stored.uploads += 1;
+        Ok(PlexPosterUpload::Shown(PlexPosterItem {
+            thumb: Some(format!(
+                "/library/metadata/{rating_key}/thumb/{}",
+                stored.version
+            )),
+            ..item.clone()
+        }))
     }
 
     async fn maintenance_window(
@@ -1663,6 +1688,9 @@ struct FakeJellyfin {
     silo_uploads: AtomicUsize,
     silo_lookups: AtomicUsize,
     no_thumbhash: std::sync::atomic::AtomicBool,
+    /// The first tag read after an upload fails.
+    readback_fails: std::sync::atomic::AtomicBool,
+    uploaded_since_read: std::sync::atomic::AtomicBool,
 }
 
 impl FakeJellyfin {
@@ -1708,6 +1736,13 @@ impl PosterOverlayJellyfinClient for FakeJellyfin {
         item_ids: &[String],
     ) -> AppResult<HashMap<String, Option<String>>> {
         assert!(!connection.is_silo());
+        if self.uploaded_since_read.swap(false, Ordering::SeqCst)
+            && self.readback_fails.load(Ordering::SeqCst)
+        {
+            return Err(AppError::Repository(
+                "Jellyfin could not list its items".into(),
+            ));
+        }
         let item = self.item.lock().unwrap();
         Ok(item_ids
             .iter()
@@ -1728,6 +1763,7 @@ impl PosterOverlayJellyfinClient for FakeJellyfin {
         item.poster = image;
         item.version += 1;
         item.uploads += 1;
+        self.uploaded_since_read.store(true, Ordering::SeqCst);
         Ok(())
     }
 
@@ -1777,6 +1813,39 @@ impl PosterOverlayJellyfinClient for FakeJellyfin {
         } else {
             hash
         })
+    }
+
+    async fn read_primary_artwork(
+        &self,
+        connection: &MediaServerConnection,
+        item_id: &str,
+        tag: Option<&str>,
+    ) -> AppResult<ItemArtworkRead> {
+        assert!(!connection.is_silo());
+        let item = self.item.lock().unwrap();
+        if item_id != JELLYFIN_ITEM || item.poster.is_empty() || tag.is_none() {
+            return Ok(ItemArtworkRead::Missing);
+        }
+        Ok(ItemArtworkRead::Found(ItemArtwork {
+            bytes: item.poster.clone(),
+            tag: tag.map(str::to_string),
+        }))
+    }
+
+    async fn silo_read_poster_artwork(
+        &self,
+        connection: &MediaServerConnection,
+        content_id: &str,
+    ) -> AppResult<ItemArtworkRead> {
+        assert!(connection.is_silo());
+        let poster = self.silo_poster.lock().unwrap().clone();
+        if content_id != SILO_CONTENT_ID || poster.is_empty() {
+            return Ok(ItemArtworkRead::Missing);
+        }
+        Ok(ItemArtworkRead::Found(ItemArtwork {
+            tag: Self::thumbhash(&poster),
+            bytes: poster,
+        }))
     }
 }
 
@@ -2213,4 +2282,335 @@ async fn pushes_to_silo_only_on_change_and_respects_posters_changed_there(
     let summary = overlays.reconcile(&[]).await.unwrap();
     assert_eq!(silo.silo_uploads(), uploads);
     assert_eq!(summary.push.changed_on_server, 0);
+}
+
+// ── Posters kept from the server ──────────────────────────────────────────
+
+/// The poster each server shows before Scryer's first upload; Scryer's own
+/// source poster is `poster(10)`.
+fn servers_own() -> Vec<u8> {
+    poster(77)
+}
+
+struct KeptFixture {
+    _services: SqliteServices,
+    datastore: StoreDatastore,
+    dir: tempfile::TempDir,
+    store: Arc<PosterOverlayStore>,
+    overlays: AppPosterOverlayServices,
+}
+
+impl KeptFixture {
+    /// The poster kept from `connection_id` for `item_id` of the title.
+    fn kept(&self, connection_id: &str, item_id: &str) -> std::path::PathBuf {
+        self.dir
+            .path()
+            .join("overlays")
+            .join("server-posters")
+            .join(connection_id)
+            .join(TITLE)
+            .join(item_id)
+    }
+
+    async fn record(&self, connection_id: &str) -> PosterPushState {
+        let mut records = push_records(&self.store, connection_id).await;
+        assert_eq!(records.len(), 1, "{records:?}");
+        records.remove(0)
+    }
+
+    /// Draw the title again with other media facts.
+    async fn redraw(&self, width: i64) {
+        exec(
+            &self.datastore,
+            "UPDATE media_files SET video_width = {} WHERE id = 'file-1'",
+            vec![SqlArg::I64(width)],
+        )
+        .await;
+    }
+}
+
+/// A title in an overlay library, pushed to one Plex item showing
+/// [`servers_own`].
+async fn plex_kept_fixture() -> (KeptFixture, Arc<FakePlex>) {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed(&datastore).await;
+    insert_connection(&datastore, &plex_connection()).await;
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(poster(10));
+    let plex = Arc::new(FakePlex::default());
+    plex.select(servers_own());
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(dir.path(), fetch).unwrap()),
+    )
+    .with_plex(Arc::new(FakeConnections { mapped: true }), plex.clone());
+    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    set_push(&store, &overlays, PLEX_CONNECTION, true).await;
+    (
+        KeptFixture {
+            _services: services,
+            datastore,
+            dir,
+            store,
+            overlays,
+        },
+        plex,
+    )
+}
+
+/// The same with one Jellyfin item.
+async fn jellyfin_kept_fixture() -> (KeptFixture, Arc<FakeJellyfin>) {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed(&datastore).await;
+    let connection = jellyfin_connection(MediaServerProvider::Jellyfin);
+    insert_connection(&datastore, &connection).await;
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(poster(10));
+    let server = Arc::new(FakeJellyfin::default());
+    server.select(servers_own());
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(dir.path(), fetch).unwrap()),
+    )
+    .with_jellyfin(
+        Arc::new(ListedConnections {
+            connections: vec![connection],
+            mapped: Some((JELLYFIN_CONNECTION, JELLYFIN_ITEM)),
+        }),
+        server.clone(),
+    );
+    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    set_push(&store, &overlays, JELLYFIN_CONNECTION, true).await;
+    (
+        KeptFixture {
+            _services: services,
+            datastore,
+            dir,
+            store,
+            overlays,
+        },
+        server,
+    )
+}
+
+#[tokio::test]
+async fn the_servers_poster_is_kept_before_the_first_push_and_put_back() {
+    let (f, plex) = plex_kept_fixture().await;
+    let kept = f.kept(PLEX_CONNECTION, PLEX_ITEM);
+
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.pushed, 1);
+    assert!(has_marker(&plex.snapshot().0));
+    // Kept before the upload, exactly as Plex showed it.
+    assert_eq!(std::fs::read(&kept).unwrap(), servers_own());
+    let record = f.record(PLEX_CONNECTION).await;
+    assert!(record.has_original() && record.captured_at.is_some());
+
+    // A later overlay never replaces what was kept.
+    f.redraw(3840).await;
+    f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(plex.snapshot().2, 2);
+    assert_eq!(std::fs::read(&kept).unwrap(), servers_own());
+
+    // Switched off: Plex gets its own poster back, not Scryer's source.
+    set_push(&f.store, &f.overlays, PLEX_CONNECTION, false).await;
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.restored, 1);
+    let (shown, locked, _) = plex.snapshot();
+    assert_eq!(shown, servers_own());
+    assert!(!locked);
+    assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
+    assert!(!kept.exists());
+}
+
+#[tokio::test]
+async fn a_push_is_refused_while_the_servers_poster_cannot_be_read() {
+    let (f, plex) = plex_kept_fixture().await;
+    let kept = f.kept(PLEX_CONNECTION, PLEX_ITEM);
+
+    plex.unreadable.store(true, Ordering::SeqCst);
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((summary.push.pushed, summary.push.failed), (0, 1));
+    assert_eq!(plex.snapshot(), (servers_own(), false, 0));
+    assert!(!kept.exists());
+    let record = f.record(PLEX_CONNECTION).await;
+    assert!(record.last_error.is_some());
+    assert!(record.pushed_bytes_hash.is_none() && !record.has_original());
+
+    // Readable again: kept first, then pushed.
+    plex.unreadable.store(false, Ordering::SeqCst);
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.pushed, 1);
+    assert_eq!(std::fs::read(&kept).unwrap(), servers_own());
+}
+
+#[tokio::test]
+async fn a_poster_changed_on_the_server_is_left_alone_and_its_kept_copy_released() {
+    let (f, plex) = plex_kept_fixture().await;
+    let kept = f.kept(PLEX_CONNECTION, PLEX_ITEM);
+    f.overlays.reconcile(&[]).await.unwrap();
+    assert!(kept.exists());
+
+    let chosen = poster(200);
+    plex.select(chosen.clone());
+    f.redraw(3840).await;
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.changed_on_server, 1);
+    assert_eq!(plex.snapshot().0, chosen);
+    assert_eq!(plex.snapshot().2, 1);
+    let record = f.record(PLEX_CONNECTION).await;
+    assert!(record.changed_on_server && !record.has_original());
+    assert!(!kept.exists());
+
+    // Switched off: the chosen poster stays and the record goes.
+    set_push(&f.store, &f.overlays, PLEX_CONNECTION, false).await;
+    f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(plex.snapshot().0, chosen);
+    assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_deleted_titles_poster_is_put_back() {
+    let (f, plex) = plex_kept_fixture().await;
+    let kept = f.kept(PLEX_CONNECTION, PLEX_ITEM);
+    f.overlays.reconcile(&[]).await.unwrap();
+    assert!(has_marker(&plex.snapshot().0));
+
+    exec(
+        &f.datastore,
+        "DELETE FROM titles WHERE id = {}",
+        vec![SqlArg::Text(TITLE.into())],
+    )
+    .await;
+    assert_eq!(push_records(&f.store, PLEX_CONNECTION).await.len(), 1);
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.restored, 1);
+    let (shown, locked, _) = plex.snapshot();
+    assert_eq!(shown, servers_own());
+    assert!(!locked);
+    assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
+    assert!(!kept.exists());
+}
+
+#[tokio::test]
+async fn a_failed_tag_read_back_keeps_the_push_pending_and_restorable() {
+    let (f, server) = jellyfin_kept_fixture().await;
+    let kept = f.kept(JELLYFIN_CONNECTION, JELLYFIN_ITEM);
+
+    // The upload lands but its tag cannot be read back: the record stays
+    // pending instead of looking finished.
+    server.readback_fails.store(true, Ordering::SeqCst);
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.pushed, 1);
+    assert!(has_marker(&server.snapshot().0));
+    let record = f.record(JELLYFIN_CONNECTION).await;
+    assert!(record.pushed_input_hash.is_some() && record.pushed_thumb.is_none());
+    assert!(record.last_error.is_some());
+
+    // Switched off now: the upload is still known as Scryer's, and the
+    // server's own poster goes back.
+    set_push(&f.store, &f.overlays, JELLYFIN_CONNECTION, false).await;
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.restored, 1);
+    assert_eq!(server.snapshot(), (servers_own(), 2));
+    assert!(push_records(&f.store, JELLYFIN_CONNECTION).await.is_empty());
+    assert!(!kept.exists());
+
+    // Pushed again with the read-back failing once: the next pass takes the
+    // tag from the poster it reads, without uploading again.
+    server.uploaded_since_read.store(false, Ordering::SeqCst);
+    set_push(&f.store, &f.overlays, JELLYFIN_CONNECTION, true).await;
+    f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(server.snapshot().1, 3);
+    assert!(f.record(JELLYFIN_CONNECTION).await.last_error.is_some());
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((summary.push.pushed, summary.push.unchanged), (0, 1));
+    assert_eq!(server.snapshot().1, 3);
+    let record = f.record(JELLYFIN_CONNECTION).await;
+    assert!(record.pushed_thumb.is_some() && record.last_error.is_none());
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert!(summary.push.is_quiet(), "{:?}", summary.push);
+}
+
+#[tokio::test]
+async fn a_failed_plex_lock_keeps_the_push_recorded_and_restorable() {
+    let (f, plex) = plex_kept_fixture().await;
+    let kept = f.kept(PLEX_CONNECTION, PLEX_ITEM);
+
+    plex.lock_fails.store(true, Ordering::SeqCst);
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((summary.push.pushed, summary.push.failed), (0, 1));
+    let (shown, locked, uploads) = plex.snapshot();
+    assert!(has_marker(&shown) && !locked);
+    assert_eq!(uploads, 1);
+    let record = f.record(PLEX_CONNECTION).await;
+    assert!(record.pushed_input_hash.is_some() && record.pushed_thumb.is_some());
+    assert!(record.last_error.is_some() && record.has_original());
+
+    // Switched off: the upload is recorded, so Plex gets its poster back.
+    set_push(&f.store, &f.overlays, PLEX_CONNECTION, false).await;
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.restored, 1);
+    assert_eq!(plex.snapshot().0, servers_own());
+    assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
+    assert!(!kept.exists());
+
+    // Pushed again: a lock that fails is tried again on the next pass.
+    set_push(&f.store, &f.overlays, PLEX_CONNECTION, true).await;
+    f.overlays.reconcile(&[]).await.unwrap();
+    plex.lock_fails.store(false, Ordering::SeqCst);
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((summary.push.pushed, summary.push.failed), (1, 0));
+    let (shown, locked, _) = plex.snapshot();
+    assert!(has_marker(&shown) && locked);
+    assert_eq!(std::fs::read(&kept).unwrap(), servers_own());
+}
+
+#[tokio::test]
+async fn deleting_a_connection_puts_its_posters_back_first() {
+    let (f, plex) = plex_kept_fixture().await;
+    let kept = f.kept(PLEX_CONNECTION, PLEX_ITEM);
+    f.overlays.reconcile(&[]).await.unwrap();
+    assert!(has_marker(&plex.snapshot().0));
+
+    let left = f
+        .overlays
+        .restore_posters_before_delete(&plex_connection())
+        .await;
+    assert_eq!(left, 0);
+    let (shown, locked, _) = plex.snapshot();
+    assert_eq!(shown, servers_own());
+    assert!(!locked);
+    assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
+    assert!(!kept.exists());
+
+    // A connection Scryer cannot reach keeps the poster it kept on disk; the
+    // records go with the connection.
+    f.overlays.reconcile(&[]).await.unwrap();
+    assert!(kept.exists());
+    let unreachable = MediaServerConnection {
+        enabled: false,
+        ..plex_connection()
+    };
+    let left = f.overlays.restore_posters_before_delete(&unreachable).await;
+    assert_eq!(left, 1);
+    assert!(has_marker(&plex.snapshot().0));
+    exec(
+        &f.datastore,
+        "DELETE FROM media_server_connections WHERE id = {}",
+        vec![SqlArg::Text(PLEX_CONNECTION.into())],
+    )
+    .await;
+    assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
+    assert_eq!(std::fs::read(&kept).unwrap(), servers_own());
 }

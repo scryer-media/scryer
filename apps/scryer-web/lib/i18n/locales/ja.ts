@@ -4029,6 +4029,11 @@ const ja: LocaleDictionary = {
     "予期しないエラーのため、共有された映画ファイルを処理できませんでした。",
   "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
     "タイトルで不良とマークされたファイルを置き換えることになるため、確認待ちです。",
+  "settings.posterOverlays.pushItemSeasons": "シーズンのポスター:",
+  "settings.posterOverlays.pushItemEpisodes": "エピソードのタイトルカード:",
+  "settings.posterOverlays.pushItemBadged": "カウントダウン付き: {{count}}",
+  "settings.posterOverlays.pushItemUnsupported": "サーバー非対応: {{count}}",
+  "settings.posterOverlays.pushItemSkipped": "スキップ: {{count}}",
 };
 
 export default ja;

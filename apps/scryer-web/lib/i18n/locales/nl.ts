@@ -4956,6 +4956,11 @@ const nl: LocaleDictionary = {
     "Het gedeelde filmbestand kon door een onverwachte fout niet worden verwerkt.",
   "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
     "Hiermee zou een bestand worden vervangen dat voor de titel als slecht is gemarkeerd, dus wacht dit op controle.",
+  "settings.posterOverlays.pushItemSeasons": "Seizoensposters:",
+  "settings.posterOverlays.pushItemEpisodes": "Afleveringsafbeeldingen:",
+  "settings.posterOverlays.pushItemBadged": "{{count}} met aftelling",
+  "settings.posterOverlays.pushItemUnsupported": "{{count}} niet ondersteund door de server",
+  "settings.posterOverlays.pushItemSkipped": "{{count}} overgeslagen",
 };
 
 export default nl;

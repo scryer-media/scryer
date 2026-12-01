@@ -33,6 +33,9 @@ pub const EMBEDDED_FONT_FAMILY: &str = "Inter";
 pub static BUILTIN_TEMPLATE: &str = include_str!("../../../assets/overlays/default.svg");
 /// The lifecycle countdown drawn over templates that do not place one.
 pub static COUNTDOWN_TEMPLATE: &str = include_str!("../../../assets/overlays/countdown.svg");
+/// The countdown for 16:9 episode title cards.
+pub static COUNTDOWN_LANDSCAPE_TEMPLATE: &str =
+    include_str!("../../../assets/overlays/countdown-landscape.svg");
 
 /// Written as the EXIF image description of every pushed copy. Its presence
 /// is how an overlaid poster is recognised and never treated as an original,
@@ -165,6 +168,34 @@ impl OverlayRenderer {
         let composed = self.compose(original, template_svg, values)?;
         encode_push(
             composed,
+            shape,
+            format,
+            Some(input_hash),
+            scryer_application::overlays::MAX_PUSH_BYTES,
+        )
+    }
+
+    /// A countdown badge alone, drawn over a season poster or an episode
+    /// title card at its own size, then fitted and encoded as
+    /// [`Self::render_push`] does. A portrait image gets
+    /// [`COUNTDOWN_TEMPLATE`]; a landscape one gets
+    /// [`COUNTDOWN_LANDSCAPE_TEMPLATE`], one line that reads on a small card.
+    pub fn render_badge_push(
+        &self,
+        original: &[u8],
+        values: &BTreeMap<&'static str, String>,
+        input_hash: &str,
+        shape: PushShape,
+        format: PushImageFormat,
+    ) -> AppResult<Vec<u8>> {
+        let mut base = decode_artwork(original)?;
+        let template = match shape {
+            PushShape::Portrait => COUNTDOWN_TEMPLATE,
+            PushShape::Landscape => COUNTDOWN_LANDSCAPE_TEMPLATE,
+        };
+        self.draw_layer(&mut base, template, values)?;
+        encode_push(
+            base,
             shape,
             format,
             Some(input_hash),

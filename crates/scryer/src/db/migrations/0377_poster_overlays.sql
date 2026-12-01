@@ -53,20 +53,27 @@ CREATE TABLE poster_overlay_push_connections (
 -- (a movie Plex shows as several versions has one item per version), what
 -- was uploaded and the server's image tag right after, so a pass uploads
 -- again only when the poster changed, and a poster replaced on the server
--- is left alone.
+-- is left alone. No foreign key to titles: a deleted title's rows still let
+-- the next pass put its posters back.
 CREATE TABLE poster_overlay_push_state (
     connection_id TEXT NOT NULL REFERENCES media_server_connections(id) ON DELETE CASCADE,
-    title_id TEXT NOT NULL REFERENCES titles(id) ON DELETE CASCADE,
+    title_id TEXT NOT NULL,
     provider_item_id TEXT NOT NULL,
     -- What the upload showed: the input hash of the title or version.
     pushed_input_hash TEXT,
-    -- The format the copy was sent in, and the digest of its bytes.
+    -- The format the copy was sent in, and the digest of the bytes last
+    -- sent, recorded before the upload.
     pushed_format TEXT,
     pushed_bytes_hash TEXT,
     pushed_thumb TEXT,
     pushed_at TEXT,
     changed_on_server INTEGER NOT NULL DEFAULT 0,
     last_error TEXT,
+    -- The poster the server showed before Scryer's first upload, kept on
+    -- disk and uploaded back on restore.
+    original_tag TEXT,
+    original_digest TEXT,
+    captured_at TEXT,
     updated_at TEXT NOT NULL,
     PRIMARY KEY (connection_id, title_id, provider_item_id)
 );

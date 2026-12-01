@@ -6813,6 +6813,11 @@ const zh_TW: LocaleDictionary = {
     "由於意外錯誤，無法處理共用的電影檔案。",
   "error.reason.MEDIA_UPGRADE_REPLACES_BAD_FILE":
     "這會取代該標題中已標記為損壞的檔案，因此需等待審核。",
+  "settings.posterOverlays.pushItemSeasons": "季海報：",
+  "settings.posterOverlays.pushItemEpisodes": "單集標題卡：",
+  "settings.posterOverlays.pushItemBadged": "含倒數計時：{{count}}",
+  "settings.posterOverlays.pushItemUnsupported": "伺服器不支援：{{count}}",
+  "settings.posterOverlays.pushItemSkipped": "已略過：{{count}}",
 };
 
 export default zh_TW;

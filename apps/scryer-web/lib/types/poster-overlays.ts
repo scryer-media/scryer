@@ -15,6 +15,18 @@ export type PosterPushTarget = {
   pushed: number;
   changed: number;
   failed: number;
+  /** Countdown badges on season posters and episode title cards. */
+  itemBadges: PosterItemBadgeCounts[];
+};
+
+/** Countdown badge totals of one kind on one connection. */
+export type PosterItemBadgeCounts = {
+  kind: "SEASON" | "EPISODE";
+  badged: number;
+  unsupported: number;
+  skipped: number;
+  changed: number;
+  failed: number;
 };
 
 export type PosterOverlayLibrary = {
