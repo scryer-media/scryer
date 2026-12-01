@@ -24,6 +24,7 @@ import { TitleDownloadActivityPill } from "@/components/common/title-download-ac
 import { TitlePosterSlot } from "@/components/title-poster-slot";
 import { releaseSupportsAdditionalFileQueue } from "@/lib/utils/release-queue-scope";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
+import { posterCountdownKey } from "@/lib/utils/poster-countdown-refresh";
 import { Checkbox } from "@/components/ui/checkbox";
 import { ActionTooltip, TooltipProvider } from "@/components/ui/tooltip";
 import {
@@ -704,6 +705,7 @@ export const CompactTitleTable = React.memo(function CompactTitleTable({
                   <TitlePosterSlot
                     src={posterUrl}
                     countdown={item.posterCountdown}
+                    countdownKey={posterCountdownKey("title", item.id)}
                     metadataFetchedAt={item.metadataFetchedAt}
                     createdAt={item.createdAt}
                     alt={t("media.posterAlt", { name: item.name })}

@@ -1,10 +1,12 @@
 /**
- * The lifecycle deletion countdown drawn over a title's poster, as the server
- * sends it: the deletion day in the server's local calendar, the days left
- * when the response was built, and the server's next local midnight, when
- * that count drops by one. Counting from `rolloverAt` keeps the browser on the
- * server's calendar whatever zone the browser is in, so the band agrees with
- * the posters pushed to media servers.
+ * The lifecycle deletion countdown drawn over a poster or an episode's title
+ * card, as the server sends it: the deletion day in the server's local
+ * calendar, the days left when the response was built, and the server's next
+ * local midnight, when that count drops by one. Only the server knows when
+ * the midnight after that falls (a local day can last 23 or 25 hours), so the
+ * count moves on once from what was sent, and the data is then read again.
+ * This keeps the browser on the server's calendar whatever zone the browser
+ * is in, so the band agrees with the posters pushed to media servers.
  */
 export type PosterCountdown = {
   dueDate: string;
@@ -12,14 +14,8 @@ export type PosterCountdown = {
   rolloverAt: string;
 };
 
-const DAY_MS = 24 * 60 * 60 * 1000;
 // Browsers fire a longer timeout at once.
 const MAX_TIMEOUT_MS = 2_147_483_647;
-
-/** Server midnights passed between the response and `nowMs`. */
-function rolloversPassed(rolloverMs: number, nowMs: number): number {
-  return nowMs < rolloverMs ? 0 : 1 + Math.floor((nowMs - rolloverMs) / DAY_MS);
-}
 
 function rolloverMs(countdown: PosterCountdown): number | null {
   const parsed = Date.parse(countdown.rolloverAt);
@@ -29,9 +25,10 @@ function rolloverMs(countdown: PosterCountdown): number | null {
 }
 
 /**
- * Days left at `nowMs`. A date already reached counts as today, the way the
- * server counts it until the title is gone. `null` for a countdown that
- * cannot be read.
+ * Days left at `nowMs`: as sent until the server's midnight, one fewer from
+ * then until fresh data arrives. A date already reached counts as today, the
+ * way the server counts it until the title is gone. `null` for a countdown
+ * that cannot be read.
  */
 export function posterCountdownDaysLeft(
   countdown: PosterCountdown,
@@ -41,22 +38,62 @@ export function posterCountdownDaysLeft(
   if (rollover === null) {
     return null;
   }
-  return Math.max(
-    0,
-    Math.trunc(countdown.daysLeft) - rolloversPassed(rollover, nowMs),
-  );
+  const sent = Math.trunc(countdown.daysLeft);
+  return Math.max(0, nowMs < rollover ? sent : sent - 1);
 }
 
-/** When the count next drops, at or after `nowMs`. */
+/**
+ * When the count next drops, while that is still ahead of `nowMs`. `null`
+ * once it has passed: the next one is the server's to say.
+ */
 export function nextPosterCountdownRollover(
   countdown: PosterCountdown,
   nowMs: number,
 ): number | null {
   const rollover = rolloverMs(countdown);
-  if (rollover === null) {
-    return null;
+  return rollover !== null && nowMs < rollover ? rollover : null;
+}
+
+/**
+ * The countdown to draw: one read again since the page loaded, unless the
+ * page's own data was built after a later midnight. `refreshed` is
+ * `undefined` when nothing was read again, and `null` when the subject is no
+ * longer dated.
+ */
+export function shownPosterCountdown(
+  fromPage: PosterCountdown | null | undefined,
+  refreshed: PosterCountdown | null | undefined,
+): PosterCountdown | null {
+  if (refreshed === undefined) {
+    return fromPage ?? null;
   }
-  return rollover + rolloversPassed(rollover, nowMs) * DAY_MS;
+  if (refreshed === null || !fromPage) {
+    return refreshed;
+  }
+  const pageRollover = rolloverMs(fromPage);
+  const refreshedRollover = rolloverMs(refreshed);
+  return pageRollover !== null &&
+    (refreshedRollover === null || pageRollover > refreshedRollover)
+    ? fromPage
+    : refreshed;
+}
+
+/** The earliest rollover still ahead of `nowMs` among `countdowns`. */
+export function earliestPosterCountdownRollover(
+  countdowns: Iterable<PosterCountdown | null | undefined>,
+  nowMs: number,
+): number | null {
+  let earliest: number | null = null;
+  for (const countdown of countdowns) {
+    if (!countdown) {
+      continue;
+    }
+    const next = nextPosterCountdownRollover(countdown, nowMs);
+    if (next !== null && (earliest === null || next < earliest)) {
+      earliest = next;
+    }
+  }
+  return earliest;
 }
 
 // One timer for every countdown on the page: it wakes at the earliest

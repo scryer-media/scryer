@@ -68,6 +68,8 @@ export type TitleCardProps = {
   posterUrl?: string | null;
   /** When lifecycle rules will delete the title: draws the countdown band. */
   posterCountdown?: PosterCountdown | null;
+  /** The title's key among countdowns read again since the page loaded. */
+  posterCountdownKey?: string;
   /** Hydration hints so a still-fetching poster shows a brief spinner, not empty art. */
   metadataFetchedAt?: string | null;
   createdAt?: string | null;
@@ -143,6 +145,7 @@ function TitleCardImpl({
   facetLabel,
   posterUrl,
   posterCountdown,
+  posterCountdownKey,
   metadataFetchedAt,
   createdAt,
   emptyLabel,
@@ -238,6 +241,7 @@ function TitleCardImpl({
           fallbackTone={facet ?? "neutral"}
           fallbackShowText={false}
           countdown={posterCountdown}
+          countdownKey={posterCountdownKey}
           loading="lazy"
           decoding="async"
         />

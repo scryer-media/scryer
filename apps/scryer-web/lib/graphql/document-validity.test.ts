@@ -96,3 +96,15 @@ test("background restore start and polling documents validate against the API sc
     assert.deepEqual(validate(schema, parse(operation)), []);
   }
 });
+
+test("the episode countdown document validates against the API schema for any count", () => {
+  for (const count of [1, 3]) {
+    assert.deepEqual(
+      validate(schema, parse(queries.episodePosterCountdownsQuery(count))).map(
+        (error) => error.message,
+      ),
+      [],
+      `${count} episodes`,
+    );
+  }
+});

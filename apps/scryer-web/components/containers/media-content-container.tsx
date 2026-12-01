@@ -83,6 +83,10 @@ import {
 import type { InteractiveSearchProgress } from "@/lib/graphql/release-search";
 import { useClient } from "urql";
 import { useGrab } from "@/lib/hooks/use-grab";
+import {
+  type ShownPosterCountdown,
+  usePosterCountdownRefresh,
+} from "@/lib/hooks/use-poster-countdown-refresh";
 import type {
   ContentSettingsSection,
   OverviewTitleTarget,
@@ -3251,6 +3255,29 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     selectedOverviewTitleId,
     titleContextSourceTitles,
   ]);
+  // Posters of the catalog and of the selected title keep their countdowns
+  // current. The graph draws no posters.
+  const posterCountdownSubjects = React.useMemo(() => {
+    const subjects: ShownPosterCountdown[] = visibleTitles.map((title) => ({
+      subject: "title",
+      titleId: title.id,
+      countdown: title.posterCountdown,
+    }));
+    if (
+      selectedOverviewTitleRecord &&
+      !visibleTitles.some((title) => title.id === selectedOverviewTitleRecord.id)
+    ) {
+      subjects.push({
+        subject: "title",
+        titleId: selectedOverviewTitleRecord.id,
+        countdown: selectedOverviewTitleRecord.posterCountdown,
+      });
+    }
+    return subjects;
+  }, [selectedOverviewTitleRecord, visibleTitles]);
+  usePosterCountdownRefresh(posterCountdownSubjects, {
+    pause: effectiveViewMode === "graph",
+  });
   const selectedPanelHydrationTitleId = selectedOverviewUsesMovieSidePanelRecord
     ? (selectedOverviewTitleRecord?.id ?? null)
     : null;

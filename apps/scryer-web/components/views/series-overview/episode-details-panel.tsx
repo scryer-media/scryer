@@ -1,6 +1,11 @@
 import * as React from "react";
 
 import { ArtworkFallback } from "@/components/artwork-fallback";
+import {
+  PosterCountdownBand,
+  useShownPosterCountdown,
+} from "@/components/title-poster-slot";
+import { posterCountdownKey } from "@/lib/utils/poster-countdown-refresh";
 import { useTranslate } from "@/lib/context/translate-context";
 import type {
   CollectionEpisode,
@@ -47,6 +52,10 @@ export function EpisodeDetailsPanel({
   }, [episodeImageUrl]);
   const fallbackTone =
     facet.trim().toUpperCase() === "ANIME" ? "ANIME" : "SERIES";
+  const countdown = useShownPosterCountdown(
+    posterCountdownKey("episode", episode.id),
+    episode.posterCountdown,
+  );
   return (
     <div
       id={selectorId("series-overview-episode-details", episode.id)}
@@ -54,25 +63,30 @@ export function EpisodeDetailsPanel({
     >
       <div className="flex items-start gap-4">
         <div className="flex w-40 shrink-0 flex-col items-start gap-2 sm:w-48">
-          {episodeImageUrl && !imageFailed ? (
-            <img
-              src={episodeImageUrl}
-              alt={episodeImageAlt}
-              loading="lazy"
-              decoding="async"
-              className="w-full rounded border border-border/70 bg-muted [image-rendering:smooth]"
-              onError={() => setImageFailed(true)}
-            />
-          ) : (
-            <ArtworkFallback
-              className="aspect-video w-full rounded border border-border/70"
-              ariaLabel={episodeImageAlt}
-              emptyLabel={t("label.noArt")}
-              title={episodeImageAlt}
-              tone={fallbackTone}
-              showText={false}
-            />
-          )}
+          <div className="relative w-full overflow-hidden rounded">
+            {episodeImageUrl && !imageFailed ? (
+              <img
+                src={episodeImageUrl}
+                alt={episodeImageAlt}
+                loading="lazy"
+                decoding="async"
+                className="block w-full rounded border border-border/70 bg-muted [image-rendering:smooth]"
+                onError={() => setImageFailed(true)}
+              />
+            ) : (
+              <ArtworkFallback
+                className="aspect-video w-full rounded border border-border/70"
+                ariaLabel={episodeImageAlt}
+                emptyLabel={t("label.noArt")}
+                title={episodeImageAlt}
+                tone={fallbackTone}
+                showText={false}
+              />
+            )}
+            {countdown ? (
+              <PosterCountdownBand countdown={countdown} shape="landscape" />
+            ) : null}
+          </div>
           <WatchInMediaServerMenu
             links={episode.playbackLinks}
             showLabel

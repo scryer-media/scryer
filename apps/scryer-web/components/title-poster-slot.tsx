@@ -10,8 +10,13 @@ import {
   type PosterCountdown,
   posterCountdownClock,
   posterCountdownDaysLeft,
+  shownPosterCountdown,
   watchPosterCountdownRollover,
 } from "@/lib/utils/poster-countdown";
+import {
+  refreshedPosterCountdown,
+  subscribeRefreshedPosterCountdowns,
+} from "@/lib/utils/poster-countdown-refresh";
 
 const HYDRATION_POSTER_GRACE_MS = 5 * 60 * 1000;
 
@@ -31,6 +36,12 @@ type TitlePosterSlotProps = Omit<ComponentProps<"img">, "src"> & {
    * to the poster.
    */
   countdown?: PosterCountdown | null;
+  /**
+   * The title's key among countdowns read again since the page loaded (see
+   * `usePosterCountdownRefresh`). A countdown read again replaces
+   * `countdown`, and can draw a band on a title the page loaded undated.
+   */
+  countdownKey?: string;
 };
 
 const COUNTDOWN_KEYS = {
@@ -40,13 +51,14 @@ const COUNTDOWN_KEYS = {
   inDays: "media.posterCountdown.inDays",
 } as const;
 
-// The default countdown asset's geometry on its 1000x1500 canvas: a band
-// from y=930 to y=1180, a 60-unit label over a 130-unit main line fitted to
-// 920 units of width.
-const BAND_TOP = "62%";
-const BAND_HEIGHT = "16.667%";
-const LABEL_FONT = "4cqh";
-const MAIN_FONT_CQH = 8.667;
+// The default countdown assets' geometry. Posters, on a 1000x1500 canvas: a
+// band from y=930 to y=1180, a 60-unit label over a 130-unit main line
+// fitted to 920 units of width. Episode title cards, on 1920x1080: a band
+// from y=850 to the bottom edge.
+const BAND_GEOMETRY = {
+  portrait: { top: "62%", height: "16.667%", labelCqh: 4, mainCqh: 8.667 },
+  landscape: { top: "78.704%", height: "21.296%", labelCqh: 5, mainCqh: 10 },
+} as const;
 // Roughly the advance of a bold glyph, as a share of the font size: Latin
 // and Cyrillic, then the full-width CJK scripts.
 const GLYPH_ADVANCE = 0.62;
@@ -84,21 +96,49 @@ function useCountdownDaysLeft(countdown: PosterCountdown): number | null {
   return posterCountdownDaysLeft(countdown, clockMs);
 }
 
+const noRefreshedCountdowns = () => () => {};
+
+/**
+ * The countdown to draw: `fromPage`, or the one read again for `key` since
+ * the page loaded.
+ */
+export function useShownPosterCountdown(
+  key: string | undefined,
+  fromPage: PosterCountdown | null | undefined,
+): PosterCountdown | null {
+  const getRefreshed = React.useCallback(
+    () => (key === undefined ? undefined : refreshedPosterCountdown(key)),
+    [key],
+  );
+  const refreshed = React.useSyncExternalStore(
+    key === undefined
+      ? noRefreshedCountdowns
+      : subscribeRefreshedPosterCountdowns,
+    getRefreshed,
+    getRefreshed,
+  );
+  return shownPosterCountdown(fromPage, refreshed);
+}
+
 /**
  * The default countdown band, drawn by the browser so Scryer's own poster
- * copies never change with the day count. Below roughly 100px of width only
- * the main line shows.
+ * copies never change with the day count. It covers its positioned parent,
+ * which is sized to the poster (`portrait`) or to an episode's 16:9 title
+ * card (`landscape`). Below roughly 100px of width only the main line shows.
  */
 export function PosterCountdownBand({
   countdown,
+  shape = "portrait",
 }: {
   countdown: PosterCountdown;
+  shape?: keyof typeof BAND_GEOMETRY;
 }) {
   const t = useTranslate();
   const days = useCountdownDaysLeft(countdown);
   if (days === null) {
     return null;
   }
+  const geometry = BAND_GEOMETRY[shape];
   const label = t(COUNTDOWN_KEYS.label);
   const main =
     days === 0
@@ -116,12 +156,12 @@ export function PosterCountdownBand({
     >
       <div
         className="absolute inset-x-0 flex flex-col items-center justify-center gap-[0.6cqh] bg-[#b3261e]/92 font-bold uppercase leading-none text-white @max-[100px]:top-[58%]! @max-[100px]:h-[24%]!"
-        style={{ top: BAND_TOP, height: BAND_HEIGHT }}
+        style={{ top: geometry.top, height: geometry.height }}
         aria-hidden="true"
       >
         <span
           className="tracking-[0.17em] @max-[100px]:hidden"
-          style={{ fontSize: LABEL_FONT }}
+          style={{ fontSize: `${geometry.labelCqh}cqh` }}
         >
           {label}
         </span>
@@ -130,7 +170,7 @@ export function PosterCountdownBand({
           style={
             {
               "--countdown-fit": `${fitCqw.toFixed(2)}cqw`,
-              fontSize: `min(${MAIN_FONT_CQH}cqh, ${fitCqw.toFixed(2)}cqw)`,
+              fontSize: `min(${geometry.mainCqh}cqh, ${fitCqw.toFixed(2)}cqw)`,
             } as React.CSSProperties
           }
         >
@@ -213,9 +253,11 @@ export function TitlePosterSlot({
   placeholderClassName,
   alt,
   onError,
-  countdown,
+  countdown: countdownFromPage,
+  countdownKey,
   ...props
 }: TitlePosterSlotProps) {
+  const countdown = useShownPosterCountdown(countdownKey, countdownFromPage);
   const hasPoster = Boolean(src);
   const posterRenderKey = React.useMemo(
     () => [src ?? "", metadataFetchedAt ?? ""].join("|"),
