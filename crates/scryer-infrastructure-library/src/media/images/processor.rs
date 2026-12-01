@@ -625,7 +625,7 @@ pub(crate) fn resize_rgba_linear_box(
     height: u32,
 ) -> AppResult<RgbaImage> {
     let linear = rgba_to_premultiplied_linear(image);
-    resize_linear_box(&linear, image.dimensions(), width, height)
+    resize_linear_box(linear, image.dimensions(), width, height)
 }
 
 /// [`resize_rgba_linear_box`] for a source that is not needed afterwards:
@@ -638,38 +638,56 @@ pub(crate) fn resize_rgba_linear_box_owned<C: std::ops::Deref<Target = [u8]>>(
     let dimensions = image.dimensions();
     let linear = rgba_to_premultiplied_linear(&image);
     drop(image);
-    resize_linear_box(&linear, dimensions, width, height)
+    resize_linear_box(linear, dimensions, width, height)
 }
 
+/// Box-resizes linear pixels the way `fir` does with its alpha handling on,
+/// but multiplies and divides by alpha in place: `fir` would otherwise copy
+/// the whole source into a second buffer of the same size to multiply it.
+/// The same `fir` kernels run in the same order, so the pixels are the same.
 fn resize_linear_box(
-    linear: &[fir::pixels::F32x4],
+    mut linear: Vec<fir::pixels::F32x4>,
     (source_width, source_height): (u32, u32),
     width: u32,
     height: u32,
 ) -> AppResult<RgbaImage> {
-    let src = fir::images::ImageRef::from_pixels(source_width, source_height, linear)
-        .map_err(|err| AppError::Repository(format!("failed to prepare resize source: {err}")))?;
+    // `fir` copies a same-size source unchanged, without the alpha pass.
+    let resamples = (width, height) != (source_width, source_height);
+    let mul_div = fir::MulDiv::new();
+    let mut src =
+        fir::images::TypedImage::from_pixels_slice(source_width, source_height, &mut linear)
+            .map_err(|err| {
+                AppError::Repository(format!("failed to prepare resize source: {err}"))
+            })?;
+    if resamples {
+        mul_div
+            .multiply_alpha_inplace_typed(&mut src)
+            .map_err(|err| AppError::Repository(format!("failed to resize image: {err}")))?;
+    }
     let mut dst_pixels = vec![fir::pixels::F32x4::default(); width as usize * height as usize];
     let mut resizer = fir::Resizer::new();
 
     {
-        let (head, dst_bytes, tail) = unsafe { dst_pixels.align_to_mut::<u8>() };
-        debug_assert!(head.is_empty());
-        debug_assert!(tail.is_empty());
-        let mut dst =
-            fir::images::Image::from_slice_u8(width, height, dst_bytes, fir::PixelType::F32x4)
-                .map_err(|err| {
-                    AppError::Repository(format!("failed to prepare resize destination: {err}"))
-                })?;
+        let mut dst = fir::images::TypedImage::from_pixels_slice(width, height, &mut dst_pixels)
+            .map_err(|err| {
+                AppError::Repository(format!("failed to prepare resize destination: {err}"))
+            })?;
         resizer
-            .resize(
+            .resize_typed(
                 &src,
                 &mut dst,
                 &fir::ResizeOptions::new()
-                    .resize_alg(fir::ResizeAlg::Convolution(fir::FilterType::Box)),
+                    .resize_alg(fir::ResizeAlg::Convolution(fir::FilterType::Box))
+                    .use_alpha(false),
             )
             .map_err(|err| AppError::Repository(format!("failed to resize image: {err}")))?;
+        if resamples {
+            mul_div
+                .divide_alpha_inplace_typed(&mut dst)
+                .map_err(|err| AppError::Repository(format!("failed to resize image: {err}")))?;
+        }
     }
+    drop(linear);
 
     Ok(linear_to_rgba(width, height, &dst_pixels))
 }
@@ -970,6 +988,62 @@ mod tests {
                 encode_avif(&source, AVIF_SPEED, AVIF_QUALITY).expect("direct encode")
             );
         });
+    }
+
+    /// The resize as it was before the alpha pass moved in place: `fir`
+    /// multiplying a copy of the source and dividing the result itself.
+    fn resize_with_fir_alpha_copy(image: &RgbaImage, width: u32, height: u32) -> RgbaImage {
+        let linear = rgba_to_premultiplied_linear(image);
+        let src = fir::images::ImageRef::from_pixels(image.width(), image.height(), &linear)
+            .expect("source");
+        let mut dst_pixels = vec![fir::pixels::F32x4::default(); width as usize * height as usize];
+        {
+            let (_, dst_bytes, _) = unsafe { dst_pixels.align_to_mut::<u8>() };
+            let mut dst =
+                fir::images::Image::from_slice_u8(width, height, dst_bytes, fir::PixelType::F32x4)
+                    .expect("destination");
+            fir::Resizer::new()
+                .resize(
+                    &src,
+                    &mut dst,
+                    &fir::ResizeOptions::new()
+                        .resize_alg(fir::ResizeAlg::Convolution(fir::FilterType::Box)),
+                )
+                .expect("resize");
+        }
+        linear_to_rgba(width, height, &dst_pixels)
+    }
+
+    #[test]
+    fn in_place_alpha_resize_matches_fir_alpha_copy() {
+        // Opaque, graded and fully transparent pixels, with colour behind
+        // the transparent ones, at odd sizes so box edges fall mid-pixel.
+        let source = RgbaImage::from_fn(97, 143, |x, y| {
+            let alpha = match (x + y) % 7 {
+                0 => 0,
+                1 => 255,
+                n => (n * 37 + x) as u8,
+            };
+            image::Rgba([(x * 5) as u8, (y * 3) as u8, ((x ^ y) * 7) as u8, alpha])
+        });
+        let opaque = RgbaImage::from_fn(97, 143, |x, y| {
+            image::Rgba([(x * 5) as u8, (y * 3) as u8, ((x ^ y) * 7) as u8, 255])
+        });
+        for image in [&source, &opaque] {
+            for (width, height) in [(48, 71), (31, 45), (96, 142), (97, 143), (13, 143)] {
+                let expected = resize_with_fir_alpha_copy(image, width, height);
+                assert_eq!(
+                    resize_rgba_linear_box(image, width, height).expect("resize"),
+                    expected,
+                    "{width}x{height}"
+                );
+                assert_eq!(
+                    resize_rgba_linear_box_owned(image.clone(), width, height).expect("resize"),
+                    expected,
+                    "owned {width}x{height}"
+                );
+            }
+        }
     }
 
     #[test]
