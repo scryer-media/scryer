@@ -271,9 +271,31 @@ fn movie_library_id() -> String {
     scryer_domain::default_library_id_for_facet(&MediaFacet::Movie)
 }
 
-fn reason(body: &Value) -> &Value {
-    &body["errors"][0]["extensions"]["reason"]
+/// Asserts `body` is refused with exactly `code` and `reason`.
+fn assert_refusal(body: &Value, code: &str, reason: &str) {
+    let extensions = &body["errors"][0]["extensions"];
+    assert_eq!(extensions["code"], code, "{body}");
+    assert_eq!(extensions["reason"], reason, "{body}");
 }
+
+const VALIDATION: &str = "VALIDATION_ERROR";
+const DENIED: &str = "UNAUTHORIZED";
+const LIBRARY_DENIED: &str = "AUTHORIZATION_LIBRARY_ACCESS_DENIED";
+const ACTION_DENIED: &str = "AUTHORIZATION_ACTION_PERMISSION_DENIED";
+
+const TRIGGER_SEARCH: &str = r#"mutation($input: TriggerAcquisitionSearchInput!) {
+    triggerAcquisitionSearch(input: $input) { id total }
+}"#;
+
+const REMOVE_LIBRARY_PROFILE: &str = r#"mutation($library: ID!, $key: String!) {
+    removeLibraryAddedQualityProfile(libraryId: $library, key: $key) { key }
+}"#;
+
+const CLEAR_TITLE_CHOICE: &str = r#"mutation($title: ID!, $key: String!) {
+    clearTitleQualityProfileChoice(titleId: $title, key: $key) {
+        key enabled hasTitleChoice
+    }
+}"#;
 
 async fn movie_title(ctx: &TestContext, name: &str) -> Title {
     create_catalog_title(ctx, name, MediaFacet::Movie, vec![], vec![], true).await
@@ -310,10 +332,10 @@ async fn a_librarys_added_quality_profiles_are_listed_changed_and_removed() {
             json!({"input": {"libraryId": library_id, "qualityProfileId": "1080p"}}),
         )
         .await;
-    assert_eq!(
-        reason(&refused),
+    assert_refusal(
+        &refused,
+        VALIDATION,
         "PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE",
-        "{refused}"
     );
 
     fixture.set_movie_template(PROFILE_MOVIE_TEMPLATE).await;
@@ -346,10 +368,10 @@ async fn a_librarys_added_quality_profiles_are_listed_changed_and_removed() {
             }}),
         )
         .await;
-    assert_eq!(
-        reason(&second_root),
+    assert_refusal(
+        &second_root,
+        VALIDATION,
         "PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE",
-        "{second_root}"
     );
 
     // Someone who cannot manage the library neither reads nor changes them.
@@ -361,7 +383,7 @@ async fn a_librarys_added_quality_profiles_are_listed_changed_and_removed() {
             json!({"id": library_id}),
         )
         .await;
-    assert!(read["errors"].is_array(), "{read}");
+    assert_refusal(&read, DENIED, ACTION_DENIED);
     let change = fixture
         .run_as(
             &viewer,
@@ -369,27 +391,27 @@ async fn a_librarys_added_quality_profiles_are_listed_changed_and_removed() {
             json!({"input": {"libraryId": library_id, "qualityProfileId": "1080p"}}),
         )
         .await;
-    assert!(change["errors"].is_array(), "{change}");
-    assert_eq!(
-        read["errors"][0]["extensions"]["code"],
-        change["errors"][0]["extensions"]["code"]
-    );
+    assert_refusal(&change, DENIED, ACTION_DENIED);
+    let viewer_removal = fixture
+        .run_as(
+            &viewer,
+            REMOVE_LIBRARY_PROFILE,
+            json!({"library": library_id, "key": key}),
+        )
+        .await;
+    assert_refusal(&viewer_removal, DENIED, ACTION_DENIED);
 
     let unknown = fixture
         .run(
-            r#"mutation($library: ID!, $key: String!) {
-                removeLibraryAddedQualityProfile(libraryId: $library, key: $key) { key }
-            }"#,
+            REMOVE_LIBRARY_PROFILE,
             json!({"library": library_id, "key": "not-a-key"}),
         )
         .await;
-    assert_eq!(reason(&unknown), "PROFILE_SLOTS_INVALID_KEY", "{unknown}");
+    assert_refusal(&unknown, VALIDATION, "PROFILE_SLOTS_INVALID_KEY");
 
     let removed = fixture
         .run(
-            r#"mutation($library: ID!, $key: String!) {
-                removeLibraryAddedQualityProfile(libraryId: $library, key: $key) { key }
-            }"#,
+            REMOVE_LIBRARY_PROFILE,
             json!({"library": library_id, "key": key}),
         )
         .await;
@@ -450,7 +472,7 @@ async fn a_title_lists_its_quality_profiles_and_its_own_choices() {
             }}),
         )
         .await;
-    assert_eq!(reason(&unknown), "PROFILE_SLOTS_UNKNOWN_KEY", "{unknown}");
+    assert_refusal(&unknown, VALIDATION, "PROFILE_SLOTS_UNKNOWN_KEY");
 
     let viewer = fixture.restricted(&title.library_id, &[LibraryPermission::View]);
     let refused = fixture
@@ -460,17 +482,28 @@ async fn a_title_lists_its_quality_profiles_and_its_own_choices() {
             json!({"input": {"titleId": title.id, "key": key, "enabled": true}}),
         )
         .await;
-    assert!(refused["errors"].is_array(), "{refused}");
-
-    let cleared = fixture
-        .run(
-            r#"mutation($title: ID!, $key: String!) {
-                clearTitleQualityProfileChoice(titleId: $title, key: $key) {
-                    key enabled hasTitleChoice
-                }
-            }"#,
+    assert_refusal(&refused, DENIED, ACTION_DENIED);
+    let viewer_clear = fixture
+        .run_as(
+            &viewer,
+            CLEAR_TITLE_CHOICE,
             json!({"title": title.id, "key": key}),
         )
+        .await;
+    assert_refusal(&viewer_clear, DENIED, ACTION_DENIED);
+
+    // Someone who cannot see the title's library does not read its profiles.
+    let outsider = fixture.restricted(
+        &scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
+        &[LibraryPermission::View],
+    );
+    let hidden = fixture
+        .run_as(&outsider, TITLE_PROFILES, json!({"id": title.id}))
+        .await;
+    assert_refusal(&hidden, DENIED, LIBRARY_DENIED);
+
+    let cleared = fixture
+        .run(CLEAR_TITLE_CHOICE, json!({"title": title.id, "key": key}))
         .await;
     assert_no_errors(&cleared);
     let added = &cleared["data"]["clearTitleQualityProfileChoice"][1];
@@ -595,11 +628,7 @@ async fn moving_a_file_to_another_quality_profile_refuses_with_codes() {
             json!({"input": {"mediaFileId": file_id, "qualityProfileKey": ""}}),
         )
         .await;
-    assert_eq!(
-        reason(&same),
-        "MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE",
-        "{same}"
-    );
+    assert_refusal(&same, VALIDATION, "MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE");
 
     let not_on_title = fixture
         .run(
@@ -610,10 +639,10 @@ async fn moving_a_file_to_another_quality_profile_refuses_with_codes() {
             }}),
         )
         .await;
-    assert_eq!(
-        reason(&not_on_title),
+    assert_refusal(
+        &not_on_title,
+        VALIDATION,
         "MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE",
-        "{not_on_title}"
     );
 
     let malformed = fixture
@@ -622,11 +651,7 @@ async fn moving_a_file_to_another_quality_profile_refuses_with_codes() {
             json!({"input": {"mediaFileId": file_id, "qualityProfileKey": "slot-1"}}),
         )
         .await;
-    assert_eq!(
-        reason(&malformed),
-        "PROFILE_SLOTS_INVALID_KEY",
-        "{malformed}"
-    );
+    assert_refusal(&malformed, VALIDATION, "PROFILE_SLOTS_INVALID_KEY");
 
     let viewer = fixture.restricted(&title.library_id, &[LibraryPermission::View]);
     let refused = fixture
@@ -636,7 +661,7 @@ async fn moving_a_file_to_another_quality_profile_refuses_with_codes() {
             json!({"input": {"mediaFileId": file_id, "qualityProfileKey": key}}),
         )
         .await;
-    assert!(refused["errors"].is_array(), "{refused}");
+    assert_refusal(&refused, DENIED, LIBRARY_DENIED);
     let files = ctx
         .media_files
         .list_media_files_for_title(&title.id)
@@ -707,22 +732,14 @@ async fn searches_and_imports_name_a_quality_profile_the_title_has() {
     // Only an automatic search takes a quality profile.
     let wanted = fixture
         .run(
-            r#"mutation($input: TriggerAcquisitionSearchInput!) {
-                triggerAcquisitionSearch(input: $input) { __typename }
-            }"#,
+            TRIGGER_SEARCH,
             json!({"input": {"titleId": title.id, "qualityProfileKey": key}}),
         )
         .await;
-    assert_eq!(
-        reason(&wanted),
-        "INTERFACE_ACQUISITION_SCOPE_INVALID",
-        "{wanted}"
-    );
+    assert_refusal(&wanted, VALIDATION, "INTERFACE_ACQUISITION_SCOPE_INVALID");
     let unknown = fixture
         .run(
-            r#"mutation($input: TriggerAcquisitionSearchInput!) {
-                triggerAcquisitionSearch(input: $input) { __typename }
-            }"#,
+            TRIGGER_SEARCH,
             json!({"input": {
                 "intent": "AUTOMATIC",
                 "titleId": title.id,
@@ -730,7 +747,7 @@ async fn searches_and_imports_name_a_quality_profile_the_title_has() {
             }}),
         )
         .await;
-    assert_eq!(reason(&unknown), "PROFILE_SLOTS_UNKNOWN_KEY", "{unknown}");
+    assert_refusal(&unknown, VALIDATION, "PROFILE_SLOTS_UNKNOWN_KEY");
 
     let interactive = fixture
         .run(
@@ -743,11 +760,7 @@ async fn searches_and_imports_name_a_quality_profile_the_title_has() {
             }}),
         )
         .await;
-    assert_eq!(
-        reason(&interactive),
-        "PROFILE_SLOTS_UNKNOWN_KEY",
-        "{interactive}"
-    );
+    assert_refusal(&interactive, VALIDATION, "PROFILE_SLOTS_UNKNOWN_KEY");
 
     let one_shot = fixture
         .run(
@@ -755,10 +768,10 @@ async fn searches_and_imports_name_a_quality_profile_the_title_has() {
             json!({"input": {"titleId": title.id, "qualityProfileKey": key}}),
         )
         .await;
-    assert_eq!(
-        reason(&one_shot),
+    assert_refusal(
+        &one_shot,
+        VALIDATION,
         "INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED",
-        "{one_shot}"
     );
 
     let import = fixture
@@ -772,5 +785,136 @@ async fn searches_and_imports_name_a_quality_profile_the_title_has() {
             }}),
         )
         .await;
-    assert_eq!(reason(&import), "PROFILE_SLOTS_INVALID_KEY", "{import}");
+    assert_refusal(&import, VALIDATION, "PROFILE_SLOTS_INVALID_KEY");
+}
+
+/// An automatic search for a title reaches each of its quality profiles, or
+/// only the one it names.
+#[tokio::test]
+async fn an_automatic_search_acts_on_the_quality_profile_it_names() {
+    let ctx = TestContext::new().await;
+    let fixture = ProfilesFixture::new(&ctx).await;
+    fixture.set_movie_template(PROFILE_MOVIE_TEMPLATE).await;
+    let key = fixture.add_movie_profile().await;
+    let title = movie_title(&ctx, "Synthetic Named Search Film").await;
+
+    // Each search runs to its end before the next starts, since a title takes
+    // one search at a time.
+    let total = async |body: &Value| {
+        assert_no_errors(body);
+        let job = &body["data"]["triggerAcquisitionSearch"];
+        let id = job["id"].as_str().expect("job id").to_string();
+        tokio::time::timeout(crate::common::WAIT_UNTIL_TIMEOUT, async {
+            loop {
+                let polled = fixture
+                    .run(
+                        "query($id: ID!) { acquisitionSearchJob(id: $id) { state } }",
+                        json!({"id": id}),
+                    )
+                    .await;
+                assert_no_errors(&polled);
+                if polled["data"]["acquisitionSearchJob"]["state"] != "RUNNING" {
+                    break;
+                }
+                tokio::time::sleep(std::time::Duration::from_millis(25)).await;
+            }
+        })
+        .await
+        .expect("search should finish");
+        job["total"].as_i64().expect("total")
+    };
+    let every = fixture
+        .run(
+            TRIGGER_SEARCH,
+            json!({"input": {"intent": "AUTOMATIC", "titleId": title.id}}),
+        )
+        .await;
+    assert_eq!(total(&every).await, 2, "{every}");
+    let named = fixture
+        .run(
+            TRIGGER_SEARCH,
+            json!({"input": {"intent": "AUTOMATIC", "titleId": title.id, "qualityProfileKey": key}}),
+        )
+        .await;
+    assert_eq!(total(&named).await, 1, "{named}");
+
+    // With the added profile switched off for this title, the key no longer
+    // names one of its profiles and the main one is all that is left.
+    let off = fixture
+        .run(
+            SET_TITLE_CHOICE,
+            json!({"input": {"titleId": title.id, "key": key, "enabled": false}}),
+        )
+        .await;
+    assert_no_errors(&off);
+    let switched_off = fixture
+        .run(
+            TRIGGER_SEARCH,
+            json!({"input": {"intent": "AUTOMATIC", "titleId": title.id, "qualityProfileKey": key}}),
+        )
+        .await;
+    assert_refusal(&switched_off, VALIDATION, "PROFILE_SLOTS_UNKNOWN_KEY");
+    let main_only = fixture
+        .run(
+            TRIGGER_SEARCH,
+            json!({"input": {"intent": "AUTOMATIC", "titleId": title.id}}),
+        )
+        .await;
+    assert_eq!(total(&main_only).await, 1, "{main_only}");
+}
+
+/// A key belongs to the library that adds it: a title of another library
+/// refuses it for a choice, a move and a search.
+#[tokio::test]
+async fn a_key_from_another_library_is_refused_on_a_title() {
+    let ctx = TestContext::new().await;
+    let fixture = ProfilesFixture::new(&ctx).await;
+    fixture.set_movie_template(PROFILE_MOVIE_TEMPLATE).await;
+    let movie_key = fixture.add_movie_profile().await;
+    let series = create_catalog_title(
+        &ctx,
+        "Synthetic Other Library Series",
+        MediaFacet::Series,
+        vec![],
+        vec![],
+        true,
+    )
+    .await;
+    let file_id = seed_file(&ctx, &series, "main.mkv", "").await;
+
+    let choice = fixture
+        .run(
+            SET_TITLE_CHOICE,
+            json!({"input": {"titleId": series.id, "key": movie_key, "enabled": true}}),
+        )
+        .await;
+    assert_refusal(&choice, VALIDATION, "PROFILE_SLOTS_UNKNOWN_KEY");
+    let moved = fixture
+        .run(
+            MOVE_FILE,
+            json!({"input": {"mediaFileId": file_id, "qualityProfileKey": movie_key}}),
+        )
+        .await;
+    assert_refusal(
+        &moved,
+        VALIDATION,
+        "MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE",
+    );
+    let search = fixture
+        .run(
+            TRIGGER_SEARCH,
+            json!({"input": {
+                "intent": "AUTOMATIC",
+                "titleId": series.id,
+                "qualityProfileKey": movie_key,
+            }}),
+        )
+        .await;
+    assert_refusal(&search, VALIDATION, "PROFILE_SLOTS_UNKNOWN_KEY");
+    let files = ctx
+        .media_files
+        .list_media_files_for_title(&series.id)
+        .await
+        .expect("list files");
+    assert!(files.iter().all(|file| file.profile_slot.is_main()));
 }
