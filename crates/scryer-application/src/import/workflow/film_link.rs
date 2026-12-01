@@ -844,6 +844,13 @@ async fn follow_inner(
     if !pair.link.metadata_active {
         return Ok(());
     }
+    // A title matched to another film since the pair was made no longer
+    // names the film the series movie names: the pair stops following, so
+    // the other film's file is never carried across.
+    if !is_same_film(&pair) {
+        mark_film_link_broken(app, &record, reason::NOT_SAME_FILM).await;
+        return Ok(());
+    }
     let other_side = side.other();
     if facet_frozen(app, pair.title(other_side)).await {
         mark_film_link_broken(app, &record, reason::FACET_DISABLED).await;

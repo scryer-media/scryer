@@ -856,6 +856,51 @@ async fn a_follow_the_paired_profile_takes_replaces_its_file_with_a_link() {
     );
 }
 
+/// A movie title matched to another film after it was paired keeps its pair
+/// record. A follow then carries nothing across and the pair stops following.
+#[tokio::test]
+async fn a_follow_of_a_pair_that_no_longer_names_one_film_places_nothing_and_breaks_the_pair() {
+    let fixture = PairFixture::with_movie_tmdb_id("940002").await;
+    fixture.record_linked().await;
+    let (old_movie_id, old_movie_path) = fixture
+        .seed_film(
+            false,
+            "Quillwater.Crossing.720p.mkv",
+            b"the other film",
+            "720p",
+        )
+        .await;
+    let (series_id, series_path) = fixture
+        .seed_film(
+            true,
+            "Specials/Quillwater.Crossing.1080p.mkv",
+            b"better copy",
+            "1080p",
+        )
+        .await;
+
+    crate::import_workflow::film_link::follow_film_file_into_paired_title(
+        &fixture.app,
+        &fixture.user,
+        "film-import",
+        &fixture.series,
+        &series_id,
+    )
+    .await;
+
+    let movie_files = fixture.files(&fixture.movie).await;
+    assert_eq!(movie_files.len(), 1, "{movie_files:?}");
+    assert_eq!(movie_files[0].id, old_movie_id);
+    assert_eq!(
+        std::fs::read(&old_movie_path).expect("the movie keeps its file"),
+        b"the other film"
+    );
+    assert_eq!(std::fs::read(&series_path).expect("read"), b"better copy");
+    let record = fixture.record().await.expect("the pair is recorded");
+    assert_eq!(record.state, FilmFileLinkState::Broken);
+    assert_eq!(record.reason.as_deref(), Some(reason::NOT_SAME_FILM));
+}
+
 /// A linked pair whose film sits in the series movie and is hard linked into
 /// the movie title: (series file id, series path, movie file id, movie path).
 async fn linked_pair(fixture: &PairFixture) -> (String, PathBuf, String, PathBuf) {
