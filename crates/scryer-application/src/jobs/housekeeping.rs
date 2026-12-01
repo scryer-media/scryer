@@ -143,12 +143,37 @@ struct RecycleRootLibrary {
     library: RecycleEntryLibrary,
 }
 
+/// Where a recycled file goes back to; see
+/// [`AppUseCase::recycle_restore_destination`].
+struct RecycleRestoreDestination {
+    path: PathBuf,
+    /// Set when the destination's name came from the entry's episodes.
+    manifest_episode_ids: Option<Vec<String>>,
+}
+
+/// Whether a layout gives any of `episodes` a season or episode number other
+/// than its official one, so a name carrying the official numbers would name
+/// other episodes.
+fn layout_renumbers_episodes(episodes: &[scryer_domain::Episode]) -> bool {
+    let official = |value: Option<&str>| value.and_then(|value| value.trim().parse::<i64>().ok());
+    episodes.iter().any(|episode| {
+        episode.layout.as_ref().is_some_and(|layout| {
+            official(episode.season_number.as_deref()) != Some(i64::from(layout.season_number))
+                || official(episode.episode_number.as_deref())
+                    != Some(i64::from(layout.episode_number))
+        })
+    })
+}
+
 struct RestoreRecycledItemContext {
     entry_dir: PathBuf,
     manifest: crate::recycle_bin::RecycleManifest,
     /// Where the file goes back to; see
     /// [`AppUseCase::recycle_restore_destination`].
     restore_destination: PathBuf,
+    /// The episodes the restored file must be linked to, when its destination
+    /// was chosen by them rather than by its old name.
+    manifest_episode_ids: Option<Vec<String>>,
     /// The recycled payload's size from the regular-file check, when known.
     payload_size: Option<u64>,
     library_id: String,
@@ -2437,16 +2462,24 @@ impl AppUseCase {
     /// Where a recycled file goes back to.
     ///
     /// An episode file of a title laid out by community seasons returns to its
-    /// layout season's folder under the title folder, keeping its name, when
-    /// it was recycled from a season folder of that title folder: the folder
-    /// it left may no longer be where that season sits. Every other file, and
-    /// any entry whose title, episodes or settings cannot be read, returns to
-    /// its original path.
+    /// layout season's folder under the title folder, when it was recycled
+    /// from a season folder of that title folder: the folder it left may no
+    /// longer be where that season sits. When its episodes' layout numbers
+    /// differ from their official ones, it is also given the name rename gives
+    /// it for the episodes the entry recorded, and those episodes are what the
+    /// restored file must be linked to. It keeps its name when the template
+    /// renders none, or the same one. Every other file, and any entry whose
+    /// title, episodes or settings cannot be read, returns to its original
+    /// path.
     async fn recycle_restore_destination(
         &self,
         manifest: &crate::recycle_bin::RecycleManifest,
-    ) -> PathBuf {
+    ) -> RecycleRestoreDestination {
         let original_path = manifest.original_path_buf();
+        let unchanged = |path: PathBuf| RecycleRestoreDestination {
+            path,
+            manifest_episode_ids: None,
+        };
         let (Some(title_id), Some(episode_ids)) = (
             manifest.title_id.as_deref(),
             manifest
@@ -2454,17 +2487,17 @@ impl AppUseCase {
                 .as_deref()
                 .filter(|episode_ids| !episode_ids.is_empty()),
         ) else {
-            return original_path;
+            return unchanged(original_path);
         };
         let Some(file_name) = original_path.file_name().map(ToOwned::to_owned) else {
-            return original_path;
+            return unchanged(original_path);
         };
         let Ok(Some(title)) = self.services.catalog.titles.get_by_id(title_id).await else {
-            return original_path;
+            return unchanged(original_path);
         };
         let numbering = scryer_domain::LibraryNumbering::from_title_tags(&title.tags);
         if numbering != scryer_domain::LibraryNumbering::Community {
-            return original_path;
+            return unchanged(original_path);
         }
         let Ok(episodes) = self
             .services
@@ -2473,22 +2506,22 @@ impl AppUseCase {
             .get_episodes_by_ids(episode_ids)
             .await
         else {
-            return original_path;
+            return unchanged(original_path);
         };
         if episodes.len() != episode_ids.len()
             || episodes.iter().any(|episode| episode.title_id != title.id)
         {
-            return original_path;
+            return unchanged(original_path);
         }
         let episode_refs = episodes.iter().collect::<Vec<_>>();
         let Some(placement) = scryer_domain::layout_placement(numbering, &episode_refs) else {
-            return original_path;
+            return unchanged(original_path);
         };
         if !matches!(self.resolve_use_season_folders(&title).await, Ok(true)) {
-            return original_path;
+            return unchanged(original_path);
         }
         let Ok(paths) = crate::import_workflow::resolve_import_paths(self, &title).await else {
-            return original_path;
+            return unchanged(original_path);
         };
         let title_folder = crate::library::rename::effective_title_folder_path(
             &paths.media_root,
@@ -2497,9 +2530,9 @@ impl AppUseCase {
             None,
         );
         if original_path.parent().and_then(Path::parent) != Some(title_folder.as_path()) {
-            return original_path;
+            return unchanged(original_path);
         }
-        crate::import_workflow::episodic_import_parent_path(
+        let season_folder = crate::import_workflow::episodic_import_parent_path(
             &title,
             true,
             &title_folder,
@@ -2507,8 +2540,74 @@ impl AppUseCase {
             &paths.specials_folder_template,
             placement.season_number,
             placement.season_name,
+        );
+        if !layout_renumbers_episodes(&episodes) {
+            return unchanged(season_folder.join(file_name));
+        }
+        // The old name carries the official numbers, which name other
+        // episodes under the layout; the episodes the entry recorded decide
+        // the new one.
+        let file_name = self
+            .restored_episode_file_name(&title, manifest, &original_path, &episodes, &paths)
+            .await
+            .map_or(file_name, Into::into);
+        RecycleRestoreDestination {
+            path: season_folder.join(file_name),
+            manifest_episode_ids: Some(episode_ids.to_vec()),
+        }
+    }
+
+    /// The name rename gives a restored episode file for `episodes`, or
+    /// `None` when the template renders none.
+    async fn restored_episode_file_name(
+        &self,
+        title: &scryer_domain::Title,
+        manifest: &crate::recycle_bin::RecycleManifest,
+        original_path: &Path,
+        episodes: &[scryer_domain::Episode],
+        paths: &crate::import_workflow::ImportPathSettings,
+    ) -> Option<String> {
+        let collections = match crate::library::rename::multi_episode_rename_collections(
+            self, episodes,
         )
-        .join(file_name)
+        .await
+        {
+            Ok(collections) => collections,
+            Err(error) => {
+                tracing::warn!(
+                    error = %error,
+                    title_id = %title.id,
+                    "restored episode file keeps its name: its episodes' collections could not be read"
+                );
+                return None;
+            }
+        };
+        let naming_title = self.title_for_naming(title).await;
+        let media_row = manifest.media_row.clone().unwrap_or_default();
+        let media_file = crate::TitleMediaFile {
+            id: manifest.original_file_id.clone().unwrap_or_default(),
+            title_id: title.id.clone(),
+            file_path: crate::stored_paths::path_to_stored_string(original_path),
+            size_bytes: i64::try_from(manifest.size_bytes).unwrap_or(i64::MAX),
+            release_group: media_row.release_group,
+            edition: media_row.edition,
+            ..crate::TitleMediaFile::default()
+        };
+        let rendered = crate::library::rename::series_file_name_for_episodes(
+            &naming_title,
+            &media_file,
+            episodes,
+            &collections,
+            &paths.rename_template,
+        );
+        if rendered.is_none() {
+            tracing::warn!(
+                title_id = %title.id,
+                original_path = %original_path.display(),
+                "restored episode file keeps its name: the rename template renders none"
+            );
+        }
+        rendered
     }
 
     async fn resolve_restore_recycled_item(
@@ -2542,7 +2641,8 @@ impl AppUseCase {
                     scryer_domain::LibraryPermission::ManageTitles,
                 )
                 .await?;
-                let original_path = self.recycle_restore_destination(&manifest).await;
+                let destination = self.recycle_restore_destination(&manifest).await;
+                let original_path = destination.path;
                 let library_roots = recycle_library_root_paths(&library, &roots);
                 if !recycle_restore_destination_is_under_library_roots(
                     &original_path,
@@ -2572,6 +2672,7 @@ impl AppUseCase {
                     entry_dir,
                     manifest,
                     restore_destination: original_path,
+                    manifest_episode_ids: destination.manifest_episode_ids,
                     payload_size,
                     library_id: library.id,
                     library_roots,
@@ -2671,6 +2772,7 @@ impl AppUseCase {
                 &context.entry_dir,
                 &original_path,
                 &restored_to,
+                context.manifest_episode_ids.as_deref(),
             )
             .await;
         }
@@ -2717,6 +2819,7 @@ impl AppUseCase {
         entry_dir: &Path,
         original_path: &Path,
         restored_to: &Path,
+        manifest_episode_ids: Option<&[String]>,
     ) {
         let restored_path = crate::stored_paths::path_to_stored_string(restored_to);
         let restored_library_file = crate::LibraryFile {
@@ -2790,10 +2893,17 @@ impl AppUseCase {
             self.restore_recycled_media_row_snapshot(manifest, row)
                 .await;
         }
-        let episode_ids = match restored_row.as_ref() {
+        let mut episode_ids = match restored_row.as_ref() {
             Some(row) => self.restored_file_episode_ids(&title.id, row).await,
             None => Vec::new(),
         };
+        if let (Some(row), Some(expected)) = (restored_row.as_ref(), manifest_episode_ids)
+            && row.title_id == title.id
+        {
+            episode_ids = self
+                .link_restored_file_to_manifest_episodes(row, episode_ids, expected)
+                .await;
+        }
 
         let recycle_entry_id = manifest.entry_id.clone().or_else(|| {
             entry_dir
@@ -2821,6 +2931,55 @@ impl AppUseCase {
                 restored_to = %restored_to.display(),
                 "recycled file restored but the restore event could not be recorded"
             );
+        }
+    }
+
+    /// Make a restored file's episode links the episodes its recycle entry
+    /// recorded, when the scan linked it to others. Returns the links it is
+    /// left with; a link that cannot be corrected is logged.
+    async fn link_restored_file_to_manifest_episodes(
+        &self,
+        row: &crate::TitleMediaFile,
+        linked: Vec<String>,
+        expected: &[String],
+    ) -> Vec<String> {
+        let mut wanted = expected.to_vec();
+        wanted.sort();
+        wanted.dedup();
+        let mut current = linked.clone();
+        current.sort();
+        current.dedup();
+        if current == wanted {
+            return linked;
+        }
+        match self
+            .services
+            .library
+            .media_files
+            .replace_file_episode_links(&row.id, &current, &wanted)
+            .await
+        {
+            Ok(crate::EpisodeLinkReplacement::Replaced) => wanted,
+            Ok(outcome) => {
+                tracing::warn!(
+                    file_id = %row.id,
+                    ?outcome,
+                    linked = ?current,
+                    recorded = ?wanted,
+                    "restored file is linked to other episodes than its recycle entry recorded"
+                );
+                linked
+            }
+            Err(error) => {
+                tracing::warn!(
+                    error = %error,
+                    file_id = %row.id,
+                    linked = ?current,
+                    recorded = ?wanted,
+                    "restored file is linked to other episodes than its recycle entry recorded"
+                );
+                linked
+            }
         }
     }
 
