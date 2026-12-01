@@ -72,7 +72,7 @@ pub(crate) const UNAUTHENTICATED_PUBLIC_ACCESS_ALLOWLIST_ENV: &str =
 const AUTHLESS_WEB_CLIENT_HEADER: &str = "x-scryer-web-client";
 const AUTHLESS_WEB_CLIENT_COOKIE: &str = "scryer_authless_client";
 const AUTHLESS_WEB_CLIENT_TTL_SECONDS: u64 = 5 * 60;
-const AUTHLESS_ACCESS_ALLOWLIST_DNS_CACHE_TTL: Duration = Duration::from_secs(5 * 60);
+const AUTHLESS_ACCESS_ALLOWLIST_DNS_CACHE_TTL: Duration = Duration::from_mins(5);
 const AUTHLESS_ACCESS_ALLOWLIST_DNS_NEGATIVE_CACHE_TTL: Duration = Duration::from_secs(30);
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
@@ -879,7 +879,7 @@ fn cors_allowed_origin(origin: &str) -> Option<String> {
 /// How long repeat rejections of one browser Origin log at debug after the
 /// first warning. A page left open on a disallowed origin reconnects every
 /// few seconds; one warning per origin per interval keeps the cause visible.
-const WS_ORIGIN_REJECTION_WARN_INTERVAL: Duration = Duration::from_secs(10 * 60);
+const WS_ORIGIN_REJECTION_WARN_INTERVAL: Duration = Duration::from_mins(10);
 /// Origins are client-supplied, so the remembered set is bounded.
 const WS_ORIGIN_REJECTION_LOG_CAPACITY: usize = 64;
 
@@ -4759,7 +4759,7 @@ mod tests {
 
     #[tokio::test]
     async fn background_restore_http_gate_blocks_aliases_fragments_batches_and_api_keys() {
-        tokio::time::timeout(Duration::from_secs(120), async {
+        tokio::time::timeout(Duration::from_mins(2), async {
         use scryer_application::LibraryRepository;
         let context = common::TestContext::new().await;
         let administrator = context.app.find_or_create_default_user().await.unwrap();
@@ -5051,7 +5051,7 @@ mod tests {
 
     #[tokio::test]
     async fn account_link_origin_rejects_spoofed_http_headers_in_single_and_batch_requests() {
-        tokio::time::timeout(Duration::from_secs(60), async {
+        tokio::time::timeout(Duration::from_mins(1), async {
             let context = common::TestContext::new().await;
             let admin = context.app.find_or_create_default_user().await.expect("administrator");
             let api_key = context.app.create_api_key(&admin, scryer_application::CreateApiKey {
@@ -5425,7 +5425,7 @@ mod tests {
             Duration::from_secs(310)
         );
         assert_eq!(
-            graphql_post_execution_timeout_for(Duration::from_secs(600)),
+            graphql_post_execution_timeout_for(Duration::from_mins(10)),
             Duration::from_secs(605)
         );
     }
@@ -5542,7 +5542,7 @@ mod tests {
     async fn temporary_unavailable_response_preserves_retry_after() {
         let response = map_app_error(AppError::temporary_unavailable(
             "subtitle provider is temporarily deferred",
-            Some(Duration::from_secs(120)),
+            Some(Duration::from_mins(2)),
         ));
 
         assert_eq!(response.status(), StatusCode::SERVICE_UNAVAILABLE);
@@ -6381,7 +6381,7 @@ mod tests {
         );
         *request.body_mut() = Body::from(r#"{"query":"{ titles { id } }"}"#);
         let response =
-            tokio::time::timeout(std::time::Duration::from_secs(60), graphql.oneshot(request))
+            tokio::time::timeout(std::time::Duration::from_mins(1), graphql.oneshot(request))
                 .await
                 .unwrap()
                 .unwrap();
@@ -6425,7 +6425,7 @@ mod tests {
                                 .insert("x-api-key", HeaderValue::from_str(&key.raw_key).unwrap());
                         }
                         let response = tokio::time::timeout(
-                            std::time::Duration::from_secs(60),
+                            std::time::Duration::from_mins(1),
                             mounted.clone().oneshot(request),
                         )
                         .await
@@ -6444,7 +6444,7 @@ mod tests {
             }
         }
         let response = tokio::time::timeout(
-            std::time::Duration::from_secs(60),
+            std::time::Duration::from_mins(1),
             router.oneshot(request_with_peer(
                 "/newznab/api/extra",
                 SocketAddr::from((Ipv4Addr::new(8, 8, 8, 8), 3000)),

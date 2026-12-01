@@ -19,7 +19,7 @@ async fn source_import_retry_persists_the_correct_download_credential_field() {
     };
     use scryer_domain::NewDownloadClientConfig;
     use scryer_infrastructure_workflow::workflow::stores::WorkflowOperationStore;
-    timeout(Duration::from_secs(180), async {
+    timeout(Duration::from_mins(3), async {
         let ctx = TestContext::new().await;
         let actor = ctx.users.create(User::new_admin("source-client-correction")).await.expect("operator");
         let store = WorkflowOperationStore::new(ctx.db.datastore()).with_encryption_key(ctx.db.encryption_key_state());
@@ -47,7 +47,7 @@ async fn source_import_plugin_install_is_single_flight_and_retry_preserves_succe
     use scryer_application::PluginInstallationRepository;
     use wiremock::matchers::{method, path};
     use wiremock::{Mock, MockServer, ResponseTemplate};
-    timeout(Duration::from_secs(180), async {
+    timeout(Duration::from_mins(3), async {
         let ctx = TestContext::new().await;
         seed_typed_settings_definitions(&ctx).await;
         let actor = ctx.users.create(User::new_admin("source-install-operator")).await.expect("operator");
@@ -99,7 +99,7 @@ async fn source_import_plugin_install_is_single_flight_and_retry_preserves_succe
 
 #[tokio::test]
 async fn source_import_shutdown_stops_queued_indexers_and_preserves_the_receipt() {
-    timeout(Duration::from_secs(180), async {
+    timeout(Duration::from_mins(3), async {
         let (events, mut observed) = mpsc::unbounded_channel();
         let releases = Vec::from_fn(16, |_| Arc::new(Semaphore::new(0)));
         let ctx = TestContext::new_with_indexer_provider(Arc::new(BarrierProvider {
@@ -167,7 +167,7 @@ async fn source_import_missing_download_credential_is_accepted_and_fails_only_th
         ExternalImportArrSourceKind, ExternalImportArrSourceWarmupResult,
         ExternalImportMonitorWarmupPhase, ExternalImportMonitorWarmupStatus,
     };
-    timeout(Duration::from_secs(180), async {
+    timeout(Duration::from_mins(3), async {
         let ctx = TestContext::new().await;
         let actor = ctx.app.find_or_create_default_user().await.expect("HTTP operator");
         let begin = ctx.app.begin_external_import_monitor_warmup(&actor, "source-credential-fixture").await.expect("source discovery");
@@ -202,7 +202,7 @@ async fn source_import_missing_download_credential_is_accepted_and_fails_only_th
 #[tokio::test]
 async fn source_import_batch_with_a_missing_credential_imports_the_other_sources() {
     use scryer_domain::NewDownloadClientConfig;
-    timeout(Duration::from_secs(180), async {
+    timeout(Duration::from_mins(3), async {
         let ctx = TestContext::new().await;
         seed_typed_settings_definitions(&ctx).await;
         let actor = ctx
@@ -269,7 +269,7 @@ async fn source_import_batch_with_a_missing_credential_imports_the_other_sources
 
 #[tokio::test]
 async fn source_import_prowlarr_parent_without_its_key_fails_alone_and_retries_with_a_correction() {
-    timeout(Duration::from_secs(180), async {
+    timeout(Duration::from_mins(3), async {
         // The parent's provider is installed, as in production, so the
         // credential gate is what fails the item rather than a plugin install.
         let ctx = TestContext::new_with_indexer_provider(Arc::new(ParentProvider {
@@ -431,7 +431,7 @@ async fn source_import_reservation_survives_restart_before_plugin_default_creati
         JobKey, JobRunRecord, JobRunRepository, JobRunStatus, JobTriggerSource,
     };
     use scryer_infrastructure_workflow::workflow::stores::WorkflowOperationStore;
-    timeout(Duration::from_secs(180), async {
+    timeout(Duration::from_mins(3), async {
         let ctx = TestContext::new_with_indexer_provider(Arc::new(AutoDefaultProvider { base: Arc::new(scryer_plugins::build_indexer_plugin_provider(&[], &[])) })).await;
         seed_typed_settings_definitions(&ctx).await;
         let actor = ctx.users.create(User::new_admin("source-plugin-recovery")).await.expect("operator");
@@ -453,7 +453,7 @@ async fn source_import_reservation_survives_restart_before_plugin_default_creati
 
 #[tokio::test]
 async fn source_import_graphql_recovers_lost_acceptance_after_warmup_is_gone() {
-    timeout(Duration::from_secs(180), async {
+    timeout(Duration::from_mins(3), async {
         let ctx = TestContext::new().await;
         seed_typed_settings_definitions(&ctx).await;
         let actor = ctx.users.create(User::new_admin("source-refresh-operator")).await.expect("operator");
@@ -488,7 +488,7 @@ impl IndexerManagementClient for BarrierClient {
         self.events
             .send(self.index)
             .expect("probe observer is alive");
-        timeout(Duration::from_secs(120), self.release.acquire())
+        timeout(Duration::from_mins(2), self.release.acquire())
             .await
             .expect("probe released")
             .expect("release semaphore remains open")
@@ -551,7 +551,7 @@ fn selection(index: usize, enabled: bool) -> SourceImportSelection {
 
 #[tokio::test]
 async fn source_import_accepts_before_probe_and_runs_fifteen_workers_with_safe_routing() {
-    timeout(Duration::from_secs(180), async {
+    timeout(Duration::from_mins(3), async {
         let (events, mut observed) = mpsc::unbounded_channel();
         let releases: Vec<_> = Vec::from_fn(16, |_| Arc::new(Semaphore::new(0)));
         let provider = Arc::new(BarrierProvider {
@@ -568,7 +568,7 @@ async fn source_import_accepts_before_probe_and_runs_fifteen_workers_with_safe_r
             .expect("operator");
         let selections: Vec<_> = Vec::from_fn(16, |index| selection(index, true));
         let accepted = timeout(
-            Duration::from_secs(120),
+            Duration::from_mins(2),
             ctx.app
                 .start_source_import(&actor, "source-worker-barrier", selections.clone()),
         )
@@ -584,7 +584,7 @@ async fn source_import_accepts_before_probe_and_runs_fifteen_workers_with_safe_r
         let mut entered = std::collections::HashSet::new();
         for _ in 0..15 {
             entered.insert(
-                timeout(Duration::from_secs(120), observed.recv())
+                timeout(Duration::from_mins(2), observed.recv())
                     .await
                     .expect("all fifteen probes enter")
                     .expect("probe event"),
@@ -596,7 +596,7 @@ async fn source_import_accepts_before_probe_and_runs_fifteen_workers_with_safe_r
         for index in entered.iter().copied().filter(|index| *index != slow) {
             releases[index].add_permits(1);
         }
-        let last = timeout(Duration::from_secs(120), observed.recv())
+        let last = timeout(Duration::from_mins(2), observed.recv())
             .await
             .expect("independent workers continue while one probe is blocked")
             .expect("sixteenth probe");
@@ -604,7 +604,7 @@ async fn source_import_accepts_before_probe_and_runs_fifteen_workers_with_safe_r
         releases[last].add_permits(1);
         releases[slow].add_permits(1);
         let progress = timeout(
-            Duration::from_secs(120),
+            Duration::from_mins(2),
             ctx.app.wait_source_import(&actor, &accepted.id),
         )
         .await
@@ -678,7 +678,7 @@ async fn source_import_accepts_before_probe_and_runs_fifteen_workers_with_safe_r
 
 #[tokio::test]
 async fn source_import_failure_can_be_skipped_and_backend_finish_is_gated() {
-    timeout(Duration::from_secs(180), async {
+    timeout(Duration::from_mins(3), async {
         let ctx = TestContext::new().await;
         seed_typed_settings_definitions(&ctx).await;
         ctx.settings_store
@@ -709,7 +709,7 @@ async fn source_import_failure_can_be_skipped_and_backend_finish_is_gated() {
             .await
             .expect("accepted");
         let progress = timeout(
-            Duration::from_secs(120),
+            Duration::from_mins(2),
             ctx.app.wait_source_import(&actor, &accepted.id),
         )
         .await
@@ -784,7 +784,7 @@ async fn source_import_failure_can_be_skipped_and_backend_finish_is_gated() {
 
 #[tokio::test]
 async fn source_import_retry_repairs_reserved_config_after_interrupted_save() {
-    timeout(Duration::from_secs(180), async {
+    timeout(Duration::from_mins(3), async {
     use scryer_application::{JobKey, JobRunRecord, JobRunRepository, JobRunStatus, JobTriggerSource};
     use scryer_infrastructure_workflow::workflow::stores::WorkflowOperationStore;
     let ctx = TestContext::new().await;
@@ -807,7 +807,7 @@ async fn source_import_retry_repairs_reserved_config_after_interrupted_save() {
     let rediscovered = ctx.app.existing_source_import(&actor, "source-recovery", vec![selected.key.clone()]).await.expect("lost response recovery").expect("original receipt");
     assert_eq!(rediscovered.id, run.id);
     ctx.app.retry_source_import(&actor, &run.id, Vec::new()).await.expect("retry interrupted item");
-    let progress = timeout(Duration::from_secs(120), ctx.app.wait_source_import(&actor, &run.id)).await.expect("retry settles").expect("retry progress");
+    let progress = timeout(Duration::from_mins(2), ctx.app.wait_source_import(&actor, &run.id)).await.expect("retry settles").expect("retry progress");
     assert_eq!(progress.items[0].state, SourceImportState::Succeeded);
     assert_eq!(progress.items[0].config_id, created.id);
     let configs = ctx.app.list_indexer_configs(&actor, Some("newznab".into())).await.expect("configs");
@@ -820,7 +820,7 @@ async fn source_import_retry_repairs_reserved_config_after_interrupted_save() {
 async fn source_import_purges_credentials_once_resolved_and_housekeeping_prunes_the_run() {
     use scryer_application::HousekeepingRepository;
     use scryer_infrastructure_library::media::libraries::state_store::HousekeepingStore;
-    timeout(Duration::from_secs(180), async {
+    timeout(Duration::from_mins(3), async {
         let ctx = TestContext::new().await;
         seed_typed_settings_definitions(&ctx).await;
         let actor = ctx

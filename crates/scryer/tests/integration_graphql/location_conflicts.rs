@@ -145,7 +145,7 @@ impl ConflictFixture {
         use scryer_infrastructure_workflow::workflow::stores::workflow_operation_store::WorkflowOperationStore;
         let store = WorkflowOperationStore::new(self.ctx.db.datastore());
         let mut changes = self.ctx.app.subscribe_location_transfers();
-        tokio::time::timeout(std::time::Duration::from_secs(120), async {
+        tokio::time::timeout(std::time::Duration::from_mins(2), async {
             loop {
                 let persisted = store.get_job_run(id).await.unwrap().unwrap();
                 if persisted.status != JobRunStatus::Running {
@@ -1655,7 +1655,7 @@ async fn retry_cleanup_state(
         panic!("cleanup must remain resumable: {decision:?}");
     };
     let outcome = tokio::time::timeout(
-        std::time::Duration::from_secs(120),
+        std::time::Duration::from_mins(2),
         fixture.ctx.app.run_root_move(operation_id, &plan),
     )
     .await
@@ -2209,7 +2209,7 @@ async fn conflict_private_journal_never_enters_generic_job_history_or_live_proje
             .progress_json
             .is_none()
     );
-    let live = tokio::time::timeout(std::time::Duration::from_secs(60), events.recv())
+    let live = tokio::time::timeout(std::time::Duration::from_mins(1), events.recv())
         .await
         .unwrap()
         .unwrap();
@@ -2218,7 +2218,7 @@ async fn conflict_private_journal_never_enters_generic_job_history_or_live_proje
     tracker
         .upsert_active_run(JobRun::from_record(&record, None))
         .await;
-    let completed = tokio::time::timeout(std::time::Duration::from_secs(60), events.recv())
+    let completed = tokio::time::timeout(std::time::Duration::from_mins(1), events.recv())
         .await
         .unwrap()
         .unwrap();
@@ -2367,7 +2367,7 @@ async fn conflict_retry_resumes_a_keep_one_that_failed_part_way() {
         panic!("a failed conflict resolution must stay resumable: {decision:?}");
     };
     let outcome = tokio::time::timeout(
-        std::time::Duration::from_secs(120),
+        std::time::Duration::from_mins(2),
         fixture.ctx.app.run_root_move(&operation_id, &plan),
     )
     .await

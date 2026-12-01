@@ -10,7 +10,7 @@ use tokio::time::{Duration, timeout};
 use wiremock::MockServer;
 use wiremock::matchers::header;
 
-const FAILURE_BOUND: Duration = Duration::from_secs(120);
+const FAILURE_BOUND: Duration = Duration::from_mins(2);
 
 fn store(ctx: &TestContext) -> WorkflowOperationStore {
     WorkflowOperationStore::new(ctx.db.datastore())

@@ -1043,7 +1043,7 @@ mod tests {
             .await
         );
         release.send(()).expect("release migration");
-        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        tokio::time::timeout(std::time::Duration::from_mins(1), async {
             handle.await.expect("background migration task");
             drain.await.expect("migration drained");
         })
@@ -1075,7 +1075,7 @@ mod tests {
             started.send(()).unwrap();
             Ok(())
         });
-        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        tokio::time::timeout(std::time::Duration::from_mins(1), async {
             restore
                 .drain(&scryer_application::RestoreDeadline::new())
                 .await
@@ -1136,7 +1136,7 @@ mod tests {
         let completion = migrator
             .spawn_payload_blob_compression(restore.clone())
             .expect("an unrecorded pass starts");
-        tokio::time::timeout(std::time::Duration::from_secs(60), completion)
+        tokio::time::timeout(std::time::Duration::from_mins(1), completion)
             .await
             .expect("pass completion must be bounded")
             .expect("pass completion signal");
@@ -1171,7 +1171,7 @@ mod tests {
             Some("0.21.13"),
             async { panic!("cleanup must wait for readiness") },
         );
-        tokio::time::timeout(std::time::Duration::from_secs(60), async {
+        tokio::time::timeout(std::time::Duration::from_mins(1), async {
             restore
                 .drain(&scryer_application::RestoreDeadline::new())
                 .await

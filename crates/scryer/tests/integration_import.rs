@@ -804,7 +804,7 @@ fn completed_download_series_import_stack_subprocess_probe_child() {
 
     runtime.block_on(async {
         tokio::time::timeout(
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             run_completed_download_series_import_stack_probe(),
         )
         .await
@@ -979,7 +979,7 @@ async fn import_movie_ogm_from_direct_file_persists_native_analysis() {
     );
 
     let result = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         import_completed_download(&app, &user, &completed),
     )
     .await
@@ -1040,7 +1040,7 @@ async fn import_series_ogm_from_directory_links_episode_with_native_analysis() {
     );
 
     let result = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         import_completed_download(&app, &user, &completed),
     )
     .await
@@ -1109,7 +1109,7 @@ async fn assert_nonvideo_ogm_preserves_sources(fixture_name: Option<&str>) {
     );
 
     let result = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         import_completed_download(&app, &user, &completed),
     )
     .await

@@ -31,7 +31,7 @@ use tower::ServiceExt as _;
 
 const HOST: &str = "scryer.lan:8080";
 /// A failure bound for every await; a correct run never gets near it.
-const BOUND: Duration = Duration::from_secs(120);
+const BOUND: Duration = Duration::from_mins(2);
 
 /// Awaits `future`, failing the test instead of hanging it.
 async fn within<F: Future>(what: &str, future: F) -> F::Output {

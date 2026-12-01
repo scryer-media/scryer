@@ -37,7 +37,7 @@ async fn await_recovery(
 ) -> scryer_application::location::model::LocationOperation {
     let store = LocationOperationStore::new(ctx.db.datastore());
     let id = format!("{RECOVERY_VERSION}:{title_id}");
-    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+    tokio::time::timeout(std::time::Duration::from_mins(1), async {
         loop {
             if let Some(operation) = store.get_location_operation(&id).await.unwrap()
                 && matches!(
@@ -384,7 +384,7 @@ async fn title_folder_recovery_rolls_back_all_paths_and_resumes_verified_copies(
         .await
         .unwrap();
     // Wait for the runner guard as well as its durable terminal checkpoint.
-    let plan = tokio::time::timeout(std::time::Duration::from_secs(60), async {
+    let plan = tokio::time::timeout(std::time::Duration::from_mins(1), async {
         loop {
             match ctx.app.resume_title_folder_recovery(&operation).await {
                 Ok(plan) => break plan,

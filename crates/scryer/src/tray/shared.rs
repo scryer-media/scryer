@@ -1446,7 +1446,7 @@ mod tests {
         let record = profile.path().join("restore-job.json");
         let started = std::time::Instant::now();
         let deadline = started + super::SERVER_READY_TIMEOUT;
-        let later = started + std::time::Duration::from_secs(7200);
+        let later = started + std::time::Duration::from_hours(2);
         let live_owner = std::process::id();
         let is_live = |pid: u32| pid == std::process::id();
         let supervisor = || {
@@ -1576,7 +1576,7 @@ mod tests {
             finished
         });
         let ready = ready_rx
-            .recv_timeout(std::time::Duration::from_secs(60))
+            .recv_timeout(std::time::Duration::from_mins(1))
             .is_ok();
         if !ready {
             let _ = child.kill();
@@ -1654,7 +1654,7 @@ mod tests {
             super::configure_server_console(&mut command, dir.path()).unwrap();
             super::configure_server_command(&mut command);
             let output = tokio::time::timeout(
-                std::time::Duration::from_secs(60),
+                std::time::Duration::from_mins(1),
                 tokio::process::Command::from(command)
                     .kill_on_drop(true)
                     .spawn()
@@ -1719,7 +1719,7 @@ mod tests {
         )
         .unwrap();
         let output = tokio::time::timeout(
-            std::time::Duration::from_secs(60),
+            std::time::Duration::from_mins(1),
             tokio::process::Command::from(command)
                 .kill_on_drop(true)
                 .output(),

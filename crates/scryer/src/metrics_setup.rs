@@ -70,7 +70,7 @@ const INDEXER_STRATEGY_PREFIX: &str = "scryer_indexer_auto_strateg";
 /// Generous on purpose: daily scheduled tasks must not be evicted between runs, and the point of
 /// the timeout is to retire label sets for deleted indexers, download clients, and hosts rather
 /// than to prune idle-but-live series.
-const IDLE_TIMEOUT: Duration = Duration::from_secs(24 * 60 * 60);
+const IDLE_TIMEOUT: Duration = Duration::from_hours(24);
 
 /// How often the upkeep task drains raw histogram samples.
 const UPKEEP_INTERVAL: Duration = Duration::from_secs(15);

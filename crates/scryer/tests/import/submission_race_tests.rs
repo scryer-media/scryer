@@ -124,7 +124,7 @@ impl RaceHarness {
             command_rx,
             snapshot_rx,
             DownloadQueuePollerOptions {
-                interval: Duration::from_secs(3600),
+                interval: Duration::from_hours(1),
                 // The fixture client has no listing; only published deltas
                 // reach the tracker.
                 excluded_client_types: vec![RACE_CLIENT_TYPE.to_string()],

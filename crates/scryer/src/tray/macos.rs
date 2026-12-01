@@ -1671,6 +1671,6 @@ mod tests {
 
     #[test]
     fn the_smoke_watchdog_outlasts_a_cold_webkit_launch() {
-        assert!(SMOKE_TIMEOUT >= Duration::from_secs(60));
+        assert!(SMOKE_TIMEOUT >= Duration::from_mins(1));
     }
 }

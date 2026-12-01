@@ -395,7 +395,7 @@ mod tests {
                     std::process::Stdio::piped()
                 });
             let output = tokio::time::timeout(
-                std::time::Duration::from_secs(60),
+                std::time::Duration::from_mins(1),
                 child.spawn().unwrap().wait_with_output(),
             )
             .await
@@ -481,7 +481,7 @@ mod tests {
     }
 
     async fn fixture() -> TestContext {
-        let context = tokio::time::timeout(std::time::Duration::from_secs(60), TestContext::new())
+        let context = tokio::time::timeout(std::time::Duration::from_mins(1), TestContext::new())
             .await
             .unwrap();
         sqlx::query("UPDATE settings_values SET value_json = '{\"stage\":\"choice\"}' WHERE id = 'initial-authentication-setup'")
@@ -768,7 +768,7 @@ mod tests {
             "127.0.0.1:12345".parse::<std::net::SocketAddr>().unwrap(),
         ));
         let response =
-            tokio::time::timeout(std::time::Duration::from_secs(60), router.oneshot(request))
+            tokio::time::timeout(std::time::Duration::from_mins(1), router.oneshot(request))
                 .await
                 .unwrap()
                 .unwrap();
@@ -798,7 +798,7 @@ mod tests {
                 peer.parse::<std::net::SocketAddr>().unwrap(),
             ));
             let response =
-                tokio::time::timeout(std::time::Duration::from_secs(60), router.oneshot(request))
+                tokio::time::timeout(std::time::Duration::from_mins(1), router.oneshot(request))
                     .await
                     .unwrap()
                     .unwrap();
@@ -1031,7 +1031,7 @@ mod tests {
                 "127.0.0.1:12345".parse::<std::net::SocketAddr>().unwrap(),
             ));
             let response = tokio::time::timeout(
-                std::time::Duration::from_secs(60),
+                std::time::Duration::from_mins(1),
                 router.clone().oneshot(request),
             )
             .await
@@ -1061,7 +1061,7 @@ mod tests {
                     .as_str()
                     .unwrap();
                 let coordinator = context.app.restore_coordinator();
-                tokio::time::timeout(std::time::Duration::from_secs(60), async {
+                tokio::time::timeout(std::time::Duration::from_mins(1), async {
                     loop {
                         let changed = coordinator.changed.notified();
                         tokio::pin!(changed);
