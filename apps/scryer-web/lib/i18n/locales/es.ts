@@ -7555,6 +7555,11 @@ const es: LocaleDictionary = {
   "activity.filterBarLabel": "Filtro de actividad de descargas",
   "activity.import": "Importación",
   "activity.activity": "Actividad",
+  "media.posterCountdown.label": "Se va",
+  "media.posterCountdown.today": "Hoy",
+  "media.posterCountdown.tomorrow": "Mañana",
+  "media.posterCountdown.inDays": "En {{count}} días",
+  "media.posterCountdown.inDays.one": "En {{count}} día",
   "activity.history": "Historial",
   "activity.importFilter.pending": "Pendientes",
   "activity.importFilter.blocked": "Bloqueadas",
@@ -14340,6 +14345,11 @@ const es: LocaleDictionary = {
     "Eliminar un archivo reportado no es compatible con esta plataforma. Márcalo como defectuoso en su lugar.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Este elemento es un archivo marcado como defectuoso para su título. Confirma para restaurarlo y quitarle la marca.",
+  "settings.posterOverlays.pushItemSeasons": "Pósteres de temporada:",
+  "settings.posterOverlays.pushItemEpisodes": "Imágenes de episodio:",
+  "settings.posterOverlays.pushItemBadged": "{{count}} con cuenta atrás",
+  "settings.posterOverlays.pushItemUnsupported": "{{count}} no admitidos por el servidor",
+  "settings.posterOverlays.pushItemSkipped": "{{count}} omitidos",
 };
 
 export default es;

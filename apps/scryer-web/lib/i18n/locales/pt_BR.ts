@@ -7532,6 +7532,11 @@ const pt_BR: LocaleDictionary = {
   "activity.filterBarLabel": "Filtro de atividade de download",
   "activity.import": "Importação",
   "activity.activity": "Atividade",
+  "media.posterCountdown.label": "Saindo",
+  "media.posterCountdown.today": "Hoje",
+  "media.posterCountdown.tomorrow": "Amanhã",
+  "media.posterCountdown.inDays": "Em {{count}} dias",
+  "media.posterCountdown.inDays.one": "Em {{count}} dia",
   "activity.history": "Histórico",
   "activity.importFilter.pending": "Pendentes",
   "activity.importFilter.blocked": "Bloqueadas",
@@ -14246,6 +14251,11 @@ const pt_BR: LocaleDictionary = {
     "Excluir um arquivo relatado não é compatível com esta plataforma. Marque-o como ruim.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Este item é um arquivo marcado como ruim para o título. Confirme para restaurá-lo e desmarcá-lo.",
+  "settings.posterOverlays.pushItemSeasons": "Pôsteres de temporada:",
+  "settings.posterOverlays.pushItemEpisodes": "Imagens de episódio:",
+  "settings.posterOverlays.pushItemBadged": "{{count}} com contagem regressiva",
+  "settings.posterOverlays.pushItemUnsupported": "{{count}} sem suporte do servidor",
+  "settings.posterOverlays.pushItemSkipped": "{{count}} ignorados",
 };
 
 export default pt_BR;

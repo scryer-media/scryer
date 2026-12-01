@@ -124,6 +124,8 @@ async fn insert_jellyfin_media_server_connection_with_api_key(
         api_key,
         emby_server_id: None,
         emby_connect_enabled: false,
+        silo_api_url: None,
+        silo_server_id: None,
         path_mappings,
         created_at: now,
         updated_at: now,
@@ -459,6 +461,11 @@ fn jellyfin_title_payload(
         aliases: Vec::new(),
         original_language: None,
         original_country: None,
+        release_date: Some("2024-01-01".to_string()),
+        runtime_minutes: Some(90),
+        studio: Some("Example Studio".to_string()),
+        network: None,
+        content_status: Some("Ended".to_string()),
         external_ids,
     }
 }

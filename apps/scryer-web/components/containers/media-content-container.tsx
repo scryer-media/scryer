@@ -1041,6 +1041,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
               sort: effectiveTitleCatalogSort,
             }),
             includeSettings: effectiveViewMode !== "poster",
+            posterCountdown: true,
           },
     [
       activeFacet,

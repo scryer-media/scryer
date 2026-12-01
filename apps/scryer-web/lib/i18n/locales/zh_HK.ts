@@ -4058,6 +4058,10 @@ const zh_HK: LocaleDictionary = {
   "nzb.scoringLog": "評分日誌",
   "nzb.total": "總計",
   "media.posterAlt": "{{name}} 海報",
+  "media.posterCountdown.label": "即將刪除",
+  "media.posterCountdown.today": "今日",
+  "media.posterCountdown.tomorrow": "明日",
+  "media.posterCountdown.inDays": "{{count}} 日後",
   "activity.filterBarLabel": "下載活動篩選條件",
   "activity.import": "導入",
   "activity.activity": "活動",
@@ -12067,6 +12071,9 @@ const zh_HK: LocaleDictionary = {
   "settings.lifecycleRuleMaxTitlesPerRunHelp":
     "此規則在一次執行中最多處理的作品數。會刪除文件或作品的規則必須設定此上限。",
   "settings.lifecycleRuleMaxTitlesPerRunNone": "不限制",
+  "settings.lifecycleRuleShowDeletionDateOnPosters": "在海報上顯示刪除日期",
+  "settings.lifecycleRuleShowDeletionDateOnPostersHelp":
+    "此規則將刪除的作品、季和集，其海報會顯示刪除日期。只有會刪除內容且已啟用的規則才會顯示。這不會改變規則的行為。",
   "settings.lifecycleRuleLoadRefused": "此規則以目前儲存的形式無法執行。",
   "settings.lifecycleSequenceStepMonitor": "監控",
   "settings.lifecycleSequenceStepFetchSubtitles": "取得字幕",
@@ -12646,6 +12653,11 @@ const zh_HK: LocaleDictionary = {
     "此平台不支援刪除被回報的檔案。請改為標記為不良。",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "此項目是已被標記為其作品不良檔案的檔案。確認後會還原並取消標記。",
+  "settings.posterOverlays.pushItemSeasons": "季度海報：",
+  "settings.posterOverlays.pushItemEpisodes": "單集標題卡：",
+  "settings.posterOverlays.pushItemBadged": "附倒數：{{count}}",
+  "settings.posterOverlays.pushItemUnsupported": "伺服器不支援：{{count}}",
+  "settings.posterOverlays.pushItemSkipped": "已略過：{{count}}",
 };
 
 export default zh_HK;

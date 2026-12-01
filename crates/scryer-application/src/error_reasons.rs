@@ -4298,6 +4298,11 @@ pub mod media_servers {
     pub const EXTERNAL_URL_QUERY_OR_FRAGMENT: &str = "MEDIA_SERVER_EXTERNAL_URL_QUERY_OR_FRAGMENT";
     /// Media server path mappings must have unique source paths.
     pub const PATH_MAPPINGS_INVALID: &str = "MEDIA_SERVER_PATH_MAPPINGS_INVALID";
+    /// The Silo API address is not an HTTP or HTTPS URL without credentials,
+    /// query or fragment.
+    pub const SILO_API_URL_INVALID: &str = "MEDIA_SERVER_SILO_API_URL_INVALID";
+    /// The Silo API address did not answer as Silo's native v2 API.
+    pub const SILO_NOT_DETECTED: &str = "MEDIA_SERVER_SILO_NOT_DETECTED";
     /// Plex did not return any accessible servers for that account.
     pub const PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT: &str =
         "MEDIA_SERVER_PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT";
@@ -4417,6 +4422,8 @@ pub mod media_servers {
         EXTERNAL_URL_CREDENTIALS_FORBIDDEN,
         EXTERNAL_URL_QUERY_OR_FRAGMENT,
         PATH_MAPPINGS_INVALID,
+        SILO_API_URL_INVALID,
+        SILO_NOT_DETECTED,
         PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT,
         SELECTED_PLEX_SERVER_NOT_RETURNED_PLEX_DISCOVERY,
         SELECT_PLEX_SERVER_BEFORE_SAVING_CONNECTION,

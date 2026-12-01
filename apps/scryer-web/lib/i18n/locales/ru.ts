@@ -1990,6 +1990,13 @@ const ru: LocaleDictionary = {
   "nzb.scoringLog": "Журнал оценки",
   "nzb.total": "Итого",
   "media.posterAlt": "Постер: {{name}}",
+  "media.posterCountdown.label": "Удаление",
+  "media.posterCountdown.today": "Сегодня",
+  "media.posterCountdown.tomorrow": "Завтра",
+  "media.posterCountdown.inDays": "Через {{count}} дней",
+  "media.posterCountdown.inDays.one": "Через {{count}} день",
+  "media.posterCountdown.inDays.few": "Через {{count}} дня",
+  "media.posterCountdown.inDays.many": "Через {{count}} дней",
   "activity.filterBarLabel": "Фильтр активности загрузок",
   "activity.import": "Импорт",
   "activity.activity": "Активность",
@@ -6640,6 +6647,9 @@ const ru: LocaleDictionary = {
   "settings.lifecycleRuleMaxTitlesPerRunHelp":
     "Наибольшее число тайтлов, с которыми правило работает за один запуск. Правилу, удаляющему файлы или тайтлы, этот лимит обязателен.",
   "settings.lifecycleRuleMaxTitlesPerRunNone": "Без ограничения",
+  "settings.lifecycleRuleShowDeletionDateOnPosters": "Показывать дату удаления на постерах",
+  "settings.lifecycleRuleShowDeletionDateOnPostersHelp":
+    "На постерах тайтлов, сезонов и эпизодов, которые удалит это правило, показывается дата удаления. Дату показывает только включённое правило, которое удаляет. На работу правила это не влияет.",
   "settings.lifecycleRuleLoadRefused":
     "Это правило нельзя запустить в сохранённом виде.",
   "settings.lifecycleSequenceStepMonitor": "Включить отслеживание",
@@ -14225,6 +14235,281 @@ const ru: LocaleDictionary = {
     "Другой тайтл или его файл больше не существует.",
   "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
     "Общий файл фильма не удалось обработать из-за непредвиденной ошибки.",
+  "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
+    "Адрес API Silo должен быть URL-адресом HTTP или HTTPS без учётных данных, параметров запроса и фрагмента.",
+  "error.reason.MEDIA_SERVER_SILO_NOT_DETECTED":
+    "По адресу API Silo ответил не Silo.",
+  "settings.mediaServerSiloApiUrl": "Адрес API Silo",
+  "settings.mediaServerSiloApiUrlHelp":
+    "Для подключения Jellyfin, которое обслуживает Silo: собственный адрес API Silo, через который Scryer делает то, что не умеет API Jellyfin, например отправляет постеры с наложениями. Для Jellyfin оставьте пустым.",
+  "settings.mediaServerSiloDetected": "Обнаружен Silo",
+  "settings.posterOverlays.title": "Наложения на постеры",
+  "settings.posterOverlays.navTemplates": "Шаблоны библиотек",
+  "settings.posterOverlays.navCollections": "Списки и коллекции",
+  "settings.posterOverlays.navSync": "Настройки синхронизации",
+  "settings.posterOverlays.collectionsDescription":
+    "Постеры для списков, которые показываются в Plex как коллекции. Какие списки становятся коллекциями и в каком порядке, выбирается на странице «Списки».",
+  "settings.posterOverlays.description":
+    "Значки качества (разрешение, HDR, звук, издание) поверх постеров, по собственным медиафайлам каждого тайтла. Оригиналы сохраняются, а постеры перестраиваются автоматически после импорта и улучшений.",
+  "settings.posterOverlays.loadError":
+    "Не удалось загрузить настройки наложений на постеры.",
+  "settings.posterOverlays.saveError": "Не удалось сохранить изменение.",
+  "settings.posterOverlays.revertError": "Не удалось вернуть постеры.",
+  "settings.posterOverlays.validateError": "Не удалось проверить шаблон.",
+  "settings.posterOverlays.statusTitle": "Состояние",
+  "settings.posterOverlays.counts":
+    "Наложения есть на {{rendered}} из {{total}} постеров во включённых библиотеках.",
+  "settings.posterOverlays.failedCount": "Не удалось отрисовать: {{count}}.",
+  "settings.posterOverlays.noArtworkCount":
+    "Без постера, на котором можно рисовать: {{count}}; они отрисуются, когда метаданные дадут постер.",
+  "settings.posterOverlays.rebuild": "Перестроить сейчас",
+  "settings.posterOverlays.rebuildQueued":
+    "Перестроение наложений запущено. Неизменённые постеры пропускаются.",
+  "settings.posterOverlays.passRunning":
+    "Перестроение: проверено {{processed}} из {{total}} тайтлов, перерисовано {{rendered}}.",
+  "settings.posterOverlays.passQueued": "Перестроение поставлено в очередь.",
+  "settings.posterOverlays.pushTitle": "Медиасерверы",
+  "settings.posterOverlays.pushHelp":
+    "Каждый постер с наложением загружается в элемент, с которым сопоставлен его тайтл на сервере. Постеры в Plex блокируются, и во время запланированного обслуживания Plex не трогается. В подключение Jellyfin, определённое как Silo, постеры отправляются через собственный API Silo. Постер, который вы потом измените на сервере, остаётся как есть. При отключении сервера на нём восстанавливаются исходные постеры.",
+  "settings.posterOverlays.pushFor": "Отправлять постеры в {{server}}",
+  "settings.posterOverlays.pushOn": "Постеры будут отправляться в {{server}}.",
+  "settings.posterOverlays.pushOff":
+    "В {{server}} будут восстановлены исходные постеры.",
+  "settings.posterOverlays.pushCounts": "Актуальных: {{count}}",
+  "settings.posterOverlays.pushChangedCount":
+    "Изменено на сервере и оставлено как есть: {{count}}",
+  "settings.posterOverlays.pushFailedCount": "С ошибкой: {{count}}",
+  "settings.posterOverlays.pushItemSeasons": "Постеры сезонов:",
+  "settings.posterOverlays.pushItemEpisodes": "Обложки эпизодов:",
+  "settings.posterOverlays.pushItemBadged": "с отсчётом: {{count}}",
+  "settings.posterOverlays.pushItemUnsupported": "не поддерживается сервером: {{count}}",
+  "settings.posterOverlays.pushItemSkipped": "пропущено: {{count}}",
+  "settings.posterOverlays.pushUnavailable":
+    "Недоступно: подключение выключено или у него нет учётных данных.",
+  "settings.posterOverlays.pushSilo": "Silo",
+  "settings.posterOverlays.pushNoServers":
+    "Подключений к медиасерверам пока нет. Добавьте их в разделе «Медиасерверы».",
+  "settings.posterOverlays.pushLoadError": "Не удалось загрузить медиасерверы.",
+  "settings.posterOverlays.refusal.unavailable":
+    "Наложения на постеры недоступны на этом сервере.",
+  "settings.posterOverlays.refusal.reconcileIntervalTooShort":
+    "Полная проверка должна выполняться не чаще раза в 15 минут.",
+  "settings.posterOverlays.refusal.templateNameEmpty":
+    "Дайте шаблону название.",
+  "settings.posterOverlays.refusal.previewFacetUnknown":
+    "Постеры для предпросмотра берутся из библиотек фильмов, сериалов или аниме.",
+  "settings.posterOverlays.refusal.pushProviderUnsupported":
+    "На сервер такого типа нельзя отправлять постеры.",
+  "settings.posterOverlays.refusal.pushFormatUnsupported":
+    "Сервер не принимает постеры в этом формате изображения.",
+  "settings.posterOverlays.refusal.pushImageTooLarge":
+    "Постер остался слишком большим для отправки даже после уменьшения.",
+  "settings.posterOverlays.refusal.plexCollectionsUnavailable":
+    "Коллекции Plex недоступны на этом сервере.",
+  "settings.posterOverlays.refusal.collectionListNotPublic":
+    "Показывать в Plex как коллекции можно только публичные списки.",
+  "settings.posterOverlays.refusal.collectionNotShown":
+    "Сначала включите показ этого списка в Plex как коллекции.",
+  "settings.posterOverlays.refusal.collectionProviderNotShown":
+    "Ни один список этого поставщика не показывается в Plex.",
+  "settings.posterOverlays.refusal.collectionColourInvalid":
+    "Укажите цвет в виде #rrggbb.",
+  "settings.posterOverlays.refusal.collectionTextTooLong":
+    "Подпись может содержать не более 60 символов.",
+  "settings.posterOverlays.refusal.collectionLogoTooLarge":
+    "Логотип может весить не более 2 МБ.",
+  "settings.posterOverlays.refusal.collectionLogoUnsupported":
+    "Логотип может быть изображением PNG, JPEG или WebP.",
+  "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
+    "Логотип должен быть от поставщика, загруженным или отсутствовать.",
+  "settings.posterOverlays.revertAll": "Вернуть все оригиналы",
+  "settings.posterOverlays.revertConfirmTitle": "Вернуть все постеры?",
+  "settings.posterOverlays.revertConfirm":
+    "Наложения выключаются во всех библиотеках, и все постеры снова отдаются из оригиналов. Отрисованные наложения удаляются; оригиналы сохраняются.",
+  "settings.posterOverlays.reverted":
+    "Возвращено к оригиналам постеров: {{count}}.",
+  "settings.posterOverlays.librariesTitle": "Библиотеки",
+  "settings.posterOverlays.library": "Библиотека",
+  "settings.posterOverlays.template": "Шаблон",
+  "settings.posterOverlays.enabled": "Включено",
+  "settings.posterOverlays.enableFor": "Наложения на постеры для {{library}}",
+  "settings.posterOverlays.builtinTemplate": "Встроенный",
+  "settings.posterOverlays.renderingTitle": "Отрисовка",
+  "settings.posterOverlays.reconcileHours": "Контрольная проверка (часы)",
+  "settings.posterOverlays.reconcileHelp":
+    "Как часто все постеры перепроверяются на пропущенные изменения и новые изображения.",
+  "settings.posterOverlays.settingsSaved": "Настройки наложений сохранены.",
+  "settings.posterOverlays.settingsInvalid":
+    "Введите число для обеих настроек.",
+  "settings.posterOverlays.templatesTitle": "Шаблоны",
+  "settings.posterOverlays.newTemplate": "Новый шаблон",
+  "settings.posterOverlays.noTemplates":
+    "Своих шаблонов нет. Библиотеки используют встроенный шаблон.",
+  "settings.posterOverlays.templateName": "Название",
+  "settings.posterOverlays.templateNameRequired": "Дайте шаблону название.",
+  "settings.posterOverlays.templateSvg": "SVG",
+  "settings.posterOverlays.templateHelp":
+    "Версия формата шаблона {{version}}. Поля: {{fields}}.",
+  "settings.posterOverlays.validate": "Проверить шаблон",
+  "settings.posterOverlays.addBadge": "Добавить значок",
+  "settings.posterOverlays.badges": "Значки",
+  "settings.posterOverlays.noBadges": "Значков пока нет. Добавьте значок выше.",
+  "settings.posterOverlays.removeBadge": "Удалить значок",
+  "settings.posterOverlays.badgeKindResolution": "Разрешение",
+  "settings.posterOverlays.badgeKindHdr": "HDR",
+  "settings.posterOverlays.badgeKindAudio": "Звук",
+  "settings.posterOverlays.badgeKindEdition": "Издание",
+  "settings.posterOverlays.badgeKindStatus": "Статус сериала",
+  "settings.posterOverlays.badgeKindRatings": "Рейтинги",
+  "settings.posterOverlays.ratingSources": "Источники",
+  "settings.posterOverlays.ratingSourcesNone": "Выберите источники",
+  "settings.posterOverlays.ratingsHelp":
+    "Для каждого источника рисуется плитка с его логотипом и оценкой. Плитки источников, от которых у тайтла нет оценки, пропускаются, а остальные сдвигаются. В предпросмотре показаны оценки тайтла для предпросмотра.",
+  "settings.posterOverlays.ratingLayout": "Логотип",
+  "settings.posterOverlays.ratingLayoutAbove": "Над оценкой",
+  "settings.posterOverlays.ratingLayoutBeside": "Рядом с оценкой",
+  "settings.posterOverlays.stackDirection": "Укладка",
+  "settings.posterOverlays.stackDown": "Вниз",
+  "settings.posterOverlays.stackUp": "Вверх",
+  "settings.posterOverlays.stackRight": "Вправо",
+  "settings.posterOverlays.stackLeft": "Влево",
+  "settings.posterOverlays.stackGap": "Промежуток",
+  "settings.posterOverlays.textFit": "Подгонка текста",
+  "settings.posterOverlays.textFitOff": "Фиксированный размер",
+  "settings.posterOverlays.textFitShrink": "Уменьшать по размеру",
+  "settings.posterOverlays.textFitWrap": "Переносить, до {{lines}} строк",
+  "settings.posterOverlays.formatLogos": "Показывать логотипы форматов",
+  "settings.posterOverlays.formatLogosHelp":
+    "Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD и IMAX рисуются логотипами по размеру текста. Остальные значения остаются текстом.",
+  "settings.posterOverlays.badgeKindCodec": "Видеокодек",
+  "settings.posterOverlays.badgeKindSource": "Источник",
+  "settings.posterOverlays.badgeKindCountdown": "Отсчёт до удаления",
+  "settings.posterOverlays.countdownToday": "Удаление сегодня",
+  "settings.posterOverlays.countdownTomorrow": "Удаление завтра",
+  "settings.posterOverlays.countdownInDays": "Удаление через {{count}} дней",
+  "settings.posterOverlays.countdownInDays.one": "Удаление через {{count}} день",
+  "settings.posterOverlays.countdownInDays.few": "Удаление через {{count}} дня",
+  "settings.posterOverlays.countdownInDays.many": "Удаление через {{count}} дней",
+  "settings.posterOverlays.previewOn": "Предпросмотр на постере из",
+  "settings.posterOverlays.previewOnMovies": "Фильмы",
+  "settings.posterOverlays.previewOnSeries": "Сериалы",
+  "settings.posterOverlays.previewOnAnime": "Аниме",
+  "settings.posterOverlays.previewShuffle": "Другой",
+  "settings.posterOverlays.previewLibraryPosterTitle":
+    "Показано на постере {{title}} из вашей библиотеки.",
+  "settings.posterOverlays.badgeKindCustom": "Текст",
+  "settings.posterOverlays.badgeText": "Текст",
+  "settings.posterOverlays.badgeTextHelp":
+    "Постоянный текст и подстановки полей, например {{example}}.",
+  "settings.posterOverlays.showWhen": "Показывать, когда",
+  "settings.posterOverlays.hideWhen": "Скрывать, когда",
+  "settings.posterOverlays.conditionHelp":
+    "Значок показывается для значений, отмеченных в «Показывать, когда», кроме отмеченных в «Скрывать, когда». Скрытие важнее.",
+  "settings.posterOverlays.conditionTextOnly":
+    "Эти условия используют синтаксис, который не показать в списках, поэтому они правятся как текст: поле (у него есть значение), поле=a|b или поле!=a|b, с ; между частями.",
+  "settings.posterOverlays.conditionField": "Показывать для",
+  "settings.posterOverlays.conditionFieldNone": "Всегда (без условия)",
+  "settings.posterOverlays.conditionAll": "Все",
+  "settings.posterOverlays.conditionNever": "Никогда",
+  "settings.posterOverlays.editionValuesHelp":
+    "Названия изданий через запятую, например Director's Cut, Extended. Оставьте «Показывать, когда» пустым, чтобы показывать для любого издания. Скрытие важнее.",
+  "settings.posterOverlays.positionX": "X",
+  "settings.posterOverlays.positionY": "Y",
+  "settings.posterOverlays.width": "Ширина",
+  "settings.posterOverlays.height": "Высота",
+  "settings.posterOverlays.fontSize": "Размер шрифта",
+  "settings.posterOverlays.letterSpacing": "Межбуквенный интервал",
+  "settings.posterOverlays.cornerRadius": "Радиус скругления",
+  "settings.posterOverlays.backgroundOpacity": "Непрозрачность фона (%)",
+  "settings.posterOverlays.textColor": "Цвет текста",
+  "settings.posterOverlays.backgroundColor": "Цвет фона",
+  "settings.posterOverlays.textAlign": "Выравнивание текста",
+  "settings.posterOverlays.alignLeft": "По левому краю",
+  "settings.posterOverlays.alignCenter": "По центру",
+  "settings.posterOverlays.alignRight": "По правому краю",
+  "settings.posterOverlays.coordinatesHelp":
+    "Положения и размеры задаются на сетке {{width}} x {{height}}, которая масштабируется под каждый постер. Перетащите значок в предпросмотре, чтобы переместить его.",
+  "settings.posterOverlays.editAsSvg": "Править как SVG",
+  "settings.posterOverlays.unsupportedTemplate":
+    "В этом шаблоне есть SVG, который визуальный редактор не может показать, поэтому его можно править только как SVG ниже.",
+  "settings.posterOverlays.resetToBuiltin":
+    "Начать заново со встроенного шаблона",
+  "settings.posterOverlays.preview": "Предпросмотр",
+  "settings.posterOverlays.previewRendering": "Отрисовка предпросмотра",
+  "settings.posterOverlays.previewLibraryPoster":
+    "Показано на постере из вашей библиотеки.",
+  "settings.posterOverlays.previewPlaceholder":
+    "Показано на заглушке: из библиотек такого типа ещё нет отрисованных постеров.",
+  "settings.posterOverlays.previewError": "Не удалось отрисовать предпросмотр.",
+  "settings.posterOverlays.sampleTitle": "Значения для предпросмотра",
+  "settings.posterOverlays.sampleChannels": "Каналы",
+  "settings.posterOverlays.sampleNone": "Нет",
+  "settings.posterOverlays.sampleEditionDefault": "Director's Cut",
+  "settings.posterOverlays.templateValid": "Шаблон корректен.",
+  "settings.posterOverlays.deleteTemplateTitle": "Удалить шаблон?",
+  "settings.posterOverlays.deleteTemplateConfirm":
+    "Библиотеки с шаблоном «{{name}}» переходят на встроенный шаблон, и их постеры перестраиваются.",
+  "lists.plexCollection.heading": "Коллекция Plex",
+  "lists.plexCollection.toggle": "Показывать этот список в Plex как коллекцию",
+  "lists.plexCollection.help":
+    "Коллекция называется по списку. Тайтлы входят в неё, пока они в списке, и выходят, когда выпадают из него. Коллекции, созданные вами в Plex, никогда не меняются.",
+  "lists.plexCollection.status":
+    "В коллекции элементов Plex: {{pushed}}, из {{titles}} тайтлов списка.",
+  "lists.plexCollection.failed":
+    "Не удалось обновить элементов: {{count}}: {{error}}",
+  "lists.plexCollection.syncNow": "Синхронизировать коллекции Plex сейчас",
+  "lists.plexCollection.syncQueued": "Синхронизация коллекций Plex запущена.",
+  "lists.plexCollection.saveFailed":
+    "Не удалось изменить настройку коллекции Plex.",
+  "lists.plexCollection.syncFailed":
+    "Не удалось запустить синхронизацию коллекций Plex.",
+  "lists.plexCollection.sortTitle": "Сортируется в Plex как {{sortTitle}}",
+  "lists.plexCollection.order": "Порядок коллекций",
+  "lists.plexCollection.orderTitle": "Порядок коллекций Plex",
+  "lists.plexCollection.orderHelp":
+    "У каждого поставщика свой блок номеров, от !1000_ до !9000_, и его списки сортируются внутри него. Перемещённый список остаётся в блоке своего поставщика; перемещение поставщика сдвигает весь его блок. Изменения, сделанные в Plex, заменяются при следующем изменении порядка здесь.",
+  "lists.plexCollection.orderEmpty":
+    "Ни один список пока не показывается в Plex как коллекция.",
+  "lists.plexCollection.moveUp": "Переместить выше",
+  "lists.plexCollection.moveDown": "Переместить ниже",
+  "lists.plexCollection.moveFailed": "Не удалось изменить порядок коллекций.",
+  "settings.collectionPosters.title": "Постеры коллекций",
+  "settings.collectionPosters.list": "Список",
+  "settings.collectionPosters.poster": "Постер",
+  "settings.collectionPosters.on": "Вкл.",
+  "settings.collectionPosters.off": "Выкл.",
+  "settings.collectionPosters.help":
+    "Постеры, которые Scryer рисует для списков, показываемых в Plex как коллекции: логотип поставщика на выбранном вами цвете, с названием списка или более короткой подписью. Scryer загружает постер заново, только когда вы меняете его оформление здесь; постер, изменённый в Plex, до тех пор остаётся как есть.",
+  "settings.collectionPosters.empty":
+    "Ни один список пока не показывается в Plex как коллекция. Включите показ на странице списка в разделе «Списки».",
+  "settings.collectionPosters.enabled": "Рисовать постер этой коллекции",
+  "settings.collectionPosters.background": "Фон",
+  "settings.collectionPosters.label": "Подпись",
+  "settings.collectionPosters.labelHelp":
+    "Оставьте пустым, чтобы показывать название списка.",
+  "settings.collectionPosters.logoSource": "Логотип",
+  "settings.collectionPosters.logoSource.provider": "Логотип поставщика",
+  "settings.collectionPosters.logoSource.custom": "Моё изображение",
+  "settings.collectionPosters.logoSource.none": "Нет",
+  "settings.collectionPosters.logoUpload": "Загрузить изображение",
+  "settings.collectionPosters.logoReplace": "Заменить изображение",
+  "settings.collectionPosters.logoHelp":
+    "PNG, JPEG или WebP до 2 МБ, масштабируется над подписью. Лучше всего выглядит прозрачный фон.",
+  "settings.collectionPosters.logoMissing":
+    "Изображение ещё не загружено: PNG, JPEG или WebP до 2 МБ. До тех пор логотип не рисуется.",
+  "settings.collectionPosters.logoTooLarge": "Это изображение больше 2 МБ.",
+  "settings.collectionPosters.logoUploaded":
+    "Изображение загружено; сохраните постер, чтобы использовать его.",
+  "settings.collectionPosters.logoUploadFailed":
+    "Не удалось загрузить изображение.",
+  "settings.collectionPosters.noLogo":
+    "У Scryer нет логотипа этого поставщика.",
+  "settings.collectionPosters.resetColour": "Цвет поставщика",
+  "settings.collectionPosters.save": "Сохранить постер",
+  "settings.collectionPosters.saved":
+    "Постер сохранён; он попадёт в Plex при следующей синхронизации коллекций.",
+  "settings.collectionPosters.saveFailed": "Не удалось сохранить постер.",
+  "settings.collectionPosters.previewAlt": "Предпросмотр постера для {{name}}",
 };
 
 export default ru;

@@ -632,8 +632,13 @@ export const seriesMoviesTrackingFilmQuery = `query SeriesMoviesTrackingFilm($tm
   }
 }`;
 
+/** The countdown a title's poster shows; see `PosterCountdown`. */
+export const TITLE_POSTER_COUNTDOWN_FIELDS =
+  "posterCountdown { dueDate daysLeft rolloverAt }";
+
 const MOVIE_SIDE_PANEL_TITLE_FIELDS = `
     id
+    ${TITLE_POSTER_COUNTDOWN_FIELDS}
     name
     facet
     libraryId
@@ -719,6 +724,7 @@ const MOVIE_SIDE_PANEL_TITLE_FIELDS = `
 
 const SERIES_SIDE_PANEL_TITLE_FIELDS = `
     id
+    ${TITLE_POSTER_COUNTDOWN_FIELDS}
     sizeBytes
     name
     facet
@@ -1015,6 +1021,8 @@ export const MEDIA_SERVER_CONNECTION_FIELDS = `
     apiKeyPresent
     embyServerIdPresent
     embyConnectEnabled
+    siloApiUrl
+    siloDetected
     pathMappings {
       sourcePath
       destinationPath
@@ -1638,6 +1646,8 @@ export type TitleCatalogTitleProjection = {
   popularity?: boolean;
   /** The title's provider ids, which the library graph joins on. */
   externalIds?: boolean;
+  /** The lifecycle deletion countdown drawn over the title's poster. */
+  posterCountdown?: boolean;
 };
 
 export type TitleCatalogQueryBuildOptions = {
@@ -1687,6 +1697,10 @@ function titleCatalogListFields(projection: TitleCatalogTitleProjection = {}) {
     effectiveUseSeasonFolders
     inheritsUseSeasonFolders
     `);
+  }
+  if (projection.posterCountdown) {
+    fields.push(`
+    ${TITLE_POSTER_COUNTDOWN_FIELDS}`);
   }
   if (projection.library) {
     fields.push(`
@@ -4402,6 +4416,7 @@ export const LIFECYCLE_RULE_SET_FIELDS = `
     }
     nextRunAt
     maxTitlesPerRun
+    showDeletionDateOnPosters
     loadRefusal
     createdAt
     updatedAt`;
@@ -6582,5 +6597,78 @@ export const manualImportVerdictsQuery = `query ManualImportVerdicts($selectionI
     candidateId
     episodeIds
     verdict
+  }
+}`;
+
+export const POSTER_OVERLAY_TEMPLATE_FIELDS = `
+    id
+    name
+    svg
+    contentHash
+    createdAt
+    updatedAt
+`;
+
+const POSTER_OVERLAY_PASS_FIELDS =
+  "queued running total processed rendered failed";
+
+export const posterOverlayPassQuery = `query PosterOverlayPass {
+  posterOverlayPass {${POSTER_OVERLAY_PASS_FIELDS}}
+}`;
+
+export const plexCollectionListsQuery = `query PlexCollectionLists {
+  plexCollectionLists {
+    subscriptionId name enabled titles pushedItems failedItems lastError
+    provider slot position sortTitle
+    posterEnabled posterBackground posterText posterLogo posterLogoAvailable
+    posterLogoSource posterCustomLogo
+  }
+}`;
+
+export const previewPlexCollectionPosterQuery = `query PreviewPlexCollectionPoster($input: PlexCollectionPosterInput!) {
+  previewPlexCollectionPoster(input: $input) { image error errorReason }
+}`;
+
+export const posterOverlaysQuery = `query PosterOverlays {
+  posterOverlays {
+    settings { reconcileIntervalSeconds }
+    libraries { libraryId libraryName facet enabled templateId }
+    templates {${POSTER_OVERLAY_TEMPLATE_FIELDS}}
+    counts { enabledTitles rendered failed noArtwork }
+    pass {${POSTER_OVERLAY_PASS_FIELDS}}
+    builtinTemplate
+    templateSpecVersion
+    templateFields
+    sampleOptions {
+      resolutions { token label }
+      hdr { token label }
+      audio { token label }
+      audioChannels
+      seriesStatus { token label }
+      videoCodec { token label }
+      source { token label }
+    }
+  }
+}`;
+
+export const previewPosterOverlayTemplateQuery = `query PreviewPosterOverlayTemplate($input: PreviewPosterOverlayTemplateInput!) {
+  previewPosterOverlayTemplate(input: $input) {
+    image
+    libraryPoster
+    posterTitleId
+    posterTitleName
+    error
+    errorReason
+  }
+}`;
+
+export const validatePosterOverlayTemplateQuery = `query ValidatePosterOverlayTemplate($svg: String!) {
+  validatePosterOverlayTemplate(svg: $svg) { valid error errorReason }
+}`;
+
+export const posterPushTargetsQuery = `query PosterPushTargets {
+  posterPushTargets {
+    connectionId displayName provider silo enabled available pushed changed failed
+    itemBadges { kind badged unsupported skipped changed failed }
   }
 }`;

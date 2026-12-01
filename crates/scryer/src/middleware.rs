@@ -4459,6 +4459,8 @@ mod tests {
                 api_key: Some("emby-admin-key".into()),
                 emby_server_id: Some("emby-server".into()),
                 emby_connect_enabled: false,
+                silo_api_url: None,
+                silo_server_id: None,
                 path_mappings: Vec::new(),
                 created_at: now,
                 updated_at: now,

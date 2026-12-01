@@ -24,12 +24,13 @@ import {
   useRuleSidePanels,
 } from "@/components/views/settings/rule-side-panels";
 import { AddNewButton } from "@/components/common/add-new-button";
-import { HelpLabel } from "@/components/common/info-help";
+import { HelpLabel, InfoHelp } from "@/components/common/info-help";
 import { LibrarySelect } from "@/components/common/facet-select";
 import { RegoAiPromptDialog } from "@/components/common/rego-ai-prompt-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { CheckboxField } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
 import {
   Input,
@@ -1331,6 +1332,30 @@ export function SettingsLifecycleRulesSection({
                       />
                     </label>
                   </div>
+
+                  <CheckboxField
+                    id="settings-lifecycle-rule-show-deletion-date-on-posters"
+                    checked={ruleSetDraft.showDeletionDateOnPosters}
+                    onCheckedChange={(checked) =>
+                      setRuleSetDraft((prev) => ({
+                        ...prev,
+                        showDeletionDateOnPosters: checked === true,
+                      }))
+                    }
+                    label={t("settings.lifecycleRuleShowDeletionDateOnPosters")}
+                    labelAccessory={
+                      <InfoHelp
+                        text={t(
+                          "settings.lifecycleRuleShowDeletionDateOnPostersHelp",
+                        )}
+                        ariaLabel={t(
+                          "settings.lifecycleRuleShowDeletionDateOnPostersHelp",
+                        )}
+                      />
+                    }
+                    className="items-start text-[var(--scry-ink2)]"
+                    checkboxClassName="mt-0.5"
+                  />
 
                   <LifecycleRuleScheduleField
                     key={editorSessionKey}

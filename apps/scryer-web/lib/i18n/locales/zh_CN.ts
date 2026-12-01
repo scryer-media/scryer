@@ -6985,6 +6985,10 @@ const zh_CN: LocaleDictionary = {
   "activity.filterBarLabel": "下载活动筛选条件",
   "activity.import": "导入",
   "activity.activity": "活动",
+  "media.posterCountdown.label": "即将删除",
+  "media.posterCountdown.today": "今天",
+  "media.posterCountdown.tomorrow": "明天",
+  "media.posterCountdown.inDays": "{{count}} 天后",
   "activity.history": "历史记录",
   "activity.importFilter.pending": "待处理",
   "activity.importFilter.blocked": "已封锁",
@@ -12653,6 +12657,11 @@ const zh_CN: LocaleDictionary = {
     "此平台不支持删除被报告的文件。请改为标记为不良。",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "此项目是已被标记为其作品不良文件的文件。确认后会还原并取消标记。",
+  "settings.posterOverlays.pushItemSeasons": "季海报：",
+  "settings.posterOverlays.pushItemEpisodes": "剧集标题卡：",
+  "settings.posterOverlays.pushItemBadged": "带倒计时：{{count}}",
+  "settings.posterOverlays.pushItemUnsupported": "服务器不支持：{{count}}",
+  "settings.posterOverlays.pushItemSkipped": "已跳过：{{count}}",
 };
 
 export default zh_CN;

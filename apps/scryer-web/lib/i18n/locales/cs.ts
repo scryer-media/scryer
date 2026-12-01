@@ -4318,6 +4318,14 @@ const cs: LocaleDictionary = {
   "nzb.scoringLog": "Protokol hodnocení",
   "nzb.total": "Celkem",
   "media.posterAlt": "Plakát k {{name}}",
+  "media.posterCountdown.label": "Odchází",
+  "media.posterCountdown.today": "Dnes",
+  "media.posterCountdown.tomorrow": "Zítra",
+  "media.posterCountdown.inDays": "Za {{count}} dní",
+  "media.posterCountdown.inDays.one": "Za {{count}} den",
+  "media.posterCountdown.inDays.few": "Za {{count}} dny",
+  "media.posterCountdown.inDays.many": "Za {{count}} dne",
+  "media.posterCountdown.inDays.other": "Za {{count}} dní",
   "activity.filterBarLabel": "Filtr aktivity stahování",
   "activity.import": "Import",
   "activity.activity": "Aktivita",
@@ -13280,6 +13288,9 @@ const cs: LocaleDictionary = {
   "settings.lifecycleRuleMaxTitlesPerRunHelp":
     "Nejvyšší počet titulů, na které toto pravidlo v jednom běhu zasáhne. Pravidlo, které maže soubory nebo tituly, tento limit potřebuje.",
   "settings.lifecycleRuleMaxTitlesPerRunNone": "Bez limitu",
+  "settings.lifecycleRuleShowDeletionDateOnPosters": "Zobrazit datum smazání na plakátech",
+  "settings.lifecycleRuleShowDeletionDateOnPostersHelp":
+    "Plakáty titulů, sérií a epizod, které toto pravidlo smaže, zobrazí datum smazání. Datum zobrazí jen zapnuté pravidlo, které maže. Na tom, co pravidlo dělá, se nic nemění.",
   "settings.lifecycleRuleLoadRefused":
     "Toto pravidlo nelze v uložené podobě spustit.",
   "settings.lifecycleSequenceStepMonitor": "Sledovat",
@@ -13899,6 +13910,11 @@ const cs: LocaleDictionary = {
     "Mazání nahlášeného souboru není na této platformě podporováno. Místo toho ho označte jako vadný.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Tato položka je soubor označený pro svůj titul jako vadný. Potvrďte jeho obnovení a zrušení označení.",
+  "settings.posterOverlays.pushItemSeasons": "Plakáty řad:",
+  "settings.posterOverlays.pushItemEpisodes": "Titulní karty epizod:",
+  "settings.posterOverlays.pushItemBadged": "{{count}} s odpočtem",
+  "settings.posterOverlays.pushItemUnsupported": "{{count}} server nepodporuje",
+  "settings.posterOverlays.pushItemSkipped": "{{count}} přeskočeno",
 };
 
 export default cs;

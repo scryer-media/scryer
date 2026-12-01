@@ -15,7 +15,8 @@ use crate::catalog_paging::{CatalogPager, CatalogScanLimits, read_catalog_json};
 const SCRYER_PRODUCT: &str = "Scryer";
 const SCRYER_VERSION: &str = env!("CARGO_PKG_VERSION");
 const CATALOG_PAGE_SIZE: usize = 500;
-const CATALOG_FIELDS: &str = "ProviderIds,SeriesId,ParentIndexNumber,IndexNumber,IndexNumberEnd";
+const CATALOG_FIELDS: &str =
+    "ProviderIds,SeriesId,SeasonId,ParentIndexNumber,IndexNumber,IndexNumberEnd";
 
 /// The device identity Scryer presents to one Jellyfin connection.
 ///
@@ -288,6 +289,12 @@ fn catalog_item(value: &Value) -> Option<MediaServerCatalogItem> {
             .get("SeriesId")
             .and_then(Value::as_str)
             .map(str::to_string),
+        season_provider_item_id: (kind == MediaServerCatalogItemKind::Episode)
+            .then(|| value.get("SeasonId").and_then(Value::as_str))
+            .flatten()
+            .map(str::trim)
+            .filter(|id| !id.is_empty())
+            .map(str::to_string),
         season_number: value
             .get("ParentIndexNumber")
             .and_then(Value::as_i64)
@@ -397,12 +404,14 @@ mod tests {
         Mock::given(method("GET"))
             .and(path("/Items"))
             .and(query_param("StartIndex", "0"))
+            .and(query_param("Fields", CATALOG_FIELDS))
             .and(authorization_header(authorization(Some("api-key"), None)))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!({
                 "Items": [
                     {"Type": "Movie", "Id": "movie-1", "ProviderIds": {"Tmdb": "1001"}},
                     {"Type": "Episode", "Id": "episode-1", "SeriesId": "series-1",
-                     "ParentIndexNumber": 2, "IndexNumber": 3, "IndexNumberEnd": 4}
+                     "SeasonId": "season-1", "ParentIndexNumber": 2, "IndexNumber": 3,
+                     "IndexNumberEnd": 4}
                 ],
                 "TotalRecordCount": 2
             })))
@@ -447,8 +456,29 @@ mod tests {
         assert_eq!(catalog[1].season_number, Some(2));
         assert_eq!(catalog[1].episode_number, Some(3));
         assert_eq!(catalog[1].episode_number_end, Some(4));
+        assert_eq!(
+            catalog[1].season_provider_item_id.as_deref(),
+            Some("season-1")
+        );
+        assert!(catalog[0].season_provider_item_id.is_none());
         assert_eq!(catalog[2].kind, MediaServerCatalogItemKind::Series);
         assert_eq!(catalog[2].provider_item_id, "series-1");
+    }
+
+    #[test]
+    fn an_episode_without_a_season_item_carries_none() {
+        let item = catalog_item(&json!({
+            "Type": "Episode", "Id": "episode-2", "SeriesId": "series-1",
+            "SeasonId": "", "ParentIndexNumber": 1, "IndexNumber": 1
+        }))
+        .expect("episode should parse");
+        assert!(item.season_provider_item_id.is_none());
+        let item = catalog_item(&json!({
+            "Type": "Episode", "Id": "episode-3", "SeriesId": "series-1",
+            "ParentIndexNumber": 1, "IndexNumber": 2
+        }))
+        .expect("episode should parse");
+        assert!(item.season_provider_item_id.is_none());
     }
 
     /// A full page of synthetic movies whose ids start at `first`.

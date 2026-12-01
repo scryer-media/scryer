@@ -761,6 +761,8 @@ fn grant_bearing_jellyfin_connection() -> MediaServerConnection {
         api_key: Some("api-key-1".to_string()),
         emby_server_id: None,
         emby_connect_enabled: false,
+        silo_api_url: None,
+        silo_server_id: None,
         path_mappings: Vec::new(),
         created_at: now,
         updated_at: now,
@@ -928,6 +930,7 @@ async fn media_server_create_with_api_key_tests_connection_on_save() {
                 emby_connection_mode: None,
                 emby_local_setup_method: None,
                 emby_connect_enabled: None,
+                silo_api_url: None,
                 emby_connect_username_or_email: None,
                 emby_connect_password: None,
                 emby_connect_server_id: None,
@@ -1056,6 +1059,7 @@ async fn emby_setup_preserves_admin_and_connect_password_bytes() {
             emby_connection_mode: Some(mode),
             emby_local_setup_method: Some(EmbyLocalSetupMethod::AdminCredentials),
             emby_connect_enabled: Some(mode == EmbyConnectionMode::Connect),
+            silo_api_url: None,
             emby_connect_username_or_email: (mode == EmbyConnectionMode::Connect)
                 .then(|| " connect@example.test ".into()),
             emby_connect_password: connect_password.map(str::to_string),
@@ -1241,6 +1245,7 @@ async fn newly_created_emby_key_is_compensated_when_create_persistence_fails() {
                 emby_connection_mode: Some(EmbyConnectionMode::Local),
                 emby_local_setup_method: Some(EmbyLocalSetupMethod::AdminCredentials),
                 emby_connect_enabled: Some(false),
+                silo_api_url: None,
                 emby_connect_username_or_email: None,
                 emby_connect_password: None,
                 emby_connect_server_id: None,
@@ -1593,6 +1598,7 @@ async fn media_server_create_preserves_plex_token_and_path_mappings() {
                 emby_connection_mode: None,
                 emby_local_setup_method: None,
                 emby_connect_enabled: None,
+                silo_api_url: None,
                 emby_connect_username_or_email: None,
                 emby_connect_password: None,
                 emby_connect_server_id: None,
@@ -1770,4 +1776,28 @@ async fn playback_mapping_upsert_preserves_untouched_items_and_full_replace_remo
             .expect("list stale episode mappings")
             .is_empty()
     );
+}
+
+#[tokio::test]
+async fn playback_links_for_a_season_read_no_mappings() {
+    let repository = Arc::new(TestMediaServerConnectionRepository::new(vec![
+        grant_bearing_jellyfin_connection(),
+    ]));
+    let app = app_with_repository_and_verifier(
+        repository.clone(),
+        Arc::new(NoopExternalIdentityVerifier),
+    );
+    let actor = system_settings_user();
+
+    let links = app
+        .media_server_playback_links(
+            &actor,
+            MediaServerPlaybackEntityKind::Season,
+            "season-collection-1",
+        )
+        .await
+        .expect("a season has no links");
+
+    assert!(links.is_empty());
+    assert_eq!(repository.playback_entity_reads.load(Ordering::SeqCst), 0);
 }

@@ -121,10 +121,11 @@ use scryer_application::{
     IndexerProviderRegistry, JobTriggerSource, MovieFacetHandler, NotificationPluginProvider,
     PLUGIN_HTTP_CA_BUNDLE_PEM_KEY, PluginHttpTrustConfigRuntime, PluginInstallationRepository,
     SETTINGS_SCOPE_SYSTEM, SeriesFacetHandler, SubtitlePluginProvider, SystemInfoProvider,
-    TitleImageKind, TitleImageRepository, start_background_acquisition_poller,
-    start_background_auto_backup_scheduler, start_background_custom_job_scheduler,
-    start_background_download_delete_poller, start_background_library_refresh_loop,
-    start_background_manual_import_poller,
+    TitleImageKind, TitleImageRepository,
+    overlays::{AppPosterOverlayServices, start_poster_overlay_worker},
+    start_background_acquisition_poller, start_background_auto_backup_scheduler,
+    start_background_custom_job_scheduler, start_background_download_delete_poller,
+    start_background_library_refresh_loop, start_background_manual_import_poller,
     start_background_media_server_playback_reconciliation_loop, start_background_subtitle_poller,
     start_background_title_hydration_loop, start_background_title_image_loop,
     start_download_queue_poller_with_options, start_navigation_badge_facts_refresh,
@@ -153,6 +154,7 @@ use scryer_infrastructure_datastore::MigrationMode;
 use scryer_infrastructure_library::media::{
     images::{ImageProxyBlob, ImageProxyRuntime},
     libraries::{renamer::FileSystemLibraryRenamer, scanner::FileSystemLibraryScanner},
+    overlays::{OverlayEngine, PosterOverlayStore},
 };
 use scryer_infrastructure_metadata::metadata::gateway::client::{
     MetadataGatewayClient, SmgEnrollmentConfig,
@@ -1908,6 +1910,11 @@ async fn bootstrap_application(
         )))
         .with_plugin_descriptor_loader(Arc::new(scryer_plugins::WasmPluginDescriptorLoader))
         .with_tracked_download_handle(TrackedDownloadHandle::new(tracked_download_tx))
+        .with_poster_overlays(build_poster_overlays(
+            datastore.datastore(),
+            datastore.media_server_connections(),
+            &data_dir,
+        ))
         .build();
 
     let public_url_policy = scryer_application::public_url::PublicUrlPolicy::new(
@@ -2486,6 +2493,10 @@ async fn bootstrap_application(
         app_use_case.clone(),
         restore_workers.shutdown_workers.child_token(),
     ));
+    restore_workers.spawn_worker(start_poster_overlay_worker(
+        app_use_case.clone(),
+        restore_workers.shutdown_workers.child_token(),
+    ));
     restore_workers.spawn_worker(start_background_subtitle_poller(
         app_use_case.clone(),
         restore_workers.shutdown_workers.child_token(),
@@ -2673,7 +2684,10 @@ async fn bootstrap_application(
         )
         .route(
             "/images/media/{token}/{variant}",
-            get(image_proxy_handler).with_state(image_proxy_runtime),
+            get(media_image_route_handler).with_state(MediaImageRouteState {
+                runtime: image_proxy_runtime,
+                app: app_use_case.clone(),
+            }),
         )
         .route(
             "/api/media-server-avatars/{connection_id}/{user_id}/{image_tag}",
@@ -2690,7 +2704,10 @@ async fn bootstrap_application(
         )
         .route(
             "/images/titles/{title_id}/{kind}/{variant}",
-            get(title_image_handler).with_state(title_images_for_route),
+            get(title_image_route_handler).with_state(TitleImageRouteState {
+                images: title_images_for_route,
+                app: app_use_case.clone(),
+            }),
         )
         .route(
             "/backups/{filename}/download",
@@ -2756,6 +2773,48 @@ async fn bootstrap_application(
     Ok(app)
 }
 
+/// The image proxy route. Title posters reach the client through it, so a
+/// title whose library has overlays enabled gets its rendered poster here;
+/// everything else is proxied unchanged.
+#[derive(Clone)]
+struct MediaImageRouteState {
+    runtime: Arc<ImageProxyRuntime>,
+    app: AppUseCase,
+}
+
+async fn media_image_route_handler(
+    State(state): State<MediaImageRouteState>,
+    headers: HeaderMap,
+    path: AxumPath<(String, String)>,
+) -> Response {
+    let AxumPath((token, variant)) = &path;
+    match state
+        .app
+        .poster_overlay_image_for_media_token(token, variant)
+        .await
+    {
+        // Overlays change when media does, so unlike proxied originals they
+        // are revalidated on every load: an unchanged poster costs a 304.
+        Ok(Some(image)) => {
+            return title_image_response(
+                image.bytes,
+                image.content_type,
+                &image.etag,
+                None,
+                &headers,
+            );
+        }
+        Ok(None) => {}
+        Err(error) => {
+            tracing::warn!(
+                error = %error,
+                "failed to read poster overlay; serving the proxied poster"
+            );
+        }
+    }
+    image_proxy_handler(State(state.runtime), headers, path).await
+}
+
 async fn image_proxy_handler(
     State(runtime): State<Arc<ImageProxyRuntime>>,
     headers: HeaderMap,
@@ -2805,6 +2864,90 @@ fn image_proxy_response(headers: &HeaderMap, blob: Option<ImageProxyBlob>) -> Re
     response
 }
 
+/// Overlay engine and store. Overlays stay off, and posters are served
+/// unchanged, if the render pool cannot start.
+fn build_poster_overlays(
+    datastore: scryer_infrastructure_sql::runtime::StoreDatastore,
+    media_server_connections: Arc<dyn scryer_application::MediaServerConnectionRepository>,
+    data_dir: &std::path::Path,
+) -> Option<AppPosterOverlayServices> {
+    match OverlayEngine::with_http_fetch(data_dir) {
+        Ok(engine) => Some(
+            AppPosterOverlayServices::new(
+                Arc::new(PosterOverlayStore::new(datastore)),
+                Arc::new(engine),
+            )
+            .with_plex(
+                media_server_connections.clone(),
+                Arc::new(
+                    scryer_infrastructure_identity::media_server_posters::HttpPlexPosterClient::new(
+                    ),
+                ),
+            )
+            .with_jellyfin(
+                media_server_connections,
+                Arc::new(
+                    scryer_infrastructure_identity::jellyfin_posters::HttpJellyfinPosterClient::new(
+                    ),
+                ),
+            ),
+        ),
+        Err(error) => {
+            tracing::warn!(%error, "poster overlays are unavailable");
+            None
+        }
+    }
+}
+
+/// Poster overlays and the stored images share one route: a title whose
+/// library has overlays enabled gets its rendered poster, everything else
+/// falls through to the stored image unchanged.
+#[derive(Clone)]
+struct TitleImageRouteState {
+    images: Arc<dyn TitleImageRepository>,
+    app: AppUseCase,
+}
+
+async fn title_image_route_handler(
+    State(state): State<TitleImageRouteState>,
+    query: Query<std::collections::HashMap<String, String>>,
+    headers: HeaderMap,
+    path: AxumPath<(String, String, String)>,
+) -> Response {
+    let AxumPath((title_id, kind, variant)) = &path;
+    if TitleImageKind::parse(kind) == Some(TitleImageKind::Poster) {
+        // A revalidation of the current overlay is answered from its ETag,
+        // without reading the image.
+        if headers.contains_key(header::IF_NONE_MATCH)
+            && let Ok(Some(etag)) = state.app.poster_overlay_image_etag(title_id, variant).await
+            && let Some(response) =
+                title_image_not_modified(&etag, query.get("v").map(String::as_str), &headers)
+        {
+            return response;
+        }
+        match state.app.poster_overlay_image(title_id, variant).await {
+            Ok(Some(image)) => {
+                return title_image_response(
+                    image.bytes,
+                    image.content_type,
+                    &image.etag,
+                    query.get("v").map(String::as_str),
+                    &headers,
+                );
+            }
+            Ok(None) => {}
+            Err(error) => {
+                tracing::warn!(
+                    error = %error,
+                    title_id = %title_id,
+                    "failed to read poster overlay; serving the stored poster"
+                );
+            }
+        }
+    }
+    title_image_handler(State(state.images), query, headers, path).await
+}
+
 async fn title_image_handler(
     State(repository): State<Arc<dyn TitleImageRepository>>,
     Query(query): Query<std::collections::HashMap<String, String>>,
@@ -2833,27 +2976,33 @@ async fn title_image_handler(
         }
     };
 
-    let etag = title_image_digest_value(&blob.etag).to_string();
-    let quoted_etag = format!("\"{etag}\"");
-    let cache_control = title_image_cache_control(&etag, query.get("v").map(String::as_str));
-    if headers
-        .get(header::IF_NONE_MATCH)
-        .and_then(|value| value.to_str().ok())
-        .is_some_and(|value| if_none_match_matches(value, &quoted_etag, &etag))
-    {
-        let mut response = StatusCode::NOT_MODIFIED.into_response();
-        let headers = response.headers_mut();
-        if let Ok(value) = HeaderValue::from_str(&quoted_etag) {
-            headers.insert(header::ETAG, value);
-        }
-        headers.insert(header::CACHE_CONTROL, cache_control);
+    title_image_response(
+        blob.bytes,
+        &blob.content_type,
+        &blob.etag,
+        query.get("v").map(String::as_str),
+        &headers,
+    )
+}
+
+fn title_image_response(
+    bytes: Vec<u8>,
+    content_type: &str,
+    raw_etag: &str,
+    query_version: Option<&str>,
+    request_headers: &HeaderMap,
+) -> Response {
+    if let Some(response) = title_image_not_modified(raw_etag, query_version, request_headers) {
         return response;
     }
+    let etag = title_image_digest_value(raw_etag).to_string();
+    let quoted_etag = format!("\"{etag}\"");
+    let cache_control = title_image_cache_control(&etag, query_version);
 
-    let body_len = blob.bytes.len();
-    let mut response = blob.bytes.into_response();
+    let body_len = bytes.len();
+    let mut response = bytes.into_response();
     let headers = response.headers_mut();
-    if let Ok(value) = HeaderValue::from_str(&blob.content_type) {
+    if let Ok(value) = HeaderValue::from_str(content_type) {
         headers.insert(header::CONTENT_TYPE, value);
     }
     if let Ok(value) = HeaderValue::from_str(&body_len.to_string()) {
@@ -2864,6 +3013,33 @@ async fn title_image_handler(
     }
     headers.insert(header::CACHE_CONTROL, cache_control);
     response
+}
+
+/// The 304 for a request whose If-None-Match names this image's ETag.
+fn title_image_not_modified(
+    raw_etag: &str,
+    query_version: Option<&str>,
+    request_headers: &HeaderMap,
+) -> Option<Response> {
+    let etag = title_image_digest_value(raw_etag);
+    let quoted_etag = format!("\"{etag}\"");
+    if !request_headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| if_none_match_matches(value, &quoted_etag, etag))
+    {
+        return None;
+    }
+    let mut response = StatusCode::NOT_MODIFIED.into_response();
+    let headers = response.headers_mut();
+    if let Ok(value) = HeaderValue::from_str(&quoted_etag) {
+        headers.insert(header::ETAG, value);
+    }
+    headers.insert(
+        header::CACHE_CONTROL,
+        title_image_cache_control(etag, query_version),
+    );
+    Some(response)
 }
 
 fn title_image_cache_control(etag: &str, query_version: Option<&str>) -> HeaderValue {
@@ -4186,7 +4362,8 @@ mod tests {
         resolve_auth_mode, resolve_development_mode, resolve_log_file_config, resolve_log_format,
         resolve_wasmtime_cache_dir, restart_spec_from_parts,
         should_warn_about_public_authless_release_bind, title_image_handler,
-        validate_authless_runtime_config, validate_unauthenticated_public_access_allowlist_config,
+        title_image_not_modified, title_image_response, validate_authless_runtime_config,
+        validate_unauthenticated_public_access_allowlist_config,
     };
     use chrono::Utc;
     use std::ffi::OsString;
@@ -5405,6 +5582,39 @@ mod tests {
             response.headers().get(header::CACHE_CONTROL).unwrap(),
             "public, max-age=31536000, immutable"
         );
+    }
+
+    #[tokio::test]
+    async fn an_overlay_revalidation_answers_as_the_full_read_does() {
+        let hash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        let etag = format!("overlay:{hash}");
+        let versioned = &hash[..16];
+        for (if_none_match, query_version) in [
+            (Some(format!("\"{hash}\"")), Some(versioned)),
+            (Some(format!("\"{hash}\"")), None),
+            (Some(format!("W/\"{hash}\", \"other\"")), Some("stale")),
+            (Some("*".to_string()), None),
+            (Some("\"other\"".to_string()), Some(versioned)),
+            (None, Some(versioned)),
+        ] {
+            let mut headers = HeaderMap::new();
+            if let Some(value) = &if_none_match {
+                headers.insert(header::IF_NONE_MATCH, HeaderValue::from_str(value).unwrap());
+            }
+            let full =
+                title_image_response(vec![1, 2, 3], "image/avif", &etag, query_version, &headers);
+            match title_image_not_modified(&etag, query_version, &headers) {
+                Some(early) => {
+                    assert_eq!(early.status(), StatusCode::NOT_MODIFIED);
+                    assert_eq!(early.status(), full.status(), "{if_none_match:?}");
+                    assert_eq!(early.headers(), full.headers(), "{if_none_match:?}");
+                    let early_body = to_bytes(early.into_body(), usize::MAX).await.unwrap();
+                    let full_body = to_bytes(full.into_body(), usize::MAX).await.unwrap();
+                    assert_eq!(early_body, full_body);
+                }
+                None => assert_eq!(full.status(), StatusCode::OK, "{if_none_match:?}"),
+            }
+        }
     }
 
     #[tokio::test]

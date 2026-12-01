@@ -7522,6 +7522,11 @@ const de: LocaleDictionary = {
   "activity.filterBarLabel": "Filter für Download-Aktivität",
   "activity.import": "Import",
   "activity.activity": "Aktivität",
+  "media.posterCountdown.label": "Wird entfernt",
+  "media.posterCountdown.today": "Heute",
+  "media.posterCountdown.tomorrow": "Morgen",
+  "media.posterCountdown.inDays": "In {{count}} Tagen",
+  "media.posterCountdown.inDays.one": "In {{count}} Tag",
   "activity.history": "Verlauf",
   "activity.importFilter.pending": "Ausstehend",
   "activity.importFilter.blocked": "Blockiert",
@@ -14284,6 +14289,11 @@ const de: LocaleDictionary = {
     "Das Löschen einer gemeldeten Datei wird auf dieser Plattform nicht unterstützt. Markiere sie stattdessen als fehlerhaft.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Dieses Element ist eine für seinen Titel als fehlerhaft markierte Datei. Bestätige, um sie wiederherzustellen und die Markierung aufzuheben.",
+  "settings.posterOverlays.pushItemSeasons": "Staffelposter:",
+  "settings.posterOverlays.pushItemEpisodes": "Episodenbilder:",
+  "settings.posterOverlays.pushItemBadged": "{{count}} mit Countdown",
+  "settings.posterOverlays.pushItemUnsupported": "{{count}} vom Server nicht unterstützt",
+  "settings.posterOverlays.pushItemSkipped": "{{count}} übersprungen",
 };
 
 export default de;

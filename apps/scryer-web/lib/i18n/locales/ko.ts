@@ -7320,6 +7320,10 @@ const ko: LocaleDictionary = {
   "activity.filterBarLabel": "다운로드 활동 필터",
   "activity.import": "가져오기",
   "activity.activity": "활동",
+  "media.posterCountdown.label": "삭제 예정",
+  "media.posterCountdown.today": "오늘",
+  "media.posterCountdown.tomorrow": "내일",
+  "media.posterCountdown.inDays": "{{count}}일 후",
   "activity.history": "기록",
   "activity.importFilter.pending": "대기 중",
   "activity.importFilter.blocked": "차단됨",
@@ -13740,6 +13744,11 @@ const ko: LocaleDictionary = {
     "이 플랫폼에서는 신고된 파일을 삭제할 수 없습니다. 대신 불량으로 표시하세요.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "이 항목은 해당 타이틀의 불량 파일로 표시된 파일입니다. 복원하고 표시를 해제하려면 확인하세요.",
+  "settings.posterOverlays.pushItemSeasons": "시즌 포스터:",
+  "settings.posterOverlays.pushItemEpisodes": "에피소드 타이틀 카드:",
+  "settings.posterOverlays.pushItemBadged": "카운트다운 표시: {{count}}",
+  "settings.posterOverlays.pushItemUnsupported": "서버에서 지원하지 않음: {{count}}",
+  "settings.posterOverlays.pushItemSkipped": "건너뜀: {{count}}",
 };
 
 export default ko;

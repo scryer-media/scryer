@@ -1432,6 +1432,7 @@ function TitleContextPanel({
             >
               <TitlePosterSlot
                 src={posterUrl}
+                countdown={title.posterCountdown}
                 metadataFetchedAt={title.metadataFetchedAt}
                 createdAt={title.createdAt}
                 alt={t("media.posterAlt", { name: title.name })}

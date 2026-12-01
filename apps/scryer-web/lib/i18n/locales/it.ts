@@ -7525,6 +7525,11 @@ const it: LocaleDictionary = {
   "activity.filterBarLabel": "Filtro delle attività di download",
   "activity.import": "Importazione",
   "activity.activity": "Attività",
+  "media.posterCountdown.label": "In uscita",
+  "media.posterCountdown.today": "Oggi",
+  "media.posterCountdown.tomorrow": "Domani",
+  "media.posterCountdown.inDays": "Tra {{count}} giorni",
+  "media.posterCountdown.inDays.one": "Tra {{count}} giorno",
   "activity.history": "Storico",
   "activity.importFilter.pending": "In sospeso",
   "activity.importFilter.blocked": "Bloccate",
@@ -14277,6 +14282,11 @@ const it: LocaleDictionary = {
     "L'eliminazione di un file segnalato non è supportata su questa piattaforma. Contrassegnalo invece come difettoso.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Questo elemento è un file contrassegnato come difettoso per il suo titolo. Conferma per ripristinarlo e rimuovere il contrassegno.",
+  "settings.posterOverlays.pushItemSeasons": "Poster delle stagioni:",
+  "settings.posterOverlays.pushItemEpisodes": "Immagini degli episodi:",
+  "settings.posterOverlays.pushItemBadged": "{{count}} con conto alla rovescia",
+  "settings.posterOverlays.pushItemUnsupported": "{{count}} non supportati dal server",
+  "settings.posterOverlays.pushItemSkipped": "{{count}} saltati",
 };
 
 export default it;

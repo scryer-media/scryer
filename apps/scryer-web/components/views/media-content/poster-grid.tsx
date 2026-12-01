@@ -247,6 +247,7 @@ const PosterCard = React.memo(function PosterCard({
         title={title.name}
         year={title.year ?? null}
         posterUrl={posterUrl}
+        posterCountdown={title.posterCountdown}
         metadataFetchedAt={title.metadataFetchedAt}
         createdAt={title.createdAt}
         monitored={title.monitored}

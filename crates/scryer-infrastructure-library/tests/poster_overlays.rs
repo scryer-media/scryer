@@ -1,0 +1,3048 @@
+//! Poster overlays end to end against a real SQLite datastore and the real
+//! renderer: render, skip when unchanged, rebuild on an upgrade, adopt new
+//! upstream artwork, refuse an overlaid "original", and revert.
+
+#![cfg(feature = "image-processing")]
+
+use std::collections::{HashMap, HashSet};
+use std::io::Cursor;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+
+use async_trait::async_trait;
+use chrono::{DateTime, Duration, Utc};
+use image::{ImageFormat, Rgb, RgbImage};
+use scryer_application::MediaServerConnectionRepository;
+use scryer_application::overlays::{
+    AppPosterOverlayServices, ItemArtwork, ItemArtworkRead, OverlayPass, PlexMaintenanceWindow,
+    PlexMovieVersion, PlexPosterItem, PlexPosterUpload, PosterOverlayDeletionDates,
+    PosterOverlayJellyfinClient, PosterOverlayOutcome, PosterOverlayPlexClient,
+    PosterOverlayRepository, PosterPushState, PushImageFormat, image_content_type,
+    overlay_title_for_proxy_source, reasons,
+};
+use scryer_application::{
+    AppError, AppResult, ImageProxyKind, ImageProxyRegistration, ImageProxyRepository,
+    TitleExternalRating, TitleRatingSummary,
+};
+use scryer_domain::{
+    AppPermissionMask, MediaServerConnection, MediaServerPlaybackEntityKind,
+    MediaServerPlaybackItem, MediaServerProvider,
+};
+use scryer_infrastructure_datastore::postgres::PostgresServices;
+use scryer_infrastructure_datastore::{MigrationMode, SqliteServices};
+use scryer_infrastructure_library::images::ImageProxyStore;
+use scryer_infrastructure_library::media::canonical_tags::replace_title_metadata_ratings_tx;
+use scryer_infrastructure_library::overlays::{
+    OverlayEngine, OverlaySourceFetch, PosterOverlayStore, add_marker, has_marker,
+    marker_input_hash,
+};
+use scryer_infrastructure_sql::runtime::{SqlArg, SqlRuntime, StoreDatastore};
+
+const TITLE: &str = "title-1";
+const LIBRARY: &str = "library-1";
+const ORIGINAL_POSTER_PATH: &str = "/images/titles/title-1/poster/w250?v=0123456789abcdef";
+
+/// Serves whatever poster the test last set, counting downloads.
+#[derive(Default)]
+struct ScriptedFetch {
+    poster: Mutex<Vec<u8>>,
+    fetches: AtomicUsize,
+}
+
+impl ScriptedFetch {
+    fn serve(&self, bytes: Vec<u8>) {
+        *self.poster.lock().unwrap() = bytes;
+    }
+
+    fn fetches(&self) -> usize {
+        self.fetches.load(Ordering::SeqCst)
+    }
+}
+
+#[async_trait]
+impl OverlaySourceFetch for ScriptedFetch {
+    async fn fetch(&self, _source_url: &str) -> AppResult<Vec<u8>> {
+        self.fetches.fetch_add(1, Ordering::SeqCst);
+        Ok(self.poster.lock().unwrap().clone())
+    }
+}
+
+fn poster(shade: u8) -> Vec<u8> {
+    let image = RgbImage::from_fn(400, 600, |x, y| {
+        Rgb([shade, (x % 256) as u8, (y % 256) as u8])
+    });
+    let mut out = Cursor::new(Vec::new());
+    image.write_to(&mut out, ImageFormat::Jpeg).unwrap();
+    out.into_inner()
+}
+
+async fn exec(datastore: &StoreDatastore, sql: &str, args: Vec<SqlArg>) {
+    SqlRuntime::execute_write(datastore, "overlay_fixture", sql, args)
+        .await
+        .unwrap_or_else(|error| panic!("fixture statement failed: {error}\n{sql}"));
+}
+
+async fn text(datastore: &StoreDatastore, sql: &str) -> Option<String> {
+    SqlRuntime::fetch_optional(datastore.read_exec(), sql, &[])
+        .await
+        .unwrap()
+        .and_then(|row| row.opt_text("value").unwrap())
+}
+
+async fn seed(datastore: &StoreDatastore) {
+    let now = Utc::now();
+    exec(
+        datastore,
+        "INSERT INTO libraries (id, facet, name, slug, created_at, updated_at)
+         VALUES ({}, 'movie', 'Overlay Fixture', 'overlay-fixture', {}, {})",
+        vec![
+            SqlArg::Text(LIBRARY.into()),
+            SqlArg::Timestamp(now),
+            SqlArg::Timestamp(now),
+        ],
+    )
+    .await;
+    exec(
+        datastore,
+        "INSERT INTO library_roots (id, library_id, path, normalized_path, created_at, updated_at)
+         VALUES ('root-1', {}, '/overlay-fixture', '/overlay-fixture', {}, {})",
+        vec![
+            SqlArg::Text(LIBRARY.into()),
+            SqlArg::Timestamp(now),
+            SqlArg::Timestamp(now),
+        ],
+    )
+    .await;
+    exec(
+        datastore,
+        "INSERT INTO titles (id, name, facet, created_at, library_id, root_folder_id, poster_local_path)
+         VALUES ({}, 'Fixture', 'movie', {}, {}, 'root-1', {})",
+        vec![
+            SqlArg::Text(TITLE.into()),
+            SqlArg::Timestamp(now),
+            SqlArg::Text(LIBRARY.into()),
+            SqlArg::Text(ORIGINAL_POSTER_PATH.into()),
+        ],
+    )
+    .await;
+    exec(
+        datastore,
+        "INSERT INTO title_images (id, title_id, provider, kind, source_url, source_etag,
+                                   source_format, source_width, source_height, created_at, updated_at)
+         VALUES ('image-1', {}, 'tmdb', 'poster', 'https://image.tmdb.org/t/p/w500/a.jpg', 'etag-1',
+                 'jpeg', 500, 750, {}, {})",
+        vec![SqlArg::Text(TITLE.into()), SqlArg::Timestamp(now), SqlArg::Timestamp(now)],
+    )
+    .await;
+    exec(
+        datastore,
+        "INSERT INTO title_image_blobs (digest, format, width, height, bytes, created_at, updated_at)
+         VALUES ('blake3:0123456789abcdef0000', 'avif', 250, 375, {}, {}, {})",
+        vec![SqlArg::OptBytes(Some(vec![0])), SqlArg::Timestamp(now), SqlArg::Timestamp(now)],
+    )
+    .await;
+    exec(
+        datastore,
+        "INSERT INTO title_image_variants (id, title_image_id, variant_key, blob_digest, created_at, updated_at)
+         VALUES ('variant-1', 'image-1', 'w250', 'blake3:0123456789abcdef0000', {}, {})",
+        vec![SqlArg::Timestamp(now), SqlArg::Timestamp(now)],
+    )
+    .await;
+    exec(
+        datastore,
+        "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at,
+                                  video_width, video_height, audio_codec, audio_channels)
+         VALUES ('file-1', {}, '/movies/Fixture/Fixture.mkv', 1, {}, 1920, 1080, 'ac3', 6)",
+        vec![SqlArg::Text(TITLE.into()), SqlArg::Timestamp(now)],
+    )
+    .await;
+}
+
+fn rendered_hash(outcome: PosterOverlayOutcome) -> String {
+    match outcome {
+        PosterOverlayOutcome::Rendered { output_hash } => output_hash,
+        other => panic!("expected a render, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn render_then_rebuild_only_when_inputs_change_sqlite() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    render_then_rebuild_only_when_inputs_change(services.datastore(), dir.path()).await;
+}
+
+/// Same scenario on PostgreSQL. Opt-in like the repository's other engine
+/// parity tests: `SCRYER_TEST_POSTGRES_URL` must name a server where the
+/// user may create databases; the test migrates a fresh one and drops it.
+#[tokio::test]
+async fn render_then_rebuild_only_when_inputs_change_postgres() {
+    let Some(admin_url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+    else {
+        eprintln!("skipping PostgreSQL poster overlay test; SCRYER_TEST_POSTGRES_URL is not set");
+        return;
+    };
+    let database = format!("scryer_overlay_{}", uuid::Uuid::new_v4().simple());
+    let admin = sqlx::PgPool::connect(&admin_url)
+        .await
+        .expect("postgres admin");
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE DATABASE {database}")))
+        .execute(&admin)
+        .await
+        .expect("create test database");
+    let mut url = url::Url::parse(&admin_url).expect("postgres url");
+    url.set_path(&format!("/{database}"));
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let services = PostgresServices::new_with_mode(url.as_str(), MigrationMode::Apply)
+            .await
+            .expect("postgres services");
+        render_then_rebuild_only_when_inputs_change(services.datastore(), dir.path()).await;
+    }
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DROP DATABASE {database} WITH (FORCE)"
+    )))
+    .execute(&admin)
+    .await
+    .expect("drop test database");
+}
+
+async fn render_then_rebuild_only_when_inputs_change(
+    datastore: StoreDatastore,
+    data_dir: &std::path::Path,
+) {
+    seed(&datastore).await;
+
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(poster(10));
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(data_dir, fetch.clone()).unwrap()),
+    );
+    let poster_path = || text(&datastore, "SELECT poster_local_path AS value FROM titles");
+
+    // Library not enabled: nothing happens and the stored poster is served.
+    assert_eq!(
+        overlays.process_title(TITLE).await,
+        PosterOverlayOutcome::Skipped
+    );
+    assert!(overlays.image(TITLE, "w250").await.unwrap().is_none());
+    assert_eq!(fetch.fetches(), 0);
+
+    // First render.
+    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    let first = rendered_hash(overlays.process_title(TITLE).await);
+    let served = overlays
+        .image(TITLE, "w250")
+        .await
+        .unwrap()
+        .expect("overlay served");
+    assert_eq!(served.content_type, "image/avif");
+    assert_eq!(image_content_type(&served.bytes), Some("image/avif"));
+    assert_eq!(served.etag, format!("overlay:{first}"));
+    assert_eq!(
+        poster_path().await.as_deref(),
+        Some(format!("/images/titles/{TITLE}/poster/w250?v={}", &first[..16]).as_str())
+    );
+    assert_eq!(fetch.fetches(), 1);
+    let state = store.get_state(TITLE).await.unwrap().unwrap();
+    let first_original = state.original_hash.clone().unwrap();
+    assert!(
+        state
+            .fields_json
+            .unwrap()
+            .contains("\"resolution\":\"1080p\"")
+    );
+
+    // Same inputs: no render, no download.
+    assert_eq!(
+        overlays.process_title(TITLE).await,
+        PosterOverlayOutcome::Unchanged
+    );
+    assert_eq!(fetch.fetches(), 1);
+
+    // Upgrade to a 4K Dolby Vision file: rebuilt from the stored original.
+    exec(
+        &datastore,
+        "UPDATE media_files SET video_width = 3840, video_height = 2160,
+                video_hdr_format = 'Dolby Vision' WHERE id = 'file-1'",
+        vec![],
+    )
+    .await;
+    let upgraded = rendered_hash(overlays.process_title(TITLE).await);
+    assert_ne!(upgraded, first);
+    assert_eq!(fetch.fetches(), 1, "the original is reused, not refetched");
+
+    // New upstream artwork: the reconcile pass adopts it as the new original.
+    fetch.serve(poster(200));
+    exec(
+        &datastore,
+        "UPDATE title_images SET source_etag = 'etag-2'",
+        vec![],
+    )
+    .await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.rendered, 1);
+    assert_eq!(fetch.fetches(), 2);
+    let pass = overlays.pass_progress();
+    assert!(!pass.running && !pass.queued, "a finished pass is idle");
+    assert_eq!((pass.total, pass.processed, pass.rendered), (1, 1, 1));
+    let state = store.get_state(TITLE).await.unwrap().unwrap();
+    assert_ne!(
+        state.original_hash.as_deref(),
+        Some(first_original.as_str())
+    );
+
+    // A metadata refresh that changes a score rebuilds the poster: ratings
+    // are read with the title's other inputs.
+    let ratings = TitleRatingSummary {
+        rating: Some(7.8),
+        rating_sources: vec!["imdb".into()],
+        external_ratings: vec![TitleExternalRating {
+            source: "imdb".into(),
+            value: Some(7.8),
+            score: None,
+            normalized: 7.8,
+            votes: Some(10),
+            url: String::new(),
+        }],
+    };
+    SqlRuntime::run_in_transaction(&datastore, "seed_ratings", move |tx| {
+        let ratings = ratings.clone();
+        Box::pin(async move { replace_title_metadata_ratings_tx(tx, TITLE, &ratings).await })
+    })
+    .await
+    .unwrap();
+    let inputs = store.load_inputs(TITLE).await.unwrap().unwrap();
+    assert_eq!(inputs.ratings.len(), 1);
+    assert_eq!(inputs.ratings[0].value, Some(7.8));
+    assert_eq!(overlays.reconcile(&[]).await.unwrap().rendered, 1);
+    let state = store.get_state(TITLE).await.unwrap().unwrap();
+    let current = state.output_hash.clone().unwrap();
+
+    // An upstream poster carrying our marker is never taken as an original;
+    // the last good overlay keeps being served.
+    fetch.serve(add_marker(poster(90), "someone-elses-render").unwrap());
+    exec(
+        &datastore,
+        "UPDATE title_images SET source_etag = 'etag-3'",
+        vec![],
+    )
+    .await;
+    assert!(matches!(
+        overlays.process_title(TITLE).await,
+        PosterOverlayOutcome::Failed(_)
+    ));
+    let served = overlays
+        .image(TITLE, "original")
+        .await
+        .unwrap()
+        .expect("still served");
+    assert_eq!(served.etag, format!("overlay:{current}"));
+    assert!(
+        store
+            .get_state(TITLE)
+            .await
+            .unwrap()
+            .unwrap()
+            .last_error
+            .is_some()
+    );
+
+    // Revert: overlays off, stored poster URL restored, outputs gone,
+    // original kept.
+    assert_eq!(overlays.revert_all().await.unwrap(), 1);
+    assert!(overlays.image(TITLE, "w250").await.unwrap().is_none());
+    assert_eq!(poster_path().await.as_deref(), Some(ORIGINAL_POSTER_PATH));
+    assert!(store.get_state(TITLE).await.unwrap().is_none());
+    assert!(!data_dir.join("overlays/output").join(TITLE).exists());
+    assert!(data_dir.join("overlays/originals").join(TITLE).exists());
+    assert!(
+        store
+            .list_library_configs()
+            .await
+            .unwrap()
+            .iter()
+            .all(|library| !library.enabled)
+    );
+}
+
+/// Deletion dates by title, recording every read. A dated title is in
+/// [`LIBRARY`] unless `libraries` says otherwise, and dated by one rule.
+#[derive(Default)]
+struct ScriptedDates {
+    dates: Mutex<HashMap<String, DateTime<Utc>>>,
+    libraries: Mutex<HashMap<String, String>>,
+    reads: Mutex<Vec<Vec<String>>>,
+    walks: AtomicUsize,
+}
+
+#[async_trait]
+impl PosterOverlayDeletionDates for ScriptedDates {
+    async fn title_deletion_dates(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<HashMap<String, DateTime<Utc>>> {
+        self.reads.lock().unwrap().push(title_ids.to_vec());
+        let dates = self.dates.lock().unwrap();
+        Ok(title_ids
+            .iter()
+            .filter_map(|id| dates.get(id).map(|due| (id.clone(), *due)))
+            .collect())
+    }
+
+    async fn dated_title_ids(
+        &self,
+        library_id: Option<&str>,
+        skip_libraries: &[String],
+        after: Option<(&str, &str)>,
+        limit: usize,
+    ) -> AppResult<Vec<(String, String)>> {
+        self.walks.fetch_add(1, Ordering::SeqCst);
+        let libraries = self.libraries.lock().unwrap();
+        let library_of = |id: &str| libraries.get(id).map_or(LIBRARY, String::as_str);
+        let after = after.map(|(_, id)| id.to_string());
+        let mut ids = self
+            .dates
+            .lock()
+            .unwrap()
+            .keys()
+            .filter(|id| after.as_deref().is_none_or(|after| id.as_str() > after))
+            .filter(|id| library_id.is_none_or(|library| library_of(id) == library))
+            .filter(|id| !skip_libraries.iter().any(|skip| skip == library_of(id)))
+            .cloned()
+            .collect::<Vec<_>>();
+        ids.sort();
+        ids.truncate(limit);
+        Ok(ids
+            .into_iter()
+            .map(|id| ("rule-1".to_string(), id))
+            .collect())
+    }
+}
+
+#[tokio::test]
+async fn a_deletion_date_badges_the_poster_until_it_goes_away() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed(&datastore).await;
+    for (id, name) in [("title-2", "Second"), ("title-3", "Third")] {
+        exec(
+            &datastore,
+            "INSERT INTO titles (id, name, facet, created_at, library_id, root_folder_id)
+             VALUES ({}, {}, 'movie', {}, {}, 'root-1')",
+            vec![
+                SqlArg::Text(id.into()),
+                SqlArg::Text(name.into()),
+                SqlArg::Timestamp(Utc::now()),
+                SqlArg::Text(LIBRARY.into()),
+            ],
+        )
+        .await;
+    }
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(poster(10));
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(dir.path(), fetch.clone()).unwrap()),
+    );
+    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    let titles = vec![TITLE.to_string(), "title-2".into(), "title-3".into()];
+    let dates = Arc::new(ScriptedDates::default());
+    // Noon in the local zone, so three days on is three calendar days on.
+    let now = chrono::Local::now()
+        .date_naive()
+        .and_hms_opt(12, 0, 0)
+        .unwrap()
+        .and_local_timezone(chrono::Local)
+        .earliest()
+        .unwrap()
+        .with_timezone(&Utc);
+    let pass = OverlayPass {
+        excluded_facets: Vec::new(),
+        deletion_dates: Some(dates.clone()),
+        now: Some(now),
+        ..OverlayPass::default()
+    };
+    let output_hash = || async {
+        store
+            .get_state(TITLE)
+            .await
+            .unwrap()
+            .unwrap()
+            .output_hash
+            .unwrap()
+    };
+
+    // No date: the built-in template's quality badges only.
+    overlays.process_titles_in(titles.clone(), &pass).await;
+    let undated = output_hash().await;
+    let reads = dates.reads.lock().unwrap().clone();
+    assert_eq!(reads.len(), 1, "one read for the whole page");
+    let mut read = reads[0].clone();
+    read.sort();
+    assert_eq!(read, titles, "every title of the page in it");
+
+    // A date three days out: Scryer's own copy stays as it is, since the
+    // web client draws the countdown; only a pushed copy carries it.
+    let state_before = store.get_state(TITLE).await.unwrap().unwrap();
+    dates
+        .dates
+        .lock()
+        .unwrap()
+        .insert(TITLE.into(), now + Duration::days(3));
+    let summary = overlays.process_titles_in(titles.clone(), &pass).await;
+    assert_eq!(summary.rendered, 0);
+    assert_eq!(output_hash().await, undated);
+    let state = store.get_state(TITLE).await.unwrap().unwrap();
+    assert_eq!(state.input_hash, state_before.input_hash);
+    let fields = state.fields_json.unwrap();
+    assert!(fields.contains("\"lifecycle_days_left\":\"\""), "{fields}");
+    assert_eq!(dates.reads.lock().unwrap().len(), 2);
+
+    // The date goes away: still nothing to draw.
+    dates.dates.lock().unwrap().clear();
+    let summary = overlays.process_titles_in(titles.clone(), &pass).await;
+    assert_eq!(summary.rendered, 0);
+    assert_eq!(output_hash().await, undated);
+
+    // A pass that shows no dates reads none.
+    let reads = dates.reads.lock().unwrap().len();
+    overlays.process_titles(titles, &[]).await;
+    assert_eq!(dates.reads.lock().unwrap().len(), reads);
+}
+
+#[tokio::test]
+async fn renders_from_the_title_poster_url_when_the_image_cache_is_empty_sqlite() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    renders_from_the_title_poster_url_when_the_image_cache_is_empty(
+        services.datastore(),
+        dir.path(),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn renders_from_the_title_poster_url_when_the_image_cache_is_empty_postgres() {
+    let Some(admin_url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+    else {
+        eprintln!("skipping PostgreSQL poster overlay test; SCRYER_TEST_POSTGRES_URL is not set");
+        return;
+    };
+    let database = format!("scryer_overlay_{}", uuid::Uuid::new_v4().simple());
+    let admin = sqlx::PgPool::connect(&admin_url)
+        .await
+        .expect("postgres admin");
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE DATABASE {database}")))
+        .execute(&admin)
+        .await
+        .expect("create test database");
+    let mut url = url::Url::parse(&admin_url).expect("postgres url");
+    url.set_path(&format!("/{database}"));
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let services = PostgresServices::new_with_mode(url.as_str(), MigrationMode::Apply)
+            .await
+            .expect("postgres services");
+        renders_from_the_title_poster_url_when_the_image_cache_is_empty(
+            services.datastore(),
+            dir.path(),
+        )
+        .await;
+    }
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DROP DATABASE {database} WITH (FORCE)"
+    )))
+    .execute(&admin)
+    .await
+    .expect("drop test database");
+}
+
+/// After a backup restore the image cache (`title_images`) is empty until
+/// metadata refreshes it; the title row still names its upstream poster.
+async fn renders_from_the_title_poster_url_when_the_image_cache_is_empty(
+    datastore: StoreDatastore,
+    data_dir: &std::path::Path,
+) {
+    seed(&datastore).await;
+    exec(&datastore, "DELETE FROM title_image_variants", vec![]).await;
+    exec(&datastore, "DELETE FROM title_images", vec![]).await;
+    exec(
+        &datastore,
+        "UPDATE titles SET poster_url = 'https://image.tmdb.org/t/p/w500/b.jpg', poster_local_path = NULL",
+        vec![],
+    )
+    .await;
+
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(poster(40));
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(data_dir, fetch.clone()).unwrap()),
+    );
+    store.set_library_config(LIBRARY, true, None).await.unwrap();
+
+    // A second cut beside the primary file: its edition comes only from the
+    // `{edition-...}` tag in its name.
+    exec(
+        &datastore,
+        "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at,
+                                  video_width, video_height, audio_codec, role)
+         VALUES ('file-2', {}, '/overlay-fixture/Fixture {edition-Theatrical}.mkv', 10, {},
+                 3840, 2160, 'aac', 'additional')",
+        vec![SqlArg::Text(TITLE.into()), SqlArg::Timestamp(Utc::now())],
+    )
+    .await;
+
+    let rendered = rendered_hash(overlays.process_title(TITLE).await);
+    assert_eq!(fetch.fetches(), 1);
+    let fields = store
+        .get_state(TITLE)
+        .await
+        .unwrap()
+        .unwrap()
+        .fields_json
+        .unwrap();
+    assert!(fields.contains("\"edition\":\"theatrical\""), "{fields}");
+    assert!(
+        fields.contains("\"resolution\":\"1080p\""),
+        "the additional 4K cut must not raise the primary's resolution: {fields}"
+    );
+    assert!(
+        overlays
+            .image(TITLE, "w250")
+            .await
+            .unwrap()
+            .is_some_and(|image| image_content_type(&image.bytes) == Some("image/avif"))
+    );
+    let counts = store.status_counts().await.unwrap();
+    assert_eq!((counts.rendered, counts.no_artwork), (1, 0));
+
+    // Template previews draw on stored originals from the chosen kind of
+    // library, keeping a pinned title while it is usable.
+    let pick = |facet: Option<&'static str>, title_id: Option<&'static str>| {
+        let store = store.clone();
+        async move {
+            store
+                .preview_posters(facet, title_id, 8)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|poster| (poster.title_id, poster.name))
+                .collect::<Vec<_>>()
+        }
+    };
+    let fixture = vec![(TITLE.to_string(), "Fixture".to_string())];
+    assert_eq!(pick(Some("movie"), None).await, fixture);
+    assert_eq!(pick(None, None).await, fixture);
+    assert!(pick(Some("series"), None).await.is_empty());
+    assert_eq!(
+        pick(Some("series"), Some(TITLE)).await,
+        fixture,
+        "a pinned title is kept"
+    );
+    assert_eq!(
+        pick(Some("movie"), Some("no-such-title")).await,
+        fixture,
+        "an unusable pin falls back to a random poster"
+    );
+
+    // The catalog reaches posters through the image proxy: register the
+    // title's poster exactly as the GraphQL mapper does, then follow its
+    // token back to the overlay the media route serves.
+    let proxy = ImageProxyStore::new(datastore.clone());
+    let register = |owner_type: &str, kind: ImageProxyKind| {
+        proxy.register_image_source(ImageProxyRegistration {
+            upstream_url: Some("https://image.tmdb.org/t/p/w500/b.jpg".into()),
+            owner_type: Some(owner_type.into()),
+            owner_id: Some(TITLE.into()),
+            image_kind: kind,
+            fallback_class: "portrait".into(),
+            default_variant: "w250".into(),
+        })
+    };
+    let token_of = |url: String| url.split('/').rev().nth(1).unwrap().to_string();
+    let poster_token = token_of(register("title", ImageProxyKind::Poster));
+    let fanart_token = token_of(register("title", ImageProxyKind::Fanart));
+    let movie_token = token_of(register("movie", ImageProxyKind::Poster));
+    proxy.flush_image_proxy_sources().await.unwrap();
+    proxy.clear_image_proxy_memory();
+    let source = proxy
+        .get_image_proxy_source(&poster_token)
+        .await
+        .unwrap()
+        .expect("registered source persists");
+    let title_id = overlay_title_for_proxy_source(&source).expect("title poster token");
+    assert_eq!(title_id, TITLE);
+    assert!(
+        overlays
+            .image(title_id, "w250")
+            .await
+            .unwrap()
+            .is_some_and(|image| image_content_type(&image.bytes) == Some("image/avif"))
+    );
+    for other in [fanart_token, movie_token] {
+        let source = proxy.get_image_proxy_source(&other).await.unwrap().unwrap();
+        assert_eq!(overlay_title_for_proxy_source(&source), None);
+    }
+
+    // No artwork anywhere: reported as such, not silently skipped, and the
+    // last good overlay keeps being served.
+    exec(&datastore, "UPDATE titles SET poster_url = NULL", vec![]).await;
+    assert_eq!(
+        overlays.process_title(TITLE).await,
+        PosterOverlayOutcome::NoArtwork
+    );
+    assert_eq!(store.status_counts().await.unwrap().no_artwork, 1);
+    assert!(overlays.image(TITLE, "w250").await.unwrap().is_some());
+
+    // A local path is not a download source.
+    exec(
+        &datastore,
+        "UPDATE titles SET poster_url = '/images/titles/title-1/poster/w250'",
+        vec![],
+    )
+    .await;
+    assert_eq!(
+        overlays.process_title(TITLE).await,
+        PosterOverlayOutcome::NoArtwork
+    );
+
+    // Revert with no cached image to point back at: the overlay path is
+    // cleared so the catalog falls back to the upstream poster.
+    assert_eq!(overlays.revert_all().await.unwrap(), 1);
+    let local_path = text(&datastore, "SELECT poster_local_path AS value FROM titles").await;
+    assert_eq!(
+        local_path, None,
+        "overlay path {rendered} must not survive revert"
+    );
+}
+
+// ── Plex push ─────────────────────────────────────────────────────────────
+
+const PLEX_CONNECTION: &str = "plex-1";
+const PLEX_ITEM: &str = "4242";
+
+/// One Plex item held in memory: its selected poster, a thumb path that
+/// changes whenever the poster does, and whether the field is locked.
+#[derive(Default)]
+struct FakePlexItem {
+    poster: Vec<u8>,
+    version: u32,
+    locked: bool,
+    uploads: usize,
+}
+
+#[derive(Default)]
+struct FakePlex {
+    item: Mutex<FakePlexItem>,
+    maintenance: Mutex<Option<PlexMaintenanceWindow>>,
+    /// Image types refused as unsupported, as a 415 is classified.
+    refused: Mutex<Vec<&'static str>>,
+    /// The type of every upload attempt, refused ones included.
+    attempts: Mutex<Vec<&'static str>>,
+    /// Reading the selected poster fails.
+    unreadable: std::sync::atomic::AtomicBool,
+    /// Locking the poster field fails; unlocking still works.
+    lock_fails: std::sync::atomic::AtomicBool,
+}
+
+impl FakePlex {
+    /// Someone selects another poster in Plex.
+    fn select(&self, poster: Vec<u8>) {
+        let mut item = self.item.lock().unwrap();
+        item.poster = poster;
+        item.version += 1;
+    }
+
+    fn snapshot(&self) -> (Vec<u8>, bool, usize) {
+        let item = self.item.lock().unwrap();
+        (item.poster.clone(), item.locked, item.uploads)
+    }
+
+    fn plex_item(&self) -> PlexPosterItem {
+        let item = self.item.lock().unwrap();
+        PlexPosterItem {
+            rating_key: PLEX_ITEM.into(),
+            item_type: "movie".into(),
+            section_id: "1".into(),
+            thumb: Some(format!(
+                "/library/metadata/{PLEX_ITEM}/thumb/{}",
+                item.version
+            )),
+        }
+    }
+}
+
+#[async_trait]
+impl PosterOverlayPlexClient for FakePlex {
+    async fn item(
+        &self,
+        _connection: &MediaServerConnection,
+        rating_key: &str,
+    ) -> AppResult<Option<PlexPosterItem>> {
+        Ok((rating_key == PLEX_ITEM).then(|| self.plex_item()))
+    }
+
+    async fn current_poster(
+        &self,
+        _connection: &MediaServerConnection,
+        _item: &PlexPosterItem,
+    ) -> AppResult<Option<Vec<u8>>> {
+        if self.unreadable.load(Ordering::SeqCst) {
+            return Err(AppError::Repository(
+                "Plex could not send the poster".into(),
+            ));
+        }
+        Ok(Some(self.item.lock().unwrap().poster.clone()))
+    }
+
+    async fn upload_poster(
+        &self,
+        _connection: &MediaServerConnection,
+        _item: &PlexPosterItem,
+        image: Vec<u8>,
+    ) -> AppResult<PlexPosterUpload> {
+        let content_type = image_content_type(&image).unwrap_or("unknown");
+        self.attempts.lock().unwrap().push(content_type);
+        if self.refused.lock().unwrap().contains(&content_type) {
+            return Err(AppError::validation_refused(
+                reasons::PUSH_FORMAT_UNSUPPORTED,
+                "Plex does not take this image format",
+            ));
+        }
+        {
+            let mut item = self.item.lock().unwrap();
+            item.poster = image;
+            item.version += 1;
+            item.uploads += 1;
+        }
+        Ok(PlexPosterUpload::Shown(self.plex_item()))
+    }
+
+    async fn maintenance_window(
+        &self,
+        _connection: &MediaServerConnection,
+    ) -> AppResult<Option<PlexMaintenanceWindow>> {
+        Ok(*self.maintenance.lock().unwrap())
+    }
+
+    async fn find_movie_versions(
+        &self,
+        _connection: &MediaServerConnection,
+        _title: &str,
+        _tmdb_id: &str,
+    ) -> AppResult<Vec<PlexMovieVersion>> {
+        Ok(Vec::new())
+    }
+
+    async fn set_poster_locked(
+        &self,
+        _connection: &MediaServerConnection,
+        _item: &PlexPosterItem,
+        locked: bool,
+    ) -> AppResult<()> {
+        if locked && self.lock_fails.load(Ordering::SeqCst) {
+            return Err(AppError::Repository(
+                "Plex could not lock the poster".into(),
+            ));
+        }
+        self.item.lock().unwrap().locked = locked;
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn a_refused_format_steps_to_the_next_and_is_remembered() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed(&datastore).await;
+    let now = Utc::now();
+    exec(
+        &datastore,
+        "INSERT INTO media_server_connections (id, provider, display_name, base_url, created_at, updated_at)
+         VALUES ({}, 'plex', 'Plex', 'http://plex.local:32400', {}, {})",
+        vec![
+            SqlArg::Text(PLEX_CONNECTION.into()),
+            SqlArg::Timestamp(now),
+            SqlArg::Timestamp(now),
+        ],
+    )
+    .await;
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(poster(10));
+    let plex = Arc::new(FakePlex::default());
+    plex.select(poster(77));
+    plex.refused.lock().unwrap().push("image/webp");
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let services_for = |plex: Arc<FakePlex>| {
+        AppPosterOverlayServices::new(
+            store.clone(),
+            Arc::new(OverlayEngine::new(dir.path(), fetch.clone()).unwrap()),
+        )
+        .with_plex(Arc::new(FakeConnections { mapped: true }), plex)
+    };
+    let overlays = services_for(plex.clone());
+    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    set_push(&store, &overlays, PLEX_CONNECTION, true).await;
+
+    // Lossless WebP is refused, so the same pass sends PNG once.
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((summary.push.pushed, summary.push.failed), (1, 0));
+    assert_eq!(
+        *plex.attempts.lock().unwrap(),
+        vec!["image/webp", "image/png"]
+    );
+    let (shown, locked, _) = plex.snapshot();
+    assert_eq!(image_content_type(&shown), Some("image/png"));
+    assert!(has_marker(&shown) && locked);
+    let records = push_records(&store, PLEX_CONNECTION).await;
+    assert_eq!(records[0].pushed_format, Some(PushImageFormat::Png));
+    let connections = store.list_push_connections().await.unwrap();
+    assert_eq!(connections[0].format, Some(PushImageFormat::Png));
+
+    // A later push on a fresh service starts from the remembered format.
+    plex.attempts.lock().unwrap().clear();
+    let overlays = services_for(plex.clone());
+    exec(
+        &datastore,
+        "UPDATE media_files SET video_width = 3840, video_height = 2160 WHERE id = 'file-1'",
+        vec![],
+    )
+    .await;
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(*plex.attempts.lock().unwrap(), vec!["image/png"]);
+
+    // JPEG is sent only once PNG is refused too, and is then remembered.
+    plex.attempts.lock().unwrap().clear();
+    plex.refused.lock().unwrap().push("image/png");
+    exec(
+        &datastore,
+        "UPDATE media_files SET video_width = 1280, video_height = 720 WHERE id = 'file-1'",
+        vec![],
+    )
+    .await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((summary.push.pushed, summary.push.failed), (1, 0));
+    assert_eq!(
+        *plex.attempts.lock().unwrap(),
+        vec!["image/png", "image/jpeg"]
+    );
+    let (shown, _, _) = plex.snapshot();
+    assert_eq!(image_content_type(&shown), Some("image/jpeg"));
+    let connections = store.list_push_connections().await.unwrap();
+    assert_eq!(connections[0].format, Some(PushImageFormat::Jpeg));
+
+    // A server that refuses every format fails the title, once per format.
+    plex.attempts.lock().unwrap().clear();
+    plex.refused.lock().unwrap().push("image/jpeg");
+    exec(
+        &datastore,
+        "UPDATE media_files SET video_width = 720, video_height = 480 WHERE id = 'file-1'",
+        vec![],
+    )
+    .await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.failed, 1);
+    assert_eq!(*plex.attempts.lock().unwrap(), vec!["image/jpeg"]);
+}
+
+/// One enabled Plex connection; with `mapped`, the title is matched to
+/// `PLEX_ITEM`, as the catalog scan does for a title with one Plex item.
+struct FakeConnections {
+    mapped: bool,
+}
+
+fn plex_connection() -> MediaServerConnection {
+    MediaServerConnection {
+        id: PLEX_CONNECTION.into(),
+        provider: MediaServerProvider::Plex,
+        display_name: "Plex".into(),
+        base_url: "http://plex.local:32400".into(),
+        external_url: None,
+        enabled: true,
+        login_enabled: false,
+        linking_enabled: false,
+        auto_add_enabled: false,
+        default_app_permissions: AppPermissionMask::default(),
+        default_library_grants: Vec::new(),
+        machine_id: Some("machine".into()),
+        api_key: Some("token".into()),
+        emby_server_id: None,
+        emby_connect_enabled: false,
+        silo_api_url: None,
+        silo_server_id: None,
+        path_mappings: Vec::new(),
+        created_at: Utc::now(),
+        updated_at: Utc::now(),
+    }
+}
+
+#[async_trait]
+impl MediaServerConnectionRepository for FakeConnections {
+    async fn list(
+        &self,
+        _provider: Option<MediaServerProvider>,
+    ) -> AppResult<Vec<MediaServerConnection>> {
+        Ok(vec![plex_connection()])
+    }
+    async fn get_by_id(&self, _id: &str) -> AppResult<Option<MediaServerConnection>> {
+        Ok(Some(plex_connection()))
+    }
+    async fn create(&self, connection: MediaServerConnection) -> AppResult<MediaServerConnection> {
+        Ok(connection)
+    }
+    async fn update(&self, connection: MediaServerConnection) -> AppResult<MediaServerConnection> {
+        Ok(connection)
+    }
+    async fn list_playback_items_for_entity(
+        &self,
+        entity_kind: MediaServerPlaybackEntityKind,
+        entity_id: &str,
+    ) -> AppResult<Vec<MediaServerPlaybackItem>> {
+        Ok((self.mapped
+            && entity_kind == MediaServerPlaybackEntityKind::Title
+            && entity_id == TITLE)
+            .then(|| MediaServerPlaybackItem {
+                connection_id: PLEX_CONNECTION.into(),
+                entity_kind,
+                entity_id: entity_id.into(),
+                provider_item_id: PLEX_ITEM.into(),
+                last_seen_at: Utc::now(),
+            })
+            .into_iter()
+            .collect())
+    }
+    async fn replace_playback_items_for_connection(
+        &self,
+        _connection_id: &str,
+        _items: Vec<MediaServerPlaybackItem>,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+    async fn delete(&self, _id: &str) -> AppResult<()> {
+        Ok(())
+    }
+    async fn has_external_accounts(&self, _id: &str) -> AppResult<bool> {
+        Ok(false)
+    }
+    async fn has_notification_channels(&self, _id: &str) -> AppResult<bool> {
+        Ok(false)
+    }
+}
+
+/// Flip one connection's push switch, as the settings mutation does.
+async fn set_push(
+    store: &PosterOverlayStore,
+    overlays: &AppPosterOverlayServices,
+    connection_id: &str,
+    enabled: bool,
+) {
+    store
+        .set_push_connection(connection_id, enabled)
+        .await
+        .unwrap();
+    overlays.forget_push_targets();
+}
+
+/// `(pushed, changed, failed)` for one connection.
+async fn push_totals(store: &PosterOverlayStore, connection_id: &str) -> (i64, i64, i64) {
+    store
+        .push_counts()
+        .await
+        .unwrap()
+        .into_iter()
+        .find(|counts| counts.connection_id == connection_id)
+        .map_or((0, 0, 0), |counts| {
+            (counts.pushed, counts.changed, counts.failed)
+        })
+}
+
+/// The push records of `TITLE` on one connection.
+async fn push_records(store: &PosterOverlayStore, connection_id: &str) -> Vec<PosterPushState> {
+    store
+        .list_push_states_for_titles(&[TITLE.to_string()])
+        .await
+        .unwrap()
+        .into_iter()
+        .filter(|state| state.connection_id == connection_id)
+        .collect()
+}
+
+#[tokio::test]
+async fn pushes_to_plex_only_on_change_and_respects_posters_changed_there_sqlite() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    pushes_to_plex_only_on_change_and_respects_posters_changed_there(
+        services.datastore(),
+        dir.path(),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn pushes_to_plex_only_on_change_and_respects_posters_changed_there_postgres() {
+    let Some(admin_url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+    else {
+        eprintln!("skipping PostgreSQL Plex push test; SCRYER_TEST_POSTGRES_URL is not set");
+        return;
+    };
+    let database = format!("scryer_overlay_{}", uuid::Uuid::new_v4().simple());
+    let admin = sqlx::PgPool::connect(&admin_url)
+        .await
+        .expect("postgres admin");
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE DATABASE {database}")))
+        .execute(&admin)
+        .await
+        .expect("create test database");
+    let mut url = url::Url::parse(&admin_url).expect("postgres url");
+    url.set_path(&format!("/{database}"));
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let services = PostgresServices::new_with_mode(url.as_str(), MigrationMode::Apply)
+            .await
+            .expect("postgres services");
+        pushes_to_plex_only_on_change_and_respects_posters_changed_there(
+            services.datastore(),
+            dir.path(),
+        )
+        .await;
+    }
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DROP DATABASE {database} WITH (FORCE)"
+    )))
+    .execute(&admin)
+    .await
+    .expect("drop test database");
+}
+
+async fn pushes_to_plex_only_on_change_and_respects_posters_changed_there(
+    datastore: StoreDatastore,
+    data_dir: &std::path::Path,
+) {
+    seed(&datastore).await;
+    let now = Utc::now();
+    exec(
+        &datastore,
+        "INSERT INTO media_server_connections (id, provider, display_name, base_url, created_at, updated_at)
+         VALUES ({}, 'plex', 'Plex', 'http://plex.local:32400', {}, {})",
+        vec![
+            SqlArg::Text(PLEX_CONNECTION.into()),
+            SqlArg::Timestamp(now),
+            SqlArg::Timestamp(now),
+        ],
+    )
+    .await;
+
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(poster(10));
+    let plex = Arc::new(FakePlex::default());
+    plex.select(poster(77));
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(data_dir, fetch.clone()).unwrap()),
+    )
+    .with_plex(Arc::new(FakeConnections { mapped: true }), plex.clone());
+    store.set_library_config(LIBRARY, true, None).await.unwrap();
+
+    // Push off: rendering never touches Plex.
+    rendered_hash(overlays.process_title(TITLE).await);
+    assert_eq!(plex.snapshot().2, 0);
+
+    // Push on: the overlay is uploaded and locked.
+    set_push(&store, &overlays, PLEX_CONNECTION, true).await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.pushed, 1);
+    let (shown, locked, uploads) = plex.snapshot();
+    assert!(has_marker(&shown) && locked);
+    assert_eq!(uploads, 1);
+    assert_eq!(push_totals(&store, PLEX_CONNECTION).await, (1, 0, 0));
+
+    // Nothing changed: no upload, and no write.
+    let before = push_records(&store, PLEX_CONNECTION).await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((summary.push.pushed, summary.push.unchanged), (0, 1));
+    assert_eq!(plex.snapshot().2, 1);
+    assert_eq!(push_records(&store, PLEX_CONNECTION).await, before);
+
+    // An upgrade during Plex's maintenance hours re-renders, but the upload
+    // waits for the window to end.
+    let hour = chrono::Timelike::hour(&chrono::Local::now().time());
+    *plex.maintenance.lock().unwrap() = Some(PlexMaintenanceWindow {
+        start_hour: hour,
+        // Two hours from the current one, so crossing an hour boundary
+        // mid-test still lands inside the window.
+        end_hour: (hour + 2) % 24,
+    });
+    // A fresh service: maintenance hours are cached for ten minutes.
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(data_dir, fetch.clone()).unwrap()),
+    )
+    .with_plex(Arc::new(FakeConnections { mapped: true }), plex.clone());
+    exec(
+        &datastore,
+        "UPDATE media_files SET video_width = 3840, video_height = 2160 WHERE id = 'file-1'",
+        vec![],
+    )
+    .await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((summary.rendered, summary.push.deferred), (1, 1));
+    assert_eq!(plex.snapshot().2, 1);
+
+    // After the window, the next pass uploads it.
+    *plex.maintenance.lock().unwrap() = None;
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(data_dir, fetch.clone()).unwrap()),
+    )
+    .with_plex(Arc::new(FakeConnections { mapped: true }), plex.clone());
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(plex.snapshot().2, 2);
+    let pushed = plex.snapshot().0;
+    assert_eq!(image_content_type(&pushed), Some("image/webp"));
+
+    // Someone picks another poster in Plex: Scryer leaves it alone, even
+    // when its own overlay changes. Plex is not asked until there is a new
+    // overlay to upload.
+    let chosen = poster(200);
+    plex.select(chosen.clone());
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(
+        (summary.push.changed_on_server, summary.push.unchanged),
+        (0, 1)
+    );
+    exec(
+        &datastore,
+        "UPDATE media_files SET video_width = 1280, video_height = 720 WHERE id = 'file-1'",
+        vec![],
+    )
+    .await;
+    rendered_hash(overlays.process_title(TITLE).await);
+    overlays.reconcile(&[]).await.unwrap();
+    let (shown, _, uploads) = plex.snapshot();
+    assert_eq!((shown, uploads), (chosen.clone(), 2));
+    assert_eq!(push_totals(&store, PLEX_CONNECTION).await, (0, 1, 0));
+
+    // Selecting Scryer's poster in Plex again does not hand the item back by
+    // itself, but switching push off then puts the original back.
+    plex.select(pushed);
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(plex.snapshot().2, 2);
+    set_push(&store, &overlays, PLEX_CONNECTION, false).await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.restored, 1);
+    let (shown, locked, uploads) = plex.snapshot();
+    assert!(!has_marker(&shown) && !locked);
+    assert_eq!(uploads, 3);
+    assert!(push_records(&store, PLEX_CONNECTION).await.is_empty());
+
+    // Switched on again, then off: the overlay goes up, and the original
+    // comes back with the record gone.
+    set_push(&store, &overlays, PLEX_CONNECTION, true).await;
+    overlays.reconcile(&[]).await.unwrap();
+    assert!(has_marker(&plex.snapshot().0));
+    set_push(&store, &overlays, PLEX_CONNECTION, false).await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.restored, 1);
+    let (shown, locked, _) = plex.snapshot();
+    assert!(!has_marker(&shown) && !locked);
+    assert!(push_records(&store, PLEX_CONNECTION).await.is_empty());
+
+    // A poster changed in Plex is not replaced by the restore either.
+    set_push(&store, &overlays, PLEX_CONNECTION, true).await;
+    overlays.reconcile(&[]).await.unwrap();
+    plex.select(chosen.clone());
+    overlays.reconcile(&[]).await.unwrap();
+    store
+        .set_library_config(LIBRARY, false, None)
+        .await
+        .unwrap();
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(plex.snapshot().0, chosen);
+    assert!(push_records(&store, PLEX_CONNECTION).await.is_empty());
+}
+
+// ── Plex: a movie with several versions ──────────────────────────────────
+
+/// Plex items keyed by ratingKey, and the versions a title search finds.
+#[derive(Default)]
+struct FakeVersionedPlex {
+    items: Mutex<HashMap<String, FakePlexItem>>,
+    versions: Mutex<Vec<PlexMovieVersion>>,
+}
+
+impl FakeVersionedPlex {
+    fn add_version(&self, rating_key: &str, edition: &str, file: &str) {
+        self.add(rating_key, Some(edition), file);
+    }
+
+    fn add(&self, rating_key: &str, edition: Option<&str>, file: &str) {
+        self.items
+            .lock()
+            .unwrap()
+            .insert(rating_key.into(), FakePlexItem::default());
+        self.versions.lock().unwrap().push(PlexMovieVersion {
+            item: PlexPosterItem {
+                rating_key: rating_key.into(),
+                item_type: "movie".into(),
+                section_id: "1".into(),
+                thumb: None,
+            },
+            edition_title: edition.map(Into::into),
+            files: vec![file.into()],
+        });
+    }
+
+    fn poster(&self, rating_key: &str) -> (Vec<u8>, bool, usize) {
+        let items = self.items.lock().unwrap();
+        let item = &items[rating_key];
+        (item.poster.clone(), item.locked, item.uploads)
+    }
+}
+
+#[async_trait]
+impl PosterOverlayPlexClient for FakeVersionedPlex {
+    async fn item(
+        &self,
+        _connection: &MediaServerConnection,
+        rating_key: &str,
+    ) -> AppResult<Option<PlexPosterItem>> {
+        Ok(self
+            .items
+            .lock()
+            .unwrap()
+            .get(rating_key)
+            .map(|item| PlexPosterItem {
+                rating_key: rating_key.into(),
+                item_type: "movie".into(),
+                section_id: "1".into(),
+                thumb: Some(format!(
+                    "/library/metadata/{rating_key}/thumb/{}",
+                    item.version
+                )),
+            }))
+    }
+
+    async fn find_movie_versions(
+        &self,
+        _connection: &MediaServerConnection,
+        title: &str,
+        tmdb_id: &str,
+    ) -> AppResult<Vec<PlexMovieVersion>> {
+        assert_eq!((title, tmdb_id), ("Fixture", "679"));
+        Ok(self.versions.lock().unwrap().clone())
+    }
+
+    async fn current_poster(
+        &self,
+        _connection: &MediaServerConnection,
+        item: &PlexPosterItem,
+    ) -> AppResult<Option<Vec<u8>>> {
+        Ok(self
+            .items
+            .lock()
+            .unwrap()
+            .get(&item.rating_key)
+            .map(|item| item.poster.clone()))
+    }
+
+    async fn upload_poster(
+        &self,
+        _connection: &MediaServerConnection,
+        item: &PlexPosterItem,
+        image: Vec<u8>,
+    ) -> AppResult<PlexPosterUpload> {
+        let mut items = self.items.lock().unwrap();
+        let rating_key = item.rating_key.clone();
+        let stored = items.get_mut(&rating_key).unwrap();
+        stored.poster = image;
+        stored.version += 1;
+        stored.uploads += 1;
+        Ok(PlexPosterUpload::Shown(PlexPosterItem {
+            thumb: Some(format!(
+                "/library/metadata/{rating_key}/thumb/{}",
+                stored.version
+            )),
+            ..item.clone()
+        }))
+    }
+
+    async fn maintenance_window(
+        &self,
+        _connection: &MediaServerConnection,
+    ) -> AppResult<Option<PlexMaintenanceWindow>> {
+        Ok(None)
+    }
+
+    async fn set_poster_locked(
+        &self,
+        _connection: &MediaServerConnection,
+        item: &PlexPosterItem,
+        locked: bool,
+    ) -> AppResult<()> {
+        self.items
+            .lock()
+            .unwrap()
+            .get_mut(&item.rating_key)
+            .unwrap()
+            .locked = locked;
+        Ok(())
+    }
+}
+
+#[tokio::test]
+async fn each_version_of_a_movie_gets_its_own_poster_in_plex_sqlite() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    each_version_of_a_movie_gets_its_own_poster_in_plex(services.datastore(), dir.path()).await;
+}
+
+#[tokio::test]
+async fn each_version_of_a_movie_gets_its_own_poster_in_plex_postgres() {
+    let Some(admin_url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+    else {
+        eprintln!("skipping PostgreSQL Plex versions test; SCRYER_TEST_POSTGRES_URL is not set");
+        return;
+    };
+    let database = format!("scryer_overlay_{}", uuid::Uuid::new_v4().simple());
+    let admin = sqlx::PgPool::connect(&admin_url)
+        .await
+        .expect("postgres admin");
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE DATABASE {database}")))
+        .execute(&admin)
+        .await
+        .expect("create test database");
+    let mut url = url::Url::parse(&admin_url).expect("postgres url");
+    url.set_path(&format!("/{database}"));
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let services = PostgresServices::new_with_mode(url.as_str(), MigrationMode::Apply)
+            .await
+            .expect("postgres services");
+        each_version_of_a_movie_gets_its_own_poster_in_plex(services.datastore(), dir.path()).await;
+    }
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DROP DATABASE {database} WITH (FORCE)"
+    )))
+    .execute(&admin)
+    .await
+    .expect("drop test database");
+}
+
+async fn each_version_of_a_movie_gets_its_own_poster_in_plex(
+    datastore: StoreDatastore,
+    data_dir: &std::path::Path,
+) {
+    seed(&datastore).await;
+    let now = Utc::now();
+    exec(
+        &datastore,
+        "INSERT INTO media_server_connections (id, provider, display_name, base_url, created_at, updated_at)
+         VALUES ({}, 'plex', 'Plex', 'http://plex.local:32400', {}, {})",
+        vec![
+            SqlArg::Text(PLEX_CONNECTION.into()),
+            SqlArg::Timestamp(now),
+            SqlArg::Timestamp(now),
+        ],
+    )
+    .await;
+    exec(
+        &datastore,
+        "INSERT INTO title_external_ids (id, title_id, source, external_id, created_at)
+         VALUES ('ext-1', {}, 'tmdb', '679', {})",
+        vec![SqlArg::Text(TITLE.into()), SqlArg::Timestamp(now)],
+    )
+    .await;
+    // Two versions: a 1080p theatrical cut and a 4K special edition, each
+    // named with its edition tag.
+    exec(
+        &datastore,
+        "UPDATE media_files SET file_path = '/movies/Fixture/Fixture {edition-Theatrical Cut}.mkv'
+          WHERE id = 'file-1'",
+        vec![],
+    )
+    .await;
+    exec(
+        &datastore,
+        "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at,
+                                  video_width, video_height, audio_codec, audio_channels)
+         VALUES ('file-2', {}, '/movies/Fixture/Fixture {edition-Special Edition}.mkv', 1, {},
+                 3840, 2160, 'ac3', 6)",
+        vec![SqlArg::Text(TITLE.into()), SqlArg::Timestamp(now)],
+    )
+    .await;
+
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(poster(10));
+    let plex = Arc::new(FakeVersionedPlex::default());
+    // Plex sees the theatrical cut under another root, matched by file
+    // name; the special edition's file name differs, so it is matched by
+    // its edition name.
+    plex.add_version(
+        "v-theatrical",
+        "Theatrical Cut",
+        "/data/Movies/Fixture/Fixture {edition-Theatrical Cut}.mkv",
+    );
+    plex.add_version(
+        "v-special",
+        "Special Edition",
+        "/data/Movies/Fixture/fixture-special.mkv",
+    );
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(data_dir, fetch.clone()).unwrap()),
+    )
+    .with_plex(Arc::new(FakeConnections { mapped: false }), plex.clone());
+    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    set_push(&store, &overlays, PLEX_CONNECTION, true).await;
+
+    // Each version gets a poster of its own, built from its own file.
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.pushed, 2);
+    let (theatrical, locked, uploads) = plex.poster("v-theatrical");
+    assert!(has_marker(&theatrical) && locked);
+    assert_eq!(uploads, 1);
+    let (special, _, _) = plex.poster("v-special");
+    let title_marker = marker_input_hash(
+        &overlays
+            .image(TITLE, "original")
+            .await
+            .unwrap()
+            .unwrap()
+            .bytes,
+    );
+    let markers = [marker_input_hash(&theatrical), marker_input_hash(&special)];
+    assert_ne!(markers[0], markers[1], "each version's poster differs");
+    assert!(
+        !markers.contains(&title_marker),
+        "neither is the merged poster"
+    );
+    assert_eq!(push_totals(&store, PLEX_CONNECTION).await, (2, 0, 0));
+
+    // Nothing changed: no uploads.
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(
+        (plex.poster("v-theatrical").2, plex.poster("v-special").2),
+        (1, 1)
+    );
+
+    // Upgrading one version re-uploads only that version.
+    exec(
+        &datastore,
+        "UPDATE media_files SET video_width = 1280, video_height = 720 WHERE id = 'file-2'",
+        vec![],
+    )
+    .await;
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(
+        (plex.poster("v-theatrical").2, plex.poster("v-special").2),
+        (1, 2)
+    );
+
+    // Push off: both versions get the original back.
+    set_push(&store, &overlays, PLEX_CONNECTION, false).await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.restored, 2);
+    for key in ["v-theatrical", "v-special"] {
+        let (shown, locked, _) = plex.poster(key);
+        assert!(!has_marker(&shown) && !locked, "{key} restored");
+    }
+    assert!(push_records(&store, PLEX_CONNECTION).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_version_without_an_edition_gets_its_own_poster_sqlite() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    a_version_without_an_edition_gets_its_own_poster(services.datastore(), dir.path()).await;
+}
+
+#[tokio::test]
+async fn a_version_without_an_edition_gets_its_own_poster_postgres() {
+    let Some(admin_url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+    else {
+        eprintln!("skipping PostgreSQL Plex version test; SCRYER_TEST_POSTGRES_URL is not set");
+        return;
+    };
+    let database = format!("scryer_overlay_{}", uuid::Uuid::new_v4().simple());
+    let admin = sqlx::PgPool::connect(&admin_url)
+        .await
+        .expect("postgres admin");
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE DATABASE {database}")))
+        .execute(&admin)
+        .await
+        .expect("create test database");
+    let mut url = url::Url::parse(&admin_url).expect("postgres url");
+    url.set_path(&format!("/{database}"));
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let services = PostgresServices::new_with_mode(url.as_str(), MigrationMode::Apply)
+            .await
+            .expect("postgres services");
+        a_version_without_an_edition_gets_its_own_poster(services.datastore(), dir.path()).await;
+    }
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DROP DATABASE {database} WITH (FORCE)"
+    )))
+    .execute(&admin)
+    .await
+    .expect("drop test database");
+}
+
+/// An IMAX file beside a plain one: one edition name, but two Plex items.
+async fn a_version_without_an_edition_gets_its_own_poster(
+    datastore: StoreDatastore,
+    data_dir: &std::path::Path,
+) {
+    seed(&datastore).await;
+    let now = Utc::now();
+    exec(
+        &datastore,
+        "INSERT INTO media_server_connections (id, provider, display_name, base_url, created_at, updated_at)
+         VALUES ({}, 'plex', 'Plex', 'http://plex.local:32400', {}, {})",
+        vec![
+            SqlArg::Text(PLEX_CONNECTION.into()),
+            SqlArg::Timestamp(now),
+            SqlArg::Timestamp(now),
+        ],
+    )
+    .await;
+    exec(
+        &datastore,
+        "INSERT INTO title_external_ids (id, title_id, source, external_id, created_at)
+         VALUES ('ext-1', {}, 'tmdb', '679', {})",
+        vec![SqlArg::Text(TITLE.into()), SqlArg::Timestamp(now)],
+    )
+    .await;
+    exec(
+        &datastore,
+        "UPDATE media_files SET file_path = '/movies/Fixture/Fixture {edition-IMAX}.mkv'
+          WHERE id = 'file-1'",
+        vec![],
+    )
+    .await;
+    exec(
+        &datastore,
+        "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at,
+                                  video_width, video_height, audio_codec, audio_channels, role)
+         VALUES ('file-2', {}, '/movies/Fixture/Fixture.mkv', 1, {},
+                 3840, 2160, 'ac3', 6, 'additional')",
+        vec![SqlArg::Text(TITLE.into()), SqlArg::Timestamp(now)],
+    )
+    .await;
+
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(poster(10));
+    let plex = Arc::new(FakeVersionedPlex::default());
+    // Plex sees neither file under its Scryer name, so the IMAX version is
+    // matched by its edition and the plain one by having none.
+    plex.add(
+        "v-imax",
+        Some("IMAX"),
+        "/data/Movies/Fixture/fixture-imax.mkv",
+    );
+    plex.add("v-plain", None, "/data/Movies/Fixture/fixture-plain.mkv");
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(data_dir, fetch.clone()).unwrap()),
+    )
+    .with_plex(Arc::new(FakeConnections { mapped: false }), plex.clone());
+    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    set_push(&store, &overlays, PLEX_CONNECTION, true).await;
+
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.pushed, 2, "{:?}", summary.push);
+    let (imax, imax_locked, _) = plex.poster("v-imax");
+    let (plain, plain_locked, _) = plex.poster("v-plain");
+    assert!(has_marker(&imax) && imax_locked);
+    assert!(has_marker(&plain) && plain_locked);
+    assert_ne!(
+        marker_input_hash(&imax),
+        marker_input_hash(&plain),
+        "each version's poster is built from its own file"
+    );
+}
+
+// ── Jellyfin, Emby and Silo ──────────────────────────────────────────────
+
+const SILO_CONNECTION: &str = "silo-1";
+const SILO_CONTENT_ID: &str = "movie-tmdb-603";
+const JELLYFIN_CONNECTION: &str = "jellyfin-1";
+const JELLYFIN_ITEM: &str = "jf-item-1";
+
+/// One Jellyfin or Emby item and one Silo title held in memory. Each image
+/// tag follows its poster, as the servers' do; with `no_thumbhash`, Silo
+/// reports none.
+#[derive(Default)]
+struct FakeJellyfin {
+    item: Mutex<FakePlexItem>,
+    silo_poster: Mutex<Vec<u8>>,
+    silo_uploads: AtomicUsize,
+    silo_lookups: AtomicUsize,
+    no_thumbhash: std::sync::atomic::AtomicBool,
+    /// The first tag read after an upload fails.
+    readback_fails: std::sync::atomic::AtomicBool,
+    uploaded_since_read: std::sync::atomic::AtomicBool,
+}
+
+impl FakeJellyfin {
+    fn thumbhash(poster: &[u8]) -> Option<String> {
+        (!poster.is_empty()).then(|| format!("{:x}", poster.len() * 31 + usize::from(poster[0])))
+    }
+
+    /// Someone picks another poster on the Jellyfin or Emby server.
+    fn select(&self, poster: Vec<u8>) {
+        let mut item = self.item.lock().unwrap();
+        item.poster = poster;
+        item.version += 1;
+    }
+
+    fn snapshot(&self) -> (Vec<u8>, usize) {
+        let item = self.item.lock().unwrap();
+        (item.poster.clone(), item.uploads)
+    }
+
+    /// Someone picks another poster in Silo.
+    fn silo_select(&self, poster: Vec<u8>) {
+        *self.silo_poster.lock().unwrap() = poster;
+    }
+
+    fn silo_shown(&self) -> Vec<u8> {
+        self.silo_poster.lock().unwrap().clone()
+    }
+
+    fn silo_uploads(&self) -> usize {
+        self.silo_uploads.load(Ordering::SeqCst)
+    }
+
+    fn silo_lookups(&self) -> usize {
+        self.silo_lookups.load(Ordering::SeqCst)
+    }
+}
+
+#[async_trait]
+impl PosterOverlayJellyfinClient for FakeJellyfin {
+    async fn primary_tags(
+        &self,
+        connection: &MediaServerConnection,
+        item_ids: &[String],
+    ) -> AppResult<HashMap<String, Option<String>>> {
+        assert!(!connection.is_silo());
+        if self.uploaded_since_read.swap(false, Ordering::SeqCst)
+            && self.readback_fails.load(Ordering::SeqCst)
+        {
+            return Err(AppError::Repository(
+                "Jellyfin could not list its items".into(),
+            ));
+        }
+        let item = self.item.lock().unwrap();
+        Ok(item_ids
+            .iter()
+            .filter(|id| id.as_str() == JELLYFIN_ITEM)
+            .map(|id| (id.clone(), Some(format!("tag-{}", item.version))))
+            .collect())
+    }
+
+    async fn upload_primary(
+        &self,
+        connection: &MediaServerConnection,
+        item_id: &str,
+        image: Vec<u8>,
+    ) -> AppResult<()> {
+        assert!(!connection.is_silo());
+        assert_eq!(item_id, JELLYFIN_ITEM);
+        let mut item = self.item.lock().unwrap();
+        item.poster = image;
+        item.version += 1;
+        item.uploads += 1;
+        self.uploaded_since_read.store(true, Ordering::SeqCst);
+        Ok(())
+    }
+
+    async fn silo_existing(
+        &self,
+        connection: &MediaServerConnection,
+        content_ids: &[String],
+    ) -> AppResult<HashSet<String>> {
+        assert_eq!(connection.id, SILO_CONNECTION);
+        assert!(connection.is_silo());
+        self.silo_lookups.fetch_add(1, Ordering::SeqCst);
+        Ok(content_ids
+            .iter()
+            .filter(|id| id.as_str() == SILO_CONTENT_ID)
+            .cloned()
+            .collect())
+    }
+
+    async fn silo_poster_thumbhash(
+        &self,
+        connection: &MediaServerConnection,
+        content_id: &str,
+    ) -> AppResult<Option<Option<String>>> {
+        assert!(connection.is_silo());
+        Ok((content_id == SILO_CONTENT_ID).then(|| {
+            if self.no_thumbhash.load(Ordering::SeqCst) {
+                None
+            } else {
+                Self::thumbhash(&self.silo_poster.lock().unwrap())
+            }
+        }))
+    }
+
+    async fn silo_upload_poster(
+        &self,
+        connection: &MediaServerConnection,
+        content_id: &str,
+        image: Vec<u8>,
+    ) -> AppResult<Option<String>> {
+        assert!(connection.is_silo());
+        assert_eq!(content_id, SILO_CONTENT_ID);
+        self.silo_uploads.fetch_add(1, Ordering::SeqCst);
+        let hash = Self::thumbhash(&image);
+        *self.silo_poster.lock().unwrap() = image;
+        Ok(if self.no_thumbhash.load(Ordering::SeqCst) {
+            None
+        } else {
+            hash
+        })
+    }
+
+    async fn read_primary_artwork(
+        &self,
+        connection: &MediaServerConnection,
+        item_id: &str,
+        tag: Option<&str>,
+    ) -> AppResult<ItemArtworkRead> {
+        assert!(!connection.is_silo());
+        let item = self.item.lock().unwrap();
+        if item_id != JELLYFIN_ITEM || item.poster.is_empty() || tag.is_none() {
+            return Ok(ItemArtworkRead::Missing);
+        }
+        Ok(ItemArtworkRead::Found(ItemArtwork {
+            bytes: item.poster.clone(),
+            tag: tag.map(str::to_string),
+        }))
+    }
+
+    async fn silo_read_poster_artwork(
+        &self,
+        connection: &MediaServerConnection,
+        content_id: &str,
+    ) -> AppResult<ItemArtworkRead> {
+        assert!(connection.is_silo());
+        let poster = self.silo_poster.lock().unwrap().clone();
+        if content_id != SILO_CONTENT_ID || poster.is_empty() {
+            return Ok(ItemArtworkRead::Missing);
+        }
+        Ok(ItemArtworkRead::Found(ItemArtwork {
+            tag: Self::thumbhash(&poster),
+            bytes: poster,
+        }))
+    }
+}
+
+/// A Jellyfin connection whose server was detected as Silo.
+fn silo_connection() -> MediaServerConnection {
+    MediaServerConnection {
+        id: SILO_CONNECTION.into(),
+        provider: MediaServerProvider::Jellyfin,
+        display_name: "Silo".into(),
+        base_url: "http://silo.local:8096".into(),
+        machine_id: None,
+        api_key: Some("silo-key".into()),
+        silo_api_url: Some("http://silo.local:8090".into()),
+        silo_server_id: Some("silo-server".into()),
+        ..plex_connection()
+    }
+}
+
+fn jellyfin_connection(provider: MediaServerProvider) -> MediaServerConnection {
+    MediaServerConnection {
+        id: JELLYFIN_CONNECTION.into(),
+        provider,
+        display_name: "Jellyfin".into(),
+        base_url: "http://jellyfin.local:8096".into(),
+        machine_id: None,
+        api_key: Some("jellyfin-key".into()),
+        ..plex_connection()
+    }
+}
+
+/// Fixed connections; titles are matched to server items only through
+/// `mapped`, as the catalog scan does.
+struct ListedConnections {
+    connections: Vec<MediaServerConnection>,
+    mapped: Option<(&'static str, &'static str)>,
+}
+
+#[async_trait]
+impl MediaServerConnectionRepository for ListedConnections {
+    async fn list(
+        &self,
+        provider: Option<MediaServerProvider>,
+    ) -> AppResult<Vec<MediaServerConnection>> {
+        Ok(self
+            .connections
+            .iter()
+            .filter(|connection| {
+                provider
+                    .as_ref()
+                    .is_none_or(|provider| &connection.provider == provider)
+            })
+            .cloned()
+            .collect())
+    }
+    async fn get_by_id(&self, id: &str) -> AppResult<Option<MediaServerConnection>> {
+        Ok(self
+            .connections
+            .iter()
+            .find(|connection| connection.id == id)
+            .cloned())
+    }
+    async fn create(&self, connection: MediaServerConnection) -> AppResult<MediaServerConnection> {
+        Ok(connection)
+    }
+    async fn update(&self, connection: MediaServerConnection) -> AppResult<MediaServerConnection> {
+        Ok(connection)
+    }
+    async fn list_playback_items_for_entity(
+        &self,
+        entity_kind: MediaServerPlaybackEntityKind,
+        entity_id: &str,
+    ) -> AppResult<Vec<MediaServerPlaybackItem>> {
+        Ok(self
+            .mapped
+            .filter(|_| entity_kind == MediaServerPlaybackEntityKind::Title && entity_id == TITLE)
+            .map(|(connection_id, item_id)| MediaServerPlaybackItem {
+                connection_id: connection_id.into(),
+                entity_kind,
+                entity_id: entity_id.into(),
+                provider_item_id: item_id.into(),
+                last_seen_at: Utc::now(),
+            })
+            .into_iter()
+            .collect())
+    }
+    async fn replace_playback_items_for_connection(
+        &self,
+        _connection_id: &str,
+        _items: Vec<MediaServerPlaybackItem>,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+    async fn delete(&self, _id: &str) -> AppResult<()> {
+        Ok(())
+    }
+    async fn has_external_accounts(&self, _id: &str) -> AppResult<bool> {
+        Ok(false)
+    }
+    async fn has_notification_channels(&self, _id: &str) -> AppResult<bool> {
+        Ok(false)
+    }
+}
+
+async fn insert_connection(datastore: &StoreDatastore, connection: &MediaServerConnection) {
+    let now = Utc::now();
+    let provider = match connection.provider {
+        MediaServerProvider::Plex => "plex",
+        MediaServerProvider::Jellyfin => "jellyfin",
+        MediaServerProvider::Emby => "emby",
+    };
+    exec(
+        datastore,
+        "INSERT INTO media_server_connections (id, provider, display_name, base_url, created_at, updated_at)
+         VALUES ({}, {}, {}, {}, {}, {})",
+        vec![
+            SqlArg::Text(connection.id.clone()),
+            SqlArg::Text(provider.into()),
+            SqlArg::Text(connection.display_name.clone()),
+            SqlArg::Text(connection.base_url.clone()),
+            SqlArg::Timestamp(now),
+            SqlArg::Timestamp(now),
+        ],
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn pushes_to_jellyfin_and_emby_only_on_change_and_respects_posters_changed_there() {
+    for provider in [MediaServerProvider::Jellyfin, MediaServerProvider::Emby] {
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+            .await
+            .expect("sqlite services");
+        pushes_to_jellyfin_only_on_change(services.datastore(), dir.path(), provider).await;
+    }
+}
+
+async fn pushes_to_jellyfin_only_on_change(
+    datastore: StoreDatastore,
+    data_dir: &std::path::Path,
+    provider: MediaServerProvider,
+) {
+    seed(&datastore).await;
+    let connection = jellyfin_connection(provider.clone());
+    insert_connection(&datastore, &connection).await;
+
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(poster(10));
+    let server = Arc::new(FakeJellyfin::default());
+    let theirs = poster(77);
+    server.select(theirs.clone());
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(data_dir, fetch.clone()).unwrap()),
+    )
+    .with_jellyfin(
+        Arc::new(ListedConnections {
+            connections: vec![connection],
+            mapped: Some((JELLYFIN_CONNECTION, JELLYFIN_ITEM)),
+        }),
+        server.clone(),
+    );
+    store.set_library_config(LIBRARY, true, None).await.unwrap();
+
+    // Push off: rendering never touches the server.
+    rendered_hash(overlays.process_title(TITLE).await);
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(server.snapshot().1, 0);
+
+    // Push on: the overlay goes to the item the catalog matched.
+    set_push(&store, &overlays, JELLYFIN_CONNECTION, true).await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.pushed, 1, "{provider:?}");
+    let (shown, uploads) = server.snapshot();
+    assert!(has_marker(&shown));
+    assert_eq!(uploads, 1);
+    assert_eq!(push_totals(&store, JELLYFIN_CONNECTION).await, (1, 0, 0));
+
+    // Nothing changed: no upload.
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((summary.push.pushed, summary.push.unchanged), (0, 1));
+    assert_eq!(server.snapshot().1, 1);
+
+    // A new overlay is uploaded once.
+    exec(
+        &datastore,
+        "UPDATE media_files SET video_width = 3840, video_height = 2160 WHERE id = 'file-1'",
+        vec![],
+    )
+    .await;
+    overlays.reconcile(&[]).await.unwrap();
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(server.snapshot().1, 2);
+
+    // Someone picks another poster there: it is left alone, and counted
+    // when the next overlay would replace it.
+    server.select(theirs.clone());
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(
+        (summary.push.changed_on_server, summary.push.unchanged),
+        (0, 1)
+    );
+    exec(
+        &datastore,
+        "UPDATE media_files SET video_width = 1280, video_height = 720 WHERE id = 'file-1'",
+        vec![],
+    )
+    .await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.changed_on_server, 1);
+    assert_eq!(server.snapshot(), (theirs.clone(), 2));
+    assert_eq!(push_totals(&store, JELLYFIN_CONNECTION).await, (0, 1, 0));
+
+    // Push off: the changed poster stays, and the record goes.
+    set_push(&store, &overlays, JELLYFIN_CONNECTION, false).await;
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(server.snapshot(), (theirs.clone(), 2));
+    assert!(push_records(&store, JELLYFIN_CONNECTION).await.is_empty());
+
+    // Pushed again, then turned off: the original goes back.
+    set_push(&store, &overlays, JELLYFIN_CONNECTION, true).await;
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(server.snapshot().1, 3);
+    set_push(&store, &overlays, JELLYFIN_CONNECTION, false).await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.restored, 1);
+    let (shown, uploads) = server.snapshot();
+    assert!(!has_marker(&shown) && !shown.is_empty());
+    assert_eq!(uploads, 4);
+    assert!(push_records(&store, JELLYFIN_CONNECTION).await.is_empty());
+
+    // Idle: nothing left to restore, nothing uploaded.
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert!(summary.push.is_quiet(), "{:?}", summary.push);
+    assert_eq!(server.snapshot().1, 4);
+}
+
+#[tokio::test]
+async fn pushes_to_silo_only_on_change_and_respects_posters_changed_there_sqlite() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    pushes_to_silo_only_on_change_and_respects_posters_changed_there(
+        services.datastore(),
+        dir.path(),
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn pushes_to_silo_only_on_change_and_respects_posters_changed_there_postgres() {
+    let Some(admin_url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
+        .ok()
+        .filter(|value| !value.trim().is_empty())
+    else {
+        eprintln!("skipping PostgreSQL Silo push test; SCRYER_TEST_POSTGRES_URL is not set");
+        return;
+    };
+    let database = format!("scryer_overlay_{}", uuid::Uuid::new_v4().simple());
+    let admin = sqlx::PgPool::connect(&admin_url)
+        .await
+        .expect("postgres admin");
+    sqlx::query(sqlx::AssertSqlSafe(format!("CREATE DATABASE {database}")))
+        .execute(&admin)
+        .await
+        .expect("create test database");
+    let mut url = url::Url::parse(&admin_url).expect("postgres url");
+    url.set_path(&format!("/{database}"));
+    let dir = tempfile::tempdir().unwrap();
+    {
+        let services = PostgresServices::new_with_mode(url.as_str(), MigrationMode::Apply)
+            .await
+            .expect("postgres services");
+        pushes_to_silo_only_on_change_and_respects_posters_changed_there(
+            services.datastore(),
+            dir.path(),
+        )
+        .await;
+    }
+    sqlx::query(sqlx::AssertSqlSafe(format!(
+        "DROP DATABASE {database} WITH (FORCE)"
+    )))
+    .execute(&admin)
+    .await
+    .expect("drop test database");
+}
+
+async fn pushes_to_silo_only_on_change_and_respects_posters_changed_there(
+    datastore: StoreDatastore,
+    data_dir: &std::path::Path,
+) {
+    seed(&datastore).await;
+    let now = Utc::now();
+    insert_connection(&datastore, &plex_connection()).await;
+    insert_connection(&datastore, &silo_connection()).await;
+    exec(
+        &datastore,
+        "INSERT INTO title_external_ids (id, title_id, source, external_id, created_at)
+         VALUES ('ext-1', {}, 'tmdb', '603', {})",
+        vec![SqlArg::Text(TITLE.into()), SqlArg::Timestamp(now)],
+    )
+    .await;
+
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(poster(10));
+    let silo = Arc::new(FakeJellyfin::default());
+    let theirs = poster(77);
+    silo.silo_select(theirs.clone());
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let connections = Arc::new(ListedConnections {
+        connections: vec![plex_connection(), silo_connection()],
+        mapped: None,
+    });
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(data_dir, fetch.clone()).unwrap()),
+    )
+    .with_plex(connections.clone(), Arc::new(FakePlex::default()))
+    .with_jellyfin(connections, silo.clone());
+    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    let silo_record = || push_records(&store, SILO_CONNECTION);
+
+    // Push off: rendering never touches Silo.
+    rendered_hash(overlays.process_title(TITLE).await);
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((silo.silo_uploads(), silo.silo_lookups()), (0, 0));
+
+    // A title with nothing downloaded is not in Silo's libraries: it is not
+    // looked up.
+    exec(
+        &datastore,
+        "INSERT INTO titles (id, name, facet, created_at, root_folder_id)
+         VALUES ('title-elsewhere', 'Elsewhere', 'movie', {}, 'root-1')",
+        vec![SqlArg::Timestamp(now)],
+    )
+    .await;
+    exec(
+        &datastore,
+        "UPDATE media_files SET title_id = 'title-elsewhere' WHERE id = 'file-1'",
+        vec![],
+    )
+    .await;
+    rendered_hash(overlays.process_title(TITLE).await);
+    set_push(&store, &overlays, SILO_CONNECTION, true).await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((summary.push.pushed, silo.silo_lookups()), (0, 0));
+    set_push(&store, &overlays, SILO_CONNECTION, false).await;
+    exec(
+        &datastore,
+        "UPDATE media_files SET title_id = {} WHERE id = 'file-1'",
+        vec![SqlArg::Text(TITLE.into())],
+    )
+    .await;
+    rendered_hash(overlays.process_title(TITLE).await);
+
+    // Push on: the overlay is uploaded under the title's TMDB content ID,
+    // and only Silo's counts move.
+    set_push(&store, &overlays, SILO_CONNECTION, true).await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.pushed, 1);
+    assert!(has_marker(&silo.silo_shown()));
+    assert_eq!(silo.silo_uploads(), 1);
+    assert_eq!(push_totals(&store, SILO_CONNECTION).await, (1, 0, 0));
+    assert_eq!(push_totals(&store, PLEX_CONNECTION).await, (0, 0, 0));
+
+    // Nothing changed: no upload and no further lookup. Plex push is off,
+    // and its restore must leave Silo's record alone.
+    let lookups = silo.silo_lookups();
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((silo.silo_uploads(), silo.silo_lookups()), (1, lookups));
+    assert_eq!(silo_record().await.len(), 1);
+
+    // A new overlay is uploaded once.
+    exec(
+        &datastore,
+        "UPDATE media_files SET video_width = 3840, video_height = 2160 WHERE id = 'file-1'",
+        vec![],
+    )
+    .await;
+    overlays.reconcile(&[]).await.unwrap();
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(silo.silo_uploads(), 2);
+
+    // Someone picks another poster in Silo: it is left alone, and counted
+    // when the next overlay would replace it.
+    silo.silo_select(theirs.clone());
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(
+        (summary.push.changed_on_server, summary.push.unchanged),
+        (0, 1)
+    );
+    exec(
+        &datastore,
+        "UPDATE media_files SET video_width = 1280, video_height = 720 WHERE id = 'file-1'",
+        vec![],
+    )
+    .await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.changed_on_server, 1);
+    assert_eq!(
+        (silo.silo_shown(), silo.silo_uploads()),
+        (theirs.clone(), 2)
+    );
+    assert_eq!(push_totals(&store, SILO_CONNECTION).await, (0, 1, 0));
+
+    // Push off: a poster changed in Silo is not replaced by the restore, and
+    // the record goes.
+    set_push(&store, &overlays, SILO_CONNECTION, false).await;
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(
+        (silo.silo_shown(), silo.silo_uploads()),
+        (theirs.clone(), 2)
+    );
+    assert!(silo_record().await.is_empty());
+
+    // Pushed again, then turned off: the original goes back.
+    set_push(&store, &overlays, SILO_CONNECTION, true).await;
+    overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(silo.silo_uploads(), 3);
+    set_push(&store, &overlays, SILO_CONNECTION, false).await;
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.restored, 1);
+    assert!(!has_marker(&silo.silo_shown()));
+    assert!(silo_record().await.is_empty());
+
+    // A Silo that reports no thumbhash is kept current without uploading on
+    // every pass, and is never mistaken for a poster changed there.
+    silo.no_thumbhash.store(true, Ordering::SeqCst);
+    set_push(&store, &overlays, SILO_CONNECTION, true).await;
+    overlays.reconcile(&[]).await.unwrap();
+    let uploads = silo.silo_uploads();
+    let summary = overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(silo.silo_uploads(), uploads);
+    assert_eq!(summary.push.changed_on_server, 0);
+}
+
+// ── Posters kept from the server ──────────────────────────────────────────
+
+/// The poster each server shows before Scryer's first upload; Scryer's own
+/// source poster is `poster(10)`.
+fn servers_own() -> Vec<u8> {
+    poster(77)
+}
+
+struct KeptFixture {
+    _services: SqliteServices,
+    datastore: StoreDatastore,
+    dir: tempfile::TempDir,
+    store: Arc<PosterOverlayStore>,
+    overlays: AppPosterOverlayServices,
+}
+
+impl KeptFixture {
+    /// The poster kept from `connection_id` for `item_id` of the title.
+    fn kept(&self, connection_id: &str, item_id: &str) -> std::path::PathBuf {
+        self.dir
+            .path()
+            .join("overlays")
+            .join("server-posters")
+            .join(connection_id)
+            .join(TITLE)
+            .join(item_id)
+    }
+
+    async fn record(&self, connection_id: &str) -> PosterPushState {
+        let mut records = push_records(&self.store, connection_id).await;
+        assert_eq!(records.len(), 1, "{records:?}");
+        records.remove(0)
+    }
+
+    /// Draw the title again with other media facts.
+    async fn redraw(&self, width: i64) {
+        exec(
+            &self.datastore,
+            "UPDATE media_files SET video_width = {} WHERE id = 'file-1'",
+            vec![SqlArg::I64(width)],
+        )
+        .await;
+    }
+}
+
+/// A title in an overlay library, pushed to one Plex item showing
+/// [`servers_own`].
+async fn plex_kept_fixture() -> (KeptFixture, Arc<FakePlex>) {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed(&datastore).await;
+    insert_connection(&datastore, &plex_connection()).await;
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(poster(10));
+    let plex = Arc::new(FakePlex::default());
+    plex.select(servers_own());
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(dir.path(), fetch).unwrap()),
+    )
+    .with_plex(Arc::new(FakeConnections { mapped: true }), plex.clone());
+    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    set_push(&store, &overlays, PLEX_CONNECTION, true).await;
+    (
+        KeptFixture {
+            _services: services,
+            datastore,
+            dir,
+            store,
+            overlays,
+        },
+        plex,
+    )
+}
+
+/// The same with one Jellyfin item.
+async fn jellyfin_kept_fixture() -> (KeptFixture, Arc<FakeJellyfin>) {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed(&datastore).await;
+    let connection = jellyfin_connection(MediaServerProvider::Jellyfin);
+    insert_connection(&datastore, &connection).await;
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(poster(10));
+    let server = Arc::new(FakeJellyfin::default());
+    server.select(servers_own());
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(dir.path(), fetch).unwrap()),
+    )
+    .with_jellyfin(
+        Arc::new(ListedConnections {
+            connections: vec![connection],
+            mapped: Some((JELLYFIN_CONNECTION, JELLYFIN_ITEM)),
+        }),
+        server.clone(),
+    );
+    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    set_push(&store, &overlays, JELLYFIN_CONNECTION, true).await;
+    (
+        KeptFixture {
+            _services: services,
+            datastore,
+            dir,
+            store,
+            overlays,
+        },
+        server,
+    )
+}
+
+#[tokio::test]
+async fn the_servers_poster_is_kept_before_the_first_push_and_put_back() {
+    let (f, plex) = plex_kept_fixture().await;
+    let kept = f.kept(PLEX_CONNECTION, PLEX_ITEM);
+
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.pushed, 1);
+    assert!(has_marker(&plex.snapshot().0));
+    // Kept before the upload, exactly as Plex showed it.
+    assert_eq!(std::fs::read(&kept).unwrap(), servers_own());
+    let record = f.record(PLEX_CONNECTION).await;
+    assert!(record.has_original() && record.captured_at.is_some());
+
+    // A later overlay never replaces what was kept.
+    f.redraw(3840).await;
+    f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(plex.snapshot().2, 2);
+    assert_eq!(std::fs::read(&kept).unwrap(), servers_own());
+
+    // Switched off: Plex gets its own poster back, not Scryer's source.
+    set_push(&f.store, &f.overlays, PLEX_CONNECTION, false).await;
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.restored, 1);
+    let (shown, locked, _) = plex.snapshot();
+    assert_eq!(shown, servers_own());
+    assert!(!locked);
+    assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
+    assert!(!kept.exists());
+}
+
+#[tokio::test]
+async fn a_push_is_refused_while_the_servers_poster_cannot_be_read() {
+    let (f, plex) = plex_kept_fixture().await;
+    let kept = f.kept(PLEX_CONNECTION, PLEX_ITEM);
+
+    plex.unreadable.store(true, Ordering::SeqCst);
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((summary.push.pushed, summary.push.failed), (0, 1));
+    assert_eq!(plex.snapshot(), (servers_own(), false, 0));
+    assert!(!kept.exists());
+    let record = f.record(PLEX_CONNECTION).await;
+    assert!(record.last_error.is_some());
+    assert!(record.pushed_bytes_hash.is_none() && !record.has_original());
+
+    // Readable again: kept first, then pushed.
+    plex.unreadable.store(false, Ordering::SeqCst);
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.pushed, 1);
+    assert_eq!(std::fs::read(&kept).unwrap(), servers_own());
+}
+
+#[tokio::test]
+async fn a_poster_changed_on_the_server_is_left_alone_and_its_kept_copy_released() {
+    let (f, plex) = plex_kept_fixture().await;
+    let kept = f.kept(PLEX_CONNECTION, PLEX_ITEM);
+    f.overlays.reconcile(&[]).await.unwrap();
+    assert!(kept.exists());
+
+    let chosen = poster(200);
+    plex.select(chosen.clone());
+    f.redraw(3840).await;
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.changed_on_server, 1);
+    assert_eq!(plex.snapshot().0, chosen);
+    assert_eq!(plex.snapshot().2, 1);
+    let record = f.record(PLEX_CONNECTION).await;
+    assert!(record.changed_on_server && !record.has_original());
+    assert!(!kept.exists());
+
+    // Switched off: the chosen poster stays and the record goes.
+    set_push(&f.store, &f.overlays, PLEX_CONNECTION, false).await;
+    f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(plex.snapshot().0, chosen);
+    assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
+}
+
+#[tokio::test]
+async fn a_deleted_titles_poster_is_put_back() {
+    let (f, plex) = plex_kept_fixture().await;
+    let kept = f.kept(PLEX_CONNECTION, PLEX_ITEM);
+    f.overlays.reconcile(&[]).await.unwrap();
+    assert!(has_marker(&plex.snapshot().0));
+
+    exec(
+        &f.datastore,
+        "DELETE FROM titles WHERE id = {}",
+        vec![SqlArg::Text(TITLE.into())],
+    )
+    .await;
+    assert_eq!(push_records(&f.store, PLEX_CONNECTION).await.len(), 1);
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.restored, 1);
+    let (shown, locked, _) = plex.snapshot();
+    assert_eq!(shown, servers_own());
+    assert!(!locked);
+    assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
+    assert!(!kept.exists());
+}
+
+#[tokio::test]
+async fn a_failed_tag_read_back_keeps_the_push_pending_and_restorable() {
+    let (f, server) = jellyfin_kept_fixture().await;
+    let kept = f.kept(JELLYFIN_CONNECTION, JELLYFIN_ITEM);
+
+    // The upload lands but its tag cannot be read back: the record stays
+    // pending instead of looking finished.
+    server.readback_fails.store(true, Ordering::SeqCst);
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.pushed, 1);
+    assert!(has_marker(&server.snapshot().0));
+    let record = f.record(JELLYFIN_CONNECTION).await;
+    assert!(record.pushed_input_hash.is_some() && record.pushed_thumb.is_none());
+    assert!(record.last_error.is_some());
+
+    // Switched off now: the upload is still known as Scryer's, and the
+    // server's own poster goes back.
+    set_push(&f.store, &f.overlays, JELLYFIN_CONNECTION, false).await;
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.restored, 1);
+    assert_eq!(server.snapshot(), (servers_own(), 2));
+    assert!(push_records(&f.store, JELLYFIN_CONNECTION).await.is_empty());
+    assert!(!kept.exists());
+
+    // Pushed again with the read-back failing once: the next pass takes the
+    // tag from the poster it reads, without uploading again.
+    server.uploaded_since_read.store(false, Ordering::SeqCst);
+    set_push(&f.store, &f.overlays, JELLYFIN_CONNECTION, true).await;
+    f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(server.snapshot().1, 3);
+    assert!(f.record(JELLYFIN_CONNECTION).await.last_error.is_some());
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((summary.push.pushed, summary.push.unchanged), (0, 1));
+    assert_eq!(server.snapshot().1, 3);
+    let record = f.record(JELLYFIN_CONNECTION).await;
+    assert!(record.pushed_thumb.is_some() && record.last_error.is_none());
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert!(summary.push.is_quiet(), "{:?}", summary.push);
+}
+
+#[tokio::test]
+async fn a_failed_plex_lock_keeps_the_push_recorded_and_restorable() {
+    let (f, plex) = plex_kept_fixture().await;
+    let kept = f.kept(PLEX_CONNECTION, PLEX_ITEM);
+
+    plex.lock_fails.store(true, Ordering::SeqCst);
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((summary.push.pushed, summary.push.failed), (0, 1));
+    let (shown, locked, uploads) = plex.snapshot();
+    assert!(has_marker(&shown) && !locked);
+    assert_eq!(uploads, 1);
+    let record = f.record(PLEX_CONNECTION).await;
+    assert!(record.pushed_input_hash.is_some() && record.pushed_thumb.is_some());
+    assert!(record.last_error.is_some() && record.has_original());
+
+    // Switched off: the upload is recorded, so Plex gets its poster back.
+    set_push(&f.store, &f.overlays, PLEX_CONNECTION, false).await;
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.push.restored, 1);
+    assert_eq!(plex.snapshot().0, servers_own());
+    assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
+    assert!(!kept.exists());
+
+    // Pushed again: a lock that fails is tried again on the next pass.
+    set_push(&f.store, &f.overlays, PLEX_CONNECTION, true).await;
+    f.overlays.reconcile(&[]).await.unwrap();
+    plex.lock_fails.store(false, Ordering::SeqCst);
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!((summary.push.pushed, summary.push.failed), (1, 0));
+    let (shown, locked, _) = plex.snapshot();
+    assert!(has_marker(&shown) && locked);
+    assert_eq!(std::fs::read(&kept).unwrap(), servers_own());
+}
+
+#[tokio::test]
+async fn deleting_a_connection_puts_its_posters_back_first() {
+    let (f, plex) = plex_kept_fixture().await;
+    let kept = f.kept(PLEX_CONNECTION, PLEX_ITEM);
+    f.overlays.reconcile(&[]).await.unwrap();
+    assert!(has_marker(&plex.snapshot().0));
+
+    let left = f
+        .overlays
+        .restore_posters_before_delete(&plex_connection())
+        .await;
+    assert_eq!(left, 0);
+    let (shown, locked, _) = plex.snapshot();
+    assert_eq!(shown, servers_own());
+    assert!(!locked);
+    assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
+    assert!(!kept.exists());
+
+    // A connection Scryer cannot reach keeps the poster it kept on disk; the
+    // records go with the connection.
+    f.overlays.reconcile(&[]).await.unwrap();
+    assert!(kept.exists());
+    let unreachable = MediaServerConnection {
+        enabled: false,
+        ..plex_connection()
+    };
+    let left = f.overlays.restore_posters_before_delete(&unreachable).await;
+    assert_eq!(left, 1);
+    assert!(has_marker(&plex.snapshot().0));
+    exec(
+        &f.datastore,
+        "DELETE FROM media_server_connections WHERE id = {}",
+        vec![SqlArg::Text(PLEX_CONNECTION.into())],
+    )
+    .await;
+    assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
+    assert_eq!(std::fs::read(&kept).unwrap(), servers_own());
+}
+
+/// Noon today in the local zone, so N days on is N calendar days on.
+fn local_noon() -> DateTime<Utc> {
+    chrono::Local::now()
+        .date_naive()
+        .and_hms_opt(12, 0, 0)
+        .unwrap()
+        .and_local_timezone(chrono::Local)
+        .earliest()
+        .unwrap()
+        .with_timezone(&Utc)
+}
+
+fn dated_pass(dates: &Arc<ScriptedDates>, now: DateTime<Utc>) -> OverlayPass {
+    OverlayPass {
+        deletion_dates: Some(dates.clone()),
+        now: Some(now),
+        ..OverlayPass::default()
+    }
+}
+
+#[tokio::test]
+async fn overlays_off_shows_the_countdown_alone_until_the_date_goes() {
+    use scryer_application::overlays::{
+        OverlayFields, PosterOverlayEngine, input_hash, template_version,
+    };
+
+    let (f, server) = jellyfin_kept_fixture().await;
+    f.store
+        .set_library_config(LIBRARY, false, None)
+        .await
+        .unwrap();
+    let kept = f.kept(JELLYFIN_CONNECTION, JELLYFIN_ITEM);
+    let poster_path = || {
+        text(
+            &f.datastore,
+            "SELECT poster_local_path AS value FROM titles",
+        )
+    };
+    let now = local_noon();
+    let dates = Arc::new(ScriptedDates::default());
+    dates
+        .dates
+        .lock()
+        .unwrap()
+        .insert(TITLE.into(), now + Duration::days(3));
+    let pass = dated_pass(&dates, now);
+
+    // Dated: the server gets the countdown alone; Scryer draws nothing and
+    // keeps serving its stored poster, over which the web client draws the
+    // countdown.
+    let summary = f.overlays.reconcile_in(&pass).await.unwrap();
+    assert_eq!(
+        (summary.rendered, summary.skipped, summary.push.pushed),
+        (0, 1, 1),
+        "{summary:?}"
+    );
+    let state = f.store.get_state(TITLE).await.unwrap().unwrap();
+    assert!(state.countdown_only);
+    assert!(state.output_hash.is_none() && state.input_hash.is_none());
+    assert!(
+        state.original_hash.is_some(),
+        "the original the push draws on"
+    );
+    assert!(f.overlays.image(TITLE, "w250").await.unwrap().is_none());
+    assert_eq!(poster_path().await.as_deref(), Some(ORIGINAL_POSTER_PATH));
+    assert!(
+        !f.dir
+            .path()
+            .join("overlays")
+            .join("output")
+            .join(TITLE)
+            .exists(),
+        "no copy written for Scryer"
+    );
+    let pushed = server.snapshot().0;
+    let key = marker_input_hash(&pushed).expect("marker");
+    let countdown_svg = OverlayEngine::new(
+        tempfile::tempdir().unwrap().path(),
+        Arc::new(ScriptedFetch::default()),
+    )
+    .unwrap()
+    .countdown_template();
+    let served_part = input_hash(
+        state.original_hash.as_deref().unwrap(),
+        &template_version(countdown_svg),
+        &OverlayFields::default(),
+    );
+    assert_eq!(
+        key,
+        format!(
+            "{served_part}+{}.3",
+            (now + Duration::days(3))
+                .with_timezone(&chrono::Local)
+                .format("%Y-%m-%d")
+        ),
+        "the countdown alone, three days out"
+    );
+    assert_eq!(std::fs::read(&kept).unwrap(), servers_own());
+
+    // Unchanged: no render, no upload and no write.
+    let uploads = server.snapshot().1;
+    let summary = f.overlays.reconcile_in(&pass).await.unwrap();
+    assert_eq!((summary.rendered, summary.skipped), (0, 1), "{summary:?}");
+    assert_eq!(server.snapshot().1, uploads);
+    assert_eq!(f.store.get_state(TITLE).await.unwrap().unwrap(), state);
+
+    // The date goes: Scryer serves the stored poster again and the server
+    // gets back the poster it showed before the first push.
+    dates.dates.lock().unwrap().clear();
+    let summary = f.overlays.reconcile_in(&pass).await.unwrap();
+    assert_eq!(summary.push.restored, 1, "{summary:?}");
+    assert!(
+        !f.store
+            .get_state(TITLE)
+            .await
+            .unwrap()
+            .unwrap()
+            .countdown_only
+    );
+    assert!(f.overlays.image(TITLE, "w250").await.unwrap().is_none());
+    assert_eq!(poster_path().await.as_deref(), Some(ORIGINAL_POSTER_PATH));
+    assert_eq!(server.snapshot().0, servers_own());
+    assert!(push_records(&f.store, JELLYFIN_CONNECTION).await.is_empty());
+    assert!(!kept.exists());
+
+    // Idle afterwards: nothing to do and no call.
+    let uploads = server.snapshot().1;
+    let summary = f.overlays.reconcile_in(&pass).await.unwrap();
+    assert_eq!(
+        (summary.rendered, summary.push),
+        (0, Default::default()),
+        "{summary:?}"
+    );
+    assert_eq!(server.snapshot().1, uploads);
+}
+
+#[tokio::test]
+async fn overlays_off_without_dates_does_nothing() {
+    let (f, server) = jellyfin_kept_fixture().await;
+    f.store
+        .set_library_config(LIBRARY, false, None)
+        .await
+        .unwrap();
+    let dates = Arc::new(ScriptedDates::default());
+    let pass = dated_pass(&dates, local_noon());
+
+    let summary = f.overlays.reconcile_in(&pass).await.unwrap();
+    assert_eq!(summary, Default::default());
+    assert!(
+        dates.walks.load(Ordering::SeqCst) > 0,
+        "the dated titles were asked for"
+    );
+    assert!(
+        dates.reads.lock().unwrap().is_empty(),
+        "no page, so no date read"
+    );
+    assert!(
+        f.store.get_state(TITLE).await.unwrap().is_none(),
+        "no state written"
+    );
+    assert!(push_records(&f.store, JELLYFIN_CONNECTION).await.is_empty());
+    assert_eq!(server.snapshot(), (servers_own(), 0), "no upload");
+    assert!(
+        !f.dir
+            .path()
+            .join("overlays")
+            .join("output")
+            .join(TITLE)
+            .exists()
+    );
+}
+
+#[tokio::test]
+async fn turning_the_date_switch_off_restores_overlays_off_libraries_only() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed(&datastore).await;
+    // A second library, with overlays on, and a title with a poster in it.
+    let now_ts = Utc::now();
+    exec(
+        &datastore,
+        "INSERT INTO libraries (id, facet, name, slug, created_at, updated_at)
+         VALUES ('library-2', 'movie', 'Overlay Fixture Two', 'overlay-fixture-two', {}, {})",
+        vec![SqlArg::Timestamp(now_ts), SqlArg::Timestamp(now_ts)],
+    )
+    .await;
+    exec(
+        &datastore,
+        "INSERT INTO titles (id, name, facet, created_at, library_id, root_folder_id)
+         VALUES ('title-2', 'Second', 'movie', {}, 'library-2', 'root-1')",
+        vec![SqlArg::Timestamp(now_ts)],
+    )
+    .await;
+    exec(
+        &datastore,
+        "INSERT INTO title_images (id, title_id, provider, kind, source_url, source_etag,
+                                   source_format, source_width, source_height, created_at, updated_at)
+         VALUES ('image-2', 'title-2', 'tmdb', 'poster', 'https://image.tmdb.org/t/p/w500/b.jpg', 'etag-1',
+                 'jpeg', 500, 750, {}, {})",
+        vec![SqlArg::Timestamp(now_ts), SqlArg::Timestamp(now_ts)],
+    )
+    .await;
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(poster(10));
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(dir.path(), fetch).unwrap()),
+    );
+    store
+        .set_library_config("library-2", true, None)
+        .await
+        .unwrap();
+    let now = local_noon();
+    let dates = Arc::new(ScriptedDates::default());
+    dates
+        .libraries
+        .lock()
+        .unwrap()
+        .insert("title-2".into(), "library-2".into());
+    for title in [TITLE, "title-2"] {
+        dates
+            .dates
+            .lock()
+            .unwrap()
+            .insert(title.into(), now + Duration::days(3));
+    }
+    let shown = dated_pass(&dates, now);
+
+    // Only the overlays-on title is drawn for Scryer, and without the
+    // countdown.
+    let summary = overlays.reconcile_in(&shown).await.unwrap();
+    assert_eq!(summary.rendered, 1, "{summary:?}");
+    let off = store.get_state(TITLE).await.unwrap().unwrap();
+    let on = store.get_state("title-2").await.unwrap().unwrap();
+    assert!(off.countdown_only && !on.countdown_only);
+    assert!(off.output_hash.is_none());
+    let drawn = on.output_hash.clone().unwrap();
+    assert!(
+        on.fields_json
+            .unwrap()
+            .contains("\"lifecycle_days_left\":\"\"")
+    );
+
+    // No rule shows dates any more: the overlays-off title stays on its
+    // stored poster; the overlays-on title's overlay is not drawn again.
+    let summary = overlays
+        .reconcile_in(&OverlayPass::default())
+        .await
+        .unwrap();
+    assert_eq!(summary.rendered, 0, "{summary:?}");
+    assert!(
+        !store
+            .get_state(TITLE)
+            .await
+            .unwrap()
+            .unwrap()
+            .countdown_only
+    );
+    assert!(overlays.image(TITLE, "w250").await.unwrap().is_none());
+    assert_eq!(
+        text(
+            &datastore,
+            "SELECT poster_local_path AS value FROM titles WHERE id = 'title-1'"
+        )
+        .await
+        .as_deref(),
+        Some(ORIGINAL_POSTER_PATH)
+    );
+    let on = store.get_state("title-2").await.unwrap().unwrap();
+    assert_eq!(on.output_hash.as_deref(), Some(drawn.as_str()));
+    let served = overlays
+        .image("title-2", "w250")
+        .await
+        .unwrap()
+        .expect("served");
+    assert_eq!(served.etag, format!("overlay:{}", on.output_hash.unwrap()));
+}
+
+/// Titles `title-2`, `title-3`, ... in [`LIBRARY`], each with a poster to
+/// draw on. Returns their ids.
+async fn seed_titles(datastore: &StoreDatastore, count: usize) -> Vec<String> {
+    let now = Utc::now();
+    let mut ids = Vec::new();
+    for n in 2..2 + count {
+        let id = format!("title-{n}");
+        exec(
+            datastore,
+            "INSERT INTO titles (id, name, facet, created_at, library_id, root_folder_id)
+             VALUES ({}, {}, 'movie', {}, {}, 'root-1')",
+            vec![
+                SqlArg::Text(id.clone()),
+                SqlArg::Text(format!("Fixture {n}")),
+                SqlArg::Timestamp(now),
+                SqlArg::Text(LIBRARY.into()),
+            ],
+        )
+        .await;
+        exec(
+            datastore,
+            "INSERT INTO title_images (id, title_id, provider, kind, source_url, source_etag,
+                                       source_format, source_width, source_height, created_at, updated_at)
+             VALUES ({}, {}, 'tmdb', 'poster', {}, 'etag-1', 'jpeg', 500, 750, {}, {})",
+            vec![
+                SqlArg::Text(format!("image-{n}")),
+                SqlArg::Text(id.clone()),
+                SqlArg::Text(format!("https://image.tmdb.org/t/p/w500/{n}.jpg")),
+                SqlArg::Timestamp(now),
+                SqlArg::Timestamp(now),
+            ],
+        )
+        .await;
+        ids.push(id);
+    }
+    ids
+}
+
+/// The state row of a title as stored, its write time included.
+async fn stored_state(f: &KeptFixture, title_id: &str) -> (Option<String>, String) {
+    let updated = SqlRuntime::fetch_optional(
+        f.datastore.read_exec(),
+        "SELECT CAST(updated_at AS TEXT) AS value FROM poster_overlay_state WHERE title_id = {}",
+        &[SqlArg::Text(title_id.into())],
+    )
+    .await
+    .unwrap()
+    .and_then(|row| row.opt_text("value").unwrap());
+    let state = f.store.get_state(title_id).await.unwrap();
+    (updated, format!("{state:?}"))
+}
+
+#[tokio::test]
+async fn a_day_rollover_changes_the_pushed_copy_and_nothing_scryer_serves() {
+    let (f, server) = jellyfin_kept_fixture().await;
+    let mut titles = vec![TITLE.to_string()];
+    titles.extend(seed_titles(&f.datastore, 4).await);
+    let now = local_noon();
+    let dates = Arc::new(ScriptedDates::default());
+    for title in &titles {
+        dates
+            .dates
+            .lock()
+            .unwrap()
+            .insert(title.clone(), now + Duration::days(5));
+    }
+
+    let summary = f
+        .overlays
+        .reconcile_in(&dated_pass(&dates, now))
+        .await
+        .unwrap();
+    assert_eq!(summary.push.pushed, 1, "{summary:?}");
+    let first_key = f
+        .record(JELLYFIN_CONNECTION)
+        .await
+        .pushed_input_hash
+        .unwrap();
+    assert_eq!(
+        marker_input_hash(&server.snapshot().0).as_deref(),
+        Some(first_key.as_str())
+    );
+    let output = f
+        .dir
+        .path()
+        .join("overlays/output")
+        .join(TITLE)
+        .join("full.avif");
+    let served = std::fs::read(&output).unwrap();
+    let mut before = Vec::new();
+    for title in &titles {
+        before.push(stored_state(&f, title).await);
+    }
+
+    // The next day: the pushed copy counts one day less; nothing Scryer
+    // serves changes and nothing is written for it.
+    let summary = f
+        .overlays
+        .reconcile_in(&dated_pass(&dates, now + Duration::days(1)))
+        .await
+        .unwrap();
+    eprintln!(
+        "UI renders on a day rollover over {} dated titles: {}",
+        titles.len(),
+        summary.rendered
+    );
+    assert_eq!(summary.rendered, 0, "{summary:?}");
+    assert_eq!(summary.push.pushed, 1, "{summary:?}");
+    let second_key = f
+        .record(JELLYFIN_CONNECTION)
+        .await
+        .pushed_input_hash
+        .unwrap();
+    assert_ne!(second_key, first_key);
+    assert_eq!(
+        marker_input_hash(&server.snapshot().0).as_deref(),
+        Some(second_key.as_str())
+    );
+    assert_eq!(std::fs::read(&output).unwrap(), served);
+    for (title, before) in titles.iter().zip(before) {
+        assert_eq!(stored_state(&f, title).await, before, "{title}");
+    }
+}

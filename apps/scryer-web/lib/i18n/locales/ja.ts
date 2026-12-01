@@ -7472,6 +7472,10 @@ const ja: LocaleDictionary = {
   "activity.filterBarLabel": "ダウンロードアクティビティのフィルター",
   "activity.import": "インポート",
   "activity.activity": "アクティビティ",
+  "media.posterCountdown.label": "削除予定",
+  "media.posterCountdown.today": "今日",
+  "media.posterCountdown.tomorrow": "明日",
+  "media.posterCountdown.inDays": "{{count}}日後",
   "activity.history": "履歴",
   "activity.importFilter.pending": "保留中",
   "activity.importFilter.blocked": "ブロック中",
@@ -14085,6 +14089,11 @@ const ja: LocaleDictionary = {
     "このプラットフォームでは報告されたファイルの削除はサポートされていません。代わりに不良としてマークしてください。",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "この項目はタイトルの不良ファイルとしてマークされています。復元してマークを解除するには確認してください。",
+  "settings.posterOverlays.pushItemSeasons": "シーズンのポスター:",
+  "settings.posterOverlays.pushItemEpisodes": "エピソードのタイトルカード:",
+  "settings.posterOverlays.pushItemBadged": "カウントダウン付き: {{count}}",
+  "settings.posterOverlays.pushItemUnsupported": "サーバー非対応: {{count}}",
+  "settings.posterOverlays.pushItemSkipped": "スキップ: {{count}}",
 };
 
 export default ja;

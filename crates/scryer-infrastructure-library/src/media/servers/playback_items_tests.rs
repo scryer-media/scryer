@@ -20,6 +20,7 @@ const CONNECTIONS: [&str; 3] = ["connection-a", "connection-b", "connection-c"];
 /// chunk boundary inside one kind.
 const EPISODES: usize = 1_000;
 const TITLES: usize = 400;
+const SEASONS: usize = 60;
 
 async fn store() -> MediaServerConnectionStore {
     let pool = SqlitePoolOptions::new()
@@ -56,7 +57,7 @@ async fn store() -> MediaServerConnectionStore {
     MediaServerConnectionStore::new(datastore, Arc::new(RwLock::new(None)))
 }
 
-/// Synthetic entities: episodes then titles, ids zero-padded.
+/// Synthetic entities: episodes, titles then seasons, ids zero-padded.
 fn entities() -> Vec<(MediaServerPlaybackEntityKind, String)> {
     (0..EPISODES)
         .map(|index| {
@@ -69,6 +70,12 @@ fn entities() -> Vec<(MediaServerPlaybackEntityKind, String)> {
             (
                 MediaServerPlaybackEntityKind::Title,
                 format!("title-{index:05}"),
+            )
+        }))
+        .chain((0..SEASONS).map(|index| {
+            (
+                MediaServerPlaybackEntityKind::Season,
+                format!("season-{index:05}"),
             )
         }))
         .collect()
@@ -182,7 +189,10 @@ async fn a_large_entity_list_matches_the_per_entity_read_in_one_statement_or_spl
 async fn the_batched_read_is_served_by_the_entity_index() {
     let store = store().await;
     let predicates = [playback_kind_predicate(3), playback_kind_predicate(2)].join(" OR ");
-    let sql = format!("EXPLAIN QUERY PLAN {}", playback_items_sql(&predicates));
+    let sql = format!(
+        "EXPLAIN QUERY PLAN {}",
+        playback_items_sql(false, &predicates)
+    );
     let args = ["episode", "e1", "e2", "e3", "title", "t1", "t2"]
         .into_iter()
         .map(|value| SqlArg::Text(value.to_string()))
@@ -204,6 +214,71 @@ async fn the_batched_read_is_served_by_the_entity_index() {
             .any(|detail| detail.starts_with("SCAN media_server_playback_items")),
         "{plan:?}"
     );
+
+    // Narrowed to one connection, the read still seeks by entity.
+    let sql = format!(
+        "EXPLAIN QUERY PLAN {}",
+        playback_items_sql(true, &predicates)
+    );
+    let args = [
+        "connection-a",
+        "episode",
+        "e1",
+        "e2",
+        "e3",
+        "title",
+        "t1",
+        "t2",
+    ]
+    .into_iter()
+    .map(|value| SqlArg::Text(value.to_string()))
+    .collect::<Vec<_>>();
+    let plan = SqlRuntime::fetch_all(store.datastore.read_exec(), &sql, &args)
+        .await
+        .expect("query plan")
+        .iter()
+        .map(|row| row.text("detail").expect("plan detail"))
+        .collect::<Vec<_>>();
+    assert!(
+        !plan
+            .iter()
+            .any(|detail| detail.starts_with("SCAN media_server_playback_items")),
+        "{plan:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_read_narrowed_to_one_connection_matches_the_per_entity_read_on_it() {
+    let store = store().await;
+    seed(&store).await;
+
+    let mut request = entities();
+    request.reverse();
+    request.extend(entities().into_iter().step_by(13));
+    let connection_id = "connection-b";
+    let expected = per_entity(&store, &request)
+        .await
+        .into_iter()
+        .filter(|item| item.connection_id == connection_id)
+        .collect::<Vec<_>>();
+    assert!(
+        expected
+            .iter()
+            .any(|item| item.entity_kind == MediaServerPlaybackEntityKind::Season)
+    );
+
+    let one = store
+        .list_playback_items_for_entities_on_connection(Some(connection_id), &request)
+        .await
+        .expect("one statement should run");
+    assert_eq!(one, expected);
+
+    let _lowered = crate::media::id_list_statements::lower_max_binds_for_tests(2);
+    let split = store
+        .list_playback_items_for_entities_on_connection(Some(connection_id), &request)
+        .await
+        .expect("split statements should run");
+    assert_eq!(split, expected);
 }
 
 #[tokio::test]

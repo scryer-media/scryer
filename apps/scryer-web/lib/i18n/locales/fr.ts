@@ -7577,6 +7577,11 @@ const fr: LocaleDictionary = {
   "activity.filterBarLabel": "Filtre de l'activité de téléchargement",
   "activity.import": "Importation",
   "activity.activity": "Activité",
+  "media.posterCountdown.label": "Retrait",
+  "media.posterCountdown.today": "Aujourd'hui",
+  "media.posterCountdown.tomorrow": "Demain",
+  "media.posterCountdown.inDays": "Dans {{count}} jours",
+  "media.posterCountdown.inDays.one": "Dans {{count}} jour",
   "activity.history": "Historique",
   "activity.importFilter.pending": "En attente",
   "activity.importFilter.blocked": "Bloquées",
@@ -14389,6 +14394,11 @@ const fr: LocaleDictionary = {
     "La suppression d'un fichier signalé n'est pas prise en charge sur cette plateforme. Marquez-le plutôt comme défectueux.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Cet élément est un fichier marqué comme défectueux pour son titre. Confirmez pour le restaurer et retirer ce marquage.",
+  "settings.posterOverlays.pushItemSeasons": "Affiches de saison :",
+  "settings.posterOverlays.pushItemEpisodes": "Vignettes d'épisode :",
+  "settings.posterOverlays.pushItemBadged": "{{count}} avec un compte à rebours",
+  "settings.posterOverlays.pushItemUnsupported": "{{count}} non pris en charge par le serveur",
+  "settings.posterOverlays.pushItemSkipped": "{{count}} ignorés",
 };
 
 export default fr;

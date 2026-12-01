@@ -7410,6 +7410,11 @@ const nl: LocaleDictionary = {
   "nzb.total": "Totaal",
 
   "media.posterAlt": "Poster van {{name}}",
+  "media.posterCountdown.label": "Verdwijnt",
+  "media.posterCountdown.today": "Vandaag",
+  "media.posterCountdown.tomorrow": "Morgen",
+  "media.posterCountdown.inDays": "Over {{count}} dagen",
+  "media.posterCountdown.inDays.one": "Over {{count}} dag",
 
   "activity.filterBarLabel": "Filter downloadactiviteit",
   "activity.import": "Import",
@@ -14195,6 +14200,11 @@ const nl: LocaleDictionary = {
     "Een gemeld bestand verwijderen wordt op dit platform niet ondersteund. Markeer het in plaats daarvan als slecht.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Dit item is een bestand dat als slecht is gemarkeerd voor de titel. Bevestig om het te herstellen en de markering op te heffen.",
+  "settings.posterOverlays.pushItemSeasons": "Seizoensposters:",
+  "settings.posterOverlays.pushItemEpisodes": "Afleveringsafbeeldingen:",
+  "settings.posterOverlays.pushItemBadged": "{{count}} met aftelling",
+  "settings.posterOverlays.pushItemUnsupported": "{{count}} niet ondersteund door de server",
+  "settings.posterOverlays.pushItemSkipped": "{{count}} overgeslagen",
 };
 
 export default nl;
