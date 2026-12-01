@@ -90,8 +90,8 @@ fn synthetic_samples() -> Vec<Vec<u8>> {
                 "data": {
                     "title_id": format!("<title-id:{}>", index % 4),
                     "download_id": format!("<download-id:{}>", index % 6),
-                    "status": if index % 3 == 0 { "completed" } else { "failed" },
-                    "reason": if index % 5 == 0 { "upgrade_cleanup" } else { "<message:medium>" },
+                    "status": if index.is_multiple_of(3) { "completed" } else { "failed" },
+                    "reason": if index.is_multiple_of(5) { "upgrade_cleanup" } else { "<message:medium>" },
                     "source_path": "<absolute-path:long>",
                     "destination_path": "<absolute-path:long>",
                     "episode_ids": ["<episode-id:medium>"],
@@ -104,7 +104,7 @@ fn synthetic_samples() -> Vec<Vec<u8>> {
                     "correlation_id": format!("<correlation-id:{}>", index % 23),
                     "items": items,
                     "size_bytes": (index % 8) * 1024,
-                    "successful": index % 3 == 0,
+                    "successful": index.is_multiple_of(3),
                 }
             }))
             .expect("synthetic event should serialize")
