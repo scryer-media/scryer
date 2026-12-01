@@ -8005,57 +8005,88 @@ const en: LocaleDictionary = {
   "settings.posterOverlays.navTemplates": "Library templates",
   "settings.posterOverlays.navCollections": "Lists & collections",
   "settings.posterOverlays.navSync": "Sync settings",
-  "settings.posterOverlays.collectionsDescription": "Posters for the lists shown in Plex as collections. Choose which lists become collections, and their order, from the Lists page.",
-  "settings.posterOverlays.description": "Quality badges (resolution, HDR, audio, edition) drawn over posters from each title's own media files. Originals are kept, and posters rebuild automatically after imports and upgrades.",
-  "settings.posterOverlays.loadError": "Poster overlay settings could not be loaded.",
+  "settings.posterOverlays.collectionsDescription":
+    "Posters for the lists shown in Plex as collections. Choose which lists become collections, and their order, from the Lists page.",
+  "settings.posterOverlays.description":
+    "Quality badges (resolution, HDR, audio, edition) drawn over posters from each title's own media files. Originals are kept, and posters rebuild automatically after imports and upgrades.",
+  "settings.posterOverlays.loadError":
+    "Poster overlay settings could not be loaded.",
   "settings.posterOverlays.saveError": "The change could not be saved.",
   "settings.posterOverlays.revertError": "Posters could not be reverted.",
   "settings.posterOverlays.validateError": "The template could not be checked.",
   "settings.posterOverlays.statusTitle": "Status",
-  "settings.posterOverlays.counts": "{{rendered}} of {{total}} posters in enabled libraries carry overlays.",
+  "settings.posterOverlays.counts":
+    "{{rendered}} of {{total}} posters in enabled libraries carry overlays.",
   "settings.posterOverlays.failedCount": "{{count}} failed to render.",
-  "settings.posterOverlays.noArtworkCount": "{{count}} have no poster artwork to draw on yet; they render once metadata provides a poster.",
+  "settings.posterOverlays.noArtworkCount":
+    "{{count}} have no poster artwork to draw on yet; they render once metadata provides a poster.",
   "settings.posterOverlays.rebuild": "Rebuild now",
-  "settings.posterOverlays.rebuildQueued": "Overlay rebuild started. Unchanged posters are skipped.",
-  "settings.posterOverlays.passRunning": "Rebuilding: {{processed}} of {{total}} titles checked, {{rendered}} re-rendered.",
+  "settings.posterOverlays.rebuildQueued":
+    "Overlay rebuild started. Unchanged posters are skipped.",
+  "settings.posterOverlays.passRunning":
+    "Rebuilding: {{processed}} of {{total}} titles checked, {{rendered}} re-rendered.",
   "settings.posterOverlays.passQueued": "Rebuild queued.",
   "settings.posterOverlays.pushTitle": "Media servers",
-  "settings.posterOverlays.pushHelp": "Uploads each overlaid poster to the item its title is matched to on the server. Plex posters are locked, and Plex is left alone during its scheduled maintenance hours. A Jellyfin connection detected as Silo is pushed to through Silo's own API. A poster you change on the server afterwards is left alone. Turning a server off puts its original posters back.",
+  "settings.posterOverlays.pushHelp":
+    "Uploads each overlaid poster to the item its title is matched to on the server. Plex posters are locked, and Plex is left alone during its scheduled maintenance hours. A Jellyfin connection detected as Silo is pushed to through Silo's own API. A poster you change on the server afterwards is left alone. Turning a server off puts back each poster without its overlay.",
   "settings.posterOverlays.pushFor": "Push posters to {{server}}",
   "settings.posterOverlays.pushOn": "Posters will be pushed to {{server}}.",
-  "settings.posterOverlays.pushOff": "Original posters will be put back in {{server}}.",
+  "settings.posterOverlays.pushOff":
+    "Posters without their overlay will be put back in {{server}}.",
   "settings.posterOverlays.pushCounts": "{{count}} current",
-  "settings.posterOverlays.pushChangedCount": "{{count}} changed there and left alone",
+  "settings.posterOverlays.pushChangedCount":
+    "{{count}} changed there and left alone",
   "settings.posterOverlays.pushFailedCount": "{{count}} failed",
   "settings.posterOverlays.pushItemSeasons": "Season posters:",
   "settings.posterOverlays.pushItemEpisodes": "Episode title cards:",
   "settings.posterOverlays.pushItemBadged": "{{count}} with a countdown",
-  "settings.posterOverlays.pushItemUnsupported": "{{count}} not supported by the server",
+  "settings.posterOverlays.pushItemUnsupported":
+    "{{count}} not supported by the server",
   "settings.posterOverlays.pushItemSkipped": "{{count}} skipped",
-  "settings.posterOverlays.pushUnavailable": "Not reachable: the connection is off or has no credential.",
+  "settings.posterOverlays.pushUnavailable":
+    "Not reachable: the connection is off or has no credential.",
   "settings.posterOverlays.pushSilo": "Silo",
-  "settings.posterOverlays.pushNoServers": "No media server connections yet. Add one under Media Servers.",
+  "settings.posterOverlays.pushNoServers":
+    "No media server connections yet. Add one under Media Servers.",
   "settings.posterOverlays.pushLoadError": "Could not load media servers.",
-  "settings.posterOverlays.refusal.unavailable": "Poster overlays are not available on this server.",
-  "settings.posterOverlays.refusal.reconcileIntervalTooShort": "The full check must be at least 15 minutes apart.",
-  "settings.posterOverlays.refusal.templateNameEmpty": "Give the template a name.",
-  "settings.posterOverlays.refusal.previewFacetUnknown": "Preview posters come from movie, series or anime libraries.",
-  "settings.posterOverlays.refusal.pushProviderUnsupported": "Posters cannot be pushed to this kind of server.",
-  "settings.posterOverlays.refusal.pushFormatUnsupported": "The server does not take posters in this image format.",
-  "settings.posterOverlays.refusal.pushImageTooLarge": "The poster stayed too large to push after downscaling.",
-  "settings.posterOverlays.refusal.plexCollectionsUnavailable": "Plex collections are not available on this server.",
-  "settings.posterOverlays.refusal.collectionListNotPublic": "Only public lists can be shown in Plex as collections.",
-  "settings.posterOverlays.refusal.collectionNotShown": "Show this list in Plex as a collection first.",
-  "settings.posterOverlays.refusal.collectionProviderNotShown": "None of this provider's lists are shown in Plex.",
-  "settings.posterOverlays.refusal.collectionColourInvalid": "Use a colour written as #rrggbb.",
-  "settings.posterOverlays.refusal.collectionTextTooLong": "The label may be at most 60 characters.",
-  "settings.posterOverlays.refusal.collectionLogoTooLarge": "The logo may be at most 2 MB.",
-  "settings.posterOverlays.refusal.collectionLogoUnsupported": "Logos may be PNG, JPEG or WebP images.",
-  "settings.posterOverlays.refusal.collectionLogoSourceUnknown": "The logo must come from the provider, an upload, or be left off.",
+  "settings.posterOverlays.refusal.unavailable":
+    "Poster overlays are not available on this server.",
+  "settings.posterOverlays.refusal.reconcileIntervalTooShort":
+    "The full check must be at least 15 minutes apart.",
+  "settings.posterOverlays.refusal.templateNameEmpty":
+    "Give the template a name.",
+  "settings.posterOverlays.refusal.previewFacetUnknown":
+    "Preview posters come from movie, series or anime libraries.",
+  "settings.posterOverlays.refusal.pushProviderUnsupported":
+    "Posters cannot be pushed to this kind of server.",
+  "settings.posterOverlays.refusal.pushFormatUnsupported":
+    "The server does not take posters in this image format.",
+  "settings.posterOverlays.refusal.pushImageTooLarge":
+    "The poster stayed too large to push after downscaling.",
+  "settings.posterOverlays.refusal.plexCollectionsUnavailable":
+    "Plex collections are not available on this server.",
+  "settings.posterOverlays.refusal.collectionListNotPublic":
+    "Only public lists can be shown in Plex as collections.",
+  "settings.posterOverlays.refusal.collectionNotShown":
+    "Show this list in Plex as a collection first.",
+  "settings.posterOverlays.refusal.collectionProviderNotShown":
+    "None of this provider's lists are shown in Plex.",
+  "settings.posterOverlays.refusal.collectionColourInvalid":
+    "Use a colour written as #rrggbb.",
+  "settings.posterOverlays.refusal.collectionTextTooLong":
+    "The label may be at most 60 characters.",
+  "settings.posterOverlays.refusal.collectionLogoTooLarge":
+    "The logo may be at most 2 MB.",
+  "settings.posterOverlays.refusal.collectionLogoUnsupported":
+    "Logos may be PNG, JPEG or WebP images.",
+  "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
+    "The logo must come from the provider, an upload, or be left off.",
   "settings.posterOverlays.revertAll": "Revert all to originals",
   "settings.posterOverlays.revertConfirmTitle": "Revert every poster?",
-  "settings.posterOverlays.revertConfirm": "Overlays are turned off in every library and every poster is served from its original again. Rendered overlays are removed; originals are kept.",
-  "settings.posterOverlays.reverted": "{{count}} posters reverted to their originals.",
+  "settings.posterOverlays.revertConfirm":
+    "Overlays are turned off in every library and every poster is served from its original again. Rendered overlays are removed; originals are kept.",
+  "settings.posterOverlays.reverted":
+    "{{count}} posters reverted to their originals.",
   "settings.posterOverlays.librariesTitle": "Libraries",
   "settings.posterOverlays.library": "Library",
   "settings.posterOverlays.template": "Template",
@@ -8064,16 +8095,20 @@ const en: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "Built-in",
   "settings.posterOverlays.renderingTitle": "Rendering",
   "settings.posterOverlays.reconcileHours": "Safety-net check (hours)",
-  "settings.posterOverlays.reconcileHelp": "How often every poster is rechecked for missed changes and new artwork.",
+  "settings.posterOverlays.reconcileHelp":
+    "How often every poster is rechecked for missed changes and new artwork.",
   "settings.posterOverlays.settingsSaved": "Overlay settings saved.",
-  "settings.posterOverlays.settingsInvalid": "Enter a number for both settings.",
+  "settings.posterOverlays.settingsInvalid":
+    "Enter a number for both settings.",
   "settings.posterOverlays.templatesTitle": "Templates",
   "settings.posterOverlays.newTemplate": "New template",
-  "settings.posterOverlays.noTemplates": "No custom templates. Libraries use the built-in template.",
+  "settings.posterOverlays.noTemplates":
+    "No custom templates. Libraries use the built-in template.",
   "settings.posterOverlays.templateName": "Name",
   "settings.posterOverlays.templateNameRequired": "Give the template a name.",
   "settings.posterOverlays.templateSvg": "SVG",
-  "settings.posterOverlays.templateHelp": "Template format version {{version}}. Fields: {{fields}}.",
+  "settings.posterOverlays.templateHelp":
+    "Template format version {{version}}. Fields: {{fields}}.",
   "settings.posterOverlays.validate": "Check template",
   "settings.posterOverlays.addBadge": "Add badge",
   "settings.posterOverlays.badges": "Badges",
@@ -8087,7 +8122,8 @@ const en: LocaleDictionary = {
   "settings.posterOverlays.badgeKindRatings": "Ratings",
   "settings.posterOverlays.ratingSources": "Sources",
   "settings.posterOverlays.ratingSourcesNone": "Choose sources",
-  "settings.posterOverlays.ratingsHelp": "Each source gets a tile with its logo and score. Tiles for sources a title has no score from are left out and the rest close up. The preview shows the preview title's scores.",
+  "settings.posterOverlays.ratingsHelp":
+    "Each source gets a tile with its logo and score. Tiles for sources a title has no score from are left out and the rest close up. The preview shows the preview title's scores.",
   "settings.posterOverlays.ratingLayout": "Logo",
   "settings.posterOverlays.ratingLayoutAbove": "Above the score",
   "settings.posterOverlays.ratingLayoutBeside": "Beside the score",
@@ -8102,7 +8138,8 @@ const en: LocaleDictionary = {
   "settings.posterOverlays.textFitShrink": "Shrink to fit",
   "settings.posterOverlays.textFitWrap": "Wrap, up to {{lines}} lines",
   "settings.posterOverlays.formatLogos": "Show format logos",
-  "settings.posterOverlays.formatLogosHelp": "Draws Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD and IMAX as their logos, sized to the text. Other values stay as text.",
+  "settings.posterOverlays.formatLogosHelp":
+    "Draws Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD and IMAX as their logos, sized to the text. Other values stay as text.",
   "settings.posterOverlays.badgeKindCodec": "Video codec",
   "settings.posterOverlays.badgeKindSource": "Source",
   "settings.posterOverlays.badgeKindCountdown": "Deletion countdown",
@@ -8114,19 +8151,24 @@ const en: LocaleDictionary = {
   "settings.posterOverlays.previewOnSeries": "Series",
   "settings.posterOverlays.previewOnAnime": "Anime",
   "settings.posterOverlays.previewShuffle": "Shuffle",
-  "settings.posterOverlays.previewLibraryPosterTitle": "Shown on {{title}} from your library.",
+  "settings.posterOverlays.previewLibraryPosterTitle":
+    "Shown on {{title}} from your library.",
   "settings.posterOverlays.badgeKindCustom": "Text",
   "settings.posterOverlays.badgeText": "Text",
-  "settings.posterOverlays.badgeTextHelp": "Fixed text and field placeholders, for example {{example}}.",
+  "settings.posterOverlays.badgeTextHelp":
+    "Fixed text and field placeholders, for example {{example}}.",
   "settings.posterOverlays.showWhen": "Show when",
   "settings.posterOverlays.hideWhen": "Hide when",
-  "settings.posterOverlays.conditionHelp": "The badge shows for the values ticked under Show when, except those ticked under Hide when. Hide wins.",
-  "settings.posterOverlays.conditionTextOnly": "These conditions use syntax the dropdowns cannot show, so they are edited as text: a field (it has a value), field=a|b, or field!=a|b, with ; between clauses.",
+  "settings.posterOverlays.conditionHelp":
+    "The badge shows for the values ticked under Show when, except those ticked under Hide when. Hide wins.",
+  "settings.posterOverlays.conditionTextOnly":
+    "These conditions use syntax the dropdowns cannot show, so they are edited as text: a field (it has a value), field=a|b, or field!=a|b, with ; between clauses.",
   "settings.posterOverlays.conditionField": "Show for",
   "settings.posterOverlays.conditionFieldNone": "Always (no condition)",
   "settings.posterOverlays.conditionAll": "All",
   "settings.posterOverlays.conditionNever": "Never",
-  "settings.posterOverlays.editionValuesHelp": "Edition names, separated by commas, for example Director's Cut, Extended. Leave Show when empty to show for every edition. Hide wins.",
+  "settings.posterOverlays.editionValuesHelp":
+    "Edition names, separated by commas, for example Director's Cut, Extended. Leave Show when empty to show for every edition. Hide wins.",
   "settings.posterOverlays.positionX": "X",
   "settings.posterOverlays.positionY": "Y",
   "settings.posterOverlays.width": "Width",
@@ -8141,14 +8183,19 @@ const en: LocaleDictionary = {
   "settings.posterOverlays.alignLeft": "Left",
   "settings.posterOverlays.alignCenter": "Center",
   "settings.posterOverlays.alignRight": "Right",
-  "settings.posterOverlays.coordinatesHelp": "Positions and sizes are on a {{width}} x {{height}} grid that scales to each poster. Drag a badge on the preview to move it.",
+  "settings.posterOverlays.coordinatesHelp":
+    "Positions and sizes are on a {{width}} x {{height}} grid that scales to each poster. Drag a badge on the preview to move it.",
   "settings.posterOverlays.editAsSvg": "Edit as SVG",
-  "settings.posterOverlays.unsupportedTemplate": "This template uses SVG the visual editor cannot show, so it can only be edited as SVG below.",
-  "settings.posterOverlays.resetToBuiltin": "Start again from the built-in template",
+  "settings.posterOverlays.unsupportedTemplate":
+    "This template uses SVG the visual editor cannot show, so it can only be edited as SVG below.",
+  "settings.posterOverlays.resetToBuiltin":
+    "Start again from the built-in template",
   "settings.posterOverlays.preview": "Preview",
   "settings.posterOverlays.previewRendering": "Rendering preview",
-  "settings.posterOverlays.previewLibraryPoster": "Shown on a poster from your library.",
-  "settings.posterOverlays.previewPlaceholder": "Shown on a placeholder: no rendered poster from this kind of library yet.",
+  "settings.posterOverlays.previewLibraryPoster":
+    "Shown on a poster from your library.",
+  "settings.posterOverlays.previewPlaceholder":
+    "Shown on a placeholder: no rendered poster from this kind of library yet.",
   "settings.posterOverlays.previewError": "The preview could not be rendered.",
   "settings.posterOverlays.sampleTitle": "Preview values",
   "settings.posterOverlays.sampleChannels": "Channels",
@@ -8156,7 +8203,8 @@ const en: LocaleDictionary = {
   "settings.posterOverlays.sampleEditionDefault": "Director's Cut",
   "settings.posterOverlays.templateValid": "The template is valid.",
   "settings.posterOverlays.deleteTemplateTitle": "Delete template?",
-  "settings.posterOverlays.deleteTemplateConfirm": "Libraries using \"{{name}}\" switch to the built-in template and their posters are rebuilt.",
+  "settings.posterOverlays.deleteTemplateConfirm":
+    'Libraries using "{{name}}" switch to the built-in template and their posters are rebuilt.',
   "settings.subtitlesDescription":
     "Configure subtitle languages, matching thresholds, sync behavior, and provider connections.",
   "settings.existingSubtitleProviders": "Configured subtitle providers",
@@ -12770,18 +12818,24 @@ const en: LocaleDictionary = {
   "lists.detail.settings": "Settings",
   "lists.plexCollection.heading": "Plex collection",
   "lists.plexCollection.toggle": "Show this list in Plex as a collection",
-  "lists.plexCollection.help": "The collection is named after the list. Titles join it while they are on the list and leave it when they drop off. Collections you made in Plex are never changed.",
-  "lists.plexCollection.status": "{{pushed}} Plex items are in the collection, from {{titles}} titles on the list.",
-  "lists.plexCollection.failed": "{{count}} items could not be updated: {{error}}",
+  "lists.plexCollection.help":
+    "The collection is named after the list. Titles join it while they are on the list and leave it when they drop off. Collections you made in Plex are never changed.",
+  "lists.plexCollection.status":
+    "{{pushed}} Plex items are in the collection, from {{titles}} titles on the list.",
+  "lists.plexCollection.failed":
+    "{{count}} items could not be updated: {{error}}",
   "lists.plexCollection.syncNow": "Sync Plex collections now",
   "lists.plexCollection.syncQueued": "Plex collection sync started.",
-  "lists.plexCollection.saveFailed": "Could not change the Plex collection setting.",
+  "lists.plexCollection.saveFailed":
+    "Could not change the Plex collection setting.",
   "lists.plexCollection.syncFailed": "Could not start a Plex collection sync.",
   "lists.plexCollection.sortTitle": "Sorts in Plex as {{sortTitle}}",
   "lists.plexCollection.order": "Collection order",
   "lists.plexCollection.orderTitle": "Plex collection order",
-  "lists.plexCollection.orderHelp": "Each provider has a block of numbers, from !1000_ to !9000_, and its lists sort inside it. Moving a list keeps it in its provider's block; moving a provider moves its whole block. Changes made in Plex are replaced the next time the order changes here.",
-  "lists.plexCollection.orderEmpty": "No lists are shown in Plex as collections yet.",
+  "lists.plexCollection.orderHelp":
+    "Each provider has a block of numbers, from !1000_ to !9000_, and its lists sort inside it. Moving a list keeps it in its provider's block; moving a provider moves its whole block. Changes made in Plex are replaced the next time the order changes here.",
+  "lists.plexCollection.orderEmpty":
+    "No lists are shown in Plex as collections yet.",
   "lists.plexCollection.moveUp": "Move up",
   "lists.plexCollection.moveDown": "Move down",
   "lists.plexCollection.moveFailed": "Could not change the collection order.",
@@ -12790,27 +12844,34 @@ const en: LocaleDictionary = {
   "settings.collectionPosters.poster": "Poster",
   "settings.collectionPosters.on": "On",
   "settings.collectionPosters.off": "Off",
-  "settings.collectionPosters.help": "Posters Scryer draws for the lists shown in Plex as collections: the provider's logo on a colour of your choice, with the list's name or a shorter label. Scryer uploads a poster again only when you change its design here; a poster changed in Plex is left alone until then.",
-  "settings.collectionPosters.empty": "No lists are shown in Plex as collections yet. Switch one on from its list on the Lists page.",
+  "settings.collectionPosters.help":
+    "Posters Scryer draws for the lists shown in Plex as collections: the provider's logo on a colour of your choice, with the list's name or a shorter label. Scryer uploads a poster again only when you change its design here; a poster changed in Plex is left alone until then.",
+  "settings.collectionPosters.empty":
+    "No lists are shown in Plex as collections yet. Switch one on from its list on the Lists page.",
   "settings.collectionPosters.enabled": "Draw this collection's poster",
   "settings.collectionPosters.background": "Background",
   "settings.collectionPosters.label": "Label",
-  "settings.collectionPosters.labelHelp": "Leave empty to show the list's name.",
+  "settings.collectionPosters.labelHelp":
+    "Leave empty to show the list's name.",
   "settings.collectionPosters.logoSource": "Logo",
   "settings.collectionPosters.logoSource.provider": "Provider's logo",
   "settings.collectionPosters.logoSource.custom": "My image",
   "settings.collectionPosters.logoSource.none": "None",
   "settings.collectionPosters.logoUpload": "Upload image",
   "settings.collectionPosters.logoReplace": "Replace image",
-  "settings.collectionPosters.logoHelp": "PNG, JPEG or WebP up to 2 MB, scaled to fit above the label. A transparent background looks best.",
-  "settings.collectionPosters.logoMissing": "No image uploaded yet: PNG, JPEG or WebP up to 2 MB. Until then no logo is drawn.",
+  "settings.collectionPosters.logoHelp":
+    "PNG, JPEG or WebP up to 2 MB, scaled to fit above the label. A transparent background looks best.",
+  "settings.collectionPosters.logoMissing":
+    "No image uploaded yet: PNG, JPEG or WebP up to 2 MB. Until then no logo is drawn.",
   "settings.collectionPosters.logoTooLarge": "That image is over 2 MB.",
-  "settings.collectionPosters.logoUploaded": "Image uploaded; save the poster to use it.",
+  "settings.collectionPosters.logoUploaded":
+    "Image uploaded; save the poster to use it.",
   "settings.collectionPosters.logoUploadFailed": "Could not upload the image.",
   "settings.collectionPosters.noLogo": "Scryer has no logo for this provider.",
   "settings.collectionPosters.resetColour": "Provider colour",
   "settings.collectionPosters.save": "Save poster",
-  "settings.collectionPosters.saved": "Poster saved; it reaches Plex on the next collection sync.",
+  "settings.collectionPosters.saved":
+    "Poster saved; it reaches Plex on the next collection sync.",
   "settings.collectionPosters.saveFailed": "Could not save the poster.",
   "settings.collectionPosters.previewAlt": "Poster preview for {{name}}",
   "lists.detail.interval": "Schedule",
@@ -14147,7 +14208,7 @@ const en: LocaleDictionary = {
     "The shared film file could not be handled because of an unexpected error.",
   "settings.posterOverlays.showDeletionDates": "Show lifecycle deletion dates",
   "settings.posterOverlays.showDeletionDatesHelp":
-    "Titles, seasons and episodes that a lifecycle rule is about to delete show a \"leaving in N days\" badge on media servers with poster push on, and in Scryer. It does not need a library's overlays turned on.",
+    'Titles, seasons and episodes that a lifecycle rule is about to delete show a "leaving in N days" badge on media servers with poster push on, and in Scryer. It does not need a library\'s overlays turned on.',
 };
 
 export default en;

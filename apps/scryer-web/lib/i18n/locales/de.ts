@@ -14343,11 +14343,11 @@ const de: LocaleDictionary = {
   "settings.posterOverlays.passQueued": "Neuaufbau in der Warteschlange.",
   "settings.posterOverlays.pushTitle": "Medienserver",
   "settings.posterOverlays.pushHelp":
-    "Lädt jedes Poster mit Overlay zu dem Eintrag hoch, dem sein Titel auf dem Server zugeordnet ist. Plex-Poster werden gesperrt, und während der geplanten Wartungszeiten von Plex bleibt Plex unberührt. Eine als Silo erkannte Jellyfin-Verbindung wird über die eigene API von Silo beliefert. Ein Poster, das du danach auf dem Server änderst, bleibt unberührt. Wird ein Server ausgeschaltet, erhält er seine Originalposter zurück.",
+    "Lädt jedes Poster mit Overlay zu dem Eintrag hoch, dem sein Titel auf dem Server zugeordnet ist. Plex-Poster werden gesperrt, und während der geplanten Wartungszeiten von Plex bleibt Plex unberührt. Eine als Silo erkannte Jellyfin-Verbindung wird über die eigene API von Silo beliefert. Ein Poster, das du danach auf dem Server änderst, bleibt unberührt. Wird ein Server ausgeschaltet, erhält er jedes Poster ohne Overlay zurück.",
   "settings.posterOverlays.pushFor": "Poster an {{server}} übertragen",
   "settings.posterOverlays.pushOn": "Poster werden an {{server}} übertragen.",
   "settings.posterOverlays.pushOff":
-    "Die Originalposter werden in {{server}} wiederhergestellt.",
+    "Die Poster ohne Overlay werden in {{server}} wiederhergestellt.",
   "settings.posterOverlays.pushCounts": "{{count}} aktuell",
   "settings.posterOverlays.pushChangedCount":
     "{{count}} dort geändert und unberührt gelassen",

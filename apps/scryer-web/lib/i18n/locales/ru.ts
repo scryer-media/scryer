@@ -1295,8 +1295,10 @@ const ru: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Видеокодек (например, x265)",
   "settings.renameTokenAudioCodec": "Аудиокодек (например, DTS)",
   "settings.renameTokenAudioChannels": "Аудиоканалы (например, 5.1)",
-  "settings.renameTokenAudioLanguages": "Языки звуковых дорожек (например, JPN+ENG)",
-  "settings.renameTokenVideoBitDepth": "Глубина цвета видео в битах (например, 10)",
+  "settings.renameTokenAudioLanguages":
+    "Языки звуковых дорожек (например, JPN+ENG)",
+  "settings.renameTokenVideoBitDepth":
+    "Глубина цвета видео в битах (например, 10)",
   "settings.renameTokenSeason": "Номер сезона",
   "settings.renameTokenSeasonOrder": "Порядок сезона (позиция в сюжете)",
   "settings.renameTokenSeasonName": "Название сезона при нумерации сообщества",
@@ -14273,11 +14275,11 @@ const ru: LocaleDictionary = {
   "settings.posterOverlays.passQueued": "Перестроение поставлено в очередь.",
   "settings.posterOverlays.pushTitle": "Медиасерверы",
   "settings.posterOverlays.pushHelp":
-    "Каждый постер с наложением загружается в элемент, с которым сопоставлен его тайтл на сервере. Постеры в Plex блокируются, и во время запланированного обслуживания Plex не трогается. В подключение Jellyfin, определённое как Silo, постеры отправляются через собственный API Silo. Постер, который вы потом измените на сервере, остаётся как есть. При отключении сервера на нём восстанавливаются исходные постеры.",
+    "Каждый постер с наложением загружается в элемент, с которым сопоставлен его тайтл на сервере. Постеры в Plex блокируются, и во время запланированного обслуживания Plex не трогается. В подключение Jellyfin, определённое как Silo, постеры отправляются через собственный API Silo. Постер, который вы потом измените на сервере, остаётся как есть. При отключении сервера на нём восстанавливается каждый постер без наложения.",
   "settings.posterOverlays.pushFor": "Отправлять постеры в {{server}}",
   "settings.posterOverlays.pushOn": "Постеры будут отправляться в {{server}}.",
   "settings.posterOverlays.pushOff":
-    "В {{server}} будут восстановлены исходные постеры.",
+    "В {{server}} будут восстановлены постеры без наложения.",
   "settings.posterOverlays.pushCounts": "Актуальных: {{count}}",
   "settings.posterOverlays.pushChangedCount":
     "Изменено на сервере и оставлено как есть: {{count}}",
@@ -14285,7 +14287,8 @@ const ru: LocaleDictionary = {
   "settings.posterOverlays.pushItemSeasons": "Постеры сезонов:",
   "settings.posterOverlays.pushItemEpisodes": "Обложки эпизодов:",
   "settings.posterOverlays.pushItemBadged": "с отсчётом: {{count}}",
-  "settings.posterOverlays.pushItemUnsupported": "не поддерживается сервером: {{count}}",
+  "settings.posterOverlays.pushItemUnsupported":
+    "не поддерживается сервером: {{count}}",
   "settings.posterOverlays.pushItemSkipped": "пропущено: {{count}}",
   "settings.posterOverlays.pushUnavailable":
     "Недоступно: подключение выключено или у него нет учётных данных.",
@@ -14390,9 +14393,11 @@ const ru: LocaleDictionary = {
   "settings.posterOverlays.countdownToday": "Удаление сегодня",
   "settings.posterOverlays.countdownTomorrow": "Удаление завтра",
   "settings.posterOverlays.countdownInDays": "Удаление через {{count}} дней",
-  "settings.posterOverlays.countdownInDays.one": "Удаление через {{count}} день",
+  "settings.posterOverlays.countdownInDays.one":
+    "Удаление через {{count}} день",
   "settings.posterOverlays.countdownInDays.few": "Удаление через {{count}} дня",
-  "settings.posterOverlays.countdownInDays.many": "Удаление через {{count}} дней",
+  "settings.posterOverlays.countdownInDays.many":
+    "Удаление через {{count}} дней",
   "settings.posterOverlays.previewOn": "Предпросмотр на постере из",
   "settings.posterOverlays.previewOnMovies": "Фильмы",
   "settings.posterOverlays.previewOnSeries": "Сериалы",
@@ -14513,7 +14518,8 @@ const ru: LocaleDictionary = {
     "Постер сохранён; он попадёт в Plex при следующей синхронизации коллекций.",
   "settings.collectionPosters.saveFailed": "Не удалось сохранить постер.",
   "settings.collectionPosters.previewAlt": "Предпросмотр постера для {{name}}",
-  "settings.posterOverlays.showDeletionDates": "Показывать даты удаления по жизненному циклу",
+  "settings.posterOverlays.showDeletionDates":
+    "Показывать даты удаления по жизненному циклу",
   "settings.posterOverlays.showDeletionDatesHelp":
     "Тайтлы, сезоны и эпизоды, которые правило жизненного цикла скоро удалит, получают значок «уйдёт через N дней» на медиасерверах с включённой отправкой постеров и в Scryer. Включать наложения библиотеки для этого не нужно.",
 };

@@ -14332,11 +14332,11 @@ const it: LocaleDictionary = {
   "settings.posterOverlays.passQueued": "Ricostruzione in coda.",
   "settings.posterOverlays.pushTitle": "Media server",
   "settings.posterOverlays.pushHelp":
-    "Carica ogni poster con overlay sull’elemento a cui il suo titolo è abbinato sul server. I poster di Plex vengono bloccati, e Plex non viene toccato durante le sue ore di manutenzione pianificata. Una connessione Jellyfin rilevata come Silo riceve i poster tramite l’API propria di Silo. Un poster che modifichi in seguito sul server non viene più toccato. Disattivare un server gli restituisce i poster originali.",
+    "Carica ogni poster con overlay sull’elemento a cui il suo titolo è abbinato sul server. I poster di Plex vengono bloccati, e Plex non viene toccato durante le sue ore di manutenzione pianificata. Una connessione Jellyfin rilevata come Silo riceve i poster tramite l’API propria di Silo. Un poster che modifichi in seguito sul server non viene più toccato. Disattivare un server gli restituisce ogni poster senza overlay.",
   "settings.posterOverlays.pushFor": "Invia i poster a {{server}}",
   "settings.posterOverlays.pushOn": "I poster verranno inviati a {{server}}.",
   "settings.posterOverlays.pushOff":
-    "I poster originali verranno ripristinati in {{server}}.",
+    "I poster senza overlay verranno ripristinati in {{server}}.",
   "settings.posterOverlays.pushCounts": "{{count}} aggiornati",
   "settings.posterOverlays.pushChangedCount":
     "{{count}} modificati lì e lasciati invariati",

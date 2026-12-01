@@ -14138,10 +14138,11 @@ const ja: LocaleDictionary = {
   "settings.posterOverlays.passQueued": "再構築を待機中です。",
   "settings.posterOverlays.pushTitle": "メディアサーバー",
   "settings.posterOverlays.pushHelp":
-    "オーバーレイ付きの各ポスターを、そのタイトルが照合されているサーバー上のアイテムにアップロードします。Plex のポスターはロックされ、Plex の定期メンテナンス時間中は Plex に触れません。Silo として検出された Jellyfin 接続には、Silo 独自の API でポスターを送信します。その後サーバー側で変更したポスターには手を加えません。サーバーをオフにすると、元のポスターがそのサーバーに戻されます。",
+    "オーバーレイ付きの各ポスターを、そのタイトルが照合されているサーバー上のアイテムにアップロードします。Plex のポスターはロックされ、Plex の定期メンテナンス時間中は Plex に触れません。Silo として検出された Jellyfin 接続には、Silo 独自の API でポスターを送信します。その後サーバー側で変更したポスターには手を加えません。サーバーをオフにすると、オーバーレイなしの各ポスターがそのサーバーに戻されます。",
   "settings.posterOverlays.pushFor": "{{server}} にポスターを送信",
   "settings.posterOverlays.pushOn": "ポスターは {{server}} に送信されます。",
-  "settings.posterOverlays.pushOff": "元のポスターが {{server}} に戻されます。",
+  "settings.posterOverlays.pushOff":
+    "オーバーレイなしのポスターが {{server}} に戻されます。",
   "settings.posterOverlays.pushCounts": "最新: {{count}} 件",
   "settings.posterOverlays.pushChangedCount":
     "サーバー側で変更済みのためそのまま: {{count}} 件",

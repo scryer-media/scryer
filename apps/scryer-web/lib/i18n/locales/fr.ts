@@ -14447,12 +14447,12 @@ const fr: LocaleDictionary = {
   "settings.posterOverlays.passQueued": "Reconstruction en file d’attente.",
   "settings.posterOverlays.pushTitle": "Serveurs multimédias",
   "settings.posterOverlays.pushHelp":
-    "Envoie chaque affiche avec superposition à l’élément auquel son titre est associé sur le serveur. Les affiches Plex sont verrouillées, et Plex n’est pas sollicité pendant ses heures de maintenance planifiées. Une connexion Jellyfin détectée comme Silo reçoit les affiches via l’API propre à Silo. Une affiche que vous modifiez ensuite sur le serveur n’est plus touchée. Désactiver un serveur y remet ses affiches d’origine.",
+    "Envoie chaque affiche avec superposition à l’élément auquel son titre est associé sur le serveur. Les affiches Plex sont verrouillées, et Plex n’est pas sollicité pendant ses heures de maintenance planifiées. Une connexion Jellyfin détectée comme Silo reçoit les affiches via l’API propre à Silo. Une affiche que vous modifiez ensuite sur le serveur n’est plus touchée. Désactiver un serveur y remet chaque affiche sans superposition.",
   "settings.posterOverlays.pushFor": "Envoyer les affiches à {{server}}",
   "settings.posterOverlays.pushOn":
     "Les affiches seront envoyées à {{server}}.",
   "settings.posterOverlays.pushOff":
-    "Les affiches d’origine seront remises dans {{server}}.",
+    "Les affiches sans superposition seront remises dans {{server}}.",
   "settings.posterOverlays.pushCounts": "À jour : {{count}}",
   "settings.posterOverlays.pushChangedCount":
     "Modifiées là-bas et laissées telles quelles : {{count}}",
