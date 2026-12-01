@@ -3938,6 +3938,12 @@ pub mod settings {
     /// its main one, or a title fills an added quality profile with it.
     pub const CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES: &str =
         "SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES";
+    /// Fact on an added-profile reference refusal: the quality profile that
+    /// is still in use.
+    pub const ADDED_PROFILE_REFERENCE_QUALITY_PROFILE_ID_FACT: &str = "qualityProfileId";
+    /// Fact on an added-profile reference refusal: the library that adds the
+    /// quality profile; absent when a title's own choice holds it.
+    pub const ADDED_PROFILE_REFERENCE_LIBRARY_ID_FACT: &str = "libraryId";
     /// Profile_id is required when inherit_global is false.
     pub const PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE: &str =
         "SETTINGS_PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE";

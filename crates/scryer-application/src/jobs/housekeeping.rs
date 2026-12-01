@@ -2604,6 +2604,18 @@ impl AppUseCase {
                 }
             }
         };
+        // A profile the title no longer has would render the file under the
+        // main profile's name and could take a main file's place.
+        if !media_row.profile_slot.is_main()
+            && !quality_profile_names.contains_key(&media_row.profile_slot)
+        {
+            tracing::warn!(
+                title_id = %title.id,
+                original_path = %original_path.display(),
+                "restored episode file keeps its name: its quality profile is no longer on the title"
+            );
+            return None;
+        }
         let media_file = crate::TitleMediaFile {
             id: manifest.original_file_id.clone().unwrap_or_default(),
             title_id: title.id.clone(),

@@ -315,12 +315,25 @@ async fn a_quality_profile_an_added_profile_uses_cannot_be_deleted() {
         .set_library_profile_slot(&user, &movie_library_id(), slot_input(None, "p1080"))
         .await
         .expect("add profile");
+    let error = app
+        .delete_quality_profile(&user, "p1080")
+        .await
+        .unwrap_err();
     assert_eq!(
-        refusal(
-            app.delete_quality_profile(&user, "p1080")
-                .await
-                .unwrap_err()
-        ),
+        error.refusal_facts(),
+        [
+            crate::RefusalFact::new(
+                crate::error_reasons::settings::ADDED_PROFILE_REFERENCE_QUALITY_PROFILE_ID_FACT,
+                "p1080",
+            ),
+            crate::RefusalFact::new(
+                crate::error_reasons::settings::ADDED_PROFILE_REFERENCE_LIBRARY_ID_FACT,
+                movie_library_id(),
+            ),
+        ]
+    );
+    assert_eq!(
+        refusal(error),
         crate::error_reasons::settings::CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES
     );
 

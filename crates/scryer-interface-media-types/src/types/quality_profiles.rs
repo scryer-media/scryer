@@ -182,9 +182,73 @@ impl QualityProfileAssignmentPayload {
                 .and_then(|profile| profile.quality_profile_id.clone())
                 .map(Into::into),
             quality_profile_name: profile.and_then(|profile| profile.quality_profile_name.clone()),
-            title_has_multiple_quality_profiles: !key.is_main()
-                || profiles.is_some_and(|profiles| profiles.len() > 1),
+            title_has_multiple_quality_profiles: title_has_multiple_quality_profiles(key, profiles),
         }
+    }
+}
+
+/// Whether a file or row of `key` sits among more than one quality profile:
+/// the title's enabled profiles, plus `key` itself when it is an added one
+/// the title no longer keeps files under.
+fn title_has_multiple_quality_profiles(
+    key: &scryer_domain::ProfileSlot,
+    profiles: Option<&[scryer_application::TitleQualityProfileView]>,
+) -> bool {
+    let profiles = profiles.unwrap_or_default();
+    let enabled = profiles
+        .iter()
+        .filter(|profile| profile.enabled || profile.profile_slot.is_main())
+        .count()
+        .max(1);
+    let key_counted = key.is_main()
+        || profiles
+            .iter()
+            .any(|profile| profile.enabled && &profile.profile_slot == key);
+    enabled + usize::from(!key_counted) > 1
+}
+
+#[cfg(test)]
+mod tests {
+    use super::title_has_multiple_quality_profiles;
+    use scryer_application::{TitleQualityProfileOrigin, TitleQualityProfileView};
+    use scryer_domain::ProfileSlot;
+
+    fn view(profile_slot: &ProfileSlot, enabled: bool) -> TitleQualityProfileView {
+        TitleQualityProfileView {
+            profile_slot: profile_slot.clone(),
+            quality_profile_id: None,
+            quality_profile_name: None,
+            origin: if profile_slot.is_main() {
+                TitleQualityProfileOrigin::Main
+            } else {
+                TitleQualityProfileOrigin::Library
+            },
+            enabled,
+            has_title_choice: false,
+        }
+    }
+
+    #[test]
+    fn only_enabled_quality_profiles_and_the_files_own_count() {
+        let main = ProfileSlot::main();
+        let added = ProfileSlot::parse_added("q00000000000000a1").expect("generated form");
+        let switched_off = [view(&main, true), view(&added, false)];
+        assert!(
+            !title_has_multiple_quality_profiles(&main, Some(&switched_off)),
+            "a profile switched off is not another profile of a main file"
+        );
+        assert!(
+            title_has_multiple_quality_profiles(&added, Some(&switched_off)),
+            "a file of a switched-off profile sits beside the main one"
+        );
+        let both = [view(&main, true), view(&added, true)];
+        assert!(title_has_multiple_quality_profiles(&main, Some(&both)));
+        assert!(title_has_multiple_quality_profiles(&added, Some(&both)));
+        assert!(!title_has_multiple_quality_profiles(&main, None));
+        assert!(
+            title_has_multiple_quality_profiles(&added, None),
+            "an added key the title no longer lists still sits beside the main one"
+        );
     }
 }
 

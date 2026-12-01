@@ -1639,6 +1639,7 @@ pub fn validate_restore_manifest_table_set(
                     | "plex_collection_providers"
                     | "plex_collection_titles" => number < 378,
                     "poster_overlay_item_state" => number < 380,
+                    "library_quality_profile_slots" | "title_quality_profile_slots" => number < 382,
                     _ => false,
                 })
             })
