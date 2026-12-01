@@ -14,14 +14,19 @@ import {
 } from "@/lib/graphql/mutations";
 import {
   posterOverlayPassQuery,
+  posterOverlayProgressQuery,
   posterOverlaysQuery,
+  posterOverlayTemplateQuery,
   posterPushTargetsQuery,
   previewPosterOverlayTemplateQuery,
   validatePosterOverlayTemplateQuery,
 } from "@/lib/graphql/queries";
 import type {
+  PosterOverlayCounts,
   PosterOverlayOverview,
   PosterOverlayPass,
+  PosterOverlaySettings,
+  PosterOverlayTemplate,
   PosterOverlayPreviewFacet,
   PosterOverlayPreviewState,
   PosterOverlaySample,
@@ -36,8 +41,9 @@ import {
 
 /**
  * Network side of Settings > Poster overlays. The backend owns every rule;
- * this hook loads the overview, sends each change, and reloads so the page
- * always shows what the server stored.
+ * this hook loads the overview once, sends each change, and applies what the
+ * change's answer says. A change that moves the counts or starts a pass
+ * reads only the counts and the pass again.
  */
 export function usePosterOverlays() {
   const client = useClient();
@@ -65,7 +71,22 @@ export function usePosterOverlays() {
     void reload();
   }, [reload]);
 
-  // Follow a queued or running pass, then reload once so the counts show
+  /** Read the counts and the pass again, and nothing else. */
+  const refreshProgress = React.useCallback(async () => {
+    const result = await client
+      .query(posterOverlayProgressQuery, {}, { requestPolicy: "network-only" })
+      .toPromise();
+    const progress = result.data?.posterOverlays as
+      | { counts: PosterOverlayCounts; pass: PosterOverlayPass }
+      | undefined;
+    if (progress) {
+      setOverview((current) =>
+        current ? { ...current, counts: progress.counts, pass: progress.pass } : current,
+      );
+    }
+  }, [client]);
+
+  // Follow a queued or running pass, then read the counts once so they show
   // its result. The pass query reads no database, so polling it is cheap.
   // Polling pauses while the tab is hidden and checks once on return.
   const pass = overview?.pass ?? null;
@@ -89,7 +110,7 @@ export function usePosterOverlays() {
       if (next.queued || next.running) {
         setOverview((current) => (current ? { ...current, pass: next } : current));
       } else {
-        void reload();
+        void refreshProgress();
       }
     };
     const timer = window.setInterval(() => void check(), PASS_POLL_MS);
@@ -104,14 +125,19 @@ export function usePosterOverlays() {
       window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [client, passActive, reload]);
+  }, [client, passActive, refreshProgress]);
 
-  /** Runs a mutation, reports failure, and reloads on success. */
+  /**
+   * Runs a mutation and reports failure. On success `apply` updates the
+   * page from the answer, and `progress` reads the counts and pass again.
+   */
   const run = React.useCallback(
     async (
       document: string,
       variables: Record<string, unknown>,
       failureKey: string,
+      apply: (data: Record<string, unknown>, current: PosterOverlayOverview) => PosterOverlayOverview,
+      progress: boolean,
     ): Promise<Record<string, unknown> | null> => {
       setBusy(true);
       try {
@@ -120,13 +146,17 @@ export function usePosterOverlays() {
           showStatus(overlayErrorMessage(result.error, t, t(failureKey)));
           return null;
         }
-        await reload();
-        return result.data as Record<string, unknown>;
+        const data = result.data as Record<string, unknown>;
+        setOverview((current) => (current ? apply(data, current) : current));
+        if (progress) {
+          await refreshProgress();
+        }
+        return data;
       } finally {
         setBusy(false);
       }
     },
-    [client, reload, showStatus, t],
+    [client, refreshProgress, showStatus, t],
   );
 
   const setLibrary = React.useCallback(
@@ -135,6 +165,13 @@ export function usePosterOverlays() {
         setPosterOverlayLibraryMutation,
         { input: { libraryId, enabled, templateId } },
         "settings.posterOverlays.saveError",
+        (_, current) => ({
+          ...current,
+          libraries: current.libraries.map((library) =>
+            library.libraryId === libraryId ? { ...library, enabled, templateId } : library,
+          ),
+        }),
+        true,
       ),
     [run],
   );
@@ -145,6 +182,14 @@ export function usePosterOverlays() {
         updatePosterOverlaySettingsMutation,
         { input: { reconcileIntervalSeconds } },
         "settings.posterOverlays.saveError",
+        (data, current) => ({
+          ...current,
+          settings: {
+            ...current.settings,
+            ...(data.updatePosterOverlaySettings as Partial<PosterOverlaySettings>),
+          },
+        }),
+        false,
       );
       if (saved) {
         showStatus(t("settings.posterOverlays.settingsSaved"));
@@ -160,6 +205,18 @@ export function usePosterOverlays() {
         savePosterOverlayTemplateMutation,
         { input: { id: draft.id || null, name: draft.name, svg: draft.svg } },
         "settings.posterOverlays.saveError",
+        (data, current) => {
+          const template = data.savePosterOverlayTemplate as PosterOverlayTemplate;
+          return {
+            ...current,
+            templates: [
+              ...current.templates.filter((candidate) => candidate.id !== template.id),
+              template,
+            ].sort(byNameThenId),
+          };
+        },
+        // Posters using the template are rebuilt.
+        true,
       );
       return saved !== null;
     },
@@ -172,6 +229,18 @@ export function usePosterOverlays() {
         deletePosterOverlayTemplateMutation,
         { id },
         "settings.posterOverlays.saveError",
+        (data, current) =>
+          data.deletePosterOverlayTemplate
+            ? {
+                ...current,
+                templates: current.templates.filter((template) => template.id !== id),
+                // Libraries using it fall back to the built-in template.
+                libraries: current.libraries.map((library) =>
+                  library.templateId === id ? { ...library, templateId: null } : library,
+                ),
+              }
+            : current,
+        true,
       )) !== null,
     [run],
   );
@@ -181,6 +250,8 @@ export function usePosterOverlays() {
       rebuildPosterOverlaysMutation,
       {},
       "settings.posterOverlays.saveError",
+      (_, current) => current,
+      true,
     );
     if (result) {
       showStatus(t("settings.posterOverlays.rebuildQueued"));
@@ -192,6 +263,12 @@ export function usePosterOverlays() {
       revertAllPosterOverlaysMutation,
       {},
       "settings.posterOverlays.revertError",
+      // Overlays are off in every library now.
+      (_, current) => ({
+        ...current,
+        libraries: current.libraries.map((library) => ({ ...library, enabled: false })),
+      }),
+      true,
     );
     if (result) {
       showStatus(
@@ -202,6 +279,24 @@ export function usePosterOverlays() {
     }
     return result !== null;
   }, [run, showStatus, t]);
+
+  /** One template with its SVG, read when it is opened for editing. */
+  const loadTemplate = React.useCallback(
+    async (id: string): Promise<PosterOverlayTemplateDraft | null> => {
+      const result = await client
+        .query(posterOverlayTemplateQuery, { id }, { requestPolicy: "network-only" })
+        .toPromise();
+      const template = result.data?.posterOverlayTemplate as PosterOverlayTemplateDraft | null;
+      if (result.error || !template) {
+        showStatus(
+          overlayErrorMessage(result.error, t, t("settings.posterOverlays.loadError")),
+        );
+        return null;
+      }
+      return { id: template.id, name: template.name, svg: template.svg };
+    },
+    [client, showStatus, t],
+  );
 
   const validateTemplate = React.useCallback(
     async (svg: string): Promise<PosterOverlayTemplateValidation> => {
@@ -244,7 +339,16 @@ export function usePosterOverlays() {
     rebuild,
     revertAll,
     validateTemplate,
+    loadTemplate,
   };
+}
+
+/** The server's template order: by name, then id. */
+function byNameThenId(a: PosterOverlayTemplate, b: PosterOverlayTemplate): number {
+  if (a.name !== b.name) {
+    return a.name < b.name ? -1 : 1;
+  }
+  return a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
 }
 
 /**

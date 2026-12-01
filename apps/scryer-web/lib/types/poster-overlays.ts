@@ -38,13 +38,10 @@ export type PosterOverlayLibrary = {
   templateId: string | null;
 };
 
+/** A custom template as the template list shows it; its SVG is read on edit. */
 export type PosterOverlayTemplate = {
   id: string;
   name: string;
-  svg: string;
-  contentHash: string;
-  createdAt: string;
-  updatedAt: string;
 };
 
 export type PosterOverlayCounts = {

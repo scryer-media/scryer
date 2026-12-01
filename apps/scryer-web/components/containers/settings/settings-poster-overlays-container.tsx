@@ -145,14 +145,17 @@ export function SettingsPosterOverlaysContainer({
     });
   }, [overview?.builtinTemplate]);
 
+  // The list carries no SVGs; the one opened is read when it is opened.
+  const { loadTemplate } = overlays;
   const editTemplate = React.useCallback(
     (templateId: string) => {
-      const template = overview?.templates.find((candidate) => candidate.id === templateId);
-      if (template) {
-        setTemplateDraft({ id: template.id, name: template.name, svg: template.svg });
-      }
+      void loadTemplate(templateId).then((template) => {
+        if (template) {
+          setTemplateDraft(template);
+        }
+      });
     },
-    [overview?.templates],
+    [loadTemplate],
   );
 
   const saveTemplate = React.useCallback(
