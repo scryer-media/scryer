@@ -5125,7 +5125,7 @@ mod tests {
             let mut candidate = make_candidate(title, None);
             candidate.guid = Some(format!("synthetic-guid-{index}\u{1}\t\n"));
             candidate.download_url = Some(" ".to_string());
-            candidate.auto_eligible = Some(index % 2 == 0);
+            candidate.auto_eligible = Some(index.is_multiple_of(2));
             candidate.auto_decision_code = Some("quality_blocked".to_string());
             candidate.extra.insert(
                 EXTERNAL_ID_CONFLICTS_EXTRA_KEY.to_string(),
@@ -5188,7 +5188,7 @@ mod tests {
             let mut varied = make_candidate(title, None);
             varied.guid = Some(format!("synthetic-guid-{index}"));
             // Stale annotations the code must replace.
-            varied.auto_eligible = Some(index % 2 == 0);
+            varied.auto_eligible = Some(index.is_multiple_of(2));
             varied.auto_decision_code = Some("synthetic_stale_code".to_string());
             varied.auto_decision_summary = Some("synthetic stale summary".to_string());
             varied.extra.insert(
