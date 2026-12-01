@@ -5795,7 +5795,7 @@ mod seed_goal_tests {
     async fn an_unlinked_grab_keeps_its_purpose_after_a_manual_import_attributes_it() {
         let store = store().await;
         let download_id = DownloadId::new();
-        let mut unlinked = submission(download_id.clone(), "unlinked-job", "");
+        let mut unlinked = submission(download_id, "unlinked-job", "");
         unlinked.scope = SubmissionScope::Orphan;
         unlinked.purpose = DownloadSubmissionPurpose::OperatorUnlinked;
         store

@@ -1,4 +1,5 @@
 #![recursion_limit = "256"]
+#![cfg(unix)]
 
 //! SQLite page-cache size benchmark at library scale.
 //!
