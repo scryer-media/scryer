@@ -282,7 +282,7 @@ impl DecisionPipeline {
             .gates()
             .iter()
             .position(|gate| *gate == DecisionGate::QualityTier)
-            .map_or(0, |tier| tier + 1);
+            .map_or_default(|tier| tier + 1);
         let mut gates = self.gates().to_vec();
         gates.insert(at, DecisionGate::Revision);
         Self::lenient(gates)
@@ -982,7 +982,7 @@ mod tests {
                     .gates()
                     .iter()
                     .position(|gate| *gate == DecisionGate::QualityTier);
-                assert_eq!(at, tier.map_or(0, |tier| tier + 1), "{pipeline:?}");
+                assert_eq!(at, tier.map_or_default(|tier| tier + 1), "{pipeline:?}");
             }
             assert!(
                 !pipeline

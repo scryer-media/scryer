@@ -96,7 +96,7 @@ impl AppUseCase {
             jwt_signing_keys: Arc::new(RwLock::new(HashMap::new())),
             jwt_signing_keys_loaded: Arc::new(OnceCell::new()),
             jwt_signing_keys_seed_lock: Arc::new(Mutex::new(())),
-            webauthn: webauthn.map(RuntimeFeature::enabled).unwrap_or_default(),
+            webauthn: webauthn.map_or_default(RuntimeFeature::enabled),
         }
     }
 

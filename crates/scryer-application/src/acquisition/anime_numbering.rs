@@ -408,7 +408,7 @@ fn community_pack_projection(
 ) -> Option<Vec<(u32, u32, String)>> {
     if selected.is_empty()
         || selected
-            .windows(2)
+            .array_windows::<2>()
             .any(|pair| std::ptr::eq(pair[0], pair[1]))
     {
         return None;
@@ -754,7 +754,10 @@ fn title_anchored_candidates(input: &NumberingInput<'_>) -> Vec<NumberingCandida
     let reason = format!(
         "release names community season {} (\"{}\")",
         community_season.index,
-        community_season.titles.first().map_or("", String::as_str)
+        community_season
+            .titles
+            .first()
+            .map_or_default(String::as_str)
     );
 
     if !input.parsed.episode_numbers.is_empty() {
@@ -1061,7 +1064,7 @@ fn ambiguous_cour_title_resolution(input: &NumberingInput<'_>) -> NumberingResol
                     &format!(
                         "release names community season {} (\"{}\"), a title another cour answers to as well",
                         season.index,
-                        season.titles.first().map_or("", String::as_str)
+                        season.titles.first().map_or_default(String::as_str)
                     ),
                 )
             })

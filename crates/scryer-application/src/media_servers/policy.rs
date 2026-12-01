@@ -437,6 +437,7 @@ pub(super) fn normalize_default_library_grants(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn external_url_rejects_embedded_credentials() {
@@ -444,12 +445,12 @@ mod tests {
             "https://admin:secret@media.example.test".into(),
         ));
 
-        assert!(matches!(
+        assert_matches!(
             result,
             Err(AppError::Validation(_)
                 | AppError::ValidationRefused { .. }
                 | AppError::ValidationRefusedWithCount { .. })
-        ));
+        );
     }
 
     #[test]

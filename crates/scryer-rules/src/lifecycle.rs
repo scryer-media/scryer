@@ -1391,6 +1391,7 @@ mod tests {
     use super::*;
     use core::num::NonZeroU32;
     use core::time::Duration;
+    use std::assert_matches;
 
     fn policy(id: &str, body: &str) -> LifecyclePolicy {
         LifecyclePolicy {
@@ -1801,10 +1802,7 @@ mod tests {
 
     #[test]
     fn oversized_reason_list_is_rejected() {
-        let entries = (0..MAX_REASON_CODES + 1)
-            .map(|i| format!("\"reason_{i}\""))
-            .collect::<Vec<_>>()
-            .join(", ");
+        let entries = Vec::from_fn(MAX_REASON_CODES + 1, |i| format!("\"reason_{i}\"")).join(", ");
         let result = evaluate(&[policy(
             "too_many_reasons",
             &format!("unmonitor := true\n\nreasons := [{entries}]\n"),
@@ -1915,7 +1913,7 @@ mod tests {
             .evaluator()
             .evaluate(&synthetic_lifecycle_input())
             .expect_err("input should exceed the bound");
-        assert!(matches!(err, RulesError::InputTooLarge { .. }), "{err:?}");
+        assert_matches!(err, RulesError::InputTooLarge { .. }, "{err:?}");
     }
 
     #[test]

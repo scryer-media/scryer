@@ -205,7 +205,7 @@ fn read_remote_path_mappings_value(config: &serde_json::Value) -> AppResult<Opti
 }
 
 fn parse_remote_root(remote_raw: &str, line_number: usize) -> AppResult<&str> {
-    let remote_root = remote_raw.strip_suffix(' ').unwrap_or(remote_raw);
+    let remote_root = remote_raw.trim_suffix(' ');
 
     if remote_root.trim().is_empty() {
         return Err(AppError::validation_refused(crate::error_reasons::download_client_path_mappings::REMOTE_PATH_MAPPINGS_LINE_REQUIRES_REMOTE_PATH, format!(

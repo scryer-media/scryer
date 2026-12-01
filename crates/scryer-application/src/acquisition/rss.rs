@@ -149,8 +149,7 @@ fn rss_seen_guid_indexer(result: &IndexerSearchResult) -> &str {
 }
 
 /// The shipped healthy-quota RSS cadence.
-pub const DEFAULT_RSS_TARGET_INTERVAL: std::time::Duration =
-    std::time::Duration::from_secs(15 * 60);
+pub const DEFAULT_RSS_TARGET_INTERVAL: std::time::Duration = std::time::Duration::from_mins(15);
 /// Shortens (or lengthens) the healthy-quota RSS cadence. Automatic upgrades
 /// ride RSS, so a test harness that cannot wait a quarter of an hour between
 /// polls has no other way to exercise them.
@@ -163,7 +162,7 @@ pub const MINIMUM_RSS_TARGET_INTERVAL: std::time::Duration = std::time::Duration
 /// Every cycle considers all due indexers, with bounded poll concurrency.
 /// The scheduler still owns per-indexer quota/backoff and learned cadence.
 /// Shortened test cadences pull the worker interval down with them.
-pub const DEFAULT_RSS_SYNC_TICK: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+pub const DEFAULT_RSS_SYNC_TICK: std::time::Duration = std::time::Duration::from_mins(15);
 /// Shortens (or lengthens) how often the sync worker wakes, independently of
 /// the cadence itself. A harness that shortens the cadence normally wants the
 /// tick to follow it, which happens automatically; this exists for the reverse
@@ -646,7 +645,7 @@ fn merge_rss_indexer_routing<'a>(
             if entry.is_some_and(|entry| !entry.enabled) {
                 continue;
             }
-            let priority = entry.map_or(0, |entry| entry.priority);
+            let priority = entry.map_or_default(|entry| entry.priority);
             target.priority = if target.enabled {
                 target.priority.min(priority)
             } else {
@@ -2233,8 +2232,7 @@ impl AppUseCase {
             let has_episodes = self
                 .facet_registry
                 .get(&title.facet)
-                .map(|h| h.has_episodes())
-                .unwrap_or(false);
+                .map_or_default(|h| h.has_episodes());
 
             // D18: one submission read per title, shared by every scope this
             // pass touches.
@@ -3585,8 +3583,8 @@ impl AppUseCase {
             let decision = candidate.quality_profile_decision.as_ref();
             let facts = crate::admission::CandidateFacts::new(
                 decision.and_then(|decision| decision.tier_index),
-                parsed.map_or(0, crate::acquisition::scoring::revision_rank),
-                decision.map_or(0, |decision| decision.preference_score),
+                parsed.map_or_default(crate::acquisition::scoring::revision_rank),
+                decision.map_or_default(|decision| decision.preference_score),
             )
             .with_profile_policy(
                 parsed.and_then(|parsed| parsed.release_group.as_deref()),
@@ -3625,8 +3623,7 @@ impl AppUseCase {
             let is_allowed = candidate
                 .quality_profile_decision
                 .as_ref()
-                .map(|d| d.allowed)
-                .unwrap_or(false);
+                .map_or_default(|d| d.allowed);
             if is_allowed && dl_snapshot.is_active(&candidate.title) {
                 continue;
             }
@@ -3805,8 +3802,7 @@ impl AppUseCase {
             let candidate_score = candidate
                 .quality_profile_decision
                 .as_ref()
-                .map(|d| d.preference_score)
-                .unwrap_or(0);
+                .map_or_default(|d| d.preference_score);
             if let Some(outcome) = report.external_outcome.as_mut() {
                 outcome.reasons = vec![decision_code.summary().to_owned()];
             }
@@ -4030,8 +4026,7 @@ impl AppUseCase {
         let candidate_score = best
             .quality_profile_decision
             .as_ref()
-            .map(|d| d.preference_score)
-            .unwrap_or(0);
+            .map_or_default(|d| d.preference_score);
 
         let canonical_source = best.canonical_download_source();
         let source_hint = canonical_source.as_ref().map(|(source, _)| source.clone());
@@ -4121,8 +4116,9 @@ impl AppUseCase {
                 .shows
                 .list_episodes_for_collection(collection_id)
                 .await
-                .map(|episodes| episodes.into_iter().map(|episode| episode.id).collect())
-                .unwrap_or_default(),
+                .map_or_default(|episodes| {
+                    episodes.into_iter().map(|episode| episode.id).collect()
+                }),
             SubmissionScope::Title
             | SubmissionScope::SeriesMovie { .. }
             | SubmissionScope::Orphan => Vec::new(),
@@ -4301,7 +4297,7 @@ impl AppUseCase {
                 let winner_revision = best
                     .parsed_release_metadata
                     .as_ref()
-                    .map_or(0, crate::acquisition::scoring::revision_rank);
+                    .map_or_default(crate::acquisition::scoring::revision_rank);
                 let winner_pending = pending_scopes
                     .iter()
                     .find(|(pending, scope)| {
@@ -4339,7 +4335,7 @@ impl AppUseCase {
                         let pending_revision = pending_candidate
                             .parsed_release_metadata
                             .as_ref()
-                            .map_or(0, crate::acquisition::scoring::revision_rank);
+                            .map_or_default(crate::acquisition::scoring::revision_rank);
                         let lower_or_equal = match (winner_tier, pending_tier) {
                             (Some(winner), Some(pending)) => {
                                 winner < pending
@@ -4619,9 +4615,7 @@ mod tests {
     use scryer_domain::{MediaFacet, Title};
 
     fn feed_guids(indexer: &str, page: usize, count: usize) -> Vec<String> {
-        (0..count)
-            .map(|index| format!("{indexer}-page-{page}-guid-{index}"))
-            .collect()
+        Vec::from_fn(count, |index| format!("{indexer}-page-{page}-guid-{index}"))
     }
 
     /// Runs one cycle that polls each listed indexer, returning how many of
@@ -4687,7 +4681,7 @@ mod tests {
     fn capping_seen_guids_keeps_indexers_not_polled_this_cycle() {
         // Forty indexers with a full hundred-item page each hold more live
         // GUIDs than one shared cap ever allowed.
-        let indexers: Vec<String> = (0..40).map(|index| format!("indexer-{index}")).collect();
+        let indexers: Vec<String> = Vec::from_fn(40, |index| format!("indexer-{index}"));
         let first_pages: Vec<(&str, Vec<String>)> = indexers
             .iter()
             .map(|indexer| (indexer.as_str(), feed_guids(indexer, 0, 100)))
@@ -4733,7 +4727,7 @@ mod tests {
             None,
             "this test asserts the unset default; the suite must not set the override"
         );
-        assert_eq!(DEFAULT_RSS_SYNC_TICK, std::time::Duration::from_secs(900));
+        assert_eq!(DEFAULT_RSS_SYNC_TICK, std::time::Duration::from_mins(15));
         assert_eq!(rss_sync_tick_period(), DEFAULT_RSS_SYNC_TICK);
         assert_eq!(
             rss_sync_tick_period_for(DEFAULT_RSS_TARGET_INTERVAL, DEFAULT_RSS_SYNC_TICK),
@@ -4744,7 +4738,7 @@ mod tests {
     #[test]
     fn a_cadence_longer_than_the_tick_never_slows_the_worker_down() {
         assert_eq!(
-            rss_sync_tick_period_for(std::time::Duration::from_secs(3600), DEFAULT_RSS_SYNC_TICK),
+            rss_sync_tick_period_for(std::time::Duration::from_hours(1), DEFAULT_RSS_SYNC_TICK),
             DEFAULT_RSS_SYNC_TICK,
             "how often an indexer is due is the scheduler's decision, not the worker's"
         );
@@ -4797,7 +4791,7 @@ mod tests {
         assert_eq!(
             rss_sync_tick_period_for(
                 std::time::Duration::from_secs(30),
-                std::time::Duration::from_secs(900)
+                std::time::Duration::from_mins(15)
             ),
             std::time::Duration::from_secs(30),
             "a cadence shorter than the tick still pulls the tick down"
@@ -4829,7 +4823,7 @@ mod tests {
         );
         assert_eq!(
             parse_rss_sync_tick(Some("7200")),
-            std::time::Duration::from_secs(7200)
+            std::time::Duration::from_hours(2)
         );
     }
 

@@ -732,10 +732,7 @@ fn season_only_folder_with_technical_suffix_needs_no_title_context() {
 #[test]
 fn an_essay_length_title_keeps_the_facts_that_follow_it() {
     let words = ["Quiet", "Harbor", "Keeper", "Lantern", "Tide"];
-    let title = (0..300)
-        .map(|index| words[index % words.len()])
-        .collect::<Vec<_>>()
-        .join(" ");
+    let title = Vec::from_fn(300, |index| words[index % words.len()]).join(" ");
     let raw = format!("[Fixture] {title} - 07 (1080p) [ABCD1234]");
     assert!(raw.len() < 4096);
 

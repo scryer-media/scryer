@@ -109,6 +109,7 @@ mod tests {
     // Run manually: cargo nextest run -p scryer-infrastructure keystore::windows --ignored
 
     use super::*;
+    use std::assert_matches;
 
     #[test]
     #[ignore = "requires Windows user session — run manually"]
@@ -127,7 +128,7 @@ mod tests {
             }
             None => {
                 store.delete_key().unwrap();
-                assert!(matches!(store.get_key(), Ok(None)));
+                assert_matches!(store.get_key(), Ok(None));
             }
         }
     }

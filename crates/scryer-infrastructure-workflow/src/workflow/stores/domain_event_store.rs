@@ -756,7 +756,7 @@ mod title_history_filter_tests {
         }
         assert!(
             appended
-                .windows(2)
+                .array_windows::<2>()
                 .all(|pair| pair[0].sequence < pair[1].sequence),
             "a batch is stored in the order it was given"
         );
@@ -791,60 +791,58 @@ mod title_history_filter_tests {
     #[tokio::test]
     async fn a_multi_chunk_batch_stores_what_per_event_encoding_stores() {
         let store = store().await;
-        let events = (0..600)
-            .map(|index| {
-                let event_id = format!("event-batch-{index:04}");
-                let payload = match index % 5 {
-                    0 => DomainEventPayload::ReleaseGrabbed(ReleaseGrabbedEventData {
+        let events = Vec::from_fn(600, |index| {
+            let event_id = format!("event-batch-{index:04}");
+            let payload = match index % 5 {
+                0 => DomainEventPayload::ReleaseGrabbed(ReleaseGrabbedEventData {
+                    title: title_snapshot(),
+                    source_title: Some(format!("Synthetic.Release.{index}.1080p.WEB-DL")),
+                    source_hint: None,
+                    source_provider: Some("Configured Indexer".to_string()),
+                    download_id: Some(format!("download-{index}")),
+                    episode_ids: (0..index % 7).map(|e| format!("episode-{e}")).collect(),
+                    release_facts: None,
+                }),
+                1 => DomainEventPayload::ImportRejected(ImportRejectedEventData {
+                    title: Some(title_snapshot()),
+                    status: ImportStatus::Failed,
+                    import_id: None,
+                    source_system: None,
+                    source_ref: None,
+                    source_title: Some("x".repeat(index * 40)),
+                    source_path: None,
+                    dest_path: None,
+                    quality: None,
+                    reason: Some(format!("synthetic reason {index}")),
+                    skip_reason: Some(ImportSkipReason::PostDownloadRuleBlocked),
+                    episode_ids: Vec::new(),
+                    reason_code: None,
+                }),
+                2 => DomainEventPayload::MediaFileDeleted(MediaFileDeletedEventData {
+                    title: title_snapshot(),
+                    media_updates: Vec::new(),
+                    file_id: Some(format!("file-{index}")),
+                    reason: MediaFileDeletedReason::UpgradeCleanup,
+                    episode_ids: Vec::new(),
+                }),
+                3 => DomainEventPayload::MediaFileUpgraded(
+                    scryer_domain::MediaFileUpgradedEventData {
                         title: title_snapshot(),
-                        source_title: Some(format!("Synthetic.Release.{index}.1080p.WEB-DL")),
-                        source_hint: None,
-                        source_provider: Some("Configured Indexer".to_string()),
-                        download_id: Some(format!("download-{index}")),
-                        episode_ids: (0..index % 7).map(|e| format!("episode-{e}")).collect(),
-                        release_facts: None,
-                    }),
-                    1 => DomainEventPayload::ImportRejected(ImportRejectedEventData {
-                        title: Some(title_snapshot()),
-                        status: ImportStatus::Failed,
+                        media_updates: vec![],
+                        episode_ids: vec![format!("episode-{index}")],
+                        previous_file_id: None,
+                        current_file_id: Some(format!("file-{index}")),
+                        old_score: Some(-(index as i32)),
+                        new_score: Some(index as i32),
+                        size_bytes: Some(index as i64 * 1_000_003),
                         import_id: None,
-                        source_system: None,
                         source_ref: None,
-                        source_title: Some("x".repeat(index * 40)),
-                        source_path: None,
-                        dest_path: None,
-                        quality: None,
-                        reason: Some(format!("synthetic reason {index}")),
-                        skip_reason: Some(ImportSkipReason::PostDownloadRuleBlocked),
-                        episode_ids: Vec::new(),
-                        reason_code: None,
-                    }),
-                    2 => DomainEventPayload::MediaFileDeleted(MediaFileDeletedEventData {
-                        title: title_snapshot(),
-                        media_updates: Vec::new(),
-                        file_id: Some(format!("file-{index}")),
-                        reason: MediaFileDeletedReason::UpgradeCleanup,
-                        episode_ids: Vec::new(),
-                    }),
-                    3 => DomainEventPayload::MediaFileUpgraded(
-                        scryer_domain::MediaFileUpgradedEventData {
-                            title: title_snapshot(),
-                            media_updates: vec![],
-                            episode_ids: vec![format!("episode-{index}")],
-                            previous_file_id: None,
-                            current_file_id: Some(format!("file-{index}")),
-                            old_score: Some(-(index as i32)),
-                            new_score: Some(index as i32),
-                            size_bytes: Some(index as i64 * 1_000_003),
-                            import_id: None,
-                            source_ref: None,
-                        },
-                    ),
-                    _ => download_ignored_event().payload,
-                };
-                event_with_payload(&event_id, payload)
-            })
-            .collect::<Vec<_>>();
+                    },
+                ),
+                _ => download_ignored_event().payload,
+            };
+            event_with_payload(&event_id, payload)
+        });
         let appended = store
             .append_many(events.clone())
             .await
@@ -852,7 +850,7 @@ mod title_history_filter_tests {
         assert_eq!(appended.len(), events.len());
         assert!(
             appended
-                .windows(2)
+                .array_windows::<2>()
                 .all(|pair| pair[0].sequence < pair[1].sequence)
         );
         let StoreDatastore::Sqlite { pool, .. } = &store.datastore else {

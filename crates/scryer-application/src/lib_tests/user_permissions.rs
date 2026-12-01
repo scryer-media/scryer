@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[tokio::test]
 async fn update_user_library_permissions_changes_grants() {
@@ -244,10 +245,7 @@ async fn stale_self_password_change_cannot_overwrite_a_newer_change() {
         .await
         .expect("stale password change should finish")
         .expect("stale password task should not panic");
-    assert!(matches!(
-        stale_result,
-        Err(AppError::ReauthenticationRequired(_))
-    ));
+    assert_matches!(stale_result, Err(AppError::ReauthenticationRequired(_)));
 
     let stored = app
         .services
@@ -302,10 +300,7 @@ async fn concurrent_initial_password_claims_allow_exactly_one_winner() {
         .await
         .expect("first claim should finish")
         .expect("first claim task should not panic");
-    assert!(matches!(
-        first_result,
-        Err(AppError::ReauthenticationRequired(_))
-    ));
+    assert_matches!(first_result, Err(AppError::ReauthenticationRequired(_)));
 
     let stored = app
         .services
@@ -369,10 +364,10 @@ async fn set_initial_own_password_requires_own_account_capability() {
         .set_initial_own_password(&user, "valid-password".to_string())
         .await;
 
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-    ));
+    );
 }
 
 #[tokio::test]
@@ -407,11 +402,11 @@ async fn delete_user_rejects_removing_last_full_administrator() {
 
     let result = app.delete_user(&actor, &bootstrap_admin.id).await;
 
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. })
             if message == "cannot delete the default admin; disable its login instead"
-    ));
+    );
 }
 
 #[tokio::test]
@@ -433,11 +428,11 @@ async fn delete_user_rejects_removing_bootstrap_admin_after_replacement_exists()
 
     let result = app.delete_user(&actor, &bootstrap_admin.id).await;
 
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. })
             if message == "cannot delete the default admin; disable its login instead"
-    ));
+    );
     assert!(app.find_default_user().await.unwrap().is_some());
 }
 
@@ -518,12 +513,12 @@ async fn login_status_changes_reject_self_and_recovery_admin() {
     let self_result = app
         .set_user_login_enabled(&stored_admin, &stored_admin.id, false, false)
         .await;
-    assert!(matches!(
+    assert_matches!(
         self_result,
         Err(AppError::Validation(_)
             | AppError::ValidationRefused { .. }
             | AppError::ValidationRefusedWithCount { .. })
-    ));
+    );
 
     let recovery = app
         .recover_reserved_admin_access("recovery-password")
@@ -532,11 +527,11 @@ async fn login_status_changes_reject_self_and_recovery_admin() {
     let recovery_result = app
         .set_user_login_enabled(&actor, &recovery.id, false, false)
         .await;
-    assert!(matches!(
+    assert_matches!(
         recovery_result,
         Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. })
             if message == "recovery-admin login is managed by the environment"
-    ));
+    );
 }
 
 #[tokio::test]
@@ -576,11 +571,11 @@ async fn form_login_prevents_disabling_last_usable_full_admin() {
     let result = app
         .set_user_login_enabled(&actor, &full_admin.id, false, true)
         .await;
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. })
             if message == "cannot disable the last usable full administrator"
-    ));
+    );
 }
 
 #[tokio::test]
@@ -802,11 +797,11 @@ async fn self_app_permission_edit_keeps_the_management_floor() {
     let result = app
         .set_user_app_permissions(&admin, &admin.id, without_permissions)
         .await;
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. })
             if message == "cannot remove your own user-management or permission-management access"
-    ));
+    );
 
     let without_users = scryer_domain::AppPermissionMask::from_permissions([
         scryer_domain::AppPermission::ManagePermissions,
@@ -816,12 +811,12 @@ async fn self_app_permission_edit_keeps_the_management_floor() {
     let result = app
         .set_user_app_permissions(&admin, &admin.id, without_users)
         .await;
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Validation(_)
             | AppError::ValidationRefused { .. }
             | AppError::ValidationRefusedWithCount { .. })
-    ));
+    );
 
     let authorization = app
         .load_user_authorization(&admin)
@@ -878,11 +873,11 @@ async fn last_full_administrator_cannot_demote_self() {
     let result = app
         .set_user_app_permissions(&admin, &admin.id, management_only)
         .await;
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. })
             if message == "cannot demote the last full administrator"
-    ));
+    );
 
     // Editing another account is unaffected by the self-lockout rules.
     let other = create_full_admin(&app, &actor, "other-admin").await;

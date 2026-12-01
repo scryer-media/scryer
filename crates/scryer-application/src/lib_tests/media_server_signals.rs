@@ -10,6 +10,7 @@
 //!   that unmapped observations are still written.
 
 use super::*;
+use std::assert_matches;
 
 use std::collections::BTreeMap;
 
@@ -1138,12 +1139,12 @@ async fn an_unmapped_observation_is_retained_with_no_subject() {
         .await
         .unwrap();
     let context = fixture.app.lifecycle_watch_context().await.unwrap();
-    assert!(matches!(
+    assert_matches!(
         context.freshness,
         crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
             crate::lifecycle_rules::facts::unknown_reason::SIGNAL_SYNC_INCOMPLETE
         )
-    ));
+    );
 }
 
 /// A connection that was turned off and back on has not swept since it came
@@ -1164,16 +1165,14 @@ async fn a_re_enabled_connection_reports_never_swept_until_it_sweeps_again() {
         .expect("sweep");
     let swept = fixture.signals.state_for(CONNECTION_ID).await.unwrap();
     assert!(swept.last_success_at.is_some());
-    assert!(
-        matches!(
-            fixture
-                .app
-                .lifecycle_watch_context()
-                .await
-                .unwrap()
-                .freshness,
-            crate::lifecycle_rules::facts::WatchSignalFreshness::Fresh
-        ),
+    assert_matches!(
+        fixture
+            .app
+            .lifecycle_watch_context()
+            .await
+            .unwrap()
+            .freshness,
+        crate::lifecycle_rules::facts::WatchSignalFreshness::Fresh,
         "a connection that has swept cleanly is the baseline this test moves away from"
     );
 
@@ -1189,12 +1188,10 @@ async fn a_re_enabled_connection_reports_never_swept_until_it_sweeps_again() {
         .unwrap();
 
     let context = fixture.app.lifecycle_watch_context().await.unwrap();
-    assert!(
-        matches!(
-            context.freshness,
-            crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
-                crate::lifecycle_rules::facts::unknown_reason::SIGNAL_SYNC_NEVER_SUCCEEDED
-            )
+    assert_matches!(
+        context.freshness,
+        crate::lifecycle_rules::facts::WatchSignalFreshness::Unavailable(
+            crate::lifecycle_rules::facts::unknown_reason::SIGNAL_SYNC_NEVER_SUCCEEDED
         ),
         "a pre-disable success is not evidence that the re-enabled connection has swept: {:?}",
         context.freshness

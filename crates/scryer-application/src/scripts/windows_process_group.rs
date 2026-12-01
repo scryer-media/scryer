@@ -91,6 +91,7 @@ mod tests {
         InterpreterConfig, ScriptInvocation, ScriptOutcome, ScriptSource, run_script_cancellable,
     };
     use super::*;
+    use std::assert_matches;
     use std::time::Duration;
     use tokio::io::{AsyncBufReadExt, AsyncWriteExt, BufReader};
     use tokio_util::sync::CancellationToken;
@@ -99,7 +100,7 @@ mod tests {
         OpenProcess, SYNCHRONIZATION_SYNCHRONIZE, WaitForSingleObject,
     };
 
-    const BOUND: Duration = Duration::from_secs(60);
+    const BOUND: Duration = Duration::from_mins(1);
 
     async fn stops_descendant(mode: &str, capture_output: bool) {
         let fixture = tempfile::tempdir().expect("script fixture");
@@ -127,7 +128,7 @@ $client.Dispose()
             },
             env: vec![],
             cwd: fixture.path().into(),
-            timeout: Duration::from_secs(600),
+            timeout: Duration::from_mins(10),
             capture_output,
             interpreters: InterpreterConfig {
                 powershell: Some("powershell.exe".into()),
@@ -177,10 +178,10 @@ $client.Dispose()
             "timeout" => assert_eq!(result.unwrap().outcome, ScriptOutcome::TimedOut),
             "cancel" => assert_eq!(result.unwrap().outcome, ScriptOutcome::Cancelled),
             "abort" => assert!(result.unwrap_err().is_cancelled()),
-            "exit" => assert!(matches!(
+            "exit" => assert_matches!(
                 result.unwrap().outcome,
                 ScriptOutcome::Exited { success: true, .. }
-            )),
+            ),
             _ => unreachable!(),
         }
         let terminated = tokio::task::spawn_blocking(move || unsafe {

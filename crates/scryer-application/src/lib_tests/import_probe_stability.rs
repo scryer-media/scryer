@@ -2,7 +2,7 @@ use super::*;
 
 #[tokio::test]
 async fn probe_stability_metadata_matrix() {
-    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+    tokio::time::timeout(std::time::Duration::from_mins(2), async {
         let fixture = fail_closed_pack_fixture().await;
         let profile = fixture
             .app
@@ -56,7 +56,7 @@ async fn probe_stability_metadata_matrix() {
                     while references() < 3 {
                         tokio::task::yield_now().await;
                     }
-                    let later = before.modified().unwrap() + std::time::Duration::from_secs(60);
+                    let later = before.modified().unwrap() + std::time::Duration::from_mins(1);
                     match case {
                         "unchanged" => {}
                         "read" => {
@@ -219,7 +219,7 @@ impl FileImporter for MutatingSnapshotImporter {
                 .open(source)
                 .unwrap()
                 .set_modified(
-                    snapshot.identity.file.modified.unwrap() + std::time::Duration::from_secs(60),
+                    snapshot.identity.file.modified.unwrap() + std::time::Duration::from_mins(1),
                 )
                 .unwrap();
         }
@@ -251,7 +251,7 @@ impl FileImporter for MutatingSnapshotImporter {
 
 #[tokio::test]
 async fn probe_stability_timestamp_finalization_imports_without_rejected_artifact() {
-    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+    tokio::time::timeout(std::time::Duration::from_mins(2), async {
         let (fixture, _) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
             file_importer: Arc::new(MutatingSnapshotImporter {
                 calls: std::sync::atomic::AtomicUsize::new(0),
@@ -321,7 +321,7 @@ async fn probe_stability_timestamp_finalization_imports_without_rejected_artifac
 
 #[tokio::test]
 async fn probe_stability_repeated_timestamp_changes_remain_pending_and_preserve_source() {
-    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+    tokio::time::timeout(std::time::Duration::from_mins(2), async {
         let importer = Arc::new(MutatingSnapshotImporter {
             calls: std::sync::atomic::AtomicUsize::new(0),
             repeat: true,
@@ -389,7 +389,7 @@ async fn probe_stability_repeated_timestamp_changes_remain_pending_and_preserve_
 
 #[tokio::test]
 async fn probe_stability_snapshot_io_failures_stay_retryable_and_preserve_source() {
-    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+    tokio::time::timeout(std::time::Duration::from_mins(2), async {
         for fail_snapshot in [0, 1] {
             let (fixture, _) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
                 file_importer: Arc::new(MutatingSnapshotImporter {
@@ -445,7 +445,7 @@ async fn probe_stability_snapshot_io_failures_stay_retryable_and_preserve_source
 
 #[tokio::test]
 async fn probe_stability_second_validation_still_enforces_runtime_policy() {
-    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+    tokio::time::timeout(std::time::Duration::from_mins(2), async {
         let (fixture, _) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
             file_importer: Arc::new(MutatingSnapshotImporter {
                 calls: std::sync::atomic::AtomicUsize::new(0),
@@ -546,7 +546,7 @@ impl FileImporter for RestoringSnapshotImporter {
 
 #[tokio::test]
 async fn probe_stability_preserves_inner_rejection_when_outer_snapshots_match() {
-    tokio::time::timeout(std::time::Duration::from_secs(120), async {
+    tokio::time::timeout(std::time::Duration::from_mins(2), async {
         let source = tempfile::tempdir().unwrap();
         let path = source.path().join("source.mkv");
         std::fs::copy(
@@ -575,7 +575,7 @@ async fn probe_stability_preserves_inner_rejection_when_outer_snapshots_match() 
             async {
                 while references() < 3 { tokio::task::yield_now().await; }
                 std::fs::OpenOptions::new().write(true).open(&path).unwrap()
-                    .set_modified(original_modified + std::time::Duration::from_secs(60)).unwrap();
+                    .set_modified(original_modified + std::time::Duration::from_mins(1)).unwrap();
                 release.send(()).unwrap();
             },
         );

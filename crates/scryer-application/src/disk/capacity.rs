@@ -53,8 +53,7 @@ pub(crate) use scryer_disk::capacity::CapacityProbeReading;
 /// filesystem per hour while a rule's view of a root stays minutes old.
 /// Weaver samples every five seconds because a download writes continuously;
 /// a library root does not.
-pub const STORAGE_CAPACITY_SAMPLE_INTERVAL: std::time::Duration =
-    std::time::Duration::from_secs(5 * 60);
+pub const STORAGE_CAPACITY_SAMPLE_INTERVAL: std::time::Duration = std::time::Duration::from_mins(5);
 
 /// How old a sample may be and still be read: two sampling intervals, as in
 /// Weaver, so one late or failed pass does not make every root unknown while a
@@ -767,6 +766,7 @@ mod tests {
 
     use super::*;
     use crate::disk::test_support::ManualClock;
+    use std::assert_matches;
     use std::collections::VecDeque;
 
     fn at(seconds: i64) -> DateTime<Utc> {
@@ -794,13 +794,13 @@ mod tests {
                 available_bytes: 40,
             }),
         );
-        assert!(matches!(
+        assert_matches!(
             StorageCapacity::process().reading(path, at(0)),
             StorageCapacityReading::Known {
                 available_bytes: 40,
                 ..
             }
-        ));
+        );
     }
 
     type Answer = io::Result<CapacityProbeReading>;
@@ -956,10 +956,10 @@ mod tests {
             .refresh_blocking(Path::new("/srv/fixture-media"))
             .unwrap();
         let bound = storage_sample_max_age();
-        assert!(matches!(
+        assert_matches!(
             capacity.reading("/srv/fixture-media", at(0) + bound),
             StorageCapacityReading::Known { .. }
-        ));
+        );
         assert_eq!(
             capacity.reading("/srv/fixture-media", at(1) + bound),
             StorageCapacityReading::Stale { sampled_at: at(0) }
@@ -1081,7 +1081,7 @@ mod tests {
             let capacity = capacity.clone();
             tokio::spawn(async move {
                 capacity
-                    .refresh("/srv/fixture-media", std::time::Duration::from_secs(86_400))
+                    .refresh("/srv/fixture-media", std::time::Duration::from_hours(24))
                     .await
             })
         };
@@ -1089,16 +1089,14 @@ mod tests {
         tokio::task::spawn_blocking(move || entered.recv().expect("first call entered"))
             .await
             .unwrap();
-        let rest: Vec<_> = (0..8)
-            .map(|_| {
-                let capacity = capacity.clone();
-                tokio::spawn(async move {
-                    capacity
-                        .refresh("/srv/fixture-media", std::time::Duration::from_secs(86_400))
-                        .await
-                })
+        let rest: Vec<_> = Vec::from_fn(8, |_| {
+            let capacity = capacity.clone();
+            tokio::spawn(async move {
+                capacity
+                    .refresh("/srv/fixture-media", std::time::Duration::from_hours(24))
+                    .await
             })
-            .collect();
+        });
         open.send(()).unwrap();
         drop(open);
         assert_eq!(first.await.unwrap().unwrap(), space(40, 100));
@@ -1117,10 +1115,10 @@ mod tests {
             .refresh_blocking(Path::new("/srv/fixture-media"))
             .unwrap();
         capacity.record_for_test("/srv/fixture-media", at(5), None);
-        assert!(matches!(
+        assert_matches!(
             capacity.reading("/srv/fixture-media", at(11)),
             StorageCapacityReading::Known { sampled_at, .. } if sampled_at == at(10)
-        ));
+        );
     }
 
     #[tokio::test]
@@ -1131,10 +1129,10 @@ mod tests {
         disk.always("/srv/fixture-b", space(20, 100), None);
         capacity.set_roots(&["/srv/fixture-a".into()]);
         assert_eq!(capacity.sample_roots().await, 1);
-        assert!(matches!(
+        assert_matches!(
             capacity.reading("/srv/fixture-a", at(0)),
             StorageCapacityReading::Known { .. }
-        ));
+        );
         assert_eq!(
             capacity.reading("/srv/fixture-b", at(0)),
             StorageCapacityReading::NotSampled
@@ -1150,13 +1148,13 @@ mod tests {
                 PathBuf::from("/srv/fixture-b")
             ]
         );
-        assert!(matches!(
+        assert_matches!(
             capacity.reading("/srv/fixture-b", at(300)),
             StorageCapacityReading::Known {
                 available_bytes: 20,
                 ..
             }
-        ));
+        );
     }
 
     #[tokio::test]

@@ -11,6 +11,7 @@ use scryer_domain::{
     DomainEventPayload, DomainEventStream, LibraryPermission, ListMembershipState, ListMode,
     ListOnLeave, ListScope, MediaRequestStatus,
 };
+use std::assert_matches;
 
 async fn list_events(harness: &MediaRequestTestHarness) -> Vec<DomainEvent> {
     harness
@@ -292,7 +293,7 @@ async fn turning_a_public_list_off_says_the_list_changed_once_it_is_stored() {
 
     let events = list_events(&harness).await;
     assert_eq!(events.len(), 1);
-    assert!(matches!(events[0].stream, DomainEventStream::Global));
+    assert_matches!(events[0].stream, DomainEventStream::Global);
     let DomainEventPayload::ListSubscriptionChanged(changed) = &events[0].payload else {
         panic!("expected a list change, got {:?}", events[0].payload);
     };
@@ -329,7 +330,7 @@ async fn a_finished_sync_of_a_personal_list_is_told_only_to_its_owner() {
 
     let events = list_events(&harness).await;
     assert_eq!(events.len(), 2);
-    assert!(matches!(events[0].stream, DomainEventStream::Global));
+    assert_matches!(events[0].stream, DomainEventStream::Global);
     assert_eq!(
         events[1].stream,
         DomainEventStream::User {
@@ -759,11 +760,9 @@ async fn a_title_manager_still_cannot_file_an_ordinary_request() {
         .await
         .expect_err("Manage Titles alone does not make a title requestable");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "{error:?}"
     );
     assert!(harness.media_requests.requests.lock().await.is_empty());

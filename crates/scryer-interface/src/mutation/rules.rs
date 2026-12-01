@@ -40,15 +40,13 @@ fn from_tracked_rule_pack(
                     priority: rule_set.map(|rule_set| rule_set.priority),
                     name: rule_set.map(|rule_set| rule_set.name.clone()),
                     description: rule_set.map(|rule_set| rule_set.description.clone()),
-                    applied_facets: rule_set
-                        .map(|rule_set| {
-                            rule_set
-                                .applied_facets
-                                .iter()
-                                .map(|facet| facet.as_str().to_string())
-                                .collect()
-                        })
-                        .unwrap_or_default(),
+                    applied_facets: rule_set.map_or_default(|rule_set| {
+                        rule_set
+                            .applied_facets
+                            .iter()
+                            .map(|facet| facet.as_str().to_string())
+                            .collect()
+                    }),
                     managed_tag_filter: rule_set
                         .and_then(|rule_set| rule_set.managed_tag_filter.clone()),
                     tag_filter_supported: rule_set.is_some_and(|rule_set| {

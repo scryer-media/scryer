@@ -653,8 +653,7 @@ pub(crate) fn select_background_acquisition_batch(
                 hot.iter()
                     .position(|index| targets[*index].scope_key == after)
             })
-            .map(|position| position + 1)
-            .unwrap_or(0);
+            .map_or_default(|position| position + 1);
         let mut selected_hot = Vec::new();
         for offset in 0..hot.len() {
             if selected_hot.len() >= max_scopes {
@@ -691,8 +690,7 @@ pub(crate) fn select_background_acquisition_batch(
             cold.iter()
                 .position(|index| targets[*index].scope_key == after)
         })
-        .map(|position| position + 1)
-        .unwrap_or(0);
+        .map_or_default(|position| position + 1);
     for offset in 0..cold.len() {
         if selection.indices.len() >= max_scopes {
             break;
@@ -1635,7 +1633,7 @@ impl AcquisitionTarget {
             value.len()
         }
         fn opt(value: Option<&String>) -> usize {
-            value.map_or(0, |value| value.len())
+            value.map_or_default(|value| value.len())
         }
         std::mem::size_of::<Self>()
             + heap(&self.scope_key)

@@ -268,7 +268,7 @@ async fn normalize_with_archive_plugin(
     let mut attempt = 0usize;
     let output_dir = loop {
         let remaining_time =
-            std::time::Duration::from_secs(60 * 60).saturating_sub(budget.execution_time);
+            std::time::Duration::from_hours(1).saturating_sub(budget.execution_time);
         if remaining_time.is_zero() {
             return Err(AppError::archive_extraction_timed_out(
                 "subtitle execution budget exhausted",
@@ -899,6 +899,7 @@ fn checked_expanded_size(current: usize, next: usize) -> AppResult<usize> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
     use std::fs;
     use std::io::Write;
     use std::sync::{Arc, Mutex};
@@ -935,8 +936,9 @@ mod tests {
             error_code: Some("corrupt_archive".into()),
             message: None,
         });
-        assert!(
-            matches!(failed, Err(AppError::ArchiveExtractionFailed { .. })),
+        assert_matches!(
+            failed,
+            Err(AppError::ArchiveExtractionFailed { .. }),
             "a plugin that rejects an archive reports a malformed archive"
         );
         let error = redact_subtitle_archive_error(AppError::Validation(
@@ -1107,10 +1109,7 @@ mod tests {
         let error = normalize_downloaded_subtitle(file, SubtitleExtractionContext::default())
             .await
             .unwrap_err();
-        assert!(matches!(
-            error,
-            AppError::ArchiveExtractionPluginRequired { .. }
-        ));
+        assert_matches!(error, AppError::ArchiveExtractionPluginRequired { .. });
     }
 
     #[async_trait::async_trait]
@@ -1299,10 +1298,7 @@ mod tests {
         .await
         .unwrap_err();
 
-        assert!(matches!(
-            err,
-            AppError::ArchiveExtractionPluginRequired { .. }
-        ));
+        assert_matches!(err, AppError::ArchiveExtractionPluginRequired { .. });
     }
 
     #[tokio::test]
@@ -1328,13 +1324,13 @@ mod tests {
         assert_eq!(normalized.format, "srt");
         assert_eq!(normalized.content, SRT_CONTENT);
         let recorded = operation.lock().unwrap().clone().unwrap();
-        assert!(matches!(
+        assert_matches!(
             recorded,
             ArchivePluginOperation::ExtractArchive {
                 format: ArchivePluginFormat::Xz,
                 ..
             }
-        ));
+        );
     }
 
     #[tokio::test]
@@ -1344,10 +1340,7 @@ mod tests {
                 .await
                 .unwrap_err();
 
-        assert!(matches!(
-            err,
-            AppError::ArchiveExtractionPluginRequired { .. }
-        ));
+        assert_matches!(err, AppError::ArchiveExtractionPluginRequired { .. });
     }
 
     #[tokio::test]
@@ -1357,10 +1350,7 @@ mod tests {
                 .await
                 .unwrap_err();
 
-        assert!(matches!(
-            err,
-            AppError::ArchiveExtractionPluginRequired { .. }
-        ));
+        assert_matches!(err, AppError::ArchiveExtractionPluginRequired { .. });
     }
 
     #[tokio::test]
@@ -1386,13 +1376,13 @@ mod tests {
         assert_eq!(normalized.format, "srt");
         assert_eq!(normalized.content, SRT_CONTENT);
         let recorded = operation.lock().unwrap().clone().unwrap();
-        assert!(matches!(
+        assert_matches!(
             recorded,
             ArchivePluginOperation::ExtractArchive {
                 format: ArchivePluginFormat::SevenZip,
                 ..
             }
-        ));
+        );
     }
 
     #[tokio::test]
@@ -1486,8 +1476,9 @@ mod tests {
         let alone = normalize_downloaded_subtitle(subtitle_file("broken.tar", broken), context())
             .await
             .unwrap_err();
-        assert!(
-            matches!(alone, AppError::ArchiveExtractionFailed { .. }),
+        assert_matches!(
+            alone,
+            AppError::ArchiveExtractionFailed { .. },
             "a malformed archive with nothing usable is still an error: {alone}"
         );
     }
@@ -1526,9 +1517,6 @@ mod tests {
                 .await
                 .unwrap_err();
 
-        assert!(matches!(
-            err,
-            AppError::ArchiveExtractionPluginRequired { .. }
-        ));
+        assert_matches!(err, AppError::ArchiveExtractionPluginRequired { .. });
     }
 }

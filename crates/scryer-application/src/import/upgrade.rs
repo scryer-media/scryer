@@ -570,8 +570,8 @@ pub async fn finalize_upgrade_source_cleanup(
         return Ok(());
     }
     let execution_context = crate::ImportFileExecutionContext::new(
-        completed.map_or("", |item| item.client_id.as_str()),
-        completed.map_or("", |item| item.client_type.as_str()),
+        completed.map_or_default(|item| item.client_id.as_str()),
+        completed.map_or_default(|item| item.client_type.as_str()),
     );
     app.services
         .workflow
@@ -908,8 +908,9 @@ async fn reconcile_same_path_upgrade_guards_under_root(
 fn is_same_path_upgrade_guard_file(path: &Path) -> bool {
     path.file_name()
         .and_then(|name| name.to_str())
-        .map(|name| is_upgrade_old_name(name) && name.ends_with(SAME_PATH_UPGRADE_GUARD_SUFFIX))
-        .unwrap_or(false)
+        .map_or_default(|name| {
+            is_upgrade_old_name(name) && name.ends_with(SAME_PATH_UPGRADE_GUARD_SUFFIX)
+        })
 }
 
 fn validate_same_path_upgrade_guard(

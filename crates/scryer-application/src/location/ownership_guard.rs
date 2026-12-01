@@ -297,8 +297,7 @@ impl LocationRunnerRegistry {
     pub fn take_stranded(&self) -> Vec<StrandedOperation> {
         self.stranded
             .lock()
-            .map(|mut stranded| std::mem::take(&mut *stranded))
-            .unwrap_or_default()
+            .map_or_default(|mut stranded| std::mem::take(&mut *stranded))
     }
 
     /// Fail a Queued row at the head of the FIFO whose runner is gone.
@@ -438,8 +437,7 @@ impl LocationRunnerRegistry {
     pub fn is_live(&self, operation_id: &str) -> bool {
         self.live
             .lock()
-            .map(|live| live.contains(operation_id))
-            .unwrap_or(false)
+            .map_or_default(|live| live.contains(operation_id))
     }
 
     fn finish(&self, operation_id: &str) {
@@ -454,10 +452,7 @@ impl std::fmt::Debug for LocationRunnerRegistry {
     fn fmt(&self, formatter: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         formatter
             .debug_struct("LocationRunnerRegistry")
-            .field(
-                "live",
-                &self.live.lock().map(|live| live.len()).unwrap_or(0),
-            )
+            .field("live", &self.live.lock().map_or_default(|live| live.len()))
             .finish()
     }
 }
@@ -480,7 +475,7 @@ impl std::fmt::Debug for LocationOwnershipRegistry {
             .debug_struct("LocationOwnershipRegistry")
             .field(
                 "claims",
-                &self.claims.read().map(|claims| claims.len()).unwrap_or(0),
+                &self.claims.read().map_or_default(|claims| claims.len()),
             )
             .finish()
     }
@@ -1239,6 +1234,7 @@ impl crate::AppUseCase {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
     // Paused clock: the 150 ms bound fires only once the waiter has parked on
     // its 2 s backoff, and the completion must land before any virtual time
     // passes, so a notify can never be confused with the backoff.
@@ -1800,7 +1796,7 @@ mod tests {
                 .acquire_location_title_mutation(entry, "moving")
                 .await
                 .unwrap_err();
-            assert!(matches!(error, AppError::LocationOperationBusy(_)));
+            assert_matches!(error, AppError::LocationOperationBusy(_));
             assert!(error.to_string().contains("move"));
         }
         assert!(

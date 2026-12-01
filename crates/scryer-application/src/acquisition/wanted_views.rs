@@ -712,15 +712,12 @@ impl AppUseCase {
                 continue;
             };
             let routed = &context.routed_indexer_ids;
-            let covered: HashSet<&str> = coverage_by_scope
-                .get(scope_key)
-                .map(|rows| {
-                    rows.iter()
-                        .filter(|row| row.fingerprint == context.fingerprint)
-                        .map(|row| row.indexer_id.as_str())
-                        .collect()
-                })
-                .unwrap_or_default();
+            let covered: HashSet<&str> = coverage_by_scope.get(scope_key).map_or_default(|rows| {
+                rows.iter()
+                    .filter(|row| row.fingerprint == context.fingerprint)
+                    .map(|row| row.indexer_id.as_str())
+                    .collect()
+            });
             let covered_count = routed
                 .iter()
                 .filter(|id| covered.contains(id.as_str()))
@@ -2813,16 +2810,10 @@ impl AppUseCase {
         AcquisitionSearchJobView {
             id: run.id.clone(),
             state,
-            total: progress.as_ref().map(|p| p.total as i32).unwrap_or(0),
-            processed: progress.as_ref().map(|p| p.processed as i32).unwrap_or(0),
-            grabbed_count: progress
-                .as_ref()
-                .map(|p| p.grabbed_count as i32)
-                .unwrap_or(0),
-            failed_count: progress
-                .as_ref()
-                .map(|p| p.failed_count as i32)
-                .unwrap_or(0),
+            total: progress.as_ref().map_or_default(|p| p.total as i32),
+            processed: progress.as_ref().map_or_default(|p| p.processed as i32),
+            grabbed_count: progress.as_ref().map_or_default(|p| p.grabbed_count as i32),
+            failed_count: progress.as_ref().map_or_default(|p| p.failed_count as i32),
             current_title: progress.and_then(|p| p.current_title),
             started_at: run.started_at.to_rfc3339(),
             finished_at: run.completed_at.map(|at| at.to_rfc3339()),

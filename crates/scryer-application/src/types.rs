@@ -576,7 +576,7 @@ thread_local! {
 #[inline]
 fn note_library_scan_hint_examined() {
     #[cfg(test)]
-    LIBRARY_SCAN_HINTS_EXAMINED.with(|count| count.set(count.get() + 1));
+    LIBRARY_SCAN_HINTS_EXAMINED.update(|count| count + 1);
 }
 
 /// Runs `work` and returns how many stored hints it examined on this thread.
@@ -2723,7 +2723,7 @@ impl IndexerSearchResult {
                     .sum(),
             }
         }
-        let optional = |value: &Option<String>| value.as_ref().map_or(0, String::len);
+        let optional = |value: &Option<String>| value.as_ref().map_or_default(String::len);
         let extra = self
             .extra
             .iter()
@@ -2746,8 +2746,14 @@ impl IndexerSearchResult {
                 .map(|attribute| {
                     attribute.name.capacity()
                         + attribute.value.capacity()
-                        + attribute.namespace.as_ref().map_or(0, String::capacity)
-                        + attribute.namespace_uri.as_ref().map_or(0, String::capacity)
+                        + attribute
+                            .namespace
+                            .as_ref()
+                            .map_or_default(String::capacity)
+                        + attribute
+                            .namespace_uri
+                            .as_ref()
+                            .map_or_default(String::capacity)
                 })
                 .sum::<usize>()
             + extra

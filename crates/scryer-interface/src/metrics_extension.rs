@@ -344,7 +344,7 @@ impl MeteredSubscription<'_> {
     fn record(&mut self, response: Option<&Response>) {
         self.recorded = true;
         let shape = self.shape().unwrap_or_else(OperationShape::unknown);
-        let errors = response.map_or(0, |response| response.errors.len());
+        let errors = response.map_or_default(|response| response.errors.len());
         record_operation(&shape, self.started.elapsed().as_secs_f64(), errors);
     }
 }

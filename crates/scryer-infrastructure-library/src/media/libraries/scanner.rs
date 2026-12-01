@@ -370,8 +370,7 @@ fn collect_directory_files_with_source_snapshot(
             (None, None)
         };
         let (source_signature_scheme, source_signature_value) = source_signature
-            .map(|signature| (Some(signature.scheme), Some(signature.value)))
-            .unwrap_or((None, None));
+            .map_or_default(|signature| (Some(signature.scheme), Some(signature.value)));
 
         files.push(LibraryFile {
             path: path_to_stored_string(&path),
@@ -1165,8 +1164,7 @@ mod tests {
             let movie_nfo = entry.join("movie.nfo");
             let nfo_bytes = stdfs::read_to_string(&movie_nfo)
                 .ok()
-                .map(|content| content.len())
-                .unwrap_or_default();
+                .map_or_default(|content| content.len());
             let nfo_ms = nfo_started.elapsed().as_millis();
 
             let walked = count_walked_directories(entry, true);
@@ -1229,8 +1227,7 @@ mod tests {
             let tvshow_nfo = entry.join("tvshow.nfo");
             let nfo_bytes = stdfs::read_to_string(&tvshow_nfo)
                 .ok()
-                .map(|content| content.len())
-                .unwrap_or_default();
+                .map_or_default(|content| content.len());
             let nfo_ms = nfo_started.elapsed().as_millis();
             total_nfo_ms = total_nfo_ms.saturating_add(nfo_ms);
 

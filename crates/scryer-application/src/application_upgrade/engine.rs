@@ -3044,7 +3044,7 @@ mod tests {
 
         assert_eq!(
             app.finalize_application_upgrade_journal_with_boot_time(Some(
-                SystemTime::now() - Duration::from_secs(60)
+                SystemTime::now() - Duration::from_mins(1)
             ))
             .await
             .expect("finalize reboot journal"),
@@ -3169,7 +3169,7 @@ mod tests {
         // A boot before the run started is no evidence of a restart.
         assert_eq!(
             app.finalize_application_upgrade_journal_with_boot_time(Some(
-                SystemTime::from(run.started_at) - Duration::from_secs(60)
+                SystemTime::from(run.started_at) - Duration::from_mins(1)
             ))
             .await
             .expect("finalize before restart"),
@@ -3188,7 +3188,7 @@ mod tests {
         // A boot after it is, and the old version is what came back.
         assert!(
             app.finalize_application_upgrade_journal_with_boot_time(Some(
-                SystemTime::from(run.started_at) + Duration::from_secs(60)
+                SystemTime::from(run.started_at) + Duration::from_mins(1)
             ))
             .await
             .expect("finalize after restart")

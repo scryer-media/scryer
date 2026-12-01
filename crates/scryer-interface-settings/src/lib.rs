@@ -771,10 +771,7 @@ pub(crate) fn ui_settings_update_from_input(
             columns
                 .into_iter()
                 .map(|column| scryer_application::UiTableColumnSetting {
-                    device_class: column
-                        .device_class
-                        .map(to_app_ui_device_class)
-                        .unwrap_or_default(),
+                    device_class: column.device_class.map_or_default(to_app_ui_device_class),
                     facet: to_app_ui_settings_facet(column.facet),
                     table_view_mode: to_app_ui_table_view_mode(column.table_view_mode),
                     column_id: column.column_id,
@@ -1668,8 +1665,7 @@ impl SettingsQueries {
             .map(|config| {
                 let fields = field_map
                     .get(config.client_type.as_str())
-                    .map(Vec::as_slice)
-                    .unwrap_or(&[]);
+                    .map_or_default(Vec::as_slice);
                 let status = statuses.get(config.id.as_str());
                 from_download_client_config_with_fields(config, fields, status)
             })

@@ -880,19 +880,17 @@ impl AppUseCase {
             evaluated_at,
             vote: record.map(|record| record.decision.vote),
             held: record.is_some_and(|record| record.decision.held),
-            reasons: record
-                .map(|record| {
-                    record
-                        .decision
-                        .reason_codes
-                        .iter()
-                        .map(|code| RequestDecisionReason {
-                            code: code.clone(),
-                            rule_name: record.rule_set_name.clone(),
-                        })
-                        .collect()
-                })
-                .unwrap_or_default(),
+            reasons: record.map_or_default(|record| {
+                record
+                    .decision
+                    .reason_codes
+                    .iter()
+                    .map(|code| RequestDecisionReason {
+                        code: code.clone(),
+                        rule_name: record.rule_set_name.clone(),
+                    })
+                    .collect()
+            }),
             tags: Vec::new(),
             undefined_tags: Vec::new(),
             shaping: RequestShaping::default(),

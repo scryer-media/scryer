@@ -1,5 +1,6 @@
 use super::*;
 use base64::Engine as _;
+use std::assert_matches;
 use std::sync::{
     Mutex,
     atomic::{AtomicUsize, Ordering},
@@ -85,13 +86,13 @@ fn clock_rejection() -> ResponseTemplate {
 }
 
 fn assert_clock_error(error: AppError) {
-    assert!(matches!(
+    assert_matches!(
         error,
         AppError::ValidationRefused {
             reason: scryer_application::error_reasons::metadata_gateway::CLOCK_SKEW,
             ..
         }
-    ));
+    );
 }
 
 #[tokio::test]
@@ -226,5 +227,5 @@ async fn clock_skew_unrelated_auth_rejection_is_not_relabelled() {
         .execute_graphql::<serde_json::Value>(json!({"query":"{ fixture }"}))
         .await
         .unwrap_err();
-    assert!(matches!(error, AppError::Repository(_)));
+    assert_matches!(error, AppError::Repository(_));
 }

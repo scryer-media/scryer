@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 /// Import copies verify at quick depth until the operator opts up, so an
 /// install that has never touched the preference gets quick.
@@ -149,11 +150,9 @@ async fn updating_verification_depth_requires_system_settings_permission() {
         .await
         .expect_err("viewer must not be able to change verification");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "got {error:?}"
     );
     assert_eq!(

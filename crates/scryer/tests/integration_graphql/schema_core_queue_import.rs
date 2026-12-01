@@ -2644,7 +2644,7 @@ async fn graphql_download_import_exposes_background_import_blocked_state_from_ca
         tracked_download_rx,
         snapshot_rx,
         DownloadQueuePollerOptions {
-            interval: std::time::Duration::from_secs(60),
+            interval: std::time::Duration::from_mins(1),
             excluded_client_types: vec!["weaver".to_string()],
             ..Default::default()
         },

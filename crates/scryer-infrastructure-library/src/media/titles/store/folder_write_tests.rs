@@ -362,7 +362,7 @@ async fn two_claims_of_one_folder_leave_exactly_one_owner() {
     let (store, pool) = store_with_titles(&["emberfall", "cinderwake"]).await;
     let first = [TitleFolderWrite::assign("emberfall", "/media/Shared").expecting(None)];
     let second = [TitleFolderWrite::assign("cinderwake", "/media/Shared").expecting(None)];
-    let (left, right) = tokio::time::timeout(std::time::Duration::from_secs(60), async {
+    let (left, right) = tokio::time::timeout(std::time::Duration::from_mins(1), async {
         tokio::join!(
             store.assign_title_folders(&first),
             store.assign_title_folders(&second)

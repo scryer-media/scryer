@@ -4,6 +4,7 @@
 
 mod common;
 
+use std::assert_matches;
 use std::sync::{Arc, Condvar, Mutex};
 
 use serde_json::json;
@@ -271,11 +272,9 @@ async fn active_library_scans_query_returns_progress_snapshot() {
 
     assert_eq!(scan["sessionId"], session_id);
     assert_eq!(scan["facet"], "SERIES");
-    assert!(
-        matches!(
-            scan["status"].as_str(),
-            Some("DISCOVERING") | Some("RUNNING")
-        ),
+    assert_matches!(
+        scan["status"].as_str(),
+        Some("DISCOVERING") | Some("RUNNING"),
         "expected active scan status, got {scan}"
     );
     assert!(scan["foundTitles"].as_u64().is_some());

@@ -137,10 +137,7 @@ pub fn resolve_bind(
 /// Parse an operator-entered host: a bare IPv4 or IPv6 address, brackets allowed.
 pub fn parse_bind_host(raw: &str) -> AppResult<IpAddr> {
     let trimmed = raw.trim();
-    let unbracketed = trimmed
-        .strip_prefix('[')
-        .and_then(|value| value.strip_suffix(']'))
-        .unwrap_or(trimmed);
+    let unbracketed = trimmed.strip_circumfix('[', ']').unwrap_or(trimmed);
     unbracketed.parse::<IpAddr>().map_err(|_| {
         AppError::validation_refused(
             reasons::BIND_HOST_INVALID,

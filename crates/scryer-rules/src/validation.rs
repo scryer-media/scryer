@@ -268,7 +268,7 @@ impl ValidationResult {
 pub(crate) fn character_position(source: &str, byte_offset: usize) -> Option<(usize, usize)> {
     let before = source.get(..byte_offset)?;
     let line = before.matches('\n').count() + 1;
-    let line_start = before.rfind('\n').map_or(0, |index| index + 1);
+    let line_start = before.rfind('\n').map_or_default(|index| index + 1);
     Some((line, before[line_start..].chars().count() + 1))
 }
 

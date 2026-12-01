@@ -550,6 +550,7 @@ impl LifecycleRuleMutations {
 mod lifecycle_scope_tests {
     use super::*;
     use async_graphql::{InputType, value};
+    use std::assert_matches;
 
     #[test]
     fn lifecycle_preview_of_titles_selects_those_titles() {
@@ -557,8 +558,8 @@ mod lifecycle_scope_tests {
             value!({ "ruleSetId": "rule", "titleIds": ["title"] }),
         ))
         .unwrap_or_else(|_| panic!("fixture preview input must parse"));
-        assert!(
-            matches!(preview_selection(&mut input).unwrap(), LifecyclePreviewSelection::Titles(ids) if ids == vec!["title"])
+        assert_matches!(
+            preview_selection(&mut input).unwrap(), LifecyclePreviewSelection::Titles(ids) if ids == vec!["title"]
         );
     }
 
@@ -568,8 +569,8 @@ mod lifecycle_scope_tests {
             value!({ "ruleSetId": "rule", "titleIds": ["title"], "subjectIds": ["episode"] }),
         ))
         .unwrap_or_else(|_| panic!("fixture preview input must parse"));
-        assert!(
-            matches!(preview_selection(&mut input).unwrap(), LifecyclePreviewSelection::Subjects { title_ids, subject_ids } if title_ids == vec!["title"] && subject_ids == vec!["episode"])
+        assert_matches!(
+            preview_selection(&mut input).unwrap(), LifecyclePreviewSelection::Subjects { title_ids, subject_ids } if title_ids == vec!["title"] && subject_ids == vec!["episode"]
         );
         for value in [
             value!({ "ruleSetId": "rule", "subjectIds": ["episode"] }),

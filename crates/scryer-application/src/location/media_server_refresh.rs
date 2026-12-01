@@ -159,7 +159,7 @@ fn placed_content(checkpoint: &TitleCheckpoint) -> bool {
 
 fn parent_folder(folder: &str) -> Option<String> {
     let parent = Path::new(folder).parent()?;
-    if parent.as_os_str().is_empty() {
+    if parent.is_empty() {
         return None;
     }
     let parent = parent.to_string_lossy().to_string();
@@ -368,15 +368,13 @@ mod tests {
 
     #[test]
     fn a_root_wide_operation_collapses_to_the_parent_folders() {
-        let checkpoints = (0..MAX_TARGETED_FOLDERS + 5)
-            .map(|index| {
-                checkpoint(
-                    &format!("t-{index}"),
-                    TitleCheckpointState::Completed,
-                    Some(&format!("/media/tv/Show {index}")),
-                )
-            })
-            .collect::<Vec<_>>();
+        let checkpoints = Vec::from_fn(MAX_TARGETED_FOLDERS + 5, |index| {
+            checkpoint(
+                &format!("t-{index}"),
+                TitleCheckpointState::Completed,
+                Some(&format!("/media/tv/Show {index}")),
+            )
+        });
         assert_eq!(
             refresh_folders(&checkpoints),
             vec!["/media/tv".to_string()],
@@ -386,15 +384,13 @@ mod tests {
 
     #[test]
     fn collapsing_is_skipped_when_it_would_not_reduce_the_request() {
-        let checkpoints = (0..MAX_TARGETED_FOLDERS + 5)
-            .map(|index| {
-                checkpoint(
-                    &format!("t-{index}"),
-                    TitleCheckpointState::Completed,
-                    Some(&format!("/media/lib{index}/Show")),
-                )
-            })
-            .collect::<Vec<_>>();
+        let checkpoints = Vec::from_fn(MAX_TARGETED_FOLDERS + 5, |index| {
+            checkpoint(
+                &format!("t-{index}"),
+                TitleCheckpointState::Completed,
+                Some(&format!("/media/lib{index}/Show")),
+            )
+        });
         assert_eq!(
             refresh_folders(&checkpoints).len(),
             MAX_TARGETED_FOLDERS + 5

@@ -374,7 +374,7 @@ impl ConflictResolver {
             .lock()
             .unwrap_or_else(|e| e.into_inner())
             .get(&(operation_id.into(), title_id.into(), source.to_path_buf()))
-            .map_or(0, MediaResultSender::receiver_count)
+            .map_or_default(MediaResultSender::receiver_count)
     }
 
     async fn companion_destination(

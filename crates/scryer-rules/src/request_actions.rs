@@ -455,7 +455,7 @@ impl RequestHeadSpec {
             self.template
                 .replace("{head}", self.rule_name)
                 .replace("{helper}", helper)
-                .replace("{value}", literals.first().map_or("", String::as_str))
+                .replace("{value}", literals.first().map_or_default(String::as_str))
                 .replace("{items}", &literals.join(", "))
                 .replace("{item}", item)
         };

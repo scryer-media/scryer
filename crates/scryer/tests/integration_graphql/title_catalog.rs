@@ -3119,8 +3119,7 @@ async fn graphql_movie_entity_ratings_and_credits_are_read_from_local_storage() 
         .as_str()
         .expect("movie credit portrait proxy URL");
     let token = image_url
-        .strip_prefix("/images/media/")
-        .and_then(|value| value.strip_suffix("/w185"))
+        .strip_circumfix("/images/media/", "/w185")
         .expect("movie credit portraits should use the local media route");
     assert!(!image_url.contains("images.example.com"));
 

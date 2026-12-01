@@ -308,6 +308,7 @@ mod tests {
     use super::super::DomainEventStore;
     use super::*;
     use scryer_application::DomainEventRepository;
+    use std::assert_matches;
 
     const SQLITE_MIGRATION: &str =
         include_str!("../../../../scryer/src/db/migrations/0256_import_space_incidents.sql");
@@ -436,13 +437,13 @@ mod tests {
             .update_import_space_incident(observed("job2", "file1", "a", false))
             .await
             .unwrap();
-        assert!(matches!(
+        assert_matches!(
             recovered.as_slice(),
             [DomainEvent {
                 payload: DomainEventPayload::ImportSpaceRestored(_),
                 ..
             }]
-        ));
+        );
         assert!(
             restarted
                 .update_import_space_incident(observed("job2", "file1", "a", false))
@@ -473,13 +474,13 @@ mod tests {
             .update_import_space_incident(observed("job3", "file1", "c", true))
             .await
             .unwrap();
-        assert!(matches!(
+        assert_matches!(
             redirected.as_slice(),
             [DomainEvent {
                 payload: DomainEventPayload::ImportSpaceBlocked(_),
                 ..
             }]
-        ));
+        );
         restarted
             .mark_import_space_notification_delivered(&first[0].event_id, "target1")
             .await
@@ -545,13 +546,13 @@ mod tests {
             *blocked = false;
             measurement.available_bytes = 20;
         }
-        assert!(matches!(
+        assert_matches!(
             update(datastore, blocked).await.unwrap().as_slice(),
             [DomainEvent {
                 payload: DomainEventPayload::ImportSpaceRestored(_),
                 ..
             }]
-        ));
+        );
     }
 
     #[tokio::test]

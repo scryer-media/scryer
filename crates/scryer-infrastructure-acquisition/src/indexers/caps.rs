@@ -970,6 +970,7 @@ fn map_caps_outbound_error(error: OutboundHttpError) -> AppError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn caps_document_requires_one_complete_caps_root() {
@@ -1459,7 +1460,10 @@ mod tests {
                 tokio::spawn(async move {
                     let mut buffer = vec![0u8; 4096];
                     let mut received = Vec::new();
-                    while !received.windows(4).any(|window| window == b"\r\n\r\n") {
+                    while !received
+                        .array_windows::<4>()
+                        .any(|window| window == b"\r\n\r\n")
+                    {
                         match stream.read(&mut buffer).await {
                             Ok(0) | Err(_) => return,
                             Ok(read) => received.extend_from_slice(&buffer[..read]),
@@ -1617,8 +1621,9 @@ mod tests {
                 .fetch_for_config(&config, None)
                 .await
                 .expect_err("an oversized caps reply fails the refresh");
-            assert!(
-                matches!(error, AppError::Repository(_)),
+            assert_matches!(
+                error,
+                AppError::Repository(_),
                 "status {status}: an oversized reply is a read failure, got {error:?}"
             );
         }
