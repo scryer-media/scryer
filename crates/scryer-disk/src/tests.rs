@@ -1221,7 +1221,7 @@ fn two_roots_one_held(
 }
 
 async fn time_out_held_probe(disk: &Disk, backend: &Scripted, path: &'static str) -> PathReading {
-    const BOUND: std::time::Duration = std::time::Duration::from_secs(60);
+    const BOUND: std::time::Duration = std::time::Duration::from_mins(1);
     disk.set_probe_timeout_for_test(BOUND);
     tokio::time::pause();
     let (entered, reading) = mpsc::channel();
@@ -1257,7 +1257,7 @@ fn lstats_under(backend: &Scripted, root: &str) -> usize {
 /// `path` has answered.
 async fn until_clear(disk: &Disk, path: &str) {
     let learned = read(&disk.inner.volumes).learned(&p(path)).unwrap();
-    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+    tokio::time::timeout(std::time::Duration::from_mins(1), async {
         while !learned.is_clear() {
             tokio::task::yield_now().await;
         }
@@ -1302,7 +1302,7 @@ async fn a_dead_root_holds_one_probe_and_one_trial_and_answers_the_rest_at_once(
     // further read under the root, of the stuck paths or a new sibling,
     // answers at once without reaching the backend.
     clock.set(at(5));
-    disk.set_probe_timeout_for_test(std::time::Duration::from_secs(3600));
+    disk.set_probe_timeout_for_test(std::time::Duration::from_hours(1));
     let burst = async {
         for _ in 0..8 {
             for path in [
@@ -1337,7 +1337,7 @@ async fn a_dead_root_holds_one_probe_and_one_trial_and_answers_the_rest_at_once(
             }
         }
     };
-    tokio::time::timeout(std::time::Duration::from_secs(60), burst)
+    tokio::time::timeout(std::time::Duration::from_mins(1), burst)
         .await
         .expect("refused reads do not wait");
     assert_eq!(lstats_under(&backend, ROOT), 2);
@@ -1402,8 +1402,8 @@ async fn a_path_still_out_past_its_bound_is_refused_after_its_root_answers_again
         Some(EntryKind::File)
     );
     clock.set(at(5));
-    disk.set_probe_timeout_for_test(std::time::Duration::from_secs(3600));
-    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+    disk.set_probe_timeout_for_test(std::time::Duration::from_hours(1));
+    tokio::time::timeout(std::time::Duration::from_mins(1), async {
         for _ in 0..8 {
             assert_eq!(
                 disk.fresh("/srv/fixture-media/a.mkv").await,
@@ -2341,7 +2341,7 @@ async fn reads_under_a_stuck_root_are_refused_but_writes_go_out() {
         );
     }
 
-    disk.set_probe_timeout_for_test(std::time::Duration::from_secs(3600));
+    disk.set_probe_timeout_for_test(std::time::Duration::from_hours(1));
     for error in [
         disk.read("/srv/fixture-media/c.nfo").await.unwrap_err(),
         disk.read_to_string("/srv/fixture-media/c.nfo")
@@ -2385,7 +2385,7 @@ async fn under_a_root_only_reaching_the_file_is_bounded_not_reading_it() {
     let (disk, backend) = owner(&clock);
     // A bound no correct open reaches on any machine: the open is the bounded
     // step, and the contents read after it must not be.
-    disk.set_probe_timeout_for_test(std::time::Duration::from_secs(3600));
+    disk.set_probe_timeout_for_test(std::time::Duration::from_hours(1));
     backend.holds("/srv/fixture-media/Show/large.nfo", b"<tvshow/>");
     backend.stat_is("/srv/fixture-media/Show/other.nfo", Ok(file(5)));
     let (release, gate) = mpsc::channel();
@@ -2574,7 +2574,7 @@ async fn a_visit_reads_names_first_stops_when_asked_and_passes_a_bad_entry_on() 
 async fn under_a_root_only_opening_a_visit_is_bounded_not_walking_it() {
     let clock = ManualClock::at(at(0));
     let (disk, backend) = owner(&clock);
-    let bound = std::time::Duration::from_secs(60);
+    let bound = std::time::Duration::from_mins(1);
     disk.set_probe_timeout_for_test(bound);
     let show = "/srv/fixture-media/Invented Show";
     backend.lists(
@@ -2624,7 +2624,7 @@ async fn under_a_root_only_opening_a_visit_is_bounded_not_walking_it() {
 async fn under_a_root_only_opening_a_listing_is_bounded_not_reading_it() {
     let clock = ManualClock::at(at(0));
     let (disk, backend) = owner(&clock);
-    let bound = std::time::Duration::from_secs(60);
+    let bound = std::time::Duration::from_mins(1);
     disk.set_probe_timeout_for_test(bound);
     let show = "/srv/fixture-media/Invented Show";
     backend.lists(
@@ -2671,7 +2671,7 @@ async fn under_a_root_only_opening_a_listing_is_bounded_not_reading_it() {
 async fn an_async_visit_whose_open_does_not_answer_is_refused_at_the_bound() {
     let clock = ManualClock::at(at(0));
     let (disk, backend) = owner(&clock);
-    let bound = std::time::Duration::from_secs(60);
+    let bound = std::time::Duration::from_mins(1);
     disk.set_probe_timeout_for_test(bound);
     let show = "/srv/fixture-media/Invented Show";
     backend.lists(show, &[("a.mkv", Some(EntryKind::File))]);
