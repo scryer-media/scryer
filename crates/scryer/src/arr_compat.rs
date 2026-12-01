@@ -199,7 +199,12 @@ async fn status(
     {
         return *error;
     }
-    Json(json!({ "version": crate::VERSION })).into_response()
+    // Clients check `appName` to confirm which Arr they are talking to.
+    let app_name = match state.flavor {
+        Flavor::Sonarr => "Sonarr",
+        Flavor::Radarr => "Radarr",
+    };
+    Json(json!({ "appName": app_name, "version": crate::VERSION })).into_response()
 }
 
 async fn tags(State(state): State<CompatState>, path: LibraryPath, headers: HeaderMap) -> Response {
@@ -652,6 +657,18 @@ mod tests {
                 serde_json::from_slice(&to_bytes(response.into_body(), 4096).await.unwrap())
                     .unwrap();
             assert_eq!(value["version"], crate::VERSION);
+            assert_eq!(value["appName"], "Sonarr");
+            let radarr = Request::builder()
+                .uri("/compat/radarr/api/v3/system/status")
+                .header("X-Api-Key", &key.raw_key)
+                .body(Body::empty())
+                .unwrap();
+            let response = router.clone().oneshot(radarr).await.unwrap();
+            assert_eq!(response.status(), StatusCode::OK);
+            let value: Value =
+                serde_json::from_slice(&to_bytes(response.into_body(), 4096).await.unwrap())
+                    .unwrap();
+            assert_eq!(value["appName"], "Radarr");
             context
                 .app
                 .revoke_api_key(&admin, &key.api_key.id)
