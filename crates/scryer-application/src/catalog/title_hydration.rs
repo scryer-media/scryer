@@ -10,7 +10,7 @@ use tracing::{debug, info, warn};
 const TITLE_HYDRATION_MAX_BATCH: usize = HYDRATION_BULK_BATCH_SIZE;
 const TITLE_HYDRATION_IDLE_POLL_INTERVAL: Duration = Duration::from_secs(30);
 const TITLE_HYDRATION_RETRY_BASE: Duration = Duration::from_secs(10);
-const TITLE_HYDRATION_RETRY_MAX: Duration = Duration::from_secs(300);
+const TITLE_HYDRATION_RETRY_MAX: Duration = Duration::from_mins(5);
 const TITLE_HYDRATION_MAX_ATTEMPTS: i64 = 12;
 const MOVIE_SMG_IDENTITY_BACKFILL_MAX_BATCH: usize = 200;
 const MOVIE_SMG_IDENTITY_BACKFILL_MAX_ATTEMPTS: i64 = 5;

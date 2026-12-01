@@ -327,6 +327,7 @@ fn provider_ids(value: Option<&Value>) -> Vec<ExternalId> {
 #[cfg(test)]
 mod tests {
     use serde_json::json;
+    use std::assert_matches;
     use wiremock::matchers::{method, path, query_param};
     use wiremock::{Mock, MockServer, ResponseTemplate};
 
@@ -522,7 +523,7 @@ mod tests {
         )
         .await
         .expect_err("a repeated page is not a complete catalog");
-        assert!(matches!(error, AppError::Repository(_)), "{error:?}");
+        assert_matches!(error, AppError::Repository(_), "{error:?}");
     }
 
     #[tokio::test]
@@ -547,7 +548,7 @@ mod tests {
         )
         .await
         .expect_err("a listing with no end is not a complete catalog");
-        assert!(matches!(error, AppError::Repository(_)), "{error:?}");
+        assert_matches!(error, AppError::Repository(_), "{error:?}");
     }
 
     #[tokio::test]
@@ -585,7 +586,7 @@ mod tests {
         )
         .await
         .expect_err("an answer past the limit fails the scan");
-        assert!(matches!(error, AppError::Repository(_)), "{error:?}");
+        assert_matches!(error, AppError::Repository(_), "{error:?}");
     }
 
     #[tokio::test]

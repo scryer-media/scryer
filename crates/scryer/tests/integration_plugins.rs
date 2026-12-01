@@ -10,6 +10,7 @@ use scryer_application::{
 };
 use scryer_domain::User;
 use scryer_infrastructure_sql::types::SettingDefinitionSeed;
+use std::assert_matches;
 
 fn admin() -> User {
     User {
@@ -530,12 +531,10 @@ async fn uninstall_builtin_rejected() {
         .uninstall_plugin(&admin(), "torznab")
         .await
         .unwrap_err();
-    assert!(
-        matches!(
-            err,
-            scryer_application::AppError::Validation(_)
-                | scryer_application::AppError::ValidationRefused { .. }
-        ),
+    assert_matches!(
+        err,
+        scryer_application::AppError::Validation(_)
+            | scryer_application::AppError::ValidationRefused { .. },
         "should reject uninstall of builtin: {err:?}"
     );
 }

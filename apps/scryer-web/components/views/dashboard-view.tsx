@@ -79,7 +79,7 @@ import {
   formatCompactAge,
   formatCompactCountdown,
   formatStorageSize,
-  formatTerabytes,
+  formatTebibytes,
   groupStorageRootsByLibrary,
   storageTileUsedBytes,
   isProviderCoolingDown,
@@ -1742,12 +1742,12 @@ function StorageRootTile({
   const tagTone = percent === null ? null : usageTagBadgeTone(tag);
   const tagKey = percent === null ? null : usageTagLabelKey(tag);
   const shownUsed = storageTileUsedBytes(root, libraryRootCount);
-  const usedTb = formatTerabytes(shownUsed.usedBytes);
-  const totalTb = formatTerabytes(root.totalBytes);
+  const usedTib = formatTebibytes(shownUsed.usedBytes);
+  const totalTib = formatTebibytes(root.totalBytes);
   const usageHint = shownUsed.isLibrarySize
     ? t("dashboard.storageLibraryUsageHint", {
-        library: usedTb ?? "—",
-        used: formatTerabytes(root.usedBytes) ?? "—",
+        library: usedTib ?? "—",
+        used: formatTebibytes(root.usedBytes) ?? "—",
       })
     : undefined;
   const freeStorage =
@@ -1802,8 +1802,8 @@ function StorageRootTile({
                   title={usageHint}
                 >
                   {t("dashboard.storageUsage", {
-                    used: usedTb ?? "—",
-                    total: totalTb ?? "—",
+                    used: usedTib ?? "—",
+                    total: totalTib ?? "—",
                   })}
                 </span>
                 <span

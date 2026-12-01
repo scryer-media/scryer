@@ -30,6 +30,8 @@ pub struct LibraryRootPayload {
     pub is_default: bool,
     /// Titles in this library whose root is this root; removing the root takes them out of the catalog.
     pub title_count: i32,
+    /// Bytes free on the root's volume, from the newest storage sample; null when no current sample exists.
+    pub available_bytes: Option<Long>,
 }
 
 #[derive(SimpleObject, Clone)]

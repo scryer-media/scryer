@@ -70,7 +70,7 @@ impl Fixture {
                                     let remaining = data.remaining();
                                     request_bytes.extend_from_slice(&data.copy_to_bytes(remaining));
                                     assert!(request_bytes.len() <= 16384);
-                                    if request_bytes.windows(4).any(|window| window == b"\r\n\r\n") { break; }
+                                    if request_bytes.array_windows::<4>().any(|window| window == b"\r\n\r\n") { break; }
                                 }
                                 assert!(request_bytes.starts_with(b"GET /"));
                                 assert!(!String::from_utf8_lossy(&request_bytes).to_lowercase().contains("proxy-authorization"));

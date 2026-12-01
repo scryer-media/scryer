@@ -1165,10 +1165,7 @@ impl AppUseCase {
                     id: title.library_id.clone(),
                     name: String::new(),
                 });
-            let files = files_by_title
-                .get(&title.id)
-                .map(Vec::as_slice)
-                .unwrap_or_default();
+            let files = files_by_title.get(&title.id).map_or_default(Vec::as_slice);
             let people = LifecycleTitlePeople::from_requesters(
                 requesters_by_title.get(&title.id),
                 &usernames,
@@ -1187,8 +1184,7 @@ impl AppUseCase {
             };
             let series_movies = series_movies_by_title
                 .get(&title.id)
-                .map(Vec::as_slice)
-                .unwrap_or_default();
+                .map_or_default(Vec::as_slice);
             let mut subjects = Vec::new();
             if title.facet == MediaFacet::Movie {
                 if evaluates_titles {

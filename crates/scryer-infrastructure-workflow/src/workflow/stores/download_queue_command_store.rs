@@ -664,7 +664,7 @@ mod tests {
 
         // The doubled source is requested again at the end so it is looked up
         // in both the first and the last chunk.
-        let mut sources = (0..SOURCE_COUNT).map(source).collect::<Vec<_>>();
+        let mut sources = Vec::from_fn(SOURCE_COUNT, source);
         sources.push(source(0));
 
         let commands = store

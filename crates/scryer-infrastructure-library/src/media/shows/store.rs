@@ -2213,8 +2213,7 @@ async fn get_anime_numbering_bridge_query(
         source: row
             .opt_text("source")?
             .as_deref()
-            .map(scryer_domain::NumberingBridgeSource::from_str_or_default)
-            .unwrap_or_default(),
+            .map_or_default(scryer_domain::NumberingBridgeSource::from_str_or_default),
         seasons,
     }))
 }
@@ -2662,8 +2661,7 @@ fn normalized_scoped_external_id(
     let source_scope = scoped_id
         .source_scope
         .as_deref()
-        .map(str::trim)
-        .unwrap_or_default()
+        .map_or_default(str::trim)
         .to_string();
 
     Some((
@@ -4026,9 +4024,9 @@ mod collection_ordered_path_tests {
             scoped("scope-4", "anilist", "400", None),
         ];
         // More rows than one statement binds, on the insert and on the delete.
-        let wide: Vec<ScopedExternalId> = (0..2_300)
-            .map(|index| scoped(&format!("scope-{index}"), "anidb", &index.to_string(), None))
-            .collect();
+        let wide: Vec<ScopedExternalId> = Vec::from_fn(2_300, |index| {
+            scoped(&format!("scope-{index}"), "anidb", &index.to_string(), None)
+        });
         let narrow = wide[..3].to_vec();
 
         let steps: [(&str, &[ScopedExternalId], &[ScopedExternalId]); 7] = [

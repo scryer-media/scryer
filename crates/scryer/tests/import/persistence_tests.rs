@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[tokio::test]
 async fn catalog_write_failure_preserves_move_source_and_retry_imports_once() {
@@ -116,11 +117,9 @@ async fn exercise_catalog_write_retry(change_source: bool) {
         )
         .await
         .expect_err("changed content must require reconciliation");
-        assert!(
-            matches!(
-                error,
-                scryer_application::AppError::ManualReconciliationRequired(_)
-            ),
+        assert_matches!(
+            error,
+            scryer_application::AppError::ManualReconciliationRequired(_),
             "{error}"
         );
         assert_eq!(std::fs::read(&source).unwrap(), changed);

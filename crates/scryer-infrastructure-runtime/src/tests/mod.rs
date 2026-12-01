@@ -27,6 +27,7 @@ use scryer_domain::{
     TitleContextSnapshot, TitleUpdatedEventData,
 };
 use sqlx::{Row, sqlite::SqlitePoolOptions};
+use std::assert_matches;
 use std::collections::HashSet;
 use std::sync::{Arc, RwLock};
 use tokio::time::{Duration, timeout};
@@ -314,7 +315,7 @@ async fn assert_download_submission_orphan_precedence(
         .await?
         .expect("orphan row should insert");
     assert!(orphan.title_id.is_empty());
-    assert!(matches!(orphan.scope, SubmissionScope::Orphan));
+    assert_matches!(orphan.scope, SubmissionScope::Orphan);
 
     workflow
         .record_submission_with_identity(

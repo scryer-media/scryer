@@ -203,7 +203,7 @@ mod tests {
             plugin_id: "com.scryer.archive",
             plugin_version: "1.2.3",
             operation: "ExtractArchive",
-            budget: std::time::Duration::from_secs(3600),
+            budget: std::time::Duration::from_hours(1),
             stderr_tail: "boom",
         };
         let timeout = to_app_error(

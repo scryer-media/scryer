@@ -1,12 +1,12 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{
-    AppError, AppResult, UiCatalogViewMode, UiCatalogViewSetting, UiCatalogViewUpdate,
-    UiDashboardBreakpoint, UiDashboardLayout, UiDashboardLayoutItem, UiDateTimeFormat,
-    UiDefaultLandingView, UiDensity, UiDeviceClass, UiPalette, UiSettings, UiSettingsFacet,
-    UiSettingsUpdate, UiSidebarMode, UiTableColumnSetting, UiTableViewMode, UiTheme, UiTourOutcome,
-    UiTourProgress, UserExternalAccountRepository, UserLoginSnapshot, UserRepository,
-    UserUiSettingsRepository,
+    AppError, AppResult, SortDirection, UiCatalogSort, UiCatalogViewMode, UiCatalogViewSetting,
+    UiCatalogViewUpdate, UiDashboardBreakpoint, UiDashboardLayout, UiDashboardLayoutItem,
+    UiDateTimeFormat, UiDefaultLandingView, UiDensity, UiDeviceClass, UiPalette, UiSettings,
+    UiSettingsFacet, UiSettingsUpdate, UiSidebarMode, UiTableColumnSetting, UiTableViewMode,
+    UiTheme, UiTourOutcome, UiTourProgress, UserExternalAccountRepository, UserLoginSnapshot,
+    UserRepository, UserUiSettingsRepository,
 };
 use scryer_domain::{
     AppPermissionMask, ExternalAccountProvider, ExternalAccountStatus, LibraryGrant, User,
@@ -608,25 +608,61 @@ impl UserUiSettingsRepository for UserStore {
             let update = update.clone();
             Box::pin(async move {
                 let now = Utc::now();
+                let (sort_key, sort_direction) = match &update.sort {
+                    Some(sort) => (
+                        SqlArg::Text(sort.key.clone()),
+                        SqlArg::Text(sort.direction.as_str().to_string()),
+                    ),
+                    None => (SqlArg::OptText(None), SqlArg::OptText(None)),
+                };
                 if let Some(view_mode) = update.view_mode {
                     tx.execute(
                         "INSERT INTO user_ui_catalog_views (
-                             user_id, device_class, facet, view_mode, created_at, updated_at
+                             user_id, device_class, facet, view_mode, sort_key,
+                             sort_direction, created_at, updated_at
                          )
-                         VALUES ({}, {}, {}, {}, {}, {})
+                         VALUES ({}, {}, {}, {}, {}, {}, {}, {})
                          ON CONFLICT(user_id, device_class, facet) DO UPDATE SET
                              view_mode = excluded.view_mode,
+                             sort_key = COALESCE(excluded.sort_key, user_ui_catalog_views.sort_key),
+                             sort_direction = COALESCE(
+                                 excluded.sort_direction, user_ui_catalog_views.sort_direction
+                             ),
                              updated_at = excluded.updated_at",
                         &[
                             SqlArg::Text(user_id.clone()),
                             SqlArg::Text(update.device_class.as_str().to_string()),
                             SqlArg::Text(update.facet.as_str().to_string()),
                             SqlArg::Text(view_mode.as_str().to_string()),
+                            sort_key,
+                            sort_direction,
                             SqlArg::Timestamp(now),
                             SqlArg::Timestamp(now),
                         ],
                     )
                     .await?;
+                } else if update.sort.is_some() {
+                    let updated = tx
+                        .execute(
+                            "UPDATE user_ui_catalog_views
+                                SET sort_key = {}, sort_direction = {}, updated_at = {}
+                              WHERE user_id = {} AND device_class = {} AND facet = {}",
+                            &[
+                                sort_key,
+                                sort_direction,
+                                SqlArg::Timestamp(now),
+                                SqlArg::Text(user_id.clone()),
+                                SqlArg::Text(update.device_class.as_str().to_string()),
+                                SqlArg::Text(update.facet.as_str().to_string()),
+                            ],
+                        )
+                        .await?;
+                    if updated == 0 {
+                        return Err(AppError::validation_refused(
+                            scryer_application::error_reasons::settings::CATALOG_VIEW_MODE_REQUIRED,
+                            "a catalog sort needs a saved layout; save it with a view mode",
+                        ));
+                    }
                 }
                 if let Some(columns) = &update.columns {
                     replace_ui_table_columns_tx(
@@ -1661,7 +1697,7 @@ async fn load_ui_catalog_views(
 ) -> AppResult<Vec<UiCatalogViewSetting>> {
     let rows = SqlRuntime::fetch_all(
         exec,
-        "SELECT device_class, facet, view_mode
+        "SELECT device_class, facet, view_mode, sort_key, sort_direction
            FROM user_ui_catalog_views
           WHERE user_id = {}
           ORDER BY device_class, facet",
@@ -1674,6 +1710,13 @@ async fn load_ui_catalog_views(
                 device_class: parse_ui_device_class(row.text("device_class")?)?,
                 facet: parse_ui_settings_facet(row.text("facet")?)?,
                 view_mode: parse_ui_catalog_view_mode(row.text("view_mode")?)?,
+                sort: match (row.opt_text("sort_key")?, row.opt_text("sort_direction")?) {
+                    (Some(key), Some(direction)) => Some(UiCatalogSort {
+                        key,
+                        direction: parse_sort_direction(direction)?,
+                    }),
+                    _ => None,
+                },
             })
         })
         .collect()
@@ -1745,6 +1788,11 @@ fn parse_ui_dashboard_breakpoint(value: String) -> AppResult<UiDashboardBreakpoi
 fn parse_ui_device_class(value: String) -> AppResult<UiDeviceClass> {
     UiDeviceClass::parse(&value)
         .ok_or_else(|| AppError::Repository(format!("invalid UI device class {value:?}")))
+}
+
+fn parse_sort_direction(value: String) -> AppResult<SortDirection> {
+    SortDirection::parse(&value)
+        .ok_or_else(|| AppError::Repository(format!("invalid catalog sort direction {value:?}")))
 }
 
 fn parse_ui_catalog_view_mode(value: String) -> AppResult<UiCatalogViewMode> {
@@ -1940,6 +1988,7 @@ fn row_to_external_account(row: &SqlRow) -> AppResult<UserExternalAccount> {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
     use std::collections::HashMap;
     use std::sync::Arc;
 
@@ -2148,6 +2197,8 @@ mod tests {
                 device_class TEXT NOT NULL,
                 facet TEXT NOT NULL,
                 view_mode TEXT NOT NULL,
+                sort_key TEXT,
+                sort_direction TEXT,
                 created_at TEXT NOT NULL DEFAULT (datetime('now')),
                 updated_at TEXT NOT NULL DEFAULT (datetime('now')),
                 PRIMARY KEY (user_id, device_class, facet)
@@ -2428,9 +2479,9 @@ mod tests {
             if allowed {
                 result.expect("cancel pending invite or unlink with a fallback");
             } else {
-                assert!(
-                    matches!(result, Err(AppError::ValidationRefused { reason, .. })
-                        if reason == crate::error_reasons::IDENTITY_LAST_SIGN_IN_METHOD_REQUIRED),
+                assert_matches!(
+                    result, Err(AppError::ValidationRefused { reason, .. })
+                        if reason == crate::error_reasons::IDENTITY_LAST_SIGN_IN_METHOD_REQUIRED,
                     "{id}: {result:?}"
                 );
             }
@@ -2760,6 +2811,7 @@ mod tests {
                 facet: UiSettingsFacet::Movies,
                 view_mode: Some(UiCatalogViewMode::PosterTable),
                 columns: None,
+                sort: None,
             },
         )
         .await
@@ -3035,6 +3087,103 @@ mod tests {
     }
 
     #[tokio::test]
+    async fn catalog_sort_is_kept_with_the_view_mode() {
+        let store = test_store().await;
+        let user = UserRepository::create(&store, test_user("catalog_sort_user"))
+            .await
+            .expect("create user");
+        let layout = |view_mode: Option<UiCatalogViewMode>, sort: Option<(&str, SortDirection)>| {
+            UiCatalogViewUpdate {
+                device_class: UiDeviceClass::Desktop,
+                facet: UiSettingsFacet::Series,
+                view_mode,
+                sort: sort.map(|(key, direction)| UiCatalogSort {
+                    key: key.to_string(),
+                    direction,
+                }),
+                columns: None,
+            }
+        };
+        let saved_sort = |settings: &UiSettings| settings.catalog_views[0].sort.clone();
+
+        // A sort alone cannot create a layout.
+        let refused = UserUiSettingsRepository::set_catalog_view(
+            &store,
+            &user.id,
+            layout(None, Some(("size", SortDirection::Desc))),
+        )
+        .await
+        .expect_err("sort without a layout");
+        assert_eq!(
+            refused.validation_reason(),
+            Some(scryer_application::error_reasons::settings::CATALOG_VIEW_MODE_REQUIRED)
+        );
+
+        // Saved with the view mode, the sort is returned with it.
+        let saved = UserUiSettingsRepository::set_catalog_view(
+            &store,
+            &user.id,
+            layout(
+                Some(UiCatalogViewMode::Poster),
+                Some(("size", SortDirection::Desc)),
+            ),
+        )
+        .await
+        .expect("save view mode and sort");
+        assert_eq!(
+            saved.catalog_views,
+            vec![UiCatalogViewSetting {
+                device_class: UiDeviceClass::Desktop,
+                facet: UiSettingsFacet::Series,
+                view_mode: UiCatalogViewMode::Poster,
+                sort: Some(UiCatalogSort {
+                    key: "size".to_string(),
+                    direction: SortDirection::Desc,
+                }),
+            }]
+        );
+
+        // A view mode saved alone keeps the sort.
+        let mode_only = UserUiSettingsRepository::set_catalog_view(
+            &store,
+            &user.id,
+            layout(Some(UiCatalogViewMode::Compact), None),
+        )
+        .await
+        .expect("save view mode");
+        assert_eq!(
+            mode_only.catalog_views[0].view_mode,
+            UiCatalogViewMode::Compact
+        );
+        assert_eq!(saved_sort(&mode_only), saved_sort(&saved));
+
+        // A sort saved alone replaces the sort and keeps the view mode.
+        let sort_only = UserUiSettingsRepository::set_catalog_view(
+            &store,
+            &user.id,
+            layout(None, Some(("added", SortDirection::Asc))),
+        )
+        .await
+        .expect("save sort");
+        assert_eq!(
+            sort_only.catalog_views[0].view_mode,
+            UiCatalogViewMode::Compact
+        );
+        assert_eq!(
+            saved_sort(&sort_only),
+            Some(UiCatalogSort {
+                key: "added".to_string(),
+                direction: SortDirection::Asc,
+            })
+        );
+        let loaded = UserUiSettingsRepository::get_by_user_id(&store, &user.id)
+            .await
+            .expect("load settings")
+            .expect("settings exist");
+        assert_eq!(loaded.catalog_views, sort_only.catalog_views);
+    }
+
+    #[tokio::test]
     async fn catalog_graph_view_mode_round_trips() {
         let store = test_store().await;
         let user = UserRepository::create(&store, test_user("catalog_graph_user"))
@@ -3049,6 +3198,7 @@ mod tests {
                 facet: UiSettingsFacet::Anime,
                 view_mode: Some(UiCatalogViewMode::Graph),
                 columns: None,
+                sort: None,
             },
         )
         .await
@@ -3064,6 +3214,7 @@ mod tests {
                 device_class: UiDeviceClass::Desktop,
                 facet: UiSettingsFacet::Anime,
                 view_mode: UiCatalogViewMode::Graph,
+                sort: None,
             }]
         );
     }
@@ -3092,6 +3243,7 @@ mod tests {
                     "year",
                     true,
                 )]),
+                sort: None,
             },
         )
         .await
@@ -3103,6 +3255,7 @@ mod tests {
                 device_class: UiDeviceClass::Desktop,
                 facet: UiSettingsFacet::Movies,
                 view_mode: UiCatalogViewMode::PosterTable,
+                sort: None,
             }]
         );
 
@@ -3119,6 +3272,7 @@ mod tests {
                     "size",
                     false,
                 )]),
+                sort: None,
             },
         )
         .await
@@ -3139,6 +3293,7 @@ mod tests {
                     "runtime",
                     true,
                 )]),
+                sort: None,
             },
         )
         .await
@@ -3150,11 +3305,13 @@ mod tests {
                     device_class: UiDeviceClass::Desktop,
                     facet: UiSettingsFacet::Movies,
                     view_mode: UiCatalogViewMode::PosterTable,
+                    sort: None,
                 },
                 UiCatalogViewSetting {
                     device_class: UiDeviceClass::Mobile,
                     facet: UiSettingsFacet::Movies,
                     view_mode: UiCatalogViewMode::Poster,
+                    sort: None,
                 },
             ]
         );
@@ -3186,6 +3343,7 @@ mod tests {
                 facet: UiSettingsFacet::Movies,
                 view_mode: Some(UiCatalogViewMode::Compact),
                 columns: None,
+                sort: None,
             },
         )
         .await
@@ -3350,9 +3508,8 @@ mod tests {
 
         // More ids than one statement binds, with the requested users split
         // across statements and one repeated: the answer is the same.
-        let mut split_request: Vec<String> = (0..1_200)
-            .map(|index| format!("absent-{index:04}"))
-            .collect();
+        let mut split_request: Vec<String> =
+            Vec::from_fn(1_200, |index| format!("absent-{index:04}"));
         for (offset, user_id) in requested.iter().enumerate() {
             split_request.insert(offset * 400, user_id.clone());
         }
@@ -3489,11 +3646,11 @@ mod tests {
         )
         .await;
 
-        assert!(matches!(
+        assert_matches!(
             conflict,
             Err(AppError::ValidationRefused { reason, .. })
                 if reason == crate::error_reasons::EXTERNAL_ACCOUNT_IDENTITY_MISMATCH
-        ));
+        );
     }
 
     #[tokio::test]
@@ -3516,11 +3673,11 @@ mod tests {
                 UserExternalAccountRepository::create_or_get_by_provider_identity(&store, account)
                     .await;
 
-            assert!(matches!(
+            assert_matches!(
                 result,
                 Err(AppError::ValidationRefused { reason, .. })
                     if reason == crate::error_reasons::IDENTITY_EXTERNAL_ACCOUNT_IDENTITY_REQUIRED
-            ));
+            );
         }
     }
 

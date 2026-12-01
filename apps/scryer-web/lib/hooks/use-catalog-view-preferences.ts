@@ -9,9 +9,13 @@ import {
   catalogColumnsInput,
   catalogDeviceClass,
   catalogFacetForView,
+  catalogSortInput,
   catalogViewModeToProfile,
+  readStoredCatalogSort,
+  savedCatalogSort,
   savedCatalogViewMode,
   savedCatalogVisibleColumns,
+  writeStoredCatalogSort,
 } from "@/lib/utils/catalog-view-preferences";
 import {
   readStoredContentViewMode,
@@ -22,16 +26,26 @@ import {
   TITLE_TABLE_COLUMN_KEYS,
   defaultTitleTableVisibleColumnsForView,
   isTitleTableColumnSupportedForView,
+  isTitleTableSortKey,
   type TitleTableColumnKey,
+  type TitleTableSortDirection,
+  type TitleTableSortKey,
   type TitleTableVisibleColumns,
 } from "@/components/views/media-content/title-table-shared";
 import type { ViewId } from "@/components/root/types";
 
+export type CatalogSort = {
+  key: TitleTableSortKey;
+  direction: TitleTableSortDirection;
+};
+
 /**
- * The catalog view mode and table columns for one facet on this device class.
- * The profile is authoritative once loaded; until then, and when the profile
- * has nothing saved, the view mode this browser stored applies. Changes are
- * saved to the profile per device class and facet.
+ * The catalog view mode, table columns and sort for one facet on this device
+ * class. The profile is authoritative once loaded; until then the view mode
+ * and sort this browser stored apply, and the stored view mode also applies
+ * when the profile has none saved. Once loaded, the stored sort follows the
+ * profile's, so the next visit starts from what the profile will say.
+ * Changes are saved to the profile per device class and facet.
  */
 export function useCatalogViewPreferences(
   view: ViewId,
@@ -50,6 +64,9 @@ export function useCatalogViewPreferences(
   >({});
   const [localColumns, setLocalColumns] = React.useState<
     Record<string, TitleTableVisibleColumns>
+  >({});
+  const [localSorts, setLocalSorts] = React.useState<
+    Record<string, CatalogSort>
   >({});
   const saveSequenceRef = React.useRef(0);
   // Saves run one at a time so the newest choice is the last write the
@@ -116,6 +133,47 @@ export function useCatalogViewPreferences(
     viewMode,
   ]);
 
+  // Until the profile loads, the sort this browser stored for this device
+  // class and view applies, so the first catalog load already uses the
+  // remembered sort.
+  const savedSort = React.useMemo(() => {
+    if (!facet) {
+      return null;
+    }
+    return uiSettingsLoaded
+      ? savedCatalogSort(uiSettings, deviceClass, facet, isTitleTableSortKey)
+      : readStoredCatalogSort(scopeKey, isTitleTableSortKey);
+  }, [deviceClass, facet, scopeKey, uiSettings, uiSettingsLoaded]);
+  const savedSortKey = savedSort?.key;
+  const savedSortDirection = savedSort?.direction;
+
+  // Once the profile has loaded, this browser stores the profile's sort for
+  // this scope, or none when the profile has none.
+  React.useEffect(() => {
+    if (!uiSettingsLoaded || !facet) {
+      return;
+    }
+    writeStoredCatalogSort(
+      scopeKey,
+      savedSortKey && savedSortDirection
+        ? { key: savedSortKey, direction: savedSortDirection }
+        : null,
+    );
+  }, [facet, savedSortDirection, savedSortKey, scopeKey, uiSettingsLoaded]);
+
+  // Null until the user sorts or a sort is stored for this scope. The
+  // saved sort keeps its identity while its key and direction do, so a
+  // profile replaced with equal content does not reload the catalog.
+  const sort: CatalogSort | null = React.useMemo(() => {
+    const local = localSorts[scopeKey];
+    if (local) {
+      return local;
+    }
+    return savedSortKey && savedSortDirection
+      ? { key: savedSortKey, direction: savedSortDirection }
+      : null;
+  }, [localSorts, savedSortDirection, savedSortKey, scopeKey]);
+
   const saveToProfile = React.useCallback(
     (input: SetMyCatalogViewInput) => {
       if (!uiSettingsLoaded) {
@@ -176,11 +234,31 @@ export function useCatalogViewPreferences(
     [deviceClass, facet, isSupported, saveToProfile, scopeKey, visibleColumns],
   );
 
+  const setSort = React.useCallback(
+    (next: CatalogSort) => {
+      setLocalSorts((current) => ({ ...current, [scopeKey]: next }));
+      writeStoredCatalogSort(scopeKey, next);
+      if (facet) {
+        // The sort is saved with the view mode shown, which creates the
+        // layout when the profile has none for this device class and facet.
+        saveToProfile({
+          deviceClass,
+          facet,
+          viewMode: catalogViewModeToProfile(viewMode),
+          sort: catalogSortInput(next),
+        });
+      }
+    },
+    [deviceClass, facet, saveToProfile, scopeKey, viewMode],
+  );
+
   return {
     viewMode,
     viewModePending,
     setViewMode,
     visibleColumns,
     setColumnVisible,
+    sort,
+    setSort,
   };
 }

@@ -2113,7 +2113,7 @@ fn split_columns(columns: &str) -> Vec<&str> {
 }
 
 fn placeholders(count: usize) -> String {
-    (0..count).map(|_| "{}").collect::<Vec<_>>().join(", ")
+    Vec::from_fn(count, |_| "{}").join(", ")
 }
 
 /// Leading common table expression that exposes the caller's excluded
@@ -7242,6 +7242,7 @@ mod tests {
     use scryer_infrastructure_datastore::postgres::PostgresServices;
     use scryer_infrastructure_datastore::{MigrationMode, SqliteServices};
     use serde_json::json;
+    use std::assert_matches;
 
     fn canonical_genre_tags(labels: &[&str]) -> Vec<CanonicalMediaTag> {
         labels
@@ -7411,9 +7412,9 @@ mod tests {
         );
         // Requested ids straddle the ceiling; every id's rows stay together
         // and in the template's order.
-        let mut large = (0..SQLITE_MAX_BIND_PARAMETERS - 1)
-            .map(|index| format!("absent-{index}"))
-            .collect::<Vec<_>>();
+        let mut large = Vec::from_fn(SQLITE_MAX_BIND_PARAMETERS - 1, |index| {
+            format!("absent-{index}")
+        });
         large.extend(small.iter().cloned());
         large.extend((0..100).map(|index| format!("absent-tail-{index}")));
         let mut rows = decode(
@@ -10149,7 +10150,7 @@ mod tests {
                 .map(|neighbor| neighbor.item.target_key.as_str())
                 .collect::<Vec<_>>(),
             (0..TITLE_RECOMMENDATION_CARD_LIMIT)
-                .filter(|index| index % 2 == 0)
+                .filter(|index| index.is_multiple_of(2))
                 .map(|index| format!("tmdb:movie:{}", 30_000 + index))
                 .collect::<Vec<_>>()
         );
@@ -10161,7 +10162,7 @@ mod tests {
                 .map(|neighbor| neighbor.group_id)
                 .collect::<Vec<_>>(),
             (0..TITLE_RECOMMENDATION_CARD_LIMIT)
-                .filter(|index| index % 2 == 0)
+                .filter(|index| index.is_multiple_of(2))
                 .map(|index| (index < 6).then_some(0))
                 .collect::<Vec<_>>()
         );
@@ -11316,9 +11317,9 @@ mod tests {
             item.display_title = format!("Candidate {index}");
             item.sort_title = Some(item.display_title.clone());
             item.sort_index = index as i32;
-            item.context_terms = (0..TERMS_PER_TITLE)
-                .map(|term_index| format!("term-{index}-{term_index}"))
-                .collect();
+            item.context_terms = Vec::from_fn(TERMS_PER_TITLE, |term_index| {
+                format!("term-{index}-{term_index}")
+            });
             all_candidates.push(item);
         }
         store
@@ -12196,7 +12197,7 @@ mod tests {
                     item.display_title = format!("Emberfall {index:02}");
                     item.sort_title = Some(item.display_title.clone());
                     item.source_run_kind = kind.to_string();
-                    item.resolved = index % 3 != 0;
+                    item.resolved = !index.is_multiple_of(3);
                     item.rank_score = Some(index as f64);
                     item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
                         subject_key: "tmdb:movie:seed".into(),
@@ -12312,40 +12313,38 @@ mod tests {
             None,
             Some(0.0),
         ];
-        let items = (0..8)
-            .map(|index| {
-                let mut item = discovery_prune_item(run, now);
-                item.id = format!("ordered-{index}");
-                item.target_key = format!("tmdb:movie:{index}");
-                item.resolved = true;
-                item.rank_score = Some(ranks[index]);
-                item.recommendation_score = recommendations[index];
-                item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
-                    subject_key: "visible".into(),
-                    title_id: None,
-                    library_id: Some("readable".into()),
+        let items = Vec::from_fn(8, |index| {
+            let mut item = discovery_prune_item(run, now);
+            item.id = format!("ordered-{index}");
+            item.target_key = format!("tmdb:movie:{index}");
+            item.resolved = true;
+            item.rank_score = Some(ranks[index]);
+            item.recommendation_score = recommendations[index];
+            item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
+                subject_key: "visible".into(),
+                title_id: None,
+                library_id: Some("readable".into()),
+            }];
+            if index == 4 || index == 6 {
+                item.matched_subject_keys = vec!["visible".into()];
+            }
+            if index == 5 {
+                item.matched_subject_keys = vec!["private".into()];
+                item.matched_subject_count = 100;
+            }
+            if index == 2 || index == 3 {
+                item.external_ratings = vec![TitleExternalRating {
+                    source: "imdb".into(),
+                    value: Some(8.0),
+                    score: Some(80.0),
+                    normalized: 0.8,
+                    votes: Some(if index == 2 { 25 } else { 1 }),
+                    url: String::new(),
                 }];
-                if index == 4 || index == 6 {
-                    item.matched_subject_keys = vec!["visible".into()];
-                }
-                if index == 5 {
-                    item.matched_subject_keys = vec!["private".into()];
-                    item.matched_subject_count = 100;
-                }
-                if index == 2 || index == 3 {
-                    item.external_ratings = vec![TitleExternalRating {
-                        source: "imdb".into(),
-                        value: Some(8.0),
-                        score: Some(80.0),
-                        normalized: 0.8,
-                        votes: Some(if index == 2 { 25 } else { 1 }),
-                        url: String::new(),
-                    }];
-                    item.base_rank = Some(if index == 2 { 1.0 } else { 100.0 });
-                }
-                item
-            })
-            .collect::<Vec<_>>();
+                item.base_rank = Some(if index == 2 { 1.0 } else { 100.0 });
+            }
+            item
+        });
         store.replace_discovery_items(run, &items).await.unwrap();
         let mut query = DiscoveryItemsStorageQuery {
             context_run_id: Some(run.into()),
@@ -12402,8 +12401,8 @@ mod tests {
         let subjects = plan
             .iter()
             .position(|detail| detail.starts_with("SEARCH subjects"));
-        assert!(
-            matches!((links, subjects), (Some(links), Some(subjects)) if links < subjects),
+        assert_matches!(
+            (links, subjects), (Some(links), Some(subjects)) if links < subjects,
             "the matched count reads an item's links before the run's subjects: {plan:?}"
         );
         drop(store);
@@ -12547,29 +12546,27 @@ mod tests {
             .await
             .expect("run should upsert");
         let genres = ["Crime", "Drama", "Comedy", "Thriller", "Fantasy", "Horror"];
-        let items = (0..3_000usize)
-            .map(|index| {
-                let mut item = discovery_prune_item(run_id, now);
-                item.id = format!("{run_id}:item:{index}");
-                item.target_key = format!("tmdb:movie:{}", 10_000 + index);
-                item.display_title = format!("Pool title {index}");
-                item.sort_title = Some(item.display_title.clone());
-                item.poster_url = Some(format!("https://example.invalid/pool-{index}.jpg"));
-                item.year = Some(1990 + (index % 30) as i32);
-                item.rank_score = Some(5.0);
-                item.recommendation_score = Some((3_000 - index) as f64);
-                item.canonical_tags = canonical_genre_tags(&[
-                    genres[index % genres.len()],
-                    genres[(index / genres.len()) % genres.len()],
-                ]);
-                item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
-                    subject_key: format!("tmdb:movie:{}", 50_000 + index % 400),
-                    title_id: Some(format!("timing-title-{}", index % 400)),
-                    library_id: Some(library_id.to_string()),
-                }];
-                item
-            })
-            .collect::<Vec<_>>();
+        let items = Vec::from_fn(3_000usize, |index| {
+            let mut item = discovery_prune_item(run_id, now);
+            item.id = format!("{run_id}:item:{index}");
+            item.target_key = format!("tmdb:movie:{}", 10_000 + index);
+            item.display_title = format!("Pool title {index}");
+            item.sort_title = Some(item.display_title.clone());
+            item.poster_url = Some(format!("https://example.invalid/pool-{index}.jpg"));
+            item.year = Some(1990 + (index % 30) as i32);
+            item.rank_score = Some(5.0);
+            item.recommendation_score = Some((3_000 - index) as f64);
+            item.canonical_tags = canonical_genre_tags(&[
+                genres[index % genres.len()],
+                genres[(index / genres.len()) % genres.len()],
+            ]);
+            item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
+                subject_key: format!("tmdb:movie:{}", 50_000 + index % 400),
+                title_id: Some(format!("timing-title-{}", index % 400)),
+                library_id: Some(library_id.to_string()),
+            }];
+            item
+        });
         store
             .replace_discovery_items(run_id, &items)
             .await

@@ -5,6 +5,7 @@ use crate::location::{
     model::TitleCheckpointPlacement,
     test_support::InMemoryLocationOperationStore,
 };
+use std::assert_matches;
 
 fn title(source: &Path, destination: &Path, name: &str, size: u64) -> PlannedTitle {
     PlannedTitle {
@@ -844,12 +845,12 @@ async fn a_transient_media_failure_keeps_its_companions_waiting_for_the_retry() 
     let error = resolve_with(&resolver, &outage, &title, 0)
         .await
         .expect_err("the first attempt meets the outage");
-    assert!(matches!(
+    assert_matches!(
         error,
         AppError::Repository(_)
             | AppError::RepositoryFailure { .. }
             | AppError::RepositoryFailed { .. }
-    ));
+    );
 
     let companion = resolve_with(&resolver, &outage, &title, 1);
     tokio::pin!(companion);
@@ -932,7 +933,7 @@ async fn a_media_file_canceled_while_waiting_releases_its_companions_as_canceled
         .await
         .expect("a canceled media file releases its companion")
         .expect_err("a companion of a media file that never moved does not move");
-    assert!(matches!(error, AppError::Canceled(_)), "got {error}");
+    assert_matches!(error, AppError::Canceled(_), "got {error}");
     assert!(title.files[1].source_path.exists());
 }
 

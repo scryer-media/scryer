@@ -98,6 +98,12 @@ export type TitleCardProps = {
   onDismiss?: () => void;
   /** Accessible label for the dismiss control (already localized). */
   dismissLabel?: string;
+  /**
+   * Optional selection control (a checkbox) shown in the top-left corner ahead
+   * of the monitored indicator. The caller owns its visibility classes; the
+   * card only makes it clickable above the full-card target.
+   */
+  selectionControl?: React.ReactNode;
   /** Click the card body (opens overview/detail). When omitted, the body is inert. */
   onOpen?: () => void;
   onAdd?: () => void;
@@ -150,6 +156,7 @@ function TitleCardImpl({
   cornerBadge,
   onDismiss,
   dismissLabel,
+  selectionControl,
   onOpen,
   onAdd,
   onRequest,
@@ -260,8 +267,14 @@ function TitleCardImpl({
         />
       ) : null}
 
-      {/* Top-left: facet badge + optional monitored indicator (always visible) */}
+      {/* Top-left: optional selection control, facet badge + optional monitored
+          indicator (always visible) */}
       <div className="pointer-events-none absolute left-2.5 top-2.5 z-10 flex items-center gap-1.5">
+        {selectionControl ? (
+          <span className="pointer-events-auto flex items-center">
+            {selectionControl}
+          </span>
+        ) : null}
         {badgeLabel ? (
           <span
             className={cn(

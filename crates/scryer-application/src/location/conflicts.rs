@@ -1261,7 +1261,7 @@ fn relative_name(folder: &str, path: &str) -> String {
 fn join_relative_name(folder: &str, name: &str) -> AppResult<String> {
     let relative = stored_path_to_path_buf(name);
     if !crate::stored_paths::stored_path_is_native(name)
-        || relative.as_os_str().is_empty()
+        || relative.is_empty()
         || !relative
             .components()
             .all(|part| matches!(part, std::path::Component::Normal(_)))
@@ -2050,7 +2050,7 @@ impl AppUseCase {
                                 plan.execution
                                     .conflict
                                     .as_ref()
-                                    .map_or(0, |conflict| conflict.files.len())
+                                    .map_or_default(|conflict| conflict.files.len())
                             })
                             .sum::<usize>()
                             > MAX_FILES

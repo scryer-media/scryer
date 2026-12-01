@@ -19,6 +19,7 @@ use scryer_domain::{
     LifecycleRuleRevision, LifecycleRuleSet, LifecycleRuleState, LifecycleRuleSubjectKind,
     LifecycleSequenceTerminalMembership, LifecycleSequenceTerminalOutcome,
 };
+use std::assert_matches;
 
 fn evaluation_store(services: &SqliteServices) -> crate::LifecycleEvaluationStore {
     crate::LifecycleEvaluationStore::new(services.datastore())
@@ -914,12 +915,12 @@ async fn accepted_search_receipt_is_atomic_and_reused_across_a_later_dispatch_at
         updated_at: now + chrono::Duration::seconds(2),
         ..run.clone()
     };
-    assert!(matches!(
+    assert_matches!(
         jobs.create_lifecycle_search_job_run(&pruned_run, &pruned_retry)
             .await
             .expect("accepted receipt survives pruned job history"),
         LifecycleSearchJobRunCreation::Existing { .. }
-    ));
+    );
     assert!(
         jobs.get_job_run("search-job-3")
             .await
@@ -1049,16 +1050,14 @@ async fn recording_a_match_advances_the_last_match_and_clears_a_hold() {
 async fn a_page_of_matches_leaves_the_rows_one_at_a_time_recording_leaves() {
     let (one_at_a_time, one_db) = temp_services("scryer_lifecycle_match_rows_single").await;
     let (together, together_db) = temp_services("scryer_lifecycle_match_rows_batch").await;
-    let seeded: Vec<LifecycleCandidate> = (0..5)
-        .map(|index| {
-            candidate(
-                &format!("cand-{index}"),
-                "rule-a",
-                &format!("title-{index}"),
-                1,
-            )
-        })
-        .collect();
+    let seeded: Vec<LifecycleCandidate> = Vec::from_fn(5, |index| {
+        candidate(
+            &format!("cand-{index}"),
+            "rule-a",
+            &format!("title-{index}"),
+            1,
+        )
+    });
     let held_at = Utc::now() + chrono::Duration::minutes(1);
     for services in [&one_at_a_time, &together] {
         seed_rule_set(services, "rule-a").await;

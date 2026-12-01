@@ -340,7 +340,7 @@ mod tests {
                 base,
                 |output| output.write_all(&[b'x'; CHUNK_BYTES * 10]),
             );
-            tokio::time::timeout(Duration::from_secs(60), observed)
+            tokio::time::timeout(Duration::from_mins(1), observed)
                 .await
                 .unwrap()
                 .unwrap();
@@ -351,7 +351,7 @@ mod tests {
         for remaining in (RESPONSES / 2..RESPONSES).rev() {
             let (body, producer) = responses.pop().unwrap();
             drop(body);
-            tokio::time::timeout(Duration::from_secs(60), producer)
+            tokio::time::timeout(Duration::from_mins(1), producer)
                 .await
                 .unwrap()
                 .unwrap();
@@ -360,7 +360,7 @@ mod tests {
         let mut retained = Vec::new();
         for (body, producer) in responses {
             let mut stream = body.into_data_stream();
-            let chunk = tokio::time::timeout(Duration::from_secs(60), stream.next())
+            let chunk = tokio::time::timeout(Duration::from_mins(1), stream.next())
                 .await
                 .unwrap()
                 .unwrap()
@@ -369,7 +369,7 @@ mod tests {
             drop(chunk);
             retained.push(copy);
             drop(stream);
-            tokio::time::timeout(Duration::from_secs(60), producer)
+            tokio::time::timeout(Duration::from_mins(1), producer)
                 .await
                 .unwrap()
                 .unwrap();

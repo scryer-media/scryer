@@ -472,7 +472,7 @@ impl CapsRequestCache {
                 entries.insert(
                     key,
                     CapsEntry::Failed {
-                        expires: now + std::time::Duration::from_secs(3600),
+                        expires: now + std::time::Duration::from_hours(1),
                         result: fetched.clone(),
                     },
                 );
@@ -486,6 +486,7 @@ impl CapsRequestCache {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
     use std::task::Poll;
 
     struct StoredConfig(Mutex<IndexerConfig>, bool);
@@ -596,7 +597,7 @@ mod tests {
                 .unwrap()
                 .is_some()
         );
-        tokio::time::advance(std::time::Duration::from_secs(3600)).await;
+        tokio::time::advance(std::time::Duration::from_hours(1)).await;
         assert!(
             cache
                 .fetch(&config, async { Ok(Some("caps".into())) })
@@ -782,18 +783,18 @@ mod tests {
         });
         let second = cache.fetch(&config, async { panic!("duplicate outbound request") });
         tokio::pin!(first, second);
-        assert!(matches!(
+        assert_matches!(
             first
                 .as_mut()
                 .poll(&mut std::task::Context::from_waker(std::task::Waker::noop())),
             Poll::Pending
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             second
                 .as_mut()
                 .poll(&mut std::task::Context::from_waker(std::task::Waker::noop())),
             Poll::Pending
-        ));
+        );
         let mut changed = config.clone();
         changed.proxy_config_id = Some("different-proxy".into());
         assert_eq!(
@@ -841,18 +842,18 @@ mod tests {
         });
         let second = cache.fetch(&config, async { panic!("duplicate outbound request") });
         tokio::pin!(first, second);
-        assert!(matches!(
+        assert_matches!(
             first
                 .as_mut()
                 .poll(&mut std::task::Context::from_waker(std::task::Waker::noop())),
             Poll::Pending
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             second
                 .as_mut()
                 .poll(&mut std::task::Context::from_waker(std::task::Waker::noop())),
             Poll::Pending
-        ));
+        );
         release.send(()).unwrap();
         let results = tokio::time::timeout(std::time::Duration::from_secs(10), async {
             tokio::join!(first, second)
@@ -860,24 +861,24 @@ mod tests {
         .await
         .unwrap();
         for result in [results.0, results.1] {
-            assert!(matches!(
+            assert_matches!(
                 result,
                 Err(AppError::NewznabQuotaExceeded { code: 500, .. })
-            ));
+            );
         }
-        assert!(matches!(
+        assert_matches!(
             cache
                 .fetch(&config, async { panic!("negative cache missed") })
                 .await,
             Err(AppError::NewznabQuotaExceeded { code: 500, .. })
-        ));
+        );
         tokio::time::advance(std::time::Duration::from_secs(3599)).await;
-        assert!(matches!(
+        assert_matches!(
             cache
                 .fetch(&config, async { panic!("negative cache expired early") })
                 .await,
             Err(AppError::NewznabQuotaExceeded { code: 500, .. })
-        ));
+        );
         tokio::time::advance(std::time::Duration::from_secs(1)).await;
         assert_eq!(
             cache

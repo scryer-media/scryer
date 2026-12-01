@@ -1702,14 +1702,12 @@ mod tests {
 
     #[test]
     fn a_large_plain_group_keeps_its_count_and_returns_a_bounded_sample() {
-        let titles = (0..40)
-            .map(|index| {
-                classified_row(
-                    &format!("title-{index:02}"),
-                    TitleLocationClass::CrossLibraryTransfer,
-                )
-            })
-            .collect();
+        let titles = Vec::from_fn(40, |index| {
+            classified_row(
+                &format!("title-{index:02}"),
+                TitleLocationClass::CrossLibraryTransfer,
+            )
+        });
         let selection = selection_of(titles);
 
         let sampled = selection.sampled_titles_in(TitleLocationClass::CrossLibraryTransfer, 25);
@@ -1730,14 +1728,12 @@ mod tests {
 
     #[test]
     fn rows_that_need_attention_are_always_listed_first_past_the_limit() {
-        let mut titles: Vec<TitleClassification> = (0..30)
-            .map(|index| {
-                classified_row(
-                    &format!("plain-{index:02}"),
-                    TitleLocationClass::CrossLibraryTransfer,
-                )
-            })
-            .collect();
+        let mut titles: Vec<TitleClassification> = Vec::from_fn(30, |index| {
+            classified_row(
+                &format!("plain-{index:02}"),
+                TitleLocationClass::CrossLibraryTransfer,
+            )
+        });
         // Placed after the window would close, so only the attention rule can
         // put them in the sample.
         titles.push(with_identity(
@@ -1748,17 +1744,15 @@ mod tests {
             classified_row("same-name-a", TitleLocationClass::CrossLibraryTransfer),
             DestinationIdentityMatch::SameNameNoIdentity,
         ));
-        let mut blocked: Vec<TitleClassification> = (0..30)
-            .map(|index| {
-                let mut row = classified_row(
-                    &format!("blocked-{index:02}"),
-                    TitleLocationClass::NeedsResolution,
-                );
-                row.reason_code = Some(reason_codes::ACTIVE_DOWNLOAD_OR_IMPORT.to_string());
-                row.reason = Some("synthetic active import".to_string());
-                row
-            })
-            .collect();
+        let mut blocked: Vec<TitleClassification> = Vec::from_fn(30, |index| {
+            let mut row = classified_row(
+                &format!("blocked-{index:02}"),
+                TitleLocationClass::NeedsResolution,
+            );
+            row.reason_code = Some(reason_codes::ACTIVE_DOWNLOAD_OR_IMPORT.to_string());
+            row.reason = Some("synthetic active import".to_string());
+            row
+        });
         blocked.push(with_identity(
             classified_row("ambiguous-a", TitleLocationClass::NeedsResolution),
             DestinationIdentityMatch::Ambiguous,

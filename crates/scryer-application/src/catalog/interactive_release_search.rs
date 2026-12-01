@@ -778,7 +778,10 @@ impl AppUseCase {
                     .map(|view| {
                         view.indexer_id.capacity()
                             + view.name.capacity()
-                            + view.failure_reason.as_ref().map_or(0, String::capacity)
+                            + view
+                                .failure_reason
+                                .as_ref()
+                                .map_or_default(String::capacity)
                     })
                     .sum::<usize>();
             Some(
@@ -879,7 +882,7 @@ impl AppUseCase {
                 ..
             } => (
                 Some(title_for_search.id.clone()),
-                subject.queries.first().map(String::as_str).unwrap_or(""),
+                subject.queries.first().map_or_default(String::as_str),
                 subject.category.as_str(),
             ),
             InteractiveReleaseSearchSubject::Query { query, .. } => (None, query.as_str(), "raw"),
@@ -2484,7 +2487,7 @@ fn prefix_app_error(error: AppError, release_title: &str) -> AppError {
     }
     let reason = error.validation_reason();
     let rendered = error.to_string();
-    let detail = rendered.strip_prefix("validation: ").unwrap_or(&rendered);
+    let detail = rendered.trim_prefix("validation: ");
     let message = format!("{release_title}: {detail}");
     match reason {
         Some(reason) => AppError::validation_refused(reason, message),
@@ -2672,6 +2675,7 @@ fn validate_interactive_search_subject_shape(
 #[cfg(test)]
 mod subject_shape_tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn a_season_alone_is_a_whole_season_subject() {
@@ -2686,13 +2690,11 @@ mod subject_shape_tests {
     fn an_episode_without_a_season_is_rejected() {
         let error = validate_interactive_search_subject_shape(None, None, Some("5"))
             .expect_err("episode without season");
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. },
             "{error:?}"
         );
     }
@@ -2702,13 +2704,11 @@ mod subject_shape_tests {
         for (season, episode) in [(Some("1"), None), (Some("1"), Some("2")), (None, Some("2"))] {
             let error = validate_interactive_search_subject_shape(Some("link-1"), season, episode)
                 .expect_err("series movie with season or episode");
-            assert!(
-                matches!(
-                    error,
-                    AppError::Validation(_)
-                        | AppError::ValidationRefused { .. }
-                        | AppError::ValidationRefusedWithCount { .. }
-                ),
+            assert_matches!(
+                error,
+                AppError::Validation(_)
+                    | AppError::ValidationRefused { .. }
+                    | AppError::ValidationRefusedWithCount { .. },
                 "{error:?}"
             );
         }

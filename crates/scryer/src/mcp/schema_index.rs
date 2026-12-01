@@ -199,10 +199,9 @@ enum FixtureKind { \"First.\" ALPHA\n  BETA }\n\
         assert_eq!(fields[0].base, "FixtureKind");
         assert_eq!(fields[0].default.as_deref(), Some("ALPHA"));
         assert_eq!(fields[1].base, "String");
-        assert!(matches!(
-            index.named("FixtureKind"),
-            Some(NamedType::Enum { values, .. }) if values.len() == 2
-        ));
+        assert!(
+            matches!(index.named("FixtureKind"), Some(NamedType::Enum { values, .. }) if values.len() == 2)
+        );
         assert!(matches!(
             index.named("FixtureTime"),
             Some(NamedType::Scalar { .. })

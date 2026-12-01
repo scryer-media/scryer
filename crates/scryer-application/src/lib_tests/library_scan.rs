@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[cfg(windows)]
 fn current_media_source_signature_scheme() -> &'static str {
@@ -238,20 +239,18 @@ impl MetadataGateway for NestedDiscoveryGateway {
                     query.tvdb_id.as_deref() == Some(id.to_string().as_str())
                         || query.query.eq_ignore_ascii_case(name)
                 });
-                let items = result
-                    .map(|(id, name)| {
-                        vec![MetadataSearchItem {
-                            tvdb_id: id.to_string(),
-                            name: (*name).into(),
-                            year: Some(2024),
-                            auto_match_safe: true,
-                            auto_match_signals: vec!["identity".into()],
-                            smg_id: None,
-                            primary_source: None,
-                            external_ids: vec![],
-                        }]
-                    })
-                    .unwrap_or_default();
+                let items = result.map_or_default(|(id, name)| {
+                    vec![MetadataSearchItem {
+                        tvdb_id: id.to_string(),
+                        name: (*name).into(),
+                        year: Some(2024),
+                        auto_match_safe: true,
+                        auto_match_signals: vec!["identity".into()],
+                        smg_id: None,
+                        primary_source: None,
+                        external_ids: vec![],
+                    }]
+                });
                 (query, items)
             })
             .collect())
@@ -978,18 +977,7 @@ impl MediaAnalyzer for BlockingMediaAnalyzer {
     async fn analyze_file(&self, _path: std::path::PathBuf) -> AppResult<MediaAnalysisOutcome> {
         self.analyze_calls.fetch_add(1, Ordering::SeqCst);
         let active = self.active_calls.fetch_add(1, Ordering::SeqCst) + 1;
-        let mut observed = self.max_active_calls.load(Ordering::SeqCst);
-        while active > observed {
-            match self.max_active_calls.compare_exchange(
-                observed,
-                active,
-                Ordering::SeqCst,
-                Ordering::SeqCst,
-            ) {
-                Ok(_) => break,
-                Err(current) => observed = current,
-            }
-        }
+        self.max_active_calls.fetch_max(active, Ordering::SeqCst);
         self.analyze_started.notify_waiters();
         loop {
             let notified = self.release_analysis.notified();
@@ -8214,8 +8202,8 @@ async fn cancel_library_scan_rejects_additive_sessions() {
         .cancel_library_scan(&user, session_id)
         .await
         .expect_err("additive scan should not be cancelable");
-    assert!(
-        matches!(error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("only full library scans")),
+    assert_matches!(
+        error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("only full library scans"),
         "unexpected cancel error: {error:?}"
     );
 
@@ -9296,11 +9284,11 @@ async fn recover_reserved_admin_access_creates_recovery_admin() {
         app.validate_password("new recovery password", password_hash)
             .expect("validate recovery admin password")
     );
-    assert!(matches!(
+    assert_matches!(
         app.authenticate_credentials("recovery-admin", "new recovery password")
             .await,
         Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-    ));
+    );
     app.set_recovery_admin_login_enabled(true);
     assert_eq!(
         app.authenticate_credentials("recovery-admin", "new recovery password")
@@ -9494,8 +9482,8 @@ async fn update_default_library_rejects_empty_roots_without_persisting_them() {
         .update_library(&user, &movie_library_id, None, Some(Vec::new()), None)
         .await
         .expect_err("empty default roots should be rejected");
-    assert!(
-        matches!(error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("libraries require at least one root folder")),
+    assert_matches!(
+        error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("libraries require at least one root folder"),
         "unexpected error: {error:?}"
     );
 
@@ -9860,8 +9848,7 @@ fn pending_import_title_request(
         monitored: true,
         tags: vec!["should-be-cleared".to_string()],
         external_ids: tvdb_id
-            .map(|value| vec![ExternalId::new("tvdb".to_string(), value.to_string())])
-            .unwrap_or_default(),
+            .map_or_default(|value| vec![ExternalId::new("tvdb".to_string(), value.to_string())]),
         root_folder_id: Some("should-be-cleared".to_string()),
         min_availability: Some("should-be-cleared".to_string()),
         poster_url: None,
@@ -10198,10 +10185,10 @@ async fn resolve_pending_import_creates_unmonitored_movie_title_and_keeps_item_b
         "released"
     );
     assert!(result.library_scan.is_none());
-    assert!(matches!(
+    assert_matches!(
         result.metadata_hydration_state,
         AddTitleHydrationState::Pending
-    ));
+    );
     assert!(unmatched_items.items().await.is_empty());
 }
 
@@ -13054,7 +13041,7 @@ async fn a_file_bound_by_hand_without_an_original_path_keeps_its_episodes_throug
         )
         .await
         .expect("bind by hand");
-    assert!(matches!(bind, crate::EpisodeLinkReplacement::Replaced));
+    assert_matches!(bind, crate::EpisodeLinkReplacement::Replaced);
     let row = fixture.tracked_row().await;
     assert!(row.original_file_path.is_none());
     assert!(row.series_movie_link_ids.is_empty());
@@ -13651,13 +13638,11 @@ async fn movie_library_scan_roles_after_primary_leaves(
     } else {
         title_dir.join("Lantern.Vale.2026.720p.WEB-DL.mkv")
     };
-    let additional_paths = (0..additional_count)
-        .map(|index| {
-            let path = title_dir.join(format!("Lantern.Vale.2026.1080p.WEB-DL.cut{index}.mkv"));
-            std::fs::write(&path, vec![index as u8; 256]).expect("write additional movie file");
-            path
-        })
-        .collect::<Vec<_>>();
+    let additional_paths = Vec::from_fn(additional_count, |index| {
+        let path = title_dir.join(format!("Lantern.Vale.2026.1080p.WEB-DL.cut{index}.mkv"));
+        std::fs::write(&path, vec![index as u8; 256]).expect("write additional movie file");
+        path
+    });
 
     let (app, user, _) = bootstrap_movie_scan_app(
         tempdir.path(),
@@ -13775,15 +13760,13 @@ async fn series_library_scan_roles_after_primary_vanishes_for(
     let title_dir = tempdir.path().join("Lantern Vale (2026)");
     std::fs::create_dir(&title_dir).expect("create series folder");
     let primary_path = title_dir.join("Lantern Vale - 1x01 - Pilot WEBDL-720p.mkv");
-    let additional_paths = (0..additional_count)
-        .map(|index| {
-            let path = title_dir.join(format!(
-                "Lantern Vale - 1x01 - Pilot cut{index} WEBDL-1080p.mkv"
-            ));
-            std::fs::write(&path, vec![index as u8; 256]).expect("write additional episode");
-            path
-        })
-        .collect::<Vec<_>>();
+    let additional_paths = Vec::from_fn(additional_count, |index| {
+        let path = title_dir.join(format!(
+            "Lantern Vale - 1x01 - Pilot cut{index} WEBDL-1080p.mkv"
+        ));
+        std::fs::write(&path, vec![index as u8; 256]).expect("write additional episode");
+        path
+    });
     let other_episode_path = title_dir.join("Lantern Vale - 1x02 - Second WEBDL-1080p.mkv");
     std::fs::write(&other_episode_path, b"second episode").expect("write other episode");
 

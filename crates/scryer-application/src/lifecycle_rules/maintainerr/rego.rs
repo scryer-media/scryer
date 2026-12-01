@@ -1686,10 +1686,7 @@ fn render(
         }
     }
     let matches = if !numbered {
-        section_atoms
-            .pop()
-            .map(|(_, bodies)| bodies)
-            .unwrap_or_default()
+        section_atoms.pop().map_or_default(|(_, bodies)| bodies)
     } else {
         let items = section_atoms
             .into_iter()

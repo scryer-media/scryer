@@ -448,6 +448,7 @@ mod tests {
     use super::*;
     use crate::quality::profile::QualityProfileCriteria;
     use scryer_plugin_sdk::{HttpRangeSupport, PluginHttpResolve, PluginHttpResource};
+    use std::assert_matches;
 
     fn release() -> PluginHttpRelease {
         PluginHttpRelease {
@@ -511,13 +512,11 @@ mod tests {
             ..listed.clone()
         };
         let error = verify_resolved_http_release(&listed, &other_item).unwrap_err();
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. },
             "{error:?}"
         );
 
@@ -526,13 +525,11 @@ mod tests {
             ..listed.clone()
         };
         let error = verify_resolved_http_release(&listed, &other_page).unwrap_err();
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. },
             "{error:?}"
         );
     }

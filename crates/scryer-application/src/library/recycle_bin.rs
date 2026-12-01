@@ -1714,8 +1714,7 @@ async fn proven_copy(
     let _ = crate::fs_safety::remove_file_safely_if_exists(destination).await;
     let detail = verified
         .detail
-        .map(|detail| format!(": {detail}"))
-        .unwrap_or_default();
+        .map_or_default(|detail| format!(": {detail}"));
     Err(AppError::Repository(format!(
         "copy verification failed for {} -> {}{detail}",
         source.display(),
@@ -2162,8 +2161,7 @@ async fn proven_replacement(
         let _ = crate::fs_safety::remove_file_safely_if_exists(&staged).await;
         let detail = verified
             .detail
-            .map(|detail| format!(": {detail}"))
-            .unwrap_or_default();
+            .map_or_default(|detail| format!(": {detail}"));
         return Err(AppError::Repository(format!(
             "copy verification failed for {} -> {}{detail}",
             source.display(),
@@ -3075,8 +3073,7 @@ pub async fn list_entries(
             let entry_id = entry
                 .entry_dir
                 .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_default();
+                .map_or_default(|n| n.to_string_lossy().to_string());
             RecycleEntry {
                 entry_id,
                 manifest: entry.manifest,
@@ -3670,8 +3667,7 @@ async fn copy_entry_tree(
         if !verified.permits_source_removal() || verified.depth.fell_back {
             let detail = verified
                 .detail
-                .map(|detail| format!(": {detail}"))
-                .unwrap_or_default();
+                .map_or_default(|detail| format!(": {detail}"));
             return Err(format!(
                 "verification failed: {} was not proven to match the entry's copy{detail}",
                 target.display()
@@ -3756,6 +3752,7 @@ async fn verify_entry_copy(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[cfg(any(unix, windows))]
     #[test]
@@ -6268,7 +6265,7 @@ mod tests {
         );
 
         let restored = tokio::time::timeout(
-            std::time::Duration::from_secs(120),
+            std::time::Duration::from_mins(2),
             proven_copy(
                 &recycled,
                 &original,
@@ -7345,8 +7342,8 @@ mod tests {
             let after = read_manifest(entry_dir).await;
             assert_eq!(shape(&after), shape(&before), "{}", entry_dir.display());
             match *expected {
-                "valid" => assert!(matches!(after, Ok(Some(_)))),
-                "none" => assert!(matches!(after, Ok(None))),
+                "valid" => assert_matches!(after, Ok(Some(_))),
+                "none" => assert_matches!(after, Ok(None)),
                 "error" => assert!(after.is_err()),
                 _ => {}
             }

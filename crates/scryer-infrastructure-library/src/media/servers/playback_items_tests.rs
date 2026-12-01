@@ -89,7 +89,7 @@ async fn seed(store: &MediaServerConnectionStore) {
         let items = entities()
             .into_iter()
             .enumerate()
-            .filter(|(index, _)| index % 7 != 0 && index % 3 >= position)
+            .filter(|(index, _)| !index.is_multiple_of(7) && index % 3 >= position)
             .map(
                 |(index, (entity_kind, entity_id))| MediaServerPlaybackItem {
                     connection_id: (*connection_id).to_string(),

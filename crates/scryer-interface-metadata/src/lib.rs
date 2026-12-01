@@ -304,7 +304,7 @@ impl MetadataQueries {
             .get_metadata_movie_by_ref(&actor, &movie_ref, &language)
             .await
             .map_err(to_gql_error)?;
-        let tvdb_id = movie.tvdb_id.map(|id| id.to_string()).unwrap_or_default();
+        let tvdb_id = movie.tvdb_id.map_or_default(|id| id.to_string());
         let owner_id = movie
             .smg_id
             .map(|id| id.to_string())
@@ -402,8 +402,7 @@ impl MetadataQueries {
             .smg_id
             .or(series_tvdb_id)
             .or(series.tmdb_id)
-            .map(|id| id.to_string())
-            .unwrap_or_default();
+            .map_or_default(|id| id.to_string());
         let poster_url = app
             .media_image_url(
                 Some(series.poster_url.as_str()),
@@ -436,7 +435,7 @@ impl MetadataQueries {
                     )
                     .expect("metadata episode image registration with an owner always returns a URL");
                     MetadataEpisodePayload {
-                        tvdb_id: episode_tvdb_id.map(|id| id.to_string()).unwrap_or_default(),
+                        tvdb_id: episode_tvdb_id.map_or_default(|id| id.to_string()),
                         tmdb_id: e.tmdb_id,
                         episode_number: e.episode_number,
                         season_number: e.season_number,
@@ -462,7 +461,7 @@ impl MetadataQueries {
             background_url,
             external_ratings: external_ratings_payload(series.ratings.external_ratings),
             genres_and_themes: canonical_tag_names(series.canonical_tags),
-            tvdb_id: series_tvdb_id.map(|id| id.to_string()).unwrap_or_default(),
+            tvdb_id: series_tvdb_id.map_or_default(|id| id.to_string()),
             smg_id: series.smg_id,
             tmdb_id: series.tmdb_id,
             name: series.name,
@@ -541,8 +540,8 @@ impl MetadataQueries {
         let wants_availability = selection.field("mediaAvailability").exists();
         let wants_playback_links = selection.field("playbackLinks").exists();
 
-        // A movie event is keyed by its title, not an episode, so it has no
-        // episode availability to look up.
+        // A movie event is keyed by its title, not an episode, so its
+        // availability comes from the title's own file, read below.
         let mut episode_ids = episodes
             .iter()
             .filter(|episode| wants_availability && episode.title_facet != "movie")
@@ -557,6 +556,34 @@ impl MetadataQueries {
             .into_iter()
             .map(|availability| (availability.episode_id.clone(), availability))
             .collect::<HashMap<_, _>>();
+        // One read for every movie on the page: a movie with a usable primary
+        // file is available, and any other keeps the fallback for its
+        // monitoring.
+        let mut movie_title_ids = episodes
+            .iter()
+            .filter(|episode| wants_availability && episode.title_facet == "movie")
+            .map(|episode| episode.title_id.clone())
+            .collect::<Vec<_>>();
+        movie_title_ids.sort_unstable();
+        movie_title_ids.dedup();
+        if !movie_title_ids.is_empty() {
+            for summary in app
+                .list_title_movie_media_summaries(&actor, &movie_title_ids)
+                .await
+                .map_err(to_gql_error)?
+            {
+                let event_id = format!("movie:{}", summary.title_id);
+                availability_by_episode.insert(
+                    event_id.clone(),
+                    scryer_application::EpisodeMediaAvailability {
+                        title_id: summary.title_id,
+                        episode_id: event_id,
+                        state: scryer_application::EpisodeMediaAvailabilityState::Available,
+                        primary_quality_label: summary.resolution.map(calendar_movie_quality_label),
+                    },
+                );
+            }
+        }
 
         let playback_entities = episodes
             .iter()
@@ -607,6 +634,17 @@ impl MetadataQueries {
             ));
         }
         Ok(payloads)
+    }
+}
+
+/// A movie's stored resolution as the calendar labels it: `1080P` reads
+/// `1080p`, as an episode's does; any other quality name is kept as stored.
+fn calendar_movie_quality_label(resolution: String) -> String {
+    match resolution.strip_suffix('P') {
+        Some(lines) if !lines.is_empty() && lines.bytes().all(|byte| byte.is_ascii_digit()) => {
+            format!("{lines}p")
+        }
+        _ => resolution,
     }
 }
 

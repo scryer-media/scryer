@@ -700,9 +700,8 @@ async fn the_linked_rule_set_count_finds_what_the_votes_scan_found() {
     let decisions = crate::RequestRuleDecisionStore::new(services.datastore());
     let pool = services.pool();
 
-    let rule_set_ids: Vec<String> = (0..450)
-        .map(|index| format!("0b6f3a2e-77c4-4d1a-9e0b-{index:012}"))
-        .collect();
+    let rule_set_ids: Vec<String> =
+        Vec::from_fn(450, |index| format!("0b6f3a2e-77c4-4d1a-9e0b-{index:012}"));
     let votes = |ids: &[&String]| {
         serde_json::to_string(
             &ids.iter()

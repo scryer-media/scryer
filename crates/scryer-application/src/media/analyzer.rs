@@ -337,6 +337,7 @@ impl MediaAnalyzer for NativeMediaAnalyzer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[tokio::test]
     async fn catalog_readers_are_globally_limited_with_foreground_capacity() {
@@ -416,8 +417,8 @@ mod tests {
         assert!(request.await.unwrap_err().is_cancelled());
         let second = flights.start(key, || panic!("duplicate native reader"));
         resume.send(()).unwrap();
-        assert!(
-            matches!(second.outcome().await.unwrap(), MediaAnalysisOutcome::Invalid(message) if message == "shared result")
+        assert_matches!(
+            second.outcome().await.unwrap(), MediaAnalysisOutcome::Invalid(message) if message == "shared result"
         );
         drop(second);
         assert!(
@@ -456,8 +457,8 @@ mod tests {
         let selected = flights.start(selected_key, || {
             Ok(MediaAnalysisOutcome::Invalid("different cut".into()))
         });
-        assert!(
-            matches!(selected.outcome().await.unwrap(), MediaAnalysisOutcome::Invalid(message) if message == "different cut")
+        assert_matches!(
+            selected.outcome().await.unwrap(), MediaAnalysisOutcome::Invalid(message) if message == "different cut"
         );
         std::fs::write(&path, b"replacement source").unwrap();
         let replaced_key = AnalysisKey {
@@ -471,12 +472,12 @@ mod tests {
         let replaced = flights.start(replaced_key, || {
             Ok(MediaAnalysisOutcome::Invalid("new source".into()))
         });
-        assert!(
-            matches!(replaced.outcome().await.unwrap(), MediaAnalysisOutcome::Invalid(message) if message == "new source")
+        assert_matches!(
+            replaced.outcome().await.unwrap(), MediaAnalysisOutcome::Invalid(message) if message == "new source"
         );
         resume.send(()).unwrap();
-        assert!(
-            matches!(original.outcome().await.unwrap(), MediaAnalysisOutcome::Invalid(message) if message == "original")
+        assert_matches!(
+            original.outcome().await.unwrap(), MediaAnalysisOutcome::Invalid(message) if message == "original"
         );
     }
 
@@ -494,8 +495,8 @@ mod tests {
         assert!(follower.outcome().await.is_err());
         drop((failed, follower));
         let retry = flights.start(key, || Ok(MediaAnalysisOutcome::Invalid("retry".into())));
-        assert!(
-            matches!(retry.outcome().await.unwrap(), MediaAnalysisOutcome::Invalid(message) if message == "retry")
+        assert_matches!(
+            retry.outcome().await.unwrap(), MediaAnalysisOutcome::Invalid(message) if message == "retry"
         );
     }
 

@@ -146,15 +146,13 @@ async fn a_batch_is_staged_together_and_read_back_past_one_bind_chunk() {
         .expect("stage");
 
     // More keys than one read binds, so the read spans chunks.
-    let records: Vec<StagedMediaRequestMetadata> = (0..620)
-        .map(|index| {
-            record(
-                &format!("movie|tvdb={index}"),
-                &format!(r#"{{"overview":"batch {index}"}}"#),
-                staged_at,
-            )
-        })
-        .collect();
+    let records: Vec<StagedMediaRequestMetadata> = Vec::from_fn(620, |index| {
+        record(
+            &format!("movie|tvdb={index}"),
+            &format!(r#"{{"overview":"batch {index}"}}"#),
+            staged_at,
+        )
+    });
     store.stage_metadata_many(&[]).await.expect("empty batch");
     store.stage_metadata_many(&records).await.expect("batch");
 

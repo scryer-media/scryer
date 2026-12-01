@@ -127,7 +127,7 @@ struct SpellingBucket {
 fn trigrams(value: &str) -> HashMap<[char; 3], usize> {
     let chars = value.chars().collect::<Vec<_>>();
     let mut counts = HashMap::new();
-    for window in chars.windows(3) {
+    for window in chars.array_windows::<3>() {
         *counts.entry([window[0], window[1], window[2]]).or_default() += 1;
     }
     counts

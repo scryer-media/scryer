@@ -35,7 +35,7 @@ const OAUTH_TIMEOUT: Duration = Duration::from_secs(100);
 const RELAY_TIMEOUT: Duration = Duration::from_secs(110);
 /// Upper bound on a provider's requested pause, so a hostile or broken
 /// `Retry-After` cannot park an account indefinitely.
-const RETRY_AFTER_CAP: Duration = Duration::from_secs(24 * 60 * 60);
+const RETRY_AFTER_CAP: Duration = Duration::from_hours(24);
 
 /// Uses the existing instance enrollment for relay requests. Provider URLs are
 /// protocol constants; operator configuration supplies app credentials only.

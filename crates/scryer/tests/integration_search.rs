@@ -4,6 +4,7 @@
 
 mod common;
 
+use std::assert_matches;
 use std::collections::HashMap;
 use std::sync::Arc;
 
@@ -776,14 +777,12 @@ async fn nzbgeek_search_server_error_is_deferred() {
         .await;
 
     let error = results.expect_err("a provider 500 should defer the direct search");
-    assert!(
-        matches!(
-            &error,
-            scryer_application::AppError::TemporaryUnavailable {
-                retry_after: None,
-                ..
-            }
-        ),
+    assert_matches!(
+        &error,
+        scryer_application::AppError::TemporaryUnavailable {
+            retry_after: None,
+            ..
+        },
         "expected a recoverable upstream deferral: {error:?}"
     );
     assert!(

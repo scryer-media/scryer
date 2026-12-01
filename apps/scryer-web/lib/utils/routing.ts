@@ -413,6 +413,7 @@ export const CONTENT_SECTION_PATH: Record<ContentSettingsSection, string> = {
 
 export const WANTED_SECTION_PATH: Record<WantedSection, string> = {
   wanted: "items",
+  waiting: "waiting",
   cutoff: "cutoff-unmet",
   pending: "pending",
 };
@@ -642,6 +643,7 @@ const WANTED_SECTION_BY_SEGMENT: Record<string, WantedSection> = {
   items: "wanted",
   "wanted-items": "wanted",
   wanted: "wanted",
+  waiting: "waiting",
   "cutoff-unmet": "cutoff",
   cutoff: "cutoff",
   pending: "pending",

@@ -772,8 +772,7 @@ pub(super) async fn current_visible_video_file_count(
     let path = std::path::Path::new(&completed.dest_dir);
     let filter_samples = td.facet.as_deref() != Some("movie");
     crate::import_workflow::find_video_files(path, filter_samples)
-        .map(|files| files.len())
-        .unwrap_or(0)
+        .map_or_default(|files| files.len())
 }
 
 #[cfg(test)]

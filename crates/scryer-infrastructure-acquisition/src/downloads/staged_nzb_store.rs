@@ -84,7 +84,7 @@ impl FileSystemStagedNzbStore {
     }
 
     pub fn path_for_main_db(db_path: &str) -> PathBuf {
-        let raw = db_path.strip_prefix("sqlite://").unwrap_or(db_path);
+        let raw = db_path.trim_prefix("sqlite://");
         let raw = raw.split('?').next().unwrap_or(raw).trim();
         let db_file = Path::new(raw);
         db_file
