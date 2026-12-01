@@ -322,12 +322,14 @@ struct RuntimeState {
 
 impl RuntimeState {
     /// A torrent TorBox finished that the poller still reads: one that
-    /// seeds to a goal, or one with no goal whose privacy TorBox has not
-    /// reported yet. It may be fetching or have failed after TorBox finished.
+    /// seeds to a goal, one with no goal whose privacy TorBox has not
+    /// reported yet, or a private one with no goal until TorBox no longer
+    /// holds it. It may be fetching or have failed after TorBox finished.
     fn reads_fetching(&self, record: &TorboxJobRecord) -> bool {
         record.torbox_finished()
             && !record.cancelled
-            && ((record.watches_seeding() && !self.seeding_ended.contains_key(&record.id))
+            && (((record.watches_seeding() || record.holds_as_private())
+                && !self.seeding_ended.contains_key(&record.id))
                 || (record.awaits_privacy() && !self.privacy_checked.contains(&record.id)))
     }
 
@@ -1150,7 +1152,10 @@ impl TorboxRuntime {
                             record.watches_seeding() && !seeding_ended.contains_key(&record.id);
                         let privacy =
                             record.awaits_privacy() && !privacy_checked.contains(&record.id);
-                        if record.cancelled || !(seeds || privacy) {
+                        // Held as private until TorBox no longer holds it.
+                        let held =
+                            record.holds_as_private() && !seeding_ended.contains_key(&record.id);
+                        if record.cancelled || !(seeds || privacy || held) {
                             continue;
                         }
                         let Some(torbox_id) = record.torbox_id else {
