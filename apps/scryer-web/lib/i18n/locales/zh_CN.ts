@@ -12922,6 +12922,16 @@ const zh_CN: LocaleDictionary = {
   "settings.collectionPosters.previewAlt": "{{name}} 的海报预览",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "此作品没有该质量配置文件，或该质量配置文件已对此作品关闭。",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "该文件的目标位置已为此作品的另一个质量配置文件保留，因此此下载将等待手动导入。",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "将被替换的媒体库文件为此作品的另一个质量配置文件保留，因此保持原样。",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "这属于此作品的另一个质量配置文件。请重新加载页面后重试。",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "该待寻项目属于另一个作品。请重新加载页面后重试。",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "无法移除此质量配置文件，因为某个媒体库在其主质量配置文件之外添加了它，或某个作品为它保留了文件。",
   "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
     "此搜索无法选择质量配置文件。请改用手动搜索。",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
@@ -12984,7 +12994,7 @@ const zh_CN: LocaleDictionary = {
   "qualityProfiles.library.profileLabel": "质量配置文件",
   "qualityProfiles.library.remove": "移除 {{name}}",
   "qualityProfiles.library.removeDescription":
-    "作品将停止搜索 {{name}}。已为它保留的文件仍留在磁盘上；不会删除任何内容。",
+    "作品将停止搜索 {{name}}。它的待寻项目和待处理版本会被取消，仍在进行的下载会等待手动导入。已为它保留的文件仍留在磁盘上；不会删除任何内容。以后再次添加它时，这些文件不会重新归入它。",
   "qualityProfiles.library.removeTitle": "要移除此质量配置文件吗？",
   "qualityProfiles.library.saveFailed": "无法保存附加质量配置文件。",
   "qualityProfiles.merge.blockedHeading":
@@ -13013,6 +13023,10 @@ const zh_CN: LocaleDictionary = {
   "qualityProfiles.title.help":
     "选择此作品为哪些已添加的质量配置文件保留文件。主质量配置文件始终适用。",
   "qualityProfiles.title.keepFiles": "为 {{name}} 保留文件",
+  "qualityProfiles.title.offConfirm": "停止保留",
+  "qualityProfiles.title.offDescription":
+    "此作品将停止搜索 {{name}}。此作品针对它的待寻项目和待处理版本会被取消，仍在进行的下载会等待手动导入。已为它保留的文件仍留在磁盘上；不会删除任何内容。",
+  "qualityProfiles.title.offTitle": "停止为 {{name}} 保留文件？",
   "qualityProfiles.title.ownChoice": "已为此作品设置",
   "qualityProfiles.title.saveFailed": "无法保存质量配置文件选择。",
   "qualityProfiles.title.useLibrary": "使用媒体库设置",

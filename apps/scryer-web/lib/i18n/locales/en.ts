@@ -14211,6 +14211,16 @@ const en: LocaleDictionary = {
     'Titles, seasons and episodes that a lifecycle rule is about to delete show a "leaving in N days" badge on media servers with poster push on, and in Scryer. It does not need a library\'s overlays turned on.',
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "This title does not have that quality profile, or it is switched off for this title.",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "The file's destination is already kept for another quality profile of this title, so this download waits for manual import.",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "The library file this would replace is kept for another quality profile of this title, so it was left in place.",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "That belongs to another quality profile of this title. Reload the page and try again.",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "That wanted item belongs to another title. Reload the page and try again.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "Cannot remove this quality profile because a library adds it beside its main quality profile, or a title keeps files under it.",
   "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
     "This search cannot choose a quality profile. Use interactive search instead.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
@@ -14276,7 +14286,7 @@ const en: LocaleDictionary = {
   "qualityProfiles.library.profileLabel": "Quality profile",
   "qualityProfiles.library.remove": "Remove {{name}}",
   "qualityProfiles.library.removeDescription":
-    "Titles stop searching for {{name}}. Files already kept for it stay on disk; nothing is deleted.",
+    "Titles stop searching for {{name}}. Its wanted items and pending releases are cancelled, and a download still in progress for it waits for manual import. Files already kept for it stay on disk; nothing is deleted. If you add it again later, those files are not reassigned to it.",
   "qualityProfiles.library.removeTitle": "Remove this quality profile?",
   "qualityProfiles.library.saveFailed":
     "Could not save the additional quality profiles.",
@@ -14306,6 +14316,10 @@ const en: LocaleDictionary = {
   "qualityProfiles.title.help":
     "Choose which added quality profiles this title keeps files for. The main quality profile always applies.",
   "qualityProfiles.title.keepFiles": "Keep files for {{name}}",
+  "qualityProfiles.title.offConfirm": "Stop keeping files",
+  "qualityProfiles.title.offDescription":
+    "This title stops searching for {{name}}. The title's wanted items and pending releases for it are cancelled, and a download still in progress for it waits for manual import. Files already kept for it stay on disk; nothing is deleted.",
+  "qualityProfiles.title.offTitle": "Stop keeping files for {{name}}?",
   "qualityProfiles.title.ownChoice": "Set for this title",
   "qualityProfiles.title.saveFailed":
     "Could not save the quality profile choice.",

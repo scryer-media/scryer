@@ -14191,6 +14191,16 @@ const cs: LocaleDictionary = {
   "settings.collectionPosters.previewAlt": "Náhled plakátu pro {{name}}",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Tento titul tento profil kvality nemá, nebo je pro tento titul vypnutý.",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "Cíl souboru je už uložen pro jiný profil kvality tohoto titulu, takže toto stahování čeká na ruční import.",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "Soubor v knihovně, který by se nahradil, je uložen pro jiný profil kvality tohoto titulu, takže zůstal na místě.",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "To patří k jinému profilu kvality tohoto titulu. Načtěte stránku znovu a zkuste to znovu.",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "Tato požadovaná položka patří k jinému titulu. Načtěte stránku znovu a zkuste to znovu.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "Tento profil kvality nelze odebrat, protože ho knihovna přidává vedle svého hlavního profilu kvality nebo pro něj titul uchovává soubory.",
   "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
     "Toto vyhledávání nemůže zvolit profil kvality. Použijte místo toho interaktivní vyhledávání.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
@@ -14255,7 +14265,7 @@ const cs: LocaleDictionary = {
   "qualityProfiles.library.profileLabel": "Profil kvality",
   "qualityProfiles.library.remove": "Odebrat {{name}}",
   "qualityProfiles.library.removeDescription":
-    "Tituly přestanou hledat {{name}}. Soubory, které už pro něj jsou uložené, zůstanou na disku; nic se nesmaže.",
+    "Tituly přestanou hledat {{name}}. Jeho požadované položky a čekající vydání se zruší a stahování, které pro něj ještě probíhá, počká na ruční import. Soubory, které už pro něj jsou uložené, zůstanou na disku; nic se nesmaže. Pokud ho později přidáte znovu, tyto soubory se k němu znovu nepřiřadí.",
   "qualityProfiles.library.removeTitle": "Odebrat tento profil kvality?",
   "qualityProfiles.library.saveFailed":
     "Doplňkové profily kvality se nepodařilo uložit.",
@@ -14285,6 +14295,10 @@ const cs: LocaleDictionary = {
   "qualityProfiles.title.help":
     "Zvolte, pro které přidané profily kvality tento titul uchovává soubory. Hlavní profil kvality platí vždy.",
   "qualityProfiles.title.keepFiles": "Uchovávat soubory pro {{name}}",
+  "qualityProfiles.title.offConfirm": "Přestat uchovávat",
+  "qualityProfiles.title.offDescription":
+    "Tento titul přestane hledat {{name}}. Jeho požadované položky a čekající vydání pro tento titul se zruší a stahování, které pro něj ještě probíhá, počká na ruční import. Soubory, které už pro něj jsou uložené, zůstanou na disku; nic se nesmaže.",
+  "qualityProfiles.title.offTitle": "Přestat uchovávat soubory pro {{name}}?",
   "qualityProfiles.title.ownChoice": "Nastaveno pro tento titul",
   "qualityProfiles.title.saveFailed":
     "Volbu profilu kvality se nepodařilo uložit.",

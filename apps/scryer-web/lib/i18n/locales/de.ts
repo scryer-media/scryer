@@ -14584,6 +14584,16 @@ const de: LocaleDictionary = {
   "settings.collectionPosters.previewAlt": "Postervorschau für {{name}}",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Dieser Titel hat dieses Qualitätsprofil nicht, oder es ist für diesen Titel ausgeschaltet.",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "Das Ziel der Datei wird bereits für ein anderes Qualitätsprofil dieses Titels behalten, daher wartet dieser Download auf einen manuellen Import.",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "Die Bibliotheksdatei, die ersetzt würde, wird für ein anderes Qualitätsprofil dieses Titels behalten und blieb daher an ihrem Platz.",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "Das gehört zu einem anderen Qualitätsprofil dieses Titels. Lade die Seite neu und versuche es erneut.",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "Dieser gesuchte Eintrag gehört zu einem anderen Titel. Lade die Seite neu und versuche es erneut.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "Dieses Qualitätsprofil kann nicht entfernt werden, weil eine Bibliothek es neben ihrem Hauptqualitätsprofil hinzufügt oder ein Titel Dateien dafür behält.",
   "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
     "Diese Suche kann kein Qualitätsprofil wählen. Verwende stattdessen die interaktive Suche.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
@@ -14650,7 +14660,7 @@ const de: LocaleDictionary = {
   "qualityProfiles.library.profileLabel": "Qualitätsprofil",
   "qualityProfiles.library.remove": "{{name}} entfernen",
   "qualityProfiles.library.removeDescription":
-    "Titel suchen nicht mehr nach {{name}}. Bereits dafür behaltene Dateien bleiben auf dem Datenträger; nichts wird gelöscht.",
+    "Titel suchen nicht mehr nach {{name}}. Seine gesuchten Einträge und ausstehenden Releases werden verworfen, und ein noch laufender Download dafür wartet auf einen manuellen Import. Bereits dafür behaltene Dateien bleiben auf dem Datenträger; nichts wird gelöscht. Fügst du es später erneut hinzu, werden ihm diese Dateien nicht wieder zugeordnet.",
   "qualityProfiles.library.removeTitle": "Dieses Qualitätsprofil entfernen?",
   "qualityProfiles.library.saveFailed":
     "Die zusätzlichen Qualitätsprofile konnten nicht gespeichert werden.",
@@ -14680,6 +14690,10 @@ const de: LocaleDictionary = {
   "qualityProfiles.title.help":
     "Wähle, für welche hinzugefügten Qualitätsprofile dieser Titel Dateien behält. Das Hauptqualitätsprofil gilt immer.",
   "qualityProfiles.title.keepFiles": "Dateien für {{name}} behalten",
+  "qualityProfiles.title.offConfirm": "Nicht mehr behalten",
+  "qualityProfiles.title.offDescription":
+    "Dieser Titel sucht nicht mehr nach {{name}}. Die gesuchten Einträge und ausstehenden Releases des Titels dafür werden verworfen, und ein noch laufender Download dafür wartet auf einen manuellen Import. Bereits dafür behaltene Dateien bleiben auf dem Datenträger; nichts wird gelöscht.",
+  "qualityProfiles.title.offTitle": "Keine Dateien mehr für {{name}} behalten?",
   "qualityProfiles.title.ownChoice": "Für diesen Titel festgelegt",
   "qualityProfiles.title.saveFailed":
     "Die Wahl des Qualitätsprofils konnte nicht gespeichert werden.",

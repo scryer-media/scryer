@@ -1,6 +1,7 @@
 import * as React from "react";
 import { useClient } from "urql";
 
+import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Switch } from "@/components/ui/switch";
 import { TextActionButton } from "@/components/ui/text-action-button";
 import { useSessionUser } from "@/lib/hooks/use-auth";
@@ -42,6 +43,10 @@ export function TitleQualityProfilesControl({
   const user = useSessionUser();
   const [pendingKey, setPendingKey] = React.useState<string | null>(null);
   const [error, setError] = React.useState<string | null>(null);
+  // Switching a profile off retires its wanted items and pending releases,
+  // so it is confirmed first; switching one on is not.
+  const [confirmingOff, setConfirmingOff] =
+    React.useState<TitleQualityProfile | null>(null);
   const added = (qualityProfiles ?? []).filter((profile) => !profile.isMain);
   if (added.length === 0) {
     return null;
@@ -143,9 +148,13 @@ export function TitleQualityProfilesControl({
                   aria-label={t("qualityProfiles.title.keepFiles", { name })}
                   checked={profile.enabled}
                   disabled={!canChange || pendingKey !== null}
-                  onCheckedChange={(checked) =>
-                    void setEnabled(profile, checked)
-                  }
+                  onCheckedChange={(checked) => {
+                    if (checked) {
+                      void setEnabled(profile, true);
+                    } else {
+                      setConfirmingOff(profile);
+                    }
+                  }}
                 />
               </div>
             </li>
@@ -157,6 +166,39 @@ export function TitleQualityProfilesControl({
           {error}
         </p>
       ) : null}
+      <ConfirmDialog
+        open={confirmingOff !== null}
+        title={
+          confirmingOff
+            ? t("qualityProfiles.title.offTitle", {
+                name: qualityProfileDisplayName(confirmingOff, t),
+              })
+            : ""
+        }
+        description={
+          confirmingOff
+            ? t("qualityProfiles.title.offDescription", {
+                name: qualityProfileDisplayName(confirmingOff, t),
+              })
+            : ""
+        }
+        confirmLabel={t("qualityProfiles.title.offConfirm")}
+        cancelLabel={t("label.cancel")}
+        confirmButtonId={selectorId(
+          "title-quality-profile-off-confirm",
+          titleId,
+          confirmingOff?.key ?? "",
+        )}
+        isBusy={pendingKey !== null}
+        onConfirm={() => {
+          const profile = confirmingOff;
+          setConfirmingOff(null);
+          if (profile) {
+            void setEnabled(profile, false);
+          }
+        }}
+        onCancel={() => setConfirmingOff(null)}
+      />
     </section>
   );
 }

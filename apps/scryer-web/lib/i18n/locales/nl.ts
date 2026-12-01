@@ -14497,6 +14497,16 @@ const nl: LocaleDictionary = {
   "settings.collectionPosters.previewAlt": "Postervoorbeeld voor {{name}}",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Deze titel heeft dat kwaliteitsprofiel niet, of het staat uit voor deze titel.",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "De bestemming van het bestand wordt al bewaard voor een ander kwaliteitsprofiel van deze titel, dus deze download wacht op een handmatige import.",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "Het bibliotheekbestand dat vervangen zou worden, wordt bewaard voor een ander kwaliteitsprofiel van deze titel en is daarom op zijn plaats gelaten.",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "Dat hoort bij een ander kwaliteitsprofiel van deze titel. Laad de pagina opnieuw en probeer het nog eens.",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "Dat gezochte item hoort bij een andere titel. Laad de pagina opnieuw en probeer het nog eens.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "Dit kwaliteitsprofiel kan niet worden verwijderd, omdat een bibliotheek het naast haar hoofdkwaliteitsprofiel toevoegt of een titel er bestanden voor bewaart.",
   "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
     "Deze zoekopdracht kan geen kwaliteitsprofiel kiezen. Gebruik in plaats daarvan interactief zoeken.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
@@ -14563,7 +14573,7 @@ const nl: LocaleDictionary = {
   "qualityProfiles.library.profileLabel": "Kwaliteitsprofiel",
   "qualityProfiles.library.remove": "{{name}} verwijderen",
   "qualityProfiles.library.removeDescription":
-    "Titels zoeken niet meer naar {{name}}. Bestanden die er al voor bewaard zijn, blijven op de schijf; er wordt niets verwijderd.",
+    "Titels zoeken niet meer naar {{name}}. De gezochte items en releases in afwachting ervoor vervallen, en een download die er nog voor loopt, wacht op een handmatige import. Bestanden die er al voor bewaard zijn, blijven op de schijf; er wordt niets verwijderd. Voeg je het later opnieuw toe, dan worden die bestanden er niet opnieuw aan gekoppeld.",
   "qualityProfiles.library.removeTitle": "Dit kwaliteitsprofiel verwijderen?",
   "qualityProfiles.library.saveFailed":
     "Kan de extra kwaliteitsprofielen niet opslaan.",
@@ -14593,6 +14603,11 @@ const nl: LocaleDictionary = {
   "qualityProfiles.title.help":
     "Kies voor welke toegevoegde kwaliteitsprofielen deze titel bestanden bewaart. Het hoofdkwaliteitsprofiel geldt altijd.",
   "qualityProfiles.title.keepFiles": "Bestanden bewaren voor {{name}}",
+  "qualityProfiles.title.offConfirm": "Niet meer bewaren",
+  "qualityProfiles.title.offDescription":
+    "Deze titel zoekt niet meer naar {{name}}. De gezochte items en releases in afwachting van deze titel ervoor vervallen, en een download die er nog voor loopt, wacht op een handmatige import. Bestanden die er al voor bewaard zijn, blijven op de schijf; er wordt niets verwijderd.",
+  "qualityProfiles.title.offTitle":
+    "Geen bestanden meer bewaren voor {{name}}?",
   "qualityProfiles.title.ownChoice": "Ingesteld voor deze titel",
   "qualityProfiles.title.saveFailed":
     "Kan de keuze van het kwaliteitsprofiel niet opslaan.",

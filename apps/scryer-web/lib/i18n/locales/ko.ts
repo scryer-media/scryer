@@ -14022,6 +14022,16 @@ const ko: LocaleDictionary = {
   "settings.collectionPosters.previewAlt": "{{name}}의 포스터 미리 보기",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "이 타이틀에는 해당 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "파일의 대상 위치가 이미 이 타이틀의 다른 품질 프로필용으로 보관되어 있어, 이 다운로드는 수동 가져오기를 기다립니다.",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "교체될 라이브러리 파일이 이 타이틀의 다른 품질 프로필용으로 보관되어 있어 그대로 두었습니다.",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "이 항목은 이 타이틀의 다른 품질 프로필에 속합니다. 페이지를 새로 고친 후 다시 시도하세요.",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "이 찾는 항목은 다른 타이틀에 속합니다. 페이지를 새로 고친 후 다시 시도하세요.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "라이브러리가 기본 품질 프로필 외에 이 품질 프로필을 추가했거나 타이틀이 이 프로필의 파일을 보관하고 있어 제거할 수 없습니다.",
   "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
     "이 검색에서는 품질 프로필을 선택할 수 없습니다. 대신 수동 검색을 사용하세요.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
@@ -14087,7 +14097,7 @@ const ko: LocaleDictionary = {
   "qualityProfiles.library.profileLabel": "품질 프로필",
   "qualityProfiles.library.remove": "{{name}} 제거",
   "qualityProfiles.library.removeDescription":
-    "타이틀이 {{name}} 검색을 멈춥니다. 이미 보관 중인 파일은 디스크에 남으며, 아무것도 삭제되지 않습니다.",
+    "타이틀이 {{name}} 검색을 멈춥니다. 해당 찾는 항목과 대기 중인 릴리스는 취소되고, 아직 진행 중인 다운로드는 수동 가져오기를 기다립니다. 이미 보관 중인 파일은 디스크에 남으며, 아무것도 삭제되지 않습니다. 나중에 다시 추가해도 그 파일은 다시 연결되지 않습니다.",
   "qualityProfiles.library.removeTitle": "이 품질 프로필을 제거할까요?",
   "qualityProfiles.library.saveFailed":
     "추가 품질 프로필을 저장하지 못했습니다.",
@@ -14117,6 +14127,10 @@ const ko: LocaleDictionary = {
   "qualityProfiles.title.help":
     "이 타이틀이 파일을 보관할 추가 품질 프로필을 선택하세요. 기본 품질 프로필은 항상 적용됩니다.",
   "qualityProfiles.title.keepFiles": "{{name}} 파일 보관",
+  "qualityProfiles.title.offConfirm": "보관 중지",
+  "qualityProfiles.title.offDescription":
+    "이 타이틀이 {{name}} 검색을 멈춥니다. 이 타이틀의 해당 찾는 항목과 대기 중인 릴리스는 취소되고, 아직 진행 중인 다운로드는 수동 가져오기를 기다립니다. 이미 보관 중인 파일은 디스크에 남으며, 아무것도 삭제되지 않습니다.",
+  "qualityProfiles.title.offTitle": "{{name}} 파일 보관을 중지할까요?",
   "qualityProfiles.title.ownChoice": "이 타이틀에 설정됨",
   "qualityProfiles.title.saveFailed": "품질 프로필 선택을 저장하지 못했습니다.",
   "qualityProfiles.title.useLibrary": "라이브러리 설정 사용",

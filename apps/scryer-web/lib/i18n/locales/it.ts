@@ -14572,6 +14572,16 @@ const it: LocaleDictionary = {
   "settings.collectionPosters.previewAlt": "Anteprima del poster per {{name}}",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "Questo titolo non ha quel profilo qualità, oppure è disattivato per questo titolo.",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "La destinazione del file è già tenuta per un altro profilo qualità di questo titolo, quindi questo download attende un'importazione manuale.",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "Il file della libreria che verrebbe sostituito è tenuto per un altro profilo qualità di questo titolo, quindi è stato lasciato al suo posto.",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "Appartiene a un altro profilo qualità di questo titolo. Ricarica la pagina e riprova.",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "Questo elemento ricercato appartiene a un altro titolo. Ricarica la pagina e riprova.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "Impossibile rimuovere questo profilo qualità perché una libreria lo aggiunge accanto al suo profilo qualità principale o un titolo tiene file per esso.",
   "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
     "Questa ricerca non può scegliere un profilo qualità. Usa invece la ricerca interattiva.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
@@ -14638,7 +14648,7 @@ const it: LocaleDictionary = {
   "qualityProfiles.library.profileLabel": "Profilo qualità",
   "qualityProfiles.library.remove": "Rimuovi {{name}}",
   "qualityProfiles.library.removeDescription":
-    "I titoli smettono di cercare {{name}}. I file già tenuti per esso restano sul disco; non viene eliminato nulla.",
+    "I titoli smettono di cercare {{name}}. I suoi elementi ricercati e le release in attesa vengono scartati, e un download ancora in corso per esso attende un'importazione manuale. I file già tenuti per esso restano sul disco; non viene eliminato nulla. Se lo aggiungi di nuovo in seguito, quei file non gli vengono riassegnati.",
   "qualityProfiles.library.removeTitle": "Rimuovere questo profilo qualità?",
   "qualityProfiles.library.saveFailed":
     "Impossibile salvare i profili qualità aggiuntivi.",
@@ -14668,6 +14678,10 @@ const it: LocaleDictionary = {
   "qualityProfiles.title.help":
     "Scegli per quali profili qualità aggiunti questo titolo tiene i file. Il profilo qualità principale vale sempre.",
   "qualityProfiles.title.keepFiles": "Tieni i file per {{name}}",
+  "qualityProfiles.title.offConfirm": "Smetti di tenere",
+  "qualityProfiles.title.offDescription":
+    "Questo titolo smette di cercare {{name}}. I suoi elementi ricercati e le release in attesa per esso vengono scartati, e un download ancora in corso per esso attende un'importazione manuale. I file già tenuti per esso restano sul disco; non viene eliminato nulla.",
+  "qualityProfiles.title.offTitle": "Smettere di tenere i file per {{name}}?",
   "qualityProfiles.title.ownChoice": "Impostato per questo titolo",
   "qualityProfiles.title.saveFailed":
     "Impossibile salvare la scelta del profilo qualità.",

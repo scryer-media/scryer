@@ -276,6 +276,17 @@ export function ManualImportDialog({
   const [profileChoices, setProfileChoices] = React.useState<
     Record<string, string>
   >({});
+  // The same choices as the keys the server takes, for the verdict requests.
+  const profileKeys = React.useMemo(
+    () =>
+      Object.fromEntries(
+        Object.entries(profileChoices).map(([candidateId, choice]) => [
+          candidateId,
+          qualityProfileKeyFromSelectValue(choice),
+        ]),
+      ),
+    [profileChoices],
+  );
   const profileOptions = hasAddedQualityProfiles(qualityProfiles)
     ? selectableQualityProfiles(qualityProfiles)
     : [];
@@ -303,12 +314,16 @@ export function ManualImportDialog({
   React.useEffect(() => {
     if (!selectionId || facet === "MOVIE") return;
     const requested = requestedVerdicts.current;
-    const requests = pendingManualImportVerdictRequests(mappings, requested);
+    const requests = pendingManualImportVerdictRequests(
+      mappings,
+      requested,
+      profileKeys,
+    );
     if (requests.length === 0) return;
     const keys = new Map(
       requests.map((request) => [
         request.candidateId,
-        manualImportVerdictKey(request.episodeIds),
+        manualImportVerdictKey(request.episodeIds, request.qualityProfileKey),
       ]),
     );
     for (const [candidateId, key] of keys) {
@@ -355,7 +370,7 @@ export function ManualImportDialog({
           });
         });
     }
-  }, [client, facet, mappings, selectionId]);
+  }, [client, facet, mappings, profileKeys, selectionId]);
   // Rows a bulk action works on. Queueing still follows each row's target.
   const [selectedRows, setSelectedRows] = React.useState<Set<string>>(
     () => new Set(),
@@ -992,6 +1007,7 @@ export function ManualImportDialog({
                             const estimate = currentManualImportVerdict(
                               verdicts[file.candidateId],
                               mappings[file.candidateId],
+                              profileKeys[file.candidateId],
                             );
                             if (!estimate?.verdict) return null;
                             return (

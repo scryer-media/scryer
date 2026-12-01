@@ -14524,6 +14524,16 @@ const ru: LocaleDictionary = {
     "Тайтлы, сезоны и эпизоды, которые правило жизненного цикла скоро удалит, получают значок «уйдёт через N дней» на медиасерверах с включённой отправкой постеров и в Scryer. Включать наложения библиотеки для этого не нужно.",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "У этого тайтла нет такого профиля качества, или он отключён для этого тайтла.",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "Место назначения файла уже занято файлом другого профиля качества этого тайтла, поэтому эта загрузка ждёт ручного импорта.",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "Файл библиотеки, который был бы заменён, хранится для другого профиля качества этого тайтла, поэтому он оставлен на месте.",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "Это относится к другому профилю качества этого тайтла. Перезагрузите страницу и попробуйте снова.",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "Этот разыскиваемый элемент относится к другому тайтлу. Перезагрузите страницу и попробуйте снова.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "Нельзя удалить этот профиль качества: библиотека добавляет его к своему основному профилю качества или тайтл хранит для него файлы.",
   "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
     "Этот поиск не может выбрать профиль качества. Используйте интерактивный поиск.",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
@@ -14589,7 +14599,7 @@ const ru: LocaleDictionary = {
   "qualityProfiles.library.profileLabel": "Профиль качества",
   "qualityProfiles.library.remove": "Убрать {{name}}",
   "qualityProfiles.library.removeDescription":
-    "Тайтлы перестанут искать {{name}}. Уже сохранённые для него файлы остаются на диске; ничего не удаляется.",
+    "Тайтлы перестанут искать {{name}}. Его разыскиваемые элементы и ожидающие релизы отменяются, а ещё идущая для него загрузка ждёт ручного импорта. Уже сохранённые для него файлы остаются на диске; ничего не удаляется. Если позже добавить его снова, эти файлы не будут снова к нему привязаны.",
   "qualityProfiles.library.removeTitle": "Убрать этот профиль качества?",
   "qualityProfiles.library.saveFailed":
     "Не удалось сохранить дополнительные профили качества.",
@@ -14619,6 +14629,10 @@ const ru: LocaleDictionary = {
   "qualityProfiles.title.help":
     "Выберите, для каких добавленных профилей качества этот тайтл хранит файлы. Основной профиль качества действует всегда.",
   "qualityProfiles.title.keepFiles": "Хранить файлы для {{name}}",
+  "qualityProfiles.title.offConfirm": "Перестать хранить",
+  "qualityProfiles.title.offDescription":
+    "Этот тайтл перестанет искать {{name}}. Его разыскиваемые элементы и ожидающие релизы для этого профиля отменяются, а ещё идущая для него загрузка ждёт ручного импорта. Уже сохранённые для него файлы остаются на диске; ничего не удаляется.",
+  "qualityProfiles.title.offTitle": "Перестать хранить файлы для {{name}}?",
   "qualityProfiles.title.ownChoice": "Задано для этого тайтла",
   "qualityProfiles.title.saveFailed":
     "Не удалось сохранить выбор профиля качества.",

@@ -12929,6 +12929,16 @@ const zh_TW: LocaleDictionary = {
   "settings.collectionPosters.previewAlt": "{{name}} 的海報預覽",
   "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
     "此作品沒有該品質設定檔，或該品質設定檔已對此作品關閉。",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "該檔案的目標位置已為此作品的另一個品質設定檔保留，因此此下載將等待手動匯入。",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "將被取代的媒體庫檔案為此作品的另一個品質設定檔保留，因此維持原狀。",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "這屬於此作品的另一個品質設定檔。請重新載入頁面後再試。",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "該待尋項目屬於另一個作品。請重新載入頁面後再試。",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "無法移除此品質設定檔，因為某個媒體庫在其主品質設定檔以外新增了它，或某個作品為它保留了檔案。",
   "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
     "此搜尋無法選擇品質設定檔。請改用手動搜尋。",
   "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
@@ -12990,7 +13000,7 @@ const zh_TW: LocaleDictionary = {
   "qualityProfiles.library.profileLabel": "品質設定檔",
   "qualityProfiles.library.remove": "移除 {{name}}",
   "qualityProfiles.library.removeDescription":
-    "作品將停止搜尋 {{name}}。已為它保留的檔案仍留在磁碟上；不會刪除任何內容。",
+    "作品將停止搜尋 {{name}}。它的待尋項目和待處理版本會被取消，仍在進行的下載會等待手動匯入。已為它保留的檔案仍留在磁碟上；不會刪除任何內容。日後再次新增它時，這些檔案不會重新歸入它。",
   "qualityProfiles.library.removeTitle": "要移除此品質設定檔嗎？",
   "qualityProfiles.library.saveFailed": "無法儲存附加品質設定檔。",
   "qualityProfiles.merge.blockedHeading":
@@ -13019,6 +13029,10 @@ const zh_TW: LocaleDictionary = {
   "qualityProfiles.title.help":
     "選擇此作品為哪些已新增的品質設定檔保留檔案。主品質設定檔一律適用。",
   "qualityProfiles.title.keepFiles": "為 {{name}} 保留檔案",
+  "qualityProfiles.title.offConfirm": "停止保留",
+  "qualityProfiles.title.offDescription":
+    "此作品將停止搜尋 {{name}}。此作品針對它的待尋項目和待處理版本會被取消，仍在進行的下載會等待手動匯入。已為它保留的檔案仍留在磁碟上；不會刪除任何內容。",
+  "qualityProfiles.title.offTitle": "停止為 {{name}} 保留檔案？",
   "qualityProfiles.title.ownChoice": "已為此作品設定",
   "qualityProfiles.title.saveFailed": "無法儲存品質設定檔選擇。",
   "qualityProfiles.title.useLibrary": "使用媒體庫設定",

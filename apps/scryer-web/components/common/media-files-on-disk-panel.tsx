@@ -230,10 +230,22 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
         : null,
     [orderedMediaFiles, qualityProfiles],
   );
-  const renderFile = (entry: TFile, fileIndex: number) => {
+  // Files are numbered across every quality profile group, so two files of
+  // different groups never share a number.
+  const groupNumberOffsets = React.useMemo(() => {
+    let offset = 0;
+    return (qualityProfileGroups ?? []).map((group) => {
+      const start = offset;
+      offset += group.files.length;
+      return start;
+    });
+  }, [qualityProfileGroups]);
+  // `fileIndex` is the file's place in its group; `ordinal` its place among
+  // all of the title's files.
+  const renderFile = (entry: TFile, fileIndex: number, ordinal: number) => {
     const reportLabel =
       mediaFileBaseName(entry.filePath) ??
-      t("mediaFile.numberedVersion", { number: fileIndex + 1 });
+      t("mediaFile.numberedVersion", { number: ordinal + 1 });
     const file = canViewPaths ? entry : { ...entry, filePath: reportLabel };
     const reportAction = canReport ? (
       <IconButton
@@ -600,7 +612,7 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
           className={cn(selectedTitlePresentation ? "space-y-4" : "space-y-2")}
         >
           {qualityProfileGroups
-            ? qualityProfileGroups.map((group) => (
+            ? qualityProfileGroups.map((group, groupIndex) => (
                 <section
                   key={group.key || "main"}
                   id={selectorId(
@@ -623,7 +635,13 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
                     ) : null}
                   </div>
                   {group.files.length > 0 ? (
-                    group.files.map((file, index) => renderFile(file, index))
+                    group.files.map((file, index) =>
+                      renderFile(
+                        file,
+                        index,
+                        (groupNumberOffsets[groupIndex] ?? 0) + index,
+                      ),
+                    )
                   ) : (
                     <p className="text-sm italic text-muted-foreground/60">
                       {t("qualityProfiles.noFileYet")}
@@ -632,7 +650,7 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
                 </section>
               ))
             : orderedMediaFiles.map((entry, fileIndex) =>
-                renderFile(entry, fileIndex),
+                renderFile(entry, fileIndex, fileIndex),
               )}
         </div>
       ) : (
