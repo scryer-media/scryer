@@ -89,6 +89,7 @@ struct WatcherFixture {
     media_requests: Arc<MockMediaRequestRepo>,
     sessions: Arc<std::sync::Mutex<Vec<PlayingMedia>>>,
     probes: Arc<AtomicUsize>,
+    rules: Arc<InMemoryLifecycleRuleRepo>,
 }
 
 /// A show with a ten-episode first season and an unmonitored second season,
@@ -110,12 +111,13 @@ fn watcher_app() -> WatcherFixture {
     let media_requests = Arc::new(MockMediaRequestRepo::default());
     let sessions = Arc::new(std::sync::Mutex::new(Vec::new()));
     let probes = Arc::new(AtomicUsize::new(0));
+    let rules = Arc::new(InMemoryLifecycleRuleRepo::default());
     let job_runs = Arc::new(RecordingJobRunRepo::with_lifecycle_action_job_receipts(
         evaluation.action_job_receipts.clone(),
     ));
     let app = app.with_test_overrides(|services| {
         services
-            .with_lifecycle_rule_set_store(Arc::new(InMemoryLifecycleRuleRepo::default()))
+            .with_lifecycle_rule_set_store(rules.clone())
             .with_lifecycle_evaluation_store(evaluation.clone())
             .with_media_files(Arc::new(MockMediaFileRepo::default()))
             .with_media_requests(media_requests.clone())
@@ -140,6 +142,7 @@ fn watcher_app() -> WatcherFixture {
         media_requests,
         sessions,
         probes,
+        rules,
     }
 }
 
@@ -714,6 +717,47 @@ async fn owed_work_is_dropped_when_its_rule_is_disabled() {
     assert_eq!(tick.progress_rules, 0, "{tick:?}");
     assert!(!tick.probed, "{tick:?}");
     assert_eq!(fixture.probes.load(Ordering::SeqCst), probes);
+    assert!(owed(&fixture).is_empty());
+}
+
+/// Work owed to a rule survives a tick that cannot list the rules: that
+/// tick asks no server and drops nothing, and once the rules can be listed
+/// again the owed title is evaluated with the same session still playing.
+#[tokio::test]
+async fn owed_work_is_kept_when_the_rules_cannot_be_listed() {
+    let fixture = watcher_app();
+    let show = fixture.seed_show().await;
+    let rule_id = fixture.live_rule(ROLLING_SEASONS).await;
+    fixture.play(vec![episode_session(1, 8, REQUESTER_ACCOUNT)]);
+    let claim = fixture
+        .app
+        .claim_lifecycle_rule_run(&rule_id)
+        .expect("claim the rule");
+    fixture.tick().await;
+    drop(claim);
+    assert!(owed(&fixture).contains_key(&rule_id));
+
+    fixture
+        .app
+        .runtime
+        .integrations
+        .lifecycle_progress_rules
+        .invalidate();
+    fixture.rules.fail_listing(true);
+    let probes = fixture.probes.load(Ordering::SeqCst);
+    let failed = fixture.tick().await;
+    assert_eq!(failed.progress_rules, 0, "{failed:?}");
+    assert!(!failed.probed, "{failed:?}");
+    assert_eq!(fixture.probes.load(Ordering::SeqCst), probes);
+    assert!(owed(&fixture).contains_key(&rule_id), "owed work is kept");
+    assert!(!fixture.season_monitored(&show.season_two).await);
+
+    fixture.rules.fail_listing(false);
+    let next = fixture.tick().await;
+    assert_eq!(next.progress_rules, 1, "{next:?}");
+    assert_eq!(next.titles_advanced, 0, "same session: {next:?}");
+    assert_eq!(next.rules_evaluated, 1, "{next:?}");
+    assert!(fixture.season_monitored(&show.season_two).await);
     assert!(owed(&fixture).is_empty());
 }
 

@@ -266,11 +266,12 @@ pub struct LifecyclePlaybackWatchTick {
 impl AppUseCase {
     /// The enabled rules whose source reads a progress fact, from the kept
     /// answer while it is fresh. A rule whose facts cannot be read is left
-    /// out: the engine refuses to run it anyway.
-    pub(crate) async fn lifecycle_progress_rule_ids(&self) -> Arc<Vec<String>> {
+    /// out: the engine refuses to run it anyway. `None` when the rules could
+    /// not be listed: nothing is known about them then, and nothing is kept.
+    pub(crate) async fn lifecycle_progress_rule_ids(&self) -> Option<Arc<Vec<String>>> {
         let cache = &self.runtime.integrations.lifecycle_progress_rules;
         if let Some(ids) = cache.fresh() {
-            return ids;
+            return Some(ids);
         }
         let rule_sets = match self
             .services
@@ -282,7 +283,7 @@ impl AppUseCase {
             Ok(rule_sets) => rule_sets,
             Err(error) => {
                 warn!(error = %error, "lifecycle playback watch: could not read the rules");
-                return Arc::new(Vec::new());
+                return None;
             }
         };
         let mut ids = Vec::new();
@@ -308,7 +309,7 @@ impl AppUseCase {
         }
         let ids = Arc::new(ids);
         cache.keep(ids.clone());
-        ids
+        Some(ids)
     }
 
     /// One tick of the playback watcher. See the module docs.
@@ -323,7 +324,11 @@ impl AppUseCase {
     ) -> LifecyclePlaybackWatchTick {
         let mut tick = LifecyclePlaybackWatchTick::default();
         let pending = &self.runtime.integrations.lifecycle_playback_pending;
-        let rule_ids = self.lifecycle_progress_rule_ids().await;
+        // Rules that could not be listed may still read progress: their
+        // owed work is kept for a tick that can tell.
+        let Some(rule_ids) = self.lifecycle_progress_rule_ids().await else {
+            return tick;
+        };
         tick.progress_rules = rule_ids.len();
         // Work for a rule that no longer reads progress is not owed.
         pending.retain_rules(&rule_ids);
