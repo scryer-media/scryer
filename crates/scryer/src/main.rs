@@ -2916,6 +2916,15 @@ async fn title_image_route_handler(
 ) -> Response {
     let AxumPath((title_id, kind, variant)) = &path;
     if TitleImageKind::parse(kind) == Some(TitleImageKind::Poster) {
+        // A revalidation of the current overlay is answered from its ETag,
+        // without reading the image.
+        if headers.contains_key(header::IF_NONE_MATCH)
+            && let Ok(Some(etag)) = state.app.poster_overlay_image_etag(title_id, variant).await
+            && let Some(response) =
+                title_image_not_modified(&etag, query.get("v").map(String::as_str), &headers)
+        {
+            return response;
+        }
         match state.app.poster_overlay_image(title_id, variant).await {
             Ok(Some(image)) => {
                 return title_image_response(
@@ -2983,22 +2992,12 @@ fn title_image_response(
     query_version: Option<&str>,
     request_headers: &HeaderMap,
 ) -> Response {
+    if let Some(response) = title_image_not_modified(raw_etag, query_version, request_headers) {
+        return response;
+    }
     let etag = title_image_digest_value(raw_etag).to_string();
     let quoted_etag = format!("\"{etag}\"");
     let cache_control = title_image_cache_control(&etag, query_version);
-    if request_headers
-        .get(header::IF_NONE_MATCH)
-        .and_then(|value| value.to_str().ok())
-        .is_some_and(|value| if_none_match_matches(value, &quoted_etag, &etag))
-    {
-        let mut response = StatusCode::NOT_MODIFIED.into_response();
-        let headers = response.headers_mut();
-        if let Ok(value) = HeaderValue::from_str(&quoted_etag) {
-            headers.insert(header::ETAG, value);
-        }
-        headers.insert(header::CACHE_CONTROL, cache_control);
-        return response;
-    }
 
     let body_len = bytes.len();
     let mut response = bytes.into_response();
@@ -3014,6 +3013,33 @@ fn title_image_response(
     }
     headers.insert(header::CACHE_CONTROL, cache_control);
     response
+}
+
+/// The 304 for a request whose If-None-Match names this image's ETag.
+fn title_image_not_modified(
+    raw_etag: &str,
+    query_version: Option<&str>,
+    request_headers: &HeaderMap,
+) -> Option<Response> {
+    let etag = title_image_digest_value(raw_etag);
+    let quoted_etag = format!("\"{etag}\"");
+    if !request_headers
+        .get(header::IF_NONE_MATCH)
+        .and_then(|value| value.to_str().ok())
+        .is_some_and(|value| if_none_match_matches(value, &quoted_etag, etag))
+    {
+        return None;
+    }
+    let mut response = StatusCode::NOT_MODIFIED.into_response();
+    let headers = response.headers_mut();
+    if let Ok(value) = HeaderValue::from_str(&quoted_etag) {
+        headers.insert(header::ETAG, value);
+    }
+    headers.insert(
+        header::CACHE_CONTROL,
+        title_image_cache_control(etag, query_version),
+    );
+    Some(response)
 }
 
 fn title_image_cache_control(etag: &str, query_version: Option<&str>) -> HeaderValue {
@@ -4336,7 +4362,8 @@ mod tests {
         resolve_auth_mode, resolve_development_mode, resolve_log_file_config, resolve_log_format,
         resolve_wasmtime_cache_dir, restart_spec_from_parts,
         should_warn_about_public_authless_release_bind, title_image_handler,
-        validate_authless_runtime_config, validate_unauthenticated_public_access_allowlist_config,
+        title_image_not_modified, title_image_response, validate_authless_runtime_config,
+        validate_unauthenticated_public_access_allowlist_config,
     };
     use chrono::Utc;
     use std::ffi::OsString;
@@ -5555,6 +5582,39 @@ mod tests {
             response.headers().get(header::CACHE_CONTROL).unwrap(),
             "public, max-age=31536000, immutable"
         );
+    }
+
+    #[tokio::test]
+    async fn an_overlay_revalidation_answers_as_the_full_read_does() {
+        let hash = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef";
+        let etag = format!("overlay:{hash}");
+        let versioned = &hash[..16];
+        for (if_none_match, query_version) in [
+            (Some(format!("\"{hash}\"")), Some(versioned)),
+            (Some(format!("\"{hash}\"")), None),
+            (Some(format!("W/\"{hash}\", \"other\"")), Some("stale")),
+            (Some("*".to_string()), None),
+            (Some("\"other\"".to_string()), Some(versioned)),
+            (None, Some(versioned)),
+        ] {
+            let mut headers = HeaderMap::new();
+            if let Some(value) = &if_none_match {
+                headers.insert(header::IF_NONE_MATCH, HeaderValue::from_str(value).unwrap());
+            }
+            let full =
+                title_image_response(vec![1, 2, 3], "image/avif", &etag, query_version, &headers);
+            match title_image_not_modified(&etag, query_version, &headers) {
+                Some(early) => {
+                    assert_eq!(early.status(), StatusCode::NOT_MODIFIED);
+                    assert_eq!(early.status(), full.status(), "{if_none_match:?}");
+                    assert_eq!(early.headers(), full.headers(), "{if_none_match:?}");
+                    let early_body = to_bytes(early.into_body(), usize::MAX).await.unwrap();
+                    let full_body = to_bytes(full.into_body(), usize::MAX).await.unwrap();
+                    assert_eq!(early_body, full_body);
+                }
+                None => assert_eq!(full.status(), StatusCode::OK, "{if_none_match:?}"),
+            }
+        }
     }
 
     #[tokio::test]
