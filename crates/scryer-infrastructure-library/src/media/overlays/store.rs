@@ -416,15 +416,18 @@ impl PosterOverlayRepository for PosterOverlayStore {
     }
 
     async fn load_inputs_many(&self, title_ids: &[String]) -> AppResult<Vec<PosterOverlayInputs>> {
+        // `(x.source || '')` keeps the source off any index: without
+        // statistics SQLite otherwise walks every id of that source through
+        // the source index for each title instead of the title's few rows.
         let titles = self
             .fetch_by_ids(
                 "SELECT t.id, t.name, t.library_id, t.facet, t.content_status, t.poster_url,
                         (SELECT MIN(x.external_id) FROM title_external_ids x
-                          WHERE x.title_id = t.id AND x.source = 'tmdb') AS tmdb_id,
+                          WHERE x.title_id = t.id AND (x.source || '') = 'tmdb') AS tmdb_id,
                         (SELECT MIN(x.external_id) FROM title_external_ids x
-                          WHERE x.title_id = t.id AND x.source = 'tvdb') AS tvdb_id,
+                          WHERE x.title_id = t.id AND (x.source || '') = 'tvdb') AS tvdb_id,
                         (SELECT MIN(x.external_id) FROM title_external_ids x
-                          WHERE x.title_id = t.id AND x.source = 'imdb') AS imdb_id,
+                          WHERE x.title_id = t.id AND (x.source || '') = 'imdb') AS imdb_id,
                         pol.enabled, pol.template_id, ti.source_url, ti.source_etag
                    FROM titles t
                    LEFT JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
@@ -508,15 +511,16 @@ impl PosterOverlayRepository for PosterOverlayStore {
         &self,
         title_ids: &[String],
     ) -> AppResult<Vec<PosterOverlayInputs>> {
+        // The source stays off any index, as in `load_inputs_many`.
         let titles = self
             .fetch_by_ids(
                 "SELECT t.id, t.library_id, t.facet,
                         (SELECT MIN(x.external_id) FROM title_external_ids x
-                          WHERE x.title_id = t.id AND x.source = 'tmdb') AS tmdb_id,
+                          WHERE x.title_id = t.id AND (x.source || '') = 'tmdb') AS tmdb_id,
                         (SELECT MIN(x.external_id) FROM title_external_ids x
-                          WHERE x.title_id = t.id AND x.source = 'tvdb') AS tvdb_id,
+                          WHERE x.title_id = t.id AND (x.source || '') = 'tvdb') AS tvdb_id,
                         (SELECT MIN(x.external_id) FROM title_external_ids x
-                          WHERE x.title_id = t.id AND x.source = 'imdb') AS imdb_id,
+                          WHERE x.title_id = t.id AND (x.source || '') = 'imdb') AS imdb_id,
                         pol.enabled
                    FROM titles t
                    LEFT JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
