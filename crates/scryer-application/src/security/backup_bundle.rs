@@ -1256,6 +1256,16 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
     // Poster overlays: operator configuration is exported; render state is
     // reset because the originals and outputs it points at live on disk
     // outside the bundle and are rebuilt by the next reconcile.
+    // Season and episode badges pushed to a media server: exported, because
+    // Scryer has no source image of its own for these items. The row holds
+    // the uploaded digest that recognises Scryer's image without its marker
+    // and points at the server's own image kept before the first push; when
+    // the data directory comes back with the restore, the badge can still be
+    // taken off. Reset would leave every badged item stuck.
+    BackupTableCatalogEntry {
+        table: "poster_overlay_item_state",
+        classification: BackupTableClassification::Export,
+    },
     BackupTableCatalogEntry {
         table: "poster_overlay_libraries",
         classification: BackupTableClassification::Export,
@@ -1616,6 +1626,7 @@ pub fn validate_restore_manifest_table_set(
                     | "plex_collection_members"
                     | "plex_collection_providers"
                     | "plex_collection_titles" => number < 377,
+                    "poster_overlay_item_state" => number < 379,
                     _ => false,
                 })
             })
