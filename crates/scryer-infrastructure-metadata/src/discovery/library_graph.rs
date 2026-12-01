@@ -690,7 +690,11 @@ mod tests {
             .map(|n| LibraryGraphNodeRecord {
                 subject_key: key(n),
                 target_key: key(n),
-                cluster_id: if n % 23 == 0 { -1 } else { i64::from(n % 180) },
+                cluster_id: if n.is_multiple_of(23) {
+                    -1
+                } else {
+                    i64::from(n % 180)
+                },
                 title_ids: vec![uuid::Uuid::from_u128(u128::from(n) * 7919 + 1).to_string()],
             })
             .collect::<Vec<_>>();
@@ -712,13 +716,13 @@ mod tests {
                 if roll < 20 {
                     kinds.push("relation:list".to_string());
                 }
-                if roll % 3 == 0 {
+                if roll.is_multiple_of(3) {
                     kinds.push(themes[(next() % 64) as usize].clone());
                 }
-                if roll % 7 == 0 {
+                if roll.is_multiple_of(7) {
                     kinds.push("relation:recommendation".to_string());
                 }
-                if roll % 11 == 0 {
+                if roll.is_multiple_of(11) {
                     kinds.push(structural[(next() % 48) as usize].clone());
                 }
                 let weight = 0.55 + (next() % 1_000_000_000) as f64 / 1_000_000_000.0 * 0.45;

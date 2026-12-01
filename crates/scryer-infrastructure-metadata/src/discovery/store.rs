@@ -10150,7 +10150,7 @@ mod tests {
                 .map(|neighbor| neighbor.item.target_key.as_str())
                 .collect::<Vec<_>>(),
             (0..TITLE_RECOMMENDATION_CARD_LIMIT)
-                .filter(|index| index % 2 == 0)
+                .filter(|index| index.is_multiple_of(2))
                 .map(|index| format!("tmdb:movie:{}", 30_000 + index))
                 .collect::<Vec<_>>()
         );
@@ -10162,7 +10162,7 @@ mod tests {
                 .map(|neighbor| neighbor.group_id)
                 .collect::<Vec<_>>(),
             (0..TITLE_RECOMMENDATION_CARD_LIMIT)
-                .filter(|index| index % 2 == 0)
+                .filter(|index| index.is_multiple_of(2))
                 .map(|index| (index < 6).then_some(0))
                 .collect::<Vec<_>>()
         );
@@ -12197,7 +12197,7 @@ mod tests {
                     item.display_title = format!("Emberfall {index:02}");
                     item.sort_title = Some(item.display_title.clone());
                     item.source_run_kind = kind.to_string();
-                    item.resolved = index % 3 != 0;
+                    item.resolved = !index.is_multiple_of(3);
                     item.rank_score = Some(index as f64);
                     item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
                         subject_key: "tmdb:movie:seed".into(),
