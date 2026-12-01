@@ -1260,10 +1260,16 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "poster_overlay_libraries",
         classification: BackupTableClassification::Export,
     },
-    // Which overlay was pushed to which Plex item: reset, so the first pass
-    // after a restore uploads each poster again.
+    // Which media-server connections receive rendered posters is operator
+    // configuration, with the image format each server last took.
     BackupTableCatalogEntry {
-        table: "poster_overlay_plex_state",
+        table: "poster_overlay_push_connections",
+        classification: BackupTableClassification::Export,
+    },
+    // Which overlay was pushed to which media-server item: reset, so the
+    // first pass after a restore uploads each poster again.
+    BackupTableCatalogEntry {
+        table: "poster_overlay_push_state",
         classification: BackupTableClassification::ResetOnRestore,
     },
     BackupTableCatalogEntry {
@@ -1599,14 +1605,17 @@ pub fn validate_restore_manifest_table_set(
                     | "list_exclusion_external_ids"
                     | "user_list_policies"
                     | "list_sync_runs" => number < 259,
-                    // Poster overlays live in the local migration block (9001).
+                    // Poster overlays and Plex collections arrive with 0377.
                     "poster_overlay_libraries"
                     | "poster_overlay_settings"
                     | "poster_overlay_state"
                     | "poster_overlay_templates"
-                    | "poster_overlay_plex_state" => number < 9001,
-                    "plex_collection_lists" | "plex_collection_members" => number < 9002,
-                    "plex_collection_providers" | "plex_collection_titles" => number < 9003,
+                    | "poster_overlay_push_connections"
+                    | "poster_overlay_push_state"
+                    | "plex_collection_lists"
+                    | "plex_collection_members"
+                    | "plex_collection_providers"
+                    | "plex_collection_titles" => number < 377,
                     _ => false,
                 })
             })
