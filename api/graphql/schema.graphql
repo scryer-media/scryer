@@ -29630,10 +29630,20 @@ type QueryRoot {
 	"""
 	listMemberPolicies: [MemberListPolicyPayload!]!
 	"""
-	Overlay settings, libraries, templates and progress. Requires
-	catalog or library settings access.
+	Overlay settings, libraries, templates and progress. Only the parts
+	selected are read. Requires catalog or library settings access.
 	"""
 	posterOverlays: PosterOverlayOverview!
+	"""
+	One custom template with its SVG, for editing; null when there is no
+	such template. Requires catalog or library settings access.
+	"""
+	posterOverlayTemplate(
+		"""
+		The template.
+		"""
+		id: ID!
+	): PosterOverlayTemplate
 	"""
 	The library-wide overlay pass in progress or queued. Cheap enough to
 	poll while a rebuild runs. Requires catalog or library settings

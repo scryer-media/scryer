@@ -6599,20 +6599,26 @@ export const manualImportVerdictsQuery = `query ManualImportVerdicts($selectionI
   }
 }`;
 
-export const POSTER_OVERLAY_TEMPLATE_FIELDS = `
-    id
-    name
-    svg
-    contentHash
-    createdAt
-    updatedAt
-`;
-
 const POSTER_OVERLAY_PASS_FIELDS =
   "queued running total processed rendered failed";
 
+const POSTER_OVERLAY_COUNTS_FIELDS = "enabledTitles rendered failed noArtwork";
+
 export const posterOverlayPassQuery = `query PosterOverlayPass {
   posterOverlayPass {${POSTER_OVERLAY_PASS_FIELDS}}
+}`;
+
+/** Only the counts and the pass, after a change that moves them. */
+export const posterOverlayProgressQuery = `query PosterOverlayProgress {
+  posterOverlays {
+    counts {${POSTER_OVERLAY_COUNTS_FIELDS}}
+    pass {${POSTER_OVERLAY_PASS_FIELDS}}
+  }
+}`;
+
+/** One template with its SVG, when it is opened for editing. */
+export const posterOverlayTemplateQuery = `query PosterOverlayTemplate($id: ID!) {
+  posterOverlayTemplate(id: $id) { id name svg }
 }`;
 
 export const plexCollectionListsQuery = `query PlexCollectionLists {
@@ -6632,8 +6638,8 @@ export const posterOverlaysQuery = `query PosterOverlays {
   posterOverlays {
     settings { reconcileIntervalSeconds showDeletionDates }
     libraries { libraryId libraryName facet enabled templateId }
-    templates {${POSTER_OVERLAY_TEMPLATE_FIELDS}}
-    counts { enabledTitles rendered failed noArtwork }
+    templates { id name }
+    counts {${POSTER_OVERLAY_COUNTS_FIELDS}}
     pass {${POSTER_OVERLAY_PASS_FIELDS}}
     builtinTemplate
     templateSpecVersion

@@ -5,12 +5,13 @@ use async_graphql::{Context, ID, Object, Result as GqlResult};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use scryer_application::AppError;
+use scryer_application::overlays::{OverviewTemplates, PosterOverlayOverviewParts};
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::types::{
     PlexCollectionListPayload, PlexCollectionPosterInput, PlexCollectionPosterPreviewPayload,
-    PosterOverlayOverviewPayload, PosterOverlayPassPayload, PosterOverlayTemplatePreviewPayload,
-    PosterOverlayTemplateValidationPayload, PosterPushTargetPayload,
-    PreviewPosterOverlayTemplateInput,
+    PosterOverlayOverviewPayload, PosterOverlayPassPayload, PosterOverlayTemplatePayload,
+    PosterOverlayTemplatePreviewPayload, PosterOverlayTemplateValidationPayload,
+    PosterPushTargetPayload, PreviewPosterOverlayTemplateInput,
 };
 
 /// A refusal shown inside a payload: its sentence and its reason code.
@@ -29,16 +30,46 @@ pub(crate) struct PosterOverlayQueries;
 
 #[Object]
 impl PosterOverlayQueries {
-    /// Overlay settings, libraries, templates and progress. Requires
-    /// catalog or library settings access.
+    /// Overlay settings, libraries, templates and progress. Only the parts
+    /// selected are read. Requires catalog or library settings access.
     async fn poster_overlays(&self, ctx: &Context<'_>) -> GqlResult<PosterOverlayOverviewPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
+        let selected = ctx.look_ahead();
+        let templates = selected.field("templates");
+        let parts = PosterOverlayOverviewParts {
+            settings: selected.field("settings").exists(),
+            libraries: selected.field("libraries").exists(),
+            templates: if templates.field("svg").exists() {
+                OverviewTemplates::WithSvg
+            } else if templates.exists() {
+                OverviewTemplates::Summaries
+            } else {
+                OverviewTemplates::None
+            },
+            counts: selected.field("counts").exists(),
+        };
         let overview = app
-            .poster_overlay_overview(&actor)
+            .poster_overlay_overview(&actor, parts)
             .await
             .map_err(to_gql_error)?;
         Ok(overview.into())
+    }
+
+    /// One custom template with its SVG, for editing; null when there is no
+    /// such template. Requires catalog or library settings access.
+    async fn poster_overlay_template(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The template.")] id: ID,
+    ) -> GqlResult<Option<PosterOverlayTemplatePayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let template = app
+            .poster_overlay_template(&actor, id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(template.map(Into::into))
     }
 
     /// The library-wide overlay pass in progress or queued. Cheap enough to

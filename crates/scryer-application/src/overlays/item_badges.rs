@@ -30,13 +30,15 @@
 //!
 //! | Server   | New badge                         | Daily redraw            | Removal                     |
 //! |----------|-----------------------------------|-------------------------|-----------------------------|
-//! | Plex     | item, image, upload(+read), lock  | item, upload(+read)     | item, upload(+read), unlock |
+//! | Plex     | item, image, upload, read, lock   | item, upload, read      | item, upload, read, unlock  |
 //! | Jellyfin | tags (batched), image, upload, tags (batched) | tags (batched), upload, tags (batched) | tags (batched), upload |
 //! | Silo     | lookup (batched), image, upload   | image, upload           | image, upload               |
 //!
 //! Plex's upload reads the item back to confirm it shows the upload, and adds
-//! a poster list read and a select only when it does not. A Silo episode
-//! makes no call: Silo takes no episode images.
+//! a poster list read and a select only when it does not. The lock is sent
+//! only when that read shows the image unlocked, so a daily redraw of an
+//! item locked by its first badge makes three calls. A Silo episode makes no
+//! call: Silo takes no episode images.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 use std::sync::Arc;
@@ -107,6 +109,18 @@ pub trait ItemBadgeSource: Send + Sync {
         title_ids: &[String],
         now: DateTime<Utc>,
     ) -> AppResult<ItemBadgePlan>;
+
+    /// [`Self::item_badges`] from the dates the page already read, when
+    /// `rows` holds them for at least `title_ids`; reads them otherwise.
+    async fn item_badges_from(
+        &self,
+        title_ids: &[String],
+        rows: Option<&[crate::ports::LifecyclePosterDeletionDateRow]>,
+        now: DateTime<Utc>,
+    ) -> AppResult<ItemBadgePlan> {
+        let _ = rows;
+        self.item_badges(title_ids, now).await
+    }
 }
 
 /// What a pass does with season and episode badges.
@@ -460,12 +474,14 @@ fn plan_work(
 impl AppPosterOverlayServices {
     /// Bring the season and episode badges of one page of titles up to date
     /// on every connection whose push switch is on. `inputs` are the page's
-    /// title inputs. One read of the page's records, one of its dates, and
-    /// no remote call when every badge is current.
+    /// title inputs, and `dates` the page's deletion dates when the title
+    /// render already read them. One read of the page's records, at most one
+    /// of its dates, and no remote call when every badge is current.
     pub(super) async fn item_badge_page(
         &self,
         title_ids: &[String],
         inputs: &HashMap<String, PosterOverlayInputs>,
+        dates: Option<&[crate::ports::LifecyclePosterDeletionDateRow]>,
         pass: &OverlayPass,
     ) -> ItemBadgePassCounts {
         let mut counts = ItemBadgePassCounts::default();
@@ -512,7 +528,7 @@ impl AppPosterOverlayServices {
         let plan = match source {
             Some(source) if !eligible.is_empty() => {
                 let now = pass.now.unwrap_or_else(Utc::now);
-                match source.item_badges(&eligible, now).await {
+                match source.item_badges_from(&eligible, dates, now).await {
                     Ok(plan) => plan,
                     Err(error) => {
                         // Without the dates nothing is known to come off.
@@ -634,8 +650,14 @@ impl AppPosterOverlayServices {
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect::<Vec<_>>();
+        // Ids this pass already found absent are not asked about again.
+        let ids = super::pass_memo::silo_unknown(&connection.id, ids);
+        if ids.is_empty() {
+            return wanted;
+        }
         match jellyfin.client.silo_existing(connection, &ids).await {
             Ok(existing) => {
+                super::pass_memo::silo_answered(&connection.id, &ids, &existing);
                 for (date, candidates) in lookups {
                     if let Some(id) = candidates.into_iter().find(|id| existing.contains(id)) {
                         wanted.push(target(date, Some(id)));
@@ -934,7 +956,7 @@ impl AppPosterOverlayServices {
                 .upload(connection, target.kind, item_id, &located, image)
                 .await
             {
-                Ok(ItemArtworkUpload::Stored { tag }) => {
+                Ok(ItemArtworkUpload::Stored { tag, locked }) => {
                     self.remember_push_format(&connection.id, remembered, format)
                         .await;
                     // Recorded before the lock, so a failed lock still
@@ -946,7 +968,11 @@ impl AppPosterOverlayServices {
                     state.skip_reason = None;
                     state.changed_on_server = false;
                     state.last_error = None;
-                    server.set_locked(connection, &located, true).await?;
+                    // The read-back already shows a lock from an earlier
+                    // badge: locking again would change nothing.
+                    if !locked {
+                        server.set_locked(connection, &located, true).await?;
+                    }
                     return Ok(Badged::Uploaded);
                 }
                 // The server answered that it kept nothing.
@@ -1129,7 +1155,7 @@ impl AppPosterOverlayServices {
                 break;
             };
             after = Some(last);
-            let inputs = match self.repository.load_inputs_many(&page).await {
+            let inputs = match self.repository.load_badge_inputs_many(&page).await {
                 Ok(inputs) => inputs
                     .into_iter()
                     .map(|inputs| (inputs.title_id.clone(), inputs))
@@ -1147,7 +1173,7 @@ impl AppPosterOverlayServices {
                 .collect::<Vec<_>>();
             if !inactive.is_empty() {
                 counts.merge(
-                    self.item_badge_page(&inactive, &inputs, &inactive_pass)
+                    self.item_badge_page(&inactive, &inputs, None, &inactive_pass)
                         .await,
                 );
             }

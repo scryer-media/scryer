@@ -122,7 +122,7 @@ use scryer_application::{
     PLUGIN_HTTP_CA_BUNDLE_PEM_KEY, PluginHttpTrustConfigRuntime, PluginInstallationRepository,
     SETTINGS_SCOPE_SYSTEM, SeriesFacetHandler, SubtitlePluginProvider, SystemInfoProvider,
     TitleImageKind, TitleImageRepository,
-    overlays::{AppPosterOverlayServices, start_poster_overlay_worker},
+    overlays::{AppPosterOverlayServices, PosterOverlayImageRead, start_poster_overlay_worker},
     start_background_acquisition_poller, start_background_auto_backup_scheduler,
     start_background_custom_job_scheduler, start_background_download_delete_poller,
     start_background_library_refresh_loop, start_background_manual_import_poller,
@@ -2779,14 +2779,18 @@ async fn media_image_route_handler(
     path: AxumPath<(String, String)>,
 ) -> Response {
     let AxumPath((token, variant)) = &path;
+    // Overlays change when media does, so unlike proxied originals they are
+    // revalidated on every load: an unchanged poster costs a 304, answered
+    // from its ETag without reading the image.
     match state
         .app
-        .poster_overlay_image_for_media_token(token, variant)
+        .poster_overlay_image_for_media_token(token, variant, |etag| {
+            title_image_not_modified(etag, None, &headers)
+        })
         .await
     {
-        // Overlays change when media does, so unlike proxied originals they
-        // are revalidated on every load: an unchanged poster costs a 304.
-        Ok(Some(image)) => {
+        Ok(PosterOverlayImageRead::Answered(response)) => return response,
+        Ok(PosterOverlayImageRead::Image(image)) => {
             return title_image_response(
                 image.bytes,
                 image.content_type,
@@ -2795,7 +2799,7 @@ async fn media_image_route_handler(
                 &headers,
             );
         }
-        Ok(None) => {}
+        Ok(PosterOverlayImageRead::Original) => {}
         Err(error) => {
             tracing::warn!(
                 error = %error,
@@ -2907,26 +2911,27 @@ async fn title_image_route_handler(
 ) -> Response {
     let AxumPath((title_id, kind, variant)) = &path;
     if TitleImageKind::parse(kind) == Some(TitleImageKind::Poster) {
+        let version = query.get("v").map(String::as_str);
         // A revalidation of the current overlay is answered from its ETag,
         // without reading the image.
-        if headers.contains_key(header::IF_NONE_MATCH)
-            && let Ok(Some(etag)) = state.app.poster_overlay_image_etag(title_id, variant).await
-            && let Some(response) =
-                title_image_not_modified(&etag, query.get("v").map(String::as_str), &headers)
+        match state
+            .app
+            .poster_overlay_image(title_id, variant, |etag| {
+                title_image_not_modified(etag, version, &headers)
+            })
+            .await
         {
-            return response;
-        }
-        match state.app.poster_overlay_image(title_id, variant).await {
-            Ok(Some(image)) => {
+            Ok(PosterOverlayImageRead::Answered(response)) => return response,
+            Ok(PosterOverlayImageRead::Image(image)) => {
                 return title_image_response(
                     image.bytes,
                     image.content_type,
                     &image.etag,
-                    query.get("v").map(String::as_str),
+                    version,
                     &headers,
                 );
             }
-            Ok(None) => {}
+            Ok(PosterOverlayImageRead::Original) => {}
             Err(error) => {
                 tracing::warn!(
                     error = %error,

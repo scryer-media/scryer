@@ -509,10 +509,24 @@ pub fn blake3_identity_bytes(domain: HashDomain, input: impl AsRef<str>) -> [u8;
 }
 
 fn blake3_identity_hash(domain: HashDomain, input: &[u8]) -> blake3::Hash {
+    blake3_identity_hash_of_parts(domain, &[input])
+}
+
+/// [`blake3_identity_hex_of_bytes`] of `parts` laid end to end, without
+/// first copying them into one buffer.
+pub fn blake3_identity_hex_of_parts(domain: HashDomain, parts: &[&[u8]]) -> String {
+    blake3_identity_hash_of_parts(domain, parts)
+        .to_hex()
+        .to_string()
+}
+
+fn blake3_identity_hash_of_parts(domain: HashDomain, parts: &[&[u8]]) -> blake3::Hash {
     let mut hasher = blake3::Hasher::new();
     hasher.update(domain.as_str().as_bytes());
     hasher.update(&[0u8]);
-    hasher.update(input);
+    for part in parts {
+        hasher.update(part);
+    }
     hasher.finalize()
 }
 

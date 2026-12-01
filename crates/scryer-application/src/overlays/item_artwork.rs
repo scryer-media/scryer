@@ -87,7 +87,9 @@ pub enum ItemArtworkRead {
 pub enum ItemArtworkUpload {
     /// The server stored the image and shows it. `tag` is the tag it shows
     /// it under when the upload answer says; `None` means read it back.
-    Stored { tag: Option<String> },
+    /// `locked` is whether the item read back after the upload has its image
+    /// locked against metadata refreshes; servers with no lock say `false`.
+    Stored { tag: Option<String>, locked: bool },
     /// The server has no such item.
     NotFound,
     /// The server cannot take images for this kind of item. Nothing was

@@ -11,7 +11,9 @@ use std::collections::BTreeMap;
 use chrono::{DateTime, Days, Local, NaiveDate, TimeZone, Utc};
 
 use crate::TitleExternalRating;
-use crate::helpers::{HashDomain, blake3_identity_hex, blake3_identity_hex_of_bytes};
+use crate::helpers::{
+    HashDomain, blake3_identity_hex, blake3_identity_hex_of_bytes, blake3_identity_hex_of_parts,
+};
 use crate::lifecycle_rules::poster_badges::lifecycle_badge_days_left_in;
 
 /// Probe and parse facts for one media file, as stored on `media_files`.
@@ -1325,6 +1327,15 @@ pub fn template_digest(svg: &str) -> String {
 /// Digest of a rendered poster the web client is served; its ETag.
 pub fn output_digest(bytes: &[u8]) -> String {
     blake3_identity_hex_of_bytes(HashDomain::PosterOverlayOutput, bytes)
+}
+
+/// [`output_digest`] of a composite's width, height (little-endian) and
+/// RGBA pixels, without copying the pixels into one buffer first.
+pub fn output_digest_of_pixels(width: u32, height: u32, rgba: &[u8]) -> String {
+    blake3_identity_hex_of_parts(
+        HashDomain::PosterOverlayOutput,
+        &[&width.to_le_bytes(), &height.to_le_bytes(), rgba],
+    )
 }
 
 /// Digest of a poster copy pushed to a media server, kept to tell whether

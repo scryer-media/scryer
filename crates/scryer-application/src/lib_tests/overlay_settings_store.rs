@@ -77,16 +77,6 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         unimplemented!("only settings are stored")
     }
 
-    async fn list_enabled_library_title_ids(
-        &self,
-        library_id: &str,
-        after: Option<(&str, &str)>,
-        limit: usize,
-        excluded_facets: &[String],
-    ) -> AppResult<Vec<(String, String)>> {
-        unimplemented!("only settings are stored")
-    }
-
     async fn list_states(
         &self,
         after_title_id: Option<&str>,

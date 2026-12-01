@@ -94,6 +94,12 @@ CREATE TABLE poster_overlay_push_state (
 
 CREATE INDEX idx_poster_overlay_push_state_title ON poster_overlay_push_state(title_id);
 
+-- Pages through the titles whose pushed copy shows a countdown, which the
+-- day's rollover redraws: only rows whose change key carries a stamp.
+CREATE INDEX idx_poster_overlay_push_state_countdown
+    ON poster_overlay_push_state(title_id)
+    WHERE pushed_input_hash LIKE '%+%';
+
 -- A public list switched on here is mirrored into Plex as a collection.
 CREATE TABLE plex_collection_lists (
     subscription_id text PRIMARY KEY NOT NULL REFERENCES list_subscriptions(id) ON DELETE CASCADE,

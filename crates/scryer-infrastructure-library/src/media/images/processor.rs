@@ -5,7 +5,7 @@ use super::{normalize_title_image_source_url, title_image_blob_digest};
 use async_trait::async_trait;
 use fast_image_resize as fir;
 use image::codecs::avif::AvifEncoder;
-use image::{DynamicImage, ImageEncoder, ImageFormat, RgbaImage};
+use image::{DynamicImage, ImageBuffer, ImageEncoder, ImageFormat, Rgba, RgbaImage};
 use reqwest::header::{CONTENT_LENGTH, CONTENT_TYPE, ETAG, LAST_MODIFIED};
 use scryer_application::{
     AppError, AppResult, TitleImageKind, TitleImageProcessor, TitleImageSourceResult,
@@ -625,7 +625,29 @@ pub(crate) fn resize_rgba_linear_box(
     height: u32,
 ) -> AppResult<RgbaImage> {
     let linear = rgba_to_premultiplied_linear(image);
-    let src = fir::images::ImageRef::from_pixels(image.width(), image.height(), &linear)
+    resize_linear_box(&linear, image.dimensions(), width, height)
+}
+
+/// [`resize_rgba_linear_box`] for a source that is not needed afterwards:
+/// it is dropped once converted, so it is not held while resizing.
+pub(crate) fn resize_rgba_linear_box_owned<C: std::ops::Deref<Target = [u8]>>(
+    image: ImageBuffer<Rgba<u8>, C>,
+    width: u32,
+    height: u32,
+) -> AppResult<RgbaImage> {
+    let dimensions = image.dimensions();
+    let linear = rgba_to_premultiplied_linear(&image);
+    drop(image);
+    resize_linear_box(&linear, dimensions, width, height)
+}
+
+fn resize_linear_box(
+    linear: &[fir::pixels::F32x4],
+    (source_width, source_height): (u32, u32),
+    width: u32,
+    height: u32,
+) -> AppResult<RgbaImage> {
+    let src = fir::images::ImageRef::from_pixels(source_width, source_height, linear)
         .map_err(|err| AppError::Repository(format!("failed to prepare resize source: {err}")))?;
     let mut dst_pixels = vec![fir::pixels::F32x4::default(); width as usize * height as usize];
     let mut resizer = fir::Resizer::new();
@@ -652,7 +674,9 @@ pub(crate) fn resize_rgba_linear_box(
     Ok(linear_to_rgba(width, height, &dst_pixels))
 }
 
-fn rgba_to_premultiplied_linear(image: &RgbaImage) -> Vec<fir::pixels::F32x4> {
+fn rgba_to_premultiplied_linear<C: std::ops::Deref<Target = [u8]>>(
+    image: &ImageBuffer<Rgba<u8>, C>,
+) -> Vec<fir::pixels::F32x4> {
     let mut out = Vec::with_capacity(image.width() as usize * image.height() as usize);
     for pixel in image.as_raw().as_chunks::<4>().0 {
         let alpha = pixel[3] as f32 / 255.0;
@@ -701,7 +725,10 @@ fn linear_to_srgb_u8(value: f32) -> u8 {
 
 /// AVIF at the poster pipeline's speed and quality, with `exif` attached
 /// when given. Runs on an artwork worker only.
-pub(crate) fn encode_artwork_avif(image: &RgbaImage, exif: Option<Vec<u8>>) -> AppResult<Vec<u8>> {
+pub(crate) fn encode_artwork_avif<C: std::ops::Deref<Target = [u8]>>(
+    image: &ImageBuffer<Rgba<u8>, C>,
+    exif: Option<Vec<u8>>,
+) -> AppResult<Vec<u8>> {
     encode_avif_inner(image, AVIF_SPEED, AVIF_QUALITY, exif)
 }
 
@@ -709,8 +736,8 @@ fn encode_avif(image: &RgbaImage, speed: u8, quality: u8) -> AppResult<Vec<u8>> 
     encode_avif_inner(image, speed, quality, None)
 }
 
-fn encode_avif_inner(
-    image: &RgbaImage,
+fn encode_avif_inner<C: std::ops::Deref<Target = [u8]>>(
+    image: &ImageBuffer<Rgba<u8>, C>,
     speed: u8,
     quality: u8,
     exif: Option<Vec<u8>>,

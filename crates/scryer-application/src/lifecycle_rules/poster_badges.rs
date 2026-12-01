@@ -11,7 +11,7 @@
 //! badges that episode's card only. A title date is never fanned out to the
 //! title's seasons or episodes, nor a season date to its episodes.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::sync::Arc;
 
 use chrono::{DateTime, Local, NaiveDate, TimeZone, Utc};
@@ -270,6 +270,24 @@ impl ItemBadgeSource for LifecycleItemBadges {
             self.candidates.as_ref(),
             self.media_servers.as_ref(),
             title_ids,
+            None,
+            now,
+        )
+        .await
+    }
+
+    async fn item_badges_from(
+        &self,
+        title_ids: &[String],
+        rows: Option<&[crate::ports::LifecyclePosterDeletionDateRow]>,
+        now: DateTime<Utc>,
+    ) -> AppResult<ItemBadgePlan> {
+        item_badges_in(
+            &Local,
+            self.candidates.as_ref(),
+            self.media_servers.as_ref(),
+            title_ids,
+            rows,
             now,
         )
         .await
@@ -277,18 +295,30 @@ impl ItemBadgeSource for LifecycleItemBadges {
 }
 
 /// [`LifecycleItemBadges::item_badges`] in `tz`: two reads whatever the
-/// number of titles. Title dates are left out; they badge title posters.
+/// number of titles, or one when `read` holds the dates of at least
+/// `title_ids` already. Title dates are left out; they badge title posters.
 pub(crate) async fn item_badges_in<Tz: TimeZone + Sync>(
     tz: &Tz,
     candidates: &dyn crate::ports::LifecycleEvaluationRepository,
     media_servers: &dyn MediaServerConnectionRepository,
     title_ids: &[String],
+    read: Option<&[crate::ports::LifecyclePosterDeletionDateRow]>,
     now: DateTime<Utc>,
 ) -> AppResult<ItemBadgePlan> {
     if title_ids.is_empty() {
         return Ok(ItemBadgePlan::default());
     }
-    let dates = deletion_dates_from_rows(candidates.list_poster_deletion_dates(title_ids).await?)
+    let rows = match read {
+        Some(read) => {
+            let wanted = title_ids.iter().map(String::as_str).collect::<HashSet<_>>();
+            read.iter()
+                .filter(|row| row.subject_kind != "title" && wanted.contains(row.title_id.as_str()))
+                .cloned()
+                .collect()
+        }
+        None => candidates.list_poster_deletion_dates(title_ids).await?,
+    };
+    let dates = deletion_dates_from_rows(rows)
         .into_iter()
         .filter(|date| date.subject != LifecycleDeletionSubject::Title)
         .collect::<Vec<_>>();

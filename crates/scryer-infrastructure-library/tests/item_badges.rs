@@ -387,7 +387,10 @@ impl PosterOverlayJellyfinClient for FakeServer {
         };
         item.bytes = Some(image);
         item.version += 1;
-        Ok(ItemArtworkUpload::Stored { tag: None })
+        Ok(ItemArtworkUpload::Stored {
+            tag: None,
+            locked: false,
+        })
     }
 
     async fn silo_read_item_artwork(
@@ -543,17 +546,6 @@ impl PosterOverlayRepository for CountingStore {
             .list_enabled_title_ids(after_title_id, limit, excluded_facets)
             .await
     }
-    async fn list_enabled_library_title_ids(
-        &self,
-        library_id: &str,
-        after: Option<(&str, &str)>,
-        limit: usize,
-        excluded_facets: &[String],
-    ) -> AppResult<Vec<(String, String)>> {
-        self.inner
-            .list_enabled_library_title_ids(library_id, after, limit, excluded_facets)
-            .await
-    }
     async fn list_states(
         &self,
         after_title_id: Option<&str>,
@@ -677,6 +669,16 @@ impl PosterOverlayRepository for CountingStore {
     ) -> AppResult<Vec<String>> {
         self.inner
             .list_countdown_only_title_ids(library_id, after_title_id, limit)
+            .await
+    }
+    async fn list_countdown_pushed_title_ids(
+        &self,
+        library_id: &str,
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        self.inner
+            .list_countdown_pushed_title_ids(library_id, after_title_id, limit)
             .await
     }
     async fn list_item_states_for_connection(

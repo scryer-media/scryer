@@ -7,6 +7,7 @@ mod collections;
 mod fields;
 mod item_artwork;
 mod item_badges;
+mod pass_memo;
 mod plex;
 mod ports;
 mod push;
@@ -32,8 +33,8 @@ pub use fields::{
     OverlaySeriesStatus, OverlaySource, OverlayVideoCodec, RENDERER_REVISION, TEMPLATE_FIELDS,
     TEMPLATE_SPEC_VERSION, change_key_countdown, condition_value_set, condition_values,
     countdown_stamp, edition_from_file_name, edition_token, input_hash,
-    is_possible_condition_value, output_digest, push_change_key, pushed_bytes_digest,
-    source_digest, template_digest, template_version,
+    is_possible_condition_value, output_digest, output_digest_of_pixels, push_change_key,
+    pushed_bytes_digest, source_digest, template_digest, template_version,
 };
 pub use item_artwork::{
     ItemArtwork, ItemArtworkKind, ItemArtworkRead, ItemArtworkState, ItemArtworkUpload,
@@ -45,15 +46,15 @@ pub use item_badges::{
 pub use plex::maintenance_remaining;
 pub use ports::{
     CollectionPosterRequest, DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS, ItemBadgeRenderRequest,
-    MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS, PlexCollectionList, PlexCollectionMember,
-    PlexCollectionMemberSummary, PlexCollectionRef, PlexCollectionTitle, PlexMaintenanceWindow,
-    PlexMovieVersion, PlexPosterItem, PosterOverlayDeletionDates, PosterOverlayEngine,
-    PosterOverlayInputs, PosterOverlayJellyfinClient, PosterOverlayLibraryConfig,
-    PosterOverlayPlexClient, PosterOverlayPreviewPoster, PosterOverlayPreviewRequest,
-    PosterOverlayRenderRequest, PosterOverlayRendered, PosterOverlayRepository,
-    PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate,
-    PosterOverlayVariant, PosterPushConnection, PosterPushConnectionCounts, PosterPushState,
-    PushComposeRequest, PushComposeSource, PushPixels,
+    MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS, PageDeletionDates, PlexCollectionList,
+    PlexCollectionMember, PlexCollectionMemberSummary, PlexCollectionRef, PlexCollectionTitle,
+    PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem, PosterOverlayDeletionDates,
+    PosterOverlayEngine, PosterOverlayInputs, PosterOverlayJellyfinClient,
+    PosterOverlayLibraryConfig, PosterOverlayPlexClient, PosterOverlayPreviewPoster,
+    PosterOverlayPreviewRequest, PosterOverlayRenderRequest, PosterOverlayRendered,
+    PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts,
+    PosterOverlayTemplate, PosterOverlayVariant, PosterPushConnection, PosterPushConnectionCounts,
+    PosterPushState, PushComposeRequest, PushComposeSource, PushPixels,
 };
 pub use push::PosterPushCounts;
 pub use push_format::{
@@ -63,8 +64,9 @@ pub use push_format::{
 pub use runtime::{drain_overlay_events, start_poster_overlay_worker};
 pub(crate) use service::earliest_title_dates;
 pub use service::{
-    AppPosterOverlayServices, OverlayPass, PosterOverlayImage, PosterOverlayOutcome,
-    PosterOverlayOverview, PosterOverlayPassProgress, PosterOverlayPassSummary,
+    AppPosterOverlayServices, OverlayPass, OverviewTemplates, PosterOverlayImage,
+    PosterOverlayImageRead, PosterOverlayOutcome, PosterOverlayOverview,
+    PosterOverlayOverviewParts, PosterOverlayPassProgress, PosterOverlayPassSummary,
     PosterOverlayPreview, PosterOverlayPreviewChoice, PosterPushTarget,
     overlay_title_for_proxy_source,
 };

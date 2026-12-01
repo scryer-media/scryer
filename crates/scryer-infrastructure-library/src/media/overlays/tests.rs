@@ -588,6 +588,51 @@ async fn pushed_copies_carry_the_marker_in_every_format() {
     );
 }
 
+#[test]
+fn push_copies_are_made_without_copying_the_shared_pixels() {
+    let renderer = OverlayRenderer::new();
+    let pixels = renderer
+        .compose_push(
+            PushComposeSource::Original(poster(ImageFormat::Png, 1400, 2100)),
+            BUILTIN_TEMPLATE,
+            &sample_fields(),
+        )
+        .expect("compose");
+    // Undated, the overlay is handed back as it is, not copied.
+    let reused = renderer
+        .compose_push(
+            PushComposeSource::Overlay(pixels.clone()),
+            BUILTIN_TEMPLATE,
+            &sample_fields(),
+        )
+        .expect("compose from the overlay");
+    assert!(Arc::ptr_eq(&reused.rgba, &pixels.rgba));
+    // Encoding from the borrowed pixels gives the bytes an owned copy gives.
+    let owned =
+        image::RgbaImage::from_raw(pixels.width, pixels.height, pixels.rgba.to_vec()).unwrap();
+    for format in [
+        PushImageFormat::WebpLossless,
+        PushImageFormat::Png,
+        PushImageFormat::Jpeg,
+    ] {
+        assert_eq!(
+            renderer.encode_push(&pixels, format, "input-7").unwrap(),
+            encode_push(
+                owned.clone(),
+                PushShape::Portrait,
+                format,
+                Some("input-7"),
+                scryer_application::overlays::MAX_PUSH_BYTES,
+            )
+            .unwrap(),
+            "{format:?}"
+        );
+    }
+    // JPEG drops alpha the way the decoder's own conversion does.
+    let rgb: image::RgbImage = image::buffer::ConvertBuffer::convert(&owned);
+    assert_eq!(rgb, image::DynamicImage::ImageRgba8(owned).to_rgb8());
+}
+
 #[tokio::test]
 async fn a_push_from_the_drawn_overlay_matches_one_from_the_original() {
     let dir = tempfile::tempdir().unwrap();

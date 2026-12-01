@@ -294,6 +294,13 @@ impl AppPosterOverlayServices {
         &self,
         sources: &[PlexCollectionSource],
     ) -> PlexCollectionCounts {
+        super::pass_memo::in_pass(self.sync_plex_collections_pass(sources)).await
+    }
+
+    async fn sync_plex_collections_pass(
+        &self,
+        sources: &[PlexCollectionSource],
+    ) -> PlexCollectionCounts {
         let mut counts = PlexCollectionCounts::default();
         let Some(plex) = self.plex.as_ref() else {
             return counts;
@@ -410,10 +417,13 @@ impl AppPosterOverlayServices {
                     else {
                         continue;
                     };
-                    match plex
-                        .client
-                        .find_movie_versions(connection, name, tmdb_id)
-                        .await
+                    match super::pass_memo::plex_versions(
+                        &connection.id,
+                        name,
+                        tmdb_id,
+                        plex.client.find_movie_versions(connection, name, tmdb_id),
+                    )
+                    .await
                     {
                         Ok(versions) => {
                             items_by_title.insert(
@@ -700,6 +710,7 @@ impl AppPosterOverlayServices {
             item_type: "collection".into(),
             section_id: collection.section_id.clone(),
             thumb: None,
+            thumb_locked: false,
         };
         let Some(poster) = source.poster.as_ref() else {
             if next.poster_hash.is_none() {
@@ -721,6 +732,7 @@ impl AppPosterOverlayServices {
         // title posters are.
         let mut refusal = None;
         let mut thumb = None;
+        let mut locked = false;
         for &format in PushServer::Plex.formats_from(*remembered) {
             let image = self
                 .engine
@@ -732,11 +744,12 @@ impl AppPosterOverlayServices {
                 .await
                 .and_then(plex_upload_thumb)
             {
-                Ok(shown) => {
+                Ok((shown, shown_locked)) => {
                     self.remember_push_format(&connection.id, remembered, format)
                         .await;
                     refusal = None;
                     thumb = shown;
+                    locked = shown_locked;
                     break;
                 }
                 Err(error) if is_format_refusal(&error) => refusal = Some(error),
@@ -746,9 +759,12 @@ impl AppPosterOverlayServices {
         if let Some(error) = refusal {
             return Err(error);
         }
-        plex.client
-            .set_poster_locked(connection, &item, true)
-            .await?;
+        // A poster the read-back shows locked is not locked again.
+        if !locked {
+            plex.client
+                .set_poster_locked(connection, &item, true)
+                .await?;
+        }
         // The upload read the collection back: its thumb is the one shown.
         next.poster_thumb = thumb;
         next.poster_hash = Some(hash);
