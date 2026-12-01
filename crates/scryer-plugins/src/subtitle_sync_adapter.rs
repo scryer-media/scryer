@@ -79,7 +79,7 @@ const GUEST_SCRATCH_ROOT: &str = "/scratch";
 /// Alignment decodes and correlates a whole audio track, so it keeps the
 /// hour-long budget the Preview 1 runner used rather than the 30s budget a
 /// catalog lookup runs under.
-const SUBTITLE_SYNC_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+const SUBTITLE_SYNC_TIMEOUT: std::time::Duration = std::time::Duration::from_hours(1);
 const MAX_REWRITTEN_SUBTITLE_BYTES: u64 = 16 * 1024 * 1024;
 
 /// A subtitle-sync plugin, backed by the subtitle component world.

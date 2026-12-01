@@ -41,7 +41,7 @@ const LIST_PLUGIN_TYPE: &str = "list_provider";
 
 /// Wall-clock budget for one list invocation. A fetch pages through a remote
 /// API under that API's rate limit, so this is longer than a subtitle search.
-pub(crate) const LIST_PLUGIN_TIMEOUT: Duration = Duration::from_secs(120);
+pub(crate) const LIST_PLUGIN_TIMEOUT: Duration = Duration::from_mins(2);
 
 /// Minimum spacing between fetch calls to one provider, shared by every
 /// client of that provider so the descriptor's `rate_limit_seconds` holds

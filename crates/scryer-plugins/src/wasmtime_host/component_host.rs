@@ -1921,7 +1921,7 @@ mod tests {
             Vec::new(),
             scryer_outbound_http::PluginEgressPolicy::default(),
             None,
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             None,
             None,
             None,
@@ -1943,7 +1943,7 @@ mod tests {
             body: Vec::new(),
         };
         let result = tokio::time::timeout(
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             host.send_direct_request(
                 &scryer_outbound_http::no_redirect_reqwest_client(),
                 &url,
@@ -2491,7 +2491,7 @@ mod tests {
     }
 
     fn component_solver_test_host(server_uri: String, proxy_id: &str) -> ComponentHost {
-        component_solver_test_host_with_timeout(server_uri, proxy_id, Duration::from_secs(120))
+        component_solver_test_host_with_timeout(server_uri, proxy_id, Duration::from_mins(2))
     }
 
     fn component_solver_test_host_with_timeout(
@@ -3026,7 +3026,7 @@ mod tests {
                     tunnel_keepalive_seconds: None,
                 },
             }),
-            Duration::from_secs(120),
+            Duration::from_mins(2),
             Some(1024 * 1024),
         )
         .expect("component host should accept a routed solver")

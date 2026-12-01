@@ -140,7 +140,7 @@ async fn packaged_plugins_follow_pages_and_resume_after_reloading() {
                 "paged artifact must select the cursor-following path"
             );
             let response = tokio::time::timeout(
-                Duration::from_secs(60),
+                Duration::from_mins(1),
                 client.search_strategy(
                     strategy(cursor.take()),
                     scryer_application::SearchMode::Auto,
@@ -199,7 +199,7 @@ async fn published_plugin_with_missing_capability_cannot_claim_complete_with_a_c
     assert!(client.search_plan_capability().is_some());
     let (sender, mut receiver) = tokio::sync::mpsc::channel(2);
     tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         client.search_plan(
             IndexerSearchPlanRequest {
                 plan_id: "fixture-plan".into(),
@@ -214,7 +214,7 @@ async fn published_plugin_with_missing_capability_cannot_claim_complete_with_a_c
     .await
     .expect("plan deadline")
     .expect("plan response");
-    let event = tokio::time::timeout(Duration::from_secs(60), receiver.recv())
+    let event = tokio::time::timeout(Duration::from_mins(1), receiver.recv())
         .await
         .unwrap()
         .unwrap();
@@ -226,7 +226,7 @@ async fn published_plugin_with_missing_capability_cannot_claim_complete_with_a_c
         "a successful first page must never converge the search"
     );
     let response = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         client.search_strategy(
             strategy(None),
             scryer_application::SearchMode::Auto,

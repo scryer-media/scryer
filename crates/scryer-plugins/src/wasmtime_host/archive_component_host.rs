@@ -726,7 +726,7 @@ mod tests {
         let (mut store, run) = epoch_loop().await;
         configure_epoch_deadline(
             &mut store,
-            tokio::time::Instant::now() + Duration::from_secs(3600),
+            tokio::time::Instant::now() + Duration::from_hours(1),
         );
         // The guest is polled first, then the already-expired outer timer.
         // A cooperative epoch yield lets that timer cancel the whole call

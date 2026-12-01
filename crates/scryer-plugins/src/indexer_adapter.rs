@@ -4030,7 +4030,7 @@ mod tests {
         match error {
             AppError::TemporaryUnavailable { retry_after, .. } => assert_eq!(
                 retry_after,
-                Some(std::time::Duration::from_secs(360)),
+                Some(std::time::Duration::from_mins(6)),
                 "the provider's Retry-After was lost at the component boundary"
             ),
             other => panic!("unexpected deferred-search error: {other:?}"),
@@ -4750,7 +4750,7 @@ mod tests {
         );
 
         assert!(inputs.proxy_policy.is_some());
-        assert_eq!(inputs.timeout, std::time::Duration::from_secs(120));
+        assert_eq!(inputs.timeout, std::time::Duration::from_mins(2));
     }
 
     #[test]
@@ -5000,7 +5000,7 @@ mod tests {
                     .enumerate()
             {
                 let response = tokio::time::timeout(
-                    std::time::Duration::from_secs(60),
+                    std::time::Duration::from_mins(1),
                     client.search_raw_text(
                         RawTextSearchRequest {
                             query: "Example".into(),

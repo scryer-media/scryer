@@ -309,7 +309,7 @@ fn fetch_calls_to_one_provider_are_spaced_by_its_interval() {
         Some(start + interval * 2)
     );
     // A call long after the last slot runs at once.
-    let later = start + Duration::from_secs(600);
+    let later = start + Duration::from_mins(10);
     assert_eq!(pacer.reserve("fixture-feeds", interval, later), Some(later));
 }
 

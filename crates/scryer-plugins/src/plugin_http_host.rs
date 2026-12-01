@@ -17,7 +17,7 @@ use scryer_application::{
 
 const DEFAULT_MAX_HTTP_RESPONSE_BYTES: u64 = 50 * 1024 * 1024;
 const PLUGIN_HTTP_WORKER_RESPONSE_GRACE: Duration = Duration::from_secs(1);
-const PINNED_REQUEST_CLIENT_TTL: Duration = Duration::from_secs(5 * 60);
+const PINNED_REQUEST_CLIENT_TTL: Duration = Duration::from_mins(5);
 /// Most origin dispatchers one host keeps alive at once. A plugin talks to a
 /// handful of origins; past this the least recently used idle dispatcher is
 /// let go so a plugin that walks many ports cannot pile up threads. A request
@@ -2252,7 +2252,7 @@ mod tests {
         let url = format!("{}/start", origin.uri());
         let stats = Arc::new(CountingIndexerStatsTracker::default());
         let result = tokio::time::timeout(
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             tokio::task::spawn_blocking({
                 let stats = Arc::clone(&stats);
                 move || {
@@ -2361,7 +2361,7 @@ mod tests {
             let url = format!("{}/start", origin.uri());
             let stats = Arc::new(CountingIndexerStatsTracker::default());
             let result = tokio::time::timeout(
-                Duration::from_secs(60),
+                Duration::from_mins(1),
                 tokio::task::spawn_blocking({
                     let stats = Arc::clone(&stats);
                     move || {
@@ -2439,7 +2439,7 @@ mod tests {
                 .await;
             let url = format!("{}/start", origin.uri());
             let body = tokio::time::timeout(
-                Duration::from_secs(60),
+                Duration::from_mins(1),
                 tokio::task::spawn_blocking(move || {
                     let host = PluginHttpHost::new(
                         vec!["127.0.0.1".into()],
@@ -2499,7 +2499,7 @@ mod tests {
                 .await;
             let url = format!("{}/start", origin.uri());
             let (result, last_status, headers, rate_limit) = tokio::time::timeout(
-                Duration::from_secs(60),
+                Duration::from_mins(1),
                 tokio::task::spawn_blocking(move || {
                     let host = PluginHttpHost::new(
                         vec!["127.0.0.1".into()],
@@ -2558,7 +2558,7 @@ mod tests {
             .await;
         let url = format!("{}/start", origin.uri());
         let result = tokio::time::timeout(
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             tokio::task::spawn_blocking(move || {
                 let host = PluginHttpHost::new(
                     vec!["127.0.0.1".into()],
@@ -3939,7 +3939,7 @@ mod tests {
                         headers: BTreeMap::new(),
                     },
                     None,
-                    Duration::from_secs(60),
+                    Duration::from_mins(1),
                 )
             }
         });
@@ -3948,7 +3948,7 @@ mod tests {
             let host = host.clone();
             move || {
                 received_rx
-                    .recv_timeout(Duration::from_secs(60))
+                    .recv_timeout(Duration::from_mins(1))
                     .expect("fixture request should arrive");
                 // Every other dispatcher is busy too, so the oldest one, the
                 // origin with the request in flight, is the one let go.
@@ -3971,7 +3971,7 @@ mod tests {
         .expect("eviction task should join");
         assert!(evicted, "the in-flight origin should have been evicted");
 
-        let body = tokio::time::timeout(Duration::from_secs(60), request)
+        let body = tokio::time::timeout(Duration::from_mins(1), request)
             .await
             .expect("request should answer")
             .expect("blocking task should join")

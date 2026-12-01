@@ -3748,7 +3748,7 @@ const STARTUP_COMPONENT_INIT_TIMEOUT: std::time::Duration = std::time::Duration:
 /// Unit tests only: an unoptimized build on a loaded runner can need well over
 /// five seconds to initialize a component.
 #[cfg(test)]
-const STARTUP_COMPONENT_INIT_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60);
+const STARTUP_COMPONENT_INIT_TIMEOUT: std::time::Duration = std::time::Duration::from_mins(1);
 
 #[derive(Clone, Copy, Debug, Default)]
 pub struct WasmPluginDescriptorLoader;

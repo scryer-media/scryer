@@ -583,7 +583,7 @@ search:
         scryer_application::IndexerErrorOperation::InteractiveSearch,
     ] {
         let response = tokio::time::timeout(
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             client.search(
                 "fixture".into(),
                 Default::default(),
@@ -609,7 +609,7 @@ search:
         assert_eq!(response.results.len(), 1);
     }
     let artifact = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         client.resolve_download(&format!("{api_url}/download/1")),
     )
     .await
@@ -621,7 +621,7 @@ search:
     );
 
     let denied = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         client.resolve_download("http://unrelated.invalid/private?credential=secret"),
     )
     .await
@@ -657,7 +657,7 @@ search:
         config.id = id.into();
         let other = provider.client_for_provider(&config).unwrap();
         let error = tokio::time::timeout(
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             other.resolve_download(&format!("{api_url}/download/1")),
         )
         .await
@@ -682,7 +682,7 @@ search:
     let invalid = provider.client_for_provider(&config).unwrap();
     let before = api.received_requests().await.unwrap().len();
     let error = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         invalid.resolve_download(&format!("{api_url}/download/1")),
     )
     .await
