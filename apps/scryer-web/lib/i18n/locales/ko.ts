@@ -13802,10 +13802,11 @@ const ko: LocaleDictionary = {
   "settings.posterOverlays.passQueued": "다시 만들기가 대기열에 있습니다.",
   "settings.posterOverlays.pushTitle": "미디어 서버",
   "settings.posterOverlays.pushHelp":
-    "오버레이가 적용된 각 포스터를 서버에서 해당 타이틀과 매칭된 항목에 업로드합니다. Plex 포스터는 잠기며, Plex의 예약된 유지 관리 시간에는 Plex를 건드리지 않습니다. Silo로 감지된 Jellyfin 연결은 Silo 자체 API로 포스터를 받습니다. 이후 서버에서 직접 바꾼 포스터는 그대로 둡니다. 서버를 끄면 원래 포스터가 그 서버로 돌아갑니다.",
+    "오버레이가 적용된 각 포스터를 서버에서 해당 타이틀과 매칭된 항목에 업로드합니다. Plex 포스터는 잠기며, Plex의 예약된 유지 관리 시간에는 Plex를 건드리지 않습니다. Silo로 감지된 Jellyfin 연결은 Silo 자체 API로 포스터를 받습니다. 이후 서버에서 직접 바꾼 포스터는 그대로 둡니다. 서버를 끄면 오버레이가 없는 각 포스터가 그 서버로 돌아갑니다.",
   "settings.posterOverlays.pushFor": "{{server}}에 포스터 전송",
   "settings.posterOverlays.pushOn": "포스터가 {{server}}에 전송됩니다.",
-  "settings.posterOverlays.pushOff": "원래 포스터가 {{server}}에 복원됩니다.",
+  "settings.posterOverlays.pushOff":
+    "오버레이가 없는 포스터가 {{server}}에 복원됩니다.",
   "settings.posterOverlays.pushCounts": "최신: {{count}}개",
   "settings.posterOverlays.pushChangedCount":
     "서버에서 변경되어 그대로 둠: {{count}}개",

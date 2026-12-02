@@ -13968,10 +13968,11 @@ const cs: LocaleDictionary = {
   "settings.posterOverlays.passQueued": "Opětovné sestavení je ve frontě.",
   "settings.posterOverlays.pushTitle": "Mediální servery",
   "settings.posterOverlays.pushHelp":
-    "Nahraje každý plakát s překryvem k položce, ke které je jeho titul na serveru přiřazen. Plakáty v Plexu se zamknou a během plánované údržby Plexu se na Plex nesahá. Připojení k Jellyfinu rozpoznané jako Silo dostává plakáty přes vlastní API Silo. Plakát, který potom na serveru změníte, zůstane beze změny. Vypnutí serveru mu vrátí původní plakáty.",
+    "Nahraje každý plakát s překryvem k položce, ke které je jeho titul na serveru přiřazen. Plakáty v Plexu se zamknou a během plánované údržby Plexu se na Plex nesahá. Připojení k Jellyfinu rozpoznané jako Silo dostává plakáty přes vlastní API Silo. Plakát, který potom na serveru změníte, zůstane beze změny. Vypnutí serveru mu vrátí plakáty bez překryvu.",
   "settings.posterOverlays.pushFor": "Odesílat plakáty do {{server}}",
   "settings.posterOverlays.pushOn": "Plakáty se budou odesílat do {{server}}.",
-  "settings.posterOverlays.pushOff": "Do {{server}} se vrátí původní plakáty.",
+  "settings.posterOverlays.pushOff":
+    "Do {{server}} se vrátí plakáty bez překryvu.",
   "settings.posterOverlays.pushCounts": "Aktuální: {{count}}",
   "settings.posterOverlays.pushChangedCount":
     "Změněno tam a ponecháno: {{count}}",

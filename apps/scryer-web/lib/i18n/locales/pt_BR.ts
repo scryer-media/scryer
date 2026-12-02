@@ -14313,12 +14313,12 @@ const pt_BR: LocaleDictionary = {
   "settings.posterOverlays.passQueued": "Reconstrução na fila.",
   "settings.posterOverlays.pushTitle": "Servidores de mídia",
   "settings.posterOverlays.pushHelp":
-    "Envia cada pôster com sobreposição para o item ao qual seu título está associado no servidor. Os pôsteres do Plex são bloqueados, e o Plex não é tocado durante as horas de manutenção programada. Uma conexão do Jellyfin detectada como Silo recebe os pôsteres pela API do próprio Silo. Um pôster que você alterar depois no servidor não é mais tocado. Desligar um servidor devolve a ele os pôsteres originais.",
+    "Envia cada pôster com sobreposição para o item ao qual seu título está associado no servidor. Os pôsteres do Plex são bloqueados, e o Plex não é tocado durante as horas de manutenção programada. Uma conexão do Jellyfin detectada como Silo recebe os pôsteres pela API do próprio Silo. Um pôster que você alterar depois no servidor não é mais tocado. Desligar um servidor devolve a ele cada pôster sem sobreposição.",
   "settings.posterOverlays.pushFor": "Enviar pôsteres para {{server}}",
   "settings.posterOverlays.pushOn":
     "Os pôsteres serão enviados para {{server}}.",
   "settings.posterOverlays.pushOff":
-    "Os pôsteres originais serão devolvidos a {{server}}.",
+    "Os pôsteres sem sobreposição serão devolvidos a {{server}}.",
   "settings.posterOverlays.pushCounts": "{{count}} atualizados",
   "settings.posterOverlays.pushChangedCount":
     "{{count}} alterados lá e mantidos como estão",

@@ -12720,10 +12720,10 @@ const zh_TW: LocaleDictionary = {
   "settings.posterOverlays.passQueued": "重建已排入佇列。",
   "settings.posterOverlays.pushTitle": "媒體伺服器",
   "settings.posterOverlays.pushHelp":
-    "將每張帶疊加層的海報上傳到伺服器上與該作品配對的項目。Plex 海報會被鎖定，並且在 Plex 排定的維護時段內不會動到 Plex。被偵測為 Silo 的 Jellyfin 連線透過 Silo 自己的 API 接收海報。之後在伺服器上改過的海報將保持不動。關閉某個伺服器會把原始海報還給它。",
+    "將每張帶疊加層的海報上傳到伺服器上與該作品配對的項目。Plex 海報會被鎖定，並且在 Plex 排定的維護時段內不會動到 Plex。被偵測為 Silo 的 Jellyfin 連線透過 Silo 自己的 API 接收海報。之後在伺服器上改過的海報將保持不動。關閉某個伺服器會把不帶疊加層的海報還給它。",
   "settings.posterOverlays.pushFor": "向 {{server}} 推送海報",
   "settings.posterOverlays.pushOn": "海報將推送到 {{server}}。",
-  "settings.posterOverlays.pushOff": "原始海報將還原到 {{server}}。",
+  "settings.posterOverlays.pushOff": "不帶疊加層的海報將還原到 {{server}}。",
   "settings.posterOverlays.pushCounts": "已是最新：{{count}}",
   "settings.posterOverlays.pushChangedCount":
     "已在伺服器上變更並保持不動：{{count}}",

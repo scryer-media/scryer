@@ -14263,12 +14263,12 @@ const nl: LocaleDictionary = {
     "Opnieuw opbouwen staat in de wachtrij.",
   "settings.posterOverlays.pushTitle": "Mediaservers",
   "settings.posterOverlays.pushHelp":
-    "Stuurt elke poster met overlay door naar het item waaraan de titel op de server is gekoppeld. Plex-posters worden vergrendeld, en Plex wordt met rust gelaten tijdens de geplande onderhoudsuren. Een Jellyfin-verbinding die als Silo is herkend, krijgt de posters via de eigen API van Silo. Een poster die je daarna op de server wijzigt, blijft ongemoeid. Als je een server uitzet, krijgt die zijn originele posters terug.",
+    "Stuurt elke poster met overlay door naar het item waaraan de titel op de server is gekoppeld. Plex-posters worden vergrendeld, en Plex wordt met rust gelaten tijdens de geplande onderhoudsuren. Een Jellyfin-verbinding die als Silo is herkend, krijgt de posters via de eigen API van Silo. Een poster die je daarna op de server wijzigt, blijft ongemoeid. Als je een server uitzet, krijgt die elke poster zonder overlay terug.",
   "settings.posterOverlays.pushFor": "Posters doorsturen naar {{server}}",
   "settings.posterOverlays.pushOn":
     "Posters worden doorgestuurd naar {{server}}.",
   "settings.posterOverlays.pushOff":
-    "De originele posters worden teruggezet in {{server}}.",
+    "De posters zonder overlay worden teruggezet in {{server}}.",
   "settings.posterOverlays.pushCounts": "{{count}} actueel",
   "settings.posterOverlays.pushChangedCount":
     "{{count}} daar gewijzigd en ongemoeid gelaten",

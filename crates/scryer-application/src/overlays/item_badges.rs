@@ -24,7 +24,9 @@
 //! original back; a connection whose push switch is turned off gets every
 //! original back. The row and the captured file go only once the original is
 //! shown again, or once the server is seen showing an image that is not
-//! Scryer's.
+//! Scryer's, with the directories the file leaves empty. Deleting a
+//! connection removes its whole `item-originals` directory once its images
+//! were put back where they could be.
 //!
 //! Per item, the remote calls are:
 //!
@@ -35,9 +37,9 @@
 //! | Silo     | lookup (batched), image, upload   | image, upload           | image, upload               |
 //!
 //! Plex's upload reads the item back to confirm it shows the upload, and adds
-//! a poster list read and a select only when it does not. The lock is sent
-//! only when that read shows the image unlocked, so a daily redraw of an
-//! item locked by its first badge makes three calls. A Silo episode makes no
+//! a select of the upload and a second item read only when it does not. The
+//! lock is sent only when that read shows the image unlocked, so a daily
+//! redraw of an item locked by its first badge makes three calls. A Silo episode makes no
 //! call: Silo takes no episode images.
 
 use std::collections::{BTreeMap, BTreeSet, HashMap};

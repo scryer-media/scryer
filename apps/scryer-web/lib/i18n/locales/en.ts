@@ -8028,11 +8028,11 @@ const en: LocaleDictionary = {
   "settings.posterOverlays.passQueued": "Rebuild queued.",
   "settings.posterOverlays.pushTitle": "Media servers",
   "settings.posterOverlays.pushHelp":
-    "Uploads each overlaid poster to the item its title is matched to on the server. Plex posters are locked, and Plex is left alone during its scheduled maintenance hours. A Jellyfin connection detected as Silo is pushed to through Silo's own API. A poster you change on the server afterwards is left alone. Turning a server off puts its original posters back.",
+    "Uploads each overlaid poster to the item its title is matched to on the server. Plex posters are locked, and Plex is left alone during its scheduled maintenance hours. A Jellyfin connection detected as Silo is pushed to through Silo's own API. A poster you change on the server afterwards is left alone. Turning a server off puts back each poster without its overlay.",
   "settings.posterOverlays.pushFor": "Push posters to {{server}}",
   "settings.posterOverlays.pushOn": "Posters will be pushed to {{server}}.",
   "settings.posterOverlays.pushOff":
-    "Original posters will be put back in {{server}}.",
+    "Posters without their overlay will be put back in {{server}}.",
   "settings.posterOverlays.pushCounts": "{{count}} current",
   "settings.posterOverlays.pushChangedCount":
     "{{count}} changed there and left alone",

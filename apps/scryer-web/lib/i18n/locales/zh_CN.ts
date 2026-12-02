@@ -12713,10 +12713,10 @@ const zh_CN: LocaleDictionary = {
   "settings.posterOverlays.passQueued": "重建已排队。",
   "settings.posterOverlays.pushTitle": "媒体服务器",
   "settings.posterOverlays.pushHelp":
-    "将每张带叠加层的海报上传到服务器上与该作品匹配的条目。Plex 海报会被锁定，并且在 Plex 计划维护时段内不会动 Plex。被检测为 Silo 的 Jellyfin 连接通过 Silo 自己的 API 接收海报。之后在服务器上改过的海报将保持不动。关闭某个服务器会把原始海报还给它。",
+    "将每张带叠加层的海报上传到服务器上与该作品匹配的条目。Plex 海报会被锁定，并且在 Plex 计划维护时段内不会动 Plex。被检测为 Silo 的 Jellyfin 连接通过 Silo 自己的 API 接收海报。之后在服务器上改过的海报将保持不动。关闭某个服务器会把不带叠加层的海报还给它。",
   "settings.posterOverlays.pushFor": "向 {{server}} 推送海报",
   "settings.posterOverlays.pushOn": "海报将推送到 {{server}}。",
-  "settings.posterOverlays.pushOff": "原始海报将还原到 {{server}}。",
+  "settings.posterOverlays.pushOff": "不带叠加层的海报将还原到 {{server}}。",
   "settings.posterOverlays.pushCounts": "已是最新：{{count}}",
   "settings.posterOverlays.pushChangedCount":
     "已在服务器上更改并保持不动：{{count}}",
