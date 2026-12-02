@@ -414,6 +414,106 @@ async fn check_with_lookup_matches_weaver_torrent_by_round_trip_download_id() {
     std::fs::remove_dir_all(&completed_dir).expect("remove completed dir");
 }
 
+const IN_FLIGHT_RELEASE_TITLE: &str = "Paperman.2012.720p.WEB-DL.AV1.AAC2.0-NTb {Tags:A=en,S=en}";
+const IN_FLIGHT_TORRENT_NAME: &str = "Paperman.2012.720p.WEB-DL.AV1.AAC2.0-NTb";
+const IN_FLIGHT_INFO_HASH: &str = "5b4ba671c3729e34718de86e3372be2ecb527b15";
+
+// The release title an import of a finished Weaver torrent resolves, when its
+// grab was recorded under `stored_download_id` with `recorded_hash`, and
+// Weaver reports the grab's download id as every Weaver row does.
+async fn weaver_in_flight_release_title(
+    stored_download_id: &str,
+    recorded_hash: Option<&str>,
+) -> Option<String> {
+    let title = build_title("title-1", "Paperman", MediaFacet::Movie);
+    let item_id = "92";
+    let submission_repo = Arc::new(TestDownloadSubmissionRepo::default());
+    submission_repo
+        .record_submission_with_identity(
+            DownloadSubmission {
+                download_id: scryer_domain::download_identity::DownloadId::new(),
+                title_id: title.id.clone(),
+                purpose: crate::DownloadSubmissionPurpose::Standard,
+                facet: title.facet.as_str().to_string(),
+                download_client_id: Some("client-1".to_string()),
+                download_client_type: "weaver".to_string(),
+                download_client_item_id: item_id.to_string(),
+                source_hint: Some("http://torrent-indexer/download/paperman.torrent".to_string()),
+                source_provider_id: None,
+                source_provider_name: None,
+                source_kind: Some(crate::DownloadSourceKind::TorrentFile),
+                source_title: Some(IN_FLIGHT_RELEASE_TITLE.to_string()),
+                info_hash: recorded_hash.map(str::to_string),
+                release_size_bytes: None,
+                request_signature: None,
+                scope: crate::SubmissionScope::Title,
+                release_listing_json: None,
+            },
+            crate::DownloadSubmissionIdentity {
+                download_id: Some(stored_download_id.to_string()),
+            },
+            None,
+        )
+        .await
+        .expect("record submission");
+
+    let mut completed = build_completed_download(IN_FLIGHT_TORRENT_NAME, "/downloads", None);
+    completed.release_name = Some(IN_FLIGHT_TORRENT_NAME.to_string());
+    completed.client_type = "weaver".to_string();
+    completed.client_id = "client-1".to_string();
+    completed.download_client_item_id = item_id.to_string();
+    completed.download_id = Some("scryer-download:in-flight".to_string());
+
+    let app = build_app_with_download_client_configs_and_submissions(
+        vec![title],
+        vec![],
+        vec![],
+        vec![],
+        Arc::new(TestDownloadClient::default()),
+        Arc::new(NullDownloadClientConfigRepository),
+        submission_repo,
+    );
+    crate::import_workflow::resolve_release_evidence_for_completed_download(&app, &completed, None)
+        .await
+        .expect("resolve release evidence")
+        .release_title(None)
+}
+
+// A Weaver torrent grabbed before the download id became its identity was
+// recorded under its hash. It is found by its client job, so the import
+// keeps the indexer's release title.
+#[tokio::test]
+async fn an_in_flight_weaver_torrent_recorded_under_its_hash_keeps_its_release_title() {
+    assert_eq!(
+        weaver_in_flight_release_title(IN_FLIGHT_INFO_HASH, Some(IN_FLIGHT_INFO_HASH))
+            .await
+            .as_deref(),
+        Some(IN_FLIGHT_RELEASE_TITLE)
+    );
+}
+
+// A grab for the same client job whose identity is not the hash it recorded
+// is not that kind of grab, and a reported id that misses it does not take it.
+#[tokio::test]
+async fn a_weaver_grab_not_recorded_under_its_hash_is_not_taken_by_its_client_job() {
+    for (stored, recorded) in [
+        ("scryer-download:other", Some(IN_FLIGHT_INFO_HASH)),
+        (IN_FLIGHT_INFO_HASH, None),
+        (
+            IN_FLIGHT_INFO_HASH,
+            Some("0123456789abcdef0123456789abcdef01234567"),
+        ),
+    ] {
+        assert_ne!(
+            weaver_in_flight_release_title(stored, recorded)
+                .await
+                .as_deref(),
+            Some(IN_FLIGHT_RELEASE_TITLE),
+            "{stored} / {recorded:?}"
+        );
+    }
+}
+
 fn assert_lookup_matches_tracked_download(
     lookup: &CompletedDownloadLookup,
     td: &TrackedDownload,

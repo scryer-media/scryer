@@ -345,6 +345,12 @@ async fn resolve_completed_download_submission(
             .await?;
 
         if download_id_submissions.is_empty() {
+            if let Some(submission) =
+                hash_keyed_round_trip_submission(app, completed, item).await?
+            {
+                return matched_completed_download_submission(app, submission, &observed_identity)
+                    .await;
+            }
             return Ok(CompletedDownloadSubmissionResolution::MissingDownloadId {
                 identity: observed_identity,
             });
@@ -416,6 +422,52 @@ async fn submission_identity_for_submission(
         .get_submission_identity(&submission_source_identity(submission))
         .await?
         .unwrap_or_default())
+}
+
+// A Weaver or TorBox torrent grabbed before the download id the client
+// reports back became its identity was recorded under the torrent's hash,
+// so a lookup by the reported id misses it. Such a grab is found by the
+// client job it was handed to, and taken only when it is that kind of grab:
+// one whose recorded identity is the torrent hash it recorded.
+async fn hash_keyed_round_trip_submission(
+    app: &AppUseCase,
+    completed: &CompletedDownload,
+    item: Option<&DownloadQueueItem>,
+) -> AppResult<Option<DownloadSubmission>> {
+    if !crate::download_identity::client_round_trips_download_id(Some(&completed.client_type)) {
+        return Ok(None);
+    }
+    let mut source_identities = vec![completed_download_identity(completed)];
+    if let Some(item) = item {
+        source_identities.push(ClientJobLocator::new(
+            Some(item.client_id.as_str()),
+            &item.client_type,
+            &item.download_client_item_id,
+        ));
+    }
+    for source_identity in source_identities {
+        let Some(submission) = app
+            .services
+            .workflow
+            .download_submissions
+            .find_by_client_item_id(&source_identity)
+            .await?
+        else {
+            continue;
+        };
+        let Some(recorded_hash) =
+            crate::normalize_torrent_info_hash(submission.info_hash.as_deref())
+        else {
+            continue;
+        };
+        let stored_identity = submission_identity_for_submission(app, &submission).await?;
+        if crate::normalize_torrent_info_hash(stored_identity.download_id.as_deref())
+            == Some(recorded_hash)
+        {
+            return Ok(Some(submission));
+        }
+    }
+    Ok(None)
 }
 
 async fn matched_completed_download_submission(
