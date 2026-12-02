@@ -13192,8 +13192,8 @@ const ja: LocaleDictionary = {
     "保留: 移動が拒否されたか、計画が古くなりました。ファイルはそのまま残り、移動は再試行されます。",
   "settings.lifecycleExecutionReason.qualityProfileGone":
     "未処理: 判断の対象だった品質プロファイルは、もうこのタイトルのものではありません。削除されたか、オフにされました。",
-  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
-    "保留: 追加の品質プロファイルでは、シーズンやエピソードのファイルを削除できません。削除できるのは、そのプロファイルのタイトル全体のファイルだけです。",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "追加の品質プロファイルでは、シーズンやエピソードのファイルを削除できません。削除できるのは、そのプロファイルのタイトル全体のファイルだけです。",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "移動の計画が開始前に変わりました。次回の処理で再度計画されます。",
   "settings.lifecycleExecutionCause.blockedItems":

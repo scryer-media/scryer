@@ -13258,8 +13258,8 @@ const nl: LocaleDictionary = {
     "Aangehouden: de verplaatsing is geweigerd of het plan is verouderd. De bestanden blijven waar ze zijn en de verplaatsing wordt opnieuw geprobeerd.",
   "settings.lifecycleExecutionReason.qualityProfileGone":
     "Niet uitgevoerd: het kwaliteitsprofiel waarvoor dit werd besloten hoort niet meer bij de titel. Het is verwijderd of uitgeschakeld.",
-  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
-    "Aangehouden: de bestanden van een seizoen of aflevering kunnen niet worden verwijderd voor een toegevoegd kwaliteitsprofiel. Alleen de bestanden van de hele titel in dat profiel kunnen worden verwijderd.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "De bestanden van een seizoen of aflevering kunnen niet worden verwijderd voor een toegevoegd kwaliteitsprofiel. Alleen de bestanden van de hele titel in dat profiel kunnen worden verwijderd.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "Het verplaatsingsplan is gewijzigd voordat het kon starten. Bij de volgende ronde wordt opnieuw gepland.",
   "settings.lifecycleExecutionCause.blockedItems":

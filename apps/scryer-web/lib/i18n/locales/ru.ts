@@ -6686,8 +6686,8 @@ const ru: LocaleDictionary = {
     "Отложено: перемещение отклонено или его план устарел. Файлы остаются на месте, перемещение будет повторено.",
   "settings.lifecycleExecutionReason.qualityProfileGone":
     "Не выполнено: профиль качества, для которого принято решение, больше не относится к тайтлу. Он удалён или выключен.",
-  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
-    "Отложено: файлы сезона или эпизода нельзя удалить для добавленного профиля качества. Удалить можно только файлы всего тайтла в этом профиле.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "Файлы сезона или эпизода нельзя удалить для добавленного профиля качества. Удалить можно только файлы всего тайтла в этом профиле.",
   "error.ruleActionRequired":
     "Определите хотя бы одно действие, например unmonitor, delete_files или add_tags, чтобы правило могло что-то делать.",
   "error.ruleActionHeadFunction":

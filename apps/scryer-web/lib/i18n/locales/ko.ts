@@ -12862,8 +12862,8 @@ const ko: LocaleDictionary = {
     "보류됨: 이동이 거부되었거나 계획이 오래되었습니다. 파일은 그대로 있으며 이동을 재시도합니다.",
   "settings.lifecycleExecutionReason.qualityProfileGone":
     "작업 안 함: 결정 대상이던 품질 프로필이 더 이상 이 타이틀의 것이 아닙니다. 제거되었거나 꺼졌습니다.",
-  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
-    "보류됨: 추가 품질 프로필에서는 시즌이나 에피소드의 파일을 삭제할 수 없습니다. 해당 프로필의 타이틀 전체 파일만 삭제할 수 있습니다.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "추가 품질 프로필에서는 시즌이나 에피소드의 파일을 삭제할 수 없습니다. 해당 프로필의 타이틀 전체 파일만 삭제할 수 있습니다.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "이동 계획이 시작 전에 바뀌었습니다. 다음 패스에서 다시 계획합니다.",
   "settings.lifecycleExecutionCause.blockedItems":

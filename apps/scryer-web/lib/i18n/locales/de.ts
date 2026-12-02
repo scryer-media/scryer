@@ -13377,8 +13377,8 @@ const de: LocaleDictionary = {
     "Angehalten: Die Verschiebung wurde abgelehnt oder ihr Plan ist veraltet. Die Dateien bleiben, wo sie sind, und die Verschiebung wird erneut versucht.",
   "settings.lifecycleExecutionReason.qualityProfileGone":
     "Nicht ausgeführt: Das Qualitätsprofil, für das entschieden wurde, gehört nicht mehr zum Titel. Es wurde entfernt oder ausgeschaltet.",
-  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
-    "Angehalten: Die Dateien einer Staffel oder Folge können für ein zusätzliches Qualitätsprofil nicht gelöscht werden. Nur die Dateien des ganzen Titels in diesem Profil können gelöscht werden.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "Die Dateien einer Staffel oder Folge können für ein zusätzliches Qualitätsprofil nicht gelöscht werden. Nur die Dateien des ganzen Titels in diesem Profil können gelöscht werden.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "Der Verschiebeplan hat sich geändert, bevor er starten konnte. Er wird beim nächsten Durchlauf neu geplant.",
   "settings.lifecycleExecutionCause.blockedItems":

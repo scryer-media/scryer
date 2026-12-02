@@ -13344,8 +13344,8 @@ const pt_BR: LocaleDictionary = {
     "Retido: a movimentação foi recusada ou seu plano ficou desatualizado. Os arquivos permanecem onde estão e a movimentação será tentada novamente.",
   "settings.lifecycleExecutionReason.qualityProfileGone":
     "Nenhuma ação executada: o perfil de qualidade para o qual isso foi decidido não pertence mais ao título. Ele foi removido ou desativado.",
-  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
-    "Retido: os arquivos de uma temporada ou episódio não podem ser excluídos para um perfil de qualidade adicionado. Só os arquivos do título inteiro nesse perfil podem ser excluídos.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "Os arquivos de uma temporada ou episódio não podem ser excluídos para um perfil de qualidade adicionado. Só os arquivos do título inteiro nesse perfil podem ser excluídos.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "O plano de movimentação mudou antes de poder começar. Ele será planejado novamente na próxima passagem.",
   "settings.lifecycleExecutionCause.blockedItems":

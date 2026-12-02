@@ -13339,8 +13339,8 @@ const en: LocaleDictionary = {
     "Held: the move was refused or its plan went stale. The files stay where they are and the move retries.",
   "settings.lifecycleExecutionReason.qualityProfileGone":
     "Not acted on: the quality profile this was decided for is no longer one of the title's. It was removed or switched off.",
-  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
-    "Held: a season's or an episode's files cannot be deleted for an added quality profile. Only the whole title's files of that profile can be.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "A season's or an episode's files cannot be deleted for an added quality profile. Only the whole title's files of that profile can be.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "The move plan changed before it could start. It is planned again on the next pass.",
   "settings.lifecycleExecutionCause.blockedItems":

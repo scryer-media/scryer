@@ -11819,8 +11819,8 @@ const zh_CN: LocaleDictionary = {
     "已暂缓：移动遭拒，或其计画已过时。文件保留在原处，移动会重试。",
   "settings.lifecycleExecutionReason.qualityProfileGone":
     "未执行：做出决定时针对的质量配置文件已不再属于该作品。它已被移除或关闭。",
-  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
-    "已暂缓：无法为添加的质量配置文件删除一季或一集的文件。只能删除该配置文件中整部作品的文件。",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "无法为添加的质量配置文件删除一季或一集的文件。只能删除该配置文件中整部作品的文件。",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "移动计画在开始前已变更。下一轮会重新规划。",
   "settings.lifecycleExecutionCause.blockedItems":

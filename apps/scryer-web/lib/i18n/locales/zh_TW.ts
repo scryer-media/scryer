@@ -12118,8 +12118,8 @@ const zh_TW: LocaleDictionary = {
     "已暫緩：移動遭拒，或其計畫已過時。檔案保留在原處，移動會重試。",
   "settings.lifecycleExecutionReason.qualityProfileGone":
     "未執行：做出決定時針對的品質設定檔已不再屬於該作品。它已被移除或關閉。",
-  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
-    "已暫緩：無法為新增的品質設定檔刪除一季或一集的檔案。只能刪除該設定檔中整部作品的檔案。",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "無法為新增的品質設定檔刪除一季或一集的檔案。只能刪除該設定檔中整部作品的檔案。",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "移動計畫在開始前已變更。下一輪會重新規劃。",
   "settings.lifecycleExecutionCause.blockedItems":

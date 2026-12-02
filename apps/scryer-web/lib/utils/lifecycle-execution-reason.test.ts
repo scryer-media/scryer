@@ -60,7 +60,6 @@ test("the client translates exactly the server's execution reasons", () => {
     "playback_hold",
     "playback_unknown",
     "quality_profile_gone",
-    "quality_profile_partial_delete_unsupported",
     "quality_profile_unresolved",
     "retry_pending",
     "rule_not_eligible",
@@ -82,6 +81,15 @@ test("a move refusal's cause is said in translation, an unknown one as written",
     assert.equal(typeof dictionary[key], "string", `${code} → ${key}`);
     assert.equal(lifecycleExecutionCauseText(t, code), dictionary[key]);
   }
+  assert.equal(
+    lifecycleExecutionCauseText(
+      t,
+      "LIFECYCLE_QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED",
+    ),
+    dictionary[
+      "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported"
+    ],
+  );
   assert.equal(
     lifecycleExecutionCauseText(t, "LIBRARY_ROOT_UNREACHABLE"),
     "LIBRARY_ROOT_UNREACHABLE",

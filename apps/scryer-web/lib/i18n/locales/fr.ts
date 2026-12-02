@@ -13471,8 +13471,8 @@ const fr: LocaleDictionary = {
     "Retenu : le déplacement a été refusé ou son plan est devenu obsolète. Les fichiers restent en place et le déplacement sera réessayé.",
   "settings.lifecycleExecutionReason.qualityProfileGone":
     "Non traité : le profil de qualité pour lequel cela a été décidé n'appartient plus au titre. Il a été retiré ou désactivé.",
-  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
-    "Retenu : les fichiers d'une saison ou d'un épisode ne peuvent pas être supprimés pour un profil de qualité ajouté. Seuls les fichiers du titre entier dans ce profil peuvent l'être.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "Les fichiers d'une saison ou d'un épisode ne peuvent pas être supprimés pour un profil de qualité ajouté. Seuls les fichiers du titre entier dans ce profil peuvent l'être.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "Le plan de déplacement a changé avant de pouvoir démarrer. Il sera replanifié au prochain passage.",
   "settings.lifecycleExecutionCause.blockedItems":

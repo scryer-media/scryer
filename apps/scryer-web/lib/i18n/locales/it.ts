@@ -13368,8 +13368,8 @@ const it: LocaleDictionary = {
     "Trattenuto: lo spostamento è stato rifiutato o il suo piano non è più valido. I file restano dove sono e lo spostamento verrà ritentato.",
   "settings.lifecycleExecutionReason.qualityProfileGone":
     "Non eseguito: il profilo di qualità per cui è stato deciso non appartiene più al titolo. È stato rimosso o disattivato.",
-  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
-    "Trattenuto: i file di una stagione o di un episodio non possono essere eliminati per un profilo di qualità aggiunto. Si possono eliminare solo i file dell'intero titolo in quel profilo.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "I file di una stagione o di un episodio non possono essere eliminati per un profilo di qualità aggiunto. Si possono eliminare solo i file dell'intero titolo in quel profilo.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "Il piano di spostamento è cambiato prima che potesse iniziare. Verrà pianificato di nuovo al prossimo passaggio.",
   "settings.lifecycleExecutionCause.blockedItems":

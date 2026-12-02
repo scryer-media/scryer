@@ -13326,8 +13326,8 @@ const cs: LocaleDictionary = {
     "Pozdrženo: přesun byl odmítnut nebo jeho plán zastaral. Soubory zůstávají na místě a přesun se zopakuje.",
   "settings.lifecycleExecutionReason.qualityProfileGone":
     "Neprovedeno: profil kvality, pro který bylo rozhodnuto, už k titulu nepatří. Byl odebrán nebo vypnut.",
-  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
-    "Pozdrženo: soubory série nebo epizody nelze smazat pro přidaný profil kvality. Smazat lze jen soubory celého titulu v tomto profilu.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "Soubory série nebo epizody nelze smazat pro přidaný profil kvality. Smazat lze jen soubory celého titulu v tomto profilu.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "Plán přesunu se změnil dřív, než mohl začít. Při dalším průchodu se naplánuje znovu.",
   "settings.lifecycleExecutionCause.blockedItems":

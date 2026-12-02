@@ -64,8 +64,6 @@ export const LIFECYCLE_EXECUTION_REASON_KEYS: Readonly<Record<string, string>> =
     move_refused: "settings.lifecycleExecutionReason.moveRefused",
     quality_profile_gone:
       "settings.lifecycleExecutionReason.qualityProfileGone",
-    quality_profile_partial_delete_unsupported:
-      "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported",
   };
 
 /** A hold or state reason for display: translated when known, else as given. */
@@ -91,6 +89,8 @@ export const LIFECYCLE_EXECUTION_CAUSE_KEYS: Readonly<Record<string, string>> =
     stale_plan: "settings.lifecycleExecutionCause.staleMovePlan",
     blocked_items: "settings.lifecycleExecutionCause.blockedItems",
     insufficient_space: "settings.lifecycleExecutionCause.insufficientSpace",
+    LIFECYCLE_QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED:
+      "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported",
   };
 
 /** A hold or failure cause for display: translated when known, else as given. */

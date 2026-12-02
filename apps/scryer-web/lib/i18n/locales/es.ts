@@ -13428,8 +13428,8 @@ const es: LocaleDictionary = {
     "Retenido: el movimiento se rechazó o su plan quedó desactualizado. Los archivos se quedan donde están y el movimiento se reintenta.",
   "settings.lifecycleExecutionReason.qualityProfileGone":
     "Sin acción: el perfil de calidad para el que se decidió ya no es del título. Se quitó o se desactivó.",
-  "settings.lifecycleExecutionReason.qualityProfilePartialDeleteUnsupported":
-    "Retenido: los archivos de una temporada o un episodio no se pueden eliminar para un perfil de calidad añadido. Solo se pueden eliminar los archivos de todo el título en ese perfil.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "Los archivos de una temporada o un episodio no se pueden eliminar para un perfil de calidad añadido. Solo se pueden eliminar los archivos de todo el título en ese perfil.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "El plan de movimiento cambió antes de poder empezar. Se vuelve a planificar en la próxima pasada.",
   "settings.lifecycleExecutionCause.blockedItems":
