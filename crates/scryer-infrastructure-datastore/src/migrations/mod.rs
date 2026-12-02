@@ -38,6 +38,8 @@ mod legacy_monitor_snapshot_upgrade_tests;
 #[cfg(test)]
 mod lifecycle_claims_one_operator_keep_upgrade_tests;
 #[cfg(test)]
+mod lifecycle_quality_profile_evaluations_upgrade_tests;
+#[cfg(test)]
 mod lifecycle_rule_state_upgrade_tests;
 #[cfg(test)]
 mod lifecycle_rule_targets_upgrade_tests;
