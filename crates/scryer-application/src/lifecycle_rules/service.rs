@@ -206,6 +206,18 @@ pub struct LifecyclePreviewResult {
 /// no-match.
 #[derive(Clone, Debug)]
 pub struct LifecyclePreviewTitleResult {
+    /// The evaluation this result is for, as its candidates store it: empty
+    /// for a title's only evaluation or its main quality profile's, `*` for
+    /// the whole title's, else one added quality profile's key.
+    pub evaluation_key: String,
+    /// Whether this is the whole-title evaluation of a title with more than
+    /// one quality profile.
+    pub whole_title: bool,
+    /// The quality profile the evaluation describes, as the rule reads it in
+    /// `input.quality_profile`.
+    pub quality_profile_id: Option<String>,
+    pub quality_profile_name: Option<String>,
+    pub quality_profile_main: bool,
     pub excluded: bool,
     pub due_at: Option<chrono::DateTime<Utc>>,
     pub due_at_is_estimate: bool,
@@ -1154,9 +1166,25 @@ impl AppUseCase {
         // One read of the configured roots and at most one capacity read per
         // root for the whole preview.
         let mut storage = super::evaluation::LifecyclePassStorage::default();
+        // The quality profiles the rule reads names from, and the selection's
+        // quality profiles, each read once, the second only when some library
+        // adds a profile.
+        let quality_profile_names = self.lifecycle_quality_profile_names().await?;
+        let effective_by_title =
+            if !title_ids.is_empty() && !self.added_profile_keys().await?.is_empty() {
+                self.services
+                    .library
+                    .quality_profile_slots
+                    .effective_profile_slots_for_titles(&title_ids)
+                    .await?
+            } else {
+                HashMap::new()
+            };
 
         let evaluated_at = Utc::now();
         let mut results = Vec::with_capacity(titles.len());
+        let mut counted_subjects: std::collections::HashSet<(&'static str, String)> =
+            std::collections::HashSet::new();
         for title in titles {
             let library = libraries
                 .get(&title.library_id)
@@ -1185,174 +1213,228 @@ impl AppUseCase {
             let series_movies = series_movies_by_title
                 .get(&title.id)
                 .map_or_default(Vec::as_slice);
-            let mut subjects = Vec::new();
-            if title.facet == MediaFacet::Movie {
-                if evaluates_titles {
-                    subjects = self
-                        .lifecycle_subjects_for_title(
+            // The title's evaluations, as the scheduled pass makes them: one
+            // for a title with its main quality profile alone, else the whole
+            // title's and one per quality profile, each over its own files.
+            let evaluations: Vec<_> = super::profile_evaluations::title_evaluations(
+                &title.tags,
+                effective_by_title.get(&title.id).map(Vec::as_slice),
+                &quality_profile_names,
+            )
+            .into_iter()
+            .filter(|evaluation| evaluation.may_decide(&declared))
+            .collect();
+            for evaluation in evaluations {
+                let evaluation_files = evaluation.files_of(files);
+                let files = evaluation_files.as_ref();
+                let mut subjects = Vec::new();
+                if title.facet == MediaFacet::Movie {
+                    if evaluates_titles {
+                        subjects = self
+                            .lifecycle_subjects_for_title(
+                                LifecycleRuleSubjectKind::Title,
+                                &title,
+                                files,
+                            )
+                            .await?;
+                    }
+                } else {
+                    let inventory =
+                        episode_inventories_by_title.get(&title.id).ok_or_else(|| {
+                            AppError::Repository(
+                                "lifecycle preview lost title episode inventory".into(),
+                            )
+                        })?;
+                    let profile_inventory;
+                    let inventory = match &evaluation.files {
+                        None => inventory,
+                        Some(profile) => {
+                            profile_inventory = inventory.for_profile(profile);
+                            &profile_inventory
+                        }
+                    };
+                    if evaluates_titles || !narrow_levels.is_empty() {
+                        subjects.extend(self.lifecycle_subjects_from_episode_inventory(
                             LifecycleRuleSubjectKind::Title,
                             &title,
                             files,
-                        )
-                        .await?;
+                            inventory,
+                        )?);
+                    }
+                    for level in &narrow_levels {
+                        subjects.extend(self.lifecycle_subjects_from_episode_inventory(
+                            super::evaluation::level_scope(*level),
+                            &title,
+                            files,
+                            inventory,
+                        )?);
+                    }
                 }
-            } else {
-                let inventory = episode_inventories_by_title.get(&title.id).ok_or_else(|| {
-                    AppError::Repository("lifecycle preview lost title episode inventory".into())
-                })?;
-                if evaluates_titles || !narrow_levels.is_empty() {
-                    subjects.extend(self.lifecycle_subjects_from_episode_inventory(
-                        LifecycleRuleSubjectKind::Title,
+                let build_input = |subject: &super::subjects::LifecycleSubject| {
+                    let mut input = build_subject_input(
+                        evaluated_at,
                         &title,
-                        files,
-                        inventory,
-                    )?);
-                }
-                for level in &narrow_levels {
-                    subjects.extend(self.lifecycle_subjects_from_episode_inventory(
-                        super::evaluation::level_scope(*level),
-                        &title,
-                        files,
-                        inventory,
-                    )?);
-                }
-            }
-            let build_input = |subject: &super::subjects::LifecycleSubject| {
-                let mut input = build_subject_input(
-                    evaluated_at,
-                    &title,
-                    &library,
-                    subject,
-                    people,
-                    watch,
-                    claims,
-                    series_movies,
-                );
-                super::list_facts::apply_list_facts(&mut input, &lists_by_title, &title.id);
-                super::list_facts::apply_watchlist_and_metadata_facts(
-                    &mut input,
-                    &lists_by_title,
-                    &title.id,
-                    people,
-                );
-                input
-            };
-            // The title's own input, beside which its seasons and episodes
-            // are evaluated.
-            let mut title_input = None;
-            if !narrow_levels.is_empty()
-                && let Some(title_subject) = subjects
-                    .iter()
-                    .find(|subject| subject.kind == LifecycleRuleSubjectKind::Title)
-            {
-                let mut input = build_input(title_subject);
-                self.lifecycle_pass_storage_facts(
-                    &mut storage,
-                    &mut input.facts,
-                    &title_subject.files,
-                    crate::lifecycle_rules::storage::LifecycleStorageRead::Refresh,
-                )
-                .await;
-                title_input = Some(input);
-            }
-            for subject in subjects {
-                if results.len() >= result_limit {
-                    break;
-                }
-                if subject.kind == LifecycleRuleSubjectKind::Title && !evaluates_titles {
-                    continue;
-                }
-                if selected_subjects.is_some_and(|ids| !ids.contains(&subject.id)) {
-                    continue;
-                }
-                let mut input = build_input(&subject);
-                self.lifecycle_pass_storage_facts(
-                    &mut storage,
-                    &mut input.facts,
-                    &subject.files,
-                    crate::lifecycle_rules::storage::LifecycleStorageRead::Refresh,
-                )
-                .await;
-                if let Some(title_input) = title_input.as_ref()
-                    && subject.kind != LifecycleRuleSubjectKind::Title
-                {
-                    input = super::facts::nest_subject_input(title_input.clone(), input, &subject);
-                }
-
-                let evaluation = evaluator.evaluate(&input).map_err(|e| {
-                    AppError::validation_refused(
-                        crate::error_reasons::lifecycle::RULE_EVALUATION_FAILED,
-                        format!("rule evaluation failed: {e}"),
-                    )
-                })?;
-
-                let (outcome, reason_codes, error, actions) =
-                    match (evaluation.records.first(), evaluation.errors.first()) {
-                        (Some(record), _) => (
-                            Some(record.decision.outcome),
-                            record.decision.reason_codes.clone(),
-                            None,
-                            (record.decision.outcome == LifecycleOutcome::Match)
-                                .then(|| record.decision.actions.clone()),
-                        ),
-                        (None, Some(failure)) => (
-                            None,
-                            Vec::new(),
-                            Some((failure.code, failure.message.clone())),
-                            None,
-                        ),
-                        (None, None) => (
-                            None,
-                            Vec::new(),
-                            Some((
-                                crate::error_reasons::lifecycle::PREVIEW_NO_DECISION,
-                                "rule produced no decision".to_string(),
-                            )),
-                            None,
-                        ),
-                    };
-                let (error_code, error) = error.unzip();
-
-                let facts = if facts_visible {
-                    serde_json::to_value(&input)
-                        .inspect_err(|error| {
-                            tracing::warn!(
-                                rule_set_id = policy.id.as_str(),
-                                subject_id = subject.id.as_str(),
-                                error = %error,
-                                "could not render the preview fact document"
-                            );
-                        })
-                        .ok()
-                } else {
-                    None
+                        &library,
+                        subject,
+                        people,
+                        watch,
+                        claims,
+                        series_movies,
+                    );
+                    super::list_facts::apply_list_facts(&mut input, &lists_by_title, &title.id);
+                    super::list_facts::apply_watchlist_and_metadata_facts(
+                        &mut input,
+                        &lists_by_title,
+                        &title.id,
+                        people,
+                    );
+                    input.quality_profile = evaluation.quality_profile.clone();
+                    input
                 };
-                let excluded = subject.excluded_by(&title.id, &exclusions);
-                // A match is first given the estimate a new candidate would
-                // get; the open candidates are read once for the whole page
-                // below and replace it with their real due time.
-                let due_at = (!excluded && outcome == Some(LifecycleOutcome::Match))
-                    .then(|| evaluated_at + chrono::Duration::days(grace_days));
-                results.push(LifecyclePreviewTitleResult {
-                    excluded,
-                    due_at,
-                    due_at_is_estimate: due_at.is_some(),
-                    subject_kind: subject.kind,
-                    subject_id: subject.id,
-                    subject_label: subject.label,
-                    file_count: subject.files.len() as i64,
-                    total_size_bytes: subject.files.iter().map(|file| file.size_bytes).sum(),
-                    title_id: title.id.clone(),
-                    title_name: title.name.clone(),
-                    facet: title.facet.clone(),
-                    library_id: title.library_id.clone(),
-                    outcome,
-                    reason_codes,
-                    error,
-                    error_code,
-                    actions,
-                    facts,
-                });
+                // The title's own input, beside which its seasons and episodes
+                // are evaluated.
+                let mut title_input = None;
+                if !narrow_levels.is_empty()
+                    && let Some(title_subject) = subjects
+                        .iter()
+                        .find(|subject| subject.kind == LifecycleRuleSubjectKind::Title)
+                {
+                    let mut input = build_input(title_subject);
+                    self.lifecycle_pass_storage_facts(
+                        &mut storage,
+                        &mut input.facts,
+                        &title_subject.files,
+                        crate::lifecycle_rules::storage::LifecycleStorageRead::Refresh,
+                    )
+                    .await;
+                    title_input = Some(input);
+                }
+                for subject in subjects {
+                    // The cap counts subjects, so a title's further evaluations
+                    // of a subject already on the page do not count again.
+                    let subject_key = (subject.kind.as_storage_str(), subject.id.clone());
+                    if counted_subjects.len() >= result_limit
+                        && !counted_subjects.contains(&subject_key)
+                    {
+                        break;
+                    }
+                    if subject.kind == LifecycleRuleSubjectKind::Title && !evaluates_titles {
+                        continue;
+                    }
+                    if selected_subjects.is_some_and(|ids| !ids.contains(&subject.id)) {
+                        continue;
+                    }
+                    let mut input = build_input(&subject);
+                    self.lifecycle_pass_storage_facts(
+                        &mut storage,
+                        &mut input.facts,
+                        &subject.files,
+                        crate::lifecycle_rules::storage::LifecycleStorageRead::Refresh,
+                    )
+                    .await;
+                    if let Some(title_input) = title_input.as_ref()
+                        && subject.kind != LifecycleRuleSubjectKind::Title
+                    {
+                        input =
+                            super::facts::nest_subject_input(title_input.clone(), input, &subject);
+                    }
+
+                    let evaluated = evaluator.evaluate(&input).map_err(|e| {
+                        AppError::validation_refused(
+                            crate::error_reasons::lifecycle::RULE_EVALUATION_FAILED,
+                            format!("rule evaluation failed: {e}"),
+                        )
+                    })?;
+                    // Only the actions this evaluation owns; a match left with
+                    // none is no match, as the scheduled pass decides it.
+                    let decision = evaluated.records.first().map(|record| {
+                        let mut decision = record.decision.clone();
+                        evaluation.retain_heads(&mut decision.actions);
+                        if decision.outcome == LifecycleOutcome::Match
+                            && evaluation.heads
+                                != super::profile_evaluations::LifecycleEvaluationHeads::All
+                            && decision.actions.is_empty()
+                        {
+                            decision.outcome = LifecycleOutcome::NoMatch;
+                        }
+                        decision
+                    });
+
+                    let (outcome, reason_codes, error, actions) =
+                        match (decision, evaluated.errors.first()) {
+                            (Some(decision), _) => (
+                                Some(decision.outcome),
+                                decision.reason_codes.clone(),
+                                None,
+                                (decision.outcome == LifecycleOutcome::Match)
+                                    .then(|| decision.actions.clone()),
+                            ),
+                            (None, Some(failure)) => (
+                                None,
+                                Vec::new(),
+                                Some((failure.code, failure.message.clone())),
+                                None,
+                            ),
+                            (None, None) => (
+                                None,
+                                Vec::new(),
+                                Some((
+                                    crate::error_reasons::lifecycle::PREVIEW_NO_DECISION,
+                                    "rule produced no decision".to_string(),
+                                )),
+                                None,
+                            ),
+                        };
+                    let (error_code, error) = error.unzip();
+
+                    let facts = if facts_visible {
+                        serde_json::to_value(&input)
+                            .inspect_err(|error| {
+                                tracing::warn!(
+                                    rule_set_id = policy.id.as_str(),
+                                    subject_id = subject.id.as_str(),
+                                    error = %error,
+                                    "could not render the preview fact document"
+                                );
+                            })
+                            .ok()
+                    } else {
+                        None
+                    };
+                    let excluded = subject.excluded_by(&title.id, &exclusions);
+                    // A match is first given the estimate a new candidate would
+                    // get; the open candidates are read once for the whole page
+                    // below and replace it with their real due time.
+                    let due_at = (!excluded && outcome == Some(LifecycleOutcome::Match))
+                        .then(|| evaluated_at + chrono::Duration::days(grace_days));
+                    counted_subjects.insert(subject_key);
+                    results.push(LifecyclePreviewTitleResult {
+                        evaluation_key: evaluation.stored_key().to_string(),
+                        whole_title: evaluation.key
+                            == scryer_domain::LifecycleEvaluationKey::WholeTitle,
+                        quality_profile_id: evaluation.quality_profile.id.clone(),
+                        quality_profile_name: evaluation.quality_profile.name.clone(),
+                        quality_profile_main: evaluation.quality_profile.main,
+                        excluded,
+                        due_at,
+                        due_at_is_estimate: due_at.is_some(),
+                        subject_kind: subject.kind,
+                        subject_id: subject.id,
+                        subject_label: subject.label,
+                        file_count: subject.files.len() as i64,
+                        total_size_bytes: subject.files.iter().map(|file| file.size_bytes).sum(),
+                        title_id: title.id.clone(),
+                        title_name: title.name.clone(),
+                        facet: title.facet.clone(),
+                        library_id: title.library_id.clone(),
+                        outcome,
+                        reason_codes,
+                        error,
+                        error_code,
+                        actions,
+                        facts,
+                    });
+                }
             }
         }
 
@@ -1366,13 +1448,18 @@ impl AppUseCase {
                 .iter_mut()
                 .find(|(kind, _)| *kind == result.subject_kind)
             {
+                // A subject matched in more than one evaluation is read once.
+                Some((_, ids)) if ids.contains(&result.subject_id) => {}
                 Some((_, ids)) => ids.push(result.subject_id.clone()),
                 None => {
                     matched_by_kind.push((result.subject_kind, vec![result.subject_id.clone()]))
                 }
             }
         }
-        let mut open: HashMap<(&'static str, String), chrono::DateTime<Utc>> = HashMap::new();
+        // By subject and evaluation: each evaluation's candidate keeps its own
+        // due time.
+        let mut open: HashMap<(&'static str, String, String), chrono::DateTime<Utc>> =
+            HashMap::new();
         for (kind, matched_ids) in &matched_by_kind {
             for candidate in self
                 .services
@@ -1384,7 +1471,11 @@ impl AppUseCase {
                 .filter(|candidate| candidate.source_content_hash == source_content_hash)
             {
                 open.insert(
-                    (kind.as_storage_str(), candidate.subject_id),
+                    (
+                        kind.as_storage_str(),
+                        candidate.subject_id,
+                        candidate.profile_slot,
+                    ),
                     candidate.due_at,
                 );
             }
@@ -1395,6 +1486,7 @@ impl AppUseCase {
                     && let Some(due_at) = open.get(&(
                         result.subject_kind.as_storage_str(),
                         result.subject_id.clone(),
+                        result.evaluation_key.clone(),
                     ))
                 {
                     result.due_at = Some(*due_at);
