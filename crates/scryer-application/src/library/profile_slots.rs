@@ -591,7 +591,12 @@ impl AppUseCase {
             .quality_profile_id
             .map(|id| id.trim().to_string())
             .filter(|id| !id.is_empty());
-        if let Some(quality_profile_id) = quality_profile_id.as_deref() {
+        // A profile switched off acquires nothing, so the quality profile it
+        // keeps for later is checked only when it is switched on. A saved
+        // choice gone stale never stops switching the profile off.
+        if input.enabled
+            && let Some(quality_profile_id) = quality_profile_id.as_deref()
+        {
             self.require_known_quality_profile(quality_profile_id)
                 .await?;
             let main = self.resolve_quality_profile_for_title(&title).await?;

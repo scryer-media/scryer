@@ -308,6 +308,53 @@ async fn a_title_switches_an_added_quality_profile_off_or_fills_it_otherwise() {
     );
 }
 
+/// A saved quality profile that no longer exists, or that has since become
+/// main's, never stops the title switching the added profile off; it is
+/// still refused when the profile is switched on.
+#[tokio::test]
+async fn a_stale_saved_profile_never_stops_switching_an_added_profile_off() {
+    let (app, user, slots) = profile_slot_app().await;
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Synthetic Stale Film".into(),
+                facet: MediaFacet::Movie,
+                monitored: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create title");
+    slots.place_title(&title.id, &title.library_id);
+    let added = app
+        .set_library_profile_slot(&user, &title.library_id, slot_input(None, "p1080"))
+        .await
+        .expect("add profile")
+        .profile_slot;
+    let choice = |enabled: bool, quality_profile_id: &str| TitleProfileSlotOverrideInput {
+        profile_slot: added.as_str().into(),
+        enabled,
+        quality_profile_id: Some(quality_profile_id.into()),
+    };
+
+    for stale in ["synthetic-gone", "p720"] {
+        let saved = app
+            .set_title_profile_slot_override(&user, &title.id, choice(false, stale))
+            .await
+            .unwrap_or_else(|error| panic!("switch off keeping {stale}: {error:?}"));
+        assert!(!saved.enabled);
+    }
+    assert_eq!(
+        refusal(
+            app.set_title_profile_slot_override(&user, &title.id, choice(true, "synthetic-gone"))
+                .await
+                .unwrap_err()
+        ),
+        reasons::UNKNOWN_PROFILE
+    );
+}
+
 #[tokio::test]
 async fn a_quality_profile_an_added_profile_uses_cannot_be_deleted() {
     let (app, user, _) = profile_slot_app().await;
