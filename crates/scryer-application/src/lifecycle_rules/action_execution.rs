@@ -616,18 +616,29 @@ impl LifecycleRuleSourceReads {
     }
 }
 
+/// Every quality profile's name by id, read once per execution pass on the
+/// first safety check that needs it.
+pub(super) type LifecycleQualityProfileNamesOnce =
+    std::sync::Arc<tokio::sync::OnceCell<HashMap<String, String>>>;
+
 /// What every safety check for one candidate shares: the rule's source
-/// reads, and the configured roots, read on the first check that needs them.
+/// reads, the configured roots, read on the first check that needs them,
+/// and the pass's quality profile names.
 pub(super) struct LifecycleRecheckShared {
     pub(super) source_reads: LifecycleRuleSourceReads,
     pub(super) storage_roots: super::storage::LifecycleStorageRootsOnce,
+    pub(super) quality_profile_names: LifecycleQualityProfileNamesOnce,
 }
 
 impl LifecycleRecheckShared {
-    pub(super) fn new(source_reads: LifecycleRuleSourceReads) -> Self {
+    pub(super) fn new(
+        source_reads: LifecycleRuleSourceReads,
+        quality_profile_names: LifecycleQualityProfileNamesOnce,
+    ) -> Self {
         Self {
             source_reads,
             storage_roots: super::storage::LifecycleStorageRootsOnce::new(),
+            quality_profile_names,
         }
     }
 }
@@ -1218,6 +1229,7 @@ impl AppUseCase {
             }
             eligible_rules.push((detail, action, high_risk));
         }
+        let quality_profile_names = LifecycleQualityProfileNamesOnce::default();
 
         // A candidate an earlier pass held waits for its rule's next
         // evaluation: when each eligible rule's latest one began, read once
@@ -1419,7 +1431,10 @@ impl AppUseCase {
                             }
                         }
                         Ok(sequence) => {
-                            let recheck_shared = LifecycleRecheckShared::new(source_reads);
+                            let recheck_shared = LifecycleRecheckShared::new(
+                                source_reads,
+                                quality_profile_names.clone(),
+                            );
                             let budget = sequence_budget
                                 .as_mut()
                                 .expect("sequence actions always have a step budget");
@@ -1859,12 +1874,59 @@ impl AppUseCase {
                 Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
             }
         }
-        // A candidate of a whole-title or added quality profile evaluation
-        // is not acted on yet: its re-evaluation does not rebuild that
-        // evaluation, so it holds rather than act on the main profile.
-        if !candidate.profile_slot.is_empty() {
-            return SafetyDecision::Hold(execution_reason::ACTION_NOT_FULLY_SUPPORTED);
-        }
+        // The candidate is re-evaluated as the same evaluation it was decided
+        // in, rebuilt as the title stands now: the title's only one, the
+        // whole title's over every file, or one quality profile's over that
+        // profile's files alone.
+        let quality_profile_names = match recheck_shared
+            .quality_profile_names
+            .get_or_try_init(|| self.lifecycle_quality_profile_names())
+            .await
+        {
+            Ok(names) => names,
+            Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+        };
+        let evaluation = match self
+            .lifecycle_title_evaluation_now(&title, &candidate.profile_slot, quality_profile_names)
+            .await
+        {
+            Ok(Some(evaluation)) => evaluation,
+            // The title no longer has that evaluation. The one exception is
+            // an added quality profile this candidate's own sequence switched
+            // off: the steps after the switch still act for that profile.
+            Ok(None) => {
+                let own_steps = match self
+                    .services
+                    .customization
+                    .lifecycle_evaluation
+                    .list_action_steps(
+                        &candidate.id,
+                        candidate.match_generation,
+                        candidate.revision_number,
+                    )
+                    .await
+                {
+                    Ok(steps) => steps,
+                    Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+                };
+                match self
+                    .lifecycle_switched_off_profile_evaluation(
+                        candidate,
+                        &title,
+                        &own_steps,
+                        quality_profile_names,
+                    )
+                    .await
+                {
+                    Ok(Some(evaluation)) => evaluation,
+                    Ok(None) => {
+                        return SafetyDecision::Cancel(execution_reason::QUALITY_PROFILE_GONE);
+                    }
+                    Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+                }
+            }
+            Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+        };
         let action_subject = match candidate.subject_kind.as_str() {
             "title" if title.facet == scryer_domain::MediaFacet::Movie => ActionSubjectKind::Movie,
             "title" => ActionSubjectKind::Show,
@@ -1929,10 +1991,13 @@ impl AppUseCase {
                 id: title.library_id.clone(),
                 name: String::new(),
             });
-        let files = files_by_title
-            .get(&title.id)
-            .map(Vec::as_slice)
-            .unwrap_or_default();
+        let evaluation_files = evaluation.files_of(
+            files_by_title
+                .get(&title.id)
+                .map(Vec::as_slice)
+                .unwrap_or_default(),
+        );
+        let files = evaluation_files.as_ref();
         // The same series-movie load the evaluator does, so the re-evaluation
         // at execution time reads the identical fact document.
         let series_movies_by_title = match self
@@ -1996,7 +2061,7 @@ impl AppUseCase {
                 &title,
                 files,
                 presence == RecheckFilePresence::Probe,
-                None,
+                evaluation.files.as_ref(),
             )
             .await
         {
@@ -2115,6 +2180,7 @@ impl AppUseCase {
                 super::storage::LifecycleStorageRead::RefreshUncached,
             )
             .await;
+            input.quality_profile = evaluation.quality_profile.clone();
         }
         // A season or episode whose decided heads include one that conflicts
         // with a title head the rule declares is checked against what the
@@ -2186,12 +2252,20 @@ impl AppUseCase {
                 return SafetyDecision::Hold(reason);
             }
         }
+        // Judged as the evaluator judges it: only the actions this evaluation
+        // owns, and a match left with none is no match.
         let decision = evaluator.evaluate(&input).ok().and_then(|result| {
-            result
-                .records
-                .into_iter()
-                .next()
-                .map(|record| record.decision)
+            result.records.into_iter().next().map(|record| {
+                let mut decision = record.decision;
+                evaluation.retain_heads(&mut decision.actions);
+                if decision.outcome == LifecycleOutcome::Match
+                    && evaluation.heads != super::profile_evaluations::LifecycleEvaluationHeads::All
+                    && decision.actions.is_empty()
+                {
+                    decision.outcome = LifecycleOutcome::NoMatch;
+                }
+                decision
+            })
         });
         let outcome = decision.as_ref().map(|decision| decision.outcome);
         match outcome {
@@ -2222,11 +2296,11 @@ impl AppUseCase {
                     )
                 {
                     let title_decision = evaluator.evaluate(&title_input).ok().and_then(|result| {
-                        result
-                            .records
-                            .into_iter()
-                            .next()
-                            .map(|record| record.decision)
+                        result.records.into_iter().next().map(|record| {
+                            let mut decision = record.decision;
+                            evaluation.retain_heads(&mut decision.actions);
+                            decision
+                        })
                     });
                     if let Some(title_decision) = title_decision
                         && title_decision.outcome == LifecycleOutcome::Match
@@ -2648,6 +2722,32 @@ impl AppUseCase {
                         .as_ref()
                         .and_then(|value| value.get("quality_profile_id"))
                         .and_then(serde_json::Value::as_str);
+                    let previous = before
+                        .as_ref()
+                        .and_then(|value| value.get("quality_profile_id"))
+                        .and_then(serde_json::Value::as_str);
+                    // The quality profile the evaluation judges with is put
+                    // back the same way, while it is still the one the step
+                    // set: an added profile's own, or the main one's.
+                    let evaluation_matches_target = target.is_some_and(|target| {
+                        input.quality_profile.id.as_deref().is_some_and(|current| {
+                            crate::settings::runtime::quality_profile_ids_equal(current, target)
+                        })
+                    });
+                    if profile_changed && evaluation_matches_target {
+                        let names = self
+                            .lifecycle_quality_profile_names()
+                            .await
+                            .map_err(|_| execution_reason::UNKNOWN_AT_EXECUTION)?;
+                        input.quality_profile.id = previous.map(str::to_string);
+                        input.quality_profile.name =
+                            previous.and_then(|previous| names.get(previous).cloned());
+                    }
+                    // An added profile's change leaves the main profile, and
+                    // so the title's own quality profile fact, as it was.
+                    if super::scoped_deletion::candidate_added_profile(candidate).is_some() {
+                        continue;
+                    }
                     let current_matches_target = target.is_some_and(|target| {
                         matches!(
                             &input.facts.quality_profile_id,

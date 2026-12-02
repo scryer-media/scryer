@@ -37,9 +37,6 @@ impl AppUseCase {
     /// or `None` when it no longer has that evaluation. The title's quality
     /// profiles are read only when some library adds one, or when the key is
     /// not the main one.
-    // Not called yet: the execution recheck does not rebuild a candidate's
-    // evaluation, so candidates of other evaluations hold there instead.
-    #[allow(dead_code)]
     pub(crate) async fn lifecycle_title_evaluation_now(
         &self,
         title: &scryer_domain::Title,
@@ -88,6 +85,100 @@ impl AppUseCase {
                 _ => None,
             }))
     }
+
+    /// Whether the title has `profile` switched off: its library still adds
+    /// that quality profile and the title's own choice for it is off. A
+    /// profile the title merely does not keep for another reason (its
+    /// library dropped it, or another of its profiles uses the same quality
+    /// profile) is not switched off.
+    pub(crate) async fn lifecycle_added_profile_switched_off(
+        &self,
+        title: &scryer_domain::Title,
+        profile: &ProfileSlot,
+    ) -> AppResult<bool> {
+        let slots = &self.services.library.quality_profile_slots;
+        let library_adds = slots
+            .list_library_profile_slots(&title.library_id)
+            .await?
+            .iter()
+            .any(|slot| slot.profile_slot == *profile);
+        if !library_adds {
+            return Ok(false);
+        }
+        Ok(slots
+            .list_title_profile_slot_overrides(&title.id)
+            .await?
+            .iter()
+            .any(|choice| choice.profile_slot == *profile && !choice.enabled))
+    }
+
+    /// The evaluation of an added quality profile that the candidate's own
+    /// completed step switched off for the title, as it stood before the
+    /// switch, so the steps after it are judged on the profile they act for.
+    /// `None` unless such a step completed and the title still has that
+    /// profile switched off.
+    pub(crate) async fn lifecycle_switched_off_profile_evaluation(
+        &self,
+        candidate: &scryer_domain::LifecycleCandidate,
+        title: &scryer_domain::Title,
+        completed_steps: &[scryer_domain::LifecycleActionStepRun],
+        names: &HashMap<String, String>,
+    ) -> AppResult<Option<LifecycleTitleEvaluation>> {
+        let Some(profile) = ProfileSlot::parse_added(&candidate.profile_slot) else {
+            return Ok(None);
+        };
+        let Some(quality_profile_id) = completed_steps
+            .iter()
+            .find_map(|run| own_profile_switch_off(run, &profile))
+        else {
+            return Ok(None);
+        };
+        if !self
+            .lifecycle_added_profile_switched_off(title, &profile)
+            .await?
+        {
+            return Ok(None);
+        }
+        Ok(Some(added_quality_profile_evaluation(
+            profile,
+            &quality_profile_id,
+            names,
+        )))
+    }
+}
+
+/// The quality profile id a completed step recorded when it switched
+/// `profile` off for its title, or `None` when `run` is not such a step.
+pub(crate) fn own_profile_switch_off(
+    run: &scryer_domain::LifecycleActionStepRun,
+    profile: &ProfileSlot,
+) -> Option<String> {
+    if run.step_kind != crate::lifecycle_rules::LifecycleActionStepKind::Unmonitor.as_wire_str()
+        || !run.state.is_completion_success()
+    {
+        return None;
+    }
+    let provenance = serde_json::from_str::<serde_json::Value>(&run.provenance_json).ok()?;
+    if provenance
+        .get("profile_switched_off")
+        .and_then(serde_json::Value::as_bool)
+        != Some(true)
+    {
+        return None;
+    }
+    let before = serde_json::from_str::<serde_json::Value>(&run.before_state_json).ok()?;
+    if before
+        .get("profile_slot")
+        .and_then(serde_json::Value::as_str)
+        != Some(profile.as_str())
+    {
+        return None;
+    }
+    before
+        .get("quality_profile_id")
+        .and_then(serde_json::Value::as_str)
+        .filter(|id| !id.is_empty())
+        .map(str::to_string)
 }
 
 /// Which actions an evaluation may decide.

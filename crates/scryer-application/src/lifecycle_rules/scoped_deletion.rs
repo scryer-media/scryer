@@ -633,12 +633,13 @@ impl AppUseCase {
         }
         // A candidate of an added quality profile switches that profile off
         // for the title instead of unmonitoring it. Its files may be deleted
-        // only once the title no longer keeps that profile.
+        // only while the title has that profile switched off: its library
+        // still adds it and the title's own choice for it is off, so nothing
+        // acquires it for the title again.
         if let Some(profile) = candidate_added_profile(candidate) {
-            return Ok(self
-                .lifecycle_added_profile_is_effective(&title.id, &profile)
-                .await?
-                .is_none());
+            return self
+                .lifecycle_added_profile_switched_off(title, &profile)
+                .await;
         }
         if candidate.subject_kind != Scope::Title.as_storage_str() {
             // Monitoring is a catalog question: no media file is read.

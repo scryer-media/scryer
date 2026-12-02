@@ -2027,9 +2027,54 @@ impl AppUseCase {
             .iter()
             .map(|(subject_id, _)| subject_id.as_str())
             .collect();
+        // An added quality profile's delete switches the profile off before
+        // it deletes the files, so its evaluation is gone while the delete is
+        // under way. Such a candidate is left to its own execution, which
+        // goes on only while the profile stays switched off. Its steps are
+        // read for every such candidate at once.
+        let switching_off: Vec<&scryer_domain::LifecycleCandidate> = live
+            .iter()
+            .filter(|candidate| {
+                scryer_domain::ProfileSlot::parse_added(&candidate.profile_slot).is_some()
+                    && subjects_in_scope.contains(candidate.subject_id.as_str())
+                    && !in_scope
+                        .contains(&(candidate.subject_id.clone(), candidate.profile_slot.clone()))
+            })
+            .collect();
+        let mut switched_off_by_own_step: HashSet<&str> = HashSet::new();
+        for page in switching_off.chunks(100) {
+            let keys: Vec<crate::ports::LifecycleActionStepCandidateKey> = page
+                .iter()
+                .map(|candidate| crate::ports::LifecycleActionStepCandidateKey {
+                    candidate_id: candidate.id.clone(),
+                    match_generation: candidate.match_generation,
+                    revision_number: candidate.revision_number,
+                })
+                .collect();
+            let steps = candidates.list_action_steps_for_candidates(&keys).await?;
+            for candidate in page {
+                let Some(profile) =
+                    scryer_domain::ProfileSlot::parse_added(&candidate.profile_slot)
+                else {
+                    continue;
+                };
+                if steps.iter().any(|run| {
+                    run.key.candidate_id == candidate.id
+                        && run.key.match_generation == candidate.match_generation
+                        && run.key.revision_number == candidate.revision_number
+                        && super::profile_evaluations::own_profile_switch_off(run, &profile)
+                            .is_some()
+                }) {
+                    switched_off_by_own_step.insert(candidate.id.as_str());
+                }
+            }
+        }
 
-        for candidate in live {
+        for candidate in &live {
             if in_scope.contains(&(candidate.subject_id.clone(), candidate.profile_slot.clone())) {
+                continue;
+            }
+            if switched_off_by_own_step.contains(candidate.id.as_str()) {
                 continue;
             }
             // A candidate of an evaluation the title no longer has (a
