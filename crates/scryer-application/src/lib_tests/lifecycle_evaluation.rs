@@ -1229,6 +1229,7 @@ async fn update_in_memory_action_step(
         stored.lease_expires_at = None;
         stored.hold_reason = step.hold_reason.clone();
         stored.error = step.error.clone();
+        stored.cause_code = step.cause_code.clone();
         stored.updated_at = step.updated_at;
         stored.finished_at = step.finished_at;
     } else {
@@ -1427,23 +1428,24 @@ impl LifecycleSequenceCompletionRepository for InMemoryLifecycleEvaluationRepo {
         revision_number: i64,
         subject_kind: &str,
         subject_id: &str,
-        profile_slot: &str,
+        profile_slots: &[&str],
         released_at: DateTime<Utc>,
     ) -> AppResult<bool> {
         let mut memberships = self.sequence_terminal_memberships.lock().await;
-        let Some(membership) = memberships.iter_mut().find(|membership| {
+        let mut released = false;
+        for membership in memberships.iter_mut().filter(|membership| {
             membership.rule_set_id == rule_set_id
                 && membership.revision_number == revision_number
                 && membership.subject_kind == subject_kind
                 && membership.subject_id == subject_id
-                && membership.profile_slot == profile_slot
+                && profile_slots.contains(&membership.profile_slot.as_str())
                 && membership.released_at.is_none()
                 && membership.created_at <= released_at
-        }) else {
-            return Ok(false);
-        };
-        membership.released_at = Some(released_at);
-        Ok(true)
+        }) {
+            membership.released_at = Some(released_at);
+            released = true;
+        }
+        Ok(released)
     }
 }
 

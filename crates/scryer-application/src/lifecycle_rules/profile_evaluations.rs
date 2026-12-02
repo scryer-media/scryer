@@ -19,18 +19,163 @@ use scryer_rules::lifecycle_actions::LifecycleActions;
 use crate::types::TitleMediaFile;
 use crate::{AppResult, AppUseCase};
 
-impl AppUseCase {
-    /// Every quality profile's name by id, read once per pass so a rule can
-    /// tell an evaluation's profile by name.
-    pub(crate) async fn lifecycle_quality_profile_names(
+/// What a pass knows about quality profiles to describe a title's
+/// evaluations: every quality profile's name by id, and the quality profile
+/// main falls back to for a title that names none, by library and by facet.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct LifecycleQualityProfiles {
+    names: HashMap<String, String>,
+    /// A library's own default by library id; `None` when it names a quality
+    /// profile that no longer exists.
+    by_library: HashMap<String, Option<String>>,
+    /// A facet's own default by facet; `None` as for a library.
+    by_facet: HashMap<String, Option<String>>,
+    /// The global default, when one is set; `None` inside as for a library.
+    global: Option<Option<String>>,
+    /// What main is when no scope names a quality profile: the built-in one
+    /// while no quality profile exists, else nothing.
+    fallback: Option<String>,
+}
+
+impl LifecycleQualityProfiles {
+    /// The quality profile's name, when `id` names one.
+    pub(crate) fn name(&self, id: &str) -> Option<String> {
+        self.names.get(id).cloned()
+    }
+
+    /// The quality profile main resolves to for a title whose own quality
+    /// profile tag holds `title_value`, in the order acquisition resolves it:
+    /// the title's own, else its library's default, its facet's, the global
+    /// one. `None` when the one that applies no longer exists, where
+    /// acquisition refuses to resolve one.
+    pub(crate) fn main_id(
         &self,
-    ) -> AppResult<HashMap<String, String>> {
-        Ok(self
-            .load_quality_profiles()
+        title_value: Option<&str>,
+        library_id: &str,
+        facet: &str,
+    ) -> Option<String> {
+        if let Some(own) = title_value
+            .map(str::trim)
+            .filter(|value| !value.is_empty() && *value != crate::QUALITY_PROFILE_INHERIT_VALUE)
+        {
+            return self.known_id(own);
+        }
+        if let Some(configured) = self.by_library.get(library_id) {
+            return configured.clone();
+        }
+        if let Some(configured) = self.by_facet.get(facet) {
+            return configured.clone();
+        }
+        if let Some(configured) = &self.global {
+            return configured.clone();
+        }
+        self.fallback.clone()
+    }
+
+    /// `id` as the catalog spells it, matched the way acquisition matches a
+    /// configured id: exactly, else by ASCII case when only one profile
+    /// matches that way. `None` when no profile, or more than one, matches.
+    fn known_id(&self, id: &str) -> Option<String> {
+        if self.names.contains_key(id) {
+            return Some(id.to_string());
+        }
+        let mut matches = self
+            .names
+            .keys()
+            .filter(|known| crate::settings::runtime::quality_profile_ids_equal(known, id));
+        let found = matches.next()?;
+        matches.next().is_none().then(|| found.clone())
+    }
+
+    /// [`Self::main_id`] for `title` as it stands.
+    pub(crate) fn main_id_of(&self, title: &scryer_domain::Title) -> Option<String> {
+        self.main_id(
+            title
+                .tags
+                .iter()
+                .find_map(|tag| tag.strip_prefix(super::facts::QUALITY_PROFILE_TAG_PREFIX)),
+            &title.library_id,
+            title.facet.as_str(),
+        )
+    }
+}
+
+impl AppUseCase {
+    /// The quality profiles as a pass describes them, read once per pass with
+    /// a fixed number of reads: the catalog, the global and each facet's
+    /// default, and every library's default in one read.
+    pub(crate) async fn lifecycle_quality_profiles(&self) -> AppResult<LifecycleQualityProfiles> {
+        use crate::settings::runtime::quality_profile_by_id;
+        let catalog = self.load_quality_profiles().await?;
+        // A configured id as the catalog spells it, or `None` when the
+        // catalog no longer has it, which acquisition refuses.
+        let known = |configured: String| {
+            quality_profile_by_id(&catalog, &configured)
+                .ok()
+                .flatten()
+                .map(|profile| profile.id.clone())
+        };
+        let mut by_facet = HashMap::new();
+        for facet in [
+            scryer_domain::MediaFacet::Movie,
+            scryer_domain::MediaFacet::Series,
+            scryer_domain::MediaFacet::Anime,
+        ] {
+            if let Some(configured) = self
+                .read_setting_string_value_explicit(
+                    crate::QUALITY_PROFILE_ID_KEY,
+                    Some(facet.as_str()),
+                )
+                .await?
+            {
+                by_facet.insert(facet.as_str().to_string(), known(configured));
+            }
+        }
+        let library_ids: Vec<String> = self
+            .services
+            .catalog
+            .libraries
+            .list(None)
             .await?
             .into_iter()
-            .map(|profile| (profile.id, profile.name))
-            .collect())
+            .map(|library| library.id)
+            .collect();
+        let by_library = if library_ids.is_empty() {
+            HashMap::new()
+        } else {
+            self.services
+                .config
+                .settings
+                .list_setting_json_explicit_for_scope_ids(
+                    crate::SETTINGS_SCOPE_SYSTEM,
+                    crate::QUALITY_PROFILE_ID_KEY,
+                    &library_ids,
+                )
+                .await?
+                .into_iter()
+                .filter_map(|(library_id, raw_value)| {
+                    crate::catalog::release_search::normalize_setting_string_value(&raw_value)
+                        .map(|configured| (library_id, known(configured)))
+                })
+                .collect()
+        };
+        let global = self
+            .read_setting_string_value(crate::QUALITY_PROFILE_ID_KEY, None)
+            .await?
+            .map(known);
+        let fallback = catalog
+            .is_empty()
+            .then(|| crate::BUILTIN_DEFAULT_QUALITY_PROFILE_ID.to_string());
+        Ok(LifecycleQualityProfiles {
+            names: catalog
+                .into_iter()
+                .map(|profile| (profile.id, profile.name))
+                .collect(),
+            by_library,
+            by_facet,
+            global,
+            fallback,
+        })
     }
 
     /// The title's evaluation stored under `key`, as the title stands now,
@@ -41,7 +186,7 @@ impl AppUseCase {
         &self,
         title: &scryer_domain::Title,
         key: &str,
-        names: &HashMap<String, String>,
+        profiles: &LifecycleQualityProfiles,
     ) -> AppResult<Option<LifecycleTitleEvaluation>> {
         let key = LifecycleEvaluationKey::from_stored(key);
         let effective = if key == LifecycleEvaluationKey::main()
@@ -56,9 +201,13 @@ impl AppUseCase {
                 .await?
                 .remove(&title.id)
         };
-        Ok(title_evaluations(&title.tags, effective.as_deref(), names)
-            .into_iter()
-            .find(|evaluation| evaluation.key == key))
+        Ok(title_evaluations(
+            profiles.main_id_of(title).as_deref(),
+            effective.as_deref(),
+            profiles,
+        )
+        .into_iter()
+        .find(|evaluation| evaluation.key == key))
     }
 
     /// Whether `profile` is one of the title's added quality profiles now.
@@ -122,7 +271,7 @@ impl AppUseCase {
         candidate: &scryer_domain::LifecycleCandidate,
         title: &scryer_domain::Title,
         completed_steps: &[scryer_domain::LifecycleActionStepRun],
-        names: &HashMap<String, String>,
+        profiles: &LifecycleQualityProfiles,
     ) -> AppResult<Option<LifecycleTitleEvaluation>> {
         let Some(profile) = ProfileSlot::parse_added(&candidate.profile_slot) else {
             return Ok(None);
@@ -142,7 +291,7 @@ impl AppUseCase {
         Ok(Some(added_quality_profile_evaluation(
             profile,
             &quality_profile_id,
-            names,
+            profiles,
         )))
     }
 }
@@ -243,12 +392,47 @@ impl LifecycleTitleEvaluation {
         }
     }
 
-    /// Keep only the actions this evaluation may decide.
+    /// Keep only the actions this evaluation may decide. A decision whose
+    /// actions conflict is kept whole, so every evaluation of the title holds
+    /// it exactly as the single evaluation of a main-only title does, rather
+    /// than each running its own half.
     pub(crate) fn retain_heads(&self, actions: &mut LifecycleActions) {
+        if actions.conflict().is_some() {
+            return;
+        }
         match self.heads {
             LifecycleEvaluationHeads::All => {}
             LifecycleEvaluationHeads::WholeTitle => actions.retain_whole_title(),
             LifecycleEvaluationHeads::QualityProfile => actions.retain_per_quality_profile(),
+        }
+    }
+
+    /// The evaluation keys whose finished sequences a confirmed no-match of
+    /// this evaluation ends. The single evaluation of a main-only title also
+    /// ends the whole-title evaluation's, latched while the title kept an
+    /// added quality profile: the whole title no longer matches either.
+    pub(crate) fn released_on_no_match(&self) -> Vec<&str> {
+        match self.heads {
+            LifecycleEvaluationHeads::All => {
+                vec![
+                    self.stored_key(),
+                    LifecycleEvaluationKey::WHOLE_TITLE_STORED,
+                ]
+            }
+            _ => vec![self.stored_key()],
+        }
+    }
+
+    /// The key of the evaluation whose finished sequence can already have
+    /// run this evaluation's steps, because the title's quality profiles
+    /// changed since: the main-only title's single evaluation for the
+    /// whole-title evaluation, and the whole-title evaluation for the single
+    /// evaluation of a title that no longer adds a quality profile.
+    pub(crate) fn other_form_key(&self) -> Option<LifecycleEvaluationKey> {
+        match self.heads {
+            LifecycleEvaluationHeads::All => Some(LifecycleEvaluationKey::WholeTitle),
+            LifecycleEvaluationHeads::WholeTitle => Some(LifecycleEvaluationKey::main()),
+            LifecycleEvaluationHeads::QualityProfile => None,
         }
     }
 
@@ -272,17 +456,17 @@ impl LifecycleTitleEvaluation {
     }
 }
 
-/// The main quality profile as an evaluation describes it: the profile the
-/// title names, the same value as `facts.quality_profile_id`.
+/// The main quality profile as an evaluation describes it: `main_id` is the
+/// quality profile main resolves to, from
+/// [`LifecycleQualityProfiles::main_id_of`].
 pub(crate) fn main_quality_profile_doc(
-    title_tags: &[String],
-    names: &HashMap<String, String>,
+    main_id: Option<&str>,
+    profiles: &LifecycleQualityProfiles,
     evaluation: LifecycleEvaluationKind,
 ) -> LifecycleQualityProfileDoc {
-    let id = super::facts::title_quality_profile_id(title_tags);
     LifecycleQualityProfileDoc {
-        name: id.as_ref().and_then(|id| names.get(id).cloned()),
-        id,
+        id: main_id.map(str::to_string),
+        name: main_id.and_then(|id| profiles.name(id)),
         main: true,
         evaluation,
     }
@@ -292,7 +476,7 @@ pub(crate) fn main_quality_profile_doc(
 pub(crate) fn added_quality_profile_evaluation(
     profile_slot: ProfileSlot,
     quality_profile_id: &str,
-    names: &HashMap<String, String>,
+    profiles: &LifecycleQualityProfiles,
 ) -> LifecycleTitleEvaluation {
     LifecycleTitleEvaluation {
         key: LifecycleEvaluationKey::Profile(profile_slot.clone()),
@@ -300,20 +484,20 @@ pub(crate) fn added_quality_profile_evaluation(
         files: Some(profile_slot),
         quality_profile: LifecycleQualityProfileDoc {
             id: Some(quality_profile_id.to_string()),
-            name: names.get(quality_profile_id).cloned(),
+            name: profiles.name(quality_profile_id),
             main: false,
             evaluation: LifecycleEvaluationKind::QualityProfile,
         },
     }
 }
 
-/// A title's evaluations. `effective` is the title's quality profiles as the
-/// resolver reads them; `None`, or the main profile alone, is a title with
-/// one evaluation.
+/// A title's evaluations. `main_id` is the quality profile main resolves to;
+/// `effective` is the title's quality profiles as the resolver reads them.
+/// `None`, or the main profile alone, is a title with one evaluation.
 pub(crate) fn title_evaluations(
-    title_tags: &[String],
+    main_id: Option<&str>,
     effective: Option<&[EffectiveProfileSlot]>,
-    names: &HashMap<String, String>,
+    profiles: &LifecycleQualityProfiles,
 ) -> Vec<LifecycleTitleEvaluation> {
     let added: Vec<(&ProfileSlot, &str)> = effective
         .unwrap_or_default()
@@ -329,8 +513,8 @@ pub(crate) fn title_evaluations(
         .collect();
     if added.is_empty() {
         return vec![LifecycleTitleEvaluation::only(main_quality_profile_doc(
-            title_tags,
-            names,
+            main_id,
+            profiles,
             LifecycleEvaluationKind::Title,
         ))];
     }
@@ -340,8 +524,8 @@ pub(crate) fn title_evaluations(
         heads: LifecycleEvaluationHeads::WholeTitle,
         files: None,
         quality_profile: main_quality_profile_doc(
-            title_tags,
-            names,
+            main_id,
+            profiles,
             LifecycleEvaluationKind::Title,
         ),
     });
@@ -350,8 +534,8 @@ pub(crate) fn title_evaluations(
         heads: LifecycleEvaluationHeads::QualityProfile,
         files: Some(ProfileSlot::main()),
         quality_profile: main_quality_profile_doc(
-            title_tags,
-            names,
+            main_id,
+            profiles,
             LifecycleEvaluationKind::QualityProfile,
         ),
     });
@@ -359,7 +543,7 @@ pub(crate) fn title_evaluations(
         evaluations.push(added_quality_profile_evaluation(
             profile_slot.clone(),
             quality_profile_id,
-            names,
+            profiles,
         ));
     }
     evaluations
@@ -374,24 +558,72 @@ mod tests {
         ProfileSlot::parse_added("q0123456789abcdef").expect("a valid added key")
     }
 
-    fn names() -> HashMap<String, String> {
-        HashMap::from([
-            ("profile-main".to_string(), "Main Fixture".to_string()),
-            ("profile-extra".to_string(), "Extra Fixture".to_string()),
-        ])
+    fn profiles() -> LifecycleQualityProfiles {
+        LifecycleQualityProfiles {
+            names: HashMap::from([
+                ("profile-main".to_string(), "Main Fixture".to_string()),
+                ("profile-extra".to_string(), "Extra Fixture".to_string()),
+                ("profile-library".to_string(), "Library Fixture".to_string()),
+                ("profile-anime".to_string(), "Anime Fixture".to_string()),
+                ("profile-global".to_string(), "Global Fixture".to_string()),
+            ]),
+            by_library: HashMap::from([
+                (
+                    "library-own".to_string(),
+                    Some("profile-library".to_string()),
+                ),
+                ("library-stale".to_string(), None),
+            ]),
+            by_facet: HashMap::from([("anime".to_string(), Some("profile-anime".to_string()))]),
+            global: Some(Some("profile-global".to_string())),
+            fallback: None,
+        }
     }
 
-    fn tags() -> Vec<String> {
-        vec![format!(
-            "{}profile-main",
-            super::super::facts::QUALITY_PROFILE_TAG_PREFIX
-        )]
+    #[test]
+    fn main_resolves_as_acquisition_does_for_a_title_that_names_no_profile() {
+        let profiles = profiles();
+        let main =
+            |own: Option<&str>, library: &str, facet: &str| profiles.main_id(own, library, facet);
+        assert_eq!(
+            main(Some(" profile-main "), "library-own", "movie").as_deref(),
+            Some("profile-main"),
+            "the title's own profile comes first"
+        );
+        assert_eq!(
+            main(
+                Some(crate::QUALITY_PROFILE_INHERIT_VALUE),
+                "library-own",
+                "movie"
+            )
+            .as_deref(),
+            Some("profile-library"),
+            "a title that inherits takes its library's default"
+        );
+        assert_eq!(
+            main(None, "library-other", "anime").as_deref(),
+            Some("profile-anime"),
+            "then its facet's"
+        );
+        assert_eq!(
+            main(Some(""), "library-other", "movie").as_deref(),
+            Some("profile-global"),
+            "then the global one"
+        );
+        assert_eq!(
+            main(None, "library-stale", "anime"),
+            None,
+            "a library default that no longer exists is not passed over"
+        );
+        let unset = LifecycleQualityProfiles::default();
+        assert_eq!(unset.main_id(None, "library-own", "movie"), None);
     }
 
     #[test]
     fn a_title_with_its_main_profile_alone_has_one_evaluation_of_every_head() {
         for effective in [None, Some(vec![EffectiveProfileSlot::Main])] {
-            let evaluations = title_evaluations(&tags(), effective.as_deref(), &names());
+            let evaluations =
+                title_evaluations(Some("profile-main"), effective.as_deref(), &profiles());
             assert_eq!(evaluations.len(), 1);
             let only = &evaluations[0];
             assert_eq!(only.stored_key(), "");
@@ -419,7 +651,7 @@ mod tests {
                 placement: ProfileSlotPlacement::SameFolder,
             },
         ];
-        let evaluations = title_evaluations(&tags(), Some(&effective), &names());
+        let evaluations = title_evaluations(Some("profile-main"), Some(&effective), &profiles());
         let summary: Vec<_> = evaluations
             .iter()
             .map(|evaluation| {

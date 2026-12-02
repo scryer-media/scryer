@@ -114,8 +114,8 @@ struct LifecycleEvaluationBatchCache {
     inventories: HashMap<String, Arc<LifecycleTitleEpisodeInventory>>,
     file_presence: LifecyclePassFilePresence,
     storage: LifecyclePassStorage,
-    /// Whether any library adds a quality profile, and the quality profile
-    /// names by id, each read once per pass.
+    /// Whether any library adds a quality profile, and the quality profiles
+    /// as evaluations describe them, each read once per pass.
     quality_profiles: Option<LifecyclePassQualityProfiles>,
 }
 
@@ -123,7 +123,7 @@ struct LifecycleEvaluationBatchCache {
 #[derive(Clone)]
 struct LifecyclePassQualityProfiles {
     any_added: bool,
-    names: Arc<HashMap<String, String>>,
+    profiles: Arc<super::profile_evaluations::LifecycleQualityProfiles>,
 }
 
 /// What a pass reads storage facts with: the configured roots, read once,
@@ -1413,7 +1413,7 @@ impl AppUseCase {
             None => {
                 let known = LifecyclePassQualityProfiles {
                     any_added: !self.added_profile_keys().await?.is_empty(),
-                    names: Arc::new(self.lifecycle_quality_profile_names().await?),
+                    profiles: Arc::new(self.lifecycle_quality_profiles().await?),
                 };
                 batch_cache.quality_profiles = Some(known.clone());
                 known
@@ -1528,9 +1528,9 @@ impl AppUseCase {
             let mut prepared = Vec::with_capacity(chunk.len());
             for title in chunk {
                 let evaluations: Vec<_> = super::profile_evaluations::title_evaluations(
-                    &title.tags,
+                    quality_profiles.profiles.main_id_of(title).as_deref(),
                     effective_by_title.get(&title.id).map(Vec::as_slice),
-                    &quality_profiles.names,
+                    &quality_profiles.profiles,
                 )
                 .into_iter()
                 .filter(|evaluation| evaluation.may_decide(&detail.declared_actions))
@@ -1770,6 +1770,7 @@ impl AppUseCase {
                                 &mut evaluator,
                                 title,
                                 &evaluation,
+                                &quality_profiles.profiles,
                                 &subject,
                                 live,
                                 title_input.as_ref(),
@@ -1873,6 +1874,7 @@ impl AppUseCase {
         if matches!(scope, LifecycleEvaluationScope::Library) {
             self.cancel_out_of_scope_lifecycle_candidates(
                 &rule_set.id,
+                detail.rule_set.current_revision_number,
                 &in_scope,
                 &disabled_facets,
                 evaluation_time,
@@ -2010,6 +2012,7 @@ impl AppUseCase {
     async fn cancel_out_of_scope_lifecycle_candidates(
         &self,
         rule_set_id: &str,
+        revision_number: i64,
         in_scope: &HashSet<(String, String)>,
         disabled_facets: &[scryer_domain::MediaFacet],
         evaluation_time: DateTime<Utc>,
@@ -2031,11 +2034,13 @@ impl AppUseCase {
         // it deletes the files, so its evaluation is gone while the delete is
         // under way. Such a candidate is left to its own execution, which
         // goes on only while the profile stays switched off. Its steps are
-        // read for every such candidate at once.
+        // read for every such candidate at once. A candidate of an earlier
+        // revision of the rule can no longer run, so it closes like any other.
         let switching_off: Vec<&scryer_domain::LifecycleCandidate> = live
             .iter()
             .filter(|candidate| {
-                scryer_domain::ProfileSlot::parse_added(&candidate.profile_slot).is_some()
+                candidate.revision_number == revision_number
+                    && scryer_domain::ProfileSlot::parse_added(&candidate.profile_slot).is_some()
                     && subjects_in_scope.contains(candidate.subject_id.as_str())
                     && !in_scope
                         .contains(&(candidate.subject_id.clone(), candidate.profile_slot.clone()))
@@ -2173,6 +2178,7 @@ impl AppUseCase {
         evaluator: &mut LifecycleRulesEvaluator,
         title: &Title,
         evaluation_of: &super::profile_evaluations::LifecycleTitleEvaluation,
+        quality_profiles: &super::profile_evaluations::LifecycleQualityProfiles,
         subject: &super::subjects::LifecycleSubject,
         live: Option<Option<LifecycleCandidate>>,
         title_input: Option<&scryer_rules::lifecycle::LifecycleInput>,
@@ -2389,6 +2395,7 @@ impl AppUseCase {
                     .restore_sequence_own_effects(
                         candidate,
                         title,
+                        quality_profiles,
                         &started.sequence,
                         &started.steps,
                         started.checkpoint.as_ref(),
@@ -2417,6 +2424,18 @@ impl AppUseCase {
 
         // An evaluation decides only the actions it owns: the whole title's,
         // or one quality profile's. A match left with none is no match.
+        // What the rule decided before that split is kept: it pairs with the
+        // title's other subjects as the single evaluation of a main-only title
+        // would pair it, and a match moved to another evaluation is not a
+        // confirmed non-match.
+        let raw_match = match &evaluation {
+            Ok(result) => result
+                .records
+                .first()
+                .filter(|record| record.decision.outcome == LifecycleOutcome::Match)
+                .map(|record| record.decision.actions.clone()),
+            Err(_) => None,
+        };
         let decision = match &evaluation {
             Ok(result) => result.records.first().map(|record| {
                 let mut decision = record.decision.clone();
@@ -2538,7 +2557,7 @@ impl AppUseCase {
                         return Ok(tracked_decision(
                             track,
                             subject,
-                            Some(&decision.actions),
+                            raw_match.as_ref(),
                             Some(&candidate),
                         ));
                     }
@@ -2549,7 +2568,7 @@ impl AppUseCase {
                         // must never manufacture a new generation and reset
                         // its step budgets. Only the confirmed no-match arm
                         // below releases this marker.
-                        if let Some(latch) = candidates
+                        let latch = candidates
                             .get_active_sequence_completion(
                                 rule_set_id,
                                 detail.rule_set.current_revision_number,
@@ -2557,30 +2576,38 @@ impl AppUseCase {
                                 &subject.id,
                                 evaluation_key,
                             )
-                            .await?
-                        {
-                            // Declared actions build their steps per subject:
-                            // a decision that would now run different steps
-                            // is new work, not the finished membership.
-                            let same_steps = latch.expected_step_ids
-                                == super::declared_actions::declared_step_ids(&decision.actions);
-                            if same_steps {
-                                // A finished membership has no row to mark,
-                                // but what it decided still pairs.
-                                return Ok(tracked_decision(
-                                    track,
+                            .await?;
+                        // Declared actions build their steps per subject:
+                        // a decision that would now run different steps
+                        // is new work, not the finished membership.
+                        let steps = super::declared_actions::declared_step_ids(&decision.actions);
+                        let same_steps = latch
+                            .as_ref()
+                            .is_some_and(|latch| latch.expected_step_ids == steps);
+                        if same_steps
+                            || self
+                                .lifecycle_steps_ran_in_other_form(
+                                    rule_set_id,
+                                    detail.rule_set.current_revision_number,
                                     subject,
-                                    Some(&decision.actions),
-                                    None,
-                                ));
-                            }
+                                    evaluation_of,
+                                    latch.as_ref(),
+                                    &steps,
+                                )
+                                .await?
+                        {
+                            // A finished membership has no row to mark,
+                            // but what it decided still pairs.
+                            return Ok(tracked_decision(track, subject, raw_match.as_ref(), None));
+                        }
+                        if latch.is_some() {
                             candidates
                                 .release_sequence_completion_on_confirmed_non_match(
                                     rule_set_id,
                                     detail.rule_set.current_revision_number,
                                     subject.kind.as_storage_str(),
                                     &subject.id,
-                                    evaluation_key,
+                                    &[evaluation_key],
                                     evaluation_time,
                                 )
                                 .await?;
@@ -2640,7 +2667,7 @@ impl AppUseCase {
                         return Ok(tracked_decision(
                             track,
                             subject,
-                            Some(&decision.actions),
+                            raw_match.as_ref(),
                             Some(&created),
                         ));
                     }
@@ -2651,17 +2678,23 @@ impl AppUseCase {
                 // The latch represents continuous membership, not a permanent
                 // ban. A raw confirmed no-match is the only evidence that
                 // starts a fresh generation; unknown and hold paths never
-                // reach this branch.
-                candidates
-                    .release_sequence_completion_on_confirmed_non_match(
-                        rule_set_id,
-                        detail.rule_set.current_revision_number,
-                        subject.kind.as_storage_str(),
-                        &subject.id,
-                        evaluation_key,
-                        evaluation_time,
-                    )
-                    .await?;
+                // reach this branch. A match whose actions all belong to
+                // another evaluation of the title is no confirmed no-match:
+                // it releases nothing. The single evaluation of a main-only
+                // title also ends what the whole-title evaluation latched
+                // while the title kept an added quality profile.
+                if raw_match.is_none() {
+                    candidates
+                        .release_sequence_completion_on_confirmed_non_match(
+                            rule_set_id,
+                            detail.rule_set.current_revision_number,
+                            subject.kind.as_storage_str(),
+                            &subject.id,
+                            &evaluation_of.released_on_no_match(),
+                            evaluation_time,
+                        )
+                        .await?;
+                }
                 if let Some(candidate) = active {
                     if candidates
                         .transition_candidate_state(
@@ -2679,6 +2712,8 @@ impl AppUseCase {
                         *incomplete = true;
                     }
                 }
+                // What it decided for the other evaluations still pairs.
+                return Ok(tracked_decision(track, subject, raw_match.as_ref(), None));
             }
             LifecycleOutcome::Unknown => {
                 // Unknown holds: never advance, never cancel (RFC 7.5).
@@ -2695,6 +2730,69 @@ impl AppUseCase {
         }
 
         Ok(None)
+    }
+
+    /// Whether a finished sequence latched while the title had other quality
+    /// profiles already ran every one of `steps`, so the rule's continuing
+    /// match is the same membership and not new work.
+    ///
+    /// Whole-title actions run once however the title's quality profiles
+    /// change. A main-only title's single evaluation decides them under the
+    /// main key; once its library adds a quality profile the whole-title
+    /// evaluation decides them, and when it no longer does the single
+    /// evaluation decides them again. Each reads the other form's latch here:
+    /// the whole-title evaluation the main key's, and the single evaluation
+    /// the whole-title key's beside its own, whose steps then cover the
+    /// quality profile's share. The main quality profile's evaluation of a
+    /// title with an added profile shares the main key with the single
+    /// evaluation, so its own latch may hold whole-title steps beside its
+    /// own: a decision whose steps that latch already ran is the same
+    /// membership. Keeping that latch is what lets the whole-title
+    /// evaluation read it.
+    ///
+    /// Read only on the way to creating a candidate, which writes anyway.
+    async fn lifecycle_steps_ran_in_other_form(
+        &self,
+        rule_set_id: &str,
+        revision_number: i64,
+        subject: &super::subjects::LifecycleSubject,
+        evaluation_of: &super::profile_evaluations::LifecycleTitleEvaluation,
+        own: Option<&scryer_domain::LifecycleSequenceTerminalMembership>,
+        steps: &[String],
+    ) -> AppResult<bool> {
+        let covered: Vec<&String> = match evaluation_of.other_form_key() {
+            Some(other) => {
+                let Some(other) = self
+                    .services
+                    .customization
+                    .lifecycle_evaluation
+                    .get_active_sequence_completion(
+                        rule_set_id,
+                        revision_number,
+                        subject.kind.as_storage_str(),
+                        &subject.id,
+                        other.as_stored(),
+                    )
+                    .await?
+                else {
+                    return Ok(false);
+                };
+                return Ok(steps.iter().all(|step| {
+                    other.expected_step_ids.contains(step)
+                        || (evaluation_of.heads
+                            == super::profile_evaluations::LifecycleEvaluationHeads::All
+                            && own.is_some_and(|own| own.expected_step_ids.contains(step)))
+                }));
+            }
+            None if evaluation_of.key == scryer_domain::LifecycleEvaluationKey::main() => {
+                let Some(own) = own else {
+                    return Ok(false);
+                };
+                own.expected_step_ids.iter().collect()
+            }
+            None => return Ok(false),
+        };
+        Ok(steps.iter().all(|step| covered.contains(&step)))
     }
 
     /// One batched media-file load per chunk, grouped by title, exactly as

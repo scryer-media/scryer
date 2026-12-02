@@ -112,6 +112,9 @@ pub enum LifecycleEvaluationKey {
 }
 
 impl LifecycleEvaluationKey {
+    /// The whole-title evaluation's key as stored.
+    pub const WHOLE_TITLE_STORED: &'static str = WHOLE_TITLE_EVALUATION_KEY;
+
     pub fn main() -> Self {
         Self::Profile(ProfileSlot::main())
     }

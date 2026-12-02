@@ -2436,7 +2436,7 @@ impl crate::ports::LifecycleSequenceCompletionRepository for NullLifecycleEvalua
         _revision_number: i64,
         _subject_kind: &str,
         _subject_id: &str,
-        _profile_slot: &str,
+        _profile_slots: &[&str],
         _released_at: DateTime<Utc>,
     ) -> AppResult<bool> {
         Err(AppError::Repository(

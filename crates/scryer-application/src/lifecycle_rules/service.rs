@@ -1166,10 +1166,10 @@ impl AppUseCase {
         // One read of the configured roots and at most one capacity read per
         // root for the whole preview.
         let mut storage = super::evaluation::LifecyclePassStorage::default();
-        // The quality profiles the rule reads names from, and the selection's
-        // quality profiles, each read once, the second only when some library
-        // adds a profile.
-        let quality_profile_names = self.lifecycle_quality_profile_names().await?;
+        // The quality profiles evaluations are described by, and the
+        // selection's quality profiles, each read once, the second only when
+        // some library adds a profile.
+        let quality_profiles = self.lifecycle_quality_profiles().await?;
         let effective_by_title =
             if !title_ids.is_empty() && !self.added_profile_keys().await?.is_empty() {
                 self.services
@@ -1217,9 +1217,9 @@ impl AppUseCase {
             // for a title with its main quality profile alone, else the whole
             // title's and one per quality profile, each over its own files.
             let evaluations: Vec<_> = super::profile_evaluations::title_evaluations(
-                &title.tags,
+                quality_profiles.main_id_of(&title).as_deref(),
                 effective_by_title.get(&title.id).map(Vec::as_slice),
-                &quality_profile_names,
+                &quality_profiles,
             )
             .into_iter()
             .filter(|evaluation| evaluation.may_decide(&declared))

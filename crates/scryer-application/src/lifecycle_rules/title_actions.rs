@@ -244,7 +244,7 @@ impl AppUseCase {
             .lifecycle_title_evaluation_now(
                 title,
                 &candidate.profile_slot,
-                &std::collections::HashMap::new(),
+                &super::profile_evaluations::LifecycleQualityProfiles::default(),
             )
             .await?
             .is_some_and(|evaluation| evaluation.files.is_none());

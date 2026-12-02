@@ -415,7 +415,7 @@ async fn sequence_step_journal_and_terminal_marker_block_readmission_until_confi
                 1,
                 "title",
                 "title-1",
-                "",
+                &[""],
                 finished_at + chrono::Duration::seconds(1),
             )
             .await
@@ -3089,7 +3089,7 @@ async fn confirmed_non_match_release_matches_the_unconditional_update() {
                 1,
                 "title",
                 subject,
-                "",
+                &[""],
                 released_at,
             )
             .await
@@ -3111,7 +3111,7 @@ async fn confirmed_non_match_release_matches_the_unconditional_update() {
             1,
             "title",
             "subject-without-membership",
-            "",
+            &[""],
             released_at,
         ),
     )

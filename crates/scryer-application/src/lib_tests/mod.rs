@@ -51,6 +51,7 @@ mod lifecycle_claims;
 mod lifecycle_evaluation;
 mod lifecycle_execution;
 mod lifecycle_playback_watch;
+mod lifecycle_profile_evaluations;
 mod lifecycle_rules;
 mod lifecycle_safety;
 mod lifecycle_sequence_deletion;

@@ -2028,56 +2028,69 @@ impl LifecycleSequenceCompletionRepository for LifecycleEvaluationStore {
         revision_number: i64,
         subject_kind: &str,
         subject_id: &str,
-        profile_slot: &str,
+        profile_slots: &[&str],
         released_at: DateTime<Utc>,
     ) -> AppResult<bool> {
+        if profile_slots.is_empty() {
+            return Ok(false);
+        }
+        let slots = id_placeholders(profile_slots.len());
+        let slot_args = profile_slots
+            .iter()
+            .map(|slot| SqlArg::Text((*slot).to_string()));
         // Evaluation calls this for every confirmed non-match of a sequence
         // rule, and almost none has a membership to release. Asking first on
         // the read side keeps those subjects off the single writer; a
         // membership that qualifies was created before `released_at`, so it
         // is already visible to the read.
+        let mut args = vec![
+            SqlArg::Text(rule_set_id.to_string()),
+            SqlArg::I64(revision_number),
+            SqlArg::Text(subject_kind.to_string()),
+            SqlArg::Text(subject_id.to_string()),
+        ];
+        args.extend(slot_args.clone());
+        args.push(SqlArg::Timestamp(released_at));
         let releasable = SqlRuntime::fetch_optional(
             self.datastore.read_exec(),
-            "SELECT 1 AS releasable
-               FROM lifecycle_sequence_terminal_memberships
-              WHERE rule_set_id = {} AND revision_number = {} AND subject_kind = {}
-                AND subject_id = {} AND profile_slot = {} AND released_at IS NULL
-                AND created_at <= {}
-              LIMIT 1",
-            &[
-                SqlArg::Text(rule_set_id.to_string()),
-                SqlArg::I64(revision_number),
-                SqlArg::Text(subject_kind.to_string()),
-                SqlArg::Text(subject_id.to_string()),
-                SqlArg::Text(profile_slot.to_string()),
-                SqlArg::Timestamp(released_at),
-            ],
+            &format!(
+                "SELECT 1 AS releasable
+                   FROM lifecycle_sequence_terminal_memberships
+                  WHERE rule_set_id = {{}} AND revision_number = {{}} AND subject_kind = {{}}
+                    AND subject_id = {{}} AND profile_slot IN ({slots}) AND released_at IS NULL
+                    AND created_at <= {{}}
+                  LIMIT 1"
+            ),
+            &args,
         )
         .await?
         .is_some();
         if !releasable {
             return Ok(false);
         }
+        let mut args = vec![
+            SqlArg::Timestamp(released_at),
+            SqlArg::Text(rule_set_id.to_string()),
+            SqlArg::I64(revision_number),
+            SqlArg::Text(subject_kind.to_string()),
+            SqlArg::Text(subject_id.to_string()),
+        ];
+        args.extend(slot_args);
+        args.push(SqlArg::Timestamp(released_at));
         Ok(SqlRuntime::execute_write(
             &self.datastore,
             "release_lifecycle_sequence_completion_on_confirmed_non_match",
-            "UPDATE lifecycle_sequence_terminal_memberships
-                SET released_at = {}
-              WHERE rule_set_id = {} AND revision_number = {} AND subject_kind = {}
-                AND subject_id = {} AND profile_slot = {} AND released_at IS NULL
-                AND created_at <= {}",
-            vec![
-                SqlArg::Timestamp(released_at),
-                SqlArg::Text(rule_set_id.to_string()),
-                SqlArg::I64(revision_number),
-                SqlArg::Text(subject_kind.to_string()),
-                SqlArg::Text(subject_id.to_string()),
-                SqlArg::Text(profile_slot.to_string()),
-                SqlArg::Timestamp(released_at),
-            ],
+            &format!(
+                "UPDATE lifecycle_sequence_terminal_memberships
+                    SET released_at = {{}}
+                  WHERE rule_set_id = {{}} AND revision_number = {{}} AND subject_kind = {{}}
+                    AND subject_id = {{}} AND profile_slot IN ({slots}) AND released_at IS NULL
+                    AND created_at <= {{}}"
+            ),
+            args,
         )
         .await?
-            == 1)
+            >= 1)
     }
 }
 

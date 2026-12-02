@@ -13218,13 +13218,15 @@ pub trait LifecycleSequenceCompletionRepository: Send + Sync {
         finished_at: DateTime<Utc>,
     ) -> AppResult<bool>;
 
+    /// Release the subject's active memberships under any of
+    /// `profile_slots`, the evaluation keys a confirmed no-match ends.
     async fn release_sequence_completion_on_confirmed_non_match(
         &self,
         rule_set_id: &str,
         revision_number: i64,
         subject_kind: &str,
         subject_id: &str,
-        profile_slot: &str,
+        profile_slots: &[&str],
         released_at: DateTime<Utc>,
     ) -> AppResult<bool>;
 }
