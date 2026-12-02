@@ -801,7 +801,16 @@ async fn add_title_and_queue_download_records_accepted_torrent_hash_fingerprint(
     let identities = download_submissions.identities.lock().await;
     assert_eq!(identities.len(), 1);
     let identity = identities.values().next().expect("submission identity");
-    assert_eq!(identity.download_id.as_deref(), Some(info_hash));
+    // The stub reports as a client that echoes the grab's download id, so
+    // that id, not the hash, is what the import will find the grab by.
+    assert!(
+        identity
+            .download_id
+            .as_deref()
+            .is_some_and(|id| id.starts_with("scryer-download:")),
+        "{:?}",
+        identity.download_id
+    );
     drop(identities);
     // The indexer gave no hash, so the submission keeps the one the client
     // accepted: terminal cleanup proves the client entry against it.

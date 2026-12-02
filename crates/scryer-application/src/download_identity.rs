@@ -861,13 +861,15 @@ pub fn accepted_download_submission_identity(
         );
     }
 
-    let download_id = actual_info_hash
+    // A client that reports the grab's download id back does so for its
+    // torrents too, so that id wins over the torrent's hash: the import looks
+    // the grab up by what the client reports.
+    let round_trip = client_round_trips_download_id(input.client_type)
+        .then(|| normalize_token(input.initial_download_id))
+        .flatten();
+    let download_id = round_trip
+        .or(actual_info_hash)
         .or(expected_info_hash)
-        .or_else(|| {
-            client_round_trips_download_id(input.client_type)
-                .then(|| normalize_token(input.initial_download_id))
-                .flatten()
-        })
         .or_else(|| normalize_token(input.client_item_id))
         .or_else(|| normalize_token(input.initial_download_id));
 
@@ -996,6 +998,27 @@ mod tests {
         });
 
         assert_eq!(identity.download_id.as_deref(), Some("scryer-download:1"));
+    }
+
+    #[test]
+    fn round_trip_clients_keep_the_download_id_for_torrents() {
+        for client_type in ["weaver", "torbox"] {
+            let identity = accepted_download_submission_identity(AcceptedDownloadIdentityInput {
+                initial_download_id: Some("scryer-download:1"),
+                source_kind: Some(DownloadSourceKind::TorrentFile),
+                source_hint: Some("https://indexer.example/release.torrent"),
+                info_hash_hint: Some("0123456789abcdef0123456789abcdef01234567"),
+                client_type: Some(client_type),
+                client_item_id: Some("91"),
+                accepted_info_hash: Some("ABCDEFABCDEFABCDEFABCDEFABCDEFABCDEFABCD"),
+            });
+
+            assert_eq!(
+                identity.download_id.as_deref(),
+                Some("scryer-download:1"),
+                "{client_type}"
+            );
+        }
     }
 
     #[test]

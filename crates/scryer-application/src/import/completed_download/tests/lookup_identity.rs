@@ -312,6 +312,108 @@ async fn check_with_lookup_matches_qbit_torrent_hash_download_id() {
     std::fs::remove_dir_all(&completed_dir).expect("remove completed dir");
 }
 
+// Weaver reports the grab's download id on its torrents, not the torrent's
+// hash, so the import finds the grab, and the indexer's release title, by
+// that id rather than falling back to the torrent's own name.
+#[tokio::test]
+async fn check_with_lookup_matches_weaver_torrent_by_round_trip_download_id() {
+    let title = build_title("title-1", "Paperman", MediaFacet::Movie);
+    let release_title = "Paperman.2012.720p.WEB-DL.AV1.AAC2.0-NTb {Tags:A=en,S=en}";
+    let torrent_name = "Paperman.2012.720p.WEB-DL.AV1.AAC2.0-NTb";
+    let info_hash = "5b4ba671c3729e34718de86e3372be2ecb527b15";
+    let download_id = "scryer-download:test-weaver";
+    let item_id = "91";
+    let accepted_identity = crate::download_identity::accepted_download_submission_identity(
+        crate::download_identity::AcceptedDownloadIdentityInput {
+            initial_download_id: Some(download_id),
+            source_kind: Some(crate::DownloadSourceKind::TorrentFile),
+            source_hint: Some("http://torrent-indexer/download/paperman.torrent"),
+            info_hash_hint: None,
+            client_type: Some("weaver"),
+            client_item_id: Some(item_id),
+            accepted_info_hash: Some(info_hash),
+        },
+    );
+    assert_eq!(accepted_identity.download_id.as_deref(), Some(download_id));
+
+    let submission_repo = Arc::new(TestDownloadSubmissionRepo::default());
+    submission_repo
+        .record_submission_with_identity(
+            DownloadSubmission {
+                download_id: scryer_domain::download_identity::DownloadId::new(),
+                title_id: title.id.clone(),
+                purpose: crate::DownloadSubmissionPurpose::Standard,
+                facet: title.facet.as_str().to_string(),
+                download_client_id: Some("client-1".to_string()),
+                download_client_type: "weaver".to_string(),
+                download_client_item_id: item_id.to_string(),
+                source_hint: Some("http://torrent-indexer/download/paperman.torrent".to_string()),
+                source_provider_id: None,
+                source_provider_name: None,
+                source_kind: Some(crate::DownloadSourceKind::TorrentFile),
+                source_title: Some(release_title.to_string()),
+                info_hash: Some(info_hash.to_string()),
+                release_size_bytes: None,
+                request_signature: None,
+                scope: crate::SubmissionScope::Title,
+                release_listing_json: None,
+            },
+            accepted_identity,
+            None,
+        )
+        .await
+        .expect("record submission");
+
+    let completed_dir =
+        std::env::temp_dir().join(format!("scryer-weaver-completed-{}", Id::new().0));
+    std::fs::create_dir_all(&completed_dir).expect("create completed dir");
+    let mut completed = build_completed_download(
+        torrent_name,
+        completed_dir.to_string_lossy().as_ref(),
+        Some("movie"),
+    );
+    completed.release_name = Some(torrent_name.to_string());
+    completed.client_type = "weaver".to_string();
+    completed.client_id = "client-1".to_string();
+    completed.download_client_item_id = item_id.to_string();
+    completed.download_id = Some(download_id.to_string());
+    let lookup =
+        index_completed_downloads(vec![completed], CompletedDownloadLookupCoverage::Recent);
+
+    let app = build_app_with_download_client_configs_and_submissions(
+        vec![title.clone()],
+        vec![],
+        vec![],
+        vec![],
+        Arc::new(TestDownloadClient::default()),
+        Arc::new(NullDownloadClientConfigRepository),
+        submission_repo,
+    );
+    let mut td = build_tracked_download(&title.id, "movie", release_title);
+    td.id = format!("download:{download_id}");
+    td.client_type = "weaver".to_string();
+    td.client_id = "client-1".to_string();
+    td.client_item.client_id = "client-1".to_string();
+    td.client_item.client_name = "Weaver".to_string();
+    td.client_item.client_type = "weaver".to_string();
+    td.client_item.download_client_item_id = item_id.to_string();
+    td.client_item.download_id = Some(download_id.to_string());
+
+    check_with_lookup(&app, &mut td, Some(&lookup)).await;
+
+    assert_eq!(td.state, TrackedDownloadState::ImportPending);
+    let evidence = crate::import_workflow::resolve_release_evidence_for_completed_download(
+        &app,
+        td.completed_source.as_ref().expect("completed source"),
+        None,
+    )
+    .await
+    .expect("resolve persisted Weaver submission evidence");
+    assert_eq!(evidence.release_title(None).as_deref(), Some(release_title));
+
+    std::fs::remove_dir_all(&completed_dir).expect("remove completed dir");
+}
+
 fn assert_lookup_matches_tracked_download(
     lookup: &CompletedDownloadLookup,
     td: &TrackedDownload,
