@@ -1916,6 +1916,9 @@ jobs:
             sccache_writer_id: scryer-windows-x86_64
             artifact_name: scryer-windows-x86_64
             release_profile: release
+            # Release builds keep this profile's opt-level and codegen units
+            # and change only its LTO mode.
+            release_lto: thin
             install_nasm: true
             use_clang_cl: false
             use_lld_link: true
@@ -1929,6 +1932,7 @@ jobs:
             sccache_writer_id: scryer-windows-arm64
             artifact_name: scryer-windows-arm64
             release_profile: release-thin
+            release_lto: ""
             install_nasm: false
             use_clang_cl: false
             use_lld_link: true
@@ -2172,6 +2176,11 @@ jobs:
             cargo build --timings -p scryer --bin scryer --bin scryer-tray --bin scryer-setup --profile $env:SCRYER_CARGO_PROFILE --locked --target ${{ matrix.target }} 2>&1 | Tee-Object -FilePath "${{ matrix.artifact_name }}-build.log"
             $cargoExitCode = $LASTEXITCODE
           } else {
+            if ("${{ matrix.release_lto }}" -ne "") {
+              $profileEnv = $env:SCRYER_CARGO_PROFILE.ToUpperInvariant().Replace("-", "_")
+              Set-Item -Path "Env:CARGO_PROFILE_${profileEnv}_LTO" -Value "${{ matrix.release_lto }}"
+              "CARGO_PROFILE_${profileEnv}_LTO=${{ matrix.release_lto }}" | Tee-Object -FilePath "${{ matrix.artifact_name }}-native-build-env.txt" -Append
+            }
             & python .github/scripts/build_heartbeat.py `
               --output "${{ matrix.artifact_name }}-heartbeat.log" `
               --build-log "${{ matrix.artifact_name }}-build.log" `
