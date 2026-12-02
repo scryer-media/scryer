@@ -3276,11 +3276,12 @@ impl PendingReleaseRepository for PendingReleaseStore {
             "UPDATE pending_releases
                 SET status = 'needs_review', last_decision_code = {}
               WHERE id = {}
-                AND release_age_unknown = 1
+                AND release_age_unknown = {}
                 AND status IN ('waiting', 'standby', 'processing')",
             vec![
                 SqlArg::Text(decision_code.to_string()),
                 SqlArg::Text(id.to_string()),
+                SqlArg::Bool(true),
             ],
         )
         .await?;

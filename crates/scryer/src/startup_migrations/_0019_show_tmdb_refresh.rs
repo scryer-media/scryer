@@ -1,6 +1,7 @@
 use chrono::Utc;
 use scryer_application::AppError;
 use scryer_domain::ExternalId;
+use scryer_infrastructure_sql::json::json_text_or;
 use scryer_infrastructure_sql::runtime::{SqlArg, SqlExec, SqlRuntime, StoreDatastore};
 
 pub(crate) const ID: &str = "0019_show_tmdb_refresh";
@@ -43,8 +44,10 @@ pub(crate) async fn migrate(datastore: &StoreDatastore) -> Result<(), String> {
                 }
                 for row in rows {
                     cursor = row.text("id")?;
-                    let ids: Vec<ExternalId> = serde_json::from_str(&row.text("external_ids")?)
-                        .map_err(|error| AppError::Repository(error.to_string()))?;
+                    // TEXT on SQLite, JSONB on Postgres.
+                    let ids: Vec<ExternalId> =
+                        serde_json::from_str(&json_text_or(&row, "external_ids", "[]")?)
+                            .map_err(|error| AppError::Repository(error.to_string()))?;
                     let has_tmdb = ids.iter().any(|id| {
                         id.source.trim().eq_ignore_ascii_case("tmdb")
                             && !id.value.trim().is_empty()
