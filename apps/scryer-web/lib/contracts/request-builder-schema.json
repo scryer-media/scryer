@@ -193,6 +193,27 @@
       ]
     },
     {
+      "id": "DISABLE_QUALITY_PROFILES",
+      "head": "disable_quality_profiles",
+      "labelKey": "ruleOutput.request.disable_quality_profiles",
+      "helpKey": null,
+      "valueKind": "TEXT_LIST",
+      "options": "qualityProfiles",
+      "min": null,
+      "max": null,
+      "maxItems": 16,
+      "maxBytes": null,
+      "pattern": null,
+      "template": "{head} := [{items}] if {helper}",
+      "perItem": false,
+      "destructive": false,
+      "variants": null,
+      "conflictsWith": [
+        "MARK_BAD",
+        "REJECT_REPORT"
+      ]
+    },
+    {
       "id": "ADD_TAGS",
       "head": "add_tags",
       "labelKey": "ruleOutput.request.add_tags",
@@ -257,6 +278,7 @@
         "SET_MONITOR_SEASONS",
         "SET_REQUIRED_AUDIO_LANGUAGES",
         "SET_PREFERRED_AUDIO_LANGUAGES",
+        "DISABLE_QUALITY_PROFILES",
         "ADD_TAGS"
       ]
     },
@@ -286,6 +308,7 @@
         "SET_MONITOR_SEASONS",
         "SET_REQUIRED_AUDIO_LANGUAGES",
         "SET_PREFERRED_AUDIO_LANGUAGES",
+        "DISABLE_QUALITY_PROFILES",
         "ADD_TAGS"
       ]
     },
@@ -336,6 +359,7 @@
         "SET_MONITOR_SEASONS",
         "SET_REQUIRED_AUDIO_LANGUAGES",
         "SET_PREFERRED_AUDIO_LANGUAGES",
+        "DISABLE_QUALITY_PROFILES",
         "ADD_TAGS",
         "MARK_BAD",
         "REJECT_REPORT"

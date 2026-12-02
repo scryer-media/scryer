@@ -963,6 +963,16 @@ input ApproveMediaRequestInput {
 	inherits, and a value replaces the request's.
 	"""
 	preferredAudioLanguages: [String!]
+	"""
+	Keys of the request library's added quality profiles to switch off
+	for the title the approval creates. Omitted, null or an empty list
+	switches none off. The main quality profile cannot be switched off: a
+	key the library does not add is refused with
+	`PROFILE_SLOTS_UNKNOWN_KEY`, and an empty or malformed key with
+	`PROFILE_SLOTS_INVALID_KEY`. A title already in the library keeps its
+	own choices.
+	"""
+	disabledQualityProfileKeys: [String!]
 }
 
 """
@@ -30983,6 +30993,11 @@ enum RequestActionHead {
 	"""
 	SET_PREFERRED_AUDIO_LANGUAGES
 	"""
+	Switch these added quality profiles off for the title an approval
+	creates.
+	"""
+	DISABLE_QUALITY_PROFILES
+	"""
 	Stamp these tags on the title an approval creates.
 	"""
 	ADD_TAGS
@@ -31053,6 +31068,10 @@ type RequestDeclaredActions {
 	Audio language codes `set_preferred_audio_languages` can set.
 	"""
 	preferredAudioLanguages: [String!]!
+	"""
+	Added quality profile names `disable_quality_profiles` can switch off.
+	"""
+	disabledQualityProfiles: [String!]!
 	"""
 	Tags `add_tags` can stamp.
 	"""
@@ -31637,6 +31656,11 @@ type RequestShaping {
 	Preferred audio language codes, in order.
 	"""
 	preferredAudioLanguages: RequestShapedTextList
+	"""
+	Names of the library's added quality profiles to switch off for the
+	title. The main quality profile is never among them.
+	"""
+	disabledQualityProfiles: RequestShapedTextList
 	"""
 	Texts the rules added to the submission notification, in evaluation
 	order. Always empty on the requester's own surfaces.

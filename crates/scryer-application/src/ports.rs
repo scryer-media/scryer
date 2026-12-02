@@ -4090,11 +4090,15 @@ pub trait MediaRequestRepository: Send + Sync {
 
     /// Commit the title, monitoring selection, approval, claim and events as
     /// one unit. The caller holds the mutation guard for title.id.
+    /// `profile_choices` are the title's own choices for its library's added
+    /// quality profiles, stored in the same unit only when the approval
+    /// creates the title: a title already in the library keeps its own.
     async fn approve_with_title(
         &self,
         _request: &MediaRequest,
         _title: Title,
         _options: TitleOptionsPatch,
+        _profile_choices: Vec<scryer_domain::TitleProfileSlotOverride>,
         _resolution: MediaRequestResolution,
         _added_event: NewDomainEvent,
     ) -> AppResult<(

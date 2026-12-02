@@ -573,6 +573,49 @@ pub(crate) async fn load_effective_profile_slots_for_title(
     Ok(effective_slots_from_rows(&slots_by_title, title_id))
 }
 
+/// Store a title's own choices for its library's added quality profiles in
+/// one statement inside the caller's transaction, for a title the same
+/// transaction creates. Such a title has no acquisition state yet, so a
+/// choice that switches a key off has nothing to retire.
+pub(crate) async fn insert_title_profile_choices_tx(
+    tx: &mut SqlTx<'_>,
+    choices: &[TitleProfileSlotOverride],
+) -> AppResult<()> {
+    if choices.is_empty() {
+        return Ok(());
+    }
+    let now = tx.timestamp_text_arg(&Utc::now().to_rfc3339())?;
+    let mut sql = String::from(
+        "INSERT INTO title_quality_profile_slots
+         (title_id, profile_slot, enabled, quality_profile_id, created_at, updated_at)
+         VALUES ",
+    );
+    let mut args = Vec::with_capacity(choices.len() * 6);
+    for (index, choice) in choices.iter().enumerate() {
+        require_added(&choice.profile_slot)?;
+        if index > 0 {
+            sql.push_str(", ");
+        }
+        sql.push_str("({}, {}, {}, {}, {}, {})");
+        args.extend([
+            SqlArg::Text(choice.title_id.clone()),
+            SqlArg::Text(choice.profile_slot.as_str().to_string()),
+            SqlArg::Bool(choice.enabled),
+            SqlArg::OptText(choice.quality_profile_id.clone()),
+            now.clone(),
+            now.clone(),
+        ]);
+    }
+    sql.push_str(
+        " ON CONFLICT(title_id, profile_slot) DO UPDATE SET
+            enabled = excluded.enabled,
+            quality_profile_id = excluded.quality_profile_id,
+            updated_at = excluded.updated_at",
+    );
+    SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
+    Ok(())
+}
+
 #[cfg(test)]
 #[path = "profile_slot_store_tests.rs"]
 mod tests;

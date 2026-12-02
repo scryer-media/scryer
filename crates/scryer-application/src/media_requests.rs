@@ -205,6 +205,21 @@ pub struct ApprovedAudioLanguages {
     pub preferred: Option<Option<Vec<String>>>,
 }
 
+/// The title's own choices that switch each of `keys` off.
+fn switched_off_profile_choices(
+    title_id: &str,
+    keys: &[scryer_domain::ProfileSlot],
+) -> Vec<scryer_domain::TitleProfileSlotOverride> {
+    keys.iter()
+        .map(|key| scryer_domain::TitleProfileSlotOverride {
+            title_id: title_id.to_string(),
+            profile_slot: key.clone(),
+            enabled: false,
+            quality_profile_id: None,
+        })
+        .collect()
+}
+
 /// Where a resolution's policy provenance comes from, carried from the
 /// evaluation to the row, the event, and the claim in one piece so the four can
 /// never disagree (spec 0003 FR-016).
@@ -704,12 +719,15 @@ impl AppUseCase {
             lease_days,
             tags,
             ApprovedAudioLanguages::default(),
+            Vec::new(),
         )
         .await
     }
 
     /// [`Self::approve_media_request`] with the approver's audio language
-    /// decision for the title the request creates.
+    /// decision for the title the request creates, and the keys of the
+    /// library's added quality profiles the approver switches off for it.
+    /// Neither touches a title the approval finds already in the library.
     #[allow(clippy::too_many_arguments)]
     pub async fn approve_media_request_with_audio_languages(
         &self,
@@ -721,6 +739,7 @@ impl AppUseCase {
         lease_days: Option<Option<i64>>,
         tags: Option<Vec<String>>,
         audio_languages: ApprovedAudioLanguages,
+        disabled_quality_profile_keys: Vec<String>,
     ) -> AppResult<ApproveMediaRequestOutcome> {
         let request = self
             .load_manageable_pending_media_request(actor, request_id)
@@ -763,6 +782,9 @@ impl AppUseCase {
             LibraryPermission::ManageTitles,
         )
         .await?;
+        let disabled_quality_profiles = self
+            .library_added_profile_keys(&request.library_id, &disabled_quality_profile_keys)
+            .await?;
         let (approved_quality_profile_id, approved_quality_profile_name) =
             self.quality_profile_snapshot(quality_profile_id).await?;
         let approved_monitor_type = self
@@ -829,6 +851,7 @@ impl AppUseCase {
                     monitor_selection: Some(approved_monitor_selection),
                     ..TitleOptionsPatch::default()
                 },
+                switched_off_profile_choices(&title.id, &disabled_quality_profiles),
                 MediaRequestResolution {
                     status: MediaRequestStatus::Approved,
                     resolved_by_user_id: Some(actor.id.clone()),
@@ -1381,6 +1404,13 @@ impl AppUseCase {
                     monitor_selection: Some(approved_monitor_selection),
                     ..TitleOptionsPatch::default()
                 },
+                switched_off_profile_choices(
+                    &title.id,
+                    shaping
+                        .disabled_quality_profiles
+                        .as_deref()
+                        .unwrap_or_default(),
+                ),
                 MediaRequestResolution {
                     status: MediaRequestStatus::Approved,
                     resolved_by_user_id: Some(actor.id.clone()),

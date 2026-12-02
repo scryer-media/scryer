@@ -125,6 +125,9 @@ pub struct ResolvedShaping {
     pub monitor_seasons: Option<Vec<i32>>,
     pub required_audio_languages: Option<Vec<String>>,
     pub preferred_audio_languages: Option<Vec<String>>,
+    /// The keys of the library's added quality profiles the rules switch off
+    /// for the title the approval creates, each once.
+    pub disabled_quality_profiles: Option<Vec<scryer_domain::ProfileSlot>>,
 }
 
 impl RequestEvaluation {
@@ -398,7 +401,9 @@ impl AppUseCase {
         }
 
         let mut arbitration = arbitrate(&votes, &errors, permission);
-        let resolved_shaping = self.resolve_request_shaping(draft, &mut arbitration).await;
+        let resolved_shaping = self
+            .resolve_request_shaping(draft, &library.id, &mut arbitration)
+            .await;
         let mut effective_outcome = arbitration.policy_outcome;
         let mut fallback_reason = arbitration.fallback_reason.map(str::to_string);
         // Tags land only through an approval, automatic or by a person later,
@@ -455,6 +460,7 @@ impl AppUseCase {
     pub(crate) async fn resolve_request_shaping(
         &self,
         draft: &RequestDraft,
+        library_id: &str,
         arbitration: &mut Arbitration,
     ) -> ResolvedShaping {
         let mut resolved = ResolvedShaping::default();
@@ -528,6 +534,15 @@ impl AppUseCase {
                         Err(_) => false,
                     }
                 }
+                (RequestActionHead::DisableQualityProfiles, RequestHeadValue::List(names)) => {
+                    match self.added_quality_profiles_named(library_id, &names).await {
+                        Some(keys) => {
+                            resolved.disabled_quality_profiles = Some(keys);
+                            true
+                        }
+                        None => false,
+                    }
+                }
                 _ => false,
             };
             if !applied {
@@ -536,6 +551,59 @@ impl AppUseCase {
         }
         arbitration.refuse_invalid_shaping(&invalid);
         resolved
+    }
+
+    /// The keys of the library's added quality profiles called `names`, or
+    /// `None` when a name matches none of them or more than one, or the
+    /// library's profiles cannot be read. The main quality profile is never
+    /// one of them: it cannot be switched off. One read of the library's
+    /// added profiles and the cached profile catalog, and none for an empty
+    /// list.
+    async fn added_quality_profiles_named(
+        &self,
+        library_id: &str,
+        names: &[String],
+    ) -> Option<Vec<scryer_domain::ProfileSlot>> {
+        if names.is_empty() {
+            return Some(Vec::new());
+        }
+        let views = match self
+            .services
+            .library
+            .quality_profile_slots
+            .list_library_profile_slots(library_id)
+            .await
+        {
+            Ok(slots) => self.library_profile_slot_views(slots).await,
+            Err(error) => Err(error),
+        };
+        let views = match views {
+            Ok(views) => views,
+            Err(error) => {
+                tracing::warn!(%error, "added quality profiles unavailable; holding a shaped request");
+                return None;
+            }
+        };
+        let mut keys: Vec<scryer_domain::ProfileSlot> = Vec::with_capacity(names.len());
+        for name in names {
+            let mut matches = views.iter().filter(|view| {
+                view.quality_profile_name
+                    .as_deref()
+                    .is_some_and(|profile| profile.trim() == name.trim())
+            });
+            let view = matches.next()?;
+            if matches.next().is_some() {
+                tracing::warn!(
+                    profile = name.as_str(),
+                    "more than one added quality profile has the name a rule switches off; holding a shaped request"
+                );
+                return None;
+            }
+            if !keys.contains(&view.slot.profile_slot) {
+                keys.push(view.slot.profile_slot.clone());
+            }
+        }
+        Some(keys)
     }
 
     /// The id and name of the one quality profile called `name`, or `None`

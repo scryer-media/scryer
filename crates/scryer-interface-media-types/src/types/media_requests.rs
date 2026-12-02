@@ -335,6 +335,14 @@ pub struct ApproveMediaRequestInput {
     /// Omission grants what the requester asked for, null or an empty list
     /// inherits, and a value replaces the request's.
     pub preferred_audio_languages: MaybeUndefined<Vec<String>>,
+    /// Keys of the request library's added quality profiles to switch off
+    /// for the title the approval creates. Omitted, null or an empty list
+    /// switches none off. The main quality profile cannot be switched off: a
+    /// key the library does not add is refused with
+    /// `PROFILE_SLOTS_UNKNOWN_KEY`, and an empty or malformed key with
+    /// `PROFILE_SLOTS_INVALID_KEY`. A title already in the library keeps its
+    /// own choices.
+    pub disabled_quality_profile_keys: Option<Vec<String>>,
 }
 
 #[derive(InputObject, Clone)]

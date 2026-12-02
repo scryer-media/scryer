@@ -659,6 +659,45 @@ impl AppUseCase {
         removed
     }
 
+    /// The library's added quality profiles under `keys`, each once, for an
+    /// approval that switches them off on the title it creates. A key that
+    /// is not one of the library's added quality profiles, including the
+    /// main quality profile's, is refused. Reads nothing for an empty list,
+    /// else the library's added profiles once.
+    pub(crate) async fn library_added_profile_keys(
+        &self,
+        library_id: &str,
+        keys: &[String],
+    ) -> AppResult<Vec<ProfileSlot>> {
+        if keys.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut seen = std::collections::HashSet::with_capacity(keys.len());
+        let mut parsed: Vec<ProfileSlot> = Vec::with_capacity(keys.len());
+        for key in keys {
+            let key = parse_added_key(key)?;
+            if seen.insert(key.clone()) {
+                parsed.push(key);
+            }
+        }
+        let library_keys = self
+            .services
+            .library
+            .quality_profile_slots
+            .list_library_profile_slots(library_id)
+            .await?
+            .into_iter()
+            .map(|slot| slot.profile_slot)
+            .collect::<std::collections::HashSet<_>>();
+        if parsed.iter().any(|key| !library_keys.contains(key)) {
+            return Err(AppError::validation_refused(
+                reasons::UNKNOWN_KEY,
+                "The request's library does not add a quality profile under that key.",
+            ));
+        }
+        Ok(parsed)
+    }
+
     /// A title's own choice changes which quality profiles it keeps and which
     /// profile each one judges with: its targets are derived again, missing
     /// and cutoff alike, on the next walk.

@@ -15,8 +15,9 @@ use scryer_domain::{
     AppPermission, ExternalId, Id, MediaFacet, RequestRuleRevision, RequestRuleSet, User,
 };
 use scryer_rules::diagnostic_codes::{
-    RULE_AUDIO_LANGUAGE_UNKNOWN, RULE_MONITOR_SEASONS_UNSUPPORTED, RULE_MONITOR_UNSUPPORTED,
-    RULE_QUALITY_PROFILE_AMBIGUOUS, RULE_QUALITY_PROFILE_UNKNOWN,
+    RULE_ADDED_QUALITY_PROFILE_UNKNOWN, RULE_AUDIO_LANGUAGE_UNKNOWN,
+    RULE_MONITOR_SEASONS_UNSUPPORTED, RULE_MONITOR_UNSUPPORTED, RULE_QUALITY_PROFILE_AMBIGUOUS,
+    RULE_QUALITY_PROFILE_UNKNOWN,
 };
 use scryer_rules::policy::{MAX_TAGS, TagProblem, tag_problem};
 use scryer_rules::request::{
@@ -1073,6 +1074,38 @@ impl AppUseCase {
                         head,
                         literal,
                         format!("'{}' is not an audio language Scryer knows", literal.value),
+                    ));
+                }
+            }
+        }
+
+        let switched_off = scan.literals(RequestActionHead::DisableQualityProfiles);
+        if !switched_off.is_empty() {
+            // The quality profiles the libraries in the rule's scope add,
+            // from one read of every library's added profiles.
+            let added: std::collections::HashSet<String> = self
+                .services
+                .library
+                .quality_profile_slots
+                .list_all_library_profile_slots()
+                .await?
+                .into_iter()
+                .filter(|slot| library_ids.is_empty() || library_ids.contains(&slot.library_id))
+                .map(|slot| slot.quality_profile_id)
+                .collect();
+            let settings = self.load_quality_profile_settings().await?;
+            for literal in switched_off {
+                if !quality_profiles_named(&settings.profiles, &literal.value)
+                    .any(|profile| added.contains(&profile.id))
+                {
+                    diagnostics.push(literal_diagnostic(
+                        RULE_ADDED_QUALITY_PROFILE_UNKNOWN,
+                        RequestActionHead::DisableQualityProfiles,
+                        literal,
+                        format!(
+                            "no library this rule applies to adds a quality profile called '{}'; only an added quality profile can be switched off",
+                            literal.value
+                        ),
                     ));
                 }
             }

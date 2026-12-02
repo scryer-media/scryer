@@ -544,6 +544,9 @@ pub(super) struct MockMediaRequestRepo {
     pub(super) fail_policy_tag_rewrites: AtomicBool,
     /// Stands in for a store failure while approving a request.
     pub(super) fail_approvals: AtomicBool,
+    /// Where an approval stores the title's own quality profile choices.
+    pub(super) profile_slots:
+        std::sync::OnceLock<Arc<crate::null_repositories::InMemoryQualityProfileSlotRepository>>,
     pub(super) requests: Arc<Mutex<Vec<MediaRequest>>>,
     pub(super) domain_events: Option<Arc<MockDomainEventRepo>>,
     /// The staged request metadata, by staging key.
@@ -560,6 +563,7 @@ impl MockMediaRequestRepo {
             staged_metadata: Arc::default(),
             fail_policy_tag_rewrites: AtomicBool::new(false),
             fail_approvals: AtomicBool::new(false),
+            profile_slots: std::sync::OnceLock::new(),
         }
     }
 }
@@ -626,6 +630,7 @@ impl MediaRequestRepository for MockMediaRequestRepo {
         request: &MediaRequest,
         title: Title,
         options: TitleOptionsPatch,
+        profile_choices: Vec<scryer_domain::TitleProfileSlotOverride>,
         resolution: MediaRequestResolution,
         added_event: NewDomainEvent,
     ) -> AppResult<(
@@ -646,6 +651,20 @@ impl MediaRequestRepository for MockMediaRequestRepo {
             titles
                 .replace_title_monitor_selection(&created.title.id, selection)
                 .await?;
+        }
+        if !created.reused_existing && !profile_choices.is_empty() {
+            let slots = self
+                .profile_slots
+                .get()
+                .expect("an approval that switches quality profiles off needs a profile store");
+            slots.place_title(&created.title.id, &created.title.library_id);
+            for choice in &profile_choices {
+                crate::ports::QualityProfileSlotRepository::upsert_title_profile_slot_override(
+                    slots.as_ref(),
+                    choice,
+                )
+                .await?;
+            }
         }
         let result = self
             .resolve_pending_overlapping(request, resolution)

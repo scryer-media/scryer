@@ -262,6 +262,7 @@ impl MediaRequestRepository for MediaRequestStore {
         request: &MediaRequest,
         title: scryer_domain::Title,
         options: scryer_application::TitleOptionsPatch,
+        profile_choices: Vec<scryer_domain::TitleProfileSlotOverride>,
         resolution: MediaRequestResolution,
         added_event: NewDomainEvent,
     ) -> AppResult<(
@@ -276,10 +277,11 @@ impl MediaRequestRepository for MediaRequestStore {
             &self.datastore,
             "approve_request_with_title",
             move |tx| {
-                let (request, title, options, resolution, added_event, proof) = (
+                let (request, title, options, profile_choices, resolution, added_event, proof) = (
                     request.clone(),
                     title.clone(),
                     options.clone(),
+                    profile_choices.clone(),
                     resolution.clone(),
                     added_event.clone(),
                     proof.clone(),
@@ -330,6 +332,15 @@ impl MediaRequestRepository for MediaRequestStore {
                             } else {
                                 None
                             },
+                        )
+                        .await?;
+                    }
+                    // A title already in the library keeps its own quality
+                    // profile choices: a request never edits it.
+                    if !created.reused_existing {
+                        crate::media::libraries::profile_slot_store::insert_title_profile_choices_tx(
+                            tx,
+                            &profile_choices,
                         )
                         .await?;
                     }
