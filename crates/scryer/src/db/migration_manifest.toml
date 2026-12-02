@@ -4645,3 +4645,20 @@ kind = "sql"
 file = "postgres/migrations/0376_media_files_title_size_covering_index.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 377
+description = "media issue queue reporter index"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0377_media_issue_queue_reporter_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0377_media_issue_queue_reporter_index.sql"
+engine = "postgres"
+scope = "all"

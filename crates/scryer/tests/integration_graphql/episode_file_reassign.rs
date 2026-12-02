@@ -48,6 +48,31 @@ async fn media_issue_graphql_permissions_and_stale_identity() {
     assert_eq!(issue["affectedEpisodeIds"], json!([fixture.episodes[0].id]));
     assert!(issue["authorizedRemediation"].is_null());
 
+    let queue = "query($libraries: [ID!]!, $reporter: ID) {
+        mediaIssueQueue(libraryIds: $libraries, status: PENDING, reporterUserId: $reporter) {
+            id
+        }
+    }";
+    let libraries = json!([
+        fixture.title.library_id,
+        scryer_domain::default_library_id_for_facet(&MediaFacet::Movie)
+    ]);
+    let queue_variables = json!({"libraries": libraries, "reporter": requester.id});
+    let queued =
+        serde_json::to_value(execute(queue, queue_variables.clone(), admin.clone()).await).unwrap();
+    assert_no_errors(&queued);
+    assert_eq!(
+        queued["data"]["mediaIssueQueue"],
+        json!([{"id": issue["id"]}])
+    );
+    let refused =
+        serde_json::to_value(execute(queue, queue_variables, requester.clone()).await).unwrap();
+    assert_eq!(
+        refused["errors"][0]["extensions"]["reason"],
+        scryer_application::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+        "{refused}"
+    );
+
     let approve = "mutation($id: ID!) { approveMediaIssue(issueId: $id) { status } }";
     let variables = json!({"id": issue["id"]});
     assert!(

@@ -1,6 +1,25 @@
 import type { DeletePreview } from "../types/delete-preview.ts";
 import type { MediaIssue, MediaIssueReason } from "../types/media-issues.ts";
 
+type QueueIdentity = { id: string; createdAt: string };
+
+export function mergeRequestQueue<
+  Request extends QueueIdentity,
+  Report extends QueueIdentity,
+>(requests: readonly Request[], reports: readonly Report[]) {
+  const distinctReports = new Map(reports.map((report) => [report.id, report]));
+  return [
+    ...requests.map((record) => ({ kind: "request" as const, record })),
+    ...Array.from(distinctReports.values(), (record) => ({
+      kind: "report" as const,
+      record,
+    })),
+  ].sort(
+    (left, right) =>
+      Date.parse(right.record.createdAt) - Date.parse(left.record.createdAt),
+  );
+}
+
 /** The preview's reason when the reported file's only other name is its
  * download copy: the confirm then deletes both names, or is cancelled. */
 export const MEDIA_ISSUE_HARD_LINKED_COPY_REASON =

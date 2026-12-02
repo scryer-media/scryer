@@ -679,6 +679,39 @@ impl AppUseCase {
             .await
     }
 
+    pub async fn list_media_issue_queue(
+        &self,
+        actor: &User,
+        library_ids: &[String],
+        status: Option<MediaIssueStatus>,
+        reporter_user_id: Option<&str>,
+        limit: usize,
+        offset: usize,
+    ) -> AppResult<Vec<MediaIssue>> {
+        let context = self.library_permission_context(actor, None).await?;
+        if !context.has_any_library_with_any(&[LibraryPermission::ManageTitles]) {
+            return Err(AppError::unauthorized_reason(
+                crate::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+                "You do not have access to review bad-media reports",
+            ));
+        }
+        let requested: std::collections::HashSet<_> =
+            library_ids.iter().map(String::as_str).collect();
+        let authorized = context
+            .library_ids(LibraryPermission::ManageTitles)
+            .into_iter()
+            .filter(|id| requested.contains(id.as_str()))
+            .collect::<Vec<_>>();
+        if authorized.is_empty() {
+            return Ok(Vec::new());
+        }
+        self.services
+            .workflow
+            .blocklist_repo
+            .list_media_issue_queue(&authorized, status, reporter_user_id, limit, offset)
+            .await
+    }
+
     /// Mark the reported file bad without moving it.
     pub async fn approve_media_issue(&self, actor: &User, issue_id: &str) -> AppResult<MediaIssue> {
         let issue = self.load_media_issue(issue_id).await?;
