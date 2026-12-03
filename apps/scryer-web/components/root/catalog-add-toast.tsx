@@ -165,6 +165,20 @@ export function showCatalogAddToast(content: CatalogAddToastContent) {
     {
       className: CATALOG_ADD_TOAST_CLASS_NAME,
       duration: CATALOG_ADD_TOAST_DURATION_MS,
+      history: {
+        tone: "success",
+        title: content.headline,
+        description: (
+          <>
+            {content.year
+              ? `${content.titleName} (${content.year})`
+              : content.titleName}
+            {content.releaseName ? (
+              <span className="block break-all">{content.releaseName}</span>
+            ) : null}
+          </>
+        ),
+      },
     },
   );
 }

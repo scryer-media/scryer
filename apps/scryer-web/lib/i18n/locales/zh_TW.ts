@@ -13257,6 +13257,13 @@ const zh_TW: LocaleDictionary = {
     "{quality_profile} 是檔案所屬的已新增品質設定檔的名稱，主設定檔則為空，因此該分組不會出現在主檔案名稱中。設有附加品質設定檔的媒體庫需要此標記。",
   "settings.renameTokenQualityProfile": "品質設定檔（僅限附加設定檔）",
   "wanted.decision.heldForOtherProfile": "為另一個品質設定檔保留",
+  "notifications.title": "通知",
+  "notifications.titleWithCount": "通知（{{count}}）",
+  "notifications.empty": "目前沒有內容",
+  "notifications.emptyHint": "已關閉的訊息和轉到後臺的工作會顯示在這裡。",
+  "notifications.background": "後臺執行中",
+  "notifications.recent": "最近",
+  "notifications.clearAll": "全部清除",
 };
 
 export default zh_TW;

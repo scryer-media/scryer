@@ -231,7 +231,7 @@ import {
   exclusionInputFromTitle,
   type AddListExclusionInput,
 } from "@/lib/utils/lists";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/sonner";
 import { BulkTitleEditDialog } from "@/components/views/media-content/bulk-title-edit-dialog";
 import { MoveTitlesDialog } from "@/components/dialogs/move-titles-dialog";
 import {

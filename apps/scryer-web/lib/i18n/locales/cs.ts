@@ -14540,6 +14540,13 @@ const cs: LocaleDictionary = {
   "settings.renameTokenQualityProfile":
     "Profil kvality (jen doplňkové profily)",
   "wanted.decision.heldForOtherProfile": "Drženo pro jiný profil kvality",
+  "notifications.title": "Oznámení",
+  "notifications.titleWithCount": "Oznámení ({{count}})",
+  "notifications.empty": "Zatím tu nic není",
+  "notifications.emptyHint": "Zavřené zprávy a úlohy přesunuté na pozadí se zobrazí zde.",
+  "notifications.background": "Běží na pozadí",
+  "notifications.recent": "Nedávné",
+  "notifications.clearAll": "Vymazat vše",
 };
 
 export default cs;

@@ -14925,6 +14925,13 @@ const it: LocaleDictionary = {
     "Profilo qualità (solo profili aggiuntivi)",
   "wanted.decision.heldForOtherProfile":
     "Trattenuto per un altro profilo qualità",
+  "notifications.title": "Notifiche",
+  "notifications.titleWithCount": "Notifiche ({{count}})",
+  "notifications.empty": "Ancora niente",
+  "notifications.emptyHint": "Qui compaiono i messaggi chiusi e le attività mandate in background.",
+  "notifications.background": "In esecuzione in background",
+  "notifications.recent": "Recenti",
+  "notifications.clearAll": "Cancella tutto",
 };
 
 export default it;

@@ -14940,6 +14940,13 @@ const de: LocaleDictionary = {
     "Qualitätsprofil (nur zusätzliche Profile)",
   "wanted.decision.heldForOtherProfile":
     "Für ein anderes Qualitätsprofil zurückgehalten",
+  "notifications.title": "Benachrichtigungen",
+  "notifications.titleWithCount": "Benachrichtigungen ({{count}})",
+  "notifications.empty": "Noch nichts vorhanden",
+  "notifications.emptyHint": "Geschlossene Meldungen und in den Hintergrund verschobene Aufgaben erscheinen hier.",
+  "notifications.background": "Läuft im Hintergrund",
+  "notifications.recent": "Zuletzt",
+  "notifications.clearAll": "Alle löschen",
 };
 
 export default de;

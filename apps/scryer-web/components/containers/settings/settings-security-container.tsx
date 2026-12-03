@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useClient } from "urql";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/sonner";
 import { NetworkSettingsGroup } from "@/components/containers/settings/network-settings-group";
 import { OAuthClientRegistrationsPanel } from "@/components/containers/settings/oauth-client-registrations-panel";
 import { SettingsSecuritySection } from "@/components/views/settings/settings-security-section";

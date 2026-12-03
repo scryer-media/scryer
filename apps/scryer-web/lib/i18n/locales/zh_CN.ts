@@ -13251,6 +13251,13 @@ const zh_CN: LocaleDictionary = {
     "{quality_profile} 是文件所属的已添加质量配置文件的名称，主配置文件为空，因此该分组不会出现在主文件名中。带有附加质量配置文件的媒体库需要此标记。",
   "settings.renameTokenQualityProfile": "质量配置文件（仅限附加配置文件）",
   "wanted.decision.heldForOtherProfile": "为另一个质量配置文件保留",
+  "notifications.title": "通知",
+  "notifications.titleWithCount": "通知（{{count}}）",
+  "notifications.empty": "暂无内容",
+  "notifications.emptyHint": "已关闭的消息和转到后台的任务会显示在这里。",
+  "notifications.background": "后台运行中",
+  "notifications.recent": "最近",
+  "notifications.clearAll": "全部清除",
 };
 
 export default zh_CN;

@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Star } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/sonner";
 import { useClient } from "urql";
 
 import { Button } from "@/components/ui/button";

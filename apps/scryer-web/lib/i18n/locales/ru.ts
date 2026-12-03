@@ -14876,6 +14876,13 @@ const ru: LocaleDictionary = {
     "Профиль качества (только дополнительные профили)",
   "wanted.decision.heldForOtherProfile":
     "Удерживается для другого профиля качества",
+  "notifications.title": "Уведомления",
+  "notifications.titleWithCount": "Уведомления ({{count}})",
+  "notifications.empty": "Пока ничего нет",
+  "notifications.emptyHint": "Здесь появляются закрытые сообщения и задачи, переведённые в фоновый режим.",
+  "notifications.background": "Выполняется в фоновом режиме",
+  "notifications.recent": "Недавние",
+  "notifications.clearAll": "Очистить всё",
 };
 
 export default ru;

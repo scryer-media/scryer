@@ -84,7 +84,7 @@ function harness(
   const modules: Record<string, unknown> = {
     react,
     urql: { useClient: () => client },
-    sonner: { toast: { error() {} } },
+    "@/components/ui/sonner": { toast: { error() {} } },
     "@/lib/context/ui-settings-context": { useUiSettings: () => uiSettings },
     "@/lib/context/instance-features-context": {
       useInstanceFeatures: () => ({

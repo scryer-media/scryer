@@ -14731,6 +14731,13 @@ const ja: LocaleDictionary = {
   "settings.renameTokenQualityProfile":
     "品質プロファイル（追加プロファイルのみ）",
   "wanted.decision.heldForOtherProfile": "別の品質プロファイルのために保留中",
+  "notifications.title": "通知",
+  "notifications.titleWithCount": "通知 ({{count}})",
+  "notifications.empty": "まだ何もありません",
+  "notifications.emptyHint": "閉じたメッセージとバックグラウンドに移したタスクがここに表示されます。",
+  "notifications.background": "バックグラウンドで実行中",
+  "notifications.recent": "最近",
+  "notifications.clearAll": "すべてクリア",
 };
 
 export default ja;

@@ -43,7 +43,7 @@ import type { ScriptTriggerValue } from "@/lib/types/scripts";
 import type { RegoFamily, RegoHeadAssist } from "@/lib/utils/rego-assistance";
 import { useTheme } from "next-themes";
 import { Check, Copy } from "lucide-react";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/sonner";
 import "@fontsource-variable/jetbrains-mono";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";

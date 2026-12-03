@@ -14901,6 +14901,13 @@ const pt_BR: LocaleDictionary = {
     "Perfil de qualidade (só perfis adicionais)",
   "wanted.decision.heldForOtherProfile":
     "Retido para outro perfil de qualidade",
+  "notifications.title": "Notificações",
+  "notifications.titleWithCount": "Notificações ({{count}})",
+  "notifications.empty": "Nada por aqui ainda",
+  "notifications.emptyHint": "Mensagens dispensadas e tarefas enviadas para segundo plano aparecem aqui.",
+  "notifications.background": "Em segundo plano",
+  "notifications.recent": "Recentes",
+  "notifications.clearAll": "Limpar tudo",
 };
 
 export default pt_BR;

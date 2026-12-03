@@ -14990,6 +14990,13 @@ const es: LocaleDictionary = {
   "settings.renameTokenQualityProfile":
     "Perfil de calidad (solo perfiles adicionales)",
   "wanted.decision.heldForOtherProfile": "Retenido para otro perfil de calidad",
+  "notifications.title": "Notificaciones",
+  "notifications.titleWithCount": "Notificaciones ({{count}})",
+  "notifications.empty": "Aún no hay nada",
+  "notifications.emptyHint": "Aquí aparecen los mensajes descartados y las tareas enviadas a segundo plano.",
+  "notifications.background": "En segundo plano",
+  "notifications.recent": "Recientes",
+  "notifications.clearAll": "Borrar todo",
 };
 
 export default es;

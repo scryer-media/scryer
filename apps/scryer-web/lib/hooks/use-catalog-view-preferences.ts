@@ -1,6 +1,6 @@
 import * as React from "react";
 import { useClient } from "urql";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/sonner";
 import { useUiSettings } from "@/lib/context/ui-settings-context";
 import { setMyCatalogViewMutation } from "@/lib/graphql/mutations";
 import { useIsMobile } from "@/lib/hooks/use-mobile";

@@ -77,6 +77,7 @@ import {
   useIsMobile,
 } from "@/lib/hooks/use-mobile";
 import { MobileSearchOverlay } from "@/components/root/mobile-search-overlay";
+import { NotificationCenterButton } from "@/components/root/notification-center-button";
 import { sectionLabelForFacet, viewFromFacet } from "@/lib/facets/helpers";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 import { useSearchContext } from "@/lib/context/search-context";
@@ -1803,7 +1804,8 @@ export const RootHeader = React.memo(function RootHeader({
             </div>
           </div>
           {user ? (
-            <div className="shrink-0 min-[1024px]:col-start-3 min-[1024px]:justify-self-end">
+            <div className="flex shrink-0 items-center gap-2 min-[1024px]:col-start-3 min-[1024px]:justify-self-end">
+              <NotificationCenterButton />
               <Popover open={accountMenuOpen} onOpenChange={setAccountMenuOpen}>
                 <PopoverTrigger asChild>
                   <Button

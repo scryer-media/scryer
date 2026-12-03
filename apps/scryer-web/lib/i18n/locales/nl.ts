@@ -14853,6 +14853,13 @@ const nl: LocaleDictionary = {
     "Kwaliteitsprofiel (alleen extra profielen)",
   "wanted.decision.heldForOtherProfile":
     "Vastgehouden voor een ander kwaliteitsprofiel",
+  "notifications.title": "Meldingen",
+  "notifications.titleWithCount": "Meldingen ({{count}})",
+  "notifications.empty": "Nog niets",
+  "notifications.emptyHint": "Gesloten meldingen en taken die naar de achtergrond zijn verplaatst, verschijnen hier.",
+  "notifications.background": "Draait op de achtergrond",
+  "notifications.recent": "Recent",
+  "notifications.clearAll": "Alles wissen",
 };
 
 export default nl;

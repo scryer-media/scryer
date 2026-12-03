@@ -14368,6 +14368,13 @@ const ko: LocaleDictionary = {
     "{quality_profile}은(는) 파일이 속한 추가 품질 프로필의 이름이며 기본 프로필에서는 비어 있으므로, 기본 파일 이름에서는 그룹이 빠집니다. 추가 품질 프로필이 있는 라이브러리에는 이 토큰이 필요합니다.",
   "settings.renameTokenQualityProfile": "품질 프로필 (추가 프로필만)",
   "wanted.decision.heldForOtherProfile": "다른 품질 프로필을 위해 보류됨",
+  "notifications.title": "알림",
+  "notifications.titleWithCount": "알림 ({{count}})",
+  "notifications.empty": "아직 아무것도 없습니다",
+  "notifications.emptyHint": "닫은 메시지와 백그라운드로 보낸 작업이 여기에 표시됩니다.",
+  "notifications.background": "백그라운드에서 실행 중",
+  "notifications.recent": "최근",
+  "notifications.clearAll": "모두 지우기",
 };
 
 export default ko;
