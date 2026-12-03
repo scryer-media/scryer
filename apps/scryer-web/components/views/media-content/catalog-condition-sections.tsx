@@ -124,10 +124,26 @@ const SERIES_NUMBER_FIELDS: TitleCatalogNumberField[] = [
   "RUNTIME",
 ];
 
-function ratingSourceLabel(source: string): string {
+function ratingSourceDisplay(source: string) {
   // "audience" is the Rotten Tomatoes audience score, shown as Popcornmeter.
-  return ratingSourceInfo(source === "audience" ? "popcornmeter" : source)
-    .label;
+  return ratingSourceInfo(source === "audience" ? "popcornmeter" : source);
+}
+
+function ratingSourceOption(source: string) {
+  const { label, logoSrc } = ratingSourceDisplay(source);
+  return {
+    value: source,
+    label,
+    icon: logoSrc ? (
+      <img
+        src={logoSrc}
+        alt=""
+        aria-hidden="true"
+        className="h-4 w-4 shrink-0 object-contain"
+        loading="lazy"
+      />
+    ) : undefined,
+  };
 }
 
 function ratingUnit(source: string): string {
@@ -502,17 +518,11 @@ export function RatingConditionsSection({
 }) {
   const t = useTranslate();
   const sourceOptions = React.useMemo(() => {
-    const known = sources.map((value) => ({
-      value,
-      label: ratingSourceLabel(value),
-    }));
+    const known = sources.map(ratingSourceOption);
     // A saved row may name a source this facet does not list.
     const extra = filters.ratings
       .filter((row) => !sources.includes(row.source))
-      .map((row) => ({
-        value: row.source,
-        label: ratingSourceLabel(row.source),
-      }));
+      .map((row) => ratingSourceOption(row.source));
     return [
       ...known,
       ...extra.filter(
@@ -634,7 +644,7 @@ export function RatingConditionsSection({
                       inputMode="numeric"
                       ariaLabel={t("filterBuilder.minimumVotesAria")}
                       invalid={invalid}
-                      className="w-[72px]"
+                      className="w-[88px]"
                       onChange={(minimumVotes) =>
                         setRows(updateRows(rows, row.id, { minimumVotes }))
                       }

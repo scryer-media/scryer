@@ -21,7 +21,12 @@ import type { SubtitleLanguage } from "@/lib/constants/subtitle-languages";
 import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
 
-export type FilterOption = { value: string; label: string };
+export type FilterOption = {
+  value: string;
+  label: string;
+  /** Shown before the label in the list and in the closed select. */
+  icon?: React.ReactNode;
+};
 export type FilterListOption = SubtitleLanguage;
 
 export const FILTER_SMALL_SELECT_CLASS =
@@ -416,7 +421,14 @@ export function FilterSelect({
       <SelectContent>
         {options.map((option) => (
           <SelectItem key={option.value} value={option.value}>
-            {option.label}
+            {option.icon ? (
+              <span className="inline-flex min-w-0 items-center gap-2">
+                {option.icon}
+                <span className="truncate">{option.label}</span>
+              </span>
+            ) : (
+              option.label
+            )}
           </SelectItem>
         ))}
       </SelectContent>
