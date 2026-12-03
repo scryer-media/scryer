@@ -2394,3 +2394,128 @@ async fn the_other_film_file_preview_matches_the_file_preview_and_its_refusals()
         assert_eq!(format!("{other:?}"), format!("{own:?}"), "the same refusal");
     }
 }
+
+/// A series movie pairs with a movie title kept in a movie library that is
+/// not the facet's default, with its own root. The add flow offers the pair
+/// for that library's root, and linking places the film under that root.
+#[tokio::test]
+async fn a_series_movie_pairs_with_a_movie_in_a_second_movie_library() {
+    // The default library's movie names another film, so only the second
+    // library's movie names the series movie's film.
+    let fixture = PairFixture::with_movie_tmdb_id("940999").await;
+    let second_root = fixture._root.path().join("movies-second");
+    std::fs::create_dir_all(&second_root).expect("create the second movie root");
+    let second_root_path = second_root.to_string_lossy().into_owned();
+    let now = Utc::now();
+    let library = fixture
+        .app
+        .services
+        .catalog
+        .libraries
+        .create(
+            scryer_domain::Library {
+                id: "synthetic-movies-second".to_string(),
+                facet: MediaFacet::Movie,
+                name: "Synthetic Movies Second".to_string(),
+                slug: "synthetic-movies-second".to_string(),
+                is_default: false,
+                roots: Vec::new(),
+                created_at: now,
+                updated_at: now,
+            },
+            vec![LibraryRootDraft {
+                id: None,
+                path: second_root_path.clone(),
+                is_default: true,
+            }],
+        )
+        .await
+        .expect("create the second movie library");
+
+    let movie = fixture
+        .app
+        .add_title_with_options_patch_outcome_in_library(
+            &fixture.user,
+            NewTitle {
+                name: "Quillwater Crossing".to_string(),
+                facet: MediaFacet::Movie,
+                monitored: true,
+                year: Some(2021),
+                external_ids: vec![ExternalId::new("tmdb", FILM_TMDB_ID)],
+                ..Default::default()
+            },
+            library.id.clone(),
+            Default::default(),
+        )
+        .await
+        .expect("add the movie to the second library")
+        .title;
+    assert_eq!(movie.library_id, library.id);
+    assert!(
+        !fixture
+            .app
+            .services
+            .catalog
+            .libraries
+            .get_by_id(&library.id)
+            .await
+            .expect("library")
+            .expect("exists")
+            .is_default
+    );
+
+    // The add flow offers the series movie for the second library's root, and
+    // for no root that library does not have.
+    let candidates = fixture
+        .app
+        .film_link_add_candidates(&fixture.user, FILM_TMDB_ID, &library.id, &second_root_path)
+        .await
+        .expect("candidates");
+    assert_eq!(candidates.len(), 1, "{candidates:?}");
+    assert_eq!(candidates[0].series_movie_link_id, fixture.link.id);
+    assert!(candidates[0].shares_volume);
+    let default_root = fixture
+        ._root
+        .path()
+        .join("movies")
+        .to_string_lossy()
+        .into_owned();
+    assert!(
+        fixture
+            .app
+            .film_link_add_candidates(&fixture.user, FILM_TMDB_ID, &library.id, &default_root)
+            .await
+            .expect("candidates")
+            .is_empty(),
+        "another library's root offers nothing"
+    );
+
+    let (_, series_path) = fixture
+        .seed_film(
+            true,
+            "Specials/Quillwater.Crossing.mkv",
+            b"one film",
+            "1080p",
+        )
+        .await;
+    let record = fixture
+        .app
+        .link_same_film_files(&fixture.user, &fixture.link.id, &movie.id)
+        .await
+        .expect("the pair links");
+    assert_eq!(record.state, FilmFileLinkState::Linked);
+    assert_eq!(record.movie_title_id, movie.id);
+
+    let movie_files = fixture.files(&movie).await;
+    assert_eq!(movie_files.len(), 1, "{movie_files:?}");
+    let movie_path = &movie_files[0].file_path;
+    assert!(
+        Path::new(movie_path).starts_with(&second_root),
+        "the film is named under the second library's root: {movie_path}"
+    );
+    assert_eq!(inode(movie_path), inode(&series_path.to_string_lossy()));
+    assert!(
+        fixture.files(&fixture.movie).await.is_empty(),
+        "the default library's movie is untouched"
+    );
+}
