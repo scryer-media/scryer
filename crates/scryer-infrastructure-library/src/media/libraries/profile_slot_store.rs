@@ -573,41 +573,52 @@ pub(crate) async fn load_effective_profile_slots_for_title(
     Ok(effective_slots_from_rows(&slots_by_title, title_id))
 }
 
-/// Store a title's own choices for its library's added quality profiles in
-/// one statement inside the caller's transaction, for a title the same
-/// transaction creates. Such a title has no acquisition state yet, so a
-/// choice that switches a key off has nothing to retire.
-pub(crate) async fn insert_title_profile_choices_tx(
+/// Switch `keys` off for the new title `title_id` in `library_id`, in the
+/// caller's transaction. Only keys the library adds when the statement runs
+/// are written, so a profile removed from the library since the keys were
+/// checked leaves no choice behind. One statement, and none for no keys.
+pub(crate) async fn insert_switched_off_profiles_tx(
     tx: &mut SqlTx<'_>,
-    choices: &[TitleProfileSlotOverride],
+    title_id: &str,
+    library_id: &str,
+    keys: &[ProfileSlot],
 ) -> AppResult<()> {
-    if choices.is_empty() {
+    let mut unique: Vec<&ProfileSlot> = Vec::with_capacity(keys.len());
+    for key in keys {
+        require_added(key)?;
+        if !unique.contains(&key) {
+            unique.push(key);
+        }
+    }
+    if unique.is_empty() {
         return Ok(());
     }
     let now = tx.timestamp_text_arg(&Utc::now().to_rfc3339())?;
     let mut sql = String::from(
         "INSERT INTO title_quality_profile_slots
          (title_id, profile_slot, enabled, quality_profile_id, created_at, updated_at)
-         VALUES ",
+         SELECT {}, profile_slot, {}, NULL, {}, {}
+           FROM library_quality_profile_slots
+          WHERE library_id = {} AND profile_slot IN (",
     );
-    let mut args = Vec::with_capacity(choices.len() * 6);
-    for (index, choice) in choices.iter().enumerate() {
-        require_added(&choice.profile_slot)?;
+    let mut args = Vec::with_capacity(unique.len() + 5);
+    args.extend([
+        SqlArg::Text(title_id.to_string()),
+        SqlArg::Bool(false),
+        now.clone(),
+        now,
+        SqlArg::Text(library_id.to_string()),
+    ]);
+    for (index, key) in unique.iter().enumerate() {
         if index > 0 {
             sql.push_str(", ");
         }
-        sql.push_str("({}, {}, {}, {}, {}, {})");
-        args.extend([
-            SqlArg::Text(choice.title_id.clone()),
-            SqlArg::Text(choice.profile_slot.as_str().to_string()),
-            SqlArg::Bool(choice.enabled),
-            SqlArg::OptText(choice.quality_profile_id.clone()),
-            now.clone(),
-            now.clone(),
-        ]);
+        sql.push_str("{}");
+        args.push(SqlArg::Text(key.as_str().to_string()));
     }
     sql.push_str(
-        " ON CONFLICT(title_id, profile_slot) DO UPDATE SET
+        ")
+         ON CONFLICT(title_id, profile_slot) DO UPDATE SET
             enabled = excluded.enabled,
             quality_profile_id = excluded.quality_profile_id,
             updated_at = excluded.updated_at",

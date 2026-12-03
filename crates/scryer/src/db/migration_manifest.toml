@@ -4781,3 +4781,20 @@ kind = "sql"
 file = "postgres/migrations/0384_lifecycle_quality_profile_evaluations.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 385
+description = "media request rule switched off profiles"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0385_media_request_rule_switched_off_profiles.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0385_media_request_rule_switched_off_profiles.sql"
+engine = "postgres"
+scope = "all"

@@ -64,6 +64,10 @@ pub const RULE_QUALITY_PROFILE_AMBIGUOUS: &str = "RULE_QUALITY_PROFILE_AMBIGUOUS
 /// `disable_quality_profiles` names a quality profile that no library the
 /// rule applies to adds beside its main one, so there is nothing to switch off.
 pub const RULE_ADDED_QUALITY_PROFILE_UNKNOWN: &str = "RULE_ADDED_QUALITY_PROFILE_UNKNOWN";
+/// `disable_quality_profiles` names a quality profile name that two of the
+/// quality profiles one library in the rule's scope adds both carry, so the
+/// rule does not say which one to switch off.
+pub const RULE_ADDED_QUALITY_PROFILE_AMBIGUOUS: &str = "RULE_ADDED_QUALITY_PROFILE_AMBIGUOUS";
 /// `set_monitor` names a monitor type no library the rule applies to accepts.
 pub const RULE_MONITOR_UNSUPPORTED: &str = "RULE_MONITOR_UNSUPPORTED";
 /// `set_monitor_seasons` lists no season, more than the limit, or a season
@@ -86,6 +90,7 @@ pub const ALL: &[&str] = &[
     RULE_QUALITY_PROFILE_UNKNOWN,
     RULE_QUALITY_PROFILE_AMBIGUOUS,
     RULE_ADDED_QUALITY_PROFILE_UNKNOWN,
+    RULE_ADDED_QUALITY_PROFILE_AMBIGUOUS,
     RULE_MONITOR_UNSUPPORTED,
     RULE_MONITOR_SEASONS_INVALID,
     RULE_MONITOR_SEASONS_UNSUPPORTED,

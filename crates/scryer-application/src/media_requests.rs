@@ -24,7 +24,7 @@ impl AppUseCase {
         actor: &User,
         request: NewTitle,
         library_id: String,
-    ) -> AppResult<(Title, tokio::sync::OwnedMutexGuard<()>)> {
+    ) -> AppResult<PreparedApprovalTitle> {
         let mut request = request;
         self.apply_library_default_title_tags(&mut request, &library_id)
             .await?;
@@ -83,8 +83,21 @@ impl AppUseCase {
                 "title changed during approval; retry",
             ));
         }
-        Ok((title, guard))
+        Ok(PreparedApprovalTitle {
+            title,
+            guard,
+            exists: existing_id.is_some(),
+        })
     }
+}
+
+/// The title an approval writes, held under its mutation guard.
+struct PreparedApprovalTitle {
+    title: Title,
+    guard: tokio::sync::OwnedMutexGuard<()>,
+    /// The library already has the title, so the approval leaves its choices
+    /// alone.
+    exists: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -203,21 +216,6 @@ pub struct UpdateMediaRequestInput {
 pub struct ApprovedAudioLanguages {
     pub required: Option<Option<Vec<String>>>,
     pub preferred: Option<Option<Vec<String>>>,
-}
-
-/// The title's own choices that switch each of `keys` off.
-fn switched_off_profile_choices(
-    title_id: &str,
-    keys: &[scryer_domain::ProfileSlot],
-) -> Vec<scryer_domain::TitleProfileSlotOverride> {
-    keys.iter()
-        .map(|key| scryer_domain::TitleProfileSlotOverride {
-            title_id: title_id.to_string(),
-            profile_slot: key.clone(),
-            enabled: false,
-            quality_profile_id: None,
-        })
-        .collect()
 }
 
 /// Where a resolution's policy provenance comes from, carried from the
@@ -572,6 +570,11 @@ impl AppUseCase {
                 evaluation.decision_id.as_deref(),
                 &evaluation.deciding_rule_set_ids,
                 &evaluation.tags,
+                evaluation
+                    .resolved_shaping
+                    .disabled_quality_profiles
+                    .as_deref()
+                    .unwrap_or_default(),
             )
             .await
         {
@@ -719,7 +722,7 @@ impl AppUseCase {
             lease_days,
             tags,
             ApprovedAudioLanguages::default(),
-            Vec::new(),
+            None,
         )
         .await
     }
@@ -728,6 +731,11 @@ impl AppUseCase {
     /// decision for the title the request creates, and the keys of the
     /// library's added quality profiles the approver switches off for it.
     /// Neither touches a title the approval finds already in the library.
+    ///
+    /// `None` keys apply what the request rules switched off. A list
+    /// replaces the rules' choice, and needs the same authority as setting a
+    /// title's quality profiles directly: Manage Library on the request's
+    /// library, or catalog settings.
     #[allow(clippy::too_many_arguments)]
     pub async fn approve_media_request_with_audio_languages(
         &self,
@@ -739,7 +747,7 @@ impl AppUseCase {
         lease_days: Option<Option<i64>>,
         tags: Option<Vec<String>>,
         audio_languages: ApprovedAudioLanguages,
-        disabled_quality_profile_keys: Vec<String>,
+        disabled_quality_profile_keys: Option<Vec<String>>,
     ) -> AppResult<ApproveMediaRequestOutcome> {
         let request = self
             .load_manageable_pending_media_request(actor, request_id)
@@ -782,9 +790,12 @@ impl AppUseCase {
             LibraryPermission::ManageTitles,
         )
         .await?;
-        let disabled_quality_profiles = self
-            .library_added_profile_keys(&request.library_id, &disabled_quality_profile_keys)
-            .await?;
+        // Checked before the keys are, so a caller who may not choose learns
+        // nothing about which keys exist.
+        if disabled_quality_profile_keys.is_some() {
+            self.require_library_management_permission(actor, &request.library_id)
+                .await?;
+        }
         let (approved_quality_profile_id, approved_quality_profile_name) =
             self.quality_profile_snapshot(quality_profile_id).await?;
         let approved_monitor_type = self
@@ -813,9 +824,25 @@ impl AppUseCase {
         );
         self.apply_list_route_to_request_title(&request, &mut new_title)
             .await;
-        let (title, _title_guard) = self
+        let PreparedApprovalTitle {
+            title,
+            guard: _title_guard,
+            exists: title_exists,
+        } = self
             .prepare_request_approval_title(actor, new_title, request.library_id.clone())
             .await?;
+        // A title already in the library keeps its own choices, so the keys
+        // are checked only for a title this approval creates.
+        let profile_choices = match disabled_quality_profile_keys {
+            None => crate::ports::ApprovalProfileChoices::RequestRules,
+            Some(_) if title_exists => {
+                crate::ports::ApprovalProfileChoices::SwitchedOff(Vec::new())
+            }
+            Some(keys) => crate::ports::ApprovalProfileChoices::SwitchedOff(
+                self.library_added_profile_keys(&request.library_id, &keys)
+                    .await?,
+            ),
+        };
         let provenance = RequestDecisionProvenance {
             decision_id: request.decision_id.clone(),
             decided_by_rule_set_ids: request.decided_by_rule_set_ids.clone(),
@@ -851,7 +878,7 @@ impl AppUseCase {
                     monitor_selection: Some(approved_monitor_selection),
                     ..TitleOptionsPatch::default()
                 },
-                switched_off_profile_choices(&title.id, &disabled_quality_profiles),
+                profile_choices,
                 MediaRequestResolution {
                     status: MediaRequestStatus::Approved,
                     resolved_by_user_id: Some(actor.id.clone()),
@@ -1374,7 +1401,11 @@ impl AppUseCase {
         );
         self.apply_list_route_to_request_title(&request, &mut new_title)
             .await;
-        let (title, _title_guard) = self
+        let PreparedApprovalTitle {
+            title,
+            guard: _title_guard,
+            ..
+        } = self
             .prepare_request_approval_title(actor, new_title, request.library_id.clone())
             .await?;
         let mut event_data = media_request_resolved_event_data(
@@ -1404,11 +1435,10 @@ impl AppUseCase {
                     monitor_selection: Some(approved_monitor_selection),
                     ..TitleOptionsPatch::default()
                 },
-                switched_off_profile_choices(
-                    &title.id,
+                crate::ports::ApprovalProfileChoices::SwitchedOff(
                     shaping
                         .disabled_quality_profiles
-                        .as_deref()
+                        .clone()
                         .unwrap_or_default(),
                 ),
                 MediaRequestResolution {

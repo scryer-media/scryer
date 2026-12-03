@@ -3929,6 +3929,7 @@ impl MediaRequestRepository for NullMediaRequestRepository {
         _decision_id: Option<&str>,
         _rule_set_ids: &[String],
         _tags: &[String],
+        _switched_off_profiles: &[scryer_domain::ProfileSlot],
     ) -> AppResult<()> {
         Ok(())
     }

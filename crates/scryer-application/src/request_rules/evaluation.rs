@@ -402,7 +402,7 @@ impl AppUseCase {
 
         let mut arbitration = arbitrate(&votes, &errors, permission);
         let resolved_shaping = self
-            .resolve_request_shaping(draft, &library.id, &mut arbitration)
+            .resolve_request_shaping(draft, &library.id, &cache.scopes, &mut arbitration)
             .await;
         let mut effective_outcome = arbitration.policy_outcome;
         let mut fallback_reason = arbitration.fallback_reason.map(str::to_string);
@@ -461,17 +461,18 @@ impl AppUseCase {
         &self,
         draft: &RequestDraft,
         library_id: &str,
+        scopes: &std::collections::HashMap<String, crate::request_rules::engine::RequestRuleScope>,
         arbitration: &mut Arbitration,
     ) -> ResolvedShaping {
         let mut resolved = ResolvedShaping::default();
         let mut invalid: Vec<RequestActionHead> = Vec::new();
-        let values: Vec<(RequestActionHead, RequestHeadValue)> = arbitration
+        let values: Vec<(RequestActionHead, RequestHeadValue, String)> = arbitration
             .shaping
             .values
             .iter()
-            .map(|(head, shaped)| (*head, shaped.value.clone()))
+            .map(|(head, shaped)| (*head, shaped.value.clone(), shaped.rule_set_id.clone()))
             .collect();
-        for (head, value) in values {
+        for (head, value, rule_set_id) in values {
             let applied = match (head, value) {
                 (RequestActionHead::SetQualityProfile, RequestHeadValue::Text(name)) => {
                     match self.quality_profile_by_name(&name).await {
@@ -535,7 +536,14 @@ impl AppUseCase {
                     }
                 }
                 (RequestActionHead::DisableQualityProfiles, RequestHeadValue::List(names)) => {
-                    match self.added_quality_profiles_named(library_id, &names).await {
+                    let scope = scopes
+                        .get(&rule_set_id)
+                        .map(|scope| scope.library_ids.as_slice())
+                        .unwrap_or_default();
+                    match self
+                        .added_quality_profiles_named(library_id, scope, &names)
+                        .await
+                    {
                         Some(keys) => {
                             resolved.disabled_quality_profiles = Some(keys);
                             true
@@ -554,53 +562,83 @@ impl AppUseCase {
     }
 
     /// The keys of the library's added quality profiles called `names`, or
-    /// `None` when a name matches none of them or more than one, or the
-    /// library's profiles cannot be read. The main quality profile is never
-    /// one of them: it cannot be switched off. One read of the library's
-    /// added profiles and the cached profile catalog, and none for an empty
-    /// list.
+    /// `None` when a name is not one the rule can switch off here, or the
+    /// profiles cannot be read. The main quality profile is never one of
+    /// them: it cannot be switched off.
+    ///
+    /// A name the library adds once gives its key. A name the library does
+    /// not add, but another library in the rule's scope (`scope`, empty for
+    /// every library) does, has nothing to switch off here and is skipped. A
+    /// name no library in scope adds, or one two of this library's added
+    /// profiles share, cannot apply. One read of every library's added
+    /// profiles and the cached profile catalog, and none for an empty list.
     async fn added_quality_profiles_named(
         &self,
         library_id: &str,
+        scope: &[String],
         names: &[String],
     ) -> Option<Vec<scryer_domain::ProfileSlot>> {
         if names.is_empty() {
             return Some(Vec::new());
         }
-        let views = match self
+        let slots = match self
             .services
             .library
             .quality_profile_slots
-            .list_library_profile_slots(library_id)
+            .list_all_library_profile_slots()
             .await
         {
-            Ok(slots) => self.library_profile_slot_views(slots).await,
-            Err(error) => Err(error),
-        };
-        let views = match views {
-            Ok(views) => views,
+            Ok(slots) => slots,
             Err(error) => {
                 tracing::warn!(%error, "added quality profiles unavailable; holding a shaped request");
                 return None;
             }
         };
-        let mut keys: Vec<scryer_domain::ProfileSlot> = Vec::with_capacity(names.len());
-        for name in names {
-            let mut matches = views.iter().filter(|view| {
-                view.quality_profile_name
-                    .as_deref()
-                    .is_some_and(|profile| profile.trim() == name.trim())
-            });
-            let view = matches.next()?;
-            if matches.next().is_some() {
-                tracing::warn!(
-                    profile = name.as_str(),
-                    "more than one added quality profile has the name a rule switches off; holding a shaped request"
-                );
+        let settings = match self.load_quality_profile_settings().await {
+            Ok(settings) => settings,
+            Err(error) => {
+                tracing::warn!(%error, "quality profiles unavailable; holding a shaped request");
                 return None;
             }
-            if !keys.contains(&view.slot.profile_slot) {
-                keys.push(view.slot.profile_slot.clone());
+        };
+        let in_scope = |slot: &scryer_domain::LibraryProfileSlot| {
+            scope.is_empty() || scope.iter().any(|id| id == &slot.library_id)
+        };
+        let mut keys: Vec<scryer_domain::ProfileSlot> = Vec::with_capacity(names.len());
+        for name in names {
+            let profile_ids: std::collections::HashSet<&str> =
+                crate::request_rules::service::quality_profiles_named(&settings.profiles, name)
+                    .map(|profile| profile.id.as_str())
+                    .collect();
+            let named = |slot: &&scryer_domain::LibraryProfileSlot| {
+                profile_ids.contains(slot.quality_profile_id.as_str())
+            };
+            let mut here = slots
+                .iter()
+                .filter(|slot| slot.library_id == library_id)
+                .filter(named);
+            match (here.next(), here.next()) {
+                (Some(slot), None) => {
+                    if !keys.contains(&slot.profile_slot) {
+                        keys.push(slot.profile_slot.clone());
+                    }
+                }
+                (Some(_), Some(_)) => {
+                    tracing::warn!(
+                        profile = name.as_str(),
+                        "more than one added quality profile has the name a rule switches off; holding a shaped request"
+                    );
+                    return None;
+                }
+                (None, _) => {
+                    if !slots
+                        .iter()
+                        .filter(|slot| in_scope(slot))
+                        .any(|slot| named(&slot))
+                    {
+                        return None;
+                    }
+                }
             }
         }
         Some(keys)

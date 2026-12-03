@@ -123,7 +123,7 @@ impl MediaRequestMutations {
                     required: maybe_undefined_override(input.required_audio_languages),
                     preferred: maybe_undefined_override(input.preferred_audio_languages),
                 },
-                input.disabled_quality_profile_keys.unwrap_or_default(),
+                input.disabled_quality_profile_keys,
             )
             .await
             .map_err(to_gql_error)?;

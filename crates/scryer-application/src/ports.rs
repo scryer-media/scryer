@@ -3801,6 +3801,17 @@ pub struct NewMediaRequest {
     pub origin: scryer_domain::MediaRequestOrigin,
 }
 
+/// Which of the library's added quality profiles an approval switches off
+/// on the title it creates.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ApprovalProfileChoices {
+    /// The ones the request rules switched off, as stamped on the request
+    /// row when the rules judged it.
+    RequestRules,
+    /// These keys, replacing what the rules chose.
+    SwitchedOff(Vec<scryer_domain::ProfileSlot>),
+}
+
 #[derive(Clone, Debug)]
 pub struct MediaRequestResolution {
     pub status: scryer_domain::MediaRequestStatus,
@@ -4090,15 +4101,16 @@ pub trait MediaRequestRepository: Send + Sync {
 
     /// Commit the title, monitoring selection, approval, claim and events as
     /// one unit. The caller holds the mutation guard for title.id.
-    /// `profile_choices` are the title's own choices for its library's added
-    /// quality profiles, stored in the same unit only when the approval
-    /// creates the title: a title already in the library keeps its own.
+    /// `profile_choices` names the library's added quality profiles switched
+    /// off on the title, stored in the same unit only when the approval
+    /// creates the title: a title already in the library keeps its own. A
+    /// key the library no longer adds when the unit commits is skipped.
     async fn approve_with_title(
         &self,
         _request: &MediaRequest,
         _title: Title,
         _options: TitleOptionsPatch,
-        _profile_choices: Vec<scryer_domain::TitleProfileSlotOverride>,
+        _profile_choices: ApprovalProfileChoices,
         _resolution: MediaRequestResolution,
         _added_event: NewDomainEvent,
     ) -> AppResult<(
@@ -4313,12 +4325,17 @@ pub trait MediaRequestRepository: Send + Sync {
     /// resolve paths carry the same three fields on
     /// [`MediaRequestResolution`]; this is the pending case, which has no
     /// resolution to ride along with.
+    ///
+    /// `switched_off_profiles` are the library's added quality profiles the
+    /// rules switch off on the title an approval creates, which a person's
+    /// approval applies unless they choose otherwise.
     async fn record_decision_on_request(
         &self,
         request_id: &str,
         decision_id: Option<&str>,
         rule_set_ids: &[String],
         tags: &[String],
+        switched_off_profiles: &[scryer_domain::ProfileSlot],
     ) -> AppResult<()>;
 
     /// Rename `label` to `replacement`, or drop it when `replacement` is
