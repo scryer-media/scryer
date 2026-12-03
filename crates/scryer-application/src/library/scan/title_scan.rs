@@ -486,6 +486,47 @@ async fn normalize_movie_file_roles_after_scan(
     title_updated
 }
 
+/// The context a movie scan ranks one quality profile's files with: that
+/// profile, judged under its own key, so rules read the same
+/// `input.profile.main` the import that landed the files read.
+pub(crate) async fn movie_role_scoring_context(
+    app: &AppUseCase,
+    title: &Title,
+    profile_slot: &ProfileSlot,
+) -> crate::quality::canonical_context::ResolvedScoringContext {
+    let category = crate::post_download_gate::facet_to_category_hint(&title.facet);
+    let profile_lookup = crate::catalog::release_search::QualityProfileLookup {
+        title_tags: &title.tags,
+        library_id: Some(title.library_id.as_str()),
+        imdb_id: title_external_id(title, "imdb"),
+        tvdb_id: title_external_id(title, "tvdb"),
+        category_hint: Some(category),
+    };
+    let profile = if profile_slot.is_main() {
+        app.resolve_quality_profile(profile_lookup).await
+    } else {
+        app.resolve_quality_profile_for_title_in_slot(title, Some(category), profile_slot)
+            .await
+    };
+    let profile = match profile {
+        Ok(profile) => profile,
+        Err(error) => {
+            // Scan is a bulk pass: one title's dangling profile must not
+            // leave its files unscanned, so role selection degrades to the
+            // canonical built-in default instead of failing the title.
+            warn!(
+                error = %error,
+                title_id = %title.id,
+                "failed to resolve quality profile for movie scan role selection; using the built-in default"
+            );
+            crate::builtin_default_quality_profile()
+        }
+    };
+    app.resolve_canonical_scoring_context(title, &profile)
+        .await
+        .for_profile_slot(profile_slot.clone())
+}
+
 async fn normalize_movie_file_roles_in_profile(
     app: &AppUseCase,
     title: &Title,
@@ -516,35 +557,7 @@ async fn normalize_movie_file_roles_in_profile(
     let should_rank_primary =
         newly_imported_file_count == media_files.len() || primary_files.len() > 1;
     let selected_primary_id = if should_rank_primary {
-        let category = crate::post_download_gate::facet_to_category_hint(&title.facet);
-        let profile_lookup = crate::catalog::release_search::QualityProfileLookup {
-            title_tags: &title.tags,
-            library_id: Some(title.library_id.as_str()),
-            imdb_id: title_external_id(title, "imdb"),
-            tvdb_id: title_external_id(title, "tvdb"),
-            category_hint: Some(category),
-        };
-        let profile = if profile_slot.is_main() {
-            app.resolve_quality_profile(profile_lookup).await
-        } else {
-            app.resolve_quality_profile_for_title_in_slot(title, Some(category), profile_slot)
-                .await
-        };
-        let profile = match profile {
-            Ok(profile) => profile,
-            Err(error) => {
-                // Scan is a bulk pass: one title's dangling profile must not
-                // leave its files unscanned, so role selection degrades to the
-                // canonical built-in default instead of failing the title.
-                warn!(
-                    error = %error,
-                    title_id = %title.id,
-                    "failed to resolve quality profile for movie scan role selection; using the built-in default"
-                );
-                crate::builtin_default_quality_profile()
-            }
-        };
-        let context = app.resolve_canonical_scoring_context(title, &profile).await;
+        let context = movie_role_scoring_context(app, title, profile_slot).await;
 
         // The election runs among the files recorded Primary. When the scan
         // owns every file that is the whole folder except the alternate cuts

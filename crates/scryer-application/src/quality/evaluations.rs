@@ -166,10 +166,24 @@ impl AppUseCase {
             &episode_ids,
             title.runtime_minutes,
         );
-        let profile = self.resolve_quality_profile_for_title(title).await?;
+        // The file is judged under the quality profile it is kept for, as its
+        // import judged it. A main file resolves exactly as it always has, so
+        // its fingerprint is unchanged.
+        let profile = if file.profile_slot.is_main() {
+            self.resolve_quality_profile_for_title(title).await?
+        } else {
+            let category = crate::post_download_gate::facet_to_category_hint(&title.facet);
+            self.resolve_quality_profile_for_title_in_slot(
+                title,
+                Some(category),
+                &file.profile_slot,
+            )
+            .await?
+        };
         let context = self
             .resolve_canonical_scoring_context(title, &profile)
-            .await;
+            .await
+            .for_profile_slot(file.profile_slot.clone());
         let fingerprint = context.evaluation_fingerprint(&file, basis, &episode_ids);
         Ok(EvaluationInputs {
             file,

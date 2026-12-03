@@ -517,7 +517,19 @@ impl AppUseCase {
             )
         };
 
-        let profile = self.resolve_quality_profile_for_title(&title).await?;
+        // A stored file is judged under the quality profile it is kept for;
+        // a release, and a main file, under the title's main one.
+        let profile_slot = stored_file
+            .as_ref()
+            .map(|(file, _)| file.profile_slot.clone())
+            .unwrap_or_else(scryer_domain::ProfileSlot::main);
+        let profile = if profile_slot.is_main() {
+            self.resolve_quality_profile_for_title(&title).await?
+        } else {
+            let category = crate::post_download_gate::facet_to_category_hint(&title.facet);
+            self.resolve_quality_profile_for_title_in_slot(&title, Some(category), &profile_slot)
+                .await?
+        };
         let episodes = self
             .services
             .catalog
@@ -532,7 +544,8 @@ impl AppUseCase {
             .await?;
         let context = self
             .resolve_canonical_scoring_context_without_rules(&title, &profile)
-            .await;
+            .await
+            .for_profile_slot(profile_slot);
         let compute_title = title.clone();
         let compute_episode = episode.clone();
         let compute_draft = draft.clone();

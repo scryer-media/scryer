@@ -296,3 +296,86 @@ async fn score_evaluation_selection_limits_and_cancellation_are_owner_scoped() {
     assert!(files.score_evaluations.lock().await.is_empty());
     drop(worker);
 }
+
+/// A file kept for an added quality profile is evaluated under that profile
+/// and its key, so a rule reading `input.profile.main` sees what the file's
+/// import saw.
+#[tokio::test]
+async fn an_added_profiles_file_is_evaluated_under_its_own_profile() {
+    use crate::null_repositories::InMemoryQualityProfileSlotRepository;
+    use crate::ports::QualityProfileSlotRepository;
+
+    let (app, user, files, id) = fixture().await;
+    let slots = Arc::new(InMemoryQualityProfileSlotRepository::default());
+    let app =
+        app.with_test_overrides(|services| services.with_quality_profile_slot_store(slots.clone()));
+    let added =
+        scryer_domain::ProfileSlot::parse_added("q00000000000000c1").expect("generated form");
+    let row = files.get_media_file_by_id(&id).await.unwrap().unwrap();
+    let title = app.get_title(&user, &row.title_id).await.unwrap().unwrap();
+    slots
+        .upsert_library_profile_slot(&scryer_domain::LibraryProfileSlot {
+            library_id: title.library_id.clone(),
+            profile_slot: added.clone(),
+            quality_profile_id: "4k".to_string(),
+            position: 1,
+            placement: scryer_domain::ProfileSlotPlacement::SameFolder,
+        })
+        .await
+        .unwrap();
+    slots.place_title(&title.id, &title.library_id);
+    files
+        .store
+        .lock()
+        .await
+        .iter_mut()
+        .find(|file| file.id == id)
+        .unwrap()
+        .profile_slot = added.clone();
+    *app.services.customization.user_rules.write().unwrap() =
+        scryer_rules::UserRulesEngine::build(&[scryer_rules::UserPolicy {
+            id: "added_bonus".to_string(),
+            name: "added_bonus".to_string(),
+            rego_source: scryer_rules::rewrite_package_declaration(
+                "import rego.v1\nscore_entry[\"added\"] := 250 if { not input.profile.main }\n",
+                "added_bonus",
+            ),
+            origin: scryer_rules::PolicyOrigin::User,
+            applied_facets: vec!["movie".to_string()],
+        }])
+        .expect("rule builds");
+
+    app.refresh_file_score(&user, &id, &chrono::Utc::now().to_rfc3339())
+        .await
+        .unwrap();
+    let saved = app
+        .media_file_score_evaluation(&user, &id)
+        .await
+        .unwrap()
+        .unwrap();
+    assert!(!saved.stale);
+
+    let row = files.get_media_file_by_id(&id).await.unwrap().unwrap();
+    let profile = app
+        .resolve_quality_profile_for_title_in_slot(&title, Some("movie"), &added)
+        .await
+        .unwrap();
+    let context = app
+        .resolve_canonical_scoring_context(&title, &profile)
+        .await
+        .for_profile_slot(added);
+    let expected = crate::canonical_scoring::score_media_file_preview(
+        &row,
+        &context.view(Default::default(), false),
+    );
+    assert_eq!(saved.evaluation.score, expected.scored.total);
+    assert!(
+        saved
+            .evaluation
+            .entries
+            .iter()
+            .any(|entry| format!("{entry:?}").contains("added")),
+        "{:?}",
+        saved.evaluation.entries
+    );
+}
