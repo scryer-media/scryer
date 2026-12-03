@@ -911,6 +911,9 @@ impl AppPosterOverlayServices {
         let _running = RunningPass::start(self, total);
         let mut summary = PosterOverlayPassSummary::default();
         let mut after: Option<String> = None;
+        // Titles added while the pass runs, such as by a library scan, raise
+        // the total so progress never shows finished while pages remain.
+        let mut listed = 0usize;
         loop {
             let page = repository
                 .list_enabled_title_ids(after.as_deref(), OVERLAY_PASS_PAGE, excluded_facets)
@@ -918,6 +921,10 @@ impl AppPosterOverlayServices {
             let Some(last) = page.last().cloned() else {
                 break;
             };
+            listed += page.len();
+            if listed > total {
+                self.update_pass(|progress| progress.total = progress.total.max(listed));
+            }
             summary.merge(self.process_page(&page, pass, true).await.0);
             after = Some(last);
         }

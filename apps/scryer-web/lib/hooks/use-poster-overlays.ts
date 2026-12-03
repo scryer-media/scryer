@@ -88,6 +88,8 @@ export function usePosterOverlays() {
 
   // Follow a queued or running pass, then read the counts once so they show
   // its result. The pass query reads no database, so polling it is cheap.
+  // While the pass renders, the counts are read again at most once per
+  // COUNTS_REFRESH_MS, so the counts line moves with the pass.
   // Polling pauses while the tab is hidden and checks once on return.
   const pass = overview?.pass ?? null;
   const passActive = Boolean(pass?.queued || pass?.running);
@@ -96,6 +98,8 @@ export function usePosterOverlays() {
       return;
     }
     let cancelled = false;
+    let countsReadAt = Date.now();
+    let countsRendered = -1;
     const check = async () => {
       if (document.hidden) {
         return;
@@ -108,7 +112,14 @@ export function usePosterOverlays() {
         return;
       }
       if (next.queued || next.running) {
-        setOverview((current) => (current ? { ...current, pass: next } : current));
+        const now = Date.now();
+        if (next.rendered !== countsRendered && now - countsReadAt >= COUNTS_REFRESH_MS) {
+          countsReadAt = now;
+          countsRendered = next.rendered;
+          void refreshProgress();
+        } else {
+          setOverview((current) => (current ? { ...current, pass: next } : current));
+        }
       } else {
         void refreshProgress();
       }
@@ -443,6 +454,7 @@ export function usePosterPushTargets(active: boolean) {
 
 /** How often the page checks on a running rebuild. */
 const PASS_POLL_MS = 2000;
+const COUNTS_REFRESH_MS = 10_000;
 
 /** Pause after the last edit before rendering, so typing does not queue renders. */
 const PREVIEW_DEBOUNCE_MS = 250;

@@ -464,10 +464,12 @@ export const SettingsContainer = memo(function SettingsContainer({
                                     ? t("settings.postProcessing")
                                     : settingsSection === "subtitles"
                                       ? t("settings.subtitles")
-                                      : settingsSection === "posterOverlays" ||
-                                          settingsSection === "posterOverlayCollections" ||
-                                          settingsSection === "posterOverlaySync"
-                                        ? t("settings.posterOverlays.title")
+                                      : settingsSection === "posterOverlays"
+                                        ? t("settings.posterOverlays.navTemplates")
+                                      : settingsSection === "posterOverlayCollections"
+                                        ? t("settings.posterOverlays.navCollections")
+                                      : settingsSection === "posterOverlaySync"
+                                        ? t("settings.posterOverlays.navSync")
                                       : settingsSection === "delayProfiles"
                                         ? t("settings.delayProfiles")
                                         : settingsSection === "titleTags"

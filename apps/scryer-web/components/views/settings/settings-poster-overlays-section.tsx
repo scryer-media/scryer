@@ -6,6 +6,7 @@ import { SettingsPosterOverlayTemplateEditor } from "@/components/views/settings
 import { SettingsCollectionPosters } from "@/components/views/settings/settings-collection-posters";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { IconButton } from "@/components/ui/icon-button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -178,7 +179,7 @@ export function SettingsPosterOverlaysSection({
               id="settings-poster-overlays-revert-all"
               variant="destructive"
               size="sm"
-              disabled={disabled}
+              disabled={disabled || counts.rendered === 0}
               onClick={onRequestRevertAll}
             >
               <Undo2 className="size-4" />
@@ -297,7 +298,7 @@ export function SettingsPosterOverlaysSection({
             <TableRow>
               <TableHead>{t("settings.posterOverlays.library")}</TableHead>
               <TableHead>{t("settings.posterOverlays.template")}</TableHead>
-              <TableHead className="w-[1%] whitespace-nowrap">
+              <TableHead className="w-[1%] whitespace-nowrap text-center">
                 {t("settings.posterOverlays.enabled")}
               </TableHead>
             </TableRow>
@@ -342,16 +343,17 @@ export function SettingsPosterOverlaysSection({
                     </SelectContent>
                   </Select>
                 </TableCell>
-                <TableCell>
-                  <Switch
+                <TableCell className="text-center">
+                  <Checkbox
                     id={selectorId("settings-poster-overlays-enabled", library.libraryId)}
+                    size="large"
                     aria-label={t("settings.posterOverlays.enableFor", {
                       library: library.libraryName,
                     })}
                     checked={library.enabled}
                     disabled={disabled}
-                    onCheckedChange={(enabled) =>
-                      onSetLibrary(library.libraryId, enabled, library.templateId)
+                    onCheckedChange={(checked) =>
+                      onSetLibrary(library.libraryId, checked === true, library.templateId)
                     }
                   />
                 </TableCell>
@@ -410,7 +412,7 @@ export function SettingsPosterOverlaysSection({
               ))}
             </TableBody>
           </Table>
-        ) : (
+        ) : templateDraft ? null : (
           <p className={`${PANEL_BODY_CLASS} ${MUTED_TEXT_CLASS}`}>
             {t("settings.posterOverlays.noTemplates")}
           </p>
@@ -576,14 +578,15 @@ function PushTargetsPanel({
                     </p>
                   ))}
                 </div>
-                <Switch
+                <Checkbox
                   id={selectorId("settings-poster-overlays-push", target.connectionId)}
+                  size="large"
                   aria-label={t("settings.posterOverlays.pushFor", {
                     server: target.displayName,
                   })}
                   checked={target.enabled}
                   disabled={disabled || (!target.enabled && !target.available)}
-                  onCheckedChange={(enabled) => onSetPush(target, enabled)}
+                  onCheckedChange={(checked) => onSetPush(target, checked === true)}
                 />
               </li>
             ))}

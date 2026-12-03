@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
-import { Switch } from "@/components/ui/switch";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Table,
   TableBody,
@@ -183,12 +183,13 @@ function CollectionPosterRow({ list, onSaved }: PosterRowProps) {
           <span className="truncate text-[14px] font-medium text-[var(--scry-ink)]">
             {list.name}
           </span>
-          <Switch
+          <Checkbox
             id={`${idBase}-enabled`}
+            size="large"
             aria-label={t("settings.collectionPosters.enabled")}
             checked={draft.enabled}
             disabled={busy}
-            onCheckedChange={(enabled) => update({ enabled })}
+            onCheckedChange={(checked) => update({ enabled: checked === true })}
           />
         </div>
         <div className="flex flex-wrap items-end gap-3">
