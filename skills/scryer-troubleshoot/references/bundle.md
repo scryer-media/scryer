@@ -109,7 +109,7 @@ Counts and tallies only; names as pseudonyms such as `indexer-1(newznab)` or
 | `container` | docker_env_file, podman_env_file, container_variable, kubernetes, cgroup_hints |
 | `launcher` | systemd_unit, launchd_job, windows_tray_supervised |
 | `os` | family, path_style, cpu_count, name, version, kernel, total_memory_bytes |
-| `process` | started_at, uptime_seconds, peak_resident_bytes |
+| `process` | started_at, uptime_seconds, peak_resident_bytes, open_files{soft_limit, hard_limit, open, startup_raise, raised_from, raise_error_code} |
 | `datastore_files` | database_bytes, wal_bytes, shared_memory_bytes |
 | `network` | bind_port, bind_address_kind, tls_enabled, base_path_configured, public_url_from_environment, cors_origins_configured |
 | `auth` | mode, form_login_enabled, authless_local_access, passkey_enabled, webauthn_configured, environment_override_active |
@@ -126,6 +126,13 @@ Counts and tallies only; names as pseudonyms such as `indexer-1(newznab)` or
 | `network_configuration` | public_url_configured, trusted_proxies_configured, trusted_proxy_count |
 | `filesystems` | roots[{root, role, exists, filesystem_type, total_bytes, available_bytes, device_group}], same_filesystem_pairs |
 
+`process.open_files`: open-file limits and how many files Scryer has open.
+`hard_limit` null = unlimited. `startup_raise`: `raised` (from
+`raised_from`), `unchanged`, `failed` (`raise_error_code` is the OS error
+number), `not_applicable` or `not_run`. `open` near `soft_limit` = running
+out of file descriptors (log lines with `os error 24` or "No file
+descriptors available"). Omitted on Windows.
+
 `filesystems.roots[].role`: `library_root` or `download_root`. A pair in
 `same_filesystem_pairs` = hardlinks between those roots possible.
 
@@ -139,6 +146,7 @@ Counts and tallies only; names as pseudonyms such as `indexer-1(newznab)` or
 | search finds nothing | `summary.indexers`, `summary.indexer_errors`, metric `scryer_indexer_errors_total` |
 | UI or login | `auth`, `network`, `network_configuration`, logs matching `auth|session|login|cors` |
 | performance | `os`, `process`, `datastore_files`, `datastore`, `summary.titles`, metrics `scryer_http_request_duration_seconds`, `scryer_datastore_writer_gate_wait_seconds` |
+| "No file descriptors available", os error 24 | `process.open_files`, `container`, `summary.download_queue` |
 | upgrade | `build`, `installation`, `smg_compatibility_notice`, `summary.job_runs.by_job.application_upgrade` |
 
 ## Extract recipes
