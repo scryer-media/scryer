@@ -1,0 +1,17 @@
+# Recent request decisions, newest first, optionally of one outcome. Read-only.
+# Variables: {"limit": 20, "outcome": "MANUAL_REVIEW"}
+query RecentRequestDecisions($limit: Int, $outcome: RequestDecisionOutcomeValue) {
+  requestRuleDecisions(limit: $limit, outcome: $outcome) {
+    requestId
+    evaluatedAt
+    effectiveOutcome
+    fallbackReason
+    votes {
+      ruleSetName
+      vote
+      held
+      reasonCodes
+      error
+    }
+  }
+}
