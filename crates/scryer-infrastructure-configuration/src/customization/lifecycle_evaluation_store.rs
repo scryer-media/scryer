@@ -2133,6 +2133,38 @@ impl LifecycleSequenceCompletionRepository for LifecycleEvaluationStore {
         .collect()
     }
 
+    async fn list_active_sequence_completions_for_subjects(
+        &self,
+        rule_set_id: &str,
+        revision_number: i64,
+        subject_kind: &str,
+        subject_ids: &[String],
+    ) -> AppResult<Vec<LifecycleSequenceTerminalMembership>> {
+        let mut memberships = Vec::new();
+        for chunk in subject_ids.chunks(CANDIDATE_ID_LIST_CHUNK) {
+            let mut args = vec![
+                SqlArg::Text(rule_set_id.to_string()),
+                SqlArg::I64(revision_number),
+                SqlArg::Text(subject_kind.to_string()),
+            ];
+            args.extend(chunk.iter().cloned().map(SqlArg::Text));
+            // `released_at IS NULL` stays literal so SQLite can use the
+            // partial index of active memberships.
+            let sql = format!(
+                "SELECT {SEQUENCE_TERMINAL_MEMBERSHIP_COLUMNS}
+                   FROM lifecycle_sequence_terminal_memberships
+                  WHERE rule_set_id = {{}} AND revision_number = {{}}
+                    AND subject_kind = {{}} AND subject_id IN ({})
+                    AND released_at IS NULL",
+                id_placeholders(chunk.len())
+            );
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                memberships.push(row_to_sequence_terminal_membership(&row)?);
+            }
+        }
+        Ok(memberships)
+    }
+
     async fn rehome_sequence_completion(
         &self,
         membership: &LifecycleSequenceTerminalMembership,
@@ -2140,7 +2172,8 @@ impl LifecycleSequenceCompletionRepository for LifecycleEvaluationStore {
         expected_step_ids: &[String],
         completed_step_ids: &[String],
     ) -> AppResult<bool> {
-        let args = vec![
+        let (active, mut state_args) = active_state_predicate();
+        let mut args = vec![
             SqlArg::Text(profile_slot.to_string()),
             SqlArg::Text(canonical_json_text(&expected_step_ids)?),
             SqlArg::Text(canonical_json_text(&completed_step_ids)?),
@@ -2151,19 +2184,36 @@ impl LifecycleSequenceCompletionRepository for LifecycleEvaluationStore {
             SqlArg::Text(membership.subject_id.clone()),
             SqlArg::Text(profile_slot.to_string()),
             SqlArg::Text(membership.id.clone()),
+            SqlArg::Text(profile_slot.to_string()),
+            SqlArg::Text(membership.rule_set_id.clone()),
+            SqlArg::I64(membership.revision_number),
+            SqlArg::Text(membership.subject_kind.clone()),
+            SqlArg::Text(membership.subject_id.clone()),
+            SqlArg::Text(profile_slot.to_string()),
         ];
+        args.append(&mut state_args);
+        // A live candidate under the new key would find its own finished
+        // membership already filed there and could never finish, so a
+        // membership moves only to a key with none.
         Ok(SqlRuntime::execute_write(
             &self.datastore,
             "rehome_lifecycle_sequence_completion",
-            "UPDATE lifecycle_sequence_terminal_memberships
-                SET profile_slot = {}, expected_step_ids_json = {}, completed_step_ids_json = {}
-              WHERE id = {} AND released_at IS NULL
-                AND NOT EXISTS (
-                    SELECT 1 FROM lifecycle_sequence_terminal_memberships other
-                     WHERE other.rule_set_id = {} AND other.revision_number = {}
-                       AND other.subject_kind = {} AND other.subject_id = {}
-                       AND other.profile_slot = {} AND other.released_at IS NULL
-                       AND other.id <> {})",
+            &format!(
+                "UPDATE lifecycle_sequence_terminal_memberships
+                    SET profile_slot = {{}}, expected_step_ids_json = {{}}, completed_step_ids_json = {{}}
+                  WHERE id = {{}} AND released_at IS NULL
+                    AND NOT EXISTS (
+                        SELECT 1 FROM lifecycle_sequence_terminal_memberships other
+                         WHERE other.rule_set_id = {{}} AND other.revision_number = {{}}
+                           AND other.subject_kind = {{}} AND other.subject_id = {{}}
+                           AND other.profile_slot = {{}} AND other.released_at IS NULL
+                           AND other.id <> {{}})
+                    AND (profile_slot = {{}} OR NOT EXISTS (
+                        SELECT 1 FROM lifecycle_candidates cand
+                         WHERE cand.rule_set_id = {{}} AND cand.revision_number = {{}}
+                           AND cand.subject_kind = {{}} AND cand.subject_id = {{}}
+                           AND cand.profile_slot = {{}} AND cand.{active}))"
+            ),
             args,
         )
         .await?

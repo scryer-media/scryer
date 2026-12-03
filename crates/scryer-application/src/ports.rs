@@ -13295,6 +13295,22 @@ pub trait LifecycleSequenceCompletionRepository: Send + Sync {
         Ok(found)
     }
 
+    /// The active memberships of one revision for many subjects of one
+    /// kind, under every evaluation key, read together. A store that cannot
+    /// read them so answers with an error, and its callers then read each
+    /// subject on its own.
+    async fn list_active_sequence_completions_for_subjects(
+        &self,
+        _rule_set_id: &str,
+        _revision_number: i64,
+        _subject_kind: &str,
+        _subject_ids: &[String],
+    ) -> AppResult<Vec<scryer_domain::LifecycleSequenceTerminalMembership>> {
+        Err(AppError::Repository(
+            "this store does not read memberships for many subjects".into(),
+        ))
+    }
+
     /// Keep an active membership for only `expected_step_ids` (with the
     /// `completed_step_ids` among them) and file it under `profile_slot`,
     /// unless another active membership of the subject is already filed

@@ -2153,7 +2153,29 @@ async fn step_runs_over_history(
     split: bool,
     step: &str,
 ) -> usize {
+    step_runs_and_completion_reads(name, source, destructive, history, split, step, false)
+        .await
+        .0
+}
+
+/// [`step_runs_over_history`], with how many single-subject reads of
+/// finished steps the passes made, and with the chunk's read of them
+/// failing when `fail_chunk_reads` is set.
+async fn step_runs_and_completion_reads(
+    name: &str,
+    source: &str,
+    destructive: bool,
+    history: &[History],
+    split: bool,
+    step: &str,
+    fail_chunk_reads: bool,
+) -> (usize, usize) {
     let fixture = profiles_fixture(name, MediaFacet::Movie, None).await;
+    fixture
+        .execution
+        .evaluation
+        .fail_subject_completion_lists
+        .store(fail_chunk_reads, std::sync::atomic::Ordering::SeqCst);
     let mut files: std::collections::HashMap<&str, String> = std::collections::HashMap::new();
     let mut rule_set_id: Option<String> = None;
     for entry in history {
@@ -2207,12 +2229,19 @@ async fn step_runs_over_history(
             }
         }
     }
-    fixture
-        .execution
-        .evaluation
-        .action_steps_with_id(step)
-        .await
-        .len()
+    (
+        fixture
+            .execution
+            .evaluation
+            .action_steps_with_id(step)
+            .await
+            .len(),
+        fixture
+            .execution
+            .evaluation
+            .single_subject_completion_reads
+            .load(std::sync::atomic::Ordering::SeqCst),
+    )
 }
 
 /// `step` runs as often on the title that adds a profile as on the same
@@ -2282,6 +2311,49 @@ async fn the_whole_title_no_match_ends_a_step_finished_while_main_only() {
         2,
     )
     .await;
+}
+
+/// The finished steps each evaluation owns are read once per chunk, and a
+/// chunk whose read fails reads each subject's own with the same outcome.
+#[tokio::test]
+async fn finished_steps_are_read_by_chunk_and_fall_back_per_subject() {
+    use History::*;
+    let source = "package rules\nimport rego.v1\n\n\
+                  unmonitor if input.facts.file_count >= 2\n";
+    let history = [
+        File("a", false),
+        File("b", false),
+        Pass,
+        AddProfile,
+        Drop("b"),
+        Pass,
+        File("c", true),
+        Pass,
+        Pass,
+    ];
+    let (runs, reads) = step_runs_and_completion_reads(
+        "Synthetic Chunked Harbor",
+        source,
+        false,
+        &history,
+        true,
+        "unmonitor",
+        false,
+    )
+    .await;
+    assert_eq!((runs, reads), (2, 0));
+    let (runs, reads) = step_runs_and_completion_reads(
+        "Synthetic Fallback Harbor",
+        source,
+        false,
+        &history,
+        true,
+        "unmonitor",
+        true,
+    )
+    .await;
+    assert_eq!(runs, 2);
+    assert!(reads >= 1, "each subject read its own: {reads}");
 }
 
 /// A whole-title match left with only per-profile actions ends the

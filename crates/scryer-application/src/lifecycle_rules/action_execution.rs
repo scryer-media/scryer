@@ -2176,14 +2176,18 @@ impl AppUseCase {
                 &title.id,
                 people,
             );
-            self.populate_lifecycle_storage_roots(
-                &mut input.facts,
-                files,
-                storage_roots,
-                &mut capacities,
-                super::storage::LifecycleStorageRead::RefreshUncached,
-            )
-            .await;
+            // A rule names every fact it reads, so one that never names the
+            // storage facts cannot see them: their disk reads are skipped.
+            if source_reads.storage {
+                self.populate_lifecycle_storage_roots(
+                    &mut input.facts,
+                    files,
+                    storage_roots,
+                    &mut capacities,
+                    super::storage::LifecycleStorageRead::RefreshUncached,
+                )
+                .await;
+            }
             input.quality_profile = evaluation.quality_profile.clone();
         }
         // A season or episode whose decided heads include one that conflicts
@@ -2388,14 +2392,16 @@ impl AppUseCase {
                         &title.id,
                         people,
                     );
-                    self.populate_lifecycle_storage_roots(
-                        &mut whole.facts,
-                        files,
-                        storage_roots,
-                        &mut capacities,
-                        super::storage::LifecycleStorageRead::RefreshUncached,
-                    )
-                    .await;
+                    if source_reads.storage {
+                        self.populate_lifecycle_storage_roots(
+                            &mut whole.facts,
+                            files,
+                            storage_roots,
+                            &mut capacities,
+                            super::storage::LifecycleStorageRead::RefreshUncached,
+                        )
+                        .await;
+                    }
                     whole.quality_profile = whole_profile.clone();
                 }
                 // Only a season or episode the title's own decision can

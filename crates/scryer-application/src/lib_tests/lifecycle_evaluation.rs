@@ -76,6 +76,10 @@ pub(super) struct InMemoryLifecycleEvaluationRepo {
     pub(super) single_subject_candidate_reads: std::sync::atomic::AtomicUsize,
     /// When set, every batched live-candidate read fails.
     pub(super) fail_subject_candidate_lists: AtomicBool,
+    /// How many single-subject finished-membership reads were made.
+    pub(super) single_subject_completion_reads: std::sync::atomic::AtomicUsize,
+    /// When set, every batched finished-membership read fails.
+    pub(super) fail_subject_completion_lists: AtomicBool,
     /// When set to a subject id, recording a continuing match for that
     /// subject's candidate fails, as a lost database write would.
     pub(super) fail_record_match_for_subject: std::sync::Mutex<Option<String>>,
@@ -1467,6 +1471,8 @@ impl LifecycleSequenceCompletionRepository for InMemoryLifecycleEvaluationRepo {
         subject_id: &str,
         profile_slots: &[&str],
     ) -> AppResult<Vec<LifecycleSequenceTerminalMembership>> {
+        self.single_subject_completion_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         Ok(self
             .sequence_terminal_memberships
             .lock()
@@ -1484,6 +1490,37 @@ impl LifecycleSequenceCompletionRepository for InMemoryLifecycleEvaluationRepo {
             .collect())
     }
 
+    async fn list_active_sequence_completions_for_subjects(
+        &self,
+        rule_set_id: &str,
+        revision_number: i64,
+        subject_kind: &str,
+        subject_ids: &[String],
+    ) -> AppResult<Vec<LifecycleSequenceTerminalMembership>> {
+        if self
+            .fail_subject_completion_lists
+            .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(AppError::Repository(
+                "synthetic membership list failure".into(),
+            ));
+        }
+        Ok(self
+            .sequence_terminal_memberships
+            .lock()
+            .await
+            .iter()
+            .filter(|membership| {
+                membership.rule_set_id == rule_set_id
+                    && membership.revision_number == revision_number
+                    && membership.subject_kind == subject_kind
+                    && subject_ids.contains(&membership.subject_id)
+                    && membership.released_at.is_none()
+            })
+            .cloned()
+            .collect())
+    }
+
     async fn rehome_sequence_completion(
         &self,
         membership: &LifecycleSequenceTerminalMembership,
@@ -1491,6 +1528,18 @@ impl LifecycleSequenceCompletionRepository for InMemoryLifecycleEvaluationRepo {
         expected_step_ids: &[String],
         completed_step_ids: &[String],
     ) -> AppResult<bool> {
+        if membership.profile_slot != profile_slot
+            && self.candidates.lock().await.iter().any(|candidate| {
+                candidate.rule_set_id == membership.rule_set_id
+                    && candidate.revision_number == membership.revision_number
+                    && candidate.subject_kind == membership.subject_kind
+                    && candidate.subject_id == membership.subject_id
+                    && candidate.profile_slot == profile_slot
+                    && !candidate.state.is_terminal()
+            })
+        {
+            return Ok(false);
+        }
         let mut memberships = self.sequence_terminal_memberships.lock().await;
         if memberships.iter().any(|other| {
             other.id != membership.id

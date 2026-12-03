@@ -120,6 +120,48 @@ impl LifecycleChunkLiveCandidates {
     }
 }
 
+/// One chunk's finished memberships of the rule's current revision, read
+/// together for the subjects of titles that add a quality profile.
+#[derive(Default)]
+struct LifecycleChunkCompletions {
+    /// The subject kinds whose read succeeded.
+    read_kinds: HashSet<&'static str>,
+    by_subject:
+        HashMap<(&'static str, String), Vec<scryer_domain::LifecycleSequenceTerminalMembership>>,
+    /// Subjects whose memberships this pass released or moved since the
+    /// read: they read their own again.
+    changed: HashSet<(&'static str, String)>,
+}
+
+impl LifecycleChunkCompletions {
+    /// The subject's memberships under `keys` as the chunk read them, or
+    /// `None` when they must be read on their own.
+    fn for_subject(
+        &self,
+        subject: &super::subjects::LifecycleSubject,
+        keys: &[&str],
+    ) -> Option<Vec<scryer_domain::LifecycleSequenceTerminalMembership>> {
+        let key = (subject.kind.as_storage_str(), subject.id.clone());
+        if !self.read_kinds.contains(key.0) || self.changed.contains(&key) {
+            return None;
+        }
+        Some(
+            self.by_subject
+                .get(&key)
+                .into_iter()
+                .flatten()
+                .filter(|membership| keys.contains(&membership.profile_slot.as_str()))
+                .cloned()
+                .collect(),
+        )
+    }
+
+    fn mark_changed(&mut self, subject: &super::subjects::LifecycleSubject) {
+        self.changed
+            .insert((subject.kind.as_storage_str(), subject.id.clone()));
+    }
+}
+
 /// One evaluation of a title, ready to reconcile: its subjects and, for a
 /// rule that acts below the title, the title's own input.
 struct PreparedLifecycleEvaluation {
@@ -1904,6 +1946,23 @@ impl AppUseCase {
                 self.lifecycle_read_ahead_started_delete_steps(candidates, &mut started_reads)
                     .await;
             }
+            // The finished memberships each evaluation of a title that adds
+            // a quality profile owns, read together rather than once per
+            // subject and evaluation.
+            let mut chunk_completions = self
+                .lifecycle_chunk_completions(
+                    &rule_set.id,
+                    detail.rule_set.current_revision_number,
+                    prepared
+                        .iter()
+                        .flat_map(|(_, evaluations, ..)| evaluations)
+                        .filter(|evaluation| {
+                            evaluation.evaluation.heads
+                                != super::profile_evaluations::LifecycleEvaluationHeads::All
+                        })
+                        .flat_map(|evaluation| &evaluation.subjects),
+                )
+                .await;
             // Repeat matches are recorded for the whole page in one
             // transaction once every subject of it is reconciled, and before
             // any title's cross-level markers are written. Each pending write
@@ -2006,6 +2065,7 @@ impl AppUseCase {
                                 evaluation_time,
                                 &mut batch_cache.storage,
                                 &mut started_reads,
+                                &mut chunk_completions,
                                 counts,
                                 &mut incomplete,
                                 &mut page_matches,
@@ -2194,6 +2254,60 @@ impl AppUseCase {
             }
         }
         live
+    }
+
+    /// The finished memberships of the rule's current revision for a
+    /// chunk's subjects, one read per subject kind. A kind whose read failed
+    /// is left out: its subjects then read their own when reconciled.
+    async fn lifecycle_chunk_completions<'s>(
+        &self,
+        rule_set_id: &str,
+        revision_number: i64,
+        subjects: impl Iterator<Item = &'s super::subjects::LifecycleSubject>,
+    ) -> LifecycleChunkCompletions {
+        let mut ids_by_kind: HashMap<&'static str, Vec<String>> = HashMap::new();
+        let mut seen: HashSet<(&'static str, &str)> = HashSet::new();
+        for subject in subjects {
+            let kind = subject.kind.as_storage_str();
+            if seen.insert((kind, subject.id.as_str())) {
+                ids_by_kind
+                    .entry(kind)
+                    .or_default()
+                    .push(subject.id.clone());
+            }
+        }
+        let mut completions = LifecycleChunkCompletions::default();
+        for (kind, ids) in ids_by_kind {
+            match self
+                .services
+                .customization
+                .lifecycle_evaluation
+                .list_active_sequence_completions_for_subjects(
+                    rule_set_id,
+                    revision_number,
+                    kind,
+                    &ids,
+                )
+                .await
+            {
+                Ok(found) => {
+                    completions.read_kinds.insert(kind);
+                    for membership in found {
+                        completions
+                            .by_subject
+                            .entry((kind, membership.subject_id.clone()))
+                            .or_default()
+                            .push(membership);
+                    }
+                }
+                Err(error) => debug!(
+                    rule_set_id,
+                    error = %error,
+                    "could not read a chunk's finished lifecycle memberships ahead; each reads its own"
+                ),
+            }
+        }
+        completions
     }
 
     /// Record on each of one title's live candidates whether the rule decided
@@ -2445,6 +2559,7 @@ impl AppUseCase {
         evaluation_time: DateTime<Utc>,
         storage: &mut LifecyclePassStorage,
         started_reads: &mut super::action_execution::StartedDeleteReads,
+        completions: &mut LifecycleChunkCompletions,
         counts: &mut RuleCounts,
         incomplete: &mut bool,
         matches: &mut Vec<crate::LifecycleCandidateMatch>,
@@ -3035,15 +3150,21 @@ impl AppUseCase {
                             // evaluation owns the finished steps of the
                             // actions it decides, wherever they were
                             // recorded: see `lifecycle_release_owned_completion`.
-                            let latches = candidates
-                                .list_active_sequence_completions(
-                                    rule_set_id,
-                                    detail.rule_set.current_revision_number,
-                                    subject.kind.as_storage_str(),
-                                    &subject.id,
-                                    &evaluation_of.owned_completion_keys(),
-                                )
-                                .await?;
+                            let owned = evaluation_of.owned_completion_keys();
+                            let latches = match completions.for_subject(subject, &owned) {
+                                Some(latches) => latches,
+                                None => {
+                                    candidates
+                                        .list_active_sequence_completions(
+                                            rule_set_id,
+                                            detail.rule_set.current_revision_number,
+                                            subject.kind.as_storage_str(),
+                                            &subject.id,
+                                            &owned,
+                                        )
+                                        .await?
+                                }
+                            };
                             let own_ran = latches.iter().any(|latch| {
                                 latch.profile_slot == evaluation_key
                                     && latch.expected_step_ids == steps
@@ -3065,6 +3186,9 @@ impl AppUseCase {
                                     raw_match.as_ref(),
                                     None,
                                 ));
+                            }
+                            if !latches.is_empty() {
+                                completions.mark_changed(subject);
                             }
                             self.lifecycle_release_owned_completion(
                                 subject,
@@ -3162,16 +3286,23 @@ impl AppUseCase {
                             .await?;
                     }
                 } else {
-                    let latches = candidates
-                        .list_active_sequence_completions(
-                            rule_set_id,
-                            detail.rule_set.current_revision_number,
-                            subject.kind.as_storage_str(),
-                            &subject.id,
-                            &evaluation_of.owned_completion_keys(),
-                        )
-                        .await?;
+                    let owned = evaluation_of.owned_completion_keys();
+                    let latches = match completions.for_subject(subject, &owned) {
+                        Some(latches) => latches,
+                        None => {
+                            candidates
+                                .list_active_sequence_completions(
+                                    rule_set_id,
+                                    detail.rule_set.current_revision_number,
+                                    subject.kind.as_storage_str(),
+                                    &subject.id,
+                                    &owned,
+                                )
+                                .await?
+                        }
+                    };
                     if !latches.is_empty() {
+                        completions.mark_changed(subject);
                         self.lifecycle_release_owned_completion(
                             subject,
                             evaluation_of,

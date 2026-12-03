@@ -3128,8 +3128,9 @@ async fn confirmed_non_match_release_matches_the_unconditional_update() {
 }
 
 /// A subject's memberships under several keys are read in one statement,
-/// and one is narrowed or filed under another key only while that key holds
-/// no other active membership of the subject.
+/// many subjects' together, and one is narrowed or filed under another key
+/// only while that key holds no other active membership and no live
+/// candidate of the subject.
 #[tokio::test]
 async fn sequence_completions_list_and_rehome_by_key() {
     let at = Utc::now();
@@ -3203,6 +3204,42 @@ async fn sequence_completions_list_and_rehome_by_key() {
         ]
     );
     assert!(list(&["q00000000000000d4"]).await.is_empty());
+    // Many subjects read together answer every active key of each.
+    let mut batched: Vec<(String, String)> = store
+        .list_active_sequence_completions_for_subjects(
+            "rule-a",
+            1,
+            "title",
+            &[
+                "subject".to_string(),
+                "subject-without-membership".to_string(),
+            ],
+        )
+        .await
+        .expect("batched list")
+        .into_iter()
+        .map(|membership| (membership.subject_id, membership.profile_slot))
+        .collect();
+    batched.sort();
+    assert_eq!(
+        batched,
+        [
+            ("subject".to_string(), String::new()),
+            ("subject".to_string(), "*".to_string()),
+        ]
+    );
+    assert!(
+        store
+            .list_active_sequence_completions_for_subjects(
+                "rule-a",
+                2,
+                "title",
+                &["subject".to_string()]
+            )
+            .await
+            .expect("other revision")
+            .is_empty()
+    );
 
     let main = store
         .get_active_sequence_completion("rule-a", 1, "title", "subject", "")
@@ -3249,6 +3286,20 @@ async fn sequence_completions_list_and_rehome_by_key() {
         )
         .await
         .expect("release");
+    // A live candidate under the whole-title key would find the moved
+    // membership in its place and never finish, so it stays put.
+    assert!(
+        !store
+            .rehome_sequence_completion(&narrowed, "*", &per_profile, &per_profile)
+            .await
+            .expect("refused move")
+    );
+    assert_eq!(list(&["*"]).await, []);
+    sqlx::query("UPDATE lifecycle_candidates SET state = ? WHERE id = 'candidate-1'")
+        .bind(LifecycleCandidateState::Canceled.as_storage_str())
+        .execute(services.pool())
+        .await
+        .expect("end the whole-title candidate");
     assert!(
         store
             .rehome_sequence_completion(&narrowed, "*", &per_profile, &per_profile)
