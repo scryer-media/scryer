@@ -24807,6 +24807,37 @@ type MutationRoot {
 		"""
 		input: MoveMediaFileToQualityProfileInput!
 	): MoveMediaFileToQualityProfilePayload!
+	"""
+	Add a toast that left the screen to the signed-in user's history. The newest 100 are kept until the server restarts.
+	"""
+	recordToast(
+		"""
+		The toast to record.
+		"""
+		input: RecordToastInput!
+	): ToastHistory!
+	"""
+	Mark the named entries of the signed-in user's toast history as seen.
+	"""
+	markToastsSeen(
+		"""
+		Keys of the entries the user has seen; keys no longer listed are ignored.
+		"""
+		keys: [String!]!
+	): ToastHistory!
+	"""
+	Remove one entry from the signed-in user's toast history.
+	"""
+	removeToast(
+		"""
+		Key of the entry to remove.
+		"""
+		key: String!
+	): ToastHistory!
+	"""
+	Remove every entry from the signed-in user's toast history.
+	"""
+	clearToastHistory: ToastHistory!
 }
 
 """
@@ -30733,6 +30764,28 @@ input RecordMyUiToursInput {
 }
 
 """
+A toast notification to add to the signed-in user's history.
+"""
+input RecordToastInput {
+	"""
+	The client's key for the toast. Recording the same key again replaces its entry; keys longer than 256 characters are cut.
+	"""
+	key: String!
+	"""
+	The toast's kind, which sets its icon.
+	"""
+	tone: ToastTone!
+	"""
+	The toast's headline. A blank title is not recorded; titles longer than 4096 characters are cut.
+	"""
+	title: String!
+	"""
+	The toast's second line; longer than 4096 characters is cut.
+	"""
+	description: String
+}
+
+"""
 One recycle-bin entry a location change could not move.
 """
 type RecycleBinRelocationFailurePayload {
@@ -35400,6 +35453,11 @@ type SubscriptionRoot {
 	libraryScanState: LibraryScanProgressPayload!
 	jobRunEvents: JobRunPayload!
 	serviceLogLines: String!
+	"""
+	The signed-in user's recent toast notifications: the current list at once, then the
+	whole list again whenever it changes in any browser or device.
+	"""
+	toastHistory: ToastHistory!
 	importHistoryChanged: Boolean!
 	mediaRequestsChanged: MediaRequestChangedPayload!
 	indexersChanged: Boolean!
@@ -38374,6 +38432,76 @@ type TitleTagRewriteCountsPayload {
 	Request rule sets whose current rule source emits the old label; rule sources are never rewritten, so those rules stop applying the tag.
 	"""
 	requestRuleSets: Int!
+}
+
+"""
+The signed-in user's recent toast notifications, kept in server memory until restart.
+"""
+type ToastHistory {
+	"""
+	Newest first, at most 100.
+	"""
+	entries: [ToastHistoryEntry!]!
+	"""
+	Entries the user has not seen yet.
+	"""
+	unseenCount: Int!
+}
+
+"""
+One toast notification that left the screen.
+"""
+type ToastHistoryEntry {
+	"""
+	The client's key for the toast. Recording the same key again replaces this entry.
+	"""
+	key: String!
+	"""
+	The toast's kind, which sets its icon.
+	"""
+	tone: ToastTone!
+	"""
+	The toast's headline.
+	"""
+	title: String!
+	"""
+	The toast's second line, when it had one.
+	"""
+	description: String
+	"""
+	When the server recorded the toast.
+	"""
+	dismissedAt: DateTime!
+	"""
+	Whether the user has seen the entry in the notification list.
+	"""
+	seen: Boolean!
+}
+
+"""
+The kind of a toast notification, which sets its icon.
+"""
+enum ToastTone {
+	"""
+	Something finished as asked.
+	"""
+	SUCCESS
+	"""
+	Something failed.
+	"""
+	ERROR
+	"""
+	Something needs attention.
+	"""
+	WARNING
+	"""
+	Information only.
+	"""
+	INFO
+	"""
+	A plain message with no kind.
+	"""
+	NEUTRAL
 }
 
 """

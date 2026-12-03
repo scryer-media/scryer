@@ -13,6 +13,7 @@ use tokio::sync::{broadcast, watch};
 
 pub mod loaders;
 pub mod refusal;
+pub mod toast_history;
 
 const AUTHENTICATION_REQUIRED_MESSAGE: &str = "authentication required";
 const AUTHENTICATION_REQUIRED_CODE: &str = "AUTHENTICATION_REQUIRED";

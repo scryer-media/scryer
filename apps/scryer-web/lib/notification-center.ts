@@ -3,7 +3,13 @@ import type { ReactNode } from "react";
 /**
  * What the header's notification flyout lists: toasts the user dismissed or
  * that closed on their own, and progress cards the user sent to the
- * background. Kept in memory for this page load only.
+ * background.
+ *
+ * Dismissed toasts mirror the server's per-user history (the newest 100, kept
+ * in server memory), so they survive a reload and show on every device the
+ * user signs in from. Changes apply here at once and go to the server through
+ * the attached remote; each list the server sends replaces the local one.
+ * Background tasks are live cards on this page and stay local.
  */
 
 export type NotificationTone =
@@ -12,8 +18,8 @@ export type NotificationTone =
 export type DismissedNotification = {
   key: string;
   tone: NotificationTone;
-  title: ReactNode;
-  description?: ReactNode;
+  title: string;
+  description?: string;
   /** Epoch milliseconds when the toast left the screen. */
   at: number;
   /** False until the flyout has been opened with this entry in it. */
@@ -31,15 +37,27 @@ export type NotificationCenterSnapshot = {
   background: BackgroundTask[];
 };
 
-/** Entries kept in the dismissed list; older ones fall off the end. */
-export const MAX_DISMISSED_NOTIFICATIONS = 50;
-/** How long a dismissed toast counts as recent. */
-export const DISMISSED_NOTIFICATION_TTL_MS = 24 * 60 * 60 * 1000;
+/** Where changes to the dismissed list are sent: the server, once signed in. */
+export type NotificationCenterRemote = {
+  record: (entry: {
+    key: string;
+    tone: NotificationTone;
+    title: string;
+    description?: string;
+  }) => void;
+  markSeen: (keys: string[]) => void;
+  remove: (key: string) => void;
+  clear: () => void;
+};
+
+/** Entries kept in the dismissed list, matching the server's ring. */
+export const MAX_DISMISSED_NOTIFICATIONS = 100;
 
 export type NotificationCenter = ReturnType<typeof createNotificationCenter>;
 
 export function createNotificationCenter(now: () => number = Date.now) {
   let snapshot: NotificationCenterSnapshot = { dismissed: [], background: [] };
+  let remote: NotificationCenterRemote | null = null;
   const listeners = new Set<() => void>();
 
   const publish = (next: NotificationCenterSnapshot) => {
@@ -47,11 +65,6 @@ export function createNotificationCenter(now: () => number = Date.now) {
     for (const listener of listeners) {
       listener();
     }
-  };
-
-  const fresh = (entries: DismissedNotification[]) => {
-    const cutoff = now() - DISMISSED_NOTIFICATION_TTL_MS;
-    return entries.filter((entry) => entry.at >= cutoff);
   };
 
   return {
@@ -66,32 +79,55 @@ export function createNotificationCenter(now: () => number = Date.now) {
       return snapshot;
     },
 
+    /** Sends later changes to the server; returns the detach function. */
+    attachRemote(next: NotificationCenterRemote): () => void {
+      remote = next;
+      return () => {
+        if (remote === next) {
+          remote = null;
+        }
+      };
+    },
+
+    /** Replaces the dismissed list with the one the server holds. */
+    applyServerHistory(entries: DismissedNotification[]) {
+      publish({
+        ...snapshot,
+        dismissed: entries.slice(0, MAX_DISMISSED_NOTIFICATIONS),
+      });
+    },
+
     /**
-     * Records a toast that left the screen. A toast id seen again replaces
-     * its earlier entry, so a toast updated in place is listed once.
+     * Records a toast that left the screen. A key seen again replaces its
+     * earlier entry, so a toast updated in place is listed once.
      */
     recordDismissed(entry: {
-      id: string | number;
+      key: string;
       tone: NotificationTone;
-      title: ReactNode;
-      description?: ReactNode;
+      title: string;
+      description?: string;
     }) {
-      const key = String(entry.id);
+      const title = entry.title.trim();
+      if (title === "") {
+        return;
+      }
+      const description = entry.description?.trim() || undefined;
       const next: DismissedNotification = {
-        key,
+        key: entry.key,
         tone: entry.tone,
-        title: entry.title,
-        description: entry.description,
+        title,
+        description,
         at: now(),
         seen: false,
       };
       const rest = snapshot.dismissed.filter(
-        (existing) => existing.key !== key,
+        (existing) => existing.key !== entry.key,
       );
       publish({
         ...snapshot,
-        dismissed: fresh([next, ...rest]).slice(0, MAX_DISMISSED_NOTIFICATIONS),
+        dismissed: [next, ...rest].slice(0, MAX_DISMISSED_NOTIFICATIONS),
       });
+      remote?.record({ key: entry.key, tone: entry.tone, title, description });
     },
 
     removeDismissed(key: string) {
@@ -102,6 +138,7 @@ export function createNotificationCenter(now: () => number = Date.now) {
         ...snapshot,
         dismissed: snapshot.dismissed.filter((entry) => entry.key !== key),
       });
+      remote?.remove(key);
     },
 
     clearDismissed() {
@@ -109,23 +146,24 @@ export function createNotificationCenter(now: () => number = Date.now) {
         return;
       }
       publish({ ...snapshot, dismissed: [] });
+      remote?.clear();
     },
 
-    /** Marks every listed entry seen and drops the ones no longer recent. */
+    /** Marks every listed entry seen. */
     markAllSeen() {
-      const kept = fresh(snapshot.dismissed);
-      if (
-        kept.length === snapshot.dismissed.length &&
-        kept.every((entry) => entry.seen)
-      ) {
+      const unseen = snapshot.dismissed
+        .filter((entry) => !entry.seen)
+        .map((entry) => entry.key);
+      if (unseen.length === 0) {
         return;
       }
       publish({
         ...snapshot,
-        dismissed: kept.map((entry) =>
+        dismissed: snapshot.dismissed.map((entry) =>
           entry.seen ? entry : { ...entry, seen: true },
         ),
       });
+      remote?.markSeen(unseen);
     },
 
     /** Adds a background task, or replaces the one with the same key. */
@@ -162,6 +200,41 @@ export function notificationBadgeCount(
     snapshot.dismissed.filter((entry) => !entry.seen).length +
     snapshot.background.length
   );
+}
+
+type ServerToastTone = "SUCCESS" | "ERROR" | "WARNING" | "INFO" | "NEUTRAL";
+
+export type ServerToastHistoryEntry = {
+  key: string;
+  tone: ServerToastTone;
+  title: string;
+  description?: string | null;
+  dismissedAt: string;
+  seen: boolean;
+};
+
+export function toServerTone(tone: NotificationTone): ServerToastTone {
+  return tone.toUpperCase() as ServerToastTone;
+}
+
+/** The server's entries as the flyout lists them; unknown tones read as neutral. */
+export function fromServerHistory(
+  entries: ServerToastHistoryEntry[],
+): DismissedNotification[] {
+  return entries.map((entry) => {
+    const tone = entry.tone.toLowerCase();
+    const at = Date.parse(entry.dismissedAt);
+    return {
+      key: entry.key,
+      tone: (["success", "error", "warning", "info"].includes(tone)
+        ? tone
+        : "neutral") as NotificationTone,
+      title: entry.title,
+      description: entry.description ?? undefined,
+      at: Number.isNaN(at) ? 0 : at,
+      seen: entry.seen,
+    };
+  });
 }
 
 /** The app-wide instance the toast wrapper and the header share. */

@@ -124,8 +124,8 @@ const Toaster = ({ style, toastOptions, ...props }: ToasterProps) => {
 export type ToastHistory =
   | false
   | {
-      title: React.ReactNode;
-      description?: React.ReactNode;
+      title: string;
+      description?: string;
       tone?: NotificationTone;
     };
 
@@ -146,10 +146,27 @@ function toneOf(type: ToastT["type"]): NotificationTone | null {
   }
 }
 
-function resolveNode(
+/** The node's text when it is plain text; the flyout keeps text only. */
+function textOf(
   node: React.ReactNode | (() => React.ReactNode),
-): React.ReactNode {
-  return typeof node === "function" ? node() : node;
+): string | undefined {
+  const value = typeof node === "function" ? node() : node;
+  if (typeof value === "string") {
+    return value;
+  }
+  if (typeof value === "number") {
+    return String(value);
+  }
+  return undefined;
+}
+
+// Sonner numbers its toasts from 1 on every page load, and the history is
+// shared across loads and devices, so numeric ids get a per-load prefix.
+const PAGE_LOAD_ID =
+  globalThis.crypto?.randomUUID?.() ?? Math.random().toString(36).slice(2);
+
+function historyKey(id: ToastT["id"]): string {
+  return typeof id === "number" ? `${PAGE_LOAD_ID}:${id}` : id;
 }
 
 /** Adds the flyout hooks to a toast's options, keeping the caller's own. */
@@ -161,7 +178,7 @@ function withHistory(data?: ToastOptions): ExternalToast {
   const record = (shown: ToastT) => {
     if (history) {
       notificationCenter.recordDismissed({
-        id: shown.id,
+        key: historyKey(shown.id),
         tone: history.tone ?? toneOf(shown.type) ?? "neutral",
         title: history.title,
         description: history.description,
@@ -169,17 +186,17 @@ function withHistory(data?: ToastOptions): ExternalToast {
       return;
     }
     // A loading toast that is dismissed without an outcome said nothing
-    // worth keeping, and a custom toast has no text to list.
+    // worth keeping, and a custom toast or rich title has no text to list.
     const tone = toneOf(shown.type);
-    const title = resolveNode(shown.title);
-    if (tone === null || shown.jsx || title == null || title === "") {
+    const title = textOf(shown.title);
+    if (tone === null || shown.jsx || title === undefined) {
       return;
     }
     notificationCenter.recordDismissed({
-      id: shown.id,
+      key: historyKey(shown.id),
       tone,
       title,
-      description: resolveNode(shown.description) ?? undefined,
+      description: textOf(shown.description),
     });
   };
   return {

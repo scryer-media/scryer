@@ -8,6 +8,8 @@ import {
   X,
 } from "lucide-react";
 
+import { useClient } from "urql";
+
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -19,10 +21,21 @@ import {
 } from "@/components/ui/sheet";
 import { useTranslate } from "@/lib/context/translate-context";
 import {
+  clearToastHistoryMutation,
+  markToastsSeenMutation,
+  recordToastMutation,
+  removeToastMutation,
+} from "@/lib/graphql/mutations";
+import { toastHistorySubscription } from "@/lib/graphql/queries";
+import { useDeferredWsSubscription } from "@/lib/hooks/use-deferred-ws-subscription";
+import {
+  fromServerHistory,
   notificationBadgeCount,
   notificationCenter,
+  toServerTone,
   type DismissedNotification,
   type NotificationTone,
+  type ServerToastHistoryEntry,
 } from "@/lib/notification-center";
 import { cn } from "@/lib/utils";
 
@@ -52,9 +65,70 @@ function useNotificationCenterSnapshot() {
 }
 
 function formatClock(at: number): string {
-  return new Date(at).toLocaleTimeString(undefined, {
-    hour: "numeric",
-    minute: "2-digit",
+  const date = new Date(at);
+  const sameDay = date.toDateString() === new Date().toDateString();
+  return sameDay
+    ? date.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })
+    : date.toLocaleString(undefined, {
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+      });
+}
+
+/**
+ * Keeps the dismissed list in step with the server, which holds the user's
+ * newest 100 toasts for every device they use until it restarts.
+ */
+function useToastHistorySync() {
+  const client = useClient();
+
+  React.useEffect(() => {
+    const send = (query: string, variables: Record<string, unknown> = {}) => {
+      void client
+        .mutation(query, variables)
+        .toPromise()
+        .then((result) => {
+          if (result.error) {
+            console.error(
+              "[notifications] history update failed:",
+              result.error,
+            );
+          }
+        });
+    };
+    return notificationCenter.attachRemote({
+      record: (entry) =>
+        send(recordToastMutation, {
+          input: {
+            key: entry.key,
+            tone: toServerTone(entry.tone),
+            title: entry.title,
+            description: entry.description ?? null,
+          },
+        }),
+      markSeen: (keys) => send(markToastsSeenMutation, { keys }),
+      remove: (key) => send(removeToastMutation, { key }),
+      clear: () => send(clearToastHistoryMutation),
+    });
+  }, [client]);
+
+  useDeferredWsSubscription<{
+    data?: { toastHistory?: { entries: ServerToastHistoryEntry[] } };
+  }>({
+    enabled: true,
+    requestKey: "toastHistory",
+    request: { query: toastHistorySubscription },
+    onNext(result) {
+      const entries = result.data?.toastHistory?.entries;
+      if (entries) {
+        notificationCenter.applyServerHistory(fromServerHistory(entries));
+      }
+    },
+    onError(err) {
+      console.error("[notifications] history subscription error:", err);
+    },
   });
 }
 
@@ -74,7 +148,7 @@ function DismissedRow({
           {entry.title}
         </div>
         {entry.description ? (
-          <div className="text-xs break-words text-[var(--scry-muted3)]">
+          <div className="text-xs break-words whitespace-pre-line text-[var(--scry-muted3)]">
             {entry.description}
           </div>
         ) : null}
@@ -169,6 +243,7 @@ function NotificationCenterBody() {
  * opening a flyout from the right that leaves the page usable behind it.
  */
 export function NotificationCenterButton() {
+  useToastHistorySync();
   const t = useTranslate();
   const snapshot = useNotificationCenterSnapshot();
   const [open, setOpen] = React.useState(false);

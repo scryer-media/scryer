@@ -1886,3 +1886,117 @@ pub struct PendingReleasesPayload {
     /// Number of matching pending releases across all pages.
     pub total_count: i32,
 }
+
+/// The kind of a toast notification, which sets its icon.
+#[derive(Enum, Copy, Clone, Debug, PartialEq, Eq)]
+#[graphql(name = "ToastTone")]
+pub enum ToastToneValue {
+    /// Something finished as asked.
+    Success,
+    /// Something failed.
+    Error,
+    /// Something needs attention.
+    Warning,
+    /// Information only.
+    Info,
+    /// A plain message with no kind.
+    Neutral,
+}
+
+impl From<ToastToneValue> for scryer_interface_core::toast_history::ToastTone {
+    fn from(value: ToastToneValue) -> Self {
+        match value {
+            ToastToneValue::Success => Self::Success,
+            ToastToneValue::Error => Self::Error,
+            ToastToneValue::Warning => Self::Warning,
+            ToastToneValue::Info => Self::Info,
+            ToastToneValue::Neutral => Self::Neutral,
+        }
+    }
+}
+
+impl From<scryer_interface_core::toast_history::ToastTone> for ToastToneValue {
+    fn from(value: scryer_interface_core::toast_history::ToastTone) -> Self {
+        use scryer_interface_core::toast_history::ToastTone;
+        match value {
+            ToastTone::Success => Self::Success,
+            ToastTone::Error => Self::Error,
+            ToastTone::Warning => Self::Warning,
+            ToastTone::Info => Self::Info,
+            ToastTone::Neutral => Self::Neutral,
+        }
+    }
+}
+
+/// One toast notification that left the screen.
+#[derive(SimpleObject, Clone, Debug)]
+#[graphql(name = "ToastHistoryEntry")]
+pub struct ToastHistoryEntryPayload {
+    /// The client's key for the toast. Recording the same key again replaces this entry.
+    pub key: String,
+    /// The toast's kind, which sets its icon.
+    pub tone: ToastToneValue,
+    /// The toast's headline.
+    pub title: String,
+    /// The toast's second line, when it had one.
+    pub description: Option<String>,
+    /// When the server recorded the toast.
+    pub dismissed_at: DateTime<Utc>,
+    /// Whether the user has seen the entry in the notification list.
+    pub seen: bool,
+}
+
+/// The signed-in user's recent toast notifications, kept in server memory until restart.
+#[derive(SimpleObject, Clone, Debug)]
+#[graphql(name = "ToastHistory")]
+pub struct ToastHistoryPayload {
+    /// Newest first, at most 100.
+    pub entries: Vec<ToastHistoryEntryPayload>,
+    /// Entries the user has not seen yet.
+    pub unseen_count: i32,
+}
+
+impl From<scryer_interface_core::toast_history::ToastHistory> for ToastHistoryPayload {
+    fn from(history: scryer_interface_core::toast_history::ToastHistory) -> Self {
+        Self {
+            unseen_count: i32::try_from(history.unseen_count).unwrap_or(i32::MAX),
+            entries: history
+                .entries
+                .into_iter()
+                .map(|entry| ToastHistoryEntryPayload {
+                    key: entry.key,
+                    tone: entry.tone.into(),
+                    title: entry.title,
+                    description: entry.description,
+                    dismissed_at: DateTime::<Utc>::from(entry.dismissed_at),
+                    seen: entry.seen,
+                })
+                .collect(),
+        }
+    }
+}
+
+/// A toast notification to add to the signed-in user's history.
+#[derive(InputObject, Clone, Debug)]
+#[graphql(name = "RecordToastInput")]
+pub struct RecordToastInput {
+    /// The client's key for the toast. Recording the same key again replaces its entry; keys longer than 256 characters are cut.
+    pub key: String,
+    /// The toast's kind, which sets its icon.
+    pub tone: ToastToneValue,
+    /// The toast's headline. A blank title is not recorded; titles longer than 4096 characters are cut.
+    pub title: String,
+    /// The toast's second line; longer than 4096 characters is cut.
+    pub description: Option<String>,
+}
+
+impl From<RecordToastInput> for scryer_interface_core::toast_history::RecordToastInput {
+    fn from(input: RecordToastInput) -> Self {
+        Self {
+            key: input.key,
+            tone: input.tone.into(),
+            title: input.title,
+            description: input.description,
+        }
+    }
+}

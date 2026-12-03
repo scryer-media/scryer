@@ -12,6 +12,7 @@ use std::future::Future;
 use std::pin::Pin;
 use tokio::sync::broadcast::error::{RecvError, TryRecvError};
 
+use scryer_interface_core::toast_history::ToastHistoryStore;
 use scryer_interface_core::{ConnectionUserRevocation, LogBuffer};
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, auth_runtime_from_ctx};
 use scryer_interface_media::mappers::{
@@ -25,7 +26,7 @@ use scryer_interface_media::types::{
     DownloadActivityFilterValue, DownloadQueueItemPayload, DownloadQueueSyncPayload,
     ExternalImportMonitorWarmupProgressPayload, IntoApplication, JobRunPayload,
     LibraryScanProgressPayload, Long, MediaRequestChangedPayload, PluginInstallProgressPayload,
-    ProviderCatalogFamilyValue,
+    ProviderCatalogFamilyValue, ToastHistoryPayload,
 };
 
 pub struct SubscriptionRoot;
@@ -805,6 +806,51 @@ impl SubscriptionRoot {
         });
 
         guard_subscription_stream(ctx, Box::pin(stream))
+    }
+
+    /// The signed-in user's recent toast notifications: the current list at once, then the
+    /// whole list again whenever it changes in any browser or device.
+    async fn toast_history(&self, ctx: &Context<'_>) -> BoxStream<'static, ToastHistoryPayload> {
+        let actor = match actor_from_ctx(ctx) {
+            Ok(actor) => actor,
+            Err(e) => {
+                tracing::warn!("toast_history: actor_from_ctx failed: {e:?}");
+                return empty_box_stream();
+            }
+        };
+        let Some(store) = ctx.data_opt::<ToastHistoryStore>().cloned() else {
+            tracing::warn!("toast_history: no ToastHistoryStore in context");
+            return empty_box_stream();
+        };
+
+        let receiver = store.subscribe();
+        let initial = ToastHistoryPayload::from(store.history(&actor.id));
+        let user_id = actor.id;
+        let changes = unfold(
+            (receiver, store, user_id),
+            move |(mut receiver, store, user_id)| async move {
+                loop {
+                    match receiver.recv().await {
+                        Ok(changed) if changed == user_id => {
+                            let history = ToastHistoryPayload::from(store.history(&user_id));
+                            return Some((history, (receiver, store, user_id)));
+                        }
+                        Ok(_) => continue,
+                        // A skipped change may have been this user's; resend the list.
+                        Err(RecvError::Lagged(_)) => {
+                            let history = ToastHistoryPayload::from(store.history(&user_id));
+                            return Some((history, (receiver, store, user_id)));
+                        }
+                        Err(RecvError::Closed) => return None,
+                    }
+                }
+            },
+        );
+
+        guard_subscription_stream(
+            ctx,
+            Box::pin(stream::once(async move { initial }).chain(changes)),
+        )
     }
 
     async fn import_history_changed(&self, ctx: &Context<'_>) -> BoxStream<'static, bool> {

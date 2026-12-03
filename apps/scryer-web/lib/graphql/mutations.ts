@@ -3799,3 +3799,26 @@ export const setMyDefaultSavedFilterMutation = `mutation SetMyDefaultSavedFilter
   setMyDefaultSavedFilter(input: $input) {${SAVED_FILTER_FIELDS}
   }
 }`;
+
+const TOAST_HISTORY_FIELDS = `
+    unseenCount`;
+
+export const recordToastMutation = `mutation RecordToast($input: RecordToastInput!) {
+  recordToast(input: $input) {${TOAST_HISTORY_FIELDS}
+  }
+}`;
+
+export const markToastsSeenMutation = `mutation MarkToastsSeen($keys: [String!]!) {
+  markToastsSeen(keys: $keys) {${TOAST_HISTORY_FIELDS}
+  }
+}`;
+
+export const removeToastMutation = `mutation RemoveToast($key: String!) {
+  removeToast(key: $key) {${TOAST_HISTORY_FIELDS}
+  }
+}`;
+
+export const clearToastHistoryMutation = `mutation ClearToastHistory {
+  clearToastHistory {${TOAST_HISTORY_FIELDS}
+  }
+}`;

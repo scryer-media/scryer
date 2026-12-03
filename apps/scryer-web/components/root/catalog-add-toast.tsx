@@ -168,16 +168,14 @@ export function showCatalogAddToast(content: CatalogAddToastContent) {
       history: {
         tone: "success",
         title: content.headline,
-        description: (
-          <>
-            {content.year
-              ? `${content.titleName} (${content.year})`
-              : content.titleName}
-            {content.releaseName ? (
-              <span className="block break-all">{content.releaseName}</span>
-            ) : null}
-          </>
-        ),
+        description: [
+          content.year
+            ? `${content.titleName} (${content.year})`
+            : content.titleName,
+          content.releaseName,
+        ]
+          .filter(Boolean)
+          .join("\n"),
       },
     },
   );

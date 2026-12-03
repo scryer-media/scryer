@@ -4085,6 +4085,21 @@ export const settingsChangedSubscription = `subscription SettingsChanged {
   settingsChanged
 }`;
 
+// The signed-in user's recent toasts: the whole list on subscribe and again
+// on every change, from any of the user's devices.
+export const toastHistorySubscription = `subscription ToastHistory {
+  toastHistory {
+    entries {
+      key
+      tone
+      title
+      description
+      dismissedAt
+      seen
+    }
+  }
+}`;
+
 // Unified reactive-refresh feed. Drives ReactiveRefresh v2 invalidation: a
 // single subscription replaces the per-concern "poke" subscriptions. Passing
 // `afterSequence` on (re)subscribe replays missed events from the store for
