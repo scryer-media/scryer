@@ -692,6 +692,132 @@ async fn a_bulk_switch_changes_an_added_quality_profile_for_many_titles_at_once(
     );
 }
 
+/// Grab and import notifications of an added quality profile carry its name:
+/// the profile the title chose for the key, else the library's. A main
+/// quality profile notification carries none.
+#[tokio::test]
+async fn file_notifications_name_the_added_quality_profile_they_belong_to() {
+    let (app, user, slots) = profile_slot_app().await;
+    let title = app
+        .add_title(
+            &user,
+            NewTitle {
+                name: "Quiet Harbor".into(),
+                facet: MediaFacet::Movie,
+                monitored: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("create title");
+    slots.place_title(&title.id, &title.library_id);
+    let library_key = app
+        .set_library_profile_slot(&user, &title.library_id, slot_input(None, "p1080"))
+        .await
+        .expect("add profile")
+        .profile_slot;
+    let second_key = app
+        .set_library_profile_slot(&user, &title.library_id, slot_input(None, "p480"))
+        .await
+        .expect("add second profile")
+        .profile_slot;
+
+    let snapshot = scryer_domain::TitleContextSnapshot {
+        title_name: title.name.clone(),
+        facet: MediaFacet::Movie,
+        external_ids: scryer_domain::DomainExternalIds::default(),
+        poster_url: None,
+        year: None,
+    };
+    let event = |payload: scryer_domain::DomainEventPayload| scryer_domain::DomainEvent {
+        sequence: 1,
+        event_id: "synthetic-event".into(),
+        occurred_at: chrono::Utc::now(),
+        actor_kind: scryer_domain::DomainEventActorKind::System,
+        actor_user_id: None,
+        actor_display_name: "System".into(),
+        title_id: Some(title.id.clone()),
+        facet: Some(MediaFacet::Movie),
+        correlation_id: None,
+        causation_id: None,
+        schema_version: 1,
+        stream: scryer_domain::DomainEventStream::Global,
+        payload,
+    };
+    let import = |profile_slot: ProfileSlot| {
+        event(scryer_domain::DomainEventPayload::ImportCompleted(
+            scryer_domain::ImportCompletedEventData {
+                title: snapshot.clone(),
+                media_updates: Vec::new(),
+                imported_count: 1,
+                import_id: None,
+                source_system: None,
+                source_ref: None,
+                source_title: Some("Quiet.Harbor.2001.1080p".into()),
+                source_path: None,
+                dest_path: None,
+                quality: None,
+                episode_ids: Vec::new(),
+                size_bytes: None,
+                upgrade: false,
+                file_placements: Vec::new(),
+                profile_slot,
+            },
+        ))
+    };
+    let grab = |profile_slot: ProfileSlot| {
+        event(scryer_domain::DomainEventPayload::ReleaseGrabbed(
+            scryer_domain::ReleaseGrabbedEventData {
+                title: snapshot.clone(),
+                source_title: Some("Quiet.Harbor.2001.480p".into()),
+                source_hint: None,
+                source_provider: None,
+                download_id: None,
+                episode_ids: Vec::new(),
+                release_facts: None,
+                profile_slot,
+            },
+        ))
+    };
+    let name = |event: scryer_domain::DomainEvent| {
+        let app = app.clone();
+        async move {
+            crate::notifications::dispatcher::enriched_notification_payload(&app, &event)
+                .await
+                .expect("a file event is notified")
+                .quality_profile_name
+        }
+    };
+
+    assert_eq!(
+        name(import(library_key.clone())).await.as_deref(),
+        Some("Profile p1080")
+    );
+    assert_eq!(
+        name(grab(second_key)).await.as_deref(),
+        Some("Profile p480")
+    );
+    assert_eq!(name(import(ProfileSlot::main())).await, None);
+    assert_eq!(name(grab(ProfileSlot::main())).await, None);
+
+    // The title's own choice for a key names the profile it chose.
+    app.set_title_profile_slot_override(
+        &user,
+        &title.id,
+        TitleProfileSlotOverrideInput {
+            profile_slot: library_key.as_str().into(),
+            enabled: false,
+            quality_profile_id: Some("p720".into()),
+        },
+    )
+    .await
+    .expect("choose another profile while off");
+    assert_eq!(
+        name(import(library_key)).await.as_deref(),
+        Some("Profile p720")
+    );
+}
+
 /// A bulk switch names a quality profile: a title that chose another one for
 /// the key is left alone, and one whose own choice is the named profile is
 /// switched under that key.

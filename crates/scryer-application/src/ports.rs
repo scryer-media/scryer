@@ -14881,6 +14881,9 @@ pub struct NotificationPayload {
     pub manual_interaction: Option<NotificationManualInteractionPayload>,
     pub media_request: Option<NotificationMediaRequestPayload>,
     pub title_move: Option<NotificationTitleMovePayload>,
+    /// Name of the added quality profile a grab, import, upgrade or file
+    /// deletion belongs to; `None` for the main quality profile.
+    pub quality_profile_name: Option<String>,
 }
 
 #[async_trait]

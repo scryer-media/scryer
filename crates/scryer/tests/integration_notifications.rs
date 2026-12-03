@@ -505,6 +505,7 @@ fn jellyfin_notification_payload(
         manual_interaction: None,
         media_request: None,
         title_move: None,
+        quality_profile_name: None,
     }
 }
 
@@ -537,6 +538,7 @@ fn test_notification_payload() -> NotificationPayload {
         manual_interaction: None,
         media_request: None,
         title_move: None,
+        quality_profile_name: None,
     }
 }
 

@@ -464,6 +464,7 @@ impl AppUseCase {
                 manual_interaction: None,
                 media_request: None,
                 title_move: None,
+                quality_profile_name: None,
             })
             .await
     }
