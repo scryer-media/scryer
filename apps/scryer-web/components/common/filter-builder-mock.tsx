@@ -11,6 +11,10 @@ import {
   Clapperboard,
   Globe2,
   HardDrive,
+  Hash,
+  LibraryBig,
+  SlidersHorizontal,
+  Type,
   Plus,
   Star,
   X,
@@ -565,9 +569,15 @@ function ChipSection({
   );
 }
 
-function DateConditions({ kinds }: { kinds: string[] }) {
+function DateConditions({
+  kinds,
+  initialOp = "next",
+}: {
+  kinds: string[];
+  initialOp?: string;
+}) {
   const [kind, setKind] = React.useState(kinds[0]);
-  const [op, setOp] = React.useState("next");
+  const [op, setOp] = React.useState(initialOp);
   const [days, setDays] = React.useState("30");
   return (
     <Section
@@ -600,7 +610,7 @@ function DateConditions({ kinds }: { kinds: string[] }) {
           </button>
         </div>
         <div className="mt-1.5 flex items-center gap-1.5">
-          <div className="w-[118px] shrink-0">
+          <div className="w-[132px] shrink-0">
             <Select value={op} onValueChange={setOp}>
               <SelectTrigger size="compact" className={SMALL_SELECT}>
                 <SelectValue />
@@ -608,6 +618,8 @@ function DateConditions({ kinds }: { kinds: string[] }) {
               <SelectContent>
                 <SelectItem value="next">in the next</SelectItem>
                 <SelectItem value="last">in the last</SelectItem>
+                <SelectItem value="notnext">not in the next</SelectItem>
+                <SelectItem value="notlast">not in the last</SelectItem>
                 <SelectItem value="before">before</SelectItem>
                 <SelectItem value="after">after</SelectItem>
                 <SelectItem value="between">between</SelectItem>
@@ -635,7 +647,14 @@ function DateConditions({ kinds }: { kinds: string[] }) {
   );
 }
 
-export type SavedFilterScope = "Movies" | "Series" | "Anime" | "Discover";
+export type SavedFilterScope =
+  | "Movies"
+  | "Series"
+  | "Anime"
+  | "Discover"
+  | "Wanted"
+  | "Calendar"
+  | "History";
 
 type SavedFilter = {
   id: string;
@@ -713,6 +732,35 @@ let savedFilters: SavedFilter[] = [
     withSort: false,
   },
 ];
+savedFilters = [
+  ...savedFilters,
+  {
+    id: "w1",
+    name: "Well rated first",
+    scope: "Wanted",
+    summary: "IMDb at least 7.0 · Monitored · Released in the last 90 days",
+    count: 41,
+    isDefault: false,
+    withSort: true,
+  },
+  {
+    id: "c1",
+    name: "Premieres only",
+    scope: "Calendar",
+    summary: "Episode is a season premiere · Genre not Reality",
+    isDefault: true,
+    withSort: false,
+  },
+  {
+    id: "h1",
+    name: "Failed imports this week",
+    scope: "History",
+    summary: "Event Import failed · In the last 7 days",
+    count: 12,
+    isDefault: false,
+    withSort: false,
+  },
+];
 const savedFilterListeners = new Set<() => void>();
 
 function setSavedFilters(next: SavedFilter[]) {
@@ -758,7 +806,10 @@ export function SavedViewsMock({ scope }: { scope: SavedFilterScope }) {
   const [asDefault, setAsDefault] = React.useState(false);
   const [withSort, setWithSort] = React.useState(true);
   const activeFilter = filters.find((filter) => filter.id === active);
-  const place = scope === "Discover" ? "Discover" : `the ${scope} catalog`;
+  const place =
+    scope === "Movies" || scope === "Series" || scope === "Anime"
+      ? `the ${scope} catalog`
+      : scope;
 
   const save = () => {
     const trimmed = name.trim();
@@ -949,6 +1000,9 @@ const SAVED_SCOPES: SavedFilterScope[] = [
   "Series",
   "Anime",
   "Discover",
+  "Wanted",
+  "Calendar",
+  "History",
 ];
 
 /** Settings > Profile card that lists and manages the user's saved filters. */
@@ -980,8 +1034,8 @@ export function SavedFiltersProfileMock() {
           Saved filters
         </h3>
         <p className="text-sm text-[var(--scry-muted3)]">
-          Filters you saved from a catalog or Discover. They belong to your
-          account and follow you to every device.
+          Filters you saved from a catalog, Discover, Wanted, Calendar or
+          History. They belong to your account and follow you to every device.
         </p>
       </div>
       <label className="flex items-start gap-2.5 text-sm text-[var(--scry-body)]">
@@ -1105,6 +1159,498 @@ function MoreFields({ fields }: { fields: string[] }) {
         ))}
       </div>
     </div>
+  );
+}
+
+type ConditionField = { label: string; unit?: string };
+type ConditionOp = { value: string; label: string; range?: boolean };
+type ConditionRow = {
+  id: number;
+  field: string;
+  op: string;
+  value: string;
+  upper?: string;
+};
+
+const TEXT_OPS: ConditionOp[] = [
+  { value: "contains", label: "contains" },
+  { value: "not_contains", label: "does not contain" },
+  { value: "starts", label: "starts with" },
+  { value: "not_starts", label: "does not start with" },
+  { value: "ends", label: "ends with" },
+  { value: "not_ends", label: "does not end with" },
+  { value: "is", label: "is exactly" },
+  { value: "is_not", label: "is not" },
+];
+
+const NUMBER_OPS: ConditionOp[] = [
+  { value: "gte", label: "at least" },
+  { value: "lte", label: "at most" },
+  { value: "eq", label: "exactly" },
+  { value: "between", label: "between", range: true },
+];
+
+/**
+ * Rows of field / operator / value, used for text matching and for sizes and
+ * counts. Rows are combined with AND.
+ */
+function ConditionRows({
+  icon,
+  title,
+  fields,
+  ops,
+  initial,
+  addLabel,
+  numeric = false,
+}: {
+  icon: React.ReactNode;
+  title: string;
+  fields: ConditionField[];
+  ops: ConditionOp[];
+  initial: Array<Omit<ConditionRow, "id">>;
+  addLabel: string;
+  numeric?: boolean;
+}) {
+  const [rows, setRows] = React.useState<ConditionRow[]>(() =>
+    initial.map((row, index) => ({ ...row, id: index + 1 })),
+  );
+  const update = (id: number, patch: Partial<ConditionRow>) =>
+    setRows((current) =>
+      current.map((row) => (row.id === id ? { ...row, ...patch } : row)),
+    );
+  return (
+    <Section icon={icon} title={title} count={rows.length}>
+      <div className="grid gap-2">
+        {rows.map((row) => {
+          const field = fields.find((option) => option.label === row.field);
+          const op = ops.find((option) => option.value === row.op);
+          return (
+            <div
+              key={row.id}
+              className="rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] p-2"
+            >
+              <div className="flex items-center gap-1.5">
+                <Select
+                  value={row.field}
+                  onValueChange={(value) => update(row.id, { field: value })}
+                >
+                  <SelectTrigger size="compact" className={SMALL_SELECT}>
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {fields.map((option) => (
+                      <SelectItem key={option.label} value={option.label}>
+                        {option.label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                <button
+                  type="button"
+                  aria-label="Remove condition"
+                  onClick={() =>
+                    setRows((current) =>
+                      current.filter((candidate) => candidate.id !== row.id),
+                    )
+                  }
+                  className="flex size-8 shrink-0 items-center justify-center rounded-[8px] text-[var(--scry-muted2)] transition hover:bg-[var(--scry-hover)] hover:text-[var(--scry-ink2)]"
+                >
+                  <X className="h-3.5 w-3.5" />
+                </button>
+              </div>
+              <div className="mt-1.5 flex items-center gap-1.5 text-[11.5px] text-[var(--scry-faint)]">
+                <div
+                  className={cn(
+                    "shrink-0",
+                    numeric ? "w-[104px]" : "w-[150px]",
+                  )}
+                >
+                  <Select
+                    value={row.op}
+                    onValueChange={(value) => update(row.id, { op: value })}
+                  >
+                    <SelectTrigger size="compact" className={SMALL_SELECT}>
+                      <SelectValue />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {ops.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+                <Input
+                  value={row.value}
+                  inputMode={numeric ? "decimal" : "text"}
+                  aria-label={`${row.field} value`}
+                  onChange={(event) =>
+                    update(row.id, { value: event.target.value })
+                  }
+                  className={cn(
+                    SMALL_INPUT,
+                    numeric ? "w-14" : "min-w-0 flex-1 text-left",
+                  )}
+                />
+                {op?.range ? (
+                  <>
+                    <span>to</span>
+                    <Input
+                      value={row.upper ?? ""}
+                      inputMode="decimal"
+                      aria-label={`${row.field} upper value`}
+                      onChange={(event) =>
+                        update(row.id, { upper: event.target.value })
+                      }
+                      className={cn(SMALL_INPUT, "w-14")}
+                    />
+                  </>
+                ) : null}
+                {field?.unit ? <span>{field.unit}</span> : null}
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <button
+        type="button"
+        onClick={() =>
+          setRows((current) => [
+            ...current,
+            {
+              id: Date.now(),
+              field: fields[0].label,
+              op: ops[0].value,
+              value: "",
+            },
+          ])
+        }
+        className="mt-2 flex h-8 w-full items-center justify-center gap-1.5 rounded-[9px] border border-dashed border-[var(--scry-border2)] text-xs font-semibold text-[var(--scry-accent-ring)] transition hover:border-[rgba(var(--scry-accent-rgb),0.48)]"
+      >
+        <Plus className="h-3.5 w-3.5" />
+        {addLabel}
+      </button>
+      {numeric ? null : (
+        <p className="mt-2 text-[11px] text-[var(--scry-faint)]">
+          Not case sensitive.
+        </p>
+      )}
+    </Section>
+  );
+}
+
+const TEXT_ICON = <Type className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />;
+const NUMBER_ICON = (
+  <Hash className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+);
+const LIBRARY_ICON = (
+  <LibraryBig className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+);
+
+const QUALITY_PROFILE_FIELD: ChipField = {
+  list: true,
+  label: "Quality profile",
+  options: [
+    { name: "4K Remux" },
+    { name: "1080p Web", state: "include" },
+    { name: "Anime BD" },
+    { name: "Any" },
+  ],
+};
+
+export type FilterPage = "Wanted" | "Calendar" | "History";
+
+/** The sections a page's filter builder offers, drawn from what it lists. */
+function PageFilterSections({ page }: { page: FilterPage }) {
+  if (page === "Wanted") {
+    return (
+      <>
+        <ChipSection
+          hint
+          icon={LIBRARY_ICON}
+          title="Wanted item"
+          fields={[
+            {
+              label: "Reason",
+              options: [
+                { name: "Missing", state: "include" },
+                { name: "Cutoff unmet" },
+              ],
+            },
+            {
+              label: "Type",
+              options: [
+                { name: "Movie" },
+                { name: "Episode" },
+                { name: "Special", state: "exclude" },
+              ],
+            },
+            QUALITY_PROFILE_FIELD,
+            {
+              list: true,
+              label: "Current quality",
+              options: [
+                { name: "WEBDL-1080p" },
+                { name: "Bluray-1080p" },
+                { name: "WEBDL-2160p" },
+                { name: "HDTV-720p" },
+              ],
+            },
+          ]}
+        />
+        <RatingConditions
+          initial={[
+            {
+              id: 1,
+              source: "imdb",
+              op: "gte",
+              value: "7.0",
+              upper: "10",
+              votes: null,
+            },
+          ]}
+        />
+        <DateConditions
+          initialOp="last"
+          kinds={["Released or aired", "Added", "Last searched", "Next search"]}
+        />
+        <ConditionRows
+          icon={TEXT_ICON}
+          title="Text"
+          addLabel="Add text condition"
+          fields={[
+            { label: "Title" },
+            { label: "Path" },
+            { label: "Network or studio" },
+          ]}
+          ops={TEXT_OPS}
+          initial={[{ field: "Path", op: "starts", value: "/media/4k" }]}
+        />
+        <MoreFields
+          fields={[
+            "Genre",
+            "Original language",
+            "Tag",
+            "Runtime",
+            "Search attempts",
+          ]}
+        />
+      </>
+    );
+  }
+  if (page === "Calendar") {
+    return (
+      <>
+        <ChipSection
+          hint
+          icon={LIBRARY_ICON}
+          title="Release"
+          fields={[
+            {
+              label: "Release type",
+              options: [
+                { name: "Theatrical", state: "exclude" },
+                { name: "Digital" },
+                { name: "Physical" },
+                { name: "Episode" },
+              ],
+            },
+            {
+              label: "Episode is",
+              options: [
+                { name: "Series premiere" },
+                { name: "Season premiere", state: "include" },
+                { name: "Season finale" },
+                { name: "Special" },
+              ],
+            },
+            {
+              label: "On disk",
+              options: [
+                { name: "Downloaded" },
+                { name: "Missing" },
+                { name: "Not released yet" },
+              ],
+            },
+            {
+              list: true,
+              label: "Genre",
+              options: [
+                { name: "Drama" },
+                { name: "Comedy" },
+                { name: "Documentary" },
+                { name: "Reality", state: "exclude" },
+                { name: "Animation" },
+              ],
+            },
+            {
+              list: true,
+              label: "Network or studio",
+              options: [
+                { name: "HBO" },
+                { name: "Netflix" },
+                { name: "A24" },
+                { name: "BBC One" },
+              ],
+            },
+            QUALITY_PROFILE_FIELD,
+          ]}
+        />
+        <RatingConditions
+          initial={[
+            {
+              id: 1,
+              source: "tomatoes",
+              op: "gte",
+              value: "75",
+              upper: "100",
+              votes: null,
+            },
+          ]}
+        />
+        <ConditionRows
+          icon={TEXT_ICON}
+          title="Text"
+          addLabel="Add text condition"
+          fields={[{ label: "Title" }, { label: "Episode title" }]}
+          ops={TEXT_OPS}
+          initial={[]}
+        />
+        <MoreFields
+          fields={["Original language", "Tag", "Age rating", "Runtime"]}
+        />
+      </>
+    );
+  }
+  return (
+    <>
+      <ChipSection
+        hint
+        icon={LIBRARY_ICON}
+        title="Event"
+        fields={[
+          {
+            list: true,
+            label: "Indexer",
+            options: [
+              { name: "Indexer One", state: "include" },
+              { name: "Indexer Two" },
+              { name: "Indexer Three" },
+            ],
+          },
+          {
+            list: true,
+            label: "Download client",
+            options: [
+              { name: "Weaver" },
+              { name: "SABnzbd" },
+              { name: "qBittorrent" },
+            ],
+          },
+          {
+            label: "Protocol",
+            options: [{ name: "Usenet" }, { name: "Torrent" }],
+          },
+          {
+            list: true,
+            label: "Quality",
+            options: [
+              { name: "WEBDL-1080p" },
+              { name: "Bluray-1080p" },
+              { name: "WEBDL-2160p" },
+              { name: "Remux-2160p" },
+            ],
+          },
+          {
+            label: "Started by",
+            options: [
+              { name: "Automatic search" },
+              { name: "Manual grab" },
+              { name: "RSS" },
+              { name: "List" },
+            ],
+          },
+        ]}
+      />
+      <DateConditions initialOp="last" kinds={["Event time"]} />
+      <ConditionRows
+        icon={TEXT_ICON}
+        title="Text"
+        addLabel="Add text condition"
+        fields={[
+          { label: "Release name" },
+          { label: "Release group" },
+          { label: "Title" },
+          { label: "Failure reason" },
+        ]}
+        ops={TEXT_OPS}
+        initial={[
+          { field: "Release group", op: "is_not", value: "EXAMPLEGRP" },
+          { field: "Release name", op: "contains", value: "REPACK" },
+        ]}
+      />
+      <MoreFields fields={["Language", "Custom format score", "User"]} />
+    </>
+  );
+}
+
+/**
+ * The same builder on Wanted, Calendar and History: a Filters button beside
+ * the page's existing controls that opens the conditions and saved filters.
+ */
+export function PageFilterBuilderMock({
+  page,
+  count,
+  className,
+  compact = false,
+}: {
+  page: FilterPage;
+  count: number;
+  className?: string;
+  /** Icon and count only, for toolbars with no room for the label. */
+  compact?: boolean;
+}) {
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <button
+          type="button"
+          title={compact ? "Filters" : undefined}
+          className={cn(
+            "inline-flex h-10 shrink-0 items-center justify-center gap-2 rounded-[10px] border border-[var(--scry-border2)] bg-[var(--scry-inset)] px-3 text-[13px] font-medium text-[var(--scry-body)] transition hover:border-[rgba(var(--scry-accent-rgb),0.48)]",
+            className,
+          )}
+        >
+          <SlidersHorizontal className="h-4 w-4" />
+          {compact ? <span className="sr-only">Filters</span> : "Filters"}
+          {count > 0 ? (
+            <span className="rounded-full bg-[rgba(var(--scry-accent-rgb),0.2)] px-1.5 py-px text-[10.5px] font-bold text-[var(--scry-accent-text)]">
+              {count}
+            </span>
+          ) : null}
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        align="start"
+        sideOffset={8}
+        className="z-[80] max-h-[min(72vh,680px)] w-[min(27rem,calc(100vw-2rem))] overflow-y-auto p-4"
+      >
+        <div className="mb-3 flex items-center justify-between gap-2">
+          <span className="text-sm font-semibold text-[var(--scry-ink2)]">
+            Filter {page}
+          </span>
+          <button
+            type="button"
+            className="text-xs font-semibold text-[var(--scry-accent-ring)] hover:underline"
+          >
+            Clear all
+          </button>
+        </div>
+        <SavedViewsMock scope={page} />
+        <PageFilterSections page={page} />
+      </PopoverContent>
+    </Popover>
   );
 }
 
@@ -1277,13 +1823,143 @@ export function CatalogFilterBuilderMock({ series }: { series: boolean }) {
           },
         ]}
       />
+      <ChipSection
+        icon={LIBRARY_ICON}
+        title="In my library"
+        fields={[
+          QUALITY_PROFILE_FIELD,
+          ...(series
+            ? [
+                {
+                  label: "Series type",
+                  options: [
+                    { name: "Standard" },
+                    { name: "Daily", state: "exclude" as const },
+                    { name: "Anime" },
+                  ],
+                },
+                {
+                  label: "Seasons monitored",
+                  options: [
+                    { name: "All" },
+                    { name: "Some", state: "include" as const },
+                    { name: "None" },
+                  ],
+                },
+                {
+                  label: "Episodes monitored",
+                  options: [
+                    { name: "All" },
+                    { name: "Some" },
+                    { name: "None" },
+                  ],
+                },
+                {
+                  label: "Has a missing season",
+                  options: [
+                    { name: "Yes", state: "include" as const },
+                    { name: "No" },
+                  ],
+                },
+              ]
+            : [
+                {
+                  label: "Minimum availability",
+                  options: [
+                    { name: "Announced" },
+                    { name: "In cinemas" },
+                    { name: "Released", state: "include" as const },
+                  ],
+                },
+                {
+                  list: true,
+                  label: "Collection",
+                  options: [
+                    { name: "Example Saga Collection" },
+                    { name: "Sample Heist Collection" },
+                    { name: "Placeholder Trilogy" },
+                  ],
+                },
+              ]),
+          {
+            list: true,
+            label: "Keywords",
+            options: [
+              { name: "time travel" },
+              { name: "based on novel" },
+              { name: "heist" },
+              { name: "found footage", state: "exclude" as const },
+              { name: "dystopia" },
+            ],
+          },
+          {
+            list: true,
+            label: "Release group",
+            options: [
+              { name: "EXAMPLEGRP" },
+              { name: "SAMPLEGRP" },
+              { name: "DEMOGRP", state: "exclude" as const },
+            ],
+          },
+        ]}
+      />
+      <ConditionRows
+        numeric
+        icon={NUMBER_ICON}
+        title="Sizes and counts"
+        addLabel="Add size or count"
+        fields={
+          series
+            ? [
+                { label: "Size on disk", unit: "GB" },
+                { label: "Average size per episode", unit: "GB" },
+                { label: "Season count" },
+                { label: "Episode progress", unit: "%" },
+                { label: "Runtime", unit: "min" },
+              ]
+            : [
+                { label: "Size on disk", unit: "GB" },
+                { label: "Runtime", unit: "min" },
+              ]
+        }
+        ops={NUMBER_OPS}
+        initial={
+          series
+            ? [
+                { field: "Episode progress", op: "lte", value: "99" },
+                { field: "Season count", op: "gte", value: "3" },
+              ]
+            : [
+                { field: "Size on disk", op: "gte", value: "40" },
+                {
+                  field: "Runtime",
+                  op: "between",
+                  value: "90",
+                  upper: "150",
+                },
+              ]
+        }
+      />
+      <ConditionRows
+        icon={TEXT_ICON}
+        title="Text"
+        addLabel="Add text condition"
+        fields={[
+          { label: "Title" },
+          { label: "Original title" },
+          { label: "Path" },
+          { label: "Release group" },
+          { label: "File name" },
+        ]}
+        ops={TEXT_OPS}
+        initial={[
+          { field: "Path", op: "starts", value: "/media/4k" },
+          { field: "Release group", op: "not_contains", value: "DEMO" },
+        ]}
+      />
       <MoreFields
         fields={[
-          "Quality profile",
           "Monitor type",
-          "Minimum availability",
-          "Size on disk",
-          "Runtime",
           "Video codec",
           "Audio language",
           "Subtitle language",
@@ -1382,6 +2058,28 @@ export function DiscoveryFilterBuilderMock() {
             ],
           },
         ]}
+      />
+      <ChipSection
+        icon={LIBRARY_ICON}
+        title="In my library"
+        fields={[
+          {
+            label: "Already in my library",
+            options: [{ name: "Yes" }, { name: "No", state: "include" }],
+          },
+          {
+            label: "On my exclusion list",
+            options: [{ name: "Yes" }, { name: "No", state: "include" }],
+          },
+        ]}
+      />
+      <ConditionRows
+        icon={TEXT_ICON}
+        title="Text"
+        addLabel="Add text condition"
+        fields={[{ label: "Title" }, { label: "Original title" }]}
+        ops={TEXT_OPS}
+        initial={[]}
       />
       <MoreFields
         fields={["Studio", "Network", "Theme", "Runtime", "Cast or crew"]}

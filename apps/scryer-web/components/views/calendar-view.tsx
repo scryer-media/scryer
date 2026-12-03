@@ -18,6 +18,7 @@ import type {
   MoreLinkInfo,
   MountInfo,
 } from "@fullcalendar/react";
+import { PageFilterBuilderMock } from "@/components/common/filter-builder-mock";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import {
   WatchInMediaServerMenu,
@@ -224,6 +225,12 @@ function CalendarLibraryFacetFilters({
         onSelectedLibraryIdsChange={onSelectedLibraryIdsChange}
         disabled={librariesLoading || libraries.length === 0}
         triggerClassName="h-8 w-full rounded-[10px] text-[12.5px] sm:w-[150px]"
+      />
+      <PageFilterBuilderMock
+        page="Calendar"
+        count={3}
+        compact
+        className="h-8 px-2.5 text-[12.5px]"
       />
       <ToggleGroup
         type="multiple"
