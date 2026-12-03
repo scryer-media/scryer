@@ -238,34 +238,58 @@ fn media_file_insert_args(
     ])
 }
 
+/// Insert or update the file row at `file_path`, returning its id and the
+/// quality profile the row is stored under.
 async fn insert_media_file_tx(
     tx: &mut SqlTx<'_>,
     file_path: &str,
     args: &[SqlArg],
-) -> AppResult<String> {
+) -> AppResult<(String, String)> {
     SqlRuntime::execute(SqlExec::Tx(tx), INSERT_MEDIA_FILE_SQL, args).await?;
-    SqlRuntime::fetch_optional(
+    let row = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
-        "SELECT id FROM media_files WHERE file_path = {} LIMIT 1",
+        "SELECT id, profile_slot FROM media_files WHERE file_path = {} LIMIT 1",
         &[SqlArg::Text(file_path.to_string())],
     )
     .await?
-    .ok_or_else(|| AppError::Repository(format!("inserted media file {file_path} was not found")))?
-    .text("id")
+    .ok_or_else(|| {
+        AppError::Repository(format!("inserted media file {file_path} was not found"))
+    })?;
+    Ok((row.text("id")?, row.text("profile_slot")?))
 }
 
+/// Link `file_id` to the associations it lacks. `profile_slot` is the file
+/// row's stored quality profile when the caller read it in this transaction;
+/// without it each link reads it from the row.
 async fn reconcile_media_file_associations_tx(
     tx: &mut SqlTx<'_>,
     file_id: &str,
+    profile_slot: Option<&str>,
     associations: &MediaFileAssociations,
 ) -> AppResult<()> {
     for episode_id in &associations.episode_ids {
-        SqlRuntime::execute(
-            SqlExec::Tx(tx),
-            INSERT_FILE_EPISODE_LINK_IF_MISSING_SQL,
-            &insert_file_episode_link_if_missing_args(file_id, episode_id),
-        )
-        .await?;
+        match profile_slot {
+            Some(profile_slot) => {
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    INSERT_FILE_EPISODE_LINK_WITH_PROFILE_SLOT_IF_MISSING_SQL,
+                    &insert_file_episode_link_with_profile_slot_args(
+                        file_id,
+                        episode_id,
+                        profile_slot,
+                    ),
+                )
+                .await?;
+            }
+            None => {
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    INSERT_FILE_EPISODE_LINK_IF_MISSING_SQL,
+                    &insert_file_episode_link_if_missing_args(file_id, episode_id),
+                )
+                .await?;
+            }
+        }
     }
     for series_movie_link_id in &associations.series_movie_link_ids {
         SqlRuntime::execute(
@@ -297,7 +321,7 @@ async fn replace_file_episode_links_tx(
     episode_ids: &[String],
 ) -> AppResult<EpisodeLinkReplacement> {
     let file_query = format!(
-        "SELECT original_file_path FROM media_files WHERE id = {{}}{}",
+        "SELECT original_file_path, profile_slot FROM media_files WHERE id = {{}}{}",
         if matches!(dialect, SqlDialect::Postgres) {
             " FOR UPDATE"
         } else {
@@ -316,6 +340,7 @@ async fn replace_file_episode_links_tx(
     if file_row.opt_text("original_file_path")?.is_some() {
         return Ok(EpisodeLinkReplacement::Skipped);
     }
+    let profile_slot = file_row.text("profile_slot")?;
     let series_movie_link = SqlRuntime::fetch_optional(
         SqlExec::Tx(tx),
         "SELECT series_movie_link_id FROM file_series_movie_link_map WHERE file_id = {} LIMIT 1",
@@ -356,8 +381,8 @@ async fn replace_file_episode_links_tx(
     for episode_id in episode_ids {
         SqlRuntime::execute(
             SqlExec::Tx(tx),
-            INSERT_FILE_EPISODE_LINK_IF_MISSING_SQL,
-            &insert_file_episode_link_if_missing_args(file_id, episode_id),
+            INSERT_FILE_EPISODE_LINK_WITH_PROFILE_SLOT_IF_MISSING_SQL,
+            &insert_file_episode_link_with_profile_slot_args(file_id, episode_id, &profile_slot),
         )
         .await?;
     }
@@ -384,6 +409,25 @@ fn insert_file_episode_link_if_missing_args(file_id: &str, episode_id: &str) -> 
         SqlArg::Text(file_id.to_string()),
         SqlArg::Text(episode_id.to_string()),
         SqlArg::Text(file_id.to_string()),
+    ]
+}
+
+/// [`INSERT_FILE_EPISODE_LINK_IF_MISSING_SQL`] for a caller that read the
+/// file row's quality profile in the same transaction and binds it.
+const INSERT_FILE_EPISODE_LINK_WITH_PROFILE_SLOT_IF_MISSING_SQL: &str =
+    "INSERT INTO file_episode_map (file_id, episode_id, profile_slot)
+     VALUES ({}, {}, {})
+     ON CONFLICT(file_id, episode_id) DO NOTHING";
+
+fn insert_file_episode_link_with_profile_slot_args(
+    file_id: &str,
+    episode_id: &str,
+    profile_slot: &str,
+) -> [SqlArg; 3] {
+    [
+        SqlArg::Text(file_id.to_string()),
+        SqlArg::Text(episode_id.to_string()),
+        SqlArg::Text(profile_slot.to_string()),
     ]
 }
 
@@ -1639,7 +1683,11 @@ impl MediaFileRepository for MediaFileStore {
         SqlRuntime::run_in_transaction(&self.datastore, "insert_media_file", move |tx| {
             let args = args.clone();
             let file_path = file_path.clone();
-            Box::pin(async move { insert_media_file_tx(tx, &file_path, &args).await })
+            Box::pin(async move {
+                insert_media_file_tx(tx, &file_path, &args)
+                    .await
+                    .map(|(id, _)| id)
+            })
         })
         .await
     }
@@ -1849,6 +1897,7 @@ impl MediaFileRepository for MediaFileStore {
                         reconcile_media_file_associations_tx(
                             tx,
                             &existing.media_file_id,
+                            None,
                             &associations,
                         )
                         .await?;
@@ -1899,8 +1948,15 @@ impl MediaFileRepository for MediaFileStore {
                             disposition: MediaFileCatalogDisposition::Reused,
                         });
                     }
-                    let file_id = insert_media_file_tx(tx, &file_path, &args).await?;
-                    reconcile_media_file_associations_tx(tx, &file_id, &associations).await?;
+                    let (file_id, profile_slot) =
+                        insert_media_file_tx(tx, &file_path, &args).await?;
+                    reconcile_media_file_associations_tx(
+                        tx,
+                        &file_id,
+                        Some(&profile_slot),
+                        &associations,
+                    )
+                    .await?;
                     if let Some(hashes) = &hashes {
                         SqlRuntime::execute(
                             SqlExec::Tx(tx),
@@ -3029,8 +3085,8 @@ impl MediaFileRepository for MediaFileStore {
                     SqlRuntime::execute(SqlExec::Tx(tx), &delete_sql, &delete_args).await?;
                     for episode_id in episode_ids {
                         SqlRuntime::execute(SqlExec::Tx(tx),
-                            INSERT_FILE_EPISODE_LINK_IF_MISSING_SQL,
-                            &insert_file_episode_link_if_missing_args(&expected.id, &episode_id)).await?;
+                            INSERT_FILE_EPISODE_LINK_WITH_PROFILE_SLOT_IF_MISSING_SQL,
+                            &insert_file_episode_link_with_profile_slot_args(&expected.id, &episode_id, current.profile_slot.as_str())).await?;
                     }
                 }
                 apply_media_analysis_update_tx(tx, &update).await

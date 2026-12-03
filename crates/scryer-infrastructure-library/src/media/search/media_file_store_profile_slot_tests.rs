@@ -424,6 +424,58 @@ async fn scanned_and_claimed_files_keep_their_quality_profile() {
 }
 
 #[tokio::test]
+async fn links_written_for_a_new_import_or_a_link_replacement_take_the_file_quality_profile() {
+    let (services, store) = services().await;
+    let main = ProfileSlot::main();
+    let associations = MediaFileAssociations {
+        episode_ids: vec![episode(1)],
+        series_movie_link_ids: Vec::new(),
+    };
+    let mut claimed = Vec::new();
+    for (name, profile_slot) in [("quiet-harbor-main", &main), ("quiet-harbor-uhd", &uhd())] {
+        let file = store
+            .claim_import_destination(
+                &InsertMediaFileInput {
+                    title_id: SERIES.to_string(),
+                    file_path: path_of(name),
+                    size_bytes: 1_000,
+                    profile_slot: profile_slot.clone(),
+                    ..Default::default()
+                },
+                &associations,
+                None,
+            )
+            .await
+            .expect("a new import destination is claimed");
+        assert_eq!(file.disposition, MediaFileCatalogDisposition::Created);
+        claimed.push(file.media_file_id);
+    }
+    let (main_file, uhd_file) = (&claimed[0], &claimed[1]);
+    assert_eq!(
+        episode_roles(&services, 1).await,
+        sorted(vec![
+            row(main_file, "additional", &main),
+            row(uhd_file, "additional", &uhd()),
+        ])
+    );
+
+    for file_id in [main_file, uhd_file] {
+        let replaced = store
+            .replace_file_episode_links(file_id, &[episode(1)], &[episode(1), episode(2)])
+            .await
+            .expect("links are replaced");
+        assert_eq!(replaced, EpisodeLinkReplacement::Replaced);
+    }
+    assert_eq!(
+        episode_roles(&services, 2).await,
+        sorted(vec![
+            row(main_file, "additional", &main),
+            row(uhd_file, "additional", &uhd()),
+        ])
+    );
+}
+
+#[tokio::test]
 async fn an_upgrade_never_replaces_a_file_of_another_quality_profile() {
     let (services, store) = services().await;
     let main = ProfileSlot::main();
