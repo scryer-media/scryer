@@ -11,8 +11,7 @@
 
 use scryer_application::{
     DiscoveryConditions, DiscoveryNumberCondition, DiscoveryNumberField, DiscoveryTextCondition,
-    DiscoveryTextField, DiscoveryValueCondition, DiscoveryValueField,
-    TitleCatalogNumberComparison,
+    DiscoveryTextField, DiscoveryValueCondition, DiscoveryValueField, TitleCatalogNumberComparison,
 };
 use scryer_infrastructure_library::media::titles::store::TitleCatalogSqlDialect;
 use scryer_infrastructure_library::media::titles::store::catalog_conditions::{

@@ -799,10 +799,11 @@ pub use ports::{
     SeedingProfileRepository, SettingsRepository, ShowRepository, SrrdbFilenameLookup, SrrdbOutage,
     StagedMediaRequestMetadata, StagedNzbStore, SubtitleDownloadRepository, SubtitlePluginProvider,
     SubtitleProviderClient, SubtitleProviderConfigRepository, SystemInfoProvider,
-    TitleHistoryTitleScope, TitleImageProcessor, TitleImageRepository, TitleListProjection,
-    TitleNameBucketQuery, TitleNameCandidate, TitleRepository, TitleRowProjection, TotpRepository,
-    UserExternalAccountRepository, UserRepository, VerifiedExternalIdentity, WebauthnRepository,
-    WorkflowOperationInfo, WorkflowOperationRepository,
+    TitleCatalogMatch, TitleHistoryTitleScope, TitleImageProcessor, TitleImageRepository,
+    TitleListProjection, TitleNameBucketQuery, TitleNameCandidate, TitleRepository,
+    TitleRowProjection, TitleSqlPredicate, TotpRepository, UserExternalAccountRepository,
+    UserRepository, VerifiedExternalIdentity, WebauthnRepository, WorkflowOperationInfo,
+    WorkflowOperationRepository,
 };
 pub use ports::{
     AudienceFavorite, AudienceFavoriteAccount, AudienceFavoriteAccountRead, AudienceFavoriteRead,

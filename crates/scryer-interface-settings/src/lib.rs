@@ -1138,7 +1138,9 @@ impl SettingsQueries {
     async fn my_saved_filters(
         &self,
         ctx: &Context<'_>,
-        #[graphql(desc = "Only the filters saved on this page; omitted returns every saved filter.")]
+        #[graphql(
+            desc = "Only the filters saved on this page; omitted returns every saved filter."
+        )]
         scope: Option<SavedFilterScopeValue>,
     ) -> GqlResult<Vec<SavedFilterPayload>> {
         let app = app_from_ctx(ctx)?;

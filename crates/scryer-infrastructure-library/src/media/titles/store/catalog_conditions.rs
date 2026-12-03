@@ -17,11 +17,11 @@
 
 use chrono::{Days, NaiveDate};
 use scryer_application::{
-    TitleCatalogConditions, TitleCatalogDateCondition, TitleCatalogDateKind,
+    CERTIFICATION_LADDER, TitleCatalogConditions, TitleCatalogDateCondition, TitleCatalogDateKind,
     TitleCatalogMonitoredShare, TitleCatalogNumberComparison, TitleCatalogNumberCondition,
     TitleCatalogNumberField, TitleCatalogRatingCondition, TitleCatalogTextCondition,
     TitleCatalogTextField, TitleCatalogTextOperator, TitleCatalogValueCondition,
-    TitleCatalogValueField, CERTIFICATION_LADDER,
+    TitleCatalogValueField,
 };
 
 use super::{
@@ -875,7 +875,8 @@ fn certification_level_expression(dialect: TitleCatalogSqlDialect) -> String {
     );
     match dialect {
         TitleCatalogSqlDialect::Sqlite => {
-            let value = "UPPER(TRIM(COALESCE(json_extract(catalog_level_cert.value, '$.value'), '')))";
+            let value =
+                "UPPER(TRIM(COALESCE(json_extract(catalog_level_cert.value, '$.value'), '')))";
             format!(
                 "(SELECT {} FROM title_content_ratings catalog_level_rating, \
                    json_each(CASE WHEN json_valid(catalog_level_rating.certifications_json) \

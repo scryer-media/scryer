@@ -8694,8 +8694,8 @@ mod tests {
         use scryer_application::{
             DiscoveryConditions, DiscoveryNumberCondition, DiscoveryNumberField,
             DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition,
-            DiscoveryValueField, TitleCatalogNumberComparison,
-            TitleCatalogRatingCondition, TitleCatalogTextOperator,
+            DiscoveryValueField, TitleCatalogNumberComparison, TitleCatalogRatingCondition,
+            TitleCatalogTextOperator,
         };
 
         let now = Utc::now();

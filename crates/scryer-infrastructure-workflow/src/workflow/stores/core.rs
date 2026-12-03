@@ -6,7 +6,8 @@ use scryer_application::{
     DownloadSubmission, DownloadSubmissionActorSnapshot, DownloadSubmissionIdentity,
     ExternalImportMonitorSnapshotChunk, ExternalImportMonitorSnapshotEntryKind, ImportArtifact,
     JobKey, JobRunRecord, JobRunStatus, JobTriggerSource, PendingReleaseStatus, SubmissionScope,
-    SuccessfulGrabCommit, TitleHistoryConditions, TitleHistoryTitleScope, WorkflowOperationInfo,
+    SuccessfulGrabCommit, TitleHistoryConditions, TitleHistoryTitleScope, TitleSqlPredicate,
+    WorkflowOperationInfo,
 };
 use scryer_domain::download_identity::DownloadId;
 use scryer_domain::{
@@ -22,7 +23,7 @@ use serde_json::Value as JsonValue;
 use sqlx::{Row, types::Json};
 
 use crate::queries::sql_runtime::{
-    SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, repo_err,
+    SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, TitleSqlCondition, repo_err,
 };
 use crate::types::WorkflowOperationRecord;
 
@@ -1781,6 +1782,18 @@ fn title_history_scope_clauses(
                     placeholders(library_ids.len())
                 )
             }
+            // The title store's catalog predicate, tested in the statement:
+            // the matching titles are never listed or bound.
+            TitleHistoryTitleScope::Matching(predicate) => match title_condition(predicate) {
+                Some(condition) => {
+                    args.extend(condition.args.iter().cloned());
+                    format!(
+                        "title_id IN (SELECT titles.id FROM titles WHERE {})",
+                        condition.sql
+                    )
+                }
+                None => "1 = 0".to_string(),
+            },
         };
         if include_titleless {
             clauses.push(format!("({scope} OR title_id IS NULL)"));
@@ -1835,6 +1848,20 @@ fn title_history_scope_clauses(
     }
     (clauses, args)
 }
+
+/// The condition a title store compiled, or `None` for a predicate from a
+/// store of another kind, which matches nothing rather than everything.
+fn title_condition(predicate: &TitleSqlPredicate) -> Option<&TitleSqlCondition> {
+    let condition = predicate.downcast_ref::<TitleSqlCondition>();
+    debug_assert!(
+        condition.is_some(),
+        "a title predicate reached the SQL history read from another store"
+    );
+    condition
+}
+
+/// Name of the shared set of matching titles in a merged page read.
+const MERGED_PAGE_MATCHING_TITLES: &str = "history_matching_titles";
 
 /// The title-history page read as one bounded newest-first walk per history
 /// type, merged, for the pages where that returns the same rows as
@@ -1892,12 +1919,37 @@ pub fn build_title_history_merged_page_sql(
     }
     let branch_limit = i64::try_from(offset.saturating_add(page_size)).unwrap_or(i64::MAX);
     let mut args = Vec::new();
+    // A catalog predicate is tested once for the whole read: its matching
+    // titles are a set every branch shares, not a subquery per branch.
+    let mut with_sql = String::new();
+    let mut matching_scope = None;
+    let mut branch_scope = title_scope;
+    if let Some(TitleHistoryTitleScope::Matching(predicate)) = title_scope {
+        let scope = match title_condition(predicate) {
+            Some(condition) => {
+                with_sql = format!(
+                    "WITH {MERGED_PAGE_MATCHING_TITLES} AS (SELECT titles.id FROM titles WHERE {}) ",
+                    condition.sql
+                );
+                args.extend(condition.args.iter().cloned());
+                format!("title_id IN (SELECT id FROM {MERGED_PAGE_MATCHING_TITLES})")
+            }
+            None => "1 = 0".to_string(),
+        };
+        matching_scope = Some(if include_titleless {
+            format!("({scope} OR title_id IS NULL)")
+        } else {
+            scope
+        });
+        branch_scope = None;
+    }
     let mut branches = Vec::with_capacity(parts.len());
     for (index, (part, part_args)) in parts.into_iter().enumerate() {
-        let (scope_clauses, scope_args) =
+        let (mut scope_clauses, scope_args) =
             // A title list never reaches this read, so the id-list form does
             // not matter here.
-            title_history_scope_clauses(title_scope, include_titleless, None, conditions, false);
+            title_history_scope_clauses(branch_scope, include_titleless, None, conditions, false);
+        scope_clauses.extend(matching_scope.clone());
         let mut predicate = part;
         for clause in scope_clauses {
             predicate.push_str(" AND ");
@@ -1914,7 +1966,7 @@ pub fn build_title_history_merged_page_sql(
     args.push(SqlArg::I64(offset as i64));
     Some((
         format!(
-            "SELECT * FROM ({}) AS history_page ORDER BY sequence DESC LIMIT {{}} OFFSET {{}}",
+            "{with_sql}SELECT * FROM ({}) AS history_page ORDER BY sequence DESC LIMIT {{}} OFFSET {{}}",
             branches.join(" UNION ALL ")
         ),
         args,

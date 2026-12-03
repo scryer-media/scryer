@@ -2437,9 +2437,28 @@ impl AppUseCase {
             None => library_ids,
         });
         if filter.title != crate::TitleCatalogFilter::default() {
-            scoped_filter.title_ids =
-                Some(self.title_history_titles_matching(&scoped_filter).await?);
-            scoped_filter.title = crate::TitleCatalogFilter::default();
+            let title_filter = std::mem::take(&mut scoped_filter.title);
+            match self
+                .title_history_title_match(&scoped_filter, title_filter, library_scope_in_query)
+                .await?
+            {
+                crate::TitleCatalogMatch::Ids(title_ids) => {
+                    scoped_filter.title_ids = Some(title_ids);
+                }
+                // Two titles or more match, so request history follows the
+                // event-type filter alone, as it does for a library scope,
+                // and the page is the grouped read the predicate was asked
+                // for. An event with no catalog title never matches.
+                crate::TitleCatalogMatch::Predicate(predicate) => {
+                    return project_grouped_title_history_page(
+                        self,
+                        &scoped_filter,
+                        Some(TitleHistoryTitleScope::Matching(&predicate)),
+                        false,
+                    )
+                    .await;
+                }
+            }
         }
         // The library scope above is authorization, not a filter the user
         // chose: with "All Libraries" selected the page still arrives here as
@@ -2463,40 +2482,60 @@ impl AppUseCase {
         .await
     }
 
-    /// The titles in `filter`'s library scope that pass its title
-    /// conditions, kept to its chosen titles when it names any. This is the
-    /// id-only read Wanted uses: one statement over the catalog predicate
-    /// (chunked only when chosen ids are bound), and the history read binds a
-    /// long result as one parameter.
-    async fn title_history_titles_matching(
+    /// The titles in `filter`'s library scope that pass `title_filter`, kept
+    /// to its chosen titles when it names any. When the page is the grouped
+    /// read over the whole scope, the title store answers with its predicate
+    /// once two titles match, and the history statement tests titles itself;
+    /// otherwise the matches are listed.
+    async fn title_history_title_match(
         &self,
         filter: &TitleHistoryFilter,
-    ) -> AppResult<Vec<String>> {
+        mut title_filter: crate::TitleCatalogFilter,
+        library_scope_in_query: bool,
+    ) -> AppResult<crate::TitleCatalogMatch> {
         let mut library_ids = filter.library_ids.clone().unwrap_or_default();
         if library_ids.is_empty() {
-            return Ok(Vec::new());
+            return Ok(crate::TitleCatalogMatch::Ids(Vec::new()));
         }
         library_ids.sort_unstable();
         library_ids.dedup();
-        let mut title_filter = filter.title.clone();
         self.prepare_title_catalog_filter(&mut title_filter, &library_ids)
             .await?;
+        let titles = &self.services.catalog.titles;
         if let Some(chosen) = filter.title_ids.as_ref() {
             // No chosen titles would read as no id narrowing at all.
             if chosen.is_empty() {
-                return Ok(Vec::new());
+                return Ok(crate::TitleCatalogMatch::Ids(Vec::new()));
             }
             title_filter.title_ids = chosen.clone();
         }
-        let mut matching = self
-            .services
-            .catalog
-            .titles
-            .list_title_ids_matching_catalog_filter(None, &library_ids, title_filter)
-            .await?;
-        matching.sort_unstable();
-        matching.dedup();
-        Ok(matching)
+        let requested = filter
+            .event_types
+            .as_ref()
+            .is_some_and(|event_types| event_types.contains(&TitleHistoryEventType::Requested));
+        let in_query = library_scope_in_query
+            && filter.title_ids.is_none()
+            && filter.title_search.is_none()
+            && title_history_reads_grouped_page(filter, requested);
+        let found = if in_query {
+            titles
+                .title_catalog_match(&library_ids, title_filter)
+                .await?
+        } else {
+            crate::TitleCatalogMatch::Ids(
+                titles
+                    .list_title_ids_matching_catalog_filter(None, &library_ids, title_filter)
+                    .await?,
+            )
+        };
+        Ok(match found {
+            crate::TitleCatalogMatch::Ids(mut matching) => {
+                matching.sort_unstable();
+                matching.dedup();
+                crate::TitleCatalogMatch::Ids(matching)
+            }
+            predicate => predicate,
+        })
     }
 
     /// Count dashboard activity events over a trailing window and the window

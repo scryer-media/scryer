@@ -1580,6 +1580,51 @@ pub enum TitleHistoryTitleScope<'a> {
     /// Every title in these libraries, resolved by the store in the same
     /// statement instead of as an id list.
     Libraries(&'a [String]),
+    /// Every title a catalog filter matches, tested by the store in the same
+    /// statement through the title store's own predicate.
+    Matching(&'a TitleSqlPredicate),
+}
+
+/// A catalog filter compiled by the title store into its own query language,
+/// for another store of the same datastore to run inside its statement. Its
+/// content is private to the stores that share it.
+#[derive(Clone)]
+pub struct TitleSqlPredicate(std::sync::Arc<dyn std::any::Any + Send + Sync>);
+
+impl TitleSqlPredicate {
+    pub fn new<T: std::any::Any + Send + Sync>(predicate: T) -> Self {
+        Self(std::sync::Arc::new(predicate))
+    }
+
+    pub fn downcast_ref<T: std::any::Any>(&self) -> Option<&T> {
+        self.0.downcast_ref()
+    }
+}
+
+impl std::fmt::Debug for TitleSqlPredicate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TitleSqlPredicate")
+    }
+}
+
+impl PartialEq for TitleSqlPredicate {
+    fn eq(&self, other: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for TitleSqlPredicate {}
+
+/// The titles a catalog filter matches, as a title store hands them to a
+/// read of another table.
+#[derive(Clone, Debug)]
+pub enum TitleCatalogMatch {
+    /// Every matching title. A store answers with ids when fewer than two
+    /// titles match, or when it cannot compile the filter.
+    Ids(Vec<String>),
+    /// At least two titles match; the predicate tests a title in the
+    /// reader's statement.
+    Predicate(TitleSqlPredicate),
 }
 
 /// Stored values and related metadata required by a title list consumer.
@@ -2322,6 +2367,20 @@ pub trait TitleRepository: Send + Sync {
             }
             offset += count;
         }
+    }
+    /// The titles in `library_ids` that pass `filter`, for a read of another
+    /// table to keep to. A SQL store answers with its predicate once two
+    /// titles match, so the reader tests titles in its own statement; the
+    /// default lists every id.
+    async fn title_catalog_match(
+        &self,
+        library_ids: &[String],
+        filter: TitleCatalogFilter,
+    ) -> AppResult<TitleCatalogMatch> {
+        Ok(TitleCatalogMatch::Ids(
+            self.list_title_ids_matching_catalog_filter(None, library_ids, filter)
+                .await?,
+        ))
     }
     /// How many titles one library holds, for the request-rule
     /// `library_title_count` fact (spec 0003 §3.2).

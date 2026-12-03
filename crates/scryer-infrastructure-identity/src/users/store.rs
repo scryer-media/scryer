@@ -14,9 +14,7 @@ use scryer_domain::{
     UserAccountKind, UserExternalAccount, UserLoginStatus,
 };
 
-use crate::queries::sql_runtime::{
-    SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore,
-};
+use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
 
 /// `monitor_selections.owner_kind` for a media request's selection.
 const MONITOR_SELECTION_OWNER_MEDIA_REQUEST: &str = "media_request";
@@ -886,8 +884,10 @@ impl UserUiSettingsRepository for UserStore {
         draft: SavedFilterDraft,
     ) -> AppResult<SavedFilter> {
         let user_id = user_id.to_string();
-        let result =
-            SqlRuntime::run_in_transaction(&self.datastore, "create_user_saved_filter", move |tx| {
+        let result = SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "create_user_saved_filter",
+            move |tx| {
                 let user_id = user_id.clone();
                 let draft = draft.clone();
                 Box::pin(async move {
@@ -931,8 +931,9 @@ impl UserUiSettingsRepository for UserStore {
                         ..filter
                     })
                 })
-            })
-            .await;
+            },
+        )
+        .await;
         result.map_err(saved_filter_write_refusal)
     }
 
@@ -1032,36 +1033,40 @@ impl UserUiSettingsRepository for UserStore {
     ) -> AppResult<bool> {
         let user_id = user_id.to_string();
         let id = id.map(str::to_string);
-        SqlRuntime::run_in_transaction(&self.datastore, "set_default_user_saved_filter", move |tx| {
-            let user_id = user_id.clone();
-            let id = id.clone();
-            Box::pin(async move {
-                let Some(id) = id else {
-                    tx.execute(
-                        "DELETE FROM user_saved_filter_defaults
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "set_default_user_saved_filter",
+            move |tx| {
+                let user_id = user_id.clone();
+                let id = id.clone();
+                Box::pin(async move {
+                    let Some(id) = id else {
+                        tx.execute(
+                            "DELETE FROM user_saved_filter_defaults
                           WHERE user_id = {} AND surface = {}",
-                        &[
-                            SqlArg::Text(user_id.clone()),
-                            SqlArg::Text(scope.as_str().to_string()),
-                        ],
+                            &[
+                                SqlArg::Text(user_id.clone()),
+                                SqlArg::Text(scope.as_str().to_string()),
+                            ],
+                        )
+                        .await?;
+                        return Ok(true);
+                    };
+                    let exists = SqlRuntime::fetch_optional(
+                        SqlExec::Tx(tx),
+                        "SELECT id FROM user_saved_filters WHERE id = {} AND user_id = {}",
+                        &[SqlArg::Text(id.clone()), SqlArg::Text(user_id.clone())],
                     )
-                    .await?;
-                    return Ok(true);
-                };
-                let exists = SqlRuntime::fetch_optional(
-                    SqlExec::Tx(tx),
-                    "SELECT id FROM user_saved_filters WHERE id = {} AND user_id = {}",
-                    &[SqlArg::Text(id.clone()), SqlArg::Text(user_id.clone())],
-                )
-                .await?
-                .is_some();
-                if !exists {
-                    return Ok(false);
-                }
-                set_saved_filter_default_tx(tx, &user_id, scope, &id).await?;
-                Ok(true)
-            })
-        })
+                    .await?
+                    .is_some();
+                    if !exists {
+                        return Ok(false);
+                    }
+                    set_saved_filter_default_tx(tx, &user_id, scope, &id).await?;
+                    Ok(true)
+                })
+            },
+        )
         .await
     }
 }
@@ -1130,7 +1135,11 @@ fn defaults_for(defaults: &[(SavedFilterScope, String)], id: &str) -> Vec<SavedF
         .filter(|(_, filter_id)| filter_id == id)
         .map(|(scope, _)| *scope)
         .collect::<Vec<_>>();
-    scopes.sort_by_key(|scope| SavedFilterScope::ALL.iter().position(|known| known == scope));
+    scopes.sort_by_key(|scope| {
+        SavedFilterScope::ALL
+            .iter()
+            .position(|known| known == scope)
+    });
     scopes
 }
 
@@ -3420,8 +3429,8 @@ mod tests {
         // Another user's filter, or one from another scope, cannot be touched.
         let other_listed =
             UserUiSettingsRepository::list_saved_filters(&store, &user_b.id, Some(movies))
-            .await
-            .expect("list other");
+                .await
+                .expect("list other");
         assert!(
             !UserUiSettingsRepository::set_default_saved_filter(
                 &store,

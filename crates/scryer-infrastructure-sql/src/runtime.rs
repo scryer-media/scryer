@@ -111,6 +111,15 @@ pub enum SqlExec<'tx, 'db> {
 
 pub type TxFuture<'a, T> = Pin<Box<dyn Future<Output = AppResult<T>> + Send + 'a>>;
 
+/// A condition on `titles` with its binds in placeholder order, written by
+/// the title store and run by another store inside its own statement as
+/// `SELECT titles.id FROM titles WHERE {sql}`.
+#[derive(Clone, Debug)]
+pub struct TitleSqlCondition {
+    pub sql: String,
+    pub args: Vec<SqlArg>,
+}
+
 #[allow(dead_code)]
 #[derive(Clone, Debug)]
 pub enum SqlArg {
