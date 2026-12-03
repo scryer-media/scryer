@@ -4117,6 +4117,7 @@ async fn list_episode_media_availability_query(
                        PARTITION BY fem.episode_id
                        ORDER BY CASE WHEN mf.scan_status = 'review_required' THEN 1 ELSE 0 END,
                                 CASE WHEN fem.role = 'primary' THEN 0 ELSE 1 END,
+                                CASE WHEN fem.profile_slot = '' THEN 0 ELSE 1 END,
                                 CASE WHEN fem.role = 'primary' THEN 0 ELSE mf.size_bytes END DESC,
                                 mf.created_at DESC,
                                 mf.id DESC
@@ -10200,6 +10201,8 @@ mod tests {
         let additional_only = episode("episode-availability-additional-only", "07", true);
         let legacy_multiple_primary =
             episode("episode-availability-legacy-multiple-primary", "08", true);
+        let two_quality_profiles =
+            episode("episode-availability-two-quality-profiles", "09", true);
         for episode in [
             &available,
             &missing,
@@ -10209,6 +10212,7 @@ mod tests {
             &unmonitored_owned,
             &additional_only,
             &legacy_multiple_primary,
+            &two_quality_profiles,
         ] {
             ShowRepository::create_episode(&shows, episode.clone())
                 .await
@@ -10403,6 +10407,56 @@ mod tests {
             .await
             .expect("newer episode association should promote");
 
+        // The episode holds a primary for the main quality profile and a
+        // newer, larger primary for an added one; the row describes main.
+        let main_profile_primary = media_files
+            .insert_media_file(&insert_file("S01E09-main", MediaFileRole::Primary))
+            .await
+            .expect("main quality profile primary should insert");
+        media_files
+            .link_file_to_episode(&main_profile_primary, &two_quality_profiles.id)
+            .await
+            .expect("main quality profile primary should link");
+        media_files
+            .update_media_file_analysis(&main_profile_primary, analysis(1280))
+            .await
+            .expect("main quality profile primary should scan");
+        media_files
+            .set_media_file_roles_for_episode(
+                &title.id,
+                &two_quality_profiles.id,
+                &main_profile_primary,
+                &[],
+            )
+            .await
+            .expect("main quality profile association should promote");
+
+        let mut added_profile_input = insert_file("S01E09-added", MediaFileRole::Primary);
+        added_profile_input.size_bytes = 9_000;
+        added_profile_input.profile_slot =
+            scryer_domain::ProfileSlot::from_stored("q00000000000000c1".to_string());
+        let added_profile_primary = media_files
+            .insert_media_file(&added_profile_input)
+            .await
+            .expect("added quality profile primary should insert");
+        media_files
+            .link_file_to_episode(&added_profile_primary, &two_quality_profiles.id)
+            .await
+            .expect("added quality profile primary should link");
+        media_files
+            .update_media_file_analysis(&added_profile_primary, analysis(3840))
+            .await
+            .expect("added quality profile primary should scan");
+        media_files
+            .set_media_file_roles_for_episode(
+                &title.id,
+                &two_quality_profiles.id,
+                &added_profile_primary,
+                &[],
+            )
+            .await
+            .expect("added quality profile association should promote");
+
         let summaries = media_files
             .list_episode_media_availability(std::slice::from_ref(&title.id))
             .await
@@ -10467,6 +10521,13 @@ mod tests {
                 .as_deref(),
             Some("1080p"),
             "the episode-scoped primary supplies the collapsed-row quality"
+        );
+        assert_eq!(
+            summary(&two_quality_profiles.id)
+                .primary_quality_label
+                .as_deref(),
+            Some("720p"),
+            "the main quality profile's primary supplies the collapsed-row quality"
         );
 
         // Asking for chosen episodes reads only those, with the answers the
