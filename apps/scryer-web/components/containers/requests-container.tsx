@@ -78,6 +78,9 @@ type ApproveRequestValues = {
     requiredAudioLanguages?: string[] | null;
     preferredAudioLanguages?: string[] | null;
   };
+  /// Keys of the library's added quality profiles the created title starts
+  /// with switched off.
+  disabledQualityProfileKeys?: string[];
 };
 
 /// A manager-queue row may stand for several overlapping requests of one
@@ -645,6 +648,10 @@ export function RequestsContainer({ facet }: RequestsContainerProps) {
               /// Spread, not defaulted: an omitted field grants what the
               /// requester asked, and `null` inherits the library's.
               ...values.audioLanguages,
+              disabledQualityProfileKeys: values.disabledQualityProfileKeys
+                ?.length
+                ? values.disabledQualityProfileKeys
+                : null,
             },
           })
           .toPromise();

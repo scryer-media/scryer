@@ -8213,6 +8213,8 @@ const ja: LocaleDictionary = {
   "settings.refSectionProfile": "— 有効な品質プロファイルの設定",
   "settings.refProfileId": "プロファイルの一意の識別子",
   "settings.refProfileName": "プロファイルの表示名",
+  "settings.refProfileMain":
+    "タイトルのメイン品質プロファイルかどうか。追加された品質プロファイルでは false",
   "settings.refProfileQualityTiers": "許容する品質の階層の順序付きリスト",
   "settings.refProfileArchivalQuality":
     "アーカイブ品質とみなす最高の品質の階層",
@@ -10561,11 +10563,16 @@ const ja: LocaleDictionary = {
   "settings.refLifecycleSectionLibrary": "— 対象が属するライブラリ",
   "settings.refLifecycleLibraryId": "対象を保持しているライブラリの識別子",
   "settings.refLifecycleLibraryName": "そのライブラリの表示名",
-  "settings.refLifecycleSectionQualityProfile": "— この評価の対象となる品質プロファイル",
-  "settings.refLifecycleQualityProfileId": "品質プロファイルの ID（判明している場合）",
-  "settings.refLifecycleQualityProfileName": "品質プロファイルの名前（判明している場合）",
-  "settings.refLifecycleQualityProfileMain": "タイトルのメイン品質プロファイルかどうか",
-  "settings.refLifecycleQualityProfileEvaluation": "\"title\" はすべてのファイルを対象にタイトル全体のアクションを決定し、\"quality_profile\" はこのプロファイルのファイルだけを対象にファイル、検索、品質プロファイル、字幕のアクションを決定します",
+  "settings.refLifecycleSectionQualityProfile":
+    "— この評価の対象となる品質プロファイル",
+  "settings.refLifecycleQualityProfileId":
+    "品質プロファイルの ID（判明している場合）",
+  "settings.refLifecycleQualityProfileName":
+    "品質プロファイルの名前（判明している場合）",
+  "settings.refLifecycleQualityProfileMain":
+    "タイトルのメイン品質プロファイルかどうか",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" はすべてのファイルを対象にタイトル全体のアクションを決定し、"quality_profile" はこのプロファイルのファイルだけを対象にファイル、検索、品質プロファイル、字幕のアクションを決定します',
   "settings.refLifecycleSectionSeason": "シーズン（シーズンのヘッドのみ）",
   "settings.refLifecycleSeasonId": "判定中のシーズンの ID。",
   "settings.refLifecycleSeasonFacts":
@@ -13216,6 +13223,8 @@ const ja: LocaleDictionary = {
     "この名前の品質プロファイルがないため、ルールで適用できません。",
   "error.ruleQualityProfileAmbiguous":
     "この名前の品質プロファイルが複数あります。ルールが 1 つのプロファイルを指定するように、いずれかの名前を変更してください。",
+  "error.ruleAddedQualityProfileUnknown":
+    "このルールが適用されるライブラリには、この名前の品質プロファイルを追加しているものがないため、ルールはそれをオフにできません。",
   "error.ruleMonitorUnsupported":
     "このルールが適用されるライブラリで、このモニタリングの種類を受け付けるものはありません。",
   "error.ruleAudioLanguageUnknown": "Scryer はこの音声言語を認識していません。",
@@ -14008,6 +14017,7 @@ const ja: LocaleDictionary = {
     "シーズン番号（カンマ区切り）",
   "ruleOutput.request.set_required_audio_languages": "必須の音声言語",
   "ruleOutput.request.set_preferred_audio_languages": "優先する音声言語",
+  "ruleOutput.request.disable_quality_profiles": "品質プロファイルをオフにする",
   "ruleOutput.request.add_tags": "タグを追加",
   "ruleOutput.request.notify": "通知",
   "ruleOutput.request.mark_bad": "ファイルを不良としてマーク",

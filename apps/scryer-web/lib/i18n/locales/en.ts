@@ -7827,6 +7827,8 @@ const en: LocaleDictionary = {
   "settings.refSectionProfile": "— Active quality profile config",
   "settings.refProfileId": "Profile unique identifier",
   "settings.refProfileName": "Profile display name",
+  "settings.refProfileMain":
+    "Whether this is the title's main quality profile; false for an added quality profile",
   "settings.refProfileQualityTiers": "Ordered list of acceptable quality tiers",
   "settings.refProfileArchivalQuality":
     "Highest quality tier considered archival",
@@ -10563,11 +10565,16 @@ const en: LocaleDictionary = {
   "settings.refLifecycleLibraryId":
     "Identifier of the library holding the subject",
   "settings.refLifecycleLibraryName": "Display name of that library",
-  "settings.refLifecycleSectionQualityProfile": "— The quality profile this evaluation is for",
-  "settings.refLifecycleQualityProfileId": "ID of the quality profile, when known",
-  "settings.refLifecycleQualityProfileName": "Name of the quality profile, when known",
-  "settings.refLifecycleQualityProfileMain": "Whether it is the title's main quality profile",
-  "settings.refLifecycleQualityProfileEvaluation": "\"title\" decides title-wide actions over every file; \"quality_profile\" decides file, search, quality profile and subtitle actions for this profile's files only",
+  "settings.refLifecycleSectionQualityProfile":
+    "— The quality profile this evaluation is for",
+  "settings.refLifecycleQualityProfileId":
+    "ID of the quality profile, when known",
+  "settings.refLifecycleQualityProfileName":
+    "Name of the quality profile, when known",
+  "settings.refLifecycleQualityProfileMain":
+    "Whether it is the title's main quality profile",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" decides title-wide actions over every file; "quality_profile" decides file, search, quality profile and subtitle actions for this profile\'s files only',
   "settings.refLifecycleSectionSeason": "Season (season heads only)",
   "settings.refLifecycleSeasonId": "ID of the season being decided.",
   "settings.refLifecycleSeasonFacts":
@@ -13363,6 +13370,8 @@ const en: LocaleDictionary = {
     "No quality profile has this name, so the rule cannot apply it.",
   "error.ruleQualityProfileAmbiguous":
     "More than one quality profile has this name. Rename one so the rule names a single profile.",
+  "error.ruleAddedQualityProfileUnknown":
+    "No library this rule applies to adds a quality profile with this name, so the rule cannot switch it off.",
   "error.ruleMonitorUnsupported":
     "No library this rule applies to accepts this monitor type.",
   "error.ruleAudioLanguageUnknown": "Scryer does not know this audio language.",
@@ -14075,6 +14084,7 @@ const en: LocaleDictionary = {
   "ruleOutput.request.set_required_audio_languages": "Required audio languages",
   "ruleOutput.request.set_preferred_audio_languages":
     "Preferred audio languages",
+  "ruleOutput.request.disable_quality_profiles": "Switch off quality profiles",
   "ruleOutput.request.add_tags": "Add tags",
   "ruleOutput.request.notify": "Notify",
   "ruleOutput.request.mark_bad": "Mark file bad",

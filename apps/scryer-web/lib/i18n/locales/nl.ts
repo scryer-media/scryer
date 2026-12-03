@@ -8166,6 +8166,8 @@ const nl: LocaleDictionary = {
   "settings.refSectionProfile": "— Actieve kwaliteitsprofielconfiguratie",
   "settings.refProfileId": "Unieke profielidentifier",
   "settings.refProfileName": "Weergavenaam profiel",
+  "settings.refProfileMain":
+    "Of dit het hoofdkwaliteitsprofiel van de titel is; false bij een toegevoegd kwaliteitsprofiel",
   "settings.refProfileQualityTiers":
     "Geordende lijst van acceptabele kwaliteitsniveaus",
   "settings.refProfileArchivalQuality":
@@ -10694,11 +10696,16 @@ const nl: LocaleDictionary = {
     "— De bibliotheek waarin het onderwerp staat",
   "settings.refLifecycleLibraryId": "Id van de bibliotheek met het onderwerp",
   "settings.refLifecycleLibraryName": "Weergavenaam van die bibliotheek",
-  "settings.refLifecycleSectionQualityProfile": "— Het kwaliteitsprofiel waarvoor deze evaluatie geldt",
-  "settings.refLifecycleQualityProfileId": "ID van het kwaliteitsprofiel, indien bekend",
-  "settings.refLifecycleQualityProfileName": "Naam van het kwaliteitsprofiel, indien bekend",
-  "settings.refLifecycleQualityProfileMain": "Of dit het hoofdkwaliteitsprofiel van de titel is",
-  "settings.refLifecycleQualityProfileEvaluation": "\"title\" beslist over acties voor de hele titel over alle bestanden; \"quality_profile\" beslist over bestands-, zoek-, kwaliteitsprofiel- en ondertitelacties voor alleen de bestanden van dit profiel",
+  "settings.refLifecycleSectionQualityProfile":
+    "— Het kwaliteitsprofiel waarvoor deze evaluatie geldt",
+  "settings.refLifecycleQualityProfileId":
+    "ID van het kwaliteitsprofiel, indien bekend",
+  "settings.refLifecycleQualityProfileName":
+    "Naam van het kwaliteitsprofiel, indien bekend",
+  "settings.refLifecycleQualityProfileMain":
+    "Of dit het hoofdkwaliteitsprofiel van de titel is",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" beslist over acties voor de hele titel over alle bestanden; "quality_profile" beslist over bestands-, zoek-, kwaliteitsprofiel- en ondertitelacties voor alleen de bestanden van dit profiel',
   "settings.refLifecycleSectionSeason": "Seizoen (alleen seizoens-heads)",
   "settings.refLifecycleSeasonId": "ID van het seizoen waarover wordt beslist.",
   "settings.refLifecycleSeasonFacts":
@@ -13282,6 +13289,8 @@ const nl: LocaleDictionary = {
     "Er is geen kwaliteitsprofiel met deze naam, dus de regel kan het niet toepassen.",
   "error.ruleQualityProfileAmbiguous":
     "Meer dan één kwaliteitsprofiel heeft deze naam. Hernoem er een zodat de regel één profiel noemt.",
+  "error.ruleAddedQualityProfileUnknown":
+    "Geen bibliotheek waarop deze regel van toepassing is voegt een kwaliteitsprofiel met deze naam toe, dus de regel kan het niet uitschakelen.",
   "error.ruleMonitorUnsupported":
     "Geen enkele bibliotheek waarop deze regel van toepassing is, accepteert dit monitortype.",
   "error.ruleAudioLanguageUnknown": "Scryer kent deze audiotaal niet.",
@@ -14052,6 +14061,8 @@ const nl: LocaleDictionary = {
     "Seizoensnummers, gescheiden door komma's",
   "ruleOutput.request.set_required_audio_languages": "Vereiste audiotalen",
   "ruleOutput.request.set_preferred_audio_languages": "Voorkeursaudiotalen",
+  "ruleOutput.request.disable_quality_profiles":
+    "Kwaliteitsprofielen uitschakelen",
   "ruleOutput.request.add_tags": "Tags toevoegen",
   "ruleOutput.request.notify": "Melden",
   "ruleOutput.request.mark_bad": "Bestand als slecht markeren",

@@ -4023,6 +4023,8 @@ const zh_CN: LocaleDictionary = {
   "settings.refSectionProfile": "— 使用中的质量配置文件设置",
   "settings.refProfileId": "配置文件唯一标识符",
   "settings.refProfileName": "配置文件显示名称",
+  "settings.refProfileMain":
+    "这是否为该作品的主要质量配置文件；附加的质量配置文件为 false",
   "settings.refProfileQualityTiers": "可接受质量层级的已排序列表",
   "settings.refProfileArchivalQuality": "视为封存标准的最高质量层级",
   "settings.refProfileAllowUnknown": "是否接受无法识别的质量",
@@ -9414,7 +9416,8 @@ const zh_CN: LocaleDictionary = {
   "settings.refLifecycleQualityProfileId": "质量配置文件的 ID（如已知）",
   "settings.refLifecycleQualityProfileName": "质量配置文件的名称（如已知）",
   "settings.refLifecycleQualityProfileMain": "是否为该作品的主质量配置文件",
-  "settings.refLifecycleQualityProfileEvaluation": "\"title\" 基于所有文件决定整个作品的操作；\"quality_profile\" 仅针对此配置文件的文件决定文件、搜索、质量配置文件和字幕操作",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" 基于所有文件决定整个作品的操作；"quality_profile" 仅针对此配置文件的文件决定文件、搜索、质量配置文件和字幕操作',
   "settings.refLifecycleSectionSeason": "季（仅限季动作）",
   "settings.refLifecycleSeasonId": "正在判断的季 ID。",
   "settings.refLifecycleSeasonFacts":
@@ -11842,6 +11845,8 @@ const zh_CN: LocaleDictionary = {
     "没有质量配置文件使用此名称，因此规则无法套用。",
   "error.ruleQualityProfileAmbiguous":
     "有多个质量配置文件使用此名称。请重新命名其中一个，让规则只指向单一配置文件。",
+  "error.ruleAddedQualityProfileUnknown":
+    "此规则适用的媒体库都没有添加使用此名称的质量配置文件，因此规则无法将其关闭。",
   "error.ruleMonitorUnsupported": "此规则适用的媒体库都不接受这种监看类型。",
   "error.ruleAudioLanguageUnknown": "Scryer 不认得此音讯语言。",
   "error.lifecycleMaxTitlesPerRunRequiredNamed":
@@ -12581,6 +12586,7 @@ const zh_CN: LocaleDictionary = {
   "ruleOutput.request.set_monitor_seasons.placeholder": "季数，以逗号分隔",
   "ruleOutput.request.set_required_audio_languages": "必要音讯语言",
   "ruleOutput.request.set_preferred_audio_languages": "偏好音讯语言",
+  "ruleOutput.request.disable_quality_profiles": "关闭质量配置文件",
   "ruleOutput.request.add_tags": "添加标签",
   "ruleOutput.request.notify": "通知",
   "ruleOutput.request.mark_bad": "将文件标记为损坏",

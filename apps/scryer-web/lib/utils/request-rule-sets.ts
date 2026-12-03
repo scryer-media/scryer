@@ -119,6 +119,7 @@ export function requestDeclaredActionEntries(
         : [],
     SET_REQUIRED_AUDIO_LANGUAGES: languages(declared.requiredAudioLanguages),
     SET_PREFERRED_AUDIO_LANGUAGES: languages(declared.preferredAudioLanguages),
+    DISABLE_QUALITY_PROFILES: declared.disabledQualityProfiles,
     ADD_TAGS: declared.addTags,
     NOTIFY: declared.notifications,
   };
@@ -171,6 +172,11 @@ export function requestShapingEntries(
     shaping.preferredAudioLanguages,
     format.languages,
   );
+  push(
+    "DISABLE_QUALITY_PROFILES",
+    shaping.disabledQualityProfiles,
+    (names: string[]) => names.join(", "),
+  );
   for (const notification of shaping.notifications ?? [])
     push("NOTIFY", notification, (value: string) => value);
   return entries;
@@ -197,6 +203,9 @@ export type RequestApprovalPrefill = {
   lease?: { forever: true } | { forever: false; days: number };
   requiredAudioLanguages?: string[];
   preferredAudioLanguages?: string[];
+  /// Names of the added quality profiles a rule switched off. The approval
+  /// form matches them against the library's added quality profiles.
+  disabledQualityProfiles?: string[];
   suggested: Partial<Record<string, string>>;
 };
 
@@ -264,6 +273,13 @@ export function requestApprovalPrefill(
     ];
     prefill.suggested.SET_PREFERRED_AUDIO_LANGUAGES =
       shaping.preferredAudioLanguages.ruleSetName ?? "";
+  }
+  if (shaping.disabledQualityProfiles) {
+    prefill.disabledQualityProfiles = [
+      ...shaping.disabledQualityProfiles.value,
+    ];
+    prefill.suggested.DISABLE_QUALITY_PROFILES =
+      shaping.disabledQualityProfiles.ruleSetName ?? "";
   }
   return prefill;
 }
@@ -609,4 +625,20 @@ export function requestRuleReadsRequester(source: string): boolean {
   return source
     .split("\n")
     .some((line) => REQUESTER_REFERENCE_PATTERN.test(line.replace(/#.*$/, "")));
+}
+
+/// The keys of `rows` whose quality profile a rule named. Names that match no
+/// added quality profile are left out rather than guessed.
+export function approvalSwitchedOffKeys(
+  rows: readonly { key: string; qualityProfileName: string | null }[],
+  names: readonly string[] | undefined,
+): string[] {
+  if (!names?.length) return [];
+  const wanted = new Set(names.map((name) => name.trim()).filter(Boolean));
+  return rows
+    .filter((row) => {
+      const name = row.qualityProfileName?.trim();
+      return !!name && wanted.has(name);
+    })
+    .map((row) => row.key);
 }

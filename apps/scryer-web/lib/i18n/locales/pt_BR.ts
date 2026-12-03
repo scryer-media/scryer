@@ -8285,6 +8285,8 @@ const pt_BR: LocaleDictionary = {
   "settings.refSectionProfile": "— Configuração do perfil de qualidade ativo",
   "settings.refProfileId": "Identificador único do perfil",
   "settings.refProfileName": "Nome de exibição do perfil",
+  "settings.refProfileMain":
+    "Se este é o perfil de qualidade principal do título; false para um perfil de qualidade adicionado",
   "settings.refProfileQualityTiers":
     "Lista ordenada de níveis de qualidade aceitáveis",
   "settings.refProfileArchivalQuality":
@@ -10648,11 +10650,16 @@ const pt_BR: LocaleDictionary = {
   "settings.refLifecycleLibraryId":
     "Identificador da biblioteca que contém o sujeito",
   "settings.refLifecycleLibraryName": "Nome de exibição dessa biblioteca",
-  "settings.refLifecycleSectionQualityProfile": "— O perfil de qualidade a que esta avaliação se refere",
-  "settings.refLifecycleQualityProfileId": "ID do perfil de qualidade, quando conhecido",
-  "settings.refLifecycleQualityProfileName": "Nome do perfil de qualidade, quando conhecido",
-  "settings.refLifecycleQualityProfileMain": "Se é o perfil de qualidade principal do título",
-  "settings.refLifecycleQualityProfileEvaluation": "\"title\" decide ações do título inteiro sobre todos os arquivos; \"quality_profile\" decide ações de arquivos, busca, perfil de qualidade e legendas apenas para os arquivos deste perfil",
+  "settings.refLifecycleSectionQualityProfile":
+    "— O perfil de qualidade a que esta avaliação se refere",
+  "settings.refLifecycleQualityProfileId":
+    "ID do perfil de qualidade, quando conhecido",
+  "settings.refLifecycleQualityProfileName":
+    "Nome do perfil de qualidade, quando conhecido",
+  "settings.refLifecycleQualityProfileMain":
+    "Se é o perfil de qualidade principal do título",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" decide ações do título inteiro sobre todos os arquivos; "quality_profile" decide ações de arquivos, busca, perfil de qualidade e legendas apenas para os arquivos deste perfil',
   "settings.refLifecycleSectionSeason":
     "Temporada (somente heads de temporada)",
   "settings.refLifecycleSeasonId": "ID da temporada em decisão.",
@@ -13368,6 +13375,8 @@ const pt_BR: LocaleDictionary = {
     "Nenhum perfil de qualidade tem este nome, então a regra não pode aplicá-lo.",
   "error.ruleQualityProfileAmbiguous":
     "Mais de um perfil de qualidade tem este nome. Renomeie um para que a regra indique um único perfil.",
+  "error.ruleAddedQualityProfileUnknown":
+    "Nenhuma biblioteca à qual esta regra se aplica adiciona um perfil de qualidade com este nome, então a regra não pode desativá-lo.",
   "error.ruleMonitorUnsupported":
     "Nenhuma biblioteca à qual esta regra se aplica aceita este tipo de monitoramento.",
   "error.ruleAudioLanguageUnknown":
@@ -14170,6 +14179,8 @@ const pt_BR: LocaleDictionary = {
     "Idiomas de áudio obrigatórios",
   "ruleOutput.request.set_preferred_audio_languages":
     "Idiomas de áudio preferidos",
+  "ruleOutput.request.disable_quality_profiles":
+    "Desativar perfis de qualidade",
   "ruleOutput.request.add_tags": "Adicionar tags",
   "ruleOutput.request.notify": "Notificar",
   "ruleOutput.request.mark_bad": "Marcar arquivo como ruim",

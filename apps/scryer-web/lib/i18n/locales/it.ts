@@ -8284,6 +8284,8 @@ const it: LocaleDictionary = {
   "settings.refSectionProfile": "— Configurazione del profilo qualità attivo",
   "settings.refProfileId": "Identificatore univoco del profilo",
   "settings.refProfileName": "Nome visualizzato del profilo",
+  "settings.refProfileMain":
+    "Indica se questo è il profilo qualità principale del titolo; false per un profilo qualità aggiunto",
   "settings.refProfileQualityTiers":
     "Elenco ordinato dei livelli di qualità accettabili",
   "settings.refProfileArchivalQuality":
@@ -10672,11 +10674,15 @@ const it: LocaleDictionary = {
   "settings.refLifecycleLibraryId":
     "Identificatore della libreria che contiene il soggetto",
   "settings.refLifecycleLibraryName": "Nome visualizzato di quella libreria",
-  "settings.refLifecycleSectionQualityProfile": "— Il profilo di qualità a cui si riferisce questa valutazione",
+  "settings.refLifecycleSectionQualityProfile":
+    "— Il profilo di qualità a cui si riferisce questa valutazione",
   "settings.refLifecycleQualityProfileId": "ID del profilo di qualità, se noto",
-  "settings.refLifecycleQualityProfileName": "Nome del profilo di qualità, se noto",
-  "settings.refLifecycleQualityProfileMain": "Se è il profilo di qualità principale del titolo",
-  "settings.refLifecycleQualityProfileEvaluation": "\"title\" decide le azioni sull'intero titolo su tutti i file; \"quality_profile\" decide le azioni su file, ricerca, profilo di qualità e sottotitoli solo per i file di questo profilo",
+  "settings.refLifecycleQualityProfileName":
+    "Nome del profilo di qualità, se noto",
+  "settings.refLifecycleQualityProfileMain":
+    "Se è il profilo di qualità principale del titolo",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" decide le azioni sull\'intero titolo su tutti i file; "quality_profile" decide le azioni su file, ricerca, profilo di qualità e sottotitoli solo per i file di questo profilo',
   "settings.refLifecycleSectionSeason": "Stagione (solo head di stagione)",
   "settings.refLifecycleSeasonId": "ID della stagione in fase di decisione.",
   "settings.refLifecycleSeasonFacts":
@@ -13392,6 +13398,8 @@ const it: LocaleDictionary = {
     "Nessun profilo qualità ha questo nome, quindi la regola non può applicarlo.",
   "error.ruleQualityProfileAmbiguous":
     "Più di un profilo qualità ha questo nome. Rinominane uno in modo che la regola indichi un unico profilo.",
+  "error.ruleAddedQualityProfileUnknown":
+    "Nessuna libreria a cui si applica questa regola aggiunge un profilo qualità con questo nome, quindi la regola non può disattivarlo.",
   "error.ruleMonitorUnsupported":
     "Nessuna libreria a cui si applica questa regola accetta questo tipo di monitoraggio.",
   "error.ruleAudioLanguageUnknown": "Scryer non conosce questa lingua audio.",
@@ -14201,6 +14209,7 @@ const it: LocaleDictionary = {
   "ruleOutput.request.set_required_audio_languages":
     "Lingue audio obbligatorie",
   "ruleOutput.request.set_preferred_audio_languages": "Lingue audio preferite",
+  "ruleOutput.request.disable_quality_profiles": "Disattiva profili qualità",
   "ruleOutput.request.add_tags": "Aggiungi tag",
   "ruleOutput.request.notify": "Notifica",
   "ruleOutput.request.mark_bad": "Segna il file come difettoso",

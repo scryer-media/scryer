@@ -8040,6 +8040,8 @@ const ko: LocaleDictionary = {
   "settings.refSectionProfile": "— 활성 품질 프로필 구성",
   "settings.refProfileId": "프로필 고유 식별자",
   "settings.refProfileName": "프로필 표시 이름",
+  "settings.refProfileMain":
+    "타이틀의 기본 품질 프로필인지 여부. 추가된 품질 프로필이면 false",
   "settings.refProfileQualityTiers": "허용되는 품질 티어 목록(순서 있음)",
   "settings.refProfileArchivalQuality": "보관용으로 간주하는 최고 품질 티어",
   "settings.refProfileAllowUnknown": "인식되지 않은 품질의 허용 여부",
@@ -10307,8 +10309,10 @@ const ko: LocaleDictionary = {
   "settings.refLifecycleSectionQualityProfile": "— 이 평가의 대상 품질 프로필",
   "settings.refLifecycleQualityProfileId": "품질 프로필 ID(알려진 경우)",
   "settings.refLifecycleQualityProfileName": "품질 프로필 이름(알려진 경우)",
-  "settings.refLifecycleQualityProfileMain": "타이틀의 기본 품질 프로필인지 여부",
-  "settings.refLifecycleQualityProfileEvaluation": "\"title\"은 모든 파일을 기준으로 타이틀 전체 작업을 결정하고, \"quality_profile\"은 이 프로필의 파일만 대상으로 파일, 검색, 품질 프로필, 자막 작업을 결정합니다",
+  "settings.refLifecycleQualityProfileMain":
+    "타이틀의 기본 품질 프로필인지 여부",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title"은 모든 파일을 기준으로 타이틀 전체 작업을 결정하고, "quality_profile"은 이 프로필의 파일만 대상으로 파일, 검색, 품질 프로필, 자막 작업을 결정합니다',
   "settings.refLifecycleSectionSeason": "시즌(시즌 헤드 전용)",
   "settings.refLifecycleSeasonId": "판단 중인 시즌의 ID입니다.",
   "settings.refLifecycleSeasonFacts":
@@ -12886,6 +12890,8 @@ const ko: LocaleDictionary = {
     "이 이름의 품질 프로필이 없어 규칙이 적용할 수 없습니다.",
   "error.ruleQualityProfileAmbiguous":
     "이 이름의 품질 프로필이 둘 이상입니다. 규칙이 하나의 프로필을 지정하도록 하나의 이름을 바꾸세요.",
+  "error.ruleAddedQualityProfileUnknown":
+    "이 규칙이 적용되는 라이브러리 중 이 이름의 품질 프로필을 추가한 곳이 없어 규칙이 이를 끌 수 없습니다.",
   "error.ruleMonitorUnsupported":
     "이 규칙이 적용되는 라이브러리 중 이 모니터링 유형을 받는 라이브러리가 없습니다.",
   "error.ruleAudioLanguageUnknown": "Scryer가 알지 못하는 오디오 언어입니다.",
@@ -13663,6 +13669,7 @@ const ko: LocaleDictionary = {
     "쉼표로 구분한 시즌 번호",
   "ruleOutput.request.set_required_audio_languages": "필수 오디오 언어",
   "ruleOutput.request.set_preferred_audio_languages": "선호 오디오 언어",
+  "ruleOutput.request.disable_quality_profiles": "품질 프로필 끄기",
   "ruleOutput.request.add_tags": "태그 추가",
   "ruleOutput.request.notify": "알림",
   "ruleOutput.request.mark_bad": "파일 불량 표시",

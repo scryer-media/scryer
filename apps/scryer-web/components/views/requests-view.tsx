@@ -33,6 +33,7 @@ import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import { MonitorSelectionPicker } from "@/components/common/monitor-selection-picker";
 import { TitleTagsPicker } from "@/components/common/title-tags-picker";
 import { CatalogAudioLanguageFields } from "@/components/common/catalog-audio-language-fields";
+import { ApprovalQualityProfilesFields } from "@/components/common/approval-quality-profiles-fields";
 import {
   approvalAudioLanguageOverrides,
   catalogAudioLanguageDraftFrom,
@@ -201,6 +202,9 @@ type ApproveRequestValues = {
     requiredAudioLanguages?: string[] | null;
     preferredAudioLanguages?: string[] | null;
   };
+  /// Keys of the library's added quality profiles the created title starts
+  /// with switched off.
+  disabledQualityProfileKeys?: string[];
 };
 
 /// What the approver does with the lease the requester asked for.
@@ -871,6 +875,13 @@ export function RequestsView({
   const [approvalSuggested, setApprovalSuggested] = React.useState<
     RequestApprovalPrefill["suggested"]
   >({});
+  /// Keys of the library's added quality profiles switched off for the
+  /// created title, and the names a rule suggested switching off.
+  const [approvalSwitchedOffKeys, setApprovalSwitchedOffKeys] = React.useState<
+    string[]
+  >([]);
+  const [approvalSwitchedOffNames, setApprovalSwitchedOffNames] =
+    React.useState<string[] | undefined>(undefined);
   const [openClaimsRequestId, setOpenClaimsRequestId] = React.useState<
     string | null
   >(null);
@@ -995,6 +1006,8 @@ export function RequestsView({
         ),
       );
     }
+    setApprovalSwitchedOffKeys([]);
+    setApprovalSwitchedOffNames(prefill.disabledQualityProfiles);
     setApprovalSuggested(prefill.suggested);
   }, [approvalRequest, libraries, qualityProfileOptions]);
 
@@ -1078,6 +1091,8 @@ export function RequestsView({
     setApprovalLeaseChoice("requested");
     setApprovalTags([]);
     setApprovalAudioLanguages(INHERIT_CATALOG_AUDIO_LANGUAGES);
+    setApprovalSwitchedOffKeys([]);
+    setApprovalSwitchedOffNames(undefined);
     setApprovalSuggested({});
   };
 
@@ -1108,6 +1123,7 @@ export function RequestsView({
         },
         approvalAudioLanguages,
       ),
+      disabledQualityProfileKeys: approvalSwitchedOffKeys,
     });
     closeApprovalDialog();
   };
@@ -1958,6 +1974,20 @@ export function RequestsView({
                 head="SET_PREFERRED_AUDIO_LANGUAGES"
               />
             </div>
+          ) : null}
+          {approvalRequest ? (
+            <ApprovalQualityProfilesFields
+              libraryId={approvalRequest.libraryId}
+              switchedOffNames={approvalSwitchedOffNames}
+              value={approvalSwitchedOffKeys}
+              onChange={setApprovalSwitchedOffKeys}
+              disabled={actionRequestId !== null}
+            >
+              <ShapingSuggestedMarker
+                suggested={approvalSuggested}
+                head="DISABLE_QUALITY_PROFILES"
+              />
+            </ApprovalQualityProfilesFields>
           ) : null}
           {approvalRequest ? (
             <div className="space-y-2">

@@ -4724,6 +4724,8 @@ const zh_TW: LocaleDictionary = {
   "settings.refSectionProfile": "— 使用中的品質設定檔設定",
   "settings.refProfileId": "設定檔唯一識別碼",
   "settings.refProfileName": "設定檔顯示名稱",
+  "settings.refProfileMain":
+    "這是否為該作品的主要品質設定檔；額外新增的品質設定檔為 false",
   "settings.refProfileQualityTiers": "可接受品質層級的已排序清單",
   "settings.refProfileArchivalQuality": "視為封存標準的最高品質層級",
   "settings.refProfileAllowUnknown": "是否接受無法識別的品質",
@@ -7221,7 +7223,8 @@ const zh_TW: LocaleDictionary = {
   "settings.refLifecycleQualityProfileId": "品質設定檔的 ID（如已知）",
   "settings.refLifecycleQualityProfileName": "品質設定檔的名稱（如已知）",
   "settings.refLifecycleQualityProfileMain": "是否為該作品的主品質設定檔",
-  "settings.refLifecycleQualityProfileEvaluation": "\"title\" 根據所有檔案決定整個作品的操作；\"quality_profile\" 僅針對此設定檔的檔案決定檔案、搜尋、品質設定檔和字幕操作",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" 根據所有檔案決定整個作品的操作；"quality_profile" 僅針對此設定檔的檔案決定檔案、搜尋、品質設定檔和字幕操作',
   "settings.refLifecycleSectionSeason": "季（僅限季動作）",
   "settings.refLifecycleSeasonId": "正在判斷的季 ID。",
   "settings.refLifecycleSeasonFacts":
@@ -12141,6 +12144,8 @@ const zh_TW: LocaleDictionary = {
     "沒有品質設定檔使用此名稱，因此規則無法套用。",
   "error.ruleQualityProfileAmbiguous":
     "有多個品質設定檔使用此名稱。請重新命名其中一個，讓規則只指向單一設定檔。",
+  "error.ruleAddedQualityProfileUnknown":
+    "此規則適用的媒體庫都沒有新增使用此名稱的品質設定檔，因此規則無法將其關閉。",
   "error.ruleMonitorUnsupported": "此規則適用的媒體庫都不接受這種監看類型。",
   "error.ruleAudioLanguageUnknown": "Scryer 不認得此音訊語言。",
   "error.lifecycleMaxTitlesPerRunRequiredNamed":
@@ -12533,6 +12538,7 @@ const zh_TW: LocaleDictionary = {
   "ruleOutput.request.set_monitor_seasons.placeholder": "季數，以逗號分隔",
   "ruleOutput.request.set_required_audio_languages": "必要音訊語言",
   "ruleOutput.request.set_preferred_audio_languages": "偏好音訊語言",
+  "ruleOutput.request.disable_quality_profiles": "關閉品質設定檔",
   "ruleOutput.request.add_tags": "新增標籤",
   "ruleOutput.request.notify": "通知",
   "ruleOutput.request.notify.placeholder": "通知內容",

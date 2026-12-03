@@ -8284,6 +8284,8 @@ const de: LocaleDictionary = {
   "settings.refSectionProfile": "— Konfiguration des aktiven Qualitätsprofils",
   "settings.refProfileId": "Eindeutige Kennung des Profils",
   "settings.refProfileName": "Anzeigename des Profils",
+  "settings.refProfileMain":
+    "Ob dies das Hauptqualitätsprofil des Titels ist; false bei einem hinzugefügten Qualitätsprofil",
   "settings.refProfileQualityTiers":
     "Geordnete Liste akzeptierter Qualitätsstufen",
   "settings.refProfileArchivalQuality":
@@ -10662,11 +10664,16 @@ const de: LocaleDictionary = {
   "settings.refLifecycleLibraryId":
     "Kennung der Bibliothek, die das Element enthält",
   "settings.refLifecycleLibraryName": "Anzeigename dieser Bibliothek",
-  "settings.refLifecycleSectionQualityProfile": "— Das Qualitätsprofil, für das diese Auswertung gilt",
-  "settings.refLifecycleQualityProfileId": "ID des Qualitätsprofils, sofern bekannt",
-  "settings.refLifecycleQualityProfileName": "Name des Qualitätsprofils, sofern bekannt",
-  "settings.refLifecycleQualityProfileMain": "Ob es das Hauptqualitätsprofil des Titels ist",
-  "settings.refLifecycleQualityProfileEvaluation": "\"title\" entscheidet titelweite Aktionen über alle Dateien; \"quality_profile\" entscheidet Datei-, Such-, Qualitätsprofil- und Untertitelaktionen nur für die Dateien dieses Profils",
+  "settings.refLifecycleSectionQualityProfile":
+    "— Das Qualitätsprofil, für das diese Auswertung gilt",
+  "settings.refLifecycleQualityProfileId":
+    "ID des Qualitätsprofils, sofern bekannt",
+  "settings.refLifecycleQualityProfileName":
+    "Name des Qualitätsprofils, sofern bekannt",
+  "settings.refLifecycleQualityProfileMain":
+    "Ob es das Hauptqualitätsprofil des Titels ist",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" entscheidet titelweite Aktionen über alle Dateien; "quality_profile" entscheidet Datei-, Such-, Qualitätsprofil- und Untertitelaktionen nur für die Dateien dieses Profils',
   "settings.refLifecycleSectionSeason": "Staffel (nur Staffel-Aktionsköpfe)",
   "settings.refLifecycleSeasonId": "ID der Staffel, über die entschieden wird.",
   "settings.refLifecycleSeasonFacts":
@@ -13401,6 +13408,8 @@ const de: LocaleDictionary = {
     "Kein Qualitätsprofil hat diesen Namen, daher kann die Regel es nicht anwenden.",
   "error.ruleQualityProfileAmbiguous":
     "Mehr als ein Qualitätsprofil hat diesen Namen. Benenne eines um, damit die Regel ein einziges Profil nennt.",
+  "error.ruleAddedQualityProfileUnknown":
+    "Keine Bibliothek, für die diese Regel gilt, fügt ein Qualitätsprofil mit diesem Namen hinzu, daher kann die Regel es nicht ausschalten.",
   "error.ruleMonitorUnsupported":
     "Keine Bibliothek, für die diese Regel gilt, akzeptiert diesen Überwachungstyp.",
   "error.ruleAudioLanguageUnknown": "Scryer kennt diese Audiosprache nicht.",
@@ -14208,6 +14217,7 @@ const de: LocaleDictionary = {
     "Erforderliche Audiosprachen",
   "ruleOutput.request.set_preferred_audio_languages":
     "Bevorzugte Audiosprachen",
+  "ruleOutput.request.disable_quality_profiles": "Qualitätsprofile ausschalten",
   "ruleOutput.request.add_tags": "Tags hinzufügen",
   "ruleOutput.request.notify": "Benachrichtigen",
   "ruleOutput.request.mark_bad": "Datei als fehlerhaft markieren",

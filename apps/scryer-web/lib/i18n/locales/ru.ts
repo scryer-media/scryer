@@ -2473,6 +2473,8 @@ const ru: LocaleDictionary = {
   "settings.refSectionProfile": "— Конфигурация активного профиля качества",
   "settings.refProfileId": "Уникальный идентификатор профиля",
   "settings.refProfileName": "Отображаемое имя профиля",
+  "settings.refProfileMain":
+    "Является ли это основным профилем качества тайтла; false для добавленного профиля качества",
   "settings.refProfileQualityTiers":
     "Упорядоченный список допустимых уровней качества",
   "settings.refProfileArchivalQuality":
@@ -4460,11 +4462,15 @@ const ru: LocaleDictionary = {
   "settings.refLifecycleLibraryId":
     "Идентификатор библиотеки, содержащей субъект",
   "settings.refLifecycleLibraryName": "Отображаемое имя этой библиотеки",
-  "settings.refLifecycleSectionQualityProfile": "— Профиль качества, для которого выполняется эта оценка",
+  "settings.refLifecycleSectionQualityProfile":
+    "— Профиль качества, для которого выполняется эта оценка",
   "settings.refLifecycleQualityProfileId": "ID профиля качества, если известен",
-  "settings.refLifecycleQualityProfileName": "Название профиля качества, если известно",
-  "settings.refLifecycleQualityProfileMain": "Является ли он основным профилем качества тайтла",
-  "settings.refLifecycleQualityProfileEvaluation": "\"title\" решает действия для всего тайтла по всем файлам; \"quality_profile\" решает действия с файлами, поиском, профилем качества и субтитрами только для файлов этого профиля",
+  "settings.refLifecycleQualityProfileName":
+    "Название профиля качества, если известно",
+  "settings.refLifecycleQualityProfileMain":
+    "Является ли он основным профилем качества тайтла",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" решает действия для всего тайтла по всем файлам; "quality_profile" решает действия с файлами, поиском, профилем качества и субтитрами только для файлов этого профиля',
   "settings.refLifecycleSectionSeason": "Сезон (только действия для сезона)",
   "settings.refLifecycleSeasonId": "ID рассматриваемого сезона.",
   "settings.refLifecycleSeasonFacts":
@@ -6704,6 +6710,8 @@ const ru: LocaleDictionary = {
     "Профиля качества с таким именем нет, поэтому правило не может его применить.",
   "error.ruleQualityProfileAmbiguous":
     "Это имя носят несколько профилей качества. Переименуйте один, чтобы правило указывало на единственный профиль.",
+  "error.ruleAddedQualityProfileUnknown":
+    "Ни одна библиотека, к которой применяется это правило, не добавляет профиль качества с таким именем, поэтому правило не может его отключить.",
   "error.ruleMonitorUnsupported":
     "Ни одна библиотека, к которой относится правило, не принимает этот тип отслеживания.",
   "error.ruleAudioLanguageUnknown": "Scryer не знает этот язык аудио.",
@@ -14109,6 +14117,7 @@ const ru: LocaleDictionary = {
   "ruleOutput.request.set_required_audio_languages": "Обязательные языки аудио",
   "ruleOutput.request.set_preferred_audio_languages":
     "Предпочитаемые языки аудио",
+  "ruleOutput.request.disable_quality_profiles": "Отключить профили качества",
   "ruleOutput.request.add_tags": "Добавить теги",
   "ruleOutput.request.notify": "Уведомить",
   "ruleOutput.request.mark_bad": "Пометить файл плохим",

@@ -4712,6 +4712,7 @@ export const REQUEST_DECLARED_ACTIONS_FIELDS = `
       monitorSeasons
       requiredAudioLanguages
       preferredAudioLanguages
+      disabledQualityProfiles
       addTags
       notifications`;
 
@@ -4736,6 +4737,7 @@ export const REQUEST_SHAPING_FIELDS = `
       monitorSeasons { value ruleSetName }
       requiredAudioLanguages { value ruleSetName }
       preferredAudioLanguages { value ruleSetName }
+      disabledQualityProfiles { value ruleSetName }
       notifications { value ruleSetName }
       conflicts`;
 

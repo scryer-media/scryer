@@ -5060,6 +5060,8 @@ const cs: LocaleDictionary = {
   "settings.refSectionProfile": "— Konfigurace aktivního profilu kvality",
   "settings.refProfileId": "Unikátní identifikátor profilu",
   "settings.refProfileName": "Zobrazovaný název profilu",
+  "settings.refProfileMain":
+    "Zda jde o hlavní profil kvality titulu; false u přidaného profilu kvality",
   "settings.refProfileQualityTiers":
     "Seřazený seznam přijatelných úrovní kvality",
   "settings.refProfileArchivalQuality":
@@ -7691,11 +7693,15 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleSectionLibrary": "— Knihovna, ve které subjekt žije",
   "settings.refLifecycleLibraryId": "Identifikátor knihovny obsahující subjekt",
   "settings.refLifecycleLibraryName": "Zobrazovaný název této knihovny",
-  "settings.refLifecycleSectionQualityProfile": "— Profil kvality, pro který je toto vyhodnocení",
+  "settings.refLifecycleSectionQualityProfile":
+    "— Profil kvality, pro který je toto vyhodnocení",
   "settings.refLifecycleQualityProfileId": "ID profilu kvality, pokud je známé",
-  "settings.refLifecycleQualityProfileName": "Název profilu kvality, pokud je známý",
-  "settings.refLifecycleQualityProfileMain": "Zda jde o hlavní profil kvality titulu",
-  "settings.refLifecycleQualityProfileEvaluation": "\"title\" rozhoduje o akcích pro celý titul nad všemi soubory; \"quality_profile\" rozhoduje o akcích se soubory, hledání, profilem kvality a titulky jen pro soubory tohoto profilu",
+  "settings.refLifecycleQualityProfileName":
+    "Název profilu kvality, pokud je známý",
+  "settings.refLifecycleQualityProfileMain":
+    "Zda jde o hlavní profil kvality titulu",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" rozhoduje o akcích pro celý titul nad všemi soubory; "quality_profile" rozhoduje o akcích se soubory, hledání, profilem kvality a titulky jen pro soubory tohoto profilu',
   "settings.refLifecycleSectionSeason": "Řada (jen akce pro řadu)",
   "settings.refLifecycleSeasonId": "ID posuzované řady.",
   "settings.refLifecycleSeasonFacts":
@@ -13350,6 +13356,8 @@ const cs: LocaleDictionary = {
     "Žádný profil kvality nemá tento název, takže ho pravidlo nemůže použít.",
   "error.ruleQualityProfileAmbiguous":
     "Tento název má více profilů kvality. Jeden přejmenujte, aby pravidlo určovalo jediný profil.",
+  "error.ruleAddedQualityProfileUnknown":
+    "Žádná knihovna, na kterou se pravidlo vztahuje, nepřidává profil kvality s tímto názvem, takže ho pravidlo nemůže vypnout.",
   "error.ruleMonitorUnsupported":
     "Žádná knihovna, na kterou se pravidlo vztahuje, tento typ sledování nepřijímá.",
   "error.ruleAudioLanguageUnknown": "Scryer tento jazyk zvuku nezná.",
@@ -13768,6 +13776,7 @@ const cs: LocaleDictionary = {
   "ruleOutput.request.set_required_audio_languages": "Požadované jazyky zvuku",
   "ruleOutput.request.set_preferred_audio_languages":
     "Preferované jazyky zvuku",
+  "ruleOutput.request.disable_quality_profiles": "Vypnout profily kvality",
   "ruleOutput.request.add_tags": "Přidat štítky",
   "ruleOutput.request.notify": "Oznámit",
   "ruleOutput.request.notify.placeholder": "Text oznámení",
