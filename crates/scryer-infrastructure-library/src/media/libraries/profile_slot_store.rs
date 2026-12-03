@@ -4,12 +4,13 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{
     AppError, AppResult, EffectiveProfileSlot, LibraryProfileSlot, ProfileSlot,
-    ProfileSlotPlacement, ProfileSlotRetireScope, ProfileSlotRetirement,
+    ProfileSlotPlacement, ProfileSlotRetireScope, ProfileSlotRetirement, QualityProfileSlotCounts,
     QualityProfileSlotReference, QualityProfileSlotRepository, TitleProfileSlotOverride,
     TitleProfileSlotRows, effective_profile_slots,
 };
 
 use scryer_application::error_reasons::profile_slots as reasons;
+use scryer_domain::LifecycleEvaluationKey;
 
 use crate::media::id_list_statements::{id_list_statements, max_binds};
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore};
@@ -41,6 +42,11 @@ fn require_added(profile_slot: &ProfileSlot) -> AppResult<()> {
         ));
     }
     Ok(())
+}
+
+/// A `COUNT` column, which no statement here can make negative.
+fn count_column(row: &SqlRow, column: &str) -> AppResult<u64> {
+    Ok(u64::try_from(row.i64(column)?).unwrap_or_default())
 }
 
 /// The table's one unique index besides its key holds each library to one
@@ -459,6 +465,79 @@ impl QualityProfileSlotRepository for QualityProfileSlotStore {
         .iter()
         .map(row_to_library_profile_slot)
         .collect()
+    }
+
+    /// One statement grouping the per-library keys twice.
+    async fn libraries_by_added_quality_profile_count(&self) -> AppResult<Vec<(u64, u64)>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT added, COUNT(*) AS libraries
+               FROM (SELECT library_id, COUNT(*) AS added
+                       FROM library_quality_profile_slots
+                      GROUP BY library_id) AS per_library
+              GROUP BY added
+              ORDER BY added",
+            &[],
+        )
+        .await?
+        .iter()
+        .map(|row| Ok((count_column(row, "added")?, count_column(row, "libraries")?)))
+        .collect()
+    }
+
+    /// Three counting statements. Titles are counted through their library
+    /// index and switched-off choices through the choice table's key; the
+    /// lifecycle statement repeats the active-candidate index's own
+    /// predicate, so it reads that partial index rather than every candidate
+    /// ever written.
+    async fn quality_profile_slot_counts(&self) -> AppResult<QualityProfileSlotCounts> {
+        let mut counts = QualityProfileSlotCounts::default();
+        if let Some(row) = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT COUNT(*) AS titles
+               FROM titles
+              WHERE library_id IN (SELECT library_id FROM library_quality_profile_slots)",
+            &[],
+        )
+        .await?
+        {
+            counts.titles_in_libraries_with_added = count_column(&row, "titles")?;
+        }
+        if let Some(row) = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT COUNT(DISTINCT title_id) AS titles
+               FROM title_quality_profile_slots
+              WHERE enabled = {}",
+            &[SqlArg::Bool(false)],
+        )
+        .await?
+        {
+            counts.titles_with_added_switched_off = count_column(&row, "titles")?;
+        }
+        for row in SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT profile_slot, COUNT(*) AS candidates
+               FROM lifecycle_candidates
+              WHERE state NOT IN ('succeeded', 'failed', 'canceled', 'excluded')
+              GROUP BY profile_slot",
+            &[],
+        )
+        .await?
+        {
+            let candidates = count_column(&row, "candidates")?;
+            match LifecycleEvaluationKey::from_stored(&row.text("profile_slot")?) {
+                LifecycleEvaluationKey::WholeTitle => {
+                    counts.active_lifecycle_candidates_whole_title += candidates;
+                }
+                LifecycleEvaluationKey::Profile(slot) if slot.is_main() => {
+                    counts.active_lifecycle_candidates_main += candidates;
+                }
+                LifecycleEvaluationKey::Profile(_) => {
+                    counts.active_lifecycle_candidates_added += candidates;
+                }
+            }
+        }
+        Ok(counts)
     }
 
     /// One transaction of three statements; see [`RetireStatements`].

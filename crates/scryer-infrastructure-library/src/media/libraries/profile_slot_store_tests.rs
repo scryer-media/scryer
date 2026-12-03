@@ -750,3 +750,114 @@ async fn a_bulk_switch_retires_state_keeps_title_choices_and_skips_other_librari
         "titles already on are not written"
     );
 }
+
+async fn insert_candidate(datastore: &StoreDatastore, id: &str, profile_slot: &str, state: &str) {
+    run(
+        datastore,
+        "INSERT INTO lifecycle_candidates
+            (id, rule_set_id, revision_number, title_id, subject_kind, subject_id, state,
+             profile_slot)
+         VALUES ({}, 'rule-counted', 1, 'title-one', 'title', {}, {}, {})",
+        vec![
+            SqlArg::Text(id.to_string()),
+            SqlArg::Text(format!("subject-{id}")),
+            SqlArg::Text(state.to_string()),
+            SqlArg::Text(profile_slot.to_string()),
+        ],
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn diagnostic_counts_group_libraries_titles_and_lifecycle_candidates() {
+    let (store, datastore) = test_store().await;
+    for library in [
+        "library-two",
+        "library-one",
+        "library-other",
+        "library-none",
+    ] {
+        insert_library(&datastore, library).await;
+    }
+    for slot in [
+        library_slot("library-two", "first", "profile-first", 0),
+        library_slot("library-two", "second", "profile-second", 1),
+        library_slot("library-one", "first", "profile-first", 0),
+        library_slot("library-other", "second", "profile-second", 0),
+    ] {
+        store
+            .upsert_library_profile_slot(&slot)
+            .await
+            .expect("add quality profile");
+    }
+    for (title, library) in [
+        ("title-one", "library-two"),
+        ("title-two", "library-two"),
+        ("title-three", "library-one"),
+        ("title-plain", "library-none"),
+    ] {
+        insert_title(&datastore, title, library).await;
+    }
+    for choice in [
+        title_choice("title-one", "first", false, None),
+        title_choice("title-one", "second", false, None),
+        title_choice("title-three", "first", true, Some("profile-remux")),
+    ] {
+        store
+            .upsert_title_profile_slot_override(&choice)
+            .await
+            .expect("store choice");
+    }
+    run(
+        &datastore,
+        "INSERT INTO lifecycle_rule_sets (id, name, system_owned, current_revision_number)
+         VALUES ('rule-counted', 'rule-counted', 0, 1)",
+        vec![],
+    )
+    .await;
+    run(
+        &datastore,
+        "INSERT INTO lifecycle_rule_revisions
+            (id, rule_set_id, revision_number, rego_source, declared_actions_json, source_content_hash)
+         VALUES ('rule-counted-revision-1', 'rule-counted', 1, 'package rules', {}, 'hash')",
+        vec![SqlArg::Text("{}".to_string())],
+    )
+    .await;
+    let added_key = key("first");
+    for (id, slot, state) in [
+        ("main", "", "pending"),
+        (
+            "whole",
+            LifecycleEvaluationKey::WHOLE_TITLE_STORED,
+            "pending",
+        ),
+        ("added", added_key.as_str(), "pending"),
+        ("added-executing", added_key.as_str(), "executing"),
+        ("added-finished", added_key.as_str(), "succeeded"),
+        ("main-excluded", "", "excluded"),
+    ] {
+        insert_candidate(&datastore, id, slot, state).await;
+    }
+
+    assert_eq!(
+        store
+            .libraries_by_added_quality_profile_count()
+            .await
+            .expect("count libraries"),
+        vec![(1, 2), (2, 1)],
+        "a library that adds none is not listed"
+    );
+    assert_eq!(
+        store
+            .quality_profile_slot_counts()
+            .await
+            .expect("count titles"),
+        QualityProfileSlotCounts {
+            titles_in_libraries_with_added: 3,
+            titles_with_added_switched_off: 1,
+            active_lifecycle_candidates_main: 1,
+            active_lifecycle_candidates_whole_title: 1,
+            active_lifecycle_candidates_added: 2,
+        }
+    );
+}

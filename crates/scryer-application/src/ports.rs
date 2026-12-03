@@ -6564,10 +6564,46 @@ pub trait ScopeIndexerCoverageRepository: Send + Sync {
     ) -> AppResult<Vec<ScopeCoverageRow>>;
 }
 
+/// Instance-wide counts of titles' added quality profiles, for the
+/// diagnostics bundle. Every figure is a count; no id or name is included.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct QualityProfileSlotCounts {
+    /// Titles in a library that adds at least one quality profile.
+    pub titles_in_libraries_with_added: u64,
+    /// Titles that switched at least one added quality profile off.
+    pub titles_with_added_switched_off: u64,
+    /// Active lifecycle candidates of a main quality profile's evaluation,
+    /// which is also the only evaluation of a title with no added quality
+    /// profile.
+    pub active_lifecycle_candidates_main: u64,
+    /// Active lifecycle candidates of the whole-title evaluation of a title
+    /// with added quality profiles.
+    pub active_lifecycle_candidates_whole_title: u64,
+    /// Active lifecycle candidates of an added quality profile's evaluation.
+    pub active_lifecycle_candidates_added: u64,
+}
+
 /// The quality profiles a library adds to its titles, and each title's own
 /// choices for them. The main quality profile is never stored here.
 #[async_trait]
 pub trait QualityProfileSlotRepository: Send + Sync {
+    /// How many libraries add each number of quality profiles, as
+    /// `(added quality profiles, libraries)` in ascending order, for the
+    /// diagnostics bundle. Libraries that add none are not listed.
+    async fn libraries_by_added_quality_profile_count(&self) -> AppResult<Vec<(u64, u64)>> {
+        Err(crate::AppError::Repository(
+            "counting added quality profiles is unavailable".to_string(),
+        ))
+    }
+
+    /// Instance-wide counts of titles' added quality profiles for the
+    /// diagnostics bundle, each a `COUNT` or `GROUP BY` statement.
+    async fn quality_profile_slot_counts(&self) -> AppResult<QualityProfileSlotCounts> {
+        Err(crate::AppError::Repository(
+            "counting added quality profiles is unavailable".to_string(),
+        ))
+    }
+
     /// The library's added quality profiles in `(position, profile_slot)`
     /// order.
     async fn list_library_profile_slots(

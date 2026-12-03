@@ -341,6 +341,16 @@ impl crate::ports::QualityProfileSlotRepository for NullQualityProfileSlotReposi
     ) -> AppResult<Vec<crate::ports::QualityProfileSlotReference>> {
         Ok(Vec::new())
     }
+
+    async fn libraries_by_added_quality_profile_count(&self) -> AppResult<Vec<(u64, u64)>> {
+        Ok(Vec::new())
+    }
+
+    async fn quality_profile_slot_counts(
+        &self,
+    ) -> AppResult<crate::ports::QualityProfileSlotCounts> {
+        Ok(crate::ports::QualityProfileSlotCounts::default())
+    }
 }
 
 /// Test double: added quality profiles held in memory. Titles are placed in
