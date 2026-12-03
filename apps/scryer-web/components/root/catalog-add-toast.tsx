@@ -1,4 +1,4 @@
-import { ArrowUpRight, CircleCheck, X } from "lucide-react";
+import { ArrowUpRight, CircleCheck, History, X } from "lucide-react";
 
 import { toast } from "@/components/ui/sonner";
 import { TitlePosterSlot } from "@/components/title-poster-slot";
@@ -14,6 +14,8 @@ export type CatalogAddToastContent = {
   headline: string;
   /** Optional second line, e.g. "Automatic search queued." */
   note?: string | null;
+  /** Release name, shown in full; it wraps rather than truncates. */
+  releaseName?: string | null;
   /** Poster placeholder copy when the metadata result has no artwork. */
   posterEmptyLabel: string;
   viewLabel: string;
@@ -23,6 +25,10 @@ export type CatalogAddToastContent = {
    * artwork and copy only.
    */
   onView?: () => void;
+  /** Label for `onViewActivity`. */
+  viewActivityLabel?: string;
+  /** Opens the activity row this toast reports. */
+  onViewActivity?: () => void;
 };
 
 const CATALOG_ADD_TOAST_DURATION_MS = 10_000;
@@ -39,10 +45,13 @@ function CatalogAddToastCard({
   posterUrl,
   headline,
   note,
+  releaseName,
   posterEmptyLabel,
   viewLabel,
   dismissLabel,
   onView,
+  viewActivityLabel,
+  onViewActivity,
   onDismiss,
 }: CatalogAddToastContent & { onDismiss: () => void }) {
   // Same variant the search results render, so the poster is already cached.
@@ -83,6 +92,11 @@ function CatalogAddToastCard({
                 </span>
               ) : null}
             </p>
+            {releaseName ? (
+              <p className="mt-1 font-mono text-[11px] leading-snug text-[var(--scry-body)] [overflow-wrap:anywhere]">
+                {releaseName}
+              </p>
+            ) : null}
             {note ? (
               <p className="truncate text-xs text-[var(--scry-muted2)]">
                 {note}
@@ -100,19 +114,35 @@ function CatalogAddToastCard({
             <X aria-hidden="true" />
           </Button>
         </div>
-        {onView ? (
-          <Button
-            variant="primary"
-            size="sm"
-            className="self-start"
-            onClick={() => {
-              onDismiss();
-              onView();
-            }}
-          >
-            {viewLabel}
-            <ArrowUpRight aria-hidden="true" />
-          </Button>
+        {onView || onViewActivity ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {onView ? (
+              <Button
+                variant="primary"
+                size="sm"
+                onClick={() => {
+                  onDismiss();
+                  onView();
+                }}
+              >
+                {viewLabel}
+                <ArrowUpRight aria-hidden="true" />
+              </Button>
+            ) : null}
+            {onViewActivity && viewActivityLabel ? (
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => {
+                  onDismiss();
+                  onViewActivity();
+                }}
+              >
+                <History aria-hidden="true" />
+                {viewActivityLabel}
+              </Button>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </div>

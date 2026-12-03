@@ -424,6 +424,22 @@ export const ACTIVITY_SECTION_PATH: Record<ActivitySection, string> = {
   history: "history",
 };
 
+/** Query parameters that open one history row: its title and its event. */
+export const HISTORY_ROW_TITLE_PARAM = "title";
+export const HISTORY_ROW_EVENT_PARAM = "event";
+
+/**
+ * The activity history page filtered to one title with one row opened, as a
+ * notification about that event links to it.
+ */
+export function activityHistoryRowPath(titleId: string, eventId: string) {
+  const params = new URLSearchParams({
+    [HISTORY_ROW_TITLE_PARAM]: titleId,
+    [HISTORY_ROW_EVENT_PARAM]: eventId,
+  });
+  return `/activity/${ACTIVITY_SECTION_PATH.history}?${params.toString()}`;
+}
+
 export const LOGS_SECTION_PATH: Record<LogsSection, string> = {
   logs: "logs",
   audit: "audit",

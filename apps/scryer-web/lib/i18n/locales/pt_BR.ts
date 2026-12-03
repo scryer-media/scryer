@@ -6629,6 +6629,7 @@ const pt_BR: LocaleDictionary = {
   "toast.releaseGrabbed": "Lançamento capturado",
   "toast.titleImported": "Título importado",
   "toast.viewInCatalog": "Ver no catálogo",
+  "toast.viewInActivity": "Ver na atividade",
 
   "label.back": "Voltar",
   "label.close": "Fechar",

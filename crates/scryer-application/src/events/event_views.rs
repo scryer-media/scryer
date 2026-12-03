@@ -395,6 +395,11 @@ pub(crate) fn activity_event_from_domain_event(event: &DomainEvent) -> Option<Ac
         DomainEventPayload::ImportCompleted(data) => data.episode_ids.clone(),
         _ => Vec::new(),
     };
+    let release_name = match &event.payload {
+        DomainEventPayload::ReleaseGrabbed(data) => data.source_title.clone(),
+        DomainEventPayload::DownloadFailed(data) => data.source_title.clone(),
+        _ => None,
+    };
 
     Some(ActivityEvent {
         id: event.event_id.clone(),
@@ -407,6 +412,7 @@ pub(crate) fn activity_event_from_domain_event(event: &DomainEvent) -> Option<Ac
         title_id: event.title_id.clone(),
         facet: event.facet.as_ref().map(|facet| facet.as_str().to_string()),
         episode_ids,
+        release_name,
         message,
         occurred_at: event.occurred_at,
     })
@@ -1952,6 +1958,34 @@ mod tests {
         assert_eq!(history.source_hint.as_deref(), Some("Configured Indexer"));
         let data_json = history.data_json.expect("history event data");
         assert!(data_json.contains("indexer.example"));
+    }
+
+    #[test]
+    fn grab_activity_names_the_release_and_shares_the_history_row_id() {
+        let event = event(
+            1,
+            Utc::now(),
+            DomainEventPayload::ReleaseGrabbed(ReleaseGrabbedEventData {
+                title: title_snapshot("Example", MediaFacet::Movie),
+                source_title: Some("Example.2026.1080p.WEB-DL".to_string()),
+                source_hint: None,
+                source_provider: Some("Configured Indexer".to_string()),
+                download_id: Some("download-1".to_string()),
+                episode_ids: Vec::new(),
+                release_facts: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
+            }),
+        );
+
+        let activity = activity_event_from_domain_event(&event).expect("grab activity");
+        assert_eq!(activity.kind, ActivityKind::AcquisitionCandidateAccepted);
+        assert_eq!(
+            activity.release_name.as_deref(),
+            Some("Example.2026.1080p.WEB-DL")
+        );
+        // The grab notification links to this history row by the activity id.
+        let history = title_history_record_from_domain_event(&event).expect("history record");
+        assert_eq!(history.id, activity.id);
     }
 
     #[test]

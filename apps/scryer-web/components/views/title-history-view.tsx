@@ -41,6 +41,7 @@ export function TitleHistoryView({
   hasPreviousPage,
   hasNextPage,
   filterControl,
+  focusEventId,
 }: {
   events: TitleHistoryEvent[];
   loading: boolean;
@@ -62,6 +63,7 @@ export function TitleHistoryView({
   hasPreviousPage: boolean;
   hasNextPage: boolean;
   filterControl?: ReactNode;
+  focusEventId?: string | null;
 }) {
   const t = useTranslate();
   // The page knows its own rows and whether more follow, not how many exist.
@@ -144,6 +146,7 @@ export function TitleHistoryView({
               showActor
               onRetry={onRetry}
               emptyMessage={t("history.empty")}
+              focusEventId={focusEventId}
             />
           </div>
         )}

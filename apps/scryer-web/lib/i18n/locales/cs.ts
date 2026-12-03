@@ -3625,6 +3625,7 @@ const cs: LocaleDictionary = {
   "toast.releaseGrabbed": "Vydání zařazeno ke stažení",
   "toast.titleImported": "Titul importován",
   "toast.viewInCatalog": "Zobrazit v katalogu",
+  "toast.viewInActivity": "Zobrazit v aktivitě",
   "label.back": "Zpět",
   "label.close": "Zavřít",
   "label.copy": "Kopírovat",

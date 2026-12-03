@@ -1,7 +1,12 @@
 import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.ts";
 import * as React from "react";
+import { useSearchParams } from "react-router";
 import { useClient } from "urql";
-import { librariesQuery, titleHistoryQuery } from "@/lib/graphql/queries";
+import {
+  librariesQuery,
+  titleAutocompleteSelectionQuery,
+  titleHistoryQuery,
+} from "@/lib/graphql/queries";
 import { retryImportMutation } from "@/lib/graphql/mutations";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
@@ -27,6 +32,10 @@ import {
   normalizeLibraryFilterSelection,
   selectedLibraryIdsToQueryValue,
 } from "@/lib/utils/library-filter";
+import {
+  HISTORY_ROW_EVENT_PARAM,
+  HISTORY_ROW_TITLE_PARAM,
+} from "@/lib/utils/routing";
 
 const PAGE_SIZE = 50;
 export function TitleHistoryContainer({
@@ -51,6 +60,38 @@ export function TitleHistoryContainer({
   const [selectedLibraryIds, setSelectedLibraryIds] = React.useState<string[]>(
     [],
   );
+  const [focusEventId, setFocusEventId] = React.useState<string | null>(null);
+
+  // A link to one row (from a grab notification) names its title and event.
+  // The page filters to that title with every event type, opens the row, and
+  // drops the parameters so a reload or a later filter change is the page's
+  // own again.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const linkedTitleId =
+    searchParams.get(HISTORY_ROW_TITLE_PARAM)?.trim() || null;
+  const linkedEventId =
+    searchParams.get(HISTORY_ROW_EVENT_PARAM)?.trim() || null;
+  React.useEffect(() => {
+    if (!linkedTitleId && !linkedEventId) return;
+    setFocusEventId(linkedEventId);
+    setActiveFilters([]);
+    setPage(0);
+    const next = new URLSearchParams(searchParams.toString());
+    next.delete(HISTORY_ROW_TITLE_PARAM);
+    next.delete(HISTORY_ROW_EVENT_PARAM);
+    setSearchParams(next, { replace: true });
+    if (!linkedTitleId) return;
+    void client
+      .query<{ title?: TitleRecord | null }>(titleAutocompleteSelectionQuery, {
+        id: linkedTitleId,
+      })
+      .toPromise()
+      .then(({ data }) => {
+        if (data?.title) {
+          setSelectedTitle(data.title);
+        }
+      });
+  }, [client, linkedEventId, linkedTitleId, searchParams, setSearchParams]);
 
   // The signature is the filter as JSON, so a row still being typed reloads
   // nothing; a new filter starts again from the first page.
@@ -330,6 +371,7 @@ export function TitleHistoryContainer({
       hasPreviousPage={page > 0}
       hasNextPage={hasMore}
       filterControl={filterControl}
+      focusEventId={focusEventId}
     />
   );
 }

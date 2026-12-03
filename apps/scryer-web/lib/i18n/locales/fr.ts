@@ -6660,6 +6660,7 @@ const fr: LocaleDictionary = {
   "toast.releaseGrabbed": "Release récupérée",
   "toast.titleImported": "Titre importé",
   "toast.viewInCatalog": "Voir dans le catalogue",
+  "toast.viewInActivity": "Voir dans l’activité",
 
   "label.back": "Retour",
   "label.close": "Fermer",
