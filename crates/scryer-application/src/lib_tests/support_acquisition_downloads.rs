@@ -2342,7 +2342,10 @@ impl PendingReleaseRepository for TrackingPendingReleaseRepo {
         let mut store = self.store.lock().await;
         if !observation.release_identity.is_empty()
             && let Some(existing) = store.iter_mut().find(|existing| {
+                // The datastore keys an active row by release identity and
+                // quality profile.
                 existing.release_identity == observation.release_identity
+                    && existing.profile_slot == release.profile_slot
                     && matches!(
                         existing.status,
                         PendingReleaseStatus::Waiting

@@ -3941,7 +3941,19 @@ impl AppUseCase {
                 let (code, step) =
                     evaluate_auto_candidate_with_step(candidate, &evaluation_context);
                 decided_by = step;
-                code
+                if code.is_eligible()
+                    && pass.release_held_for_other_profile(
+                        &title.id,
+                        &candidate.title,
+                        &wanted.profile_slot,
+                    )
+                {
+                    // Another quality profile of this title grabbed it in
+                    // this pass; that is not this profile's grab.
+                    ReleaseAutoDecisionCode::HeldForOtherProfile
+                } else {
+                    code
+                }
             };
             let candidate = if decided_by.is_some() {
                 let mut annotated = candidate.clone();
@@ -4058,7 +4070,7 @@ impl AppUseCase {
                 .quality_profile_decision
                 .as_ref()
                 .map_or_default(|d| d.preference_score);
-            if let Some(outcome) = report.external_outcome.as_mut() {
+            if let Some(outcome) = report.external_outcome_for(&wanted.profile_slot) {
                 outcome.reasons = vec![decision_code.summary().to_owned()];
             }
 
@@ -4218,13 +4230,13 @@ impl AppUseCase {
                 {
                     Ok(id) => {
                         reads.note_pending_release(&pending).await;
-                        if let Some(outcome) = report.external_outcome.as_mut() {
+                        if let Some(outcome) = report.external_outcome_for(&wanted.profile_slot) {
                             outcome.status = external::ExternalReleaseStatus::Held;
                             outcome.pending_id = Some(id);
                         }
                     }
                     Err(error) => {
-                        if let Some(outcome) = report.external_outcome.as_mut() {
+                        if let Some(outcome) = report.external_outcome_for(&wanted.profile_slot) {
                             outcome.reasons =
                                 vec![format!("Could not persist delayed release: {error}")];
                         }
@@ -4439,14 +4451,25 @@ impl AppUseCase {
         let canonical_submission = match canonical_result {
             Ok(CanonicalDownloadSubmissionOutcome::Accepted(submission)) => Ok(submission),
             Ok(CanonicalDownloadSubmissionOutcome::Deferred) => return,
+            Ok(CanonicalDownloadSubmissionOutcome::HeldForOtherProfile) => {
+                crate::acquisition_workflow::record_release_decisions(
+                    self,
+                    &wanted,
+                    title,
+                    &[(best, ReleaseAutoDecisionCode::HeldForOtherProfile, None)],
+                    now,
+                )
+                .await;
+                return;
+            }
             Ok(CanonicalDownloadSubmissionOutcome::Conflict(_)) => {
-                if let Some(outcome) = report.external_outcome.as_mut() {
+                if let Some(outcome) = report.external_outcome_for(&wanted.profile_slot) {
                     outcome.reasons = vec!["An active download already covers this release".into()];
                 }
                 return;
             }
             Err(error) => {
-                if let Some(outcome) = report.external_outcome.as_mut() {
+                if let Some(outcome) = report.external_outcome_for(&wanted.profile_slot) {
                     outcome.reasons = vec![error.to_string()];
                 }
                 Err(error)
@@ -4455,7 +4478,7 @@ impl AppUseCase {
 
         match canonical_submission {
             Ok(canonical_submission) => {
-                if let Some(outcome) = report.external_outcome.as_mut() {
+                if let Some(outcome) = report.external_outcome_for(&wanted.profile_slot) {
                     outcome.status = if canonical_submission.newly_submitted {
                         external::ExternalReleaseStatus::Queued
                     } else {
@@ -4474,6 +4497,12 @@ impl AppUseCase {
                         vec!["Release already submitted".into()]
                     };
                 }
+                if report.external_outcome.is_some() {
+                    report
+                        .external_grabbed_for
+                        .get_or_insert_with(|| wanted.profile_slot.clone());
+                }
+                pass.hold_release(&title.id, &best.title, &wanted.profile_slot);
                 // A reused submission re-attached to an existing download; the
                 // indexer was not asked for the release again, so it is not a
                 // grab — the same rule `scryer_grabs_total` applies.
@@ -4847,6 +4876,10 @@ pub(crate) struct RssPassState {
     /// The series movies that follow a paired movie title, read once for
     /// every title of the pass before the walk.
     following_series_movies: FollowingSeriesMovies,
+    /// Releases grabbed in this pass, by title id and release key, with the
+    /// quality profile that grabbed each. Another quality profile of the same
+    /// title passes over them.
+    held_releases: HashMap<(String, u64), scryer_domain::ProfileSlot>,
 }
 
 /// What an RSS pass read ahead of the walk about series movies that follow a
@@ -4873,6 +4906,32 @@ impl RssPassState {
             self.limit_refused_indexers.insert(id.to_string());
         }
     }
+
+    /// Whether another quality profile of `title_id` grabbed this release in
+    /// this pass.
+    fn release_held_for_other_profile(
+        &self,
+        title_id: &str,
+        release_title: &str,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> bool {
+        crate::admission::release_key(release_title)
+            .and_then(|key| self.held_releases.get(&(title_id.to_string(), key)))
+            .is_some_and(|holder| holder != profile_slot)
+    }
+
+    fn hold_release(
+        &mut self,
+        title_id: &str,
+        release_title: &str,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) {
+        if let Some(key) = crate::admission::release_key(release_title) {
+            self.held_releases
+                .entry((title_id.to_string(), key))
+                .or_insert_with(|| profile_slot.clone());
+        }
+    }
 }
 
 #[derive(Default, Debug)]
@@ -4883,6 +4942,27 @@ pub struct RssSyncReport {
     pub releases_held: usize,
     external_outcome: Option<external::ExternalReleaseOutcome>,
     external_actor: Option<User>,
+    /// The quality profile whose grab settled the external outcome. The first
+    /// grab wins; another quality profile's later judgement leaves it alone.
+    external_grabbed_for: Option<scryer_domain::ProfileSlot>,
+}
+
+impl RssSyncReport {
+    /// The external outcome `profile_slot` may still write, or `None` once
+    /// another quality profile's grab settled it.
+    fn external_outcome_for(
+        &mut self,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> Option<&mut external::ExternalReleaseOutcome> {
+        if self
+            .external_grabbed_for
+            .as_ref()
+            .is_some_and(|holder| holder != profile_slot)
+        {
+            return None;
+        }
+        self.external_outcome.as_mut()
+    }
 }
 
 #[cfg(test)]

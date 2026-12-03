@@ -24,6 +24,19 @@ pub(crate) struct WalkSearchContext {
     /// here before scoring, so another quality profile of the same scope can
     /// score it without asking the indexer again.
     pub(crate) captured_raw_results: Option<Vec<IndexerSearchResult>>,
+    /// Set by a search that captured its answers: the localized names it did
+    /// not search because the answers so far already held a usable release.
+    /// Another quality profile reusing those answers searches only these.
+    pub(crate) skipped_localized_names: Option<Vec<String>>,
+}
+
+/// What a run of localized search rounds did.
+pub(crate) struct LocalizedRounds {
+    /// The names not searched because the answers already held a usable
+    /// release, in search order.
+    pub(crate) skipped_names: Vec<String>,
+    /// How many rounds asked the indexers.
+    pub(crate) rounds_run: usize,
 }
 
 impl WalkSearchContext {
@@ -2913,7 +2926,6 @@ impl AppUseCase {
             .filter_map(|language| crate::normalize_search_language_code(language))
             .collect::<Vec<_>>();
         let names = localized_search_names(title, &languages);
-        let shared_reads = context.reads.clone();
         let mut outcome = self
             .search_and_score_subject_query_round(
                 title,
@@ -2927,12 +2939,62 @@ impl AppUseCase {
                 context,
             )
             .await?;
+        let rounds = self
+            .run_localized_search_rounds(
+                title,
+                subject,
+                caller_label,
+                mode,
+                &cancel_token,
+                restrict_to_indexer_ids,
+                background_value,
+                scoring_now,
+                context,
+                names,
+                &mut outcome,
+            )
+            .await?;
+        if context.captured_raw_results.is_some() {
+            context.skipped_localized_names = Some(rounds.skipped_names);
+        }
+        outcome.results.sort_by(compare_release_search_results);
+        Ok(outcome)
+    }
+
+    /// Searches `names` as localized rounds after a search's base round and
+    /// merges their answers into `outcome`. An automatic search stops once
+    /// the answers so far hold a usable release; the names it did not search
+    /// are returned.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the localized rounds keep the base round's search scope"
+    )]
+    pub(crate) async fn run_localized_search_rounds(
+        &self,
+        title: &Title,
+        subject: &crate::acquisition_release_search::ResolvedReleaseSearchSubject,
+        caller_label: &str,
+        mode: SearchMode,
+        cancel_token: &CancellationToken,
+        restrict_to_indexer_ids: Option<std::collections::HashSet<String>>,
+        background_value: Option<f64>,
+        scoring_now: chrono::DateTime<chrono::Utc>,
+        context: &mut WalkSearchContext,
+        names: Vec<String>,
+        outcome: &mut ScoredSearchOutcome,
+    ) -> AppResult<LocalizedRounds> {
+        let shared_reads = context.reads.clone();
         let mut listing_keys = outcome
             .results
             .iter()
             .map(|candidate| (candidate.indexer_id.clone(), release_search_key(candidate)))
             .collect::<HashSet<_>>();
-        for name in names {
+        let mut rounds = LocalizedRounds {
+            skipped_names: Vec::new(),
+            rounds_run: 0,
+        };
+        let mut names = names.into_iter();
+        while let Some(name) = names.next() {
             if context.should_yield() {
                 // The skipped alias has no answer. Retain candidates already
                 // obtained, but never claim this incomplete scope is covered.
@@ -2957,6 +3019,8 @@ impl AppUseCase {
                     )
                     .await?;
                 if evaluated.iter().any(candidate_is_reusable) {
+                    rounds.skipped_names.push(name);
+                    rounds.skipped_names.extend(names.by_ref());
                     break;
                 }
             }
@@ -2972,6 +3036,7 @@ impl AppUseCase {
             localized.tvdb_id = None;
             localized.anidb_id = None;
             localized.mal_id = None;
+            rounds.rounds_run += 1;
             let next = self
                 .search_and_score_subject_query_round(
                     title,
@@ -3067,8 +3132,7 @@ impl AppUseCase {
                     .or_default() += count;
             }
         }
-        outcome.results.sort_by(compare_release_search_results);
-        Ok(outcome)
+        Ok(rounds)
     }
 
     #[expect(

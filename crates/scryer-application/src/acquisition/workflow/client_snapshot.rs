@@ -2178,6 +2178,7 @@ pub(crate) struct SavedCandidateExclusions<'a> {
     pub excluded_episode_ids: Option<&'a HashSet<String>>,
 }
 
+#[cfg(test)]
 pub(crate) async fn try_saved_candidates_with_trigger(
     app: &AppUseCase,
     item: &AcquisitionScopeState,
@@ -2186,6 +2187,37 @@ pub(crate) async fn try_saved_candidates_with_trigger(
     now: &DateTime<Utc>,
     initiated_by: &DomainEventActor,
     trigger: super::pending::PendingGrabTrigger,
+) -> StandbyRecoveryOutcome {
+    try_saved_candidates_holding_releases(
+        app,
+        item,
+        exclusions,
+        dl_snapshot,
+        now,
+        initiated_by,
+        trigger,
+        None,
+    )
+    .await
+}
+
+/// [`try_saved_candidates_with_trigger`] inside a title's walk. `release_holds`
+/// is `Some` for a title with an added quality profile: a saved release the
+/// walk already submitted for another quality profile is passed over with the
+/// hold recorded, and the release this walk grabs is held for `item`'s profile.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the saved-candidate walk carries the walk's release holds beside its grab inputs"
+)]
+async fn try_saved_candidates_holding_releases(
+    app: &AppUseCase,
+    item: &AcquisitionScopeState,
+    exclusions: SavedCandidateExclusions<'_>,
+    dl_snapshot: &DownloadClientSnapshot,
+    now: &DateTime<Utc>,
+    initiated_by: &DomainEventActor,
+    trigger: super::pending::PendingGrabTrigger,
+    mut release_holds: Option<&mut ProfileReleaseHolds>,
 ) -> StandbyRecoveryOutcome {
     let SavedCandidateExclusions {
         failed_release_title,
@@ -2297,14 +2329,20 @@ pub(crate) async fn try_saved_candidates_with_trigger(
                 .list_pending_releases_for_title(&item.title_id)
                 .await
                 .unwrap_or_default();
-            if let Some(scope) = title_pending.iter().find_map(|pending| {
-                let metadata = parse_coverage(pending);
-                (pending.status == PendingReleaseStatus::Waiting
-                    && super::pending::pending_release_claims_scope(pending)
-                    && pending.wanted_item_id != item.id
-                    && metadata.0)
-                    .then_some(metadata.3)
-            }) {
+            // Only a waiting release of the item's own quality profile holds
+            // it: another profile's delay never parks this one.
+            if let Some(scope) = title_pending
+                .iter()
+                .filter(|pending| pending.profile_slot == item.profile_slot)
+                .find_map(|pending| {
+                    let metadata = parse_coverage(pending);
+                    (pending.status == PendingReleaseStatus::Waiting
+                        && super::pending::pending_release_claims_scope(pending)
+                        && pending.wanted_item_id != item.id
+                        && metadata.0)
+                        .then_some(metadata.3)
+                })
+            {
                 return StandbyRecoveryOutcome::Parked { scope: Some(scope) };
             }
 
@@ -2320,7 +2358,12 @@ pub(crate) async fn try_saved_candidates_with_trigger(
                 .await
                 .unwrap_or_default();
             let mut title_standby_metadata = std::collections::HashMap::new();
-            for pending in title_standby {
+            // Another quality profile's saved results are that profile's to
+            // walk; they are never recovered or retried under this one.
+            for pending in title_standby
+                .into_iter()
+                .filter(|pending| pending.profile_slot == item.profile_slot)
+            {
                 let metadata = parse_coverage(&pending);
                 standby_scopes.insert(pending.id.clone(), metadata.3.clone());
                 let covers_item = metadata.0;
@@ -2388,6 +2431,9 @@ pub(crate) async fn try_saved_candidates_with_trigger(
     // Indexers whose monthly limit refused a grab during this walk. Their
     // other saved results stay `Standby`, unclaimed and untried.
     let mut limit_refused_indexers: HashSet<String> = HashSet::new();
+    // The title, read only when a release held for another quality profile
+    // needs its refusal recorded.
+    let mut held_title: Option<Option<Title>> = None;
 
     for standby in standby_releases {
         if standby
@@ -2403,6 +2449,42 @@ pub(crate) async fn try_saved_candidates_with_trigger(
             && app.indexer_monthly_grab_refused_now(Some(indexer_id))
         {
             limit_refused_indexers.insert(indexer_id.clone());
+            continue;
+        }
+        // Already submitted for another quality profile in this walk: the
+        // saved result stays `Standby`, unclaimed, and the hold is recorded.
+        if release_holds.as_deref().is_some_and(|holds| {
+            holds.release_held_for_other(&standby.release_title, &item.profile_slot)
+        }) {
+            if held_title.is_none() {
+                held_title = Some(
+                    app.services
+                        .catalog
+                        .titles
+                        .get_by_id(&item.title_id)
+                        .await
+                        .ok()
+                        .flatten(),
+                );
+            }
+            if let Some(Some(title)) = held_title.as_ref() {
+                record_pending_release_decision(
+                    app,
+                    item,
+                    title,
+                    &standby,
+                    standby.release_score,
+                    ReleaseAutoDecisionCode::HeldForOtherProfile,
+                    None,
+                    now,
+                )
+                .await;
+            }
+            debug!(
+                title_id = item.title_id.as_str(),
+                standby_release = standby.release_title.as_str(),
+                "saved search result already submitted for another quality profile; trying the next one"
+            );
             continue;
         }
         let standby_scope = standby_scopes
@@ -2610,6 +2692,9 @@ pub(crate) async fn try_saved_candidates_with_trigger(
                         Some(&grabbed_at),
                     )
                     .await;
+                if let Some(holds) = release_holds.as_deref_mut() {
+                    holds.hold_release(&standby.release_title, &item.profile_slot);
+                }
 
                 // The remaining saved results stay `Standby`: if this grab fails
                 // too, the next walk continues down the same list. The grab
@@ -2769,6 +2854,7 @@ fn standby_scope_within(row: &SubmissionScope, covered: &SubmissionScope) -> boo
 fn standby_row(
     wanted_item_id: &str,
     title_id: &str,
+    profile_slot: &scryer_domain::ProfileSlot,
     candidate: &IndexerSearchResult,
     source_hint_value: String,
     rank: usize,
@@ -2827,7 +2913,8 @@ fn standby_row(
         last_decision_code: None,
         release_age_unknown: false,
         release_listing_json: ReleaseListingSnapshot::json_for_candidate(candidate, *now),
-        profile_slot: scryer_domain::ProfileSlot::main(),
+        // The saved result belongs to the quality profile whose search found it.
+        profile_slot: profile_slot.clone(),
     }
 }
 
@@ -2899,7 +2986,15 @@ where
             continue;
         }
 
-        let standby = standby_row(&item.id, &title.id, candidate, source_hint_value, rank, now);
+        let standby = standby_row(
+            &item.id,
+            &title.id,
+            &item.profile_slot,
+            candidate,
+            source_hint_value,
+            rank,
+            now,
+        );
 
         if app
             .services
@@ -3045,6 +3140,7 @@ mod client_snapshot_tests {
         let row = standby_row(
             "wanted",
             "title",
+            &scryer_domain::ProfileSlot::main(),
             &candidate,
             "https://provider.invalid/watch/item-1".into(),
             0,
@@ -3060,6 +3156,7 @@ mod client_snapshot_tests {
         let row = standby_row(
             "wanted",
             "title",
+            &scryer_domain::ProfileSlot::main(),
             &plain,
             "https://x.invalid/a.nzb".into(),
             0,

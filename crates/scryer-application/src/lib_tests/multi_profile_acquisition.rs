@@ -617,6 +617,8 @@ struct SeriesPackFixture {
     episode_ids: Vec<String>,
     submissions: Arc<TrackingDownloadSubmissionRepo>,
     media_files: Arc<MockMediaFileRepo>,
+    wanted: Arc<TrackingAcquisitionScopeStateRepo>,
+    indexer: Arc<TrackingIndexerClient>,
 }
 
 /// A four-episode series whose indexer offers `pack` for its season. Main
@@ -627,19 +629,88 @@ async fn series_pack_fixture(
     main_wants: &[u32],
     added_wants: &[u32],
 ) -> SeriesPackFixture {
+    let in_season_one = |numbers: &[u32]| {
+        numbers
+            .iter()
+            .map(|number| (1, *number))
+            .collect::<Vec<_>>()
+    };
+    series_profiles_fixture(SeriesProfilesSetup {
+        name: "Synthetic Profile Reef",
+        main_profile: cutoff_projection_test_profile("p720", "720P"),
+        added_profile: Some(cutoff_projection_test_profile("p1080", "1080P")),
+        seasons: 1,
+        main_wants: &in_season_one(main_wants),
+        added_wants: &in_season_one(added_wants),
+        indexer: TrackingIndexerClient::default().with_season_pack_titles([pack.to_string()]),
+    })
+    .await
+}
+
+/// A profile that accepts `tier` releases only.
+fn single_tier_profile(id: &str, tier: &str) -> QualityProfile {
+    let mut profile = cutoff_projection_test_profile(id, tier);
+    profile.criteria.quality_tiers = vec![tier.to_string()];
+    profile.criteria.archival_quality = Some(tier.to_string());
+    profile
+}
+
+/// Every episode of every season, as `(season, episode)` pairs.
+fn whole_series(seasons: u32) -> Vec<(u32, u32)> {
+    (1..=seasons)
+        .flat_map(|season| (1..=4).map(move |episode| (season, episode)))
+        .collect()
+}
+
+struct SeriesProfilesSetup<'a> {
+    name: &'a str,
+    main_profile: QualityProfile,
+    /// The library's added quality profile, or none for a main-only title.
+    added_profile: Option<QualityProfile>,
+    /// Seasons of four aired episodes each.
+    seasons: u32,
+    main_wants: &'a [(u32, u32)],
+    added_wants: &'a [(u32, u32)],
+    indexer: TrackingIndexerClient,
+}
+
+/// A monitored series with main and, optionally, one added quality profile;
+/// each profile is wanted for the `(season, episode)` pairs it names.
+async fn series_profiles_fixture(setup: SeriesProfilesSetup<'_>) -> SeriesPackFixture {
+    series_profiles_fixture_with_alias(setup, None).await
+}
+
+/// [`series_profiles_fixture`] for a title that also carries `search_alias`
+/// as a search alias, searched as a localized round.
+async fn series_profiles_fixture_with_alias(
+    setup: SeriesProfilesSetup<'_>,
+    search_alias: Option<&str>,
+) -> SeriesPackFixture {
+    let SeriesProfilesSetup {
+        name,
+        main_profile,
+        added_profile,
+        seasons,
+        main_wants,
+        added_wants,
+        indexer,
+    } = setup;
     let settings = Arc::new(StoredSettingsRepo::default());
     settings
-        .set_value(SETTINGS_SCOPE_SYSTEM, QUALITY_PROFILE_ID_KEY, r#""p720""#)
+        .set_value(
+            SETTINGS_SCOPE_SYSTEM,
+            QUALITY_PROFILE_ID_KEY,
+            &format!("\"{}\"", main_profile.id),
+        )
         .await;
+    let added_profile_id = added_profile.as_ref().map(|profile| profile.id.clone());
     let quality_profiles = Arc::new(StoredQualityProfileRepo::default());
     quality_profiles
-        .set_profiles(vec![
-            cutoff_projection_test_profile("p720", "720P"),
-            cutoff_projection_test_profile("p1080", "1080P"),
-        ])
+        .set_profiles(std::iter::once(main_profile).chain(added_profile).collect())
         .await;
-    let indexer =
-        Arc::new(TrackingIndexerClient::default().with_season_pack_titles([pack.to_string()]));
+    // Results carry the indexer that answered, as a real response does; a
+    // profile reusing another's answers takes them by indexer.
+    let indexer = Arc::new(indexer.stamping_indexer_ids());
     let wanted = Arc::new(TrackingAcquisitionScopeStateRepo::default());
     let submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let (app, user, _, repos) = bootstrap_acquisition_tracking_with_profiles(
@@ -647,7 +718,7 @@ async fn series_pack_fixture(
         submissions.clone(),
         Arc::new(TrackingPendingReleaseRepo::default()),
         wanted.clone(),
-        indexer,
+        indexer.clone(),
         settings,
         quality_profiles,
     );
@@ -658,9 +729,13 @@ async fn series_pack_fixture(
         .add_title(
             &user,
             NewTitle {
-                name: "Synthetic Profile Reef".into(),
+                name: name.into(),
                 facet: MediaFacet::Series,
                 monitored: true,
+                tags: search_alias
+                    .map(|alias| format!("{}{alias}", scryer_domain::SEARCH_ALIASES_TAG_PREFIX))
+                    .into_iter()
+                    .collect(),
                 ..Default::default()
             },
         )
@@ -668,90 +743,95 @@ async fn series_pack_fixture(
         .expect("create series");
     slots.place_title(&title.id, &title.library_id);
     let added = ProfileSlot::parse_added("q00000000000000b2").expect("generated form");
-    slots
-        .upsert_library_profile_slot(&LibraryProfileSlot {
-            library_id: title.library_id.clone(),
-            profile_slot: added.clone(),
-            quality_profile_id: "p1080".to_string(),
-            position: 0,
-            placement: ProfileSlotPlacement::SameFolder,
-        })
-        .await
-        .expect("add the profile");
-    let season = app
-        .services
-        .catalog
-        .shows
-        .create_collection(Collection {
-            id: Id::new().0,
-            title_id: title.id.clone(),
-            collection_type: CollectionType::Season,
-            collection_index: "1".to_string(),
-            label: Some("Season 1".to_string()),
-            ordered_path: None,
-            narrative_order: Some("1".to_string()),
-            first_episode_number: Some("1".to_string()),
-            last_episode_number: Some("4".to_string()),
-            monitored: true,
-            created_at: Utc::now(),
-        })
-        .await
-        .expect("create season");
+    if let Some(quality_profile_id) = added_profile_id {
+        slots
+            .upsert_library_profile_slot(&LibraryProfileSlot {
+                library_id: title.library_id.clone(),
+                profile_slot: added.clone(),
+                quality_profile_id,
+                position: 0,
+                placement: ProfileSlotPlacement::SameFolder,
+            })
+            .await
+            .expect("add the profile");
+    }
     let mut episode_ids = Vec::new();
-    for number in 1..=4u32 {
-        let episode = app
+    for season_number in 1..=seasons {
+        let season = app
             .services
             .catalog
             .shows
-            .create_episode(Episode {
-                layout: None,
+            .create_collection(Collection {
                 id: Id::new().0,
                 title_id: title.id.clone(),
-                collection_id: Some(season.id.clone()),
-                episode_type: scryer_domain::EpisodeType::Standard,
-                episode_number: Some(number.to_string()),
-                season_number: Some("1".to_string()),
-                episode_label: Some(format!("S01E{number:02}")),
-                title: Some(format!("S01E{number:02}")),
-                air_date: Some("2024-01-01".to_string()),
-                duration_seconds: Some(1_440),
-                has_multi_audio: false,
-                has_subtitle: false,
-                is_filler: false,
-                is_recap: false,
-                absolute_number: None,
-                contiguous_absolute_number: None,
-                overview: None,
-                tvdb_id: None,
-                tmdb_id: None,
-                image_url: None,
+                collection_type: CollectionType::Season,
+                collection_index: season_number.to_string(),
+                label: Some(format!("Season {season_number}")),
+                ordered_path: None,
+                narrative_order: Some(season_number.to_string()),
+                first_episode_number: Some("1".to_string()),
+                last_episode_number: Some("4".to_string()),
                 monitored: true,
                 created_at: Utc::now(),
             })
             .await
-            .expect("create episode");
-        let mut keys = Vec::new();
-        if main_wants.contains(&number) {
-            keys.push(ProfileSlot::main());
-        }
-        if added_wants.contains(&number) {
-            keys.push(added.clone());
-        }
-        for key in keys {
-            wanted
-                .upsert_acquisition_scope_state(&AcquisitionScopeState {
-                    episode_id: Some(episode.id.clone()),
+            .expect("create season");
+        for number in 1..=4u32 {
+            let label = format!("S{season_number:02}E{number:02}");
+            let episode = app
+                .services
+                .catalog
+                .shows
+                .create_episode(Episode {
+                    layout: None,
+                    id: Id::new().0,
+                    title_id: title.id.clone(),
                     collection_id: Some(season.id.clone()),
-                    season_number: Some("1".to_string()),
+                    episode_type: scryer_domain::EpisodeType::Standard,
                     episode_number: Some(number.to_string()),
-                    media_type: "episode".to_string(),
-                    title_facet: Some("series".to_string()),
-                    ..movie_wanted_row(&title, key)
+                    season_number: Some(season_number.to_string()),
+                    episode_label: Some(label.clone()),
+                    title: Some(label),
+                    air_date: Some("2024-01-01".to_string()),
+                    duration_seconds: Some(1_440),
+                    has_multi_audio: false,
+                    has_subtitle: false,
+                    is_filler: false,
+                    is_recap: false,
+                    absolute_number: None,
+                    contiguous_absolute_number: None,
+                    overview: None,
+                    tvdb_id: None,
+                    tmdb_id: None,
+                    image_url: None,
+                    monitored: true,
+                    created_at: Utc::now(),
                 })
                 .await
-                .expect("seed wanted episode");
+                .expect("create episode");
+            let mut keys = Vec::new();
+            if main_wants.contains(&(season_number, number)) {
+                keys.push(ProfileSlot::main());
+            }
+            if added_wants.contains(&(season_number, number)) {
+                keys.push(added.clone());
+            }
+            for key in keys {
+                wanted
+                    .upsert_acquisition_scope_state(&AcquisitionScopeState {
+                        episode_id: Some(episode.id.clone()),
+                        collection_id: Some(season.id.clone()),
+                        season_number: Some(season_number.to_string()),
+                        episode_number: Some(number.to_string()),
+                        media_type: "episode".to_string(),
+                        title_facet: Some("series".to_string()),
+                        ..movie_wanted_row(&title, key)
+                    })
+                    .await
+                    .expect("seed wanted episode");
+            }
+            episode_ids.push(episode.id.clone());
         }
-        episode_ids.push(episode.id.clone());
     }
     SeriesPackFixture {
         app,
@@ -760,7 +840,35 @@ async fn series_pack_fixture(
         episode_ids,
         submissions,
         media_files: repos.media_files,
+        wanted,
+        indexer,
     }
+}
+
+/// The recorded indexer queries as `(season, episode)` scopes.
+async fn query_scopes(indexer: &TrackingIndexerClient) -> Vec<(Option<u32>, Option<u32>)> {
+    indexer
+        .searches
+        .lock()
+        .await
+        .iter()
+        .map(|search| (search.season, search.episode))
+        .collect()
+}
+
+/// Source titles each profile submitted, in submission order.
+async fn submitted_titles(
+    submissions: &TrackingDownloadSubmissionRepo,
+    profile_slot: &ProfileSlot,
+) -> Vec<String> {
+    submissions
+        .store
+        .lock()
+        .await
+        .iter()
+        .filter(|submission| submission.profile_slot == *profile_slot)
+        .filter_map(|submission| submission.source_title.clone())
+        .collect()
 }
 
 /// An episode an added profile grabs on its own never takes the episode from
@@ -794,6 +902,331 @@ async fn an_added_profile_episode_grab_leaves_main_season_pack_standing() {
                 && submission.source_title.as_deref() == Some(pack)),
         "main's season pack still goes: {submissions:?}"
     );
+}
+
+fn held_for_other_profile() -> &'static str {
+    crate::acquisition_release_search::ReleaseAutoDecisionCode::HeldForOtherProfile.as_str()
+}
+
+/// Both quality profiles miss the whole season: the season is asked of the
+/// indexers once, and each profile takes the pack its own profile accepts.
+#[tokio::test]
+async fn each_quality_profile_takes_its_own_season_pack_from_one_query() {
+    let main_pack = "Quiet.Harbor.S01.1080p.WEB-DL-PACK";
+    let added_pack = "Quiet.Harbor.S01.2160p.WEB-DL-PACK";
+    let season = whole_series(1);
+    let fixture = series_profiles_fixture(SeriesProfilesSetup {
+        name: "Quiet Harbor",
+        main_profile: single_tier_profile("p1080", "1080P"),
+        added_profile: Some(single_tier_profile("p2160", "2160P")),
+        seasons: 1,
+        main_wants: &season,
+        added_wants: &season,
+        indexer: TrackingIndexerClient::default()
+            .with_season_pack_titles([main_pack.to_string(), added_pack.to_string()]),
+    })
+    .await;
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    let scopes = query_scopes(&fixture.indexer).await;
+    assert_eq!(
+        scopes
+            .iter()
+            .filter(|scope| **scope == (Some(1), None))
+            .count(),
+        1,
+        "one season query serves both profiles: {scopes:?}"
+    );
+    assert!(
+        scopes.iter().all(|(_, episode)| episode.is_none()),
+        "no profile falls back to episode queries: {scopes:?}"
+    );
+    assert_eq!(
+        submitted_titles(&fixture.submissions, &ProfileSlot::main()).await,
+        vec![main_pack.to_string()]
+    );
+    assert_eq!(
+        submitted_titles(&fixture.submissions, &fixture.added).await,
+        vec![added_pack.to_string()]
+    );
+    // Each pack covers its own profile's episodes and no one else's.
+    let rows = fixture.wanted.store.lock().await.clone();
+    assert_eq!(rows.len(), 8, "{rows:?}");
+    assert!(
+        rows.iter()
+            .all(|row| row.status == AcquisitionScopeStatus::Grabbed),
+        "{rows:?}"
+    );
+}
+
+/// Main already has the season and the added profile misses all of it: the
+/// added profile asks for the season once, not for each episode.
+#[tokio::test]
+async fn an_added_profile_missing_a_whole_season_searches_the_season_once() {
+    let pack = "Amber.Coast.S01.1080p.WEB-DL-PACK";
+    let fixture = series_profiles_fixture(SeriesProfilesSetup {
+        name: "Amber Coast",
+        main_profile: cutoff_projection_test_profile("p720", "720P"),
+        added_profile: Some(cutoff_projection_test_profile("p1080", "1080P")),
+        seasons: 1,
+        main_wants: &[],
+        added_wants: &whole_series(1),
+        indexer: TrackingIndexerClient::default().with_season_pack_titles([pack.to_string()]),
+    })
+    .await;
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    let scopes = query_scopes(&fixture.indexer).await;
+    assert_eq!(
+        scopes
+            .iter()
+            .filter(|scope| **scope == (Some(1), None))
+            .count(),
+        1,
+        "{scopes:?}"
+    );
+    assert!(
+        scopes.iter().all(|(_, episode)| episode.is_none()),
+        "no episode queries: {scopes:?}"
+    );
+    assert_eq!(
+        submitted_titles(&fixture.submissions, &fixture.added).await,
+        vec![pack.to_string()]
+    );
+    assert!(
+        submitted_titles(&fixture.submissions, &ProfileSlot::main())
+            .await
+            .is_empty()
+    );
+}
+
+/// Both quality profiles accept the same season pack: it is submitted once,
+/// and the other profile records the hold and takes its next pack.
+#[tokio::test]
+async fn a_season_pack_both_profiles_accept_is_submitted_once() {
+    let best = "Quiet.Harbor.S01.1080p.WEB-DL-PACK";
+    let next = "Quiet.Harbor.S01.720p.WEB-DL-PACK";
+    let season = whole_series(1);
+    let fixture = series_profiles_fixture(SeriesProfilesSetup {
+        name: "Quiet Harbor",
+        main_profile: cutoff_projection_test_profile("p720", "720P"),
+        added_profile: Some(cutoff_projection_test_profile("p1080", "1080P")),
+        seasons: 1,
+        main_wants: &season,
+        added_wants: &season,
+        indexer: TrackingIndexerClient::default()
+            .with_season_pack_titles([best.to_string(), next.to_string()]),
+    })
+    .await;
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    let submissions = fixture.submissions.store.lock().await.clone();
+    assert_eq!(
+        submissions
+            .iter()
+            .filter(|submission| submission.source_title.as_deref() == Some(best))
+            .count(),
+        1,
+        "{submissions:?}"
+    );
+    assert_eq!(
+        submitted_titles(&fixture.submissions, &ProfileSlot::main()).await,
+        vec![best.to_string()]
+    );
+    assert_eq!(
+        submitted_titles(&fixture.submissions, &fixture.added).await,
+        vec![next.to_string()],
+        "the added profile takes its next candidate"
+    );
+    let rows = fixture.wanted.store.lock().await.clone();
+    let added_row_ids = rows
+        .iter()
+        .filter(|row| row.profile_slot == fixture.added)
+        .map(|row| row.id.as_str())
+        .collect::<HashSet<_>>();
+    let decisions = fixture.wanted.release_decisions.lock().await.clone();
+    assert!(
+        decisions.iter().any(|decision| {
+            added_row_ids.contains(decision.wanted_item_id.as_str())
+                && decision.release_title == best
+                && decision.decision_code == held_for_other_profile()
+        }),
+        "the added profile records why it passed on the pack: {decisions:?}"
+    );
+}
+
+/// With a single pack both accept, the second profile stays wanted and says
+/// why.
+#[tokio::test]
+async fn a_profile_whose_only_pack_is_held_stays_wanted() {
+    let pack = "Quiet.Harbor.S01.1080p.WEB-DL-PACK";
+    let season = whole_series(1);
+    let fixture = series_profiles_fixture(SeriesProfilesSetup {
+        name: "Quiet Harbor",
+        main_profile: cutoff_projection_test_profile("p720", "720P"),
+        added_profile: Some(cutoff_projection_test_profile("p1080", "1080P")),
+        seasons: 1,
+        main_wants: &season,
+        added_wants: &season,
+        indexer: TrackingIndexerClient::default().with_season_pack_titles([pack.to_string()]),
+    })
+    .await;
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    let submissions = fixture.submissions.store.lock().await.clone();
+    assert_eq!(submissions.len(), 1, "{submissions:?}");
+    assert!(submissions[0].profile_slot.is_main());
+    assert_eq!(submissions[0].source_title.as_deref(), Some(pack));
+    let rows = fixture.wanted.store.lock().await.clone();
+    let added_rows = rows
+        .iter()
+        .filter(|row| row.profile_slot == fixture.added)
+        .collect::<Vec<_>>();
+    assert_eq!(added_rows.len(), 4, "{rows:?}");
+    assert!(
+        added_rows
+            .iter()
+            .all(|row| row.status == AcquisitionScopeStatus::Wanted),
+        "{added_rows:?}"
+    );
+    let added_row_ids = added_rows
+        .iter()
+        .map(|row| row.id.as_str())
+        .collect::<HashSet<_>>();
+    let decisions = fixture.wanted.release_decisions.lock().await.clone();
+    assert!(
+        decisions.iter().any(|decision| {
+            added_row_ids.contains(decision.wanted_item_id.as_str())
+                && decision.decision_code == held_for_other_profile()
+        }),
+        "{decisions:?}"
+    );
+}
+
+/// A multi-season pack is a pack for an added quality profile as it is for
+/// main: one title query, and each profile takes the pack it accepts.
+#[tokio::test]
+async fn each_quality_profile_takes_its_own_multi_season_pack_from_one_query() {
+    let main_pack = "Quiet.Harbor.S01-S02.1080p.WEB-DL-PACK";
+    let added_pack = "Quiet.Harbor.S01-S02.2160p.WEB-DL-PACK";
+    let series = whole_series(2);
+    let fixture = series_profiles_fixture(SeriesProfilesSetup {
+        name: "Quiet Harbor",
+        main_profile: single_tier_profile("p1080", "1080P"),
+        added_profile: Some(single_tier_profile("p2160", "2160P")),
+        seasons: 2,
+        main_wants: &series,
+        added_wants: &series,
+        indexer: TrackingIndexerClient::default()
+            .with_title_pack_titles([main_pack.to_string(), added_pack.to_string()]),
+    })
+    .await;
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    let scopes = query_scopes(&fixture.indexer).await;
+    assert_eq!(scopes, vec![(None, None)], "one title query: {scopes:?}");
+    assert_eq!(
+        submitted_titles(&fixture.submissions, &ProfileSlot::main()).await,
+        vec![main_pack.to_string()]
+    );
+    assert_eq!(
+        submitted_titles(&fixture.submissions, &fixture.added).await,
+        vec![added_pack.to_string()]
+    );
+}
+
+/// The added profile misses two of three seasons that main holds: it takes
+/// the multi-season pack for them as main would.
+#[tokio::test]
+async fn an_added_profile_takes_a_multi_season_pack_for_the_seasons_it_misses() {
+    let pack = "Amber.Coast.S01-S02.1080p.WEB-DL-PACK";
+    let missing = whole_series(2);
+    let fixture = series_profiles_fixture(SeriesProfilesSetup {
+        name: "Amber Coast",
+        main_profile: cutoff_projection_test_profile("p720", "720P"),
+        added_profile: Some(cutoff_projection_test_profile("p1080", "1080P")),
+        seasons: 3,
+        main_wants: &[],
+        added_wants: &missing,
+        indexer: TrackingIndexerClient::default().with_title_pack_titles([pack.to_string()]),
+    })
+    .await;
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    let scopes = query_scopes(&fixture.indexer).await;
+    assert_eq!(scopes, vec![(None, None)], "{scopes:?}");
+    assert_eq!(
+        submitted_titles(&fixture.submissions, &fixture.added).await,
+        vec![pack.to_string()]
+    );
+    assert!(
+        submitted_titles(&fixture.submissions, &ProfileSlot::main())
+            .await
+            .is_empty()
+    );
+}
+
+/// A title without added quality profiles asks the indexers and grabs exactly
+/// as it always has: the title-pack query, one season query and main's season
+/// pack. The expected sequence is the one this fixture produced before added
+/// quality profiles took part in packs.
+#[tokio::test]
+async fn a_main_only_series_queries_and_grabs_as_before() {
+    let pack = "Amber.Coast.S01.1080p.WEB-DL-PACK";
+    let fixture = series_profiles_fixture(SeriesProfilesSetup {
+        name: "Amber Coast",
+        main_profile: cutoff_projection_test_profile("p720", "720P"),
+        added_profile: None,
+        seasons: 1,
+        main_wants: &whole_series(1),
+        added_wants: &[],
+        indexer: TrackingIndexerClient::default().with_season_pack_titles([pack.to_string()]),
+    })
+    .await;
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    let scopes = query_scopes(&fixture.indexer).await;
+    assert_eq!(scopes, vec![(None, None), (Some(1), None)], "{scopes:?}");
+    let submissions = fixture.submissions.store.lock().await.clone();
+    assert_eq!(submissions.len(), 1, "{submissions:?}");
+    assert!(submissions[0].profile_slot.is_main());
+    assert_eq!(submissions[0].source_title.as_deref(), Some(pack));
+}
+
+/// A main-only title missing one episode asks the same questions as before:
+/// the title-pack query and the episode's own search (two calls against this
+/// stand-in), with no season query for a single episode.
+#[tokio::test]
+async fn a_main_only_series_missing_one_episode_queries_as_before() {
+    let fixture = series_profiles_fixture(SeriesProfilesSetup {
+        name: "Amber Coast",
+        main_profile: cutoff_projection_test_profile("p720", "720P"),
+        added_profile: None,
+        seasons: 1,
+        main_wants: &[(1, 1)],
+        added_wants: &[],
+        indexer: TrackingIndexerClient::default(),
+    })
+    .await;
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    let scopes = query_scopes(&fixture.indexer).await;
+    assert_eq!(
+        scopes,
+        vec![(None, None), (Some(1), Some(1)), (Some(1), Some(1))],
+        "{scopes:?}"
+    );
+    let submissions = fixture.submissions.store.lock().await.clone();
+    assert_eq!(submissions.len(), 1, "{submissions:?}");
+    assert!(submissions[0].profile_slot.is_main());
 }
 
 /// Main's grab that vanished from its client defers only main's next grab:
@@ -1747,4 +2180,412 @@ async fn a_search_naming_a_title_and_another_titles_wanted_item_is_refused() {
         .expect("the wanted item is the named title's");
     assert_eq!(scopes.len(), 1);
     assert_eq!(scopes[0].scope_key, format!("title:{}", fixture.title.id));
+}
+
+/// Both quality profiles accept the same whole-series pack: it is submitted
+/// once, and the other profile takes its next pack.
+#[tokio::test]
+async fn a_whole_series_pack_both_profiles_accept_is_submitted_once() {
+    let best = "Quiet.Harbor.S01-S02.1080p.WEB-DL-PACK";
+    let next = "Quiet.Harbor.S01-S02.720p.WEB-DL-PACK";
+    let series = whole_series(2);
+    let fixture = series_profiles_fixture(SeriesProfilesSetup {
+        name: "Quiet Harbor",
+        main_profile: cutoff_projection_test_profile("p720", "720P"),
+        added_profile: Some(cutoff_projection_test_profile("p1080", "1080P")),
+        seasons: 2,
+        main_wants: &series,
+        added_wants: &series,
+        indexer: TrackingIndexerClient::default()
+            .with_title_pack_titles([best.to_string(), next.to_string()]),
+    })
+    .await;
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    let submissions = fixture.submissions.store.lock().await.clone();
+    assert_eq!(
+        submissions
+            .iter()
+            .filter(|submission| submission.source_title.as_deref() == Some(best))
+            .count(),
+        1,
+        "{submissions:?}"
+    );
+    assert_eq!(
+        submitted_titles(&fixture.submissions, &ProfileSlot::main()).await,
+        vec![best.to_string()]
+    );
+    assert_eq!(
+        submitted_titles(&fixture.submissions, &fixture.added).await,
+        vec![next.to_string()],
+        "the added profile takes its next candidate"
+    );
+}
+
+/// The ids of `profile_slot`'s wanted rows.
+async fn profile_row_ids(
+    fixture: &SeriesPackFixture,
+    profile_slot: &ProfileSlot,
+) -> HashSet<String> {
+    fixture
+        .wanted
+        .store
+        .lock()
+        .await
+        .iter()
+        .filter(|row| row.profile_slot == *profile_slot)
+        .map(|row| row.id.clone())
+        .collect()
+}
+
+/// `profile_slot`'s wanted row for the first episode.
+async fn first_episode_row(
+    fixture: &SeriesPackFixture,
+    profile_slot: &ProfileSlot,
+) -> AcquisitionScopeState {
+    fixture
+        .wanted
+        .store
+        .lock()
+        .await
+        .iter()
+        .find(|row| {
+            row.profile_slot == *profile_slot
+                && row.episode_id.as_deref() == Some(fixture.episode_ids[0].as_str())
+        })
+        .cloned()
+        .expect("first episode row")
+}
+
+/// A saved candidate of the added profile that is the release main already
+/// downloads is not the added profile's grab: nothing is submitted for it.
+#[tokio::test]
+async fn a_standby_release_main_downloads_is_not_the_added_profile_grab() {
+    let fixture = series_profiles_fixture(SeriesProfilesSetup {
+        name: "Quiet Harbor",
+        main_profile: cutoff_projection_test_profile("p720", "720P"),
+        added_profile: Some(cutoff_projection_test_profile("p1080", "1080P")),
+        seasons: 1,
+        main_wants: &[(1, 1)],
+        added_wants: &[],
+        indexer: TrackingIndexerClient::default(),
+    })
+    .await;
+    fixture.app.run_background_acquisition_cycle_once().await;
+    let main_grab = submitted_titles(&fixture.submissions, &ProfileSlot::main()).await;
+    assert_eq!(main_grab.len(), 1, "{main_grab:?}");
+    let release = main_grab[0].clone();
+    // The added profile now wants the episode and holds the same release as
+    // a saved candidate for it.
+    let added_row = AcquisitionScopeState {
+        id: Id::new().0,
+        profile_slot: fixture.added.clone(),
+        status: AcquisitionScopeStatus::Wanted,
+        grabbed_release: None,
+        ..first_episode_row(&fixture, &ProfileSlot::main()).await
+    };
+    fixture
+        .wanted
+        .upsert_acquisition_scope_state(&added_row)
+        .await
+        .expect("seed added row");
+    let mut standby = pending_movie_release(
+        &added_row.id,
+        &fixture.title,
+        &release,
+        PendingReleaseStatus::Standby,
+    );
+    standby.profile_slot = fixture.added.clone();
+    let main_submission = fixture.submissions.store.lock().await[0].clone();
+    standby.release_url = main_submission.source_hint.clone();
+    fixture
+        .app
+        .services
+        .workflow
+        .pending_releases
+        .insert_pending_release(&standby)
+        .await
+        .expect("seed standby row");
+    let snapshot = crate::acquisition_workflow::DownloadClientSnapshot::fetch(&fixture.app).await;
+
+    let outcome = crate::acquisition_workflow::try_saved_candidates(
+        &fixture.app,
+        &added_row,
+        None,
+        None,
+        &snapshot,
+        &Utc::now(),
+        &crate::domain_events::DomainEventActor::system(),
+    )
+    .await;
+
+    assert!(
+        !matches!(
+            outcome,
+            crate::acquisition_workflow::StandbyRecoveryOutcome::Recovered { .. }
+        ),
+        "{outcome:?}"
+    );
+    assert!(
+        submitted_titles(&fixture.submissions, &fixture.added)
+            .await
+            .is_empty(),
+        "nothing is submitted for the added profile"
+    );
+    assert_eq!(
+        fixture.submissions.store.lock().await.len(),
+        1,
+        "main's download is the only one"
+    );
+}
+
+/// The queries the indexer was asked, in order.
+async fn asked_queries(indexer: &TrackingIndexerClient) -> Vec<(String, Option<u32>, Option<u32>)> {
+    indexer
+        .searches
+        .lock()
+        .await
+        .iter()
+        .map(|search| (search.query.clone(), search.season, search.episode))
+        .collect()
+}
+
+/// Main is satisfied by the base round and the added profile is not: the
+/// added profile still asks the localized round main skipped, once.
+#[tokio::test]
+async fn an_unsatisfied_added_profile_asks_the_localized_round_main_skipped() {
+    let fixture = series_profiles_fixture_with_alias(
+        SeriesProfilesSetup {
+            name: "Quiet Harbor",
+            main_profile: single_tier_profile("p1080", "1080P"),
+            added_profile: Some(single_tier_profile("p2160", "2160P")),
+            seasons: 1,
+            main_wants: &[(1, 1)],
+            added_wants: &[(1, 1)],
+            indexer: TrackingIndexerClient::default(),
+        },
+        Some("Stilla Hamnen"),
+    )
+    .await;
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    // Main alone asks the base rounds only; each localized round is the
+    // added profile's, asked once.
+    let asked = |query: &str, season: Option<u32>, episode: Option<u32>| {
+        (query.to_string(), season, episode)
+    };
+    assert_eq!(
+        asked_queries(&fixture.indexer).await,
+        vec![
+            asked("Quiet Harbor", None, None),
+            asked("Stilla Hamnen", None, None),
+            asked("Quiet Harbor S01E01", Some(1), Some(1)),
+            asked("Quiet Harbor S01", Some(1), Some(1)),
+            asked("Stilla Hamnen S01E01", Some(1), Some(1)),
+            asked("Stilla Hamnen S01", Some(1), Some(1)),
+        ]
+    );
+    let added_row = first_episode_row(&fixture, &fixture.added).await;
+    let decisions = fixture.wanted.release_decisions.lock().await.clone();
+    assert!(
+        decisions.iter().any(|decision| {
+            decision.wanted_item_id == added_row.id
+                && decision.release_title == "Stilla Hamnen S01E01.S01E01.1080p.WEB-DL"
+        }),
+        "the added profile judges the localized answers: {decisions:?}"
+    );
+    let main_row = first_episode_row(&fixture, &ProfileSlot::main()).await;
+    assert!(
+        !decisions.iter().any(|decision| {
+            decision.wanted_item_id == main_row.id
+                && decision.release_title.starts_with("Stilla Hamnen")
+        }),
+        "main is not judged on answers it did not ask for: {decisions:?}"
+    );
+}
+
+/// Both profiles are satisfied by the base round: no localized round is asked
+/// for the episode.
+#[tokio::test]
+async fn satisfied_profiles_ask_no_localized_round() {
+    let main_pack = "Quiet.Harbor.S01-S02.1080p.WEB-DL-PACK";
+    let added_pack = "Quiet.Harbor.S01-S02.2160p.WEB-DL-PACK";
+    let series = whole_series(2);
+    let fixture = series_profiles_fixture_with_alias(
+        SeriesProfilesSetup {
+            name: "Quiet Harbor",
+            main_profile: single_tier_profile("p1080", "1080P"),
+            added_profile: Some(single_tier_profile("p2160", "2160P")),
+            seasons: 2,
+            main_wants: &series,
+            added_wants: &series,
+            indexer: TrackingIndexerClient::default()
+                .with_title_pack_titles([main_pack.to_string(), added_pack.to_string()]),
+        },
+        Some("Stilla Hamnen"),
+    )
+    .await;
+
+    fixture.app.run_background_acquisition_cycle_once().await;
+
+    assert_eq!(
+        asked_queries(&fixture.indexer).await,
+        vec![("Quiet Harbor".to_string(), None, None)]
+    );
+    assert_eq!(
+        submitted_titles(&fixture.submissions, &ProfileSlot::main()).await,
+        vec![main_pack.to_string()]
+    );
+    assert_eq!(
+        submitted_titles(&fixture.submissions, &fixture.added).await,
+        vec![added_pack.to_string()]
+    );
+}
+
+/// Another quality profile's waiting release never parks this profile's
+/// item: the added profile walks its own saved result.
+#[tokio::test]
+async fn another_profile_waiting_release_does_not_park_this_profile() {
+    let fixture = series_profiles_fixture(SeriesProfilesSetup {
+        name: "Quiet Harbor",
+        main_profile: cutoff_projection_test_profile("p720", "720P"),
+        added_profile: Some(cutoff_projection_test_profile("p1080", "1080P")),
+        seasons: 1,
+        main_wants: &[(1, 1)],
+        added_wants: &[(1, 1)],
+        indexer: TrackingIndexerClient::default(),
+    })
+    .await;
+    let main_row = first_episode_row(&fixture, &ProfileSlot::main()).await;
+    let added_row = first_episode_row(&fixture, &fixture.added).await;
+    let pending = &fixture.app.services.workflow.pending_releases;
+
+    let main_waiting = pending_movie_release(
+        &main_row.id,
+        &fixture.title,
+        "Quiet.Harbor.S01.1080p.WEB-DL-PACK",
+        PendingReleaseStatus::Waiting,
+    );
+    pending
+        .insert_pending_release(&main_waiting)
+        .await
+        .expect("seed main waiting row");
+    let mut added_standby = pending_movie_release(
+        &added_row.id,
+        &fixture.title,
+        "Quiet.Harbor.S01E01.1080p.WEB-DL",
+        PendingReleaseStatus::Standby,
+    );
+    added_standby.profile_slot = fixture.added.clone();
+    pending
+        .insert_pending_release(&added_standby)
+        .await
+        .expect("seed added standby row");
+    let snapshot = crate::acquisition_workflow::DownloadClientSnapshot::fetch(&fixture.app).await;
+
+    let outcome = crate::acquisition_workflow::try_saved_candidates(
+        &fixture.app,
+        &added_row,
+        None,
+        None,
+        &snapshot,
+        &Utc::now(),
+        &crate::domain_events::DomainEventActor::system(),
+    )
+    .await;
+
+    assert!(
+        !matches!(
+            outcome,
+            crate::acquisition_workflow::StandbyRecoveryOutcome::Parked { .. }
+        ),
+        "{outcome:?}"
+    );
+}
+
+/// One RSS season pack, two quality profiles that both want it: each judges
+/// it, it is grabbed once, and the other profile records the hold.
+#[tokio::test]
+async fn an_rss_season_pack_both_profiles_want_is_grabbed_once() {
+    let pack = "Quiet.Harbor.S01.1080p.WEB-DL-PACK";
+    let season = whole_series(1);
+    let fixture = series_profiles_fixture(SeriesProfilesSetup {
+        name: "Quiet Harbor",
+        main_profile: cutoff_projection_test_profile("p720", "720P"),
+        added_profile: Some(cutoff_projection_test_profile("p1080", "1080P")),
+        seasons: 1,
+        main_wants: &season,
+        added_wants: &season,
+        indexer: TrackingIndexerClient::default().with_title_pack_titles([pack.to_string()]),
+    })
+    .await;
+
+    fixture
+        .app
+        .run_scheduled_rss_sync()
+        .await
+        .expect("run RSS sync");
+
+    let submissions = fixture.submissions.store.lock().await.clone();
+    assert_eq!(
+        submissions
+            .iter()
+            .filter(|submission| submission.source_title.as_deref() == Some(pack))
+            .count(),
+        1,
+        "{submissions:?}"
+    );
+    assert_eq!(
+        submitted_titles(&fixture.submissions, &ProfileSlot::main()).await,
+        vec![pack.to_string()]
+    );
+    let main_rows = profile_row_ids(&fixture, &ProfileSlot::main()).await;
+    let added_rows = profile_row_ids(&fixture, &fixture.added).await;
+    let decisions = fixture.wanted.release_decisions.lock().await.clone();
+    assert!(
+        decisions.iter().any(|decision| {
+            main_rows.contains(&decision.wanted_item_id) && decision.release_title == pack
+        }),
+        "main judged the pack: {decisions:?}"
+    );
+    assert!(
+        decisions.iter().any(|decision| {
+            added_rows.contains(&decision.wanted_item_id)
+                && decision.release_title == pack
+                && decision.decision_code == held_for_other_profile()
+        }),
+        "the added profile judged the pack and records the hold: {decisions:?}"
+    );
+}
+
+/// A title with only its main quality profile grabs an RSS season pack once.
+#[tokio::test]
+async fn a_main_only_rss_season_pack_is_grabbed() {
+    let pack = "Quiet.Harbor.S01.1080p.WEB-DL-PACK";
+    let season = whole_series(1);
+    let fixture = series_profiles_fixture(SeriesProfilesSetup {
+        name: "Quiet Harbor",
+        main_profile: cutoff_projection_test_profile("p720", "720P"),
+        added_profile: None,
+        seasons: 1,
+        main_wants: &season,
+        added_wants: &[],
+        indexer: TrackingIndexerClient::default().with_title_pack_titles([pack.to_string()]),
+    })
+    .await;
+
+    fixture
+        .app
+        .run_scheduled_rss_sync()
+        .await
+        .expect("run RSS sync");
+
+    let submissions = fixture.submissions.store.lock().await.clone();
+    assert_eq!(submissions.len(), 1, "{submissions:?}");
+    assert_eq!(
+        submitted_titles(&fixture.submissions, &ProfileSlot::main()).await,
+        vec![pack.to_string()]
+    );
 }

@@ -1708,13 +1708,27 @@ impl ProfileReleaseHolds {
         candidate: &IndexerSearchResult,
         profile_slot: &scryer_domain::ProfileSlot,
     ) -> bool {
-        crate::admission::release_key(&candidate.title)
+        self.release_held_for_other(&candidate.title, profile_slot)
+    }
+
+    /// [`Self::held_for_other`] by release name.
+    fn release_held_for_other(
+        &self,
+        release_title: &str,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> bool {
+        crate::admission::release_key(release_title)
             .and_then(|key| self.by_release.get(&key))
             .is_some_and(|holder| holder != profile_slot)
     }
 
     fn hold(&mut self, candidate: &IndexerSearchResult, profile_slot: &scryer_domain::ProfileSlot) {
-        if let Some(key) = crate::admission::release_key(&candidate.title) {
+        self.hold_release(&candidate.title, profile_slot);
+    }
+
+    /// [`Self::hold`] by release name.
+    fn hold_release(&mut self, release_title: &str, profile_slot: &scryer_domain::ProfileSlot) {
+        if let Some(key) = crate::admission::release_key(release_title) {
             self.by_release
                 .entry(key)
                 .or_insert_with(|| profile_slot.clone());
@@ -1792,6 +1806,7 @@ async fn commit_grab_proposal(
                 now,
                 initiated_by,
                 automatic,
+                release_holds.as_deref_mut(),
             )
             .await
             {
@@ -2143,7 +2158,14 @@ struct SharedScopeSearch {
         HashMap<String, crate::catalog::release_search::IncompleteIndexerReason>,
     sent_indexer_ids: HashSet<String>,
     search_session_id: Option<String>,
-    finalized: bool,
+    /// Indexers whose search in this walk was finalized. Each profile's own
+    /// search adds the indexers it asked, so a later profile judges only the
+    /// searches behind the answers it reuses.
+    finalized_indexer_ids: HashSet<String>,
+    /// The localized names each indexer was not asked because the profile
+    /// searching it was already satisfied. A later profile that is not asks
+    /// only these.
+    skipped_localized_by_indexer: HashMap<String, Vec<String>>,
 }
 
 impl TitleWalkSession {
@@ -2166,7 +2188,7 @@ impl TitleWalkSession {
     /// finalized, so a profile answered from it later knows whether its own
     /// coverage may stand.
     fn mark_shared_finalized(&mut self, stage: &StageSearch, finalized: bool) {
-        if stage.fresh_search_session_id.is_none() {
+        if stage.fresh_search_session_id.is_none() || !finalized {
             return;
         }
         if let Some(shared) = stage
@@ -2174,7 +2196,9 @@ impl TitleWalkSession {
             .as_ref()
             .and_then(|base| self.shared_scope_searches.as_mut()?.get_mut(base))
         {
-            shared.finalized = finalized;
+            shared
+                .finalized_indexer_ids
+                .extend(stage.fresh_indexer_ids.iter().cloned());
         }
     }
 }
@@ -2185,8 +2209,10 @@ struct StageSearch {
     /// The search session this profile ran itself; `None` when every indexer
     /// was answered from another profile's search in this walk.
     fresh_search_session_id: Option<String>,
-    /// Whether the other profile's search this stage reused was finalized.
+    /// Whether every other profile's search this stage reused was finalized.
     shared_finalized: bool,
+    /// The indexers this profile asked itself in this stage.
+    fresh_indexer_ids: HashSet<String>,
     /// The scope key without its profile suffix, when answers are shared.
     shared_base: Option<String>,
 }
@@ -2262,6 +2288,7 @@ async fn search_stage_sharing_answers(
             Ok(outcome) => outcome,
             Err(err) => {
                 session.search.captured_raw_results = None;
+                session.search.skipped_localized_names = None;
                 return Err(err);
             }
         };
@@ -2277,7 +2304,16 @@ async fn search_stage_sharing_answers(
         .map(|outcome| outcome.search_session_id.clone());
     let mut shared_finalized = true;
     if let Some(base) = shared_base.as_ref() {
-        let captured = session.search.captured_raw_results.take().unwrap_or_default();
+        let captured = session
+            .search
+            .captured_raw_results
+            .take()
+            .unwrap_or_default();
+        let skipped_localized = session
+            .search
+            .skipped_localized_names
+            .take()
+            .unwrap_or_default();
         let shared = session
             .shared_scope_searches
             .get_or_insert_with(HashMap::new)
@@ -2314,9 +2350,24 @@ async fn search_stage_sharing_answers(
                 .sent_indexer_ids
                 .extend(outcome.searched_indexer_ids.iter().cloned());
             shared.search_session_id = Some(outcome.search_session_id.clone());
+            for indexer_id in &to_query {
+                if skipped_localized.is_empty() {
+                    shared.skipped_localized_by_indexer.remove(indexer_id);
+                } else {
+                    shared
+                        .skipped_localized_by_indexer
+                        .insert(indexer_id.clone(), skipped_localized.clone());
+                }
+            }
         }
         if reuses_shared {
-            shared_finalized = shared.finalized;
+            shared_finalized = indexers
+                .iter()
+                .filter(|indexer_id| {
+                    !to_query.contains(*indexer_id)
+                        && shared.searched_indexer_ids.contains(*indexer_id)
+                })
+                .all(|indexer_id| shared.finalized_indexer_ids.contains(indexer_id));
             let raw_results = shared
                 .raw_results
                 .iter()
@@ -2373,12 +2424,99 @@ async fn search_stage_sharing_answers(
                 searched_indexer_ids,
                 search_session_id,
             });
+            // The profile that asked a reused indexer may have stopped before
+            // its localized names because it was satisfied. This profile asks
+            // that indexer only those names, and only while it is not.
+            let mut skipped_groups =
+                std::collections::BTreeMap::<Vec<String>, HashSet<String>>::new();
+            for indexer_id in indexers.iter().filter(|id| !to_query.contains(*id)) {
+                if let Some(names) = shared
+                    .skipped_localized_by_indexer
+                    .get(indexer_id)
+                    .filter(|names| !names.is_empty())
+                {
+                    skipped_groups
+                        .entry(names.clone())
+                        .or_default()
+                        .insert(indexer_id.clone());
+                }
+            }
+            if let Some(outcome) = search_outcome.as_mut()
+                && !skipped_groups.is_empty()
+            {
+                let cancel_token = session.options.search_cancellation();
+                for (names, group) in skipped_groups {
+                    session.search.captured_raw_results = Some(Vec::new());
+                    let rounds = app
+                        .run_localized_search_rounds(
+                            search_title,
+                            subject,
+                            caller_label,
+                            SearchMode::Auto,
+                            &cancel_token,
+                            Some(group.clone()),
+                            background_value,
+                            *now,
+                            &mut session.search,
+                            names,
+                            outcome,
+                        )
+                        .await;
+                    let captured = session
+                        .search
+                        .captured_raw_results
+                        .take()
+                        .unwrap_or_default();
+                    let rounds = rounds?;
+                    if rounds.rounds_run > 0 {
+                        session.stats.queries += 1;
+                    }
+                    shared.raw_results.extend(captured);
+                    for indexer_id in &group {
+                        if rounds.skipped_names.is_empty() {
+                            shared.skipped_localized_by_indexer.remove(indexer_id);
+                        } else {
+                            shared
+                                .skipped_localized_by_indexer
+                                .insert(indexer_id.clone(), rounds.skipped_names.clone());
+                        }
+                        if !outcome.complete_indexer_ids.contains(indexer_id) {
+                            shared.complete_indexer_ids.remove(indexer_id);
+                        }
+                        if !outcome.unsupported_indexer_ids.contains(indexer_id) {
+                            shared.unsupported_indexer_ids.remove(indexer_id);
+                        }
+                        if let Some(reason) = outcome.incomplete_indexer_reasons.get(indexer_id) {
+                            shared
+                                .incomplete_indexer_reasons
+                                .insert(indexer_id.clone(), reason.clone());
+                        }
+                        if outcome.searched_indexer_ids.contains(indexer_id) {
+                            shared.sent_indexer_ids.insert(indexer_id.clone());
+                        }
+                        if let Some(counts) = outcome.unroutable_by_indexer.get(indexer_id) {
+                            shared
+                                .unroutable_by_indexer
+                                .insert(indexer_id.clone(), counts.clone());
+                        }
+                        if let Some(count) = outcome.quota_exhausted_by_indexer.get(indexer_id) {
+                            shared
+                                .quota_exhausted_by_indexer
+                                .insert(indexer_id.clone(), *count);
+                        }
+                    }
+                }
+                outcome
+                    .results
+                    .sort_by(crate::catalog::release_search::compare_release_search_results);
+            }
         }
     }
     Ok(search_outcome.map(|outcome| StageSearch {
         outcome,
         fresh_search_session_id,
         shared_finalized,
+        fresh_indexer_ids: to_query,
         shared_base,
     }))
 }
@@ -2747,6 +2885,7 @@ async fn try_series_pack_for_title(
         now,
         &session.options.initiated_by,
         !session.options.intent.is_interactive(),
+        session.release_holds.as_mut(),
     )
     .await?;
     Ok((!episode_ids.is_empty()).then_some(episode_ids))
@@ -3071,6 +3210,7 @@ async fn commit_series_pack_proposal(
     now: &DateTime<Utc>,
     initiated_by: &DomainEventActor,
     automatic: bool,
+    mut release_holds: Option<&mut ProfileReleaseHolds>,
 ) -> AppResult<Vec<String>> {
     let SeriesPackCommit {
         anchors,
@@ -3086,6 +3226,18 @@ async fn commit_series_pack_proposal(
         let Some(anchor) = anchors.get(&key) else {
             continue;
         };
+        if refuse_release_held_for_other_profile(
+            app,
+            title,
+            anchor,
+            candidate,
+            release_holds.as_deref(),
+            now,
+        )
+        .await
+        {
+            continue;
+        }
         let preserved_standby = match app
             .services
             .workflow
@@ -3138,7 +3290,7 @@ async fn commit_series_pack_proposal(
             restore_standby_releases(app, anchor, &preserved_standby).await;
             return Err(error);
         }
-        let outcome = try_saved_candidates_with_trigger(
+        let outcome = try_saved_candidates_holding_releases(
             app,
             anchor,
             SavedCandidateExclusions {
@@ -3153,6 +3305,7 @@ async fn commit_series_pack_proposal(
             } else {
                 super::pending::PendingGrabTrigger::InteractiveSearch
             },
+            release_holds.as_deref_mut(),
         )
         .await;
         let (scope, standby_start, recovered) = match outcome {
@@ -3350,6 +3503,21 @@ async fn commit_season_pack_proposal(
                     | CanonicalDownloadSubmissionOutcome::Deferred,
                 ) => {
                     break 'season_pack_candidates;
+                }
+                Ok(CanonicalDownloadSubmissionOutcome::HeldForOtherProfile) => {
+                    record_release_decisions(
+                        app,
+                        item,
+                        title,
+                        &[(
+                            best_pack,
+                            ReleaseAutoDecisionCode::HeldForOtherProfile,
+                            None,
+                        )],
+                        now,
+                    )
+                    .await;
+                    continue 'season_pack_candidates;
                 }
                 Err(error) => Err(error),
             };
@@ -4724,7 +4892,7 @@ async fn process_single_target(
     let stale_standby_indexer_ids = if item.status == AcquisitionScopeStatus::Wanted
         && !item.id.is_empty()
     {
-        match try_saved_candidates_with_trigger(
+        match try_saved_candidates_holding_releases(
             app,
             item,
             SavedCandidateExclusions {
@@ -4739,6 +4907,7 @@ async fn process_single_target(
             } else {
                 super::pending::PendingGrabTrigger::Automatic
             },
+            session.release_holds.as_mut(),
         )
         .await
         {
@@ -6551,6 +6720,23 @@ async fn commit_scope_grab(
                 return Ok(ScopeGrabOutcome::Settled {
                     claimed_episode_ids: recovered_scope_episode_ids(app, &submission_scope).await,
                 });
+            }
+            Ok(CanonicalDownloadSubmissionOutcome::HeldForOtherProfile) => {
+                // Another quality profile's download of this release is not
+                // this profile's grab: record the hold, take the next one.
+                record_release_decisions(
+                    app,
+                    item,
+                    title,
+                    &[(
+                        candidate,
+                        ReleaseAutoDecisionCode::HeldForOtherProfile,
+                        None,
+                    )],
+                    now,
+                )
+                .await;
+                continue;
             }
             Err(error) => Err(error),
         };

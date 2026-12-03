@@ -666,6 +666,12 @@ impl AppUseCase {
             Ok(CanonicalDownloadSubmissionOutcome::Conflict(conflict)) => {
                 return Ok(QueueDownloadOutcome::Conflict(conflict));
             }
+            Ok(CanonicalDownloadSubmissionOutcome::HeldForOtherProfile) => {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::admission::HELD_FOR_OTHER_PROFILE,
+                    "This release is already downloading for another quality profile of this title",
+                ));
+            }
             Ok(CanonicalDownloadSubmissionOutcome::Accepted(submitted)) => {
                 let grab = submitted.grab.clone();
                 self.record_indexer_grab(indexer_id.as_deref(), source_provider_name.as_deref());

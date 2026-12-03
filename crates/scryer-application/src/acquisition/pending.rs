@@ -1954,6 +1954,22 @@ impl AppUseCase {
             ) => {
                 return Ok(PendingGrabOutcome::Deferred);
             }
+            Ok(CanonicalDownloadSubmissionOutcome::HeldForOtherProfile) => {
+                // Another quality profile is downloading this release; that
+                // is not this profile's grab, so the row moves on.
+                crate::acquisition_workflow::record_pending_release_decision(
+                    self,
+                    wanted,
+                    &title,
+                    pr,
+                    candidate_score,
+                    crate::acquisition_release_search::ReleaseAutoDecisionCode::HeldForOtherProfile,
+                    incumbent_best_score,
+                    now,
+                )
+                .await;
+                return Ok(PendingGrabOutcome::Rejected);
+            }
             Err(error) => Err(error),
         };
 
