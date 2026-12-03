@@ -1,5 +1,6 @@
 use super::{
-    ActorKindValue, Long, MediaFacetValue, QualityProfileAssignmentPayload, ReleaseDecidingStepValue,
+    ActorKindValue, Long, MediaFacetValue, QualityProfileAssignmentPayload,
+    ReleaseDecidingStepValue,
 };
 use async_graphql::{ComplexObject, Enum, ID, InputObject, Json, SimpleObject};
 use chrono::{DateTime, Utc};

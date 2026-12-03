@@ -50,11 +50,10 @@ use scryer_interface_media::mappers::{
     from_root_scope_preview, from_runtime_path_style, from_smg_scryer_update_notice,
     from_smg_version_compatibility_notice, from_storage_root_usage, from_system_health, from_title,
     from_title_acquisition_diagnostics_selecting, from_title_history_page,
-    name_history_quality_profiles,
     from_title_release_blocklist_entry, from_user_with_auth_factor_status,
     from_wanted_item_selecting, from_wanted_scope_view_selecting, library_graph_query_from_input,
     location_destination_into_application, location_execution_mode_into_application,
-    root_scope_destination,
+    name_history_quality_profiles, root_scope_destination,
 };
 use scryer_interface_media::types::*;
 

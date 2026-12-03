@@ -10172,8 +10172,7 @@ mod tests {
         for payload in payloads(ProfileSlot::main()) {
             let stored = serde_json::to_string(&payload).expect("payload serializes");
             assert!(!stored.contains("profile_slot"), "{stored}");
-            let parsed: DomainEventPayload =
-                serde_json::from_str(&stored).expect("payload parses");
+            let parsed: DomainEventPayload = serde_json::from_str(&stored).expect("payload parses");
             assert_eq!(parsed, payload);
         }
         for payload in payloads(added) {
