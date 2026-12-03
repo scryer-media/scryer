@@ -35,6 +35,8 @@ const fr: LocaleDictionary = {
     "Les octets NZB résolus ne sont pas valides.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Le client de téléchargement choisi par le routage est introuvable.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk nécessite une clé d'API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd nécessite une clé d'API ou un nom d'utilisateur et un mot de passe.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":

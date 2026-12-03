@@ -35,6 +35,8 @@ const nl: LocaleDictionary = {
     "De opgehaalde NZB-bytes zijn ongeldig.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "De gerouteerde downloadclient is niet gevonden.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk vereist een API-sleutel.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd vereist een API-sleutel of gebruikersnaam en wachtwoord.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":

@@ -35,6 +35,8 @@ const ja: LocaleDictionary = {
     "解決された NZB のバイト列が無効です。",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "ルーティング先のダウンロードクライアントが見つかりませんでした。",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk には API キーが必要です。",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd には API キー、またはユーザー名とパスワードが必要です。",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":

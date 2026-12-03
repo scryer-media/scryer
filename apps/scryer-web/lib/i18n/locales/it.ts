@@ -35,6 +35,8 @@ const it: LocaleDictionary = {
     "I byte dell'NZB risolto non sono validi.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Impossibile trovare il client di download instradato.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk richiede una chiave API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd richiede una chiave API o nome utente e password.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":

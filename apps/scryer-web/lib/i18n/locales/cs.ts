@@ -35,6 +35,8 @@ const cs: LocaleDictionary = {
     "Přeložená data NZB jsou neplatná.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Klienta pro stahování určeného směrováním se nepodařilo najít.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk vyžaduje klíč API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd vyžaduje klíč API nebo uživatelské jméno a heslo.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":

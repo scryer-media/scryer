@@ -35,6 +35,8 @@ const ko: LocaleDictionary = {
     "해석된 NZB 데이터가 올바르지 않습니다.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "라우팅된 다운로드 클라이언트를 찾을 수 없습니다.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk에는 API 키가 필요합니다.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd에는 API 키 또는 사용자 이름/비밀번호가 필요합니다.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":

@@ -35,6 +35,8 @@ const de: LocaleDictionary = {
     "Die aufgelösten NZB-Bytes sind ungültig.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Der zugewiesene Download-Client wurde nicht gefunden.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk benötigt einen API-Schlüssel.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd benötigt einen API-Schlüssel oder Benutzername und Passwort.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
