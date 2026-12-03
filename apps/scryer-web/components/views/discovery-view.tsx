@@ -19,7 +19,6 @@ import {
   Send,
   SlidersHorizontal,
   Sparkles,
-  Star,
   Tag,
   X,
 } from "lucide-react";
@@ -65,6 +64,11 @@ import {
   selectPosterVariantUrl,
 } from "@/lib/utils/poster-images";
 import { cn } from "@/lib/utils";
+import {
+  DISCOVERY_SAVED_VIEWS,
+  DiscoveryFilterBuilderMock,
+  SavedViewsMock,
+} from "@/components/common/filter-builder-mock";
 import { buildDiscoverySectionPath } from "@/lib/utils/routing";
 import type {
   DiscoveryBrowseLabel,
@@ -1121,7 +1125,9 @@ function DiscoveryFilters({
     ((minimumYear - minimumYearBound) / yearSpan) * 100;
   const maximumYearPercent =
     ((maximumYear - minimumYearBound) / yearSpan) * 100;
-  const ratingPercent = (Math.min(Math.max(minimumRating, 0), 10) / 10) * 100;
+  // Mockup: the single rating slider is replaced by the builder below.
+  void minimumRating;
+  void onMinimumRatingChange;
 
   return (
     <aside
@@ -1172,6 +1178,10 @@ function DiscoveryFilters({
           ) : null}
         </div>
       </div>
+      <SavedViewsMock
+        views={DISCOVERY_SAVED_VIEWS}
+        saveLabel="Save as my default"
+      />
       <DiscoveryFilterLabel
         icon={<Disc3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
       >
@@ -1340,37 +1350,7 @@ function DiscoveryFilters({
           )}
         />
       </div>
-      <div className="mb-2.5 flex items-center justify-between">
-        <DiscoveryFilterLabel
-          icon={<Star className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-        >
-          {t("discovery.minimumRating")}
-        </DiscoveryFilterLabel>
-        <span className="text-[11.5px] font-bold text-[var(--scry-accent-ring)]">
-          {minimumRating.toFixed(1)}+
-        </span>
-      </div>
-      <div className="relative h-5">
-        <div className="absolute left-0 right-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[var(--scry-border2)]" />
-        <div
-          className="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gradient-to-r from-[var(--scry-accent)] to-[var(--scry-accent-ring)]"
-          style={{ width: `${ratingPercent}%` }}
-        />
-        <input
-          type="range"
-          min={0}
-          max={10}
-          step={0.5}
-          value={minimumRating}
-          onChange={(event) =>
-            onMinimumRatingChange(Number(event.target.value))
-          }
-          className={cn(
-            "absolute left-0 right-0 top-1/2 -translate-y-1/2",
-            FILTER_RANGE_CLASS_NAME,
-          )}
-        />
-      </div>
+      <DiscoveryFilterBuilderMock />
       {hiddenItemCount > 0 ? (
         <div className="mt-6 border-t border-[var(--scry-border3)] pt-4">
           <div className="mb-2.5 flex items-center justify-between gap-2">

@@ -13,12 +13,16 @@ import {
   Search,
   SlidersHorizontal,
   Sparkles,
-  Star,
   Tag,
   TriangleAlert,
   X,
 } from "lucide-react";
 
+import {
+  CATALOG_SAVED_VIEWS,
+  CatalogFilterBuilderMock,
+  SavedViewsMock,
+} from "@/components/common/filter-builder-mock";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import {
   UnderlineFilterButton,
@@ -355,7 +359,7 @@ export function CatalogFiltersPanel({
     ((minimumYear - minimumYearBound) / yearSpan) * 100;
   const maximumYearPercent =
     ((maximumYear - minimumYearBound) / yearSpan) * 100;
-  const minimumRating = filters.minimumRating ?? 0;
+  const minimumRating = filters.minimumRating ?? 0; // kept: mock replaces its slider
   const hasActiveFilters =
     hasActiveTitleQuickFilters(quickFilters, quickFilterView) ||
     searchValue.trim().length > 0 ||
@@ -429,6 +433,8 @@ export function CatalogFiltersPanel({
           className="h-10 w-full rounded-[10px] border-[rgba(var(--scry-accent-rgb),0.38)] bg-[var(--scry-inset)] pl-9 text-[13px] text-[var(--scry-body)] shadow-none placeholder:text-[var(--scry-faint2)] focus-visible:ring-[var(--scry-focus)]"
         />
       </div>
+
+      <SavedViewsMock views={CATALOG_SAVED_VIEWS} />
 
       <div className="mb-4 border-b border-[var(--scry-border2)] pb-4">
         <TitleQuickFilterBar
@@ -731,39 +737,7 @@ export function CatalogFiltersPanel({
         />
       </div>
 
-      <div className="mb-2.5 flex items-center justify-between">
-        <FilterLabel
-          icon={<Star className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-        >
-          {t("discovery.minimumRating")}
-        </FilterLabel>
-        <span className="mb-2.5 text-[11.5px] font-bold text-[var(--scry-accent-ring)]">
-          {minimumRating.toFixed(1)}+
-        </span>
-      </div>
-      <div className="relative h-5">
-        <div className="absolute left-0 right-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-[var(--scry-border2)]" />
-        <div
-          className="absolute left-0 top-1/2 h-1.5 -translate-y-1/2 rounded-full bg-gradient-to-r from-[var(--scry-accent)] to-[var(--scry-accent-ring)]"
-          style={{ width: `${minimumRating * 10}%` }}
-        />
-        <input
-          type="range"
-          min={0}
-          max={10}
-          step={0.5}
-          value={minimumRating}
-          aria-label={t("discovery.minimumRating")}
-          onChange={(event) => {
-            const value = Number(event.target.value);
-            onFiltersChange({ minimumRating: value > 0 ? value : null });
-          }}
-          className={cn(
-            "absolute left-0 right-0 top-1/2 -translate-y-1/2",
-            FILTER_RANGE_CLASS_NAME,
-          )}
-        />
-      </div>
+      <CatalogFilterBuilderMock series={quickFilterView !== "movies"} />
     </aside>
   );
 }
