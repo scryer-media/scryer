@@ -10201,8 +10201,7 @@ mod tests {
         let additional_only = episode("episode-availability-additional-only", "07", true);
         let legacy_multiple_primary =
             episode("episode-availability-legacy-multiple-primary", "08", true);
-        let two_quality_profiles =
-            episode("episode-availability-two-quality-profiles", "09", true);
+        let two_quality_profiles = episode("episode-availability-two-quality-profiles", "09", true);
         for episode in [
             &available,
             &missing,
