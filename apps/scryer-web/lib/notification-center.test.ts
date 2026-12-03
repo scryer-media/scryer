@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   createNotificationCenter,
+  appPath,
   fromServerHistory,
   MAX_DISMISSED_NOTIFICATIONS,
   notificationBadgeCount,
@@ -153,4 +154,58 @@ test("no-op changes keep the same snapshot and notify nobody", () => {
   center.removeBackground("missing");
   assert.equal(center.getSnapshot(), before);
   assert.equal(calls, 0);
+});
+
+test("a title card travels to the remote and back from the server", () => {
+  const center = createNotificationCenter(() => 1);
+  const recorded: unknown[] = [];
+  center.attachRemote({
+    record: (entry) => recorded.push(entry.card),
+    markSeen: () => {},
+    remove: () => {},
+    clear: () => {},
+  });
+  const card = {
+    name: "Example Film",
+    year: 2020,
+    releaseName: "Example.Film.2020.1080p.WEB-DL",
+    titlePath: "/movies/example-film",
+  };
+  center.recordDismissed({ key: "g", tone: "success", title: "Grabbed", card });
+  assert.deepEqual(recorded, [card]);
+
+  const [fromServer] = fromServerHistory([
+    {
+      key: "g",
+      tone: "SUCCESS",
+      title: "Grabbed",
+      card: {
+        name: "Example Film",
+        year: null,
+        posterUrl: null,
+        releaseName: "Example.Film.2020.1080p.WEB-DL",
+        titlePath: "/movies/example-film",
+        activityPath: null,
+      },
+      dismissedAt: "2026-12-03T20:00:00Z",
+      seen: false,
+    },
+  ]);
+  assert.deepEqual(fromServer?.card, {
+    name: "Example Film",
+    year: undefined,
+    posterUrl: undefined,
+    releaseName: "Example.Film.2020.1080p.WEB-DL",
+    titlePath: "/movies/example-film",
+    activityPath: undefined,
+  });
+});
+
+test("only in-app paths are followed", () => {
+  assert.equal(appPath("/movies/example"), "/movies/example");
+  assert.equal(appPath("//evil.example"), undefined);
+  assert.equal(appPath("/\\evil.example"), undefined);
+  assert.equal(appPath("https://evil.example"), undefined);
+  assert.equal(appPath("javascript:alert(1)"), undefined);
+  assert.equal(appPath(undefined), undefined);
 });

@@ -85,6 +85,7 @@ import { cn } from "@/lib/utils";
 import {
   ENABLE_FORM_LOGIN_LOCATION_STATE,
   buildViewPath,
+  overviewTitlePath,
 } from "@/lib/utils/routing";
 import {
   APP_PERMISSIONS,
@@ -530,11 +531,11 @@ export const RootHeader = React.memo(function RootHeader({
     ) => {
       // The panel stays open so a second title can go straight in; the success
       // toast owns the jump to the one that was just added.
+      const selectedLibrary = librariesByFacet[facet].find(
+        (library) => library.id === options.libraryId,
+      );
       return addMetadataSearchResultToCatalog(result, facet, options, {
         onViewInCatalog: (titleId) => {
-          const selectedLibrary = librariesByFacet[facet].find(
-            (library) => library.id === options.libraryId,
-          );
           resetGlobalSearch();
           globalSearchInputRef.current?.blur();
           onOpenOverview?.(viewFromFacet(facet), {
@@ -544,6 +545,12 @@ export const RootHeader = React.memo(function RootHeader({
             librarySlug: selectedLibrary?.slug ?? null,
           });
         },
+        titlePath: (titleId) =>
+          overviewTitlePath(viewFromFacet(facet), {
+            id: titleId,
+            slug: result.slug ?? null,
+            librarySlug: selectedLibrary?.slug ?? null,
+          }),
       });
     },
     [

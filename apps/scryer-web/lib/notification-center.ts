@@ -15,11 +15,25 @@ import type { ReactNode } from "react";
 export type NotificationTone =
   "success" | "error" | "warning" | "info" | "neutral";
 
+/** The catalog title a toast was about, listed as the same poster card. */
+export type NotificationTitleCard = {
+  name: string;
+  year?: number;
+  posterUrl?: string;
+  /** The release the toast reported, in full. */
+  releaseName?: string;
+  /** App path of the title's page. */
+  titlePath?: string;
+  /** App path of the activity row the toast reported. */
+  activityPath?: string;
+};
+
 export type DismissedNotification = {
   key: string;
   tone: NotificationTone;
   title: string;
   description?: string;
+  card?: NotificationTitleCard;
   /** Epoch milliseconds when the toast left the screen. */
   at: number;
   /** False until the flyout has been opened with this entry in it. */
@@ -44,6 +58,7 @@ export type NotificationCenterRemote = {
     tone: NotificationTone;
     title: string;
     description?: string;
+    card?: NotificationTitleCard;
   }) => void;
   markSeen: (keys: string[]) => void;
   remove: (key: string) => void;
@@ -106,6 +121,7 @@ export function createNotificationCenter(now: () => number = Date.now) {
       tone: NotificationTone;
       title: string;
       description?: string;
+      card?: NotificationTitleCard;
     }) {
       const title = entry.title.trim();
       if (title === "") {
@@ -117,6 +133,7 @@ export function createNotificationCenter(now: () => number = Date.now) {
         tone: entry.tone,
         title,
         description,
+        card: entry.card,
         at: now(),
         seen: false,
       };
@@ -127,7 +144,13 @@ export function createNotificationCenter(now: () => number = Date.now) {
         ...snapshot,
         dismissed: [next, ...rest].slice(0, MAX_DISMISSED_NOTIFICATIONS),
       });
-      remote?.record({ key: entry.key, tone: entry.tone, title, description });
+      remote?.record({
+        key: entry.key,
+        tone: entry.tone,
+        title,
+        description,
+        card: entry.card,
+      });
     },
 
     removeDismissed(key: string) {
@@ -209,6 +232,14 @@ export type ServerToastHistoryEntry = {
   tone: ServerToastTone;
   title: string;
   description?: string | null;
+  card?: {
+    name: string;
+    year?: number | null;
+    posterUrl?: string | null;
+    releaseName?: string | null;
+    titlePath?: string | null;
+    activityPath?: string | null;
+  } | null;
   dismissedAt: string;
   seen: boolean;
 };
@@ -231,6 +262,16 @@ export function fromServerHistory(
         : "neutral") as NotificationTone,
       title: entry.title,
       description: entry.description ?? undefined,
+      card: entry.card
+        ? {
+            name: entry.card.name,
+            year: entry.card.year ?? undefined,
+            posterUrl: entry.card.posterUrl ?? undefined,
+            releaseName: entry.card.releaseName ?? undefined,
+            titlePath: entry.card.titlePath ?? undefined,
+            activityPath: entry.card.activityPath ?? undefined,
+          }
+        : undefined,
       at: Number.isNaN(at) ? 0 : at,
       seen: entry.seen,
     };
@@ -239,3 +280,19 @@ export function fromServerHistory(
 
 /** The app-wide instance the toast wrapper and the header share. */
 export const notificationCenter = createNotificationCenter();
+
+/**
+ * A path inside this app, safe to hand to the router: never another origin.
+ * The server keeps only such paths; this guards the render as well.
+ */
+export function appPath(path: string | undefined): string | undefined {
+  if (
+    !path ||
+    !path.startsWith("/") ||
+    path.startsWith("//") ||
+    path.startsWith("/\\")
+  ) {
+    return undefined;
+  }
+  return path;
+}

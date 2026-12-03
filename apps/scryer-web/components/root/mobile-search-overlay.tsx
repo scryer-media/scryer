@@ -57,6 +57,7 @@ import { facetById } from "@/lib/facets/registry";
 import { sectionLabelForFacet, viewFromFacet } from "@/lib/facets/helpers";
 import { useSearchContext } from "@/lib/context/search-context";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
+import { overviewTitlePath } from "@/lib/utils/routing";
 import { globalSearchMetadataResultId, selectorId } from "@/lib/utils/dom-ids";
 import {
   AddToCatalogDialog,
@@ -615,11 +616,11 @@ export function MobileSearchOverlay({
     ) => {
       // The overlay stays up so a second title can go straight in; the success
       // toast owns the jump to the one that was just added.
+      const selectedLibrary = librariesByFacet[facet].find(
+        (library) => library.id === options.libraryId,
+      );
       return addMetadataSearchResultToCatalog(result, facet, options, {
         onViewInCatalog: (titleId) => {
-          const selectedLibrary = librariesByFacet[facet].find(
-            (library) => library.id === options.libraryId,
-          );
           resetGlobalSearch();
           onClose();
           onOpenOverview?.(viewFromFacet(facet), {
@@ -629,6 +630,12 @@ export function MobileSearchOverlay({
             librarySlug: selectedLibrary?.slug ?? null,
           });
         },
+        titlePath: (titleId) =>
+          overviewTitlePath(viewFromFacet(facet), {
+            id: titleId,
+            slug: result.slug ?? null,
+            librarySlug: selectedLibrary?.slug ?? null,
+          }),
       });
     },
     [

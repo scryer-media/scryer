@@ -15,6 +15,8 @@ pub const TOAST_HISTORY_CAPACITY: usize = 100;
 pub const TOAST_KEY_MAX_CHARS: usize = 256;
 /// Longest title or description kept; a longer one is cut.
 pub const TOAST_TEXT_MAX_CHARS: usize = 4096;
+/// Longest link or poster address kept; a longer one is dropped, not cut.
+pub const TOAST_LINK_MAX_CHARS: usize = 2048;
 const CHANGE_CHANNEL_CAPACITY: usize = 64;
 
 #[derive(Copy, Clone, Debug, PartialEq, Eq)]
@@ -24,6 +26,23 @@ pub enum ToastTone {
     Warning,
     Info,
     Neutral,
+}
+
+/// The catalog title a toast was about, shown as the toast's poster card.
+#[derive(Clone, Debug, PartialEq, Default)]
+pub struct ToastTitleCard {
+    /// The title's name.
+    pub name: String,
+    /// The title's year.
+    pub year: Option<i32>,
+    /// The title's poster.
+    pub poster_url: Option<String>,
+    /// The release the toast reported, in full.
+    pub release_name: Option<String>,
+    /// The app path of the title's page.
+    pub title_path: Option<String>,
+    /// The app path of the activity row the toast reported.
+    pub activity_path: Option<String>,
 }
 
 /// One toast that left the screen.
@@ -37,6 +56,8 @@ pub struct ToastHistoryEntry {
     pub title: String,
     /// The toast's second line, when it had one.
     pub description: Option<String>,
+    /// The title the toast was about, when it showed one.
+    pub card: Option<ToastTitleCard>,
     /// When the server recorded the toast.
     pub dismissed_at: SystemTime,
     /// Whether the user has seen the entry in the notification flyout.
@@ -63,6 +84,8 @@ pub struct RecordToastInput {
     pub title: String,
     /// The toast's second line.
     pub description: Option<String>,
+    /// The title the toast was about. A card without a name is dropped.
+    pub card: Option<ToastTitleCard>,
 }
 
 #[derive(Clone)]
@@ -87,6 +110,52 @@ fn clip(text: &str, max_chars: usize) -> String {
         Some((end, _)) => text[..end].to_string(),
         None => text.to_string(),
     }
+}
+
+fn optional_text(text: Option<String>, max_chars: usize) -> Option<String> {
+    text.map(|text| clip(text.trim(), max_chars))
+        .filter(|text| !text.is_empty())
+}
+
+/// An in-app path such as `/movies/example`; never another origin.
+fn app_path(path: Option<String>) -> Option<String> {
+    let path = path?.trim().to_string();
+    let valid = path.starts_with('/')
+        && !path.starts_with("//")
+        && !path.starts_with("/\\")
+        && path.chars().count() <= TOAST_LINK_MAX_CHARS
+        && !path.chars().any(char::is_control);
+    valid.then_some(path)
+}
+
+/// An http(s) address or an in-app path.
+fn poster_address(url: Option<String>) -> Option<String> {
+    let url = url?.trim().to_string();
+    let lower = url.to_ascii_lowercase();
+    let valid = (lower.starts_with("https://") || lower.starts_with("http://"))
+        && url.chars().count() <= TOAST_LINK_MAX_CHARS
+        && !url.chars().any(char::is_control);
+    if valid {
+        Some(url)
+    } else {
+        app_path(Some(url))
+    }
+}
+
+fn title_card(card: Option<ToastTitleCard>) -> Option<ToastTitleCard> {
+    let card = card?;
+    let name = clip(card.name.trim(), TOAST_TEXT_MAX_CHARS);
+    if name.is_empty() {
+        return None;
+    }
+    Some(ToastTitleCard {
+        name,
+        year: card.year,
+        poster_url: poster_address(card.poster_url),
+        release_name: optional_text(card.release_name, TOAST_TEXT_MAX_CHARS),
+        title_path: app_path(card.title_path),
+        activity_path: app_path(card.activity_path),
+    })
 }
 
 fn history_of(entries: Option<&VecDeque<ToastHistoryEntry>>) -> ToastHistory {
@@ -140,10 +209,8 @@ impl ToastHistoryStore {
             key: clip(&input.key, TOAST_KEY_MAX_CHARS),
             tone: input.tone,
             title,
-            description: input
-                .description
-                .map(|text| clip(text.trim(), TOAST_TEXT_MAX_CHARS))
-                .filter(|text| !text.is_empty()),
+            description: optional_text(input.description, TOAST_TEXT_MAX_CHARS),
+            card: title_card(input.card),
             dismissed_at: now,
             seen: false,
         };
@@ -222,6 +289,7 @@ mod tests {
             tone: ToastTone::Info,
             title: title.to_string(),
             description: None,
+            card: None,
         }
     }
 
@@ -318,5 +386,66 @@ mod tests {
         store.remove("u1", "a");
         assert_eq!(receiver.try_recv().unwrap(), "u1");
         assert_eq!(store.history("u1"), ToastHistory::default());
+    }
+
+    #[test]
+    fn a_title_card_keeps_only_in_app_links_and_web_posters() {
+        let store = ToastHistoryStore::new();
+        let card = |title_path: &str, poster_url: &str| ToastTitleCard {
+            name: "  Example Film ".to_string(),
+            year: Some(2020),
+            poster_url: Some(poster_url.to_string()),
+            release_name: Some("Example.Film.2020.1080p.WEB-DL".to_string()),
+            title_path: Some(title_path.to_string()),
+            activity_path: Some("/activity/history?title=t1&event=e1".to_string()),
+        };
+        let history = store.record(
+            "u1",
+            RecordToastInput {
+                card: Some(card("/movies/example-film", "https://img.example/p.jpg")),
+                ..toast("a", "Release grabbed")
+            },
+            SystemTime::now(),
+        );
+        let kept = history.entries[0].card.clone().unwrap();
+        assert_eq!(kept.name, "Example Film");
+        assert_eq!(kept.title_path.as_deref(), Some("/movies/example-film"));
+        assert_eq!(
+            kept.poster_url.as_deref(),
+            Some("https://img.example/p.jpg")
+        );
+        assert_eq!(
+            kept.release_name.as_deref(),
+            Some("Example.Film.2020.1080p.WEB-DL")
+        );
+
+        for (path, poster) in [
+            ("//evil.example/x", "javascript:alert(1)"),
+            ("https://evil.example/", "data:image/png;base64,AAAA"),
+            ("/\\evil.example", "//evil.example/p.jpg"),
+            ("/movies/a\nb", "ftp://img.example/p.jpg"),
+        ] {
+            let history = store.record(
+                "u1",
+                RecordToastInput {
+                    card: Some(card(path, poster)),
+                    ..toast("b", "Release grabbed")
+                },
+                SystemTime::now(),
+            );
+            let kept = history.entries[0].card.clone().unwrap();
+            assert_eq!(kept.title_path, None, "{path}");
+            assert_eq!(kept.poster_url, None, "{poster}");
+        }
+
+        let nameless = store.record(
+            "u1",
+            RecordToastInput {
+                card: Some(ToastTitleCard::default()),
+                ..toast("c", "Plain")
+            },
+            SystemTime::now(),
+        );
+        assert_eq!(nameless.entries[0].card, None);
     }
 }

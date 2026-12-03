@@ -1928,6 +1928,68 @@ impl From<scryer_interface_core::toast_history::ToastTone> for ToastToneValue {
     }
 }
 
+/// The catalog title a toast notification was about, shown as its poster card.
+#[derive(SimpleObject, Clone, Debug)]
+#[graphql(name = "ToastTitleCard")]
+pub struct ToastTitleCardPayload {
+    /// The title's name.
+    pub name: String,
+    /// The title's year.
+    pub year: Option<i32>,
+    /// The title's poster.
+    pub poster_url: Option<String>,
+    /// The release the toast reported, in full.
+    pub release_name: Option<String>,
+    /// The app path of the title's page.
+    pub title_path: Option<String>,
+    /// The app path of the activity row the toast reported.
+    pub activity_path: Option<String>,
+}
+
+impl From<scryer_interface_core::toast_history::ToastTitleCard> for ToastTitleCardPayload {
+    fn from(card: scryer_interface_core::toast_history::ToastTitleCard) -> Self {
+        Self {
+            name: card.name,
+            year: card.year,
+            poster_url: card.poster_url,
+            release_name: card.release_name,
+            title_path: card.title_path,
+            activity_path: card.activity_path,
+        }
+    }
+}
+
+/// The catalog title a toast notification was about.
+#[derive(InputObject, Clone, Debug)]
+#[graphql(name = "ToastTitleCardInput")]
+pub struct ToastTitleCardInput {
+    /// The title's name. A card without a name is not kept.
+    pub name: String,
+    /// The title's year.
+    pub year: Option<i32>,
+    /// The title's poster: an http(s) address or an app path. Anything else is dropped.
+    pub poster_url: Option<String>,
+    /// The release the toast reported, in full.
+    pub release_name: Option<String>,
+    /// The app path of the title's page, starting with `/`. Anything else is dropped.
+    pub title_path: Option<String>,
+    /// The app path of the activity row the toast reported, starting with `/`. Anything else is dropped.
+    pub activity_path: Option<String>,
+}
+
+impl From<ToastTitleCardInput> for scryer_interface_core::toast_history::ToastTitleCard {
+    fn from(card: ToastTitleCardInput) -> Self {
+        Self {
+            name: card.name,
+            year: card.year,
+            poster_url: card.poster_url,
+            release_name: card.release_name,
+            title_path: card.title_path,
+            activity_path: card.activity_path,
+        }
+    }
+}
+
 /// One toast notification that left the screen.
 #[derive(SimpleObject, Clone, Debug)]
 #[graphql(name = "ToastHistoryEntry")]
@@ -1940,6 +2002,8 @@ pub struct ToastHistoryEntryPayload {
     pub title: String,
     /// The toast's second line, when it had one.
     pub description: Option<String>,
+    /// The title the toast was about, when it showed one.
+    pub card: Option<ToastTitleCardPayload>,
     /// When the server recorded the toast.
     pub dismissed_at: DateTime<Utc>,
     /// Whether the user has seen the entry in the notification list.
@@ -1968,6 +2032,7 @@ impl From<scryer_interface_core::toast_history::ToastHistory> for ToastHistoryPa
                     tone: entry.tone.into(),
                     title: entry.title,
                     description: entry.description,
+                    card: entry.card.map(Into::into),
                     dismissed_at: DateTime::<Utc>::from(entry.dismissed_at),
                     seen: entry.seen,
                 })
@@ -1988,6 +2053,8 @@ pub struct RecordToastInput {
     pub title: String,
     /// The toast's second line; longer than 4096 characters is cut.
     pub description: Option<String>,
+    /// The title the toast was about, when it showed one.
+    pub card: Option<ToastTitleCardInput>,
 }
 
 impl From<RecordToastInput> for scryer_interface_core::toast_history::RecordToastInput {
@@ -1997,6 +2064,7 @@ impl From<RecordToastInput> for scryer_interface_core::toast_history::RecordToas
             tone: input.tone.into(),
             title: input.title,
             description: input.description,
+            card: input.card.map(Into::into),
         }
     }
 }

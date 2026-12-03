@@ -4094,6 +4094,14 @@ export const toastHistorySubscription = `subscription ToastHistory {
       tone
       title
       description
+      card {
+        name
+        year
+        posterUrl
+        releaseName
+        titlePath
+        activityPath
+      }
       dismissedAt
       seen
     }

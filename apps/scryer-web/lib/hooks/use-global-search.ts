@@ -117,6 +117,8 @@ export type CatalogAddFeedback = {
    * has to yank the page out from under someone adding several titles.
    */
   onViewInCatalog?: (titleId: string) => void;
+  /** The new title's page, kept with the notification for later. */
+  titlePath?: (titleId: string) => string;
 };
 
 export type MetadataCatalogRequestOptions = {
@@ -1852,6 +1854,8 @@ export function useGlobalSearch({
             titleId && feedback?.onViewInCatalog
               ? () => feedback.onViewInCatalog?.(titleId)
               : undefined,
+          titlePath:
+            titleId && feedback?.titlePath ? feedback.titlePath(titleId) : null,
         });
         // Whatever view is mounted behind the search panel still shows the
         // pre-add catalog, and nothing navigates now, so tell it to reload.

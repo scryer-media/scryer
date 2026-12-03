@@ -16,6 +16,7 @@ import {
 /* eslint-enable no-restricted-imports */
 import {
   notificationCenter,
+  type NotificationTitleCard,
   type NotificationTone,
 } from "@/lib/notification-center";
 import { isDarkTheme } from "@/lib/theme";
@@ -127,6 +128,8 @@ export type ToastHistory =
       title: string;
       description?: string;
       tone?: NotificationTone;
+      /** The title the toast shows, listed as the same poster card. */
+      card?: NotificationTitleCard;
     };
 
 type ToastOptions = ExternalToast & { history?: ToastHistory };
@@ -182,6 +185,7 @@ function withHistory(data?: ToastOptions): ExternalToast {
         tone: history.tone ?? toneOf(shown.type) ?? "neutral",
         title: history.title,
         description: history.description,
+        card: history.card,
       });
       return;
     }

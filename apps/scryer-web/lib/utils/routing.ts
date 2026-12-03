@@ -557,6 +557,33 @@ export function buildOverviewDetailPath(
   return `/${view}/${encodeURIComponent(normalizedLibrarySlug)}/${encodeURIComponent(normalizedTitleSlug)}`;
 }
 
+/**
+ * The link that opens a title's page: its slug route when the library slug is
+ * known, otherwise the facet page with the title's id.
+ */
+export function overviewTitlePath(
+  view: ViewId,
+  target: {
+    id: string;
+    slug?: string | null;
+    librarySlug?: string | null;
+  },
+  episodeId?: string | null,
+) {
+  const slug = target.slug?.trim() || null;
+  const librarySlug = target.librarySlug?.trim() || null;
+  const path = buildOverviewDetailPath(view, librarySlug, slug);
+  const params = new URLSearchParams();
+  if (!(slug && librarySlug)) {
+    params.set("id", target.id.trim());
+  }
+  if (episodeId) {
+    params.set("episodeId", episodeId);
+  }
+  const query = params.toString();
+  return query ? `${path}?${query}` : path;
+}
+
 export function isLocaleSupported(code: string): code is LocaleCode {
   return AVAILABLE_LANGUAGES.some((language) => language.code === code);
 }

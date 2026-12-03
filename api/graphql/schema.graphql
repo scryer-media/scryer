@@ -30783,6 +30783,10 @@ input RecordToastInput {
 	The toast's second line; longer than 4096 characters is cut.
 	"""
 	description: String
+	"""
+	The title the toast was about, when it showed one.
+	"""
+	card: ToastTitleCardInput
 }
 
 """
@@ -38469,6 +38473,10 @@ type ToastHistoryEntry {
 	"""
 	description: String
 	"""
+	The title the toast was about, when it showed one.
+	"""
+	card: ToastTitleCard
+	"""
 	When the server recorded the toast.
 	"""
 	dismissedAt: DateTime!
@@ -38476,6 +38484,66 @@ type ToastHistoryEntry {
 	Whether the user has seen the entry in the notification list.
 	"""
 	seen: Boolean!
+}
+
+"""
+The catalog title a toast notification was about, shown as its poster card.
+"""
+type ToastTitleCard {
+	"""
+	The title's name.
+	"""
+	name: String!
+	"""
+	The title's year.
+	"""
+	year: Int
+	"""
+	The title's poster.
+	"""
+	posterUrl: String
+	"""
+	The release the toast reported, in full.
+	"""
+	releaseName: String
+	"""
+	The app path of the title's page.
+	"""
+	titlePath: String
+	"""
+	The app path of the activity row the toast reported.
+	"""
+	activityPath: String
+}
+
+"""
+The catalog title a toast notification was about.
+"""
+input ToastTitleCardInput {
+	"""
+	The title's name. A card without a name is not kept.
+	"""
+	name: String!
+	"""
+	The title's year.
+	"""
+	year: Int
+	"""
+	The title's poster: an http(s) address or an app path. Anything else is dropped.
+	"""
+	posterUrl: String
+	"""
+	The release the toast reported, in full.
+	"""
+	releaseName: String
+	"""
+	The app path of the title's page, starting with `/`. Anything else is dropped.
+	"""
+	titlePath: String
+	"""
+	The app path of the activity row the toast reported, starting with `/`. Anything else is dropped.
+	"""
+	activityPath: String
 }
 
 """

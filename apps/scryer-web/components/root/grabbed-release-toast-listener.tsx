@@ -9,7 +9,7 @@ import { viewFromFacet } from "@/lib/facets/helpers";
 import { titleAutocompleteSelectionQuery } from "@/lib/graphql/queries";
 import { useActivityEventStream } from "@/lib/hooks/use-activity-event-stream";
 import type { TitleRecord } from "@/lib/types";
-import { activityHistoryRowPath } from "@/lib/utils/routing";
+import { activityHistoryRowPath, overviewTitlePath } from "@/lib/utils/routing";
 
 const TITLE_ACTIVITY_KINDS = new Set([
   "acquisition_candidate_accepted",
@@ -103,6 +103,18 @@ export function GrabbedReleaseToastListener({
                     episodeId,
                   )
               : undefined,
+            titlePath: overviewTitlePath(
+              viewFromFacet(title.facet),
+              {
+                id: title.id,
+                slug: title.slug,
+                librarySlug: title.librarySlug,
+              },
+              episodeId,
+            ),
+            activityPath: isGrab
+              ? activityHistoryRowPath(title.id, activity.id)
+              : null,
             viewActivityLabel: t("toast.viewInActivity"),
             onViewActivity: isGrab
               ? () =>

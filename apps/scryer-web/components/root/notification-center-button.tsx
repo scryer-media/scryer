@@ -8,7 +8,10 @@ import {
   X,
 } from "lucide-react";
 
+import { useNavigate } from "react-router";
 import { useClient } from "urql";
+
+import { TitleToastCard } from "@/components/root/catalog-add-toast";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -29,6 +32,7 @@ import {
 import { toastHistorySubscription } from "@/lib/graphql/queries";
 import { useDeferredWsSubscription } from "@/lib/hooks/use-deferred-ws-subscription";
 import {
+  appPath,
   fromServerHistory,
   notificationBadgeCount,
   notificationCenter,
@@ -39,21 +43,36 @@ import {
 } from "@/lib/notification-center";
 import { cn } from "@/lib/utils";
 
-const TONE_ICON: Record<
+// The same colours the toaster gives each kind of toast.
+const TONE_STYLE: Record<
   NotificationTone,
-  { Icon: typeof Bell; className: string }
+  { Icon: typeof Bell; text: string; border: string }
 > = {
   success: {
     Icon: CircleCheckIcon,
-    className: "text-[var(--scry-success-text)]",
+    text: "text-[var(--scry-success-text)]",
+    border: "!border-[var(--scry-success-border)]",
   },
-  error: { Icon: OctagonXIcon, className: "text-[var(--scry-danger-text)]" },
+  error: {
+    Icon: OctagonXIcon,
+    text: "text-[var(--scry-danger-text)]",
+    border: "!border-[var(--scry-danger-border)]",
+  },
   warning: {
     Icon: TriangleAlertIcon,
-    className: "text-[var(--scry-warning-text)]",
+    text: "text-[var(--scry-warning-text)]",
+    border: "!border-[var(--scry-warning-border)]",
   },
-  info: { Icon: InfoIcon, className: "text-[var(--scry-info-text)]" },
-  neutral: { Icon: Bell, className: "text-[var(--scry-muted3)]" },
+  info: {
+    Icon: InfoIcon,
+    text: "text-[var(--scry-info-text)]",
+    border: "!border-[var(--scry-info-border)]",
+  },
+  neutral: {
+    Icon: Bell,
+    text: "text-[var(--popover-foreground)]",
+    border: "!border-[var(--scry-border2)]",
+  },
 };
 
 function useNotificationCenterSnapshot() {
@@ -106,6 +125,16 @@ function useToastHistorySync() {
             tone: toServerTone(entry.tone),
             title: entry.title,
             description: entry.description ?? null,
+            card: entry.card
+              ? {
+                  name: entry.card.name,
+                  year: entry.card.year ?? null,
+                  posterUrl: entry.card.posterUrl ?? null,
+                  releaseName: entry.card.releaseName ?? null,
+                  titlePath: entry.card.titlePath ?? null,
+                  activityPath: entry.card.activityPath ?? null,
+                }
+              : null,
           },
         }),
       markSeen: (keys) => send(markToastsSeenMutation, { keys }),
@@ -132,41 +161,85 @@ function useToastHistorySync() {
   });
 }
 
+function EntryTime({ at }: { at: number }) {
+  return (
+    <time
+      className="mt-1 block text-[11px] text-[var(--scry-muted3)]"
+      dateTime={new Date(at).toISOString()}
+    >
+      {formatClock(at)}
+    </time>
+  );
+}
+
 function DismissedRow({
   entry,
-  removeLabel,
+  onNavigate,
 }: {
   entry: DismissedNotification;
-  removeLabel: string;
+  onNavigate: (path: string) => void;
 }) {
-  const { Icon, className } = TONE_ICON[entry.tone];
+  const t = useTranslate();
+  const remove = () => notificationCenter.removeDismissed(entry.key);
+  const card = entry.card;
+
+  if (card) {
+    const titlePath = appPath(card.titlePath);
+    const activityPath = appPath(card.activityPath);
+    return (
+      <li>
+        <TitleToastCard
+          flat
+          titleName={card.name}
+          year={card.year}
+          posterUrl={card.posterUrl}
+          headline={entry.title}
+          note={entry.description}
+          releaseName={card.releaseName}
+          posterEmptyLabel={t("label.noArt")}
+          viewLabel={t("toast.viewInCatalog")}
+          dismissLabel={t("label.remove")}
+          onDismiss={remove}
+          onView={titlePath ? () => onNavigate(titlePath) : undefined}
+          viewActivityLabel={t("toast.viewInActivity")}
+          onViewActivity={
+            activityPath ? () => onNavigate(activityPath) : undefined
+          }
+          meta={<EntryTime at={entry.at} />}
+        />
+      </li>
+    );
+  }
+
+  const { Icon, text, border } = TONE_STYLE[entry.tone];
   return (
-    <li className="group relative flex gap-3 rounded-[12px] border border-[var(--scry-border2)] bg-[var(--background)] p-3 pr-9">
-      <Icon className={cn("mt-0.5 size-4 shrink-0", className)} aria-hidden />
-      <div className="min-w-0 flex-1 space-y-1">
-        <div className="text-sm font-medium break-words text-[var(--scry-ink2)]">
-          {entry.title}
-        </div>
+    <li
+      className={cn(
+        "flex items-start gap-2 rounded-[12px] border bg-[var(--background)] p-4 text-[13px]",
+        border,
+        text,
+      )}
+    >
+      <Icon className="mt-0.5 size-4 shrink-0" aria-hidden />
+      <div className="min-w-0 flex-1">
+        <div className="font-medium break-words">{entry.title}</div>
         {entry.description ? (
-          <div className="text-xs break-words whitespace-pre-line text-[var(--scry-muted3)]">
+          <div className="mt-0.5 break-words whitespace-pre-line opacity-90">
             {entry.description}
           </div>
         ) : null}
-        <time
-          className="block text-[11px] text-[var(--scry-muted3)]"
-          dateTime={new Date(entry.at).toISOString()}
-        >
-          {formatClock(entry.at)}
-        </time>
+        <EntryTime at={entry.at} />
       </div>
-      <button
+      <Button
         type="button"
-        className="absolute top-2.5 right-2.5 rounded-md p-1 text-[var(--scry-muted3)] opacity-70 transition hover:bg-[rgba(255,255,255,0.06)] hover:text-[var(--scry-ink2)] hover:opacity-100 focus-visible:opacity-100"
-        aria-label={removeLabel}
-        onClick={() => notificationCenter.removeDismissed(entry.key)}
+        variant="ghost"
+        size="icon-xs"
+        aria-label={t("label.remove")}
+        title={t("label.remove")}
+        onClick={remove}
       >
-        <X className="size-3.5" aria-hidden />
-      </button>
+        <X aria-hidden="true" />
+      </Button>
     </li>
   );
 }
@@ -175,7 +248,11 @@ function DismissedRow({
  * The flyout's contents, mounted only while it is open, so background cards
  * render and listen only then.
  */
-function NotificationCenterBody() {
+function NotificationCenterBody({
+  onNavigate,
+}: {
+  onNavigate: (path: string) => void;
+}) {
   const t = useTranslate();
   const { dismissed, background } = useNotificationCenterSnapshot();
 
@@ -228,7 +305,7 @@ function NotificationCenterBody() {
               <DismissedRow
                 key={entry.key}
                 entry={entry}
-                removeLabel={t("label.remove")}
+                onNavigate={onNavigate}
               />
             ))}
           </ul>
@@ -247,6 +324,7 @@ export function NotificationCenterButton() {
   const t = useTranslate();
   const snapshot = useNotificationCenterSnapshot();
   const [open, setOpen] = React.useState(false);
+  const navigate = useNavigate();
   const count = notificationBadgeCount(snapshot);
 
   const label =
@@ -292,7 +370,12 @@ export function NotificationCenterButton() {
             {t("notifications.emptyHint")}
           </SheetDescription>
         </SheetHeader>
-        <NotificationCenterBody />
+        <NotificationCenterBody
+          onNavigate={(path) => {
+            setOpen(false);
+            void navigate(path);
+          }}
+        />
       </SheetContent>
     </Sheet>
   );
