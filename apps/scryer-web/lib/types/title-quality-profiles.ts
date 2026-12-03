@@ -155,29 +155,48 @@ export function qualityProfileKeyFromSelectValue(value: string): string {
 export type BulkQualityProfileSwitch = {
   qualityProfileId: string;
   enabled: boolean;
+  /** The libraries of the selection that add the quality profile. */
+  libraryIds: string[];
 };
 
-/** An added quality profile a bulk edit can switch, once per profile. */
-export type BulkAddedQualityProfileOption = {
+/** One library's added quality profile, as the library lists it. */
+export type BulkAddedQualityProfileRow = {
   qualityProfileId: string;
   qualityProfileName: string | null;
 };
 
+/** An added quality profile a bulk edit can switch, once per profile. */
+export type BulkAddedQualityProfileOption = BulkAddedQualityProfileRow & {
+  /** The libraries of the selection that add it, sorted. */
+  libraryIds: string[];
+};
+
 /**
  * The added quality profiles across the libraries of a selection, each
- * quality profile once, by name. Libraries add the same quality profile
- * under their own keys, so a bulk switch names the quality profile.
+ * quality profile once, by name, with the libraries that add it. Libraries
+ * add the same quality profile under their own keys, so a bulk switch names
+ * the quality profile.
  */
 export function mergeBulkAddedQualityProfiles(
-  perLibrary: readonly (readonly BulkAddedQualityProfileOption[])[],
+  perLibrary: readonly {
+    libraryId: string;
+    rows: readonly BulkAddedQualityProfileRow[];
+  }[],
 ): BulkAddedQualityProfileOption[] {
   const byId = new Map<string, BulkAddedQualityProfileOption>();
-  for (const rows of perLibrary) {
+  for (const { libraryId, rows } of perLibrary) {
     for (const row of rows) {
       const seen = byId.get(row.qualityProfileId);
-      if (!seen || (!seen.qualityProfileName && row.qualityProfileName)) {
-        byId.set(row.qualityProfileId, row);
-      }
+      const libraryIds = [...(seen?.libraryIds ?? []), libraryId].sort();
+      const named =
+        !seen || (!seen.qualityProfileName && row.qualityProfileName)
+          ? row
+          : seen;
+      byId.set(row.qualityProfileId, {
+        qualityProfileId: named.qualityProfileId,
+        qualityProfileName: named.qualityProfileName,
+        libraryIds,
+      });
     }
   }
   return [...byId.values()].sort((left, right) =>
@@ -185,4 +204,19 @@ export function mergeBulkAddedQualityProfiles(
       right.qualityProfileName ?? "",
     ),
   );
+}
+
+/**
+ * The selected titles a bulk quality profile switch sends: only those in a
+ * library that adds the quality profile, so titles of other libraries, which
+ * the user may not manage, are never part of the call.
+ */
+export function bulkQualityProfileSwitchTitleIds(
+  titles: readonly { id: string; libraryId: string }[],
+  libraryIds: readonly string[],
+): string[] {
+  const libraries = new Set(libraryIds);
+  return titles
+    .filter((title) => libraries.has(title.libraryId))
+    .map((title) => title.id);
 }

@@ -34,7 +34,10 @@ import {
   updateTitleTagsMutation,
   setTitlesAddedQualityProfileEnabledMutation,
 } from "@/lib/graphql/mutations";
-import type { BulkQualityProfileSwitch } from "@/lib/types/title-quality-profiles";
+import {
+  bulkQualityProfileSwitchTitleIds,
+  type BulkQualityProfileSwitch,
+} from "@/lib/types/title-quality-profiles";
 import {
   browsePathQuery,
   deleteTitlePreviewQuery,
@@ -4278,16 +4281,24 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           }
         }
 
-        // Each added quality profile switch is one call for the whole
-        // selection; titles it does not apply to come back counted by reason.
+        // Each added quality profile switch is one call for the selected
+        // titles in the libraries that add it; titles it does not apply to
+        // come back counted by reason.
         const qualityProfileSkipped = new Map<string, number>();
         for (const qualityProfileSwitch of qualityProfileSwitches) {
+          const titleIds = bulkQualityProfileSwitchTitleIds(
+            targets,
+            qualityProfileSwitch.libraryIds,
+          );
+          if (titleIds.length === 0) {
+            continue;
+          }
           const switchResult = await client
             .mutation<BulkQualityProfileSwitchResult>(
               setTitlesAddedQualityProfileEnabledMutation,
               {
                 input: {
-                  titleIds: targets.map((title) => title.id),
+                  titleIds,
                   qualityProfileId: qualityProfileSwitch.qualityProfileId,
                   enabled: qualityProfileSwitch.enabled,
                 },

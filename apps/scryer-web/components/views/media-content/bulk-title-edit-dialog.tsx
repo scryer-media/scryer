@@ -53,6 +53,7 @@ import {
   mergeBulkAddedQualityProfiles,
   qualityProfileDisplayName,
   type BulkAddedQualityProfileOption,
+  type BulkAddedQualityProfileRow,
   type BulkQualityProfileSwitch,
 } from "@/lib/types/title-quality-profiles";
 
@@ -83,7 +84,7 @@ type BulkTitleEditDialogProps = {
 };
 
 type BulkAddedQualityProfilesResult = {
-  libraryAddedQualityProfiles?: BulkAddedQualityProfileOption[] | null;
+  libraryAddedQualityProfiles?: BulkAddedQualityProfileRow[] | null;
 };
 
 /**
@@ -130,9 +131,10 @@ function useBulkAddedQualityProfiles(
             { requestPolicy: "network-only" },
           )
           .toPromise()
-          .then(({ data, error }) =>
-            error ? [] : (data?.libraryAddedQualityProfiles ?? []),
-          ),
+          .then(({ data, error }) => ({
+            libraryId,
+            rows: error ? [] : (data?.libraryAddedQualityProfiles ?? []),
+          })),
       ),
     ).then((perLibrary) => {
       if (current) setOptions(mergeBulkAddedQualityProfiles(perLibrary));
@@ -191,6 +193,7 @@ export function BulkTitleEditDialog({
           {
             qualityProfileId: profile.qualityProfileId,
             enabled: value === ENABLED_VALUE,
+            libraryIds: profile.libraryIds,
           },
         ];
       }),
