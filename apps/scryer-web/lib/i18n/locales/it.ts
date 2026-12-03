@@ -14654,6 +14654,8 @@ const it: LocaleDictionary = {
     "Impossibile trovare il titolo.",
   "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
     "La libreria del titolo non aggiunge questo profilo qualità.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "Il titolo usa un altro profilo qualità al posto di questo.",
   "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
     "Sono selezionati troppi titoli da modificare in una volta. Selezionane meno e riprova.",
   "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":

@@ -7033,11 +7033,15 @@ pub mod profile_slots {
     /// The title's library does not add the quality profile a bulk change
     /// switches on or off.
     pub const NOT_ADDED_BY_LIBRARY: &str = "PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY";
+    /// The title chose another quality profile for the key under which its
+    /// library adds the quality profile a bulk change switches on or off.
+    pub const TITLE_CHOSE_OTHER_PROFILE: &str = "PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE";
     /// A bulk change names more titles than one request may change.
     pub const BULK_TOO_MANY_TITLES: &str = "PROFILE_SLOTS_BULK_TOO_MANY_TITLES";
     /// Every reason owned by added quality profiles.
     pub const ALL: &[&str] = &[
         NOT_ADDED_BY_LIBRARY,
+        TITLE_CHOSE_OTHER_PROFILE,
         BULK_TOO_MANY_TITLES,
         KEY_MISMATCH,
         SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE,

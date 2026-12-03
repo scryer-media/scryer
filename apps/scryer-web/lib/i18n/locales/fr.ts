@@ -14777,6 +14777,8 @@ const fr: LocaleDictionary = {
   "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "Le titre est introuvable.",
   "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
     "La bibliothèque du titre n'ajoute pas ce profil de qualité.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "Le titre utilise un autre profil de qualité à la place de celui-ci.",
   "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
     "Trop de titres sont sélectionnés pour être modifiés en une fois. Sélectionnez moins de titres et réessayez.",
   "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":

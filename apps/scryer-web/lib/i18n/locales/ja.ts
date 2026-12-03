@@ -14460,6 +14460,8 @@ const ja: LocaleDictionary = {
     "タイトルが見つかりませんでした。",
   "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
     "このタイトルのライブラリはこの品質プロファイルを追加していません。",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "このタイトルはこの品質プロファイルの代わりに別の品質プロファイルを使用しています。",
   "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
     "一度に変更するには選択したタイトルが多すぎます。タイトルを減らしてもう一度お試しください。",
   "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":

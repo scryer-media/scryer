@@ -14102,6 +14102,8 @@ const ko: LocaleDictionary = {
   "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "타이틀을 찾을 수 없습니다.",
   "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
     "이 타이틀의 라이브러리는 이 품질 프로필을 추가하지 않습니다.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "이 타이틀은 이 품질 프로필 대신 다른 품질 프로필을 사용합니다.",
   "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
     "한 번에 변경하기에는 선택한 타이틀이 너무 많습니다. 타이틀을 줄인 뒤 다시 시도하세요.",
   "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":

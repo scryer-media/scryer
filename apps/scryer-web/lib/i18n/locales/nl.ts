@@ -14581,6 +14581,8 @@ const nl: LocaleDictionary = {
     "De titel kon niet worden gevonden.",
   "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
     "De bibliotheek van de titel voegt dit kwaliteitsprofiel niet toe.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "De titel gebruikt een ander kwaliteitsprofiel in plaats van dit.",
   "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
     "Er zijn te veel titels geselecteerd om in één keer te wijzigen. Selecteer minder titels en probeer het nog eens.",
   "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":

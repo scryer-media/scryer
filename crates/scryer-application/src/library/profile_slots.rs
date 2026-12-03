@@ -721,12 +721,14 @@ impl AppUseCase {
     }
 
     /// Switch the added quality profile `quality_profile_id` on or off for
-    /// many titles. Titles are matched to the key under which their own
-    /// library adds that quality profile, so a selection may span libraries.
-    /// Each library is checked for management permission once, and one
-    /// refusal changes nothing. Titles that do not exist, whose library does
-    /// not add the quality profile, or that a single title's switch would
-    /// refuse, are left alone and counted by reason.
+    /// many titles. Each title is matched to the key that holds that quality
+    /// profile for it: its own choice for the key, or else the profile its
+    /// library adds there. A selection may span libraries. Each library is
+    /// checked for management permission once, and one refusal changes
+    /// nothing. Titles that do not exist, whose library does not add the
+    /// quality profile, that chose another quality profile for the key, or
+    /// that a single title's switch would refuse, are left alone and counted
+    /// by reason.
     ///
     /// Switching off keeps a quality profile the title chose for the key and
     /// retires what acquisition tracked under it, as a single title's switch
@@ -803,16 +805,31 @@ impl AppUseCase {
                 *skipped.entry(reasons::NOT_ADDED_BY_LIBRARY).or_default() += 1;
                 continue;
             };
-            let Some(slot) = library_slots
-                .iter()
-                .find(|slot| slot.quality_profile_id == quality_profile_id)
-            else {
-                *skipped.entry(reasons::NOT_ADDED_BY_LIBRARY).or_default() += 1;
+            // A key holds the title's own choice when it made one, else the
+            // library's quality profile.
+            let choice_for = |slot: &scryer_domain::LibraryProfileSlot| {
+                title_choices
+                    .iter()
+                    .find(|choice| choice.profile_slot == slot.profile_slot)
+            };
+            let Some(slot) = library_slots.iter().find(|slot| {
+                choice_for(slot)
+                    .and_then(|choice| choice.quality_profile_id.as_deref())
+                    .unwrap_or(slot.quality_profile_id.as_str())
+                    == quality_profile_id
+            }) else {
+                let reason = if library_slots
+                    .iter()
+                    .any(|slot| slot.quality_profile_id == quality_profile_id)
+                {
+                    reasons::TITLE_CHOSE_OTHER_PROFILE
+                } else {
+                    reasons::NOT_ADDED_BY_LIBRARY
+                };
+                *skipped.entry(reason).or_default() += 1;
                 continue;
             };
-            let choice = title_choices
-                .iter()
-                .find(|choice| choice.profile_slot == slot.profile_slot);
+            let choice = choice_for(slot);
             if choice.is_none_or(|choice| choice.enabled) == enabled {
                 outcome.unchanged += 1;
                 continue;

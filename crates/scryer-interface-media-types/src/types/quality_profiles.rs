@@ -155,7 +155,8 @@ pub struct SetTitlesAddedQualityProfileEnabledInput {
     #[graphql(validator(max_items = 100000))]
     pub title_ids: Vec<ID>,
     /// The quality profile the titles' libraries add. Each title is changed
-    /// under the key its own library adds it with.
+    /// under the key that holds it for that title; a title that chose another
+    /// quality profile for that key is left alone.
     pub quality_profile_id: ID,
     /// Whether the titles keep files under this quality profile.
     pub enabled: bool,
@@ -165,7 +166,9 @@ pub struct SetTitlesAddedQualityProfileEnabledInput {
 /// Titles a bulk change left alone for one reason.
 pub struct BulkQualityProfileSwitchSkipPayload {
     /// Stable reason code, such as PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY when a
-    /// title's library does not add the quality profile.
+    /// title's library does not add the quality profile, or
+    /// PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE when the title chose another
+    /// quality profile for that key.
     pub reason: String,
     /// How many titles were left alone for this reason.
     pub count: i64,

@@ -619,8 +619,8 @@ async fn a_bulk_switch_changes_an_added_quality_profile_for_many_titles_at_once(
         vec![scryer_domain::EffectiveProfileSlot::Main]
     );
 
-    // A quality profile chosen while the key was off is checked on the way
-    // back on, as a single title's switch-on would check it.
+    // A title that chose another quality profile for the key while it was
+    // off is not switched back on by naming the library's.
     app.set_title_profile_slot_override(
         &user,
         &first.id,
@@ -645,7 +645,7 @@ async fn a_bulk_switch_changes_an_added_quality_profile_for_many_titles_at_once(
     assert_eq!(
         outcome.skipped,
         vec![crate::BulkQualityProfileSwitchSkip {
-            reason: reasons::SAME_AS_MAIN_PROFILE,
+            reason: reasons::TITLE_CHOSE_OTHER_PROFILE,
             count: 1,
         }]
     );
@@ -689,5 +689,139 @@ async fn a_bulk_switch_changes_an_added_quality_profile_for_many_titles_at_once(
                 .unwrap_err()
         ),
         reasons::BULK_TOO_MANY_TITLES
+    );
+}
+
+/// A bulk switch names a quality profile: a title that chose another one for
+/// the key is left alone, and one whose own choice is the named profile is
+/// switched under that key.
+#[tokio::test]
+async fn a_bulk_switch_leaves_a_title_that_chose_another_quality_profile_alone() {
+    let (app, user, slots) = profile_slot_app().await;
+    let mut titles = Vec::new();
+    for name in ["Quiet Harbor", "Amber Coast"] {
+        let title = app
+            .add_title(
+                &user,
+                NewTitle {
+                    name: name.into(),
+                    facet: MediaFacet::Movie,
+                    monitored: true,
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("create title");
+        slots.place_title(&title.id, &title.library_id);
+        titles.push(title);
+    }
+    let (chose_other, follows_library) = (&titles[0], &titles[1]);
+    let key = app
+        .set_library_profile_slot(&user, &chose_other.library_id, slot_input(None, "p1080"))
+        .await
+        .expect("add profile")
+        .profile_slot;
+    app.set_title_profile_slot_override(
+        &user,
+        &chose_other.id,
+        TitleProfileSlotOverrideInput {
+            profile_slot: key.as_str().into(),
+            enabled: true,
+            quality_profile_id: Some("p480".into()),
+        },
+    )
+    .await
+    .expect("choose another quality profile for the key");
+    let own_choice = scryer_domain::TitleProfileSlotOverride {
+        title_id: chose_other.id.clone(),
+        profile_slot: key.clone(),
+        enabled: true,
+        quality_profile_id: Some("p480".into()),
+    };
+    assert_eq!(
+        slots
+            .list_title_profile_slot_overrides(&chose_other.id)
+            .await
+            .unwrap(),
+        vec![own_choice.clone()]
+    );
+
+    let outcome = app
+        .set_titles_added_quality_profile_enabled(
+            &user,
+            &[chose_other.id.clone(), follows_library.id.clone()],
+            "p1080",
+            false,
+        )
+        .await
+        .expect("switch off");
+    assert_eq!(outcome.changed, 1);
+    assert_eq!(outcome.unchanged, 0);
+    assert_eq!(
+        outcome.skipped,
+        vec![crate::BulkQualityProfileSwitchSkip {
+            reason: reasons::TITLE_CHOSE_OTHER_PROFILE,
+            count: 1,
+        }]
+    );
+    // Its choice and its switch stay as they were; only the sibling is
+    // written.
+    assert_eq!(
+        slots
+            .list_title_profile_slot_overrides(&chose_other.id)
+            .await
+            .unwrap(),
+        vec![own_choice]
+    );
+    assert_eq!(
+        slots
+            .effective_profile_slots_for_titles(std::slice::from_ref(&chose_other.id))
+            .await
+            .unwrap()
+            .remove(&chose_other.id)
+            .unwrap(),
+        vec![
+            scryer_domain::EffectiveProfileSlot::Main,
+            scryer_domain::EffectiveProfileSlot::Added {
+                profile_slot: key.clone(),
+                quality_profile_id: "p480".into(),
+                placement: ProfileSlotPlacement::SameFolder,
+            },
+        ]
+    );
+    assert_eq!(
+        slots
+            .effective_profile_slots_for_titles(std::slice::from_ref(&follows_library.id))
+            .await
+            .unwrap()
+            .remove(&follows_library.id)
+            .unwrap(),
+        vec![scryer_domain::EffectiveProfileSlot::Main]
+    );
+    assert_eq!(
+        slots
+            .bulk_switch_writes
+            .load(std::sync::atomic::Ordering::SeqCst),
+        1
+    );
+
+    // Naming the quality profile the title chose switches it under that key.
+    let outcome = app
+        .set_titles_added_quality_profile_enabled(&user, &[chose_other.id.clone()], "p480", false)
+        .await
+        .expect("switch off the chosen profile");
+    assert_eq!(outcome.changed, 1);
+    assert!(outcome.skipped.is_empty());
+    assert_eq!(
+        slots
+            .list_title_profile_slot_overrides(&chose_other.id)
+            .await
+            .unwrap(),
+        vec![scryer_domain::TitleProfileSlotOverride {
+            title_id: chose_other.id.clone(),
+            profile_slot: key,
+            enabled: false,
+            quality_profile_id: Some("p480".into()),
+        }]
     );
 }

@@ -12999,6 +12999,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "找不到作品。",
   "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
     "此作品的媒体库未添加该质量配置文件。",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "此作品使用其他质量配置文件代替该质量配置文件。",
   "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
     "一次选择的作品过多，无法同时更改。请减少所选作品后重试。",
   "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":

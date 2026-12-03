@@ -14630,6 +14630,8 @@ const pt_BR: LocaleDictionary = {
     "Não foi possível encontrar o título.",
   "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
     "A biblioteca do título não adiciona este perfil de qualidade.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "O título usa outro perfil de qualidade no lugar deste.",
   "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
     "Há títulos demais selecionados para alterar de uma vez. Selecione menos títulos e tente novamente.",
   "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":

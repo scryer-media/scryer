@@ -14605,6 +14605,8 @@ const ru: LocaleDictionary = {
   "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "Не удалось найти тайтл.",
   "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
     "Библиотека тайтла не добавляет этот профиль качества.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "Тайтл использует другой профиль качества вместо этого.",
   "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
     "Выбрано слишком много тайтлов, чтобы изменить их за раз. Выберите меньше тайтлов и попробуйте снова.",
   "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":

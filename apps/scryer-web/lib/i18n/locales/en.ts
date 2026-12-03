@@ -14293,6 +14293,8 @@ const en: LocaleDictionary = {
   "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "The title could not be found.",
   "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
     "The title's library does not add this quality profile.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "The title uses another quality profile in place of this one.",
   "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
     "Too many titles are selected to change at once. Select fewer titles and try again.",
   "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":

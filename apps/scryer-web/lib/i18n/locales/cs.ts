@@ -14272,6 +14272,8 @@ const cs: LocaleDictionary = {
   "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "Titul nebyl nalezen.",
   "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
     "Knihovna titulu tento profil kvality nepřidává.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "Titul místo tohoto profilu kvality používá jiný.",
   "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
     "Najednou je vybráno příliš mnoho titulů. Vyberte méně titulů a zkuste to znovu.",
   "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
