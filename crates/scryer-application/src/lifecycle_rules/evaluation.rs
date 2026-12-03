@@ -2943,21 +2943,23 @@ impl AppUseCase {
                 .records
                 .first()
                 .filter(|record| record.decision.outcome == LifecycleOutcome::Match)
-                .map(|record| record.decision.actions.clone()),
+                .map(|record| &record.decision.actions),
             Err(_) => None,
         };
+        // The single evaluation of a title owns every action, so it decides
+        // what the rule decided, borrowed.
         let decision = match &evaluation {
             Ok(result) => result.records.first().map(|record| {
+                if evaluation_of.heads == super::profile_evaluations::LifecycleEvaluationHeads::All
+                {
+                    return std::borrow::Cow::Borrowed(&record.decision);
+                }
                 let mut decision = record.decision.clone();
                 evaluation_of.retain_heads(&mut decision.actions);
-                if decision.outcome == LifecycleOutcome::Match
-                    && evaluation_of.heads
-                        != super::profile_evaluations::LifecycleEvaluationHeads::All
-                    && decision.actions.is_empty()
-                {
+                if decision.outcome == LifecycleOutcome::Match && decision.actions.is_empty() {
                     decision.outcome = LifecycleOutcome::NoMatch;
                 }
-                decision
+                std::borrow::Cow::Owned(decision)
             }),
             Err(_) => None,
         };
@@ -2975,7 +2977,7 @@ impl AppUseCase {
             if decision.is_none() {
                 *incomplete = true;
             }
-            return Ok(tracked_decision(track, subject, raw_match.as_ref(), None));
+            return Ok(tracked_decision(track, subject, raw_match, None));
         }
 
         let Some(decision) = decision else {
@@ -3083,7 +3085,7 @@ impl AppUseCase {
                         return Ok(tracked_decision(
                             track,
                             subject,
-                            raw_match.as_ref(),
+                            raw_match,
                             Some(&candidate),
                         ));
                     }
@@ -3126,12 +3128,7 @@ impl AppUseCase {
                             {
                                 // A finished membership has no row to mark,
                                 // but what it decided still pairs.
-                                return Ok(tracked_decision(
-                                    track,
-                                    subject,
-                                    raw_match.as_ref(),
-                                    None,
-                                ));
+                                return Ok(tracked_decision(track, subject, raw_match, None));
                             }
                             if latch.is_some() {
                                 candidates
@@ -3180,12 +3177,7 @@ impl AppUseCase {
                                         .all(|step| latch.expected_step_ids.contains(step))
                             });
                             if own_ran || covered_by_main {
-                                return Ok(tracked_decision(
-                                    track,
-                                    subject,
-                                    raw_match.as_ref(),
-                                    None,
-                                ));
+                                return Ok(tracked_decision(track, subject, raw_match, None));
                             }
                             if !latches.is_empty() {
                                 completions.mark_changed(subject);
@@ -3251,12 +3243,7 @@ impl AppUseCase {
                         candidates.create_candidate(&created).await?;
                         counts.created += 1;
                         counts.changes.record(&title.library_id, &title.id);
-                        return Ok(tracked_decision(
-                            track,
-                            subject,
-                            raw_match.as_ref(),
-                            Some(&created),
-                        ));
+                        return Ok(tracked_decision(track, subject, raw_match, Some(&created)));
                     }
                 }
             }
@@ -3331,7 +3318,7 @@ impl AppUseCase {
                     }
                 }
                 // What it decided for the other evaluations still pairs.
-                return Ok(tracked_decision(track, subject, raw_match.as_ref(), None));
+                return Ok(tracked_decision(track, subject, raw_match, None));
             }
             LifecycleOutcome::Unknown => {
                 // Unknown holds: never advance, never cancel (RFC 7.5).
