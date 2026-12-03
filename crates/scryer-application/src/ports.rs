@@ -589,6 +589,7 @@ pub struct DiscoveryConditions {
     pub ratings_keep_unrated: bool,
     pub values: Vec<DiscoveryValueCondition>,
     pub texts: Vec<DiscoveryTextCondition>,
+    pub numbers: Vec<DiscoveryNumberCondition>,
 }
 
 impl DiscoveryConditions {
@@ -601,13 +602,32 @@ impl DiscoveryConditions {
             ratings_keep_unrated: _,
             values,
             texts,
+            numbers,
         } = self;
         exclude_genre_tag_keys.is_empty()
             && exclude_theme_tag_keys.is_empty()
             && ratings.is_empty()
             && values.is_empty()
             && texts.is_empty()
+            && numbers.is_empty()
     }
+}
+
+/// A number a discovery title's content ratings give, as the catalog reads
+/// the same number from a library title's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiscoveryNumberField {
+    /// The minimum age: the US rating's, else the first rating giving one.
+    MinimumAge,
+    /// The US certification's level on the certification ladder.
+    CertificationLevel,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct DiscoveryNumberCondition {
+    pub field: DiscoveryNumberField,
+    /// A title without the number fails it.
+    pub comparison: crate::TitleCatalogNumberComparison,
 }
 
 /// A stored value a discovery title can be included or excluded by.
@@ -5221,17 +5241,18 @@ pub trait UserUiSettingsRepository: Send + Sync {
         tour_ids: &[String],
         outcome: UiTourOutcome,
     ) -> AppResult<UiSettings>;
-    /// The user's saved filters for one scope, by name.
+    /// The user's saved filters, by name: those saved on one scope, or all of
+    /// them when `scope` is `None`.
     async fn list_saved_filters(
         &self,
         user_id: &str,
-        scope: SavedFilterScope,
+        scope: Option<SavedFilterScope>,
     ) -> AppResult<Vec<SavedFilter>>;
     /// How many saved filters the user holds in one scope.
     async fn count_saved_filters(&self, user_id: &str, scope: SavedFilterScope)
     -> AppResult<usize>;
-    /// Stores a new saved filter. A default draft takes the default from any
-    /// other filter of its scope in the same write.
+    /// Stores a new saved filter. A default draft becomes the default of its
+    /// scope in the same write, replacing the one before.
     async fn create_saved_filter(
         &self,
         user_id: &str,
@@ -5247,9 +5268,9 @@ pub trait UserUiSettingsRepository: Send + Sync {
     ) -> AppResult<Option<SavedFilter>>;
     /// Removes one of the user's saved filters; `false` when there was none.
     async fn delete_saved_filter(&self, user_id: &str, id: &str) -> AppResult<bool>;
-    /// Makes one saved filter its scope's default, or clears the scope's
-    /// default when `id` is `None`. `false` when `id` names no filter of the
-    /// user's in that scope.
+    /// Makes one of the user's saved filters, saved on any scope, the default
+    /// of `scope`, or clears that default when `id` is `None`. `false` when
+    /// `id` names no filter of the user's.
     async fn set_default_saved_filter(
         &self,
         user_id: &str,

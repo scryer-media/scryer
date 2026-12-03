@@ -3719,7 +3719,7 @@ const SAVED_FILTER_FIELDS = `
     name
     conditions
     view
-    isDefault`;
+    defaultFor`;
 
 export const createMySavedFilterMutation = `mutation CreateMySavedFilter($input: CreateSavedFilterInput!) {
   createMySavedFilter(input: $input) {${SAVED_FILTER_FIELDS}

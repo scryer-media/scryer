@@ -21,7 +21,7 @@ use scryer_application::{
     TitleCatalogMonitoredShare, TitleCatalogNumberComparison, TitleCatalogNumberCondition,
     TitleCatalogNumberField, TitleCatalogRatingCondition, TitleCatalogTextCondition,
     TitleCatalogTextField, TitleCatalogTextOperator, TitleCatalogValueCondition,
-    TitleCatalogValueField,
+    TitleCatalogValueField, CERTIFICATION_LADDER,
 };
 
 use super::{
@@ -830,6 +830,82 @@ fn average_episode_size_expression(dialect: TitleCatalogSqlDialect) -> String {
     )
 }
 
+/// `value_sql`, an upper-cased certification, placed on the certification
+/// ladder; NULL for a label the ladder does not place.
+pub fn certification_level_case(value_sql: &str) -> String {
+    let arms = CERTIFICATION_LADDER
+        .iter()
+        .map(|(label, rank)| format!("WHEN {} THEN {rank}", sql_string_literal(label)))
+        .collect::<Vec<_>>()
+        .join(" ");
+    format!("CASE {value_sql} {arms} END")
+}
+
+/// The minimum age a title's content ratings imply, read as
+/// `content_ratings_age_rating` reads it: the first US row's age, else the
+/// first row that gives one. Both probes walk the `(title_id, sort_index)`
+/// primary key.
+fn minimum_age_expression() -> String {
+    let countries = us_country_literals();
+    format!(
+        "COALESCE(\
+           (SELECT catalog_age_us.age_rating FROM title_content_ratings catalog_age_us \
+             WHERE catalog_age_us.title_id = titles.id \
+               AND LOWER(TRIM(catalog_age_us.country)) IN ({countries}) \
+             ORDER BY catalog_age_us.sort_index LIMIT 1), \
+           (SELECT catalog_age_any.age_rating FROM title_content_ratings catalog_age_any \
+             WHERE catalog_age_any.title_id = titles.id \
+               AND catalog_age_any.age_rating IS NOT NULL \
+             ORDER BY catalog_age_any.sort_index LIMIT 1))"
+    )
+}
+
+/// The level of a title's US certification, chosen as
+/// `content_ratings_us_certification_label` chooses it: the first non-empty
+/// certification of the first US row. NULL when there is none or the ladder
+/// does not place it.
+fn certification_level_expression(dialect: TitleCatalogSqlDialect) -> String {
+    let countries = us_country_literals();
+    let first_us_row = format!(
+        "catalog_level_rating.title_id = titles.id \
+         AND catalog_level_rating.sort_index = \
+             (SELECT MIN(catalog_level_us.sort_index) FROM title_content_ratings catalog_level_us \
+               WHERE catalog_level_us.title_id = titles.id \
+                 AND LOWER(TRIM(catalog_level_us.country)) IN ({countries}))"
+    );
+    match dialect {
+        TitleCatalogSqlDialect::Sqlite => {
+            let value = "UPPER(TRIM(COALESCE(json_extract(catalog_level_cert.value, '$.value'), '')))";
+            format!(
+                "(SELECT {} FROM title_content_ratings catalog_level_rating, \
+                   json_each(CASE WHEN json_valid(catalog_level_rating.certifications_json) \
+                                  THEN CASE WHEN json_type(catalog_level_rating.certifications_json) = 'array' \
+                                            THEN catalog_level_rating.certifications_json ELSE '[]' END \
+                                  ELSE '[]' END) AS catalog_level_cert \
+                  WHERE {first_us_row} AND {value} <> '' \
+                  ORDER BY catalog_level_cert.key LIMIT 1)",
+                certification_level_case(value)
+            )
+        }
+        TitleCatalogSqlDialect::Postgres => {
+            let value = "UPPER(TRIM(COALESCE(catalog_level_cert.value ->> 'value', '')))";
+            format!(
+                "(SELECT {} FROM title_content_ratings catalog_level_rating \
+                   CROSS JOIN LATERAL (SELECT CAST(catalog_level_rating.certifications_json AS jsonb) AS doc) \
+                     AS catalog_level_certs \
+                   CROSS JOIN LATERAL jsonb_array_elements( \
+                       CASE WHEN jsonb_typeof(catalog_level_certs.doc) = 'array' \
+                            THEN catalog_level_certs.doc \
+                            ELSE CAST('[]' AS jsonb) END) \
+                     WITH ORDINALITY AS catalog_level_cert(value, position) \
+                  WHERE {first_us_row} AND {value} <> '' \
+                  ORDER BY catalog_level_cert.position LIMIT 1)",
+                certification_level_case(value)
+            )
+        }
+    }
+}
+
 const SEASON_COUNT_EXPRESSION: &str = "(SELECT COUNT(*) FROM collections catalog_season_count \
       WHERE catalog_season_count.title_id = titles.id \
         AND catalog_season_count.collection_type = 'season' \
@@ -849,6 +925,8 @@ fn number_clause(
             episode_progress_expression(dialect, today, args)
         }
         TitleCatalogNumberField::AverageEpisodeSize => average_episode_size_expression(dialect),
+        TitleCatalogNumberField::MinimumAge => minimum_age_expression(),
+        TitleCatalogNumberField::CertificationLevel => certification_level_expression(dialect),
     };
     // Bounds bind after the subject's own binds, as their placeholders follow it.
     match condition.comparison {

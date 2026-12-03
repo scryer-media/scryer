@@ -1802,9 +1802,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // Discover's age and certification conditions add
+    // DiscoveryNumberConditionInput and DiscoveryNumberFieldValue: 1151->1153.
+    for name in ["DiscoveryNumberConditionInput", "DiscoveryNumberFieldValue"] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
     assert_eq!(
         public_types.len(),
-        1151,
+        1153,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1838,8 +1843,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Catalog conditions add five condition inputs, and saved filters add
     // their create, update and set-default inputs: 270->278. Discover adds its
     // value and text condition inputs: 278->280. Calendar and history
-    // filters add three: 280->283.
-    assert_eq!(kind_count("INPUT_OBJECT"), 283);
+    // filters add three: 280->283. Discover's number conditions add one:
+    // 283->284.
+    assert_eq!(kind_count("INPUT_OBJECT"), 284);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -1849,8 +1855,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Catalog conditions add nine field, operator and match enums, and saved
     // filters add SavedFilterScopeValue: ENUM 231->241. Discover adds its value
     // and text field enums: 241->243. Wanted item types and calendar entry
-    // kinds: 243->245.
-    assert_eq!(kind_count("ENUM"), 245);
+    // kinds: 243->245. Discover's number field enum: 245->246.
+    assert_eq!(kind_count("ENUM"), 246);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

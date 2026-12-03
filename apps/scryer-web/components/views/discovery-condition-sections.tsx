@@ -3,6 +3,7 @@ import { Globe2 } from "lucide-react";
 import { FilterSection } from "@/components/common/filter-builder";
 import {
   ALL_RATING_SOURCES,
+  NumberConditionsSection,
   RatingConditionsSection,
   TextConditionsSection,
   ValueChipsField,
@@ -21,6 +22,7 @@ import {
   DISCOVERY_VALUE_FIELDS,
   type DiscoveryFilterState,
 } from "@/lib/utils/discovery-filter-state";
+import { TITLE_CONTENT_RATING_NUMBER_FIELDS } from "@/lib/utils/title-catalog-query";
 
 type ConditionsChange = (updates: Partial<DiscoveryFilterState>) => void;
 
@@ -42,8 +44,9 @@ function discoveryValueChoices(
 }
 
 /**
- * Discover's finer conditions: ratings, stored values about the title, and
- * text. Each narrows what Discover shows and never changes its order.
+ * Discover's finer conditions: ratings, stored values about the title, text,
+ * and numbers read from the content ratings. Each narrows what Discover shows
+ * and never changes its order.
  */
 export function DiscoveryConditionSections({
   state,
@@ -111,6 +114,11 @@ export function DiscoveryConditionSections({
         fields={textFields}
         rows={state.texts}
         onRowsChange={(texts) => onChange({ texts })}
+      />
+      <NumberConditionsSection
+        fields={TITLE_CONTENT_RATING_NUMBER_FIELDS}
+        rows={state.numbers}
+        onRowsChange={(numbers) => onChange({ numbers })}
       />
     </div>
   );

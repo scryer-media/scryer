@@ -3090,7 +3090,7 @@ A filter to save for the authenticated user.
 """
 input CreateSavedFilterInput {
 	"""
-	What the filter applies to.
+	The page the filter is saved on.
 	"""
 	scope: SavedFilterScopeValue!
 	"""
@@ -3107,8 +3107,8 @@ input CreateSavedFilterInput {
 	"""
 	view: JSON
 	"""
-	Whether the catalog opens with this filter; replaces the scope's
-	previous default. Omitted means false.
+	Whether the page it is saved on opens with this filter; replaces that
+	page's previous default. Omitted means false.
 	"""
 	isDefault: Boolean
 }
@@ -4682,6 +4682,10 @@ input DiscoveryHomeFiltersInput {
 	Text conditions, ANDed. Matching ignores case.
 	"""
 	texts: [DiscoveryTextConditionInput!]
+	"""
+	Number conditions on the content ratings, ANDed. A title without the number fails its condition.
+	"""
+	numbers: [DiscoveryNumberConditionInput!]
 }
 
 """
@@ -5220,6 +5224,42 @@ type DiscoveryNeighborsPayload {
 	Groups holding at least one returned item, in the order the metadata gateway ranked them (largest first before the returned items were chosen); empty when the related titles were not grouped.
 	"""
 	groups: [DiscoveryNeighborGroup!]!
+}
+
+"""
+One number condition.
+"""
+input DiscoveryNumberConditionInput {
+	"""
+	The number compared.
+	"""
+	field: DiscoveryNumberFieldValue!
+	"""
+	How it is compared.
+	"""
+	operator: TitleCatalogNumberOperatorValue!
+	"""
+	The bound: years for an age, a level for a certification.
+	"""
+	value: Float!
+	"""
+	Upper bound for `BETWEEN`.
+	"""
+	maximum: Float
+}
+
+"""
+A number discovery can compare, read from the title's content ratings.
+"""
+enum DiscoveryNumberFieldValue {
+	"""
+	The minimum age the content ratings imply: the US rating's, else the first one that gives an age.
+	"""
+	MINIMUM_AGE
+	"""
+	The US certification's level: 0 for G, TV-Y, TV-Y7 and TV-G; 1 for PG and TV-PG; 2 for PG-13 and TV-14; 3 for R; 4 for NC-17 and TV-MA.
+	"""
+	CERTIFICATION_LEVEL
 }
 
 """
@@ -21852,7 +21892,7 @@ type MutationRoot {
 		id: ID!
 	): Boolean!
 	"""
-	Chooses the saved filter a catalog opens with, or clears it, and returns the scope's saved filters.
+	Chooses the saved filter a page opens with, or clears it, and returns every saved filter. The filter may be one saved on any page.
 	"""
 	setMyDefaultSavedFilter(
 		"""
@@ -28360,7 +28400,11 @@ type QueryRoot {
 		"""
 		Event, title, library, text, grouping, and pagination filters.
 		"""
-		filter: TitleHistoryFilterInput!
+		filter: TitleHistoryFilterInput!,
+		"""
+		Conditions on each event's title, the ones the catalog takes; null keeps every event. Any condition drops events with no catalog title.
+		"""
+		titleFilter: TitleCatalogFilterInput
 	): TitleHistoryPagePayload!
 	"""
 	List blocklisted releases for one title; the limit defaults to 100 and values below 1 become 1.
@@ -28847,13 +28891,13 @@ type QueryRoot {
 	"""
 	myUiSettings: UiSettingsPayload!
 	"""
-	Returns the authenticated user's saved filters for one scope, ordered by name.
+	Returns the authenticated user's saved filters, ordered by name. Every saved filter applies on every page that filters titles.
 	"""
 	mySavedFilters(
 		"""
-		What the filters apply to.
+		Only the filters saved on this page; omitted returns every saved filter.
 		"""
-		scope: SavedFilterScopeValue!
+		scope: SavedFilterScopeValue
 	): [SavedFilterPayload!]!
 	"""
 	Returns saved security settings together with effective and environment-overridden login state.
@@ -32935,7 +32979,7 @@ type SavedFilterPayload {
 	"""
 	id: ID!
 	"""
-	What the filter applies to.
+	The page the filter was saved on. It applies on every page.
 	"""
 	scope: SavedFilterScopeValue!
 	"""
@@ -32943,7 +32987,7 @@ type SavedFilterPayload {
 	"""
 	name: String!
 	"""
-	The catalog filter as the web client saved it, a JSON object.
+	The filter as the web client saved it, a JSON object.
 	"""
 	conditions: JSON!
 	"""
@@ -32952,9 +32996,9 @@ type SavedFilterPayload {
 	"""
 	view: JSON
 	"""
-	Whether the catalog opens with this filter. At most one per scope.
+	The pages that open with this filter. Each page has at most one default.
 	"""
-	isDefault: Boolean!
+	defaultFor: [SavedFilterScopeValue!]!
 	"""
 	When the filter was saved.
 	"""
@@ -32966,7 +33010,7 @@ type SavedFilterPayload {
 }
 
 """
-What a saved filter applies to.
+A page that filters titles. Saved filters apply on all of them.
 """
 enum SavedFilterScopeValue {
 	"""
@@ -33849,15 +33893,15 @@ type SetCollectionMonitoredPayload {
 }
 
 """
-Chooses the saved filter a catalog opens with.
+Chooses the saved filter a page opens with.
 """
 input SetDefaultSavedFilterInput {
 	"""
-	What the default applies to.
+	The page the default applies to.
 	"""
 	scope: SavedFilterScopeValue!
 	"""
-	Saved filter to open with; null clears the scope's default.
+	Saved filter to open with, saved on any page; null clears the page's default.
 	"""
 	id: ID
 }
@@ -35929,7 +35973,7 @@ input TitleCatalogNumberConditionInput {
 	"""
 	operator: TitleCatalogNumberOperatorValue!
 	"""
-	The bound: bytes for sizes, minutes for runtime, a percentage for progress.
+	The bound: bytes for sizes, minutes for runtime, a percentage for progress, years for an age, a level for a certification.
 	"""
 	value: Float!
 	"""
@@ -35962,6 +36006,14 @@ enum TitleCatalogNumberFieldValue {
 	Bytes of live primary episode files per episode they cover.
 	"""
 	AVERAGE_EPISODE_SIZE
+	"""
+	The minimum age the content ratings imply: the US rating's, else the first one that gives an age.
+	"""
+	MINIMUM_AGE
+	"""
+	The US certification's level: 0 for G, TV-Y, TV-Y7 and TV-G; 1 for PG and TV-PG; 2 for PG-13 and TV-14; 3 for R; 4 for NC-17 and TV-MA.
+	"""
+	CERTIFICATION_LEVEL
 }
 
 """

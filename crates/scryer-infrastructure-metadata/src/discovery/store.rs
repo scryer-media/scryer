@@ -8692,8 +8692,9 @@ mod tests {
         malformed_content_ratings: &[&str],
     ) -> AppResult<()> {
         use scryer_application::{
-            DiscoveryConditions, DiscoveryTextCondition, DiscoveryTextField,
-            DiscoveryValueCondition, DiscoveryValueField, TitleCatalogNumberComparison,
+            DiscoveryConditions, DiscoveryNumberCondition, DiscoveryNumberField,
+            DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition,
+            DiscoveryValueField, TitleCatalogNumberComparison,
             TitleCatalogRatingCondition, TitleCatalogTextOperator,
         };
 
@@ -8756,7 +8757,10 @@ mod tests {
         alpha.original_title = Some("Alfa Original".to_string());
         alpha.original_language = Some("ja".to_string());
         alpha.origin_country = Some("JP".to_string());
-        alpha.content_ratings = vec![us_rating("PG-13")];
+        alpha.content_ratings = vec![DiscoveryContentRating {
+            age_rating: Some(13),
+            ..us_rating("PG-13")
+        }];
         alpha.external_ratings = vec![rating("imdb", 8.0)];
         alpha.canonical_tags = vec![
             tag("canonical:genre:drama", "genre", "Drama"),
@@ -8771,6 +8775,7 @@ mod tests {
         charlie.content_ratings = vec![
             DiscoveryContentRating {
                 country: "GB".to_string(),
+                age_rating: Some(15),
                 ..us_rating("PG-13")
             },
             us_rating("R"),
@@ -8899,6 +8904,46 @@ mod tests {
         assert_eq!(
             matching(value(age, &[], &["PG-13"])).await?,
             ["Bravo", "Charlie"]
+        );
+
+        let number = |field, comparison| DiscoveryConditions {
+            numbers: vec![DiscoveryNumberCondition { field, comparison }],
+            ..DiscoveryConditions::default()
+        };
+        assert_eq!(
+            matching(number(
+                DiscoveryNumberField::MinimumAge,
+                TitleCatalogNumberComparison::AtLeast(14.0)
+            ))
+            .await?,
+            ["Charlie"],
+            "a US row without an age falls back to the first row with one"
+        );
+        assert_eq!(
+            matching(number(
+                DiscoveryNumberField::MinimumAge,
+                TitleCatalogNumberComparison::AtMost(13.0)
+            ))
+            .await?,
+            ["Alpha"],
+            "a title without an age fails the condition"
+        );
+        assert_eq!(
+            matching(number(
+                DiscoveryNumberField::CertificationLevel,
+                TitleCatalogNumberComparison::AtMost(2.0)
+            ))
+            .await?,
+            ["Alpha"],
+            "only the US certification has a level"
+        );
+        assert_eq!(
+            matching(number(
+                DiscoveryNumberField::CertificationLevel,
+                TitleCatalogNumberComparison::Between(3.0, 4.0)
+            ))
+            .await?,
+            ["Charlie"]
         );
 
         let title = DiscoveryTextField::Title;

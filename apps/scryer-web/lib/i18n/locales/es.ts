@@ -14699,7 +14699,7 @@ const es: LocaleDictionary = {
   "title.catalogFilters.country": "País",
   "title.catalogFilters.studio": "Estudio",
   "title.catalogFilters.network": "Cadena",
-  "title.catalogFilters.ageRating": "Clasificación por edad",
+  "title.catalogFilters.ageRating": "Clasificación",
   "title.catalogFilters.sectionDates": "Fechas",
   "title.catalogFilters.addDate": "Añadir fecha",
   "title.catalogFilters.dateRelease": "Estreno",
@@ -14752,22 +14752,20 @@ const es: LocaleDictionary = {
   "savedFilters.saveFailed": "No se pudo guardar el filtro.",
   "savedFilters.title": "Filtros guardados",
   "savedFilters.description":
-    "Filtros que guardaste desde los catálogos de tus bibliotecas. Solo tú puedes verlos.",
+    "Filtros que guardaste en cualquier página. Cada uno funciona en todas las páginas que pueden usar sus condiciones. Solo tú puedes verlos.",
   "savedFilters.restoreLast":
     "Si un catálogo no tiene filtro predeterminado, abrirlo con los últimos filtros y orden que usé",
   "savedFilters.restoreFailed": "No se pudo guardar el ajuste.",
   "savedFilters.conditionCount": "Condiciones: {{count}}",
   "savedFilters.noConditions": "Sin condiciones",
   "savedFilters.keepsView": "Conserva vista y orden",
-  "savedFilters.clearDefault": "Quitar predeterminado",
-  "savedFilters.makeDefault": "Establecer como predeterminado",
   "savedFilters.rename": "Renombrar",
   "savedFilters.renameAria": "Nombre del filtro guardado",
   "savedFilters.confirmDelete": "Eliminar filtro",
   "savedFilters.defaultFailed": "No se pudo cambiar el filtro predeterminado.",
   "savedFilters.deleteFailed": "No se pudo eliminar el filtro.",
   "savedFilters.empty":
-    "Aún no tienes filtros guardados. Guarda uno desde el panel de filtros de un catálogo.",
+    "Aún no tienes filtros guardados. Guarda uno desde el panel de filtros de cualquier página.",
   "error.reason.INTERFACE_FILTER_CONDITIONS_TOO_MANY":
     "Este filtro tiene más condiciones o valores de los que admite un filtro.",
   "error.reason.INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG":
@@ -14797,8 +14795,6 @@ const es: LocaleDictionary = {
   "title.catalogFilters.unknownProfile": "Perfil desconocido",
   "savedFilters.unreadable":
     "Guardado con una versión más reciente de Scryer; no se puede aplicar aquí.",
-  "error.reason.SETTINGS_SAVED_FILTER_DEFAULT_CONFLICT":
-    "Otro filtro guardado se convirtió en predeterminado al mismo tiempo. Inténtalo de nuevo.",
   "discovery.originalTitle": "Título original",
   "savedFilters.openDiscoverWithThis": "Abrir Descubrir con estos filtros",
   "pageFilters.button": "Filtros",
@@ -14823,8 +14819,17 @@ const es: LocaleDictionary = {
   "pageFilters.eventTime": "Hora del evento",
   "pageFilters.addEventTime": "Añadir hora del evento",
   "savedFilters.openPageWithThis": "Abrir esta página con estos filtros",
-  "savedFilters.notApplicable": "Este filtro solo abarca tipos de contenido que aquí no puedes ver.",
-  "error.reason.INTERFACE_FILTER_BLANK": "Las entradas del filtro no pueden estar en blanco.",
+  "savedFilters.notApplicable":
+    "Este filtro solo abarca tipos de contenido que aquí no puedes ver.",
+  "error.reason.INTERFACE_FILTER_BLANK":
+    "Las entradas del filtro no pueden estar en blanco.",
+  "title.catalogFilters.minimumAge": "Edad mínima",
+  "title.catalogFilters.certificationLevel": "Nivel de clasificación",
+  "unit.years": "años",
+  "filterBuilder.choose": "Elegir",
+  "savedFilters.skippedHere": "Condiciones que no se aplican aquí: {{count}}",
+  "savedFilters.savedOn": "Guardado en {{page}}",
+  "savedFilters.defaultFor": "Predeterminado en:",
 };
 
 export default es;

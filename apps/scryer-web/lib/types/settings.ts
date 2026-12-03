@@ -677,9 +677,10 @@ export type SavedFilterRecord = {
   id: string;
   scope: SavedFilterScope;
   name: string;
-  /** The catalog filter state as the web saved it. */
+  /** The filter as the web saved it; every page reads it. */
   conditions: unknown;
   /** The sort and layout saved with it, or null to keep the catalog's. */
   view: unknown;
-  isDefault: boolean;
+  /** The pages that open with this filter. */
+  defaultFor: SavedFilterScope[];
 };

@@ -2436,6 +2436,11 @@ impl AppUseCase {
             }
             None => library_ids,
         });
+        if filter.title != crate::TitleCatalogFilter::default() {
+            scoped_filter.title_ids =
+                Some(self.title_history_titles_matching(&scoped_filter).await?);
+            scoped_filter.title = crate::TitleCatalogFilter::default();
+        }
         // The library scope above is authorization, not a filter the user
         // chose: with "All Libraries" selected the page still arrives here as
         // an explicit list of every library the actor holds privileged access
@@ -2456,6 +2461,42 @@ impl AppUseCase {
             library_scope_in_query,
         )
         .await
+    }
+
+    /// The titles in `filter`'s library scope that pass its title
+    /// conditions, kept to its chosen titles when it names any. This is the
+    /// id-only read Wanted uses: one statement over the catalog predicate
+    /// (chunked only when chosen ids are bound), and the history read binds a
+    /// long result as one parameter.
+    async fn title_history_titles_matching(
+        &self,
+        filter: &TitleHistoryFilter,
+    ) -> AppResult<Vec<String>> {
+        let mut library_ids = filter.library_ids.clone().unwrap_or_default();
+        if library_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        library_ids.sort_unstable();
+        library_ids.dedup();
+        let mut title_filter = filter.title.clone();
+        self.prepare_title_catalog_filter(&mut title_filter, &library_ids)
+            .await?;
+        if let Some(chosen) = filter.title_ids.as_ref() {
+            // No chosen titles would read as no id narrowing at all.
+            if chosen.is_empty() {
+                return Ok(Vec::new());
+            }
+            title_filter.title_ids = chosen.clone();
+        }
+        let mut matching = self
+            .services
+            .catalog
+            .titles
+            .list_title_ids_matching_catalog_filter(None, &library_ids, title_filter)
+            .await?;
+        matching.sort_unstable();
+        matching.dedup();
+        Ok(matching)
     }
 
     /// Count dashboard activity events over a trailing window and the window
@@ -2534,6 +2575,7 @@ impl AppUseCase {
                 occurred: None,
                 actor_kinds: Vec::new(),
                 exclude_actor_kinds: Vec::new(),
+                title: crate::TitleCatalogFilter::default(),
                 limit,
                 offset,
             },

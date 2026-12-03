@@ -168,6 +168,10 @@ fn number_condition(
         TitleCatalogNumberFieldValue::AverageEpisodeSize => {
             (TitleCatalogNumberField::AverageEpisodeSize, 1e18)
         }
+        TitleCatalogNumberFieldValue::MinimumAge => (TitleCatalogNumberField::MinimumAge, 1e6),
+        TitleCatalogNumberFieldValue::CertificationLevel => {
+            (TitleCatalogNumberField::CertificationLevel, 1e6)
+        }
     };
     Ok(TitleCatalogNumberCondition {
         field,

@@ -14438,7 +14438,7 @@ const ja: LocaleDictionary = {
   "title.catalogFilters.country": "国",
   "title.catalogFilters.studio": "スタジオ",
   "title.catalogFilters.network": "放送局",
-  "title.catalogFilters.ageRating": "年齢区分",
+  "title.catalogFilters.ageRating": "レーティング",
   "title.catalogFilters.sectionDates": "日付",
   "title.catalogFilters.addDate": "日付を追加",
   "title.catalogFilters.dateRelease": "公開日",
@@ -14491,22 +14491,20 @@ const ja: LocaleDictionary = {
   "savedFilters.saveFailed": "フィルターを保存できませんでした。",
   "savedFilters.title": "保存したフィルター",
   "savedFilters.description":
-    "ライブラリのカタログから保存したフィルターです。あなただけに表示されます。",
+    "どのページからでも保存したフィルターです。条件を使えるすべてのページで機能します。あなただけに表示されます。",
   "savedFilters.restoreLast":
     "既定のフィルターがないカタログは、前回使ったフィルターと並び順で開く",
   "savedFilters.restoreFailed": "設定を保存できませんでした。",
   "savedFilters.conditionCount": "条件: {{count}}",
   "savedFilters.noConditions": "条件なし",
   "savedFilters.keepsView": "表示と並び順を保持",
-  "savedFilters.clearDefault": "既定を解除",
-  "savedFilters.makeDefault": "既定にする",
   "savedFilters.rename": "名前を変更",
   "savedFilters.renameAria": "保存したフィルターの名前",
   "savedFilters.confirmDelete": "フィルターを削除",
   "savedFilters.defaultFailed": "既定のフィルターを変更できませんでした。",
   "savedFilters.deleteFailed": "フィルターを削除できませんでした。",
   "savedFilters.empty":
-    "保存したフィルターはまだありません。カタログのフィルターパネルから保存できます。",
+    "保存したフィルターはまだありません。各ページのフィルターパネルから保存できます。",
   "error.reason.INTERFACE_FILTER_CONDITIONS_TOO_MANY":
     "このフィルターの条件または値が、1 つのフィルターで使える数を超えています。",
   "error.reason.INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG":
@@ -14536,8 +14534,6 @@ const ja: LocaleDictionary = {
   "title.catalogFilters.unknownProfile": "不明なプロファイル",
   "savedFilters.unreadable":
     "新しいバージョンの Scryer で保存されたため、ここでは適用できません。",
-  "error.reason.SETTINGS_SAVED_FILTER_DEFAULT_CONFLICT":
-    "同時に別の保存済みフィルターがデフォルトになりました。もう一度お試しください。",
   "discovery.originalTitle": "原題",
   "savedFilters.openDiscoverWithThis": "ディスカバリーをこのフィルターで開く",
   "pageFilters.button": "フィルター",
@@ -14562,8 +14558,17 @@ const ja: LocaleDictionary = {
   "pageFilters.eventTime": "イベント日時",
   "pageFilters.addEventTime": "イベント日時を追加",
   "savedFilters.openPageWithThis": "このページをこのフィルターで開く",
-  "savedFilters.notApplicable": "このフィルターは、ここで表示できないメディアの種類だけを対象にしています。",
-  "error.reason.INTERFACE_FILTER_BLANK": "フィルター項目を空にすることはできません。",
+  "savedFilters.notApplicable":
+    "このフィルターは、ここで表示できないメディアの種類だけを対象にしています。",
+  "error.reason.INTERFACE_FILTER_BLANK":
+    "フィルター項目を空にすることはできません。",
+  "title.catalogFilters.minimumAge": "対象年齢",
+  "title.catalogFilters.certificationLevel": "レーティング段階",
+  "unit.years": "歳",
+  "filterBuilder.choose": "選択",
+  "savedFilters.skippedHere": "ここでは適用されない条件: {{count}}",
+  "savedFilters.savedOn": "{{page}} で保存",
+  "savedFilters.defaultFor": "既定にするページ:",
 };
 
 export default ja;

@@ -76,6 +76,8 @@ export type HistoryEventTimeRow = {
 };
 
 export type HistoryFilterState = {
+  /** Conditions on each event's title; events without a title drop out. */
+  title: TitleCatalogAdvancedFilters;
   /** At most one row: the server takes one event-time condition. */
   eventTime: HistoryEventTimeRow | null;
   actorKinds: PageChoice<HistoryActorKind>;
@@ -85,7 +87,7 @@ function emptyChoice<Value extends string>(): PageChoice<Value> {
   return { include: [], exclude: [] };
 }
 
-function emptyTitleConditions(): TitleCatalogAdvancedFilters {
+export function emptyTitleConditions(): TitleCatalogAdvancedFilters {
   return normalizeCatalogFilters({ advanced: EMPTY_TITLE_ADVANCED_FILTERS })
     .advanced;
 }
@@ -103,7 +105,11 @@ export function emptyCalendarFilters(): CalendarFilterState {
 }
 
 export function emptyHistoryFilters(): HistoryFilterState {
-  return { eventTime: null, actorKinds: emptyChoice() };
+  return {
+    title: emptyTitleConditions(),
+    eventTime: null,
+    actorKinds: emptyChoice(),
+  };
 }
 
 export function newHistoryEventTimeRow(): HistoryEventTimeRow {
@@ -132,7 +138,7 @@ function normalizeChoice<Value extends string>(
 }
 
 /** The title conditions read from storage, as the catalog reads its own. */
-function normalizeTitleConditions(value: unknown): TitleCatalogAdvancedFilters {
+export function normalizeTitleConditions(value: unknown): TitleCatalogAdvancedFilters {
   return normalizeCatalogFilters({ advanced: value }).advanced;
 }
 
@@ -178,13 +184,14 @@ function eventTimeRow(value: unknown): HistoryEventTimeRow | null {
 export function normalizeHistoryFilters(value: unknown): HistoryFilterState {
   const state = filterRecord(value);
   return {
+    title: normalizeTitleConditions(state.title),
     eventTime: eventTimeRow(state.eventTime),
     actorKinds: normalizeChoice(state.actorKinds, HISTORY_ACTOR_KINDS),
   };
 }
 
 /** A choice on the wire, in `order`; null for a side left empty. */
-function choiceInput<Value extends string>(
+export function choiceInput<Value extends string>(
   choice: PageChoice<Value>,
   order: readonly Value[],
 ) {
@@ -202,7 +209,7 @@ function choiceInput<Value extends string>(
  * The title conditions on the wire, or null when there are none. Days they
  * count are the viewer's.
  */
-function titleFilterInput(
+export function titleFilterInput(
   title: TitleCatalogAdvancedFilters,
   utcOffsetMinutes: number = viewerUtcOffsetMinutes(),
 ) {
@@ -226,7 +233,7 @@ export function wantedFilterVariables(
 }
 
 /** The wire form of one episode-title row, or null while it is incomplete. */
-function calendarTextInput(row: CalendarTextRow) {
+export function calendarTextInput(row: CalendarTextRow) {
   const wire = titleCatalogTextInput(row);
   return wire ? { operator: wire.operator, value: wire.value } : null;
 }
@@ -274,6 +281,17 @@ export function historyEventTimeInput(
   return { ...eventTime, utcOffsetMinutes };
 }
 
+/**
+ * The `titleHistory` title filter, or null when no title condition narrows
+ * it. Days it counts are the viewer's.
+ */
+export function historyTitleFilterInput(
+  state: HistoryFilterState,
+  utcOffsetMinutes: number = viewerUtcOffsetMinutes(),
+) {
+  return titleFilterInput(state.title, utcOffsetMinutes);
+}
+
 /** The `TitleHistoryFilterInput` fields the filters add. */
 export function historyFilterFields(
   state: HistoryFilterState,
@@ -301,11 +319,14 @@ export function calendarFilterSignature(state: CalendarFilterState): string {
 }
 
 export function historyFilterSignature(state: HistoryFilterState): string {
-  return JSON.stringify(historyFilterFields(state));
+  return JSON.stringify({
+    ...historyFilterFields(state),
+    titleFilter: historyTitleFilterInput(state),
+  });
 }
 
 /** Conditions in a title filter, counted the way the catalog counts its own. */
-function titleConditionCount(title: TitleCatalogAdvancedFilters): number {
+export function titleConditionCount(title: TitleCatalogAdvancedFilters): number {
   return catalogFilterConditionCount({
     query: "",
     libraryIds: [],
@@ -314,7 +335,7 @@ function titleConditionCount(title: TitleCatalogAdvancedFilters): number {
   });
 }
 
-function choiceCount(choice: { include: unknown; exclude: unknown }): number {
+export function choiceCount(choice: { include: unknown; exclude: unknown }): number {
   return (choice.include ? 1 : 0) + (choice.exclude ? 1 : 0);
 }
 
@@ -337,6 +358,7 @@ export function calendarFilterConditionCount(
 
 export function historyFilterConditionCount(state: HistoryFilterState): number {
   return (
+    titleConditionCount(state.title) +
     (historyEventTimeInput(state.eventTime) ? 1 : 0) +
     choiceCount(choiceInput(state.actorKinds, HISTORY_ACTOR_KINDS))
   );
@@ -357,29 +379,4 @@ export function pageOptionLibraryIds(
   return visible.length === libraries.length
     ? []
     : visible.map((library) => library.id);
-}
-
-/** Version of the filter state a saved page filter carries. */
-export const SAVED_PAGE_FILTER_VERSION = 1;
-
-/** The JSON object a saved filter stores for a page's normalized state. */
-export function savedPageFilterConditions<State>(
-  state: State,
-  normalize: (value: unknown) => State,
-): Record<string, unknown> {
-  return { version: SAVED_PAGE_FILTER_VERSION, state: normalize(state) };
-}
-
-/**
- * The page state a saved filter holds. Null for conditions this version of
- * the web cannot read, such as a filter saved by a newer one: it is shown but
- * never applied, since reading it as this version would apply another filter.
- */
-export function pageFiltersFromSaved<State>(
-  conditions: unknown,
-  normalize: (value: unknown) => State,
-): State | null {
-  const saved = filterRecord(conditions);
-  if (saved.version !== SAVED_PAGE_FILTER_VERSION) return null;
-  return normalize(saved.state);
 }

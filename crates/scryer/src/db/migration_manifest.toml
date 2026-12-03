@@ -4747,3 +4747,20 @@ kind = "sql"
 file = "postgres/migrations/0382_user_saved_filters.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 383
+description = "user saved filter defaults"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0383_user_saved_filter_defaults.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0383_user_saved_filter_defaults.sql"
+engine = "postgres"
+scope = "all"

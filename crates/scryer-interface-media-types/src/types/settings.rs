@@ -792,7 +792,7 @@ pub struct SetMyDashboardLayoutInput {
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
-/// What a saved filter applies to.
+/// A page that filters titles. Saved filters apply on all of them.
 pub enum SavedFilterScopeValue {
     /// The movies catalog.
     Movies,
@@ -815,17 +815,17 @@ pub enum SavedFilterScopeValue {
 pub struct SavedFilterPayload {
     /// Identifier of the saved filter.
     pub id: ID,
-    /// What the filter applies to.
+    /// The page the filter was saved on. It applies on every page.
     pub scope: SavedFilterScopeValue,
     /// Name the user gave the filter; unique per scope, ignoring case.
     pub name: String,
-    /// The catalog filter as the web client saved it, a JSON object.
+    /// The filter as the web client saved it, a JSON object.
     pub conditions: Json<serde_json::Value>,
     /// The sort and layout saved with the filter, a JSON object, or null when
     /// the filter keeps the catalog's current view.
     pub view: Option<Json<serde_json::Value>>,
-    /// Whether the catalog opens with this filter. At most one per scope.
-    pub is_default: bool,
+    /// The pages that open with this filter. Each page has at most one default.
+    pub default_for: Vec<SavedFilterScopeValue>,
     /// When the filter was saved.
     pub created_at: DateTime<Utc>,
     /// When the filter last changed.
@@ -835,7 +835,7 @@ pub struct SavedFilterPayload {
 #[derive(InputObject, Clone)]
 /// A filter to save for the authenticated user.
 pub struct CreateSavedFilterInput {
-    /// What the filter applies to.
+    /// The page the filter is saved on.
     pub scope: SavedFilterScopeValue,
     /// Name, 1 to 120 characters after trimming; unique per scope, ignoring case.
     pub name: String,
@@ -844,8 +844,8 @@ pub struct CreateSavedFilterInput {
     /// The sort and layout to restore with the filter, a JSON object of at most
     /// 8 KiB when serialized. Omitted or null keeps the catalog's view.
     pub view: Option<Json<serde_json::Value>>,
-    /// Whether the catalog opens with this filter; replaces the scope's
-    /// previous default. Omitted means false.
+    /// Whether the page it is saved on opens with this filter; replaces that
+    /// page's previous default. Omitted means false.
     pub is_default: Option<bool>,
 }
 
@@ -863,11 +863,11 @@ pub struct UpdateSavedFilterInput {
 }
 
 #[derive(InputObject, Clone)]
-/// Chooses the saved filter a catalog opens with.
+/// Chooses the saved filter a page opens with.
 pub struct SetDefaultSavedFilterInput {
-    /// What the default applies to.
+    /// The page the default applies to.
     pub scope: SavedFilterScopeValue,
-    /// Saved filter to open with; null clears the scope's default.
+    /// Saved filter to open with, saved on any page; null clears the page's default.
     pub id: Option<ID>,
 }
 

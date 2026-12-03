@@ -1699,6 +1699,9 @@ pub struct TitleHistoryFilter {
     pub actor_kinds: Vec<scryer_domain::DomainEventActorKind>,
     /// Actor kinds to drop.
     pub exclude_actor_kinds: Vec<scryer_domain::DomainEventActorKind>,
+    /// Conditions on each event's title, the ones the catalog takes. Any
+    /// condition keeps only events of a catalog title that passes it.
+    pub title: crate::TitleCatalogFilter,
     pub group_by_event: bool,
     pub limit: usize,
     pub offset: usize,

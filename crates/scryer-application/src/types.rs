@@ -1823,6 +1823,13 @@ pub enum TitleCatalogNumberField {
     EpisodeProgress,
     /// Bytes of live primary files over the episodes they cover.
     AverageEpisodeSize,
+    /// The minimum age the title's content ratings imply: the US rating's,
+    /// else the first rating that gives one.
+    MinimumAge,
+    /// The title's US certification placed on the 0–4 ladder of
+    /// `scryer_rules::request::certification_rank_for_label`. A title whose
+    /// certification is off the ladder has no level.
+    CertificationLevel,
 }
 
 /// What the calendar can be narrowed to beyond its dates and libraries.
@@ -5884,7 +5891,9 @@ pub struct SavedFilter {
     pub conditions: serde_json::Value,
     /// The sort and layout to restore with the filter, when the user chose to.
     pub view: Option<serde_json::Value>,
-    pub is_default: bool,
+    /// The pages that open with this filter. A filter saved on one page can
+    /// be the default of any page.
+    pub default_for: Vec<SavedFilterScope>,
     pub created_at: chrono::DateTime<chrono::Utc>,
     pub updated_at: chrono::DateTime<chrono::Utc>,
 }
@@ -5896,6 +5905,7 @@ pub struct SavedFilterDraft {
     pub name: String,
     pub conditions: serde_json::Value,
     pub view: Option<serde_json::Value>,
+    /// Makes the filter the default of the page it is saved on.
     pub is_default: bool,
 }
 

@@ -15,55 +15,18 @@ import {
 import { useFacets } from "@/lib/facets/use-facets";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import {
+  SAVED_FILTER_SCOPES,
   deleteSavedFilter,
+  isSavedFilterDefaultFor,
   savedFilterScopeForFacet,
+  savedFilterScopeLabelKey,
   setDefaultSavedFilter,
   updateSavedFilter,
-  useSavedFiltersByScope,
+  useAllSavedFilters,
 } from "@/lib/hooks/use-saved-filters";
 import type { SavedFilterRecord, SavedFilterScope } from "@/lib/types/settings";
-import {
-  catalogFilterConditionCount,
-  catalogFiltersFromSaved,
-} from "@/lib/utils/catalog-filter-persistence";
-import {
-  discoveryFilterConditionCount,
-  discoveryFiltersFromSaved,
-} from "@/lib/utils/discovery-filter-state";
-import {
-  calendarFilterConditionCount,
-  historyFilterConditionCount,
-  normalizeCalendarFilters,
-  normalizeHistoryFilters,
-  normalizeWantedFilters,
-  pageFiltersFromSaved,
-  wantedFilterConditionCount,
-} from "@/lib/utils/page-filter-state";
-
-/** How many conditions a saved filter holds, or null when it is unreadable. */
-function savedConditionCount(
-  scope: SavedFilterScope,
-  conditions: unknown,
-): number | null {
-  if (scope === "DISCOVER") {
-    const saved = discoveryFiltersFromSaved(conditions);
-    return saved ? discoveryFilterConditionCount(saved) : null;
-  }
-  if (scope === "WANTED") {
-    const saved = pageFiltersFromSaved(conditions, normalizeWantedFilters);
-    return saved ? wantedFilterConditionCount(saved) : null;
-  }
-  if (scope === "CALENDAR") {
-    const saved = pageFiltersFromSaved(conditions, normalizeCalendarFilters);
-    return saved ? calendarFilterConditionCount(saved) : null;
-  }
-  if (scope === "HISTORY") {
-    const saved = pageFiltersFromSaved(conditions, normalizeHistoryFilters);
-    return saved ? historyFilterConditionCount(saved) : null;
-  }
-  const saved = catalogFiltersFromSaved(conditions);
-  return saved ? catalogFilterConditionCount(saved) : null;
-}
+import { cn } from "@/lib/utils";
+import { savedFilterConditionCount } from "@/lib/utils/saved-filter-conditions";
 
 /** Longest name the server accepts for a saved filter. */
 const MAX_SAVED_FILTER_NAME_CHARS = 120;
@@ -89,22 +52,27 @@ export function SavedFiltersProfileCard() {
         (librariesByFacet[facet.id] ?? []).length > 0 ||
         (requestableLibrariesByFacet[facet.id] ?? []).length > 0,
     );
-  const scopes = React.useMemo(
+  // The pages a filter can be made the default of: those the user sees.
+  const pages = React.useMemo<SavedFilterScope[]>(
     () => [
-      ...facets.map((facet) => ({
-        scope: savedFilterScopeForFacet(facet.id),
-        label: t(facet.navLabelKey),
-      })),
-      ...(discoverable
-        ? [{ scope: "DISCOVER" as const, label: t("nav.discovery") }]
-        : []),
-      { scope: "WANTED" as const, label: t("nav.wanted") },
-      { scope: "CALENDAR" as const, label: t("nav.calendar") },
-      { scope: "HISTORY" as const, label: t("history.title") },
+      ...facets.map((facet) => savedFilterScopeForFacet(facet.id)),
+      ...(discoverable ? (["DISCOVER"] as const) : []),
+      "WANTED",
+      "CALENDAR",
+      "HISTORY",
     ],
-    [discoverable, facets, t],
+    [discoverable, facets],
   );
-  const snapshots = useSavedFiltersByScope(scopes.map((entry) => entry.scope));
+  const snapshot = useAllSavedFilters();
+  // Filters grouped by the page they were saved on, in the pages' order.
+  const groups = React.useMemo(
+    () =>
+      SAVED_FILTER_SCOPES.map((scope) => ({
+        scope,
+        items: snapshot.items.filter((item) => item.scope === scope),
+      })).filter((group) => group.items.length > 0),
+    [snapshot.items],
+  );
   const [renaming, setRenaming] = React.useState<string | null>(null);
   // The filter whose rename is still open. Enter, Escape and the blur that
   // follows each close it, and only the first of them counts.
@@ -167,12 +135,15 @@ export function SavedFiltersProfileCard() {
     if (!result.ok) fail(result.error, "savedFilters.saveFailed");
   };
 
-  const toggleDefault = async (item: SavedFilterRecord) => {
+  const toggleDefault = async (
+    item: SavedFilterRecord,
+    scope: SavedFilterScope,
+  ) => {
     setBusyId(item.id);
     const result = await setDefaultSavedFilter(
       client,
-      item.scope,
-      item.isDefault ? null : item.id,
+      scope,
+      isSavedFilterDefaultFor(item, scope) ? null : item.id,
     );
     setBusyId(null);
     if (!result.ok) fail(result.error, "savedFilters.defaultFailed");
@@ -186,8 +157,6 @@ export function SavedFiltersProfileCard() {
     if (!result.ok) fail(result.error, "savedFilters.deleteFailed");
   };
 
-  const anyItems = snapshots.some((snapshot) => snapshot.items.length > 0);
-  const anyFailed = snapshots.some((snapshot) => snapshot.status === "error");
 
   return (
     <section id="settings-profile-saved-filters" className={CARD_CLASS}>
@@ -207,24 +176,31 @@ export function SavedFiltersProfileCard() {
         />
         <span>{t("savedFilters.restoreLast")}</span>
       </label>
-      {anyFailed ? (
+      {snapshot.status === "error" ? (
         <p role="alert" className="text-sm text-[var(--scry-danger-text)]">
           {t("savedFilters.loadFailed")}
         </p>
       ) : null}
-      {snapshots.map((snapshot) => {
-        if (snapshot.items.length === 0) return null;
-        const label =
-          scopes.find((entry) => entry.scope === snapshot.scope)?.label ??
-          snapshot.scope;
+      {groups.map((group) => {
         return (
-          <div key={snapshot.scope} className="space-y-2">
+          <div key={group.scope} className="space-y-2">
             <div className="text-xs font-bold uppercase tracking-[0.05em] text-[var(--scry-muted2)]">
-              {label}
+              {t("savedFilters.savedOn", {
+                page: t(savedFilterScopeLabelKey(group.scope)),
+              })}
             </div>
-            {snapshot.items.map((item) => {
-              const count = savedConditionCount(item.scope, item.conditions);
+            {group.items.map((item) => {
+              const count = savedFilterConditionCount(
+                item.conditions,
+                item.scope,
+              );
               const busy = busyId === item.id;
+              // A page the user no longer sees stays listed while the
+              // filter is its default, so that default can be cleared.
+              const defaultPages = [
+                ...pages,
+                ...item.defaultFor.filter((scope) => !pages.includes(scope)),
+              ];
               return (
                 <div
                   key={item.id}
@@ -248,15 +224,6 @@ export function SavedFiltersProfileCard() {
                     ) : (
                       <div className="flex flex-wrap items-center gap-2 font-medium text-[var(--scry-ink2)]">
                         <span className="break-words">{item.name}</span>
-                        {item.isDefault ? (
-                          <span className="inline-flex items-center gap-1 rounded-md bg-[rgba(var(--scry-accent-rgb),0.2)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--scry-accent-text)]">
-                            <Star
-                              className="h-3 w-3 fill-current"
-                              aria-hidden="true"
-                            />
-                            {t("savedFilters.defaultMarker")}
-                          </span>
-                        ) : null}
                       </div>
                     )}
                     <div className="text-sm text-[var(--scry-muted3)]">
@@ -267,19 +234,43 @@ export function SavedFiltersProfileCard() {
                           : t("savedFilters.noConditions")}
                       {item.view ? ` · ${t("savedFilters.keepsView")}` : ""}
                     </div>
+                    <div
+                      role="group"
+                      aria-label={t("savedFilters.defaultFor")}
+                      className="flex flex-wrap items-center gap-1.5 pt-1"
+                    >
+                      <span className="text-xs text-[var(--scry-muted3)]">
+                        {t("savedFilters.defaultFor")}
+                      </span>
+                      {defaultPages.map((scope) => {
+                        const on = isSavedFilterDefaultFor(item, scope);
+                        return (
+                          <button
+                            key={scope}
+                            type="button"
+                            aria-pressed={on}
+                            disabled={busy}
+                            onClick={() => void toggleDefault(item, scope)}
+                            className={cn(
+                              "inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px] font-semibold transition disabled:opacity-50",
+                              on
+                                ? "border-[rgba(var(--scry-accent-rgb),0.48)] bg-[rgba(var(--scry-accent-rgb),0.2)] text-[var(--scry-accent-text)]"
+                                : "border-[var(--scry-border2)] text-[var(--scry-text2)] hover:border-[rgba(var(--scry-accent-rgb),0.34)]",
+                            )}
+                          >
+                            {on ? (
+                              <Star
+                                className="h-3 w-3 fill-current"
+                                aria-hidden="true"
+                              />
+                            ) : null}
+                            {t(savedFilterScopeLabelKey(scope))}
+                          </button>
+                        );
+                      })}
+                    </div>
                   </div>
                   <div className="flex shrink-0 flex-wrap gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="sm"
-                      disabled={busy}
-                      onClick={() => void toggleDefault(item)}
-                    >
-                      {item.isDefault
-                        ? t("savedFilters.clearDefault")
-                        : t("savedFilters.makeDefault")}
-                    </Button>
                     <Button
                       type="button"
                       variant="outline"
@@ -327,8 +318,7 @@ export function SavedFiltersProfileCard() {
           </div>
         );
       })}
-      {!anyItems &&
-      snapshots.every((snapshot) => snapshot.status === "loaded") ? (
+      {snapshot.items.length === 0 && snapshot.status === "loaded" ? (
         <p className="text-sm text-[var(--scry-muted3)]">
           {t("savedFilters.empty")}
         </p>

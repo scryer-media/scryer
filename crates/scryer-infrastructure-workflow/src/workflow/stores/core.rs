@@ -1465,7 +1465,7 @@ pub fn build_domain_event_list_sql(filter: &DomainEventFilter) -> (String, Vec<S
 const NOT_RULE_REJECTION_SQL: &str = "(import_skip_reason IS NULL OR import_skip_reason <> {})";
 
 pub fn build_title_history_filter_sql(
-    _datastore: &StoreDatastore,
+    datastore: &StoreDatastore,
     event_types: Option<&[TitleHistoryEventType]>,
     title_scope: Option<TitleHistoryTitleScope<'_>>,
     include_titleless: bool,
@@ -1505,8 +1505,13 @@ pub fn build_title_history_filter_sql(
             clauses.push(format!("({})", parts.join(" OR ")));
         }
     }
-    let (scope_clauses, scope_args) =
-        title_history_scope_clauses(title_scope, include_titleless, download_id, conditions);
+    let (scope_clauses, scope_args) = title_history_scope_clauses(
+        title_scope,
+        include_titleless,
+        download_id,
+        conditions,
+        matches!(datastore, StoreDatastore::Postgres { .. }),
+    );
     clauses.extend(scope_clauses);
     args.extend(scope_args);
     // Every `event_types` arm pushes a clause, so this is never empty today;
@@ -1716,11 +1721,16 @@ fn title_history_event_type_parts(
 /// The title-scope, download and condition clauses of a title-history read,
 /// with their binds in placeholder order. The conditions are tests on the
 /// rows the event-type and title indexes walk.
+/// Title ids past this many are bound as one JSON array, so a scope of any
+/// size stays inside the bind limits.
+const TITLE_HISTORY_INLINE_TITLE_IDS: usize = 500;
+
 fn title_history_scope_clauses(
     title_scope: Option<TitleHistoryTitleScope<'_>>,
     include_titleless: bool,
     download_id: Option<&str>,
     conditions: &TitleHistoryConditions,
+    postgres: bool,
 ) -> (Vec<String>, Vec<SqlArg>) {
     let mut clauses: Vec<String> = Vec::new();
     let mut args = Vec::new();
@@ -1740,9 +1750,27 @@ fn title_history_scope_clauses(
                 args.push(SqlArg::Text(title_id.clone()));
                 "title_id = {}".to_string()
             }
-            TitleHistoryTitleScope::Titles(title_ids) => {
+            TitleHistoryTitleScope::Titles(title_ids)
+                if title_ids.len() <= TITLE_HISTORY_INLINE_TITLE_IDS =>
+            {
                 args.extend(title_ids.iter().cloned().map(SqlArg::Text));
                 format!("title_id IN ({})", placeholders(title_ids.len()))
+            }
+            TitleHistoryTitleScope::Titles(title_ids) => {
+                args.push(SqlArg::Json(serde_json::Value::Array(
+                    title_ids
+                        .iter()
+                        .cloned()
+                        .map(serde_json::Value::String)
+                        .collect(),
+                )));
+                if postgres {
+                    "title_id IN (SELECT scope_title.value \
+                     FROM jsonb_array_elements_text(CAST({} AS JSONB)) AS scope_title(value))"
+                        .to_string()
+                } else {
+                    "title_id IN (SELECT value FROM json_each({}))".to_string()
+                }
             }
             // The library's titles are resolved in the statement: the binds
             // stay one per library however large the catalog is.
@@ -1867,7 +1895,9 @@ pub fn build_title_history_merged_page_sql(
     let mut branches = Vec::with_capacity(parts.len());
     for (index, (part, part_args)) in parts.into_iter().enumerate() {
         let (scope_clauses, scope_args) =
-            title_history_scope_clauses(title_scope, include_titleless, None, conditions);
+            // A title list never reaches this read, so the id-list form does
+            // not matter here.
+            title_history_scope_clauses(title_scope, include_titleless, None, conditions, false);
         let mut predicate = part;
         for clause in scope_clauses {
             predicate.push_str(" AND ");

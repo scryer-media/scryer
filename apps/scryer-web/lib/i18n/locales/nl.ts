@@ -14559,7 +14559,7 @@ const nl: LocaleDictionary = {
   "title.catalogFilters.country": "Land",
   "title.catalogFilters.studio": "Studio",
   "title.catalogFilters.network": "Zender",
-  "title.catalogFilters.ageRating": "Leeftijdsclassificatie",
+  "title.catalogFilters.ageRating": "Classificatie",
   "title.catalogFilters.sectionDates": "Datums",
   "title.catalogFilters.addDate": "Datum toevoegen",
   "title.catalogFilters.dateRelease": "Uitgave",
@@ -14612,15 +14612,13 @@ const nl: LocaleDictionary = {
   "savedFilters.saveFailed": "Het filter kon niet worden opgeslagen.",
   "savedFilters.title": "Opgeslagen filters",
   "savedFilters.description":
-    "Filters die je in je bibliotheekcatalogi hebt opgeslagen. Alleen jij ziet ze.",
+    "Filters die je op een willekeurige pagina hebt opgeslagen. Elk filter werkt op elke pagina die de voorwaarden kan gebruiken. Alleen jij ziet ze.",
   "savedFilters.restoreLast":
     "Als een catalogus geen standaardfilter heeft, deze openen met de laatst gebruikte filters en sortering",
   "savedFilters.restoreFailed": "De instelling kon niet worden opgeslagen.",
   "savedFilters.conditionCount": "Voorwaarden: {{count}}",
   "savedFilters.noConditions": "Geen voorwaarden",
   "savedFilters.keepsView": "Behoudt weergave en sortering",
-  "savedFilters.clearDefault": "Standaard wissen",
-  "savedFilters.makeDefault": "Als standaard instellen",
   "savedFilters.rename": "Naam wijzigen",
   "savedFilters.renameAria": "Naam van opgeslagen filter",
   "savedFilters.confirmDelete": "Filter verwijderen",
@@ -14628,7 +14626,7 @@ const nl: LocaleDictionary = {
     "Het standaardfilter kon niet worden gewijzigd.",
   "savedFilters.deleteFailed": "Het filter kon niet worden verwijderd.",
   "savedFilters.empty":
-    "Je hebt nog geen opgeslagen filters. Sla er een op vanuit het filterpaneel van een catalogus.",
+    "Je hebt nog geen opgeslagen filters. Sla er een op vanuit het filterpaneel van een willekeurige pagina.",
   "error.reason.INTERFACE_FILTER_CONDITIONS_TOO_MANY":
     "Dit filter heeft meer voorwaarden of waarden dan één filter toestaat.",
   "error.reason.INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG":
@@ -14658,8 +14656,6 @@ const nl: LocaleDictionary = {
   "title.catalogFilters.unknownProfile": "Onbekend profiel",
   "savedFilters.unreadable":
     "Opgeslagen door een nieuwere versie van Scryer; kan hier niet worden toegepast.",
-  "error.reason.SETTINGS_SAVED_FILTER_DEFAULT_CONFLICT":
-    "Tegelijkertijd werd een ander opgeslagen filter de standaard. Probeer het opnieuw.",
   "discovery.originalTitle": "Originele titel",
   "savedFilters.openDiscoverWithThis": "Ontdekken met deze filters openen",
   "pageFilters.button": "Filters",
@@ -14684,8 +14680,16 @@ const nl: LocaleDictionary = {
   "pageFilters.eventTime": "Tijdstip van gebeurtenis",
   "pageFilters.addEventTime": "Tijdstip van gebeurtenis toevoegen",
   "savedFilters.openPageWithThis": "Deze pagina met deze filters openen",
-  "savedFilters.notApplicable": "Dit filter omvat alleen mediatypen die je hier niet ziet.",
+  "savedFilters.notApplicable":
+    "Dit filter omvat alleen mediatypen die je hier niet ziet.",
   "error.reason.INTERFACE_FILTER_BLANK": "Filteritems mogen niet leeg zijn.",
+  "title.catalogFilters.minimumAge": "Minimumleeftijd",
+  "title.catalogFilters.certificationLevel": "Classificatieniveau",
+  "unit.years": "jaar",
+  "filterBuilder.choose": "Kiezen",
+  "savedFilters.skippedHere": "Voorwaarden die hier niet gelden: {{count}}",
+  "savedFilters.savedOn": "Opgeslagen op {{page}}",
+  "savedFilters.defaultFor": "Standaard op:",
 };
 
 export default nl;

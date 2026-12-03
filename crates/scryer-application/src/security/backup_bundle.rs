@@ -1457,6 +1457,10 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         classification: BackupTableClassification::Export,
     },
     BackupTableCatalogEntry {
+        table: "user_saved_filter_defaults",
+        classification: BackupTableClassification::Export,
+    },
+    BackupTableCatalogEntry {
         table: "user_saved_filters",
         classification: BackupTableClassification::Export,
     },
@@ -1632,6 +1636,7 @@ pub fn validate_restore_manifest_table_set(
                     | "plex_collection_titles" => number < 378,
                     "poster_overlay_item_state" => number < 380,
                     "user_saved_filters" => number < 382,
+                    "user_saved_filter_defaults" => number < 383,
                     _ => false,
                 })
             })

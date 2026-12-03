@@ -4,10 +4,8 @@ import test from "node:test";
 import {
   catalogFilterConditionCount,
   catalogFilterSignature,
-  catalogFiltersFromSaved,
   emptyCatalogFilters,
   normalizeCatalogFilters,
-  savedCatalogFilterConditions,
   type CatalogFilterState,
 } from "./catalog-filter-persistence.ts";
 import { TITLE_CATALOG_MAX_CONDITIONS_PER_KIND } from "./title-catalog-query.ts";
@@ -118,69 +116,6 @@ test("row ids and library order do not change the signature", () => {
     { libraryIds: ["lib-2", "lib-1"] },
   );
   assert.equal(catalogFilterSignature(a), catalogFilterSignature(b));
-});
-
-test("a saved filter round-trips the filter state", () => {
-  const state = withAdvanced(
-    {
-      genreTagKeys: ["drama"],
-      excludeGenreTagKeys: ["horror"],
-      ratings: [
-        {
-          id: "r1",
-          source: "tomatoes",
-          operator: "BETWEEN",
-          value: "60",
-          maximum: "90",
-          minimumVotes: "100",
-        },
-      ],
-      ratingsMatch: "ANY",
-      ratingsIncludeUnrated: true,
-      values: { ORIGINAL_LANGUAGE: { include: ["ja"], exclude: [] } },
-      dates: [
-        {
-          id: "d1",
-          kind: "ADDED",
-          operator: "IN_LAST",
-          days: "30",
-          date: "",
-          endDate: "",
-        },
-      ],
-      seasonsMonitored: ["SOME"],
-      hasMissingSeason: true,
-    },
-    { query: "sample", libraryIds: ["lib-1"] },
-  );
-  const saved = savedCatalogFilterConditions(state);
-  assert.equal(saved.version, 1);
-  const restored = catalogFiltersFromSaved(JSON.parse(JSON.stringify(saved)));
-  assert.ok(restored);
-  assert.deepEqual(restored, normalizeCatalogFilters(state));
-  assert.equal(catalogFilterSignature(restored), catalogFilterSignature(state));
-});
-
-test("saved conditions without readable state restore as no filters", () => {
-  assert.deepEqual(
-    catalogFiltersFromSaved({ version: 1 }),
-    emptyCatalogFilters(),
-  );
-  assert.deepEqual(
-    catalogFiltersFromSaved({ version: 1, state: "nonsense" }),
-    emptyCatalogFilters(),
-  );
-});
-
-test("saved conditions of an unknown version are never read", () => {
-  const state = savedCatalogFilterConditions(
-    withAdvanced({ seasonsMonitored: ["SOME"] }),
-  ).state;
-  assert.equal(catalogFiltersFromSaved({ version: 2, state }), null);
-  assert.equal(catalogFiltersFromSaved({ version: "1", state }), null);
-  assert.equal(catalogFiltersFromSaved({ state }), null);
-  assert.equal(catalogFiltersFromSaved(null), null);
-  assert.equal(catalogFiltersFromSaved("nonsense"), null);
 });
 
 test("the condition count counts each complete row and each narrowed field once", () => {

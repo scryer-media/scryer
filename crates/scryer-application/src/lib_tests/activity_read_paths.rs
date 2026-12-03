@@ -973,3 +973,78 @@ async fn library_scoped_history_matches_the_listed_title_read() {
     assert!(compared > 1_000, "{compared}");
     assert!(non_empty > compared / 4, "{non_empty} of {compared}");
 }
+
+#[tokio::test]
+async fn title_conditions_keep_only_events_of_titles_that_pass_them() {
+    let fixture = seed_history().await;
+    let app = &fixture.app;
+    let mut oldvale = make_due_hydration_title("title-oldvale", MediaFacet::Movie, 9201);
+    oldvale.name = "Oldvale".to_string();
+    oldvale.year = Some(1999);
+    let oldvale = app
+        .services
+        .catalog
+        .titles
+        .create(oldvale)
+        .await
+        .expect("create title");
+    for n in 0..3 {
+        app.append_domain_event(new_title_domain_event(
+            &fixture.admin,
+            &oldvale,
+            analyzed(&oldvale, 20_000 + n, vec![]),
+        ))
+        .await
+        .expect("append oldvale event");
+    }
+
+    let older = TitleHistoryFilter {
+        title: crate::TitleCatalogFilter {
+            maximum_year: Some(2000),
+            ..crate::TitleCatalogFilter::default()
+        },
+        ..TitleHistoryFilter::default()
+    };
+    let records = whole_history(app, &fixture.admin, &older).await;
+    assert_eq!(records.len(), 3, "{records:?}");
+    let page = app
+        .list_title_history(
+            &fixture.admin,
+            &TitleHistoryFilter {
+                limit: 100,
+                ..older.clone()
+            },
+        )
+        .await
+        .expect("history page");
+    assert!(
+        page.records
+            .iter()
+            .all(|record| record.title_id.as_deref() == Some(oldvale.id.as_str())),
+        "request submissions and other titles stay out"
+    );
+
+    // Chosen titles narrow the matches further.
+    let chosen_elsewhere = TitleHistoryFilter {
+        title_ids: Some(vec![fixture.emberfall.id.clone()]),
+        ..older.clone()
+    };
+    assert!(
+        whole_history(app, &fixture.admin, &chosen_elsewhere)
+            .await
+            .is_empty()
+    );
+
+    let none_pass = TitleHistoryFilter {
+        title: crate::TitleCatalogFilter {
+            minimum_year: Some(2100),
+            ..crate::TitleCatalogFilter::default()
+        },
+        ..TitleHistoryFilter::default()
+    };
+    assert!(
+        whole_history(app, &fixture.admin, &none_pass)
+            .await
+            .is_empty()
+    );
+}

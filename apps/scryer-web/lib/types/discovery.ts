@@ -32,6 +32,17 @@ export type DiscoveryHomeFilters = {
   ratingsIncludeUnrated?: boolean | null;
   values?: DiscoveryValueConditionInput[] | null;
   texts?: DiscoveryTextConditionInput[] | null;
+  numbers?: DiscoveryNumberConditionInput[] | null;
+};
+
+/** A number Discover can compare, read from the title's content ratings. */
+export type DiscoveryNumberField = "MINIMUM_AGE" | "CERTIFICATION_LEVEL";
+
+export type DiscoveryNumberConditionInput = {
+  field: DiscoveryNumberField;
+  operator: "AT_LEAST" | "AT_MOST" | "EXACTLY" | "BETWEEN";
+  value: number;
+  maximum?: number;
 };
 
 /** A stored value Discover can include or exclude titles by. */

@@ -2075,14 +2075,14 @@ export const titleCatalogQualityProfileOptionsQuery = `query TitleCatalogQuality
   }
 }`;
 
-export const mySavedFiltersQuery = `query MySavedFilters($scope: SavedFilterScopeValue!) {
-  mySavedFilters(scope: $scope) {
+export const mySavedFiltersQuery = `query MySavedFilters {
+  mySavedFilters {
     id
     scope
     name
     conditions
     view
-    isDefault
+    defaultFor
   }
 }`;
 
@@ -5444,8 +5444,8 @@ export const externalSubtitlesQuery = `query ExternalSubtitles($titleId: ID!) {
   }
 }`;
 
-export const titleHistoryQuery = `query TitleHistory($filter: TitleHistoryFilterInput!) {
-  titleHistory(filter: $filter) {
+export const titleHistoryQuery = `query TitleHistory($filter: TitleHistoryFilterInput!, $titleFilter: TitleCatalogFilterInput) {
+  titleHistory(filter: $filter, titleFilter: $titleFilter) {
     items {
       ${HISTORY_SCORING_FIELDS}
       ${HISTORY_FILE_PLACEMENT_FIELDS}

@@ -25,21 +25,41 @@ export function savedFilterScopeForFacet(facet: Facet): SavedFilterScope {
   return facet === "MOVIE" ? "MOVIES" : facet === "ANIME" ? "ANIME" : "SERIES";
 }
 
-type ScopeState = {
+/** The label key naming the page a filter was saved on. */
+export function savedFilterScopeLabelKey(scope: SavedFilterScope): string {
+  switch (scope) {
+    case "MOVIES":
+      return "nav.movies";
+    case "SERIES":
+      return "nav.series";
+    case "ANIME":
+      return "nav.anime";
+    case "DISCOVER":
+      return "nav.discovery";
+    case "WANTED":
+      return "nav.wanted";
+    case "CALENDAR":
+      return "nav.calendar";
+    case "HISTORY":
+      return "history.title";
+  }
+}
+
+type StoreState = {
   status: "idle" | "loading" | "loaded" | "error";
   items: SavedFilterRecord[];
   error: unknown;
 };
 
-const IDLE: ScopeState = { status: "idle", items: [], error: null };
+const IDLE: StoreState = { status: "idle", items: [], error: null };
 
 /**
- * The signed-in user's saved filters, shared by every catalog panel and the
- * profile page so each scope loads once per session. Cleared when the session
- * changes, so one user never sees another's.
+ * The signed-in user's saved filters, shared by every page and the profile
+ * page: every filter applies on every page, so they load once per session.
+ * Cleared when the session changes, so one user never sees another's.
  */
-const states = new Map<SavedFilterScope, ScopeState>();
-const inFlight = new Map<SavedFilterScope, Promise<void>>();
+let store: StoreState = IDLE;
+let inFlight: Promise<void> | null = null;
 const activeIds = new Map<SavedFilterScope, string | null>();
 const openedScopes = new Set<SavedFilterScope>();
 const listeners = new Set<() => void>();
@@ -59,8 +79,8 @@ function installSessionListener() {
   sessionListenerInstalled = true;
   window.addEventListener(AUTH_SESSION_CHANGED_EVENT, () => {
     sessionGeneration += 1;
-    states.clear();
-    inFlight.clear();
+    store = IDLE;
+    inFlight = null;
     activeIds.clear();
     openedScopes.clear();
     emit();
@@ -75,78 +95,82 @@ function subscribe(listener: () => void) {
   };
 }
 
-function scopeState(scope: SavedFilterScope): ScopeState {
-  return states.get(scope) ?? IDLE;
-}
-
 function byName(left: SavedFilterRecord, right: SavedFilterRecord) {
   return left.name.localeCompare(right.name, undefined, {
     sensitivity: "base",
   });
 }
 
-function setItems(scope: SavedFilterScope, items: SavedFilterRecord[]) {
-  states.set(scope, {
-    status: "loaded",
-    items: [...items].sort(byName),
-    error: null,
-  });
+function setItems(items: SavedFilterRecord[]) {
+  store = { status: "loaded", items: [...items].sort(byName), error: null };
   emit();
 }
 
-function upsertItem(record: SavedFilterRecord) {
-  const current = scopeState(record.scope).items;
-  const others = current.filter((item) => item.id !== record.id);
-  setItems(
-    record.scope,
-    record.isDefault
-      ? [...others.map((item) => ({ ...item, isDefault: false })), record]
-      : [...others, record],
-  );
-}
-
-/** Loads one scope unless it is loaded or loading; `force` reloads it. */
-export function loadSavedFilters(
-  client: Client,
+/** Whether a filter is the one `scope` opens with. */
+export function isSavedFilterDefaultFor(
+  record: SavedFilterRecord,
   scope: SavedFilterScope,
-  force = false,
-): Promise<void> {
-  const current = scopeState(scope);
+): boolean {
+  return record.defaultFor.includes(scope);
+}
+
+/**
+ * Puts a filter the server returned in place. A page has one default, so the
+ * pages it opens are no longer any other filter's.
+ */
+function upsertItem(record: SavedFilterRecord) {
+  const others = store.items
+    .filter((item) => item.id !== record.id)
+    .map((item) =>
+      item.defaultFor.some((scope) => record.defaultFor.includes(scope))
+        ? {
+            ...item,
+            defaultFor: item.defaultFor.filter(
+              (scope) => !record.defaultFor.includes(scope),
+            ),
+          }
+        : item,
+    );
+  setItems([...others, record]);
+}
+
+/** Loads every saved filter unless loaded or loading; `force` reloads. */
+export function loadSavedFilters(client: Client, force = false): Promise<void> {
+  const current = store;
   if (!force && current.status === "loaded") return Promise.resolve();
-  const pending = inFlight.get(scope);
-  if (pending) return pending;
+  if (inFlight) return inFlight;
   const generation = sessionGeneration;
-  states.set(scope, { ...current, status: "loading" });
+  store = { ...current, status: "loading" };
   emit();
-  const request = client
+  const request: Promise<void> = client
     .query<{ mySavedFilters?: SavedFilterRecord[] }>(
       mySavedFiltersQuery,
-      { scope },
+      {},
       { requestPolicy: "network-only" },
     )
     .toPromise()
     .then((result) => {
       if (generation !== sessionGeneration) return;
       if (result.error || !result.data?.mySavedFilters) {
-        states.set(scope, {
+        store = {
           status: "error",
           items: current.items,
           error: result.error ?? null,
-        });
+        };
         emit();
         return;
       }
-      setItems(scope, result.data.mySavedFilters);
+      setItems(result.data.mySavedFilters);
     })
     .catch((error: unknown) => {
       if (generation !== sessionGeneration) return;
-      states.set(scope, { status: "error", items: current.items, error });
+      store = { status: "error", items: current.items, error };
       emit();
     })
     .finally(() => {
-      if (inFlight.get(scope) === request) inFlight.delete(scope);
+      if (inFlight === request) inFlight = null;
     });
-  inFlight.set(scope, request);
+  inFlight = request;
   return request;
 }
 
@@ -223,6 +247,7 @@ export type SavedFilterDraftInput = {
   name: string;
   conditions: Record<string, unknown>;
   view: Record<string, unknown> | null;
+  /** Make it the default of the page it is saved on. */
   isDefault: boolean;
 };
 
@@ -274,17 +299,18 @@ export async function deleteSavedFilter(
     (data) => data.deleteMySavedFilter ?? null,
   );
   if (!result.ok) return result;
-  setItems(
-    record.scope,
-    scopeState(record.scope).items.filter((item) => item.id !== record.id),
-  );
-  if (activeIdFor(record.scope) === record.id) {
-    setActiveSavedFilterId(record.scope, null);
+  setItems(store.items.filter((item) => item.id !== record.id));
+  // Any page showing the filter shows none now.
+  for (const scope of SAVED_FILTER_SCOPES) {
+    if (activeIdFor(scope) === record.id) setActiveSavedFilterId(scope, null);
   }
   return { ok: true, record: null };
 }
 
-/** Makes one filter the scope's default, or clears it when `id` is null. */
+/**
+ * Makes a filter, saved on any page, the one `scope` opens with, or clears
+ * the page's default when `id` is null.
+ */
 export async function setDefaultSavedFilter(
   client: Client,
   scope: SavedFilterScope,
@@ -297,61 +323,35 @@ export async function setDefaultSavedFilter(
     (data) => data.setMyDefaultSavedFilter ?? null,
   );
   if (!result.ok) return result;
-  setItems(scope, result.value as SavedFilterRecord[]);
+  setItems(result.value as SavedFilterRecord[]);
   return { ok: true, record: null };
 }
 
 export type SavedFiltersSnapshot = {
-  status: ScopeState["status"];
+  status: StoreState["status"];
+  /** Every saved filter, whichever page it was saved on. */
   items: SavedFilterRecord[];
   error: unknown;
+  /** The filter `scope` shows, or null. */
   activeId: string | null;
 };
 
-/** One scope's saved filters, loaded on first use. */
+/** Every saved filter, and the one `scope` shows; loaded on first use. */
 export function useSavedFilters(scope: SavedFilterScope): SavedFiltersSnapshot {
-  const client = useClient();
-  React.useSyncExternalStore(
-    subscribe,
-    () => snapshotVersion,
-    () => 0,
-  );
-  React.useEffect(() => {
-    void loadSavedFilters(client, scope);
-  }, [client, scope]);
-  const state = scopeState(scope);
-  return {
-    status: state.status,
-    items: state.items,
-    error: state.error,
-    activeId: activeIdFor(scope),
-  };
+  const all = useAllSavedFilters();
+  return { ...all, activeId: activeIdFor(scope) };
 }
 
-/** The saved filters of the given scopes, for the profile page. */
-export function useSavedFiltersByScope(
-  scopes: readonly SavedFilterScope[],
-): Array<SavedFiltersSnapshot & { scope: SavedFilterScope }> {
+/** Every saved filter, for the profile page. */
+export function useAllSavedFilters(): Omit<SavedFiltersSnapshot, "activeId"> {
   const client = useClient();
   React.useSyncExternalStore(
     subscribe,
     () => snapshotVersion,
     () => 0,
   );
-  const scopeKey = scopes.join(",");
   React.useEffect(() => {
-    for (const scope of scopeKey.split(",")) {
-      if (scope) void loadSavedFilters(client, scope as SavedFilterScope);
-    }
-  }, [client, scopeKey]);
-  return scopes.map((scope) => {
-    const state = scopeState(scope);
-    return {
-      scope,
-      status: state.status,
-      items: state.items,
-      error: state.error,
-      activeId: activeIdFor(scope),
-    };
-  });
+    void loadSavedFilters(client);
+  }, [client]);
+  return { status: store.status, items: store.items, error: store.error };
 }

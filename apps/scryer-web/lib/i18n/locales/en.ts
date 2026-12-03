@@ -14272,7 +14272,7 @@ const en: LocaleDictionary = {
   "title.catalogFilters.country": "Country",
   "title.catalogFilters.studio": "Studio",
   "title.catalogFilters.network": "Network",
-  "title.catalogFilters.ageRating": "Age rating",
+  "title.catalogFilters.ageRating": "Certification",
   "title.catalogFilters.sectionDates": "Dates",
   "title.catalogFilters.addDate": "Add date",
   "title.catalogFilters.dateRelease": "Release",
@@ -14325,22 +14325,20 @@ const en: LocaleDictionary = {
   "savedFilters.saveFailed": "The filter could not be saved.",
   "savedFilters.title": "Saved filters",
   "savedFilters.description":
-    "Filters you saved from your library catalogs. Only you can see them.",
+    "Filters you saved on any page. Each one works on every page that can use its conditions. Only you can see them.",
   "savedFilters.restoreLast":
     "When a catalog has no default filter, reopen it with the filters and sort I used last",
   "savedFilters.restoreFailed": "The setting could not be saved.",
   "savedFilters.conditionCount": "Conditions: {{count}}",
   "savedFilters.noConditions": "No conditions",
   "savedFilters.keepsView": "Keeps view and sort",
-  "savedFilters.clearDefault": "Clear default",
-  "savedFilters.makeDefault": "Make default",
   "savedFilters.rename": "Rename",
   "savedFilters.renameAria": "Saved filter name",
   "savedFilters.confirmDelete": "Delete filter",
   "savedFilters.defaultFailed": "The default filter could not be changed.",
   "savedFilters.deleteFailed": "The filter could not be deleted.",
   "savedFilters.empty":
-    "You have no saved filters yet. Save one from a catalog’s filter panel.",
+    "You have no saved filters yet. Save one from the filter panel on any page.",
   "error.reason.INTERFACE_FILTER_CONDITIONS_TOO_MANY":
     "This filter has more conditions or values than one filter allows.",
   "error.reason.INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG":
@@ -14370,8 +14368,6 @@ const en: LocaleDictionary = {
   "title.catalogFilters.unknownProfile": "Unknown profile",
   "savedFilters.unreadable":
     "Saved by a newer version of Scryer; it can't be applied here.",
-  "error.reason.SETTINGS_SAVED_FILTER_DEFAULT_CONFLICT":
-    "Another saved filter became the default at the same time. Try again.",
   "discovery.originalTitle": "Original title",
   "savedFilters.openDiscoverWithThis": "Open Discover with these filters",
   "pageFilters.button": "Filters",
@@ -14396,8 +14392,16 @@ const en: LocaleDictionary = {
   "pageFilters.eventTime": "Event time",
   "pageFilters.addEventTime": "Add event time",
   "savedFilters.openPageWithThis": "Open this page with these filters",
-  "savedFilters.notApplicable": "This filter covers only media types you cannot see here.",
+  "savedFilters.notApplicable":
+    "This filter covers only media types you cannot see here.",
   "error.reason.INTERFACE_FILTER_BLANK": "Filter entries cannot be blank.",
+  "title.catalogFilters.minimumAge": "Minimum age",
+  "title.catalogFilters.certificationLevel": "Certification level",
+  "unit.years": "years",
+  "filterBuilder.choose": "Choose",
+  "savedFilters.skippedHere": "Conditions that don't apply here: {{count}}",
+  "savedFilters.savedOn": "Saved on {{page}}",
+  "savedFilters.defaultFor": "Default on:",
 };
 
 export default en;

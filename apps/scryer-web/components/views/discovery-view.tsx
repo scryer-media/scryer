@@ -154,13 +154,31 @@ const DEFAULT_MINIMUM_YEAR = 1900;
 /** The finer conditions the builder edits, beside the panel's own fields. */
 type DiscoveryConditionState = Pick<
   DiscoveryFilterState,
-  "ratings" | "ratingsMatch" | "ratingsIncludeUnrated" | "values" | "texts"
+  | "ratings"
+  | "ratingsMatch"
+  | "ratingsIncludeUnrated"
+  | "values"
+  | "texts"
+  | "numbers"
 >;
 
 function emptyDiscoveryConditions(): DiscoveryConditionState {
-  const { ratings, ratingsMatch, ratingsIncludeUnrated, values, texts } =
-    emptyDiscoveryFilterState();
-  return { ratings, ratingsMatch, ratingsIncludeUnrated, values, texts };
+  const {
+    ratings,
+    ratingsMatch,
+    ratingsIncludeUnrated,
+    values,
+    texts,
+    numbers,
+  } = emptyDiscoveryFilterState();
+  return {
+    ratings,
+    ratingsMatch,
+    ratingsIncludeUnrated,
+    values,
+    texts,
+    numbers,
+  };
 }
 
 function emptyDiscoveryHomeFilters(): DiscoveryHomeFilters {
@@ -1828,6 +1846,7 @@ export function DiscoveryView({
         ratingsIncludeUnrated: next.ratingsIncludeUnrated,
         values: next.values,
         texts: next.texts,
+        numbers: next.numbers,
       });
     },
     [discoverableFacets, yearBounds.maximum, yearBounds.minimum],

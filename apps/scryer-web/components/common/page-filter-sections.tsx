@@ -47,8 +47,9 @@ function keepPicked<Value extends string>(
 }
 
 function choiceCount(choice: PageChoice<string>): number {
-  return (choice.include.length > 0 ? 1 : 0) +
-    (choice.exclude.length > 0 ? 1 : 0);
+  return (
+    (choice.include.length > 0 ? 1 : 0) + (choice.exclude.length > 0 ? 1 : 0)
+  );
 }
 
 /** The catalog's title conditions, over titles of every visible facet. */
@@ -181,7 +182,9 @@ export function CalendarFilterSections({
       </FilterSection>
       <TextConditionsSection
         title={t("pageFilters.episodeTitle")}
-        fields={[{ value: "EPISODE_TITLE", label: t("pageFilters.episodeTitle") }]}
+        fields={[
+          { value: "EPISODE_TITLE", label: t("pageFilters.episodeTitle") },
+        ]}
         rows={state.episodeTitles}
         onRowsChange={(episodeTitles) => onChange({ ...state, episodeTitles })}
       />
@@ -194,13 +197,18 @@ export function CalendarFilterSections({
   );
 }
 
-/** History's conditions: who started an event and when it happened. */
+/**
+ * History's conditions: who started an event, when it happened, and the
+ * conditions on its title.
+ */
 export function HistoryFilterSections({
   state,
   onChange,
+  libraryIds,
 }: {
   state: HistoryFilterState;
   onChange: (next: HistoryFilterState) => void;
+  libraryIds: string[];
 }) {
   const t = useTranslate();
   const actorOptions: FilterOption[] = (
@@ -212,50 +220,57 @@ export function HistoryFilterSections({
   ).map(([value, key]) => ({ value, label: t(key) }));
   const row = state.eventTime;
   return (
-    <FilterSection
-      icon={<History className={ICON_CLASS} aria-hidden="true" />}
-      title={t("pageFilters.sectionEvent")}
-      count={choiceCount(state.actorKinds) + (row ? 1 : 0)}
-    >
-      <TriStateChips
-        label={t("pageFilters.startedBy")}
-        options={actorOptions}
-        include={state.actorKinds.include}
-        exclude={state.actorKinds.exclude}
-        onChange={(include, exclude) =>
-          onChange({
-            ...state,
-            actorKinds: {
-              include: include as HistoryActorKind[],
-              exclude: exclude as HistoryActorKind[],
-            },
-          })
-        }
-      />
-      {row ? (
-        <ConditionRowCard
-          heading={
-            <span className="text-[12.5px] font-semibold text-[var(--scry-text2)]">
-              {t("pageFilters.eventTime")}
-            </span>
-          }
-          onRemove={() => onChange({ ...state, eventTime: null })}
-        >
-          <DateConditionFields
-            row={row}
-            onChange={(patch) =>
-              onChange({ ...state, eventTime: { ...row, ...patch } })
-            }
-          />
-        </ConditionRowCard>
-      ) : (
-        <AddConditionButton
-          label={t("pageFilters.addEventTime")}
-          onClick={() =>
-            onChange({ ...state, eventTime: newHistoryEventTimeRow() })
+    <div>
+      <FilterSection
+        icon={<History className={ICON_CLASS} aria-hidden="true" />}
+        title={t("pageFilters.sectionEvent")}
+        count={choiceCount(state.actorKinds) + (row ? 1 : 0)}
+      >
+        <TriStateChips
+          label={t("pageFilters.startedBy")}
+          options={actorOptions}
+          include={state.actorKinds.include}
+          exclude={state.actorKinds.exclude}
+          onChange={(include, exclude) =>
+            onChange({
+              ...state,
+              actorKinds: {
+                include: include as HistoryActorKind[],
+                exclude: exclude as HistoryActorKind[],
+              },
+            })
           }
         />
-      )}
-    </FilterSection>
+        {row ? (
+          <ConditionRowCard
+            heading={
+              <span className="text-[12.5px] font-semibold text-[var(--scry-text2)]">
+                {t("pageFilters.eventTime")}
+              </span>
+            }
+            onRemove={() => onChange({ ...state, eventTime: null })}
+          >
+            <DateConditionFields
+              row={row}
+              onChange={(patch) =>
+                onChange({ ...state, eventTime: { ...row, ...patch } })
+              }
+            />
+          </ConditionRowCard>
+        ) : (
+          <AddConditionButton
+            label={t("pageFilters.addEventTime")}
+            onClick={() =>
+              onChange({ ...state, eventTime: newHistoryEventTimeRow() })
+            }
+          />
+        )}
+      </FilterSection>
+      <TitleConditions
+        libraryIds={libraryIds}
+        title={state.title}
+        onChange={(title) => onChange({ ...state, title })}
+      />
+    </div>
   );
 }

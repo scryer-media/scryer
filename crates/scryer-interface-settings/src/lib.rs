@@ -747,7 +747,11 @@ pub(crate) fn from_saved_filter(filter: scryer_application::SavedFilter) -> Save
         name: filter.name,
         conditions: async_graphql::Json(filter.conditions),
         view: filter.view.map(async_graphql::Json),
-        is_default: filter.is_default,
+        default_for: filter
+            .default_for
+            .into_iter()
+            .map(from_saved_filter_scope)
+            .collect(),
         created_at: filter.created_at,
         updated_at: filter.updated_at,
     }
@@ -1130,16 +1134,17 @@ impl SettingsQueries {
         Ok(from_ui_settings(settings))
     }
 
-    /// Returns the authenticated user's saved filters for one scope, ordered by name.
+    /// Returns the authenticated user's saved filters, ordered by name. Every saved filter applies on every page that filters titles.
     async fn my_saved_filters(
         &self,
         ctx: &Context<'_>,
-        #[graphql(desc = "What the filters apply to.")] scope: SavedFilterScopeValue,
+        #[graphql(desc = "Only the filters saved on this page; omitted returns every saved filter.")]
+        scope: Option<SavedFilterScopeValue>,
     ) -> GqlResult<Vec<SavedFilterPayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let filters = app
-            .list_my_saved_filters(&actor, to_app_saved_filter_scope(scope))
+            .list_my_saved_filters(&actor, scope.map(to_app_saved_filter_scope))
             .await
             .map_err(to_gql_error)?;
         Ok(filters.into_iter().map(from_saved_filter).collect())

@@ -39,6 +39,7 @@ import {
   TITLE_CATALOG_MAX_CONDITIONS_PER_KIND,
   TITLE_CATALOG_MONITORED_SHARES,
   TITLE_CATALOG_NUMBER_OPERATORS,
+  TITLE_CERTIFICATION_LEVELS,
   TITLE_CATALOG_RATING_OPERATORS,
   TITLE_CATALOG_RATING_SCALES,
   TITLE_CATALOG_TEXT_FIELDS,
@@ -115,6 +116,8 @@ const ALL_DATE_KINDS: TitleCatalogDateKind[] = [
 const MOVIE_NUMBER_FIELDS: TitleCatalogNumberField[] = [
   "SIZE_ON_DISK",
   "RUNTIME",
+  "CERTIFICATION_LEVEL",
+  "MINIMUM_AGE",
 ];
 const SERIES_NUMBER_FIELDS: TitleCatalogNumberField[] = [
   "SIZE_ON_DISK",
@@ -122,6 +125,8 @@ const SERIES_NUMBER_FIELDS: TitleCatalogNumberField[] = [
   "SEASON_COUNT",
   "EPISODE_PROGRESS",
   "RUNTIME",
+  "CERTIFICATION_LEVEL",
+  "MINIMUM_AGE",
 ];
 
 function ratingSourceDisplay(source: string) {
@@ -258,8 +263,19 @@ function numberFieldLabel(
       return t("title.catalogFilters.episodeProgress");
     case "RUNTIME":
       return t("title.catalogFilters.runtime");
+    case "MINIMUM_AGE":
+      return t("title.catalogFilters.minimumAge");
+    case "CERTIFICATION_LEVEL":
+      return t("title.catalogFilters.certificationLevel");
   }
 }
+
+/** Each certification level, named by the labels it holds. */
+const CERTIFICATION_LEVEL_OPTIONS: FilterOption[] =
+  TITLE_CERTIFICATION_LEVELS.map(({ level, labels }) => ({
+    value: String(level),
+    label: labels.join(" · "),
+  }));
 
 function numberFieldUnit(t: Translate, field: TitleCatalogNumberField): string {
   switch (field) {
@@ -270,7 +286,10 @@ function numberFieldUnit(t: Translate, field: TitleCatalogNumberField): string {
       return "%";
     case "RUNTIME":
       return t("filterBuilder.unitMinutes");
+    case "MINIMUM_AGE":
+      return t("unit.years");
     case "SEASON_COUNT":
+    case "CERTIFICATION_LEVEL":
       return "";
   }
 }
@@ -1191,12 +1210,39 @@ function LibrarySection(props: SectionProps & ChoiceProps) {
 }
 
 function NumberSection({ facet, filters, onFiltersChange }: SectionProps) {
-  const t = useTranslate();
   // The series fields include every movie field.
   const fields = facet === "MOVIE" ? MOVIE_NUMBER_FIELDS : SERIES_NUMBER_FIELDS;
+  return (
+    <NumberConditionsSection
+      fields={fields}
+      rows={filters.numbers}
+      onRowsChange={(numbers) => onFiltersChange({ numbers })}
+    />
+  );
+}
+
+type NumberRowOf<Field extends TitleCatalogNumberField> = Omit<
+  TitleCatalogNumberRow,
+  "field"
+> & { field: Field };
+
+/**
+ * Number conditions over `fields`. A certification level is picked from the
+ * ladder; every other bound is typed.
+ */
+export function NumberConditionsSection<Field extends TitleCatalogNumberField>({
+  fields,
+  rows,
+  onRowsChange,
+}: {
+  fields: readonly Field[];
+  rows: NumberRowOf<Field>[];
+  onRowsChange: (rows: NumberRowOf<Field>[]) => void;
+}) {
+  const t = useTranslate();
   const fieldOptions = [
     ...fields,
-    ...filters.numbers
+    ...rows
       .map((row) => row.field)
       .filter(
         (field, index, all) =>
@@ -1204,9 +1250,36 @@ function NumberSection({ facet, filters, onFiltersChange }: SectionProps) {
       ),
   ].map((field) => ({ value: field, label: numberFieldLabel(t, field) }));
   const operators = numberOperatorOptions(t);
-  const rows = filters.numbers;
-  const setRows = (numbers: TitleCatalogNumberRow[]) =>
-    onFiltersChange({ numbers });
+  const setRows = onRowsChange;
+  const bound = (
+    row: NumberRowOf<Field>,
+    key: "value" | "maximum",
+    ariaLabel: string,
+    invalid: boolean,
+  ) =>
+    row.field === "CERTIFICATION_LEVEL" ? (
+      <div className="w-[132px] shrink-0">
+        <FilterSelect
+          value={row[key]}
+          options={CERTIFICATION_LEVEL_OPTIONS}
+          ariaLabel={ariaLabel}
+          placeholder={t("filterBuilder.choose")}
+          onChange={(value) =>
+            setRows(updateRows(rows, row.id, { [key]: value }))
+          }
+        />
+      </div>
+    ) : (
+      <ConditionInput
+        value={row[key]}
+        ariaLabel={ariaLabel}
+        invalid={invalid}
+        className="w-16"
+        onChange={(value) =>
+          setRows(updateRows(rows, row.id, { [key]: value }))
+        }
+      />
+    );
   return (
     <FilterSection
       icon={<Ruler className={ICON_CLASS} aria-hidden="true" />}
@@ -1232,9 +1305,14 @@ function NumberSection({ facet, filters, onFiltersChange }: SectionProps) {
                   options={fieldOptions}
                   ariaLabel={t("filterBuilder.fieldAria")}
                   onChange={(field) =>
+                    // A bound typed for one field means nothing for another.
                     setRows(
                       updateRows(rows, row.id, {
-                        field: field as TitleCatalogNumberField,
+                        field: field as Field,
+                        ...((field === "CERTIFICATION_LEVEL") !==
+                        (row.field === "CERTIFICATION_LEVEL")
+                          ? { value: "", maximum: "" }
+                          : {}),
                       }),
                     )
                   }
@@ -1255,27 +1333,11 @@ function NumberSection({ facet, filters, onFiltersChange }: SectionProps) {
                   }
                 />
               </div>
-              <ConditionInput
-                value={row.value}
-                ariaLabel={t("filterBuilder.value")}
-                invalid={invalid}
-                className="w-16"
-                onChange={(value) =>
-                  setRows(updateRows(rows, row.id, { value }))
-                }
-              />
+              {bound(row, "value", t("filterBuilder.value"), invalid)}
               {row.operator === "BETWEEN" ? (
                 <>
                   <span>{t("filterBuilder.to")}</span>
-                  <ConditionInput
-                    value={row.maximum}
-                    ariaLabel={t("filterBuilder.maximum")}
-                    invalid={invalid}
-                    className="w-16"
-                    onChange={(maximum) =>
-                      setRows(updateRows(rows, row.id, { maximum }))
-                    }
-                  />
+                  {bound(row, "maximum", t("filterBuilder.maximum"), invalid)}
                 </>
               ) : null}
               {unit ? <span>{unit}</span> : null}

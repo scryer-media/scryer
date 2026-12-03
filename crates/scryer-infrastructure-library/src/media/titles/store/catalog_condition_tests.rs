@@ -392,6 +392,26 @@ async fn seed(datastore: &StoreDatastore) {
         vec![text(CHARLIE)],
     )
     .await;
+    // Minimum ages: Alpha's US row gives one; Bravo's US row has none, so its
+    // German row's counts; Delta's first row is British and its US row has
+    // no age, so the British age counts and its US label skips a blank entry;
+    // Echo's US label is off the certification ladder.
+    run(
+        datastore,
+        "UPDATE title_content_ratings SET age_rating = 13 WHERE title_id = {}",
+        vec![text(ALPHA)],
+    )
+    .await;
+    run(
+        datastore,
+        "INSERT INTO title_content_ratings (title_id, sort_index, country, certifications_json, age_rating)
+         VALUES ({}, 1, 'DE', '[]', 16),
+                ({}, 0, 'GB', '[{\"value\":\"15\"}]', 15),
+                ({}, 1, 'US', '[{\"value\":\" \"},{\"value\":\"tv-14\"}]', NULL),
+                ({}, 0, 'US', '[{\"value\":\"NR\"}]', 18)",
+        vec![text(BRAVO), text(DELTA), text(DELTA), text(ECHO)],
+    )
+    .await;
 
     // Bravo chooses its own quality profile; the others take a default.
     run(
@@ -1134,6 +1154,30 @@ async fn assert_conditions(datastore: StoreDatastore) {
         "average episode size",
     )
     .await;
+    check(
+        number(TitleCatalogNumberField::MinimumAge, AtLeast(16.0)),
+        only(&[BRAVO, ECHO]),
+        "minimum age",
+    )
+    .await;
+    check(
+        number(TitleCatalogNumberField::MinimumAge, Exactly(15.0)),
+        only(&[DELTA]),
+        "minimum age falls back past a US row without one",
+    )
+    .await;
+    check(
+        number(TitleCatalogNumberField::CertificationLevel, AtMost(2.0)),
+        only(&[ALPHA, DELTA]),
+        "certification level reads the first non-blank US label",
+    )
+    .await;
+    check(
+        number(TitleCatalogNumberField::CertificationLevel, AtLeast(3.0)),
+        only(&[BRAVO]),
+        "a label off the ladder has no level",
+    )
+    .await;
 
     // Library fields.
     let seasons = |shares: Vec<TitleCatalogMonitoredShare>| TitleCatalogConditions {
@@ -1228,7 +1272,7 @@ async fn assert_conditions(datastore: StoreDatastore) {
     assert_eq!(languages[1], "fr");
     assert_eq!(
         options(TitleCatalogValueField::AgeRating).await,
-        only(&["PG-13", "R"])
+        only(&["NR", "PG-13", "R", "TV-14"])
     );
     assert_eq!(
         options(TitleCatalogValueField::HdrFormat).await,
@@ -1446,6 +1490,8 @@ fn every_family_binds_one_value_per_placeholder() {
             TitleCatalogNumberField::SeasonCount,
             TitleCatalogNumberField::EpisodeProgress,
             TitleCatalogNumberField::AverageEpisodeSize,
+            TitleCatalogNumberField::MinimumAge,
+            TitleCatalogNumberField::CertificationLevel,
         ]
         .into_iter()
         .map(|field| TitleCatalogNumberCondition {
@@ -1524,6 +1570,14 @@ async fn sqlite_condition_plans_use_indexes() {
             number(TitleCatalogNumberField::EpisodeProgress, AtLeast(1.0)),
         ),
         (
+            "minimum age",
+            number(TitleCatalogNumberField::MinimumAge, AtLeast(1.0)),
+        ),
+        (
+            "certification level",
+            number(TitleCatalogNumberField::CertificationLevel, AtLeast(1.0)),
+        ),
+        (
             "seasons",
             TitleCatalogConditions {
                 seasons_monitored: vec![TitleCatalogMonitoredShare::Some],
@@ -1572,7 +1626,10 @@ async fn sqlite_condition_plans_use_indexes() {
                             || detail.contains("catalog_progress")
                             || detail.contains("catalog_season")
                             || detail.contains("catalog_missing")
-                            || detail.contains("catalog_content_rating"))
+                            || detail.contains("catalog_content_rating")
+                            || detail.contains("catalog_age")
+                            || detail.contains("catalog_level_rating")
+                            || detail.contains("catalog_level_us"))
                 }),
                 "{case}: should not scan {table}: {plan:#?}"
             );

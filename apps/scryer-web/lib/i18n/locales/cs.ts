@@ -14253,7 +14253,7 @@ const cs: LocaleDictionary = {
   "title.catalogFilters.country": "Země",
   "title.catalogFilters.studio": "Studio",
   "title.catalogFilters.network": "Televizní stanice",
-  "title.catalogFilters.ageRating": "Věková klasifikace",
+  "title.catalogFilters.ageRating": "Klasifikace",
   "title.catalogFilters.sectionDates": "Data",
   "title.catalogFilters.addDate": "Přidat datum",
   "title.catalogFilters.dateRelease": "Vydání",
@@ -14306,22 +14306,20 @@ const cs: LocaleDictionary = {
   "savedFilters.saveFailed": "Filtr se nepodařilo uložit.",
   "savedFilters.title": "Uložené filtry",
   "savedFilters.description":
-    "Filtry uložené z katalogů vašich knihoven. Vidíte je jen vy.",
+    "Filtry uložené na libovolné stránce. Každý funguje na všech stránkách, které umí použít jeho podmínky. Vidíte je jen vy.",
   "savedFilters.restoreLast":
     "Pokud katalog nemá výchozí filtr, otevřít ho s naposledy použitými filtry a řazením",
   "savedFilters.restoreFailed": "Nastavení se nepodařilo uložit.",
   "savedFilters.conditionCount": "Podmínky: {{count}}",
   "savedFilters.noConditions": "Žádné podmínky",
   "savedFilters.keepsView": "Zachovává zobrazení a řazení",
-  "savedFilters.clearDefault": "Zrušit výchozí",
-  "savedFilters.makeDefault": "Nastavit jako výchozí",
   "savedFilters.rename": "Přejmenovat",
   "savedFilters.renameAria": "Název uloženého filtru",
   "savedFilters.confirmDelete": "Smazat filtr",
   "savedFilters.defaultFailed": "Výchozí filtr se nepodařilo změnit.",
   "savedFilters.deleteFailed": "Filtr se nepodařilo smazat.",
   "savedFilters.empty":
-    "Zatím nemáte žádné uložené filtry. Uložte je z panelu filtrů v katalogu.",
+    "Zatím nemáte žádné uložené filtry. Uložte je z panelu filtrů na libovolné stránce.",
   "error.reason.INTERFACE_FILTER_CONDITIONS_TOO_MANY":
     "Tento filtr má více podmínek nebo hodnot, než jeden filtr dovoluje.",
   "error.reason.INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG":
@@ -14351,8 +14349,6 @@ const cs: LocaleDictionary = {
   "title.catalogFilters.unknownProfile": "Neznámý profil",
   "savedFilters.unreadable":
     "Uloženo novější verzí Scryeru; zde jej nelze použít.",
-  "error.reason.SETTINGS_SAVED_FILTER_DEFAULT_CONFLICT":
-    "Jiný uložený filtr se současně stal výchozím. Zkuste to znovu.",
   "discovery.originalTitle": "Původní název",
   "savedFilters.openDiscoverWithThis": "Otevírat Objevování s těmito filtry",
   "pageFilters.button": "Filtry",
@@ -14377,8 +14373,16 @@ const cs: LocaleDictionary = {
   "pageFilters.eventTime": "Čas události",
   "pageFilters.addEventTime": "Přidat čas události",
   "savedFilters.openPageWithThis": "Otevírat tuto stránku s těmito filtry",
-  "savedFilters.notApplicable": "Tento filtr zahrnuje jen typy médií, které zde nevidíte.",
+  "savedFilters.notApplicable":
+    "Tento filtr zahrnuje jen typy médií, které zde nevidíte.",
   "error.reason.INTERFACE_FILTER_BLANK": "Položky filtru nesmí být prázdné.",
+  "title.catalogFilters.minimumAge": "Minimální věk",
+  "title.catalogFilters.certificationLevel": "Stupeň klasifikace",
+  "unit.years": "let",
+  "filterBuilder.choose": "Vyberte",
+  "savedFilters.skippedHere": "Podmínky, které zde neplatí: {{count}}",
+  "savedFilters.savedOn": "Uloženo na stránce {{page}}",
+  "savedFilters.defaultFor": "Výchozí na:",
 };
 
 export default cs;

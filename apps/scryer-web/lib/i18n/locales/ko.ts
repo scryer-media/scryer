@@ -14084,7 +14084,7 @@ const ko: LocaleDictionary = {
   "title.catalogFilters.country": "국가",
   "title.catalogFilters.studio": "스튜디오",
   "title.catalogFilters.network": "방송사",
-  "title.catalogFilters.ageRating": "연령 등급",
+  "title.catalogFilters.ageRating": "등급",
   "title.catalogFilters.sectionDates": "날짜",
   "title.catalogFilters.addDate": "날짜 추가",
   "title.catalogFilters.dateRelease": "공개일",
@@ -14137,22 +14137,20 @@ const ko: LocaleDictionary = {
   "savedFilters.saveFailed": "필터를 저장할 수 없습니다.",
   "savedFilters.title": "저장한 필터",
   "savedFilters.description":
-    "라이브러리 카탈로그에서 저장한 필터입니다. 나만 볼 수 있습니다.",
+    "어느 페이지에서든 저장한 필터입니다. 조건을 사용할 수 있는 모든 페이지에서 작동합니다. 나만 볼 수 있습니다.",
   "savedFilters.restoreLast":
     "기본 필터가 없는 카탈로그는 마지막으로 사용한 필터와 정렬로 열기",
   "savedFilters.restoreFailed": "설정을 저장할 수 없습니다.",
   "savedFilters.conditionCount": "조건: {{count}}",
   "savedFilters.noConditions": "조건 없음",
   "savedFilters.keepsView": "보기와 정렬 유지",
-  "savedFilters.clearDefault": "기본값 해제",
-  "savedFilters.makeDefault": "기본값으로 설정",
   "savedFilters.rename": "이름 바꾸기",
   "savedFilters.renameAria": "저장한 필터 이름",
   "savedFilters.confirmDelete": "필터 삭제",
   "savedFilters.defaultFailed": "기본 필터를 변경할 수 없습니다.",
   "savedFilters.deleteFailed": "필터를 삭제할 수 없습니다.",
   "savedFilters.empty":
-    "아직 저장한 필터가 없습니다. 카탈로그의 필터 패널에서 저장하세요.",
+    "아직 저장한 필터가 없습니다. 아무 페이지의 필터 패널에서 저장하세요.",
   "error.reason.INTERFACE_FILTER_CONDITIONS_TOO_MANY":
     "이 필터의 조건 또는 값이 하나의 필터에 허용된 수를 넘습니다.",
   "error.reason.INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG":
@@ -14182,8 +14180,6 @@ const ko: LocaleDictionary = {
   "title.catalogFilters.unknownProfile": "알 수 없는 프로필",
   "savedFilters.unreadable":
     "최신 버전의 Scryer에서 저장되어 여기서는 적용할 수 없습니다.",
-  "error.reason.SETTINGS_SAVED_FILTER_DEFAULT_CONFLICT":
-    "다른 저장한 필터가 동시에 기본값이 되었습니다. 다시 시도하세요.",
   "discovery.originalTitle": "원제",
   "savedFilters.openDiscoverWithThis": "추천을 이 필터로 열기",
   "pageFilters.button": "필터",
@@ -14208,8 +14204,16 @@ const ko: LocaleDictionary = {
   "pageFilters.eventTime": "이벤트 시간",
   "pageFilters.addEventTime": "이벤트 시간 추가",
   "savedFilters.openPageWithThis": "이 페이지를 이 필터로 열기",
-  "savedFilters.notApplicable": "이 필터는 여기에서 볼 수 없는 미디어 유형만 다룹니다.",
+  "savedFilters.notApplicable":
+    "이 필터는 여기에서 볼 수 없는 미디어 유형만 다룹니다.",
   "error.reason.INTERFACE_FILTER_BLANK": "필터 항목은 비워 둘 수 없습니다.",
+  "title.catalogFilters.minimumAge": "최소 연령",
+  "title.catalogFilters.certificationLevel": "등급 단계",
+  "unit.years": "세",
+  "filterBuilder.choose": "선택",
+  "savedFilters.skippedHere": "여기에 적용되지 않는 조건: {{count}}",
+  "savedFilters.savedOn": "{{page}}에서 저장됨",
+  "savedFilters.defaultFor": "기본값으로 쓰는 곳:",
 };
 
 export default ko;

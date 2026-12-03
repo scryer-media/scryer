@@ -14756,7 +14756,7 @@ const fr: LocaleDictionary = {
   "title.catalogFilters.country": "Pays",
   "title.catalogFilters.studio": "Studio",
   "title.catalogFilters.network": "Chaîne",
-  "title.catalogFilters.ageRating": "Classification par âge",
+  "title.catalogFilters.ageRating": "Classification",
   "title.catalogFilters.sectionDates": "Dates",
   "title.catalogFilters.addDate": "Ajouter une date",
   "title.catalogFilters.dateRelease": "Sortie",
@@ -14809,22 +14809,20 @@ const fr: LocaleDictionary = {
   "savedFilters.saveFailed": "Impossible d’enregistrer le filtre.",
   "savedFilters.title": "Filtres enregistrés",
   "savedFilters.description":
-    "Filtres enregistrés depuis les catalogues de vos bibliothèques. Vous seul pouvez les voir.",
+    "Filtres enregistrés depuis n’importe quelle page. Chacun fonctionne sur toutes les pages qui peuvent utiliser ses conditions. Vous seul pouvez les voir.",
   "savedFilters.restoreLast":
     "Si un catalogue n’a pas de filtre par défaut, le rouvrir avec les derniers filtres et tri utilisés",
   "savedFilters.restoreFailed": "Impossible d’enregistrer le paramètre.",
   "savedFilters.conditionCount": "Conditions : {{count}}",
   "savedFilters.noConditions": "Aucune condition",
   "savedFilters.keepsView": "Conserve l’affichage et le tri",
-  "savedFilters.clearDefault": "Retirer par défaut",
-  "savedFilters.makeDefault": "Définir par défaut",
   "savedFilters.rename": "Renommer",
   "savedFilters.renameAria": "Nom du filtre enregistré",
   "savedFilters.confirmDelete": "Supprimer le filtre",
   "savedFilters.defaultFailed": "Impossible de modifier le filtre par défaut.",
   "savedFilters.deleteFailed": "Impossible de supprimer le filtre.",
   "savedFilters.empty":
-    "Vous n’avez encore aucun filtre enregistré. Enregistrez-en un depuis le panneau de filtres d’un catalogue.",
+    "Vous n’avez encore aucun filtre enregistré. Enregistrez-en un depuis le panneau de filtres de n’importe quelle page.",
   "error.reason.INTERFACE_FILTER_CONDITIONS_TOO_MANY":
     "Ce filtre comporte plus de conditions ou de valeurs qu’un filtre n’en autorise.",
   "error.reason.INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG":
@@ -14854,8 +14852,6 @@ const fr: LocaleDictionary = {
   "title.catalogFilters.unknownProfile": "Profil inconnu",
   "savedFilters.unreadable":
     "Enregistré par une version plus récente de Scryer ; impossible de l’appliquer ici.",
-  "error.reason.SETTINGS_SAVED_FILTER_DEFAULT_CONFLICT":
-    "Un autre filtre enregistré est devenu le filtre par défaut au même moment. Réessayez.",
   "discovery.originalTitle": "Titre original",
   "savedFilters.openDiscoverWithThis": "Ouvrir Découverte avec ces filtres",
   "pageFilters.button": "Filtres",
@@ -14880,8 +14876,18 @@ const fr: LocaleDictionary = {
   "pageFilters.eventTime": "Date de l'événement",
   "pageFilters.addEventTime": "Ajouter une date d'événement",
   "savedFilters.openPageWithThis": "Ouvrir cette page avec ces filtres",
-  "savedFilters.notApplicable": "Ce filtre ne couvre que des types de médias que vous ne voyez pas ici.",
-  "error.reason.INTERFACE_FILTER_BLANK": "Les entrées de filtre ne peuvent pas être vides.",
+  "savedFilters.notApplicable":
+    "Ce filtre ne couvre que des types de médias que vous ne voyez pas ici.",
+  "error.reason.INTERFACE_FILTER_BLANK":
+    "Les entrées de filtre ne peuvent pas être vides.",
+  "title.catalogFilters.minimumAge": "Âge minimum",
+  "title.catalogFilters.certificationLevel": "Niveau de classification",
+  "unit.years": "ans",
+  "filterBuilder.choose": "Choisir",
+  "savedFilters.skippedHere":
+    "Conditions qui ne s’appliquent pas ici : {{count}}",
+  "savedFilters.savedOn": "Enregistré sur {{page}}",
+  "savedFilters.defaultFor": "Par défaut sur :",
 };
 
 export default fr;

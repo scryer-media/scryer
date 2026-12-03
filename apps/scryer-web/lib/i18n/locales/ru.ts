@@ -14585,7 +14585,7 @@ const ru: LocaleDictionary = {
   "title.catalogFilters.country": "Страна",
   "title.catalogFilters.studio": "Студия",
   "title.catalogFilters.network": "Телеканал",
-  "title.catalogFilters.ageRating": "Возрастной рейтинг",
+  "title.catalogFilters.ageRating": "Рейтинг",
   "title.catalogFilters.sectionDates": "Даты",
   "title.catalogFilters.addDate": "Добавить дату",
   "title.catalogFilters.dateRelease": "Выход",
@@ -14638,22 +14638,20 @@ const ru: LocaleDictionary = {
   "savedFilters.saveFailed": "Не удалось сохранить фильтр.",
   "savedFilters.title": "Сохранённые фильтры",
   "savedFilters.description":
-    "Фильтры, сохранённые в каталогах ваших библиотек. Их видите только вы.",
+    "Фильтры, сохранённые на любой странице. Каждый работает на всех страницах, где применимы его условия. Их видите только вы.",
   "savedFilters.restoreLast":
     "Если у каталога нет фильтра по умолчанию, открывать его с последними фильтрами и сортировкой",
   "savedFilters.restoreFailed": "Не удалось сохранить настройку.",
   "savedFilters.conditionCount": "Условий: {{count}}",
   "savedFilters.noConditions": "Нет условий",
   "savedFilters.keepsView": "Сохраняет вид и сортировку",
-  "savedFilters.clearDefault": "Снять по умолчанию",
-  "savedFilters.makeDefault": "Сделать по умолчанию",
   "savedFilters.rename": "Переименовать",
   "savedFilters.renameAria": "Название сохранённого фильтра",
   "savedFilters.confirmDelete": "Удалить фильтр",
   "savedFilters.defaultFailed": "Не удалось изменить фильтр по умолчанию.",
   "savedFilters.deleteFailed": "Не удалось удалить фильтр.",
   "savedFilters.empty":
-    "У вас пока нет сохранённых фильтров. Сохраните фильтр на панели фильтров каталога.",
+    "У вас пока нет сохранённых фильтров. Сохраните фильтр на панели фильтров любой страницы.",
   "error.reason.INTERFACE_FILTER_CONDITIONS_TOO_MANY":
     "В этом фильтре больше условий или значений, чем допускается.",
   "error.reason.INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG":
@@ -14683,8 +14681,6 @@ const ru: LocaleDictionary = {
   "title.catalogFilters.unknownProfile": "Неизвестный профиль",
   "savedFilters.unreadable":
     "Сохранено более новой версией Scryer; здесь применить нельзя.",
-  "error.reason.SETTINGS_SAVED_FILTER_DEFAULT_CONFLICT":
-    "Одновременно другой сохранённый фильтр стал фильтром по умолчанию. Попробуйте ещё раз.",
   "discovery.originalTitle": "Оригинальное название",
   "savedFilters.openDiscoverWithThis": "Открывать обзор с этими фильтрами",
   "pageFilters.button": "Фильтры",
@@ -14709,8 +14705,18 @@ const ru: LocaleDictionary = {
   "pageFilters.eventTime": "Время события",
   "pageFilters.addEventTime": "Добавить время события",
   "savedFilters.openPageWithThis": "Открывать эту страницу с этими фильтрами",
-  "savedFilters.notApplicable": "Этот фильтр охватывает только типы медиа, которые здесь вам не видны.",
-  "error.reason.INTERFACE_FILTER_BLANK": "Элементы фильтра не могут быть пустыми.",
+  "savedFilters.notApplicable":
+    "Этот фильтр охватывает только типы медиа, которые здесь вам не видны.",
+  "error.reason.INTERFACE_FILTER_BLANK":
+    "Элементы фильтра не могут быть пустыми.",
+  "title.catalogFilters.minimumAge": "Минимальный возраст",
+  "title.catalogFilters.certificationLevel": "Уровень рейтинга",
+  "unit.years": "лет",
+  "filterBuilder.choose": "Выбрать",
+  "savedFilters.skippedHere":
+    "Условия, которые здесь не применяются: {{count}}",
+  "savedFilters.savedOn": "Сохранено на странице «{{page}}»",
+  "savedFilters.defaultFor": "По умолчанию на:",
 };
 
 export default ru;

@@ -15,7 +15,7 @@ use scryer_domain::{
 };
 
 use crate::queries::sql_runtime::{
-    SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, TxFuture,
+    SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore,
 };
 
 /// `monitor_selections.owner_kind` for a media request's selection.
@@ -830,23 +830,31 @@ impl UserUiSettingsRepository for UserStore {
     async fn list_saved_filters(
         &self,
         user_id: &str,
-        scope: SavedFilterScope,
+        scope: Option<SavedFilterScope>,
     ) -> AppResult<Vec<SavedFilter>> {
+        let mut args = vec![SqlArg::Text(user_id.to_string())];
+        let scope_test = match scope {
+            Some(scope) => {
+                args.push(SqlArg::Text(scope.as_str().to_string()));
+                " AND scope = {}"
+            }
+            None => "",
+        };
         let rows = SqlRuntime::fetch_all(
             self.datastore.read_exec(),
             &format!(
                 "{SAVED_FILTER_SELECT}
-                  WHERE user_id = {{}} AND scope = {{}}
-                  ORDER BY name_key
+                  WHERE user_id = {{}}{scope_test}
+                  ORDER BY name_key, scope
                   LIMIT {SAVED_FILTER_LIST_LIMIT}"
             ),
-            &[
-                SqlArg::Text(user_id.to_string()),
-                SqlArg::Text(scope.as_str().to_string()),
-            ],
+            &args,
         )
         .await?;
-        rows.iter().map(row_to_saved_filter).collect()
+        let defaults = saved_filter_defaults(self.datastore.read_exec(), user_id).await?;
+        rows.iter()
+            .map(|row| row_to_saved_filter(row, &defaults))
+            .collect()
     }
 
     async fn count_saved_filters(
@@ -879,13 +887,10 @@ impl UserUiSettingsRepository for UserStore {
     ) -> AppResult<SavedFilter> {
         let user_id = user_id.to_string();
         let result =
-            run_saved_filter_write(&self.datastore, "create_user_saved_filter", move |tx| {
+            SqlRuntime::run_in_transaction(&self.datastore, "create_user_saved_filter", move |tx| {
                 let user_id = user_id.clone();
                 let draft = draft.clone();
                 Box::pin(async move {
-                    if draft.is_default {
-                        clear_default_saved_filter_tx(tx, &user_id, draft.scope).await?;
-                    }
                     let now = Utc::now();
                     let filter = SavedFilter {
                         id: scryer_domain::Id::new().0,
@@ -894,16 +899,16 @@ impl UserUiSettingsRepository for UserStore {
                         name: draft.name.clone(),
                         conditions: draft.conditions.clone(),
                         view: draft.view.clone(),
-                        is_default: draft.is_default,
+                        default_for: Vec::new(),
                         created_at: now,
                         updated_at: now,
                     };
                     tx.execute(
                         "INSERT INTO user_saved_filters (
                              id, user_id, scope, name, name_key, conditions_json, view_json,
-                             is_default, created_at, updated_at
+                             created_at, updated_at
                          )
-                         VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {})",
+                         VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {})",
                         &[
                             SqlArg::Text(filter.id.clone()),
                             SqlArg::Text(user_id.clone()),
@@ -912,13 +917,19 @@ impl UserUiSettingsRepository for UserStore {
                             SqlArg::Text(saved_filter_name_key(&filter.name)),
                             SqlArg::Text(filter.conditions.to_string()),
                             SqlArg::OptText(filter.view.as_ref().map(|view| view.to_string())),
-                            SqlArg::Bool(filter.is_default),
                             SqlArg::Timestamp(now),
                             SqlArg::Timestamp(now),
                         ],
                     )
                     .await?;
-                    Ok(filter)
+                    if draft.is_default {
+                        set_saved_filter_default_tx(tx, &user_id, draft.scope, &filter.id).await?;
+                    }
+                    let defaults = saved_filter_defaults(SqlExec::Tx(tx), &user_id).await?;
+                    Ok(SavedFilter {
+                        default_for: defaults_for(&defaults, &filter.id),
+                        ..filter
+                    })
                 })
             })
             .await;
@@ -950,7 +961,8 @@ impl UserUiSettingsRepository for UserStore {
                     else {
                         return Ok(None);
                     };
-                    let mut filter = row_to_saved_filter(&row)?;
+                    let defaults = saved_filter_defaults(SqlExec::Tx(tx), &user_id).await?;
+                    let mut filter = row_to_saved_filter(&row, &defaults)?;
                     if let Some(name) = update.name {
                         filter.name = name;
                     }
@@ -992,6 +1004,14 @@ impl UserUiSettingsRepository for UserStore {
             let user_id = user_id.clone();
             let id = id.clone();
             Box::pin(async move {
+                // The foreign key cascades too; this keeps the delete whole
+                // where foreign keys are not enforced.
+                tx.execute(
+                    "DELETE FROM user_saved_filter_defaults
+                      WHERE user_id = {} AND saved_filter_id = {}",
+                    &[SqlArg::Text(user_id.clone()), SqlArg::Text(id.clone())],
+                )
+                .await?;
                 let rows = tx
                     .execute(
                         "DELETE FROM user_saved_filters WHERE id = {} AND user_id = {}",
@@ -1012,58 +1032,47 @@ impl UserUiSettingsRepository for UserStore {
     ) -> AppResult<bool> {
         let user_id = user_id.to_string();
         let id = id.map(str::to_string);
-        run_saved_filter_write(
-            &self.datastore,
-            "set_default_user_saved_filter",
-            move |tx| {
-                let user_id = user_id.clone();
-                let id = id.clone();
-                Box::pin(async move {
-                    let Some(id) = id else {
-                        clear_default_saved_filter_tx(tx, &user_id, scope).await?;
-                        return Ok(true);
-                    };
-                    let exists = SqlRuntime::fetch_optional(
-                        SqlExec::Tx(tx),
-                        "SELECT id FROM user_saved_filters
-                          WHERE id = {} AND user_id = {} AND scope = {}",
+        SqlRuntime::run_in_transaction(&self.datastore, "set_default_user_saved_filter", move |tx| {
+            let user_id = user_id.clone();
+            let id = id.clone();
+            Box::pin(async move {
+                let Some(id) = id else {
+                    tx.execute(
+                        "DELETE FROM user_saved_filter_defaults
+                          WHERE user_id = {} AND surface = {}",
                         &[
-                            SqlArg::Text(id.clone()),
                             SqlArg::Text(user_id.clone()),
                             SqlArg::Text(scope.as_str().to_string()),
                         ],
                     )
-                    .await?
-                    .is_some();
-                    if !exists {
-                        return Ok(false);
-                    }
-                    clear_default_saved_filter_tx(tx, &user_id, scope).await?;
-                    tx.execute(
-                        "UPDATE user_saved_filters SET is_default = {}
-                          WHERE id = {} AND user_id = {}",
-                        &[
-                            SqlArg::Bool(true),
-                            SqlArg::Text(id),
-                            SqlArg::Text(user_id.clone()),
-                        ],
-                    )
                     .await?;
-                    Ok(true)
-                })
-            },
-        )
+                    return Ok(true);
+                };
+                let exists = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    "SELECT id FROM user_saved_filters WHERE id = {} AND user_id = {}",
+                    &[SqlArg::Text(id.clone()), SqlArg::Text(user_id.clone())],
+                )
+                .await?
+                .is_some();
+                if !exists {
+                    return Ok(false);
+                }
+                set_saved_filter_default_tx(tx, &user_id, scope, &id).await?;
+                Ok(true)
+            })
+        })
         .await
-        .map_err(saved_filter_write_refusal)
     }
 }
 
-/// Most saved filters one list read returns. Far above the per-scope cap the
-/// application enforces, so it only bounds a read, never hides a filter.
-const SAVED_FILTER_LIST_LIMIT: usize = 1000;
+/// Most saved filters one list read returns. Far above the per-scope cap
+/// times the scopes the application enforces, so it only bounds a read, never
+/// hides a filter.
+const SAVED_FILTER_LIST_LIMIT: usize = 2000;
 
 const SAVED_FILTER_SELECT: &str = "SELECT id, user_id, scope, name, conditions_json, view_json,
-            is_default, created_at, updated_at
+            created_at, updated_at
        FROM user_saved_filters";
 
 /// The form of a saved filter name that the uniqueness index compares.
@@ -1071,55 +1080,61 @@ fn saved_filter_name_key(name: &str) -> String {
     name.trim().to_lowercase()
 }
 
-/// Clears the user's default for one scope. Served by the partial unique
-/// index on (user_id, scope) where the filter is the default.
-async fn clear_default_saved_filter_tx(
+/// Makes `id` the default of `scope` for the user, replacing the one before.
+/// One row per user and scope, so concurrent writes cannot leave two.
+async fn set_saved_filter_default_tx(
     tx: &mut SqlTx<'_>,
     user_id: &str,
     scope: SavedFilterScope,
+    id: &str,
 ) -> AppResult<()> {
     tx.execute(
-        "UPDATE user_saved_filters SET is_default = {}
-          WHERE user_id = {} AND scope = {} AND is_default = {}",
+        "INSERT INTO user_saved_filter_defaults (user_id, surface, saved_filter_id)
+         VALUES ({}, {}, {})
+         ON CONFLICT (user_id, surface) DO UPDATE SET saved_filter_id = excluded.saved_filter_id",
         &[
-            SqlArg::Bool(false),
             SqlArg::Text(user_id.to_string()),
             SqlArg::Text(scope.as_str().to_string()),
-            SqlArg::Bool(true),
+            SqlArg::Text(id.to_string()),
         ],
     )
     .await?;
     Ok(())
 }
 
-/// Runs a saved filter write, and once more from the top when it lost the
-/// one-default race: a concurrent write made another filter the default
-/// between this one's clear and set. A failed statement aborts a Postgres
-/// transaction, so the retry is a fresh transaction that clears the winner.
-async fn run_saved_filter_write<T, F>(
-    datastore: &StoreDatastore,
-    op_name: &'static str,
-    op: F,
-) -> AppResult<T>
-where
-    T: Send,
-    F: for<'tx, 'db> Fn(&'tx mut SqlTx<'db>) -> TxFuture<'tx, T> + Send + Sync,
-{
-    match SqlRuntime::run_in_transaction(datastore, op_name, &op).await {
-        Err(error) if is_default_conflict(&error) => {
-            SqlRuntime::run_in_transaction(datastore, op_name, &op).await
+/// The user's defaults as (scope, saved filter id), read by the primary key.
+/// At most one row per scope.
+async fn saved_filter_defaults(
+    exec: SqlExec<'_, '_>,
+    user_id: &str,
+) -> AppResult<Vec<(SavedFilterScope, String)>> {
+    let rows = SqlRuntime::fetch_all(
+        exec,
+        "SELECT surface, saved_filter_id FROM user_saved_filter_defaults WHERE user_id = {}",
+        &[SqlArg::Text(user_id.to_string())],
+    )
+    .await?;
+    let mut defaults = Vec::with_capacity(rows.len());
+    for row in rows {
+        // A scope this version does not know opens nothing here.
+        if let Some(scope) = SavedFilterScope::parse(&row.text("surface")?) {
+            defaults.push((scope, row.text("saved_filter_id")?));
         }
-        result => result,
     }
+    Ok(defaults)
 }
 
-fn is_default_conflict(error: &AppError) -> bool {
-    error.repository_kind()
-        == Some(scryer_application::RepositoryErrorKind::SavedFilterDefaultConflict)
+fn defaults_for(defaults: &[(SavedFilterScope, String)], id: &str) -> Vec<SavedFilterScope> {
+    let mut scopes = defaults
+        .iter()
+        .filter(|(_, filter_id)| filter_id == id)
+        .map(|(scope, _)| *scope)
+        .collect::<Vec<_>>();
+    scopes.sort_by_key(|scope| SavedFilterScope::ALL.iter().position(|known| known == scope));
+    scopes
 }
 
-/// A saved filter write's unique violations as refusals: the per-scope name,
-/// or a default that still collided after the retry.
+/// A saved filter write's unique violation as a refusal: the per-scope name.
 fn saved_filter_write_refusal(error: AppError) -> AppError {
     match error.repository_kind() {
         Some(scryer_application::RepositoryErrorKind::UniqueViolation) => {
@@ -1128,17 +1143,15 @@ fn saved_filter_write_refusal(error: AppError) -> AppError {
                 "a saved filter with this name already exists",
             )
         }
-        Some(scryer_application::RepositoryErrorKind::SavedFilterDefaultConflict) => {
-            AppError::validation_refused(
-                scryer_application::error_reasons::settings::SAVED_FILTER_DEFAULT_CONFLICT,
-                "another saved filter became the default at the same time; try again",
-            )
-        }
         _ => error,
     }
 }
 
-fn row_to_saved_filter(row: &SqlRow) -> AppResult<SavedFilter> {
+fn row_to_saved_filter(
+    row: &SqlRow,
+    defaults: &[(SavedFilterScope, String)],
+) -> AppResult<SavedFilter> {
+    let id = row.text("id")?;
     let scope = SavedFilterScope::parse(&row.text("scope")?)
         .ok_or_else(|| AppError::Repository("invalid saved filter scope".into()))?;
     let conditions = serde_json::from_str(&row.text("conditions_json")?).map_err(|error| {
@@ -1151,13 +1164,13 @@ fn row_to_saved_filter(row: &SqlRow) -> AppResult<SavedFilter> {
         None => None,
     };
     Ok(SavedFilter {
-        id: row.text("id")?,
+        default_for: defaults_for(defaults, &id),
+        id,
         user_id: row.text("user_id")?,
         scope,
         name: row.text("name")?,
         conditions,
         view,
-        is_default: row.bool("is_default")?,
         created_at: row.timestamp("created_at")?,
         updated_at: row.timestamp("updated_at")?,
     })
@@ -2522,6 +2535,12 @@ mod tests {
         .execute(&pool)
         .await
         .expect("create saved filter table");
+        sqlx::raw_sql(include_str!(
+            "../../../scryer/src/db/migrations/0383_user_saved_filter_defaults.sql"
+        ))
+        .execute(&pool)
+        .await
+        .expect("create saved filter defaults table");
         sqlx::query(
             "CREATE TABLE user_ui_table_columns (
                 user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -3104,6 +3123,9 @@ mod tests {
             }
             "user_ui_tours" => "SELECT COUNT(*) FROM user_ui_tours WHERE user_id = ?",
             "user_saved_filters" => "SELECT COUNT(*) FROM user_saved_filters WHERE user_id = ?",
+            "user_saved_filter_defaults" => {
+                "SELECT COUNT(*) FROM user_saved_filter_defaults WHERE user_id = ?"
+            }
             other => panic!("unexpected table {other}"),
         };
         sqlx::query_scalar(sql)
@@ -3240,10 +3262,6 @@ mod tests {
             refusal(RepositoryErrorKind::UniqueViolation),
             Some(settings::SAVED_FILTER_NAME_TAKEN)
         );
-        assert_eq!(
-            refusal(RepositoryErrorKind::SavedFilterDefaultConflict),
-            Some(settings::SAVED_FILTER_DEFAULT_CONFLICT)
-        );
         assert_eq!(refusal(RepositoryErrorKind::Other), None);
     }
 
@@ -3294,13 +3312,13 @@ mod tests {
         let discover = UserUiSettingsRepository::list_saved_filters(
             &store,
             &user_a.id,
-            SavedFilterScope::Discover,
+            Some(SavedFilterScope::Discover),
         )
         .await
         .expect("list discover");
         assert_eq!(discover.len(), 1);
         assert_eq!(discover[0].scope, SavedFilterScope::Discover);
-        assert!(discover[0].is_default);
+        assert_eq!(discover[0].default_for, [SavedFilterScope::Discover]);
         UserUiSettingsRepository::create_saved_filter(
             &store,
             &user_b.id,
@@ -3323,14 +3341,17 @@ mod tests {
         );
 
         // Ordered by name; the newer default replaced the older one.
-        let listed = UserUiSettingsRepository::list_saved_filters(&store, &user_a.id, movies)
+        let listed = UserUiSettingsRepository::list_saved_filters(&store, &user_a.id, Some(movies))
             .await
             .expect("list");
         let summary: Vec<_> = listed
             .iter()
-            .map(|filter| (filter.name.as_str(), filter.is_default))
+            .map(|filter| (filter.name.as_str(), filter.default_for.clone()))
             .collect();
-        assert_eq!(summary, [("alpha night", true), ("Zulu picks", false)]);
+        assert_eq!(
+            summary,
+            [("alpha night", vec![movies]), ("Zulu picks", Vec::new())]
+        );
         assert_eq!(
             listed[0].view,
             Some(serde_json::json!({ "sortKey": "year" }))
@@ -3356,18 +3377,49 @@ mod tests {
             .await
             .expect("set default")
         );
-        let listed = UserUiSettingsRepository::list_saved_filters(&store, &user_a.id, movies)
+        let listed = UserUiSettingsRepository::list_saved_filters(&store, &user_a.id, Some(movies))
             .await
             .expect("list after default");
-        assert_eq!(listed.iter().filter(|filter| filter.is_default).count(), 1);
+        assert_eq!(
+            listed
+                .iter()
+                .filter(|filter| filter.default_for.contains(&movies))
+                .count(),
+            1
+        );
         assert!(
             listed
                 .iter()
-                .any(|filter| filter.id == first.id && filter.is_default)
+                .any(|filter| filter.id == first.id && filter.default_for == [movies])
+        );
+
+        // A filter saved on one page can be the default of another, and the
+        // full list holds every page's filters.
+        assert!(
+            UserUiSettingsRepository::set_default_saved_filter(
+                &store,
+                &user_a.id,
+                SavedFilterScope::Wanted,
+                Some(&first.id)
+            )
+            .await
+            .expect("default on another page")
+        );
+        let everything = UserUiSettingsRepository::list_saved_filters(&store, &user_a.id, None)
+            .await
+            .expect("list every page");
+        assert_eq!(everything.len(), 4);
+        assert_eq!(
+            everything
+                .iter()
+                .find(|filter| filter.id == first.id)
+                .map(|filter| filter.default_for.clone()),
+            Some(vec![movies, SavedFilterScope::Wanted])
         );
 
         // Another user's filter, or one from another scope, cannot be touched.
-        let other_listed = UserUiSettingsRepository::list_saved_filters(&store, &user_b.id, movies)
+        let other_listed =
+            UserUiSettingsRepository::list_saved_filters(&store, &user_b.id, Some(movies))
             .await
             .expect("list other");
         assert!(
@@ -3436,19 +3488,25 @@ mod tests {
                 .expect("clear default")
         );
         assert!(
-            UserUiSettingsRepository::list_saved_filters(&store, &user_a.id, movies)
+            UserUiSettingsRepository::list_saved_filters(&store, &user_a.id, Some(movies))
                 .await
                 .expect("list after clear")
                 .iter()
-                .all(|filter| !filter.is_default)
+                .all(|filter| !filter.default_for.contains(&movies))
         );
 
         assert!(
-            UserUiSettingsRepository::delete_saved_filter(&store, &user_a.id, &second.id)
+            UserUiSettingsRepository::delete_saved_filter(&store, &user_a.id, &first.id)
                 .await
                 .expect("delete")
         );
-        // The first movies filter, the series one and the Discover one remain.
+        // Deleting a filter takes its defaults with it.
+        assert_eq!(
+            count_user_rows(&store, "user_saved_filter_defaults", &user_a.id).await,
+            2,
+            "the series and Discover defaults remain"
+        );
+        // The renamed movies filter, the series one and the Discover one remain.
         assert_eq!(
             count_user_rows(&store, "user_saved_filters", &user_a.id).await,
             3

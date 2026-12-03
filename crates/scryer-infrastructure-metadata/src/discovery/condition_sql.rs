@@ -10,12 +10,14 @@
 //! narrow what a read returns.
 
 use scryer_application::{
-    DiscoveryConditions, DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition,
-    DiscoveryValueField,
+    DiscoveryConditions, DiscoveryNumberCondition, DiscoveryNumberField, DiscoveryTextCondition,
+    DiscoveryTextField, DiscoveryValueCondition, DiscoveryValueField,
+    TitleCatalogNumberComparison,
 };
 use scryer_infrastructure_library::media::titles::store::TitleCatalogSqlDialect;
 use scryer_infrastructure_library::media::titles::store::catalog_conditions::{
-    RatingTable, fold_case, ratings_clause, text_like_test, us_country_literals,
+    RatingTable, certification_level_case, fold_case, ratings_clause, text_like_test,
+    us_country_literals,
 };
 
 use crate::queries::sql_runtime::SqlArg;
@@ -74,6 +76,149 @@ pub(super) fn push_discovery_condition_clauses(
 
     for condition in &conditions.texts {
         clauses.push(text_clause(condition, dialect, args));
+    }
+
+    for condition in &conditions.numbers {
+        clauses.push(number_clause(condition, dialect, args));
+    }
+}
+
+fn number_clause(
+    condition: &DiscoveryNumberCondition,
+    dialect: TitleCatalogSqlDialect,
+    args: &mut Vec<SqlArg>,
+) -> String {
+    let subject = match condition.field {
+        DiscoveryNumberField::MinimumAge => minimum_age_expression(dialect),
+        DiscoveryNumberField::CertificationLevel => certification_level_expression(dialect),
+    };
+    match condition.comparison {
+        TitleCatalogNumberComparison::AtLeast(value) => {
+            args.push(SqlArg::F64(value));
+            format!("{subject} >= {{}}")
+        }
+        TitleCatalogNumberComparison::AtMost(value) => {
+            args.push(SqlArg::F64(value));
+            format!("{subject} <= {{}}")
+        }
+        TitleCatalogNumberComparison::Exactly(value) => {
+            args.push(SqlArg::F64(value));
+            format!("{subject} = {{}}")
+        }
+        TitleCatalogNumberComparison::Between(low, high) => {
+            args.push(SqlArg::F64(low));
+            args.push(SqlArg::F64(high));
+            format!("{subject} BETWEEN {{}} AND {{}}")
+        }
+    }
+}
+
+/// `t.content_ratings_json` as a JSON array SQLite can walk; anything else
+/// reads as an empty one.
+const SQLITE_RATINGS_ARRAY: &str = "CASE WHEN json_valid(t.content_ratings_json) \
+     THEN CASE WHEN json_type(t.content_ratings_json) = 'array' \
+               THEN t.content_ratings_json ELSE '[]' END \
+     ELSE '[]' END";
+
+/// The minimum age a discovery title's content ratings imply, read as
+/// `content_ratings_age_rating` reads a library title's: the first US row's
+/// age, else the first row that gives one.
+fn minimum_age_expression(dialect: TitleCatalogSqlDialect) -> String {
+    let countries = us_country_literals();
+    match dialect {
+        // Each JSON read sits behind a CASE proving the row is an object.
+        TitleCatalogSqlDialect::Sqlite => {
+            let age = "CASE WHEN discovery_age_row.type = 'object' \
+                       THEN CASE WHEN json_type(discovery_age_row.value, '$.age_rating') IN ('integer', 'real') \
+                                 THEN json_extract(discovery_age_row.value, '$.age_rating') END END";
+            let country = "LOWER(TRIM(COALESCE(CASE WHEN discovery_age_row.type = 'object' \
+                               THEN json_extract(discovery_age_row.value, '$.country') END, '')))";
+            format!(
+                "COALESCE(\
+                   (SELECT {age} FROM json_each({SQLITE_RATINGS_ARRAY}) AS discovery_age_row \
+                     WHERE {country} IN ({countries}) \
+                     ORDER BY discovery_age_row.key LIMIT 1), \
+                   (SELECT {age} FROM json_each({SQLITE_RATINGS_ARRAY}) AS discovery_age_row \
+                     WHERE ({age}) IS NOT NULL \
+                     ORDER BY discovery_age_row.key LIMIT 1))"
+            )
+        }
+        TitleCatalogSqlDialect::Postgres => {
+            let age = "CASE WHEN jsonb_typeof(discovery_age_row.value -> 'age_rating') = 'number' \
+                       THEN CAST(discovery_age_row.value ->> 'age_rating' AS double precision) END";
+            let rows = "(SELECT CAST(t.content_ratings_json AS jsonb) AS doc) AS discovery_age_doc \
+                 CROSS JOIN LATERAL jsonb_array_elements( \
+                     CASE WHEN jsonb_typeof(discovery_age_doc.doc) = 'array' \
+                          THEN discovery_age_doc.doc ELSE CAST('[]' AS jsonb) END) \
+                   WITH ORDINALITY AS discovery_age_row(value, position)";
+            format!(
+                "COALESCE(\
+                   (SELECT {age} FROM {rows} \
+                     WHERE LOWER(TRIM(COALESCE(discovery_age_row.value ->> 'country', ''))) IN ({countries}) \
+                     ORDER BY discovery_age_row.position LIMIT 1), \
+                   (SELECT {age} FROM {rows} \
+                     WHERE ({age}) IS NOT NULL \
+                     ORDER BY discovery_age_row.position LIMIT 1))"
+            )
+        }
+    }
+}
+
+/// The level of a discovery title's US certification, chosen as a library
+/// title's is: the first non-empty certification of the first US row.
+fn certification_level_expression(dialect: TitleCatalogSqlDialect) -> String {
+    let countries = us_country_literals();
+    match dialect {
+        TitleCatalogSqlDialect::Sqlite => {
+            let country = |alias: &str| {
+                format!(
+                    "LOWER(TRIM(COALESCE(CASE WHEN {alias}.type = 'object' \
+                         THEN json_extract({alias}.value, '$.country') END, '')))"
+                )
+            };
+            let value = "UPPER(TRIM(COALESCE(CASE WHEN discovery_level_cert.type = 'object' \
+                              THEN json_extract(discovery_level_cert.value, '$.value') END, '')))";
+            format!(
+                "(SELECT {case} \
+                   FROM json_each({SQLITE_RATINGS_ARRAY}) AS discovery_level_row, \
+                        json_each(CASE WHEN discovery_level_row.type = 'object' \
+                                       THEN CASE WHEN json_type(discovery_level_row.value, '$.certifications') = 'array' \
+                                                 THEN json_extract(discovery_level_row.value, '$.certifications') \
+                                                 ELSE '[]' END \
+                                       ELSE '[]' END) AS discovery_level_cert \
+                  WHERE discovery_level_row.key = \
+                        (SELECT MIN(discovery_level_us.key) \
+                           FROM json_each({SQLITE_RATINGS_ARRAY}) AS discovery_level_us \
+                          WHERE {us_country} IN ({countries})) \
+                    AND {value} <> '' \
+                  ORDER BY discovery_level_cert.key LIMIT 1)",
+                case = certification_level_case(value),
+                us_country = country("discovery_level_us"),
+            )
+        }
+        TitleCatalogSqlDialect::Postgres => {
+            let value = "UPPER(TRIM(COALESCE(discovery_level_cert.value ->> 'value', '')))";
+            format!(
+                "(SELECT {case} \
+                   FROM (SELECT CAST(t.content_ratings_json AS jsonb) AS doc) AS discovery_level_doc \
+                   CROSS JOIN LATERAL ( \
+                       SELECT discovery_level_row.value \
+                         FROM jsonb_array_elements( \
+                                  CASE WHEN jsonb_typeof(discovery_level_doc.doc) = 'array' \
+                                       THEN discovery_level_doc.doc ELSE CAST('[]' AS jsonb) END) \
+                              WITH ORDINALITY AS discovery_level_row(value, position) \
+                        WHERE LOWER(TRIM(COALESCE(discovery_level_row.value ->> 'country', ''))) IN ({countries}) \
+                        ORDER BY discovery_level_row.position LIMIT 1) AS discovery_level_us \
+                   CROSS JOIN LATERAL jsonb_array_elements( \
+                       CASE WHEN jsonb_typeof(discovery_level_us.value -> 'certifications') = 'array' \
+                            THEN discovery_level_us.value -> 'certifications' \
+                            ELSE CAST('[]' AS jsonb) END) \
+                     WITH ORDINALITY AS discovery_level_cert(value, position) \
+                  WHERE {value} <> '' \
+                  ORDER BY discovery_level_cert.position LIMIT 1)",
+                case = certification_level_case(value),
+            )
+        }
     }
 }
 

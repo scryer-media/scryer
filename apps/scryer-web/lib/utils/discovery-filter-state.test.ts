@@ -3,15 +3,12 @@ import test from "node:test";
 
 import type { Facet } from "../types/index.ts";
 import {
-  SAVED_DISCOVERY_FILTER_VERSION,
   discoveryFilterConditionCount,
   discoveryFilterSignature,
-  discoveryFiltersFromSaved,
   discoveryHomeFiltersFromState,
   discoverySavedFilterApplicable,
   emptyDiscoveryFilterState,
   normalizeDiscoveryFilterState,
-  savedDiscoveryFilterConditions,
   type DiscoveryFilterState,
 } from "./discovery-filter-state.ts";
 
@@ -153,33 +150,6 @@ test("the condition count counts each row and each narrowed field once", () => {
     // facet + genres + excluded themes + year + two ratings + one value + one text
     8,
   );
-});
-
-test("a saved filter round-trips and a newer version is never read", () => {
-  const original = state({
-    contentTypes: ["SERIES"],
-    excludeGenreTagKeys: ["horror"],
-    maximumYear: 2010,
-    ratings: [RATING_ROW],
-    values: { ORIGINAL_LANGUAGE: { include: ["xx"], exclude: [] } },
-    texts: [
-      { id: "t1", field: "TITLE", operator: "STARTS_WITH", value: "Zulu" },
-    ],
-  });
-  const saved = savedDiscoveryFilterConditions(original);
-  assert.equal(saved.version, SAVED_DISCOVERY_FILTER_VERSION);
-  const restored = discoveryFiltersFromSaved(JSON.parse(JSON.stringify(saved)));
-  assert.ok(restored);
-  assert.equal(
-    discoveryFilterSignature(restored),
-    discoveryFilterSignature(original),
-  );
-  assert.equal(
-    discoveryFiltersFromSaved({ version: SAVED_DISCOVERY_FILTER_VERSION + 1 }),
-    null,
-  );
-  assert.equal(discoveryFiltersFromSaved(null), null);
-  assert.equal(discoveryFiltersFromSaved("not a filter"), null);
 });
 
 test("normalization drops unknown facets, fields and malformed parts", () => {

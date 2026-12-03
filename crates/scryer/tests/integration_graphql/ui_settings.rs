@@ -1221,7 +1221,7 @@ async fn graphql_hidden_facets_persist_until_changed_and_one_facet_stays_visible
     );
 }
 
-const SAVED_FILTER_SELECTION: &str = "id scope name conditions view isDefault";
+const SAVED_FILTER_SELECTION: &str = "id scope name conditions view defaultFor";
 
 async fn create_saved_filter(ctx: &TestContext, user: &User, input: Value) -> Value {
     dashboard_exec(
@@ -1237,11 +1237,11 @@ async fn create_saved_filter(ctx: &TestContext, user: &User, input: Value) -> Va
     .await
 }
 
-async fn read_saved_filters(ctx: &TestContext, user: &User, scope: &str) -> Value {
+async fn read_saved_filters(ctx: &TestContext, user: &User, scope: Option<&str>) -> Value {
     let body = dashboard_exec(
         ctx,
         &format!(
-            "query($scope: SavedFilterScopeValue!) {{
+            "query($scope: SavedFilterScopeValue) {{
                mySavedFilters(scope: $scope) {{ {SAVED_FILTER_SELECTION} }}
              }}"
         ),
@@ -1271,7 +1271,7 @@ async fn graphql_saved_filters_round_trip_stay_private_and_refuse_with_reasons()
     assert_eq!(filter["name"], json!("Alpha picks"));
     assert_eq!(filter["conditions"], conditions);
     assert_eq!(filter["view"], Value::Null);
-    assert_eq!(filter["isDefault"], json!(true));
+    assert_eq!(filter["defaultFor"], json!(["MOVIES"]));
     let id = filter["id"].as_str().expect("saved filter id").to_string();
 
     for (input, reason) in [
@@ -1297,7 +1297,7 @@ async fn graphql_saved_filters_round_trip_stay_private_and_refuse_with_reasons()
     }
 
     // Private: the other user sees nothing and cannot change the owner's filter.
-    assert_eq!(read_saved_filters(&ctx, &other, "MOVIES").await, json!([]));
+    assert_eq!(read_saved_filters(&ctx, &other, None).await, json!([]));
     let foreign = dashboard_exec(
         &ctx,
         "mutation($id: ID!) { deleteMySavedFilter(id: $id) }",
@@ -1332,22 +1332,50 @@ async fn graphql_saved_filters_round_trip_stay_private_and_refuse_with_reasons()
         conditions
     );
 
-    let cleared = dashboard_exec(
+    // A filter saved on Movies applies on any page, so it can open Wanted too.
+    let set_default = |scope: &'static str, id: Option<String>| {
+        let ctx = &ctx;
+        let owner = &owner;
+        async move {
+            let body = dashboard_exec(
+                ctx,
+                &format!(
+                    "mutation($input: SetDefaultSavedFilterInput!) {{
+                       setMyDefaultSavedFilter(input: $input) {{ {SAVED_FILTER_SELECTION} }}
+                     }}"
+                ),
+                json!({ "input": { "scope": scope, "id": id } }),
+                owner,
+            )
+            .await;
+            assert_no_errors(&body);
+            body["data"]["setMyDefaultSavedFilter"].clone()
+        }
+    };
+    let both = set_default("WANTED", Some(id.clone())).await;
+    assert_eq!(both[0]["defaultFor"], json!(["MOVIES", "WANTED"]));
+    let wanted_page = create_saved_filter(
         &ctx,
-        &format!(
-            "mutation($input: SetDefaultSavedFilterInput!) {{
-               setMyDefaultSavedFilter(input: $input) {{ {SAVED_FILTER_SELECTION} }}
-             }}"
-        ),
-        json!({ "input": { "scope": "MOVIES", "id": null } }),
         &owner,
+        json!({ "scope": "WANTED", "name": "Alpha picks", "conditions": {} }),
     )
     .await;
-    assert_no_errors(&cleared);
+    assert_no_errors(&wanted_page);
+    let everything = read_saved_filters(&ctx, &owner, None).await;
+    assert_eq!(everything.as_array().map(Vec::len), Some(2), "{everything}");
+    let movies_only = read_saved_filters(&ctx, &owner, Some("MOVIES")).await;
     assert_eq!(
-        cleared["data"]["setMyDefaultSavedFilter"][0]["isDefault"],
-        json!(false)
+        movies_only.as_array().map(Vec::len),
+        Some(1),
+        "{movies_only}"
     );
+
+    let cleared = set_default("MOVIES", None).await;
+    let first = cleared
+        .as_array()
+        .and_then(|filters| filters.iter().find(|filter| filter["id"] == json!(id)))
+        .expect("the filter is still listed");
+    assert_eq!(first["defaultFor"], json!(["WANTED"]));
 
     let deleted = dashboard_exec(
         &ctx,
@@ -1357,7 +1385,10 @@ async fn graphql_saved_filters_round_trip_stay_private_and_refuse_with_reasons()
     )
     .await;
     assert_no_errors(&deleted);
-    assert_eq!(read_saved_filters(&ctx, &owner, "MOVIES").await, json!([]));
+    assert_eq!(
+        read_saved_filters(&ctx, &owner, Some("MOVIES")).await,
+        json!([])
+    );
 
     // The reopen preference defaults on and saves like any other setting.
     let settings = dashboard_exec(

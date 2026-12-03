@@ -5,14 +5,29 @@ import {
   type ScopedSavedFiltersBinding,
 } from "@/lib/hooks/use-scoped-saved-filters";
 import type { Facet } from "@/lib/types";
+import type { SavedFilterRecord } from "@/lib/types/settings";
 import {
   discoveryFilterSignature,
-  discoveryFiltersFromSaved,
   discoverySavedFilterApplicable,
   emptyDiscoveryFilterState,
-  savedDiscoveryFilterConditions,
   type DiscoveryFilterState,
 } from "@/lib/utils/discovery-filter-state";
+import {
+  discoverStateFromPortable,
+  portableFromDiscover,
+  readSavedFilter,
+  savedFilterConditions,
+} from "@/lib/utils/saved-filter-conditions";
+
+/** What a filter saved on any page holds on Discover. */
+function discoverFromSaved(record: SavedFilterRecord) {
+  const portable = readSavedFilter(record.conditions, record.scope);
+  return portable ? discoverStateFromPortable(portable, record.scope) : null;
+}
+
+function discoverConditions(state: DiscoveryFilterState) {
+  return savedFilterConditions(portableFromDiscover(state));
+}
 
 /**
  * Saved filters for Discover: what its filters bar needs. Discover keeps its
@@ -39,14 +54,29 @@ export function useDiscoverySavedFilters({
       discoverySavedFilterApplicable(saved, discoverableFacets),
     [discoverableFacets],
   );
+  // Every discoverable facet chosen reads as none chosen, the way the page
+  // sends it, so a filter that names the only facet the viewer can discover
+  // does not show as changed once it is applied.
+  const signature = React.useCallback(
+    (saved: DiscoveryFilterState) => {
+      const chosen = saved.contentTypes.filter((facet) =>
+        discoverableFacets.includes(facet),
+      );
+      return discoveryFilterSignature({
+        ...saved,
+        contentTypes: chosen.length === discoverableFacets.length ? [] : chosen,
+      });
+    },
+    [discoverableFacets],
+  );
   return useScopedSavedFilters({
     scope: "DISCOVER",
     state,
     replaceState,
     empty: emptyDiscoveryFilterState,
-    fromSaved: discoveryFiltersFromSaved,
-    signature: discoveryFilterSignature,
-    conditions: savedDiscoveryFilterConditions,
+    fromSaved: discoverFromSaved,
+    signature,
+    conditions: discoverConditions,
     ready,
     readyFailed,
     applicable,

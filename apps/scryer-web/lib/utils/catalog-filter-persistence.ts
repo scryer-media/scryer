@@ -160,21 +160,28 @@ export function filterTextRow<Field extends string>(fields: readonly Field[]) {
 
 const textRow = filterTextRow(TITLE_CATALOG_TEXT_FIELDS);
 
-function numberRow(
-  row: Record<string, unknown>,
-  id: string,
-): TitleCatalogNumberRow | null {
-  const field = oneOf(row.field, TITLE_CATALOG_NUMBER_FIELDS);
-  const operator = oneOf(row.operator, TITLE_CATALOG_NUMBER_OPERATORS);
-  if (!field || !operator) return null;
-  return {
-    id,
-    field,
-    operator,
-    value: text(row.value),
-    maximum: text(row.maximum),
+/** A reader for stored number rows over `fields`. */
+export function filterNumberRow<Field extends TitleCatalogNumberRow["field"]>(
+  fields: readonly Field[],
+) {
+  return (
+    row: Record<string, unknown>,
+    id: string,
+  ): (Omit<TitleCatalogNumberRow, "field"> & { field: Field }) | null => {
+    const field = oneOf(row.field, fields);
+    const operator = oneOf(row.operator, TITLE_CATALOG_NUMBER_OPERATORS);
+    if (!field || !operator) return null;
+    return {
+      id,
+      field,
+      operator,
+      value: text(row.value),
+      maximum: text(row.maximum),
+    };
   };
 }
+
+const numberRow = filterNumberRow(TITLE_CATALOG_NUMBER_FIELDS);
 
 /** Unique non-empty strings, capped at the server's list ceiling. */
 export function filterStrings(value: unknown): string[] {
@@ -290,33 +297,6 @@ export function catalogFilterConditionCount(state: CatalogFilterState): number {
     }
   }
   return count;
-}
-
-/** Version of the filter state a saved filter carries. */
-export const SAVED_CATALOG_FILTER_VERSION = 1;
-
-/** The JSON object a saved filter stores for the catalog's filter state. */
-export function savedCatalogFilterConditions(
-  state: CatalogFilterState,
-): Record<string, unknown> {
-  return {
-    version: SAVED_CATALOG_FILTER_VERSION,
-    state: normalizeCatalogFilters(state),
-  };
-}
-
-/**
- * The catalog filter state a saved filter holds; unreadable parts drop out.
- * Null for conditions this version of the web does not know how to read, such
- * as a filter saved by a newer one: they are shown but never applied, since
- * reading them as this version would apply a different filter.
- */
-export function catalogFiltersFromSaved(
-  conditions: unknown,
-): CatalogFilterState | null {
-  const saved = filterRecord(conditions);
-  if (saved.version !== SAVED_CATALOG_FILTER_VERSION) return null;
-  return normalizeCatalogFilters(saved.state);
 }
 
 export function emptyCatalogFilters(): CatalogFilterState {
