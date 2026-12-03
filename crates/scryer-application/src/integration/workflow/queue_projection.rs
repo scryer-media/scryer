@@ -423,6 +423,14 @@ pub fn matches_download_activity_filter(
         _ => classified.activity_filter == Some(filter),
     }
 }
+/// Whether an item is still in the queue: downloading or waiting on, going
+/// through or held from import. Imported and failed downloads are history.
+pub(crate) fn download_queue_item_is_queued(item: &DownloadQueueItem) -> bool {
+    matches!(
+        classify_download_queue_item(item).bucket,
+        DownloadQueueBucket::Activity | DownloadQueueBucket::Import
+    )
+}
 pub fn matches_download_queue_filter(
     item: &DownloadQueueItem,
     include_history_only: bool,

@@ -472,7 +472,78 @@ impl ArrCompatRepository for ArrCompatStore {
     async fn history_page(&self, query: &ArrHistoryQuery) -> AppResult<ArrHistoryRows> {
         crate::media::arr_compat_history::history_page(&self.datastore, query).await
     }
+
+    async fn arr_id_records_after(
+        &self,
+        kind: ArrIdKind,
+        after: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        let limit = i64::try_from(limit).unwrap_or(i64::MAX);
+        let kind = SqlArg::Text(kind.as_str().to_owned());
+        let rows = match after {
+            Some(after) => {
+                SqlRuntime::fetch_all(
+                    self.datastore.read_exec(),
+                    ARR_ID_RECORDS_AFTER_SQL,
+                    &[kind, SqlArg::Text(after.to_owned()), SqlArg::I64(limit)],
+                )
+                .await?
+            }
+            None => {
+                SqlRuntime::fetch_all(
+                    self.datastore.read_exec(),
+                    ARR_ID_RECORDS_FIRST_SQL,
+                    &[kind, SqlArg::I64(limit)],
+                )
+                .await?
+            }
+        };
+        rows.iter().map(|row| row.text("scryer_id")).collect()
+    }
+
+    async fn delete_arr_ids(&self, kind: ArrIdKind, scryer_ids: &[String]) -> AppResult<u64> {
+        if scryer_ids.is_empty() {
+            return Ok(0);
+        }
+        let limit = max_binds(&self.datastore.read_exec());
+        let (ids, per_statement) = id_list_statements(scryer_ids, 1, 1, limit, chunk_for(limit, 1));
+        let statements: Vec<(String, Vec<SqlArg>)> = ids
+            .chunks(per_statement)
+            .filter(|chunk| !chunk.is_empty())
+            .map(|chunk| {
+                let sql = format!(
+                    "DELETE FROM arr_compat_ids WHERE kind = {{}} AND scryer_id IN ({})",
+                    placeholders(chunk.len())
+                );
+                let mut args = Vec::with_capacity(chunk.len() + 1);
+                args.push(SqlArg::Text(kind.as_str().to_owned()));
+                args.extend(chunk.iter().cloned().map(SqlArg::Text));
+                (sql, args)
+            })
+            .collect();
+        SqlRuntime::run_in_transaction(&self.datastore, "arr_compat_delete_ids", move |tx| {
+            let statements = statements.clone();
+            Box::pin(async move {
+                let mut deleted = 0;
+                for (sql, args) in &statements {
+                    deleted += tx.execute(sql, args).await?;
+                }
+                Ok(deleted)
+            })
+        })
+        .await
+    }
 }
+
+/// The first records of a kind that hold an Arr id, by the `(kind,
+/// scryer_id)` unique key.
+pub(crate) const ARR_ID_RECORDS_FIRST_SQL: &str =
+    "SELECT scryer_id FROM arr_compat_ids WHERE kind = {} ORDER BY scryer_id LIMIT {}";
+
+/// The records of a kind after one, by the same key.
+pub(crate) const ARR_ID_RECORDS_AFTER_SQL: &str = "SELECT scryer_id FROM arr_compat_ids
+  WHERE kind = {} AND scryer_id > {} ORDER BY scryer_id LIMIT {}";
 
 #[cfg(test)]
 #[path = "arr_compat_store_tests.rs"]

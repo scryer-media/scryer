@@ -16,6 +16,7 @@ use crate::{AppError, AppResult, AppUseCase, TitleListProjection, TitleRowProjec
 mod commands;
 mod files;
 mod history;
+mod queue;
 pub mod refusal;
 
 pub use commands::{
@@ -26,6 +27,11 @@ pub use history::{
     ARR_HISTORY_DEFAULT_PAGE_SIZE, ARR_HISTORY_MAX_MOVIE_IDS, ARR_HISTORY_MAX_PAGE_SIZE,
     ArrHistoryEpisode, ArrHistoryEvent, ArrHistoryFilter, ArrHistoryPage, ArrHistoryQuery,
     ArrHistoryRequest, ArrHistoryRow, ArrHistoryRows, ArrHistoryView,
+};
+pub use queue::{
+    ARR_QUEUE_DEFAULT_PAGE_SIZE, ARR_QUEUE_MAX_EPISODE_IDS, ARR_QUEUE_MAX_PAGE_SIZE,
+    ArrQueueDetailsFilter, ArrQueuePage, ArrQueueProtocol, ArrQueueRequest, ArrQueueStates,
+    ArrQueueView, arr_queue_states, queue_record_key,
 };
 
 /// The kind of record an Arr integer id names. The ids of all kinds come from
@@ -42,6 +48,9 @@ pub enum ArrIdKind {
     HistoryFailed,
     /// An imported file, keyed by its import artifact.
     HistoryImport,
+    /// A queue record: one download in a client's queue, and for a series one
+    /// of its episodes. Keyed as [`queue_record_key`] builds it.
+    Queue,
 }
 
 impl ArrIdKind {
@@ -54,6 +63,7 @@ impl ArrIdKind {
             Self::HistoryGrab => "history_grab",
             Self::HistoryFailed => "history_failed",
             Self::HistoryImport => "history_import",
+            Self::Queue => "queue",
         }
     }
 }
@@ -169,6 +179,19 @@ pub trait ArrCompatRepository: Send + Sync {
     /// One page of grab, failed-download and import history, newest first,
     /// with the number of rows across all pages.
     async fn history_page(&self, query: &ArrHistoryQuery) -> AppResult<ArrHistoryRows>;
+
+    /// Up to `limit` Scryer records of `kind` that hold an Arr id, in order,
+    /// starting after `after`.
+    async fn arr_id_records_after(
+        &self,
+        kind: ArrIdKind,
+        after: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>>;
+
+    /// Drops the Arr ids of `scryer_ids` of `kind`, in one transaction, and
+    /// returns how many went. An empty list writes nothing.
+    async fn delete_arr_ids(&self, kind: ArrIdKind, scryer_ids: &[String]) -> AppResult<u64>;
 }
 
 /// The repository an assembly without the compatibility store answers with.
@@ -220,6 +243,17 @@ impl ArrCompatRepository for NullArrCompatRepository {
         Err(unconfigured())
     }
     async fn history_page(&self, _: &ArrHistoryQuery) -> AppResult<ArrHistoryRows> {
+        Err(unconfigured())
+    }
+    async fn arr_id_records_after(
+        &self,
+        _: ArrIdKind,
+        _: Option<&str>,
+        _: usize,
+    ) -> AppResult<Vec<String>> {
+        Err(unconfigured())
+    }
+    async fn delete_arr_ids(&self, _: ArrIdKind, _: &[String]) -> AppResult<u64> {
         Err(unconfigured())
     }
 }

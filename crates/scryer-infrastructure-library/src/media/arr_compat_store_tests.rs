@@ -462,3 +462,110 @@ mod history {
         }
     }
 }
+
+mod queue_ids {
+    use super::*;
+
+    /// The walk visits one kind's records in key order, page by page, and the
+    /// delete drops only the named records of that kind.
+    #[tokio::test]
+    async fn queue_ids_are_walked_in_pages_and_dropped_by_kind() {
+        let (store, pool) = store().await;
+        let keys = ids(&["c:3", "a:1", "b:2", "d:4", "e:5"]);
+        store.arr_ids(ArrIdKind::Queue, &keys).await.unwrap();
+        // Another kind naming the same records is never walked or dropped.
+        store.arr_ids(ArrIdKind::Title, &keys).await.unwrap();
+
+        let mut walked = Vec::new();
+        let mut after: Option<String> = None;
+        loop {
+            let page = store
+                .arr_id_records_after(ArrIdKind::Queue, after.as_deref(), 2)
+                .await
+                .unwrap();
+            let last = page.len() < 2;
+            after = page.last().cloned();
+            walked.extend(page);
+            if last {
+                break;
+            }
+        }
+        assert_eq!(walked, ids(&["a:1", "b:2", "c:3", "d:4", "e:5"]));
+
+        assert_eq!(
+            store.delete_arr_ids(ArrIdKind::Queue, &[]).await.unwrap(),
+            0
+        );
+        let deleted = store
+            .delete_arr_ids(ArrIdKind::Queue, &ids(&["b:2", "d:4", "never-allocated"]))
+            .await
+            .unwrap();
+        assert_eq!(deleted, 2);
+        assert_eq!(
+            store
+                .arr_id_records_after(ArrIdKind::Queue, None, 100)
+                .await
+                .unwrap(),
+            ids(&["a:1", "c:3", "e:5"])
+        );
+        assert_eq!(row_count(&pool).await, 8);
+    }
+
+    #[tokio::test]
+    async fn a_delete_longer_than_one_statement_is_split() {
+        let (store, pool) = store().await;
+        let keys: Vec<String> = (0..1_200).map(|n| format!("job:{n:05}")).collect();
+        store.arr_ids(ArrIdKind::Queue, &keys).await.unwrap();
+        let deleted = store
+            .delete_arr_ids(ArrIdKind::Queue, &keys[..1_100])
+            .await
+            .unwrap();
+        assert_eq!(deleted, 1_100);
+        assert_eq!(row_count(&pool).await, 100);
+    }
+
+    #[tokio::test]
+    async fn the_queue_id_walk_seeks_the_unique_key() {
+        let (_store, pool) = store().await;
+        let datastore = StoreDatastore::Sqlite {
+            pool: pool.clone(),
+            writer_gate: std::sync::Arc::new(tokio::sync::Mutex::new(())),
+        };
+        for (sql, args) in [
+            (
+                ARR_ID_RECORDS_FIRST_SQL,
+                vec![SqlArg::Text("queue".into()), SqlArg::I64(1_000)],
+            ),
+            (
+                ARR_ID_RECORDS_AFTER_SQL,
+                vec![
+                    SqlArg::Text("queue".into()),
+                    SqlArg::Text("job:1".into()),
+                    SqlArg::I64(1_000),
+                ],
+            ),
+        ] {
+            let lines: Vec<String> = SqlRuntime::fetch_all(
+                datastore.read_exec(),
+                &format!("EXPLAIN QUERY PLAN {sql}"),
+                &args,
+            )
+            .await
+            .unwrap()
+            .iter()
+            .map(|row| row.text("detail").unwrap())
+            .collect();
+            assert!(
+                lines
+                    .iter()
+                    .any(|line| line.starts_with("SEARCH arr_compat_ids USING")
+                        && line.contains("sqlite_autoindex_arr_compat_ids_1 (kind=?")),
+                "the walk must seek the unique key by kind: {lines:#?}"
+            );
+            assert!(
+                !lines.iter().any(|line| line.contains("TEMP B-TREE")),
+                "the walk must read in key order: {lines:#?}"
+            );
+        }
+    }
+}

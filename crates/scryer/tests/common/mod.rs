@@ -134,6 +134,8 @@ pub struct TestContext {
     pub auth_runtime: AuthRuntimeStateHandle,
     pub app: AppUseCase,
     pub plugin_install_orchestrator: scryer_application::PluginInstallOrchestrator,
+    /// The download queue the app serves, so tests can stage client items.
+    pub download_queue_snapshot: scryer_application::DownloadQueueSnapshotCache,
     pub titles: TitleStore,
     pub shows: ShowStore,
     pub libraries: LibraryStore,
@@ -1305,6 +1307,7 @@ impl TestContext {
 
         let plugin_install_orchestrator =
             services.runtime.plugins.plugin_install_orchestrator.clone();
+        let download_queue_snapshot = services.runtime.acquisition.download_queue_snapshot.clone();
 
         // Facet registry with all built-in facets
         let mut registry = FacetRegistry::new();
@@ -1354,6 +1357,7 @@ impl TestContext {
             auth_runtime,
             app,
             plugin_install_orchestrator,
+            download_queue_snapshot,
             titles: title_store,
             shows: show_store,
             libraries: library_store,

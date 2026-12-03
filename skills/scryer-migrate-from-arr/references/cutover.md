@@ -60,7 +60,8 @@ Auth: Scryer API key in `X-Api-Key`. Only these exist, all read-only except
 
 - both: `api/v3/system/status`, `api/v3/release/push`, `api/v3/tag`,
   `api/v3/rootfolder` (also `rootFolder`), `api/v3/command`,
-  `api/v3/command/{id}`, `api/v3/history`
+  `api/v3/command/{id}`, `api/v3/history`, `api/v3/queue`,
+  `api/v3/queue/details`
 - Sonarr: `api/v3/series`, `api/v3/series/{id}`,
   `api/v3/episodefile?seriesId=`, `api/v3/episodefile/{id}` (also
   `episodeFile`; `DELETE` too), `api/v3/episode/{id}`,
@@ -86,6 +87,17 @@ older than history retention are gone. `totalRecords` is exact with
 `downloadId`, `episodeId` or `movieIds`. Without one it is the records up to
 and on this page plus 1 when more follow, exact on the last page, and 0 for a
 page past the end; page until a short page or until `totalRecords` is read.
+
+Queue: downloads still in a download client, downloading or waiting on
+import, soonest to finish first, paged by `page` and `pageSize` (default 10,
+at most 5,000). `totalRecords` is exact; a page past the end is empty. A
+series download is one record per episode, all with the same `downloadId`
+(the download client's job id, as in history). `protocol` (`usenet` or
+`torrent`) narrows it; other parameters are ignored. `queue/details` returns a
+plain array: Sonarr by `seriesId` or `episodeIds` (at most 1,000), Radarr by
+`movieId`, every record with neither. The key needs Manage Titles or Manage
+Library on the library, as Scryer's own queue does (403 otherwise). `queue/status` and removing or failing a queue item
+are unsupported.
 
 File deletes: remove only that media file, into the recycle bin when the bin
 of its root is on, outright when off. Its `.nfo`, subtitles and other files
