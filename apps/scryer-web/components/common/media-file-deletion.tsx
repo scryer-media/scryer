@@ -232,6 +232,9 @@ export function useMediaFileDeletion<
       confirmButtonVariant={
         choices.primary === "RECYCLE" ? "default" : "destructive"
       }
+      contentId="media-file-delete-dialog"
+      confirmButtonId="media-file-delete-confirm"
+      cancelButtonId="media-file-delete-cancel"
       isBusy={loading}
       confirmDisabled={confirmDisabled}
       onConfirm={() => confirm(choices.primary)}
@@ -239,6 +242,7 @@ export function useMediaFileDeletion<
       secondaryAction={
         secondaryDisposal
           ? {
+              id: "media-file-delete-permanently",
               label: t("mediaFile.deletePermanently"),
               variant: "destructive",
               onClick: () => confirm(secondaryDisposal),
