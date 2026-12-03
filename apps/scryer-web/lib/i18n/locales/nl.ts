@@ -35,6 +35,8 @@ const nl: LocaleDictionary = {
     "De opgehaalde NZB-bytes zijn ongeldig.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "De gerouteerde downloadclient is niet gevonden.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk vereist een API-sleutel.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd vereist een API-sleutel of gebruikersnaam en wachtwoord.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4006,6 +4008,8 @@ const nl: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Begrenst de download naar deze machine, gedeeld door alle downloads van deze client. Leeg of 0 betekent onbeperkt.",
   "settings.downloadClientTorboxApiKey": "API-token",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Kopieer host, poort en API-sleutel uit Instellingen → Downloadclient in InfiniDysk. Scryer moet de map met voltooide downloads en de mount van InfiniDysk op dezelfde paden zien, of via een padkoppeling. Een taak uit InfiniDysk verwijderen verwijdert nooit de bestanden uit de mount.",
   "settings.downloadClientTorboxApiKeyHelp":
     "Het API-token van het TorBox-account.",
   "settings.downloadClientTorboxCachedOnly": "Alleen gecachet",

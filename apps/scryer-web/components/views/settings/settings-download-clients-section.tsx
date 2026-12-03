@@ -39,6 +39,7 @@ import {
   buildUrlPreview,
   defaultDownloadClientConfigValuesForFields,
   downloadClientConfigFieldValue,
+  isApiKeyDownloadClientType,
   isBetaDownloadClientType,
   isHostlessDownloadClientType,
   localizedDownloadClientConfigFields,
@@ -638,7 +639,7 @@ export function SettingsDownloadClientsSection({
     selectedFieldKeys.has("username") || selectedFieldKeys.has("password");
   const hasApiKeyField =
     !hasDescriptorApiKeyField &&
-    (normalizedClientType === "sabnzbd" || normalizedClientType === "weaver");
+    isApiKeyDownloadClientType(normalizedClientType);
   const showCredentialFields =
     !hasDescriptorCredentialFields &&
     (normalizedClientType === "nzbget" ||
@@ -1260,6 +1261,13 @@ export function SettingsDownloadClientsSection({
                                   "settings.downloadClientDecypharrFilesystemHelp",
                                 ),
                               ].join(" ")}
+                            />
+                          ) : normalizedClientType === "infinidysk" ? (
+                            <InfoHelp
+                              ariaLabel={t("settings.apiKey")}
+                              text={t(
+                                "settings.downloadClientInfinidyskApiKeyHelp",
+                              )}
                             />
                           ) : null}
                         </span>

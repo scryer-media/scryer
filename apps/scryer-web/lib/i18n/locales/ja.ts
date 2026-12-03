@@ -35,6 +35,8 @@ const ja: LocaleDictionary = {
     "解決された NZB のバイト列が無効です。",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "ルーティング先のダウンロードクライアントが見つかりませんでした。",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk には API キーが必要です。",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd には API キー、またはユーザー名とパスワードが必要です。",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4042,6 +4044,8 @@ const ja: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "このマシンへのダウンロードを制限し、このクライアントのすべてのダウンロードで共有されます。空欄または 0 で無制限。",
   "settings.downloadClientTorboxApiKey": "API トークン",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "InfiniDysk の「設定 → ダウンロードクライアント」からホスト、ポート、API キーをコピーしてください。Scryer からは、InfiniDysk の完了フォルダーとマウントが同じパスで、またはパスマッピング経由で見える必要があります。InfiniDysk からジョブを削除しても、マウント上のファイルは削除されません。",
   "settings.downloadClientTorboxApiKeyHelp":
     "TorBox アカウントの API トークンです。",
   "settings.downloadClientTorboxCachedOnly": "キャッシュ済みのみ",

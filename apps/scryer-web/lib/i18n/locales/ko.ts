@@ -35,6 +35,8 @@ const ko: LocaleDictionary = {
     "해석된 NZB 데이터가 올바르지 않습니다.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "라우팅된 다운로드 클라이언트를 찾을 수 없습니다.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk에는 API 키가 필요합니다.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd에는 API 키 또는 사용자 이름/비밀번호가 필요합니다.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -3977,6 +3979,8 @@ const ko: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "이 컴퓨터로의 다운로드를 제한하며, 이 클라이언트의 모든 다운로드가 함께 사용합니다. 비워 두거나 0이면 제한이 없습니다.",
   "settings.downloadClientTorboxApiKey": "API 토큰",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "InfiniDysk의 설정 → 다운로드 클라이언트에서 호스트, 포트, API 키를 복사하세요. Scryer는 InfiniDysk의 완료 폴더와 마운트를 같은 경로로 보거나 경로 매핑을 통해 볼 수 있어야 합니다. InfiniDysk에서 작업을 제거해도 마운트의 파일은 삭제되지 않습니다.",
   "settings.downloadClientTorboxApiKeyHelp": "TorBox 계정의 API 토큰입니다.",
   "settings.downloadClientTorboxCachedOnly": "캐시된 항목만",
   "settings.downloadClientTorboxCachedOnlyHelp":

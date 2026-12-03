@@ -36,6 +36,8 @@ const es: LocaleDictionary = {
     "Los bytes del NZB resuelto no son válidos.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "No se encontró el cliente de descarga enrutado.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk requiere una clave de API.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd requiere una clave de API o un usuario y contraseña.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4056,6 +4058,8 @@ const es: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Limita la descarga a este equipo, compartido por todas las descargas de este cliente. Vacío o 0 significa sin límite.",
   "settings.downloadClientTorboxApiKey": "Token de API",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Copia el host, el puerto y la clave de API desde Ajustes → Cliente de descargas en InfiniDysk. Scryer debe ver la carpeta de completados y el montaje de InfiniDysk en las mismas rutas, o mediante una asignación de rutas. Quitar un trabajo de InfiniDysk nunca borra sus archivos del montaje.",
   "settings.downloadClientTorboxApiKeyHelp":
     "El token de API de la cuenta de TorBox.",
   "settings.downloadClientTorboxCachedOnly": "Solo en caché",

@@ -18,7 +18,7 @@ List order = client priority order.
 
 - `name` (string): required on create.
 - `clientType` (string): a built-in type (`weaver`, `sabnzbd`,
-  `nzbget`, `http`, `torbox`) or a `providerType` from
+  `nzbget`, `infinidysk`, `http`, `torbox`) or a `providerType` from
   `DownloadClientProviderTypes`, which lists only plugin providers; required
   on create.
 - `isEnabled` (bool).
@@ -59,6 +59,15 @@ keys:
 0.17.6; an older Weaver, or one whose version cannot be read, still takes
 NZBs but refuses a torrent grab (`ACQUISITION_WEAVER_VERSION_UNSUPPORTED`),
 which then goes to the next client.
+
+`infinidysk` is a Usenet streaming mount with a SABnzbd-style API. It takes
+`host`, `port` (default 3000), `use_ssl`, `url_base` and a required
+`api_key`, shown in InfiniDysk under **Settings > Download client**; without
+the key a test is refused with `ACQUISITION_INFINIDYSK_API_KEY_REQUIRED`. It
+accepts NZBs only. Its completed folder holds links or `.strm` files that
+point into its mount, so Scryer must see both the completed folder and the
+mount, at the same paths or through remote path mappings. Removing a job
+from InfiniDysk forgets the job only; the files stay in the mount.
 
 ### Remote path mappings
 

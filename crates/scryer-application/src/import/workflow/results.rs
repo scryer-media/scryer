@@ -3827,4 +3827,49 @@ mod move_import_source_cleanup_gate_tests {
         assert_eq!(result.removed, 2);
         assert!(result.directory_removed);
     }
+
+    /// A streaming client's handoff folders under host payload cleanup. A
+    /// link handoff holds only links into the mount: every one stays, and so
+    /// does the folder and the mount file. A STRM handoff holds pointer and
+    /// subtitle files: both are payload, and the folder goes once empty.
+    #[cfg(unix)]
+    #[test]
+    fn handoff_cleanup_keeps_mount_links_and_removes_strm_handoff_files() {
+        let root = tempfile::tempdir().unwrap();
+        let mount_file = root.path().join("mount/.ids/1/f/4/a/8/1f4a8b2c");
+        std::fs::create_dir_all(mount_file.parent().unwrap()).unwrap();
+        std::fs::write(&mount_file, b"synthetic streamed video").unwrap();
+        let links = root.path().join("links/Example.Show.S01E01");
+        std::fs::create_dir_all(&links).unwrap();
+        std::os::unix::fs::symlink(&mount_file, links.join("Example.Show.S01E01.mkv")).unwrap();
+
+        let inventory = super::inventory_payload_directory_blocking(&links).unwrap();
+        assert!(inventory.entries.is_empty());
+        assert_eq!(inventory.retained, ["Example.Show.S01E01.mkv"]);
+        let result = super::remove_inventoried_payload_blocking(&links, &inventory, &[]).unwrap();
+        assert_eq!(result.removed, 0);
+        assert!(!result.directory_removed);
+        assert!(
+            std::fs::symlink_metadata(links.join("Example.Show.S01E01.mkv"))
+                .unwrap()
+                .file_type()
+                .is_symlink()
+        );
+        assert_eq!(std::fs::read(&mount_file).unwrap(), b"synthetic streamed video");
+
+        let strm = root.path().join("strm/Example.Show.S01E01");
+        std::fs::create_dir_all(&strm).unwrap();
+        std::fs::write(
+            strm.join("Example.Show.S01E01.strm"),
+            "https://stream.example.invalid/view/.ids/1/f/4/a/8/1f4a8b2c",
+        )
+        .unwrap();
+        std::fs::write(strm.join("Example.Show.S01E01.en.srt"), "1\n").unwrap();
+        let inventory = super::inventory_payload_directory_blocking(&strm).unwrap();
+        assert!(inventory.retained.is_empty());
+        let result = super::remove_inventoried_payload_blocking(&strm, &inventory, &[]).unwrap();
+        assert_eq!(result.removed, 2);
+        assert!(result.directory_removed);
+        assert_eq!(std::fs::read(&mount_file).unwrap(), b"synthetic streamed video");
+    }
 }

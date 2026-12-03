@@ -7452,6 +7452,32 @@ mod tests {
         assert_eq!(tracked.state, TrackedDownloadState::FailedPending);
     }
 
+    /// InfiniDysk reports a completed job as failed once its folder is gone,
+    /// which can happen after Scryer imported it. A download already imported
+    /// is never failed by that later report: no failure handling is queued.
+    #[test]
+    fn an_imported_download_is_not_failed_by_a_later_client_failure() {
+        for state in [
+            TrackedDownloadState::Imported,
+            TrackedDownloadState::ImportedSeeding,
+        ] {
+            let mut tracked = build_tracked_download("harbor-lights-job");
+            tracked.client_type = "infinidysk".to_string();
+            tracked.client_item.client_type = "infinidysk".to_string();
+            tracked.client_item.is_scryer_origin = true;
+            tracked.client_item.state = DownloadQueueState::Failed;
+            tracked.client_item.attention_required = true;
+            tracked.client_item.attention_reason =
+                Some("Download folder no longer exists.".to_string());
+            tracked.state = state;
+
+            crate::failed_download_handler::check(&mut tracked);
+
+            assert_eq!(tracked.state, state);
+            assert_eq!(tracked.status, TrackedDownloadStatus::Ok);
+        }
+    }
+
     /// An operator's failure request is not held back by the remembered
     /// not-grabbed answer: it still reaches failure handling, which reads the
     /// grab record again and resets the request flags as before.

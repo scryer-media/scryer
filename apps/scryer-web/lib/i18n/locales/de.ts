@@ -35,6 +35,8 @@ const de: LocaleDictionary = {
     "Die aufgelösten NZB-Bytes sind ungültig.",
   "error.reason.ACQUISITION_ROUTED_DOWNLOAD_CLIENT_NOT_FOUND":
     "Der zugewiesene Download-Client wurde nicht gefunden.",
+  "error.reason.ACQUISITION_INFINIDYSK_API_KEY_REQUIRED":
+    "InfiniDysk benötigt einen API-Schlüssel.",
   "error.reason.ACQUISITION_SABNZBD_CREDENTIALS_REQUIRED":
     "SABnzbd benötigt einen API-Schlüssel oder Benutzername und Passwort.",
   "error.reason.ACQUISITION_SCOPE_NOT_FOUND":
@@ -4057,6 +4059,8 @@ const de: LocaleDictionary = {
   "settings.downloadClientHttpBandwidthLimitHelp":
     "Begrenzt den Download auf diesen Rechner und gilt gemeinsam für alle Downloads dieses Clients. Leer oder 0 bedeutet unbegrenzt.",
   "settings.downloadClientTorboxApiKey": "API-Token",
+  "settings.downloadClientInfinidyskApiKeyHelp":
+    "Host, Port und API-Schlüssel stehen in InfiniDysk unter Einstellungen → Download-Client. Scryer muss den Ordner für fertige Downloads und das Mount von InfiniDysk unter denselben Pfaden sehen oder über eine Pfadzuordnung. Das Entfernen eines Auftrags in InfiniDysk löscht nie dessen Dateien im Mount.",
   "settings.downloadClientTorboxApiKeyHelp": "Das API-Token des TorBox-Kontos.",
   "settings.downloadClientTorboxCachedOnly": "Nur zwischengespeicherte",
   "settings.downloadClientTorboxCachedOnlyHelp":
