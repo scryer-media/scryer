@@ -3023,23 +3023,28 @@ impl AppUseCase {
         }
 
         for (coverage, release) in pack_items {
-            self.process_rss_pack_release(
-                title,
-                context,
-                &coverage,
-                &release,
-                &category,
-                tvdb_id.as_deref(),
-                &catalog_episodes,
-                &monitored_collection_ids,
-                dl_snapshot,
-                queue,
-                delay_profiles,
-                pass,
-                report,
-                now,
-            )
-            .await;
+            // Each of the title's quality profiles judges the pack on its own,
+            // as it would if it were the title's only profile.
+            for profile_slot in &profile_slots {
+                self.process_rss_pack_release(
+                    title,
+                    context,
+                    &coverage,
+                    &release,
+                    &category,
+                    tvdb_id.as_deref(),
+                    &catalog_episodes,
+                    &monitored_collection_ids,
+                    profile_slot,
+                    dl_snapshot,
+                    queue,
+                    delay_profiles,
+                    pass,
+                    report,
+                    now,
+                )
+                .await;
+            }
         }
     }
 
@@ -3117,6 +3122,7 @@ impl AppUseCase {
         tvdb_id: Option<&str>,
         catalog_episodes: &[Episode],
         monitored_collection_ids: &HashSet<String>,
+        profile_slot: &scryer_domain::ProfileSlot,
         dl_snapshot: &super::acquisition_workflow::DownloadClientSnapshot,
         queue: Option<&TitleQueueSnapshot>,
         delay_profiles: &[DelayProfile],
@@ -3145,20 +3151,35 @@ impl AppUseCase {
         // Anchor the grab to the first monitored member's state row (optional;
         // created on the first anchored write). A paused anchor blocks the pack.
         let wanted = match self
-            .find_wanted_state_for_scope(&title.id, Some(&anchor.id), None, None)
+            .find_wanted_state_for_scope_in_slot(
+                &title.id,
+                Some(&anchor.id),
+                None,
+                None,
+                profile_slot,
+            )
             .await
         {
             Ok(Some(existing)) if existing.status == AcquisitionScopeStatus::Paused => return,
             Ok(Some(existing)) => existing,
-            Ok(None) => self.new_wanted_state_view(
-                title,
-                "episode",
-                Some(anchor.id.clone()),
-                anchor.collection_id.clone(),
-                None,
-                anchor.season_number.clone(),
-            ),
+            Ok(None) => {
+                let mut view = self.new_wanted_state_view(
+                    title,
+                    "episode",
+                    Some(anchor.id.clone()),
+                    anchor.collection_id.clone(),
+                    None,
+                    anchor.season_number.clone(),
+                );
+                view.profile_slot = profile_slot.clone();
+                view
+            }
             Err(_) => return,
+        };
+        let Ok(quality_profile_override) =
+            self.rss_added_quality_profile(context, profile_slot).await
+        else {
+            return;
         };
 
         // Parse the pack at title level (no episode anchor): anchoring to a
@@ -3184,8 +3205,8 @@ impl AppUseCase {
                 season,
                 None,
                 None,
-                None,
-                &scryer_domain::ProfileSlot::main(),
+                quality_profile_override,
+                profile_slot,
                 *now,
             )
             .await
