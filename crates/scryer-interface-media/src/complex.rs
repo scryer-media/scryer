@@ -2398,6 +2398,15 @@ impl DownloadQueueItemPayload {
 
 #[ComplexObject]
 impl PendingReleasePayload {
+    /// The title's quality profile the release is held for: that of the
+    /// wanted scope it waits on.
+    async fn quality_profile(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<QualityProfileAssignmentPayload> {
+        quality_profile_assignment(ctx, self.title_id.as_str(), &self.profile_slot).await
+    }
+
     /// Title associated with this pending release, or null when it is no longer available to the caller.
     async fn title(&self, ctx: &Context<'_>) -> GqlResult<Option<TitlePayload>> {
         let image_app = app_from_ctx(ctx)?;

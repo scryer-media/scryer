@@ -25532,6 +25532,11 @@ type PendingReleasePayload {
 	"""
 	status: PendingReleaseStatusValue!
 	"""
+	The title's quality profile the release is held for: that of the
+	wanted scope it waits on.
+	"""
+	qualityProfile: QualityProfileAssignmentPayload!
+	"""
 	Title associated with this pending release, or null when it is no longer available to the caller.
 	"""
 	title: TitlePayload
@@ -36125,6 +36130,12 @@ type TitleHistoryEventPayload {
 	Destination file path, or null when unavailable.
 	"""
 	destPath: String
+	"""
+	The quality profile of the title the event belongs to, when that is an
+	added quality profile. Null for the main quality profile, for events
+	with no title, and for a title no longer visible to the caller.
+	"""
+	qualityProfile: QualityProfileAssignmentPayload
 	"""
 	Additional event data as JSON, or null when absent.
 	"""

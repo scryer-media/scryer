@@ -5784,6 +5784,11 @@ pub struct ReleaseGrabbedEventData {
     /// carried none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub release_facts: Option<GrabbedReleaseFacts>,
+    /// The quality profile the grab belongs to. Absent for the main quality
+    /// profile, so a main-profile payload is stored exactly as before and an
+    /// older event reads back as main.
+    #[serde(default, skip_serializing_if = "ProfileSlot::is_main")]
+    pub profile_slot: ProfileSlot,
 }
 
 /// Immutable scoring evidence captured by the selection that led to a grab.
@@ -5945,6 +5950,11 @@ pub struct ImportCompletedEventData {
     /// before placements were recorded.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub file_placements: Vec<ImportFilePlacement>,
+    /// The quality profile the import filed its files under. Absent for the
+    /// main quality profile, so a main-profile payload is stored exactly as
+    /// before and an older event reads back as main.
+    #[serde(default, skip_serializing_if = "ProfileSlot::is_main")]
+    pub profile_slot: ProfileSlot,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -5978,6 +5988,11 @@ pub struct ImportRejectedEventData {
 pub struct MediaFileImportedEventData {
     pub title: TitleContextSnapshot,
     pub media_updates: Vec<MediaPathUpdate>,
+    /// The quality profile the imported file belongs to. Absent for the main quality
+    /// profile, so a main-profile payload is stored exactly as before and an
+    /// older event reads back as main.
+    #[serde(default, skip_serializing_if = "ProfileSlot::is_main")]
+    pub profile_slot: ProfileSlot,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -6085,6 +6100,11 @@ pub struct MediaFileDeletedEventData {
     pub reason: MediaFileDeletedReason,
     #[serde(default)]
     pub episode_ids: Vec<String>,
+    /// The quality profile the deleted file belongs to. Absent for the main quality
+    /// profile, so a main-profile payload is stored exactly as before and an
+    /// older event reads back as main.
+    #[serde(default, skip_serializing_if = "ProfileSlot::is_main")]
+    pub profile_slot: ProfileSlot,
 }
 
 /// A media file came back out of the recycle bin. `media_updates` carries the
@@ -6131,6 +6151,11 @@ pub struct MediaFileUpgradedEventData {
     /// `source_ref` of its `ImportCompleted` event.
     #[serde(default)]
     pub source_ref: Option<String>,
+    /// The quality profile the upgrade belongs to. Absent for the main quality
+    /// profile, so a main-profile payload is stored exactly as before and an
+    /// older event reads back as main.
+    #[serde(default, skip_serializing_if = "ProfileSlot::is_main")]
+    pub profile_slot: ProfileSlot,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -10060,6 +10085,7 @@ mod tests {
             size_bytes: None,
             upgrade: true,
             file_placements: Vec::new(),
+            profile_slot: ProfileSlot::main(),
         };
         let mut legacy = serde_json::to_value(&data).expect("event data should serialize");
         legacy
@@ -10078,6 +10104,89 @@ mod tests {
                 ..data
             }
         );
+    }
+
+    /// Main-profile grab, import, upgrade and delete payloads are stored
+    /// without a quality profile key, exactly as before; an added profile's
+    /// key round-trips; a payload without the key reads as main.
+    #[test]
+    fn file_event_payloads_carry_an_added_quality_profile_only() {
+        let added = ProfileSlot::parse_added("q00000000000000c1").expect("generated form");
+        let payloads = |profile_slot: ProfileSlot| {
+            vec![
+                DomainEventPayload::ReleaseGrabbed(ReleaseGrabbedEventData {
+                    title: synthetic_title_context(),
+                    source_title: Some("Synthetic.Movie.2001.1080p".into()),
+                    source_hint: None,
+                    source_provider: None,
+                    download_id: None,
+                    episode_ids: Vec::new(),
+                    release_facts: None,
+                    profile_slot: profile_slot.clone(),
+                }),
+                DomainEventPayload::MediaFileUpgraded(MediaFileUpgradedEventData {
+                    title: synthetic_title_context(),
+                    media_updates: Vec::new(),
+                    episode_ids: Vec::new(),
+                    previous_file_id: Some("file-1".into()),
+                    current_file_id: Some("file-2".into()),
+                    old_score: None,
+                    new_score: None,
+                    size_bytes: None,
+                    import_id: None,
+                    source_ref: None,
+                    profile_slot: profile_slot.clone(),
+                }),
+                DomainEventPayload::MediaFileDeleted(MediaFileDeletedEventData {
+                    title: synthetic_title_context(),
+                    media_updates: Vec::new(),
+                    file_id: Some("file-1".into()),
+                    reason: MediaFileDeletedReason::Deleted,
+                    episode_ids: Vec::new(),
+                    profile_slot: profile_slot.clone(),
+                }),
+                DomainEventPayload::MediaFileImported(MediaFileImportedEventData {
+                    title: synthetic_title_context(),
+                    media_updates: Vec::new(),
+                    profile_slot: profile_slot.clone(),
+                }),
+                DomainEventPayload::ImportCompleted(ImportCompletedEventData {
+                    title: synthetic_title_context(),
+                    media_updates: Vec::new(),
+                    imported_count: 1,
+                    import_id: None,
+                    source_system: None,
+                    source_ref: None,
+                    source_title: None,
+                    source_path: None,
+                    dest_path: None,
+                    quality: None,
+                    episode_ids: Vec::new(),
+                    size_bytes: None,
+                    upgrade: false,
+                    file_placements: Vec::new(),
+                    profile_slot,
+                }),
+            ]
+        };
+        for payload in payloads(ProfileSlot::main()) {
+            let stored = serde_json::to_string(&payload).expect("payload serializes");
+            assert!(!stored.contains("profile_slot"), "{stored}");
+            let parsed: DomainEventPayload =
+                serde_json::from_str(&stored).expect("payload parses");
+            assert_eq!(parsed, payload);
+        }
+        for payload in payloads(added) {
+            let stored = serde_json::to_value(&payload).expect("payload serializes");
+            assert_eq!(
+                stored["data"]["profile_slot"],
+                serde_json::json!("q00000000000000c1"),
+                "{stored}"
+            );
+            let parsed: DomainEventPayload =
+                serde_json::from_value(stored).expect("payload parses");
+            assert_eq!(parsed, payload);
+        }
     }
 
     #[test]
@@ -10106,6 +10215,7 @@ mod tests {
             size_bytes: None,
             upgrade: false,
             file_placements: vec![placement],
+            profile_slot: ProfileSlot::main(),
         };
         let stored = serde_json::to_value(&data).expect("event data should serialize");
         assert_eq!(

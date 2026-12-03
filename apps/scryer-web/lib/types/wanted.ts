@@ -91,6 +91,9 @@ export type PendingReleaseItem = {
   lastDecisionCode: string | null;
   role: "PRIMARY" | "FALLBACK";
   status: PendingReleaseStatus;
+  /** The quality profile the release is held for; selected only by the
+   * pending releases list. */
+  qualityProfile?: QualityProfileAssignment | null;
 };
 
 export type ReleaseDecisionItem = {

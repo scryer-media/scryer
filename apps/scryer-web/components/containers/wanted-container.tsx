@@ -256,7 +256,12 @@ export const WantedContainer = memo(function WantedContainer({
       const { data, error } = await client
         .query(
           pendingReleasesQuery,
-          { filter: null, limit: PENDING_RELEASE_PAGE_SIZE, offset: 0 },
+          {
+            filter: null,
+            limit: PENDING_RELEASE_PAGE_SIZE,
+            offset: 0,
+            includeQualityProfile: true,
+          },
           { requestPolicy: "network-only" },
         )
         .toPromise();
@@ -302,6 +307,7 @@ export const WantedContainer = memo(function WantedContainer({
             filter: null,
             limit: PENDING_RELEASE_PAGE_SIZE,
             offset: pendingNextOffset,
+            includeQualityProfile: true,
           },
           { requestPolicy: "network-only" },
         )

@@ -422,6 +422,7 @@ async fn recycled_item_history_correlates_upgrade_chain_and_enforces_library_acc
                 }),
                 ..Default::default()
             }),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
     };
     let imported = |import: &str, download: &str| {
@@ -440,6 +441,7 @@ async fn recycled_item_history_correlates_upgrade_chain_and_enforces_library_acc
             size_bytes: Some(128),
             upgrade: true,
             file_placements: Vec::new(),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
     };
     let upgraded = |old: &str, new: &str, import: &str| {
@@ -461,6 +463,7 @@ async fn recycled_item_history_correlates_upgrade_chain_and_enforces_library_acc
             size_bytes: Some(128),
             import_id: Some(import.into()),
             source_ref: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
     };
     let events = [
@@ -487,6 +490,7 @@ async fn recycled_item_history_correlates_upgrade_chain_and_enforces_library_acc
                 file_id: Some("old-file".into()),
                 reason: MediaFileDeletedReason::UpgradeCleanup,
                 episode_ids: vec!["episode-1".into()],
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         ),
     ];
@@ -595,6 +599,7 @@ async fn recycled_item_history_correlates_upgrade_chain_and_enforces_library_acc
                 file_id: Some("old-file".into()),
                 reason: MediaFileDeletedReason::UpgradeCleanup,
                 episode_ids: vec!["episode-1".into(), "episode-2".into()],
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         })
         .await

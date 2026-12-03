@@ -1,4 +1,6 @@
-use super::{ActorKindValue, Long, MediaFacetValue, ReleaseDecidingStepValue};
+use super::{
+    ActorKindValue, Long, MediaFacetValue, QualityProfileAssignmentPayload, ReleaseDecidingStepValue,
+};
 use async_graphql::{ComplexObject, Enum, ID, InputObject, Json, SimpleObject};
 use chrono::{DateTime, Utc};
 use scryer_domain::TitleHistoryEventType;
@@ -196,6 +198,14 @@ pub struct TitleHistoryEventPayload {
     /// How each imported file was placed, as the event recorded it.
     #[graphql(skip)]
     pub file_placements: Vec<scryer_domain::ImportFilePlacement>,
+    /// The quality profile of the title the event belongs to, when that is an
+    /// added quality profile. Null for the main quality profile, for events
+    /// with no title, and for a title no longer visible to the caller.
+    pub quality_profile: Option<QualityProfileAssignmentPayload>,
+    /// The quality profile key the event recorded; main for events recorded
+    /// before keys were. Named into `quality_profile` when that is selected.
+    #[graphql(skip)]
+    pub profile_slot: scryer_domain::ProfileSlot,
     /// Additional event data as JSON, or null when absent.
     pub data_json: Option<Json<serde_json::Value>>,
     /// Time the event occurred in UTC.

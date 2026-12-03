@@ -2063,6 +2063,7 @@ impl AppUseCase {
                             download_id: Some(download_job_id),
                             episode_ids: wanted.episode_id.iter().cloned().collect(),
                             release_facts: Some(release_facts),
+                            profile_slot: wanted.profile_slot.clone(),
                         }),
                     ))
                     .await;

@@ -4512,6 +4512,7 @@ impl AppUseCase {
                             download_id: None,
                             episode_ids: grabbed_episode_ids,
                             release_facts: Some(release_facts),
+                            profile_slot: wanted.profile_slot.clone(),
                         }),
                     ))
                     .await;

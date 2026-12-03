@@ -440,6 +440,23 @@ mod tests {
     }
 
     #[test]
+    fn title_history_mapper_reads_the_recorded_quality_profile_key() {
+        let mut record = title_history_record_fixture();
+        record.data_json = Some(
+            r#"{"type":"release_grabbed","data":{"profile_slot":"q00000000000000c1"}}"#
+                .to_string(),
+        );
+        let payload = from_title_history_record(record).expect("record should map");
+        assert_eq!(payload.profile_slot.as_str(), "q00000000000000c1");
+        assert!(payload.quality_profile.is_none());
+
+        let mut record = title_history_record_fixture();
+        record.data_json = Some(r#"{"type":"release_grabbed","data":{}}"#.to_string());
+        let payload = from_title_history_record(record).expect("record should map");
+        assert!(payload.profile_slot.is_main());
+    }
+
+    #[test]
     fn from_import_record_uses_release_folder_for_numeric_weaver_job_name() {
         let payload = CompletedDownload {
             client_job_protocol: None,

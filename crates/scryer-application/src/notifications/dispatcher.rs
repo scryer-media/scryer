@@ -2661,6 +2661,7 @@ mod tests {
                     download_id: Some("grab-1".to_string()),
                     episode_ids: vec!["episode-1".to_string()],
                     release_facts: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             },
             DomainEvent {
@@ -2723,6 +2724,7 @@ mod tests {
                     size_bytes: Some(3_221_225_472),
                     upgrade: false,
                     file_placements: Vec::new(),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             },
             DomainEvent {
@@ -2781,6 +2783,7 @@ mod tests {
                     size_bytes: Some(8_589_934_592),
                     import_id: None,
                     source_ref: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             },
             DomainEvent {
@@ -2834,6 +2837,7 @@ mod tests {
                     file_id: Some("file-old".to_string()),
                     reason: MediaFileDeletedReason::UpgradeCleanup,
                     episode_ids: Vec::new(),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             },
             DomainEvent {
@@ -4314,6 +4318,7 @@ mod file_delete_subscription_tests {
                 file_id: Some("file-fixture".to_string()),
                 reason,
                 episode_ids: Vec::new(),
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         }
     }

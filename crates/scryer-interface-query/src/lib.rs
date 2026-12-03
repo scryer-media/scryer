@@ -50,6 +50,7 @@ use scryer_interface_media::mappers::{
     from_root_scope_preview, from_runtime_path_style, from_smg_scryer_update_notice,
     from_smg_version_compatibility_notice, from_storage_root_usage, from_system_health, from_title,
     from_title_acquisition_diagnostics_selecting, from_title_history_page,
+    name_history_quality_profiles,
     from_title_release_blocklist_entry, from_user_with_auth_factor_status,
     from_wanted_item_selecting, from_wanted_scope_view_selecting, library_graph_query_from_input,
     location_destination_into_application, location_execution_mode_into_application,
@@ -2826,7 +2827,18 @@ impl CatalogQueries {
             .list_title_history(&actor, &f)
             .await
             .map_err(to_gql_error)?;
-        Ok(from_title_history_page(page).map_err(to_gql_error)?)
+        let mut page = from_title_history_page(page).map_err(to_gql_error)?;
+        if ctx
+            .look_ahead()
+            .field("items")
+            .field("qualityProfile")
+            .exists()
+        {
+            name_history_quality_profiles(&app, &actor, &mut page.items)
+                .await
+                .map_err(to_gql_error)?;
+        }
+        Ok(page)
     }
 
     /// List blocklisted releases for one title; the limit defaults to 100 and values below 1 become 1.
@@ -4176,11 +4188,21 @@ impl SystemQueries {
             .recycled_item_history(&actor, id.as_str())
             .await
             .map_err(to_gql_error)?;
-        let page = from_title_history_page(scryer_application::TitleHistoryPage {
+        let mut page = from_title_history_page(scryer_application::TitleHistoryPage {
             records: summary.records,
             has_more: false,
         })
         .map_err(to_gql_error)?;
+        if ctx
+            .look_ahead()
+            .field("items")
+            .field("qualityProfile")
+            .exists()
+        {
+            name_history_quality_profiles(&app, &actor, &mut page.items)
+                .await
+                .map_err(to_gql_error)?;
+        }
         Ok(RecycledItemHistoryPayload {
             items: page.items,
             truncated: summary.truncated,

@@ -545,6 +545,7 @@ mod title_history_filter_tests {
                     size_bytes: None,
                     import_id: None,
                     source_ref: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 })
             } else {
                 DomainEventPayload::ImportCompleted(scryer_domain::ImportCompletedEventData {
@@ -562,6 +563,7 @@ mod title_history_filter_tests {
                     size_bytes: None,
                     upgrade: false,
                     file_placements: Vec::new(),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 })
             };
             let mut event = event_with_payload(id, payload);
@@ -687,6 +689,7 @@ mod title_history_filter_tests {
                 download_id: Some("download-1".to_string()),
                 episode_ids: vec!["episode-1".to_string(), "episode-2".to_string()],
                 release_facts: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         );
         grabbed.title_id = None;
@@ -718,6 +721,7 @@ mod title_history_filter_tests {
                 size_bytes: Some(5_000_000_000),
                 import_id: Some("import-1".to_string()),
                 source_ref: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         );
 
@@ -738,6 +742,7 @@ mod title_history_filter_tests {
                 size_bytes: None,
                 upgrade: true,
                 file_placements: Vec::new(),
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         );
         completed.stream = DomainEventStream::JobRun {
@@ -802,6 +807,7 @@ mod title_history_filter_tests {
                     download_id: Some(format!("download-{index}")),
                     episode_ids: (0..index % 7).map(|e| format!("episode-{e}")).collect(),
                     release_facts: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
                 1 => DomainEventPayload::ImportRejected(ImportRejectedEventData {
                     title: Some(title_snapshot()),
@@ -824,6 +830,7 @@ mod title_history_filter_tests {
                     file_id: Some(format!("file-{index}")),
                     reason: MediaFileDeletedReason::UpgradeCleanup,
                     episode_ids: Vec::new(),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
                 3 => DomainEventPayload::MediaFileUpgraded(
                     scryer_domain::MediaFileUpgradedEventData {
@@ -837,6 +844,7 @@ mod title_history_filter_tests {
                         size_bytes: Some(index as i64 * 1_000_003),
                         import_id: None,
                         source_ref: None,
+                        profile_slot: scryer_domain::ProfileSlot::main(),
                     },
                 ),
                 _ => download_ignored_event().payload,
@@ -967,6 +975,7 @@ mod title_history_filter_tests {
                 download_id: Some("download-1".to_string()),
                 episode_ids: Vec::new(),
                 release_facts: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         );
         untitled.title_id = None;
@@ -1220,6 +1229,7 @@ mod title_history_filter_tests {
                         file_id: None,
                         reason: MediaFileDeletedReason::UpgradeCleanup,
                         episode_ids: Vec::new(),
+                        profile_slot: scryer_domain::ProfileSlot::main(),
                     }),
                 ),
                 event_with_payload(
@@ -1232,6 +1242,7 @@ mod title_history_filter_tests {
                         download_id: Some("download-1".to_string()),
                         episode_ids: Vec::new(),
                         release_facts: None,
+                        profile_slot: scryer_domain::ProfileSlot::main(),
                     }),
                 ),
             ])
@@ -1297,6 +1308,7 @@ mod title_history_filter_tests {
                 file_id: None,
                 reason,
                 episode_ids: Vec::new(),
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
         };
         let mut events = Vec::new();
@@ -1311,6 +1323,7 @@ mod title_history_filter_tests {
                     download_id: Some(format!("download-{}", n % 3)),
                     episode_ids: Vec::new(),
                     release_facts: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
                 2 => rejection(
                     ImportStatus::Failed,
@@ -1329,6 +1342,7 @@ mod title_history_filter_tests {
                     download_id: None,
                     episode_ids: Vec::new(),
                     release_facts: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
                 _ => deleted(MediaFileDeletedReason::Deleted),
             };

@@ -1629,6 +1629,9 @@ pub struct PendingReleasePayload {
     pub role: PendingReleaseRoleValue,
     /// Lifecycle state of the pending release.
     pub status: PendingReleaseStatusValue,
+    /// The title's quality profile the release is held for.
+    #[graphql(skip)]
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 #[derive(InputObject, Clone)]

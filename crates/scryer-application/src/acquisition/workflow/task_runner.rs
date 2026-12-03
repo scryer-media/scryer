@@ -3045,6 +3045,7 @@ async fn commit_season_pack_proposal(
                                 download_id: Some(download_job_id),
                                 episode_ids: grabbed_episode_ids.clone(),
                                 release_facts: Some(release_facts),
+                                profile_slot: item.profile_slot.clone(),
                             }),
                         ))
                         .await;
@@ -6288,6 +6289,7 @@ async fn commit_scope_grab(
                             download_id: Some(download_job_id),
                             episode_ids: item.episode_id.iter().cloned().collect(),
                             release_facts: Some(release_facts),
+                            profile_slot: item.profile_slot.clone(),
                         }),
                     ))
                     .await;

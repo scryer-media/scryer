@@ -603,6 +603,7 @@ fn import_completed(title: &Title, n: usize) -> DomainEventPayload {
         size_bytes: None,
         upgrade: false,
         file_placements: Vec::new(),
+        profile_slot: scryer_domain::ProfileSlot::main(),
     })
 }
 

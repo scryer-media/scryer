@@ -374,6 +374,7 @@ async fn import_series_download(
                 size_bytes: imported_size_bytes,
                 upgrade: imported_upgrade,
                 file_placements: imported_placements,
+                profile_slot: release_evidence.profile_slot().clone(),
             }),
         ))
         .await?;
@@ -1138,6 +1139,7 @@ pub(crate) async fn cleanup_superseded_episode_incumbents(
                     file_id: Some(incumbent.media_file.id.clone()),
                     reason: scryer_domain::MediaFileDeletedReason::UpgradeCleanup,
                     episode_ids: incumbent.episode_ids.clone(),
+                    profile_slot: incumbent.media_file.profile_slot.clone(),
                 }),
             ))
             .await

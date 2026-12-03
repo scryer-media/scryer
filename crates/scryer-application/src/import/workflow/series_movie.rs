@@ -2313,6 +2313,7 @@ async fn import_additional_movie_download(
                 file_placements: vec![
                     file_result.file_placement(path_to_stored_string(&dest_path)),
                 ],
+                profile_slot: profile_slot.clone(),
             }),
         ))
         .await;
@@ -3023,6 +3024,7 @@ async fn import_movie_download(
                             size_bytes: Some(outcome.new_size_bytes),
                             upgrade: true,
                             file_placements: vec![outcome.placement.clone()],
+                            profile_slot: profile_slot.clone(),
                         }),
                     ))
                     .await;
@@ -3296,6 +3298,7 @@ async fn import_movie_download(
                 file_placements: vec![
                     file_result.file_placement(path_to_stored_string(&dest_path)),
                 ],
+                profile_slot: profile_slot.clone(),
             }),
         ))
         .await;
@@ -4021,6 +4024,7 @@ async fn import_series_movie_download(
                                 size_bytes: Some(outcome.new_size_bytes),
                                 upgrade: true,
                                 file_placements: vec![outcome.placement.clone()],
+                                profile_slot: profile_slot.clone(),
                             }),
                         ))
                         .await;
@@ -4332,6 +4336,7 @@ async fn import_series_movie_download(
             size_bytes: Some(file_result.size_bytes as i64),
             upgrade: false,
             file_placements: vec![file_result.file_placement(path_to_stored_string(&dest_path))],
+            profile_slot: profile_slot.clone(),
         }),
     ))
     .await?;

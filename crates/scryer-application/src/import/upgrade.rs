@@ -2542,6 +2542,7 @@ async fn append_upgrade_event(
             size_bytes: Some(details.new_size_bytes),
             import_id: Some(details.import_id.to_string()),
             source_ref: details.source_ref.map(str::to_string),
+            profile_slot: existing_file.profile_slot.clone(),
         }),
     ))
     .await
@@ -2573,6 +2574,7 @@ async fn append_upgrade_recycle_event(
                 file_id: Some(existing_file.id.clone()),
                 reason: MediaFileDeletedReason::UpgradeCleanup,
                 episode_ids,
+                profile_slot: existing_file.profile_slot.clone(),
             }),
         ))
         .await

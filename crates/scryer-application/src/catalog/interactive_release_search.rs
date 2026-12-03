@@ -2015,6 +2015,7 @@ impl AppUseCase {
                     download_id: Some(submission.download_client_item_id.clone()),
                     episode_ids: Vec::new(),
                     release_facts: Some(release_facts),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             ))
             .await?;
@@ -2209,6 +2210,7 @@ impl AppUseCase {
                 download_id: Some(grab.job_id.clone()),
                 episode_ids: Vec::new(),
                 release_facts: Some(release_facts),
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         ))
         .await?;
@@ -2386,6 +2388,7 @@ impl AppUseCase {
                         download_id: None,
                         episode_ids: Vec::new(),
                         release_facts: Some(artifact.release_facts),
+                        profile_slot: scryer_domain::ProfileSlot::main(),
                     }),
                 )
             })

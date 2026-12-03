@@ -4735,6 +4735,7 @@ async fn execute_manual_import_with_release_evidence_inner(
                     })
                     .filter_map(|index| result_placements.remove(&index))
                     .collect(),
+                profile_slot: release_evidence.profile_slot().clone(),
             }),
         ))
         .await?;

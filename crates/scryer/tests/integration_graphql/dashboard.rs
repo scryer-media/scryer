@@ -184,6 +184,7 @@ fn grabbed_payload(title_name: &str) -> DomainEventPayload {
         download_id: Some("dashboard-download-1".to_string()),
         episode_ids: vec![],
         release_facts: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     })
 }
 
@@ -207,6 +208,7 @@ fn upgraded_payload(title_name: &str) -> DomainEventPayload {
         size_bytes: Some(UPGRADED_SIZE_BYTES),
         import_id: None,
         source_ref: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     })
 }
 
@@ -229,6 +231,7 @@ fn imported_payload(title_name: &str) -> DomainEventPayload {
         size_bytes: Some(IMPORTED_SIZE_BYTES),
         upgrade: false,
         file_placements: Vec::new(),
+        profile_slot: scryer_domain::ProfileSlot::main(),
     })
 }
 

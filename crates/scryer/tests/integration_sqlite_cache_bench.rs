@@ -430,6 +430,7 @@ fn import_event(
             size_bytes: Some(1_500_000_000),
             upgrade: false,
             file_placements: Vec::new(),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }),
     }
 }

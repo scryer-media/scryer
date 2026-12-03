@@ -895,6 +895,7 @@ const HISTORY_FILE_PLACEMENT_FIELDS = `filePlacements {
 const TITLE_EVENT_FIELDS = `
     ${HISTORY_SCORING_FIELDS}
     ${HISTORY_FILE_PLACEMENT_FIELDS}
+    qualityProfile { key isMain qualityProfileName titleHasMultipleQualityProfiles }
     id
     titleId
     episodeId
@@ -4346,6 +4347,7 @@ export const recycledItemHistoryQuery = `query RecycledItemHistory($id: ID!) {
   recycledItemHistory(id: $id) {
     items {
       ${HISTORY_SCORING_FIELDS}
+      qualityProfile { key isMain qualityProfileName titleHasMultipleQualityProfiles }
       id titleId titleName facet posterUrl episodeId episodeIds collectionId
       eventType actorKind actorUserId actorDisplayName
       sourceTitle displayTitle sourceSystem sourceRef sourceProvider sourceHint
@@ -5258,10 +5260,11 @@ export const metadataSeriesQuery = `query MetadataSeries($input: MetadataSeriesI
   }
 }`;
 
-export const pendingReleasesQuery = `query PendingReleases($filter: PendingReleaseFilterInput, $limit: Int, $offset: Int) {
+export const pendingReleasesQuery = `query PendingReleases($filter: PendingReleaseFilterInput, $limit: Int, $offset: Int, $includeQualityProfile: Boolean! = false) {
   pendingReleases(filter: $filter, limit: $limit, offset: $offset) {
     items {
       id
+      qualityProfile @include(if: $includeQualityProfile) { key isMain qualityProfileName titleHasMultipleQualityProfiles }
       wantedItemId
       titleId
       releaseTitle
@@ -5427,6 +5430,7 @@ export const titleHistoryQuery = `query TitleHistory($filter: TitleHistoryFilter
     items {
       ${HISTORY_SCORING_FIELDS}
       ${HISTORY_FILE_PLACEMENT_FIELDS}
+      qualityProfile { key isMain qualityProfileName titleHasMultipleQualityProfiles }
       id
       titleId
       titleName

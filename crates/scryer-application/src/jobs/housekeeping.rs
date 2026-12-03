@@ -757,6 +757,7 @@ impl AppUseCase {
                     file_id: manifest.original_file_id.clone(),
                     reason: Self::purged_recycle_reason(manifest),
                     episode_ids: Vec::new(),
+                    profile_slot: manifest.media_row.as_ref().map(|row| row.profile_slot.clone()).unwrap_or_default(),
                 },
             ),
         );

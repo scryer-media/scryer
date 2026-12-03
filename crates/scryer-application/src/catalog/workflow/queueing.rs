@@ -852,6 +852,7 @@ impl AppUseCase {
                 download_id: Some(grab.job_id.clone()),
                 episode_ids: grabbed_episode_ids,
                 release_facts: Some(release_facts),
+                profile_slot: profile_slot.clone(),
             }),
         ))
         .await?;

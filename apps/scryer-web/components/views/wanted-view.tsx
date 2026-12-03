@@ -1538,6 +1538,11 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                           <p className="break-words text-sm font-medium text-foreground">
                             {item.releaseTitle}
                           </p>
+                          {qualityProfileRowLabel(item.qualityProfile, t) ? (
+                            <p className="mt-1 text-xs text-muted-foreground">
+                              {qualityProfileRowLabel(item.qualityProfile, t)}
+                            </p>
+                          ) : null}
                           <div className="mt-2 flex flex-wrap gap-2">
                             {pendingStatusBadge(item.status, t)}
                             {pendingPhaseBadge(item.status, t)}
@@ -1726,6 +1731,11 @@ function PendingReleasesCard({ state }: { state: PendingViewState }) {
                             title={item.releaseTitle}
                           >
                             {item.releaseTitle}
+                            {qualityProfileRowLabel(item.qualityProfile, t) ? (
+                              <span className="block truncate text-xs text-muted-foreground">
+                                {qualityProfileRowLabel(item.qualityProfile, t)}
+                              </span>
+                            ) : null}
                           </TableCell>
                           <TableCell className="text-center">
                             {pendingStatusBadge(item.status, t)}
