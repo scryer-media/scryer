@@ -66,6 +66,7 @@ mod bundle_relaunch;
 mod dev_api_keys;
 mod diagnostics_routes;
 mod environment_file;
+mod fd_limit;
 mod http_error;
 mod http_metrics;
 mod indexer_search_routes;
@@ -708,6 +709,8 @@ fn main() {
         eprintln!("{error}");
         std::process::exit(1);
     }
+    // Before the runtime starts, so its threads and every child inherit it.
+    fd_limit::raise_at_startup();
     #[cfg(all(feature = "jemalloc-prof", not(target_os = "windows")))]
     jemalloc_prof::spawn_dump_thread();
     run_application();
@@ -918,6 +921,9 @@ async fn run_application() {
         }
     }
     install_panic_logging_hook();
+    if let Some(outcome) = fd_limit::startup_outcome() {
+        outcome.log();
+    }
     if let Some(value) = invalid_log_format {
         tracing::warn!(
             value,
