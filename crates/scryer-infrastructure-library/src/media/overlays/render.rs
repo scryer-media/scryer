@@ -474,6 +474,21 @@ impl OverlayRenderer {
         template_svg: &str,
         values: &BTreeMap<&'static str, String>,
     ) -> AppResult<()> {
+        let (width, height) = base.dimensions();
+        let mut pixmap = tiny_skia::Pixmap::new(width, height)
+            .ok_or_else(|| AppError::Validation("poster has invalid dimensions".into()))?;
+        self.render_layer(&mut pixmap, template_svg, values)?;
+        composite(base, &pixmap);
+        Ok(())
+    }
+
+    /// Draw one template over whatever `pixmap` already holds.
+    fn render_layer(
+        &self,
+        pixmap: &mut tiny_skia::Pixmap,
+        template_svg: &str,
+        values: &BTreeMap<&'static str, String>,
+    ) -> AppResult<()> {
         let options = self.options();
         let resolved =
             template::preprocess_measured(template_svg, values, &FontMeasure::new(&options))?;
@@ -483,16 +498,36 @@ impl OverlayRenderer {
                 format!("overlay template: {error}"),
             )
         })?;
-        let (width, height) = base.dimensions();
-        let mut pixmap = tiny_skia::Pixmap::new(width, height)
-            .ok_or_else(|| AppError::Validation("poster has invalid dimensions".into()))?;
+        let (width, height) = (pixmap.width(), pixmap.height());
         resvg::render(
             &tree,
             fit_transform(tree.size(), width, height),
             &mut pixmap.as_mut(),
         );
-        composite(base, &pixmap);
         Ok(())
+    }
+
+    /// The template alone at `PREVIEW_WIDTH` x `PREVIEW_HEIGHT`, as a PNG
+    /// with a transparent background, for the editor to show over a poster
+    /// image the browser already has. Carries no marker; never stored.
+    pub fn render_preview_layer(
+        &self,
+        template_svg: &str,
+        values: &BTreeMap<&'static str, String>,
+    ) -> AppResult<Vec<u8>> {
+        template::validate(template_svg)?;
+        let mut pixmap = tiny_skia::Pixmap::new(PREVIEW_WIDTH, PREVIEW_HEIGHT)
+            .ok_or_else(|| AppError::Validation("preview has invalid dimensions".into()))?;
+        self.render_layer(&mut pixmap, template_svg, values)?;
+        if dates_on_top(template_svg, values) {
+            self.render_layer(&mut pixmap, COUNTDOWN_TEMPLATE, values)?;
+        }
+        let pixels = pixmap.pixels();
+        let layer = RgbaImage::from_fn(PREVIEW_WIDTH, PREVIEW_HEIGHT, |x, y| {
+            let color = pixels[(y * PREVIEW_WIDTH + x) as usize].demultiply();
+            image::Rgba([color.red(), color.green(), color.blue(), color.alpha()])
+        });
+        encode_image(&layer, PushImageFormat::Png, None)
     }
 
     /// Render a template for the editor at `PREVIEW_WIDTH` x

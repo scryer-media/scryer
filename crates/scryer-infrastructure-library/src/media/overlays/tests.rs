@@ -870,6 +870,33 @@ fn preview_draws_on_the_placeholder_without_a_marker() {
 }
 
 #[test]
+fn a_preview_layer_is_a_transparent_png_of_the_template_alone() {
+    let png = OverlayRenderer::new()
+        .render_preview_layer(&preview_template(), &values(&[("resolution", "2160p")]))
+        .expect("layer");
+
+    assert_eq!(
+        image::guess_format(&png).unwrap(),
+        ImageFormat::Png,
+        "the editor stacks the layer over a poster, so it keeps its alpha"
+    );
+    let image = image::load_from_memory(&png).unwrap().to_rgba8();
+    assert_eq!(image.dimensions(), (PREVIEW_WIDTH, PREVIEW_HEIGHT));
+    assert_eq!(image.get_pixel(100, 100).0, [255, 255, 255, 255]);
+    assert_eq!(
+        image.get_pixel(400, 600).0[3],
+        0,
+        "no placeholder behind it"
+    );
+
+    let empty = OverlayRenderer::new()
+        .render_preview_layer(&preview_template(), &empty_values())
+        .expect("layer");
+    let empty = image::load_from_memory(&empty).unwrap().to_rgba8();
+    assert!(empty.pixels().all(|pixel| pixel.0[3] == 0));
+}
+
+#[test]
 fn preview_skips_elements_whose_sample_value_is_unset() {
     let jpeg = OverlayRenderer::new()
         .render_preview(None, &preview_template(), &empty_values())

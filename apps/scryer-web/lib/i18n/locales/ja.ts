@@ -14290,6 +14290,8 @@ const ja: LocaleDictionary = {
   "settings.posterOverlays.previewShuffle": "シャッフル",
   "settings.posterOverlays.previewLibraryPosterTitle":
     "ライブラリの {{title}} に表示しています。",
+  "settings.posterOverlays.previewCatalogPosterTitle":
+    "ライブラリの {{title}} の小さいポスターに重ねて表示しています。実際の描画では原寸のポスターを使います。",
   "settings.posterOverlays.badgeKindCustom": "テキスト",
   "settings.posterOverlays.badgeText": "テキスト",
   "settings.posterOverlays.badgeTextHelp":

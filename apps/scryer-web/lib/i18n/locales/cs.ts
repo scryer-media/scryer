@@ -14106,6 +14106,8 @@ const cs: LocaleDictionary = {
   "settings.posterOverlays.previewShuffle": "Zamíchat",
   "settings.posterOverlays.previewLibraryPosterTitle":
     "Zobrazeno na titulu {{title}} z vaší knihovny.",
+  "settings.posterOverlays.previewCatalogPosterTitle":
+    "Zobrazeno přes malý plakát titulu {{title}} z knihovny; skutečné vykreslení použije plakát v plné velikosti.",
   "settings.posterOverlays.badgeKindCustom": "Text",
   "settings.posterOverlays.badgeText": "Text",
   "settings.posterOverlays.badgeTextHelp":

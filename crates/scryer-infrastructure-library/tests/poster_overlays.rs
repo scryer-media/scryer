@@ -4155,6 +4155,53 @@ async fn badge_inputs_match_the_fields_of_the_full_read() {
 }
 
 #[tokio::test]
+async fn without_an_original_a_preview_picks_a_poster_from_the_image_store() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed(&datastore).await;
+    // A second movie with no poster of its own is never picked.
+    let bare = seed_titles(&datastore, 1).await;
+    let store = PosterOverlayStore::new(datastore.clone());
+    let pick = |facet: Option<&'static str>, title_id: Option<String>| {
+        let store = store.clone();
+        async move {
+            store
+                .preview_library_posters(facet, title_id.as_deref(), 8)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|poster| (poster.title_id, poster.name, poster.poster_url))
+                .collect::<Vec<_>>()
+        }
+    };
+
+    let picked = pick(Some("movie"), None).await;
+    assert_eq!(picked.len(), 1, "{picked:?}");
+    let (id, name, url) = &picked[0];
+    assert_eq!((id.as_str(), name.as_str()), (TITLE, "Fixture"));
+    assert!(
+        url.as_deref()
+            .is_some_and(|url| url.ends_with(ORIGINAL_POSTER_PATH)),
+        "the editor loads the stored poster by its URL: {url:?}"
+    );
+    assert_eq!(pick(None, None).await, picked);
+    assert!(pick(Some("series"), None).await.is_empty());
+    assert_eq!(
+        pick(Some("series"), Some(TITLE.into())).await,
+        picked,
+        "a pinned title is kept"
+    );
+    assert_eq!(
+        pick(Some("movie"), Some(bare[0].clone())).await,
+        picked,
+        "a pin without a stored poster falls back to a random one"
+    );
+}
+
+#[tokio::test]
 async fn a_preview_pick_is_a_bounded_run_of_usable_posters() {
     let dir = tempfile::tempdir().unwrap();
     let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())

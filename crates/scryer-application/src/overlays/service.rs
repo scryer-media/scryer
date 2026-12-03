@@ -1214,7 +1214,9 @@ pub struct PosterPushTarget {
 /// A template rendered for the editor.
 #[derive(Clone, Debug)]
 pub struct PosterOverlayPreview {
-    pub jpeg: Vec<u8>,
+    /// A JPEG of the template drawn on a poster, or, when the poster carries
+    /// a `poster_url`, a transparent PNG of the template alone.
+    pub image: Vec<u8>,
     /// The library title drawn on; `None` for the neutral placeholder.
     pub poster: Option<PosterOverlayPreviewPoster>,
 }
@@ -1633,7 +1635,9 @@ impl AppUseCase {
 
     /// Render a draft template with sample values, for the editor. Draws on
     /// a stored original from the library when one exists so contrast can
-    /// be judged; nothing is written.
+    /// be judged. Otherwise it returns the template alone with a title whose
+    /// poster Scryer serves, for the browser to lay it over. Nothing is
+    /// written.
     pub async fn preview_poster_overlay_template(
         &self,
         actor: &User,
@@ -1682,6 +1686,19 @@ impl AppUseCase {
                 break;
             }
         }
+        // No stored original of this kind: the template alone, for the
+        // browser to show over a title poster Scryer already serves.
+        if poster.is_none() {
+            poster = overlays
+                .repository
+                .preview_library_posters(facet, choice.title_id.as_deref(), 1)
+                .await?
+                .into_iter()
+                .next();
+        }
+        let layer_only = poster
+            .as_ref()
+            .is_some_and(|poster| poster.poster_url.is_some());
         // Ratings come from the title behind the preview, so a ratings badge
         // shows real scores; the placeholder poster gets sample ones.
         let ratings = match &poster {
@@ -1694,15 +1711,16 @@ impl AppUseCase {
             None => sample_ratings(),
         };
         let values = fields.with_ratings(&ratings).template_values();
-        let jpeg = overlays
+        let image = overlays
             .engine
             .render_preview(PosterOverlayPreviewRequest {
                 background,
+                layer_only,
                 template_svg: svg.to_string(),
                 values,
             })
             .await?;
-        Ok(PosterOverlayPreview { jpeg, poster })
+        Ok(PosterOverlayPreview { image, poster })
     }
 
     /// Queue a library-wide pass. Unchanged posters are skipped by hash.

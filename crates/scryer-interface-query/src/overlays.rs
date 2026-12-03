@@ -199,23 +199,36 @@ impl PosterOverlayQueries {
             )
             .await
         {
-            Ok(preview) => Ok(PosterOverlayTemplatePreviewPayload {
-                image: Some(format!(
-                    "data:image/jpeg;base64,{}",
-                    BASE64.encode(&preview.jpeg)
-                )),
-                library_poster: preview.poster.is_some(),
-                poster_title_id: preview
+            Ok(preview) => {
+                let background_url = preview
                     .poster
                     .as_ref()
-                    .map(|poster| ID(poster.title_id.clone())),
-                poster_title_name: preview.poster.map(|poster| poster.name),
-                error: None,
-                error_reason: None,
-            }),
+                    .and_then(|poster| poster.poster_url.clone());
+                let mime = if background_url.is_some() {
+                    "image/png"
+                } else {
+                    "image/jpeg"
+                };
+                Ok(PosterOverlayTemplatePreviewPayload {
+                    image: Some(format!(
+                        "data:{mime};base64,{}",
+                        BASE64.encode(&preview.image)
+                    )),
+                    background_url,
+                    library_poster: preview.poster.is_some(),
+                    poster_title_id: preview
+                        .poster
+                        .as_ref()
+                        .map(|poster| ID(poster.title_id.clone())),
+                    poster_title_name: preview.poster.map(|poster| poster.name),
+                    error: None,
+                    error_reason: None,
+                })
+            }
             Err(error) => match refusal(&error) {
                 Some((message, reason)) => Ok(PosterOverlayTemplatePreviewPayload {
                     image: None,
+                    background_url: None,
                     library_poster: false,
                     poster_title_id: None,
                     poster_title_name: None,

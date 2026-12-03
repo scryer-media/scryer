@@ -26983,10 +26983,18 @@ A rendered template preview, or why it could not be rendered.
 """
 type PosterOverlayTemplatePreview {
 	"""
-	`data:image/jpeg;base64,...`; null when the template or sample was
-	rejected.
+	`data:image/jpeg;base64,...`, the template drawn on a poster; or,
+	when `backgroundUrl` is set, `data:image/png;base64,...`, the template
+	alone on a transparent background. Null when the template or sample
+	was rejected.
 	"""
 	image: String
+	"""
+	The title poster to show under `image`, at the same size, when the
+	library has no stored original to draw on. Null when `image` is the
+	whole preview.
+	"""
+	backgroundUrl: String
 	"""
 	True when drawn on a poster from the library rather than a neutral
 	placeholder.

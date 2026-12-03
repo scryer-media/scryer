@@ -732,6 +732,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     Ok(PosterOverlayPreviewPoster {
                         title_id: row.text("id")?,
                         name: row.text("name")?,
+                        poster_url: None,
                     })
                 })
                 .collect::<AppResult<Vec<_>>>()
@@ -772,6 +773,75 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     AND s.original_path IS NOT NULL
                     AND ({{}} = '' OR t.facet = {{}})
                   ORDER BY s.title_id
+                  LIMIT {{}}"
+            );
+            picked.extend(decode(
+                SqlRuntime::fetch_all(
+                    self.read(),
+                    &sql,
+                    &[
+                        SqlArg::Text(pivot.clone()),
+                        SqlArg::Text(facet.clone()),
+                        SqlArg::Text(facet.clone()),
+                        SqlArg::I64(i64::try_from(wanted).unwrap_or(i64::MAX)),
+                    ],
+                )
+                .await?,
+            )?);
+        }
+        Ok(picked)
+    }
+
+    async fn preview_library_posters(
+        &self,
+        facet: Option<&str>,
+        title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<PosterOverlayPreviewPoster>> {
+        let base_path = crate::title_images::normalized_base_path();
+        let decode = |rows: Vec<SqlRow>| {
+            rows.iter()
+                .map(|row| {
+                    let local_path = row.text("poster_local_path")?;
+                    Ok(PosterOverlayPreviewPoster {
+                        title_id: row.text("id")?,
+                        name: row.text("name")?,
+                        poster_url: Some(format!("{base_path}{local_path}")),
+                    })
+                })
+                .collect::<AppResult<Vec<_>>>()
+        };
+        let facet = facet.unwrap_or("").to_string();
+        if let Some(title_id) = title_id {
+            let pinned = decode(
+                SqlRuntime::fetch_all(
+                    self.read(),
+                    "SELECT t.id, t.name, t.poster_local_path
+                       FROM titles t
+                      WHERE t.id = {} AND t.poster_local_path IS NOT NULL",
+                    &[SqlArg::Text(title_id.to_string())],
+                )
+                .await?,
+            )?;
+            if !pinned.is_empty() {
+                return Ok(pinned);
+            }
+        }
+        // The same random walk along the primary key as `preview_posters`.
+        let pivot = uuid::Uuid::new_v4().to_string();
+        let mut picked = Vec::new();
+        for side in [">=", "<"] {
+            let wanted = limit.saturating_sub(picked.len());
+            if wanted == 0 {
+                break;
+            }
+            let sql = format!(
+                "SELECT t.id, t.name, t.poster_local_path
+                   FROM titles t
+                  WHERE t.id {side} {{}}
+                    AND t.poster_local_path IS NOT NULL
+                    AND ({{}} = '' OR t.facet = {{}})
+                  ORDER BY t.id
                   LIMIT {{}}"
             );
             picked.extend(decode(

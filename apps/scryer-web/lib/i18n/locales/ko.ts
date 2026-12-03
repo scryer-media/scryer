@@ -13939,6 +13939,8 @@ const ko: LocaleDictionary = {
   "settings.posterOverlays.previewShuffle": "무작위",
   "settings.posterOverlays.previewLibraryPosterTitle":
     "라이브러리의 {{title}}에 표시됨.",
+  "settings.posterOverlays.previewCatalogPosterTitle":
+    "라이브러리의 {{title}} 작은 포스터 위에 표시합니다. 실제 렌더링은 원본 크기 포스터를 사용합니다.",
   "settings.posterOverlays.badgeKindCustom": "텍스트",
   "settings.posterOverlays.badgeText": "텍스트",
   "settings.posterOverlays.badgeTextHelp":

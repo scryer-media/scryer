@@ -1181,6 +1181,15 @@ function PreviewPanel({
         </Button>
       </div>
       <div className="relative mx-auto aspect-[2/3] w-full max-w-[340px] overflow-hidden rounded-[10px] border border-[var(--scry-border3)] bg-[#141823]">
+        {preview.image && preview.backgroundUrl ? (
+          <img
+            id="settings-poster-overlays-preview-background"
+            src={preview.backgroundUrl}
+            alt=""
+            className="absolute inset-0 size-full select-none object-cover"
+            draggable={false}
+          />
+        ) : null}
         {preview.image ? (
           <img
             id="settings-poster-overlays-preview-image"
@@ -1261,7 +1270,11 @@ function PreviewPanel({
         </p>
       ) : (
         <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-          {preview.libraryPoster && preview.posterTitleName
+          {preview.backgroundUrl && preview.posterTitleName
+            ? t("settings.posterOverlays.previewCatalogPosterTitle", {
+                title: preview.posterTitleName,
+              })
+            : preview.libraryPoster && preview.posterTitleName
             ? t("settings.posterOverlays.previewLibraryPosterTitle", {
                 title: preview.posterTitleName,
               })

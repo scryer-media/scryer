@@ -478,6 +478,7 @@ export function usePosterOverlayPreview(
   const t = useTranslate();
   const [state, setState] = React.useState<PosterOverlayPreviewState>({
     image: null,
+    backgroundUrl: null,
     libraryPoster: false,
     posterTitleName: null,
     error: null,
@@ -525,6 +526,7 @@ export function usePosterOverlayPreview(
           const preview = result.data?.previewPosterOverlayTemplate as
             | {
                 image: string | null;
+                backgroundUrl: string | null;
                 libraryPoster: boolean;
                 posterTitleId: string | null;
                 posterTitleName: string | null;
@@ -552,6 +554,7 @@ export function usePosterOverlayPreview(
             preview.image
               ? {
                   image: preview.image,
+                  backgroundUrl: preview.backgroundUrl,
                   libraryPoster: preview.libraryPoster,
                   posterTitleName: preview.posterTitleName,
                   error,

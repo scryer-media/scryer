@@ -14494,6 +14494,8 @@ const de: LocaleDictionary = {
   "settings.posterOverlays.previewShuffle": "Zufällig",
   "settings.posterOverlays.previewLibraryPosterTitle":
     "Gezeigt auf {{title}} aus deiner Bibliothek.",
+  "settings.posterOverlays.previewCatalogPosterTitle":
+    "Gezeigt über dem kleinen Bibliotheksposter von {{title}}; das echte Rendering nutzt das Poster in voller Größe.",
   "settings.posterOverlays.badgeKindCustom": "Text",
   "settings.posterOverlays.badgeText": "Text",
   "settings.posterOverlays.badgeTextHelp":

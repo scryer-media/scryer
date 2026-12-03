@@ -477,9 +477,15 @@ impl PreviewPosterOverlayTemplateInput {
 #[derive(SimpleObject, Clone)]
 #[graphql(name = "PosterOverlayTemplatePreview")]
 pub struct PosterOverlayTemplatePreviewPayload {
-    /// `data:image/jpeg;base64,...`; null when the template or sample was
-    /// rejected.
+    /// `data:image/jpeg;base64,...`, the template drawn on a poster; or,
+    /// when `backgroundUrl` is set, `data:image/png;base64,...`, the template
+    /// alone on a transparent background. Null when the template or sample
+    /// was rejected.
     pub image: Option<String>,
+    /// The title poster to show under `image`, at the same size, when the
+    /// library has no stored original to draw on. Null when `image` is the
+    /// whole preview.
+    pub background_url: Option<String>,
     /// True when drawn on a poster from the library rather than a neutral
     /// placeholder.
     pub library_poster: bool,

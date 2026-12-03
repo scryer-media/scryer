@@ -111,6 +111,9 @@ export type PosterOverlayPreviewFacet = "movie" | "series" | "anime";
 export type PosterOverlayPreviewState = {
   /** `data:` URL of the last rendered preview. */
   image: string | null;
+  /** The title poster to show under `image`, which is then the template
+   *  alone on a transparent background. */
+  backgroundUrl: string | null;
   /** True when drawn on a poster from the library. */
   libraryPoster: boolean;
   /** The library title the preview is drawn on. */

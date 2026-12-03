@@ -14406,6 +14406,8 @@ const nl: LocaleDictionary = {
   "settings.posterOverlays.previewShuffle": "Willekeurig",
   "settings.posterOverlays.previewLibraryPosterTitle":
     "Getoond op {{title}} uit je bibliotheek.",
+  "settings.posterOverlays.previewCatalogPosterTitle":
+    "Getoond over de kleine bibliotheekposter van {{title}}; de echte weergave gebruikt de poster op volle grootte.",
   "settings.posterOverlays.badgeKindCustom": "Tekst",
   "settings.posterOverlays.badgeText": "Tekst",
   "settings.posterOverlays.badgeTextHelp":

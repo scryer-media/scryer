@@ -14433,6 +14433,8 @@ const ru: LocaleDictionary = {
   "settings.posterOverlays.previewShuffle": "Другой",
   "settings.posterOverlays.previewLibraryPosterTitle":
     "Показано на постере {{title}} из вашей библиотеки.",
+  "settings.posterOverlays.previewCatalogPosterTitle":
+    "Показано поверх маленького постера {{title}} из библиотеки; при настоящей отрисовке используется постер в полном размере.",
   "settings.posterOverlays.badgeKindCustom": "Текст",
   "settings.posterOverlays.badgeText": "Текст",
   "settings.posterOverlays.badgeTextHelp":

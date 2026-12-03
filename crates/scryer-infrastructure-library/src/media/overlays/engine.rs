@@ -352,11 +352,15 @@ impl PosterOverlayEngine for OverlayEngine {
 
     async fn render_preview(&self, request: PosterOverlayPreviewRequest) -> AppResult<Vec<u8>> {
         self.on_pool("overlay preview", move |renderer| {
-            renderer.render_preview(
-                request.background.as_deref(),
-                &request.template_svg,
-                &request.values,
-            )
+            if request.layer_only {
+                renderer.render_preview_layer(&request.template_svg, &request.values)
+            } else {
+                renderer.render_preview(
+                    request.background.as_deref(),
+                    &request.template_svg,
+                    &request.values,
+                )
+            }
         })
         .await
     }

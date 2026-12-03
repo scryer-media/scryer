@@ -14605,6 +14605,8 @@ const fr: LocaleDictionary = {
   "settings.posterOverlays.previewShuffle": "Mélanger",
   "settings.posterOverlays.previewLibraryPosterTitle":
     "Affiché sur {{title}} de votre bibliothèque.",
+  "settings.posterOverlays.previewCatalogPosterTitle":
+    "Affiché sur la petite affiche de {{title}} de la bibliothèque ; le rendu réel utilise l’affiche en taille réelle.",
   "settings.posterOverlays.badgeKindCustom": "Texte",
   "settings.posterOverlays.badgeText": "Texte",
   "settings.posterOverlays.badgeTextHelp":

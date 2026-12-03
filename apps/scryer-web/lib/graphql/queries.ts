@@ -6785,6 +6785,7 @@ export const posterOverlaysQuery = `query PosterOverlays {
 export const previewPosterOverlayTemplateQuery = `query PreviewPosterOverlayTemplate($input: PreviewPosterOverlayTemplateInput!) {
   previewPosterOverlayTemplate(input: $input) {
     image
+    backgroundUrl
     libraryPoster
     posterTitleId
     posterTitleName

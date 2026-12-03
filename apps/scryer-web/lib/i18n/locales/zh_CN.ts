@@ -12841,6 +12841,8 @@ const zh_CN: LocaleDictionary = {
   "settings.posterOverlays.previewShuffle": "随机",
   "settings.posterOverlays.previewLibraryPosterTitle":
     "显示在您媒体库中的 {{title}} 上。",
+  "settings.posterOverlays.previewCatalogPosterTitle":
+    "叠加显示在媒体库中 {{title}} 的小尺寸海报上；实际绘制会使用原尺寸海报。",
   "settings.posterOverlays.badgeKindCustom": "文字",
   "settings.posterOverlays.badgeText": "文字",
   "settings.posterOverlays.badgeTextHelp":

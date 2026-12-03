@@ -500,6 +500,19 @@ pub trait PosterOverlayRepository: Send + Sync {
         limit: usize,
     ) -> AppResult<Vec<PosterOverlayPreviewPoster>>;
 
+    /// Titles whose poster Scryer serves from its own image store, for a
+    /// preview when no title has a stored original: `title_id` alone when
+    /// given and usable, otherwise up to `limit` at random, limited to
+    /// `facet` when given. Each carries the URL its poster is served at.
+    async fn preview_library_posters(
+        &self,
+        _facet: Option<&str>,
+        _title_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<PosterOverlayPreviewPoster>> {
+        Ok(Vec::new())
+    }
+
     async fn get_states(&self, title_ids: &[String]) -> AppResult<Vec<PosterOverlayState>>;
     async fn get_state(&self, title_id: &str) -> AppResult<Option<PosterOverlayState>> {
         Ok(self
@@ -823,11 +836,15 @@ pub struct PushComposeRequest {
     pub values: std::collections::BTreeMap<&'static str, String>,
 }
 
-/// A title whose stored original a template preview is drawn on.
+/// A title whose poster a template preview is drawn on.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct PosterOverlayPreviewPoster {
     pub title_id: String,
     pub name: String,
+    /// The URL Scryer serves the title's poster at, when the preview is the
+    /// template alone for the browser to show over that poster. `None` when
+    /// the preview is drawn on the title's stored original.
+    pub poster_url: Option<String>,
 }
 
 /// A template rendered on a sample poster for the editor. Nothing is
@@ -836,6 +853,8 @@ pub struct PosterOverlayPreviewPoster {
 pub struct PosterOverlayPreviewRequest {
     /// Poster to draw on; a neutral placeholder when absent.
     pub background: Option<Vec<u8>>,
+    /// Draw the template alone on a transparent PNG, ignoring `background`.
+    pub layer_only: bool,
     pub template_svg: String,
     pub values: std::collections::BTreeMap<&'static str, String>,
 }
