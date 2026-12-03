@@ -12,7 +12,9 @@ use scryer_application::arr_compat::{
 };
 use serde_json::{Map, Value, json};
 
-use super::repair::{query_ids, query_int, query_params, read_scope};
+use super::repair::{
+    arr_error, not_found, path_id, query_ids, query_int, query_params, read_scope,
+};
 use super::{CompatState, Flavor, LibraryPath};
 use crate::middleware::map_app_error;
 
@@ -125,6 +127,45 @@ pub(super) async fn list(
     }
 }
 
+/// `POST /api/v3/history/failed/{id}`: blocklists the release the grab behind
+/// a grab, failed-download or import record recorded, and answers 200 with
+/// `{}` as Sonarr does. Any body is ignored. Nothing is removed from a
+/// download client, no file or record is touched, and no search starts.
+///
+/// A record with no grab Scryer submitted is refused with 400 and
+/// `ARR_COMPAT_HISTORY_NO_GRAB`, where Sonarr's
+/// `FailedDownloadService.MarkAsFailed` throws an `InvalidOperationException`
+/// that its error pipeline answers with 400. An id that names no history
+/// record this endpoint may read is 404.
+pub(super) async fn failed(
+    State(state): State<CompatState>,
+    path: LibraryPath,
+    headers: HeaderMap,
+) -> Response {
+    let id = path_id(&path);
+    let (actor, _, scope) = match read_scope(&state, &headers, path).await {
+        Ok(scope) => scope,
+        Err(response) => return response,
+    };
+    let Some(id) = id else {
+        return not_found();
+    };
+    match state
+        .auth
+        .app
+        .arr_compat_mark_history_failed(&actor, id, &scope)
+        .await
+    {
+        Ok(true) => Json(json!({})).into_response(),
+        Ok(false) => not_found(),
+        Err(error) => arr_error(error),
+    }
+}
+
 #[cfg(test)]
 #[path = "history_tests.rs"]
 mod tests;
+
+#[cfg(test)]
+#[path = "history_failed_tests.rs"]
+mod failed_tests;

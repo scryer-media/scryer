@@ -20,6 +20,10 @@ pub const FILE_DELETE_FAILED: &str = "ARR_COMPAT_FILE_DELETE_FAILED";
 /// waiting for it; it goes on running.
 pub const FILE_DELETE_UNFINISHED: &str = "ARR_COMPAT_FILE_DELETE_UNFINISHED";
 
+/// The history record marked failed has no grab Scryer submitted to a client
+/// that names a release: the grab is gone, or the download was only observed.
+pub const HISTORY_NO_GRAB: &str = "ARR_COMPAT_HISTORY_NO_GRAB";
+
 /// Every reason above.
 pub const ALL: &[&str] = &[
     COMMAND_UNSUPPORTED,
@@ -29,6 +33,7 @@ pub const ALL: &[&str] = &[
     FILE_TOO_MANY_IDS,
     FILE_DELETE_FAILED,
     FILE_DELETE_UNFINISHED,
+    HISTORY_NO_GRAB,
 ];
 
 #[cfg(test)]

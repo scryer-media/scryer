@@ -33,10 +33,15 @@
 //! movie after the seek; those are few. The library and facet scope is
 //! checked per row through the titles primary key, and every other join is
 //! by primary key.
+//!
+//! The grab behind one record, read when a record is marked failed, is one
+//! statement by primary keys only: the submission or import artifact, its
+//! title, the import's submission, its download and its title.
 
 use scryer_application::AppResult;
 use scryer_application::arr_compat::{
-    ArrHistoryEvent, ArrHistoryQuery, ArrHistoryRow, ArrHistoryRows,
+    ArrHistoryEvent, ArrHistoryGrab, ArrHistoryGrabRecord, ArrHistoryQuery, ArrHistoryRow,
+    ArrHistoryRows, ArrHistoryTitleRef, ArrIdKind,
 };
 
 use crate::queries::sql_runtime::{SqlArg, SqlRow, SqlRuntime, StoreDatastore};
@@ -377,4 +382,81 @@ fn uncounted_total(query: &ArrHistoryQuery, rows: &mut Vec<ArrHistoryRow>) -> i6
         .offset
         .saturating_add(returned)
         .saturating_add(i64::from(more))
+}
+
+/// The grab of a grab or failed-download record: its own submission. The grab
+/// columns are null unless Scryer submitted it to a client, as the history
+/// grab branch requires.
+const GRAB_OF_SUBMISSION_SQL: &str = "SELECT t.id AS title_id, t.library_id AS library_id,
+        t.facet AS facet,
+        CASE WHEN d.origin = 'scryer_submission' AND s.download_client_item_id IS NOT NULL
+             THEN s.id END AS grab_id,
+        t.id AS grab_title_id, t.library_id AS grab_library_id, t.facet AS grab_facet,
+        s.source_title AS source_title, s.source_provider_id AS indexer_id,
+        s.info_hash AS info_hash
+   FROM download_submissions s
+   JOIN titles t ON t.id = s.title_id
+   LEFT JOIN downloads d ON d.id = s.id
+  WHERE s.id = {}";
+
+/// The grab of an import record: the submission of the download it was
+/// imported from, under the same conditions.
+const GRAB_OF_IMPORT_SQL: &str = "SELECT t.id AS title_id, t.library_id AS library_id,
+        t.facet AS facet,
+        CASE WHEN d.origin = 'scryer_submission' AND s.download_client_item_id IS NOT NULL
+                  AND gt.id IS NOT NULL
+             THEN s.id END AS grab_id,
+        gt.id AS grab_title_id, gt.library_id AS grab_library_id, gt.facet AS grab_facet,
+        s.source_title AS source_title, s.source_provider_id AS indexer_id,
+        s.info_hash AS info_hash
+   FROM download_import_artifacts a
+   JOIN titles t ON t.id = a.title_id
+   LEFT JOIN download_submissions s ON s.id = a.canonical_download_id
+   LEFT JOIN downloads d ON d.id = s.id
+   LEFT JOIN titles gt ON gt.id = s.title_id
+  WHERE a.id = {}";
+
+/// The history record of `kind` keyed `scryer_id` and the grab of its
+/// download, in one statement: the record by its primary key, and every join
+/// by primary key.
+pub(crate) async fn history_grab(
+    datastore: &StoreDatastore,
+    kind: ArrIdKind,
+    scryer_id: &str,
+) -> AppResult<Option<ArrHistoryGrabRecord>> {
+    let sql = match kind {
+        ArrIdKind::HistoryGrab | ArrIdKind::HistoryFailed => GRAB_OF_SUBMISSION_SQL,
+        ArrIdKind::HistoryImport => GRAB_OF_IMPORT_SQL,
+        _ => return Ok(None),
+    };
+    let Some(row) = SqlRuntime::fetch_optional(
+        datastore.read_exec(),
+        sql,
+        &[SqlArg::Text(scryer_id.to_owned())],
+    )
+    .await?
+    else {
+        return Ok(None);
+    };
+    let grab = match row.opt_text("grab_id")? {
+        None => None,
+        Some(_) => Some(ArrHistoryGrab {
+            title: ArrHistoryTitleRef {
+                title_id: row.text("grab_title_id")?,
+                library_id: row.text("grab_library_id")?,
+                facet: row.text("grab_facet")?,
+            },
+            source_title: row.opt_text("source_title")?,
+            indexer_id: row.opt_text("indexer_id")?,
+            info_hash: row.opt_text("info_hash")?,
+        }),
+    };
+    Ok(Some(ArrHistoryGrabRecord {
+        title: ArrHistoryTitleRef {
+            title_id: row.text("title_id")?,
+            library_id: row.text("library_id")?,
+            facet: row.text("facet")?,
+        },
+        grab,
+    }))
 }

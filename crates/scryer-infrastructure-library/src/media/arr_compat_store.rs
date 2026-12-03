@@ -15,8 +15,8 @@ use async_trait::async_trait;
 use scryer_application::AppResult;
 use scryer_application::arr_compat::{
     ArrCommandRecord, ArrCommandRunRow, ArrCompatEpisodeLink, ArrCompatEpisodeRow,
-    ArrCompatFileRow, ArrCompatRepository, ArrEpisodeLinkScope, ArrHistoryQuery, ArrHistoryRows,
-    ArrIdKind,
+    ArrCompatFileRow, ArrCompatRepository, ArrEpisodeLinkScope, ArrHistoryGrabRecord,
+    ArrHistoryQuery, ArrHistoryRows, ArrIdKind,
 };
 
 use crate::media::id_list_statements::{id_list_statements, max_binds};
@@ -471,6 +471,34 @@ impl ArrCompatRepository for ArrCompatStore {
 
     async fn history_page(&self, query: &ArrHistoryQuery) -> AppResult<ArrHistoryRows> {
         crate::media::arr_compat_history::history_page(&self.datastore, query).await
+    }
+
+    async fn history_record_id(&self, arr_id: i64) -> AppResult<Option<(ArrIdKind, String)>> {
+        let Some(row) = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT kind, scryer_id FROM arr_compat_ids WHERE id = {}",
+            &[SqlArg::I64(arr_id)],
+        )
+        .await?
+        else {
+            return Ok(None);
+        };
+        let kind = row.text("kind")?;
+        let Some(kind) = ArrIdKind::HISTORY
+            .into_iter()
+            .find(|history| history.as_str() == kind)
+        else {
+            return Ok(None);
+        };
+        Ok(Some((kind, row.text("scryer_id")?)))
+    }
+
+    async fn history_grab(
+        &self,
+        kind: ArrIdKind,
+        scryer_id: &str,
+    ) -> AppResult<Option<ArrHistoryGrabRecord>> {
+        crate::media::arr_compat_history::history_grab(&self.datastore, kind, scryer_id).await
     }
 
     async fn arr_id_records_after(

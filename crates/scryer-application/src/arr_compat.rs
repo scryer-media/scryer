@@ -16,6 +16,7 @@ use crate::{AppError, AppResult, AppUseCase, TitleListProjection, TitleRowProjec
 mod commands;
 mod files;
 mod history;
+mod history_failed;
 mod queue;
 pub mod refusal;
 
@@ -28,6 +29,7 @@ pub use history::{
     ArrHistoryEpisode, ArrHistoryEvent, ArrHistoryFilter, ArrHistoryPage, ArrHistoryQuery,
     ArrHistoryRequest, ArrHistoryRow, ArrHistoryRows, ArrHistoryView,
 };
+pub use history_failed::{ArrHistoryGrab, ArrHistoryGrabRecord, ArrHistoryTitleRef};
 pub use queue::{
     ARR_QUEUE_DEFAULT_PAGE_SIZE, ARR_QUEUE_MAX_EPISODE_IDS, ARR_QUEUE_MAX_PAGE_SIZE,
     ArrQueueDetailsFilter, ArrQueuePage, ArrQueueProtocol, ArrQueueRequest, ArrQueueStates,
@@ -54,6 +56,9 @@ pub enum ArrIdKind {
 }
 
 impl ArrIdKind {
+    /// The kinds of the history records `GET /api/v3/history` serves.
+    pub const HISTORY: [Self; 3] = [Self::HistoryGrab, Self::HistoryFailed, Self::HistoryImport];
+
     pub fn as_str(self) -> &'static str {
         match self {
             Self::RootFolder => "root_folder",
@@ -180,6 +185,18 @@ pub trait ArrCompatRepository: Send + Sync {
     /// with the number of rows across all pages.
     async fn history_page(&self, query: &ArrHistoryQuery) -> AppResult<ArrHistoryRows>;
 
+    /// The kind and Scryer record of the history record (one of
+    /// [`ArrIdKind::HISTORY`]) an Arr id was allocated for, if any.
+    async fn history_record_id(&self, arr_id: i64) -> AppResult<Option<(ArrIdKind, String)>>;
+
+    /// The history record of `kind` keyed `scryer_id` and the grab Scryer
+    /// made for its download, if the record still exists.
+    async fn history_grab(
+        &self,
+        kind: ArrIdKind,
+        scryer_id: &str,
+    ) -> AppResult<Option<ArrHistoryGrabRecord>>;
+
     /// Up to `limit` Scryer records of `kind` that hold an Arr id, in order,
     /// starting after `after`.
     async fn arr_id_records_after(
@@ -243,6 +260,12 @@ impl ArrCompatRepository for NullArrCompatRepository {
         Err(unconfigured())
     }
     async fn history_page(&self, _: &ArrHistoryQuery) -> AppResult<ArrHistoryRows> {
+        Err(unconfigured())
+    }
+    async fn history_record_id(&self, _: i64) -> AppResult<Option<(ArrIdKind, String)>> {
+        Err(unconfigured())
+    }
+    async fn history_grab(&self, _: ArrIdKind, _: &str) -> AppResult<Option<ArrHistoryGrabRecord>> {
         Err(unconfigured())
     }
     async fn arr_id_records_after(

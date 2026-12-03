@@ -56,12 +56,13 @@ title list can point at Scryer instead:
 - one library only → `$SCRYER_URL/compat/sonarr/library/<library id>` (or `radarr`)
 
 Auth: Scryer API key in `X-Api-Key`. Only these exist, all read-only except
-`release/push`, `POST api/v3/command` and the file `DELETE`s:
+`release/push`, `POST api/v3/command`, `POST api/v3/history/failed/{id}` and
+the file `DELETE`s:
 
 - both: `api/v3/system/status`, `api/v3/release/push`, `api/v3/tag`,
   `api/v3/rootfolder` (also `rootFolder`), `api/v3/command`,
-  `api/v3/command/{id}`, `api/v3/history`, `api/v3/queue`,
-  `api/v3/queue/details`
+  `api/v3/command/{id}`, `api/v3/history`, `api/v3/history/failed/{id}`,
+  `api/v3/queue`, `api/v3/queue/details`
 - Sonarr: `api/v3/series`, `api/v3/series/{id}`,
   `api/v3/episodefile?seriesId=`, `api/v3/episodefile/{id}` (also
   `episodeFile`; `DELETE` too), `api/v3/episode/{id}`,
@@ -96,8 +97,21 @@ series download is one record per episode, all with the same `downloadId`
 `torrent`) narrows it; other parameters are ignored. `queue/details` returns a
 plain array: Sonarr by `seriesId` or `episodeIds` (at most 1,000), Radarr by
 `movieId`, every record with neither. The key needs Manage Titles or Manage
-Library on the library, as Scryer's own queue does (403 otherwise). `queue/status` and removing or failing a queue item
-are unsupported.
+Library on the library, as Scryer's own queue does (403 otherwise).
+`queue/status` and removing a queue item, with or without blocklisting, are
+unsupported; `history/failed` below blocklists a release without touching the
+download.
+
+Failed: `POST api/v3/history/failed/{id}` takes the `id` of a grab, import or
+failed record from `history`; any body is ignored. It adds the release that
+download's grab recorded to the title's blocklist, so later searches and RSS
+skip it, and answers 200 with `{}`, also when the release is already blocked.
+It does not remove or change anything in the download client, delete or move
+any file, or start a search; send `POST api/v3/command` for the search. The key
+needs Resolve Imports and Manage Titles on the library (403 otherwise). An id
+the endpoint cannot read answers 404; a record with no grab Scryer made (a
+download it only observed, or a grab since removed) answers 400 with
+`errorCode` `ARR_COMPAT_HISTORY_NO_GRAB`.
 
 File deletes: remove only that media file, into the recycle bin when the bin
 of its root is on, outright when off. Its `.nfo`, subtitles and other files

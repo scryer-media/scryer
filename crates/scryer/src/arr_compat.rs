@@ -50,6 +50,7 @@ pub(crate) fn router(auth: AuthState) -> Router {
             .route("/api/v3/command", get(commands::list).post(commands::start))
             .route("/api/v3/command/{id}", get(commands::get_one))
             .route("/api/v3/history", get(history::list))
+            .route("/api/v3/history/failed/{id}", post(history::failed))
             .route("/api/v3/queue", get(queue::list))
             .route("/api/v3/queue/details", get(queue::details));
         let router = match flavor {
