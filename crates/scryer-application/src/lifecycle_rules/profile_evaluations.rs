@@ -423,16 +423,18 @@ impl LifecycleTitleEvaluation {
         }
     }
 
-    /// The key of the evaluation whose finished sequence can already have
-    /// run this evaluation's steps, because the title's quality profiles
-    /// changed since: the main-only title's single evaluation for the
-    /// whole-title evaluation, and the whole-title evaluation for the single
-    /// evaluation of a title that no longer adds a quality profile.
-    pub(crate) fn other_form_key(&self) -> Option<LifecycleEvaluationKey> {
+    /// The keys of the finished sequences whose steps this evaluation owns
+    /// part of, on a title that adds a quality profile: the whole-title
+    /// evaluation owns the whole-title steps under its own key and under the
+    /// main key, where the single evaluation of the title while it was
+    /// main-only recorded them; a quality profile's evaluation owns its own.
+    pub(crate) fn owned_completion_keys(&self) -> Vec<&str> {
         match self.heads {
-            LifecycleEvaluationHeads::All => Some(LifecycleEvaluationKey::WholeTitle),
-            LifecycleEvaluationHeads::WholeTitle => Some(LifecycleEvaluationKey::main()),
-            LifecycleEvaluationHeads::QualityProfile => None,
+            LifecycleEvaluationHeads::All => self.released_on_no_match(),
+            LifecycleEvaluationHeads::WholeTitle => {
+                vec!["", LifecycleEvaluationKey::WHOLE_TITLE_STORED]
+            }
+            LifecycleEvaluationHeads::QualityProfile => vec![self.stored_key()],
         }
     }
 
@@ -454,6 +456,27 @@ impl LifecycleTitleEvaluation {
                 .any(|head| head.acts_per_quality_profile()),
         }
     }
+}
+
+/// A finished sequence's steps split into the whole-title ones and the ones
+/// that act per quality profile, each in their order. Unmonitoring is the
+/// first step of deleting files, so beside a delete it acts per profile too.
+pub(crate) fn completed_steps_by_class(steps: &[String]) -> (Vec<String>, Vec<String>) {
+    use super::action_sequence::LifecycleActionStepKind as Step;
+    let is = |step: &String, kind: Step| step.as_str() == kind.descriptor().id;
+    let deletes = steps.iter().any(|step| is(step, Step::DeleteFiles));
+    steps.iter().cloned().partition(|step| {
+        let per_profile = [
+            Step::DeleteFiles,
+            Step::ChangeQualityProfile,
+            Step::Search,
+            Step::FetchSubtitles,
+        ]
+        .into_iter()
+        .any(|kind| is(step, kind))
+            || (deletes && is(step, Step::Unmonitor));
+        !per_profile
+    })
 }
 
 /// The main quality profile as an evaluation describes it: `main_id` is the

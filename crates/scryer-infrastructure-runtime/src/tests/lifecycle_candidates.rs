@@ -3127,6 +3127,140 @@ async fn confirmed_non_match_release_matches_the_unconditional_update() {
     let _ = std::fs::remove_file(new_db);
 }
 
+/// A subject's memberships under several keys are read in one statement,
+/// and one is narrowed or filed under another key only while that key holds
+/// no other active membership of the subject.
+#[tokio::test]
+async fn sequence_completions_list_and_rehome_by_key() {
+    let at = Utc::now();
+    let (services, db) = temp_services("scryer_sequence_completion_rehome").await;
+    seed_rule_set(&services, "rule-a").await;
+    let store = evaluation_store(&services);
+    // (key, expected steps, completed steps, released)
+    let rows = [
+        (
+            "",
+            r#"["add_tags","unmonitor","delete_files"]"#,
+            r#"["add_tags","unmonitor","delete_files"]"#,
+            false,
+        ),
+        ("*", r#"["monitor"]"#, r#"["monitor"]"#, false),
+        ("q00000000000000d4", r#"["search"]"#, r#"["search"]"#, true),
+    ];
+    for (index, (key, expected, completed, released)) in rows.into_iter().enumerate() {
+        let mut candidate = candidate(&format!("candidate-{index}"), "rule-a", "subject", 1);
+        candidate.profile_slot = key.to_string();
+        store.create_candidate(&candidate).await.expect("candidate");
+        sqlx::query(
+            "INSERT INTO lifecycle_sequence_terminal_memberships
+             (id, candidate_id, rule_set_id, revision_number, source_content_hash, title_id,
+              subject_kind, subject_id, match_generation, sequence_content_hash, outcome,
+              expected_step_ids_json, completed_step_ids_json, created_at, released_at,
+              profile_slot)
+             VALUES (?, ?, 'rule-a', 1, 'hash-1', 'subject', 'title', 'subject', 1,
+                     'sequence-hash', 'succeeded', ?, ?, ?, ?, ?)",
+        )
+        .bind(format!("membership-{index}"))
+        .bind(&candidate.id)
+        .bind(expected)
+        .bind(completed)
+        .bind(at.to_rfc3339())
+        .bind(released.then(|| at.to_rfc3339()))
+        .bind(key)
+        .execute(services.pool())
+        .await
+        .expect("membership");
+    }
+    async fn listed(
+        store: &crate::LifecycleEvaluationStore,
+        slots: &[&str],
+    ) -> Vec<(String, Vec<String>)> {
+        let mut found: Vec<(String, Vec<String>)> = store
+            .list_active_sequence_completions("rule-a", 1, "title", "subject", slots)
+            .await
+            .expect("list")
+            .into_iter()
+            .map(|membership| (membership.profile_slot, membership.expected_step_ids))
+            .collect();
+        found.sort();
+        found
+    }
+    let list = |slots: &'static [&'static str]| listed(&store, slots);
+    let strings = |steps: &[&str]| {
+        steps
+            .iter()
+            .map(|step| step.to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        list(&["", "*", "q00000000000000d4"]).await,
+        [
+            (
+                String::new(),
+                strings(&["add_tags", "unmonitor", "delete_files"])
+            ),
+            ("*".to_string(), strings(&["monitor"])),
+        ]
+    );
+    assert!(list(&["q00000000000000d4"]).await.is_empty());
+
+    let main = store
+        .get_active_sequence_completion("rule-a", 1, "title", "subject", "")
+        .await
+        .expect("read")
+        .expect("main's membership");
+    // The whole-title key is taken, so main's cannot move there.
+    assert!(
+        !store
+            .rehome_sequence_completion(
+                &main,
+                "*",
+                &strings(&["add_tags"]),
+                &strings(&["add_tags"])
+            )
+            .await
+            .expect("rehome")
+    );
+    // Narrowed under its own key.
+    let per_profile = strings(&["unmonitor", "delete_files"]);
+    assert!(
+        store
+            .rehome_sequence_completion(&main, "", &per_profile, &per_profile)
+            .await
+            .expect("narrow")
+    );
+    let narrowed = store
+        .get_active_sequence_completion("rule-a", 1, "title", "subject", "")
+        .await
+        .expect("read")
+        .expect("still active");
+    assert_eq!(narrowed.expected_step_ids, per_profile);
+    assert_eq!(narrowed.completed_step_ids, per_profile);
+
+    // Once the whole-title key is free, main's moves there.
+    store
+        .release_sequence_completion_on_confirmed_non_match(
+            "rule-a",
+            1,
+            "title",
+            "subject",
+            &["*"],
+            at + chrono::Duration::seconds(1),
+        )
+        .await
+        .expect("release");
+    assert!(
+        store
+            .rehome_sequence_completion(&narrowed, "*", &per_profile, &per_profile)
+            .await
+            .expect("move")
+    );
+    assert_eq!(list(&[""]).await, []);
+    assert_eq!(list(&["*"]).await, [("*".to_string(), per_profile.clone())]);
+    services.pool().close().await;
+    let _ = std::fs::remove_file(db);
+}
+
 fn evaluation_run(
     id: &str,
     rule_set_id: &str,

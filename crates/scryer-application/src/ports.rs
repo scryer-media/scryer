@@ -13250,6 +13250,46 @@ pub trait LifecycleSequenceCompletionRepository: Send + Sync {
         profile_slots: &[&str],
         released_at: DateTime<Utc>,
     ) -> AppResult<bool>;
+
+    /// The subject's active memberships under any of `profile_slots`, in
+    /// one read.
+    async fn list_active_sequence_completions(
+        &self,
+        rule_set_id: &str,
+        revision_number: i64,
+        subject_kind: &str,
+        subject_id: &str,
+        profile_slots: &[&str],
+    ) -> AppResult<Vec<scryer_domain::LifecycleSequenceTerminalMembership>> {
+        let mut found = Vec::new();
+        for slot in profile_slots {
+            found.extend(
+                self.get_active_sequence_completion(
+                    rule_set_id,
+                    revision_number,
+                    subject_kind,
+                    subject_id,
+                    slot,
+                )
+                .await?,
+            );
+        }
+        Ok(found)
+    }
+
+    /// Keep an active membership for only `expected_step_ids` (with the
+    /// `completed_step_ids` among them) and file it under `profile_slot`,
+    /// unless another active membership of the subject is already filed
+    /// there. Whether it changed.
+    async fn rehome_sequence_completion(
+        &self,
+        _membership: &scryer_domain::LifecycleSequenceTerminalMembership,
+        _profile_slot: &str,
+        _expected_step_ids: &[String],
+        _completed_step_ids: &[String],
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
 }
 
 /// Subjects a lifecycle rule must never act on.

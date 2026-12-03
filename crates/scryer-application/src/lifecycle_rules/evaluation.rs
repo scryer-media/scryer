@@ -2827,49 +2827,101 @@ impl AppUseCase {
                         // must never manufacture a new generation and reset
                         // its step budgets. Only the confirmed no-match arm
                         // below releases this marker.
-                        let latch = candidates
-                            .get_active_sequence_completion(
-                                rule_set_id,
-                                detail.rule_set.current_revision_number,
-                                subject.kind.as_storage_str(),
-                                &subject.id,
-                                evaluation_key,
-                            )
-                            .await?;
                         // Declared actions build their steps per subject:
                         // a decision that would now run different steps
                         // is new work, not the finished membership.
                         let steps = super::declared_actions::declared_step_ids(&decision.actions);
-                        let same_steps = latch
-                            .as_ref()
-                            .is_some_and(|latch| latch.expected_step_ids == steps);
-                        if same_steps
-                            || self
-                                .lifecycle_steps_ran_in_other_form(
-                                    rule_set_id,
-                                    detail.rule_set.current_revision_number,
-                                    subject,
-                                    evaluation_of,
-                                    latch.as_ref(),
-                                    &steps,
-                                )
-                                .await?
+                        if evaluation_of.heads
+                            == super::profile_evaluations::LifecycleEvaluationHeads::All
                         {
-                            // A finished membership has no row to mark,
-                            // but what it decided still pairs.
-                            return Ok(tracked_decision(track, subject, raw_match.as_ref(), None));
-                        }
-                        if latch.is_some() {
-                            candidates
-                                .release_sequence_completion_on_confirmed_non_match(
+                            let latch = candidates
+                                .get_active_sequence_completion(
                                     rule_set_id,
                                     detail.rule_set.current_revision_number,
                                     subject.kind.as_storage_str(),
                                     &subject.id,
-                                    &[evaluation_key],
-                                    evaluation_time,
+                                    evaluation_key,
                                 )
                                 .await?;
+                            let same_steps = latch
+                                .as_ref()
+                                .is_some_and(|latch| latch.expected_step_ids == steps);
+                            if same_steps
+                                || self
+                                    .lifecycle_steps_ran_in_other_form(
+                                        rule_set_id,
+                                        detail.rule_set.current_revision_number,
+                                        subject,
+                                        latch.as_ref(),
+                                        &steps,
+                                    )
+                                    .await?
+                            {
+                                // A finished membership has no row to mark,
+                                // but what it decided still pairs.
+                                return Ok(tracked_decision(
+                                    track,
+                                    subject,
+                                    raw_match.as_ref(),
+                                    None,
+                                ));
+                            }
+                            if latch.is_some() {
+                                candidates
+                                    .release_sequence_completion_on_confirmed_non_match(
+                                        rule_set_id,
+                                        detail.rule_set.current_revision_number,
+                                        subject.kind.as_storage_str(),
+                                        &subject.id,
+                                        &[evaluation_key],
+                                        evaluation_time,
+                                    )
+                                    .await?;
+                            }
+                        } else {
+                            // On a title that adds a quality profile, each
+                            // evaluation owns the finished steps of the
+                            // actions it decides, wherever they were
+                            // recorded: see `lifecycle_release_owned_completion`.
+                            let latches = candidates
+                                .list_active_sequence_completions(
+                                    rule_set_id,
+                                    detail.rule_set.current_revision_number,
+                                    subject.kind.as_storage_str(),
+                                    &subject.id,
+                                    &evaluation_of.owned_completion_keys(),
+                                )
+                                .await?;
+                            let own_ran = latches.iter().any(|latch| {
+                                latch.profile_slot == evaluation_key
+                                    && latch.expected_step_ids == steps
+                            });
+                            // The main key also holds what the single
+                            // evaluation ran while the title was main-only;
+                            // only the whole-title and main evaluations read
+                            // it, and each reads only its own steps there.
+                            let covered_by_main = latches.iter().any(|latch| {
+                                latch.profile_slot.is_empty()
+                                    && steps
+                                        .iter()
+                                        .all(|step| latch.expected_step_ids.contains(step))
+                            });
+                            if own_ran || covered_by_main {
+                                return Ok(tracked_decision(
+                                    track,
+                                    subject,
+                                    raw_match.as_ref(),
+                                    None,
+                                ));
+                            }
+                            self.lifecycle_release_owned_completion(
+                                subject,
+                                evaluation_of,
+                                &latches,
+                                evaluation_time,
+                                true,
+                            )
+                            .await?;
                         }
                         let generation = candidates
                             .max_subject_match_generation(
@@ -2937,22 +2989,46 @@ impl AppUseCase {
                 // The latch represents continuous membership, not a permanent
                 // ban. A raw confirmed no-match is the only evidence that
                 // starts a fresh generation; unknown and hold paths never
-                // reach this branch. A match whose actions all belong to
-                // another evaluation of the title is no confirmed no-match:
-                // it releases nothing. The single evaluation of a main-only
+                // reach this branch. The single evaluation of a main-only
                 // title also ends what the whole-title evaluation latched
-                // while the title kept an added quality profile.
-                if raw_match.is_none() {
-                    candidates
-                        .release_sequence_completion_on_confirmed_non_match(
+                // while the title kept an added quality profile. On a title
+                // that adds one, each evaluation confirms only its own
+                // actions: a match left with none of them ends what it owns,
+                // and never what another evaluation owns.
+                if evaluation_of.heads == super::profile_evaluations::LifecycleEvaluationHeads::All
+                {
+                    if raw_match.is_none() {
+                        candidates
+                            .release_sequence_completion_on_confirmed_non_match(
+                                rule_set_id,
+                                detail.rule_set.current_revision_number,
+                                subject.kind.as_storage_str(),
+                                &subject.id,
+                                &evaluation_of.released_on_no_match(),
+                                evaluation_time,
+                            )
+                            .await?;
+                    }
+                } else {
+                    let latches = candidates
+                        .list_active_sequence_completions(
                             rule_set_id,
                             detail.rule_set.current_revision_number,
                             subject.kind.as_storage_str(),
                             &subject.id,
-                            &evaluation_of.released_on_no_match(),
-                            evaluation_time,
+                            &evaluation_of.owned_completion_keys(),
                         )
                         .await?;
+                    if !latches.is_empty() {
+                        self.lifecycle_release_owned_completion(
+                            subject,
+                            evaluation_of,
+                            &latches,
+                            evaluation_time,
+                            false,
+                        )
+                        .await?;
+                    }
                 }
                 if let Some(candidate) = active {
                     if candidates
@@ -2991,23 +3067,11 @@ impl AppUseCase {
         Ok(None)
     }
 
-    /// Whether a finished sequence latched while the title had other quality
-    /// profiles already ran every one of `steps`, so the rule's continuing
-    /// match is the same membership and not new work.
-    ///
-    /// Whole-title actions run once however the title's quality profiles
-    /// change. A main-only title's single evaluation decides them under the
-    /// main key; once its library adds a quality profile the whole-title
-    /// evaluation decides them, and when it no longer does the single
-    /// evaluation decides them again. Each reads the other form's latch here:
-    /// the whole-title evaluation the main key's, and the single evaluation
-    /// the whole-title key's beside its own, whose steps then cover the
-    /// quality profile's share. The main quality profile's evaluation of a
-    /// title with an added profile shares the main key with the single
-    /// evaluation, so its own latch may hold whole-title steps beside its
-    /// own: a decision whose steps that latch already ran is the same
-    /// membership. Keeping that latch is what lets the whole-title
-    /// evaluation read it.
+    /// Whether the finished sequences of a title that added a quality profile
+    /// since already ran every one of `steps` for the single evaluation of
+    /// the title, now main-only again, so the rule's continuing match is the
+    /// same membership and not new work: the whole-title evaluation's for
+    /// the whole-title steps, and the main key's own for main's share.
     ///
     /// Read only on the way to creating a candidate, which writes anyway.
     async fn lifecycle_steps_ran_in_other_form(
@@ -3015,43 +3079,120 @@ impl AppUseCase {
         rule_set_id: &str,
         revision_number: i64,
         subject: &super::subjects::LifecycleSubject,
-        evaluation_of: &super::profile_evaluations::LifecycleTitleEvaluation,
         own: Option<&scryer_domain::LifecycleSequenceTerminalMembership>,
         steps: &[String],
     ) -> AppResult<bool> {
-        let covered: Vec<&String> = match evaluation_of.other_form_key() {
-            Some(other) => {
-                let Some(other) = self
-                    .services
-                    .customization
-                    .lifecycle_evaluation
-                    .get_active_sequence_completion(
-                        rule_set_id,
-                        revision_number,
-                        subject.kind.as_storage_str(),
-                        &subject.id,
-                        other.as_stored(),
-                    )
-                    .await?
-                else {
-                    return Ok(false);
-                };
-                return Ok(steps.iter().all(|step| {
-                    other.expected_step_ids.contains(step)
-                        || (evaluation_of.heads
-                            == super::profile_evaluations::LifecycleEvaluationHeads::All
-                            && own.is_some_and(|own| own.expected_step_ids.contains(step)))
-                }));
-            }
-            None if evaluation_of.key == scryer_domain::LifecycleEvaluationKey::main() => {
-                let Some(own) = own else {
-                    return Ok(false);
-                };
-                own.expected_step_ids.iter().collect()
-            }
-            None => return Ok(false),
+        let Some(whole) = self
+            .services
+            .customization
+            .lifecycle_evaluation
+            .get_active_sequence_completion(
+                rule_set_id,
+                revision_number,
+                subject.kind.as_storage_str(),
+                &subject.id,
+                scryer_domain::LifecycleEvaluationKey::WHOLE_TITLE_STORED,
+            )
+            .await?
+        else {
+            return Ok(false);
         };
-        Ok(steps.iter().all(|step| covered.contains(&step)))
+        Ok(steps.iter().all(|step| {
+            whole.expected_step_ids.contains(step)
+                || own.is_some_and(|own| own.expected_step_ids.contains(step))
+        }))
+    }
+
+    /// Release what one evaluation of a title that adds a quality profile
+    /// owns of the subject's finished sequences, because its own actions no
+    /// longer hold as they ran (`creating` is whether it is about to record a
+    /// new sequence under its own key).
+    ///
+    /// Each kind of action finishes once however the title's quality
+    /// profiles change, and only the evaluation that decides it ends it.
+    /// While the title was main-only its single evaluation recorded both
+    /// kinds under the main key. The whole-title evaluation owns the
+    /// whole-title steps there and under its own key: it releases its own
+    /// and narrows main's to the per-profile steps. The main quality
+    /// profile's evaluation owns main's per-profile steps: it moves the
+    /// whole-title ones to the whole-title key, which owns them, before
+    /// releasing its own. An added quality profile's evaluation owns its own.
+    /// `latches` is the subject's active memberships under the evaluation's
+    /// owned keys, read once.
+    async fn lifecycle_release_owned_completion(
+        &self,
+        subject: &super::subjects::LifecycleSubject,
+        evaluation_of: &super::profile_evaluations::LifecycleTitleEvaluation,
+        latches: &[scryer_domain::LifecycleSequenceTerminalMembership],
+        released_at: chrono::DateTime<chrono::Utc>,
+        creating: bool,
+    ) -> AppResult<()> {
+        use super::profile_evaluations::LifecycleEvaluationHeads as Heads;
+        let store = &self.services.customization.lifecycle_evaluation;
+        for latch in latches {
+            let (whole, per_profile) =
+                super::profile_evaluations::completed_steps_by_class(&latch.expected_step_ids);
+            let completed = |kept: &[String]| -> Vec<String> {
+                latch
+                    .completed_step_ids
+                    .iter()
+                    .filter(|step| kept.contains(step))
+                    .cloned()
+                    .collect()
+            };
+            let slot = [latch.profile_slot.as_str()];
+            let release = || {
+                store.release_sequence_completion_on_confirmed_non_match(
+                    &latch.rule_set_id,
+                    latch.revision_number,
+                    subject.kind.as_storage_str(),
+                    &subject.id,
+                    &slot,
+                    released_at,
+                )
+            };
+            let main = latch.profile_slot.is_empty();
+            match evaluation_of.heads {
+                Heads::WholeTitle if main => {
+                    if whole.is_empty() {
+                        continue;
+                    }
+                    if per_profile.is_empty() {
+                        release().await?;
+                    } else {
+                        store
+                            .rehome_sequence_completion(
+                                latch,
+                                "",
+                                &per_profile,
+                                &completed(&per_profile),
+                            )
+                            .await?;
+                    }
+                }
+                Heads::QualityProfile if main => {
+                    if per_profile.is_empty() && !creating {
+                        continue;
+                    }
+                    if whole.is_empty()
+                        || !store
+                            .rehome_sequence_completion(
+                                latch,
+                                scryer_domain::LifecycleEvaluationKey::WHOLE_TITLE_STORED,
+                                &whole,
+                                &completed(&whole),
+                            )
+                            .await?
+                    {
+                        release().await?;
+                    }
+                }
+                _ => {
+                    release().await?;
+                }
+            }
+        }
+        Ok(())
     }
 
     /// One batched media-file load per chunk, grouped by title, exactly as

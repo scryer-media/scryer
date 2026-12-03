@@ -2123,3 +2123,247 @@ async fn main_delete_holds_when_the_whole_title_is_unknown_at_execution() {
     assert!(added_path.exists(), "the added file stays on disk");
     assert!(fixture.file_row_exists(&added_file).await);
 }
+
+// ── Finished steps belong to the evaluation that decides them ──────────────
+
+/// One step of a title's history.
+#[derive(Clone, Copy)]
+enum History {
+    /// The library adds a quality profile.
+    AddProfile,
+    /// The library removes it again.
+    RemoveProfile,
+    /// A file is filed under main, or under the added profile (`true`).
+    File(&'static str, bool),
+    /// A file's row goes away.
+    Drop(&'static str),
+    /// The rule is evaluated and its actions run.
+    Pass,
+}
+
+/// How many times `step` ran over `history` for a rule from `source`. With
+/// `split`, the history is the title's as written; without it the title
+/// stays main-only, every file is main's and the profile never comes, so
+/// the rule's whole-title conditions see the same files at every pass.
+async fn step_runs_over_history(
+    name: &str,
+    source: &str,
+    destructive: bool,
+    history: &[History],
+    split: bool,
+    step: &str,
+) -> usize {
+    let fixture = profiles_fixture(name, MediaFacet::Movie, None).await;
+    let mut files: std::collections::HashMap<&str, String> = std::collections::HashMap::new();
+    let mut rule_set_id: Option<String> = None;
+    for entry in history {
+        match *entry {
+            History::AddProfile if split => {
+                add_library_profile(
+                    fixture.app(),
+                    &fixture.slots,
+                    &fixture.title,
+                    &fixture.added_profile,
+                    ProfileSlotPlacement::SameFolder,
+                )
+                .await;
+            }
+            History::RemoveProfile if split => fixture.remove_added_profile().await,
+            History::AddProfile | History::RemoveProfile => {}
+            History::File(file, added) => {
+                let profile = if added && split {
+                    added_key()
+                } else {
+                    ProfileSlot::main()
+                };
+                let (_, id) = fixture
+                    .add_file(&format!("History Harbor/{file}.mkv"), profile, None)
+                    .await;
+                files.insert(file, id);
+            }
+            History::Drop(file) => {
+                fixture
+                    .app()
+                    .services
+                    .library
+                    .media_files
+                    .delete_media_file(&files.remove(file).expect("a filed file"))
+                    .await
+                    .expect("drop the file row");
+            }
+            History::Pass => {
+                if rule_set_id.is_none() {
+                    let (id, _) = arm_and_evaluate_all(&fixture.execution, raw_draft(source)).await;
+                    if destructive {
+                        fixture.arm_destructive(&id).await;
+                    } else {
+                        fixture.arm_enabled(&id, None).await;
+                    }
+                    rule_set_id = Some(id);
+                } else {
+                    fixture.evaluate().await;
+                }
+                fixture.handle().await;
+            }
+        }
+    }
+    fixture
+        .execution
+        .evaluation
+        .action_steps_with_id(step)
+        .await
+        .len()
+}
+
+/// `step` runs as often on the title that adds a profile as on the same
+/// history kept main-only, and that is `expected` times.
+async fn assert_runs_as_main_only(
+    name: &str,
+    source: &str,
+    destructive: bool,
+    history: &[History],
+    step: &str,
+    expected: usize,
+) {
+    let main_only = step_runs_over_history(name, source, destructive, history, false, step).await;
+    let split = step_runs_over_history(name, source, destructive, history, true, step).await;
+    assert_eq!(main_only, expected, "main-only");
+    assert_eq!(split, expected, "with an added profile");
+}
+
+/// Main's evaluation confirming that none of its own actions hold leaves
+/// the whole-title step the title ran while main-only finished.
+#[tokio::test]
+async fn mains_no_match_keeps_a_whole_title_step_finished() {
+    use History::*;
+    assert_runs_as_main_only(
+        "Synthetic Kept Harbor",
+        "package rules\nimport rego.v1\n\n\
+         unmonitor if input.facts.file_count >= 1\n\n\
+         delete_files if input.quality_profile.id == \"synthetic-absent\"\n",
+        true,
+        &[
+            File("a", false),
+            Pass,
+            AddProfile,
+            File("c", true),
+            Drop("a"),
+            Pass,
+            Pass,
+        ],
+        "unmonitor",
+        1,
+    )
+    .await;
+}
+
+/// A whole-title step the title ran while main-only runs again once the
+/// whole title stops matching and matches again.
+#[tokio::test]
+async fn the_whole_title_no_match_ends_a_step_finished_while_main_only() {
+    use History::*;
+    assert_runs_as_main_only(
+        "Synthetic Ended Harbor",
+        "package rules\nimport rego.v1\n\n\
+         unmonitor if input.facts.file_count >= 2\n",
+        false,
+        &[
+            File("a", false),
+            File("b", false),
+            Pass,
+            AddProfile,
+            Drop("b"),
+            Pass,
+            File("c", true),
+            Pass,
+            Pass,
+        ],
+        "unmonitor",
+        2,
+    )
+    .await;
+}
+
+/// A whole-title match left with only per-profile actions ends the
+/// whole-title step it finished, so the step runs again when it holds again.
+#[tokio::test]
+async fn a_whole_title_match_without_its_own_actions_ends_its_finished_step() {
+    use History::*;
+    assert_runs_as_main_only(
+        "Synthetic Narrowed Harbor",
+        "package rules\nimport rego.v1\n\n\
+         unmonitor if input.facts.file_count >= 2\n\n\
+         search if {\n\tinput.quality_profile.evaluation == \"title\"\n\tinput.facts.file_count < 2\n}\n",
+        false,
+        &[
+            AddProfile,
+            File("a", false),
+            File("c", true),
+            Pass,
+            Drop("c"),
+            Pass,
+            File("d", true),
+            Pass,
+            Pass,
+        ],
+        "unmonitor",
+        2,
+    )
+    .await;
+}
+
+/// Main's per-profile step that stopped holding while the title kept an
+/// added profile runs again once the title is main-only and it holds again.
+#[tokio::test]
+async fn a_per_profile_step_that_stopped_holding_runs_again_once_main_only() {
+    use History::*;
+    let source = "package rules\nimport rego.v1\n\n\
+         unmonitor if input.facts.file_count >= 1\n\n\
+         search if {\n\tinput.quality_profile.main\n\tinput.facts.file_count >= 2\n}\n";
+    let split = step_runs_over_history(
+        "Synthetic Returned Harbor",
+        source,
+        false,
+        &[
+            AddProfile,
+            File("a", false),
+            File("b", false),
+            File("c", true),
+            Pass,
+            Drop("b"),
+            Pass,
+            Drop("c"),
+            RemoveProfile,
+            File("d", false),
+            Pass,
+            Pass,
+        ],
+        true,
+        "search",
+    )
+    .await;
+    // Kept main-only, the search stops holding once two of the three files
+    // go and holds again with the third.
+    let main_only = step_runs_over_history(
+        "Synthetic Returned Harbor",
+        source,
+        false,
+        &[
+            File("a", false),
+            File("b", false),
+            File("c", false),
+            Pass,
+            Drop("b"),
+            Drop("c"),
+            Pass,
+            File("d", false),
+            Pass,
+            Pass,
+        ],
+        false,
+        "search",
+    )
+    .await;
+    assert_eq!(main_only, 2, "main-only");
+    assert_eq!(split, 2, "with an added profile");
+}

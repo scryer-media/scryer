@@ -1447,6 +1447,62 @@ impl LifecycleSequenceCompletionRepository for InMemoryLifecycleEvaluationRepo {
         }
         Ok(released)
     }
+
+    async fn list_active_sequence_completions(
+        &self,
+        rule_set_id: &str,
+        revision_number: i64,
+        subject_kind: &str,
+        subject_id: &str,
+        profile_slots: &[&str],
+    ) -> AppResult<Vec<LifecycleSequenceTerminalMembership>> {
+        Ok(self
+            .sequence_terminal_memberships
+            .lock()
+            .await
+            .iter()
+            .filter(|membership| {
+                membership.rule_set_id == rule_set_id
+                    && membership.revision_number == revision_number
+                    && membership.subject_kind == subject_kind
+                    && membership.subject_id == subject_id
+                    && profile_slots.contains(&membership.profile_slot.as_str())
+                    && membership.released_at.is_none()
+            })
+            .cloned()
+            .collect())
+    }
+
+    async fn rehome_sequence_completion(
+        &self,
+        membership: &LifecycleSequenceTerminalMembership,
+        profile_slot: &str,
+        expected_step_ids: &[String],
+        completed_step_ids: &[String],
+    ) -> AppResult<bool> {
+        let mut memberships = self.sequence_terminal_memberships.lock().await;
+        if memberships.iter().any(|other| {
+            other.id != membership.id
+                && other.rule_set_id == membership.rule_set_id
+                && other.revision_number == membership.revision_number
+                && other.subject_kind == membership.subject_kind
+                && other.subject_id == membership.subject_id
+                && other.profile_slot == profile_slot
+                && other.released_at.is_none()
+        }) {
+            return Ok(false);
+        }
+        let Some(stored) = memberships
+            .iter_mut()
+            .find(|stored| stored.id == membership.id && stored.released_at.is_none())
+        else {
+            return Ok(false);
+        };
+        stored.profile_slot = profile_slot.to_string();
+        stored.expected_step_ids = expected_step_ids.to_vec();
+        stored.completed_step_ids = completed_step_ids.to_vec();
+        Ok(true)
+    }
 }
 
 fn same_terminal_membership(

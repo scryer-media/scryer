@@ -2092,6 +2092,83 @@ impl LifecycleSequenceCompletionRepository for LifecycleEvaluationStore {
         .await?
             >= 1)
     }
+
+    async fn list_active_sequence_completions(
+        &self,
+        rule_set_id: &str,
+        revision_number: i64,
+        subject_kind: &str,
+        subject_id: &str,
+        profile_slots: &[&str],
+    ) -> AppResult<Vec<LifecycleSequenceTerminalMembership>> {
+        if profile_slots.is_empty() {
+            return Ok(Vec::new());
+        }
+        let slots = id_placeholders(profile_slots.len());
+        let mut args = vec![
+            SqlArg::Text(rule_set_id.to_string()),
+            SqlArg::I64(revision_number),
+            SqlArg::Text(subject_kind.to_string()),
+            SqlArg::Text(subject_id.to_string()),
+        ];
+        args.extend(
+            profile_slots
+                .iter()
+                .map(|slot| SqlArg::Text((*slot).to_string())),
+        );
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &format!(
+                "SELECT {SEQUENCE_TERMINAL_MEMBERSHIP_COLUMNS}
+                   FROM lifecycle_sequence_terminal_memberships
+                  WHERE rule_set_id = {{}} AND revision_number = {{}}
+                    AND subject_kind = {{}} AND subject_id = {{}}
+                    AND profile_slot IN ({slots}) AND released_at IS NULL"
+            ),
+            &args,
+        )
+        .await?
+        .iter()
+        .map(row_to_sequence_terminal_membership)
+        .collect()
+    }
+
+    async fn rehome_sequence_completion(
+        &self,
+        membership: &LifecycleSequenceTerminalMembership,
+        profile_slot: &str,
+        expected_step_ids: &[String],
+        completed_step_ids: &[String],
+    ) -> AppResult<bool> {
+        let args = vec![
+            SqlArg::Text(profile_slot.to_string()),
+            SqlArg::Text(canonical_json_text(&expected_step_ids)?),
+            SqlArg::Text(canonical_json_text(&completed_step_ids)?),
+            SqlArg::Text(membership.id.clone()),
+            SqlArg::Text(membership.rule_set_id.clone()),
+            SqlArg::I64(membership.revision_number),
+            SqlArg::Text(membership.subject_kind.clone()),
+            SqlArg::Text(membership.subject_id.clone()),
+            SqlArg::Text(profile_slot.to_string()),
+            SqlArg::Text(membership.id.clone()),
+        ];
+        Ok(SqlRuntime::execute_write(
+            &self.datastore,
+            "rehome_lifecycle_sequence_completion",
+            "UPDATE lifecycle_sequence_terminal_memberships
+                SET profile_slot = {}, expected_step_ids_json = {}, completed_step_ids_json = {}
+              WHERE id = {} AND released_at IS NULL
+                AND NOT EXISTS (
+                    SELECT 1 FROM lifecycle_sequence_terminal_memberships other
+                     WHERE other.rule_set_id = {} AND other.revision_number = {}
+                       AND other.subject_kind = {} AND other.subject_id = {}
+                       AND other.profile_slot = {} AND other.released_at IS NULL
+                       AND other.id <> {})",
+            args,
+        )
+        .await?
+            == 1)
+    }
 }
 
 // ── Exclusions ──────────────────────────────────────────────────────────────
