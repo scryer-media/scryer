@@ -8,8 +8,8 @@ use futures_util::StreamExt;
 use scryer_domain::{AppPermission, Id, MediaServerProvider, User};
 
 use super::fields::{
-    OverlayCountdown, OverlayFields, OverlaySampleValues, input_hash, push_change_key,
-    source_digest, template_digest, template_version,
+    OverlayCountdown, OverlayFields, OverlaySampleValues, countdown_version, input_hash,
+    push_change_key, source_digest, template_digest, template_version,
 };
 use super::item_artwork::ItemBadgeCounts;
 use super::item_badges::{ItemBadgePassCounts, ItemBadges};
@@ -101,6 +101,8 @@ pub struct AppPosterOverlayServices {
     /// entirely on installs that draw nothing. Starts `true` so nothing is
     /// missed before the first refresh.
     any_library_enabled: Arc<AtomicBool>,
+    /// Dated posters drawn for the image route, kept a while.
+    pub(super) dated_posters: super::dated::DatedPosterCache,
 }
 
 impl AppPosterOverlayServices {
@@ -119,6 +121,7 @@ impl AppPosterOverlayServices {
             jellyfin: None,
             push_targets: Arc::new(Mutex::new(None)),
             any_library_enabled: Arc::new(AtomicBool::new(true)),
+            dated_posters: Arc::default(),
         }
     }
 
@@ -515,17 +518,8 @@ impl AppPosterOverlayServices {
         };
         let builtin = self.engine.builtin_template();
         let countdown = self.engine.countdown_template();
-        // A title whose library has overlays off is pushed with the
-        // countdown alone.
-        let template_for = |inputs: Option<&PosterOverlayInputs>| -> &str {
-            match inputs {
-                Some(inputs) if !inputs.overlay_enabled => countdown,
-                _ => inputs
-                    .and_then(|inputs| inputs.template_id.as_deref())
-                    .and_then(|id| page.templates.get(id))
-                    .map_or(builtin, String::as_str),
-            }
-        };
+        let template_for =
+            |inputs: Option<&PosterOverlayInputs>| page.template_for(inputs, builtin, &countdown);
         // A poster drawn again for Scryer is kept, fitted, for the push that
         // follows, but only when some connection is pushed to.
         let keep_push_base = self
@@ -641,7 +635,11 @@ impl AppPosterOverlayServices {
         (summary, outcomes)
     }
 
-    async fn read_page(&self, title_ids: &[String], pass: &OverlayPass) -> AppResult<PageInputs> {
+    pub(super) async fn read_page(
+        &self,
+        title_ids: &[String],
+        pass: &OverlayPass,
+    ) -> AppResult<PageInputs> {
         let mut inputs = self
             .repository
             .load_inputs_many(title_ids)
@@ -792,6 +790,7 @@ impl AppPosterOverlayServices {
         let flag_changed = state.countdown_only != countdown_only;
         state.countdown_only = countdown_only;
         let version = template_version(template_svg);
+        let countdown_key = countdown_version(&engine.countdown_template());
         let fields = inputs.fields();
         // Scryer's own copies never carry the countdown: the web client
         // draws it. Only the pushed copy's change key follows the day.
@@ -807,7 +806,7 @@ impl AppPosterOverlayServices {
                 let save = (cleared || flag_changed).then_some(state);
                 return Ok(TitleWork {
                     save,
-                    push_key: Some(push_change_key(&served, inputs.countdown)),
+                    push_key: Some(push_change_key(&served, inputs.countdown, &countdown_key)),
                     ..TitleWork::new(title_id, PosterOverlayOutcome::Skipped)
                 });
             }
@@ -816,7 +815,7 @@ impl AppPosterOverlayServices {
                 let save = (cleared || flag_changed).then_some(state);
                 return Ok(TitleWork {
                     save,
-                    push_key: Some(push_change_key(&served, inputs.countdown)),
+                    push_key: Some(push_change_key(&served, inputs.countdown, &countdown_key)),
                     ..TitleWork::new(title_id, PosterOverlayOutcome::Unchanged)
                 });
             }
@@ -852,7 +851,7 @@ impl AppPosterOverlayServices {
         let original_hash = source_digest(&original);
         state.original_hash = Some(original_hash.clone());
         let served = input_hash(&original_hash, &version, &served_fields);
-        let push_key = push_change_key(&served, inputs.countdown);
+        let push_key = push_change_key(&served, inputs.countdown, &countdown_key);
         if countdown_only {
             // Nothing is drawn for Scryer: the row records the original the
             // pushed copy is drawn from.
@@ -1098,14 +1097,34 @@ impl AppPosterOverlayServices {
 }
 
 /// What one page reads before its titles are processed.
-struct PageInputs {
-    inputs: HashMap<String, PosterOverlayInputs>,
-    states: HashMap<String, PosterOverlayState>,
+pub(super) struct PageInputs {
+    pub(super) inputs: HashMap<String, PosterOverlayInputs>,
+    pub(super) states: HashMap<String, PosterOverlayState>,
     /// Stored templates by id, read only when a library uses one.
     templates: HashMap<String, String>,
     /// Every dated subject of the page's titles, when the dates source
     /// gives them.
     dates: Option<Arc<Vec<crate::ports::LifecyclePosterDeletionDateRow>>>,
+}
+
+impl PageInputs {
+    /// The template a title is drawn with: its library's, or `builtin`. A
+    /// title whose library has overlays off is pushed with `countdown`
+    /// alone.
+    pub(super) fn template_for<'a>(
+        &'a self,
+        inputs: Option<&PosterOverlayInputs>,
+        builtin: &'a str,
+        countdown: &'a str,
+    ) -> &'a str {
+        match inputs {
+            Some(inputs) if !inputs.overlay_enabled => countdown,
+            _ => inputs
+                .and_then(|inputs| inputs.template_id.as_deref())
+                .and_then(|id| self.templates.get(id))
+                .map_or(builtin, String::as_str),
+        }
+    }
 }
 
 /// What processing one title produced.
@@ -1182,6 +1201,7 @@ pub struct PosterOverlayOverview {
     pub templates: Vec<PosterOverlayTemplate>,
     pub counts: PosterOverlayStatusCounts,
     pub builtin_template: &'static str,
+    pub builtin_countdown_template: &'static str,
     pub pass: PosterOverlayPassProgress,
 }
 
@@ -1393,6 +1413,7 @@ impl AppUseCase {
                 false => PosterOverlayStatusCounts::default(),
             },
             builtin_template: overlays.engine.builtin_template(),
+            builtin_countdown_template: overlays.engine.builtin_countdown_template(),
             pass: overlays.pass_progress(),
         })
     }
@@ -1546,14 +1567,17 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// Update the reconcile interval, and whether posters show lifecycle
-    /// deletion dates (`None` keeps it). Turning dates on or off announces
-    /// it once, so badges appear or come off without waiting for a pass.
+    /// Update the reconcile interval, whether posters show lifecycle
+    /// deletion dates, and the template drawn as the countdown (`None`
+    /// keeps each of the last two; `Some(None)` draws the built-in
+    /// countdown). Turning dates on or off announces it once, so badges
+    /// appear or come off without waiting for a pass.
     pub async fn update_poster_overlay_settings(
         &self,
         actor: &User,
         reconcile_interval_seconds: u64,
         show_deletion_dates: Option<bool>,
+        countdown_template_id: Option<Option<String>>,
     ) -> AppResult<PosterOverlaySettings> {
         self.require_app_permission(actor, AppPermission::ManageCatalogSettings)
             .await?;
@@ -1566,16 +1590,29 @@ impl AppUseCase {
                 ),
             ));
         }
-        let shown_before = overlays
-            .repository
-            .get_settings()
-            .await?
-            .show_deletion_dates;
+        let before = overlays.repository.get_settings().await?;
+        let shown_before = before.show_deletion_dates;
+        let countdown_template_id = match countdown_template_id {
+            Some(Some(id)) => {
+                let id = id.trim().to_string();
+                if overlays.repository.get_template(&id).await?.is_none() {
+                    return Err(AppError::validation_refused(
+                        reasons::COUNTDOWN_TEMPLATE_UNKNOWN,
+                        format!("overlay template {id} does not exist"),
+                    ));
+                }
+                Some(id)
+            }
+            Some(None) => None,
+            None => before.countdown_template_id,
+        };
         let settings = PosterOverlaySettings {
             reconcile_interval_seconds,
             show_deletion_dates: show_deletion_dates.unwrap_or(shown_before),
+            countdown_template_id,
         };
         overlays.repository.save_settings(&settings).await?;
+        overlays.sync_countdown_template().await?;
         if settings.show_deletion_dates != shown_before {
             self.announce_every_lifecycle_deletion_date_changed(actor)
                 .await;
@@ -1627,6 +1664,7 @@ impl AppUseCase {
             updated_at: now,
         };
         overlays.repository.save_template(&template).await?;
+        overlays.sync_countdown_template().await?;
         overlays.request_pass();
         Ok(template)
     }
@@ -1641,6 +1679,8 @@ impl AppUseCase {
         let overlays = self.require_poster_overlays()?;
         let deleted = overlays.repository.delete_template(template_id).await?;
         if deleted {
+            // A deleted countdown template leaves the built-in one drawn.
+            overlays.sync_countdown_template().await?;
             overlays.request_pass();
         }
         Ok(deleted)

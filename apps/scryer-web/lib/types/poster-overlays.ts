@@ -2,6 +2,8 @@ export type PosterOverlaySettings = {
   reconcileIntervalSeconds: number;
   /** Titles a lifecycle rule is about to delete show a "leaving in N days" badge. */
   showDeletionDates: boolean;
+  /** The custom template drawn as that badge; `null` draws the built-in one. */
+  countdownTemplateId: string | null;
 };
 
 /** A media-server connection posters can be pushed to, with its switch and totals. */
@@ -70,6 +72,8 @@ export type PosterOverlayOverview = {
   counts: PosterOverlayCounts;
   pass: PosterOverlayPass;
   builtinTemplate: string;
+  /** The built-in countdown's SVG, for starting a countdown template from. */
+  builtinCountdownTemplate: string;
   templateSpecVersion: number;
   templateFields: string[];
   sampleOptions: PosterOverlaySampleOptions;

@@ -24606,8 +24606,8 @@ type MutationRoot {
 		input: SetPosterOverlayLibraryInput!
 	): Boolean!
 	"""
-	Change the safety-net reconcile interval, and whether lifecycle
-	deletion dates show on posters.
+	Change the safety-net reconcile interval, whether lifecycle deletion
+	dates show on posters, and the template drawn as the countdown.
 	"""
 	updatePosterOverlaySettings(
 		"""
@@ -26870,6 +26870,11 @@ type PosterOverlayOverview {
 	"""
 	builtinTemplate: String!
 	"""
+	The built-in "leaving in N days" countdown, a starting point for a
+	countdown template of one's own.
+	"""
+	builtinCountdownTemplate: String!
+	"""
 	Highest `data-scryer-version` this server accepts.
 	"""
 	templateSpecVersion: Int!
@@ -26981,6 +26986,12 @@ type PosterOverlaySettings {
 	poster push on, whether or not a library has overlays turned on.
 	"""
 	showDeletionDates: Boolean!
+	"""
+	The custom template drawn as the "leaving in N days" countdown, on
+	posters in Scryer and on the ones pushed to media servers. Null draws
+	the built-in countdown.
+	"""
+	countdownTemplateId: ID
 }
 
 """
@@ -40472,6 +40483,11 @@ input UpdatePosterOverlaySettingsInput {
 	value.
 	"""
 	showDeletionDates: Boolean
+	"""
+	The custom template drawn as the countdown. Null draws the built-in
+	countdown; omitted keeps the current choice.
+	"""
+	countdownTemplateId: ID
 }
 
 """

@@ -1,7 +1,7 @@
 //! GraphQL types for poster overlays: per-library enablement, custom SVG
 //! templates, render settings and progress counts.
 
-use async_graphql::{Enum, ID, InputObject, SimpleObject};
+use async_graphql::{Enum, ID, InputObject, MaybeUndefined, SimpleObject};
 use chrono::{DateTime, Utc};
 use scryer_application::AppError;
 use scryer_application::overlays::reasons;
@@ -28,6 +28,10 @@ pub struct PosterOverlaySettingsPayload {
     /// a "leaving in N days" badge, in Scryer and on media servers with
     /// poster push on, whether or not a library has overlays turned on.
     pub show_deletion_dates: bool,
+    /// The custom template drawn as the "leaving in N days" countdown, on
+    /// posters in Scryer and on the ones pushed to media servers. Null draws
+    /// the built-in countdown.
+    pub countdown_template_id: Option<ID>,
 }
 
 impl From<PosterOverlaySettings> for PosterOverlaySettingsPayload {
@@ -36,6 +40,7 @@ impl From<PosterOverlaySettings> for PosterOverlaySettingsPayload {
             reconcile_interval_seconds: i64::try_from(value.reconcile_interval_seconds)
                 .unwrap_or(i64::MAX),
             show_deletion_dates: value.show_deletion_dates,
+            countdown_template_id: value.countdown_template_id.map(ID),
         }
     }
 }
@@ -266,6 +271,9 @@ pub struct PosterOverlayOverviewPayload {
     pub counts: PosterOverlayCountsPayload,
     /// The built-in template, a working example of the format.
     pub builtin_template: String,
+    /// The built-in "leaving in N days" countdown, a starting point for a
+    /// countdown template of one's own.
+    pub builtin_countdown_template: String,
     /// Highest `data-scryer-version` this server accepts.
     pub template_spec_version: i32,
     /// Every field a template may reference.
@@ -356,6 +364,7 @@ impl From<PosterOverlayOverview> for PosterOverlayOverviewPayload {
             templates: value.templates.into_iter().map(Into::into).collect(),
             counts: value.counts.into(),
             builtin_template: value.builtin_template.to_string(),
+            builtin_countdown_template: value.builtin_countdown_template.to_string(),
             template_spec_version: i32::try_from(TEMPLATE_SPEC_VERSION).unwrap_or(i32::MAX),
             template_fields: TEMPLATE_FIELDS
                 .iter()
@@ -402,6 +411,9 @@ pub struct UpdatePosterOverlaySettingsInput {
     /// delete show a "leaving in N days" badge. Omitted keeps the current
     /// value.
     pub show_deletion_dates: Option<bool>,
+    /// The custom template drawn as the countdown. Null draws the built-in
+    /// countdown; omitted keeps the current choice.
+    pub countdown_template_id: MaybeUndefined<ID>,
 }
 
 /// A custom template to create or replace.

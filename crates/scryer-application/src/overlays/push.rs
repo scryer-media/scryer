@@ -60,8 +60,8 @@ use chrono::Utc;
 use scryer_domain::{MediaServerConnection, MediaServerPlaybackEntityKind, MediaServerProvider};
 
 use super::fields::{
-    OverlayMediaFacts, change_key_countdown, edition_token, input_hash, push_change_key,
-    pushed_bytes_digest, source_digest, template_version,
+    OverlayMediaFacts, change_key_countdown, countdown_version, edition_token, input_hash,
+    push_change_key, pushed_bytes_digest, source_digest, template_version,
 };
 use super::item_artwork::{ItemArtwork, ItemArtworkRead, PlexPosterUpload, SeenImage};
 use super::item_badges::original_uncertain;
@@ -1256,6 +1256,7 @@ impl AppPosterOverlayServices {
         };
         let original_hash = source_digest(&original);
         let version_tag = template_version(title.template_svg);
+        let countdown_key = countdown_version(&self.engine.countdown_template());
         let mut items = Vec::new();
         for version in versions {
             let names = version
@@ -1305,6 +1306,7 @@ impl AppPosterOverlayServices {
             let input = push_change_key(
                 &input_hash(&original_hash, &version_tag, &fields.without_countdown()),
                 inputs.countdown,
+                &countdown_key,
             );
             items.push((
                 version.item.rating_key,

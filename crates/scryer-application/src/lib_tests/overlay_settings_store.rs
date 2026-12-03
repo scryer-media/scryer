@@ -404,7 +404,13 @@ impl PosterOverlayEngine for UnusedOverlayEngine {
         unimplemented!("no poster is rendered")
     }
 
-    fn countdown_template(&self) -> &'static str {
+    fn builtin_countdown_template(&self) -> &'static str {
         unimplemented!("no poster is rendered")
     }
+
+    fn countdown_template(&self) -> std::sync::Arc<str> {
+        unimplemented!("no poster is rendered")
+    }
+
+    fn set_countdown_template(&self, _svg: Option<&str>) {}
 }

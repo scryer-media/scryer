@@ -41,9 +41,10 @@ use std::sync::Arc;
 
 use async_trait::async_trait;
 use scryer_application::overlays::{
-    CollectionPosterRequest, ItemArtworkKind, ItemBadgeRenderRequest, OverlayFields,
-    PosterOverlayEngine, PosterOverlayPreviewRequest, PosterOverlayRenderRequest,
-    PosterOverlayRendered, PosterOverlayVariant, PushComposeRequest, PushImageFormat, PushPixels,
+    CollectionPosterRequest, ItemArtworkKind, ItemBadgeRenderRequest, OverlayCountdown,
+    OverlayFields, PosterOverlayEngine, PosterOverlayLayerImage, PosterOverlayPreviewRequest,
+    PosterOverlayRenderRequest, PosterOverlayRendered, PosterOverlayVariant, PushComposeRequest,
+    PushComposeSource, PushImageFormat, PushPixels, PushShape,
 };
 use scryer_application::{AppError, AppResult};
 
@@ -169,6 +170,20 @@ impl OverlayEngine {
             .join(checked_title_id(connection_id)?)
             .join(checked_title_id(title_id)?);
         Ok((dir, checked_title_id(item_id)?.to_string()))
+    }
+
+    /// Run `work` with the renderer on a blocking thread of its own, for an
+    /// image a request waits on: it must not queue behind a library's worth
+    /// of renders on the artwork pool.
+    async fn on_request<T, F>(&self, what: &'static str, work: F) -> AppResult<T>
+    where
+        T: Send + 'static,
+        F: FnOnce(&OverlayRenderer) -> AppResult<T> + Send + 'static,
+    {
+        let renderer = self.renderer.clone();
+        tokio::task::spawn_blocking(move || work(&renderer))
+            .await
+            .map_err(|error| AppError::Repository(format!("{what} failed: {error}")))?
     }
 
     /// Run `work` with the renderer on the artwork pool.
@@ -617,7 +632,59 @@ impl PosterOverlayEngine for OverlayEngine {
         BUILTIN_TEMPLATE
     }
 
-    fn countdown_template(&self) -> &'static str {
+    fn builtin_countdown_template(&self) -> &'static str {
         COUNTDOWN_TEMPLATE
+    }
+
+    fn countdown_template(&self) -> Arc<str> {
+        self.renderer.countdown_template()
+    }
+
+    fn set_countdown_template(&self, svg: Option<&str>) {
+        self.renderer.set_countdown_template(svg);
+    }
+
+    async fn render_dated_poster(
+        &self,
+        request: PushComposeRequest,
+        variant: PosterOverlayVariant,
+    ) -> AppResult<PosterOverlayLayerImage> {
+        let PushComposeSource::Original(original) = request.source else {
+            return Err(AppError::Repository(
+                "a dated poster is drawn from the original".into(),
+            ));
+        };
+        self.on_request("dated poster render", move |renderer| {
+            let (bytes, content_type) = renderer.render_dated_poster(
+                original,
+                &request.template_svg,
+                &request.values,
+                variant.width(),
+            )?;
+            Ok(PosterOverlayLayerImage {
+                bytes,
+                content_type,
+            })
+        })
+        .await
+    }
+
+    async fn render_countdown_layer(
+        &self,
+        countdown: OverlayCountdown,
+        shape: PushShape,
+        width: u32,
+        height: u32,
+    ) -> AppResult<PosterOverlayLayerImage> {
+        let values = OverlayFields::default()
+            .with_countdown(Some(countdown))
+            .template_values();
+        self.on_request("countdown layer render", move |renderer| {
+            Ok(PosterOverlayLayerImage {
+                bytes: renderer.render_countdown_layer(shape, width, height, &values)?,
+                content_type: "image/png",
+            })
+        })
+        .await
     }
 }

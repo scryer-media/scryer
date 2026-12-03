@@ -742,3 +742,32 @@ fn countdown_conditions_accept_only_values_a_title_can_have() {
     assert!(is_possible_condition_value("lifecycle_date", "2026-03-10"));
     assert!(!is_possible_condition_value("lifecycle_date", "10/03/2026"));
 }
+
+#[test]
+fn a_change_key_follows_the_day_and_the_countdown_template() {
+    let due = OverlayCountdown {
+        date: chrono::NaiveDate::from_ymd_opt(2026, 3, 10).unwrap(),
+        days_left: 3,
+    };
+    let builtin = countdown_version("<svg>built-in</svg>");
+    let own = countdown_version("<svg>own</svg>");
+    assert_eq!(builtin.len(), 12);
+    assert_ne!(builtin, own);
+
+    let key = push_change_key("input", Some(due), &builtin);
+    assert_eq!(key, push_change_key("input", Some(due), &builtin));
+    // Another countdown template or another day pushes again.
+    assert_ne!(key, push_change_key("input", Some(due), &own));
+    let next_day = OverlayCountdown {
+        days_left: 2,
+        ..due
+    };
+    assert_ne!(key, push_change_key("input", Some(next_day), &builtin));
+    assert_ne!(
+        change_key_countdown(&key),
+        change_key_countdown(&push_change_key("input", Some(due), &own))
+    );
+    // An undated copy is known by its input alone, whatever the template.
+    assert_eq!(push_change_key("input", None, &own), "input");
+    assert_eq!(change_key_countdown("input"), None);
+}

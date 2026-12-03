@@ -7,7 +7,7 @@ import { createServer } from "vite";
 import type { Translate } from "@/components/root/types";
 import type { PosterCountdown } from "../utils/poster-countdown.ts";
 
-test("title posters carry the countdown band only for a title with a deletion date", async () => {
+test("a dated title shows the poster a media server is sent", async () => {
   const root = fileURLToPath(new URL("../..", import.meta.url));
   const server = await createServer({
     configFile: false,
@@ -33,8 +33,8 @@ test("title posters carry the countdown band only for a title with a deletion da
     }>;
     const TranslateContext =
       translation.TranslateContext as Context<Translate | null>;
-    // Keys, with the count the band asked for, so the test reads which line
-    // was chosen rather than any wording.
+    // Keys, with the count asked for, so the test reads which line was
+    // chosen rather than any wording.
     const translate: Translate = (key, values) =>
       values?.count == null ? `[${key}]` : `[${key}#${values.count}]`;
     // A midnight far ahead keeps the count where the server left it.
@@ -59,52 +59,53 @@ test("title posters carry the countdown band only for a title with a deletion da
       daysLeft,
       rolloverAt,
     });
-    const band = (markup: string) =>
+    const note = (markup: string) =>
       markup.match(/data-poster-countdown-days="(\d+)"/)?.[1] ?? null;
+    const imageSrc = (markup: string) =>
+      markup.match(/<img[^>]* src="([^"]*)"/)?.[1] ?? null;
 
+    // A dated title shows the poster a media server is sent: the image
+    // route's dated copy, a new one each day. Its words are for screen
+    // readers only; the image draws the countdown.
     const today = render(dated(0), "/posters/fixture.avif");
-    assert.equal(band(today), "0");
-    assert.match(today, /\[media\.posterCountdown\.label\]/);
-    assert.match(today, /\[media\.posterCountdown\.today\]/);
-    assert.match(today, /<img/);
+    assert.equal(imageSrc(today), "/posters/fixture.avif?countdown=2031-01-01.0");
+    assert.equal(note(today), "0");
+    assert.match(today, /\[media\.posterCountdown\.leavingToday\]/);
+    assert.match(today, /class="sr-only"/);
 
-    const tomorrow = render(dated(1), "/posters/fixture.avif");
-    assert.equal(band(tomorrow), "1");
-    assert.match(tomorrow, /\[media\.posterCountdown\.tomorrow\]/);
+    const later = render(dated(12), "/posters/fixture.avif?v=3");
+    assert.equal(
+      imageSrc(later),
+      "/posters/fixture.avif?v=3&amp;countdown=2031-01-01.12",
+    );
+    assert.match(later, /\[media\.posterCountdown\.leavingInDays#12\]/);
+    assert.match(
+      render(dated(1), "/posters/fixture.avif"),
+      /\[media\.posterCountdown\.leavingTomorrow\]/,
+    );
 
-    const later = render(dated(12), "/posters/fixture.avif");
-    assert.equal(band(later), "12");
-    assert.match(later, /\[media\.posterCountdown\.inDays#12\]/);
-
-    // A title without art still shows when it leaves.
-    assert.equal(band(render(dated(4), null)), "4");
+    // Without art nothing is pushed either; the date is still read out.
+    const noArt = render(dated(4), null);
+    assert.equal(note(noArt), "4");
+    assert.doesNotMatch(noArt, /<img/);
 
     const undated = render(null, "/posters/fixture.avif");
-    assert.equal(band(undated), null);
+    assert.equal(note(undated), null);
+    assert.equal(imageSrc(undated), "/posters/fixture.avif");
     assert.doesNotMatch(undated, /posterCountdown/);
-    assert.match(undated, /<img/);
 
-    // Episode title cards read as one line, with no label above it.
-    const Band = slot.PosterCountdownBand as ComponentType<{
-      countdown: PosterCountdown;
-      shape?: "portrait" | "landscape";
-    }>;
-    const card = (daysLeft: number) =>
-      renderToStaticMarkup(
-        createElement(
-          TranslateContext.Provider,
-          { value: translate },
-          createElement(Band, {
-            countdown: dated(daysLeft),
-            shape: "landscape",
-          }),
-        ),
-      );
-    const cardToday = card(0);
-    assert.match(cardToday, /\[media\.posterCountdown\.leavingToday\]/);
-    assert.doesNotMatch(cardToday, /posterCountdown\.label/);
-    assert.match(card(1), /\[media\.posterCountdown\.leavingTomorrow\]/);
-    assert.match(card(5), /\[media\.posterCountdown\.leavingInDays#5\]/);
+    // Episode title cards lay the renderer's countdown over the still.
+    const layerUrl = slot.countdownLayerUrl as (
+      shape: "portrait" | "landscape",
+      countdown: PosterCountdown,
+      days: number,
+      width: number,
+      height: number,
+    ) => string;
+    assert.equal(
+      layerUrl("landscape", dated(5), 5, 300, 168.7),
+      "/images/countdowns/landscape?due=2031-01-01&days=5&w=300&h=169",
+    );
   } finally {
     await server.close();
   }

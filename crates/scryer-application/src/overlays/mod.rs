@@ -4,6 +4,7 @@
 
 mod collection_order;
 mod collections;
+mod dated;
 mod fields;
 mod item_artwork;
 mod item_badges;
@@ -26,13 +27,14 @@ pub use collections::{
     LogoChoice, MAX_COLLECTION_POSTER_TEXT, PlexCollectionCounts, PlexCollectionListStatus,
     PlexCollectionSource, parse_poster_colour, provider_poster_colour, provider_poster_logo,
 };
+pub use dated::MAX_COUNTDOWN_LAYER_SIDE;
 pub use fields::{
     CHANNEL_LAYOUTS, EDITION_LABEL_SEPARATOR, EDITION_TOKEN_SEPARATOR, MAX_COUNTDOWN_DAYS,
     MAX_SAMPLE_EDITION_CHARS, OverlayAudio, OverlayCountdown, OverlayFields, OverlayHdr,
     OverlayMediaFacts, OverlayRatingSource, OverlayResolution, OverlaySampleValues,
     OverlaySeriesStatus, OverlaySource, OverlayVideoCodec, RENDERER_REVISION, TEMPLATE_FIELDS,
     TEMPLATE_SPEC_VERSION, change_key_countdown, condition_value_set, condition_values,
-    countdown_stamp, edition_from_file_name, edition_token, input_hash,
+    countdown_stamp, countdown_version, edition_from_file_name, edition_token, input_hash,
     is_possible_condition_value, output_digest, output_digest_of_pixels, push_change_key,
     pushed_bytes_digest, source_digest, template_digest, template_version,
 };
@@ -49,7 +51,7 @@ pub use ports::{
     MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS, PageDeletionDates, PlexCollectionList,
     PlexCollectionMember, PlexCollectionMemberSummary, PlexCollectionRef, PlexCollectionTitle,
     PlexMaintenanceWindow, PlexMovieVersion, PlexPosterItem, PosterOverlayDeletionDates,
-    PosterOverlayEngine, PosterOverlayInputs, PosterOverlayJellyfinClient,
+    PosterOverlayEngine, PosterOverlayInputs, PosterOverlayJellyfinClient, PosterOverlayLayerImage,
     PosterOverlayLibraryConfig, PosterOverlayPlexClient, PosterOverlayPreviewPoster,
     PosterOverlayPreviewRequest, PosterOverlayRenderRequest, PosterOverlayRendered,
     PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts,

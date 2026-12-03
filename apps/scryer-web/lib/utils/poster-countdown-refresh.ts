@@ -52,7 +52,7 @@ export function lifecycleDeletionDatesChangedFor(
 }
 
 // ---------------------------------------------------------------------------
-// Countdowns read again, shared by every band on the page
+// Countdowns read again, shared by every poster on the page
 // ---------------------------------------------------------------------------
 
 type Entry = { countdown: PosterCountdown | null; owners: Set<string> };

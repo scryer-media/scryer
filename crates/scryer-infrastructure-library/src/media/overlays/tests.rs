@@ -700,6 +700,144 @@ async fn a_push_from_the_drawn_overlay_matches_one_from_the_original() {
     assert!(rendered.push_base.is_none());
 }
 
+fn mean_channel_difference(a: &image::RgbImage, b: &image::RgbImage) -> f64 {
+    assert_eq!(a.dimensions(), b.dimensions());
+    let total: u64 = a
+        .as_raw()
+        .iter()
+        .zip(b.as_raw())
+        .map(|(x, y)| u64::from(x.abs_diff(*y)))
+        .sum();
+    total as f64 / a.as_raw().len() as f64
+}
+
+fn rgb_of(pixels: &scryer_application::overlays::PushPixels) -> image::RgbImage {
+    let owned =
+        image::RgbaImage::from_raw(pixels.width, pixels.height, pixels.rgba.to_vec()).unwrap();
+    image::DynamicImage::ImageRgba8(owned).to_rgb8()
+}
+
+#[test]
+fn a_dated_poster_in_scryer_is_the_pushed_copy() {
+    let renderer = OverlayRenderer::new();
+    let original = poster(ImageFormat::Png, 1400, 2100);
+    let dated = countdown_values("3");
+    let pushed = renderer
+        .compose_push(
+            PushComposeSource::Original(original.clone()),
+            BUILTIN_TEMPLATE,
+            &dated,
+        )
+        .expect("compose dated");
+    let undated = renderer
+        .compose_push(
+            PushComposeSource::Original(original.clone()),
+            BUILTIN_TEMPLATE,
+            &sample_fields(),
+        )
+        .expect("compose undated");
+    let (bytes, content_type) = renderer
+        .render_dated_poster(original.clone(), BUILTIN_TEMPLATE, &dated, None)
+        .expect("dated poster");
+    assert_eq!(content_type, "image/jpeg");
+    let shown = image::load_from_memory(&bytes).unwrap().to_rgb8();
+    // The same pixels as the push, give or take the JPEG encoding; far
+    // closer to it than to the poster without the countdown.
+    let to_pushed = mean_channel_difference(&shown, &rgb_of(&pushed));
+    let to_undated = mean_channel_difference(&shown, &rgb_of(&undated));
+    assert!(to_pushed < 2.0, "{to_pushed}");
+    assert!(to_pushed * 4.0 < to_undated, "{to_pushed} vs {to_undated}");
+
+    // A grid width is the same image made smaller.
+    let (small, _) = renderer
+        .render_dated_poster(original, BUILTIN_TEMPLATE, &dated, Some(300))
+        .expect("small dated poster");
+    let small = image::load_from_memory(&small).unwrap();
+    assert_eq!((small.width(), small.height()), (300, 450));
+}
+
+#[test]
+fn the_chosen_countdown_template_draws_the_pushed_countdown() {
+    let renderer = OverlayRenderer::new();
+    let original = poster(ImageFormat::Png, 600, 900);
+    let compose = |renderer: &OverlayRenderer| {
+        renderer
+            .compose_push(
+                PushComposeSource::Original(original.clone()),
+                BUILTIN_TEMPLATE,
+                &countdown_values("3"),
+            )
+            .expect("compose")
+    };
+    let builtin = compose(&renderer);
+    let own = template(
+        r##"<rect data-scryer-if="lifecycle_days_left" x="0" y="140" width="100" height="10" fill="#ff0000"/>"##,
+    );
+    // Clones share the template, as the engine's renderers do.
+    renderer.clone().set_countdown_template(Some(&own));
+    assert_eq!(&*renderer.countdown_template(), own.as_str());
+    let custom = compose(&renderer);
+    assert!(custom.rgba != builtin.rgba);
+    let bottom = (custom.height - 2) as usize * custom.width as usize * 4;
+    assert_eq!(&custom.rgba[bottom..bottom + 4], &[255, 0, 0, 255]);
+
+    renderer.set_countdown_template(None);
+    assert_eq!(&*renderer.countdown_template(), COUNTDOWN_TEMPLATE);
+    assert!(compose(&renderer).rgba == builtin.rgba);
+}
+
+#[test]
+fn a_countdown_layer_over_the_still_is_the_pushed_badge() {
+    let renderer = OverlayRenderer::new();
+    let values = countdown_values("3");
+    let layer = renderer
+        .render_countdown_layer(PushShape::Landscape, 1920, 1080, &values)
+        .expect("layer");
+    let layer = image::load_from_memory(&layer).unwrap().to_rgba8();
+    let (width, height) = layer.dimensions();
+    assert!(width <= PushShape::Landscape.bounds().0);
+    assert!(
+        layer.pixels().any(|pixel| pixel[3] == 0),
+        "transparent around the badge"
+    );
+    assert!(
+        layer.pixels().any(|pixel| pixel[3] == 255),
+        "the badge is drawn"
+    );
+
+    let still = poster(ImageFormat::Png, width, height);
+    let pushed = renderer
+        .render_badge_push(
+            &still,
+            &values,
+            "input-7",
+            PushShape::Landscape,
+            PushImageFormat::Png,
+        )
+        .expect("pushed badge");
+    let pushed = image::load_from_memory(&pushed).unwrap().to_rgb8();
+    assert_eq!(pushed.dimensions(), (width, height));
+    // The browser lays the layer over the still: straight alpha over.
+    let still = image::load_from_memory(&still).unwrap().to_rgb8();
+    let laid = image::RgbImage::from_fn(width, height, |x, y| {
+        let top = layer.get_pixel(x, y);
+        let under = still.get_pixel(x, y);
+        let alpha = u32::from(top[3]);
+        image::Rgb(std::array::from_fn(|channel| {
+            ((u32::from(top[channel]) * alpha + u32::from(under[channel]) * (255 - alpha) + 127)
+                / 255) as u8
+        }))
+    });
+    let worst = laid
+        .as_raw()
+        .iter()
+        .zip(pushed.as_raw())
+        .map(|(a, b)| a.abs_diff(*b))
+        .max()
+        .unwrap();
+    assert!(worst <= 3, "worst channel difference {worst}");
+}
+
 // ── Engine file ownership (synthetic fixtures only) ───────────────────────
 
 struct FixedFetch(Vec<u8>);

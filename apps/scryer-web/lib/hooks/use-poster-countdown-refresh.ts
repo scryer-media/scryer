@@ -45,12 +45,12 @@ type CountdownRow = {
 };
 
 /**
- * Keeps the countdown bands of a surface current without reading the rest of
+ * Keeps the countdowns of a surface current without reading the rest of
  * its data again: once when a lifecycle rule's dates move for one of its
  * titles, and once after the server's midnight if the server has not said so
  * by then. Nothing is read while the tab is hidden; one read follows on
- * return. Bands read the result through `TitlePosterSlot`'s and
- * `PosterCountdownBand`'s `countdownKey`.
+ * return. Posters and episode cards read the result through their
+ * `countdownKey`.
  */
 export function usePosterCountdownRefresh(
   shown: readonly ShownPosterCountdown[],
@@ -182,7 +182,7 @@ export function usePosterCountdownRefresh(
       now: () => Date.now(),
     });
 
-    // Wait for the earliest midnight any band of this surface counts down
+    // Wait for the earliest midnight any countdown of this surface counts down
     // to, and look again whenever countdowns are read again.
     let unwatch = () => {};
     const watch = () => {

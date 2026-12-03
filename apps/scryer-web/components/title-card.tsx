@@ -66,7 +66,7 @@ export type TitleCardProps = {
   /** Override the badge text (already localized). Defaults to the facet label. */
   facetLabel?: string | null;
   posterUrl?: string | null;
-  /** When lifecycle rules will delete the title: draws the countdown band. */
+  /** When lifecycle rules will delete the title: shows the dated poster. */
   posterCountdown?: PosterCountdown | null;
   /** The title's key among countdowns read again since the page loaded. */
   posterCountdownKey?: string;

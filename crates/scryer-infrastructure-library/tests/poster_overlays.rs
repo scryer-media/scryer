@@ -18,7 +18,8 @@ use scryer_application::overlays::{
     PlexMovieVersion, PlexPosterItem, PlexPosterUpload, PosterOverlayDeletionDates,
     PosterOverlayImageRead, PosterOverlayJellyfinClient, PosterOverlayOutcome,
     PosterOverlayPlexClient, PosterOverlayRepository, PosterPushState, PushImageFormat,
-    image_content_type, overlay_title_for_proxy_source, reasons,
+    change_key_countdown, countdown_version, image_content_type, overlay_title_for_proxy_source,
+    reasons,
 };
 use scryer_application::{
     AppError, AppResult, ImageProxyKind, ImageProxyRegistration, ImageProxyRepository,
@@ -3241,7 +3242,8 @@ async fn the_days_rollover_visits_only_titles_a_countdown_concerns() {
     assert_eq!(visited(&summary), 1, "{summary:?}");
     assert_eq!(summary.push.pushed, 1, "{summary:?}");
     let key = marker_input_hash(&server.snapshot().0).expect("marker");
-    assert!(key.ends_with(".2"), "two days left: {key}");
+    let days = change_key_countdown(&key).expect("dated");
+    assert!(days.split('.').nth(1) == Some("2"), "two days left: {key}");
 
     // The date goes without its title being named: the pushed copy still
     // shows a countdown, so the title is visited and the countdown comes off.
@@ -3328,16 +3330,17 @@ async fn overlays_off_shows_the_countdown_alone_until_the_date_goes() {
     .countdown_template();
     let served_part = input_hash(
         state.original_hash.as_deref().unwrap(),
-        &template_version(countdown_svg),
+        &template_version(&countdown_svg),
         &OverlayFields::default(),
     );
     assert_eq!(
         key,
         format!(
-            "{served_part}+{}.3",
+            "{served_part}+{}.3.{}",
             (now + Duration::days(3))
                 .with_timezone(&chrono::Local)
-                .format("%Y-%m-%d")
+                .format("%Y-%m-%d"),
+            countdown_version(&countdown_svg)
         ),
         "the countdown alone, three days out"
     );
@@ -3666,11 +3669,47 @@ async fn the_deletion_date_setting_starts_off_and_is_kept() {
     let wanted = scryer_application::overlays::PosterOverlaySettings {
         reconcile_interval_seconds: 7_200,
         show_deletion_dates: true,
+        countdown_template_id: None,
     };
     store.save_settings(&wanted).await.expect("save settings");
     let stored = store.get_settings().await.expect("read settings");
     assert_eq!(stored.reconcile_interval_seconds, 7_200);
     assert!(stored.show_deletion_dates);
+}
+
+#[tokio::test]
+async fn a_deleted_countdown_template_leaves_the_built_in_one() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let store = PosterOverlayStore::new(services.datastore());
+    let now = chrono::Utc::now();
+    let template = scryer_application::overlays::PosterOverlayTemplate {
+        id: "countdown-template".into(),
+        name: "Countdown".into(),
+        svg: "<svg/>".into(),
+        content_hash: scryer_application::overlays::template_digest("<svg/>"),
+        created_at: now,
+        updated_at: now,
+    };
+    store.save_template(&template).await.expect("save template");
+    let chosen = scryer_application::overlays::PosterOverlaySettings {
+        countdown_template_id: Some(template.id.clone()),
+        ..Default::default()
+    };
+    store.save_settings(&chosen).await.expect("save settings");
+    assert_eq!(store.get_settings().await.expect("read settings"), chosen);
+
+    assert!(store.delete_template(&template.id).await.expect("delete"));
+    assert_eq!(
+        store
+            .get_settings()
+            .await
+            .expect("read settings")
+            .countdown_template_id,
+        None
+    );
 }
 
 /// Libraries with overlays on and off, titles of two facets in each, push

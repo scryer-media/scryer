@@ -1382,18 +1382,34 @@ pub fn countdown_stamp(countdown: OverlayCountdown) -> String {
 }
 
 /// The key a pushed copy is known by: `input_hash`, the identity of
-/// everything drawn but the countdown, and the countdown's date and day count
-/// when there is one. A new day changes the key and nothing else; an undated
-/// copy's key is its input hash.
-pub fn push_change_key(input_hash: &str, countdown: Option<OverlayCountdown>) -> String {
+/// everything drawn but the countdown, and, when there is a countdown, its
+/// date and day count and the [`countdown_version`] of the countdown
+/// template. A new day or another countdown template changes the key and
+/// nothing else; an undated copy's key is its input hash.
+pub fn push_change_key(
+    input_hash: &str,
+    countdown: Option<OverlayCountdown>,
+    countdown_version: &str,
+) -> String {
     match countdown {
         Some(countdown) => format!(
-            "{input_hash}{COUNTDOWN_KEY_SEPARATOR}{}",
+            "{input_hash}{COUNTDOWN_KEY_SEPARATOR}{}.{countdown_version}",
             countdown_stamp(countdown)
         ),
         None => input_hash.to_string(),
     }
 }
+
+/// The short identity of a countdown template that change keys carry.
+pub fn countdown_version(svg: &str) -> String {
+    let mut digest = template_digest(svg);
+    digest.truncate(COUNTDOWN_VERSION_LEN);
+    digest
+}
+
+/// Hex digits of a countdown template's digest in a change key: enough to
+/// tell one template from the next.
+const COUNTDOWN_VERSION_LEN: usize = 12;
 
 /// The countdown stamp in a change key [`push_change_key`] made, if it has
 /// one.

@@ -59,6 +59,8 @@ pub const ORIGINAL_UNCERTAIN: &str = "OVERLAY_ORIGINAL_UNCERTAIN";
 /// be read, so Scryer cannot tell whether it is still its own and neither
 /// uploads over it nor puts anything back.
 pub const SERVER_POSTER_UNREADABLE: &str = "OVERLAY_SERVER_POSTER_UNREADABLE";
+/// The overlay settings named a countdown template that does not exist.
+pub const COUNTDOWN_TEMPLATE_UNKNOWN: &str = "OVERLAY_COUNTDOWN_TEMPLATE_UNKNOWN";
 
 /// Every reason owned by this area.
 pub const ALL: &[&str] = &[
@@ -86,6 +88,7 @@ pub const ALL: &[&str] = &[
     ITEM_ORIGINAL_UNAVAILABLE,
     ORIGINAL_UNCERTAIN,
     SERVER_POSTER_UNREADABLE,
+    COUNTDOWN_TEMPLATE_UNKNOWN,
 ];
 
 #[cfg(test)]

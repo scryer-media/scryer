@@ -75,7 +75,7 @@ test("countdowns read again are shared until no surface shows them", () => {
     assert.equal(refreshedPosterCountdown(other), null, "no longer dated");
     assert.equal(notified, 1);
 
-    // The same answer again changes nothing and wakes no band.
+    // The same answer again changes nothing and wakes no poster.
     const stored = refreshedPosterCountdown(key);
     storeRefreshedPosterCountdowns(
       "owner-b",

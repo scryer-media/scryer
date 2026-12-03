@@ -16,6 +16,8 @@ export const OVERLAY_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   OVERLAY_RECONCILE_INTERVAL_TOO_SHORT:
     "settings.posterOverlays.refusal.reconcileIntervalTooShort",
   OVERLAY_TEMPLATE_NAME_EMPTY: "settings.posterOverlays.refusal.templateNameEmpty",
+  OVERLAY_COUNTDOWN_TEMPLATE_UNKNOWN:
+    "settings.posterOverlays.refusal.countdownTemplateUnknown",
   OVERLAY_PREVIEW_FACET_UNKNOWN:
     "settings.posterOverlays.refusal.previewFacetUnknown",
   OVERLAY_PUSH_PROVIDER_UNSUPPORTED:

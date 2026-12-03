@@ -1,4 +1,4 @@
-use async_graphql::{Context, ID, Object, Result as GqlResult};
+use async_graphql::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use scryer_application::AppError;
@@ -38,8 +38,8 @@ impl PosterOverlayMutations {
         Ok(true)
     }
 
-    /// Change the safety-net reconcile interval, and whether lifecycle
-    /// deletion dates show on posters.
+    /// Change the safety-net reconcile interval, whether lifecycle deletion
+    /// dates show on posters, and the template drawn as the countdown.
     async fn update_poster_overlay_settings(
         &self,
         ctx: &Context<'_>,
@@ -48,8 +48,18 @@ impl PosterOverlayMutations {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let interval = u64::try_from(input.reconcile_interval_seconds).unwrap_or(0);
+        let countdown_template_id = match input.countdown_template_id {
+            MaybeUndefined::Undefined => None,
+            MaybeUndefined::Null => Some(None),
+            MaybeUndefined::Value(id) => Some(Some(id.0)),
+        };
         let settings = app
-            .update_poster_overlay_settings(&actor, interval, input.show_deletion_dates)
+            .update_poster_overlay_settings(
+                &actor,
+                interval,
+                input.show_deletion_dates,
+                countdown_template_id,
+            )
             .await
             .map_err(to_gql_error)?;
         Ok(settings.into())

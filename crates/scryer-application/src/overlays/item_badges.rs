@@ -49,14 +49,14 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_domain::{MediaServerConnection, MediaServerProvider};
 
-use super::fields::{OverlayCountdown, pushed_bytes_digest, source_digest};
+use super::fields::{OverlayCountdown, countdown_version, pushed_bytes_digest, source_digest};
 use super::item_artwork::{
     ItemArtworkKind, ItemArtworkRead, ItemArtworkState, ItemArtworkUpload, SeenImage,
 };
 use super::plex::PlexPush;
 use super::ports::{ItemBadgeRenderRequest, PlexPosterItem, PosterOverlayInputs};
 use super::push::{JellyfinPush, is_format_refusal};
-use super::push_format::{PushImageFormat, PushServer, image_content_type};
+use super::push_format::{PushImageFormat, PushServer, PushShape, image_content_type};
 use super::reasons;
 use super::service::{AppPosterOverlayServices, OVERLAY_PASS_PAGE, OverlayPass};
 use super::silo::{silo_content_ids, silo_season_content_id};
@@ -101,6 +101,27 @@ pub struct ItemBadgePlan {
     pub targets: Vec<ItemBadgeTarget>,
     /// Every dated season and episode, earliest date per subject.
     pub dated: Vec<ItemBadgeDate>,
+}
+
+impl ItemBadgePlan {
+    /// Portrait badges are drawn with the countdown template in use, so its
+    /// `version` joins their state keys: another template badges them again.
+    /// Landscape badges always take the built-in landscape countdown.
+    pub(super) fn keyed_by_countdown(mut self, version: &str) -> Self {
+        let keyed = |kind: ItemArtworkKind, key: &mut String| {
+            if kind.shape() == PushShape::Portrait {
+                key.push('.');
+                key.push_str(version);
+            }
+        };
+        for target in &mut self.targets {
+            keyed(target.kind, &mut target.state_key);
+        }
+        for date in &mut self.dated {
+            keyed(date.kind, &mut date.state_key);
+        }
+        self
+    }
 }
 
 /// Where season and episode dates come from.
@@ -563,7 +584,8 @@ impl AppPosterOverlayServices {
                 }
             }
             _ => ItemBadgePlan::default(),
-        };
+        }
+        .keyed_by_countdown(&countdown_version(&self.engine.countdown_template()));
         if states.is_empty() && plan.targets.is_empty() && plan.dated.is_empty() {
             return counts;
         }

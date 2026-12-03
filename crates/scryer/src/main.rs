@@ -81,6 +81,7 @@ mod metrics_setup;
 mod middleware;
 mod nab_api;
 mod oauth_routes;
+mod poster_countdown_routes;
 mod rate_limit;
 mod runtime_health;
 mod settings_bootstrap;
@@ -2707,6 +2708,10 @@ async fn bootstrap_application(
             }),
         )
         .route(
+            poster_countdown_routes::COUNTDOWN_LAYER_PATH,
+            get(poster_countdown_routes::countdown_layer_handler).with_state(app_use_case.clone()),
+        )
+        .route(
             "/backups/{filename}/download",
             get(download_backup_handler).with_state(backup_route_state),
         )
@@ -2781,10 +2786,37 @@ struct MediaImageRouteState {
 
 async fn media_image_route_handler(
     State(state): State<MediaImageRouteState>,
+    query: Query<std::collections::HashMap<String, String>>,
     headers: HeaderMap,
     path: AxumPath<(String, String)>,
 ) -> Response {
     let AxumPath((token, variant)) = &path;
+    // A dated poster is asked for with `countdown`; the value only tells
+    // one day's image from the next, the server decides what is drawn.
+    if query.contains_key(poster_countdown_routes::COUNTDOWN_QUERY) {
+        match state
+            .app
+            .poster_overlay_dated_image_for_media_token(token, variant, |etag| {
+                title_image_not_modified(etag, None, &headers)
+            })
+            .await
+        {
+            Ok(PosterOverlayImageRead::Answered(response)) => return response,
+            Ok(PosterOverlayImageRead::Image(image)) => {
+                return title_image_response(
+                    image.bytes,
+                    image.content_type,
+                    &image.etag,
+                    None,
+                    &headers,
+                );
+            }
+            Ok(PosterOverlayImageRead::Original) => {}
+            Err(error) => {
+                tracing::warn!(error = %error, "failed to draw a dated poster; serving it undated");
+            }
+        }
+    }
     // Overlays change when media does, so unlike proxied originals they are
     // revalidated on every load: an unchanged poster costs a 304, answered
     // from its ETag without reading the image.
@@ -2916,6 +2948,36 @@ async fn title_image_route_handler(
     path: AxumPath<(String, String, String)>,
 ) -> Response {
     let AxumPath((title_id, kind, variant)) = &path;
+    if TitleImageKind::parse(kind) == Some(TitleImageKind::Poster)
+        && query.contains_key(poster_countdown_routes::COUNTDOWN_QUERY)
+    {
+        match state
+            .app
+            .poster_overlay_dated_image(title_id, variant, |etag| {
+                title_image_not_modified(etag, None, &headers)
+            })
+            .await
+        {
+            Ok(PosterOverlayImageRead::Answered(response)) => return response,
+            Ok(PosterOverlayImageRead::Image(image)) => {
+                return title_image_response(
+                    image.bytes,
+                    image.content_type,
+                    &image.etag,
+                    None,
+                    &headers,
+                );
+            }
+            Ok(PosterOverlayImageRead::Original) => {}
+            Err(error) => {
+                tracing::warn!(
+                    error = %error,
+                    title_id = %title_id,
+                    "failed to draw a dated poster; serving it undated"
+                );
+            }
+        }
+    }
     if TitleImageKind::parse(kind) == Some(TitleImageKind::Poster) {
         let version = query.get("v").map(String::as_str);
         // A revalidation of the current overlay is answered from its ETag,
@@ -2987,7 +3049,7 @@ async fn title_image_handler(
     )
 }
 
-fn title_image_response(
+pub(crate) fn title_image_response(
     bytes: Vec<u8>,
     content_type: &str,
     raw_etag: &str,
@@ -3018,7 +3080,7 @@ fn title_image_response(
 }
 
 /// The 304 for a request whose If-None-Match names this image's ETag.
-fn title_image_not_modified(
+pub(crate) fn title_image_not_modified(
     raw_etag: &str,
     query_version: Option<&str>,
     request_headers: &HeaderMap,

@@ -21,6 +21,9 @@ pub struct PosterOverlaySettings {
     /// Titles, seasons and episodes a lifecycle rule is about to delete show
     /// when it will. Off by default.
     pub show_deletion_dates: bool,
+    /// The template drawn as the deletion countdown; `None` draws the
+    /// built-in one.
+    pub countdown_template_id: Option<String>,
 }
 
 impl Default for PosterOverlaySettings {
@@ -28,6 +31,7 @@ impl Default for PosterOverlaySettings {
         Self {
             reconcile_interval_seconds: DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS,
             show_deletion_dates: false,
+            countdown_template_id: None,
         }
     }
 }
@@ -1245,9 +1249,49 @@ pub trait PosterOverlayEngine: Send + Sync {
     }
     fn validate_template(&self, svg: &str) -> AppResult<()>;
     fn builtin_template(&self) -> &'static str;
-    /// The built-in deletion countdown on its own, drawn over the pushed
-    /// poster of a title whose library has overlays off.
-    fn countdown_template(&self) -> &'static str;
+    /// The built-in deletion countdown on its own.
+    fn builtin_countdown_template(&self) -> &'static str;
+    /// The deletion countdown drawn on its own over the pushed poster of a
+    /// title whose library has overlays off, over a template that draws no
+    /// lifecycle field, and on season badges: the template the overlay
+    /// settings choose, or the built-in one.
+    fn countdown_template(&self) -> Arc<str>;
+    /// Draw `svg` as the countdown from now on; `None` restores the built-in
+    /// one.
+    fn set_countdown_template(&self, svg: Option<&str>);
+    /// CPU work off the artwork pool, for a request: a dated title poster as
+    /// Scryer shows it, which is the pushed copy made `variant`'s width.
+    /// Never written to disk.
+    async fn render_dated_poster(
+        &self,
+        _request: PushComposeRequest,
+        _variant: PosterOverlayVariant,
+    ) -> AppResult<PosterOverlayLayerImage> {
+        Err(crate::AppError::Repository(
+            "dated posters are not supported".into(),
+        ))
+    }
+    /// CPU work off the artwork pool, for a request: the countdown a badge
+    /// of `shape` gets, alone on a transparent PNG for an image of `width`
+    /// x `height`. Never written to disk.
+    async fn render_countdown_layer(
+        &self,
+        _countdown: OverlayCountdown,
+        _shape: PushShape,
+        _width: u32,
+        _height: u32,
+    ) -> AppResult<PosterOverlayLayerImage> {
+        Err(crate::AppError::Repository(
+            "countdown layers are not supported".into(),
+        ))
+    }
+}
+
+/// An image drawn for one request.
+#[derive(Clone, Debug)]
+pub struct PosterOverlayLayerImage {
+    pub bytes: Vec<u8>,
+    pub content_type: &'static str,
 }
 
 /// A countdown badge to draw over a season or episode image.

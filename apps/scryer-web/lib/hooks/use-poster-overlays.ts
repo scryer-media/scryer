@@ -236,6 +236,31 @@ export function usePosterOverlays() {
     [reconcileIntervalSeconds, run],
   );
 
+  /** The countdown template, saved as soon as it is chosen; `null` is the built-in one. */
+  const setCountdownTemplate = React.useCallback(
+    async (countdownTemplateId: string | null) => {
+      if (reconcileIntervalSeconds === undefined) {
+        return false;
+      }
+      const saved = await run(
+        updatePosterOverlaySettingsMutation,
+        { input: { reconcileIntervalSeconds, countdownTemplateId } },
+        "settings.posterOverlays.saveError",
+        (data, current) => ({
+          ...current,
+          settings: {
+            ...current.settings,
+            countdownTemplateId,
+            ...(data.updatePosterOverlaySettings as Partial<PosterOverlaySettings>),
+          },
+        }),
+        false,
+      );
+      return saved !== null;
+    },
+    [reconcileIntervalSeconds, run],
+  );
+
   const saveTemplate = React.useCallback(
     async (draft: PosterOverlayTemplateDraft) => {
       const saved = await run(
@@ -275,6 +300,11 @@ export function usePosterOverlays() {
                 libraries: current.libraries.map((library) =>
                   library.templateId === id ? { ...library, templateId: null } : library,
                 ),
+                // So does the countdown.
+                settings:
+                  current.settings.countdownTemplateId === id
+                    ? { ...current.settings, countdownTemplateId: null }
+                    : current.settings,
               }
             : current,
         true,
@@ -372,6 +402,7 @@ export function usePosterOverlays() {
     setLibrary,
     saveSettings,
     setShowDeletionDates,
+    setCountdownTemplate,
     saveTemplate,
     deleteTemplate,
     rebuild,

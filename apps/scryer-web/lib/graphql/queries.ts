@@ -6787,12 +6787,13 @@ export const previewPlexCollectionPosterQuery = `query PreviewPlexCollectionPost
 
 export const posterOverlaysQuery = `query PosterOverlays {
   posterOverlays {
-    settings { reconcileIntervalSeconds showDeletionDates }
+    settings { reconcileIntervalSeconds showDeletionDates countdownTemplateId }
     libraries { libraryId libraryName facet enabled templateId }
     templates { id name }
     counts {${POSTER_OVERLAY_COUNTS_FIELDS}}
     pass {${POSTER_OVERLAY_PASS_FIELDS}}
     builtinTemplate
+    builtinCountdownTemplate
     templateSpecVersion
     templateFields
     sampleOptions {

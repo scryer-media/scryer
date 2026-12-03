@@ -8,7 +8,7 @@
 
 use std::collections::BTreeMap;
 use std::io::Cursor;
-use std::sync::Arc;
+use std::sync::{Arc, PoisonError, RwLock};
 
 use image::buffer::ConvertBuffer;
 use image::codecs::jpeg::JpegEncoder;
@@ -37,7 +37,8 @@ type RgbaView<'a> = ImageBuffer<Rgba<u8>, &'a [u8]>;
 static EMBEDDED_FONT: &[u8] = include_bytes!("../../../assets/overlays/Inter-Bold.ttf");
 pub const EMBEDDED_FONT_FAMILY: &str = "Inter";
 pub static BUILTIN_TEMPLATE: &str = include_str!("../../../assets/overlays/default.svg");
-/// The lifecycle countdown drawn over templates that do not place one.
+/// The built-in lifecycle countdown, drawn over templates that do not place
+/// one unless the overlay settings choose another template for it.
 pub static COUNTDOWN_TEMPLATE: &str = include_str!("../../../assets/overlays/countdown.svg");
 /// The countdown for 16:9 episode title cards.
 pub static COUNTDOWN_LANDSCAPE_TEMPLATE: &str =
@@ -60,6 +61,9 @@ pub const PREVIEW_HEIGHT: u32 = 750;
 #[derive(Clone)]
 pub struct OverlayRenderer {
     fontdb: Arc<usvg::fontdb::Database>,
+    /// The portrait countdown template. Shared by every clone, so a change
+    /// of the setting reaches renders already queued.
+    countdown: Arc<RwLock<Arc<str>>>,
 }
 
 impl Default for OverlayRenderer {
@@ -81,7 +85,26 @@ impl OverlayRenderer {
         fontdb.set_fantasy_family(EMBEDDED_FONT_FAMILY);
         Self {
             fontdb: Arc::new(fontdb),
+            countdown: Arc::new(RwLock::new(Arc::from(COUNTDOWN_TEMPLATE))),
         }
+    }
+
+    /// The portrait countdown template every render draws.
+    pub fn countdown_template(&self) -> Arc<str> {
+        self.countdown
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
+    }
+
+    /// Draw `svg` as the portrait countdown from now on; `None` restores
+    /// [`COUNTDOWN_TEMPLATE`].
+    pub fn set_countdown_template(&self, svg: Option<&str>) {
+        let svg: Arc<str> = Arc::from(svg.unwrap_or(COUNTDOWN_TEMPLATE));
+        *self
+            .countdown
+            .write()
+            .unwrap_or_else(PoisonError::into_inner) = svg;
     }
 
     fn options(&self) -> usvg::Options<'static> {
@@ -195,9 +218,41 @@ impl OverlayRenderer {
             PushComposeSource::Overlay(pixels) => owned_image(pixels)?,
         };
         if dates_on_top(template_svg, values) {
-            self.draw_layer(&mut base, COUNTDOWN_TEMPLATE, values)?;
+            self.draw_layer(&mut base, &self.countdown_template(), values)?;
         }
         Ok(push_pixels(base))
+    }
+
+    /// A dated title poster as Scryer shows it: the copy
+    /// [`Self::compose_push`] makes from the original, made `width` wide
+    /// when that is smaller, as JPEG. It is the pushed poster, only smaller.
+    /// A request waits on it, and AVIF is encoded only on the artwork pool,
+    /// behind a library's worth of renders, so it is never AVIF.
+    pub fn render_dated_poster(
+        &self,
+        original: Vec<u8>,
+        template_svg: &str,
+        values: &BTreeMap<&'static str, String>,
+        width: Option<u32>,
+    ) -> AppResult<(Vec<u8>, &'static str)> {
+        let pushed = owned_image(self.compose_push(
+            PushComposeSource::Original(original),
+            template_svg,
+            values,
+        )?)?;
+        let image = match width {
+            Some(width) if width < pushed.width() => {
+                let height = u64::from(pushed.height()) * u64::from(width)
+                    / u64::from(pushed.width().max(1));
+                let height = u32::try_from(height.max(1)).unwrap_or(1);
+                resized(pushed, width, height)?
+            }
+            _ => pushed,
+        };
+        Ok((
+            encode_image(&image, PushImageFormat::Jpeg, None)?,
+            "image/jpeg",
+        ))
     }
 
     /// A pushed title poster encoded as `format` with the marker. A copy
@@ -221,8 +276,8 @@ impl OverlayRenderer {
 
     /// A countdown badge alone, drawn over a season poster or an episode
     /// title card at its own size, then fitted and encoded as
-    /// [`Self::encode_push`] does. A portrait image gets
-    /// [`COUNTDOWN_TEMPLATE`]; a landscape one gets
+    /// [`Self::encode_push`] does. A portrait image gets the countdown
+    /// template in use; a landscape one gets
     /// [`COUNTDOWN_LANDSCAPE_TEMPLATE`], one line that reads on a small card.
     pub fn render_badge_push(
         &self,
@@ -233,11 +288,7 @@ impl OverlayRenderer {
         format: PushImageFormat,
     ) -> AppResult<Vec<u8>> {
         let mut base = decode_artwork(original)?;
-        let template = match shape {
-            PushShape::Portrait => COUNTDOWN_TEMPLATE,
-            PushShape::Landscape => COUNTDOWN_LANDSCAPE_TEMPLATE,
-        };
-        self.draw_layer(&mut base, template, values)?;
+        self.draw_layer(&mut base, &self.badge_template(shape), values)?;
         encode_push(
             base,
             shape,
@@ -259,6 +310,47 @@ fn is_dated(values: &BTreeMap<&'static str, String>) -> bool {
 /// is dated and the template shows none of the lifecycle fields itself.
 fn dates_on_top(template_svg: &str, values: &BTreeMap<&'static str, String>) -> bool {
     is_dated(values) && !template::uses_lifecycle_fields(template_svg)
+}
+
+/// The largest size of `width` x `height`'s shape that fits `bounds`. A
+/// template is placed by its viewBox, so it draws the same at any size of
+/// one shape; this one is the push size of the largest image of it.
+fn filling_bounds(width: u32, height: u32, bounds: (u32, u32)) -> (u32, u32) {
+    let (width, height) = (u64::from(width.max(1)), u64::from(height.max(1)));
+    let (max_width, max_height) = (u64::from(bounds.0), u64::from(bounds.1));
+    let (out_width, out_height) = if max_width * height <= max_height * width {
+        (max_width, (height * max_width / width).max(1))
+    } else {
+        ((width * max_height / height).max(1), max_height)
+    };
+    (
+        u32::try_from(out_width).unwrap_or(bounds.0),
+        u32::try_from(out_height).unwrap_or(bounds.1),
+    )
+}
+
+/// The pixmap's premultiplied pixels as straight RGBA.
+fn demultiplied(pixmap: &tiny_skia::Pixmap) -> RgbaImage {
+    let width = pixmap.width();
+    let pixels = pixmap.pixels();
+    RgbaImage::from_fn(width, pixmap.height(), |x, y| {
+        let color = pixels[(y * width + x) as usize].demultiply();
+        image::Rgba([color.red(), color.green(), color.blue(), color.alpha()])
+    })
+}
+
+/// A PNG made for serving on request, not for keeping: fast compression.
+fn encode_png_fast(image: &RgbaImage) -> AppResult<Vec<u8>> {
+    let mut out = Vec::new();
+    PngEncoder::new_with_quality(&mut out, CompressionType::Fast, PngFilter::Adaptive)
+        .write_image(
+            image.as_raw(),
+            image.width(),
+            image.height(),
+            ExtendedColorType::Rgba8,
+        )
+        .map_err(|error| AppError::Repository(format!("failed to encode countdown: {error}")))?;
+    Ok(out)
 }
 
 /// `image` fitted within the portrait push bounds, never enlarged.
@@ -452,7 +544,7 @@ pub(crate) fn encode_image<C: std::ops::Deref<Target = [u8]>>(
 }
 
 impl OverlayRenderer {
-    /// Draw a template onto `base` in place, then the built-in countdown
+    /// Draw a template onto `base` in place, then the countdown template
     /// when the title has a deletion date and the template shows none of
     /// the lifecycle fields itself.
     fn draw(
@@ -463,7 +555,7 @@ impl OverlayRenderer {
     ) -> AppResult<()> {
         self.draw_layer(base, template_svg, values)?;
         if dates_on_top(template_svg, values) {
-            self.draw_layer(base, COUNTDOWN_TEMPLATE, values)?;
+            self.draw_layer(base, &self.countdown_template(), values)?;
         }
         Ok(())
     }
@@ -520,14 +612,35 @@ impl OverlayRenderer {
             .ok_or_else(|| AppError::Validation("preview has invalid dimensions".into()))?;
         self.render_layer(&mut pixmap, template_svg, values)?;
         if dates_on_top(template_svg, values) {
-            self.render_layer(&mut pixmap, COUNTDOWN_TEMPLATE, values)?;
+            self.render_layer(&mut pixmap, &self.countdown_template(), values)?;
         }
-        let pixels = pixmap.pixels();
-        let layer = RgbaImage::from_fn(PREVIEW_WIDTH, PREVIEW_HEIGHT, |x, y| {
-            let color = pixels[(y * PREVIEW_WIDTH + x) as usize].demultiply();
-            image::Rgba([color.red(), color.green(), color.blue(), color.alpha()])
-        });
-        encode_image(&layer, PushImageFormat::Png, None)
+        encode_image(&demultiplied(&pixmap), PushImageFormat::Png, None)
+    }
+
+    /// The countdown template for a badge of `shape`: the portrait one in
+    /// use, or the built-in landscape one.
+    fn badge_template(&self, shape: PushShape) -> Arc<str> {
+        match shape {
+            PushShape::Portrait => self.countdown_template(),
+            PushShape::Landscape => Arc::from(COUNTDOWN_LANDSCAPE_TEMPLATE),
+        }
+    }
+
+    /// The countdown a badge of `shape` gets, alone on a transparent PNG of
+    /// the shape's push size for an image of `width` x `height`. Laid over
+    /// that image scaled to the same box, it is the badge a server is sent.
+    pub fn render_countdown_layer(
+        &self,
+        shape: PushShape,
+        width: u32,
+        height: u32,
+        values: &BTreeMap<&'static str, String>,
+    ) -> AppResult<Vec<u8>> {
+        let (width, height) = filling_bounds(width, height, shape.bounds());
+        let mut pixmap = tiny_skia::Pixmap::new(width, height)
+            .ok_or_else(|| AppError::Validation("countdown has invalid dimensions".into()))?;
+        self.render_layer(&mut pixmap, &self.badge_template(shape), values)?;
+        encode_png_fast(&demultiplied(&pixmap))
     }
 
     /// Render a template for the editor at `PREVIEW_WIDTH` x

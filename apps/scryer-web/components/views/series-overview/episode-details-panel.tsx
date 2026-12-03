@@ -2,7 +2,9 @@ import * as React from "react";
 
 import { ArtworkFallback } from "@/components/artwork-fallback";
 import {
-  PosterCountdownBand,
+  PosterCountdownNote,
+  countdownLayerUrl,
+  usePosterCountdownDaysLeft,
   useShownPosterCountdown,
 } from "@/components/title-poster-slot";
 import { posterCountdownKey } from "@/lib/utils/poster-countdown-refresh";
@@ -47,8 +49,14 @@ export function EpisodeDetailsPanel({
   const episodeImageUrl = selectMediaImageVariantUrl(episode.imageUrl, "w300");
   const episodeImageAlt = episodeDisplayTitle(episode, t);
   const [imageFailed, setImageFailed] = React.useState(false);
+  // The still's own shape: the countdown is drawn for it as it is pushed.
+  const [imageSize, setImageSize] = React.useState<{
+    width: number;
+    height: number;
+  } | null>(null);
   React.useEffect(() => {
     setImageFailed(false);
+    setImageSize(null);
   }, [episodeImageUrl]);
   const fallbackTone =
     facet.trim().toUpperCase() === "ANIME" ? "ANIME" : "SERIES";
@@ -56,6 +64,24 @@ export function EpisodeDetailsPanel({
     posterCountdownKey("episode", episode.id),
     episode.posterCountdown,
   );
+  const days = usePosterCountdownDaysLeft(countdown);
+  const showsStill = Boolean(episodeImageUrl) && !imageFailed;
+  // A card without a still is drawn 16:9, as the fallback is.
+  const layerSize = showsStill ? imageSize : { width: 1920, height: 1080 };
+  const layerUrl =
+    countdown && days !== null && layerSize
+      ? countdownLayerUrl(
+          "landscape",
+          countdown,
+          days,
+          layerSize.width,
+          layerSize.height,
+        )
+      : null;
+  const [layerFailed, setLayerFailed] = React.useState(false);
+  React.useEffect(() => {
+    setLayerFailed(false);
+  }, [layerUrl]);
   return (
     <div
       id={selectorId("series-overview-episode-details", episode.id)}
@@ -64,13 +90,22 @@ export function EpisodeDetailsPanel({
       <div className="flex items-start gap-4">
         <div className="flex w-40 shrink-0 flex-col items-start gap-2 sm:w-48">
           <div className="relative w-full overflow-hidden rounded">
-            {episodeImageUrl && !imageFailed ? (
+            {showsStill && episodeImageUrl ? (
               <img
                 src={episodeImageUrl}
                 alt={episodeImageAlt}
                 loading="lazy"
                 decoding="async"
                 className="block w-full rounded border border-border/70 bg-muted [image-rendering:smooth]"
+                onLoad={(event) => {
+                  const { naturalWidth, naturalHeight } = event.currentTarget;
+                  if (naturalWidth > 0 && naturalHeight > 0) {
+                    setImageSize({
+                      width: naturalWidth,
+                      height: naturalHeight,
+                    });
+                  }
+                }}
                 onError={() => setImageFailed(true)}
               />
             ) : (
@@ -83,9 +118,18 @@ export function EpisodeDetailsPanel({
                 showText={false}
               />
             )}
-            {countdown ? (
-              <PosterCountdownBand countdown={countdown} shape="landscape" />
+            {layerUrl && !layerFailed ? (
+              <img
+                src={layerUrl}
+                alt=""
+                aria-hidden="true"
+                decoding="async"
+                // Inside the still's 1px border, over the image itself.
+                className="pointer-events-none absolute top-px left-px h-[calc(100%-2px)] w-[calc(100%-2px)] rounded"
+                onError={() => setLayerFailed(true)}
+              />
             ) : null}
+            {days === null ? null : <PosterCountdownNote days={days} />}
           </div>
           <WatchInMediaServerMenu
             links={episode.playbackLinks}

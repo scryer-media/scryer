@@ -77,6 +77,8 @@ type SettingsPosterOverlaysSectionProps = {
   templateDraft: PosterOverlayTemplateDraft | null;
   setTemplateDraft: React.Dispatch<React.SetStateAction<PosterOverlayTemplateDraft | null>>;
   onStartTemplate: () => void;
+  onStartCountdownTemplate: () => void;
+  onSetCountdownTemplate: (templateId: string | null) => void;
   onEditTemplate: (templateId: string) => void;
   onRequestDeleteTemplate: (templateId: string) => void;
   onSaveTemplate: (event: React.FormEvent<HTMLFormElement>) => void;
@@ -111,6 +113,8 @@ export function SettingsPosterOverlaysSection({
   templateDraft,
   setTemplateDraft,
   onStartTemplate,
+  onStartCountdownTemplate,
+  onSetCountdownTemplate,
   onEditTemplate,
   onRequestDeleteTemplate,
   onSaveTemplate,
@@ -361,6 +365,52 @@ export function SettingsPosterOverlaysSection({
             ))}
           </TableBody>
         </Table>
+      </section>
+
+      <section id="settings-poster-overlays-countdown" className={PANEL_CLASS}>
+        <div className={PANEL_HEADER_CLASS}>
+          <h3 className={PANEL_TITLE_CLASS}>{t("settings.posterOverlays.countdownTitle")}</h3>
+          {canManage && !templateDraft ? (
+            <AddNewButton
+              id="settings-poster-overlays-countdown-template-new"
+              icon={Plus}
+              label={t("settings.posterOverlays.newCountdownTemplate")}
+              onClick={onStartCountdownTemplate}
+            />
+          ) : null}
+        </div>
+        <div className={`${PANEL_BODY_CLASS} space-y-1.5`}>
+          <Label htmlFor="settings-poster-overlays-countdown-template">
+            {t("settings.posterOverlays.countdownTemplate")}
+          </Label>
+          <Select
+            value={overview.settings.countdownTemplateId ?? BUILTIN_TEMPLATE_VALUE}
+            disabled={disabled}
+            onValueChange={(value) =>
+              onSetCountdownTemplate(value === BUILTIN_TEMPLATE_VALUE ? null : value)
+            }
+          >
+            <SelectTrigger
+              id="settings-poster-overlays-countdown-template"
+              className="w-full max-w-[260px]"
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value={BUILTIN_TEMPLATE_VALUE}>
+                {t("settings.posterOverlays.builtinCountdown")}
+              </SelectItem>
+              {templates.map((template) => (
+                <SelectItem key={template.id} value={template.id}>
+                  {template.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
+            {t("settings.posterOverlays.countdownTemplateHelp")}
+          </p>
+        </div>
       </section>
 
       <section className={PANEL_CLASS}>

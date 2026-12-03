@@ -6,7 +6,7 @@
  * the midnight after that falls (a local day can last 23 or 25 hours), so the
  * count moves on once from what was sent, and the data is then read again.
  * This keeps the browser on the server's calendar whatever zone the browser
- * is in, so the band agrees with the posters pushed to media servers.
+ * is in, so the dated poster asked for is the one pushed to media servers.
  */
 export type PosterCountdown = {
   dueDate: string;
