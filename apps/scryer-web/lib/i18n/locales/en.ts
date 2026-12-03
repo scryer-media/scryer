@@ -13372,6 +13372,8 @@ const en: LocaleDictionary = {
     "More than one quality profile has this name. Rename one so the rule names a single profile.",
   "error.ruleAddedQualityProfileUnknown":
     "No library this rule applies to adds a quality profile with this name, so the rule cannot switch it off.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "A library this rule applies to adds more than one quality profile with this name. Rename one so the rule names a single profile.",
   "error.ruleMonitorUnsupported":
     "No library this rule applies to accepts this monitor type.",
   "error.ruleAudioLanguageUnknown": "Scryer does not know this audio language.",

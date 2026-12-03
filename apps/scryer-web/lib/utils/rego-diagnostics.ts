@@ -52,6 +52,7 @@ const DIAGNOSTIC_KEYS: Readonly<Record<string, string>> = {
   RULE_QUALITY_PROFILE_UNKNOWN: "error.ruleQualityProfileUnknown",
   RULE_QUALITY_PROFILE_AMBIGUOUS: "error.ruleQualityProfileAmbiguous",
   RULE_ADDED_QUALITY_PROFILE_UNKNOWN: "error.ruleAddedQualityProfileUnknown",
+  RULE_ADDED_QUALITY_PROFILE_AMBIGUOUS: "error.ruleAddedQualityProfileAmbiguous",
   RULE_MONITOR_UNSUPPORTED: "error.ruleMonitorUnsupported",
   RULE_AUDIO_LANGUAGE_UNKNOWN: "error.ruleAudioLanguageUnknown",
   RULE_MIXES_REPORT_AND_REQUEST_HEADS: "error.ruleMixesReportAndRequestHeads",

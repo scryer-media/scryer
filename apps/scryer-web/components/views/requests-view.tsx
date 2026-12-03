@@ -88,7 +88,11 @@ import {
   REQUEST_LEASE_DAYS_MAX,
   REQUEST_LEASE_DAYS_MIN,
   REQUEST_LEASE_DAY_CHOICES,
+  approvalDisabledQualityProfileKeys,
+  type ApprovalProfileChoice,
   clampRequestLeaseDays,
+  loadedApprovalProfileChoice,
+  updatedApprovalProfileChoice,
   requestApprovalPrefill,
   type RequestApprovalPrefill,
   requestDecisionOutcomeBadgeTone,
@@ -203,7 +207,7 @@ type ApproveRequestValues = {
     preferredAudioLanguages?: string[] | null;
   };
   /// Keys of the library's added quality profiles the created title starts
-  /// with switched off.
+  /// with switched off. Left out, the request's rules decide.
   disabledQualityProfileKeys?: string[];
 };
 
@@ -876,12 +880,10 @@ export function RequestsView({
     RequestApprovalPrefill["suggested"]
   >({});
   /// Keys of the library's added quality profiles switched off for the
-  /// created title, and the names a rule suggested switching off.
-  const [approvalSwitchedOffKeys, setApprovalSwitchedOffKeys] = React.useState<
-    string[]
-  >([]);
-  const [approvalSwitchedOffNames, setApprovalSwitchedOffNames] =
-    React.useState<string[] | undefined>(undefined);
+  /// created title. Set only once the switches load for the open request, so
+  /// a re-render cannot clear them and nothing is sent before they load.
+  const [approvalProfileChoice, setApprovalProfileChoice] =
+    React.useState<ApprovalProfileChoice | null>(null);
   const [openClaimsRequestId, setOpenClaimsRequestId] = React.useState<
     string | null
   >(null);
@@ -1006,8 +1008,6 @@ export function RequestsView({
         ),
       );
     }
-    setApprovalSwitchedOffKeys([]);
-    setApprovalSwitchedOffNames(prefill.disabledQualityProfiles);
     setApprovalSuggested(prefill.suggested);
   }, [approvalRequest, libraries, qualityProfileOptions]);
 
@@ -1091,8 +1091,7 @@ export function RequestsView({
     setApprovalLeaseChoice("requested");
     setApprovalTags([]);
     setApprovalAudioLanguages(INHERIT_CATALOG_AUDIO_LANGUAGES);
-    setApprovalSwitchedOffKeys([]);
-    setApprovalSwitchedOffNames(undefined);
+    setApprovalProfileChoice(null);
     setApprovalSuggested({});
   };
 
@@ -1123,7 +1122,10 @@ export function RequestsView({
         },
         approvalAudioLanguages,
       ),
-      disabledQualityProfileKeys: approvalSwitchedOffKeys,
+      disabledQualityProfileKeys: approvalDisabledQualityProfileKeys(
+        approvalProfileChoice,
+        approvalRequest.id,
+      ),
     });
     closeApprovalDialog();
   };
@@ -1977,10 +1979,32 @@ export function RequestsView({
           ) : null}
           {approvalRequest ? (
             <ApprovalQualityProfilesFields
+              key={approvalRequest.id}
               libraryId={approvalRequest.libraryId}
-              switchedOffNames={approvalSwitchedOffNames}
-              value={approvalSwitchedOffKeys}
-              onChange={setApprovalSwitchedOffKeys}
+              value={
+                approvalDisabledQualityProfileKeys(
+                  approvalProfileChoice,
+                  approvalRequest.id,
+                ) ?? []
+              }
+              onLoaded={(rows) =>
+                setApprovalProfileChoice(
+                  loadedApprovalProfileChoice(
+                    approvalRequest.id,
+                    rows,
+                    requestApprovalPrefill(
+                      approvalRequest.decision,
+                      approvalRequest.facet,
+                      qualityProfileOptions,
+                    ).disabledQualityProfiles,
+                  ),
+                )
+              }
+              onChange={(keys) =>
+                setApprovalProfileChoice((choice) =>
+                  updatedApprovalProfileChoice(choice, approvalRequest.id, keys),
+                )
+              }
               disabled={actionRequestId !== null}
             >
               <ShapingSuggestedMarker

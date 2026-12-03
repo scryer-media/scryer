@@ -11847,6 +11847,8 @@ const zh_CN: LocaleDictionary = {
     "有多个质量配置文件使用此名称。请重新命名其中一个，让规则只指向单一配置文件。",
   "error.ruleAddedQualityProfileUnknown":
     "此规则适用的媒体库都没有添加使用此名称的质量配置文件，因此规则无法将其关闭。",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "此规则适用的某个媒体库添加了多个使用此名称的质量配置文件。请重命名其中一个，使规则只指向一个配置文件。",
   "error.ruleMonitorUnsupported": "此规则适用的媒体库都不接受这种监看类型。",
   "error.ruleAudioLanguageUnknown": "Scryer 不认得此音讯语言。",
   "error.lifecycleMaxTitlesPerRunRequiredNamed":

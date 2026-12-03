@@ -13291,6 +13291,8 @@ const nl: LocaleDictionary = {
     "Meer dan één kwaliteitsprofiel heeft deze naam. Hernoem er een zodat de regel één profiel noemt.",
   "error.ruleAddedQualityProfileUnknown":
     "Geen bibliotheek waarop deze regel van toepassing is voegt een kwaliteitsprofiel met deze naam toe, dus de regel kan het niet uitschakelen.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "Een bibliotheek waarop deze regel van toepassing is voegt meer dan één kwaliteitsprofiel met deze naam toe. Hernoem er een zodat de regel één profiel noemt.",
   "error.ruleMonitorUnsupported":
     "Geen enkele bibliotheek waarop deze regel van toepassing is, accepteert dit monitortype.",
   "error.ruleAudioLanguageUnknown": "Scryer kent deze audiotaal niet.",

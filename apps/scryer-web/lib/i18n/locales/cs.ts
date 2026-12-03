@@ -13358,6 +13358,8 @@ const cs: LocaleDictionary = {
     "Tento název má více profilů kvality. Jeden přejmenujte, aby pravidlo určovalo jediný profil.",
   "error.ruleAddedQualityProfileUnknown":
     "Žádná knihovna, na kterou se pravidlo vztahuje, nepřidává profil kvality s tímto názvem, takže ho pravidlo nemůže vypnout.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "Knihovna, na kterou se pravidlo vztahuje, přidává více než jeden profil kvality s tímto názvem. Jeden přejmenujte, aby pravidlo jmenovalo jediný profil.",
   "error.ruleMonitorUnsupported":
     "Žádná knihovna, na kterou se pravidlo vztahuje, tento typ sledování nepřijímá.",
   "error.ruleAudioLanguageUnknown": "Scryer tento jazyk zvuku nezná.",

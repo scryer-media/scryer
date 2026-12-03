@@ -4,17 +4,16 @@ import { useClient } from "urql";
 import { Switch } from "@/components/ui/switch";
 import { useSessionUser } from "@/lib/hooks/use-auth";
 import { useTranslate } from "@/lib/context/translate-context";
-import { libraryAddedQualityProfilesQuery } from "@/lib/graphql/queries";
+import { approvalAddedQualityProfilesQuery } from "@/lib/graphql/queries";
 import { qualityProfileDisplayName } from "@/lib/types/title-quality-profiles";
 import { selectorId } from "@/lib/utils/dom-ids";
-import { approvalSwitchedOffKeys } from "@/lib/utils/request-rule-sets";
 import {
   canManageCatalogSettingsPages,
   hasLibraryPermission,
   LIBRARY_PERMISSIONS,
 } from "@/lib/utils/permissions";
 
-type AddedQualityProfileRow = {
+export type AddedQualityProfileRow = {
   key: string;
   qualityProfileName: string | null;
 };
@@ -27,21 +26,23 @@ type AddedQualityProfilesResult = {
  * The quality profiles the request's library adds, each with a switch for the
  * title the approval creates. Renders nothing while loading, for a library
  * that adds none, or for an approver who cannot read the library's quality
- * profiles. A title already in the library keeps its own choices.
+ * profiles; the approval then sends no choice and the request's rules decide.
+ * A title already in the library keeps its own choices.
  */
 export function ApprovalQualityProfilesFields({
   libraryId,
-  switchedOffNames,
   value,
+  onLoaded,
   onChange,
   disabled,
   children,
 }: {
   libraryId: string;
-  /// Names a rule switched off, applied once the library's profiles load.
-  switchedOffNames: readonly string[] | undefined;
   /// Keys switched off.
   value: readonly string[];
+  /// Called once the library's added quality profiles load, never on a
+  /// failed load.
+  onLoaded: (rows: AddedQualityProfileRow[]) => void;
   onChange: (keys: string[]) => void;
   disabled?: boolean;
   /// Shown under the switches, such as the rule that suggested them.
@@ -56,13 +57,11 @@ export function ApprovalQualityProfilesFields({
   const canRead =
     canManageCatalogSettingsPages(user) ||
     hasLibraryPermission(user, libraryId, LIBRARY_PERMISSIONS.manageLibrary);
-  // The load reads the latest suggestion and setter without reloading when
-  // the parent re-renders.
-  const prefill = React.useRef(switchedOffNames);
-  const apply = React.useRef(onChange);
+  // The load reads the latest callback without reloading when the parent
+  // re-renders.
+  const loadedRef = React.useRef(onLoaded);
   React.useEffect(() => {
-    prefill.current = switchedOffNames;
-    apply.current = onChange;
+    loadedRef.current = onLoaded;
   });
 
   React.useEffect(() => {
@@ -71,7 +70,7 @@ export function ApprovalQualityProfilesFields({
     let current = true;
     void client
       .query<AddedQualityProfilesResult>(
-        libraryAddedQualityProfilesQuery,
+        approvalAddedQualityProfilesQuery,
         { libraryId },
         { requestPolicy: "network-only" },
       )
@@ -80,7 +79,7 @@ export function ApprovalQualityProfilesFields({
         if (!current || error) return;
         const loaded = data?.libraryAddedQualityProfiles ?? [];
         setRows(loaded);
-        apply.current(approvalSwitchedOffKeys(loaded, prefill.current));
+        loadedRef.current(loaded);
       });
     return () => {
       current = false;

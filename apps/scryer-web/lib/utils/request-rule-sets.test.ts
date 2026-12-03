@@ -4,8 +4,11 @@ import assert from "node:assert/strict";
 import en from "../i18n/locales/en.ts";
 import type { RequestShaping } from "../types/request-rule-sets.ts";
 import {
+  approvalDisabledQualityProfileKeys,
   approvalSwitchedOffKeys,
+  loadedApprovalProfileChoice,
   REQUEST_STARTER_SOURCE,
+  updatedApprovalProfileChoice,
   partitionRequestVotes,
   requestApprovalPrefill,
   requestFallbackReasonLabelKey,
@@ -342,4 +345,53 @@ test("switched-off names match the library's added quality profiles by name, nev
   );
   assert.deepEqual(approvalSwitchedOffKeys(rows, undefined), []);
   assert.deepEqual(approvalSwitchedOffKeys(rows, []), []);
+});
+
+test("a name two added quality profiles share preselects neither", () => {
+  const rows = [
+    { key: "q00000000000000a1", qualityProfileName: "Sample Extra" },
+    { key: "q00000000000000a2", qualityProfileName: " Sample Extra" },
+    { key: "q00000000000000a3", qualityProfileName: "Other Extra" },
+  ];
+  assert.deepEqual(
+    approvalSwitchedOffKeys(rows, ["Sample Extra", "Other Extra"]),
+    ["q00000000000000a3"],
+  );
+});
+
+test("an approval sends no quality profile choice until its switches load", () => {
+  const rows = [
+    { key: "q00000000000000a1", qualityProfileName: "Sample Extra" },
+    { key: "q00000000000000a2", qualityProfileName: "Other Extra" },
+  ];
+  // Not loaded yet, or the load failed: nothing is sent.
+  assert.equal(approvalDisabledQualityProfileKeys(null, "request-1"), undefined);
+  assert.equal(
+    updatedApprovalProfileChoice(null, "request-1", ["q00000000000000a1"]),
+    null,
+  );
+  // A library that adds none has nothing to choose.
+  assert.equal(loadedApprovalProfileChoice("request-1", [], ["Sample Extra"]), null);
+
+  // Loaded: the rule's names start switched off, and an empty choice is sent
+  // as one.
+  const loaded = loadedApprovalProfileChoice("request-1", rows, ["Sample Extra"]);
+  assert.deepEqual(approvalDisabledQualityProfileKeys(loaded, "request-1"), [
+    "q00000000000000a1",
+  ]);
+  const cleared = updatedApprovalProfileChoice(loaded, "request-1", []);
+  assert.deepEqual(approvalDisabledQualityProfileKeys(cleared, "request-1"), []);
+
+  // The approver's toggles stay with their request, never another's.
+  const toggled = updatedApprovalProfileChoice(loaded, "request-1", [
+    "q00000000000000a2",
+  ]);
+  assert.deepEqual(approvalDisabledQualityProfileKeys(toggled, "request-1"), [
+    "q00000000000000a2",
+  ]);
+  assert.equal(approvalDisabledQualityProfileKeys(toggled, "request-2"), undefined);
+  assert.equal(
+    updatedApprovalProfileChoice(toggled, "request-2", []),
+    toggled,
+  );
 });

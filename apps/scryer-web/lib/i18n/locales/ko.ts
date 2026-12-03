@@ -12892,6 +12892,8 @@ const ko: LocaleDictionary = {
     "이 이름의 품질 프로필이 둘 이상입니다. 규칙이 하나의 프로필을 지정하도록 하나의 이름을 바꾸세요.",
   "error.ruleAddedQualityProfileUnknown":
     "이 규칙이 적용되는 라이브러리 중 이 이름의 품질 프로필을 추가한 곳이 없어 규칙이 이를 끌 수 없습니다.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "이 규칙이 적용되는 라이브러리에 이 이름의 품질 프로필이 둘 이상 추가되어 있습니다. 규칙이 하나의 프로필을 가리키도록 하나의 이름을 바꾸세요.",
   "error.ruleMonitorUnsupported":
     "이 규칙이 적용되는 라이브러리 중 이 모니터링 유형을 받는 라이브러리가 없습니다.",
   "error.ruleAudioLanguageUnknown": "Scryer가 알지 못하는 오디오 언어입니다.",

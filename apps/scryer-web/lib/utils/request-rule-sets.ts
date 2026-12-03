@@ -627,18 +627,65 @@ export function requestRuleReadsRequester(source: string): boolean {
     .some((line) => REQUESTER_REFERENCE_PATTERN.test(line.replace(/#.*$/, "")));
 }
 
-/// The keys of `rows` whose quality profile a rule named. Names that match no
-/// added quality profile are left out rather than guessed.
+/// The keys of `rows` whose quality profile a rule named. A name that matches
+/// no added quality profile, or more than one, is left out rather than
+/// guessed.
 export function approvalSwitchedOffKeys(
   rows: readonly { key: string; qualityProfileName: string | null }[],
   names: readonly string[] | undefined,
 ): string[] {
   if (!names?.length) return [];
   const wanted = new Set(names.map((name) => name.trim()).filter(Boolean));
+  const rowsNamed = new Map<string, number>();
+  for (const row of rows) {
+    const name = row.qualityProfileName?.trim();
+    if (name) rowsNamed.set(name, (rowsNamed.get(name) ?? 0) + 1);
+  }
   return rows
     .filter((row) => {
       const name = row.qualityProfileName?.trim();
-      return !!name && wanted.has(name);
+      return !!name && wanted.has(name) && rowsNamed.get(name) === 1;
     })
     .map((row) => row.key);
+}
+
+/// The approver's switches for one request's added quality profiles. It
+/// exists only once the library's added profiles have loaded for that
+/// request; until then the approval sends no choice and the server applies
+/// what the request's rules chose.
+export type ApprovalProfileChoice = {
+  requestId: string;
+  keys: string[];
+};
+
+/// The choice the switches start from once the library's added profiles load
+/// for `requestId`: the profiles a rule named, switched off. `null` when the
+/// library adds none, so there is nothing to choose.
+export function loadedApprovalProfileChoice(
+  requestId: string,
+  rows: readonly { key: string; qualityProfileName: string | null }[],
+  names: readonly string[] | undefined,
+): ApprovalProfileChoice | null {
+  if (rows.length === 0) return null;
+  return { requestId, keys: approvalSwitchedOffKeys(rows, names) };
+}
+
+/// `choice` with the approver's new keys, kept only for the request it was
+/// loaded for.
+export function updatedApprovalProfileChoice(
+  choice: ApprovalProfileChoice | null,
+  requestId: string,
+  keys: readonly string[],
+): ApprovalProfileChoice | null {
+  if (!choice || choice.requestId !== requestId) return choice;
+  return { requestId, keys: [...keys] };
+}
+
+/// The keys an approval of `requestId` sends: the approver's choice once the
+/// switches loaded for it, otherwise nothing, so the rules' choice applies.
+export function approvalDisabledQualityProfileKeys(
+  choice: ApprovalProfileChoice | null,
+  requestId: string,
+): string[] | undefined {
+  return choice?.requestId === requestId ? [...choice.keys] : undefined;
 }

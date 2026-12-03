@@ -13377,6 +13377,8 @@ const pt_BR: LocaleDictionary = {
     "Mais de um perfil de qualidade tem este nome. Renomeie um para que a regra indique um único perfil.",
   "error.ruleAddedQualityProfileUnknown":
     "Nenhuma biblioteca à qual esta regra se aplica adiciona um perfil de qualidade com este nome, então a regra não pode desativá-lo.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "Uma biblioteca à qual esta regra se aplica adiciona mais de um perfil de qualidade com este nome. Renomeie um para que a regra indique um único perfil.",
   "error.ruleMonitorUnsupported":
     "Nenhuma biblioteca à qual esta regra se aplica aceita este tipo de monitoramento.",
   "error.ruleAudioLanguageUnknown":

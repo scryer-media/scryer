@@ -1964,6 +1964,14 @@ export const libraryAddedQualityProfilesQuery = `query LibraryAddedQualityProfil
   }
 }`;
 
+/// The approval form's switches: each added quality profile's key and name.
+export const approvalAddedQualityProfilesQuery = `query ApprovalAddedQualityProfiles($libraryId: ID!) {
+  libraryAddedQualityProfiles(libraryId: $libraryId) {
+    key
+    qualityProfileName
+  }
+}`;
+
 export const librarySettingsQuery = `query LibrarySettings($libraryId: ID!) {
   librarySettings(libraryId: $libraryId) {
     searchLanguages

@@ -13400,6 +13400,8 @@ const it: LocaleDictionary = {
     "Più di un profilo qualità ha questo nome. Rinominane uno in modo che la regola indichi un unico profilo.",
   "error.ruleAddedQualityProfileUnknown":
     "Nessuna libreria a cui si applica questa regola aggiunge un profilo qualità con questo nome, quindi la regola non può disattivarlo.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "Una libreria a cui si applica questa regola aggiunge più di un profilo qualità con questo nome. Rinominane uno affinché la regola indichi un solo profilo.",
   "error.ruleMonitorUnsupported":
     "Nessuna libreria a cui si applica questa regola accetta questo tipo di monitoraggio.",
   "error.ruleAudioLanguageUnknown": "Scryer non conosce questa lingua audio.",

@@ -13225,6 +13225,8 @@ const ja: LocaleDictionary = {
     "この名前の品質プロファイルが複数あります。ルールが 1 つのプロファイルを指定するように、いずれかの名前を変更してください。",
   "error.ruleAddedQualityProfileUnknown":
     "このルールが適用されるライブラリには、この名前の品質プロファイルを追加しているものがないため、ルールはそれをオフにできません。",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "このルールが適用されるライブラリに、この名前の品質プロファイルが複数追加されています。ルールが1つのプロファイルを指すように、いずれかの名前を変更してください。",
   "error.ruleMonitorUnsupported":
     "このルールが適用されるライブラリで、このモニタリングの種類を受け付けるものはありません。",
   "error.ruleAudioLanguageUnknown": "Scryer はこの音声言語を認識していません。",

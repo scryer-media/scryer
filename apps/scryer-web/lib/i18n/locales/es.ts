@@ -13461,6 +13461,8 @@ const es: LocaleDictionary = {
     "Más de un perfil de calidad tiene este nombre. Renombra uno para que la regla indique un único perfil.",
   "error.ruleAddedQualityProfileUnknown":
     "Ninguna biblioteca a la que se aplica esta regla añade un perfil de calidad con este nombre, así que la regla no puede desactivarlo.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "Una biblioteca a la que se aplica esta regla añade más de un perfil de calidad con este nombre. Cambia el nombre de uno para que la regla nombre un solo perfil.",
   "error.ruleMonitorUnsupported":
     "Ninguna biblioteca a la que se aplica esta regla acepta este tipo de monitorización.",
   "error.ruleAudioLanguageUnknown": "Scryer no conoce este idioma de audio.",

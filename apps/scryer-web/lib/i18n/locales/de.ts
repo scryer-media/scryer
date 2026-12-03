@@ -13410,6 +13410,8 @@ const de: LocaleDictionary = {
     "Mehr als ein Qualitätsprofil hat diesen Namen. Benenne eines um, damit die Regel ein einziges Profil nennt.",
   "error.ruleAddedQualityProfileUnknown":
     "Keine Bibliothek, für die diese Regel gilt, fügt ein Qualitätsprofil mit diesem Namen hinzu, daher kann die Regel es nicht ausschalten.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "Eine Bibliothek, für die diese Regel gilt, fügt mehr als ein Qualitätsprofil mit diesem Namen hinzu. Benenne eines um, damit die Regel ein einziges Profil nennt.",
   "error.ruleMonitorUnsupported":
     "Keine Bibliothek, für die diese Regel gilt, akzeptiert diesen Überwachungstyp.",
   "error.ruleAudioLanguageUnknown": "Scryer kennt diese Audiosprache nicht.",
