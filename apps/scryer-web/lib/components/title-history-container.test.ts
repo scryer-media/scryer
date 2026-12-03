@@ -16,6 +16,7 @@ type Deferred = {
       offset: number;
       actorKinds?: string[];
     };
+    titleFilter: { texts?: unknown[] } | null;
   };
   resolve: (value: unknown) => void;
 };
@@ -169,6 +170,10 @@ function mountContainer() {
     "@/lib/hooks/use-page-filters": {
       HISTORY_FILTERS: {},
       usePageFilters: () => pageFilters,
+    },
+    "@/lib/facets/use-facets": { useFacets: () => ({ isVisible: () => true }) },
+    "@/lib/utils/page-filter-state": {
+      pageOptionLibraryIds: () => [],
     },
     "@/lib/utils/library-filter": {
       normalizeLibraryFilterSelection: (current: string[]) => current,
@@ -333,12 +338,20 @@ test("a new page filter reaches the query and starts from the first page", async
   const paged = screen.historyRequests.at(-1)!;
   assert.equal(paged.variables.filter.offset, 50);
 
-  screen.setFilterSignature(JSON.stringify({ actorKinds: ["USER"] }));
+  const titleFilter = {
+    texts: [{ field: "TITLE", operator: "CONTAINS", value: "Alpha" }],
+  };
+  screen.setFilterSignature(
+    JSON.stringify({ actorKinds: ["USER"], titleFilter }),
+  );
   screen.render();
   screen.render();
   const filtered = screen.historyRequests.at(-1)!;
   assert.deepEqual(filtered.variables.filter.actorKinds, ["USER"]);
   assert.equal(filtered.variables.filter.offset, 0);
+  // Title conditions travel as their own argument, never inside the filter.
+  assert.deepEqual(filtered.variables.titleFilter, titleFilter);
+  assert.equal("titleFilter" in filtered.variables.filter, false);
 });
 
 test("no history request goes out before the opening restore is decided", async (t) => {
@@ -357,8 +370,7 @@ test("no history request goes out before the opening restore is decided", async 
   screen.render();
   screen.render();
   assert.equal(screen.historyRequests.length, 1);
-  assert.deepEqual(
-    screen.historyRequests[0].variables.filter.actorKinds,
-    ["SYSTEM"],
-  );
+  assert.deepEqual(screen.historyRequests[0].variables.filter.actorKinds, [
+    "SYSTEM",
+  ]);
 });

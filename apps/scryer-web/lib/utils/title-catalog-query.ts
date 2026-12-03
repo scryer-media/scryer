@@ -188,9 +188,36 @@ export const TITLE_CATALOG_NUMBER_FIELDS = [
   "SEASON_COUNT",
   "EPISODE_PROGRESS",
   "RUNTIME",
+  "MINIMUM_AGE",
+  "CERTIFICATION_LEVEL",
 ] as const;
 export type TitleCatalogNumberField =
   (typeof TITLE_CATALOG_NUMBER_FIELDS)[number];
+
+/** Number fields read from a title's content ratings, which Discover shares. */
+export const TITLE_CONTENT_RATING_NUMBER_FIELDS = [
+  "MINIMUM_AGE",
+  "CERTIFICATION_LEVEL",
+] as const;
+export type TitleContentRatingNumberField =
+  (typeof TITLE_CONTENT_RATING_NUMBER_FIELDS)[number];
+
+/**
+ * The US certification ladder the server compares levels on, lowest first.
+ * Each level lists the labels it holds.
+ */
+export const TITLE_CERTIFICATION_LEVELS: readonly {
+  level: number;
+  labels: readonly string[];
+}[] = [
+  { level: 0, labels: ["G", "TV-Y", "TV-Y7", "TV-G"] },
+  { level: 1, labels: ["PG", "TV-PG"] },
+  { level: 2, labels: ["PG-13", "TV-14"] },
+  { level: 3, labels: ["R"] },
+  { level: 4, labels: ["NC-17", "TV-MA"] },
+];
+/** The oldest age a minimum-age bound may name. */
+export const TITLE_MINIMUM_AGE_CEILING = 99;
 export const TITLE_CATALOG_NUMBER_OPERATORS = [
   "AT_LEAST",
   "AT_MOST",
@@ -478,13 +505,27 @@ function numberUnit(field: TitleCatalogNumberField): {
     case "SEASON_COUNT":
     case "RUNTIME":
       return { factor: 1, ceiling: 1_000_000 };
+    case "MINIMUM_AGE":
+      return { factor: 1, ceiling: TITLE_MINIMUM_AGE_CEILING };
+    case "CERTIFICATION_LEVEL":
+      return {
+        factor: 1,
+        ceiling: TITLE_CERTIFICATION_LEVELS.length - 1,
+      };
   }
 }
 
 /** The wire form of one size or count row, or null while it is incomplete. */
-export function titleCatalogNumberInput(row: TitleCatalogNumberRow) {
+export function titleCatalogNumberInput<Field extends TitleCatalogNumberField>(
+  row: Omit<TitleCatalogNumberRow, "field"> & { field: Field },
+) {
   const { factor, ceiling } = numberUnit(row.field);
-  const value = parseBound(row.value, ceiling);
+  // Ages and certification levels are whole numbers.
+  const parse =
+    row.field === "MINIMUM_AGE" || row.field === "CERTIFICATION_LEVEL"
+      ? parseWholeNumber
+      : parseBound;
+  const value = parse(row.value, ceiling);
   if (value === null) return null;
   if (row.operator !== "BETWEEN") {
     return {
@@ -493,7 +534,7 @@ export function titleCatalogNumberInput(row: TitleCatalogNumberRow) {
       value: Math.round(value * factor),
     };
   }
-  const maximum = parseBound(row.maximum, ceiling);
+  const maximum = parse(row.maximum, ceiling);
   if (maximum === null || maximum < value) return null;
   return {
     field: row.field,

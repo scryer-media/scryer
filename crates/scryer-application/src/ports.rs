@@ -589,6 +589,7 @@ pub struct DiscoveryConditions {
     pub ratings_keep_unrated: bool,
     pub values: Vec<DiscoveryValueCondition>,
     pub texts: Vec<DiscoveryTextCondition>,
+    pub numbers: Vec<DiscoveryNumberCondition>,
 }
 
 impl DiscoveryConditions {
@@ -601,13 +602,32 @@ impl DiscoveryConditions {
             ratings_keep_unrated: _,
             values,
             texts,
+            numbers,
         } = self;
         exclude_genre_tag_keys.is_empty()
             && exclude_theme_tag_keys.is_empty()
             && ratings.is_empty()
             && values.is_empty()
             && texts.is_empty()
+            && numbers.is_empty()
     }
+}
+
+/// A number a discovery title's content ratings give, as the catalog reads
+/// the same number from a library title's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiscoveryNumberField {
+    /// The minimum age: the US rating's, else the first rating giving one.
+    MinimumAge,
+    /// The US certification's level on the certification ladder.
+    CertificationLevel,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct DiscoveryNumberCondition {
+    pub field: DiscoveryNumberField,
+    /// A title without the number fails it.
+    pub comparison: crate::TitleCatalogNumberComparison,
 }
 
 /// A stored value a discovery title can be included or excluded by.
@@ -1560,6 +1580,51 @@ pub enum TitleHistoryTitleScope<'a> {
     /// Every title in these libraries, resolved by the store in the same
     /// statement instead of as an id list.
     Libraries(&'a [String]),
+    /// Every title a catalog filter matches, tested by the store in the same
+    /// statement through the title store's own predicate.
+    Matching(&'a TitleSqlPredicate),
+}
+
+/// A catalog filter compiled by the title store into its own query language,
+/// for another store of the same datastore to run inside its statement. Its
+/// content is private to the stores that share it.
+#[derive(Clone)]
+pub struct TitleSqlPredicate(std::sync::Arc<dyn std::any::Any + Send + Sync>);
+
+impl TitleSqlPredicate {
+    pub fn new<T: std::any::Any + Send + Sync>(predicate: T) -> Self {
+        Self(std::sync::Arc::new(predicate))
+    }
+
+    pub fn downcast_ref<T: std::any::Any>(&self) -> Option<&T> {
+        self.0.downcast_ref()
+    }
+}
+
+impl std::fmt::Debug for TitleSqlPredicate {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("TitleSqlPredicate")
+    }
+}
+
+impl PartialEq for TitleSqlPredicate {
+    fn eq(&self, other: &Self) -> bool {
+        std::sync::Arc::ptr_eq(&self.0, &other.0)
+    }
+}
+
+impl Eq for TitleSqlPredicate {}
+
+/// The titles a catalog filter matches, as a title store hands them to a
+/// read of another table.
+#[derive(Clone, Debug)]
+pub enum TitleCatalogMatch {
+    /// Every matching title. A store answers with ids when fewer than two
+    /// titles match, or when it cannot compile the filter.
+    Ids(Vec<String>),
+    /// At least two titles match; the predicate tests a title in the
+    /// reader's statement.
+    Predicate(TitleSqlPredicate),
 }
 
 /// Stored values and related metadata required by a title list consumer.
@@ -2302,6 +2367,20 @@ pub trait TitleRepository: Send + Sync {
             }
             offset += count;
         }
+    }
+    /// The titles in `library_ids` that pass `filter`, for a read of another
+    /// table to keep to. A SQL store answers with its predicate once two
+    /// titles match, so the reader tests titles in its own statement; the
+    /// default lists every id.
+    async fn title_catalog_match(
+        &self,
+        library_ids: &[String],
+        filter: TitleCatalogFilter,
+    ) -> AppResult<TitleCatalogMatch> {
+        Ok(TitleCatalogMatch::Ids(
+            self.list_title_ids_matching_catalog_filter(None, library_ids, filter)
+                .await?,
+        ))
     }
     /// How many titles one library holds, for the request-rule
     /// `library_title_count` fact (spec 0003 §3.2).
@@ -5221,17 +5300,18 @@ pub trait UserUiSettingsRepository: Send + Sync {
         tour_ids: &[String],
         outcome: UiTourOutcome,
     ) -> AppResult<UiSettings>;
-    /// The user's saved filters for one scope, by name.
+    /// The user's saved filters, by name: those saved on one scope, or all of
+    /// them when `scope` is `None`.
     async fn list_saved_filters(
         &self,
         user_id: &str,
-        scope: SavedFilterScope,
+        scope: Option<SavedFilterScope>,
     ) -> AppResult<Vec<SavedFilter>>;
     /// How many saved filters the user holds in one scope.
     async fn count_saved_filters(&self, user_id: &str, scope: SavedFilterScope)
     -> AppResult<usize>;
-    /// Stores a new saved filter. A default draft takes the default from any
-    /// other filter of its scope in the same write.
+    /// Stores a new saved filter. A default draft becomes the default of its
+    /// scope in the same write, replacing the one before.
     async fn create_saved_filter(
         &self,
         user_id: &str,
@@ -5247,9 +5327,9 @@ pub trait UserUiSettingsRepository: Send + Sync {
     ) -> AppResult<Option<SavedFilter>>;
     /// Removes one of the user's saved filters; `false` when there was none.
     async fn delete_saved_filter(&self, user_id: &str, id: &str) -> AppResult<bool>;
-    /// Makes one saved filter its scope's default, or clears the scope's
-    /// default when `id` is `None`. `false` when `id` names no filter of the
-    /// user's in that scope.
+    /// Makes one of the user's saved filters, saved on any scope, the default
+    /// of `scope`, or clears that default when `id` is `None`. `false` when
+    /// `id` names no filter of the user's.
     async fn set_default_saved_filter(
         &self,
         user_id: &str,

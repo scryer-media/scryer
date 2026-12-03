@@ -17,7 +17,7 @@ function record(
     name: id,
     conditions: { version: 1, state: {} },
     view: null,
-    isDefault: false,
+    defaultFor: [],
     ...updates,
   };
 }
@@ -25,13 +25,13 @@ function record(
 const usable = (item: SavedFilterRecord) => item.name !== "blocked";
 
 test("the default wins on the first open", () => {
-  const items = [record("a"), record("b", { isDefault: true })];
+  const items = [record("a"), record("b", { defaultFor: ["WANTED"] })];
   assert.equal(
-    savedFilterToRestore({ items, activeId: "a", firstOpen: true, usable })?.id,
+    savedFilterToRestore({ scope: "WANTED", items, activeId: "a", firstOpen: true, usable })?.id,
     "b",
   );
   assert.equal(
-    savedFilterToRestore({ items, activeId: "a", firstOpen: false, usable })
+    savedFilterToRestore({ scope: "WANTED", items, activeId: "a", firstOpen: false, usable })
       ?.id,
     "a",
   );
@@ -39,16 +39,17 @@ test("the default wins on the first open", () => {
 
 test("a filter that cannot be used is never restored", () => {
   const items = [
-    record("a", { name: "blocked", isDefault: true }),
+    record("a", { name: "blocked", defaultFor: ["WANTED"] }),
     record("b", { name: "blocked" }),
   ];
   assert.equal(
-    savedFilterToRestore({ items, activeId: "b", firstOpen: true, usable }),
+    savedFilterToRestore({ scope: "WANTED", items, activeId: "b", firstOpen: true, usable }),
     null,
   );
   assert.equal(
     savedFilterToRestore({
-      items: [record("a", { name: "blocked", isDefault: true }), record("c")],
+      scope: "WANTED",
+      items: [record("a", { name: "blocked", defaultFor: ["WANTED"] }), record("c")],
       activeId: "c",
       firstOpen: true,
       usable,
@@ -57,9 +58,28 @@ test("a filter that cannot be used is never restored", () => {
   );
 });
 
+test("a page opens with its own default, saved on any page", () => {
+  const items = [
+    record("movies", { scope: "MOVIES", defaultFor: ["MOVIES", "WANTED"] }),
+    record("calendar", { scope: "CALENDAR", defaultFor: ["CALENDAR"] }),
+  ];
+  const open = (scope: SavedFilterRecord["scope"]) =>
+    savedFilterToRestore({
+      scope,
+      items,
+      activeId: null,
+      firstOpen: true,
+      usable,
+    })?.id ?? null;
+  assert.equal(open("WANTED"), "movies");
+  assert.equal(open("CALENDAR"), "calendar");
+  assert.equal(open("HISTORY"), null);
+});
+
 test("nothing is restored without a matching filter", () => {
   assert.equal(
     savedFilterToRestore({
+      scope: "WANTED",
       items: [record("a")],
       activeId: "gone",
       firstOpen: false,

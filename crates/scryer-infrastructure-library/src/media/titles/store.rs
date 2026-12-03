@@ -7,12 +7,12 @@ use scryer_application::{
     CreateTitleOutcome, MAX_USER_TAGS_PER_TITLE, MetadataFieldUpdate, PendingImportStatus,
     PendingTitleHydration, SortDirection, TITLE_CATALOG_VALUE_OPTION_LIMIT, TitleArtworkUrlUpdate,
     TitleCatalogContentStatus, TitleCatalogFilter, TitleCatalogFilterCounts,
-    TitleCatalogFilterOptions, TitleCatalogPresence, TitleCatalogProfileNames, TitleCatalogResult,
-    TitleCatalogSort, TitleCatalogSortKey, TitleCatalogTagFilterOption, TitleCatalogValueField,
-    TitleCredit, TitleDeletePreviewInfo, TitleExternalIdLookup, TitleExternalIdLookupMatch,
-    TitleFolderWrite, TitleListProjection, TitleMetadataUpdate, TitleOptionsPatch,
-    TitleRatingSummary, TitleRepository, TitleTagDefinitionSummary, TitleTagMembershipCounts,
-    is_reserved_title_tag,
+    TitleCatalogFilterOptions, TitleCatalogMatch, TitleCatalogPresence, TitleCatalogProfileNames,
+    TitleCatalogResult, TitleCatalogSort, TitleCatalogSortKey, TitleCatalogTagFilterOption,
+    TitleCatalogValueField, TitleCredit, TitleDeletePreviewInfo, TitleExternalIdLookup,
+    TitleExternalIdLookupMatch, TitleFolderWrite, TitleListProjection, TitleMetadataUpdate,
+    TitleOptionsPatch, TitleRatingSummary, TitleRepository, TitleSqlPredicate,
+    TitleTagDefinitionSummary, TitleTagMembershipCounts, is_reserved_title_tag,
     persisted_records::{
         PersistedTitleDecodeOptions, PersistedTitleReadMode, finalize_persisted_title,
     },
@@ -44,7 +44,9 @@ use crate::media::title_credits::{load_title_credits, replace_title_credits_tx};
 use crate::media::titles::owned_probe;
 use crate::queries::{
     common::parse_utc_datetime,
-    sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, repo_err},
+    sql_runtime::{
+        SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, TitleSqlCondition, repo_err,
+    },
     title::TITLE_COLUMNS,
     title_search::{
         build_title_search_plan, delete_title_search_projection_tx, normalize_title_search_text,
@@ -1742,6 +1744,44 @@ impl TitleRepository for TitleStore {
             }
         }
         Ok(matching)
+    }
+
+    /// Two ids at most are read here. With two the reader runs the catalog
+    /// predicate inside its own statement, so the matches are never listed.
+    async fn title_catalog_match(
+        &self,
+        library_ids: &[String],
+        filter: TitleCatalogFilter,
+    ) -> AppResult<TitleCatalogMatch> {
+        if library_ids.is_empty() {
+            return Ok(TitleCatalogMatch::Ids(Vec::new()));
+        }
+        if !filter.title_ids.is_empty() {
+            // Chosen titles are bound as ids, which the id read splits to
+            // stay inside the bind limit; the list is already the scope.
+            return Ok(TitleCatalogMatch::Ids(
+                self.list_title_ids_matching_catalog_filter(None, library_ids, filter)
+                    .await?,
+            ));
+        }
+        let dialect = title_catalog_dialect_for_datastore(&self.datastore);
+        let (where_sql, args) =
+            build_title_catalog_where_sql(None, library_ids, None, &filter, dialect);
+        let probe = format!("SELECT titles.id FROM titles WHERE {where_sql} LIMIT 2");
+        let first = SqlRuntime::fetch_all(self.datastore.read_exec(), &probe, &args)
+            .await?
+            .iter()
+            .map(|row| row.text("id"))
+            .collect::<AppResult<Vec<_>>>()?;
+        if first.len() < 2 {
+            return Ok(TitleCatalogMatch::Ids(first));
+        }
+        Ok(TitleCatalogMatch::Predicate(TitleSqlPredicate::new(
+            TitleSqlCondition {
+                sql: where_sql,
+                args,
+            },
+        )))
     }
 
     /// Served by `idx_titles_library_name` (`library_id, lower(name), id`),

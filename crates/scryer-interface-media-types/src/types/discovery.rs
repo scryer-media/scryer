@@ -1,6 +1,6 @@
 use super::{
-    Long, MediaFacetValue, TitleCatalogMatchValue, TitleCatalogRatingConditionInput,
-    TitleCatalogTextOperatorValue,
+    Long, MediaFacetValue, TitleCatalogMatchValue, TitleCatalogNumberOperatorValue,
+    TitleCatalogRatingConditionInput, TitleCatalogTextOperatorValue,
 };
 use async_graphql::{Enum, ID, InputObject, SimpleObject};
 use chrono::{DateTime, Utc};
@@ -83,6 +83,31 @@ pub struct DiscoveryHomeFiltersInput {
     pub values: Option<Vec<DiscoveryValueConditionInput>>,
     /// Text conditions, ANDed. Matching ignores case.
     pub texts: Option<Vec<DiscoveryTextConditionInput>>,
+    /// Number conditions on the content ratings, ANDed. A title without the number fails its condition.
+    pub numbers: Option<Vec<DiscoveryNumberConditionInput>>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// A number discovery can compare, read from the title's content ratings.
+pub enum DiscoveryNumberFieldValue {
+    /// The minimum age the content ratings imply: the US rating's, else the first one that gives an age.
+    MinimumAge,
+    /// The US certification's level: 0 for G, TV-Y, TV-Y7 and TV-G; 1 for PG and TV-PG; 2 for PG-13 and TV-14; 3 for R; 4 for NC-17 and TV-MA.
+    CertificationLevel,
+}
+
+#[derive(InputObject, Clone)]
+/// One number condition.
+pub struct DiscoveryNumberConditionInput {
+    /// The number compared.
+    pub field: DiscoveryNumberFieldValue,
+    /// How it is compared.
+    pub operator: TitleCatalogNumberOperatorValue,
+    /// The bound: years for an age, a level for a certification.
+    pub value: f64,
+    /// Upper bound for `BETWEEN`.
+    pub maximum: Option<f64>,
 }
 
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]

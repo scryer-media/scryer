@@ -4008,9 +4008,6 @@ pub mod settings {
     pub const SAVED_FILTER_TOO_LARGE: &str = "SETTINGS_SAVED_FILTER_TOO_LARGE";
     /// The saved filter's conditions or view are not a JSON object.
     pub const SAVED_FILTER_INVALID: &str = "SETTINGS_SAVED_FILTER_INVALID";
-    /// Another change made a different saved filter the default at the same
-    /// moment, and this one could not take its place.
-    pub const SAVED_FILTER_DEFAULT_CONFLICT: &str = "SETTINGS_SAVED_FILTER_DEFAULT_CONFLICT";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         SAVED_FILTER_NAME_REQUIRED,
@@ -4020,7 +4017,6 @@ pub mod settings {
         SAVED_FILTER_NOT_FOUND,
         SAVED_FILTER_TOO_LARGE,
         SAVED_FILTER_INVALID,
-        SAVED_FILTER_DEFAULT_CONFLICT,
         DELAY_PROFILE_CATALOG_INVALID,
         TRUSTED_PROXY_POLICY_INVALID,
         LOCAL_TRUST_HOST_INVALID,

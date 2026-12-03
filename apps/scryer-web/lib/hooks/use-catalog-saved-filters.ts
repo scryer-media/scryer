@@ -12,18 +12,25 @@ import {
 } from "@/lib/hooks/use-saved-filters";
 import type { ScopedSavedFiltersBinding } from "@/lib/hooks/use-scoped-saved-filters";
 import type { Facet } from "@/lib/types";
-import type { SavedFilterRecord } from "@/lib/types/settings";
+import type { SavedFilterRecord, SavedFilterScope } from "@/lib/types/settings";
 import {
   catalogFilterSignature,
-  catalogFiltersFromSaved,
   emptyCatalogFilters,
-  savedCatalogFilterConditions,
   type CatalogFilterState,
 } from "@/lib/utils/catalog-filter-persistence";
+import {
+  catalogStateFromPortable,
+  portableFromCatalog,
+  readSavedFilter,
+  savedFilterConditions,
+} from "@/lib/utils/saved-filter-conditions";
 
-function savedCatalogSignature(conditions: unknown): string | null {
-  const saved = catalogFiltersFromSaved(conditions);
-  return saved ? catalogFilterSignature(saved) : null;
+/** What a filter saved on any page holds on the catalog of `scope`. */
+function catalogFromSaved(record: SavedFilterRecord, scope: SavedFilterScope) {
+  const portable = readSavedFilter(record.conditions, record.scope);
+  return portable
+    ? catalogStateFromPortable(portable, record.scope, scope)
+    : null;
 }
 
 const VIEW_MODES: readonly ContentViewMode[] = [
@@ -103,10 +110,13 @@ export function useCatalogSavedFilters({
         replaceFilters(facet, emptyCatalogFilters());
         return;
       }
-      const filters = catalogFiltersFromSaved(saved.conditions);
+      const filters = catalogFromSaved(saved, scope);
       // A filter this version cannot read is never applied.
       if (!filters) return;
-      replaceFilters(facet, filters);
+      replaceFilters(facet, filters.state);
+      // A view and sort belong to the catalog the filter was saved on: its
+      // columns and sort keys may not exist on another one.
+      if (saved.scope !== scope) return;
       const current = latest.current;
       const nextSort = savedViewSort(saved.view);
       if (
@@ -121,7 +131,7 @@ export function useCatalogSavedFilters({
         current.setViewMode(nextMode);
       }
     },
-    [facet, replaceFilters],
+    [facet, replaceFilters, scope],
   );
 
   const signature = React.useMemo(
@@ -158,7 +168,8 @@ export function useCatalogSavedFilters({
     if (opened.current?.signature !== signature) return;
     const preferred = snapshot.items.find(
       (item) =>
-        item.isDefault && catalogFiltersFromSaved(item.conditions) !== null,
+        item.defaultFor.includes(scope) &&
+        catalogFromSaved(item, scope) !== null,
     );
     if (preferred) {
       setActiveSavedFilterId(scope, preferred.id);
@@ -184,19 +195,41 @@ export function useCatalogSavedFilters({
   const settled = settledScope === scope;
 
   const conditions = React.useCallback(
-    () => savedCatalogFilterConditions(filterState),
+    () => savedFilterConditions(portableFromCatalog(filterState)),
     [filterState],
+  );
+  const savedSignature = React.useCallback(
+    (record: SavedFilterRecord) => {
+      const saved = catalogFromSaved(record, scope);
+      return saved ? catalogFilterSignature(saved.state) : null;
+    },
+    [scope],
+  );
+  const skipped = React.useCallback(
+    (record: SavedFilterRecord) =>
+      catalogFromSaved(record, scope)?.skipped ?? 0,
+    [scope],
   );
   return React.useMemo(
     () => ({
       scope,
       signature,
-      savedSignature: savedCatalogSignature,
+      savedSignature,
+      skipped,
       conditions,
       view,
       apply,
       settled,
     }),
-    [apply, conditions, scope, settled, signature, view],
+    [
+      apply,
+      conditions,
+      savedSignature,
+      scope,
+      settled,
+      signature,
+      skipped,
+      view,
+    ],
   );
 }

@@ -1056,7 +1056,7 @@ impl SettingsMutations {
         Ok(true)
     }
 
-    /// Chooses the saved filter a catalog opens with, or clears it, and returns the scope's saved filters.
+    /// Chooses the saved filter a page opens with, or clears it, and returns every saved filter. The filter may be one saved on any page.
     async fn set_my_default_saved_filter(
         &self,
         ctx: &Context<'_>,
@@ -1070,7 +1070,7 @@ impl SettingsMutations {
             .await
             .map_err(to_gql_error)?;
         let filters = app
-            .list_my_saved_filters(&actor, scope)
+            .list_my_saved_filters(&actor, None)
             .await
             .map_err(to_gql_error)?;
         Ok(filters.into_iter().map(from_saved_filter).collect())

@@ -2740,10 +2740,19 @@ impl CatalogQueries {
             desc = "Event, title, library, text, grouping, and pagination filters."
         )]
         filter: TitleHistoryFilterInput,
+        #[graphql(
+            desc = "Conditions on each event's title, the ones the catalog takes; null keeps every event. Any condition drops events with no catalog title."
+        )]
+        title_filter: Option<TitleCatalogFilterInput>,
     ) -> GqlResult<TitleHistoryPagePayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
 
+        let title = title_catalog_filter_from_input(
+            title_filter,
+            scryer_interface_core::refusal::INTERFACE_FILTER_BLANK,
+        )
+        .map_err(to_gql_error)?;
         let parsed_types = parse_supported_title_history_event_types(filter.event_types)?;
         let conditions = title_catalog_filter::title_history_conditions_from_input(
             filter.event_time,
@@ -2768,6 +2777,7 @@ impl CatalogQueries {
             occurred: conditions.occurred,
             actor_kinds: conditions.actor_kinds,
             exclude_actor_kinds: conditions.exclude_actor_kinds,
+            title,
             limit: filter.limit.unwrap_or(50).max(1) as usize,
             offset: filter.offset.unwrap_or(0).max(0) as usize,
         };

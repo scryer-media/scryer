@@ -3,7 +3,19 @@ import * as React from "react";
 import type { CatalogSavedFiltersBinding } from "@/components/views/media-content/catalog-saved-filters-bar";
 import { setActiveSavedFilterId } from "@/lib/hooks/use-saved-filters";
 import { useScopedSavedFilters } from "@/lib/hooks/use-scoped-saved-filters";
-import type { SavedFilterScope } from "@/lib/types/settings";
+import type { SavedFilterRecord, SavedFilterScope } from "@/lib/types/settings";
+import {
+  calendarStateFromPortable,
+  historyStateFromPortable,
+  portableFromCalendar,
+  portableFromHistory,
+  portableFromWanted,
+  readSavedFilter,
+  savedFilterConditions,
+  wantedStateFromPortable,
+  type PortableFilter,
+  type SavedFilterReading,
+} from "@/lib/utils/saved-filter-conditions";
 import {
   calendarFilterConditionCount,
   calendarFilterSignature,
@@ -12,11 +24,6 @@ import {
   emptyWantedFilters,
   historyFilterConditionCount,
   historyFilterSignature,
-  normalizeCalendarFilters,
-  normalizeHistoryFilters,
-  normalizeWantedFilters,
-  pageFiltersFromSaved,
-  savedPageFilterConditions,
   wantedFilterConditionCount,
   wantedFilterSignature,
   type CalendarFilterState,
@@ -27,43 +34,54 @@ import {
 type PageFilterModel<State> = {
   scope: SavedFilterScope;
   empty: () => State;
-  normalize: (value: unknown) => State;
   signature: (state: State) => string;
   count: (state: State) => number;
+  /** The page's state as the form every page reads. */
+  toPortable: (state: State) => PortableFilter;
+  /** What a filter saved on any page holds here. */
+  fromPortable: (
+    portable: PortableFilter,
+    origin: SavedFilterScope,
+  ) => SavedFilterReading<State>;
 };
 
 function pageFilterModel<State>(model: PageFilterModel<State>) {
   return {
     ...model,
-    fromSaved: (conditions: unknown) =>
-      pageFiltersFromSaved(conditions, model.normalize),
+    fromSaved: (record: SavedFilterRecord) => {
+      const portable = readSavedFilter(record.conditions, record.scope);
+      return portable ? model.fromPortable(portable, record.scope) : null;
+    },
     conditions: (state: State) =>
-      savedPageFilterConditions(state, model.normalize),
+      savedFilterConditions(model.toPortable(state)),
   };
 }
 
 export const WANTED_FILTERS = pageFilterModel<WantedFilterState>({
   scope: "WANTED",
   empty: emptyWantedFilters,
-  normalize: normalizeWantedFilters,
   signature: wantedFilterSignature,
   count: wantedFilterConditionCount,
+  toPortable: portableFromWanted,
+  fromPortable: wantedStateFromPortable,
 });
 
 export const CALENDAR_FILTERS = pageFilterModel<CalendarFilterState>({
   scope: "CALENDAR",
   empty: emptyCalendarFilters,
-  normalize: normalizeCalendarFilters,
   signature: calendarFilterSignature,
   count: calendarFilterConditionCount,
+  toPortable: portableFromCalendar,
+  fromPortable: calendarStateFromPortable,
 });
 
 export const HISTORY_FILTERS = pageFilterModel<HistoryFilterState>({
   scope: "HISTORY",
   empty: emptyHistoryFilters,
-  normalize: normalizeHistoryFilters,
   signature: historyFilterSignature,
   count: historyFilterConditionCount,
+  toPortable: portableFromHistory,
+  fromPortable: historyStateFromPortable,
 });
 
 export type PageFilters<State> = {

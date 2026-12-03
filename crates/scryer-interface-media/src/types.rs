@@ -663,6 +663,10 @@ pub enum TitleCatalogNumberFieldValue {
     EpisodeProgress,
     /// Bytes of live primary episode files per episode they cover.
     AverageEpisodeSize,
+    /// The minimum age the content ratings imply: the US rating's, else the first one that gives an age.
+    MinimumAge,
+    /// The US certification's level: 0 for G, TV-Y, TV-Y7 and TV-G; 1 for PG and TV-PG; 2 for PG-13 and TV-14; 3 for R; 4 for NC-17 and TV-MA.
+    CertificationLevel,
 }
 
 #[derive(InputObject, Clone)]
@@ -672,7 +676,7 @@ pub struct TitleCatalogNumberConditionInput {
     pub field: TitleCatalogNumberFieldValue,
     /// How it is compared.
     pub operator: TitleCatalogNumberOperatorValue,
-    /// The bound: bytes for sizes, minutes for runtime, a percentage for progress.
+    /// The bound: bytes for sizes, minutes for runtime, a percentage for progress, years for an age, a level for a certification.
     pub value: f64,
     /// Upper bound for `BETWEEN`.
     pub maximum: Option<f64>,

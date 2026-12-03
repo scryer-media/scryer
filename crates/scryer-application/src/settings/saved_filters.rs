@@ -15,11 +15,12 @@ pub const MAX_SAVED_FILTER_CONDITIONS_BYTES: usize = 64 * 1024;
 pub const MAX_SAVED_FILTER_VIEW_BYTES: usize = 8 * 1024;
 
 impl AppUseCase {
-    /// The caller's saved filters for one scope, ordered by name.
+    /// The caller's saved filters, ordered by name: those saved on one scope,
+    /// or every one when `scope` is `None`. Any of them applies on any page.
     pub async fn list_my_saved_filters(
         &self,
         actor: &User,
-        scope: SavedFilterScope,
+        scope: Option<SavedFilterScope>,
     ) -> AppResult<Vec<SavedFilter>> {
         self.services
             .identity
@@ -28,7 +29,7 @@ impl AppUseCase {
             .await
     }
 
-    /// Saves a new named filter for the caller. Making it the default clears
+    /// Saves a new named filter for the caller. Making it the default replaces
     /// the scope's previous default.
     pub async fn create_my_saved_filter(
         &self,
@@ -92,8 +93,8 @@ impl AppUseCase {
         }
     }
 
-    /// Makes one saved filter the scope's default, or clears the default when
-    /// `id` is `None`.
+    /// Makes one of the caller's saved filters, saved on any scope, the
+    /// default of `scope`, or clears that default when `id` is `None`.
     pub async fn set_my_default_saved_filter(
         &self,
         actor: &User,

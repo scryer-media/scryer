@@ -272,10 +272,11 @@ pub use ports::{
     DiscoveryHomeSectionCandidatesRecord, DiscoveryItemDetailQuery,
     DiscoveryItemLibraryProvenanceRecord, DiscoveryItemRecord, DiscoveryItemsPageRecord,
     DiscoveryItemsQuery, DiscoveryItemsResult, DiscoveryItemsStorageQuery,
-    DiscoveryNeighborCacheRecord, DiscoveryNeighborItemRecord, DiscoveryPendingContextChangeRecord,
-    DiscoveryPruneReport, DiscoveryPublicFeedCommit, DiscoveryRankComponentRecord,
-    DiscoveryRepository, DiscoverySectionItemsQuery, DiscoverySectionItemsRecord,
-    DiscoverySectionRecord, DiscoverySectionResult, DiscoverySectionSort, DiscoverySourceTagRecord,
+    DiscoveryNeighborCacheRecord, DiscoveryNeighborItemRecord, DiscoveryNumberCondition,
+    DiscoveryNumberField, DiscoveryPendingContextChangeRecord, DiscoveryPruneReport,
+    DiscoveryPublicFeedCommit, DiscoveryRankComponentRecord, DiscoveryRepository,
+    DiscoverySectionItemsQuery, DiscoverySectionItemsRecord, DiscoverySectionRecord,
+    DiscoverySectionResult, DiscoverySectionSort, DiscoverySourceTagRecord,
     DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord, DiscoverySyncStateRecord,
     DiscoverySyncStatus, DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition,
     DiscoveryValueField, EpisodeImageUrlUpdate, EpisodeLayoutWrite, EpisodeWrite, FilmFileLink,
@@ -799,10 +800,11 @@ pub use ports::{
     SeedingProfileRepository, SettingsRepository, ShowRepository, SrrdbFilenameLookup, SrrdbOutage,
     StagedMediaRequestMetadata, StagedNzbStore, SubtitleDownloadRepository, SubtitlePluginProvider,
     SubtitleProviderClient, SubtitleProviderConfigRepository, SystemInfoProvider,
-    TitleHistoryTitleScope, TitleImageProcessor, TitleImageRepository, TitleListProjection,
-    TitleNameBucketQuery, TitleNameCandidate, TitleRepository, TitleRowProjection, TotpRepository,
-    UserExternalAccountRepository, UserRepository, VerifiedExternalIdentity, WebauthnRepository,
-    WorkflowOperationInfo, WorkflowOperationRepository,
+    TitleCatalogMatch, TitleHistoryTitleScope, TitleImageProcessor, TitleImageRepository,
+    TitleListProjection, TitleNameBucketQuery, TitleNameCandidate, TitleRepository,
+    TitleRowProjection, TitleSqlPredicate, TotpRepository, UserExternalAccountRepository,
+    UserRepository, VerifiedExternalIdentity, WebauthnRepository, WorkflowOperationInfo,
+    WorkflowOperationRepository,
 };
 pub use ports::{
     AudienceFavorite, AudienceFavoriteAccount, AudienceFavoriteAccountRead, AudienceFavoriteRead,
@@ -1040,6 +1042,7 @@ impl RefusalFact {
 
 pub use scryer_rules::ReleaseProtocol;
 pub use scryer_rules::reads_configured_tags;
+pub use scryer_rules::request::CERTIFICATION_LADDER;
 /// Rule source facts retained by both validation and save refusals.
 pub use scryer_rules::validation::ValidationDiagnostic as RuleValidationDiagnostic;
 
@@ -1048,9 +1051,6 @@ pub use scryer_rules::validation::ValidationDiagnostic as RuleValidationDiagnost
 pub enum RepositoryErrorKind {
     UniqueViolation,
     TitleExternalIdConflict,
-    /// The one-default-per-scope index on saved filters, told apart from the
-    /// per-scope name index.
-    SavedFilterDefaultConflict,
     ForeignKeyViolation,
     NotNullViolation,
     CheckViolation,

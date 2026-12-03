@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
-  SAVED_PAGE_FILTER_VERSION,
   calendarFilterConditionCount,
   calendarFilterInput,
   calendarFilterSignature,
@@ -12,14 +11,12 @@ import {
   historyFilterConditionCount,
   historyFilterFields,
   historyFilterSignature,
+  historyTitleFilterInput,
   normalizeCalendarFilters,
   normalizeHistoryFilters,
   normalizeWantedFilters,
-  pageFiltersFromSaved,
   pageOptionLibraryIds,
-  savedPageFilterConditions,
   wantedFilterConditionCount,
-  wantedFilterSignature,
   wantedFilterVariables,
   type CalendarFilterState,
   type HistoryFilterState,
@@ -123,6 +120,7 @@ test("history event time is sent only once complete", () => {
   );
 
   const complete: HistoryFilterState = {
+    ...emptyHistoryFilters(),
     eventTime: { ...typing.eventTime!, days: "7" },
     actorKinds: { include: ["USER"], exclude: [] },
   };
@@ -144,6 +142,27 @@ test("history event time is sent only once complete", () => {
     },
   };
   assert.deepEqual(historyFilterFields(between), {});
+});
+
+test("history title conditions count and change the signature", () => {
+  const state: HistoryFilterState = {
+    ...emptyHistoryFilters(),
+    title: {
+      ...emptyHistoryFilters().title,
+      texts: [
+        { id: "a", field: "TITLE", operator: "CONTAINS", value: "Alpha" },
+      ],
+    },
+  };
+  assert.deepEqual(historyTitleFilterInput(state, 0)?.texts, [
+    { field: "TITLE", operator: "CONTAINS", value: "Alpha" },
+  ]);
+  assert.equal(historyTitleFilterInput(emptyHistoryFilters(), 0), null);
+  assert.equal(historyFilterConditionCount(state), 1);
+  assert.notEqual(
+    historyFilterSignature(state),
+    historyFilterSignature(emptyHistoryFilters()),
+  );
 });
 
 test("stored state keeps only known values", () => {
@@ -174,40 +193,6 @@ test("stored state keeps only known values", () => {
     null,
   );
   assert.deepEqual(normalizeHistoryFilters(null), emptyHistoryFilters());
-});
-
-test("saved page filters round trip and refuse other versions", () => {
-  const state: HistoryFilterState = {
-    eventTime: {
-      id: "a",
-      operator: "BEFORE",
-      days: "",
-      date: "2026-01-02",
-      endDate: "",
-    },
-    actorKinds: { include: [], exclude: ["SYSTEM"] },
-  };
-  const saved = savedPageFilterConditions(state, normalizeHistoryFilters);
-  assert.equal(saved.version, SAVED_PAGE_FILTER_VERSION);
-  const restored = pageFiltersFromSaved(saved, normalizeHistoryFilters);
-  assert.ok(restored);
-  assert.equal(historyFilterSignature(restored), historyFilterSignature(state));
-  assert.equal(
-    pageFiltersFromSaved(
-      { version: SAVED_PAGE_FILTER_VERSION + 1, state },
-      normalizeHistoryFilters,
-    ),
-    null,
-  );
-  assert.equal(
-    wantedFilterSignature(
-      pageFiltersFromSaved(
-        savedPageFilterConditions(emptyWantedFilters(), normalizeWantedFilters),
-        normalizeWantedFilters,
-      )!,
-    ),
-    wantedFilterSignature(emptyWantedFilters()),
-  );
 });
 
 test("value lists leave out libraries of facets the user does not see", () => {

@@ -4335,7 +4335,7 @@ impl UserUiSettingsRepository for NullUserUiSettingsRepository {
     async fn list_saved_filters(
         &self,
         _user_id: &str,
-        _scope: crate::SavedFilterScope,
+        _scope: Option<crate::SavedFilterScope>,
     ) -> AppResult<Vec<crate::SavedFilter>> {
         Ok(Vec::new())
     }
@@ -4360,8 +4360,12 @@ impl UserUiSettingsRepository for NullUserUiSettingsRepository {
             scope: draft.scope,
             name: draft.name,
             conditions: draft.conditions,
+            default_for: if draft.is_default {
+                vec![draft.scope]
+            } else {
+                Vec::new()
+            },
             view: draft.view,
-            is_default: draft.is_default,
             created_at: now,
             updated_at: now,
         })

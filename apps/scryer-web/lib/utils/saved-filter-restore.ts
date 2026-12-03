@@ -1,4 +1,4 @@
-import type { SavedFilterRecord } from "../types/settings.ts";
+import type { SavedFilterRecord, SavedFilterScope } from "../types/settings.ts";
 
 /**
  * What a page's opening restore does now: `wait` while either input is still
@@ -26,16 +26,19 @@ export function savedFilterRestoreStep({
 
 /**
  * The saved filter a page restores when it opens. On the first open in a page
- * session the default wins; otherwise the filter last chosen does. Only a
+ * session the page's default wins, whichever page it was saved on; otherwise
+ * the filter last chosen does. Only a
  * filter `usable` accepts qualifies: one this version cannot read, or one
  * whose facets the user cannot use, is shown but never applied.
  */
 export function savedFilterToRestore({
+  scope,
   items,
   activeId,
   firstOpen,
   usable,
 }: {
+  scope: SavedFilterScope;
   items: readonly SavedFilterRecord[];
   activeId: string | null;
   firstOpen: boolean;
@@ -43,7 +46,7 @@ export function savedFilterToRestore({
 }): SavedFilterRecord | null {
   return (
     (firstOpen
-      ? items.find((item) => item.isDefault && usable(item))
+      ? items.find((item) => item.defaultFor.includes(scope) && usable(item))
       : undefined) ??
     items.find((item) => item.id === activeId && usable(item)) ??
     null

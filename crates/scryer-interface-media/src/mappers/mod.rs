@@ -9,21 +9,21 @@ use scryer_application::{
     DiscoveryBrowseLabelFamily, DiscoveryConditions, DiscoveryFacetRecord,
     DiscoveryHomeFilterOptions, DiscoveryHomeFilters, DiscoveryHomeQuery, DiscoveryHomeResult,
     DiscoveryItemDetailQuery, DiscoveryItemRecord, DiscoveryItemsQuery, DiscoveryItemsResult,
-    DiscoverySectionItemsQuery, DiscoverySectionResult, DiscoverySectionSort,
-    DiscoverySyncStateRecord, DiscoverySyncStatus, DiscoveryTextCondition, DiscoveryTextField,
-    DiscoveryValueCondition, DiscoveryValueField, DownloadClientRoutingSettingsEntry,
-    EpisodeMediaAvailability, EpisodeMediaAvailabilityState, FacetScoringPersonaSelection,
-    IgnorePendingImportResult, ImageProxyKind, IndexerRoutingSettingsEntry, IndexerSearchResult,
-    JobDefinition, JobRun, LibraryPathsSettings, LibraryScanSummary, LibrarySettings,
-    ManualPluginPreview, MediaRequestCounts, MediaSettings, ParsedEpisodeMetadata,
-    ParsedReleaseMetadata, PendingImportConnection, PendingImportCounts, PendingImportItem,
-    PendingImportSearchAttempt, PendingRelease, PluginCatalogStatus, ProxyTestResult,
-    QualityProfile, QualityProfileCriteria, QualityProfileDecision, QualityProfileSelection,
-    QualityProfileSettings, RegistryPlugin, RenameApplyItemResult, RenameApplyResult, RenamePlan,
-    RenamePlanItem, ResolvePendingImportResult, RssSyncReport, ScoringEntry, ScoringSource,
-    ServiceSettings, SmgScryerUpdateNotice, SmgVersionCompatibilityNotice, StorageRootUsage,
-    SubmissionScope, SystemHealth, TitleCredit, TitleHistoryPage, TitleRatingSummary,
-    TitleReleaseBlocklistEntry,
+    DiscoveryNumberCondition, DiscoveryNumberField, DiscoverySectionItemsQuery,
+    DiscoverySectionResult, DiscoverySectionSort, DiscoverySyncStateRecord, DiscoverySyncStatus,
+    DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition, DiscoveryValueField,
+    DownloadClientRoutingSettingsEntry, EpisodeMediaAvailability, EpisodeMediaAvailabilityState,
+    FacetScoringPersonaSelection, IgnorePendingImportResult, ImageProxyKind,
+    IndexerRoutingSettingsEntry, IndexerSearchResult, JobDefinition, JobRun, LibraryPathsSettings,
+    LibraryScanSummary, LibrarySettings, ManualPluginPreview, MediaRequestCounts, MediaSettings,
+    ParsedEpisodeMetadata, ParsedReleaseMetadata, PendingImportConnection, PendingImportCounts,
+    PendingImportItem, PendingImportSearchAttempt, PendingRelease, PluginCatalogStatus,
+    ProxyTestResult, QualityProfile, QualityProfileCriteria, QualityProfileDecision,
+    QualityProfileSelection, QualityProfileSettings, RegistryPlugin, RenameApplyItemResult,
+    RenameApplyResult, RenamePlan, RenamePlanItem, ResolvePendingImportResult, RssSyncReport,
+    ScoringEntry, ScoringSource, ServiceSettings, SmgScryerUpdateNotice,
+    SmgVersionCompatibilityNotice, StorageRootUsage, SubmissionScope, SystemHealth, TitleCredit,
+    TitleHistoryPage, TitleRatingSummary, TitleReleaseBlocklistEntry,
 };
 use scryer_domain::{
     CalendarEpisode, Collection, ConfigFieldDef, ConfigFieldType, DomainEvent,
@@ -79,14 +79,16 @@ mod tests {
         SecretConfigValuePayload,
     };
     use crate::types::{
-        DiscoveryTextConditionInput, DiscoveryTextFieldValue, DiscoveryValueConditionInput,
-        DiscoveryValueFieldValue, TitleCatalogMatchValue, TitleCatalogNumberOperatorValue,
-        TitleCatalogRatingConditionInput, TitleCatalogTextOperatorValue,
+        DiscoveryNumberConditionInput, DiscoveryNumberFieldValue, DiscoveryTextConditionInput,
+        DiscoveryTextFieldValue, DiscoveryValueConditionInput, DiscoveryValueFieldValue,
+        TitleCatalogMatchValue, TitleCatalogNumberOperatorValue, TitleCatalogRatingConditionInput,
+        TitleCatalogTextOperatorValue,
     };
     use chrono::Utc;
     use scryer_application::{
-        AcquisitionScopeState, AcquisitionScopeStatus, DiscoveryTextCondition, DiscoveryTextField,
-        DiscoveryValueCondition, DiscoveryValueField,
+        AcquisitionScopeState, AcquisitionScopeStatus, DiscoveryNumberCondition,
+        DiscoveryNumberField, DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition,
+        DiscoveryValueField,
     };
     use scryer_domain::{
         ChallengeSolverProtocol, CompletedDownload, ConfigFieldDef, ConfigFieldType,
@@ -595,6 +597,12 @@ mod tests {
                 operator: TitleCatalogTextOperatorValue::DoesNotStartWith,
                 value: " The ".to_string(),
             }]),
+            numbers: Some(vec![DiscoveryNumberConditionInput {
+                field: DiscoveryNumberFieldValue::CertificationLevel,
+                operator: TitleCatalogNumberOperatorValue::Between,
+                value: 1.0,
+                maximum: Some(2.0),
+            }]),
             ..Default::default()
         })
         .expect("builder conditions should map");
@@ -623,6 +631,13 @@ mod tests {
                 operator: scryer_application::TitleCatalogTextOperator::StartsWith,
                 value: "The".to_string(),
                 negate: true,
+            }]
+        );
+        assert_eq!(
+            conditions.numbers,
+            [DiscoveryNumberCondition {
+                field: DiscoveryNumberField::CertificationLevel,
+                comparison: scryer_application::TitleCatalogNumberComparison::Between(1.0, 2.0),
             }]
         );
 

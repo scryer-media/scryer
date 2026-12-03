@@ -40,6 +40,10 @@ impl MockDomainEventRepo {
                     .list_title_ids_for_libraries(library_ids, None)
                     .await?,
             ),
+            // The fake title store answers every catalog filter with ids.
+            Some(crate::TitleHistoryTitleScope::Matching(_)) => {
+                unreachable!("the fake title store never compiles a predicate")
+            }
         })
     }
 

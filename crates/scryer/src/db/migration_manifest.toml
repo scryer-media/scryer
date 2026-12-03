@@ -4750,34 +4750,51 @@ scope = "all"
 
 [[migration]]
 version = 383
-description = "arr compatibility ids and commands"
+description = "user saved filter defaults"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0383_arr_compat_ids.sql"
+file = "migrations/0383_user_saved_filter_defaults.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0383_arr_compat_ids.sql"
+file = "postgres/migrations/0383_user_saved_filter_defaults.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 384
-description = "arr compatibility history indexes"
+description = "arr compatibility ids and commands"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0384_arr_compat_history_indexes.sql"
+file = "migrations/0384_arr_compat_ids.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0384_arr_compat_history_indexes.sql"
+file = "postgres/migrations/0384_arr_compat_ids.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 385
+description = "arr compatibility history indexes"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0385_arr_compat_history_indexes.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0385_arr_compat_history_indexes.sql"
 engine = "postgres"
 scope = "all"

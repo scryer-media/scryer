@@ -99,6 +99,7 @@ fn discovery_home_filters_from_input(
         filters.ratings_include_unrated,
         filters.values,
         filters.texts,
+        filters.numbers,
     )?;
 
     Ok(DiscoveryHomeFilters {
@@ -137,11 +138,34 @@ fn discovery_conditions_from_input(
     ratings_include_unrated: Option<bool>,
     values: Option<Vec<DiscoveryValueConditionInput>>,
     texts: Option<Vec<DiscoveryTextConditionInput>>,
+    numbers: Option<Vec<DiscoveryNumberConditionInput>>,
 ) -> scryer_application::AppResult<DiscoveryConditions> {
     use super::condition_inputs::{
-        MAX_CONDITIONS_PER_KIND, bounded_values, check_count, rating_condition, text_operator,
-        text_value,
+        MAX_CONDITIONS_PER_KIND, bounded_values, check_count, comparison, rating_condition,
+        text_operator, text_value,
     };
+    let numbers = numbers.unwrap_or_default();
+    check_count("numbers", &numbers, MAX_CONDITIONS_PER_KIND)?;
+    let number_conditions = numbers
+        .into_iter()
+        .map(|input| {
+            Ok(DiscoveryNumberCondition {
+                field: match input.field {
+                    DiscoveryNumberFieldValue::MinimumAge => DiscoveryNumberField::MinimumAge,
+                    DiscoveryNumberFieldValue::CertificationLevel => {
+                        DiscoveryNumberField::CertificationLevel
+                    }
+                },
+                comparison: comparison(
+                    "number condition",
+                    input.operator,
+                    input.value,
+                    input.maximum,
+                    1e6,
+                )?,
+            })
+        })
+        .collect::<scryer_application::AppResult<Vec<_>>>()?;
     let ratings = ratings.unwrap_or_default();
     check_count("ratings", &ratings, MAX_CONDITIONS_PER_KIND)?;
     let values = values.unwrap_or_default();
@@ -206,6 +230,7 @@ fn discovery_conditions_from_input(
         ratings_keep_unrated: ratings_include_unrated.unwrap_or(false),
         values: value_conditions,
         texts: text_conditions,
+        numbers: number_conditions,
     })
 }
 

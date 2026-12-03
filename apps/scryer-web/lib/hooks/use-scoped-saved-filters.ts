@@ -7,6 +7,7 @@ import {
   useSavedFilters,
 } from "@/lib/hooks/use-saved-filters";
 import type { SavedFilterRecord, SavedFilterScope } from "@/lib/types/settings";
+import type { SavedFilterReading } from "@/lib/utils/saved-filter-conditions";
 import {
   savedFilterRestoreStep,
   savedFilterToRestore,
@@ -45,8 +46,11 @@ export function useScopedSavedFilters<State>({
   state: State;
   replaceState: (next: State) => void;
   empty: () => State;
-  /** The state a saved filter holds, or null when this version cannot read it. */
-  fromSaved: (conditions: unknown) => State | null;
+  /**
+   * The state a saved filter, from any page, holds here, and how many of its
+   * conditions this page leaves out; null when this version cannot read it.
+   */
+  fromSaved: (record: SavedFilterRecord) => SavedFilterReading<State> | null;
   signature: (state: State) => string;
   conditions: (state: State) => Record<string, unknown>;
   /** False until the data `applicable` reads has loaded. */
@@ -63,11 +67,14 @@ export function useScopedSavedFilters<State>({
     latest.current = { fromSaved, signatureOf, applicable };
   });
 
-  const usableState = React.useCallback((conditions: unknown): State | null => {
-    const { fromSaved: read, applicable: allowed } = latest.current;
-    const next = read(conditions);
-    return next && (!allowed || allowed(next)) ? next : null;
-  }, []);
+  const usableState = React.useCallback(
+    (record: SavedFilterRecord): State | null => {
+      const { fromSaved: read, applicable: allowed } = latest.current;
+      const next = read(record)?.state ?? null;
+      return next && (!allowed || allowed(next)) ? next : null;
+    },
+    [],
+  );
 
   const apply = React.useCallback(
     (saved: SavedFilterRecord | null) => {
@@ -76,7 +83,7 @@ export function useScopedSavedFilters<State>({
         return;
       }
       // A filter that cannot be read or used here is never applied.
-      const next = usableState(saved.conditions);
+      const next = usableState(saved);
       if (next) replaceState(next);
     },
     [empty, replaceState, usableState],
@@ -115,10 +122,11 @@ export function useScopedSavedFilters<State>({
       return;
     }
     const preferred = savedFilterToRestore({
+      scope,
       items: snapshot.items,
       activeId: snapshot.activeId,
       firstOpen,
-      usable: (item) => usableState(item.conditions) !== null,
+      usable: (item) => usableState(item) !== null,
     });
     setActiveSavedFilterId(scope, preferred?.id ?? null);
     if (preferred) apply(preferred);
@@ -138,12 +146,16 @@ export function useScopedSavedFilters<State>({
     () => conditionsOf(state),
     [conditionsOf, state],
   );
-  const savedSignature = React.useCallback((saved: unknown) => {
+  const savedSignature = React.useCallback((saved: SavedFilterRecord) => {
     const next = latest.current.fromSaved(saved);
-    return next ? latest.current.signatureOf(next) : null;
+    return next ? latest.current.signatureOf(next.state) : null;
   }, []);
+  const skipped = React.useCallback(
+    (saved: SavedFilterRecord) => latest.current.fromSaved(saved)?.skipped ?? 0,
+    [],
+  );
   const isApplicable = React.useCallback(
-    (saved: unknown) => usableState(saved) !== null,
+    (saved: SavedFilterRecord) => usableState(saved) !== null,
     [usableState],
   );
   return React.useMemo(
@@ -151,6 +163,7 @@ export function useScopedSavedFilters<State>({
       scope,
       signature,
       savedSignature,
+      skipped,
       conditions,
       view: null,
       apply,
@@ -165,6 +178,7 @@ export function useScopedSavedFilters<State>({
       scope,
       settled,
       signature,
+      skipped,
     ],
   );
 }

@@ -402,12 +402,15 @@ export function FilterSelect({
   onChange,
   ariaLabel,
   className,
+  placeholder,
 }: {
   value: string;
   options: FilterOption[];
   onChange: (value: string) => void;
   ariaLabel: string;
   className?: string;
+  /** Shown while no option is chosen. */
+  placeholder?: string;
 }) {
   return (
     <Select value={value} onValueChange={onChange}>
@@ -416,7 +419,7 @@ export function FilterSelect({
         aria-label={ariaLabel}
         className={cn(FILTER_SMALL_SELECT_CLASS, className)}
       >
-        <SelectValue />
+        <SelectValue placeholder={placeholder} />
       </SelectTrigger>
       <SelectContent>
         {options.map((option) => (

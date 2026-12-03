@@ -8219,3 +8219,128 @@ fn migration_0382_is_registered_for_sqlite_and_postgres() {
         assert!(sql.contains("restore_last_catalog_filters"), "{file}");
     }
 }
+
+#[tokio::test]
+async fn migration_0383_moves_each_default_to_its_own_row() {
+    let directory = tempfile::tempdir().expect("synthetic schema fixture");
+    let db = directory.path().join("saved-filter-defaults-0383.db");
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect(&sqlite_url_with_create(db.to_string_lossy().as_ref()))
+        .await
+        .expect("migration test database should open");
+    crate::migrations::replay_source_catalog_for_fresh_install(&pool, Some(382), true)
+        .await
+        .expect("0382 fixture schema should install");
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&pool)
+        .await
+        .expect("enforce foreign keys");
+    sqlx::query(
+        "INSERT INTO users (id, username, status, created_at, updated_at)
+         VALUES ('filter-user', 'filter-user', 'active',
+                 '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await
+    .expect("seed a user");
+    let insert = "INSERT INTO user_saved_filters (
+                      id, user_id, scope, name, name_key, conditions_json, is_default,
+                      created_at, updated_at
+                  ) VALUES (?, 'filter-user', ?, ?, ?, '{}', ?,
+                            '2026-11-01T00:00:00Z', '2026-11-01T00:00:00Z')";
+    for (id, scope, name, is_default) in [
+        ("one", "movies", "Alpha", 1),
+        ("two", "movies", "Bravo", 0),
+        ("three", "wanted", "Charlie", 1),
+    ] {
+        sqlx::query(insert)
+            .bind(id)
+            .bind(scope)
+            .bind(name)
+            .bind(name.to_lowercase())
+            .bind(is_default)
+            .execute(&pool)
+            .await
+            .expect("save a filter");
+    }
+
+    sqlx::raw_sql(include_str!(
+        "../../../scryer/src/db/migrations/0383_user_saved_filter_defaults.sql"
+    ))
+    .execute(&pool)
+    .await
+    .expect("0383 should apply");
+
+    let defaults: Vec<(String, String)> = sqlx::query_as(
+        "SELECT surface, saved_filter_id FROM user_saved_filter_defaults ORDER BY surface",
+    )
+    .fetch_all(&pool)
+    .await
+    .expect("read defaults");
+    assert_eq!(
+        defaults,
+        vec![
+            ("movies".to_string(), "one".to_string()),
+            ("wanted".to_string(), "three".to_string())
+        ]
+    );
+
+    // A filter saved on Movies may now be the Wanted default too.
+    sqlx::query(
+        "INSERT INTO user_saved_filter_defaults (user_id, surface, saved_filter_id)
+         VALUES ('filter-user', 'wanted', 'two')
+         ON CONFLICT (user_id, surface) DO UPDATE SET saved_filter_id = excluded.saved_filter_id",
+    )
+    .execute(&pool)
+    .await
+    .expect("replace the Wanted default");
+    sqlx::query("DELETE FROM user_saved_filters WHERE id = 'two'")
+        .execute(&pool)
+        .await
+        .expect("delete the filter");
+    let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM user_saved_filter_defaults")
+        .fetch_one(&pool)
+        .await
+        .expect("count defaults");
+    assert_eq!(remaining, 1, "a deleted filter stops being a default");
+
+    sqlx::query("DELETE FROM users WHERE id = 'filter-user'")
+        .execute(&pool)
+        .await
+        .expect("delete the user");
+    let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM user_saved_filter_defaults")
+        .fetch_one(&pool)
+        .await
+        .expect("count defaults");
+    assert_eq!(remaining, 0, "defaults go with their user");
+}
+
+#[test]
+fn migration_0383_is_registered_for_sqlite_and_postgres() {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let repo_root = manifest_dir
+        .parent()
+        .and_then(std::path::Path::parent)
+        .expect("crate should live under repo/crates");
+    let manifest =
+        std::fs::read_to_string(repo_root.join("crates/scryer/src/db/migration_manifest.toml"))
+            .expect("migration manifest should load");
+    for file in [
+        "migrations/0383_user_saved_filter_defaults.sql",
+        "postgres/migrations/0383_user_saved_filter_defaults.sql",
+    ] {
+        assert!(
+            manifest.contains(&format!("file = \"{file}\"")),
+            "{file} should be registered"
+        );
+        let sql = std::fs::read_to_string(repo_root.join("crates/scryer/src/db").join(file))
+            .unwrap_or_else(|error| panic!("{file} should load: {error}"));
+        assert!(
+            sql.contains("CREATE TABLE user_saved_filter_defaults"),
+            "{file}"
+        );
+        assert!(sql.contains("PRIMARY KEY (user_id, surface)"), "{file}");
+        assert!(sql.contains("DROP COLUMN is_default"), "{file}");
+    }
+}

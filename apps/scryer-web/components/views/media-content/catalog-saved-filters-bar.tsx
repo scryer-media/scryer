@@ -16,6 +16,7 @@ import { useTranslate } from "@/lib/context/translate-context";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import {
   createSavedFilter,
+  savedFilterScopeLabelKey,
   setActiveSavedFilterId,
   updateSavedFilter,
   useSavedFilters,
@@ -31,8 +32,13 @@ export type CatalogSavedFiltersBinding = {
   scope: SavedFilterScope;
   /** What the shown filters ask for; equal signatures show the same titles. */
   signature: string;
-  /** A saved filter's signature, or null for one this version cannot read. */
-  savedSignature: (conditions: unknown) => string | null;
+  /**
+   * A saved filter's signature here, whichever page it was saved on, or null
+   * for one this version cannot read.
+   */
+  savedSignature: (record: SavedFilterRecord) => string | null;
+  /** How many of a saved filter's conditions this page leaves out. */
+  skipped: (record: SavedFilterRecord) => number;
   /** The conditions a saved filter stores for the shown filters. */
   conditions: () => Record<string, unknown>;
   /** The sort and layout a saved filter may keep; null when there is none. */
@@ -44,7 +50,7 @@ export type CatalogSavedFiltersBinding = {
    * facets are all hidden; it is shown but never applied. Absent means every
    * readable filter applies.
    */
-  applicable?: (conditions: unknown) => boolean;
+  applicable?: (record: SavedFilterRecord) => boolean;
 };
 
 /** The box label for making a filter the one a page opens with. */
@@ -82,6 +88,7 @@ export function CatalogSavedFiltersBar({
     scope,
     signature: currentSignature,
     savedSignature,
+    skipped,
     conditions,
     view,
     apply,
@@ -91,7 +98,7 @@ export function CatalogSavedFiltersBar({
   const active =
     snapshot.items.find((item) => item.id === snapshot.activeId) ?? null;
   const activeSignature = React.useMemo(
-    () => (active ? savedSignature(active.conditions) : null),
+    () => (active ? savedSignature(active) : null),
     [active, savedSignature],
   );
   // A filter this version cannot read is never offered for overwriting.
@@ -99,6 +106,10 @@ export function CatalogSavedFiltersBar({
     active !== null &&
     activeSignature !== null &&
     activeSignature !== currentSignature;
+  // Only a filter saved on this page is overwritten from it: one saved on
+  // another page holds conditions this page cannot show.
+  const updatable = active !== null && active.scope === scope;
+  const activeSkipped = active ? skipped(active) : 0;
 
   const [saveOpen, setSaveOpen] = React.useState(false);
   const [name, setName] = React.useState("");
@@ -150,7 +161,7 @@ export function CatalogSavedFiltersBar({
   };
 
   const update = async () => {
-    if (!active || writing.current) return;
+    if (!active || !updatable || writing.current) return;
     writing.current = true;
     setBusy(true);
     const result = await updateSavedFilter(client, {
@@ -202,9 +213,10 @@ export function CatalogSavedFiltersBar({
           {t("savedFilters.none")}
         </button>
         {snapshot.items.map((item) => {
-          const unreadable = savedSignature(item.conditions) === null;
+          const unreadable = savedSignature(item) === null;
           const unusable =
-            !unreadable && applicable ? !applicable(item.conditions) : false;
+            !unreadable && applicable ? !applicable(item) : false;
+          const elsewhere = item.scope !== scope;
           return (
             <button
               key={item.id}
@@ -228,13 +240,18 @@ export function CatalogSavedFiltersBar({
                 (unreadable || unusable) && "cursor-not-allowed opacity-50",
               )}
             >
-              {item.isDefault ? (
+              {item.defaultFor.includes(scope) ? (
                 <Star
                   className="h-3 w-3 shrink-0 fill-current"
                   aria-label={t("savedFilters.defaultMarker")}
                 />
               ) : null}
               <span className="truncate">{item.name}</span>
+              {elsewhere ? (
+                <span className="shrink-0 font-normal opacity-70">
+                  · {t(savedFilterScopeLabelKey(item.scope))}
+                </span>
+              ) : null}
             </button>
           );
         })}
@@ -312,17 +329,24 @@ export function CatalogSavedFiltersBar({
           </PopoverContent>
         </Popover>
       </div>
+      {active && !dirty && activeSkipped > 0 ? (
+        <p className="mt-2 text-xs text-[var(--scry-muted3)]">
+          {t("savedFilters.skippedHere", { count: activeSkipped })}
+        </p>
+      ) : null}
       {active && dirty ? (
         <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[8px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] px-2.5 py-1.5 text-xs text-[var(--scry-muted3)]">
           <span className="min-w-0 flex-1">{t("savedFilters.unsaved")}</span>
-          <button
-            type="button"
-            className={LINK_CLASS}
-            disabled={busy}
-            onClick={() => void update()}
-          >
-            {t("savedFilters.update")}
-          </button>
+          {updatable ? (
+            <button
+              type="button"
+              className={LINK_CLASS}
+              disabled={busy}
+              onClick={() => void update()}
+            >
+              {t("savedFilters.update")}
+            </button>
+          ) : null}
           <button
             type="button"
             className={LINK_CLASS}

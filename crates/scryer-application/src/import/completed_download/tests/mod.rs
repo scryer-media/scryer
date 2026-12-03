@@ -1610,6 +1610,9 @@ impl DomainEventRepository for TestDomainEventRepo {
             crate::TitleHistoryTitleScope::Libraries(_) => {
                 unimplemented!("these tests never read history by library")
             }
+            crate::TitleHistoryTitleScope::Matching(_) => {
+                unimplemented!("these tests never read history by catalog filter")
+            }
         });
         let events = self.events.lock().await;
         Ok(events

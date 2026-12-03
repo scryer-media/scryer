@@ -21,6 +21,8 @@ import { TitleHistoryView } from "@/components/views/title-history-view";
 import { PageFilterBuilder } from "@/components/common/page-filter-builder";
 import { HistoryFilterSections } from "@/components/common/page-filter-sections";
 import { HISTORY_FILTERS, usePageFilters } from "@/lib/hooks/use-page-filters";
+import { useFacets } from "@/lib/facets/use-facets";
+import { pageOptionLibraryIds } from "@/lib/utils/page-filter-state";
 import {
   normalizeLibraryFilterSelection,
   selectedLibraryIdsToQueryValue,
@@ -54,10 +56,14 @@ export function TitleHistoryContainer({
   // nothing; a new filter starts again from the first page.
   const historyFilters = usePageFilters(HISTORY_FILTERS);
   const filterSignature = historyFilters.signature;
-  const filterFields = React.useMemo(
-    () => JSON.parse(filterSignature) as Record<string, unknown>,
-    [filterSignature],
-  );
+  // The signature carries the title conditions beside the event fields;
+  // they travel as their own argument.
+  const { filterFields, titleFilter } = React.useMemo(() => {
+    const { titleFilter: title, ...fields } = JSON.parse(
+      filterSignature,
+    ) as Record<string, unknown>;
+    return { filterFields: fields, titleFilter: title ?? null };
+  }, [filterSignature]);
   const [pagedSignature, setPagedSignature] = React.useState(filterSignature);
   if (pagedSignature !== filterSignature) {
     setPagedSignature(filterSignature);
@@ -104,6 +110,7 @@ export function TitleHistoryContainer({
               limit: PAGE_SIZE,
               offset,
             },
+            titleFilter,
           })
           .toPromise();
 
@@ -137,6 +144,7 @@ export function TitleHistoryContainer({
       filterFields,
       filtersSettled,
       offset,
+      titleFilter,
       selectedEventTypes,
       selectedLibraryIds,
       selectedTitle,
@@ -280,6 +288,12 @@ export function TitleHistoryContainer({
     [client, fetchHistory, setGlobalStatus, t],
   );
 
+  const { isVisible } = useFacets();
+  const optionLibraryIds = React.useMemo(
+    () => pageOptionLibraryIds(libraries, selectedLibraryIds, isVisible),
+    [isVisible, libraries, selectedLibraryIds],
+  );
+
   const filterControl = (
     <PageFilterBuilder
       count={historyFilters.count}
@@ -289,6 +303,7 @@ export function TitleHistoryContainer({
       <HistoryFilterSections
         state={historyFilters.state}
         onChange={historyFilters.setState}
+        libraryIds={optionLibraryIds}
       />
     </PageFilterBuilder>
   );

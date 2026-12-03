@@ -10,6 +10,7 @@ import type {
 } from "../types/discovery.ts";
 import {
   filterNumberInRange,
+  filterNumberRow,
   filterRatingRow,
   filterRecord,
   filterRows,
@@ -18,13 +19,17 @@ import {
   filterValueSelections,
 } from "./catalog-filter-persistence.ts";
 import {
+  TITLE_CONTENT_RATING_NUMBER_FIELDS,
   titleCatalogCompleteRows,
+  titleCatalogNumberInput,
   titleCatalogRatingInput,
   titleCatalogSortedUnique,
   titleCatalogTextInput,
   titleCatalogValueConditions,
   type TitleCatalogMatch,
+  type TitleCatalogNumberRow,
   type TitleCatalogRatingRow,
+  type TitleContentRatingNumberField,
   type TitleCatalogTextRow,
   type TitleCatalogValueSelection,
 } from "./title-catalog-query.ts";
@@ -44,6 +49,11 @@ export type DiscoveryTextRow = Omit<TitleCatalogTextRow, "field"> & {
   field: DiscoveryTextField;
 };
 
+/** A number row over the content ratings, the ones Discover compares. */
+export type DiscoveryNumberRow = Omit<TitleCatalogNumberRow, "field"> & {
+  field: TitleContentRatingNumberField;
+};
+
 export type DiscoveryFilterState = {
   /** The facets chosen; empty means every facet the viewer can discover. */
   contentTypes: Facet[];
@@ -60,6 +70,7 @@ export type DiscoveryFilterState = {
   ratingsIncludeUnrated: boolean;
   values: Partial<Record<DiscoveryValueField, TitleCatalogValueSelection>>;
   texts: DiscoveryTextRow[];
+  numbers: DiscoveryNumberRow[];
 };
 
 export function emptyDiscoveryFilterState(): DiscoveryFilterState {
@@ -77,6 +88,7 @@ export function emptyDiscoveryFilterState(): DiscoveryFilterState {
     ratingsIncludeUnrated: false,
     values: {},
     texts: [],
+    numbers: [],
   };
 }
 
@@ -102,6 +114,10 @@ export function normalizeDiscoveryFilterState(
     ratingsIncludeUnrated: state.ratingsIncludeUnrated === true,
     values: filterValueSelections(state.values, DISCOVERY_VALUE_FIELDS),
     texts: filterRows(state.texts, filterTextRow(DISCOVERY_TEXT_FIELDS)),
+    numbers: filterRows(
+      state.numbers,
+      filterNumberRow(TITLE_CONTENT_RATING_NUMBER_FIELDS),
+    ),
   };
 }
 
@@ -126,6 +142,10 @@ export function discoveryHomeFiltersFromState(
     DISCOVERY_VALUE_FIELDS,
   );
   const texts = titleCatalogCompleteRows(state.texts, titleCatalogTextInput);
+  const numbers = titleCatalogCompleteRows(
+    state.numbers,
+    titleCatalogNumberInput,
+  );
   const excludeGenreTagKeys = titleCatalogSortedUnique(
     state.excludeGenreTagKeys,
   );
@@ -156,6 +176,7 @@ export function discoveryHomeFiltersFromState(
       : {}),
     ...(values.length > 0 ? { values } : {}),
     ...(texts.length > 0 ? { texts } : {}),
+    ...(numbers.length > 0 ? { numbers } : {}),
   };
 }
 
@@ -165,8 +186,16 @@ export function discoveryHomeFiltersFromState(
  * still being typed is not an unsaved change.
  */
 export function discoveryFilterSignature(state: DiscoveryFilterState): string {
+  const filters = discoveryHomeFiltersFromState(state, DISCOVERY_FACETS);
+  // Text rows are ANDed, so their order changes nothing.
+  const texts = filters.texts
+    ? [...filters.texts].sort((left, right) =>
+        JSON.stringify(left).localeCompare(JSON.stringify(right)),
+      )
+    : undefined;
   return JSON.stringify({
-    ...discoveryHomeFiltersFromState(state, DISCOVERY_FACETS),
+    ...filters,
+    ...(texts ? { texts } : {}),
     contentTypes: DISCOVERY_FACETS.filter((facet) =>
       state.contentTypes.includes(facet),
     ),
@@ -197,40 +226,17 @@ export function discoveryFilterConditionCount(
       continue;
     }
     if (Array.isArray(value)) {
-      const perRow = key === "ratings" || key === "values" || key === "texts";
+      const perRow =
+        key === "ratings" ||
+        key === "values" ||
+        key === "texts" ||
+        key === "numbers";
       count += perRow ? value.length : value.length > 0 ? 1 : 0;
     } else if (value !== null && value !== undefined) {
       count += 1;
     }
   }
   return count;
-}
-
-/** Version of the filter state a saved Discover filter carries. */
-export const SAVED_DISCOVERY_FILTER_VERSION = 1;
-
-/** The JSON object a saved filter stores for Discover's filter state. */
-export function savedDiscoveryFilterConditions(
-  state: DiscoveryFilterState,
-): Record<string, unknown> {
-  return {
-    version: SAVED_DISCOVERY_FILTER_VERSION,
-    state: normalizeDiscoveryFilterState(state),
-  };
-}
-
-/**
- * The Discover filter state a saved filter holds. Null for conditions this
- * version of the web cannot read, such as a filter saved by a newer one: it
- * is shown but never applied, since reading it as this version would apply a
- * different filter.
- */
-export function discoveryFiltersFromSaved(
-  conditions: unknown,
-): DiscoveryFilterState | null {
-  const saved = filterRecord(conditions);
-  if (saved.version !== SAVED_DISCOVERY_FILTER_VERSION) return null;
-  return normalizeDiscoveryFilterState(saved.state);
 }
 
 /**

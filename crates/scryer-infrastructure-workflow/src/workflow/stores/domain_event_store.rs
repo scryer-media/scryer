@@ -1081,6 +1081,31 @@ mod title_history_filter_tests {
             "a title filter still excludes it: it has no catalog title to match"
         );
         assert_eq!(title_scoped[0].event_id, "event-1");
+
+        // A list too long for one bind per id travels as one JSON array and
+        // keeps the same rows.
+        let long_list = std::iter::once("title-1".to_string())
+            .chain((0..40_000).map(|index| format!("absent-title-{index}")))
+            .collect::<Vec<_>>();
+        let long_scoped = store
+            .list_title_history_page_events(
+                None,
+                Some(TitleHistoryTitleScope::Titles(&long_list)),
+                false,
+                None,
+                &TitleHistoryConditions::default(),
+                50,
+                0,
+            )
+            .await
+            .expect("a title list past the bind limit should load");
+        assert_eq!(
+            long_scoped
+                .iter()
+                .map(|event| event.event_id.as_str())
+                .collect::<Vec<_>>(),
+            vec!["event-1"]
+        );
         assert_eq!(
             store
                 .list_title_history_page_events(

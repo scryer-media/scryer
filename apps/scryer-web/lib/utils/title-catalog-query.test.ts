@@ -11,6 +11,7 @@ import {
   titleCatalogAdvancedFiltersActive,
   titleCatalogFilterInput,
   titleCatalogFilterWithViewerDays,
+  titleCatalogNumberInput,
   titleCatalogRatingInput,
   titleCatalogSortInput,
   type TitleCatalogAdvancedFilters,
@@ -667,6 +668,35 @@ test("the quality profile filter sends profile ids, never names", () => {
       exclude: ["profile-sd"],
     },
   ]);
+});
+
+test("ages and certification levels are whole numbers within their scale", () => {
+  const row = {
+    id: "n1",
+    field: "CERTIFICATION_LEVEL" as const,
+    operator: "BETWEEN" as const,
+    value: "1",
+    maximum: "3",
+  };
+  assert.deepEqual(titleCatalogNumberInput(row), {
+    field: "CERTIFICATION_LEVEL",
+    operator: "BETWEEN",
+    value: 1,
+    maximum: 3,
+  });
+  assert.equal(titleCatalogNumberInput({ ...row, maximum: "5" }), null);
+  assert.equal(titleCatalogNumberInput({ ...row, value: "1.5" }), null);
+  const age = {
+    ...row,
+    field: "MINIMUM_AGE" as const,
+    operator: "AT_LEAST" as const,
+  };
+  assert.deepEqual(titleCatalogNumberInput({ ...age, value: "13" }), {
+    field: "MINIMUM_AGE",
+    operator: "AT_LEAST",
+    value: 13,
+  });
+  assert.equal(titleCatalogNumberInput({ ...age, value: "120" }), null);
 });
 
 test("rating values stay within the source's own scale", () => {
