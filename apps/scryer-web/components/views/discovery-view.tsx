@@ -34,7 +34,6 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { MultiSelectDropdown } from "@/components/ui/multi-select-dropdown";
 import { TitleCard } from "@/components/title-card";
 import { TitleRatingsStrip } from "@/components/views/title-ratings-strip";
 import { facetById } from "@/lib/facets/registry";
@@ -67,6 +66,7 @@ import { cn } from "@/lib/utils";
 import {
   DISCOVERY_SAVED_VIEWS,
   DiscoveryFilterBuilderMock,
+  ListFilterField,
   SavedViewsMock,
 } from "@/components/common/filter-builder-mock";
 import { buildDiscoverySectionPath } from "@/lib/utils/routing";
@@ -960,76 +960,6 @@ function DiscoveryHero({
   );
 }
 
-function DiscoveryFilterMultiSelect({
-  options,
-  selectedValues,
-  placeholder,
-  ariaLabel,
-  onSelectedValuesChange,
-}: {
-  options: Array<{ key: string; name: string }>;
-  selectedValues: string[];
-  placeholder: string;
-  ariaLabel: string;
-  onSelectedValuesChange: (values: string[]) => void;
-}) {
-  const triggerLabel =
-    selectedValues.length > 0
-      ? selectedValues.length === 1
-        ? (options.find((option) => option.key === selectedValues[0])?.name ??
-          selectedValues[0])
-        : `${selectedValues.length} selected`
-      : placeholder;
-
-  return (
-    <MultiSelectDropdown
-      options={options.map((option) => ({
-        value: option.key,
-        label: option.name,
-      }))}
-      selectedValues={selectedValues}
-      onSelectedValuesChange={onSelectedValuesChange}
-      triggerLabel={triggerLabel}
-      placeholder={placeholder}
-      ariaLabel={ariaLabel}
-      size="compact"
-      chrome="toolbar"
-    />
-  );
-}
-
-function DiscoveryFilterChips({
-  values,
-  labels,
-  onRemove,
-}: {
-  values: string[];
-  labels?: ReadonlyMap<string, string>;
-  onRemove: (value: string) => void;
-}) {
-  if (values.length === 0) {
-    return null;
-  }
-
-  return (
-    <div className="mt-3 flex flex-wrap gap-2">
-      {values.map((value) => (
-        <button
-          key={value}
-          type="button"
-          onClick={() => onRemove(value)}
-          className="inline-flex max-w-full items-center gap-2 rounded-[8px] border border-[rgba(var(--scry-accent-rgb),0.34)] bg-[rgba(var(--scry-accent-rgb),0.15)] px-3 py-1.5 text-xs font-semibold text-[var(--scry-accent-text)] transition hover:border-[rgba(var(--scry-accent-rgb),0.48)] hover:bg-[rgba(var(--scry-accent-rgb),0.22)]"
-        >
-          <span className="truncate">
-            {labels?.get(value) ?? discoveryFilterOptionLabel(value)}
-          </span>
-          <X className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />
-        </button>
-      ))}
-    </div>
-  );
-}
-
 function discoveryFilterOptionLabel(value: string) {
   return value
     .replace(/[_-]+/g, " ")
@@ -1112,12 +1042,6 @@ function DiscoveryFilters({
           : t("discovery.type.anime"),
   }));
   const { genres, themes, studioSlugs: studioSlugOptions } = filterOptions;
-  const genreLabels = new Map(
-    genres.map((option) => [option.key, option.name]),
-  );
-  const themeLabels = new Map(
-    themes.map((option) => [option.key, option.name]),
-  );
   const minimumYearBound = DEFAULT_MINIMUM_YEAR;
   const maximumYearBound = defaultMaximumDiscoveryYear();
   const yearSpan = Math.max(1, maximumYearBound - minimumYearBound);
@@ -1214,52 +1138,34 @@ function DiscoveryFilters({
           </button>
         ))}
       </div>
-      <DiscoveryFilterLabel
+      <ListFilterField
         icon={<Film className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-      >
-        {t("discovery.genres")}
-      </DiscoveryFilterLabel>
-      <div className="mb-5">
-        <DiscoveryFilterMultiSelect
-          options={genres}
-          selectedValues={selectedGenres}
-          placeholder={t("discovery.selectGenres")}
-          ariaLabel={t("discovery.genres")}
-          onSelectedValuesChange={onGenresChange}
-        />
-        <DiscoveryFilterChips
-          values={selectedGenres}
-          labels={genreLabels}
-          onRemove={(genre) =>
-            onGenresChange(
-              selectedGenres.filter((selectedGenre) => selectedGenre !== genre),
-            )
-          }
-        />
-      </div>
-      <DiscoveryFilterLabel
+        label={t("discovery.genres")}
+        options={genres.map((option) => ({
+          code: option.key,
+          name: option.name,
+          nativeName: option.name,
+        }))}
+        include={selectedGenres}
+        onIncludeChange={onGenresChange}
+        initialExclude={genres
+          .filter((option) => /reality|horror/i.test(option.name))
+          .map((option) => option.key)}
+        placeholder={t("discovery.selectGenres")}
+      />
+      <ListFilterField
         icon={<Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-      >
-        {t("discovery.tags")}
-      </DiscoveryFilterLabel>
-      <div className="mb-5">
-        <DiscoveryFilterMultiSelect
-          options={themes}
-          selectedValues={selectedThemes}
-          placeholder={t("discovery.selectTags")}
-          ariaLabel={t("discovery.tags")}
-          onSelectedValuesChange={onThemesChange}
-        />
-        <DiscoveryFilterChips
-          values={selectedThemes}
-          labels={themeLabels}
-          onRemove={(tag) =>
-            onThemesChange(
-              selectedThemes.filter((selectedTheme) => selectedTheme !== tag),
-            )
-          }
-        />
-      </div>
+        label={t("discovery.tags")}
+        options={themes.map((option) => ({
+          code: option.key,
+          name: option.name,
+          nativeName: option.name,
+        }))}
+        include={selectedThemes}
+        onIncludeChange={onThemesChange}
+        placeholder={t("discovery.selectTags")}
+      />
+      <div className="mb-5" />
       {studioSlugOptions.length > 0 ? (
         <>
           <DiscoveryFilterLabel

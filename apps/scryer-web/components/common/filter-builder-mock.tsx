@@ -16,6 +16,7 @@ import {
   X,
 } from "lucide-react";
 
+import { SubtitleLanguagePicker } from "@/components/common/subtitle-language-picker";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -24,6 +25,10 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  SUBTITLE_LANGUAGES,
+  type SubtitleLanguage,
+} from "@/lib/constants/subtitle-languages";
 import { cn } from "@/lib/utils";
 
 type ChipState = "off" | "include" | "exclude";
@@ -314,7 +319,126 @@ function RatingConditions({ initial }: { initial: RatingRow[] }) {
   );
 }
 
+type ListOption = SubtitleLanguage;
+
+/**
+ * A long list as a searchable multi-select, the same control the required
+ * audio languages use, with a second one for what to leave out.
+ */
+export function ListFilterField({
+  label,
+  options,
+  include,
+  onIncludeChange,
+  initialExclude = [],
+  showCode = false,
+  placeholder,
+  icon,
+}: {
+  /** Shown before the label, which then takes the panel's heading style. */
+  icon?: React.ReactNode;
+  label: string;
+  options: ListOption[];
+  include: string[];
+  onIncludeChange: (values: string[]) => void;
+  initialExclude?: string[];
+  showCode?: boolean;
+  placeholder?: string;
+}) {
+  const [exclude, setExclude] = React.useState(initialExclude);
+  const [showExclude, setShowExclude] = React.useState(
+    initialExclude.length > 0,
+  );
+  return (
+    <div className="mb-3.5 last:mb-0">
+      <div className="mb-1.5 flex items-center justify-between gap-2">
+        <span
+          className={
+            icon
+              ? "flex items-center gap-1.5 text-xs font-bold uppercase tracking-[0.05em] text-[var(--scry-muted2)]"
+              : "text-[11.5px] font-semibold text-[var(--scry-text2)]"
+          }
+        >
+          {icon}
+          {label}
+        </span>
+        {showExclude ? null : (
+          <button
+            type="button"
+            onClick={() => setShowExclude(true)}
+            className="inline-flex items-center gap-1 text-[11.5px] font-medium text-[var(--scry-accent-ring)]"
+          >
+            <Ban className="h-3 w-3" />
+            Exclude
+          </button>
+        )}
+      </div>
+      <SubtitleLanguagePicker
+        value={include}
+        onChange={onIncludeChange}
+        languageOptions={options}
+        showCode={showCode}
+        searchPlaceholder={`Search ${label.toLowerCase()}...`}
+        ariaLabel={label}
+        placeholder={placeholder ?? "Any"}
+      />
+      {showExclude ? (
+        <div className="mt-1.5 flex items-start gap-2">
+          <span className="mt-2.5 inline-flex shrink-0 items-center gap-1 text-[11.5px] font-semibold text-[var(--scry-danger-text)]">
+            <Ban className="h-3 w-3" />
+            Not
+          </span>
+          <SubtitleLanguagePicker
+            value={exclude}
+            onChange={(values) => {
+              setExclude(values);
+              if (values.length === 0) setShowExclude(false);
+            }}
+            languageOptions={options}
+            showCode={showCode}
+            searchPlaceholder={`Search ${label.toLowerCase()}...`}
+            tone="danger"
+            ariaLabel={`${label}: exclude`}
+            placeholder="Nothing excluded"
+          />
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function listOptions(names: string[]): ListOption[] {
+  return names.map((name) => ({ code: name, name, nativeName: name }));
+}
+
+function MockListField({ field }: { field: ChipField }) {
+  const options =
+    field.listOptions ?? listOptions(field.options.map((o) => o.name));
+  const codeOf = (name: string) =>
+    options.find((option) => option.name === name)?.code ?? name;
+  const [include, setInclude] = React.useState(() =>
+    field.options
+      .filter((option) => option.state === "include")
+      .map((option) => codeOf(option.name)),
+  );
+  return (
+    <ListFilterField
+      label={field.label}
+      options={options}
+      include={include}
+      onIncludeChange={setInclude}
+      initialExclude={field.options
+        .filter((option) => option.state === "exclude")
+        .map((option) => codeOf(option.name))}
+      showCode={field.listOptions !== undefined}
+    />
+  );
+}
+
 type ChipField = {
+  /** Long lists render as the searchable multi-select instead of chips. */
+  list?: boolean;
+  listOptions?: ListOption[];
   label: string;
   options: Array<{ name: string; state?: ChipState }>;
   more?: number;
@@ -422,9 +546,13 @@ function ChipSection({
           <span>click to cycle</span>
         </div>
       ) : null}
-      {fields.map((field) => (
-        <TriStateField key={field.label} field={field} />
-      ))}
+      {fields.map((field) =>
+        field.list ? (
+          <MockListField key={field.label} field={field} />
+        ) : (
+          <TriStateField key={field.label} field={field} />
+        ),
+      )}
     </Section>
   );
 }
@@ -620,6 +748,8 @@ export function CatalogFilterBuilderMock({ series }: { series: boolean }) {
         title="About the title"
         fields={[
           {
+            list: true,
+            listOptions: SUBTITLE_LANGUAGES,
             label: "Original language",
             options: [
               { name: "Korean", state: "include" },
@@ -627,19 +757,31 @@ export function CatalogFilterBuilderMock({ series }: { series: boolean }) {
               { name: "Japanese" },
               { name: "French" },
             ],
-            more: 31,
           },
           {
+            list: true,
             label: "Country",
             options: [
+              { name: "Canada" },
+              { name: "France" },
+              { name: "Germany" },
+              { name: "Spain" },
+              { name: "Italy" },
+              { name: "Australia" },
+              { name: "Mexico" },
+              { name: "Brazil" },
+              { name: "China" },
+              { name: "Sweden" },
+              { name: "Denmark" },
+
               { name: "India", state: "exclude" },
               { name: "United States" },
               { name: "South Korea" },
               { name: "United Kingdom" },
             ],
-            more: 48,
           },
           {
+            list: true,
             label: series ? "Network" : "Studio",
             options: series
               ? [
@@ -654,7 +796,6 @@ export function CatalogFilterBuilderMock({ series }: { series: boolean }) {
                   { name: "Warner Bros." },
                   { name: "Studio Ghibli" },
                 ],
-            more: 112,
           },
           {
             label: "Status",
@@ -719,14 +860,22 @@ export function CatalogFilterBuilderMock({ series }: { series: boolean }) {
             ],
           },
           {
+            list: true,
             label: "Audio",
             options: [
+              { name: "Dolby Digital" },
+              { name: "Dolby Digital Plus" },
+              { name: "DTS" },
+              { name: "DTS-HD MA" },
+              { name: "FLAC" },
+              { name: "Opus" },
+              { name: "PCM" },
+
               { name: "Atmos", state: "exclude" },
               { name: "DTS:X" },
               { name: "TrueHD" },
               { name: "AAC" },
             ],
-            more: 9,
           },
         ]}
       />
@@ -778,44 +927,52 @@ export function DiscoveryFilterBuilderMock() {
         title="About the title"
         fields={[
           {
-            label: "Genre",
-            options: [
-              { name: "Drama", state: "include" },
-              { name: "Thriller", state: "include" },
-              { name: "Reality", state: "exclude" },
-              { name: "Horror", state: "exclude" },
-              { name: "Comedy" },
-            ],
-            more: 22,
-          },
-          {
+            list: true,
             label: "Country",
             options: [
+              { name: "Canada" },
+              { name: "France" },
+              { name: "Germany" },
+              { name: "Spain" },
+              { name: "Italy" },
+              { name: "Australia" },
+              { name: "Mexico" },
+              { name: "Brazil" },
+              { name: "China" },
+              { name: "Sweden" },
+              { name: "Denmark" },
+
               { name: "Japan", state: "exclude" },
               { name: "India", state: "exclude" },
               { name: "United States" },
               { name: "South Korea" },
             ],
-            more: 48,
           },
           {
+            list: true,
+            listOptions: SUBTITLE_LANGUAGES,
             label: "Original language",
             options: [
               { name: "English" },
               { name: "Korean" },
               { name: "Spanish" },
             ],
-            more: 31,
           },
           {
+            list: true,
             label: "Streaming service",
             options: [
+              { name: "Apple TV+" },
+              { name: "Hulu" },
+              { name: "Paramount+" },
+              { name: "Peacock" },
+              { name: "Crunchyroll" },
+
               { name: "Netflix" },
               { name: "Max", state: "include" },
               { name: "Disney+" },
               { name: "Prime Video" },
             ],
-            more: 14,
           },
           {
             label: "Age rating",

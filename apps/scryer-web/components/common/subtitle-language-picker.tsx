@@ -29,6 +29,12 @@ export type SubtitleLanguagePickerProps = {
   panelId?: string;
   searchInputId?: string;
   optionIdPrefix?: string;
+  /** Hide the code badge beside each option, for lists that are not languages. */
+  showCode?: boolean;
+  /** Colour of the selected pills; "danger" marks an exclusion list. */
+  tone?: "default" | "danger";
+  placeholder?: string;
+  searchPlaceholder?: string;
 };
 
 function matchesFilter(lang: SubtitleLanguage, filter: string): boolean {
@@ -56,6 +62,10 @@ export const SubtitleLanguagePicker = React.memo(
     panelId,
     searchInputId,
     optionIdPrefix,
+    showCode = true,
+    tone = "default",
+    placeholder,
+    searchPlaceholder,
   }: SubtitleLanguagePickerProps) {
     const t = useTranslate();
     const searchInputRef = React.useRef<HTMLInputElement>(null);
@@ -162,7 +172,9 @@ export const SubtitleLanguagePicker = React.memo(
               ref={searchInputRef}
               type="text"
               className="w-full bg-transparent text-sm text-foreground placeholder:text-muted-foreground focus:outline-none"
-              placeholder={t("settings.sub.languagePickerSearch")}
+              placeholder={
+                searchPlaceholder ?? t("settings.sub.languagePickerSearch")
+              }
               value={filter}
               onChange={(event) => setFilter(event.target.value)}
             />
@@ -202,9 +214,11 @@ export const SubtitleLanguagePicker = React.memo(
                       ) : null}
                     </span>
                   </span>
-                  <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-[family-name:var(--font-code)] text-xs text-muted-foreground">
-                    {lang.code}
-                  </span>
+                  {showCode ? (
+                    <span className="shrink-0 rounded bg-muted px-1.5 py-0.5 font-[family-name:var(--font-code)] text-xs text-muted-foreground">
+                      {lang.code}
+                    </span>
+                  ) : null}
                 </label>
               ))}
             </div>
@@ -251,7 +265,7 @@ export const SubtitleLanguagePicker = React.memo(
                 <span className="flex min-w-0 flex-1 flex-wrap gap-1">
                   {value.length === 0 ? (
                     <span className="min-w-0 truncate text-muted-foreground">
-                      {t("settings.sub.languagePickerSelect")}
+                      {placeholder ?? t("settings.sub.languagePickerSelect")}
                     </span>
                   ) : (
                     value.map((code) => {
@@ -259,7 +273,12 @@ export const SubtitleLanguagePicker = React.memo(
                       return (
                         <span
                           key={code}
-                          className="inline-flex items-center gap-1 rounded-md bg-primary/15 px-2 py-0.5 text-xs font-medium text-primary"
+                          className={cn(
+                            "inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium",
+                            tone === "danger"
+                              ? "bg-[rgba(255,80,80,0.14)] text-[var(--scry-danger-text)] line-through decoration-[rgba(255,112,112,0.6)]"
+                              : "bg-primary/15 text-primary",
+                          )}
                         >
                           {lang?.name ?? code}
                           <button

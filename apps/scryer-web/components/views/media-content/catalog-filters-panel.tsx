@@ -21,6 +21,7 @@ import {
 import {
   CATALOG_SAVED_VIEWS,
   CatalogFilterBuilderMock,
+  ListFilterField,
   SavedViewsMock,
 } from "@/components/common/filter-builder-mock";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
@@ -283,10 +284,6 @@ export function CatalogFiltersPanel({
         : t("title.catalogFilters.selectedCount", {
             count: filters.rootFolderIds.length,
           });
-  const genreLabels = React.useMemo(
-    () => new Map(options.genres.map((option) => [option.key, option.name])),
-    [options.genres],
-  );
   const genreOptions = React.useMemo(
     () =>
       options.genres.map((option) => ({
@@ -294,10 +291,6 @@ export function CatalogFiltersPanel({
         label: option.name,
       })),
     [options.genres],
-  );
-  const themeLabels = React.useMemo(
-    () => new Map(options.themes.map((option) => [option.key, option.name])),
-    [options.themes],
   );
   const themeOptions = React.useMemo(
     () =>
@@ -552,85 +545,31 @@ export function CatalogFiltersPanel({
         </div>
       </div>
 
-      <div className="grid gap-x-4 md:grid-cols-2">
-        <div className="mb-4 min-w-0">
-          <FilterLabel
-            icon={<Film className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-          >
-            {t("discovery.genres")}
-          </FilterLabel>
-          <MultiSelectDropdown
-            options={genreOptions}
-            selectedValues={filters.genreTagKeys}
-            onSelectedValuesChange={handleGenreChange}
-            triggerLabel={
-              filters.genreTagKeys.length === 0
-                ? t("discovery.selectGenres")
-                : filters.genreTagKeys.length === 1
-                  ? (genreLabels.get(filters.genreTagKeys[0]) ??
-                    filters.genreTagKeys[0])
-                  : t("title.catalogFilters.selectedCount", {
-                      count: filters.genreTagKeys.length,
-                    })
-            }
-            ariaLabel={t("discovery.genres")}
-            size="compact"
-            chrome="toolbar"
-          />
-          <FilterChips
-            values={filters.genreTagKeys}
-            labels={genreLabels}
-            onRemove={(key) =>
-              onFiltersChange({
-                genreTagKeys: filters.genreTagKeys.filter(
-                  (candidate) => candidate !== key,
-                ),
-              })
-            }
-          />
-        </div>
-        {/* Themes are SMG-derived canonical tag keys, not user tags. They used
-            to be labelled with the generic "Tags" wording, which now belongs to
-            the administrator-defined registry below. */}
-        <div className="mb-4 min-w-0">
-          <FilterLabel
-            icon={
-              <Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            }
-          >
-            {t("title.catalogFilters.themes")}
-          </FilterLabel>
-          <MultiSelectDropdown
-            options={themeOptions}
-            selectedValues={filters.themeTagKeys}
-            onSelectedValuesChange={handleThemeChange}
-            triggerLabel={
-              filters.themeTagKeys.length === 0
-                ? t("title.catalogFilters.selectThemes")
-                : filters.themeTagKeys.length === 1
-                  ? (themeLabels.get(filters.themeTagKeys[0]) ??
-                    filters.themeTagKeys[0])
-                  : t("title.catalogFilters.selectedCount", {
-                      count: filters.themeTagKeys.length,
-                    })
-            }
-            ariaLabel={t("title.catalogFilters.themes")}
-            size="compact"
-            chrome="toolbar"
-          />
-          <FilterChips
-            values={filters.themeTagKeys}
-            labels={themeLabels}
-            onRemove={(key) =>
-              onFiltersChange({
-                themeTagKeys: filters.themeTagKeys.filter(
-                  (candidate) => candidate !== key,
-                ),
-              })
-            }
-          />
-        </div>
-      </div>
+      <ListFilterField
+        icon={<Film className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+        label={t("discovery.genres")}
+        options={genreOptions.map((option) => ({
+          code: option.value,
+          name: option.label,
+          nativeName: option.label,
+        }))}
+        include={filters.genreTagKeys}
+        onIncludeChange={handleGenreChange}
+        placeholder={t("discovery.selectGenres")}
+      />
+      <ListFilterField
+        icon={<Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+        label={t("title.catalogFilters.themes")}
+        options={themeOptions.map((option) => ({
+          code: option.value,
+          name: option.label,
+          nativeName: option.label,
+        }))}
+        include={filters.themeTagKeys}
+        onIncludeChange={handleThemeChange}
+        placeholder={t("title.catalogFilters.selectThemes")}
+      />
+      <div className="mb-4" />
 
       {/* User tags: any-of, drawn from the administrator-defined registry. An
           empty registry has nothing to offer and no free text to fall back on,
