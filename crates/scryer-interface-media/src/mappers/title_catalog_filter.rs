@@ -22,8 +22,18 @@ use scryer_interface_core::refusal;
 /// Largest day count a relative date condition accepts: about a century.
 pub const MAX_RELATIVE_DAYS: i32 = 36_500;
 
-/// Largest viewer clock offset a history day range accepts, either way.
+/// Largest viewer clock offset a day range accepts, either way.
 const MAX_UTC_OFFSET_MINUTES: i32 = 24 * 60 - 1;
+
+/// The viewer's clock offset from UTC a filter sent; none reads UTC.
+fn utc_offset_minutes(value: Option<i32>) -> Result<i32, AppError> {
+    let minutes = value.unwrap_or(0);
+    if (-MAX_UTC_OFFSET_MINUTES..=MAX_UTC_OFFSET_MINUTES).contains(&minutes) {
+        Ok(minutes)
+    } else {
+        Err(date_invalid("needs a UTC offset of less than a day"))
+    }
+}
 
 pub fn content_status(value: TitleCatalogContentStatusValue) -> TitleCatalogContentStatus {
     match value {
@@ -272,6 +282,7 @@ pub fn conditions_from_input(
         episodes_monitored: monitored_shares(filter.episodes_monitored.take()),
         has_missing_season: filter.has_missing_season.take(),
         today: None,
+        utc_offset_minutes: utc_offset_minutes(filter.utc_offset_minutes.take())?,
         quality_profile_ids: None,
     })
 }
@@ -488,14 +499,10 @@ pub fn title_history_conditions_from_input(
                 input.date.as_deref(),
                 input.end_date.as_deref(),
             )?;
-            let utc_offset_minutes = input.utc_offset_minutes.unwrap_or(0);
-            if !(-MAX_UTC_OFFSET_MINUTES..=MAX_UTC_OFFSET_MINUTES).contains(&utc_offset_minutes) {
-                return Err(date_invalid("needs a UTC offset of less than a day"));
-            }
             Some(TitleHistoryOccurred {
                 range,
                 negate,
-                utc_offset_minutes,
+                utc_offset_minutes: utc_offset_minutes(input.utc_offset_minutes)?,
             })
         }
         None => None,
@@ -824,6 +831,34 @@ mod tests {
             assert_eq!(
                 reason(date_condition(bad).expect_err("bad date input is refused")),
                 Some(refusal::INTERFACE_FILTER_DATE_INVALID)
+            );
+        }
+    }
+
+    #[test]
+    fn catalog_filter_carries_the_viewers_utc_offset() {
+        let offset = |utc_offset_minutes| {
+            title_catalog_filter_from_input(
+                Some(TitleCatalogFilterInput {
+                    utc_offset_minutes,
+                    ..Default::default()
+                }),
+                refusal::INTERFACE_FILTER_BLANK,
+            )
+        };
+        for (sent, kept) in [(None, 0), (Some(-420), -420), (Some(1439), 1439)] {
+            assert_eq!(
+                offset(sent).unwrap().conditions.utc_offset_minutes,
+                kept,
+                "{sent:?}"
+            );
+        }
+        // A clock a whole day or more from UTC is not a clock.
+        for sent in [1440, -1440] {
+            assert_eq!(
+                reason(offset(Some(sent)).err().expect("refused")),
+                Some(refusal::INTERFACE_FILTER_DATE_INVALID),
+                "{sent}"
             );
         }
     }

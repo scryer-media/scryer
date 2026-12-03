@@ -673,6 +673,38 @@ export function titleCatalogFilterInput(
   };
 }
 
+type TitleCatalogFilterWire = NonNullable<
+  ReturnType<typeof titleCatalogFilterInput>
+>;
+
+/** Minutes this browser's clock is ahead of UTC, now. */
+export function viewerUtcOffsetMinutes(): number {
+  // `0 -` keeps UTC at 0 rather than -0.
+  return 0 - new Date().getTimezoneOffset();
+}
+
+/** Whether a filter's conditions count days: dates, episode progress or missing seasons. */
+function titleCatalogFilterCountsDays(filter: TitleCatalogFilterWire): boolean {
+  return (
+    (filter.dates?.length ?? 0) > 0 ||
+    filter.hasMissingSeason !== undefined ||
+    (filter.numbers ?? []).some((row) => row.field === "EPISODE_PROGRESS")
+  );
+}
+
+/**
+ * A catalog filter as sent. One whose conditions count days carries the
+ * viewer's offset from UTC, so "today" and the added date's days are the
+ * viewer's, as the calendar's are.
+ */
+export function titleCatalogFilterWithViewerDays(
+  filter: TitleCatalogFilterWire | null,
+  utcOffsetMinutes: number = viewerUtcOffsetMinutes(),
+) {
+  if (!filter || !titleCatalogFilterCountsDays(filter)) return filter;
+  return { ...filter, utcOffsetMinutes };
+}
+
 export function titleCatalogProjectionSignature(
   projection: TitleCatalogProjection | undefined,
 ) {
@@ -796,7 +828,9 @@ export function buildTitleCatalogQueryVariables({
     facet,
     libraryIds: libraryIds.length > 0 ? libraryIds : null,
     query: query.trim() || null,
-    filter: titleCatalogFilterInput(filters, advancedFilters),
+    filter: titleCatalogFilterWithViewerDays(
+      titleCatalogFilterInput(filters, advancedFilters),
+    ),
     sort: titleCatalogSortInput(sort),
     limit,
     offset,

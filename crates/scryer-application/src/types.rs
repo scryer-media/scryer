@@ -1515,6 +1515,12 @@ pub struct TitleCatalogConditions {
     /// The day relative date conditions count from. `None` reads today's UTC
     /// date at query time.
     pub today: Option<chrono::NaiveDate>,
+    /// The viewer's clock offset from UTC in minutes, east positive. Days in
+    /// date conditions are the viewer's: [`Self::stamp_today`] takes today in
+    /// this offset, and the added date, a stored instant, is compared with
+    /// the instants the viewer's days start at. Date-only fields compare as
+    /// days. `0` is UTC.
+    pub utc_offset_minutes: i32,
     /// Each scope's effective quality profile id, lowercased, for a quality
     /// profile condition. Resolved by the application; a store given a
     /// quality profile condition without it matches no title on that
@@ -1540,6 +1546,7 @@ impl TitleCatalogConditions {
             episodes_monitored,
             has_missing_season,
             today: _,
+            utc_offset_minutes: _,
             quality_profile_ids: _,
         } = self;
         exclude_genre_tag_keys.is_empty()
@@ -1556,12 +1563,25 @@ impl TitleCatalogConditions {
             && has_missing_season.is_none()
     }
 
-    /// Fixes the day relative conditions count from to `today`, the
-    /// application clock's date, when any condition is set and no day was
+    /// The viewer's clock, from [`Self::utc_offset_minutes`]. An offset no
+    /// clock has reads UTC.
+    pub fn viewer_offset(&self) -> chrono::FixedOffset {
+        chrono::FixedOffset::east_opt(self.utc_offset_minutes.saturating_mul(60))
+            .unwrap_or_else(|| chrono::FixedOffset::east_opt(0).expect("UTC is an offset"))
+    }
+
+    /// The instant the viewer's `day` starts at, in UTC.
+    pub fn viewer_day_start(&self, day: chrono::NaiveDate) -> chrono::DateTime<chrono::Utc> {
+        let midnight = day.and_time(chrono::NaiveTime::MIN);
+        (midnight - self.viewer_offset()).and_utc()
+    }
+
+    /// Fixes the day relative conditions count from to the viewer's date at
+    /// `now`, the application clock, when any condition is set and no day was
     /// given. Dates, episode progress and missing seasons all read it.
-    pub fn stamp_today(&mut self, today: chrono::NaiveDate) {
+    pub fn stamp_today(&mut self, now: chrono::DateTime<chrono::Utc>) {
         if self.today.is_none() && !self.is_empty() {
-            self.today = Some(today);
+            self.today = Some(now.with_timezone(&self.viewer_offset()).date_naive());
         }
     }
 }
@@ -1573,6 +1593,7 @@ mod title_catalog_conditions_tests {
     #[test]
     fn every_condition_family_reads_the_application_clock() {
         let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 2).unwrap();
+        let now = today.and_hms_opt(12, 0, 0).unwrap().and_utc();
         let cases = [
             TitleCatalogConditions {
                 numbers: vec![TitleCatalogNumberCondition {
@@ -1587,12 +1608,12 @@ mod title_catalog_conditions_tests {
             },
         ];
         for mut conditions in cases {
-            conditions.stamp_today(today);
+            conditions.stamp_today(now);
             assert_eq!(conditions.today, Some(today), "{conditions:?}");
         }
 
         let mut empty = TitleCatalogConditions::default();
-        empty.stamp_today(today);
+        empty.stamp_today(now);
         assert_eq!(empty.today, None, "no condition needs a day");
 
         let given = chrono::NaiveDate::from_ymd_opt(2025, 1, 1).unwrap();
@@ -1601,8 +1622,45 @@ mod title_catalog_conditions_tests {
             today: Some(given),
             ..Default::default()
         };
-        fixed.stamp_today(today);
+        fixed.stamp_today(now);
         assert_eq!(fixed.today, Some(given), "a given day stays");
+    }
+
+    #[test]
+    fn today_and_day_starts_are_the_viewers() {
+        // 03:30 UTC on 2 December is still 1 December at UTC-7 and already
+        // 2 December at UTC+9.
+        let now = chrono::NaiveDate::from_ymd_opt(2026, 12, 2)
+            .unwrap()
+            .and_hms_opt(3, 30, 0)
+            .unwrap()
+            .and_utc();
+        let stamped = |utc_offset_minutes: i32| {
+            let mut conditions = TitleCatalogConditions {
+                has_missing_season: Some(true),
+                utc_offset_minutes,
+                ..Default::default()
+            };
+            conditions.stamp_today(now);
+            conditions
+        };
+        let day = |d: u32| chrono::NaiveDate::from_ymd_opt(2026, 12, d).unwrap();
+        assert_eq!(stamped(0).today, Some(day(2)));
+        assert_eq!(stamped(-420).today, Some(day(1)));
+        assert_eq!(stamped(540).today, Some(day(2)));
+
+        let instant = |d: u32, h: u32| {
+            chrono::NaiveDate::from_ymd_opt(2026, 12, d)
+                .unwrap()
+                .and_hms_opt(h, 0, 0)
+                .unwrap()
+                .and_utc()
+        };
+        assert_eq!(stamped(0).viewer_day_start(day(2)), instant(2, 0));
+        // The viewer's 2 December starts at 07:00 UTC at UTC-7 ...
+        assert_eq!(stamped(-420).viewer_day_start(day(2)), instant(2, 7));
+        // ... and at 15:00 UTC on 1 December at UTC+9.
+        assert_eq!(stamped(540).viewer_day_start(day(2)), instant(1, 15));
     }
 }
 

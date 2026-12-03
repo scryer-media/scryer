@@ -488,6 +488,11 @@ pub struct TitleCatalogFilterInput {
     pub values: Option<Vec<TitleCatalogValueConditionInput>>,
     /// Date conditions, ANDed.
     pub dates: Option<Vec<TitleCatalogDateConditionInput>>,
+    /// The viewer's clock offset from UTC in minutes, east positive, less
+    /// than a day either way. Relative date conditions count from the
+    /// viewer's today, and the added date is judged by the viewer's days.
+    /// Null reads UTC.
+    pub utc_offset_minutes: Option<i32>,
     /// Text conditions, ANDed. Matching ignores case.
     pub texts: Option<Vec<TitleCatalogTextConditionInput>>,
     /// Size and count conditions, ANDed.

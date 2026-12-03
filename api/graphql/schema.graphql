@@ -35834,6 +35834,13 @@ input TitleCatalogFilterInput {
 	"""
 	dates: [TitleCatalogDateConditionInput!]
 	"""
+	The viewer's clock offset from UTC in minutes, east positive, less
+	than a day either way. Relative date conditions count from the
+	viewer's today, and the added date is judged by the viewer's days.
+	Null reads UTC.
+	"""
+	utcOffsetMinutes: Int
+	"""
 	Text conditions, ANDed. Matching ignores case.
 	"""
 	texts: [TitleCatalogTextConditionInput!]

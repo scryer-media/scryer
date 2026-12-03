@@ -982,6 +982,38 @@ async fn assert_conditions(datastore: StoreDatastore) {
         "a one-day range includes that day",
     )
     .await;
+    // Bravo was added at midnight UTC on 15 February, which is the evening of
+    // the 14th seven hours west of UTC.
+    let viewer =
+        |conditions: TitleCatalogConditions, utc_offset_minutes: i32| TitleCatalogConditions {
+            utc_offset_minutes,
+            ..conditions
+        };
+    let added_on = |day_text: &str| {
+        date(
+            TitleCatalogDateKind::Added,
+            TitleCatalogDateRange::Between(day(day_text), day(day_text)),
+            false,
+        )
+    };
+    check(
+        viewer(added_on("2026-02-14"), 0),
+        only(&[]),
+        "added on the 14th in UTC",
+    )
+    .await;
+    check(
+        viewer(added_on("2026-02-14"), -420),
+        only(&[BRAVO]),
+        "added on the 14th west of UTC",
+    )
+    .await;
+    check(
+        viewer(added_on("2026-02-15"), -420),
+        only(&[]),
+        "not added on the 15th west of UTC",
+    )
+    .await;
 
     // Text, case-blind, with wildcards taken literally.
     check(
@@ -1425,6 +1457,7 @@ fn every_family_binds_one_value_per_placeholder() {
         episodes_monitored: vec![TitleCatalogMonitoredShare::All],
         has_missing_season: Some(true),
         today: Some(today()),
+        utc_offset_minutes: -420,
         quality_profile_ids: Some(TitleCatalogProfileNames {
             global: Some("hd".into()),
             ..Default::default()
@@ -1544,5 +1577,135 @@ async fn sqlite_condition_plans_use_indexes() {
                 "{case}: should not scan {table}: {plan:#?}"
             );
         }
+    }
+}
+
+/// The added date compares the bare column with the instants the viewer's
+/// days start at, so the created-at index serves it on both engines. At UTC
+/// SQLite binds the same day text as before offsets existed.
+#[test]
+fn added_dates_bind_the_viewers_day_starts() {
+    let instant = |text: &str| {
+        chrono::DateTime::parse_from_rfc3339(text)
+            .unwrap()
+            .with_timezone(&chrono::Utc)
+    };
+    let cases = [
+        (0, "2026-02-15", "2026-02-16"),
+        (-420, "2026-02-15T07:00:00", "2026-02-16T07:00:00"),
+        (540, "2026-02-14T15:00:00", "2026-02-15T15:00:00"),
+        (330, "2026-02-14T18:30:00", "2026-02-15T18:30:00"),
+    ];
+    for (utc_offset_minutes, first, after_last) in cases {
+        let conditions = TitleCatalogConditions {
+            today: Some(today()),
+            utc_offset_minutes,
+            ..date(
+                TitleCatalogDateKind::Added,
+                TitleCatalogDateRange::Between(day("2026-02-15"), day("2026-02-15")),
+                false,
+            )
+        };
+        for dialect in [
+            TitleCatalogSqlDialect::Sqlite,
+            TitleCatalogSqlDialect::Postgres,
+        ] {
+            let mut clauses = Vec::new();
+            let mut args = Vec::new();
+            catalog_conditions::push_condition_clauses(
+                &conditions,
+                dialect,
+                &mut clauses,
+                &mut args,
+            );
+            assert_eq!(
+                clauses,
+                vec!["(titles.created_at >= {} AND titles.created_at < {})".to_string()],
+                "{utc_offset_minutes} {dialect:?}"
+            );
+            let bound = |text: &str| match dialect {
+                TitleCatalogSqlDialect::Sqlite => text.to_string(),
+                TitleCatalogSqlDialect::Postgres => {
+                    let text = if text.len() == 10 {
+                        format!("{text}T00:00:00Z")
+                    } else {
+                        format!("{text}Z")
+                    };
+                    instant(&text).to_rfc3339()
+                }
+            };
+            let bound_args = args
+                .iter()
+                .map(|arg| match (dialect, arg) {
+                    (TitleCatalogSqlDialect::Sqlite, SqlArg::Text(text)) => text.clone(),
+                    (TitleCatalogSqlDialect::Postgres, SqlArg::Timestamp(at)) => at.to_rfc3339(),
+                    _ => panic!("{utc_offset_minutes} {dialect:?}: unexpected bind"),
+                })
+                .collect::<Vec<_>>();
+            assert_eq!(
+                bound_args,
+                vec![bound(first), bound(after_last)],
+                "{utc_offset_minutes} {dialect:?}"
+            );
+        }
+    }
+}
+
+/// A title added late in the UTC day is the next day east of UTC, and one
+/// added early is the previous day west of it. Stored text in either RFC 3339
+/// form, with or without fractions, lands on the right side of the bounds.
+#[tokio::test]
+async fn sqlite_added_dates_follow_the_viewers_days() {
+    let datastore = sqlite_datastore().await;
+    run(
+        &datastore,
+        "INSERT INTO libraries (id, facet, name, slug, is_default, created_at, updated_at)
+         VALUES ({}, 'movie', 'Conditions', 'conditions', FALSE, '2026-01-01T00:00:00Z',
+                 '2026-01-01T00:00:00Z')",
+        vec![text(LIBRARY_ID)],
+    )
+    .await;
+    const EARLY: &str = "early-movie";
+    const LATE: &str = "late-movie";
+    for (id, created_at) in [
+        (EARLY, "2026-02-15T03:00:00.250+00:00"),
+        (LATE, "2026-02-15T20:30:00Z"),
+    ] {
+        insert_title(
+            &datastore,
+            TitleRow {
+                id,
+                facet: "movie",
+                created_at,
+                folder_path: "/media/Movies/Synthetic",
+                columns: &[],
+                runtime: None,
+            },
+        )
+        .await;
+    }
+    let store = TitleStore::new(datastore);
+    let added_on = |day_text: &str, utc_offset_minutes: i32| {
+        with(TitleCatalogConditions {
+            utc_offset_minutes,
+            ..date(
+                TitleCatalogDateKind::Added,
+                TitleCatalogDateRange::Between(day(day_text), day(day_text)),
+                false,
+            )
+        })
+    };
+    for (day_text, utc_offset_minutes, expected) in [
+        ("2026-02-15", 0, vec![EARLY, LATE]),
+        ("2026-02-14", -420, vec![EARLY]),
+        ("2026-02-15", -420, vec![LATE]),
+        ("2026-02-15", 540, vec![EARLY]),
+        ("2026-02-16", 540, vec![LATE]),
+    ] {
+        assert_eq!(
+            ids(&store, added_on(day_text, utc_offset_minutes)).await,
+            only(&expected),
+            "added on {day_text} at {utc_offset_minutes}"
+        );
     }
 }

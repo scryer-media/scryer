@@ -221,8 +221,50 @@ test("value lists leave out libraries of facets the user does not see", () => {
   assert.deepEqual(pageOptionLibraryIds(libraries, [], noAnime), [
     "lib-movies",
   ]);
-  assert.deepEqual(
-    pageOptionLibraryIds(libraries, ["lib-anime"], noAnime),
-    ["lib-anime"],
+  assert.deepEqual(pageOptionLibraryIds(libraries, ["lib-anime"], noAnime), [
+    "lib-anime",
+  ]);
+});
+
+test("title date conditions on Wanted and Calendar count the viewer's days", () => {
+  const title = {
+    ...emptyWantedFilters().title,
+    dates: [
+      {
+        id: "a",
+        kind: "ADDED" as const,
+        operator: "IN_LAST" as const,
+        days: "7",
+        date: "",
+        endDate: "",
+      },
+    ],
+  };
+  const wanted = wantedFilterVariables({ ...emptyWantedFilters(), title }, 540);
+  assert.equal(
+    (wanted.titleFilter as { utcOffsetMinutes?: number }).utcOffsetMinutes,
+    540,
   );
+  const calendar = calendarFilterInput(
+    { ...emptyCalendarFilters(), title },
+    -420,
+  );
+  assert.equal(
+    (calendar?.titleFilter as { utcOffsetMinutes?: number }).utcOffsetMinutes,
+    -420,
+  );
+  // A title condition that counts no days sends no offset.
+  const named = wantedFilterVariables(
+    {
+      ...emptyWantedFilters(),
+      title: {
+        ...emptyWantedFilters().title,
+        texts: [
+          { id: "b", field: "TITLE", operator: "CONTAINS", value: "Alpha" },
+        ],
+      },
+    },
+    540,
+  );
+  assert.equal("utcOffsetMinutes" in (named.titleFilter ?? {}), false);
 });

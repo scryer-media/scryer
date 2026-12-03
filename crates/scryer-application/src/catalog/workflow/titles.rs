@@ -319,7 +319,7 @@ impl AppUseCase {
     ) -> AppResult<()> {
         filter
             .conditions
-            .stamp_today(self.runtime.environment.now().date_naive());
+            .stamp_today(self.runtime.environment.now());
         if filter.conditions.quality_profile_ids.is_none()
             && filter
                 .conditions

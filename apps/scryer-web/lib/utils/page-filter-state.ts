@@ -20,7 +20,9 @@ import {
   titleCatalogCompleteRows,
   titleCatalogDateInput,
   titleCatalogFilterInput,
+  titleCatalogFilterWithViewerDays,
   titleCatalogTextInput,
+  viewerUtcOffsetMinutes,
   type TitleCatalogAdvancedFilters,
   type TitleCatalogDateOperator,
   type TitleCatalogTextRow,
@@ -196,16 +198,28 @@ function choiceInput<Value extends string>(
   };
 }
 
-/** The title conditions on the wire, or null when there are none. */
-function titleFilterInput(title: TitleCatalogAdvancedFilters) {
-  return titleCatalogFilterInput(EMPTY_TITLE_QUICK_FILTERS, title);
+/**
+ * The title conditions on the wire, or null when there are none. Days they
+ * count are the viewer's.
+ */
+function titleFilterInput(
+  title: TitleCatalogAdvancedFilters,
+  utcOffsetMinutes: number = viewerUtcOffsetMinutes(),
+) {
+  return titleCatalogFilterWithViewerDays(
+    titleCatalogFilterInput(EMPTY_TITLE_QUICK_FILTERS, title),
+    utcOffsetMinutes,
+  );
 }
 
 /** The `wantedItems` arguments the filters add; nulls narrow nothing. */
-export function wantedFilterVariables(state: WantedFilterState) {
+export function wantedFilterVariables(
+  state: WantedFilterState,
+  utcOffsetMinutes: number = viewerUtcOffsetMinutes(),
+) {
   const types = choiceInput(state.itemTypes, WANTED_ITEM_TYPES);
   return {
-    titleFilter: titleFilterInput(state.title),
+    titleFilter: titleFilterInput(state.title, utcOffsetMinutes),
     itemTypes: types.include,
     excludeItemTypes: types.exclude,
   };
@@ -218,8 +232,11 @@ function calendarTextInput(row: CalendarTextRow) {
 }
 
 /** The `calendarEpisodes` filter, or null when nothing narrows it. */
-export function calendarFilterInput(state: CalendarFilterState) {
-  const titleFilter = titleFilterInput(state.title);
+export function calendarFilterInput(
+  state: CalendarFilterState,
+  utcOffsetMinutes: number = viewerUtcOffsetMinutes(),
+) {
+  const titleFilter = titleFilterInput(state.title, utcOffsetMinutes);
   const kinds = choiceInput(state.kinds, CALENDAR_ENTRY_KINDS);
   const episodeTitle = titleCatalogCompleteRows(
     state.episodeTitles,
@@ -239,12 +256,6 @@ export function calendarFilterInput(state: CalendarFilterState) {
     ...(kinds.exclude ? { excludeKinds: kinds.exclude } : {}),
     ...(episodeTitle.length > 0 ? { episodeTitle } : {}),
   };
-}
-
-/** Minutes this browser's clock is ahead of UTC, now. */
-function viewerUtcOffsetMinutes(): number {
-  // `0 -` keeps UTC at 0 rather than -0.
-  return 0 - new Date().getTimezoneOffset();
 }
 
 /**

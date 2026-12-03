@@ -98,11 +98,13 @@ pub(super) fn push_condition_clauses(
         push_value_condition(condition, conditions, dialect, clauses, args);
     }
 
-    let today = conditions
-        .today
-        .unwrap_or_else(|| chrono::Utc::now().date_naive());
+    let today = conditions.today.unwrap_or_else(|| {
+        chrono::Utc::now()
+            .with_timezone(&conditions.viewer_offset())
+            .date_naive()
+    });
     for condition in &conditions.dates {
-        if let Some(clause) = date_clause(condition, today, dialect, args) {
+        if let Some(clause) = date_clause(condition, conditions, today, dialect, args) {
             clauses.push(clause);
         }
     }
@@ -575,8 +577,32 @@ fn text_day_in_range(
     format!("({})", tests.join(" AND "))
 }
 
+/// The bind for the instant the viewer's `day` starts at, compared with a
+/// stored creation instant. SQLite stores RFC 3339 text in UTC, so the bind
+/// is UTC text: just the day at UTC midnight, the same text the filter bound
+/// before offsets, and the day and time otherwise. Either is a prefix of
+/// every stored form of that instant, `Z` or `+00:00`, with or without
+/// fractions, so text order is time order. Postgres compares instants.
+fn day_start_arg(
+    conditions: &TitleCatalogConditions,
+    day: NaiveDate,
+    dialect: TitleCatalogSqlDialect,
+) -> SqlArg {
+    let start = conditions.viewer_day_start(day);
+    match dialect {
+        TitleCatalogSqlDialect::Sqlite if start.time() == chrono::NaiveTime::MIN => {
+            SqlArg::Text(day_text(start.date_naive()))
+        }
+        TitleCatalogSqlDialect::Sqlite => {
+            SqlArg::Text(start.format("%Y-%m-%dT%H:%M:%S").to_string())
+        }
+        TitleCatalogSqlDialect::Postgres => SqlArg::Timestamp(start),
+    }
+}
+
 fn date_clause(
     condition: &TitleCatalogDateCondition,
+    conditions: &TitleCatalogConditions,
     today: NaiveDate,
     dialect: TitleCatalogSqlDialect,
     args: &mut Vec<SqlArg>,
@@ -619,18 +645,16 @@ fn date_clause(
             )
         }
         TitleCatalogDateKind::Added => {
+            // A stored instant: the viewer's days start at their own instants.
+            // The column is compared bare so its index serves the range.
             let mut tests = Vec::new();
-            let cast = |placeholder: &str| match dialect {
-                TitleCatalogSqlDialect::Sqlite => placeholder.to_string(),
-                TitleCatalogSqlDialect::Postgres => format!("CAST({placeholder} AS TIMESTAMPTZ)"),
-            };
             if let Some(first) = first {
-                tests.push(format!("titles.created_at >= {}", cast("{}")));
-                args.push(SqlArg::Text(day_text(first)));
+                tests.push("titles.created_at >= {}".to_string());
+                args.push(day_start_arg(conditions, first, dialect));
             }
-            if let Some(after_last) = last.and_then(next_day_text) {
-                tests.push(format!("titles.created_at < {}", cast("{}")));
-                args.push(SqlArg::Text(after_last));
+            if let Some(after_last) = last.and_then(|last| last.checked_add_days(Days::new(1))) {
+                tests.push("titles.created_at < {}".to_string());
+                args.push(day_start_arg(conditions, after_last, dialect));
             }
             if tests.is_empty() {
                 "1 = 1".to_string()

@@ -9,6 +9,8 @@ import {
   titleCatalogProjectionForTable,
   titleCatalogQueryKey,
   titleCatalogAdvancedFiltersActive,
+  titleCatalogFilterInput,
+  titleCatalogFilterWithViewerDays,
   titleCatalogRatingInput,
   titleCatalogSortInput,
   type TitleCatalogAdvancedFilters,
@@ -502,8 +504,8 @@ test("the default advanced filters send no condition", () => {
 });
 
 test("only complete condition rows reach the wire", () => {
-  const filter = (advanced: Partial<TitleCatalogAdvancedFilters>) =>
-    buildTitleCatalogQueryVariables({
+  const filter = (advanced: Partial<TitleCatalogAdvancedFilters>) => {
+    const sent = buildTitleCatalogQueryVariables({
       facet: "series",
       libraryIds: [],
       query: "",
@@ -513,6 +515,14 @@ test("only complete condition rows reach the wire", () => {
       limit: 72,
       offset: 0,
     }).filter;
+    if (!sent) return sent;
+    // The browser's offset rides along with day conditions; it has its own
+    // test below.
+    const { utcOffsetMinutes: _offset, ...rest } = sent as typeof sent & {
+      utcOffsetMinutes?: number;
+    };
+    return rest;
+  };
 
   assert.equal(
     filter({
@@ -675,4 +685,57 @@ test("rating values stay within the source's own scale", () => {
     value: 4.5,
   });
   assert.equal(titleCatalogRatingInput(row("unknownsource", "5")), null);
+});
+
+test("filters that count days carry the viewer's offset from UTC", () => {
+  const wire = (advanced: Partial<TitleCatalogAdvancedFilters>) =>
+    titleCatalogFilterInput(EMPTY_TITLE_QUICK_FILTERS, {
+      ...EMPTY_TITLE_ADVANCED_FILTERS,
+      ...advanced,
+    });
+  const added = wire({
+    dates: [
+      {
+        id: "row-a",
+        kind: "ADDED",
+        operator: "IN_LAST",
+        days: "7",
+        date: "",
+        endDate: "",
+      },
+    ],
+  });
+  for (const offset of [-420, 0, 540]) {
+    assert.equal(
+      (
+        titleCatalogFilterWithViewerDays(added, offset) as {
+          utcOffsetMinutes?: number;
+        }
+      ).utcOffsetMinutes,
+      offset,
+    );
+  }
+  for (const counted of [
+    wire({ hasMissingSeason: true }),
+    wire({
+      numbers: [
+        {
+          id: "row-b",
+          field: "EPISODE_PROGRESS",
+          operator: "AT_LEAST",
+          value: "50",
+          maximum: "",
+        },
+      ],
+    }),
+  ]) {
+    assert.deepEqual(titleCatalogFilterWithViewerDays(counted, -420), {
+      ...counted,
+      utcOffsetMinutes: -420,
+    });
+  }
+  // Nothing counts days: the filter goes out as it was.
+  const tags = wire({ genreTagKeys: ["canonical:genre:drama"] });
+  assert.equal(titleCatalogFilterWithViewerDays(tags, -420), tags);
+  assert.equal(titleCatalogFilterWithViewerDays(null, -420), null);
 });
