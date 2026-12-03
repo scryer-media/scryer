@@ -331,6 +331,7 @@ fn catalog_refresh_signal(activity: ActivityEvent) -> ActivityEvent {
         actor_kind: scryer_domain::DomainEventActorKind::System,
         actor_user_id: None,
         actor_display_name: "System".to_string(),
+        release_name: None,
         message: String::new(),
         ..activity
     }

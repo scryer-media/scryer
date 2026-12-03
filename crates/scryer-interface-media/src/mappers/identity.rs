@@ -235,6 +235,7 @@ pub fn from_activity_event(event: ActivityEvent) -> ActivityEventPayload {
         title_id: event.title_id.map(Into::into),
         facet: event.facet.as_deref().and_then(MediaFacetValue::parse),
         episode_ids: event.episode_ids.into_iter().map(Into::into).collect(),
+        release_name: event.release_name,
         message: event.message,
         occurred_at: event.occurred_at,
     }

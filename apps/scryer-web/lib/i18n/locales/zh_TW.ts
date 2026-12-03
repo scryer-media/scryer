@@ -3145,6 +3145,7 @@ const zh_TW: LocaleDictionary = {
   "toast.releaseGrabbed": "已抓取發行版本",
   "toast.titleImported": "作品已匯入",
   "toast.viewInCatalog": "在目錄中檢視",
+  "toast.viewInActivity": "在活動中檢視",
   "label.back": "返回",
   "label.close": "關閉",
   "label.copy": "複製",

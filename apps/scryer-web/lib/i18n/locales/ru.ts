@@ -11702,6 +11702,7 @@ const ru: LocaleDictionary = {
   "toast.releaseGrabbed": "Релиз добавлен в загрузку",
   "toast.titleImported": "Тайтл импортирован",
   "toast.viewInCatalog": "Открыть в каталоге",
+  "toast.viewInActivity": "Открыть в активности",
   "title.renameAction": "Переименовать",
   "title.moveAction": "Переместить",
   "title.topBilledCast": "В главных ролях",

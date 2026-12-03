@@ -6433,6 +6433,7 @@ const ko: LocaleDictionary = {
   "toast.releaseGrabbed": "릴리스를 받았습니다",
   "toast.titleImported": "타이틀을 가져왔습니다",
   "toast.viewInCatalog": "카탈로그에서 보기",
+  "toast.viewInActivity": "활동에서 보기",
 
   "label.back": "뒤로",
   "label.close": "닫기",

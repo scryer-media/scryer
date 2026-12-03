@@ -6399,6 +6399,7 @@ const nl: LocaleDictionary = {
   "toast.releaseGrabbed": "Release opgehaald",
   "toast.titleImported": "Titel geïmporteerd",
   "toast.viewInCatalog": "Bekijken in catalogus",
+  "toast.viewInActivity": "Bekijken in activiteit",
 
   "label.back": "Terug",
   "label.close": "Sluiten",

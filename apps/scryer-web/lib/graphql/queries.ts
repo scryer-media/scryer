@@ -2625,6 +2625,8 @@ export const activitySubscriptionQuery = `subscription ActivityStream {
     actorDisplayName
     titleId
     facet
+    episodeIds
+    releaseName
     message
     occurredAt
   }

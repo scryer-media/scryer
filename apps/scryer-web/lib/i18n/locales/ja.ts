@@ -6567,6 +6567,7 @@ const ja: LocaleDictionary = {
   "toast.releaseGrabbed": "リリースを取得しました",
   "toast.titleImported": "タイトルをインポートしました",
   "toast.viewInCatalog": "カタログで表示",
+  "toast.viewInActivity": "アクティビティで表示",
 
   "label.back": "戻る",
   "label.close": "閉じる",

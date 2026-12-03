@@ -350,6 +350,11 @@ type ActivityEventPayload {
 	"""
 	episodeIds: [ID!]!
 	"""
+	Name of the release the activity is about, such as a grabbed or failed
+	download, or null when it is not about one release.
+	"""
+	releaseName: String
+	"""
 	Human-readable activity message.
 	"""
 	message: String!

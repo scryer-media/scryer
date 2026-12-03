@@ -6166,6 +6166,7 @@ const zh_CN: LocaleDictionary = {
   "toast.releaseGrabbed": "已抓取发布版本",
   "toast.titleImported": "作品已导入",
   "toast.viewInCatalog": "在目录中查看",
+  "toast.viewInActivity": "在活动中查看",
 
   "label.back": "返回",
   "label.close": "关闭",

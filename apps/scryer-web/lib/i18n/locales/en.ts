@@ -6658,6 +6658,7 @@ const en: LocaleDictionary = {
   "toast.releaseGrabbed": "Release grabbed",
   "toast.titleImported": "Title imported",
   "toast.viewInCatalog": "View in catalog",
+  "toast.viewInActivity": "View in activity",
 
   "label.back": "Back",
   "label.close": "Close",
