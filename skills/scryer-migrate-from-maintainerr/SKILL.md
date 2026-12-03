@@ -99,7 +99,7 @@ By `state`:
   Facts with `details.severity` `ERROR` say why, `details.ruleIndex` (from 0)
   which Maintainerr rule. A comparison that Scryer's facts could make match
   more titles than Maintainerr's fails the group this way too (the
-  `*_widens` codes). Rewrite it with `scryer-write-rules`, or delete it in the
+  `*_widens` codes). Rewrite it with `scryer-write-lifecycle-rules`, or delete it in the
   web UI, as the operator chooses.
 - `SKIPPED_EXISTS`, reason `RULE_IMPORT_ALREADY_EXISTS`: a rule named
   `(Maintainerr) <group name>` or `(Maintainerr) FAILED - <group name>` already

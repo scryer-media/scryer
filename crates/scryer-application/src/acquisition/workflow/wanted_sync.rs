@@ -146,7 +146,7 @@ impl AppUseCase {
         scopes: &[LandedBarScope],
         memo_ticket: Option<crate::quality::landed_bar_memo::LandedBarMemoTicket>,
     ) -> Vec<Option<crate::quality::landed_bar_memo::LandedBar>> {
-        let mut bars = vec![None; scopes.len()];
+        let bars = vec![None; scopes.len()];
         if scopes.is_empty() {
             return bars;
         }
@@ -224,20 +224,6 @@ impl AppUseCase {
         }
         // Each collection's members, in catalog order, indexed once for the
         // page rather than filtered out of the title's episodes per lookup.
-        type MembersByCollection<'m> = HashMap<&'m str, HashMap<&'m str, Vec<&'m str>>>;
-        fn members_of<'m>(
-            index: &'m MembersByCollection<'m>,
-            title_id: &str,
-            collection_id: &str,
-        ) -> &'m [&'m str] {
-            index
-                .get(title_id)
-                .and_then(|collections| collections.get(collection_id))
-                .map_or(&[], Vec::as_slice)
-        }
-        fn indices_of<'m>(index: &'m HashMap<&str, Vec<usize>>, title_id: &str) -> &'m [usize] {
-            index.get(title_id).map_or(&[], Vec::as_slice)
-        }
         let mut members_by_collection: MembersByCollection<'_> = HashMap::new();
         for (title_id, episodes) in &episodes_by_title {
             for episode in episodes {
@@ -251,9 +237,6 @@ impl AppUseCase {
                 }
             }
         }
-        let collection_members = |title_id: &str, collection_id: &str| {
-            members_of(&members_by_collection, title_id, collection_id)
-        };
         // Each title's files, in listing order.
         let mut files_by_title: HashMap<&str, Vec<usize>> = HashMap::new();
         for (index, file) in files.iter().enumerate() {
@@ -274,7 +257,7 @@ impl AppUseCase {
                     .copied()
                     .filter(|index| {
                         scope.matches(&files[*index], |collection_id| {
-                            collection_members(&scope.title_id, collection_id)
+                            members_of(&members_by_collection, &scope.title_id, collection_id)
                         })
                     })
                     .collect()
@@ -293,13 +276,40 @@ impl AppUseCase {
             .await
             .unwrap_or_default();
 
-        // One scoring context per title, reused by every scope that title owns.
-        let mut bars_by_scope: HashMap<
-            (usize, Vec<String>),
-            crate::quality::landed_bar_memo::LandedBar,
-        > = HashMap::new();
-        // Titles on a page share a handful of libraries.
-        let mut library_names: HashMap<String, Option<String>> = HashMap::new();
+        // An added quality profile's scopes are scored with that profile. The
+        // titles' quality profiles and the catalog are read once for the page,
+        // and only when such a scope has a file to score.
+        let mut added_titles: Vec<String> = scopes
+            .iter()
+            .zip(&matches_by_scope)
+            .filter(|(scope, matches)| !scope.profile_slot.is_main() && !matches.is_empty())
+            .map(|(scope, _)| scope.title_id.clone())
+            .collect();
+        added_titles.sort();
+        added_titles.dedup();
+        let added_profiles = if added_titles.is_empty() {
+            None
+        } else {
+            self.read_added_profiles_for_landed_bars(&added_titles)
+                .await
+        };
+
+        let page = LandedBarPage {
+            scopes,
+            files: &files,
+            matches_by_scope: &matches_by_scope,
+            episodes_by_title: &episodes_by_title,
+            members_by_collection: &members_by_collection,
+            memo_ticket,
+        };
+        let mut tally = LandedBarTally {
+            bars,
+            // One bar per scored file and episode span, reused by every scope
+            // that file occupies.
+            bars_by_scope: HashMap::new(),
+            // Titles on a page share a handful of libraries.
+            library_names: HashMap::new(),
+        };
         // Each title's scopes, in page order.
         let mut scopes_by_title: HashMap<&str, Vec<usize>> = HashMap::new();
         for (scope_index, scope) in scopes.iter().enumerate() {
@@ -315,110 +325,205 @@ impl AppUseCase {
             {
                 continue;
             }
-            let profile = match self.resolve_quality_profile_for_title(title).await {
-                Ok(profile) => profile,
-                Err(error) => {
-                    tracing::warn!(
-                        error = %error,
-                        title_id = %title.id,
-                        "failed to resolve quality profile for the landed bar; leaving it unset"
-                    );
-                    continue;
-                }
-            };
-            let context = self
-                .resolve_canonical_scoring_context_with_library_names(
-                    title,
-                    &profile,
-                    &mut library_names,
-                )
-                .await;
-            let memo_base = memo_ticket.map(|_| {
-                let mut hasher = blake3::Hasher::new();
-                context.hash_memo_inputs(&mut hasher);
-                hasher
-            });
-            let no_episodes: Vec<scryer_domain::Episode> = Vec::new();
-            let title_episodes = episodes_by_title
+            let title_scopes = scopes_by_title
                 .get(title.id.as_str())
-                .unwrap_or(&no_episodes);
-            for &scope_index in scopes_by_title
-                .get(title.id.as_str())
-                .map_or(&[][..], Vec::as_slice)
-            {
-                let scope = &scopes[scope_index];
-                for &index in &matches_by_scope[scope_index] {
-                    let file = &files[index];
-                    let mut episode_ids = Vec::new();
-                    if file.file.analysis_details.disc.is_some() {
-                        if let Some(id) = LandedBarScope::non_empty(&scope.episode_id) {
-                            episode_ids.push(id.to_owned());
-                        } else if let Some(id) = LandedBarScope::non_empty(&scope.collection_id)
-                            && LandedBarScope::non_empty(&scope.series_movie_link_id).is_none()
-                        {
-                            episode_ids.extend(
-                                collection_members(&scope.title_id, id)
-                                    .iter()
-                                    .copied()
-                                    .filter(|id| file.is_primary_for(id))
-                                    .map(str::to_owned),
-                            );
-                        }
-                        episode_ids.sort();
-                        episode_ids.dedup();
-                    }
-                    let landed = *bars_by_scope
-                        .entry((index, episode_ids.clone()))
-                        .or_insert_with(|| {
-                            // Ordinary multi-episode files retain their whole-span
-                            // runtime basis. Disc title facts are scoped separately.
-                            let basis = crate::acquisition_coverage::episode_span_size_basis(
-                                title_episodes,
-                                &file.episode_ids,
-                                title.runtime_minutes,
-                            );
-                            // The key covers exactly the arguments the
-                            // derivation below reads; the context's share
-                            // was hashed once for the title.
-                            let memo = memo_ticket.zip(memo_base.as_ref()).map(|(ticket, base)| {
-                                use crate::quality::landed_bar_memo::{finish_key, hash_debug};
-                                let mut hasher = base.clone();
-                                hash_debug(&mut hasher, &file.file);
-                                hash_debug(&mut hasher, &basis);
-                                hash_debug(&mut hasher, &episode_ids);
-                                (ticket, finish_key(&hasher))
-                            });
-                            let memo_store = &self.runtime.acquisition.landed_bar_memo;
-                            if let Some(bar) =
-                                memo.and_then(|(ticket, key)| memo_store.get(ticket, &key))
-                            {
-                                return bar;
-                            }
-                            let facts = self.incumbent_bar_for_episodes(
-                                &file.file,
-                                &context,
-                                basis,
-                                &episode_ids,
-                            );
-                            let bar = crate::quality::landed_bar_memo::LandedBar {
-                                score: facts.score,
-                                tier_index: facts.tier_index,
-                                language: facts.language,
-                            };
-                            if let Some((ticket, key)) = memo {
-                                memo_store.fill(ticket, key, bar);
-                            }
-                            bar
-                        });
-                    bars[scope_index] = Some(
-                        bars[scope_index].map_or(landed, |current| {
-                            current.with_file(landed, &context.profile().criteria.decision_pipeline)
-                        }),
-                    );
+                .map_or(&[][..], Vec::as_slice);
+            // Each quality profile's scopes are scored with that profile, in
+            // page order. A title with only main scopes is one group.
+            let mut profile_slots: Vec<&scryer_domain::ProfileSlot> = Vec::new();
+            for &scope_index in title_scopes {
+                let profile_slot = &scopes[scope_index].profile_slot;
+                if !profile_slots.contains(&profile_slot) {
+                    profile_slots.push(profile_slot);
                 }
             }
+            for profile_slot in profile_slots {
+                let slot_scopes: Vec<usize> = title_scopes
+                    .iter()
+                    .copied()
+                    .filter(|&scope_index| &scopes[scope_index].profile_slot == profile_slot)
+                    .collect();
+                if slot_scopes
+                    .iter()
+                    .all(|&scope_index| matches_by_scope[scope_index].is_empty())
+                {
+                    continue;
+                }
+                let profile = if profile_slot.is_main() {
+                    self.resolve_quality_profile_for_title_in_slot(title, None, profile_slot)
+                        .await
+                } else {
+                    let Some((slots_by_title, catalog)) = added_profiles.as_ref() else {
+                        continue;
+                    };
+                    crate::acquisition_decision_helpers::added_quality_profile_in_catalog(
+                        slots_by_title.get(&title.id).map_or(&[][..], Vec::as_slice),
+                        profile_slot,
+                        catalog,
+                    )
+                };
+                let profile = match profile {
+                    Ok(profile) => profile,
+                    Err(error) => {
+                        tracing::warn!(
+                            error = %error,
+                            title_id = %title.id,
+                            profile_slot = %profile_slot.as_str(),
+                            "failed to resolve quality profile for the landed bar; leaving it unset"
+                        );
+                        continue;
+                    }
+                };
+                self.score_landed_bars_for_profile(
+                    &page,
+                    title,
+                    &profile,
+                    profile_slot,
+                    &slot_scopes,
+                    &mut tally,
+                )
+                .await;
+            }
         }
-        bars
+        tally.bars
+    }
+
+    /// Each title's quality profiles and the quality profile catalog, read
+    /// once for a page of landed bars. `None` when either read fails: the
+    /// added quality profiles' bars are then left unset.
+    async fn read_added_profiles_for_landed_bars(
+        &self,
+        title_ids: &[String],
+    ) -> Option<(
+        HashMap<String, Vec<scryer_domain::EffectiveProfileSlot>>,
+        Vec<QualityProfile>,
+    )> {
+        let read = async {
+            let slots = self
+                .services
+                .library
+                .quality_profile_slots
+                .effective_profile_slots_for_titles(title_ids)
+                .await?;
+            let catalog = self.load_quality_profiles().await?;
+            AppResult::Ok((slots, catalog))
+        };
+        match read.await {
+            Ok(read) => Some(read),
+            Err(error) => {
+                tracing::warn!(
+                    error = %error,
+                    "failed to read added quality profiles for the landed bars; leaving them unset"
+                );
+                None
+            }
+        }
+    }
+
+    /// Score the landed bars of one quality profile's scopes of `title` with
+    /// that profile, into `tally`.
+    async fn score_landed_bars_for_profile(
+        &self,
+        page: &LandedBarPage<'_>,
+        title: &scryer_domain::Title,
+        profile: &QualityProfile,
+        profile_slot: &scryer_domain::ProfileSlot,
+        slot_scopes: &[usize],
+        tally: &mut LandedBarTally,
+    ) {
+        // Tagged with its key so rules see which quality profile they judge
+        // for, and an added profile's bars never share main's memo entries.
+        let context = self
+            .resolve_canonical_scoring_context_with_library_names(
+                title,
+                profile,
+                &mut tally.library_names,
+            )
+            .await
+            .for_profile_slot(profile_slot.clone());
+        let memo_base = page.memo_ticket.map(|_| {
+            let mut hasher = blake3::Hasher::new();
+            context.hash_memo_inputs(&mut hasher);
+            hasher
+        });
+        let title_episodes = page
+            .episodes_by_title
+            .get(title.id.as_str())
+            .map_or(&[][..], Vec::as_slice);
+        for &scope_index in slot_scopes {
+            let scope = &page.scopes[scope_index];
+            for &index in &page.matches_by_scope[scope_index] {
+                let file = &page.files[index];
+                let mut episode_ids = Vec::new();
+                if file.file.analysis_details.disc.is_some() {
+                    if let Some(id) = LandedBarScope::non_empty(&scope.episode_id) {
+                        episode_ids.push(id.to_owned());
+                    } else if let Some(id) = LandedBarScope::non_empty(&scope.collection_id)
+                        && LandedBarScope::non_empty(&scope.series_movie_link_id).is_none()
+                    {
+                        episode_ids.extend(
+                            members_of(page.members_by_collection, &scope.title_id, id)
+                                .iter()
+                                .copied()
+                                .filter(|id| file.is_primary_for(id))
+                                .map(str::to_owned),
+                        );
+                    }
+                    episode_ids.sort();
+                    episode_ids.dedup();
+                }
+                let landed = *tally
+                    .bars_by_scope
+                    .entry((index, episode_ids.clone()))
+                    .or_insert_with(|| {
+                        // Ordinary multi-episode files retain their whole-span
+                        // runtime basis. Disc title facts are scoped separately.
+                        let basis = crate::acquisition_coverage::episode_span_size_basis(
+                            title_episodes,
+                            &file.episode_ids,
+                            title.runtime_minutes,
+                        );
+                        // The key covers exactly the arguments the derivation
+                        // below reads; the context's share was hashed once for
+                        // the title.
+                        let memo =
+                            page.memo_ticket
+                                .zip(memo_base.as_ref())
+                                .map(|(ticket, base)| {
+                                    use crate::quality::landed_bar_memo::{finish_key, hash_debug};
+                                    let mut hasher = base.clone();
+                                    hash_debug(&mut hasher, &file.file);
+                                    hash_debug(&mut hasher, &basis);
+                                    hash_debug(&mut hasher, &episode_ids);
+                                    (ticket, finish_key(&hasher))
+                                });
+                        let memo_store = &self.runtime.acquisition.landed_bar_memo;
+                        if let Some(bar) =
+                            memo.and_then(|(ticket, key)| memo_store.get(ticket, &key))
+                        {
+                            return bar;
+                        }
+                        let facts = self.incumbent_bar_for_episodes(
+                            &file.file,
+                            &context,
+                            basis,
+                            &episode_ids,
+                        );
+                        let bar = crate::quality::landed_bar_memo::LandedBar {
+                            score: facts.score,
+                            tier_index: facts.tier_index,
+                            language: facts.language,
+                        };
+                        if let Some((ticket, key)) = memo {
+                            memo_store.fill(ticket, key, bar);
+                        }
+                        bar
+                    });
+                tally.bars[scope_index] = Some(tally.bars[scope_index].map_or(landed, |current| {
+                    current.with_file(landed, &context.profile().criteria.decision_pipeline)
+                }));
+            }
+        }
     }
 
     /// [`Self::landed_bars_for_scopes`] over persisted state rows — the
@@ -435,6 +540,7 @@ impl AppUseCase {
                 episode_id: item.episode_id.clone(),
                 collection_id: item.collection_id.clone(),
                 series_movie_link_id: item.series_movie_link_id.clone(),
+                profile_slot: item.profile_slot.clone(),
             })
             .collect();
         let bars = self.landed_bars_for_scopes(&scopes).await;
@@ -442,6 +548,43 @@ impl AppUseCase {
             item.landed_bar = bar;
         }
     }
+}
+
+/// Each title's collections' members, in catalog order, for one page of
+/// landed bars.
+type MembersByCollection<'m> = HashMap<&'m str, HashMap<&'m str, Vec<&'m str>>>;
+
+fn members_of<'m>(
+    index: &'m MembersByCollection<'m>,
+    title_id: &str,
+    collection_id: &str,
+) -> &'m [&'m str] {
+    index
+        .get(title_id)
+        .and_then(|collections| collections.get(collection_id))
+        .map_or(&[], Vec::as_slice)
+}
+
+fn indices_of<'m>(index: &'m HashMap<&str, Vec<usize>>, title_id: &str) -> &'m [usize] {
+    index.get(title_id).map_or(&[], Vec::as_slice)
+}
+
+/// What one page of landed bars is scored from.
+struct LandedBarPage<'p> {
+    scopes: &'p [LandedBarScope],
+    files: &'p [LandedBarFile],
+    /// The files occupying each scope, by index into `files`.
+    matches_by_scope: &'p [Vec<usize>],
+    episodes_by_title: &'p HashMap<&'p str, Vec<scryer_domain::Episode>>,
+    members_by_collection: &'p MembersByCollection<'p>,
+    memo_ticket: Option<crate::quality::landed_bar_memo::LandedBarMemoTicket>,
+}
+
+/// The bars of one page as they are scored.
+struct LandedBarTally {
+    bars: Vec<Option<crate::quality::landed_bar_memo::LandedBar>>,
+    bars_by_scope: HashMap<(usize, Vec<String>), crate::quality::landed_bar_memo::LandedBar>,
+    library_names: HashMap<String, Option<String>>,
 }
 
 /// One scope's identity for landed-bar resolution.
@@ -456,6 +599,9 @@ pub(crate) struct LandedBarScope {
     pub episode_id: Option<String>,
     pub collection_id: Option<String>,
     pub series_movie_link_id: Option<String>,
+    /// The quality profile whose files occupy the scope. Files under another
+    /// quality profile of the title never set its bar.
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 impl LandedBarScope {
@@ -479,6 +625,9 @@ impl LandedBarScope {
         file: &LandedBarFile,
         collection_members: impl Fn(&str) -> &'a [&'a str],
     ) -> bool {
+        if file.file.profile_slot != self.profile_slot {
+            return false;
+        }
         if let Some(episode_id) = Self::non_empty(&self.episode_id) {
             return file.is_primary_for(episode_id);
         }
@@ -729,10 +878,14 @@ impl AppUseCase {
     }
 }
 impl AppUseCase {
+    /// The title's wanted rows a submission over `scope` for `profile_slot`
+    /// covers. Rows of the title's other quality profiles are never covered:
+    /// a grab for one profile leaves the others wanted.
     pub(crate) async fn covered_wanted_item_ids_for_submission_scope(
         &self,
         title_id: &str,
         scope: &SubmissionScope,
+        profile_slot: &scryer_domain::ProfileSlot,
         fallback_wanted_item_id: &str,
     ) -> AppResult<Vec<String>> {
         let title_ids = [title_id.to_string()];
@@ -775,6 +928,7 @@ impl AppUseCase {
             request_signature: None,
             scope: scope.clone(),
             release_listing_json: None,
+            profile_slot: profile_slot.clone(),
         };
 
         let mut covered = items
@@ -787,7 +941,12 @@ impl AppUseCase {
                         .and_then(|episode| episode.collection_id.as_deref())
                 });
                 item.id == fallback_wanted_item_id
-                    || submission_blocks_wanted_item(&fake_submission, item, episode_collection_id)
+                    || (item.profile_slot == *profile_slot
+                        && submission_blocks_wanted_item(
+                            &fake_submission,
+                            item,
+                            episode_collection_id,
+                        ))
             })
             .map(|item| item.id.clone())
             .collect::<Vec<_>>();
@@ -810,14 +969,15 @@ impl AppUseCase {
         &self,
         title_id: &str,
         scope: &SubmissionScope,
+        profile_slot: &scryer_domain::ProfileSlot,
         kept: Option<&SubmissionScope>,
     ) -> AppResult<()> {
         let mut wanted_item_ids = self
-            .covered_wanted_item_ids_for_submission_scope(title_id, scope, "")
+            .covered_wanted_item_ids_for_submission_scope(title_id, scope, profile_slot, "")
             .await?;
         if let Some(kept) = kept {
             let held = self
-                .covered_wanted_item_ids_for_submission_scope(title_id, kept, "")
+                .covered_wanted_item_ids_for_submission_scope(title_id, kept, profile_slot, "")
                 .await?;
             wanted_item_ids.retain(|id| !held.contains(id));
         }

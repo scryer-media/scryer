@@ -745,6 +745,7 @@ mod tests {
             last_decision_code: Some("release_age_unknown".to_string()),
             release_age_unknown: true,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 

@@ -84,6 +84,32 @@
       ]
     },
     {
+      "titleKey": "settings.refLifecycleSectionQualityProfile",
+      "path": "input.quality_profile",
+      "fields": [
+        {
+          "field": "id",
+          "type": "string?",
+          "descKey": "settings.refLifecycleQualityProfileId"
+        },
+        {
+          "field": "name",
+          "type": "string?",
+          "descKey": "settings.refLifecycleQualityProfileName"
+        },
+        {
+          "field": "main",
+          "type": "bool",
+          "descKey": "settings.refLifecycleQualityProfileMain"
+        },
+        {
+          "field": "evaluation",
+          "type": "string",
+          "descKey": "settings.refLifecycleQualityProfileEvaluation"
+        }
+      ]
+    },
+    {
       "titleKey": "settings.refLifecycleSectionSeason",
       "path": "input.season",
       "fields": [

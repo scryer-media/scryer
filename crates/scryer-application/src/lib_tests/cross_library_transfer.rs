@@ -954,6 +954,7 @@ fn contested_slot_snapshot(
         episode_id: episode_id.to_string(),
         role: MergedMediaRole::Primary,
         is_filler: false,
+        profile_slot: Default::default(),
     };
     MergeCatalogSnapshot {
         current_operation_id: None,
@@ -983,6 +984,7 @@ fn unmappable_snapshot(source_title_id: &str, destination_title_id: &str) -> Mer
             episode_id: "s-e2".to_string(),
             role: MergedMediaRole::Primary,
             is_filler: false,
+            profile_slot: Default::default(),
         }],
         ..MergeCatalogSnapshot::default()
     }

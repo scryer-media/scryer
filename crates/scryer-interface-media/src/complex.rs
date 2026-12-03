@@ -16,6 +16,41 @@ use crate::types::*;
 
 const RELATION_PAGE_MAX_LIMIT: i32 = 300;
 
+/// A title's quality profiles from the request's shared load, or null when the
+/// title is not visible to the caller.
+async fn title_quality_profiles(
+    ctx: &Context<'_>,
+    title_id: &str,
+) -> GqlResult<Option<std::sync::Arc<Vec<scryer_application::TitleQualityProfileView>>>> {
+    if let Some(loaders) = loaders_from_ctx(ctx) {
+        return Ok(loaders
+            .title_quality_profiles
+            .load_one(title_id.to_string())
+            .await?);
+    }
+    let app = app_from_ctx(ctx)?;
+    let actor = actor_from_ctx(ctx)?;
+    Ok(app
+        .title_quality_profiles(&actor, &[title_id.to_string()])
+        .await
+        .map_err(to_gql_error)?
+        .remove(title_id)
+        .map(std::sync::Arc::new))
+}
+
+/// The quality profile `key` names on a title.
+async fn quality_profile_assignment(
+    ctx: &Context<'_>,
+    title_id: &str,
+    key: &scryer_domain::ProfileSlot,
+) -> GqlResult<QualityProfileAssignmentPayload> {
+    let profiles = title_quality_profiles(ctx, title_id).await?;
+    Ok(QualityProfileAssignmentPayload::from_title_profiles(
+        key,
+        profiles.as_deref().map(Vec::as_slice),
+    ))
+}
+
 /// Name both sides of each pairing from one batched title read.
 pub fn from_film_file_link(record: &scryer_application::FilmFileLink) -> FilmFileLinkPayload {
     FilmFileLinkPayload {
@@ -524,6 +559,18 @@ impl UserPayload {
 
 #[ComplexObject]
 impl TitlePayload {
+    /// The title's quality profiles: the main one first, then each quality
+    /// profile its library adds, including those the title switched off.
+    async fn quality_profiles(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Vec<TitleQualityProfilePayload>> {
+        let profiles = title_quality_profiles(ctx, self.id.as_str()).await?;
+        Ok(profiles
+            .map(|profiles| profiles.iter().cloned().map(Into::into).collect())
+            .unwrap_or_default())
+    }
+
     /// Effective movie availability for the instance's configured market and delay.
     async fn movie_availability(
         &self,
@@ -1863,6 +1910,14 @@ impl EpisodePayload {
 
 #[ComplexObject]
 impl TitleMediaFilePayload {
+    /// The title's quality profile this file is kept under.
+    async fn quality_profile(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<QualityProfileAssignmentPayload> {
+        quality_profile_assignment(ctx, self.title_id.as_str(), &self.profile_slot).await
+    }
+
     /// Read saved evidence and its freshness; reading never runs the scorer.
     async fn current_score_evaluation(
         &self,
@@ -1974,6 +2029,15 @@ impl MediaIssuePayload {
 
 #[ComplexObject]
 impl WantedItemPayload {
+    /// The title's quality profile this scope is wanted for. Search, pause
+    /// and resume of this item act for this profile.
+    async fn quality_profile(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<QualityProfileAssignmentPayload> {
+        quality_profile_assignment(ctx, self.title_id.as_str(), &self.profile_slot).await
+    }
+
     /// Title targeted by this wanted scope, or null when it is no longer available to the caller.
     async fn title(&self, ctx: &Context<'_>) -> GqlResult<Option<TitlePayload>> {
         let image_app = app_from_ctx(ctx)?;
@@ -2139,6 +2203,33 @@ impl WantedItemPayload {
 
 #[ComplexObject]
 impl ReleaseDecisionPayload {
+    /// The title's quality profile the release was judged for: that of the
+    /// wanted scope it was judged for. Null when that scope is no longer
+    /// available to the caller.
+    async fn quality_profile(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Option<QualityProfileAssignmentPayload>> {
+        let item = if let Some(loaders) = loaders_from_ctx(ctx) {
+            loaders
+                .wanted_item
+                .load_one(self.wanted_item_id.to_string())
+                .await?
+        } else {
+            let app = app_from_ctx(ctx)?;
+            let actor = actor_from_ctx(ctx)?;
+            app.get_wanted_item(&actor, self.wanted_item_id.as_ref())
+                .await
+                .map_err(to_gql_error)?
+        };
+        let Some(item) = item else {
+            return Ok(None);
+        };
+        quality_profile_assignment(ctx, &item.title_id, &item.profile_slot)
+            .await
+            .map(Some)
+    }
+
     /// Title associated with this release decision, or null when it is no longer available to the caller.
     async fn title(&self, ctx: &Context<'_>) -> GqlResult<Option<TitlePayload>> {
         let image_app = app_from_ctx(ctx)?;
@@ -2307,6 +2398,15 @@ impl DownloadQueueItemPayload {
 
 #[ComplexObject]
 impl PendingReleasePayload {
+    /// The title's quality profile the release is held for: that of the
+    /// wanted scope it waits on.
+    async fn quality_profile(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<QualityProfileAssignmentPayload> {
+        quality_profile_assignment(ctx, self.title_id.as_str(), &self.profile_slot).await
+    }
+
     /// Title associated with this pending release, or null when it is no longer available to the caller.
     async fn title(&self, ctx: &Context<'_>) -> GqlResult<Option<TitlePayload>> {
         let image_app = app_from_ctx(ctx)?;

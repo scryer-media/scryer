@@ -2167,6 +2167,7 @@ impl AppUseCase {
                         file_id: Some(media_file.id.clone()),
                         reason: MediaFileDeletedReason::Deleted,
                         episode_ids: media_file.episode_id.iter().cloned().collect(),
+                        profile_slot: media_file.profile_slot.clone(),
                     }),
                 ))
                 .await;

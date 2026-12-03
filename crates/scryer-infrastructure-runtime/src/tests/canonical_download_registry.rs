@@ -36,6 +36,7 @@ fn submission(item_id: &str, title_id: &str) -> DownloadSubmission {
         request_signature: None,
         purpose: DownloadSubmissionPurpose::Standard,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 

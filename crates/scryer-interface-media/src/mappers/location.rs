@@ -39,7 +39,8 @@ use crate::types::{
     LocationConsolidationClassificationPayload, LocationDefaultRootTransferPayload,
     LocationDestinationInput, LocationExecutionModeInput, LocationFacetConversionPayload,
     LocationFacetConvertedSettingPayload, LocationFreeSpaceEstimatePayload,
-    LocationMergeBlockedRecordPayload, LocationMergePreviewPayload, LocationMergeRoleChangePayload,
+    LocationMergeBlockedRecordPayload, LocationMergePreviewPayload,
+    LocationMergeQualityProfileBlockPayload, LocationMergeRoleChangePayload,
     LocationOperationAssetListingPayload, LocationOperationCountersPayload,
     LocationOperationDeduplicatedAssetPayload, LocationOperationPayload,
     LocationOperationPreviewPayload, LocationOperationRenamedAssetPayload,
@@ -628,6 +629,17 @@ fn from_merge_summary(summary: &MergePreviewSummary) -> LocationMergePreviewPayl
         role_demotions: Long(summary.role_demotions),
         history_rows_carried: Long(summary.history_rows_carried),
         source_records_dropped: Long(summary.source_records_dropped),
+        quality_profile_blocks: summary
+            .quality_profile_blocks
+            .iter()
+            .map(|block| LocationMergeQualityProfileBlockPayload {
+                file_id: ID::from(block.file_id.clone()),
+                file_name: block.file_name.clone(),
+                quality_profile_key: block.profile_slot.as_str().to_string(),
+                reason_code: scryer_application::error_reasons::location::MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION
+                    .to_string(),
+            })
+            .collect(),
     }
 }
 

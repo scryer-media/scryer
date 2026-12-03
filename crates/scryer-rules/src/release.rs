@@ -249,6 +249,9 @@ pub struct ScoringOverridesDoc {
 pub struct ProfileDoc {
     pub id: String,
     pub name: String,
+    /// Whether this is the title's main quality profile. `false` when the
+    /// release is judged for one of the library's added quality profiles.
+    pub main: bool,
     pub quality_tiers: Vec<String>,
     pub archival_quality: Option<String>,
     pub allow_unknown_quality: bool,
@@ -2251,6 +2254,7 @@ score_entry["internal"] := 300 if {
             profile: ProfileDoc {
                 id: "4k".to_string(),
                 name: "4K".to_string(),
+                main: true,
                 quality_tiers: vec!["2160P".to_string(), "1080P".to_string(), "720P".to_string()],
                 archival_quality: Some("2160P".to_string()),
                 allow_unknown_quality: false,

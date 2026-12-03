@@ -137,7 +137,9 @@ impl AppUseCase {
                 "The saved candidate cannot currently be queued",
             ));
         };
-        let conflicts = self.live_standby_conflicts(&admitted.title).await?;
+        let conflicts = self
+            .live_standby_conflicts(&admitted.title, &wanted.profile_slot)
+            .await?;
         if needs_confirmation(&conflicts, choice, confirmed) {
             return Ok(StandbyQueueOutcome {
                 grabbed: false,
@@ -200,6 +202,7 @@ impl AppUseCase {
     async fn live_standby_conflicts(
         &self,
         title: &Title,
+        profile_slot: &scryer_domain::ProfileSlot,
     ) -> AppResult<Vec<SubmissionScopeConflict>> {
         let submissions = self
             .services
@@ -255,6 +258,7 @@ impl AppUseCase {
         Self::find_blocking_download_submissions_in_state(
             title,
             &SubmissionScope::Title,
+            profile_slot,
             &submissions,
             &snapshot,
             &episodes,

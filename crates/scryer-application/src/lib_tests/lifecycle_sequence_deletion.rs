@@ -164,7 +164,7 @@ async fn persist_succeeded_step(
     .await;
 }
 
-async fn persist_succeeded_step_with_before(
+pub(super) async fn persist_succeeded_step_with_before(
     fixture: &ExecutionFixture,
     candidate: &scryer_domain::LifecycleCandidate,
     sequence: &LifecycleActionSequence,
@@ -275,6 +275,7 @@ fn terminal_membership(
         title_id: candidate.title_id.clone(),
         subject_kind: candidate.subject_kind.clone(),
         subject_id: candidate.subject_id.clone(),
+        profile_slot: candidate.profile_slot.clone(),
         match_generation: candidate.match_generation,
         sequence_content_hash: sequence.content_hash().expect("sequence hash"),
         outcome,
@@ -478,6 +479,129 @@ async fn episode_sequence_unmonitor_then_delete_files_preserves_other_season_rec
             .is_some_and(|episode| episode.monitored),
         "the sequence cannot unmonitor or delete a same-title sibling episode"
     );
+}
+
+/// File `path` under `title_id` in an added quality profile, beside the
+/// main profile's file, and link it to `episode_id` when given.
+async fn add_added_profile_file(
+    app: &AppUseCase,
+    title_id: &str,
+    path: &Path,
+    episode_id: Option<&str>,
+) -> String {
+    write_media_file(path);
+    let file_id = app
+        .services
+        .library
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title_id.to_string(),
+            file_path: path.to_string_lossy().to_string(),
+            size_bytes: 5,
+            role: MediaFileRole::Primary,
+            profile_slot: scryer_domain::ProfileSlot::parse_added("q00000000000000c3")
+                .expect("generated form"),
+            ..Default::default()
+        })
+        .await
+        .expect("insert added-profile media file");
+    if let Some(episode_id) = episode_id {
+        app.services
+            .library
+            .media_files
+            .link_file_to_episode(&file_id, episode_id)
+            .await
+            .expect("link added-profile file to episode");
+    }
+    file_id
+}
+
+async fn media_file_row_exists(app: &AppUseCase, file_id: &str) -> bool {
+    app.services
+        .library
+        .media_files
+        .get_media_file_by_id(file_id)
+        .await
+        .expect("read media file row")
+        .is_some()
+}
+
+#[tokio::test]
+async fn delete_files_removes_only_the_main_quality_profiles_movie_file() {
+    let fixture = title_fixture("Synthetic Profile Harbor", MediaFacet::Movie).await;
+    let app = &fixture.execution.app;
+    let main_path = fixture.root.join("Harbor/movie.mkv");
+    let main_file_id = add_movie_file(app, &fixture.title.id, &main_path).await;
+    let added_path = fixture.root.join("Harbor/movie - Compact.mkv");
+    let added_file_id = add_added_profile_file(app, &fixture.title.id, &added_path, None).await;
+
+    let (rule_set_id, _) =
+        arm_and_evaluate(&fixture.execution, sequence_draft(deletion_steps())).await;
+    super::lifecycle_rules::arm_rule(
+        app,
+        &fixture.execution.user,
+        &rule_set_id,
+        LifecycleRuleState::Enabled,
+        Some(1),
+    )
+    .await;
+    let report = app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("execute sequence deletion");
+
+    assert_eq!(report.executed, 1, "{report:?}");
+    assert!(!main_path.exists(), "the main profile's file is deleted");
+    assert!(!media_file_row_exists(app, &main_file_id).await);
+    assert!(
+        added_path.exists(),
+        "the added profile's file stays on disk"
+    );
+    assert!(media_file_row_exists(app, &added_file_id).await);
+}
+
+#[tokio::test]
+async fn episode_delete_files_removes_only_the_main_quality_profiles_file() {
+    let fixture = title_fixture("Synthetic Profile Tideway", MediaFacet::Series).await;
+    let app = &fixture.execution.app;
+    let (_, selected) = season_and_episode(&fixture, 1, 3, "2020-01-03").await;
+    let main_path = fixture.root.join("Tideway/Season 01/S01E03.mkv");
+    let main_file_id = add_episode_file(&fixture, &selected, "Tideway/Season 01/S01E03.mkv").await;
+    let added_path = fixture.root.join("Tideway/Season 01/S01E03 - Compact.mkv");
+    let added_file_id =
+        add_added_profile_file(app, &fixture.title.id, &added_path, Some(&selected.id)).await;
+    let mut draft = sequence_draft(deletion_steps());
+    with_source(
+        &mut draft,
+        &format!(
+            "package selected_episode\nimport rego.v1\n\nmatch if {{\n  input.episode.id == {:?}\n}}\n",
+            selected.id
+        ),
+    );
+    draft.rego_source = crate::lib_tests::episode_heads(&draft.rego_source);
+    let (rule_set_id, candidate) = arm_and_evaluate(&fixture.execution, draft).await;
+    assert_eq!(candidate.subject_id, selected.id);
+    super::lifecycle_rules::arm_rule(
+        app,
+        &fixture.execution.user,
+        &rule_set_id,
+        LifecycleRuleState::Enabled,
+        Some(1),
+    )
+    .await;
+    let report = app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("execute episode sequence deletion");
+
+    assert_eq!(report.executed, 1, "{report:?}");
+    assert!(!main_path.exists(), "the main profile's file is deleted");
+    assert!(!media_file_row_exists(app, &main_file_id).await);
+    assert!(
+        added_path.exists(),
+        "the added profile's file stays on disk"
+    );
+    assert!(media_file_row_exists(app, &added_file_id).await);
 }
 
 /// Presence probes made while evaluating and while executing one season
@@ -886,6 +1010,7 @@ async fn completed_storage_sequence_releases_its_exact_marker_after_root_filter_
                 candidate.revision_number,
                 &candidate.subject_kind,
                 &candidate.subject_id,
+                &candidate.profile_slot,
             )
             .await
             .expect("read terminal membership")
@@ -908,6 +1033,7 @@ async fn completed_storage_sequence_releases_its_exact_marker_after_root_filter_
                 candidate.revision_number,
                 &candidate.subject_kind,
                 &candidate.subject_id,
+                &candidate.profile_slot,
             )
             .await
             .expect("read released terminal membership")
@@ -930,6 +1056,7 @@ async fn completed_storage_sequence_releases_its_exact_marker_after_root_filter_
             &candidate.rule_set_id,
             &candidate.subject_kind,
             &candidate.subject_id,
+            &candidate.profile_slot,
         )
         .await
         .expect("read re-import candidate")
@@ -990,6 +1117,7 @@ async fn unmonitor_only_storage_sequence_releases_after_its_catalog_membership_d
                 candidate.revision_number,
                 &candidate.subject_kind,
                 &candidate.subject_id,
+                &candidate.profile_slot,
             )
             .await
             .expect("read unmonitor-only terminal membership")
@@ -1050,6 +1178,7 @@ async fn failed_storage_sequence_releases_after_its_exact_subject_is_omitted() {
                 candidate.revision_number,
                 &candidate.subject_kind,
                 &candidate.subject_id,
+                &candidate.profile_slot,
             )
             .await
             .expect("read failed terminal membership")
@@ -1127,6 +1256,7 @@ async fn storage_omission_sweep_reaches_a_terminal_marker_after_one_hundred_reta
                 candidate.revision_number,
                 &candidate.subject_kind,
                 &candidate.subject_id,
+                &candidate.profile_slot,
             )
             .await
             .expect("read terminal marker after keyset sweep")

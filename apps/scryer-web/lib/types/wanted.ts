@@ -1,4 +1,5 @@
 import type { MovieAvailabilityRecord } from "./titles";
+import type { QualityProfileAssignment } from "./title-quality-profiles";
 
 export type WantedMediaType = "MOVIE" | "EPISODE" | "SERIES_MOVIE";
 export type WantedStatus = "WANTED" | "GRABBED" | "PAUSED" | "COMPLETED";
@@ -39,6 +40,8 @@ export type WantedItem = {
     createdAt: string;
   } | null;
   standbyCount: number;
+  /** The quality profile the item searches for. */
+  qualityProfile?: QualityProfileAssignment | null;
   mismatchRecoveryEligible?: boolean;
   convergenceState: ConvergenceState;
   indexersCovered: number;
@@ -88,6 +91,9 @@ export type PendingReleaseItem = {
   lastDecisionCode: string | null;
   role: "PRIMARY" | "FALLBACK";
   status: PendingReleaseStatus;
+  /** The quality profile the release is held for; selected only by the
+   * pending releases list. */
+  qualityProfile?: QualityProfileAssignment | null;
 };
 
 export type ReleaseDecisionItem = {

@@ -54,7 +54,9 @@ pub(crate) fn is_film_file(
     series_movie_link_id: &str,
     file: &TitleMediaFile,
 ) -> bool {
-    if !file.role.is_primary() {
+    // Only the main quality profile's file pairs, follows or is replaced
+    // across titles; an added profile's file stays its own title's.
+    if !file.role.is_primary() || !file.profile_slot.is_main() {
         return false;
     }
     match side {
@@ -439,6 +441,8 @@ pub(crate) fn linked_row_input(
         size_bytes: source.size_bytes,
         announced_size_bytes: source.announced_size_bytes,
         role: source.role,
+        // The other title's main quality profile: its added ones are its own.
+        profile_slot: crate::ProfileSlot::main(),
         // One file under two names: the same length and modification time.
         source_signature_scheme: source.source_signature_scheme.clone(),
         source_signature_value: source.source_signature_value.clone(),
@@ -2144,5 +2148,36 @@ impl AppUseCase {
             .shows
             .list_film_file_links_for_titles(title_ids)
             .await
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn only_the_main_quality_profiles_primary_is_the_film_file() {
+        let movie_side = TitleMediaFile::default();
+        let series_side = TitleMediaFile {
+            series_movie_link_ids: vec!["link-1".to_string()],
+            ..Default::default()
+        };
+        assert!(is_film_file(FilmSide::Movie, "link-1", &movie_side));
+        assert!(is_film_file(FilmSide::Series, "link-1", &series_side));
+
+        let added = scryer_domain::ProfileSlot::new_added();
+        for (side, file) in [
+            (FilmSide::Movie, movie_side),
+            (FilmSide::Series, series_side),
+        ] {
+            let added_file = TitleMediaFile {
+                profile_slot: added.clone(),
+                ..file
+            };
+            assert!(
+                !is_film_file(side, "link-1", &added_file),
+                "an added quality profile's file never pairs across titles"
+            );
+        }
     }
 }

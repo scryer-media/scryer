@@ -1214,6 +1214,7 @@ mod tests {
             last_decision_code: None,
             release_age_unknown: false,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 

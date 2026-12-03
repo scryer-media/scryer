@@ -175,6 +175,7 @@ fn evaluate_locale_pack(
             coverage_member_runtime_minutes: Some(101),
             coverage_member_count: Some(1),
             is_filler: false,
+            profile_main: true,
         },
         None,
     );

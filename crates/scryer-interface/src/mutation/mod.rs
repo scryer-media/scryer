@@ -9,6 +9,7 @@ mod lists;
 mod location;
 mod notifications;
 mod overlays;
+mod quality_profiles;
 mod recycle_bin;
 mod request_rules;
 mod rules;
@@ -56,4 +57,5 @@ pub struct MutationRoot(
     scryer_interface_settings::IndexerClientMutations,
     lists::ListMutations,
     overlays::PosterOverlayMutations,
+    quality_profiles::QualityProfileMutations,
 );

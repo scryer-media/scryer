@@ -4726,6 +4726,8 @@ const zh_TW: LocaleDictionary = {
   "settings.refSectionProfile": "— 使用中的品質設定檔設定",
   "settings.refProfileId": "設定檔唯一識別碼",
   "settings.refProfileName": "設定檔顯示名稱",
+  "settings.refProfileMain":
+    "這是否為該作品的主要品質設定檔；額外新增的品質設定檔為 false",
   "settings.refProfileQualityTiers": "可接受品質層級的已排序清單",
   "settings.refProfileArchivalQuality": "視為封存標準的最高品質層級",
   "settings.refProfileAllowUnknown": "是否接受無法識別的品質",
@@ -7219,6 +7221,12 @@ const zh_TW: LocaleDictionary = {
   "settings.refLifecycleSectionLibrary": "— 主體所屬的媒體庫",
   "settings.refLifecycleLibraryId": "容納該主體的媒體庫識別碼",
   "settings.refLifecycleLibraryName": "該媒體庫的顯示名稱",
+  "settings.refLifecycleSectionQualityProfile": "— 本次評估針對的品質設定檔",
+  "settings.refLifecycleQualityProfileId": "品質設定檔的 ID（如已知）",
+  "settings.refLifecycleQualityProfileName": "品質設定檔的名稱（如已知）",
+  "settings.refLifecycleQualityProfileMain": "是否為該作品的主品質設定檔",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" 根據所有檔案決定整個作品的操作；"quality_profile" 僅針對此設定檔的檔案決定檔案、搜尋、品質設定檔和字幕操作',
   "settings.refLifecycleSectionSeason": "季（僅限季動作）",
   "settings.refLifecycleSeasonId": "正在判斷的季 ID。",
   "settings.refLifecycleSeasonFacts":
@@ -9086,6 +9094,12 @@ const zh_TW: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "尚未定義任何標籤。管理員可在「設定 > 標籤」中定義。",
   "title.bulkAddTags": "新增標籤",
+  "title.bulkAddedQualityProfiles":
+    "已新增的品質設定檔",
+  "title.bulkQualityProfileSkipped":
+    "{{count}} 個作品未變更：{{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "此變更不適用於這些作品。",
   "title.bulkRemoveTags": "移除標籤",
   "title.catalogFilters.themes": "主題",
   "title.catalogFilters.selectThemes": "選擇主題...",
@@ -12113,6 +12127,10 @@ const zh_TW: LocaleDictionary = {
     "已暫緩：此移動指定的根資料夾不屬於作品的媒體庫。",
   "settings.lifecycleExecutionReason.moveRefused":
     "已暫緩：移動遭拒，或其計畫已過時。檔案保留在原處，移動會重試。",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "未執行：做出決定時針對的品質設定檔已不再屬於該作品。它已被移除或關閉。",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "無法為新增的品質設定檔刪除一季或一集的檔案。只能刪除該設定檔中整部作品的檔案。",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "移動計畫在開始前已變更。下一輪會重新規劃。",
   "settings.lifecycleExecutionCause.blockedItems":
@@ -12134,6 +12152,10 @@ const zh_TW: LocaleDictionary = {
     "沒有品質設定檔使用此名稱，因此規則無法套用。",
   "error.ruleQualityProfileAmbiguous":
     "有多個品質設定檔使用此名稱。請重新命名其中一個，讓規則只指向單一設定檔。",
+  "error.ruleAddedQualityProfileUnknown":
+    "此規則適用的媒體庫都沒有新增使用此名稱的品質設定檔，因此規則無法將其關閉。",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "此規則適用的某個媒體庫新增了多個使用此名稱的品質設定檔。請重新命名其中一個，使規則只指向一個設定檔。",
   "error.ruleMonitorUnsupported": "此規則適用的媒體庫都不接受這種監看類型。",
   "error.ruleAudioLanguageUnknown": "Scryer 不認得此音訊語言。",
   "error.lifecycleMaxTitlesPerRunRequiredNamed":
@@ -12526,6 +12548,7 @@ const zh_TW: LocaleDictionary = {
   "ruleOutput.request.set_monitor_seasons.placeholder": "季數，以逗號分隔",
   "ruleOutput.request.set_required_audio_languages": "必要音訊語言",
   "ruleOutput.request.set_preferred_audio_languages": "偏好音訊語言",
+  "ruleOutput.request.disable_quality_profiles": "關閉品質設定檔",
   "ruleOutput.request.add_tags": "新增標籤",
   "ruleOutput.request.notify": "通知",
   "ruleOutput.request.notify.placeholder": "通知內容",
@@ -13109,6 +13132,128 @@ const zh_TW: LocaleDictionary = {
   "savedFilters.skippedHere": "此處不適用的條件：{{count}}",
   "savedFilters.savedOn": "儲存於{{page}}",
   "savedFilters.defaultFor": "預設用於：",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "此作品沒有該品質設定檔，或該品質設定檔已對此作品關閉。",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "該檔案的目標位置已為此作品的另一個品質設定檔保留，因此此下載將等待手動匯入。",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "將被取代的媒體庫檔案為此作品的另一個品質設定檔保留，因此維持原狀。",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "這屬於此作品的另一個品質設定檔。請重新載入頁面後再試。",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "該待尋項目屬於另一個作品。請重新載入頁面後再試。",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "無法移除此品質設定檔，因為某個媒體庫在其主品質設定檔以外新增了它，或某個作品為它保留了檔案。",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "此搜尋無法選擇品質設定檔。請改用手動搜尋。",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "重新命名模板把 {quality_profile} 或包含它的選用分組緊接在點號之後。請改為在它前面加空格或短橫線。",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "此媒體庫新增了品質設定檔，因此其重新命名模板必須包含 {quality_profile}。請將該標記加入模板，然後再次儲存。",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "這些檔案屬於此作品的不同品質設定檔，因此無法在其中選出一個主要檔案。",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "此合併會帶入目標作品的媒體庫未新增的品質設定檔的檔案。請先將該品質設定檔新增到目標媒體庫。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "磁碟上已有另一個檔案使用了此檔案在該品質設定檔下會得到的名稱。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "移動期間檔案有所變更，因此沒有移動任何內容。請重試。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "此作品沒有該品質設定檔，或該品質設定檔已對此作品關閉。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "重新命名檔案失敗。檔案保持原狀。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "無法為該品質設定檔下的此檔案規劃名稱。請檢查媒體庫的重新命名模板。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "此檔案已屬於該品質設定檔。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "該品質設定檔將檔案存放在另一個根資料夾中，目前尚不支援將檔案移動到那裡。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "此檔案與另一部作品的連結電影共用，因此無法移動到另一個品質設定檔。",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "此媒體庫已新增該品質設定檔。",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "找不到該品質設定檔。請重新載入頁面後重試。",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND": "找不到媒體庫。",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED": "無法在此變更主品質設定檔。",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "替換檔案所屬的品質設定檔與它要替換的檔案不同。",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "這已經是媒體庫的主品質設定檔。請選擇其他設定檔。",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "每個品質設定檔的檔案都位於作品的資料夾中，因此重新命名模板必須包含 {quality_profile} 才能讓它們各有名稱。請將該標記加入模板，然後重試。",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "將品質設定檔的檔案存放在另一個根資料夾中的功能尚未提供。",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "找不到作品。",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "此作品的媒體庫未新增該品質設定檔。",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "此作品使用其他品質設定檔代替該品質設定檔。",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "一次選取的作品過多，無法同時變更。請減少所選作品後重試。",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "該品質設定檔未新增到此作品的媒體庫。請重新載入頁面後重試。",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE": "該品質設定檔已不存在。",
+  "qualityProfiles.addedFallback": "附加品質設定檔",
+  "qualityProfiles.mainFallback": "主品質設定檔",
+  "qualityProfiles.wanted": "想要",
+  "qualityProfiles.noFileYet": "尚無檔案。",
+  "qualityProfiles.moveAction": "移動到另一個品質設定檔",
+  "qualityProfiles.import.asDownloaded": "依下載內容",
+  "qualityProfiles.import.fileLabel": "{{file}} 的品質設定檔",
+  "qualityProfiles.library.addLabel": "新增品質設定檔",
+  "qualityProfiles.library.empty":
+    "沒有附加品質設定檔。作品只保留主品質設定檔的檔案。",
+  "qualityProfiles.library.heading": "附加品質設定檔",
+  "qualityProfiles.library.help":
+    "此媒體庫中的作品也會為這裡新增的每個品質設定檔各保留一個檔案，與主檔案一起放在作品的資料夾中。重新命名模板必須包含 {quality_profile}。",
+  "qualityProfiles.library.loadFailed": "無法載入附加品質設定檔。",
+  "qualityProfiles.library.profileLabel": "品質設定檔",
+  "qualityProfiles.library.remove": "移除 {{name}}",
+  "qualityProfiles.library.removeDescription":
+    "作品將停止搜尋 {{name}}。它的待尋項目和待處理版本會被取消，仍在進行的下載會等待手動匯入。已為它保留的檔案仍留在磁碟上；不會刪除任何內容。日後再次新增它時，這些檔案不會重新歸入它。",
+  "qualityProfiles.library.removeTitle": "要移除此品質設定檔嗎？",
+  "qualityProfiles.library.saveFailed": "無法儲存附加品質設定檔。",
+  "qualityProfiles.merge.blockedHeading":
+    "這些檔案屬於目標作品的媒體庫未新增的品質設定檔：",
+  "qualityProfiles.merge.planItemBlocked":
+    "屬於目標作品的媒體庫未新增的品質設定檔。",
+  "qualityProfiles.merge.unnamedFile": "未命名檔案",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "該品質設定檔已有主要檔案，因此此檔案作為附加檔案保留。",
+  "qualityProfiles.move.confirm": "移動",
+  "qualityProfiles.move.description":
+    "選擇 {{file}} 所屬的品質設定檔。檔案會相應重新命名。",
+  "qualityProfiles.move.destination": "品質設定檔",
+  "qualityProfiles.move.done": "{{file}} 現在屬於 {{name}}。",
+  "qualityProfiles.move.failed": "無法移動檔案。",
+  "qualityProfiles.move.leftPrimary": "{{name}} 現在沒有主要檔案。",
+  "qualityProfiles.move.nothingDeleted":
+    "不會刪除任何內容。只會變更此檔案的品質設定檔和名稱。",
+  "qualityProfiles.move.title": "移動到另一個品質設定檔",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "此作品沒有品質設定檔 {{name}}，或該品質設定檔已對此作品關閉。",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "此作品沒有品質設定檔 {{name}}，或該品質設定檔已對此作品關閉。",
+  "qualityProfiles.search.label": "要搜尋的品質設定檔",
+  "qualityProfiles.title.heading": "品質設定檔",
+  "qualityProfiles.title.help":
+    "選擇此作品為哪些已新增的品質設定檔保留檔案。主品質設定檔一律適用。",
+  "qualityProfiles.title.keepFiles": "為 {{name}} 保留檔案",
+  "qualityProfiles.title.offConfirm": "停止保留",
+  "qualityProfiles.title.offDescription":
+    "此作品將停止搜尋 {{name}}。此作品針對它的待尋項目和待處理版本會被取消，仍在進行的下載會等待手動匯入。已為它保留的檔案仍留在磁碟上；不會刪除任何內容。",
+  "qualityProfiles.title.offTitle": "停止為 {{name}} 保留檔案？",
+  "qualityProfiles.title.ownChoice": "已為此作品設定",
+  "qualityProfiles.title.saveFailed": "無法儲存品質設定檔選擇。",
+  "qualityProfiles.title.useLibrary": "使用媒體庫設定",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "無法讀取此作品的品質設定檔名稱，因此其檔案保留目前名稱。",
+  "settings.renameFunctionQualityProfileTitle": "品質設定檔",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile} 是檔案所屬的已新增品質設定檔的名稱，主設定檔則為空，因此該分組不會出現在主檔案名稱中。設有附加品質設定檔的媒體庫需要此標記。",
+  "settings.renameTokenQualityProfile": "品質設定檔（僅限附加設定檔）",
+  "wanted.decision.heldForOtherProfile": "為另一個品質設定檔保留",
 };
 
 export default zh_TW;

@@ -422,6 +422,7 @@ async fn recycled_item_history_correlates_upgrade_chain_and_enforces_library_acc
                 }),
                 ..Default::default()
             }),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
     };
     let imported = |import: &str, download: &str| {
@@ -440,6 +441,7 @@ async fn recycled_item_history_correlates_upgrade_chain_and_enforces_library_acc
             size_bytes: Some(128),
             upgrade: true,
             file_placements: Vec::new(),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
     };
     let upgraded = |old: &str, new: &str, import: &str| {
@@ -461,6 +463,7 @@ async fn recycled_item_history_correlates_upgrade_chain_and_enforces_library_acc
             size_bytes: Some(128),
             import_id: Some(import.into()),
             source_ref: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
     };
     let events = [
@@ -487,6 +490,7 @@ async fn recycled_item_history_correlates_upgrade_chain_and_enforces_library_acc
                 file_id: Some("old-file".into()),
                 reason: MediaFileDeletedReason::UpgradeCleanup,
                 episode_ids: vec!["episode-1".into()],
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         ),
     ];
@@ -595,6 +599,7 @@ async fn recycled_item_history_correlates_upgrade_chain_and_enforces_library_acc
                 file_id: Some("old-file".into()),
                 reason: MediaFileDeletedReason::UpgradeCleanup,
                 episode_ids: vec!["episode-1".into(), "episode-2".into()],
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         })
         .await
@@ -3175,6 +3180,19 @@ async fn laid_out_recycle_entry_recording(
     file_name: &str,
     destination_name: &str,
 ) -> LaidOutRecycleEntry {
+    laid_out_recycle_entry_of_row(name, layouts, recorded, file_name, destination_name, None).await
+}
+
+/// As [`laid_out_recycle_entry_recording`], with `media_row` as the entry's
+/// recorded media row.
+async fn laid_out_recycle_entry_of_row(
+    name: &str,
+    layouts: &[(&str, i32, i32)],
+    recorded: usize,
+    file_name: &str,
+    destination_name: &str,
+    media_row: Option<RecycledMediaRowSnapshot>,
+) -> LaidOutRecycleEntry {
     let ctx = TestContext::new().await;
     seed_recycle_bin_setting_definition(&ctx).await;
     let root = tempfile::tempdir().expect("library root");
@@ -3275,7 +3293,7 @@ async fn laid_out_recycle_entry_recording(
             replacement_file_id: None,
             replacement_path: None,
             episode_ids: Some(episode_ids.clone()),
-            media_row: None,
+            media_row,
             link_target: None,
         },
         scryer_domain::VerificationDepth::Quick,
@@ -3732,5 +3750,39 @@ async fn a_restore_that_cannot_be_renamed_keeps_its_name_and_its_recorded_episod
         fixture.linked_episodes(&fixture.destination).await,
         fixture.recorded_episodes(),
         "the entry's episode, not the one its old numbers name under the layout"
+    );
+}
+
+#[tokio::test]
+async fn a_restore_of_a_quality_profile_the_title_no_longer_has_keeps_its_name() {
+    // Renaming it would give it the main profile's name, so the file keeps
+    // its own name in the layout season.
+    let file_name = "Lantern.Harbor.S01E13.1080p.WEB-DL.mkv";
+    let fixture = laid_out_recycle_entry_of_row(
+        "layout-removed-profile",
+        &[("13", 2, 1)],
+        1,
+        file_name,
+        file_name,
+        Some(RecycledMediaRowSnapshot {
+            profile_slot: scryer_domain::ProfileSlot::parse_added("q00000000000000a7")
+                .expect("generated form"),
+            ..Default::default()
+        }),
+    )
+    .await;
+
+    let preview = fixture.preview().await;
+    assert_eq!(
+        preview.items[0].destination_path,
+        fixture.destination.to_string_lossy()
+    );
+    assert_eq!(
+        fixture.keep_both(&preview.fingerprint).await,
+        JobRunStatus::Completed
+    );
+    assert_eq!(
+        std::fs::read(&fixture.destination).expect("restored under its own name"),
+        b"laid out episode"
     );
 }

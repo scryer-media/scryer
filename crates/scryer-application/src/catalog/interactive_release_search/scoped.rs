@@ -167,6 +167,7 @@ impl AppUseCase {
                 },
                 principal,
                 scope_key,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 cancel,
                 raw: Some(generation.clone()),
                 raw_page_request: 0,

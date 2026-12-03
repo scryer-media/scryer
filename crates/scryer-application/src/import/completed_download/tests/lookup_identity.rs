@@ -255,6 +255,7 @@ async fn check_with_lookup_matches_qbit_torrent_hash_download_id() {
                 ),
                 scope: crate::SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             accepted_identity,
             None,
@@ -357,6 +358,7 @@ async fn check_with_lookup_matches_weaver_torrent_by_round_trip_download_id() {
                 request_signature: None,
                 scope: crate::SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             accepted_identity,
             None,
@@ -448,6 +450,7 @@ async fn weaver_in_flight_release_title(
                 request_signature: None,
                 scope: crate::SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             crate::DownloadSubmissionIdentity {
                 download_id: Some(stored_download_id.to_string()),

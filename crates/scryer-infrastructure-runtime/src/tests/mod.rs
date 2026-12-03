@@ -266,6 +266,7 @@ fn orphan_test_submission(item_id: &str, source_title: &str) -> DownloadSubmissi
         request_signature: None,
         scope: SubmissionScope::Orphan,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 
@@ -294,6 +295,7 @@ fn managed_episode_set_test_submission(item_id: &str) -> DownloadSubmission {
             episode_ids: vec!["episode-1".to_string(), "episode-2".to_string()],
         },
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 

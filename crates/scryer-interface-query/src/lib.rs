@@ -55,7 +55,7 @@ use scryer_interface_media::mappers::{
     from_title_release_blocklist_entry, from_user_with_auth_factor_status,
     from_wanted_item_selecting, from_wanted_scope_view_selecting, library_graph_query_from_input,
     location_destination_into_application, location_execution_mode_into_application,
-    root_scope_destination,
+    name_history_quality_profiles, root_scope_destination,
 };
 use scryer_interface_media::types::*;
 
@@ -715,8 +715,15 @@ pub fn from_interactive_release_search_snapshot(
 fn from_cutoff_unmet_item(
     item: scryer_application::CutoffUnmetItem,
     convergence: scryer_application::WantedViewConvergence,
+    quality_profiles: Option<&HashMap<String, Vec<scryer_application::TitleQualityProfileView>>>,
 ) -> CutoffUnmetItemPayload {
+    let quality_profile = quality_profiles.and_then(|by_title| {
+        by_title.get(&item.title_id).map(|profiles| {
+            QualityProfileAssignmentPayload::from_title_profiles(&item.profile_slot, Some(profiles))
+        })
+    });
     CutoffUnmetItemPayload {
+        quality_profile,
         title_id: item.title_id.into(),
         title_name: item.title_name,
         title_slug: item.title_slug,
@@ -1625,6 +1632,25 @@ impl CatalogQueries {
                 id: ID::from(id),
                 name,
             })
+            .collect())
+    }
+
+    /// The quality profiles a library adds to every title it holds, beside
+    /// each title's main quality profile. Requires permission to manage the
+    /// library.
+    async fn library_added_quality_profiles(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Library whose added quality profiles are listed.")] library_id: ID,
+    ) -> GqlResult<Vec<LibraryQualityProfilePayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        Ok(app
+            .list_library_profile_slot_views(&actor, library_id.as_str())
+            .await
+            .map_err(to_gql_error)?
+            .into_iter()
+            .map(Into::into)
             .collect())
     }
 
@@ -2570,8 +2596,9 @@ impl CatalogQueries {
     }
 
     /// Search indexers for a title, series movie link, or episode and return at most 200 results.
-    /// A free-text `query` is refused with `INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED`;
-    /// run it with `startInteractiveReleaseSearch` instead.
+    /// A free-text `query` is refused with `INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED`,
+    /// and a `qualityProfileKey` with `INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED`;
+    /// run either with `startInteractiveReleaseSearch` instead.
     async fn search_releases(
         &self,
         ctx: &Context<'_>,
@@ -2590,8 +2617,20 @@ impl CatalogQueries {
             episode,
             limit,
             query,
+            quality_profile_key,
             ..
         } = input;
+
+        // The one-shot search judges for the main quality profile only.
+        if quality_profile_key
+            .as_deref()
+            .is_some_and(|key| !key.trim().is_empty())
+        {
+            return Err(to_gql_error(AppError::validation_refused(
+                scryer_interface_core::refusal::INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED,
+                "searchReleases searches for the main quality profile; search for another with startInteractiveReleaseSearch",
+            )));
+        }
 
         // One-shot search is title-anchored only; a query subject is a job
         // (`startInteractiveReleaseSearch`), never a blocking resolver. A
@@ -2786,7 +2825,18 @@ impl CatalogQueries {
             .list_title_history(&actor, &f)
             .await
             .map_err(to_gql_error)?;
-        Ok(from_title_history_page(page).map_err(to_gql_error)?)
+        let mut page = from_title_history_page(page).map_err(to_gql_error)?;
+        if ctx
+            .look_ahead()
+            .field("items")
+            .field("qualityProfile")
+            .exists()
+        {
+            name_history_quality_profiles(&app, &actor, &mut page.items)
+                .await
+                .map_err(to_gql_error)?;
+        }
+        Ok(page)
     }
 
     /// List blocklisted releases for one title; the limit defaults to 100 and values below 1 become 1.
@@ -3548,11 +3598,19 @@ impl JobAndDownloadQueries {
             selection_id.as_str(),
             files
                 .into_iter()
-                .map(|file| scryer_application::ManualImportVerdictRequest {
-                    candidate_id: file.candidate_id.to_string(),
-                    episode_ids: file.episode_ids.into_iter().map(String::from).collect(),
+                .map(|file| {
+                    Ok(scryer_application::ManualImportVerdictRequest {
+                        candidate_id: file.candidate_id.to_string(),
+                        episode_ids: file.episode_ids.into_iter().map(String::from).collect(),
+                        profile_slot: file
+                            .quality_profile_key
+                            .as_deref()
+                            .map(scryer_application::parse_quality_profile_key)
+                            .transpose()
+                            .map_err(to_gql_error)?,
+                    })
                 })
-                .collect(),
+                .collect::<GqlResult<Vec<_>>>()?,
         )
         .await
         .map_err(to_gql_error)?;
@@ -4147,11 +4205,21 @@ impl SystemQueries {
             .recycled_item_history(&actor, id.as_str())
             .await
             .map_err(to_gql_error)?;
-        let page = from_title_history_page(scryer_application::TitleHistoryPage {
+        let mut page = from_title_history_page(scryer_application::TitleHistoryPage {
             records: summary.records,
             has_more: false,
         })
         .map_err(to_gql_error)?;
+        if ctx
+            .look_ahead()
+            .field("items")
+            .field("qualityProfile")
+            .exists()
+        {
+            name_history_quality_profiles(&app, &actor, &mut page.items)
+                .await
+                .map_err(to_gql_error)?;
+        }
         Ok(RecycledItemHistoryPayload {
             items: page.items,
             truncated: summary.truncated,
@@ -4424,9 +4492,30 @@ impl AcquisitionQueries {
             )
             .await
             .map_err(to_gql_error)?;
+        // One read of the page's titles' quality profiles, only when selected.
+        let quality_profiles = if ctx
+            .look_ahead()
+            .field("items")
+            .field("qualityProfile")
+            .exists()
+        {
+            let title_ids = items
+                .iter()
+                .map(|(item, _)| item.title_id.clone())
+                .collect::<Vec<_>>();
+            Some(
+                app.title_quality_profiles(&actor, &title_ids)
+                    .await
+                    .map_err(to_gql_error)?,
+            )
+        } else {
+            None
+        };
         let items: Vec<_> = items
             .into_iter()
-            .map(|(item, convergence)| from_cutoff_unmet_item(item, convergence))
+            .map(|(item, convergence)| {
+                from_cutoff_unmet_item(item, convergence, quality_profiles.as_ref())
+            })
             .collect();
         let has_more = (offset.max(0) as usize).saturating_add(items.len()) < total;
         Ok(CutoffUnmetTitlesPagePayload {

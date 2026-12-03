@@ -782,7 +782,7 @@ async fn walk_selected_scopes(
     rss_yield: &tokio_util::sync::CancellationToken,
 ) -> Option<SelectedScopesWalk> {
     let title_limit = title_limit.max(1);
-    // Count selected episode scopes per (title_id, season_num). Season pack
+    // Count selected episode scopes per (title, quality profile, season). Season pack
     // search is only worthwhile when >= 2 episodes from the same season are in
     // this cycle — mirroring Sonarr's "count > 1 missing" rule before issuing a
     // SeasonSearchCriteria.
@@ -796,7 +796,7 @@ async fn walk_selected_scopes(
             && n > 0
         {
             *season_due_counts
-                .entry((target.title_id.clone(), n))
+                .entry((profile_title_key(&target.title_id, &target.profile_slot), n))
                 .or_insert(0) += 1;
         }
     }
@@ -815,6 +815,33 @@ async fn walk_selected_scopes(
             warn!(error = %error, "background acquisition: failed to load selected titles");
             return None;
         }
+    };
+    // The quality profiles of every title this cycle walks for an added
+    // profile, read in one batch rather than once per title.
+    let added_profile_title_ids = ready_titles
+        .iter()
+        .filter(|work| {
+            work.ready
+                .iter()
+                .any(|item| !targets[item.target_index].profile_slot.is_main())
+        })
+        .map(|work| work.title_id.clone())
+        .collect::<Vec<_>>();
+    let mut profile_slots_by_title = if added_profile_title_ids.is_empty() {
+        HashMap::new()
+    } else {
+        app.services
+            .library
+            .quality_profile_slots
+            .effective_profile_slots_for_titles(&added_profile_title_ids)
+            .await
+            .unwrap_or_else(|error| {
+                warn!(
+                    error = %error,
+                    "background acquisition: failed to read added quality profiles"
+                );
+                HashMap::new()
+            })
     };
     let mut in_flight = FuturesUnordered::new();
     let mut round = SelectedScopesWalk::default();
@@ -908,6 +935,7 @@ async fn walk_selected_scopes(
                 "background acquisition title work started"
             );
             dispatched += 1;
+            let profile_slots = profile_slots_by_title.remove(&title_work.title_id);
             in_flight.push(async move {
                 let _walk_guard = walk_guard;
                 let title_id = title_work.title_id.clone();
@@ -924,6 +952,7 @@ async fn walk_selected_scopes(
                     dl_snapshot,
                     TitleWalkOptions {
                         rss_yield: Some(rss_yield.clone()),
+                        profile_slots,
                         ..TitleWalkOptions::background(yield_token.clone(), deadline)
                     },
                     |_, _| {},
@@ -1029,7 +1058,11 @@ fn submission_blocks_search_for_wanted_item(
     tracked_state: Option<scryer_domain::TrackedDownloadState>,
     scope_is_occupied: bool,
 ) -> bool {
-    if !submission_blocks_wanted_item(submission, item, episode_collection_id) {
+    // A download for another of the title's quality profiles never holds
+    // this profile's scope.
+    if submission.profile_slot != item.profile_slot
+        || !submission_blocks_wanted_item(submission, item, episode_collection_id)
+    {
         return false;
     }
 
@@ -1196,15 +1229,28 @@ struct BackgroundAcquisitionCycleCoordinator {
     state: Mutex<BackgroundAcquisitionCycleState>,
 }
 
+/// A title's key in the walk state for one of its quality profiles. Main keeps
+/// the bare title id, so a title with main alone is keyed as it always was; an
+/// added quality profile's packs, attempts and season candidates live under
+/// their own key and never stand in for main's, nor main's for theirs.
+fn profile_title_key(title_id: &str, profile_slot: &scryer_domain::ProfileSlot) -> String {
+    profile_slot.scope_key(title_id)
+}
+
 #[derive(Default)]
 struct BackgroundAcquisitionCycleState {
+    /// Keyed by [`profile_title_key`].
     attempted_titles: HashSet<String>,
-    claimed_episode_ids: HashSet<String>,
+    /// Each quality profile owns its own copy of an episode, so a grab claims
+    /// the episode for its own profile only.
+    claimed_episode_ids: HashMap<scryer_domain::ProfileSlot, HashSet<String>>,
+    /// Season keys below are `(profile_title_key, season)`.
     season_pack_attempted: HashSet<(String, u32)>,
     season_pack_grabbed: HashSet<(String, u32)>,
     season_pack_viable: HashSet<(String, u32)>,
-    /// Episode-shaped releases a season query surfaced. Merged into the episode
-    /// scope's own results — never a substitute for its query.
+    /// Episode-shaped releases a season query surfaced, scored under the
+    /// quality profile of the key. Merged into the episode scope's own
+    /// results — never a substitute for its query.
     season_candidates: HashMap<(String, u32), Vec<IndexerSearchResult>>,
     grabbed_urls: HashSet<String>,
     attempted_urls_by_route: Vec<(DownloadRouteKey, String)>,
@@ -1236,8 +1282,12 @@ impl BackgroundAcquisitionCycleCoordinator {
             .unwrap_or_else(|poisoned| poisoned.into_inner())
     }
 
-    fn claimed_episode_ids(&self) -> HashSet<String> {
-        self.lock().claimed_episode_ids.clone()
+    fn claimed_episode_ids(&self, profile_slot: &scryer_domain::ProfileSlot) -> HashSet<String> {
+        self.lock()
+            .claimed_episode_ids
+            .get(profile_slot)
+            .cloned()
+            .unwrap_or_default()
     }
 
     fn record_deferred_scope(&self) {
@@ -1248,15 +1298,26 @@ impl BackgroundAcquisitionCycleCoordinator {
         self.lock().deferred_scopes
     }
 
-    fn is_episode_claimed(&self, episode_id: &str) -> bool {
-        self.lock().claimed_episode_ids.contains(episode_id)
+    fn is_episode_claimed(&self, profile_slot: &scryer_domain::ProfileSlot, episode_id: &str) -> bool {
+        self.lock()
+            .claimed_episode_ids
+            .get(profile_slot)
+            .is_some_and(|claimed| claimed.contains(episode_id))
     }
 
-    fn claim_episode_ids<I>(&self, episode_ids: I)
+    fn claim_episode_ids<I>(&self, profile_slot: &scryer_domain::ProfileSlot, episode_ids: I)
     where
         I: IntoIterator<Item = String>,
     {
-        self.lock().claimed_episode_ids.extend(episode_ids);
+        let mut state = self.lock();
+        match state.claimed_episode_ids.get_mut(profile_slot) {
+            Some(claimed) => claimed.extend(episode_ids),
+            None => {
+                state
+                    .claimed_episode_ids
+                    .insert(profile_slot.clone(), episode_ids.into_iter().collect());
+            }
+        }
     }
 
     fn begin_title_pack(&self, title_id: &str) -> bool {
@@ -1374,6 +1435,10 @@ impl BackgroundAcquisitionCycleCoordinator {
 /// coordinator, which is cross-title state.
 struct GrabProposal {
     stage: BackgroundAcquisitionWorkKind,
+    /// The quality profile the proposal grabs for. Episodes are owned per
+    /// quality profile, so proposals of different profiles never conflict
+    /// over an episode; they only never submit the same release twice.
+    profile_slot: scryer_domain::ProfileSlot,
     /// The episodes this proposal may claim, sorted and deduped.
     ///
     /// It must never under-state what the stage can actually take — a set that
@@ -1388,7 +1453,7 @@ struct GrabProposal {
     /// coverage — its runner-ups are saved against other anchors and are
     /// deliberately left for those scopes to pick up.
     episode_ids: Vec<String>,
-    /// The `(title, season)` a pack proposal speaks for.
+    /// The `(profile_title_key, season)` a pack proposal speaks for.
     ///
     /// A season pack covers its season whether or not the catalog gave the
     /// episodes a collection to resolve through — and when it did not,
@@ -1540,6 +1605,7 @@ async fn arbitrate_and_commit_title_grabs(
     app: &AppUseCase,
     title: &Title,
     mut proposals: Vec<GrabProposal>,
+    mut release_holds: Option<ProfileReleaseHolds>,
     cycle: &BackgroundAcquisitionCycleCoordinator,
     dl_snapshot: &DownloadClientSnapshot,
     now: &DateTime<Utc>,
@@ -1552,22 +1618,40 @@ async fn arbitrate_and_commit_title_grabs(
         return (0, 0);
     }
 
+    // Each quality profile is arbitrated on its own, main first: its proposals
+    // are ranked among themselves exactly as if it were the title's only
+    // profile. Profiles only meet over a release both would submit, which
+    // goes to the profile arbitrated first, or to the profile that already
+    // grabbed it in this walk (`release_holds`, kept only for a title with an
+    // added quality profile).
     proposals.sort_by(|left, right| {
-        compare_grab_proposal_worth(
-            left.best_candidate(),
-            left.episode_ids.len(),
-            right.best_candidate(),
-            right.episode_ids.len(),
-        )
+        (!left.profile_slot.is_main())
+            .cmp(&!right.profile_slot.is_main())
+            .then_with(|| left.profile_slot.as_str().cmp(right.profile_slot.as_str()))
+            .then_with(|| {
+                compare_grab_proposal_worth(
+                    left.best_candidate(),
+                    left.episode_ids.len(),
+                    right.best_candidate(),
+                    right.episode_ids.len(),
+                )
+            })
     });
 
-    let mut claimed = cycle.claimed_episode_ids();
+    // The proposals are grouped by profile, so the claim set is read once per
+    // profile, when its group starts.
+    let mut claimed_profile: Option<scryer_domain::ProfileSlot> = None;
+    let mut claimed = HashSet::new();
     let mut committed = 0usize;
     let mut set_aside = 0usize;
     for proposal in proposals {
         if cancellation.is_cancelled() {
             set_aside += 1;
             continue;
+        }
+        if claimed_profile.as_ref() != Some(&proposal.profile_slot) {
+            claimed = cycle.claimed_episode_ids(&proposal.profile_slot);
+            claimed_profile = Some(proposal.profile_slot.clone());
         }
         if proposal
             .episode_ids
@@ -1585,6 +1669,7 @@ async fn arbitrate_and_commit_title_grabs(
         }
 
         let mut failures = GrabFailureTally::default();
+        let profile_slot = proposal.profile_slot.clone();
         let grabbed = commit_grab_proposal(
             app,
             title,
@@ -1595,16 +1680,90 @@ async fn arbitrate_and_commit_title_grabs(
             &mut failures,
             initiated_by,
             automatic,
+            release_holds.as_mut(),
         )
         .await;
         stats.record_grab_failures(failures);
         if !grabbed.is_empty() {
             committed += 1;
-            cycle.claim_episode_ids(grabbed.iter().cloned());
+            cycle.claim_episode_ids(&profile_slot, grabbed.iter().cloned());
             claimed.extend(grabbed);
         }
     }
     (committed, set_aside)
+}
+
+/// The releases one title's walk has submitted, by the quality profile each
+/// went to, so a release two profiles both accept is fetched once.
+#[derive(Default)]
+struct ProfileReleaseHolds {
+    by_release: HashMap<u64, scryer_domain::ProfileSlot>,
+}
+
+impl ProfileReleaseHolds {
+    /// Whether `candidate` already went to a quality profile other than
+    /// `profile_slot` in this walk.
+    fn held_for_other(
+        &self,
+        candidate: &IndexerSearchResult,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> bool {
+        self.release_held_for_other(&candidate.title, profile_slot)
+    }
+
+    /// [`Self::held_for_other`] by release name.
+    fn release_held_for_other(
+        &self,
+        release_title: &str,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> bool {
+        crate::admission::release_key(release_title)
+            .and_then(|key| self.by_release.get(&key))
+            .is_some_and(|holder| holder != profile_slot)
+    }
+
+    fn hold(&mut self, candidate: &IndexerSearchResult, profile_slot: &scryer_domain::ProfileSlot) {
+        self.hold_release(&candidate.title, profile_slot);
+    }
+
+    /// [`Self::hold`] by release name.
+    fn hold_release(&mut self, release_title: &str, profile_slot: &scryer_domain::ProfileSlot) {
+        if let Some(key) = crate::admission::release_key(release_title) {
+            self.by_release
+                .entry(key)
+                .or_insert_with(|| profile_slot.clone());
+        }
+    }
+}
+
+/// Refuse `candidate` for `item`'s quality profile when this title's walk
+/// already submitted it for another one, recording the refusal under the
+/// reason the search lanes give for the same hold. `true` means skip it.
+async fn refuse_release_held_for_other_profile(
+    app: &AppUseCase,
+    title: &Title,
+    item: &AcquisitionScopeState,
+    candidate: &IndexerSearchResult,
+    holds: Option<&ProfileReleaseHolds>,
+    now: &DateTime<Utc>,
+) -> bool {
+    if !holds.is_some_and(|holds| holds.held_for_other(candidate, &item.profile_slot)) {
+        return false;
+    }
+    record_release_decisions(
+        app,
+        item,
+        title,
+        &[(candidate, ReleaseAutoDecisionCode::HeldForOtherProfile, None)],
+        now,
+    )
+    .await;
+    debug!(
+        title_id = title.id.as_str(),
+        release = candidate.title.as_str(),
+        "release already submitted for another quality profile; trying the next candidate"
+    );
+    true
 }
 
 /// Run one proposal's submission walk. Returns the episodes it actually claimed,
@@ -1624,9 +1783,11 @@ async fn commit_grab_proposal(
     failures: &mut GrabFailureTally,
     initiated_by: &DomainEventActor,
     automatic: bool,
+    mut release_holds: Option<&mut ProfileReleaseHolds>,
 ) -> Vec<String> {
     let GrabProposal {
         stage,
+        profile_slot,
         ranked_candidates,
         eligible,
         commit,
@@ -1639,11 +1800,13 @@ async fn commit_grab_proposal(
                 title,
                 &ranked_candidates,
                 &commit,
+                &profile_slot,
                 cycle,
                 dl_snapshot,
                 now,
                 initiated_by,
                 automatic,
+                release_holds.as_deref_mut(),
             )
             .await
             {
@@ -1671,6 +1834,7 @@ async fn commit_grab_proposal(
                 failures,
                 initiated_by,
                 automatic,
+                release_holds.as_deref_mut(),
             )
             .await
             {
@@ -1705,6 +1869,7 @@ async fn commit_grab_proposal(
                 failures,
                 initiated_by,
                 automatic,
+                release_holds.as_deref_mut(),
             )
             .await
             {
@@ -1817,6 +1982,9 @@ pub(crate) struct TitleWalkOptions {
     /// How many indexer searches the walk may issue before it stops at its
     /// next stage. `None` for an interactive walk.
     query_budget: Option<usize>,
+    /// The title's quality profiles when the cycle already read them in its
+    /// batch. `None` leaves the walk to read them once if it needs them.
+    profile_slots: Option<Vec<scryer_domain::EffectiveProfileSlot>>,
 }
 
 impl TitleWalkOptions {
@@ -1832,6 +2000,7 @@ impl TitleWalkOptions {
             initiated_by: DomainEventActor::system(),
             deadline,
             query_budget: Some(BACKGROUND_TITLE_WALK_QUERY_BUDGET),
+            profile_slots: None,
         }
     }
 
@@ -1959,6 +2128,44 @@ struct TitleWalkSession {
     search: crate::catalog::release_search::WalkSearchContext,
     proposals: Vec<GrabProposal>,
     stats: TitleWalkStats,
+    /// Indexer answers this walk already holds per scope (the scope key
+    /// without its profile suffix). `Some` only for a title with an added
+    /// quality profile: each profile of a scope then asks an indexer at most
+    /// once per walk and scores the shared answers under its own profile.
+    shared_scope_searches: Option<HashMap<String, SharedScopeSearch>>,
+    /// Releases this walk submitted, by the quality profile each went to.
+    /// `Some` only for a title with an added quality profile.
+    release_holds: Option<ProfileReleaseHolds>,
+}
+
+/// One scope's indexer answers, shared by the title's quality profiles within
+/// a walk.
+#[derive(Default)]
+struct SharedScopeSearch {
+    raw_results: Vec<IndexerSearchResult>,
+    /// Indexers a profile of the scope already asked in this walk, whether
+    /// they answered or not: none is asked twice.
+    searched_indexer_ids: HashSet<String>,
+    /// Indexers that answered completely; only these count as covered.
+    complete_indexer_ids: HashSet<String>,
+    unsupported_indexer_ids: HashSet<String>,
+    /// What each asked indexer's answer was missing, kept so a profile
+    /// answered from the shared search reports the same as the one that ran
+    /// it.
+    unroutable_by_indexer: HashMap<String, crate::catalog::release_search::UnroutableReleaseCounts>,
+    quota_exhausted_by_indexer: HashMap<String, usize>,
+    incomplete_indexer_reasons:
+        HashMap<String, crate::catalog::release_search::IncompleteIndexerReason>,
+    sent_indexer_ids: HashSet<String>,
+    search_session_id: Option<String>,
+    /// Indexers whose search in this walk was finalized. Each profile's own
+    /// search adds the indexers it asked, so a later profile judges only the
+    /// searches behind the answers it reuses.
+    finalized_indexer_ids: HashSet<String>,
+    /// The localized names each indexer was not asked because the profile
+    /// searching it was already satisfied. A later profile that is not asks
+    /// only these.
+    skipped_localized_by_indexer: HashMap<String, Vec<String>>,
 }
 
 impl TitleWalkSession {
@@ -1968,12 +2175,421 @@ impl TitleWalkSession {
             search: Default::default(),
             proposals: Vec::new(),
             stats: TitleWalkStats::default(),
+            shared_scope_searches: None,
+            release_holds: None,
         }
     }
 
     fn intent(&self) -> AcquisitionWalkIntent {
         self.options.intent
     }
+
+    /// Records whether the search this profile ran for a shared scope was
+    /// finalized, so a profile answered from it later knows whether its own
+    /// coverage may stand.
+    fn mark_shared_finalized(&mut self, stage: &StageSearch, finalized: bool) {
+        if stage.fresh_search_session_id.is_none() || !finalized {
+            return;
+        }
+        if let Some(shared) = stage
+            .shared_base
+            .as_ref()
+            .and_then(|base| self.shared_scope_searches.as_mut()?.get_mut(base))
+        {
+            shared
+                .finalized_indexer_ids
+                .extend(stage.fresh_indexer_ids.iter().cloned());
+        }
+    }
+}
+
+/// One stage's scored answers for one quality profile.
+struct StageSearch {
+    outcome: crate::catalog::release_search::ScoredSearchOutcome,
+    /// The search session this profile ran itself; `None` when every indexer
+    /// was answered from another profile's search in this walk.
+    fresh_search_session_id: Option<String>,
+    /// Whether every other profile's search this stage reused was finalized.
+    shared_finalized: bool,
+    /// The indexers this profile asked itself in this stage.
+    fresh_indexer_ids: HashSet<String>,
+    /// The scope key without its profile suffix, when answers are shared.
+    shared_base: Option<String>,
+}
+
+/// Searches one stage for one quality profile. On a title with an added
+/// quality profile the stage's indexer answers are shared by scope: an indexer
+/// another profile already asked in this walk is not asked again, and its raw
+/// answers are scored under this profile instead. On any other title this is
+/// one plain scored search of `indexers`.
+///
+/// Returns `None` when nothing was asked and nothing was shared.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the stage search threads the walk session alongside the subject and its scope"
+)]
+async fn search_stage_sharing_answers(
+    app: &AppUseCase,
+    session: &mut TitleWalkSession,
+    search_title: &Title,
+    subject: &crate::acquisition_release_search::ResolvedReleaseSearchSubject,
+    caller_label: &str,
+    indexers: &HashSet<String>,
+    convergence_scope_key: Option<&str>,
+    link_coverage_scope: bool,
+    background_value: Option<f64>,
+    now: &DateTime<Utc>,
+) -> AppResult<Option<StageSearch>> {
+    let shared_base = session
+        .shared_scope_searches
+        .as_ref()
+        .and(convergence_scope_key)
+        .map(|key| scryer_domain::ProfileSlot::split_scope_key(key).0.to_string());
+    let (to_query, reuses_shared) = match shared_base
+        .as_ref()
+        .and_then(|base| session.shared_scope_searches.as_ref()?.get(base))
+    {
+        Some(shared) => (
+            indexers
+                .iter()
+                .filter(|indexer_id| !shared.searched_indexer_ids.contains(*indexer_id))
+                .cloned()
+                .collect::<HashSet<_>>(),
+            indexers
+                .iter()
+                .any(|indexer_id| shared.searched_indexer_ids.contains(indexer_id)),
+        ),
+        None => (indexers.clone(), false),
+    };
+    let mut search_outcome = if to_query.is_empty() {
+        None
+    } else {
+        if shared_base.is_some() {
+            session.search.captured_raw_results = Some(Vec::new());
+        }
+        session.stats.queries += 1;
+        let search_timer = crate::acquisition::walk_metrics::SectionTimer::start(
+            crate::acquisition::walk_metrics::WalkSection::ScopeSearch,
+        );
+        let outcome = match app
+            .search_and_score_subject_with_context(
+                search_title,
+                subject,
+                caller_label,
+                SearchMode::Auto,
+                session.options.search_cancellation(),
+                Some(to_query.clone()),
+                background_value,
+                *now,
+                &mut session.search,
+            )
+            .await
+        {
+            Ok(outcome) => outcome,
+            Err(err) => {
+                session.search.captured_raw_results = None;
+                session.search.skipped_localized_names = None;
+                return Err(err);
+            }
+        };
+        drop(search_timer);
+        if link_coverage_scope && let Some(scope_key) = convergence_scope_key {
+            app.link_search_session_coverage_scope(&outcome.search_session_id, scope_key)
+                .await;
+        }
+        Some(outcome)
+    };
+    let fresh_search_session_id = search_outcome
+        .as_ref()
+        .map(|outcome| outcome.search_session_id.clone());
+    let mut shared_finalized = true;
+    if let Some(base) = shared_base.as_ref() {
+        let captured = session
+            .search
+            .captured_raw_results
+            .take()
+            .unwrap_or_default();
+        let skipped_localized = session
+            .search
+            .skipped_localized_names
+            .take()
+            .unwrap_or_default();
+        let shared = session
+            .shared_scope_searches
+            .get_or_insert_with(HashMap::new)
+            .entry(base.clone())
+            .or_default();
+        if let Some(outcome) = search_outcome.as_ref() {
+            shared.raw_results.extend(captured);
+            shared.searched_indexer_ids.extend(to_query.iter().cloned());
+            shared
+                .complete_indexer_ids
+                .extend(outcome.complete_indexer_ids.iter().cloned());
+            shared
+                .unsupported_indexer_ids
+                .extend(outcome.unsupported_indexer_ids.iter().cloned());
+            shared.unroutable_by_indexer.extend(
+                outcome
+                    .unroutable_by_indexer
+                    .iter()
+                    .map(|(id, counts)| (id.clone(), counts.clone())),
+            );
+            shared.quota_exhausted_by_indexer.extend(
+                outcome
+                    .quota_exhausted_by_indexer
+                    .iter()
+                    .map(|(id, count)| (id.clone(), *count)),
+            );
+            shared.incomplete_indexer_reasons.extend(
+                outcome
+                    .incomplete_indexer_reasons
+                    .iter()
+                    .map(|(id, reason)| (id.clone(), reason.clone())),
+            );
+            shared
+                .sent_indexer_ids
+                .extend(outcome.searched_indexer_ids.iter().cloned());
+            shared.search_session_id = Some(outcome.search_session_id.clone());
+            for indexer_id in &to_query {
+                if skipped_localized.is_empty() {
+                    shared.skipped_localized_by_indexer.remove(indexer_id);
+                } else {
+                    shared
+                        .skipped_localized_by_indexer
+                        .insert(indexer_id.clone(), skipped_localized.clone());
+                }
+            }
+        }
+        if reuses_shared {
+            shared_finalized = indexers
+                .iter()
+                .filter(|indexer_id| {
+                    !to_query.contains(*indexer_id)
+                        && shared.searched_indexer_ids.contains(*indexer_id)
+                })
+                .all(|indexer_id| shared.finalized_indexer_ids.contains(indexer_id));
+            let raw_results = shared
+                .raw_results
+                .iter()
+                .filter(|result| {
+                    result
+                        .indexer_id
+                        .as_ref()
+                        .is_some_and(|indexer_id| indexers.contains(indexer_id))
+                })
+                .cloned()
+                .collect::<Vec<_>>();
+            let in_scope = |ids: &HashSet<String>| {
+                ids.iter()
+                    .filter(|indexer_id| indexers.contains(*indexer_id))
+                    .cloned()
+                    .collect::<Vec<_>>()
+            };
+            let complete_indexer_ids = in_scope(&shared.complete_indexer_ids);
+            let unsupported_indexer_ids = in_scope(&shared.unsupported_indexer_ids);
+            fn in_scope_map<V: Clone>(
+                map: &HashMap<String, V>,
+                keep: impl Fn(&String) -> bool,
+            ) -> HashMap<String, V> {
+                map.iter()
+                    .filter(|(indexer_id, _)| keep(indexer_id))
+                    .map(|(indexer_id, value)| (indexer_id.clone(), value.clone()))
+                    .collect()
+            }
+            let keep = |indexer_id: &String| indexers.contains(indexer_id);
+            let unroutable_by_indexer = in_scope_map(&shared.unroutable_by_indexer, keep);
+            let quota_exhausted_by_indexer = in_scope_map(&shared.quota_exhausted_by_indexer, keep);
+            let incomplete_indexer_reasons = in_scope_map(&shared.incomplete_indexer_reasons, keep);
+            let searched_indexer_ids = in_scope(&shared.sent_indexer_ids)
+                .into_iter()
+                .collect::<HashSet<_>>();
+            let search_session_id = shared.search_session_id.clone().unwrap_or_default();
+            let results = app
+                .score_shared_scope_results(
+                    search_title,
+                    subject,
+                    raw_results,
+                    background_value,
+                    *now,
+                    &mut session.search,
+                )
+                .await?;
+            search_outcome = Some(crate::catalog::release_search::ScoredSearchOutcome {
+                results,
+                unroutable_by_indexer,
+                quota_exhausted_by_indexer,
+                complete_indexer_ids,
+                unsupported_indexer_ids,
+                incomplete_indexer_reasons,
+                searched_indexer_ids,
+                search_session_id,
+            });
+            // The profile that asked a reused indexer may have stopped before
+            // its localized names because it was satisfied. This profile asks
+            // that indexer only those names, and only while it is not.
+            let mut skipped_groups =
+                std::collections::BTreeMap::<Vec<String>, HashSet<String>>::new();
+            for indexer_id in indexers.iter().filter(|id| !to_query.contains(*id)) {
+                if let Some(names) = shared
+                    .skipped_localized_by_indexer
+                    .get(indexer_id)
+                    .filter(|names| !names.is_empty())
+                {
+                    skipped_groups
+                        .entry(names.clone())
+                        .or_default()
+                        .insert(indexer_id.clone());
+                }
+            }
+            if let Some(outcome) = search_outcome.as_mut()
+                && !skipped_groups.is_empty()
+            {
+                let cancel_token = session.options.search_cancellation();
+                for (names, group) in skipped_groups {
+                    session.search.captured_raw_results = Some(Vec::new());
+                    let rounds = app
+                        .run_localized_search_rounds(
+                            search_title,
+                            subject,
+                            caller_label,
+                            SearchMode::Auto,
+                            &cancel_token,
+                            Some(group.clone()),
+                            background_value,
+                            *now,
+                            &mut session.search,
+                            names,
+                            outcome,
+                        )
+                        .await;
+                    let captured = session
+                        .search
+                        .captured_raw_results
+                        .take()
+                        .unwrap_or_default();
+                    let rounds = rounds?;
+                    if rounds.rounds_run > 0 {
+                        session.stats.queries += 1;
+                    }
+                    shared.raw_results.extend(captured);
+                    for indexer_id in &group {
+                        if rounds.skipped_names.is_empty() {
+                            shared.skipped_localized_by_indexer.remove(indexer_id);
+                        } else {
+                            shared
+                                .skipped_localized_by_indexer
+                                .insert(indexer_id.clone(), rounds.skipped_names.clone());
+                        }
+                        if !outcome.complete_indexer_ids.contains(indexer_id) {
+                            shared.complete_indexer_ids.remove(indexer_id);
+                        }
+                        if !outcome.unsupported_indexer_ids.contains(indexer_id) {
+                            shared.unsupported_indexer_ids.remove(indexer_id);
+                        }
+                        if let Some(reason) = outcome.incomplete_indexer_reasons.get(indexer_id) {
+                            shared
+                                .incomplete_indexer_reasons
+                                .insert(indexer_id.clone(), reason.clone());
+                        }
+                        if outcome.searched_indexer_ids.contains(indexer_id) {
+                            shared.sent_indexer_ids.insert(indexer_id.clone());
+                        }
+                        if let Some(counts) = outcome.unroutable_by_indexer.get(indexer_id) {
+                            shared
+                                .unroutable_by_indexer
+                                .insert(indexer_id.clone(), counts.clone());
+                        }
+                        if let Some(count) = outcome.quota_exhausted_by_indexer.get(indexer_id) {
+                            shared
+                                .quota_exhausted_by_indexer
+                                .insert(indexer_id.clone(), *count);
+                        }
+                    }
+                }
+                outcome
+                    .results
+                    .sort_by(crate::catalog::release_search::compare_release_search_results);
+            }
+        }
+    }
+    Ok(search_outcome.map(|outcome| StageSearch {
+        outcome,
+        fresh_search_session_id,
+        shared_finalized,
+        fresh_indexer_ids: to_query,
+        shared_base,
+    }))
+}
+
+/// [`AppUseCase::search_and_evaluate_subject_with_context`] for a stage whose
+/// answers are shared between the title's quality profiles: search through
+/// [`search_stage_sharing_answers`], evaluate under the subject's profile,
+/// finalize this profile's own search and record coverage when every search
+/// behind the answers was finalized.
+#[expect(
+    clippy::too_many_arguments,
+    reason = "the stage search threads the walk session alongside the subject and its scope"
+)]
+async fn evaluate_stage_sharing_answers(
+    app: &AppUseCase,
+    session: &mut TitleWalkSession,
+    search_title: &Title,
+    subject: &crate::acquisition_release_search::ResolvedReleaseSearchSubject,
+    caller_label: &str,
+    indexers: &HashSet<String>,
+    convergence_scope_key: &str,
+    background_value: Option<f64>,
+    now: &DateTime<Utc>,
+) -> AppResult<Vec<IndexerSearchResult>> {
+    let Some(mut stage) = search_stage_sharing_answers(
+        app,
+        session,
+        search_title,
+        subject,
+        caller_label,
+        indexers,
+        Some(convergence_scope_key),
+        background_value.is_some(),
+        background_value,
+        now,
+    )
+    .await?
+    else {
+        return Ok(Vec::new());
+    };
+    let walk_reads = session.search.reads.clone();
+    let local_reads = crate::acquisition::title_reads::TitleCatalogReads::new(&search_title.id);
+    let results = app
+        .evaluate_search_results_for_subject_with_reads(
+            search_title,
+            subject,
+            std::mem::take(&mut stage.outcome.results),
+            background_value.is_none(),
+            walk_reads.as_deref().unwrap_or(&local_reads),
+        )
+        .await?;
+    let finalized = match stage.fresh_search_session_id.as_deref() {
+        Some(search_session_id) => {
+            app.finalize_evaluated_search_session_or_warn(
+                search_session_id,
+                &results,
+                &search_title.id,
+            )
+            .await
+        }
+        None => true,
+    };
+    session.mark_shared_finalized(&stage, finalized);
+    if finalized && stage.shared_finalized {
+        app.record_search_coverage(
+            search_title,
+            subject,
+            &stage.outcome.complete_indexer_ids,
+            &stage.outcome.unsupported_indexer_ids,
+        )
+        .await;
+    }
+    Ok(results)
 }
 
 #[derive(Clone, Debug)]
@@ -2063,12 +2679,22 @@ fn build_background_acquisition_title_work(
             // The title-pack stage doubles as the pack stage for its anchor's
             // season, so the remaining season packs are the seasons it did not
             // already speak for — emitted in ascending season order because
-            // `episode_indices` is sorted.
-            let title_pack_index = season_filter
-                .is_none()
-                .then(|| episode_indices.first().copied())
-                .flatten();
-            if let Some(title_pack_index) = title_pack_index {
+            // `episode_indices` is sorted. Each quality profile has its own
+            // title-pack and season-pack stages, anchored on its own first
+            // episode scope; a title with main alone has exactly one of each.
+            let mut title_pack_indices = Vec::<usize>::new();
+            if season_filter.is_none() {
+                for &target_index in &episode_indices {
+                    let profile_slot = &targets[target_index].profile_slot;
+                    if !title_pack_indices
+                        .iter()
+                        .any(|index| targets[*index].profile_slot == *profile_slot)
+                    {
+                        title_pack_indices.push(target_index);
+                    }
+                }
+            }
+            for &title_pack_index in &title_pack_indices {
                 ready.push_back(BackgroundAcquisitionWork {
                     target_index: title_pack_index,
                     kind: BackgroundAcquisitionWorkKind::TitlePack,
@@ -2079,7 +2705,9 @@ fn build_background_acquisition_title_work(
                 let Some(season) = packable_season_for_target(&targets[target_index]) else {
                     continue;
                 };
-                if !seen_seasons.insert(season) || Some(target_index) == title_pack_index {
+                if !seen_seasons.insert((&targets[target_index].profile_slot, season))
+                    || title_pack_indices.contains(&target_index)
+                {
                     continue;
                 }
                 ready.push_back(BackgroundAcquisitionWork {
@@ -2251,11 +2879,13 @@ async fn try_series_pack_for_title(
         title,
         &proposal.ranked_candidates,
         commit,
+        &target.profile_slot,
         cycle,
         dl_snapshot,
         now,
         &session.options.initiated_by,
         !session.options.intent.is_interactive(),
+        session.release_holds.as_mut(),
     )
     .await?;
     Ok((!episode_ids.is_empty()).then_some(episode_ids))
@@ -2294,6 +2924,7 @@ async fn plan_series_pack_for_title(
         .resolve_release_search_subject_for_title(search_title)
         .await?;
     title_subject.submission_scope = SubmissionScope::Title;
+    title_subject.profile_slot = target.profile_slot.clone();
     let episodes = match reads.episodes(app).await {
         Ok(episodes) => episodes,
         Err(error) => {
@@ -2305,9 +2936,12 @@ async fn plan_series_pack_for_title(
             return Ok(None);
         }
     };
+    // Each quality profile judges the title pack alone: only that profile's
+    // own files and downloads own an episode.
     let mut owned_episode_ids = match reads.primary_file_cutoffs(app).await {
         Ok(files) => files
             .iter()
+            .filter(|file| file.profile_slot == target.profile_slot)
             .filter_map(|file| file.episode_id.clone())
             .collect::<HashSet<_>>(),
         Err(error) => {
@@ -2322,6 +2956,7 @@ async fn plan_series_pack_for_title(
     owned_episode_ids.extend(
         crate::acquisition_coverage::in_flight_series_pack_episode_ids(
             &episodes,
+            &target.profile_slot,
             submissions,
             tracked_states,
             dl_snapshot,
@@ -2341,6 +2976,7 @@ async fn plan_series_pack_for_title(
         .pack_thresholds_for_walk(
             search_title,
             Some(title_subject.category.as_str()),
+            &target.profile_slot,
             convergence_inputs,
         )
         .await
@@ -2428,31 +3064,28 @@ async fn plan_series_pack_for_title(
     if searchable.is_empty() {
         return Ok(None);
     }
-    session.stats.queries += 1;
-    let search_outcome = app
-        .search_and_score_subject_with_context(
-            search_title,
-            &title_subject,
-            "background_acquisition_series_pack",
-            SearchMode::Auto,
-            session.options.search_cancellation(),
-            Some(searchable.into_iter().collect()),
-            intent.background_value(target),
-            now,
-            &mut session.search,
-        )
-        .await?;
-    app.link_search_session_coverage_scope(
-        &search_outcome.search_session_id,
-        &convergence.scope_key,
+    let Some(mut stage) = search_stage_sharing_answers(
+        app,
+        session,
+        search_title,
+        &title_subject,
+        "background_acquisition_series_pack",
+        &searchable.into_iter().collect(),
+        Some(convergence.scope_key.as_str()),
+        true,
+        intent.background_value(target),
+        &now,
     )
-    .await;
+    .await?
+    else {
+        return Ok(None);
+    };
 
     let (evaluated_candidates, qualifying_collection_ids) = evaluate_series_pack_candidates(
         app,
         title,
         &title_subject,
-        search_outcome.results,
+        std::mem::take(&mut stage.outcome.results),
         &episodes,
         &owned_episode_ids,
         claimed_episode_ids,
@@ -2461,21 +3094,30 @@ async fn plan_series_pack_for_title(
         convergence.min_missing_percent_for_series_pack,
     )
     .await?;
-    let session_finalized = app
-        .finalize_evaluated_search_session_or_warn(
-            &search_outcome.search_session_id,
-            &evaluated_candidates,
-            &title.id,
-        )
-        .await;
+    // A set answered only from another quality profile's search finalizes
+    // nothing of its own; its coverage stands on that search's finalization.
+    let finalized = match stage.fresh_search_session_id.as_deref() {
+        Some(search_session_id) => {
+            app.finalize_evaluated_search_session_or_warn(
+                search_session_id,
+                &evaluated_candidates,
+                &title.id,
+            )
+            .await
+        }
+        None => true,
+    };
+    session.mark_shared_finalized(&stage, finalized);
+    let session_finalized = finalized && stage.shared_finalized;
 
     if evaluated_candidates.is_empty() {
         if session_finalized {
             record_series_pack_search_coverage(
                 app,
                 &convergence,
-                &search_outcome.complete_indexer_ids,
-                &search_outcome.unsupported_indexer_ids,
+                &target.profile_slot,
+                &stage.outcome.complete_indexer_ids,
+                &stage.outcome.unsupported_indexer_ids,
                 &qualifying_collection_ids,
             )
             .await;
@@ -2483,14 +3125,21 @@ async fn plan_series_pack_for_title(
         return Ok(None);
     }
 
-    let anchors =
-        series_pack_candidate_anchors(app, title, &evaluated_candidates, &episodes).await?;
+    let anchors = series_pack_candidate_anchors(
+        app,
+        title,
+        &target.profile_slot,
+        &evaluated_candidates,
+        &episodes,
+    )
+    .await?;
     if session_finalized {
         record_series_pack_search_coverage(
             app,
             &convergence,
-            &search_outcome.complete_indexer_ids,
-            &search_outcome.unsupported_indexer_ids,
+            &target.profile_slot,
+            &stage.outcome.complete_indexer_ids,
+            &stage.outcome.unsupported_indexer_ids,
             &qualifying_collection_ids,
         )
         .await;
@@ -2531,6 +3180,7 @@ async fn plan_series_pack_for_title(
 
     Ok(Some(GrabProposal {
         stage: BackgroundAcquisitionWorkKind::TitlePack,
+        profile_slot: target.profile_slot.clone(),
         episode_ids,
         season_key: None,
         ranked_candidates: evaluated_candidates,
@@ -2554,11 +3204,13 @@ async fn commit_series_pack_proposal(
     title: &Title,
     evaluated_candidates: &[IndexerSearchResult],
     commit: &SeriesPackCommit,
+    profile_slot: &scryer_domain::ProfileSlot,
     cycle: &BackgroundAcquisitionCycleCoordinator,
     dl_snapshot: &DownloadClientSnapshot,
     now: &DateTime<Utc>,
     initiated_by: &DomainEventActor,
     automatic: bool,
+    mut release_holds: Option<&mut ProfileReleaseHolds>,
 ) -> AppResult<Vec<String>> {
     let SeriesPackCommit {
         anchors,
@@ -2566,7 +3218,7 @@ async fn commit_series_pack_proposal(
         blocklist,
     } = commit;
     let failed_routes = cycle.failed_routes();
-    let claimed_episode_ids = &cycle.claimed_episode_ids();
+    let claimed_episode_ids = &cycle.claimed_episode_ids(profile_slot);
     let failed_routes = failed_routes.as_slice();
 
     for (candidate_index, candidate) in evaluated_candidates.iter().enumerate() {
@@ -2574,6 +3226,18 @@ async fn commit_series_pack_proposal(
         let Some(anchor) = anchors.get(&key) else {
             continue;
         };
+        if refuse_release_held_for_other_profile(
+            app,
+            title,
+            anchor,
+            candidate,
+            release_holds.as_deref(),
+            now,
+        )
+        .await
+        {
+            continue;
+        }
         let preserved_standby = match app
             .services
             .workflow
@@ -2626,7 +3290,7 @@ async fn commit_series_pack_proposal(
             restore_standby_releases(app, anchor, &preserved_standby).await;
             return Err(error);
         }
-        let outcome = try_saved_candidates_with_trigger(
+        let outcome = try_saved_candidates_holding_releases(
             app,
             anchor,
             SavedCandidateExclusions {
@@ -2641,6 +3305,7 @@ async fn commit_series_pack_proposal(
             } else {
                 super::pending::PendingGrabTrigger::InteractiveSearch
             },
+            release_holds.as_deref_mut(),
         )
         .await;
         let (scope, standby_start, recovered) = match outcome {
@@ -2707,6 +3372,7 @@ async fn commit_season_pack_proposal(
     failures: &mut GrabFailureTally,
     initiated_by: &DomainEventActor,
     automatic: bool,
+    mut release_holds: Option<&mut ProfileReleaseHolds>,
 ) -> AppResult<Vec<String>> {
     let season_num = commit.season;
     let season_key = commit.season_key.clone();
@@ -2722,6 +3388,18 @@ async fn commit_season_pack_proposal(
             continue;
         }
         if cycle.indexer_limit_refused(best_pack.indexer_id.as_deref()) {
+            continue;
+        }
+        if refuse_release_held_for_other_profile(
+            app,
+            title,
+            item,
+            best_pack,
+            release_holds.as_deref(),
+            now,
+        )
+        .await
+        {
             continue;
         }
         let pack_url = best_pack
@@ -2801,6 +3479,7 @@ async fn commit_season_pack_proposal(
                     source_provider_name: Some(best_pack.source.clone()),
                     release_size_bytes: best_pack.size_bytes,
                     release_listing_json: release_listing_json.clone(),
+                    profile_slot: item.profile_slot.clone(),
                 })
                 .await;
 
@@ -2825,6 +3504,21 @@ async fn commit_season_pack_proposal(
                 ) => {
                     break 'season_pack_candidates;
                 }
+                Ok(CanonicalDownloadSubmissionOutcome::HeldForOtherProfile) => {
+                    record_release_decisions(
+                        app,
+                        item,
+                        title,
+                        &[(
+                            best_pack,
+                            ReleaseAutoDecisionCode::HeldForOtherProfile,
+                            None,
+                        )],
+                        now,
+                    )
+                    .await;
+                    continue 'season_pack_candidates;
+                }
                 Err(error) => Err(error),
             };
 
@@ -2841,6 +3535,9 @@ async fn commit_season_pack_proposal(
                     }
                     cycle.mark_submitted(&url_str);
                     cycle.mark_season_pack_grabbed(&season_key);
+                    if let Some(holds) = release_holds.as_deref_mut() {
+                        holds.hold(best_pack, &item.profile_slot);
+                    }
                     let _ = app
                         .services
                         .workflow
@@ -2883,6 +3580,7 @@ async fn commit_season_pack_proposal(
                         .covered_wanted_item_ids_for_submission_scope(
                             &title.id,
                             &submission_scope,
+                            &item.profile_slot,
                             &item.id,
                         )
                         .await?;
@@ -2968,6 +3666,7 @@ async fn commit_season_pack_proposal(
                                 download_id: Some(download_job_id),
                                 episode_ids: grabbed_episode_ids.clone(),
                                 release_facts: Some(release_facts),
+                                profile_slot: item.profile_slot.clone(),
                             }),
                         ))
                         .await;
@@ -3185,6 +3884,7 @@ async fn evaluate_series_pack_candidates(
 async fn series_pack_candidate_anchors(
     app: &AppUseCase,
     title: &Title,
+    profile_slot: &scryer_domain::ProfileSlot,
     candidates: &[IndexerSearchResult],
     episodes: &[Episode],
 ) -> AppResult<HashMap<String, AcquisitionScopeState>> {
@@ -3194,8 +3894,10 @@ async fn series_pack_candidate_anchors(
         .acquisition_scope_states
         .list_acquisition_scope_states_for_title_ids_without_decisions(std::slice::from_ref(&title.id))
         .await?;
+    // Anchors are the pack's quality profile's own episode scopes.
     let mut states_by_episode = states
         .into_iter()
+        .filter(|state| state.profile_slot == *profile_slot)
         .filter_map(|state| {
             state
                 .episode_id
@@ -3234,6 +3936,7 @@ async fn series_pack_candidate_anchors(
                 None,
                 anchor_episode.season_number.clone(),
             );
+            anchor.profile_slot = profile_slot.clone();
             anchor.id = app
                 .services
                 .workflow
@@ -3303,6 +4006,7 @@ async fn persist_series_pack_runner_ups(
 async fn record_series_pack_search_coverage(
     app: &AppUseCase,
     convergence: &crate::acquisition::convergence::ScopeConvergence,
+    profile_slot: &scryer_domain::ProfileSlot,
     fired_indexer_ids: &[String],
     unsupported_indexer_ids: &[String],
     collection_ids: &HashSet<String>,
@@ -3316,7 +4020,7 @@ async fn record_series_pack_search_coverage(
             continue;
         };
         let mut collection_convergence = convergence.clone();
-        collection_convergence.scope_key = scope_key;
+        collection_convergence.scope_key = profile_slot.scope_key(&scope_key);
         app.record_convergence_coverage(
             &collection_convergence,
             fired_indexer_ids,
@@ -3352,7 +4056,7 @@ fn walk_coverage_scope_keys(
                 &target.title_id,
             )
         }) {
-            keys.push(key);
+            keys.push(target.profile_slot.scope_key(&key));
         }
     }
     keys
@@ -3482,7 +4186,14 @@ where
 {
     let started = std::time::Instant::now();
     let intent = options.intent;
+    let mut options = options;
     let context = BackgroundAcquisitionTitleContext::load(app, title).await?;
+    if let Some(slots) = options.profile_slots.take() {
+        context
+            .convergence_inputs
+            .seed_profile_slots(&context.title.id, slots.clone());
+        context.reads.seed_effective_profile_slots(slots);
+    }
     if !intent.is_interactive() {
         // Only the machine sweep reads coverage, and most of its stages stop at
         // the gate: read every stage's receipts in one round-trip.
@@ -3493,6 +4204,14 @@ where
         .await;
     }
     let mut session = TitleWalkSession::new(options);
+    if title_work
+        .ready
+        .iter()
+        .any(|work| !targets[work.target_index].profile_slot.is_main())
+    {
+        session.shared_scope_searches = Some(HashMap::new());
+        session.release_holds = Some(ProfileReleaseHolds::default());
+    }
     session.search.reads = Some(Arc::clone(&context.reads));
     session.search.rss_yield = session.options.rss_yield.clone();
     // A title stops for the cycle's deadline or its own search budget only
@@ -3588,17 +4307,21 @@ where
 
         match work.kind {
             BackgroundAcquisitionWorkKind::TitlePack => {
-                cycle.complete_title_pack_stage(&title_work.title_id);
+                let title_key = profile_title_key(&title_work.title_id, &target.profile_slot);
+                cycle.complete_title_pack_stage(&title_key);
                 if let Some(season) = target
                     .season_number
                     .as_deref()
                     .and_then(|value| value.parse::<u32>().ok())
                 {
-                    cycle.complete_season_pack_stage(&(title_work.title_id.clone(), season));
+                    cycle.complete_season_pack_stage(&(title_key, season));
                 }
             }
             BackgroundAcquisitionWorkKind::SeasonPack { season } => {
-                cycle.complete_season_pack_stage(&(title_work.title_id.clone(), season));
+                cycle.complete_season_pack_stage(&(
+                    profile_title_key(&title_work.title_id, &target.profile_slot),
+                    season,
+                ));
             }
             BackgroundAcquisitionWorkKind::Scope => scopes_walked += 1,
         }
@@ -3623,6 +4346,7 @@ where
         app,
         &context.title,
         proposals,
+        session.release_holds.take(),
         cycle,
         dl_snapshot,
         now,
@@ -3821,7 +4545,7 @@ where
             && let Some(season) = packable_season_for_target(target)
         {
             *season_due_counts
-                .entry((target.title_id.clone(), season))
+                .entry((profile_title_key(&target.title_id, &target.profile_slot), season))
                 .or_insert(0) += 1;
         }
     }
@@ -3921,6 +4645,7 @@ where
             initiated_by,
             deadline: None,
             query_budget: None,
+            profile_slots: None,
         },
         |kind, target| {
             processed += 1;
@@ -4024,9 +4749,13 @@ async fn process_single_target(
         .collection_id
         .clone()
         .or_else(|| episode.as_ref().and_then(|ep| ep.collection_id.clone()));
+    // Episode claims and pack proposals belong to the target's own quality
+    // profile: each profile owns its own copy of an episode, so another
+    // profile's grab never makes this one skip an episode or a pack.
+    let profile_slot = &target.profile_slot;
     if episode
         .as_ref()
-        .is_some_and(|episode| cycle.is_episode_claimed(&episode.id))
+        .is_some_and(|episode| cycle.is_episode_claimed(profile_slot, &episode.id))
     {
         return Ok(());
     }
@@ -4039,14 +4768,15 @@ async fn process_single_target(
             .season_number
             .as_deref()
             .and_then(|season| season.parse::<u32>().ok())
-            .map(|season| (title.id.clone(), season))
+            .map(|season| (profile_title_key(&title.id, profile_slot), season))
     });
     let covered_by_proposed_pack = episode.as_ref().is_some_and(|episode| {
         session.proposals.iter().any(|held| {
-            held.covers_episode(&episode.id)
-                || proposed_season_key
-                    .as_ref()
-                    .is_some_and(|season_key| held.owns_season(season_key))
+            held.profile_slot == *profile_slot
+                && (held.covers_episode(&episode.id)
+                    || proposed_season_key
+                        .as_ref()
+                        .is_some_and(|season_key| held.owns_season(season_key)))
         })
     });
 
@@ -4054,23 +4784,28 @@ async fn process_single_target(
     // has happened to the scope yet — persisted the moment it is actually
     // searched, so decisions and grabs have their anchor.
     let mut item = match app
-        .find_wanted_state_for_scope(
+        .find_wanted_state_for_scope_in_slot(
             &target.title_id,
             target.episode_id.as_deref(),
             target.collection_id.as_deref(),
             target.series_movie_link_id.as_deref(),
+            &target.profile_slot,
         )
         .await
     {
         Ok(Some(row)) => row,
-        Ok(None) => app.new_wanted_state_view(
-            title,
-            &target.media_type,
-            target.episode_id.clone(),
-            effective_collection_id.clone(),
-            target.series_movie_link_id.clone(),
-            target.season_number.clone(),
-        ),
+        Ok(None) => {
+            let mut view = app.new_wanted_state_view(
+                title,
+                &target.media_type,
+                target.episode_id.clone(),
+                effective_collection_id.clone(),
+                target.series_movie_link_id.clone(),
+                target.season_number.clone(),
+            );
+            view.profile_slot = target.profile_slot.clone();
+            view
+        }
         Err(err) => {
             warn!(
                 scope_key = target.scope_key.as_str(),
@@ -4153,11 +4888,11 @@ async fn process_single_target(
     // re-judged against the blocklist, the swarm and admission. Only an
     // exhausted list (or a scope that never saved one) reaches the convergence
     // gate below.
-    let claimed_episode_ids = cycle.claimed_episode_ids();
+    let claimed_episode_ids = cycle.claimed_episode_ids(profile_slot);
     let stale_standby_indexer_ids = if item.status == AcquisitionScopeStatus::Wanted
         && !item.id.is_empty()
     {
-        match try_saved_candidates_with_trigger(
+        match try_saved_candidates_holding_releases(
             app,
             item,
             SavedCandidateExclusions {
@@ -4172,6 +4907,7 @@ async fn process_single_target(
             } else {
                 super::pending::PendingGrabTrigger::Automatic
             },
+            session.release_holds.as_mut(),
         )
         .await
         {
@@ -4197,7 +4933,7 @@ async fn process_single_target(
                 // `Active` means a release already in the client (or queued for
                 // the scope and at least as good) covers it.
                 if let Some(episode_ids) = episode_ids_for_scope(scope) {
-                    cycle.claim_episode_ids(episode_ids.iter().cloned());
+                    cycle.claim_episode_ids(profile_slot, episode_ids.iter().cloned());
                 }
                 if let SubmissionScope::Collection { collection_id } = scope {
                     if let Ok(episodes) = context
@@ -4205,7 +4941,10 @@ async fn process_single_target(
                         .episodes_for_collection(app, collection_id)
                         .await
                     {
-                        cycle.claim_episode_ids(episodes.iter().map(|episode| episode.id.clone()));
+                        cycle.claim_episode_ids(
+                            profile_slot,
+                            episodes.iter().map(|episode| episode.id.clone()),
+                        );
                     }
                     if let Some(season) = target
                         .season_number
@@ -4215,7 +4954,10 @@ async fn process_single_target(
                             .and_then(|episode| episode.season_number.as_deref()))
                         .and_then(|season| season.parse::<u32>().ok())
                     {
-                        cycle.mark_season_pack_grabbed(&(title.id.clone(), season));
+                        cycle.mark_season_pack_grabbed(&(
+                            profile_title_key(&title.id, profile_slot),
+                            season,
+                        ));
                     }
                 }
                 if matches!(outcome, StandbyRecoveryOutcome::Recovered { .. }) {
@@ -4314,9 +5056,9 @@ async fn process_single_target(
         && title.facet != MediaFacet::Movie
         && session.options.season_filter.is_none()
         && let Some(target_episode) = episode.as_ref()
-        && cycle.begin_title_pack(&title.id)
+        && cycle.begin_title_pack(&profile_title_key(&title.id, profile_slot))
     {
-        let claimed_episode_ids = cycle.claimed_episode_ids();
+        let claimed_episode_ids = cycle.claimed_episode_ids(profile_slot);
         match try_series_pack_for_title(
             app,
             title,
@@ -4339,7 +5081,7 @@ async fn process_single_target(
             Ok(Some(episode_ids)) => {
                 session.stats.inline_grabs += 1;
                 let claims_target = episode_ids.contains(&target_episode.id);
-                cycle.claim_episode_ids(episode_ids);
+                cycle.claim_episode_ids(profile_slot, episode_ids);
                 if claims_target {
                     return Ok(());
                 }
@@ -4486,7 +5228,7 @@ async fn process_single_target(
     if target.media_type == "episode"
         && let Some(season_num) = search_season
     {
-        let season_key = (title.id.clone(), season_num);
+        let season_key = (profile_title_key(&title.id, profile_slot), season_num);
 
         // Only attempt a season pack search when at least the quality profile's
         // pack minimum of this season's episodes are due this cycle (default 2,
@@ -4497,6 +5239,7 @@ async fn process_single_target(
                 .pack_thresholds_for_walk(
                     &search_title,
                     Some(pending_subject.for_convergence().category.as_str()),
+                    profile_slot,
                     &context.convergence_inputs,
                 )
                 .await
@@ -4557,6 +5300,7 @@ async fn process_single_target(
                 // The pack is its own convergence unit: a
                 // converged pack scope rides RSS, an unconverged one is searched
                 // against its uncovered subset.
+                let mut pack_scope = None;
                 let pack_uncovered = match app
                     .resolve_scope_convergence_memoized(
                         &search_title,
@@ -4566,6 +5310,14 @@ async fn process_single_target(
                     .await
                 {
                     Some(pack_convergence) => {
+                        // Kept only where the pack's answers are shared
+                        // between the title's quality profiles.
+                        if session.shared_scope_searches.is_some() {
+                            pack_scope = Some((
+                                pack_convergence.scope_key.clone(),
+                                pack_convergence.routed_indexer_ids.clone(),
+                            ));
+                        }
                         match app
                             .uncovered_indexers_for_scope_memoized(
                                 &pack_convergence,
@@ -4615,6 +5367,38 @@ async fn process_single_target(
                         "season pack scope converged, riding RSS"
                     );
                     Vec::new()
+                } else if let Some((pack_scope_key, routed_indexer_ids)) = pack_scope {
+                    // Every quality profile of the title asks the season
+                    // question; each indexer answers it once per walk.
+                    let pack_subject = pack_subject.resolve(app).await?;
+                    let indexers = pack_restriction
+                        .unwrap_or(routed_indexer_ids)
+                        .into_iter()
+                        .collect::<HashSet<_>>();
+                    match evaluate_stage_sharing_answers(
+                        app,
+                        session,
+                        &search_title,
+                        &pack_subject,
+                        "background_acquisition_season_pack",
+                        &indexers,
+                        &pack_scope_key,
+                        intent.background_value(target),
+                        now,
+                    )
+                    .await
+                    {
+                        Ok(results) => results,
+                        Err(err) => {
+                            warn!(
+                                title_id = title.id.as_str(),
+                                season = season_num,
+                                error = %err,
+                                "season pack search failed"
+                            );
+                            Vec::new()
+                        }
+                    }
                 } else {
                     let pack_subject = pack_subject.resolve(app).await?;
                     session.stats.queries += 1;
@@ -4728,6 +5512,7 @@ async fn process_single_target(
                     episode_ids.dedup();
                     session.proposals.push(GrabProposal {
                         stage: BackgroundAcquisitionWorkKind::SeasonPack { season: season_num },
+                        profile_slot: profile_slot.clone(),
                         episode_ids: episode_ids.clone(),
                         season_key: Some(season_key.clone()),
                         ranked_candidates: pack_results,
@@ -4793,7 +5578,9 @@ async fn process_single_target(
     // results, not used in place of them: substituting converged the scope on a
     // query it never ran.
     let season_extras = search_season
-        .map_or_default(|season| cycle.season_candidates(&(title.id.clone(), season)))
+        .map_or_default(|season| {
+            cycle.season_candidates(&(profile_title_key(&title.id, profile_slot), season))
+        })
         .into_iter()
         .filter(|candidate| {
             candidate
@@ -4803,25 +5590,26 @@ async fn process_single_target(
         })
         .collect::<Vec<_>>();
 
-    session.stats.queries += 1;
-    let search_timer = crate::acquisition::walk_metrics::SectionTimer::start(
-        crate::acquisition::walk_metrics::WalkSection::ScopeSearch,
-    );
-    let search_outcome = match app
-        .search_and_score_subject_with_context(
-            &search_title,
-            &subject,
-            "background_acquisition",
-            SearchMode::Auto,
-            session.options.search_cancellation(),
-            Some(uncovered),
-            intent.background_value(target),
-            *now,
-            &mut session.search,
-        )
-        .await
+    // A title with an added quality profile shares each scope's indexer
+    // answers between its profiles: an indexer another profile of this scope
+    // already asked in this walk is not asked again, and its answers are
+    // scored under this profile instead.
+    let mut stage = match search_stage_sharing_answers(
+        app,
+        session,
+        &search_title,
+        &subject,
+        "background_acquisition",
+        &uncovered,
+        convergence_scope_key.as_deref(),
+        true,
+        intent.background_value(target),
+        now,
+    )
+    .await
     {
-        Ok(r) => r,
+        Ok(Some(stage)) => stage,
+        Ok(None) => return Ok(()),
         Err(err) => {
             warn!(
                 title_id = title.id.as_str(),
@@ -4831,12 +5619,9 @@ async fn process_single_target(
             return Ok(());
         }
     };
-    drop(search_timer);
-    if let Some(scope_key) = convergence_scope_key.as_deref() {
-        app.link_search_session_coverage_scope(&search_outcome.search_session_id, scope_key)
-            .await;
-    }
-    let mut scored = search_outcome.results;
+    let fresh_search_session_id = stage.fresh_search_session_id.clone();
+    let shared_finalized = stage.shared_finalized;
+    let mut scored = std::mem::take(&mut stage.outcome.results);
     for candidate in season_extras {
         if !scored
             .iter()
@@ -4867,19 +5652,22 @@ async fn process_single_target(
     // A finalize failure withholds coverage (the scope re-searches next cycle)
     // but never the grab walk below: these are live results in hand, and
     // retention bookkeeping does not outrank acquiring with them.
-    if app
-        .finalize_evaluated_search_session_or_warn(
-            &search_outcome.search_session_id,
-            &results,
-            &title.id,
-        )
-        .await
-    {
+    // A scope answered only from another profile's search finalizes nothing
+    // of its own; its coverage stands on that search's finalization.
+    let finalized = match fresh_search_session_id.as_deref() {
+        Some(search_session_id) => {
+            app.finalize_evaluated_search_session_or_warn(search_session_id, &results, &title.id)
+                .await
+        }
+        None => true,
+    };
+    session.mark_shared_finalized(&stage, finalized);
+    if finalized && shared_finalized {
         app.record_search_coverage(
             &search_title,
             &subject,
-            &search_outcome.complete_indexer_ids,
-            &search_outcome.unsupported_indexer_ids,
+            &stage.outcome.complete_indexer_ids,
+            &stage.outcome.unsupported_indexer_ids,
         )
         .await;
     }
@@ -4927,11 +5715,13 @@ async fn process_single_target(
     let cutoff_scope = app.cutoff_scope_for(&subject.submission_scope).await;
 
     let upgrade_context = match app
-        .resolve_upgrade_context_for_scope(
+        .resolve_upgrade_context_for_scope_in_slot(
             &search_title,
             Some(subject.category.as_str()),
             &existing_files,
             &cutoff_scope,
+            &item.profile_slot,
+            Some(&context.reads),
         )
         .await
     {
@@ -4952,7 +5742,10 @@ async fn process_single_target(
     // than a number remembered on the scope row — and so the cutoff check below
     // can ask about the *score* half of the cutoff, not just the quality half.
     let admission = {
-        let scoring_context = app.resolve_canonical_scoring_context(title, profile).await;
+        let scoring_context = app
+            .resolve_canonical_scoring_context(title, profile)
+            .await
+            .for_profile_slot(item.profile_slot.clone());
         app.admission_subject_for_scope_with_reads(
             title,
             &item.submission_scope(),
@@ -5297,13 +6090,19 @@ async fn process_single_target(
                     release_listing_json: ReleaseListingSnapshot::json_for_candidate(
                         candidate, *now,
                     ),
+                    profile_slot: item.profile_slot.clone(),
                 };
                 let observation = PendingReleaseObservation::derived(&pending, next_pending_role);
                 match app
                     .insert_pending_release_observation(&pending, &observation)
                     .await
                 {
-                    Ok(_) => next_pending_role = PendingReleaseRole::Fallback,
+                    Ok(_) => {
+                        // Later scopes of this walk hold it for their own
+                        // quality profiles without reading the queue again.
+                        context.reads.note_pending_release(&pending).await;
+                        next_pending_role = PendingReleaseRole::Fallback;
+                    }
                     Err(error) => {
                         warn!(
                             error = %error,
@@ -5350,6 +6149,7 @@ async fn process_single_target(
         &mut grab_failures,
         &session.options.initiated_by,
         !session.options.intent.is_interactive(),
+        session.release_holds.as_mut(),
     )
     .await;
     // Counted before the `?`: a scope whose submissions failed is a failed work
@@ -5361,9 +6161,11 @@ async fn process_single_target(
     {
         // Claimed even though no sibling scope can want these episodes: the
         // pack proposals held back for the end of the walk are committed *after*
-        // this, and their overlap guard reads the claim set.
+        // this, and their overlap guard reads the claim set. Claims are kept
+        // per quality profile: one profile's grab never makes another skip an
+        // episode or drop a season pack.
         session.stats.inline_grabs += 1;
-        cycle.claim_episode_ids(claimed_episode_ids);
+        cycle.claim_episode_ids(&item.profile_slot, claimed_episode_ids);
         return Ok(());
     }
 
@@ -5542,7 +6344,7 @@ async fn propose_covered_episode_evidence(
     else {
         return Ok(());
     };
-    let extras = cycle.season_candidates(&(title.id.clone(), season));
+    let extras = cycle.season_candidates(&(profile_title_key(&title.id, &item.profile_slot), season));
     if extras.is_empty() {
         return Ok(());
     }
@@ -5618,6 +6420,7 @@ async fn propose_covered_episode_evidence(
 
     session.proposals.push(GrabProposal {
         stage: BackgroundAcquisitionWorkKind::Scope,
+        profile_slot: item.profile_slot.clone(),
         episode_ids,
         season_key: None,
         ranked_candidates: results,
@@ -5668,6 +6471,7 @@ async fn commit_scope_grab(
     failures: &mut GrabFailureTally,
     initiated_by: &DomainEventActor,
     automatic: bool,
+    mut release_holds: Option<&mut ProfileReleaseHolds>,
 ) -> AppResult<ScopeGrabOutcome> {
     // A proposal built from in-hand evidence never reached the inline
     // `ensure_acquisition_scope_state`, and a grab needs its anchor row.
@@ -5698,6 +6502,18 @@ async fn commit_scope_grab(
         }
         if app.indexer_monthly_grab_refused_now(candidate.indexer_id.as_deref()) {
             cycle.mark_indexer_limit_refused(candidate.indexer_id.as_deref());
+            continue;
+        }
+        if refuse_release_held_for_other_profile(
+            app,
+            title,
+            item,
+            candidate,
+            release_holds.as_deref(),
+            now,
+        )
+        .await
+        {
             continue;
         }
 
@@ -5876,6 +6692,7 @@ async fn commit_scope_grab(
                 source_provider_name: Some(candidate.source.clone()),
                 release_size_bytes: candidate.size_bytes,
                 release_listing_json: release_listing_json.clone(),
+                profile_slot: item.profile_slot.clone(),
             })
             .await;
 
@@ -5904,6 +6721,23 @@ async fn commit_scope_grab(
                     claimed_episode_ids: recovered_scope_episode_ids(app, &submission_scope).await,
                 });
             }
+            Ok(CanonicalDownloadSubmissionOutcome::HeldForOtherProfile) => {
+                // Another quality profile's download of this release is not
+                // this profile's grab: record the hold, take the next one.
+                record_release_decisions(
+                    app,
+                    item,
+                    title,
+                    &[(
+                        candidate,
+                        ReleaseAutoDecisionCode::HeldForOtherProfile,
+                        None,
+                    )],
+                    now,
+                )
+                .await;
+                continue;
+            }
             Err(error) => Err(error),
         };
 
@@ -5914,6 +6748,9 @@ async fn commit_scope_grab(
                 // ── Success ─────────────────────────────────────────────────
                 if let Some(url) = source_hint.as_deref() {
                     cycle.mark_submitted(url);
+                }
+                if let Some(holds) = release_holds.as_deref_mut() {
+                    holds.hold(candidate, &item.profile_slot);
                 }
                 if newly_submitted {
                     app.record_indexer_grab(
@@ -5951,6 +6788,7 @@ async fn commit_scope_grab(
                     .covered_wanted_item_ids_for_submission_scope(
                         &title.id,
                         &submission_scope,
+                        &item.profile_slot,
                         &item.id,
                     )
                     .await?;
@@ -6005,6 +6843,7 @@ async fn commit_scope_grab(
                             download_id: Some(download_job_id),
                             episode_ids: item.episode_id.iter().cloned().collect(),
                             release_facts: Some(release_facts),
+                            profile_slot: item.profile_slot.clone(),
                         }),
                     ))
                     .await;
@@ -8148,6 +8987,7 @@ mod task_runner_tests {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: "2024-01-01T00:00:00Z".to_string(),
             updated_at: "2024-01-01T00:00:00Z".to_string(),
         }
@@ -8174,6 +9014,7 @@ mod task_runner_tests {
                 episode_id: episode_id.to_string(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -8215,6 +9056,69 @@ mod task_runner_tests {
             history_listing_failed: false,
             unreadable_client_ids: Default::default(),
         }
+    }
+
+    fn pack_episode(id: &str, number: &str) -> scryer_domain::Episode {
+        scryer_domain::Episode {
+            layout: None,
+            id: id.to_string(),
+            title_id: "title-bluey".to_string(),
+            collection_id: Some("season-1".to_string()),
+            episode_type: scryer_domain::EpisodeType::Standard,
+            episode_number: Some(number.to_string()),
+            season_number: Some("1".to_string()),
+            episode_label: None,
+            title: None,
+            air_date: None,
+            duration_seconds: Some(1_500),
+            has_multi_audio: false,
+            has_subtitle: false,
+            is_filler: false,
+            is_recap: false,
+            absolute_number: None,
+            contiguous_absolute_number: None,
+            overview: None,
+            tvdb_id: None,
+            tmdb_id: None,
+            image_url: None,
+            monitored: true,
+            created_at: chrono::Utc::now(),
+        }
+    }
+
+    /// A download in flight for one quality profile covers that profile's
+    /// episodes only: another profile's season pack still counts them missing.
+    #[test]
+    fn an_added_profile_download_in_flight_covers_only_its_own_profile() {
+        let added =
+            scryer_domain::ProfileSlot::parse_added("q0123456789abcdef").expect("added key");
+        let episodes = vec![pack_episode("ep-1", "1"), pack_episode("ep-2", "2")];
+        let mut submission = episode_submission("title-bluey", "ep-1", "job-added");
+        submission.profile_slot = added.clone();
+        let snapshot = snapshot_with_job("job-added", false);
+        let tracked = HashMap::new();
+        let submissions = vec![submission];
+
+        let for_main = crate::acquisition_coverage::in_flight_series_pack_episode_ids(
+            &episodes,
+            &scryer_domain::ProfileSlot::main(),
+            &submissions,
+            &tracked,
+            &snapshot,
+        );
+        let for_added = crate::acquisition_coverage::in_flight_series_pack_episode_ids(
+            &episodes,
+            &added,
+            &submissions,
+            &tracked,
+            &snapshot,
+        );
+
+        assert!(for_main.is_empty(), "{for_main:?}");
+        assert_eq!(
+            for_added,
+            std::collections::HashSet::from(["ep-1".to_string()])
+        );
     }
 
     #[test]
@@ -8512,6 +9416,7 @@ mod task_runner_tests {
             is_hot: false,
             hot_by_air_date: false,
             occupied: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 

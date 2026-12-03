@@ -298,6 +298,7 @@ fn scope_state(
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.clone(),
         updated_at: now,
     }
@@ -429,6 +430,7 @@ fn import_event(
             size_bytes: Some(1_500_000_000),
             upgrade: false,
             file_placements: Vec::new(),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }),
     }
 }

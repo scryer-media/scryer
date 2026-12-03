@@ -40,9 +40,24 @@ pub(crate) struct ResolvedScoringContext {
     /// the compiled engine, so a lane that scores many files or releases
     /// against one context pays for it once, as the search lane does.
     rule_batch: std::sync::Mutex<Option<crate::canonical_scoring::RuleEvaluationBatch>>,
+    /// The quality profile key this context judges for. Only files and
+    /// releases under this key are compared with a candidate; main by default.
+    profile_slot: scryer_domain::ProfileSlot,
 }
 
 impl ResolvedScoringContext {
+    /// Judge for one of the title's added quality profiles: only its own
+    /// files and releases are incumbents.
+    pub(crate) fn for_profile_slot(mut self, profile_slot: scryer_domain::ProfileSlot) -> Self {
+        self.profile_slot = profile_slot;
+        self
+    }
+
+    /// The quality profile key this context judges for.
+    pub(crate) fn profile_slot(&self) -> &scryer_domain::ProfileSlot {
+        &self.profile_slot
+    }
+
     /// Run `score` with this context's rule batch.
     ///
     /// Scoring is synchronous, so the lock is held only for one score. A
@@ -110,6 +125,7 @@ impl ResolvedScoringContext {
             original_country: self.original_country.as_deref(),
             title_tags: &self.title_tags,
             is_filler,
+            profile_main: self.profile_slot.is_main(),
         }
     }
 
@@ -148,8 +164,13 @@ impl ResolvedScoringContext {
             default_runtime_minutes,
             // Derived from `rules`; it carries no scoring input of its own.
             rule_batch: _,
+            profile_slot,
         } = self;
         hasher.update(&SCORER_VERSION.to_le_bytes());
+        // Main hashes as it always has; an added key keeps its own bars.
+        if !profile_slot.is_main() {
+            hasher.update(profile_slot.as_str().as_bytes());
+        }
         // The whole profile, ranking fields included, with the persona this
         // context resolved already substituted into it.
         hash_json(
@@ -509,6 +530,7 @@ impl AppUseCase {
             rules,
             default_runtime_minutes: title.runtime_minutes,
             rule_batch: std::sync::Mutex::new(None),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -624,8 +646,10 @@ impl AppUseCase {
         // must beat it like any other. Import keeps it out: an import admitted
         // over an incumbent replaces that file, and a file awaiting review is
         // not replaced by an import.
+        // A file under another quality profile is never this one's incumbent.
         let counts_as_incumbent = |file: &crate::TitleMediaFile| {
-            intent == SubjectIntent::Grab || file.scan_status != "review_required"
+            file.profile_slot == context.profile_slot
+                && (intent == SubjectIntent::Grab || file.scan_status != "review_required")
         };
 
         match scope {
@@ -918,7 +942,12 @@ impl AppUseCase {
                     catalog_collections,
                     context,
                 );
+                // A release held for another quality profile only stops the
+                // same release being fetched twice.
+                let held_for_profile = (submission.profile_slot != context.profile_slot)
+                    .then(|| submission.profile_slot.clone());
                 Some(crate::admission::QueuedRelease {
+                    held_for_profile,
                     missing_history: false,
                     // The job is still in the client's working queue, the same
                     // test the submission conflict check applies.
@@ -962,6 +991,7 @@ impl AppUseCase {
     /// an import, a failure, a blocklist, or an operator remove/ignore moves
     /// it out. Missing jobs retain their grab facts for twelve hours in automatic
     /// admission, following Sonarr's recent-history guard without declaring failure.
+    #[cfg(test)]
     pub(crate) async fn grabbed_release_claims_for_scope(
         &self,
         title: &Title,
@@ -971,6 +1001,43 @@ impl AppUseCase {
         catalog_collections: &[scryer_domain::Collection],
         include_recent_missing: bool,
     ) -> crate::AppResult<Vec<crate::admission::QueuedRelease>> {
+        let reads = crate::acquisition::title_reads::TitleCatalogReads::new(&title.id);
+        self.grabbed_release_claims_for_scope_with_reads(
+            title,
+            membership,
+            context,
+            catalog_episodes,
+            catalog_collections,
+            include_recent_missing,
+            &reads,
+        )
+        .await
+    }
+
+    /// [`Self::grabbed_release_claims_for_scope`] through the caller's
+    /// per-operation reads, so the holds of the title's other quality
+    /// profiles are read once for every scope of the operation.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the ledger claims plus the operation's memoized title reads"
+    )]
+    pub(crate) async fn grabbed_release_claims_for_scope_with_reads(
+        &self,
+        title: &Title,
+        membership: &crate::acquisition::acquisition::ScopeMembership<'_>,
+        context: &ResolvedScoringContext,
+        catalog_episodes: &[scryer_domain::Episode],
+        catalog_collections: &[scryer_domain::Collection],
+        include_recent_missing: bool,
+        reads: &crate::acquisition::title_reads::TitleCatalogReads,
+    ) -> crate::AppResult<Vec<crate::admission::QueuedRelease>> {
+        let fresh;
+        let reads = if reads.covers(&title.id) {
+            reads
+        } else {
+            fresh = crate::acquisition::title_reads::TitleCatalogReads::new(&title.id);
+            &fresh
+        };
         let states = self
             .services
             .workflow
@@ -980,6 +1047,34 @@ impl AppUseCase {
             ))
             .await?;
         let now = chrono::Utc::now();
+        // Releases waiting for, or already kept as files of, another of the
+        // title's quality profiles. Only a title with a wanted row under
+        // another key can hold one, so a title with main alone reads nothing
+        // more.
+        let other_profile_pending = if states
+            .iter()
+            .any(|state| state.profile_slot != context.profile_slot)
+        {
+            let mut holds = self
+                .other_profile_pending_holds(membership, context, &states, reads)
+                .await?;
+            let pending_keys = holds
+                .iter()
+                .map(|held| held.release_key)
+                .collect::<std::collections::HashSet<_>>();
+            let file_holds = reads
+                .other_profile_file_holds(self, &context.profile_slot)
+                .await?;
+            holds.extend(
+                file_holds
+                    .iter()
+                    .filter(|held| !pending_keys.contains(&held.release_key))
+                    .cloned(),
+            );
+            holds
+        } else {
+            Vec::new()
+        };
         let mut claims = Vec::new();
         for state in &states {
             if !crate::acquisition::acquisition::submission_scope_intersects(
@@ -1029,6 +1124,8 @@ impl AppUseCase {
                         .cutoff_score
                         .is_none_or(|cutoff| facts.score >= cutoff);
                 crate::admission::QueuedRelease {
+                    held_for_profile: (state.profile_slot != context.profile_slot)
+                        .then(|| state.profile_slot.clone()),
                     missing_history: state.status == crate::AcquisitionScopeStatus::Wanted,
                     // The ledger's memory of a grab; a job the client is still
                     // working appears as its own submission claim.
@@ -1057,13 +1154,89 @@ impl AppUseCase {
                     title: record.title,
                 }
             })
+            .chain(other_profile_pending)
+            .collect())
+    }
+
+    /// Releases waiting in the pending queue for another of the title's
+    /// quality profiles over `membership`, as holds that only stop the same
+    /// release being fetched twice.
+    async fn other_profile_pending_holds(
+        &self,
+        membership: &crate::acquisition::acquisition::ScopeMembership<'_>,
+        context: &ResolvedScoringContext,
+        states: &[crate::AcquisitionScopeState],
+        reads: &crate::acquisition::title_reads::TitleCatalogReads,
+    ) -> crate::AppResult<Vec<crate::admission::QueuedRelease>> {
+        let pending = reads.pending_releases(self).await?;
+        let states_by_id = states
+            .iter()
+            .map(|state| (state.id.as_str(), state))
+            .collect::<std::collections::HashMap<_, _>>();
+        Ok(pending
+            .into_iter()
+            .filter(|release| release.status.is_open_for_review())
+            .filter_map(|release| {
+                let state = states_by_id.get(release.wanted_item_id.as_str())?;
+                if state.profile_slot == context.profile_slot
+                    || !crate::acquisition::acquisition::submission_scope_intersects(
+                        &submission_scope_for_acquisition_scope_state(state),
+                        membership,
+                    )
+                {
+                    return None;
+                }
+                Some(crate::admission::QueuedRelease {
+                    held_for_profile: Some(state.profile_slot.clone()),
+                    missing_history: false,
+                    blocks_submission: false,
+                    history_cutoff_reached: false,
+                    release_group: None,
+                    covers: Vec::new(),
+                    tier_index: None,
+                    revision: 0,
+                    score: release.release_score,
+                    language: Default::default(),
+                    release_key: crate::admission::release_key(&release.release_title),
+                    title: release.release_title,
+                })
+            })
             .collect())
     }
 
     /// The client's live view plus the ledger's recorded grabs, one entry per
     /// release. A grab the client still shows is already in `queued`; the
     /// ledger only adds what the client cannot see this pass.
+    #[cfg(test)]
     pub(crate) async fn queued_releases_with_grabbed_claims(
+        &self,
+        queued: Vec<crate::admission::QueuedRelease>,
+        title: &Title,
+        membership: &crate::acquisition::acquisition::ScopeMembership<'_>,
+        context: &ResolvedScoringContext,
+        catalog: ReleaseCoverageCatalog<'_>,
+        include_recent_missing: bool,
+    ) -> crate::AppResult<Vec<crate::admission::QueuedRelease>> {
+        let reads = crate::acquisition::title_reads::TitleCatalogReads::new(&title.id);
+        self.queued_releases_with_grabbed_claims_with_reads(
+            queued,
+            title,
+            membership,
+            context,
+            catalog,
+            include_recent_missing,
+            &reads,
+        )
+        .await
+    }
+
+    /// [`Self::queued_releases_with_grabbed_claims`] through the caller's
+    /// per-operation reads.
+    #[expect(
+        clippy::too_many_arguments,
+        reason = "the queued claims plus the operation's memoized title reads"
+    )]
+    pub(crate) async fn queued_releases_with_grabbed_claims_with_reads(
         &self,
         mut queued: Vec<crate::admission::QueuedRelease>,
         title: &Title,
@@ -1071,15 +1244,17 @@ impl AppUseCase {
         context: &ResolvedScoringContext,
         catalog: ReleaseCoverageCatalog<'_>,
         include_recent_missing: bool,
+        reads: &crate::acquisition::title_reads::TitleCatalogReads,
     ) -> crate::AppResult<Vec<crate::admission::QueuedRelease>> {
         let recorded = self
-            .grabbed_release_claims_for_scope(
+            .grabbed_release_claims_for_scope_with_reads(
                 title,
                 membership,
                 context,
                 catalog.episodes,
                 catalog.collections,
                 include_recent_missing,
+                reads,
             )
             .await?;
         for claim in recorded {
@@ -1114,7 +1289,12 @@ impl AppUseCase {
             .await?;
         let now = chrono::Utc::now();
         let mut recent_states = Vec::new();
-        for state in &states {
+        // Only this quality profile's own vanished grab defers its grab; the
+        // others' are held apart by the other-profile holds.
+        for state in states
+            .iter()
+            .filter(|state| state.profile_slot == intent.profile_slot)
+        {
             if recent_missing_grab_record(state, now)?.is_some() {
                 recent_states.push(state);
             }
@@ -1142,23 +1322,26 @@ impl AppUseCase {
             return Ok(());
         }
         let upgrade = self
-            .resolve_upgrade_context_for_title_with_category_and_quality(
+            .resolve_upgrade_context_for_title_in_slot(
                 title,
                 intent.request.category.as_deref(),
-                None,
+                &intent.profile_slot,
+                &reads,
             )
             .await?;
         let context = self
             .resolve_canonical_scoring_context(title, &upgrade.profile)
-            .await;
+            .await
+            .for_profile_slot(intent.profile_slot.clone());
         let queued = self
-            .grabbed_release_claims_for_scope(
+            .grabbed_release_claims_for_scope_with_reads(
                 title,
                 &membership.view(),
                 &context,
                 &episodes,
                 &collections,
                 true,
+                &reads,
             )
             .await?;
         let release_title = intent.request.release_title.as_deref()
@@ -1509,6 +1692,7 @@ mod grabbed_release_claim_tests {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: "2026-08-29T14:00:00Z".to_string(),
             updated_at: "2026-08-29T14:42:00Z".to_string(),
         }
@@ -1786,6 +1970,7 @@ score_entry["seen_subtotal"] := 1 if {
             rules,
             default_runtime_minutes: title.runtime_minutes,
             rule_batch: std::sync::Mutex::new(None),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -1969,4 +2154,127 @@ score_entry["seen_subtotal"] := 1 if {
         assert_eq!(contended, expected);
         assert_eq!(counter.evaluators.load(Ordering::SeqCst), 2);
     }
+
+    fn memo_key(context: &ResolvedScoringContext) -> String {
+        let mut hasher = blake3::Hasher::new();
+        context.hash_memo_inputs(&mut hasher);
+        hasher.finalize().to_hex().to_string()
+    }
+
+    fn added_key() -> scryer_domain::ProfileSlot {
+        scryer_domain::ProfileSlot::parse_added("q00000000000000a1").expect("generated form")
+    }
+
+    /// Main's key is the sequence it was before quality profile keys existed:
+    /// nothing about the key is hashed for main, so every bar memoised for
+    /// main stays valid.
+    #[test]
+    fn main_memo_key_is_unchanged_by_the_quality_profile_key() {
+        use crate::quality::landed_bar_memo::{SCORER_VERSION, hash_debug, hash_json};
+        let title = title();
+        let context = context(&title, scryer_rules::UserRulesEngine::empty());
+        assert!(
+            context
+                .view(CoverageSizeBasis::default(), false)
+                .profile_main
+        );
+
+        let mut reference = blake3::Hasher::new();
+        reference.update(&SCORER_VERSION.to_le_bytes());
+        hash_json(
+            &mut reference,
+            &serde_json::to_value(&context.profile).unwrap_or(serde_json::Value::Null),
+        );
+        hash_debug(&mut reference, &context.required_audio_languages);
+        hash_debug(&mut reference, &context.language_preferences);
+        hash_debug(&mut reference, &context.category);
+        hash_debug(&mut reference, &context.title_id);
+        hash_debug(&mut reference, &context.library_name);
+        hash_debug(&mut reference, &context.original_language);
+        hash_debug(&mut reference, &context.original_country);
+        hash_debug(&mut reference, &context.title_tags);
+        hash_debug(&mut reference, &context.default_runtime_minutes);
+        assert_eq!(
+            memo_key(&context),
+            reference.finalize().to_hex().to_string()
+        );
+    }
+
+    /// The same quality profile judged for main and for an added key reads a
+    /// different `input.profile.main`, so the two never share a memo entry.
+    #[test]
+    fn main_and_an_added_quality_profile_do_not_share_a_memo_entry() {
+        let title = title();
+        let rules = || {
+            scryer_rules::UserRulesEngine::build(&[scryer_rules::UserPolicy {
+                id: "added_bonus".to_string(),
+                name: "added_bonus".to_string(),
+                rego_source: scryer_rules::rewrite_package_declaration(
+                    "import rego.v1\nscore_entry[\"added\"] := 250 if { not input.profile.main }\n",
+                    "added_bonus",
+                ),
+                origin: scryer_rules::PolicyOrigin::User,
+                applied_facets: vec!["movie".to_string()],
+            }])
+            .expect("rule builds")
+        };
+        let main = context(&title, rules());
+        let added = context(&title, rules()).for_profile_slot(added_key());
+        assert!(!added.view(CoverageSizeBasis::default(), false).profile_main);
+        assert_ne!(memo_key(&main), memo_key(&added));
+
+        let file = file(0, RELEASES[0].0, RELEASES[0].1);
+        let main_bar = incumbent_facts(&file, &main, CoverageSizeBasis::default(), &[]);
+        let added_bar = incumbent_facts(&file, &added, CoverageSizeBasis::default(), &[]);
+        assert_eq!(added_bar.score, main_bar.score + 250);
+    }
+}
+
+/// The releases the title already keeps as files under another quality
+/// profile, as holds: the same release is never fetched a second time for
+/// this one. A file names its release by the release it was grabbed as, and
+/// by its scene name when that differs.
+pub(crate) fn other_profile_file_holds(
+    files: &[crate::TitleMediaFile],
+    profile_slot: &scryer_domain::ProfileSlot,
+) -> Vec<crate::admission::QueuedRelease> {
+    let mut holds: Vec<crate::admission::QueuedRelease> = Vec::new();
+    let mut held_keys = std::collections::HashSet::new();
+    for file in files
+        .iter()
+        .filter(|file| &file.profile_slot != profile_slot)
+    {
+        for name in [
+            file.grabbed_release_title.as_deref(),
+            file.scene_name.as_deref(),
+        ]
+        .into_iter()
+        .flatten()
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        {
+            let Some(key) = crate::admission::release_key(name) else {
+                continue;
+            };
+            if !held_keys.insert(key) {
+                continue;
+            }
+            let release_key = Some(key);
+            holds.push(crate::admission::QueuedRelease {
+                held_for_profile: Some(file.profile_slot.clone()),
+                missing_history: false,
+                blocks_submission: false,
+                history_cutoff_reached: false,
+                release_group: None,
+                covers: Vec::new(),
+                tier_index: None,
+                revision: 0,
+                score: 0,
+                language: Default::default(),
+                release_key,
+                title: name.to_string(),
+            });
+        }
+    }
+    holds
 }

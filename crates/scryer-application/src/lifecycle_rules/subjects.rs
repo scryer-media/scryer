@@ -67,7 +67,83 @@ pub(crate) struct LifecycleRetentionRanks {
     pub season_positions: HashMap<String, i64>,
 }
 
+/// Each episode's file coverage from files already read and probed. No
+/// repository or filesystem read is made.
+fn episode_coverage_of(
+    title_id: &str,
+    episodes: &[Episode],
+    scoped_files: &[EpisodeScopedMediaFile],
+    file_availability: &HashMap<String, EpisodeFileAvailability>,
+) -> HashMap<String, EpisodeFileCoverage> {
+    let episode_ids: HashSet<&str> = episodes.iter().map(|episode| episode.id.as_str()).collect();
+    let mut episode_coverage: HashMap<String, EpisodeFileCoverage> = HashMap::new();
+    for scoped in scoped_files {
+        let availability = file_availability.get(&scoped.media_file.id).copied();
+        let associated_ids: BTreeSet<&str> = scoped
+            .episode_ids
+            .iter()
+            .map(String::as_str)
+            .filter(|id| episode_ids.contains(id))
+            .collect();
+        let ambiguous = scoped.media_file.title_id != title_id
+            || !scoped.media_file.series_movie_link_ids.is_empty()
+            || scoped.episode_ids.len() != 1
+            || scoped
+                .episode_ids
+                .iter()
+                .any(|id| !episode_ids.contains(id.as_str()));
+        for episode_id in associated_ids {
+            let coverage = episode_coverage.entry(episode_id.to_string()).or_default();
+            coverage.ambiguous |= ambiguous;
+            match availability {
+                Some(EpisodeFileAvailability::Present) => coverage.has_present_file = true,
+                Some(EpisodeFileAvailability::Missing) => coverage.has_missing_file = true,
+                Some(EpisodeFileAvailability::Unreadable) => coverage.has_unreadable_file = true,
+                None => {}
+            }
+        }
+    }
+    episode_coverage
+}
+
 impl LifecycleTitleEpisodeInventory {
+    /// The same inventory holding only one quality profile's files, with
+    /// each episode's coverage taken from those files alone. Presence comes
+    /// from what this inventory already probed: nothing is read or probed.
+    pub(crate) fn for_profile(&self, profile: &scryer_domain::ProfileSlot) -> Arc<Self> {
+        let scoped_files: Vec<EpisodeScopedMediaFile> = self
+            .scoped_files
+            .iter()
+            .filter(|scoped| &scoped.media_file.profile_slot == profile)
+            .cloned()
+            .collect();
+        let file_availability: HashMap<String, EpisodeFileAvailability> = scoped_files
+            .iter()
+            .filter_map(|scoped| {
+                self.file_availability
+                    .get(&scoped.media_file.id)
+                    .map(|availability| (scoped.media_file.id.clone(), *availability))
+            })
+            .collect();
+        let episode_coverage = episode_coverage_of(
+            &self.title_id,
+            &self.episodes,
+            &scoped_files,
+            &file_availability,
+        );
+        Arc::new(Self {
+            title_id: self.title_id.clone(),
+            collections: self.collections.clone(),
+            episodes: self.episodes.clone(),
+            scoped_files,
+            file_availability,
+            episode_coverage,
+            presence_probed: self.presence_probed,
+            retention_ranks: Mutex::default(),
+            episode_skips: self.episode_skips,
+        })
+    }
+
     /// Whether this inventory's load probed its files' presence.
     pub(crate) fn presence_probed(&self) -> bool {
         self.presence_probed
@@ -618,9 +694,6 @@ impl AppUseCase {
         }
         let mut scoped_files: Vec<_> = deduplicated.into_values().collect();
         scoped_files.sort_by(|left, right| left.media_file.id.cmp(&right.media_file.id));
-        let episode_ids: HashSet<&str> =
-            episodes.iter().map(|episode| episode.id.as_str()).collect();
-        let mut episode_coverage: HashMap<String, EpisodeFileCoverage> = HashMap::new();
         let mut file_availabilities = HashMap::new();
         for scoped in &scoped_files {
             let availability = match &mut presence {
@@ -643,32 +716,9 @@ impl AppUseCase {
             if let Some(availability) = availability {
                 file_availabilities.insert(scoped.media_file.id.clone(), availability);
             }
-            let associated_ids: BTreeSet<&str> = scoped
-                .episode_ids
-                .iter()
-                .map(String::as_str)
-                .filter(|id| episode_ids.contains(id))
-                .collect();
-            let ambiguous = scoped.media_file.title_id != title.id
-                || !scoped.media_file.series_movie_link_ids.is_empty()
-                || scoped.episode_ids.len() != 1
-                || scoped
-                    .episode_ids
-                    .iter()
-                    .any(|id| !episode_ids.contains(id.as_str()));
-            for episode_id in associated_ids {
-                let coverage = episode_coverage.entry(episode_id.to_string()).or_default();
-                coverage.ambiguous |= ambiguous;
-                match availability {
-                    Some(EpisodeFileAvailability::Present) => coverage.has_present_file = true,
-                    Some(EpisodeFileAvailability::Missing) => coverage.has_missing_file = true,
-                    Some(EpisodeFileAvailability::Unreadable) => {
-                        coverage.has_unreadable_file = true
-                    }
-                    None => {}
-                }
-            }
         }
+        let episode_coverage =
+            episode_coverage_of(&title.id, &episodes, &scoped_files, &file_availabilities);
 
         let episode_skips = self.episode_skip_policy(title).await?;
         Ok(Arc::new(LifecycleTitleEpisodeInventory {
@@ -741,7 +791,10 @@ impl AppUseCase {
     /// [`Self::lifecycle_resolve_subject`] for a subject and, for a season or
     /// episode, its title, both projected from one fresh inventory load
     /// instead of one each. The title's result is kept apart so a caller can
-    /// tell its failure from the subject's.
+    /// tell its failure from the subject's. With `profile` set, both see only
+    /// that quality profile's files, as its evaluation does; `files` must
+    /// already be that profile's.
+    #[cfg(test)]
     pub(crate) async fn lifecycle_resolve_subject_with_title(
         &self,
         kind: &str,
@@ -749,7 +802,41 @@ impl AppUseCase {
         title: &Title,
         files: &[TitleMediaFile],
         probe_presence: bool,
+        profile: Option<&scryer_domain::ProfileSlot>,
     ) -> AppResult<(LifecycleSubject, Option<AppResult<LifecycleSubject>>)> {
+        let (subject, title_subject, _) = self
+            .lifecycle_resolve_subject_with_whole_title(
+                kind,
+                subject_id,
+                title,
+                files,
+                probe_presence,
+                profile,
+                None,
+            )
+            .await?;
+        Ok((subject, title_subject))
+    }
+
+    /// [`Self::lifecycle_resolve_subject_with_title`], and with `whole_files`
+    /// set (every file of the title), the same subject and title as the
+    /// whole-title evaluation sees them, projected from the same inventory
+    /// load: no further read and no further probe.
+    #[allow(clippy::type_complexity, clippy::too_many_arguments)]
+    pub(crate) async fn lifecycle_resolve_subject_with_whole_title(
+        &self,
+        kind: &str,
+        subject_id: &str,
+        title: &Title,
+        files: &[TitleMediaFile],
+        probe_presence: bool,
+        profile: Option<&scryer_domain::ProfileSlot>,
+        whole_files: Option<&[TitleMediaFile]>,
+    ) -> AppResult<(
+        LifecycleSubject,
+        Option<AppResult<LifecycleSubject>>,
+        Option<(LifecycleSubject, Option<AppResult<LifecycleSubject>>)>,
+    )> {
         let scope = subject_coordinates_kind(kind, subject_id)?;
         if title.facet == scryer_domain::MediaFacet::Movie {
             // A movie's only subject is its title, read without an inventory.
@@ -757,26 +844,51 @@ impl AppUseCase {
                 .lifecycle_resolve_subject(kind, subject_id, title, files)
                 .await?;
             let title_subject = (scope != Scope::Title).then(|| Err(subject_no_longer_belongs()));
-            return Ok((subject, title_subject));
+            let whole = match whole_files {
+                Some(whole_files) => Some((
+                    self.lifecycle_resolve_subject(kind, subject_id, title, whole_files)
+                        .await?,
+                    (scope != Scope::Title).then(|| Err(subject_no_longer_belongs())),
+                )),
+                None => None,
+            };
+            return Ok((subject, title_subject, whole));
         }
         let presence = if probe_presence {
             FilePresence::Probe(None)
         } else {
             FilePresence::Skip
         };
-        let inventory = self.load_title_episode_inventory(title, presence).await?;
-        let subject = self
-            .lifecycle_subjects_from_episode_inventory(scope, title, files, &inventory)?
-            .into_iter()
-            .find(|subject| subject.id == subject_id)
-            .ok_or_else(subject_no_longer_belongs)?;
-        let title_subject = (scope != Scope::Title).then(|| {
-            self.lifecycle_subjects_from_episode_inventory(Scope::Title, title, files, &inventory)?
+        let loaded = self.load_title_episode_inventory(title, presence).await?;
+        let project = |files: &[TitleMediaFile],
+                       inventory: &Arc<LifecycleTitleEpisodeInventory>| {
+            let subject = self
+                .lifecycle_subjects_from_episode_inventory(scope, title, files, inventory)?
+                .into_iter()
+                .find(|subject| subject.id == subject_id)
+                .ok_or_else(subject_no_longer_belongs)?;
+            let title_subject = (scope != Scope::Title).then(|| {
+                self.lifecycle_subjects_from_episode_inventory(
+                    Scope::Title,
+                    title,
+                    files,
+                    inventory,
+                )?
                 .into_iter()
                 .find(|subject| subject.id == title.id)
                 .ok_or_else(subject_no_longer_belongs)
-        });
-        Ok((subject, title_subject))
+            });
+            AppResult::Ok((subject, title_subject))
+        };
+        let whole = match whole_files {
+            Some(whole_files) => Some(project(whole_files, &loaded)?),
+            None => None,
+        };
+        let (subject, title_subject) = match profile {
+            Some(profile) => project(files, &loaded.for_profile(profile))?,
+            None => project(files, &loaded)?,
+        };
+        Ok((subject, title_subject, whole))
     }
 
     /// [`Self::lifecycle_resolve_subject`] from catalog rows alone, for a

@@ -2186,6 +2186,7 @@ fn synthetic_test_input() -> UserRuleInput {
         profile: ProfileDoc {
             id: "test".to_string(),
             name: "Test".to_string(),
+            main: true,
             quality_tiers: vec!["2160P".to_string(), "1080P".to_string(), "720P".to_string()],
             archival_quality: Some("2160P".to_string()),
             allow_unknown_quality: false,

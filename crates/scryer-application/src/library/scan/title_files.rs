@@ -47,6 +47,9 @@ pub(crate) enum PlannedTitleScanRecord {
         /// parse of its filename names a different episode set. Finalization
         /// then replaces these links with the plan's target episodes.
         replaced_episode_ids: Option<Vec<String>>,
+        /// The quality profile the row is filed under. A scan never changes
+        /// it; the file covers its episodes only for this profile.
+        profile_slot: scryer_domain::ProfileSlot,
     },
     New,
 }
@@ -559,6 +562,7 @@ mod tests {
             episode_id: Some("episode-1".into()),
             series_movie_link_ids: Vec::new(),
             role: crate::MediaFileRole::Primary,
+            profile_slot: crate::ProfileSlot::main(),
             file_path: "/library/Show/Season 01/Show.S01E01.mkv".into(),
             size_bytes,
             announced_size_bytes: None,

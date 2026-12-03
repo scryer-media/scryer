@@ -68,7 +68,8 @@ impl AppUseCase {
         item: &AcquisitionScopeState,
     ) -> AppResult<Vec<SubmissionScopeConflict>> {
         let scope = self.wanted_item_submission_scope(item).await?;
-        self.find_blocking_download_submissions(title, &scope).await
+        self.find_blocking_download_submissions(title, &scope, &item.profile_slot)
+            .await
     }
 }
 impl AppUseCase {
@@ -225,6 +226,7 @@ impl AppUseCase {
             grabbed_release: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: now.clone(),
             updated_at: now,
         }

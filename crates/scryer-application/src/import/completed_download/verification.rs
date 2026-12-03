@@ -1493,6 +1493,7 @@ mod expected_episode_release_title_tests {
         let td = tracked_download(None, "Renamed by the user in the client");
         let evidence = crate::import_workflow::ReleaseEvidence::DownloaderObservation {
             release_name: Some("Harbor.Pals.S01E01.720p.WEB-DL.AV1.AAC2.0-NTb".to_string()),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
 
         assert_eq!(
@@ -1509,6 +1510,7 @@ mod expected_episode_release_title_tests {
         );
         let evidence = crate::import_workflow::ReleaseEvidence::DownloaderObservation {
             release_name: Some("Harbor.Pals.S01E01.720p.WEB-DL.AV1.AAC2.0-NTb".to_string()),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         assert_eq!(
             expected_episode_release_title(&td, Some(&evidence)).as_deref(),
@@ -1518,8 +1520,10 @@ mod expected_episode_release_title_tests {
         // No grab history and no release evidence: the display label is not a
         // release name, so the expectation is simply not applicable.
         let no_evidence = tracked_download(Some("  "), "Renamed by the user in the client");
-        let empty_evidence =
-            crate::import_workflow::ReleaseEvidence::DownloaderObservation { release_name: None };
+        let empty_evidence = crate::import_workflow::ReleaseEvidence::DownloaderObservation {
+            release_name: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
+        };
         assert_eq!(
             expected_episode_release_title(&no_evidence, Some(&empty_evidence)),
             None

@@ -4864,6 +4864,7 @@ async fn graphql_wanted_items_reports_standby_count_for_the_scope_anchor() {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: now.to_rfc3339(),
             updated_at: now.to_rfc3339(),
         })
@@ -4906,6 +4907,7 @@ async fn graphql_wanted_items_reports_standby_count_for_the_scope_anchor() {
                 last_decision_code: None,
                 release_age_unknown: false,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
             .await
             .expect("seed standby release");
@@ -4978,6 +4980,7 @@ async fn graphql_delete_title_cleans_title_workflow_state() {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: "2026-03-12T00:00:00Z".to_string(),
             updated_at: "2026-03-12T00:00:00Z".to_string(),
         })
@@ -5017,6 +5020,7 @@ async fn graphql_delete_title_cleans_title_workflow_state() {
         last_decision_code: None,
         release_age_unknown: false,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     })
     .await
     .expect("seed pending release");
@@ -5040,6 +5044,7 @@ async fn graphql_delete_title_cleans_title_workflow_state() {
             purpose: scryer_application::DownloadSubmissionPurpose::Standard,
             scope: scryer_application::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed download submission");

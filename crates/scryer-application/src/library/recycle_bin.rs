@@ -131,11 +131,17 @@ pub struct RecycledMediaRowSnapshot {
     /// stored. Manifests written before this was recorded have none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub release_listing_json: Option<String>,
+    /// The quality profile the row was filed under. Main is not written, so
+    /// manifests of main files, and every manifest written before quality
+    /// profiles, read back as main.
+    #[serde(default, skip_serializing_if = "scryer_domain::ProfileSlot::is_main")]
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 impl RecycledMediaRowSnapshot {
     pub fn from_media_file(file: &crate::TitleMediaFile) -> Self {
         Self {
+            profile_slot: file.profile_slot.clone(),
             acquisition_score: file.acquisition_score,
             scoring_log: file.scoring_log.clone(),
             announced_size_bytes: file.announced_size_bytes,
@@ -150,8 +156,14 @@ impl RecycledMediaRowSnapshot {
         }
     }
 
+    /// Whether the snapshot carries no acquisition-time column to put back.
+    /// The quality profile is not one: the restore files the row under it
+    /// before the rescan.
     pub fn is_empty(&self) -> bool {
-        self == &Self::default()
+        self == &Self {
+            profile_slot: self.profile_slot.clone(),
+            ..Self::default()
+        }
     }
 }
 
@@ -4184,6 +4196,33 @@ mod tests {
         let parsed: RecycleManifest = serde_json::from_value(legacy).unwrap();
         assert_eq!(parsed.media_row, None);
         assert_eq!(parsed.schema.as_deref(), Some(RECYCLE_MANIFEST_SCHEMA));
+    }
+
+    #[test]
+    fn recycle_manifest_media_row_keeps_an_added_quality_profile_and_omits_main() {
+        let main = RecycledMediaRowSnapshot {
+            acquisition_score: Some(8),
+            ..Default::default()
+        };
+        let encoded = serde_json::to_value(&main).unwrap();
+        assert!(
+            encoded.get("profile_slot").is_none(),
+            "main is written as before"
+        );
+        let decoded: RecycledMediaRowSnapshot = serde_json::from_value(encoded).unwrap();
+        assert!(decoded.profile_slot.is_main());
+
+        let added = RecycledMediaRowSnapshot {
+            profile_slot: scryer_domain::ProfileSlot::new_added(),
+            ..Default::default()
+        };
+        assert!(
+            added.is_empty(),
+            "a quality profile alone restores no column"
+        );
+        let decoded: RecycledMediaRowSnapshot =
+            serde_json::from_str(&serde_json::to_string(&added).unwrap()).unwrap();
+        assert_eq!(decoded, added);
     }
 
     #[test]

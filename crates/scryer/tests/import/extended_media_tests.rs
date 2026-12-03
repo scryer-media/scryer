@@ -173,6 +173,7 @@ score_entry["unknown_duration"] := scryer.block_score() if {
                 episode_id: Some(episode.id.clone()),
                 episode_ids: Vec::new(),
                 series_movie_link_id: None,
+                profile_slot: None,
             }],
             Some(source_root.path().to_path_buf()),
         ),

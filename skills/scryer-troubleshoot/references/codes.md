@@ -59,6 +59,8 @@ Format: code: meaning → usual next look.
 - `queued_better_or_equal`: better or equal release downloading → queue
 - `queued_item_blocks_upgrade`: a better release waits until the worse one
   still in the client queue finishes or is removed → queue; expected
+- `held_for_other_profile`: the same release is already held for another
+  quality profile of the title, so it is not fetched twice → expected
 - `db_blocklisted`: blocklisted after an earlier failure → title history
   `BLOCKLISTED`
 - `pending_delay`: eligible but held by a delay profile → pending releases,
@@ -111,6 +113,15 @@ IMPORTED_SEEDING, IMPORT_BLOCKED, FAILED_PENDING, FAILED, IGNORED.
   Operator fixes the cause, then retries the import from the queue item.
 - `IMPORT_UPGRADE_PREPARATION_FAILED`: preparing an upgrade failed, so the
   existing library file was kept and nothing was placed.
+- `IMPORT_DESTINATION_OTHER_QUALITY_PROFILE`: the import's destination path
+  is already catalogued for another quality profile of the title, so the
+  download is held for manual import.
+- `IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE`: the library file an upgrade would
+  replace is kept for another quality profile of the title, so it was left in
+  place.
+- `IMPORT_QUALITY_PROFILE_NOT_ON_TITLE`: the download was grabbed for a
+  quality profile the title no longer has, or has switched off, so it is held
+  for manual import. Operator picks the quality profile in the manual import.
 
 Nothing was removed in any of these cases. Destination is the source's own file and
 that is recorded: import completes on that file, client entry later removed

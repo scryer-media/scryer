@@ -85,6 +85,7 @@ pub fn request_action_head_value(head: RequestActionHead) -> RequestActionHeadVa
         RequestActionHead::SetPreferredAudioLanguages => {
             RequestActionHeadValue::SetPreferredAudioLanguages
         }
+        RequestActionHead::DisableQualityProfiles => RequestActionHeadValue::DisableQualityProfiles,
         RequestActionHead::AddTags => RequestActionHeadValue::AddTags,
         RequestActionHead::Notify => RequestActionHeadValue::Notify,
         RequestActionHead::MarkBad => RequestActionHeadValue::MarkBad,
@@ -179,6 +180,7 @@ pub fn from_request_declared_actions(
             .collect(),
         required_audio_languages: declared.required_audio_languages,
         preferred_audio_languages: declared.preferred_audio_languages,
+        disabled_quality_profiles: declared.disabled_quality_profiles,
         add_tags: declared.add_tags,
         notifications: declared.notifications,
     }
@@ -261,6 +263,8 @@ pub fn from_arbitrated_shaping(
         required_audio_languages: value(RequestActionHead::SetRequiredAudioLanguages)
             .and_then(shaped_text_list),
         preferred_audio_languages: value(RequestActionHead::SetPreferredAudioLanguages)
+            .and_then(shaped_text_list),
+        disabled_quality_profiles: value(RequestActionHead::DisableQualityProfiles)
             .and_then(shaped_text_list),
         notifications: if with_notifications {
             shaping

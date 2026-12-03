@@ -1259,6 +1259,7 @@ fn base_notification_payload(
         manual_interaction: None,
         media_request: None,
         title_move: None,
+        quality_profile_name: None,
     }
 }
 
@@ -1441,8 +1442,77 @@ async fn enrich_notification(
         resolve_notification_media_files(app, event, notification.payload.file.as_ref()).await;
     enrich_episode_media_file_associations(app, event, &mut notification.payload).await;
     enrich_release_from_media_files(&mut notification.payload);
+    notification.payload.quality_profile_name =
+        resolve_notification_quality_profile_name(app, event).await;
 
     notification
+}
+
+/// The payload a channel receives for `event`, built and enriched as a
+/// dispatch builds it.
+#[cfg(test)]
+pub(crate) async fn enriched_notification_payload(
+    app: &AppUseCase,
+    event: &DomainEvent,
+) -> Option<NotificationPayload> {
+    let notification = build_notification(event)?;
+    Some(enrich_notification(app, event, notification).await.payload)
+}
+
+/// The quality profile key of an event about one release or one file's
+/// import, upgrade or deletion.
+fn notification_profile_slot(event: &DomainEvent) -> Option<&scryer_domain::ProfileSlot> {
+    match &event.payload {
+        DomainEventPayload::ReleaseGrabbed(data) => Some(&data.profile_slot),
+        DomainEventPayload::ImportCompleted(data) => Some(&data.profile_slot),
+        DomainEventPayload::MediaFileUpgraded(data) => Some(&data.profile_slot),
+        DomainEventPayload::MediaFileDeleted(data) => Some(&data.profile_slot),
+        _ => None,
+    }
+}
+
+/// The name of the added quality profile the event belongs to: the title's
+/// own choice for the key, else the profile its library adds there. A main
+/// quality profile event reads nothing and carries no name; an added one
+/// reads the title's quality profiles and the catalog once.
+async fn resolve_notification_quality_profile_name(
+    app: &AppUseCase,
+    event: &DomainEvent,
+) -> Option<String> {
+    let profile_slot = notification_profile_slot(event).filter(|slot| !slot.is_main())?;
+    let title_id = notification_scope_title_id(event)?;
+    let mut rows = match app
+        .services
+        .library
+        .quality_profile_slots
+        .title_profile_slot_rows(&[title_id.to_string()])
+        .await
+    {
+        Ok(rows) => rows,
+        Err(error) => {
+            warn!(title_id, error = %error, "failed to load notification quality profiles");
+            return None;
+        }
+    };
+    let rows = rows.remove(title_id)?;
+    let profile_id = rows
+        .title_choices
+        .iter()
+        .find(|choice| &choice.profile_slot == profile_slot)
+        .and_then(|choice| choice.quality_profile_id.clone())
+        .or_else(|| {
+            rows.library_slots
+                .iter()
+                .find(|slot| &slot.profile_slot == profile_slot)
+                .map(|slot| slot.quality_profile_id.clone())
+        })?;
+    match app.quality_profile_by_catalog_id(&profile_id).await {
+        Ok(profile) => Some(profile.name),
+        Err(error) => {
+            warn!(title_id, error = %error, "failed to name notification quality profile");
+            None
+        }
+    }
 }
 
 /// A builder that knows more than the event type — a post-processing result, say — may set severity
@@ -2661,6 +2731,7 @@ mod tests {
                     download_id: Some("grab-1".to_string()),
                     episode_ids: vec!["episode-1".to_string()],
                     release_facts: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             },
             DomainEvent {
@@ -2723,6 +2794,7 @@ mod tests {
                     size_bytes: Some(3_221_225_472),
                     upgrade: false,
                     file_placements: Vec::new(),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             },
             DomainEvent {
@@ -2781,6 +2853,7 @@ mod tests {
                     size_bytes: Some(8_589_934_592),
                     import_id: None,
                     source_ref: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             },
             DomainEvent {
@@ -2834,6 +2907,7 @@ mod tests {
                     file_id: Some("file-old".to_string()),
                     reason: MediaFileDeletedReason::UpgradeCleanup,
                     episode_ids: Vec::new(),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             },
             DomainEvent {
@@ -4314,6 +4388,7 @@ mod file_delete_subscription_tests {
                 file_id: Some("file-fixture".to_string()),
                 reason,
                 episode_ids: Vec::new(),
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         }
     }

@@ -33,6 +33,7 @@ import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import { MonitorSelectionPicker } from "@/components/common/monitor-selection-picker";
 import { TitleTagsPicker } from "@/components/common/title-tags-picker";
 import { CatalogAudioLanguageFields } from "@/components/common/catalog-audio-language-fields";
+import { ApprovalQualityProfilesFields } from "@/components/common/approval-quality-profiles-fields";
 import {
   approvalAudioLanguageOverrides,
   catalogAudioLanguageDraftFrom,
@@ -87,7 +88,11 @@ import {
   REQUEST_LEASE_DAYS_MAX,
   REQUEST_LEASE_DAYS_MIN,
   REQUEST_LEASE_DAY_CHOICES,
+  approvalDisabledQualityProfileKeys,
+  type ApprovalProfileChoice,
   clampRequestLeaseDays,
+  loadedApprovalProfileChoice,
+  updatedApprovalProfileChoice,
   requestApprovalPrefill,
   type RequestApprovalPrefill,
   requestDecisionOutcomeBadgeTone,
@@ -201,6 +206,9 @@ type ApproveRequestValues = {
     requiredAudioLanguages?: string[] | null;
     preferredAudioLanguages?: string[] | null;
   };
+  /// Keys of the library's added quality profiles the created title starts
+  /// with switched off. Left out, the request's rules decide.
+  disabledQualityProfileKeys?: string[];
 };
 
 /// What the approver does with the lease the requester asked for.
@@ -871,6 +879,11 @@ export function RequestsView({
   const [approvalSuggested, setApprovalSuggested] = React.useState<
     RequestApprovalPrefill["suggested"]
   >({});
+  /// Keys of the library's added quality profiles switched off for the
+  /// created title. Set only once the switches load for the open request, so
+  /// a re-render cannot clear them and nothing is sent before they load.
+  const [approvalProfileChoice, setApprovalProfileChoice] =
+    React.useState<ApprovalProfileChoice | null>(null);
   const [openClaimsRequestId, setOpenClaimsRequestId] = React.useState<
     string | null
   >(null);
@@ -1078,6 +1091,7 @@ export function RequestsView({
     setApprovalLeaseChoice("requested");
     setApprovalTags([]);
     setApprovalAudioLanguages(INHERIT_CATALOG_AUDIO_LANGUAGES);
+    setApprovalProfileChoice(null);
     setApprovalSuggested({});
   };
 
@@ -1107,6 +1121,10 @@ export function RequestsView({
           preferred: approvalRequest.requestedPreferredAudioLanguages,
         },
         approvalAudioLanguages,
+      ),
+      disabledQualityProfileKeys: approvalDisabledQualityProfileKeys(
+        approvalProfileChoice,
+        approvalRequest.id,
       ),
     });
     closeApprovalDialog();
@@ -1958,6 +1976,42 @@ export function RequestsView({
                 head="SET_PREFERRED_AUDIO_LANGUAGES"
               />
             </div>
+          ) : null}
+          {approvalRequest ? (
+            <ApprovalQualityProfilesFields
+              key={approvalRequest.id}
+              libraryId={approvalRequest.libraryId}
+              value={
+                approvalDisabledQualityProfileKeys(
+                  approvalProfileChoice,
+                  approvalRequest.id,
+                ) ?? []
+              }
+              onLoaded={(rows) =>
+                setApprovalProfileChoice(
+                  loadedApprovalProfileChoice(
+                    approvalRequest.id,
+                    rows,
+                    requestApprovalPrefill(
+                      approvalRequest.decision,
+                      approvalRequest.facet,
+                      qualityProfileOptions,
+                    ).disabledQualityProfiles,
+                  ),
+                )
+              }
+              onChange={(keys) =>
+                setApprovalProfileChoice((choice) =>
+                  updatedApprovalProfileChoice(choice, approvalRequest.id, keys),
+                )
+              }
+              disabled={actionRequestId !== null}
+            >
+              <ShapingSuggestedMarker
+                suggested={approvalSuggested}
+                head="DISABLE_QUALITY_PROFILES"
+              />
+            </ApprovalQualityProfilesFields>
           ) : null}
           {approvalRequest ? (
             <div className="space-y-2">

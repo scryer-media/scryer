@@ -1,0 +1,11 @@
+# Rename, re-scope or reschedule a lifecycle rule; an omitted description is cleared. Side effect: confirm first.
+# Variables: {"input": {"id": "<id>", "name": "...", "description": "...", "libraryIds": ["<id>"]}}
+mutation UpdateLifecycleRuleMetadata($input: UpdateLifecycleRuleMetadataInput!) {
+  updateLifecycleRuleMetadata(input: $input) {
+    id
+    name
+    state
+    editedSinceEnabled
+    libraryIds
+  }
+}

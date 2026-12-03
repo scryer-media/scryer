@@ -1510,6 +1510,18 @@ async fn dispatch_completed_import_target(
             &target.title.id,
         )
         .await?;
+    if let Some(held) = hold_import_for_profile_slot_not_on_title(
+        app,
+        &target.title,
+        import_id,
+        completed,
+        release_evidence,
+        started_at,
+    )
+    .await?
+    {
+        return Ok(held);
+    }
     // Branch on facet: movies import the single largest file, series import all episode files.
     //
     // The automatic lane's operator-intent signal is the submission purpose; the
@@ -1581,6 +1593,62 @@ async fn dispatch_completed_import_target(
         ));
     }
     result
+}
+
+/// Hold a download grabbed for a quality profile the title no longer has, or
+/// has switched off, for an operator. Nothing is placed and nothing is filed
+/// under the main quality profile instead: main would be compared with main's
+/// files and could replace one. Main costs no read.
+async fn hold_import_for_profile_slot_not_on_title(
+    app: &AppUseCase,
+    title: &scryer_domain::Title,
+    import_id: &str,
+    completed: &CompletedDownload,
+    release_evidence: &ReleaseEvidence,
+    started_at: DateTime<Utc>,
+) -> AppResult<Option<ImportResult>> {
+    let profile_slot = release_evidence.profile_slot();
+    if profile_slot.is_main() {
+        return Ok(None);
+    }
+    let slots = app
+        .services
+        .library
+        .quality_profile_slots
+        .effective_profile_slots_for_titles(std::slice::from_ref(&title.id))
+        .await?
+        .remove(&title.id)
+        .unwrap_or_default();
+    if slots
+        .iter()
+        .any(|slot| &slot.profile_slot() == profile_slot)
+    {
+        return Ok(None);
+    }
+    let code = crate::error_reasons::import::QUALITY_PROFILE_NOT_ON_TITLE;
+    tracing::info!(
+        title_id = %title.id,
+        profile_slot = %profile_slot,
+        code,
+        "holding import for manual resolution: the title no longer has the quality profile it was grabbed for"
+    );
+    let result = ImportResult {
+        decision: ImportDecision::Skipped,
+        skip_reason: Some(crate::post_download_gate::review_hold_skip_reason_for_code(
+            code,
+        )),
+        title_id: Some(title.id.clone()),
+        error_message: Some(
+            "This download was grabbed for a quality profile the title no longer has, so it is held for manual import."
+                .to_string(),
+        ),
+        reason_code: Some(code.to_string()),
+        ..base_completed_import_result(import_id, completed, release_evidence, started_at)
+    };
+    let status = completed_import_status_for_result(&result, ImportStatus::Skipped);
+    app.update_import_status_and_notify(import_id, status, serde_json::to_string(&result).ok())
+        .await?;
+    Ok(Some(result))
 }
 
 /// Did an operator choose this file, rather than the acquisition loop?
@@ -1763,8 +1831,11 @@ async fn existing_additional_import_media_file(
     source_video: &Path,
     source_size: i64,
     placed_by_this_download: Option<&str>,
+    profile_slot: &scryer_domain::ProfileSlot,
 ) -> AppResult<Option<PriorAdditionalImport>> {
     let source_key = path_to_stored_string(source_video);
+    // Only a copy kept for the same quality profile is this import's own: a
+    // copy another profile keeps is never reused as its destination.
     let additional = app
         .services
         .library
@@ -1772,7 +1843,9 @@ async fn existing_additional_import_media_file(
         .list_media_files_for_title(&title.id)
         .await?
         .into_iter()
-        .filter(|file| file.role == crate::MediaFileRole::Additional);
+        .filter(|file| {
+            file.role == crate::MediaFileRole::Additional && file.profile_slot == *profile_slot
+        });
     let mut candidates = Vec::new();
     for file in additional {
         if placed_by_this_download == Some(file.id.as_str()) {
@@ -1861,10 +1934,12 @@ async fn import_additional_movie_download(
     canonical_dest_path: Option<&Path>,
     series_movie_context: Option<SeriesMovieAdditionalImportContext<'_>>,
     existing_files: &[crate::TitleMediaFile],
+    all_title_files: &[crate::TitleMediaFile],
     started_at: chrono::DateTime<Utc>,
 ) -> AppResult<ImportResult> {
     let source_title = release_evidence.release_title(Some(source_video));
-    let quality_profile = resolve_import_quality_profile(app, title).await?;
+    let profile_slot = release_evidence.profile_slot().clone();
+    let quality_profile = resolve_import_quality_profile(app, title, &profile_slot).await?;
     let prepared = match crate::post_download_gate::prepare_import_candidate_with_disc_selection(
         app,
         title,
@@ -1879,6 +1954,7 @@ async fn import_additional_movie_download(
         disc_selection,
         release_evidence.release_listing_json(),
         &crate::post_download_gate::TitleBadFiles::for_title(&title.id),
+        &profile_slot,
     )
     .await
     {
@@ -1909,7 +1985,11 @@ async fn import_additional_movie_download(
         canonical_dest_path.to_path_buf()
     } else {
         let ext = import_video_destination_extension(source_video, content_qualified).to_string();
-        let tokens = build_rename_tokens(title, parsed, prepared.accepted.analysis.as_ref(), &ext);
+        let mut tokens = build_rename_tokens(title, parsed, prepared.accepted.analysis.as_ref(), &ext);
+        tokens.insert(
+            crate::library::rename::QUALITY_PROFILE_RENAME_TOKEN.to_string(),
+            crate::library::rename::quality_profile_rename_token(&profile_slot, &quality_profile.name),
+        );
         let rendered_filename = if rename_enabled {
             render_rename_template(rename_template, &tokens)
         } else {
@@ -1924,6 +2004,7 @@ async fn import_additional_movie_download(
         source_video,
         source_size,
         placed_files.placed_from_source(Some(completed), source_video),
+        &profile_slot,
     )
     .await?;
     if let Some(prior) = prior_additional_file
@@ -1967,6 +2048,22 @@ async fn import_additional_movie_download(
         Some(prior) => PathBuf::from(&prior.file_path),
         None => additional_import_dest_path(&canonical_dest_path, parsed),
     };
+    if destination_kept_for_other_profile(all_title_files, &dest_path, &profile_slot).is_some() {
+        return hold_replacement_for_manual_resolution(
+            app,
+            title,
+            import_id,
+            completed,
+            release_evidence,
+            source_video,
+            source_size,
+            parsed.quality.clone(),
+            crate::error_reasons::import::DESTINATION_OTHER_QUALITY_PROFILE,
+            destination_other_profile_message(&dest_path),
+            started_at,
+        )
+        .await;
+    }
     // The duplicate check consults `existing_files` for move-mode ownership, and
     // the caller only passes primary rows; include the prior additional row so
     // a retry is refused as a duplicate under every import mode.
@@ -2079,7 +2176,8 @@ async fn import_additional_movie_download(
                     context.series_movie_link_id,
                     context.linked_episode_id,
                 )
-            });
+            })
+            .in_profile_slot(&profile_slot);
     let file_result = import_file_with_record_progress(
         app,
         import_id,
@@ -2215,6 +2313,7 @@ async fn import_additional_movie_download(
                 file_placements: vec![
                     file_result.file_placement(path_to_stored_string(&dest_path)),
                 ],
+                profile_slot: profile_slot.clone(),
             }),
         ))
         .await;
@@ -2284,14 +2383,20 @@ async fn import_movie_download(
 
     let parsed =
         build_augmented_movie_import_metadata_for_title(&parse_video, release_evidence, title);
-    let existing_files = app
+    let profile_slot = release_evidence.profile_slot().clone();
+    let all_title_files = app
         .services
         .library
         .media_files
         .list_media_files_for_title(&title.id)
-        .await?
-        .into_iter()
-        .filter(|file| file.role.is_primary())
+        .await?;
+    // Only files kept for this import's quality profile are its incumbents;
+    // another profile's files are never scored against, replaced or
+    // completed by it.
+    let existing_files = all_title_files
+        .iter()
+        .filter(|file| file.role.is_primary() && file.profile_slot == profile_slot)
+        .cloned()
         .collect::<Vec<_>>();
     let import_purpose = release_evidence.purpose();
     let origin = release_evidence.import_origin();
@@ -2315,6 +2420,7 @@ async fn import_movie_download(
             None,
             None,
             &existing_files,
+            &all_title_files,
             started_at,
         )
         .await;
@@ -2346,10 +2452,11 @@ async fn import_movie_download(
         .into_iter()
         .filter(|file| file.role.is_primary())
         .collect::<Vec<_>>();
-    let quality_profile = resolve_import_quality_profile(app, title).await?;
+    let quality_profile = resolve_import_quality_profile(app, title, &profile_slot).await?;
     let scoring_context = app
         .resolve_canonical_scoring_context(title, &quality_profile)
-        .await;
+        .await
+        .for_profile_slot(profile_slot.clone());
     let title_scope = crate::SubmissionScope::Title;
     // A movie is one member: its own runtime, and nothing to reinterpret.
     let scope_size_basis = crate::quality_profile::CoverageSizeBasis::single(title.runtime_minutes);
@@ -2383,6 +2490,7 @@ async fn import_movie_download(
         largest.disc_selection.as_ref(),
         release_evidence.release_listing_json(),
         &bad_files,
+        &profile_slot,
     )
     .await
     {
@@ -2485,11 +2593,15 @@ async fn import_movie_download(
 
     let ext =
         import_video_destination_extension(&source_video, largest.content_qualified).to_string();
-    let tokens = build_rename_tokens(
+    let mut tokens = build_rename_tokens(
         title,
         &prepared.parsed,
         prepared.accepted.analysis.as_ref(),
         &ext,
+    );
+    tokens.insert(
+        crate::library::rename::QUALITY_PROFILE_RENAME_TOKEN.to_string(),
+        crate::library::rename::quality_profile_rename_token(&profile_slot, &quality_profile.name),
     );
     let rendered_filename = if rename_enabled {
         render_rename_template(&rename_template, &tokens)
@@ -2502,6 +2614,22 @@ async fn import_movie_download(
     ensure_import_title_folder_available(app, title, &full_folder_path).await?;
 
     let dest_path = full_folder_path.join(&rendered_filename);
+    if destination_kept_for_other_profile(&all_title_files, &dest_path, &profile_slot).is_some() {
+        return hold_replacement_for_manual_resolution(
+            app,
+            title,
+            import_id,
+            completed,
+            release_evidence,
+            &source_video,
+            source_size,
+            prepared.parsed.quality.clone(),
+            crate::error_reasons::import::DESTINATION_OTHER_QUALITY_PROFILE,
+            destination_other_profile_message(&dest_path),
+            started_at,
+        )
+        .await;
+    }
     let import_mode = crate::seeding_gate::resolve_seeding_safe_import_mode(
         app,
         Some(&title.library_id),
@@ -2798,6 +2926,7 @@ async fn import_movie_download(
             import_id,
             title,
             existing_file,
+            &profile_slot,
             &source_video,
             &dest_path,
             &prepared,
@@ -2864,7 +2993,7 @@ async fn import_movie_download(
                     new_score = outcome.new_score,
                     "movie file upgraded"
                 );
-                mark_wanted_completed(app, &title.id, None, true).await;
+                mark_wanted_completed_in_slot(app, &title.id, None, &profile_slot, true).await;
                 let result_json = serde_json::to_string(&result).ok();
                 app.update_import_status_and_notify(
                     import_id,
@@ -2895,6 +3024,7 @@ async fn import_movie_download(
                             size_bytes: Some(outcome.new_size_bytes),
                             upgrade: true,
                             file_placements: vec![outcome.placement.clone()],
+                            profile_slot: profile_slot.clone(),
                         }),
                     ))
                     .await;
@@ -2935,7 +3065,7 @@ async fn import_movie_download(
     }
 
     persist_title_folder_path_if_missing(app, title, &full_folder_path).await?;
-    let destination_ownership = ImportDestinationOwnership::title();
+    let destination_ownership = ImportDestinationOwnership::title().in_profile_slot(&profile_slot);
     let file_result = import_file_with_record_progress(
         app,
         import_id,
@@ -3110,7 +3240,7 @@ async fn import_movie_download(
         quality: prepared.parsed.quality.clone(),
     });
 
-    mark_wanted_completed(app, &title.id, None, true).await;
+    mark_wanted_completed_in_slot(app, &title.id, None, &profile_slot, true).await;
 
     if let Some(file_id) = imported_media_file_id.as_deref() {
         film_link::follow_film_file_into_paired_title(app, actor, import_id, title, file_id)
@@ -3168,6 +3298,7 @@ async fn import_movie_download(
                 file_placements: vec![
                     file_result.file_placement(path_to_stored_string(&dest_path)),
                 ],
+                profile_slot: profile_slot.clone(),
             }),
         ))
         .await;
@@ -3271,6 +3402,14 @@ async fn import_series_movie_download(
     );
 
     let ext = import_video_destination_extension(&source_video, largest.content_qualified).to_string();
+    let profile_slot = release_evidence.profile_slot().clone();
+    // An added profile's copy carries the profile's name in its fixed file
+    // name; its profile is resolved once here and reused for scoring below.
+    let added_quality_profile = if profile_slot.is_main() {
+        None
+    } else {
+        Some(resolve_import_quality_profile(app, title, &profile_slot).await?)
+    };
 
     let linked_episode = resolve_series_movie_linked_episode(app, title, &link).await?;
     // The resolved episode, not `link.linked_episode_id`, is this import's episode
@@ -3285,10 +3424,11 @@ async fn import_series_movie_download(
         .as_ref()
         .and_then(series_movie_season_episode_token);
     let rendered_filename = if rename_enabled {
-        sanitize_filesystem_component(&series_movie_import_filename(
+        sanitize_filesystem_component(&series_movie_import_filename_for_profile(
             &title.name,
             season_episode.as_deref(),
             &movie.title,
+            added_quality_profile.as_ref().map(|profile| profile.name.as_str()),
             &ext,
         ))
     } else {
@@ -3310,12 +3450,18 @@ async fn import_series_movie_download(
     .join(&rendered_filename);
 
     // Pre-import checks (same as movie import)
-    let existing_files = app
+    let all_title_files = app
         .services
         .library
         .media_files
         .list_media_files_for_title(&title.id)
         .await?;
+    // Only this import's own quality profile's files are its incumbents.
+    let existing_files = all_title_files
+        .iter()
+        .filter(|file| file.profile_slot == profile_slot)
+        .cloned()
+        .collect::<Vec<_>>();
     let series_movie_files: Vec<_> = existing_files
         .iter()
         .filter(|file| file.file_path == path_to_stored_string(&dest_path))
@@ -3362,15 +3508,36 @@ async fn import_series_movie_download(
                 linked_episode_artifacts: &linked_episode_artifacts,
             }),
             &series_movie_files,
+            &all_title_files,
+            started_at,
+        )
+        .await;
+    }
+    if destination_kept_for_other_profile(&all_title_files, &dest_path, &profile_slot).is_some() {
+        return hold_replacement_for_manual_resolution(
+            app,
+            title,
+            import_id,
+            completed,
+            release_evidence,
+            &source_video,
+            source_size,
+            parsed.quality.clone(),
+            crate::error_reasons::import::DESTINATION_OTHER_QUALITY_PROFILE,
+            destination_other_profile_message(&dest_path),
             started_at,
         )
         .await;
     }
     let manual_replacement = operator_initiated_import(runtime_sample_mode);
-    let quality_profile = resolve_import_quality_profile(app, title).await?;
+    let quality_profile = match added_quality_profile {
+        Some(profile) => profile,
+        None => resolve_import_quality_profile(app, title, &profile_slot).await?,
+    };
     let scoring_context = app
         .resolve_canonical_scoring_context(title, &quality_profile)
-        .await;
+        .await
+        .for_profile_slot(profile_slot.clone());
     let link_scope = crate::SubmissionScope::SeriesMovie {
         series_movie_link_id: series_movie_link_id.to_string(),
     };
@@ -3409,6 +3576,7 @@ async fn import_series_movie_download(
         runtime_sample_validation,
         release_evidence.release_listing_json(),
         &bad_files,
+        &profile_slot,
     )
     .await
     {
@@ -3729,6 +3897,7 @@ async fn import_series_movie_download(
                 import_id,
                 title,
                 existing_file,
+                &profile_slot,
                 &source_video,
                 &dest_path,
                 &prepared,
@@ -3791,10 +3960,11 @@ async fn import_series_movie_download(
                             "failed to promote upgraded series movie file for linked episode"
                         );
                     }
-                    mark_wanted_completed_for_series_movie_link(
+                    mark_wanted_completed_for_series_movie_link_in_slot(
                         app,
                         &title.id,
                         series_movie_link_id,
+                        &profile_slot,
                         true,
                     )
                     .await;
@@ -3854,6 +4024,7 @@ async fn import_series_movie_download(
                                 size_bytes: Some(outcome.new_size_bytes),
                                 upgrade: true,
                                 file_placements: vec![outcome.placement.clone()],
+                                profile_slot: profile_slot.clone(),
                             }),
                         ))
                         .await;
@@ -3929,7 +4100,8 @@ async fn import_series_movie_download(
     let destination_ownership = ImportDestinationOwnership::series_movie(
         series_movie_link_id,
         linked_episode_id.as_deref(),
-    );
+    )
+    .in_profile_slot(&profile_slot);
     let file_result = import_file_with_record_progress(
         app,
         import_id,
@@ -4078,7 +4250,14 @@ async fn import_series_movie_download(
     )
     .await;
 
-    mark_wanted_completed_for_series_movie_link(app, &title.id, series_movie_link_id, true).await;
+    mark_wanted_completed_for_series_movie_link_in_slot(
+        app,
+        &title.id,
+        series_movie_link_id,
+        &profile_slot,
+        true,
+    )
+    .await;
 
     if let Some(file_id) = imported_media_file_id.as_deref() {
         film_link::follow_film_file_into_paired_title(app, actor, import_id, title, file_id)
@@ -4157,6 +4336,7 @@ async fn import_series_movie_download(
             size_bytes: Some(file_result.size_bytes as i64),
             upgrade: false,
             file_placements: vec![file_result.file_placement(path_to_stored_string(&dest_path))],
+            profile_slot: profile_slot.clone(),
         }),
     ))
     .await?;
@@ -4283,15 +4463,37 @@ fn series_movie_calendar_day(value: Option<&str>) -> Option<String> {
 /// The episode token is omitted entirely when the film could not be resolved to a
 /// special: a fabricated `S00E00` names an episode that does not exist, and every
 /// scanner that reads the name then treats the film as the show's zeroth special.
+#[cfg(test)]
 pub(crate) fn series_movie_import_filename(
     series_name: &str,
     season_episode: Option<&str>,
     movie_title: &str,
     extension: &str,
 ) -> String {
+    series_movie_import_filename_for_profile(series_name, season_episode, movie_title, None, extension)
+}
+
+/// The fixed series-movie file name, with ` - <profile name>` before the
+/// extension for a file kept for an added quality profile, so the two copies
+/// of the same film never share one name. The main profile's name is
+/// unchanged.
+pub(crate) fn series_movie_import_filename_for_profile(
+    series_name: &str,
+    season_episode: Option<&str>,
+    movie_title: &str,
+    added_profile_name: Option<&str>,
+    extension: &str,
+) -> String {
+    let profile_suffix = added_profile_name
+        .map(str::trim)
+        .filter(|name| !name.is_empty())
+        .map(|name| format!(" - {name}"))
+        .unwrap_or_default();
     match season_episode.filter(|token| !token.is_empty()) {
-        Some(token) => format!("{series_name} - {token} - {movie_title}.{extension}"),
-        None => format!("{series_name} - {movie_title}.{extension}"),
+        Some(token) => {
+            format!("{series_name} - {token} - {movie_title}{profile_suffix}.{extension}")
+        }
+        None => format!("{series_name} - {movie_title}{profile_suffix}.{extension}"),
     }
 }
 
@@ -4299,6 +4501,25 @@ async fn mark_wanted_completed_for_series_movie_link(
     app: &AppUseCase,
     title_id: &str,
     series_movie_link_id: &str,
+    landed_import: bool,
+) {
+    mark_wanted_completed_for_series_movie_link_in_slot(
+        app,
+        title_id,
+        series_movie_link_id,
+        &scryer_domain::ProfileSlot::main(),
+        landed_import,
+    )
+    .await;
+}
+
+/// [`mark_wanted_completed_for_series_movie_link`] for the link's row of one
+/// quality profile. The main profile writes exactly what it always did.
+pub(crate) async fn mark_wanted_completed_for_series_movie_link_in_slot(
+    app: &AppUseCase,
+    title_id: &str,
+    series_movie_link_id: &str,
+    profile_slot: &scryer_domain::ProfileSlot,
     landed_import: bool,
 ) {
     // The link's own row, whatever its status, completed the way an episode's
@@ -4310,9 +4531,10 @@ async fn mark_wanted_completed_for_series_movie_link(
         .services
         .workflow
         .acquisition_scope_states
-        .complete_acquisition_scope_for_key(
+        .complete_acquisition_scope_for_key_in_slot(
             title_id,
             crate::AcquisitionScopeKey::SeriesMovieLink(series_movie_link_id),
+            profile_slot,
             Some(&now),
             landed_import,
         )
@@ -4322,6 +4544,7 @@ async fn mark_wanted_completed_for_series_movie_link(
             error = %err,
             title_id = title_id,
             series_movie_link_id = series_movie_link_id,
+            profile_slot = %profile_slot,
             "failed to mark wanted item completed for series movie"
         );
     }
@@ -4364,6 +4587,7 @@ mod series_movie_link_completion_tests {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: now.clone(),
             updated_at: now,
         }

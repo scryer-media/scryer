@@ -4,7 +4,11 @@ import assert from "node:assert/strict";
 import en from "../i18n/locales/en.ts";
 import type { RequestShaping } from "../types/request-rule-sets.ts";
 import {
+  approvalDisabledQualityProfileKeys,
+  approvalSwitchedOffKeys,
+  loadedApprovalProfileChoice,
   REQUEST_STARTER_SOURCE,
+  updatedApprovalProfileChoice,
   partitionRequestVotes,
   requestApprovalPrefill,
   requestFallbackReasonLabelKey,
@@ -76,6 +80,7 @@ test("declared request heads carry the values the API lists for them, each head 
         "SET_MONITOR",
         "SET_MONITOR_SEASONS",
         "SET_REQUIRED_AUDIO_LANGUAGES",
+        "DISABLE_QUALITY_PROFILES",
         "ADD_TAGS",
         "APPROVE",
         "ARCHIVE",
@@ -86,6 +91,7 @@ test("declared request heads carry the values the API lists for them, each head 
       monitorSeasons: [1, 2],
       requiredAudioLanguages: ["eng", "jpn"],
       preferredAudioLanguages: [],
+      disabledQualityProfiles: ["Sample Extra"],
       addTags: ["sample-tag"],
       notifications: [],
     },
@@ -97,6 +103,7 @@ test("declared request heads carry the values the API lists for them, each head 
     { head: "SET_MONITOR", values: ["monitor:FUTURE_EPISODES"] },
     { head: "SET_MONITOR_SEASONS", values: ["seasons:1+2"] },
     { head: "SET_REQUIRED_AUDIO_LANGUAGES", values: ["eng+jpn"] },
+    { head: "DISABLE_QUALITY_PROFILES", values: ["Sample Extra"] },
     { head: "ADD_TAGS", values: ["sample-tag"] },
     // A head the API has no value field for yet is listed bare.
     { head: "ARCHIVE", values: [] },
@@ -297,5 +304,94 @@ test("votes sort approve, deny, review, then failed, each by name, with the rest
   assert.deepEqual(
     rest.map((v) => v.ruleSetName),
     ["alpha", "zeta"],
+  );
+});
+
+test("a rule's switched-off quality profiles are listed and prefill the approver's form", () => {
+  const value = shaping({
+    disabledQualityProfiles: {
+      value: ["Sample Extra", "Other Extra"],
+      ruleSetName: "Profile rule",
+    },
+  });
+  assert.deepEqual(requestShapingEntries(value, FORMAT), [
+    {
+      head: "DISABLE_QUALITY_PROFILES",
+      value: "Sample Extra, Other Extra",
+      ruleSetName: "Profile rule",
+    },
+  ]);
+  const prefill = requestApprovalPrefill(
+    { effectiveOutcome: "MANUAL_REVIEW", shaping: value },
+    "MOVIE",
+    PROFILES,
+  );
+  assert.deepEqual(prefill.disabledQualityProfiles, [
+    "Sample Extra",
+    "Other Extra",
+  ]);
+  assert.equal(prefill.suggested.DISABLE_QUALITY_PROFILES, "Profile rule");
+});
+
+test("switched-off names match the library's added quality profiles by name, never by guess", () => {
+  const rows = [
+    { key: "q00000000000000a1", qualityProfileName: "Sample Extra" },
+    { key: "q00000000000000a2", qualityProfileName: " Other Extra " },
+    { key: "q00000000000000a3", qualityProfileName: null },
+  ];
+  assert.deepEqual(
+    approvalSwitchedOffKeys(rows, ["Other Extra", "Unknown Extra", ""]),
+    ["q00000000000000a2"],
+  );
+  assert.deepEqual(approvalSwitchedOffKeys(rows, undefined), []);
+  assert.deepEqual(approvalSwitchedOffKeys(rows, []), []);
+});
+
+test("a name two added quality profiles share preselects neither", () => {
+  const rows = [
+    { key: "q00000000000000a1", qualityProfileName: "Sample Extra" },
+    { key: "q00000000000000a2", qualityProfileName: " Sample Extra" },
+    { key: "q00000000000000a3", qualityProfileName: "Other Extra" },
+  ];
+  assert.deepEqual(
+    approvalSwitchedOffKeys(rows, ["Sample Extra", "Other Extra"]),
+    ["q00000000000000a3"],
+  );
+});
+
+test("an approval sends no quality profile choice until its switches load", () => {
+  const rows = [
+    { key: "q00000000000000a1", qualityProfileName: "Sample Extra" },
+    { key: "q00000000000000a2", qualityProfileName: "Other Extra" },
+  ];
+  // Not loaded yet, or the load failed: nothing is sent.
+  assert.equal(approvalDisabledQualityProfileKeys(null, "request-1"), undefined);
+  assert.equal(
+    updatedApprovalProfileChoice(null, "request-1", ["q00000000000000a1"]),
+    null,
+  );
+  // A library that adds none has nothing to choose.
+  assert.equal(loadedApprovalProfileChoice("request-1", [], ["Sample Extra"]), null);
+
+  // Loaded: the rule's names start switched off, and an empty choice is sent
+  // as one.
+  const loaded = loadedApprovalProfileChoice("request-1", rows, ["Sample Extra"]);
+  assert.deepEqual(approvalDisabledQualityProfileKeys(loaded, "request-1"), [
+    "q00000000000000a1",
+  ]);
+  const cleared = updatedApprovalProfileChoice(loaded, "request-1", []);
+  assert.deepEqual(approvalDisabledQualityProfileKeys(cleared, "request-1"), []);
+
+  // The approver's toggles stay with their request, never another's.
+  const toggled = updatedApprovalProfileChoice(loaded, "request-1", [
+    "q00000000000000a2",
+  ]);
+  assert.deepEqual(approvalDisabledQualityProfileKeys(toggled, "request-1"), [
+    "q00000000000000a2",
+  ]);
+  assert.equal(approvalDisabledQualityProfileKeys(toggled, "request-2"), undefined);
+  assert.equal(
+    updatedApprovalProfileChoice(toggled, "request-2", []),
+    toggled,
   );
 });

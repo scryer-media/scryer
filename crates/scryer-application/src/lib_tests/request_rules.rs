@@ -11,6 +11,8 @@ use std::assert_matches;
 
 #[path = "request_rules_failure_tests.rs"]
 mod failure_tests;
+#[path = "request_rules_profile_tests.rs"]
+mod profile_tests;
 #[path = "request_rules_report_tests.rs"]
 mod report_tests;
 use scryer_domain::{

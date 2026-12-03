@@ -265,6 +265,23 @@ pub(crate) fn incumbent_identity_undecided_error(
     )
 }
 
+/// The refusal for an upgrade whose incumbent is kept for another quality
+/// profile of the title. Nothing about the release was judged, so it is held,
+/// never burned.
+pub(crate) fn incumbent_other_profile_rejection(
+    existing_file: &TitleMediaFile,
+) -> crate::post_download_gate::ImportedFileRejection {
+    crate::post_download_gate::ImportedFileRejection {
+        message: format!(
+            "the library file {} is kept for another quality profile of this title and is not replaced by this import",
+            existing_file.file_path
+        ),
+        recycle_reason: crate::error_reasons::import::INCUMBENT_OTHER_QUALITY_PROFILE,
+        skip_reason: Some(scryer_domain::ImportSkipReason::PolicyMismatch),
+        blocking_rule_codes: Vec::new(),
+    }
+}
+
 /// Execute a guarded file upgrade: import and validate replacement, then retire old.
 ///
 /// The old file is not recycled or deleted until the replacement file is on disk,
@@ -279,6 +296,7 @@ pub(crate) async fn execute_upgrade(
     import_id: &str,
     title: &Title,
     existing_file: &TitleMediaFile,
+    import_profile_slot: &scryer_domain::ProfileSlot,
     source_path: &std::path::Path,
     dest_path: &std::path::Path,
     prepared: &crate::post_download_gate::PreparedImportCandidate,
@@ -295,6 +313,14 @@ pub(crate) async fn execute_upgrade(
     completed: Option<&scryer_domain::CompletedDownload>,
     bad_files: &crate::post_download_gate::TitleBadFiles,
 ) -> AppResult<UpgradeResult> {
+    // An import only ever replaces a file kept for its own quality profile.
+    // This is checked before anything touches the disk, so another profile's
+    // file is never recycled, overwritten or demoted by it.
+    if existing_file.profile_slot != *import_profile_slot {
+        return Ok(UpgradeResult::Rejected(incumbent_other_profile_rejection(
+            existing_file,
+        )));
+    }
     // A file marked bad leaves the library only through the operator's
     // confirmed recycle, never as an upgrade's incumbent.
     if let Some(rejection) = bad_files.upgrade_refusal(app, &[existing_file]).await {
@@ -1457,6 +1483,8 @@ async fn prepare_replacement_before_old_removal(
         acquisition_score: Some(final_score),
         scoring_log: Some(scoring_log.to_string()),
         release_listing_json: prepared.release_listing_json.clone(),
+        // The replacement is kept for the profile of the file it replaces.
+        profile_slot: existing_file.profile_slot.clone(),
         ..Default::default()
     };
     let persistence = match file_result
@@ -2514,6 +2542,7 @@ async fn append_upgrade_event(
             size_bytes: Some(details.new_size_bytes),
             import_id: Some(details.import_id.to_string()),
             source_ref: details.source_ref.map(str::to_string),
+            profile_slot: existing_file.profile_slot.clone(),
         }),
     ))
     .await
@@ -2545,6 +2574,7 @@ async fn append_upgrade_recycle_event(
                 file_id: Some(existing_file.id.clone()),
                 reason: MediaFileDeletedReason::UpgradeCleanup,
                 episode_ids,
+                profile_slot: existing_file.profile_slot.clone(),
             }),
         ))
         .await

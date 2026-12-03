@@ -514,6 +514,7 @@ pub fn from_wanted_item_selecting(
 ) -> scryer_application::AppResult<WantedItemPayload> {
     let source_provider = source_provider_from_grabbed_release(item.grabbed_release.as_deref());
     Ok(WantedItemPayload {
+        profile_slot: item.profile_slot,
         id: item.id.into(),
         title_id: item.title_id.into(),
         title_name: item.title_name,
@@ -596,11 +597,13 @@ pub fn from_wanted_scope_view_selecting(
         .map(|state| state.id.clone())
         .unwrap_or_else(|| view.scope_key.clone());
     let state = view.state;
+    let profile_slot = view.profile_slot;
     let grabbed_release = state
         .as_ref()
         .and_then(|state| state.grabbed_release.clone());
     let source_provider = source_provider_from_grabbed_release(grabbed_release.as_deref());
     Ok(WantedItemPayload {
+        profile_slot,
         id: id.into(),
         title_id: view.title_id.into(),
         title_name: view.title_name,

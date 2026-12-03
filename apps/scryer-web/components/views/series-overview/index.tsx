@@ -48,6 +48,7 @@ import type {
 } from "@/components/containers/series-overview-container";
 import type { DownloadQueueItem } from "@/lib/types/download-queue";
 import { TitleHistoryModal } from "@/components/common/title-history-modal";
+import { TitleQualityProfilesControl } from "@/components/common/title-quality-profiles-control";
 import { TitleSearchDownloadClientNotice } from "@/components/common/title-search-download-client-notice";
 import { TitleBlockedReleasesSection } from "@/components/common/title-blocked-releases-section";
 import {
@@ -169,6 +170,10 @@ type Props = {
   clearingReleaseBlocklistEntryId?: string | null;
   onClearReleaseBlocklistEntry?: (entryId: string) => Promise<void> | void;
   onTitleChanged?: () => Promise<void>;
+  /** Picks the quality profile searches look for; null for a main-only title. */
+  searchQualityProfilePicker?: React.ReactNode;
+  /** Key of the quality profile searches look for; omitted for the main one. */
+  searchQualityProfileKey?: string;
   onBackToList?: () => void;
   onSetCollectionMonitored?: (
     collectionId: string,
@@ -268,6 +273,8 @@ function SeriesOverviewViewImpl({
   clearingReleaseBlocklistEntryId,
   onClearReleaseBlocklistEntry,
   onTitleChanged,
+  searchQualityProfilePicker = null,
+  searchQualityProfileKey,
   onBackToList,
   onSetCollectionMonitored,
   onSetEpisodeMonitored,
@@ -907,11 +914,11 @@ function SeriesOverviewViewImpl({
 
       runIterativeReleaseSearch(
         client,
-        titleReleaseSearchInput(title.id, {
-          kind: "episode",
-          season: seasonNum,
-          episode: episodeNum,
-        }),
+        titleReleaseSearchInput(
+          title.id,
+          { kind: "episode", season: seasonNum, episode: episodeNum },
+          searchQualityProfileKey,
+        ),
         {
           signal: abortController.signal,
           onUpdate: (snapshot) => {
@@ -942,7 +949,7 @@ function SeriesOverviewViewImpl({
           }
         });
     },
-    [client, hasDownloadClients, title, collections],
+    [client, hasDownloadClients, searchQualityProfileKey, title, collections],
   );
 
   const handleQueueFromEpisodeSearch = React.useCallback(
@@ -1594,6 +1601,14 @@ function SeriesOverviewViewImpl({
             />
           </div>
         ) : null}
+
+        <TitleQualityProfilesControl
+          titleId={title.id}
+          libraryId={title.libraryId ?? null}
+          qualityProfiles={title.qualityProfiles}
+          onChanged={() => onTitleChanged?.()}
+        />
+        {canManageTitle ? searchQualityProfilePicker : null}
 
         <div>
           <Card

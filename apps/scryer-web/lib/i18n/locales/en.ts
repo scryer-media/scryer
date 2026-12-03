@@ -7829,6 +7829,8 @@ const en: LocaleDictionary = {
   "settings.refSectionProfile": "— Active quality profile config",
   "settings.refProfileId": "Profile unique identifier",
   "settings.refProfileName": "Profile display name",
+  "settings.refProfileMain":
+    "Whether this is the title's main quality profile; false for an added quality profile",
   "settings.refProfileQualityTiers": "Ordered list of acceptable quality tiers",
   "settings.refProfileArchivalQuality":
     "Highest quality tier considered archival",
@@ -10565,6 +10567,16 @@ const en: LocaleDictionary = {
   "settings.refLifecycleLibraryId":
     "Identifier of the library holding the subject",
   "settings.refLifecycleLibraryName": "Display name of that library",
+  "settings.refLifecycleSectionQualityProfile":
+    "— The quality profile this evaluation is for",
+  "settings.refLifecycleQualityProfileId":
+    "ID of the quality profile, when known",
+  "settings.refLifecycleQualityProfileName":
+    "Name of the quality profile, when known",
+  "settings.refLifecycleQualityProfileMain":
+    "Whether it is the title's main quality profile",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" decides title-wide actions over every file; "quality_profile" decides file, search, quality profile and subtitle actions for this profile\'s files only',
   "settings.refLifecycleSectionSeason": "Season (season heads only)",
   "settings.refLifecycleSeasonId": "ID of the season being decided.",
   "settings.refLifecycleSeasonFacts":
@@ -12515,6 +12527,12 @@ const en: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "No tags are defined yet. An administrator defines them in Settings > Tags.",
   "title.bulkAddTags": "Add tags",
+  "title.bulkAddedQualityProfiles":
+    "Added quality profiles",
+  "title.bulkQualityProfileSkipped":
+    "{{count}} titles left unchanged: {{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "The change does not apply to them.",
   "title.bulkRemoveTags": "Remove tags",
   "title.catalogFilters.themes": "Themes",
   "title.catalogFilters.selectThemes": "Select themes...",
@@ -13334,6 +13352,10 @@ const en: LocaleDictionary = {
     "Held: the root folder this move names is not a root of the title's library.",
   "settings.lifecycleExecutionReason.moveRefused":
     "Held: the move was refused or its plan went stale. The files stay where they are and the move retries.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "Not acted on: the quality profile this was decided for is no longer one of the title's. It was removed or switched off.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "A season's or an episode's files cannot be deleted for an added quality profile. Only the whole title's files of that profile can be.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "The move plan changed before it could start. It is planned again on the next pass.",
   "settings.lifecycleExecutionCause.blockedItems":
@@ -13356,6 +13378,10 @@ const en: LocaleDictionary = {
     "No quality profile has this name, so the rule cannot apply it.",
   "error.ruleQualityProfileAmbiguous":
     "More than one quality profile has this name. Rename one so the rule names a single profile.",
+  "error.ruleAddedQualityProfileUnknown":
+    "No library this rule applies to adds a quality profile with this name, so the rule cannot switch it off.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "A library this rule applies to adds more than one quality profile with this name. Rename one so the rule names a single profile.",
   "error.ruleMonitorUnsupported":
     "No library this rule applies to accepts this monitor type.",
   "error.ruleAudioLanguageUnknown": "Scryer does not know this audio language.",
@@ -14068,6 +14094,7 @@ const en: LocaleDictionary = {
   "ruleOutput.request.set_required_audio_languages": "Required audio languages",
   "ruleOutput.request.set_preferred_audio_languages":
     "Preferred audio languages",
+  "ruleOutput.request.disable_quality_profiles": "Switch off quality profiles",
   "ruleOutput.request.add_tags": "Add tags",
   "ruleOutput.request.notify": "Notify",
   "ruleOutput.request.mark_bad": "Mark file bad",
@@ -14402,6 +14429,135 @@ const en: LocaleDictionary = {
   "savedFilters.skippedHere": "Conditions that don't apply here: {{count}}",
   "savedFilters.savedOn": "Saved on {{page}}",
   "savedFilters.defaultFor": "Default on:",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "This title does not have that quality profile, or it is switched off for this title.",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "The file's destination is already kept for another quality profile of this title, so this download waits for manual import.",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "The library file this would replace is kept for another quality profile of this title, so it was left in place.",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "That belongs to another quality profile of this title. Reload the page and try again.",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "That wanted item belongs to another title. Reload the page and try again.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "Cannot remove this quality profile because a library adds it beside its main quality profile, or a title keeps files under it.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "This search cannot choose a quality profile. Use interactive search instead.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "The rename template puts {quality_profile}, or the optional group holding it, directly after a dot. Put a space or a dash before it instead.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "This library adds quality profiles, so its rename template must include {quality_profile}. Add the token to the template, then save again.",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "These files are kept for different quality profiles of the title, so one primary file cannot be chosen among them.",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "The merge would bring files kept for a quality profile that the destination title's library does not add. Add that quality profile to the destination library first.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "Another file on disk already has the name this file would take under that quality profile.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "The file changed while it was being moved, so nothing was moved. Try again.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "This title does not have that quality profile, or it is switched off for this title.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "Renaming the file failed. The file was left as it was.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "No name could be planned for the file under that quality profile. Check the library's rename template.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "The file is already kept for that quality profile.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "That quality profile keeps its files in another root folder, and moving files there is not supported yet.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "This file is shared with a linked film of another title, so it cannot move to another quality profile.",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "This library already adds that quality profile.",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "That quality profile could not be found. Reload the page and try again.",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND":
+    "The library could not be found.",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED":
+    "The main quality profile cannot be changed here.",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "The replacement file is kept for a different quality profile than the file it would replace.",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "That is already the library's main quality profile. Choose a different one.",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "Each quality profile's files sit in the title's folder, so the rename template must include {quality_profile} to give them their own names. Add the token to the template, then try again.",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "Keeping a quality profile's files under another root folder is not available yet.",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "The title could not be found.",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "The title's library does not add this quality profile.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "The title uses another quality profile in place of this one.",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "Too many titles are selected to change at once. Select fewer titles and try again.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "That quality profile is not added to this title's library. Reload the page and try again.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":
+    "That quality profile no longer exists.",
+  "qualityProfiles.addedFallback": "Additional quality profile",
+  "qualityProfiles.mainFallback": "Main quality profile",
+  "qualityProfiles.wanted": "Wanted",
+  "qualityProfiles.noFileYet": "No file yet.",
+  "qualityProfiles.moveAction": "Move to another quality profile",
+  "qualityProfiles.import.asDownloaded": "As downloaded",
+  "qualityProfiles.import.fileLabel": "Quality profile for {{file}}",
+  "qualityProfiles.library.addLabel": "Add a quality profile",
+  "qualityProfiles.library.empty":
+    "No additional quality profiles. Titles keep files for the main quality profile only.",
+  "qualityProfiles.library.heading": "Additional quality profiles",
+  "qualityProfiles.library.help":
+    "Titles in this library also keep a file for each quality profile added here, next to the main one in the title's folder. The rename template must include {quality_profile}.",
+  "qualityProfiles.library.loadFailed":
+    "Could not load the additional quality profiles.",
+  "qualityProfiles.library.profileLabel": "Quality profile",
+  "qualityProfiles.library.remove": "Remove {{name}}",
+  "qualityProfiles.library.removeDescription":
+    "Titles stop searching for {{name}}. Its wanted items and pending releases are cancelled, and a download still in progress for it waits for manual import. Files already kept for it stay on disk; nothing is deleted. If you add it again later, those files are not reassigned to it.",
+  "qualityProfiles.library.removeTitle": "Remove this quality profile?",
+  "qualityProfiles.library.saveFailed":
+    "Could not save the additional quality profiles.",
+  "qualityProfiles.merge.blockedHeading":
+    "These files are kept for a quality profile that the destination title's library does not add:",
+  "qualityProfiles.merge.planItemBlocked":
+    "Kept for a quality profile that the destination title's library does not add.",
+  "qualityProfiles.merge.unnamedFile": "Unnamed file",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "That quality profile already had a primary file, so this one is kept as additional.",
+  "qualityProfiles.move.confirm": "Move",
+  "qualityProfiles.move.description":
+    "Choose which quality profile {{file}} is kept for. The file is renamed to match.",
+  "qualityProfiles.move.destination": "Quality profile",
+  "qualityProfiles.move.done": "{{file}} is now kept for {{name}}.",
+  "qualityProfiles.move.failed": "Could not move the file.",
+  "qualityProfiles.move.leftPrimary": "{{name}} has no primary file now.",
+  "qualityProfiles.move.nothingDeleted":
+    "Nothing is deleted. Only this file's quality profile and name change.",
+  "qualityProfiles.move.title": "Move to another quality profile",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "This title does not have the quality profile {{name}}, or it is switched off for this title.",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "This title does not have the quality profile {{name}}, or it is switched off for this title.",
+  "qualityProfiles.search.label": "Quality profile to search for",
+  "qualityProfiles.title.heading": "Quality profiles",
+  "qualityProfiles.title.help":
+    "Choose which added quality profiles this title keeps files for. The main quality profile always applies.",
+  "qualityProfiles.title.keepFiles": "Keep files for {{name}}",
+  "qualityProfiles.title.offConfirm": "Stop keeping files",
+  "qualityProfiles.title.offDescription":
+    "This title stops searching for {{name}}. The title's wanted items and pending releases for it are cancelled, and a download still in progress for it waits for manual import. Files already kept for it stay on disk; nothing is deleted.",
+  "qualityProfiles.title.offTitle": "Stop keeping files for {{name}}?",
+  "qualityProfiles.title.ownChoice": "Set for this title",
+  "qualityProfiles.title.saveFailed":
+    "Could not save the quality profile choice.",
+  "qualityProfiles.title.useLibrary": "Use library setting",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "The names of this title's quality profiles could not be read, so its files keep their current names.",
+  "settings.renameFunctionQualityProfileTitle": "Quality profile",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile} is the name of the added quality profile a file is kept for, and empty for the main one, so the group drops out of main file names. Libraries with additional quality profiles need this token.",
+  "settings.renameTokenQualityProfile":
+    "Quality profile (additional profiles only)",
+  "wanted.decision.heldForOtherProfile": "Held for another quality profile",
 };
 
 export default en;

@@ -50,7 +50,7 @@ use crate::location::merge::map::{
 use crate::location::merge::roles::{
     FileEpisodeRoleRow, MergedRolePlan, TitleSlotFileRow, resolve_media_roles,
 };
-use crate::location::merge::summary::MergePreviewSummary;
+use crate::location::merge::summary::{MergePreviewSummary, MergeQualityProfileBlock};
 
 /// `domain_events` types whose `payload_json` carries `$.data.episode_ids[]`.
 /// Only these are decompressed, remapped, and recompressed; every other event
@@ -96,8 +96,14 @@ pub struct MergeCatalogSnapshot {
     /// Source media files that hang off the title rather than off an episode —
     /// a movie's file, or a title-level extra.
     pub source_title_slot_files: Vec<TitleSlotFileRow>,
-    /// Whether the destination title already has a primary file for that slot.
-    pub destination_title_slot_has_primary: bool,
+    /// The quality profiles whose primary file for the title itself the
+    /// destination title already has.
+    #[serde(default)]
+    pub destination_title_slot_primaries: std::collections::BTreeSet<scryer_domain::ProfileSlot>,
+    /// The added quality profiles the destination title keeps files under.
+    /// Main is always kept, listed or not.
+    #[serde(default)]
+    pub destination_profile_slots: std::collections::BTreeSet<scryer_domain::ProfileSlot>,
     /// Source media file id → the file's name on disk, so a role change can be
     /// stated about a file a person can recognise rather than about an id.
     #[serde(default)]
@@ -154,6 +160,35 @@ impl MergeCatalogSnapshot {
             unconsumed_manual_import_selections: self.unconsumed_manual_import_selections.clone(),
             active_acquisition_work: self.active_acquisition_work.clone(),
         }
+    }
+
+    /// One block per source file filed under an added quality profile the
+    /// destination title does not keep. The merge would otherwise leave the
+    /// file under a quality profile its new title cannot see, so it refuses
+    /// and names each file.
+    fn files_outside_destination_profiles(&self) -> Vec<MergeQualityProfileBlock> {
+        let mut outside = std::collections::BTreeMap::new();
+        let episode_files = self
+            .source_file_episode_rows
+            .iter()
+            .map(|row| (&row.file_id, &row.profile_slot));
+        let title_files = self
+            .source_title_slot_files
+            .iter()
+            .map(|file| (&file.file_id, &file.profile_slot));
+        for (file_id, profile_slot) in episode_files.chain(title_files) {
+            if !profile_slot.is_main() && !self.destination_profile_slots.contains(profile_slot) {
+                outside.insert(file_id, profile_slot);
+            }
+        }
+        outside
+            .into_iter()
+            .map(|(file_id, profile_slot)| MergeQualityProfileBlock {
+                file_id: file_id.clone(),
+                file_name: self.source_media_file_names.get(file_id).cloned(),
+                profile_slot: profile_slot.clone(),
+            })
+            .collect()
     }
 }
 
@@ -259,7 +294,7 @@ pub fn plan_merge(snapshot: &MergeCatalogSnapshot) -> MergePlan {
             &snapshot.source_file_episode_rows,
             &snapshot.destination_file_episode_rows,
             &snapshot.source_title_slot_files,
-            snapshot.destination_title_slot_has_primary,
+            &snapshot.destination_title_slot_primaries,
         )
     });
     // FR-070 wants every role change readable. The resolver works in ids; the
@@ -294,6 +329,7 @@ pub fn plan_merge(snapshot: &MergeCatalogSnapshot) -> MergePlan {
         history_rows_carried: snapshot.history_row_count,
         source_records_dropped: snapshot.dropped_record_count,
         blocked,
+        quality_profile_blocks: snapshot.files_outside_destination_profiles(),
     };
 
     MergePlan {
@@ -317,7 +353,8 @@ pub async fn execute_merge(
 ) -> AppResult<MergeOutcome> {
     if plan.is_blocked() {
         return Err(crate::AppError::validation_refused(
-            crate::error_reasons::location::MERGE_TITLE_INTO_BLOCKED,
+            plan.summary
+                .refusal_reason(crate::error_reasons::location::MERGE_TITLE_INTO_BLOCKED),
             format!(
                 "merge of title {} into {} is blocked: {}",
                 plan.source_title_id,
@@ -366,12 +403,14 @@ mod tests {
                 episode_id: "s-e1".to_string(),
                 role: MergedMediaRole::Primary,
                 is_filler: false,
+                profile_slot: Default::default(),
             }],
             destination_file_episode_rows: vec![FileEpisodeRoleRow {
                 file_id: "file-dest".to_string(),
                 episode_id: "d-e1".to_string(),
                 role: MergedMediaRole::Primary,
                 is_filler: false,
+                profile_slot: Default::default(),
             }],
             source_media_file_names: std::collections::BTreeMap::from([(
                 "file-in".to_string(),
@@ -432,6 +471,7 @@ mod tests {
             episode_id: "s-e2".to_string(),
             role: MergedMediaRole::Primary,
             is_filler: false,
+            profile_slot: Default::default(),
         });
         let plan = plan_merge(&snapshot);
         assert!(plan.is_blocked());
@@ -445,6 +485,83 @@ mod tests {
         assert!(plan.require_identity_map().is_err());
         // No role plan is computed for a blocked merge.
         assert!(plan.role_plan.rows.is_empty());
+    }
+
+    #[test]
+    fn a_file_kept_for_a_quality_profile_the_destination_lacks_blocks_the_merge() {
+        let added = scryer_domain::ProfileSlot::new_added();
+        let mut snapshot = snapshot();
+        snapshot.source_file_episode_rows.push(FileEpisodeRoleRow {
+            file_id: "file-added".to_string(),
+            episode_id: "s-e1".to_string(),
+            role: MergedMediaRole::Primary,
+            is_filler: false,
+            profile_slot: added.clone(),
+        });
+        snapshot.source_title_slot_files.push(TitleSlotFileRow {
+            file_id: "file-added-title".to_string(),
+            role: MergedMediaRole::Additional,
+            profile_slot: added.clone(),
+        });
+        snapshot.source_media_file_names.insert(
+            "file-added".to_string(),
+            "Sample.Show.S01E01.2160p.mkv".to_string(),
+        );
+
+        let plan = plan_merge(&snapshot);
+        assert!(plan.is_blocked());
+        assert!(plan.blocked().is_empty());
+        assert_eq!(
+            plan.summary.quality_profile_blocks,
+            vec![
+                MergeQualityProfileBlock {
+                    file_id: "file-added".to_string(),
+                    file_name: Some("Sample.Show.S01E01.2160p.mkv".to_string()),
+                    profile_slot: added.clone(),
+                },
+                MergeQualityProfileBlock {
+                    file_id: "file-added-title".to_string(),
+                    file_name: None,
+                    profile_slot: added.clone(),
+                },
+            ]
+        );
+        let reason = plan.summary.blocked_reason().expect("a blocked merge");
+        assert!(
+            reason.contains("\"Sample.Show.S01E01.2160p.mkv\""),
+            "{reason}"
+        );
+        assert!(reason.contains("A file is kept"), "{reason}");
+        assert!(!reason.contains("file-added-title"), "{reason}");
+        assert!(plan.require_identity_map().is_ok());
+        assert_eq!(
+            plan.summary
+                .refusal_reason(crate::error_reasons::location::MERGE_TITLE_INTO_BLOCKED),
+            crate::error_reasons::location::MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION
+        );
+
+        // The same merge runs once the destination keeps that quality profile.
+        snapshot.destination_profile_slots = BTreeSet::from([added]);
+        assert!(!plan_merge(&snapshot).is_blocked());
+    }
+
+    #[test]
+    fn a_merge_blocked_for_other_reasons_keeps_its_general_refusal_code() {
+        let mut snapshot = snapshot();
+        snapshot.source_episodes.push(episode("s-e2", "1", "2"));
+        snapshot.source_file_episode_rows.push(FileEpisodeRoleRow {
+            file_id: "file-two".to_string(),
+            episode_id: "s-e2".to_string(),
+            role: MergedMediaRole::Primary,
+            is_filler: false,
+            profile_slot: scryer_domain::ProfileSlot::new_added(),
+        });
+        let plan = plan_merge(&snapshot);
+        assert_eq!(
+            plan.summary
+                .refusal_reason(crate::error_reasons::location::MERGE_TITLE_INTO_BLOCKED),
+            crate::error_reasons::location::MERGE_TITLE_INTO_BLOCKED
+        );
     }
 
     #[test]

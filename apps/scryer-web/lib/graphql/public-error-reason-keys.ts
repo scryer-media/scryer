@@ -1,5 +1,6 @@
 import { FILM_LINK_REFUSAL_KEYS } from "../utils/film-link-error-message.ts";
 import { MEDIA_REFUSAL_KEYS } from "../utils/media-error-message.ts";
+import { QUALITY_PROFILE_REFUSAL_KEYS } from "../utils/quality-profile-refusal-keys.ts";
 import { TORBOX_REFUSAL_KEYS } from "../utils/torbox-error-message.ts";
 
 /** Stable public reasons and their localization keys. Unknown future reasons use server copy. */
@@ -7,6 +8,7 @@ export const PUBLIC_ERROR_REASON_KEYS: Readonly<Record<string, string>> = {
   ...MEDIA_REFUSAL_KEYS,
   ...TORBOX_REFUSAL_KEYS,
   ...FILM_LINK_REFUSAL_KEYS,
+  ...QUALITY_PROFILE_REFUSAL_KEYS,
   METADATA_GATEWAY_CLOCK_SKEW: "error.reason.METADATA_GATEWAY_CLOCK_SKEW",
   EXTERNAL_ACCOUNT_LINK_FAILED: "error.reason.EXTERNAL_ACCOUNT_LINK_FAILED",
   CATALOG_TAG_INVALID: "error.reason.CATALOG_TAG_INVALID",
@@ -58,6 +60,8 @@ export const PUBLIC_ERROR_REASON_KEYS: Readonly<Record<string, string>> = {
     "error.reason.ACQUISITION_ARTIFACT_RESOLVER_UNAVAILABLE",
   ACQUISITION_AUTOMATIC_SEARCH_REQUIRES_TITLE:
     "error.reason.ACQUISITION_AUTOMATIC_SEARCH_REQUIRES_TITLE",
+  ACQUISITION_WANTED_ITEM_OTHER_TITLE:
+    "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE",
   ACQUISITION_AUTOMATIC_SEARCH_REQUIRES_TITLE_CANNOT_SELECT_WANTED_ITEM:
     "error.reason.ACQUISITION_AUTOMATIC_SEARCH_REQUIRES_TITLE_CANNOT_SELECT_WANTED_ITEM",
   ACQUISITION_BANDWIDTH_LIMIT_NEGATIVE:

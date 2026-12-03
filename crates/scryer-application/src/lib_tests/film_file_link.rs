@@ -1569,6 +1569,7 @@ impl PairFixture {
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: now.clone(),
                 updated_at: now,
             })

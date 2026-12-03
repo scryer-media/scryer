@@ -71,25 +71,150 @@ pub const LIFECYCLE_EVALUATION_TITLE_CHUNK: usize = 200;
 struct LifecycleChunkLiveCandidates {
     /// The subject kinds whose read succeeded.
     read_kinds: HashSet<&'static str>,
-    /// Each subject's live candidate, the highest match generation when a
-    /// store holds more than one.
-    by_subject: HashMap<(&'static str, String), LifecycleCandidate>,
+    /// Each subject's live candidate per evaluation key, the highest match
+    /// generation when a store holds more than one.
+    by_subject: HashMap<(&'static str, String, String), LifecycleCandidate>,
+    /// The evaluation keys each subject has a live candidate under.
+    keys_by_subject: HashMap<(&'static str, String), Vec<String>>,
     /// Every live candidate the reads returned.
     found: Vec<LifecycleCandidate>,
 }
 
 impl LifecycleChunkLiveCandidates {
-    /// The subject's live candidate as the chunk read it, or `None` when its
-    /// kind could not be read.
+    /// The subject's live candidate for one evaluation as the chunk read it,
+    /// or `None` when its kind could not be read.
     fn active_for(
         &self,
         subject: &super::subjects::LifecycleSubject,
+        evaluation_key: &str,
     ) -> Option<Option<LifecycleCandidate>> {
         let kind = subject.kind.as_storage_str();
-        self.read_kinds
-            .contains(kind)
-            .then(|| self.by_subject.get(&(kind, subject.id.clone())).cloned())
+        self.read_kinds.contains(kind).then(|| {
+            self.by_subject
+                .get(&(kind, subject.id.clone(), evaluation_key.to_string()))
+                .cloned()
+        })
     }
+
+    /// The subject's live candidates under every evaluation key but
+    /// `evaluation_key`, or `None` when its kind could not be read.
+    fn others_for(
+        &self,
+        subject: &super::subjects::LifecycleSubject,
+        evaluation_key: &str,
+    ) -> Option<Vec<LifecycleCandidate>> {
+        let kind = subject.kind.as_storage_str();
+        self.read_kinds.contains(kind).then(|| {
+            self.keys_by_subject
+                .get(&(kind, subject.id.clone()))
+                .into_iter()
+                .flatten()
+                .filter(|key| key.as_str() != evaluation_key)
+                .filter_map(|key| {
+                    self.by_subject
+                        .get(&(kind, subject.id.clone(), key.clone()))
+                        .cloned()
+                })
+                .collect()
+        })
+    }
+}
+
+/// One chunk's finished memberships of the rule's current revision, read
+/// together for the subjects of titles that add a quality profile.
+#[derive(Default)]
+struct LifecycleChunkCompletions {
+    /// The subject kinds whose read succeeded.
+    read_kinds: HashSet<&'static str>,
+    by_subject:
+        HashMap<(&'static str, String), Vec<scryer_domain::LifecycleSequenceTerminalMembership>>,
+    /// Subjects whose memberships this pass released or moved since the
+    /// read: they read their own again.
+    changed: HashSet<(&'static str, String)>,
+}
+
+impl LifecycleChunkCompletions {
+    /// The subject's memberships under `keys` as the chunk read them, or
+    /// `None` when they must be read on their own.
+    fn for_subject(
+        &self,
+        subject: &super::subjects::LifecycleSubject,
+        keys: &[&str],
+    ) -> Option<Vec<scryer_domain::LifecycleSequenceTerminalMembership>> {
+        let key = (subject.kind.as_storage_str(), subject.id.clone());
+        if !self.read_kinds.contains(key.0) || self.changed.contains(&key) {
+            return None;
+        }
+        Some(
+            self.by_subject
+                .get(&key)
+                .into_iter()
+                .flatten()
+                .filter(|membership| keys.contains(&membership.profile_slot.as_str()))
+                .cloned()
+                .collect(),
+        )
+    }
+
+    fn mark_changed(&mut self, subject: &super::subjects::LifecycleSubject) {
+        self.changed
+            .insert((subject.kind.as_storage_str(), subject.id.clone()));
+    }
+}
+
+/// One evaluation of a title, ready to reconcile: its subjects and, for a
+/// rule that acts below the title, the title's own input.
+struct PreparedLifecycleEvaluation {
+    evaluation: super::profile_evaluations::LifecycleTitleEvaluation,
+    /// Set on the whole-title evaluation of a rule that declares no
+    /// whole-title action: it is evaluated only so its verdict can hold the
+    /// title's quality profile evaluations, and writes nothing.
+    observe: bool,
+    subjects: Vec<super::subjects::LifecycleSubject>,
+    title_input: Option<scryer_rules::lifecycle::LifecycleInput>,
+}
+
+/// The subjects, by kind and id, the whole-title evaluation of a title
+/// decided this pass: matched or not. A subject it could not decide (unknown,
+/// an error, or a held or unreadable candidate) is missing.
+type LifecycleWholeTitleDecided = HashSet<(&'static str, String)>;
+
+/// The part one evaluation of a title plays toward the whole-title verdict.
+enum LifecycleWholeTitleRole<'a> {
+    /// The single evaluation of a title with one quality profile.
+    Single,
+    /// The whole-title evaluation of a title that adds a quality profile,
+    /// recording which subjects it decided. With `observe` set it writes
+    /// nothing and counts nothing.
+    Whole {
+        observe: bool,
+        decided: &'a mut LifecycleWholeTitleDecided,
+    },
+    /// A quality profile's evaluation of such a title. A subject the
+    /// whole-title evaluation did not decide holds, as unknown holds.
+    QualityProfile {
+        whole_decided: &'a LifecycleWholeTitleDecided,
+    },
+}
+
+/// Which evaluation of a title a page entry's decisions came from, for
+/// pairing them with the title's other evaluations.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum LifecyclePageEntryKind {
+    Single,
+    Whole,
+    QualityProfile,
+}
+
+/// One evaluation of one title, as the page's cross-level markers read it.
+struct LifecyclePageEntry<'t> {
+    title: &'t Title,
+    kind: LifecyclePageEntryKind,
+    /// Whether the title's decisions are paired at all.
+    track: bool,
+    decisions: Vec<LifecycleSubjectDecision>,
+    incomplete: bool,
+    dropped: HashSet<usize>,
 }
 
 /// Per-pass read-through state. Inventories are capped to a title page so a
@@ -103,6 +228,16 @@ struct LifecycleEvaluationBatchCache {
     inventories: HashMap<String, Arc<LifecycleTitleEpisodeInventory>>,
     file_presence: LifecyclePassFilePresence,
     storage: LifecyclePassStorage,
+    /// Whether any library adds a quality profile, and the quality profiles
+    /// as evaluations describe them, each read once per pass.
+    quality_profiles: Option<LifecyclePassQualityProfiles>,
+}
+
+/// What a pass knows about quality profiles.
+#[derive(Clone)]
+struct LifecyclePassQualityProfiles {
+    any_added: bool,
+    profiles: Arc<super::profile_evaluations::LifecycleQualityProfiles>,
 }
 
 /// What a pass reads storage facts with: the configured roots, read once,
@@ -184,6 +319,86 @@ fn tracked_decision(
     })
 }
 
+/// The marker each candidate of `group[index]` should carry, and whether a
+/// marker may be cleared. `group` is every evaluation of one title.
+///
+/// Within one evaluation, subjects pair across levels as on a title with one
+/// quality profile. On a title that adds a quality profile, the whole-title
+/// evaluation's decisions also pair with every quality profile evaluation's:
+/// a quality profile's candidate is marked by what the whole title decides,
+/// and a whole-title candidate by what a quality profile acts on. A marker is
+/// cleared only when every evaluation it pairs with is complete.
+fn lifecycle_title_markers(
+    group: &[LifecyclePageEntry<'_>],
+    index: usize,
+    cross_level: bool,
+) -> (
+    Vec<(usize, Option<scryer_domain::LifecycleActionsConflict>)>,
+    bool,
+) {
+    let entry = &group[index];
+    let mut desired = if cross_level {
+        super::cross_level::cross_level_markers(&entry.decisions)
+    } else {
+        entry
+            .decisions
+            .iter()
+            .enumerate()
+            .filter(|(_, decision)| decision.candidate.is_some())
+            .map(|(index, _)| (index, None))
+            .collect()
+    };
+    let mut may_clear = !entry.incomplete;
+    let partners_of =
+        |kind: LifecyclePageEntryKind| group.iter().filter(move |other| other.kind == kind);
+    let partner_desired = match entry.kind {
+        LifecyclePageEntryKind::Single => None,
+        LifecyclePageEntryKind::Whole => {
+            let partners: Vec<LifecycleSubjectDecision> =
+                partners_of(LifecyclePageEntryKind::QualityProfile)
+                    .inspect(|other| may_clear &= !other.incomplete)
+                    .flat_map(|other| &other.decisions)
+                    .map(|decision| LifecycleSubjectDecision {
+                        heads: decision
+                            .heads
+                            .iter()
+                            .copied()
+                            .filter(|head| head.acts_per_quality_profile())
+                            .collect(),
+                        candidate: None,
+                        ..decision.clone()
+                    })
+                    .collect();
+            Some(super::cross_level::partner_markers(
+                &entry.decisions,
+                |head| !head.acts_per_quality_profile(),
+                &partners,
+            ))
+        }
+        LifecyclePageEntryKind::QualityProfile => {
+            let mut partners: Vec<LifecycleSubjectDecision> = Vec::new();
+            for whole in partners_of(LifecyclePageEntryKind::Whole) {
+                may_clear &= !whole.incomplete;
+                partners.extend(whole.decisions.iter().cloned());
+            }
+            Some(super::cross_level::partner_markers(
+                &entry.decisions,
+                |head| head.acts_per_quality_profile(),
+                &partners,
+            ))
+        }
+    };
+    if let Some(partner_desired) = partner_desired {
+        // Both lists hold the same indexes in the same order.
+        for ((_, own), (_, partner)) in desired.iter_mut().zip(partner_desired) {
+            if own.is_none() {
+                *own = partner;
+            }
+        }
+    }
+    (desired, may_clear)
+}
+
 /// The storage kind of a level.
 pub(crate) fn level_scope(
     level: scryer_rules::lifecycle::LifecycleSubjectKind,
@@ -237,6 +452,11 @@ pub mod candidate_reason {
     /// that replaces it carries the reason too when it keeps the old grace
     /// clock.
     pub const ACTIONS_CHANGED: &str = "actions_changed";
+    /// The subject is still in scope, but the evaluation the candidate
+    /// belongs to is gone: the title no longer keeps files under that
+    /// quality profile, or no longer has more than one. The execution code
+    /// of the same name reads the same.
+    pub const QUALITY_PROFILE_GONE: &str = "quality_profile_gone";
 }
 
 // ── Instance gates ──────────────────────────────────────────────────────────
@@ -1334,7 +1554,8 @@ impl AppUseCase {
             .list_exclusions(Some(&rule_set.id))
             .await?;
 
-        let mut in_scope: HashSet<String> = HashSet::new();
+        // Each (subject, evaluation key) this walk evaluated.
+        let mut in_scope: HashSet<(String, String)> = HashSet::new();
         // Users are read once for the whole rule, not per chunk: the roster is
         // small and bounded, and one snapshot keeps every subject in the run
         // resolving names against the same view, exactly like the clock.
@@ -1373,12 +1594,35 @@ impl AppUseCase {
         // conflict marker.
         let cross_level =
             super::cross_level::cross_level_conflict_possible(&detail.declared_actions);
+        // Whether any two of the rule's declared heads can conflict. The
+        // evaluations of a title that adds a quality profile decide parts of
+        // one decision, so their decisions pair whenever two heads can.
+        let heads_can_conflict = detail.declared_actions.heads.iter().any(|head| {
+            detail
+                .declared_actions
+                .heads
+                .iter()
+                .any(|other| head.conflicts(*other))
+        });
         // Read once per rule pass for every candidate's started delete.
         let mut started_reads = super::action_execution::StartedDeleteReads::default();
         // A facet turned off for the instance is frozen: its titles are not
         // evaluated and its candidates are left as they are. Read once per
         // rule pass.
         let disabled_facets = self.disabled_facets().await?;
+        // Read once per pass. A title has more than one evaluation only when
+        // some library adds a quality profile.
+        let quality_profiles = match batch_cache.quality_profiles.clone() {
+            Some(known) => known,
+            None => {
+                let known = LifecyclePassQualityProfiles {
+                    any_added: !self.added_profile_keys().await?.is_empty(),
+                    profiles: Arc::new(self.lifecycle_quality_profiles().await?),
+                };
+                batch_cache.quality_profiles = Some(known.clone());
+                known
+            }
+        };
         let mut after_id = None;
         // A targeted run walks only its titles in the rule's libraries.
         let mut targeted = match scope {
@@ -1470,11 +1714,45 @@ impl AppUseCase {
                     },
                 )
                 .await;
+            // The chunk's quality profiles, in one read, only when some
+            // library adds one.
+            let effective_by_title = if quality_profiles.any_added {
+                let title_ids: Vec<String> = chunk.iter().map(|title| title.id.clone()).collect();
+                self.services
+                    .library
+                    .quality_profile_slots
+                    .effective_profile_slots_for_titles(&title_ids)
+                    .await?
+            } else {
+                HashMap::new()
+            };
             // Every title of the chunk has its subjects built first, so the
             // step rows of the chunk's candidates are read together before
             // any subject is reconciled.
             let mut prepared = Vec::with_capacity(chunk.len());
             for title in chunk {
+                // The whole-title evaluation of a title that adds a quality
+                // profile is evaluated even for a rule it may not decide: when
+                // it is unknown or conflicts for a subject, every quality
+                // profile's evaluation of that subject holds.
+                let evaluations: Vec<_> = super::profile_evaluations::title_evaluations(
+                    quality_profiles.profiles.main_id_of(title).as_deref(),
+                    effective_by_title.get(&title.id).map(Vec::as_slice),
+                    &quality_profiles.profiles,
+                )
+                .into_iter()
+                .filter_map(|evaluation| {
+                    if evaluation.may_decide(&detail.declared_actions) {
+                        Some((evaluation, false))
+                    } else if evaluation.heads
+                        == super::profile_evaluations::LifecycleEvaluationHeads::WholeTitle
+                    {
+                        Some((evaluation, true))
+                    } else {
+                        None
+                    }
+                })
+                .collect();
                 let files = files_by_title
                     .get(&title.id)
                     .map(Vec::as_slice)
@@ -1496,71 +1774,42 @@ impl AppUseCase {
                     store_readable: claims_by_title.is_some(),
                 };
                 // A movie has no seasons or episodes: only its title is a
-                // subject. A show's subjects come from one episode inventory.
-                let mut subjects = Vec::new();
-                if title.facet == scryer_domain::MediaFacet::Movie {
-                    if evaluates_titles {
-                        subjects = self
-                            .lifecycle_subjects_for_title(
-                                scryer_domain::LifecycleRuleSubjectKind::Title,
-                                title,
-                                files,
-                            )
-                            .await?;
-                    }
+                // subject. A show's subjects come from one episode inventory,
+                // read once for every evaluation of the title.
+                let inventory = if title.facet == scryer_domain::MediaFacet::Movie {
+                    None
+                } else if let Some(inventory) = batch_cache
+                    .inventories
+                    .get(&title.id)
+                    .filter(|inventory| serves(inventory))
+                {
+                    Some(inventory.clone())
                 } else {
-                    let inventory = if let Some(inventory) = batch_cache
-                        .inventories
-                        .get(&title.id)
-                        .filter(|inventory| serves(inventory))
-                    {
-                        inventory.clone()
-                    } else {
-                        let inventory = match chunk_inventories.remove(&title.id) {
-                            Some(inventory) => inventory,
-                            None if probes_presence => {
-                                self.lifecycle_load_title_episode_inventory_for_pass(
-                                    title,
-                                    &mut batch_cache.file_presence,
-                                )
-                                .await?
-                            }
-                            None => {
-                                self.load_title_episode_inventory(title, FilePresence::Skip)
-                                    .await?
-                            }
-                        };
-                        // A probed inventory replaces an unprobed one in
-                        // place: it serves every later rule.
-                        if batch_cache.inventories.contains_key(&title.id)
-                            || batch_cache.inventories.len() < LIFECYCLE_EVALUATION_TITLE_CHUNK
-                        {
-                            batch_cache
-                                .inventories
-                                .insert(title.id.clone(), inventory.clone());
+                    let inventory = match chunk_inventories.remove(&title.id) {
+                        Some(inventory) => inventory,
+                        None if probes_presence => {
+                            self.lifecycle_load_title_episode_inventory_for_pass(
+                                title,
+                                &mut batch_cache.file_presence,
+                            )
+                            .await?
                         }
-                        inventory
+                        None => {
+                            self.load_title_episode_inventory(title, FilePresence::Skip)
+                                .await?
+                        }
                     };
-                    // The title subject is built whenever the rule acts at any
-                    // level: a season or episode is evaluated beside it.
-                    let needs_title = evaluates_titles || !narrow_levels.is_empty();
-                    if needs_title {
-                        subjects.extend(self.lifecycle_subjects_from_episode_inventory(
-                            scryer_domain::LifecycleRuleSubjectKind::Title,
-                            title,
-                            files,
-                            &inventory,
-                        )?);
+                    // A probed inventory replaces an unprobed one in
+                    // place: it serves every later rule.
+                    if batch_cache.inventories.contains_key(&title.id)
+                        || batch_cache.inventories.len() < LIFECYCLE_EVALUATION_TITLE_CHUNK
+                    {
+                        batch_cache
+                            .inventories
+                            .insert(title.id.clone(), inventory.clone());
                     }
-                    for level in &narrow_levels {
-                        subjects.extend(self.lifecycle_subjects_from_episode_inventory(
-                            level_scope(*level),
-                            title,
-                            files,
-                            &inventory,
-                        )?);
-                    }
-                }
+                    Some(inventory)
+                };
                 let series_movies = series_movies_by_title
                     .get(&title.id)
                     .map(Vec::as_slice)
@@ -1572,50 +1821,103 @@ impl AppUseCase {
                         id: title.library_id.clone(),
                         name: String::new(),
                     });
-                // The title's own input, beside which its seasons and episodes
-                // are evaluated. Built once per title, and only for a rule that
-                // acts below the title.
-                let mut title_input = None;
-                if !narrow_levels.is_empty()
-                    && let Some(title_subject) = subjects.iter().find(|subject| {
-                        subject.kind == scryer_domain::LifecycleRuleSubjectKind::Title
-                    })
-                {
-                    let mut input = build_subject_input(
-                        evaluation_time,
-                        title,
-                        &library,
-                        title_subject,
-                        people,
-                        watch,
-                        claims,
-                        series_movies,
-                    );
-                    super::list_facts::apply_list_facts(&mut input, &lists_by_title, &title.id);
-                    super::list_facts::apply_watchlist_and_metadata_facts(
-                        &mut input,
-                        &lists_by_title,
-                        &title.id,
-                        people,
-                    );
-                    self.lifecycle_pass_storage_facts(
-                        &mut batch_cache.storage,
-                        &mut input.facts,
-                        &title_subject.files,
-                        LifecycleStorageRead::Sampled(evaluation_time),
-                    )
-                    .await;
-                    title_input = Some(input);
-                }
-                if !evaluates_titles {
-                    subjects.retain(|subject| {
-                        subject.kind != scryer_domain::LifecycleRuleSubjectKind::Title
+                let mut prepared_evaluations = Vec::with_capacity(evaluations.len());
+                for (evaluation, observe) in evaluations {
+                    // Each evaluation sees its own files: every file of the
+                    // title, or one quality profile's, grouped in memory.
+                    let evaluation_files = evaluation.files_of(files);
+                    let files = evaluation_files.as_ref();
+                    let mut subjects = Vec::new();
+                    match &inventory {
+                        None => {
+                            if evaluates_titles {
+                                subjects = self
+                                    .lifecycle_subjects_for_title(
+                                        scryer_domain::LifecycleRuleSubjectKind::Title,
+                                        title,
+                                        files,
+                                    )
+                                    .await?;
+                            }
+                        }
+                        Some(inventory) => {
+                            let inventory = match &evaluation.files {
+                                None => inventory.clone(),
+                                Some(profile) => inventory.for_profile(profile),
+                            };
+                            // The title subject is built whenever the rule acts
+                            // at any level: a season or episode is evaluated
+                            // beside it.
+                            let needs_title = evaluates_titles || !narrow_levels.is_empty();
+                            if needs_title {
+                                subjects.extend(self.lifecycle_subjects_from_episode_inventory(
+                                    scryer_domain::LifecycleRuleSubjectKind::Title,
+                                    title,
+                                    files,
+                                    &inventory,
+                                )?);
+                            }
+                            for level in &narrow_levels {
+                                subjects.extend(self.lifecycle_subjects_from_episode_inventory(
+                                    level_scope(*level),
+                                    title,
+                                    files,
+                                    &inventory,
+                                )?);
+                            }
+                        }
+                    }
+                    // The title's own input, beside which its seasons and
+                    // episodes are evaluated. Built once per evaluation, and
+                    // only for a rule that acts below the title.
+                    let mut title_input = None;
+                    if !narrow_levels.is_empty()
+                        && let Some(title_subject) = subjects.iter().find(|subject| {
+                            subject.kind == scryer_domain::LifecycleRuleSubjectKind::Title
+                        })
+                    {
+                        let mut input = build_subject_input(
+                            evaluation_time,
+                            title,
+                            &library,
+                            title_subject,
+                            people,
+                            watch,
+                            claims,
+                            series_movies,
+                        );
+                        input.quality_profile = evaluation.quality_profile.clone();
+                        super::list_facts::apply_list_facts(&mut input, &lists_by_title, &title.id);
+                        super::list_facts::apply_watchlist_and_metadata_facts(
+                            &mut input,
+                            &lists_by_title,
+                            &title.id,
+                            people,
+                        );
+                        self.lifecycle_pass_storage_facts(
+                            &mut batch_cache.storage,
+                            &mut input.facts,
+                            &title_subject.files,
+                            LifecycleStorageRead::Sampled(evaluation_time),
+                        )
+                        .await;
+                        title_input = Some(input);
+                    }
+                    if !evaluates_titles {
+                        subjects.retain(|subject| {
+                            subject.kind != scryer_domain::LifecycleRuleSubjectKind::Title
+                        });
+                    }
+                    prepared_evaluations.push(PreparedLifecycleEvaluation {
+                        evaluation,
+                        observe,
+                        subjects,
+                        title_input,
                     });
                 }
                 prepared.push((
                     title,
-                    subjects,
-                    title_input,
+                    prepared_evaluations,
                     people,
                     watch,
                     claims,
@@ -1624,11 +1926,13 @@ impl AppUseCase {
             }
             // The chunk's live candidates, read together rather than once per
             // subject as each is reconciled.
+            let chunk_subjects: Vec<&super::subjects::LifecycleSubject> = prepared
+                .iter()
+                .flat_map(|(_, evaluations, ..)| evaluations)
+                .flat_map(|evaluation| &evaluation.subjects)
+                .collect();
             let chunk_live = self
-                .lifecycle_chunk_live_candidates(
-                    &rule_set.id,
-                    prepared.iter().flat_map(|(_, subjects, ..)| subjects),
-                )
+                .lifecycle_chunk_live_candidates(&rule_set.id, chunk_subjects.into_iter())
                 .await;
             // Only a rule that deletes media can have a delete under way.
             if detail.declared_actions.destructive {
@@ -1642,6 +1946,23 @@ impl AppUseCase {
                 self.lifecycle_read_ahead_started_delete_steps(candidates, &mut started_reads)
                     .await;
             }
+            // The finished memberships each evaluation of a title that adds
+            // a quality profile owns, read together rather than once per
+            // subject and evaluation.
+            let mut chunk_completions = self
+                .lifecycle_chunk_completions(
+                    &rule_set.id,
+                    detail.rule_set.current_revision_number,
+                    prepared
+                        .iter()
+                        .flat_map(|(_, evaluations, ..)| evaluations)
+                        .filter(|evaluation| {
+                            evaluation.evaluation.heads
+                                != super::profile_evaluations::LifecycleEvaluationHeads::All
+                        })
+                        .flat_map(|evaluation| &evaluation.subjects),
+                )
+                .await;
             // Repeat matches are recorded for the whole page in one
             // transaction once every subject of it is reconciled, and before
             // any title's cross-level markers are written. Each pending write
@@ -1649,127 +1970,207 @@ impl AppUseCase {
             // write that fails still counts against that subject alone.
             let mut page_matches: Vec<crate::LifecycleCandidateMatch> = Vec::new();
             let mut page_match_owners: Vec<(usize, Option<usize>)> = Vec::new();
-            let mut page_titles = Vec::with_capacity(prepared.len());
-            for (title, subjects, title_input, people, watch, claims, series_movies) in prepared {
-                let title_index = page_titles.len();
-                // The title's plays, grouped by episode once for a show's
-                // many subjects. A movie has one subject and no episodes.
-                let episode_watch = (subjects.len() > 1)
-                    .then(|| super::facts::LifecycleEpisodeWatchIndex::new(watch));
-                // The title's own document, prepared once for all of its
-                // seasons and episodes, and dropped with the title rather
-                // than held for the chunk.
-                let title_document = title_input
-                    .as_ref()
-                    .and_then(scryer_rules::lifecycle::LifecycleTitleDocument::prepare);
-                let mut decisions: Vec<LifecycleSubjectDecision> = Vec::new();
-                // A subject that failed or lost a write this pass is missing
-                // from `decisions`, so its partners cannot be judged free of
-                // it: markers may then be set but never cleared.
-                let mut incomplete = false;
-                for subject in subjects {
-                    in_scope.insert(subject.id.clone());
-                    let live = chunk_live.active_for(&subject);
-                    match self
-                        .reconcile_lifecycle_title(
-                            cross_level,
-                            detail,
-                            &mut evaluator,
-                            title,
-                            &subject,
-                            live,
-                            title_input.as_ref(),
-                            title_document.as_ref(),
-                            people,
-                            watch,
-                            episode_watch.as_ref(),
-                            claims,
-                            &lists_by_title,
-                            series_movies,
-                            libraries,
-                            &excluded,
-                            evaluation_time,
-                            &mut batch_cache.storage,
-                            &mut started_reads,
-                            counts,
-                            &mut incomplete,
-                            &mut page_matches,
-                        )
-                        .await
-                    {
-                        Ok(decision) => {
-                            if page_matches.len() > page_match_owners.len() {
-                                page_match_owners.push((
-                                    title_index,
-                                    decision.as_ref().map(|_| decisions.len()),
-                                ));
-                            }
-                            decisions.extend(decision);
+            // One entry per evaluation of each title: cross-level markers
+            // pair the subjects one evaluation decided.
+            let mut page_titles: Vec<LifecyclePageEntry<'_>> = Vec::with_capacity(prepared.len());
+            for (title, evaluations, people, watch, claims, series_movies) in prepared {
+                // A title that adds a quality profile lists its whole-title
+                // evaluation first, so its verdict is known before any
+                // quality profile's evaluation of the title is reconciled.
+                let multi = evaluations.iter().any(|prepared| {
+                    prepared.evaluation.heads
+                        != super::profile_evaluations::LifecycleEvaluationHeads::All
+                });
+                let track = cross_level || (multi && heads_can_conflict);
+                let mut whole_decided = LifecycleWholeTitleDecided::new();
+                for PreparedLifecycleEvaluation {
+                    evaluation,
+                    observe,
+                    subjects,
+                    title_input,
+                } in evaluations
+                {
+                    let kind = match evaluation.heads {
+                        super::profile_evaluations::LifecycleEvaluationHeads::All => {
+                            LifecyclePageEntryKind::Single
                         }
-                        Err(error) => {
-                            // One subject's write or evaluation failing is
-                            // bounded to that subject: the rule keeps going
-                            // and the count carries the failure into the run
-                            // row.
-                            incomplete = true;
-                            counts.errors += 1;
-                            counts.failed_titles.insert(title.id.clone());
-                            warn!(
-                                rule_set_id = rule_set.id.as_str(),
-                                title_id = title.id.as_str(),
-                                error = %error,
-                                "lifecycle evaluation failed for one subject"
-                            );
+                        super::profile_evaluations::LifecycleEvaluationHeads::WholeTitle => {
+                            LifecyclePageEntryKind::Whole
+                        }
+                        super::profile_evaluations::LifecycleEvaluationHeads::QualityProfile => {
+                            LifecyclePageEntryKind::QualityProfile
+                        }
+                    };
+                    let title_index = page_titles.len();
+                    // The title's plays, grouped by episode once for a show's
+                    // many subjects. A movie has one subject and no episodes.
+                    let episode_watch = (subjects.len() > 1)
+                        .then(|| super::facts::LifecycleEpisodeWatchIndex::new(watch));
+                    // The title's own document, prepared once for all of its
+                    // seasons and episodes, and dropped with the title rather
+                    // than held for the chunk.
+                    let title_document = title_input
+                        .as_ref()
+                        .and_then(scryer_rules::lifecycle::LifecycleTitleDocument::prepare);
+                    let mut decisions: Vec<LifecycleSubjectDecision> = Vec::new();
+                    // A subject that failed or lost a write this pass is missing
+                    // from `decisions`, so its partners cannot be judged free of
+                    // it: markers may then be set but never cleared.
+                    let mut incomplete = false;
+                    for subject in subjects {
+                        if !observe {
+                            in_scope
+                                .insert((subject.id.clone(), evaluation.stored_key().to_string()));
+                        }
+                        let live = chunk_live.active_for(&subject, evaluation.stored_key());
+                        // The whole title is judged as it was before a
+                        // delete one of its quality profiles began.
+                        let siblings = (kind == LifecyclePageEntryKind::Whole
+                            && detail.declared_actions.destructive)
+                            .then(|| chunk_live.others_for(&subject, evaluation.stored_key()));
+                        let role = match kind {
+                            LifecyclePageEntryKind::Single => LifecycleWholeTitleRole::Single,
+                            LifecyclePageEntryKind::Whole => LifecycleWholeTitleRole::Whole {
+                                observe,
+                                decided: &mut whole_decided,
+                            },
+                            LifecyclePageEntryKind::QualityProfile => {
+                                LifecycleWholeTitleRole::QualityProfile {
+                                    whole_decided: &whole_decided,
+                                }
+                            }
+                        };
+                        match self
+                            .reconcile_lifecycle_title(
+                                track,
+                                role,
+                                detail,
+                                &mut evaluator,
+                                title,
+                                &evaluation,
+                                &quality_profiles.profiles,
+                                &subject,
+                                live,
+                                siblings,
+                                title_input.as_ref(),
+                                title_document.as_ref(),
+                                people,
+                                watch,
+                                episode_watch.as_ref(),
+                                claims,
+                                &lists_by_title,
+                                series_movies,
+                                libraries,
+                                &excluded,
+                                evaluation_time,
+                                &mut batch_cache.storage,
+                                &mut started_reads,
+                                &mut chunk_completions,
+                                counts,
+                                &mut incomplete,
+                                &mut page_matches,
+                            )
+                            .await
+                        {
+                            Ok(decision) => {
+                                if page_matches.len() > page_match_owners.len() {
+                                    page_match_owners.push((
+                                        title_index,
+                                        decision.as_ref().map(|_| decisions.len()),
+                                    ));
+                                }
+                                decisions.extend(decision);
+                            }
+                            Err(error) => {
+                                // One subject's write or evaluation failing is
+                                // bounded to that subject: the rule keeps going
+                                // and the count carries the failure into the run
+                                // row.
+                                incomplete = true;
+                                counts.errors += 1;
+                                counts.failed_titles.insert(title.id.clone());
+                                warn!(
+                                    rule_set_id = rule_set.id.as_str(),
+                                    title_id = title.id.as_str(),
+                                    error = %error,
+                                    "lifecycle evaluation failed for one subject"
+                                );
+                            }
                         }
                     }
+                    page_titles.push(LifecyclePageEntry {
+                        title,
+                        kind,
+                        track,
+                        decisions,
+                        incomplete,
+                        dropped: HashSet::new(),
+                    });
                 }
-                page_titles.push((title, decisions, incomplete, HashSet::new()));
             }
             for (title_index, decision_index) in self
                 .record_lifecycle_page_matches(&page_matches, &page_match_owners)
                 .await
             {
-                let (title, _, incomplete, dropped) = &mut page_titles[title_index];
+                let entry = &mut page_titles[title_index];
                 if let Some(decision_index) = decision_index {
-                    dropped.insert(decision_index);
+                    entry.dropped.insert(decision_index);
                 }
-                *incomplete = true;
+                entry.incomplete = true;
                 counts.errors += 1;
-                counts.failed_titles.insert(title.id.clone());
+                counts.failed_titles.insert(entry.title.id.clone());
                 warn!(
                     rule_set_id = rule_set.id.as_str(),
-                    title_id = title.id.as_str(),
+                    title_id = entry.title.id.as_str(),
                     "lifecycle evaluation failed for one subject"
                 );
             }
-            for (title, mut decisions, incomplete, dropped) in page_titles {
-                if !dropped.is_empty() {
+            for entry in &mut page_titles {
+                if !entry.dropped.is_empty() {
+                    let dropped = std::mem::take(&mut entry.dropped);
                     let mut index = 0;
-                    decisions.retain(|_| {
+                    entry.decisions.retain(|_| {
                         let keep = !dropped.contains(&index);
                         index += 1;
                         keep
                     });
                 }
-                if cross_level
-                    && let Err(error) = self
+            }
+            // The evaluations of one title are consecutive entries.
+            let mut start = 0;
+            while start < page_titles.len() {
+                let title_id = page_titles[start].title.id.as_str();
+                let end = page_titles[start..]
+                    .iter()
+                    .position(|entry| entry.title.id != title_id)
+                    .map_or(page_titles.len(), |offset| start + offset);
+                let group = &page_titles[start..end];
+                start = end;
+                for (index, entry) in group.iter().enumerate() {
+                    if !entry.track {
+                        continue;
+                    }
+                    let (desired, may_clear) = lifecycle_title_markers(group, index, cross_level);
+                    if let Err(error) = self
                         .mark_cross_level_conflicts(
-                            &decisions,
-                            !incomplete,
+                            &entry.decisions,
+                            desired,
+                            may_clear,
                             evaluation_time,
-                            title,
+                            entry.title,
                             &mut counts.changes,
                         )
                         .await
-                {
-                    counts.errors += 1;
-                    counts.failed_titles.insert(title.id.clone());
-                    warn!(
-                        rule_set_id = rule_set.id.as_str(),
-                        title_id = title.id.as_str(),
-                        error = %error,
-                        "could not record a lifecycle cross-level conflict"
-                    );
+                    {
+                        counts.errors += 1;
+                        counts.failed_titles.insert(entry.title.id.clone());
+                        warn!(
+                            rule_set_id = rule_set.id.as_str(),
+                            title_id = entry.title.id.as_str(),
+                            error = %error,
+                            "could not record a lifecycle cross-level conflict"
+                        );
+                    }
                 }
             }
         }
@@ -1778,6 +2179,7 @@ impl AppUseCase {
         if matches!(scope, LifecycleEvaluationScope::Library) {
             self.cancel_out_of_scope_lifecycle_candidates(
                 &rule_set.id,
+                detail.rule_set.current_revision_number,
                 &in_scope,
                 &disabled_facets,
                 evaluation_time,
@@ -1797,12 +2199,17 @@ impl AppUseCase {
         rule_set_id: &str,
         subjects: impl Iterator<Item = &'s super::subjects::LifecycleSubject>,
     ) -> LifecycleChunkLiveCandidates {
+        // A subject evaluated once per quality profile is read once.
         let mut ids_by_kind: HashMap<&'static str, Vec<String>> = HashMap::new();
+        let mut seen: HashSet<(&'static str, &str)> = HashSet::new();
         for subject in subjects {
-            ids_by_kind
-                .entry(subject.kind.as_storage_str())
-                .or_default()
-                .push(subject.id.clone());
+            let kind = subject.kind.as_storage_str();
+            if seen.insert((kind, subject.id.as_str())) {
+                ids_by_kind
+                    .entry(kind)
+                    .or_default()
+                    .push(subject.id.clone());
+            }
         }
         let mut live = LifecycleChunkLiveCandidates::default();
         for (kind, ids) in ids_by_kind {
@@ -1818,13 +2225,21 @@ impl AppUseCase {
                     for candidate in found {
                         // The single-subject read answers with the highest
                         // match generation; so does this.
-                        match live.by_subject.entry((kind, candidate.subject_id.clone())) {
+                        match live.by_subject.entry((
+                            kind,
+                            candidate.subject_id.clone(),
+                            candidate.profile_slot.clone(),
+                        )) {
                             std::collections::hash_map::Entry::Occupied(mut held) => {
                                 if candidate.match_generation > held.get().match_generation {
                                     held.insert(candidate.clone());
                                 }
                             }
                             std::collections::hash_map::Entry::Vacant(slot) => {
+                                live.keys_by_subject
+                                    .entry((kind, candidate.subject_id.clone()))
+                                    .or_default()
+                                    .push(candidate.profile_slot.clone());
                                 slot.insert(candidate.clone());
                             }
                         }
@@ -1839,6 +2254,60 @@ impl AppUseCase {
             }
         }
         live
+    }
+
+    /// The finished memberships of the rule's current revision for a
+    /// chunk's subjects, one read per subject kind. A kind whose read failed
+    /// is left out: its subjects then read their own when reconciled.
+    async fn lifecycle_chunk_completions<'s>(
+        &self,
+        rule_set_id: &str,
+        revision_number: i64,
+        subjects: impl Iterator<Item = &'s super::subjects::LifecycleSubject>,
+    ) -> LifecycleChunkCompletions {
+        let mut ids_by_kind: HashMap<&'static str, Vec<String>> = HashMap::new();
+        let mut seen: HashSet<(&'static str, &str)> = HashSet::new();
+        for subject in subjects {
+            let kind = subject.kind.as_storage_str();
+            if seen.insert((kind, subject.id.as_str())) {
+                ids_by_kind
+                    .entry(kind)
+                    .or_default()
+                    .push(subject.id.clone());
+            }
+        }
+        let mut completions = LifecycleChunkCompletions::default();
+        for (kind, ids) in ids_by_kind {
+            match self
+                .services
+                .customization
+                .lifecycle_evaluation
+                .list_active_sequence_completions_for_subjects(
+                    rule_set_id,
+                    revision_number,
+                    kind,
+                    &ids,
+                )
+                .await
+            {
+                Ok(found) => {
+                    completions.read_kinds.insert(kind);
+                    for membership in found {
+                        completions
+                            .by_subject
+                            .entry((kind, membership.subject_id.clone()))
+                            .or_default()
+                            .push(membership);
+                    }
+                }
+                Err(error) => debug!(
+                    rule_set_id,
+                    error = %error,
+                    "could not read a chunk's finished lifecycle memberships ahead; each reads its own"
+                ),
+            }
+        }
+        completions
     }
 
     /// Record on each of one title's live candidates whether the rule decided
@@ -1857,21 +2326,21 @@ impl AppUseCase {
     async fn mark_cross_level_conflicts(
         &self,
         decisions: &[LifecycleSubjectDecision],
+        desired: Vec<(usize, Option<scryer_domain::LifecycleActionsConflict>)>,
         may_clear: bool,
         evaluation_time: DateTime<Utc>,
         title: &Title,
         date_changes: &mut LifecycleDeletionDateChanges,
     ) -> AppResult<()> {
-        let changes: Vec<(String, Option<scryer_domain::LifecycleActionsConflict>)> =
-            super::cross_level::cross_level_markers(decisions)
-                .into_iter()
-                .filter_map(|(index, desired)| {
-                    let candidate = decisions[index].candidate.as_ref()?;
-                    let changed =
-                        candidate.actions_conflict != desired && (desired.is_some() || may_clear);
-                    changed.then(|| (candidate.id.clone(), desired))
-                })
-                .collect();
+        let changes: Vec<(String, Option<scryer_domain::LifecycleActionsConflict>)> = desired
+            .into_iter()
+            .filter_map(|(index, desired)| {
+                let candidate = decisions[index].candidate.as_ref()?;
+                let changed =
+                    candidate.actions_conflict != desired && (desired.is_some() || may_clear);
+                changed.then(|| (candidate.id.clone(), desired))
+            })
+            .collect();
         if changes.is_empty() {
             return Ok(());
         }
@@ -1906,7 +2375,8 @@ impl AppUseCase {
     async fn cancel_out_of_scope_lifecycle_candidates(
         &self,
         rule_set_id: &str,
-        in_scope: &HashSet<String>,
+        revision_number: i64,
+        in_scope: &HashSet<(String, String)>,
         disabled_facets: &[scryer_domain::MediaFacet],
         evaluation_time: DateTime<Utc>,
         counts: &mut RuleCounts,
@@ -1919,11 +2389,71 @@ impl AppUseCase {
                 ..Default::default()
             })
             .await?;
+        let subjects_in_scope: HashSet<&str> = in_scope
+            .iter()
+            .map(|(subject_id, _)| subject_id.as_str())
+            .collect();
+        // An added quality profile's delete switches the profile off before
+        // it deletes the files, so its evaluation is gone while the delete is
+        // under way. Such a candidate is left to its own execution, which
+        // goes on only while the profile stays switched off. Its steps are
+        // read for every such candidate at once. A candidate of an earlier
+        // revision of the rule can no longer run, so it closes like any other.
+        let switching_off: Vec<&scryer_domain::LifecycleCandidate> = live
+            .iter()
+            .filter(|candidate| {
+                candidate.revision_number == revision_number
+                    && scryer_domain::ProfileSlot::parse_added(&candidate.profile_slot).is_some()
+                    && subjects_in_scope.contains(candidate.subject_id.as_str())
+                    && !in_scope
+                        .contains(&(candidate.subject_id.clone(), candidate.profile_slot.clone()))
+            })
+            .collect();
+        let mut switched_off_by_own_step: HashSet<&str> = HashSet::new();
+        for page in switching_off.chunks(100) {
+            let keys: Vec<crate::ports::LifecycleActionStepCandidateKey> = page
+                .iter()
+                .map(|candidate| crate::ports::LifecycleActionStepCandidateKey {
+                    candidate_id: candidate.id.clone(),
+                    match_generation: candidate.match_generation,
+                    revision_number: candidate.revision_number,
+                })
+                .collect();
+            let steps = candidates.list_action_steps_for_candidates(&keys).await?;
+            for candidate in page {
+                let Some(profile) =
+                    scryer_domain::ProfileSlot::parse_added(&candidate.profile_slot)
+                else {
+                    continue;
+                };
+                if steps.iter().any(|run| {
+                    run.key.candidate_id == candidate.id
+                        && run.key.match_generation == candidate.match_generation
+                        && run.key.revision_number == candidate.revision_number
+                        && super::profile_evaluations::own_profile_switch_off(run, &profile)
+                            .is_some()
+                }) {
+                    switched_off_by_own_step.insert(candidate.id.as_str());
+                }
+            }
+        }
 
-        for candidate in live {
-            if in_scope.contains(&candidate.subject_id) {
+        for candidate in &live {
+            if in_scope.contains(&(candidate.subject_id.clone(), candidate.profile_slot.clone())) {
                 continue;
             }
+            if switched_off_by_own_step.contains(candidate.id.as_str()) {
+                continue;
+            }
+            // A candidate of an evaluation the title no longer has (a
+            // quality profile switched off or removed, or the title back to
+            // its main profile alone) closes like a subject that left scope,
+            // with a reason that says so.
+            let reason = if subjects_in_scope.contains(candidate.subject_id.as_str()) {
+                candidate_reason::QUALITY_PROFILE_GONE
+            } else {
+                candidate_reason::OUT_OF_SCOPE
+            };
             // Not walked because its facet is turned off, not because it left
             // the rule's scope: it keeps its state and clocks.
             if disabled_facets
@@ -1936,7 +2466,7 @@ impl AppUseCase {
                 .transition_candidate_state(
                     &candidate.id,
                     LifecycleCandidateState::Canceled,
-                    candidate_reason::OUT_OF_SCOPE,
+                    reason,
                     EVALUATOR_WRITABLE_STATES,
                     evaluation_time,
                 )
@@ -2007,11 +2537,15 @@ impl AppUseCase {
     async fn reconcile_lifecycle_title(
         &self,
         track: bool,
+        mut role: LifecycleWholeTitleRole<'_>,
         detail: &LifecycleRuleSetDetail,
         evaluator: &mut LifecycleRulesEvaluator,
         title: &Title,
+        evaluation_of: &super::profile_evaluations::LifecycleTitleEvaluation,
+        quality_profiles: &super::profile_evaluations::LifecycleQualityProfiles,
         subject: &super::subjects::LifecycleSubject,
         live: Option<Option<LifecycleCandidate>>,
+        siblings: Option<Option<Vec<LifecycleCandidate>>>,
         title_input: Option<&scryer_rules::lifecycle::LifecycleInput>,
         title_document: Option<&scryer_rules::lifecycle::LifecycleTitleDocument>,
         people: LifecycleTitlePeople<'_>,
@@ -2025,16 +2559,22 @@ impl AppUseCase {
         evaluation_time: DateTime<Utc>,
         storage: &mut LifecyclePassStorage,
         started_reads: &mut super::action_execution::StartedDeleteReads,
+        completions: &mut LifecycleChunkCompletions,
         counts: &mut RuleCounts,
         incomplete: &mut bool,
         matches: &mut Vec<crate::LifecycleCandidateMatch>,
     ) -> AppResult<Option<LifecycleSubjectDecision>> {
         let rule_set_id = detail.rule_set.id.as_str();
+        let evaluation_key = evaluation_of.stored_key();
         let candidates = &self.services.customization.lifecycle_evaluation;
+        let observe = matches!(role, LifecycleWholeTitleRole::Whole { observe: true, .. });
+        let subject_key = (subject.kind.as_storage_str(), subject.id.clone());
 
         // The chunk's read answers for the subject when it could be made; a
-        // subject whose kind it could not read reads its own candidate.
+        // subject whose kind it could not read reads its own candidate. An
+        // evaluation that only observes has no candidate of its own.
         let mut active = match live {
+            _ if observe => None,
             Some(active) => active,
             None => {
                 candidates
@@ -2042,6 +2582,7 @@ impl AppUseCase {
                         rule_set_id,
                         subject.kind.as_storage_str(),
                         &subject.id,
+                        evaluation_key,
                     )
                     .await?
             }
@@ -2080,7 +2621,11 @@ impl AppUseCase {
                 candidate_id = candidate.id.as_str(),
                 "skipping a candidate the action handler holds a lease on"
             );
-            // A leased row cannot be marked; its stored actions still pair.
+            // A leased row cannot be marked; its stored actions still pair,
+            // and the executor judges the whole title again before it acts.
+            if let LifecycleWholeTitleRole::Whole { decided, .. } = &mut role {
+                decided.insert(subject_key);
+            }
             return Ok(stored_decision(candidate, false));
         }
 
@@ -2135,6 +2680,24 @@ impl AppUseCase {
             active = None;
         }
 
+        // A quality profile's evaluation of a subject the whole-title
+        // evaluation could not decide holds, as unknown holds: what the rule
+        // decides for the whole title is part of this subject's decision.
+        if let LifecycleWholeTitleRole::QualityProfile { whole_decided } = &role
+            && !whole_decided.contains(&subject_key)
+        {
+            counts.unknown += 1;
+            if let Some(candidate) = active {
+                candidates
+                    .hold_candidate(&candidate.id, evaluation_time, evaluation_time)
+                    .await?;
+                counts.held += 1;
+                counts.record_hold(title, &candidate);
+                return Ok(stored_decision(&candidate, true));
+            }
+            return Ok(None);
+        }
+
         let library = libraries
             .get(&title.library_id)
             .cloned()
@@ -2172,12 +2735,82 @@ impl AppUseCase {
             },
             None => None,
         };
+        // A delete one of the title's quality profiles already began changed
+        // the subject's monitoring and files too. The whole title is judged
+        // on the subject as it was before that work, as a title with one
+        // quality profile judges its own half-finished delete; otherwise it
+        // could decide to remove the title on the strength of a delete that
+        // only meant to remove one profile's files.
+        let mut started_siblings: Vec<LifecycleCandidate> = Vec::new();
+        if let Some(siblings) = siblings {
+            let read = match siblings {
+                Some(siblings) => Ok(siblings),
+                None => candidates
+                    .list_active_subject_candidates(
+                        rule_set_id,
+                        subject.kind.as_storage_str(),
+                        std::slice::from_ref(&subject.id),
+                    )
+                    .await
+                    .map(|found| {
+                        found
+                            .into_iter()
+                            .filter(|candidate| candidate.profile_slot != evaluation_key)
+                            .collect()
+                    }),
+            };
+            let mut failed = read.as_ref().err().map(ToString::to_string);
+            for sibling in read.unwrap_or_default() {
+                if sibling.revision_number != detail.rule_set.current_revision_number {
+                    continue;
+                }
+                match self
+                    .lifecycle_sibling_started_delete(&sibling, started_reads)
+                    .await
+                {
+                    Ok(Some(_)) => started_siblings.push(sibling),
+                    Ok(None) => {}
+                    Err(error) => failed = Some(error.to_string()),
+                }
+            }
+            if let Some(error) = failed {
+                warn!(
+                    rule_set_id,
+                    title_id = title.id.as_str(),
+                    error,
+                    "could not read a quality profile's started lifecycle delete; the whole title waits"
+                );
+                counts.errors += 1;
+                counts.failed_titles.insert(title.id.clone());
+                *incomplete = true;
+                if let Some(candidate) = active.as_ref() {
+                    candidates
+                        .hold_candidate(&candidate.id, evaluation_time, evaluation_time)
+                        .await?;
+                    counts.held += 1;
+                    counts.record_hold(title, candidate);
+                    return Ok(stored_decision(candidate, true));
+                }
+                return Ok(None);
+            }
+        }
         let deletion_checkpoint = started_delete
             .as_ref()
             .and_then(|started| started.checkpoint.as_ref());
-        let completed_retention_episode_ids = deletion_checkpoint
+        let mut completed_retention_episode_ids = deletion_checkpoint
             .as_ref()
             .map(|checkpoint| checkpoint.completed_retention_episode_ids());
+        for sibling in &started_siblings {
+            if let Ok(Some(started)) = self
+                .lifecycle_sibling_started_delete(sibling, started_reads)
+                .await
+                && let Some(checkpoint) = started.checkpoint.as_ref()
+            {
+                completed_retention_episode_ids
+                    .get_or_insert_with(Default::default)
+                    .extend(checkpoint.completed_retention_episode_ids());
+            }
+        }
         let mut input = build_subject_input_with_episode_watch(
             evaluation_time,
             title,
@@ -2190,6 +2823,7 @@ impl AppUseCase {
             series_movies,
             completed_retention_episode_ids.as_ref(),
         );
+        input.quality_profile = evaluation_of.quality_profile.clone();
         super::list_facts::apply_list_facts(&mut input, lists, &title.id);
         super::list_facts::apply_watchlist_and_metadata_facts(&mut input, lists, &title.id, people);
         // An evaluation pass samples each configured root once. A deletion
@@ -2208,7 +2842,8 @@ impl AppUseCase {
         // that one subject is nested into a copy of the title's input.
         let nests_beside =
             title_input.filter(|_| subject.kind != scryer_domain::LifecycleRuleSubjectKind::Title);
-        let restores_own_effects = active.is_some() && started_delete.is_some();
+        let restores_own_effects =
+            (active.is_some() && started_delete.is_some()) || !started_siblings.is_empty();
         let evaluation = if let (Some(_), Some(title_document), false) =
             (nests_beside, title_document, restores_own_effects)
         {
@@ -2223,6 +2858,7 @@ impl AppUseCase {
                     .restore_sequence_own_effects(
                         candidate,
                         title,
+                        quality_profiles,
                         &started.sequence,
                         &started.steps,
                         started.checkpoint.as_ref(),
@@ -2245,14 +2881,104 @@ impl AppUseCase {
                 counts.record_hold(title, candidate);
                 return Ok(stored_decision(candidate, true));
             }
+            for sibling in &started_siblings {
+                let restored = match self
+                    .lifecycle_sibling_started_delete(sibling, started_reads)
+                    .await
+                {
+                    Ok(Some(started)) => {
+                        if let Some(checkpoint) = started.checkpoint.as_ref() {
+                            checkpoint
+                                .restore_completed_targets_absent_from(&mut input, &subject.files);
+                        }
+                        self.restore_sequence_own_effects(
+                            sibling,
+                            title,
+                            quality_profiles,
+                            &started.sequence,
+                            &started.steps,
+                            None,
+                            &mut input,
+                            super::action_execution::SequenceOwnEffects::MonitoringAndFiles,
+                            super::action_execution::OwnMonitoringEvidence::Pass(subject),
+                        )
+                        .await
+                    }
+                    Ok(None) => Ok(()),
+                    Err(_) => Err(super::execution_reason::UNKNOWN_AT_EXECUTION),
+                };
+                if let Err(reason) = restored {
+                    debug!(
+                        rule_set_id,
+                        sibling_id = sibling.id.as_str(),
+                        reason,
+                        "could not restore a quality profile's started delete for the whole title"
+                    );
+                    *incomplete = true;
+                    if let Some(candidate) = active.as_ref() {
+                        counts.held += 1;
+                        candidates
+                            .hold_candidate(&candidate.id, evaluation_time, evaluation_time)
+                            .await?;
+                        counts.record_hold(title, candidate);
+                        return Ok(stored_decision(candidate, true));
+                    }
+                    return Ok(None);
+                }
+            }
             evaluator.evaluate(&input)
         };
-        counts.evaluated += 1;
+        if !observe {
+            counts.evaluated += 1;
+        }
 
-        let decision = match &evaluation {
-            Ok(result) => result.records.first().map(|record| &record.decision),
+        // An evaluation decides only the actions it owns: the whole title's,
+        // or one quality profile's. A match left with none is no match.
+        // What the rule decided before that split is kept: it pairs with the
+        // title's other subjects as the single evaluation of a main-only title
+        // would pair it, and a match moved to another evaluation is not a
+        // confirmed non-match.
+        let raw_match = match &evaluation {
+            Ok(result) => result
+                .records
+                .first()
+                .filter(|record| record.decision.outcome == LifecycleOutcome::Match)
+                .map(|record| &record.decision.actions),
             Err(_) => None,
         };
+        // The single evaluation of a title owns every action, so it decides
+        // what the rule decided, borrowed.
+        let decision = match &evaluation {
+            Ok(result) => result.records.first().map(|record| {
+                if evaluation_of.heads == super::profile_evaluations::LifecycleEvaluationHeads::All
+                {
+                    return std::borrow::Cow::Borrowed(&record.decision);
+                }
+                let mut decision = record.decision.clone();
+                evaluation_of.retain_heads(&mut decision.actions);
+                if decision.outcome == LifecycleOutcome::Match && decision.actions.is_empty() {
+                    decision.outcome = LifecycleOutcome::NoMatch;
+                }
+                std::borrow::Cow::Owned(decision)
+            }),
+            Err(_) => None,
+        };
+        if let LifecycleWholeTitleRole::Whole { decided, .. } = &mut role
+            && decision
+                .as_ref()
+                .is_some_and(|decision| decision.outcome != LifecycleOutcome::Unknown)
+        {
+            decided.insert(subject_key);
+        }
+        if observe {
+            // Only what it decided is kept, for the quality profiles'
+            // evaluations to pair with. A subject it could not decide holds
+            // them.
+            if decision.is_none() {
+                *incomplete = true;
+            }
+            return Ok(tracked_decision(track, subject, raw_match, None));
+        }
 
         let Some(decision) = decision else {
             // No record means the rule errored for this subject. An error is
@@ -2359,7 +3085,7 @@ impl AppUseCase {
                         return Ok(tracked_decision(
                             track,
                             subject,
-                            Some(&decision.actions),
+                            raw_match,
                             Some(&candidate),
                         ));
                     }
@@ -2370,39 +3096,100 @@ impl AppUseCase {
                         // must never manufacture a new generation and reset
                         // its step budgets. Only the confirmed no-match arm
                         // below releases this marker.
-                        if let Some(latch) = candidates
-                            .get_active_sequence_completion(
-                                rule_set_id,
-                                detail.rule_set.current_revision_number,
-                                subject.kind.as_storage_str(),
-                                &subject.id,
-                            )
-                            .await?
+                        // Declared actions build their steps per subject:
+                        // a decision that would now run different steps
+                        // is new work, not the finished membership.
+                        let steps = super::declared_actions::declared_step_ids(&decision.actions);
+                        if evaluation_of.heads
+                            == super::profile_evaluations::LifecycleEvaluationHeads::All
                         {
-                            // Declared actions build their steps per subject:
-                            // a decision that would now run different steps
-                            // is new work, not the finished membership.
-                            let same_steps = latch.expected_step_ids
-                                == super::declared_actions::declared_step_ids(&decision.actions);
-                            if same_steps {
-                                // A finished membership has no row to mark,
-                                // but what it decided still pairs.
-                                return Ok(tracked_decision(
-                                    track,
-                                    subject,
-                                    Some(&decision.actions),
-                                    None,
-                                ));
-                            }
-                            candidates
-                                .release_sequence_completion_on_confirmed_non_match(
+                            let latch = candidates
+                                .get_active_sequence_completion(
                                     rule_set_id,
                                     detail.rule_set.current_revision_number,
                                     subject.kind.as_storage_str(),
                                     &subject.id,
-                                    evaluation_time,
+                                    evaluation_key,
                                 )
                                 .await?;
+                            let same_steps = latch
+                                .as_ref()
+                                .is_some_and(|latch| latch.expected_step_ids == steps);
+                            if same_steps
+                                || self
+                                    .lifecycle_steps_ran_in_other_form(
+                                        rule_set_id,
+                                        detail.rule_set.current_revision_number,
+                                        subject,
+                                        latch.as_ref(),
+                                        &steps,
+                                    )
+                                    .await?
+                            {
+                                // A finished membership has no row to mark,
+                                // but what it decided still pairs.
+                                return Ok(tracked_decision(track, subject, raw_match, None));
+                            }
+                            if latch.is_some() {
+                                candidates
+                                    .release_sequence_completion_on_confirmed_non_match(
+                                        rule_set_id,
+                                        detail.rule_set.current_revision_number,
+                                        subject.kind.as_storage_str(),
+                                        &subject.id,
+                                        &[evaluation_key],
+                                        evaluation_time,
+                                    )
+                                    .await?;
+                            }
+                        } else {
+                            // On a title that adds a quality profile, each
+                            // evaluation owns the finished steps of the
+                            // actions it decides, wherever they were
+                            // recorded: see `lifecycle_release_owned_completion`.
+                            let owned = evaluation_of.owned_completion_keys();
+                            let latches = match completions.for_subject(subject, &owned) {
+                                Some(latches) => latches,
+                                None => {
+                                    candidates
+                                        .list_active_sequence_completions(
+                                            rule_set_id,
+                                            detail.rule_set.current_revision_number,
+                                            subject.kind.as_storage_str(),
+                                            &subject.id,
+                                            &owned,
+                                        )
+                                        .await?
+                                }
+                            };
+                            let own_ran = latches.iter().any(|latch| {
+                                latch.profile_slot == evaluation_key
+                                    && latch.expected_step_ids == steps
+                            });
+                            // The main key also holds what the single
+                            // evaluation ran while the title was main-only;
+                            // only the whole-title and main evaluations read
+                            // it, and each reads only its own steps there.
+                            let covered_by_main = latches.iter().any(|latch| {
+                                latch.profile_slot.is_empty()
+                                    && steps
+                                        .iter()
+                                        .all(|step| latch.expected_step_ids.contains(step))
+                            });
+                            if own_ran || covered_by_main {
+                                return Ok(tracked_decision(track, subject, raw_match, None));
+                            }
+                            if !latches.is_empty() {
+                                completions.mark_changed(subject);
+                            }
+                            self.lifecycle_release_owned_completion(
+                                subject,
+                                evaluation_of,
+                                &latches,
+                                evaluation_time,
+                                true,
+                            )
+                            .await?;
                         }
                         let generation = candidates
                             .max_subject_match_generation(
@@ -2429,6 +3216,7 @@ impl AppUseCase {
                             library_id: title.library_id.clone(),
                             facet: title.facet.as_str().to_string(),
                             subject_kind: subject.kind.as_storage_str().to_string(),
+                            profile_slot: evaluation_key.to_string(),
                             match_generation: generation,
                             state: LifecycleCandidateState::Observing,
                             state_reason: if carried_clock.is_some() {
@@ -2455,12 +3243,7 @@ impl AppUseCase {
                         candidates.create_candidate(&created).await?;
                         counts.created += 1;
                         counts.changes.record(&title.library_id, &title.id);
-                        return Ok(tracked_decision(
-                            track,
-                            subject,
-                            Some(&decision.actions),
-                            Some(&created),
-                        ));
+                        return Ok(tracked_decision(track, subject, raw_match, Some(&created)));
                     }
                 }
             }
@@ -2469,16 +3252,54 @@ impl AppUseCase {
                 // The latch represents continuous membership, not a permanent
                 // ban. A raw confirmed no-match is the only evidence that
                 // starts a fresh generation; unknown and hold paths never
-                // reach this branch.
-                candidates
-                    .release_sequence_completion_on_confirmed_non_match(
-                        rule_set_id,
-                        detail.rule_set.current_revision_number,
-                        subject.kind.as_storage_str(),
-                        &subject.id,
-                        evaluation_time,
-                    )
-                    .await?;
+                // reach this branch. The single evaluation of a main-only
+                // title also ends what the whole-title evaluation latched
+                // while the title kept an added quality profile. On a title
+                // that adds one, each evaluation confirms only its own
+                // actions: a match left with none of them ends what it owns,
+                // and never what another evaluation owns.
+                if evaluation_of.heads == super::profile_evaluations::LifecycleEvaluationHeads::All
+                {
+                    if raw_match.is_none() {
+                        candidates
+                            .release_sequence_completion_on_confirmed_non_match(
+                                rule_set_id,
+                                detail.rule_set.current_revision_number,
+                                subject.kind.as_storage_str(),
+                                &subject.id,
+                                &evaluation_of.released_on_no_match(),
+                                evaluation_time,
+                            )
+                            .await?;
+                    }
+                } else {
+                    let owned = evaluation_of.owned_completion_keys();
+                    let latches = match completions.for_subject(subject, &owned) {
+                        Some(latches) => latches,
+                        None => {
+                            candidates
+                                .list_active_sequence_completions(
+                                    rule_set_id,
+                                    detail.rule_set.current_revision_number,
+                                    subject.kind.as_storage_str(),
+                                    &subject.id,
+                                    &owned,
+                                )
+                                .await?
+                        }
+                    };
+                    if !latches.is_empty() {
+                        completions.mark_changed(subject);
+                        self.lifecycle_release_owned_completion(
+                            subject,
+                            evaluation_of,
+                            &latches,
+                            evaluation_time,
+                            false,
+                        )
+                        .await?;
+                    }
+                }
                 if let Some(candidate) = active {
                     if candidates
                         .transition_candidate_state(
@@ -2496,6 +3317,8 @@ impl AppUseCase {
                         *incomplete = true;
                     }
                 }
+                // What it decided for the other evaluations still pairs.
+                return Ok(tracked_decision(track, subject, raw_match, None));
             }
             LifecycleOutcome::Unknown => {
                 // Unknown holds: never advance, never cancel (RFC 7.5).
@@ -2512,6 +3335,134 @@ impl AppUseCase {
         }
 
         Ok(None)
+    }
+
+    /// Whether the finished sequences of a title that added a quality profile
+    /// since already ran every one of `steps` for the single evaluation of
+    /// the title, now main-only again, so the rule's continuing match is the
+    /// same membership and not new work: the whole-title evaluation's for
+    /// the whole-title steps, and the main key's own for main's share.
+    ///
+    /// Read only on the way to creating a candidate, which writes anyway.
+    async fn lifecycle_steps_ran_in_other_form(
+        &self,
+        rule_set_id: &str,
+        revision_number: i64,
+        subject: &super::subjects::LifecycleSubject,
+        own: Option<&scryer_domain::LifecycleSequenceTerminalMembership>,
+        steps: &[String],
+    ) -> AppResult<bool> {
+        let Some(whole) = self
+            .services
+            .customization
+            .lifecycle_evaluation
+            .get_active_sequence_completion(
+                rule_set_id,
+                revision_number,
+                subject.kind.as_storage_str(),
+                &subject.id,
+                scryer_domain::LifecycleEvaluationKey::WHOLE_TITLE_STORED,
+            )
+            .await?
+        else {
+            return Ok(false);
+        };
+        Ok(steps.iter().all(|step| {
+            whole.expected_step_ids.contains(step)
+                || own.is_some_and(|own| own.expected_step_ids.contains(step))
+        }))
+    }
+
+    /// Release what one evaluation of a title that adds a quality profile
+    /// owns of the subject's finished sequences, because its own actions no
+    /// longer hold as they ran (`creating` is whether it is about to record a
+    /// new sequence under its own key).
+    ///
+    /// Each kind of action finishes once however the title's quality
+    /// profiles change, and only the evaluation that decides it ends it.
+    /// While the title was main-only its single evaluation recorded both
+    /// kinds under the main key. The whole-title evaluation owns the
+    /// whole-title steps there and under its own key: it releases its own
+    /// and narrows main's to the per-profile steps. The main quality
+    /// profile's evaluation owns main's per-profile steps: it moves the
+    /// whole-title ones to the whole-title key, which owns them, before
+    /// releasing its own. An added quality profile's evaluation owns its own.
+    /// `latches` is the subject's active memberships under the evaluation's
+    /// owned keys, read once.
+    async fn lifecycle_release_owned_completion(
+        &self,
+        subject: &super::subjects::LifecycleSubject,
+        evaluation_of: &super::profile_evaluations::LifecycleTitleEvaluation,
+        latches: &[scryer_domain::LifecycleSequenceTerminalMembership],
+        released_at: chrono::DateTime<chrono::Utc>,
+        creating: bool,
+    ) -> AppResult<()> {
+        use super::profile_evaluations::LifecycleEvaluationHeads as Heads;
+        let store = &self.services.customization.lifecycle_evaluation;
+        for latch in latches {
+            let (whole, per_profile) =
+                super::profile_evaluations::completed_steps_by_class(&latch.expected_step_ids);
+            let completed = |kept: &[String]| -> Vec<String> {
+                latch
+                    .completed_step_ids
+                    .iter()
+                    .filter(|step| kept.contains(step))
+                    .cloned()
+                    .collect()
+            };
+            let slot = [latch.profile_slot.as_str()];
+            let release = || {
+                store.release_sequence_completion_on_confirmed_non_match(
+                    &latch.rule_set_id,
+                    latch.revision_number,
+                    subject.kind.as_storage_str(),
+                    &subject.id,
+                    &slot,
+                    released_at,
+                )
+            };
+            let main = latch.profile_slot.is_empty();
+            match evaluation_of.heads {
+                Heads::WholeTitle if main => {
+                    if whole.is_empty() {
+                        continue;
+                    }
+                    if per_profile.is_empty() {
+                        release().await?;
+                    } else {
+                        store
+                            .rehome_sequence_completion(
+                                latch,
+                                "",
+                                &per_profile,
+                                &completed(&per_profile),
+                            )
+                            .await?;
+                    }
+                }
+                Heads::QualityProfile if main => {
+                    if per_profile.is_empty() && !creating {
+                        continue;
+                    }
+                    if whole.is_empty()
+                        || !store
+                            .rehome_sequence_completion(
+                                latch,
+                                scryer_domain::LifecycleEvaluationKey::WHOLE_TITLE_STORED,
+                                &whole,
+                                &completed(&whole),
+                            )
+                            .await?
+                    {
+                        release().await?;
+                    }
+                }
+                _ => {
+                    release().await?;
+                }
+            }
+        }
+        Ok(())
     }
 
     /// One batched media-file load per chunk, grouped by title, exactly as

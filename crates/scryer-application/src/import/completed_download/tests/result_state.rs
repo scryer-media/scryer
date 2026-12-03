@@ -1900,6 +1900,7 @@ mod released_hold {
                 episode_ids: episode_ids.iter().map(|id| id.to_string()).collect(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 

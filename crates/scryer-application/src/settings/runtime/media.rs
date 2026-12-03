@@ -1448,6 +1448,17 @@ impl AppUseCase {
             normalize_optional_string(input.season_folder_template.clone());
         let specials_folder_template =
             normalize_optional_string(input.specials_folder_template.clone());
+        let rename_template = normalize_optional_string(input.rename_template);
+        // Checked before anything is written, so a refused template leaves
+        // every setting as it was. Saving the stored template again is
+        // always allowed, so the facet's other settings stay savable.
+        if let Some(rename_template) = rename_template.as_deref() {
+            crate::validate_rename_template_for_facet(rename_template, &facet)?;
+            if self.resolve_rename_template(&facet).await? != rename_template {
+                self.ensure_rename_template_names_quality_profile(rename_template, &facet)
+                    .await?;
+            }
+        }
         let mut changed_keys = Vec::new();
 
         if let Some(folder_template) = normalize_optional_string(input.folder_template) {
@@ -1515,8 +1526,7 @@ impl AppUseCase {
             changed_keys.push(RENAME_ENABLED_KEY.to_string());
         }
 
-        if let Some(rename_template) = normalize_optional_string(input.rename_template) {
-            crate::validate_rename_template_for_facet(&rename_template, &facet)?;
+        if let Some(rename_template) = rename_template {
             self.services
                 .config
                 .settings

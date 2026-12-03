@@ -288,6 +288,11 @@
           "descKey": "settings.refProfileName"
         },
         {
+          "field": "main",
+          "type": "bool",
+          "descKey": "settings.refProfileMain"
+        },
+        {
           "field": "quality_tiers",
           "type": "string[]",
           "descKey": "settings.refProfileQualityTiers"

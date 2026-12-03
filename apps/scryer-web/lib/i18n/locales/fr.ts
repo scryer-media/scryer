@@ -8346,6 +8346,8 @@ const fr: LocaleDictionary = {
   "settings.refSectionProfile": "— Configuration du profil de qualité actif",
   "settings.refProfileId": "Identifiant unique du profil",
   "settings.refProfileName": "Nom d'affichage du profil",
+  "settings.refProfileMain":
+    "Indique s'il s'agit du profil de qualité principal du titre ; false pour un profil de qualité ajouté",
   "settings.refProfileQualityTiers":
     "Liste ordonnée des niveaux de qualité acceptables",
   "settings.refProfileArchivalQuality":
@@ -10756,6 +10758,16 @@ const fr: LocaleDictionary = {
   "settings.refLifecycleLibraryId":
     "Identifiant de la bibliothèque contenant le sujet",
   "settings.refLifecycleLibraryName": "Nom d'affichage de cette bibliothèque",
+  "settings.refLifecycleSectionQualityProfile":
+    "— Le profil de qualité concerné par cette évaluation",
+  "settings.refLifecycleQualityProfileId":
+    "ID du profil de qualité, s'il est connu",
+  "settings.refLifecycleQualityProfileName":
+    "Nom du profil de qualité, s'il est connu",
+  "settings.refLifecycleQualityProfileMain":
+    "Indique s'il s'agit du profil de qualité principal du titre",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" décide des actions sur tout le titre, tous fichiers confondus ; "quality_profile" décide des actions de fichiers, de recherche, de profil de qualité et de sous-titres pour les seuls fichiers de ce profil',
   "settings.refLifecycleSectionSeason": "Saison (têtes de saison uniquement)",
   "settings.refLifecycleSeasonId": "ID de la saison en cours de décision.",
   "settings.refLifecycleSeasonFacts":
@@ -12079,6 +12091,12 @@ const fr: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Aucune étiquette n'est encore définie. Un administrateur les définit dans Paramètres > Étiquettes.",
   "title.bulkAddTags": "Ajouter des étiquettes",
+  "title.bulkAddedQualityProfiles":
+    "Profils de qualité ajoutés",
+  "title.bulkQualityProfileSkipped":
+    "{{count}} titres inchangés : {{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "La modification ne s'applique pas à eux.",
   "title.bulkRemoveTags": "Retirer des étiquettes",
   "title.catalogFilters.themes": "Thèmes",
   "title.catalogFilters.selectThemes": "Sélectionner des thèmes...",
@@ -13467,6 +13485,10 @@ const fr: LocaleDictionary = {
     "Retenu : le dossier racine nommé par ce déplacement n'est pas une racine de la bibliothèque du titre.",
   "settings.lifecycleExecutionReason.moveRefused":
     "Retenu : le déplacement a été refusé ou son plan est devenu obsolète. Les fichiers restent en place et le déplacement sera réessayé.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "Non traité : le profil de qualité pour lequel cela a été décidé n'appartient plus au titre. Il a été retiré ou désactivé.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "Les fichiers d'une saison ou d'un épisode ne peuvent pas être supprimés pour un profil de qualité ajouté. Seuls les fichiers du titre entier dans ce profil peuvent l'être.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "Le plan de déplacement a changé avant de pouvoir démarrer. Il sera replanifié au prochain passage.",
   "settings.lifecycleExecutionCause.blockedItems":
@@ -13489,6 +13511,10 @@ const fr: LocaleDictionary = {
     "Aucun profil de qualité ne porte ce nom ; la règle ne peut donc pas l'appliquer.",
   "error.ruleQualityProfileAmbiguous":
     "Plusieurs profils de qualité portent ce nom. Renommez-en un pour que la règle désigne un seul profil.",
+  "error.ruleAddedQualityProfileUnknown":
+    "Aucune bibliothèque concernée par cette règle n'ajoute de profil de qualité portant ce nom ; la règle ne peut donc pas le désactiver.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "Une bibliothèque concernée par cette règle ajoute plusieurs profils de qualité portant ce nom. Renommez-en un pour que la règle désigne un seul profil.",
   "error.ruleMonitorUnsupported":
     "Aucune bibliothèque à laquelle s'applique cette règle n'accepte ce type de surveillance.",
   "error.ruleAudioLanguageUnknown": "Scryer ne connaît pas cette langue audio.",
@@ -14307,6 +14333,8 @@ const fr: LocaleDictionary = {
     "Numéros de saison, séparés par des virgules",
   "ruleOutput.request.set_required_audio_languages": "Langues audio requises",
   "ruleOutput.request.set_preferred_audio_languages": "Langues audio préférées",
+  "ruleOutput.request.disable_quality_profiles":
+    "Désactiver des profils de qualité",
   "ruleOutput.request.add_tags": "Ajouter des étiquettes",
   "ruleOutput.request.notify": "Notifier",
   "ruleOutput.request.mark_bad": "Marquer le fichier comme défectueux",
@@ -14888,6 +14916,137 @@ const fr: LocaleDictionary = {
     "Conditions qui ne s’appliquent pas ici : {{count}}",
   "savedFilters.savedOn": "Enregistré sur {{page}}",
   "savedFilters.defaultFor": "Par défaut sur :",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "Ce titre n'a pas ce profil de qualité, ou il est désactivé pour ce titre.",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "La destination du fichier est déjà gardée pour un autre profil de qualité de ce titre ; ce téléchargement attend donc une importation manuelle.",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "Le fichier de la bibliothèque qui serait remplacé est gardé pour un autre profil de qualité de ce titre ; il a donc été laissé en place.",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "Cela appartient à un autre profil de qualité de ce titre. Rechargez la page et réessayez.",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "Cet élément à rechercher appartient à un autre titre. Rechargez la page et réessayez.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "Impossible de supprimer ce profil de qualité, car une bibliothèque l'ajoute à côté de son profil de qualité principal ou un titre garde des fichiers pour lui.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "Cette recherche ne peut pas choisir de profil de qualité. Utilisez plutôt la recherche interactive.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "Le modèle de renommage place {quality_profile}, ou le groupe facultatif qui le contient, juste après un point. Placez plutôt une espace ou un tiret devant.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "Cette bibliothèque ajoute des profils de qualité, son modèle de renommage doit donc inclure {quality_profile}. Ajoutez le jeton au modèle, puis enregistrez à nouveau.",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "Ces fichiers appartiennent à différents profils de qualité du titre, il est donc impossible de choisir un fichier principal parmi eux.",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "La fusion apporterait des fichiers d'un profil de qualité que la bibliothèque du titre de destination n'ajoute pas. Ajoutez d'abord ce profil de qualité à la bibliothèque de destination.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "Un autre fichier sur le disque porte déjà le nom que ce fichier prendrait avec ce profil de qualité.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "Le fichier a changé pendant son déplacement, rien n'a donc été déplacé. Réessayez.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "Ce titre n'a pas ce profil de qualité, ou il est désactivé pour ce titre.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "Le renommage du fichier a échoué. Le fichier est resté tel quel.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "Aucun nom n'a pu être prévu pour le fichier avec ce profil de qualité. Vérifiez le modèle de renommage de la bibliothèque.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "Le fichier appartient déjà à ce profil de qualité.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "Ce profil de qualité range ses fichiers dans un autre dossier racine, et y déplacer des fichiers n'est pas encore pris en charge.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "Ce fichier est partagé avec un film lié d'un autre titre, il ne peut donc pas passer à un autre profil de qualité.",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "Cette bibliothèque ajoute déjà ce profil de qualité.",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "Ce profil de qualité est introuvable. Rechargez la page et réessayez.",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND":
+    "La bibliothèque est introuvable.",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED":
+    "Le profil de qualité principal ne peut pas être modifié ici.",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "Le fichier de remplacement appartient à un autre profil de qualité que le fichier qu'il remplacerait.",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "C'est déjà le profil de qualité principal de la bibliothèque. Choisissez-en un autre.",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "Les fichiers de chaque profil de qualité se trouvent dans le dossier du titre, le modèle de renommage doit donc inclure {quality_profile} pour leur donner leurs propres noms. Ajoutez le jeton au modèle, puis réessayez.",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "Ranger les fichiers d'un profil de qualité dans un autre dossier racine n'est pas encore disponible.",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "Le titre est introuvable.",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "La bibliothèque du titre n'ajoute pas ce profil de qualité.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "Le titre utilise un autre profil de qualité à la place de celui-ci.",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "Trop de titres sont sélectionnés pour être modifiés en une fois. Sélectionnez moins de titres et réessayez.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "Ce profil de qualité n'est pas ajouté à la bibliothèque de ce titre. Rechargez la page et réessayez.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":
+    "Ce profil de qualité n'existe plus.",
+  "qualityProfiles.addedFallback": "Profil de qualité supplémentaire",
+  "qualityProfiles.mainFallback": "Profil de qualité principal",
+  "qualityProfiles.wanted": "À rechercher",
+  "qualityProfiles.noFileYet": "Aucun fichier pour l'instant.",
+  "qualityProfiles.moveAction": "Déplacer vers un autre profil de qualité",
+  "qualityProfiles.import.asDownloaded": "Selon le téléchargement",
+  "qualityProfiles.import.fileLabel": "Profil de qualité pour {{file}}",
+  "qualityProfiles.library.addLabel": "Ajouter un profil de qualité",
+  "qualityProfiles.library.empty":
+    "Aucun profil de qualité supplémentaire. Les titres ne gardent des fichiers que pour le profil de qualité principal.",
+  "qualityProfiles.library.heading": "Profils de qualité supplémentaires",
+  "qualityProfiles.library.help":
+    "Les titres de cette bibliothèque gardent aussi un fichier pour chaque profil de qualité ajouté ici, à côté du principal dans le dossier du titre. Le modèle de renommage doit inclure {quality_profile}.",
+  "qualityProfiles.library.loadFailed":
+    "Impossible de charger les profils de qualité supplémentaires.",
+  "qualityProfiles.library.profileLabel": "Profil de qualité",
+  "qualityProfiles.library.remove": "Retirer {{name}}",
+  "qualityProfiles.library.removeDescription":
+    "Les titres cessent de rechercher {{name}}. Ses éléments à rechercher et ses versions en attente sont abandonnés, et un téléchargement encore en cours pour lui attend une importation manuelle. Les fichiers déjà gardés pour lui restent sur le disque ; rien n'est supprimé. Si vous l'ajoutez de nouveau plus tard, ces fichiers ne lui sont pas réattribués.",
+  "qualityProfiles.library.removeTitle": "Retirer ce profil de qualité ?",
+  "qualityProfiles.library.saveFailed":
+    "Impossible d'enregistrer les profils de qualité supplémentaires.",
+  "qualityProfiles.merge.blockedHeading":
+    "Ces fichiers appartiennent à un profil de qualité que la bibliothèque du titre de destination n'ajoute pas :",
+  "qualityProfiles.merge.planItemBlocked":
+    "Appartient à un profil de qualité que la bibliothèque du titre de destination n'ajoute pas.",
+  "qualityProfiles.merge.unnamedFile": "Fichier sans nom",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "Ce profil de qualité avait déjà un fichier principal, celui-ci est donc gardé comme supplémentaire.",
+  "qualityProfiles.move.confirm": "Déplacer",
+  "qualityProfiles.move.description":
+    "Choisissez le profil de qualité auquel {{file}} appartient. Le fichier est renommé en conséquence.",
+  "qualityProfiles.move.destination": "Profil de qualité",
+  "qualityProfiles.move.done": "{{file}} appartient désormais à {{name}}.",
+  "qualityProfiles.move.failed": "Impossible de déplacer le fichier.",
+  "qualityProfiles.move.leftPrimary": "{{name}} n'a plus de fichier principal.",
+  "qualityProfiles.move.nothingDeleted":
+    "Rien n'est supprimé. Seuls le profil de qualité et le nom de ce fichier changent.",
+  "qualityProfiles.move.title": "Déplacer vers un autre profil de qualité",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "Ce titre n'a pas le profil de qualité {{name}}, ou il est désactivé pour ce titre.",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "Ce titre n'a pas le profil de qualité {{name}}, ou il est désactivé pour ce titre.",
+  "qualityProfiles.search.label": "Profil de qualité à rechercher",
+  "qualityProfiles.title.heading": "Profils de qualité",
+  "qualityProfiles.title.help":
+    "Choisissez pour quels profils de qualité ajoutés ce titre garde des fichiers. Le profil de qualité principal s'applique toujours.",
+  "qualityProfiles.title.keepFiles": "Garder des fichiers pour {{name}}",
+  "qualityProfiles.title.offConfirm": "Cesser de garder",
+  "qualityProfiles.title.offDescription":
+    "Ce titre cesse de rechercher {{name}}. Ses éléments à rechercher et ses versions en attente pour ce profil sont abandonnés, et un téléchargement encore en cours pour lui attend une importation manuelle. Les fichiers déjà gardés pour lui restent sur le disque ; rien n'est supprimé.",
+  "qualityProfiles.title.offTitle":
+    "Cesser de garder des fichiers pour {{name}} ?",
+  "qualityProfiles.title.ownChoice": "Défini pour ce titre",
+  "qualityProfiles.title.saveFailed":
+    "Impossible d'enregistrer le choix du profil de qualité.",
+  "qualityProfiles.title.useLibrary": "Utiliser le réglage de la bibliothèque",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "Les noms des profils de qualité de ce titre n'ont pas pu être lus, ses fichiers gardent donc leurs noms actuels.",
+  "settings.renameFunctionQualityProfileTitle": "Profil de qualité",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile} est le nom du profil de qualité ajouté auquel appartient un fichier, et il est vide pour le principal, si bien que le groupe disparaît des noms des fichiers principaux. Les bibliothèques avec des profils de qualité supplémentaires ont besoin de ce jeton.",
+  "settings.renameTokenQualityProfile":
+    "Profil de qualité (profils supplémentaires uniquement)",
+  "wanted.decision.heldForOtherProfile":
+    "Retenu pour un autre profil de qualité",
 };
 
 export default fr;

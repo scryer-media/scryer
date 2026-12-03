@@ -427,6 +427,7 @@ export const TITLE_MEDIA_FILE_FIELDS = `
       sizeBytes
       qualityLabel
       scanStatus
+      qualityProfile { key isMain qualityProfileName titleHasMultipleQualityProfiles }
       createdAt
       videoCodec
       videoWidth
@@ -501,6 +502,7 @@ export const TITLE_MEDIA_FILE_SCORE_FIELDS = `
 
 const WANTED_ITEM_FIELDS = `
       id
+      qualityProfile { key isMain qualityProfileName titleHasMultipleQualityProfiles }
       titleId
       titleName
       libraryId
@@ -734,6 +736,7 @@ const MOVIE_SIDE_PANEL_TITLE_FIELDS = `
       minimumAvailability
     }
     qualityProfileId
+    qualityProfiles { key isMain qualityProfileId qualityProfileName origin enabled hasTitleChoice }
     requiredAudioLanguagesOverride
     effectiveRequiredAudioLanguages
     inheritsRequiredAudioLanguages
@@ -802,6 +805,7 @@ const SERIES_SIDE_PANEL_TITLE_FIELDS = `
     network
     metadataFetchedAt
     qualityProfileId
+    qualityProfiles { key isMain qualityProfileId qualityProfileName origin enabled hasTitleChoice }
     qualityTier
     effectiveRequiredAudioLanguages
     inheritsRequiredAudioLanguages
@@ -899,6 +903,7 @@ const HISTORY_FILE_PLACEMENT_FIELDS = `filePlacements {
 const TITLE_EVENT_FIELDS = `
     ${HISTORY_SCORING_FIELDS}
     ${HISTORY_FILE_PLACEMENT_FIELDS}
+    qualityProfile { key isMain qualityProfileName titleHasMultipleQualityProfiles }
     id
     titleId
     episodeId
@@ -1957,6 +1962,31 @@ export const mediaRequestRequesterLibrariesQuery = `query MediaRequestRequesterL
       path
       isDefault
     }
+  }
+}`;
+
+export const libraryAddedQualityProfilesQuery = `query LibraryAddedQualityProfiles($libraryId: ID!) {
+  libraryAddedQualityProfiles(libraryId: $libraryId) {
+    key
+    qualityProfileId
+    qualityProfileName
+  }
+}`;
+
+/// The bulk edit's switches: each added quality profile a library adds, by
+/// quality profile, since keys differ between libraries.
+export const bulkAddedQualityProfilesQuery = `query BulkAddedQualityProfiles($libraryId: ID!) {
+  libraryAddedQualityProfiles(libraryId: $libraryId) {
+    qualityProfileId
+    qualityProfileName
+  }
+}`;
+
+/// The approval form's switches: each added quality profile's key and name.
+export const approvalAddedQualityProfilesQuery = `query ApprovalAddedQualityProfiles($libraryId: ID!) {
+  libraryAddedQualityProfiles(libraryId: $libraryId) {
+    key
+    qualityProfileName
   }
 }`;
 
@@ -3278,6 +3308,7 @@ export const cutoffUnmetTitlesPageQuery = `query CutoffUnmetTitlesPage($facet: M
       convergenceState
       indexersCovered
       indexersRouted
+      qualityProfile { key isMain qualityProfileName titleHasMultipleQualityProfiles }
     }
     totalCount
     hasMore
@@ -4219,6 +4250,7 @@ export const wantedItemsQuery = `query WantedItems($wantedKind: WantedKindValue!
         decisionCode
         createdAt
       }
+      qualityProfile { key isMain qualityProfileName titleHasMultipleQualityProfiles }
       mismatchRecoveryEligible
       convergenceState
       indexersCovered
@@ -4370,6 +4402,7 @@ export const recycledItemHistoryQuery = `query RecycledItemHistory($id: ID!) {
   recycledItemHistory(id: $id) {
     items {
       ${HISTORY_SCORING_FIELDS}
+      qualityProfile { key isMain qualityProfileName titleHasMultipleQualityProfiles }
       id titleId titleName facet posterUrl episodeId episodeIds collectionId
       eventType actorKind actorUserId actorDisplayName
       sourceTitle displayTitle sourceSystem sourceRef sourceProvider sourceHint
@@ -4744,6 +4777,7 @@ export const REQUEST_DECLARED_ACTIONS_FIELDS = `
       monitorSeasons
       requiredAudioLanguages
       preferredAudioLanguages
+      disabledQualityProfiles
       addTags
       notifications`;
 
@@ -4768,6 +4802,7 @@ export const REQUEST_SHAPING_FIELDS = `
       monitorSeasons { value ruleSetName }
       requiredAudioLanguages { value ruleSetName }
       preferredAudioLanguages { value ruleSetName }
+      disabledQualityProfiles { value ruleSetName }
       notifications { value ruleSetName }
       conflicts`;
 
@@ -5280,10 +5315,11 @@ export const metadataSeriesQuery = `query MetadataSeries($input: MetadataSeriesI
   }
 }`;
 
-export const pendingReleasesQuery = `query PendingReleases($filter: PendingReleaseFilterInput, $limit: Int, $offset: Int) {
+export const pendingReleasesQuery = `query PendingReleases($filter: PendingReleaseFilterInput, $limit: Int, $offset: Int, $includeQualityProfile: Boolean! = false) {
   pendingReleases(filter: $filter, limit: $limit, offset: $offset) {
     items {
       id
+      qualityProfile @include(if: $includeQualityProfile) { key isMain qualityProfileName titleHasMultipleQualityProfiles }
       wantedItemId
       titleId
       releaseTitle
@@ -5449,6 +5485,7 @@ export const titleHistoryQuery = `query TitleHistory($filter: TitleHistoryFilter
     items {
       ${HISTORY_SCORING_FIELDS}
       ${HISTORY_FILE_PLACEMENT_FIELDS}
+      qualityProfile { key isMain qualityProfileName titleHasMultipleQualityProfiles }
       id
       titleId
       titleName
@@ -5901,6 +5938,11 @@ export const locationOperationPreviewQuery = `query LocationOperationPreview($in
       }
       historyRowsCarried
       sourceRecordsDropped
+      qualityProfileBlocks {
+        fileId
+        fileName
+        reasonCode
+      }
     }
   }
 }`;

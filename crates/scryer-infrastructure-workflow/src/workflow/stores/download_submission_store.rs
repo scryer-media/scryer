@@ -3024,6 +3024,7 @@ mod seed_goal_tests {
                  download_id TEXT,
                  purpose TEXT NOT NULL DEFAULT 'standard',
                  series_movie_link_id TEXT,
+                 profile_slot TEXT NOT NULL DEFAULT '',
                  actor_kind TEXT,
                  actor_user_id TEXT,
                  actor_display_name TEXT
@@ -3212,6 +3213,7 @@ mod seed_goal_tests {
             scope: SubmissionScope::Title,
             purpose: DownloadSubmissionPurpose::Standard,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -4644,6 +4646,7 @@ mod seed_goal_tests {
             request_signature: Some("ambiguous-signature".to_string()),
             purpose: DownloadSubmissionPurpose::Standard,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -5679,6 +5682,7 @@ mod seed_goal_tests {
             scope: SubmissionScope::Orphan,
             purpose: DownloadSubmissionPurpose::Standard,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -5901,6 +5905,7 @@ mod seed_goal_tests {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         };

@@ -225,6 +225,7 @@ fn cases(groups: &[String]) -> Vec<Case> {
                                     coverage_member_runtime_minutes: Some(90),
                                     coverage_member_count: Some(1),
                                     is_filler: false,
+                                    profile_main: true,
                                 },
                                 matches!(path, Path::PostDownload).then(|| file_doc(height)),
                             );
