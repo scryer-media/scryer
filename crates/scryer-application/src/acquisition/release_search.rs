@@ -3722,15 +3722,19 @@ impl AppUseCase {
         runtime_minutes: Option<i32>,
         reads: Option<&crate::acquisition::title_reads::TitleCatalogReads>,
     ) -> AppResult<PendingReleaseSearchSubject> {
-        self.season_pack_search_subject(
-            title,
-            episode.and_then(|episode| episode.collection_id.as_deref()),
-            collection_download_submission_scope_for_wanted_item(item, episode),
-            season_num,
-            runtime_minutes,
-            reads,
-        )
-        .await
+        let mut pending = self
+            .season_pack_search_subject(
+                title,
+                episode.and_then(|episode| episode.collection_id.as_deref()),
+                collection_download_submission_scope_for_wanted_item(item, episode),
+                season_num,
+                runtime_minutes,
+                reads,
+            )
+            .await?;
+        // The pack is searched for the wanted item's own quality profile.
+        pending.subject.profile_slot = item.profile_slot.clone();
+        Ok(pending)
     }
 
     /// An operator's search for a whole season: the same season-pack subject
