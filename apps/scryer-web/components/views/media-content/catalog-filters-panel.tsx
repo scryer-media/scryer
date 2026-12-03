@@ -19,7 +19,6 @@ import {
 } from "lucide-react";
 
 import {
-  CATALOG_SAVED_VIEWS,
   CatalogFilterBuilderMock,
   ListFilterField,
   SavedViewsMock,
@@ -427,7 +426,15 @@ export function CatalogFiltersPanel({
         />
       </div>
 
-      <SavedViewsMock views={CATALOG_SAVED_VIEWS} />
+      <SavedViewsMock
+        scope={
+          quickFilterView === "movies"
+            ? "Movies"
+            : quickFilterView === "anime"
+              ? "Anime"
+              : "Series"
+        }
+      />
 
       <div className="mb-4 border-b border-[var(--scry-border2)] pb-4">
         <TitleQuickFilterBar

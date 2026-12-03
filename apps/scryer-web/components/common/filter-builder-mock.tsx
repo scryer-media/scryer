@@ -15,9 +15,17 @@ import {
   Star,
   X,
 } from "lucide-react";
+import { Link } from "react-router";
 
 import { SubtitleLanguagePicker } from "@/components/common/subtitle-language-picker";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from "@/components/ui/popover";
 import {
   Select,
   SelectContent,
@@ -627,50 +635,454 @@ function DateConditions({ kinds }: { kinds: string[] }) {
   );
 }
 
-export function SavedViewsMock({
-  views,
-  saveLabel = "Save current",
-}: {
-  views: Array<{ name: string; count?: number }>;
-  saveLabel?: string;
-}) {
-  const [active, setActive] = React.useState(views[1]?.name ?? views[0]?.name);
+export type SavedFilterScope = "Movies" | "Series" | "Anime" | "Discover";
+
+type SavedFilter = {
+  id: string;
+  name: string;
+  scope: SavedFilterScope;
+  summary: string;
+  count?: number;
+  isDefault: boolean;
+  withSort: boolean;
+};
+
+// Mock store standing in for the user's profile, shared by the filter panels
+// and Settings > Profile so a filter saved in one shows up in the other.
+let savedFilters: SavedFilter[] = [
+  {
+    id: "m1",
+    name: "Critics' picks",
+    scope: "Movies",
+    summary:
+      "Rotten Tomatoes at least 90% · IMDb at least 7.5 with 25,000 votes",
+    count: 212,
+    isDefault: true,
+    withSort: true,
+  },
+  {
+    id: "m2",
+    name: "Waiting for release",
+    scope: "Movies",
+    summary: "Digital release in the next 30 days · Missing",
+    count: 38,
+    isDefault: false,
+    withSort: false,
+  },
+  {
+    id: "m3",
+    name: "4K HDR, no Atmos",
+    scope: "Movies",
+    summary: "Resolution 2160p · HDR any · Audio not Atmos",
+    count: 97,
+    isDefault: false,
+    withSort: false,
+  },
+  {
+    id: "s1",
+    name: "Korean drama",
+    scope: "Series",
+    summary: "Original language Korean · Genre Drama",
+    count: 54,
+    isDefault: false,
+    withSort: true,
+  },
+  {
+    id: "a1",
+    name: "Top rated on AniDB",
+    scope: "Anime",
+    summary: "AniDB at least 8.0 · Status not Announced",
+    count: 61,
+    isDefault: false,
+    withSort: true,
+  },
+  {
+    id: "d1",
+    name: "Well reviewed, not anime",
+    scope: "Discover",
+    summary: "IMDb at least 7.0 · Metacritic at least 70 · Movies, Series",
+    isDefault: true,
+    withSort: false,
+  },
+  {
+    id: "d2",
+    name: "Family night",
+    scope: "Discover",
+    summary: "Age rating G, PG · Genre not Horror, Reality",
+    isDefault: false,
+    withSort: false,
+  },
+];
+const savedFilterListeners = new Set<() => void>();
+
+function setSavedFilters(next: SavedFilter[]) {
+  savedFilters = next;
+  savedFilterListeners.forEach((listener) => listener());
+}
+
+function useSavedFilters(): SavedFilter[] {
+  return React.useSyncExternalStore(
+    (listener) => {
+      savedFilterListeners.add(listener);
+      return () => savedFilterListeners.delete(listener);
+    },
+    () => savedFilters,
+  );
+}
+
+function makeDefault(id: string, scope: SavedFilterScope, on: boolean) {
+  setSavedFilters(
+    savedFilters.map((filter) =>
+      filter.scope === scope
+        ? { ...filter, isDefault: on && filter.id === id }
+        : filter,
+    ),
+  );
+}
+
+const SAVED_CHIP_CLASS =
+  "inline-flex max-w-full items-center gap-1.5 rounded-[8px] border px-2.5 py-1 text-xs font-semibold transition";
+const SAVED_LINK_CLASS =
+  "text-xs font-semibold text-[var(--scry-accent-ring)] hover:underline";
+
+/** Saved filters for one catalog or Discover, kept on the user's profile. */
+export function SavedViewsMock({ scope }: { scope: SavedFilterScope }) {
+  const filters = useSavedFilters().filter((filter) => filter.scope === scope);
+  const [active, setActive] = React.useState<string | null>(
+    () => filters.find((filter) => filter.isDefault)?.id ?? null,
+  );
+  // The mock opens with one edit made, to show the "unsaved changes" state.
+  const [dirty, setDirty] = React.useState(true);
+  const [saveOpen, setSaveOpen] = React.useState(false);
+  const [name, setName] = React.useState("");
+  const [asDefault, setAsDefault] = React.useState(false);
+  const [withSort, setWithSort] = React.useState(true);
+  const activeFilter = filters.find((filter) => filter.id === active);
+  const place = scope === "Discover" ? "Discover" : `the ${scope} catalog`;
+
+  const save = () => {
+    const trimmed = name.trim();
+    if (!trimmed) return;
+    const id = `new-${Date.now()}`;
+    setSavedFilters([
+      ...savedFilters.map((filter) =>
+        asDefault && filter.scope === scope
+          ? { ...filter, isDefault: false }
+          : filter,
+      ),
+      {
+        id,
+        name: trimmed,
+        scope,
+        summary: "Current filters",
+        isDefault: asDefault,
+        withSort,
+      },
+    ]);
+    setActive(id);
+    setDirty(false);
+    setSaveOpen(false);
+    setName("");
+    setAsDefault(false);
+  };
+
   return (
     <div className="mb-4">
-      <div className="mb-2 text-xs font-bold uppercase tracking-[0.05em] text-[var(--scry-muted2)]">
-        Saved views
+      <div className="mb-2 flex items-center justify-between gap-2">
+        <span className="text-xs font-bold uppercase tracking-[0.05em] text-[var(--scry-muted2)]">
+          My saved filters
+        </span>
+        <Link
+          to="/settings/profile#settings-profile-saved-filters"
+          className={SAVED_LINK_CLASS}
+        >
+          Manage
+        </Link>
       </div>
       <div className="flex flex-wrap gap-1.5">
-        {views.map((view) => (
+        <button
+          type="button"
+          aria-pressed={active === null}
+          onClick={() => {
+            setActive(null);
+            setDirty(false);
+          }}
+          className={cn(
+            SAVED_CHIP_CLASS,
+            active === null
+              ? "border-[rgba(var(--scry-accent-rgb),0.48)] bg-[rgba(var(--scry-accent-rgb),0.22)] text-[var(--scry-accent-text)]"
+              : "border-[var(--scry-border2)] bg-[var(--scry-bg)] text-[var(--scry-text2)] hover:border-[rgba(var(--scry-accent-rgb),0.34)]",
+          )}
+        >
+          No filters
+        </button>
+        {filters.map((filter) => (
           <button
-            key={view.name}
+            key={filter.id}
             type="button"
-            aria-pressed={active === view.name}
-            onClick={() => setActive(view.name)}
+            aria-pressed={active === filter.id}
+            title={filter.summary}
+            onClick={() => {
+              setActive(filter.id);
+              setDirty(false);
+            }}
             className={cn(
-              "inline-flex max-w-full items-center gap-1.5 rounded-[8px] border px-2.5 py-1 text-xs font-semibold transition",
-              active === view.name
+              SAVED_CHIP_CLASS,
+              active === filter.id
                 ? "border-[rgba(var(--scry-accent-rgb),0.48)] bg-[rgba(var(--scry-accent-rgb),0.22)] text-[var(--scry-accent-text)]"
                 : "border-[var(--scry-border2)] bg-[var(--scry-bg)] text-[var(--scry-text2)] hover:border-[rgba(var(--scry-accent-rgb),0.34)]",
             )}
           >
-            <span className="truncate">{view.name}</span>
-            {view.count !== undefined ? (
+            {filter.isDefault ? (
+              <Star className="h-3 w-3 shrink-0 fill-current" />
+            ) : null}
+            <span className="truncate">{filter.name}</span>
+            {filter.count !== undefined ? (
               <span className="text-[10.5px] font-bold opacity-70">
-                {view.count}
+                {filter.count}
               </span>
             ) : null}
           </button>
         ))}
-        <button
-          type="button"
-          className="inline-flex items-center gap-1.5 rounded-[8px] border border-dashed border-[var(--scry-border2)] px-2.5 py-1 text-xs font-semibold text-[var(--scry-accent-ring)]"
-        >
-          <BookmarkPlus className="h-3.5 w-3.5" />
-          {saveLabel}
-        </button>
+        <Popover open={saveOpen} onOpenChange={setSaveOpen}>
+          <PopoverTrigger asChild>
+            <button
+              type="button"
+              className={cn(
+                SAVED_CHIP_CLASS,
+                "border-dashed border-[var(--scry-border2)] text-[var(--scry-accent-ring)]",
+              )}
+            >
+              <BookmarkPlus className="h-3.5 w-3.5" />
+              Save filter
+            </button>
+          </PopoverTrigger>
+          <PopoverContent
+            align="end"
+            sideOffset={8}
+            className="z-[90] w-[19rem] space-y-3 p-3.5"
+          >
+            <div>
+              <div className="text-sm font-semibold text-[var(--scry-ink2)]">
+                Save to my profile
+              </div>
+              <p className="mt-0.5 text-xs text-[var(--scry-muted3)]">
+                Only you see it, on every device you sign in on.
+              </p>
+            </div>
+            <Input
+              autoFocus
+              value={name}
+              placeholder="Name this filter"
+              onChange={(event) => setName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") save();
+              }}
+            />
+            <label className="flex items-start gap-2.5 text-xs text-[var(--scry-body)]">
+              <Checkbox
+                checked={asDefault}
+                onCheckedChange={(value) => setAsDefault(value === true)}
+              />
+              <span>Open {place} with this filter</span>
+            </label>
+            <label className="flex items-start gap-2.5 text-xs text-[var(--scry-body)]">
+              <Checkbox
+                checked={withSort}
+                onCheckedChange={(value) => setWithSort(value === true)}
+              />
+              <span>Also remember the sort order and layout</span>
+            </label>
+            <div className="flex justify-end gap-2">
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={() => setSaveOpen(false)}
+              >
+                Cancel
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                disabled={!name.trim()}
+                onClick={save}
+              >
+                Save
+              </Button>
+            </div>
+          </PopoverContent>
+        </Popover>
       </div>
+      {activeFilter && dirty ? (
+        <div className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 rounded-[8px] border border-[var(--scry-border2)] bg-[var(--scry-bg)] px-2.5 py-1.5 text-xs text-[var(--scry-muted3)]">
+          <span className="min-w-0 flex-1">Unsaved changes</span>
+          <button
+            type="button"
+            className={SAVED_LINK_CLASS}
+            onClick={() => setDirty(false)}
+          >
+            Update
+          </button>
+          <button
+            type="button"
+            className={SAVED_LINK_CLASS}
+            onClick={() => setSaveOpen(true)}
+          >
+            Save as new
+          </button>
+          <button
+            type="button"
+            className="text-xs font-semibold text-[var(--scry-text2)] hover:underline"
+            onClick={() => setDirty(false)}
+          >
+            Revert
+          </button>
+        </div>
+      ) : null}
     </div>
+  );
+}
+
+const SAVED_SCOPES: SavedFilterScope[] = [
+  "Movies",
+  "Series",
+  "Anime",
+  "Discover",
+];
+
+/** Settings > Profile card that lists and manages the user's saved filters. */
+export function SavedFiltersProfileMock() {
+  const filters = useSavedFilters();
+  const [renaming, setRenaming] = React.useState<string | null>(null);
+  const [draft, setDraft] = React.useState("");
+  const [rememberLast, setRememberLast] = React.useState(true);
+
+  const commitRename = () => {
+    const trimmed = draft.trim();
+    if (renaming && trimmed) {
+      setSavedFilters(
+        savedFilters.map((filter) =>
+          filter.id === renaming ? { ...filter, name: trimmed } : filter,
+        ),
+      );
+    }
+    setRenaming(null);
+  };
+
+  return (
+    <section
+      id="settings-profile-saved-filters"
+      className="space-y-4 rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] p-5 shadow-[0_10px_24px_rgba(0,0,0,0.16)]"
+    >
+      <div className="space-y-1">
+        <h3 className="text-[15px] font-semibold text-[var(--scry-ink2)]">
+          Saved filters
+        </h3>
+        <p className="text-sm text-[var(--scry-muted3)]">
+          Filters you saved from a catalog or Discover. They belong to your
+          account and follow you to every device.
+        </p>
+      </div>
+      <label className="flex items-start gap-2.5 text-sm text-[var(--scry-body)]">
+        <Checkbox
+          checked={rememberLast}
+          onCheckedChange={(value) => setRememberLast(value === true)}
+        />
+        <span>
+          Where no default is set, reopen each catalog with the filters and sort
+          order I last used
+        </span>
+      </label>
+      {SAVED_SCOPES.map((scope) => {
+        const rows = filters.filter((filter) => filter.scope === scope);
+        if (rows.length === 0) return null;
+        return (
+          <div key={scope} className="space-y-2">
+            <div className="text-xs font-bold uppercase tracking-[0.05em] text-[var(--scry-muted2)]">
+              {scope}
+            </div>
+            {rows.map((filter) => (
+              <div
+                key={filter.id}
+                className="flex flex-col gap-3 rounded-[12px] border border-[var(--scry-line2)] bg-[var(--scry-card2)] p-4 md:flex-row md:items-center md:justify-between"
+              >
+                <div className="min-w-0 space-y-1">
+                  {renaming === filter.id ? (
+                    <Input
+                      autoFocus
+                      value={draft}
+                      className="max-w-xs"
+                      onChange={(event) => setDraft(event.target.value)}
+                      onBlur={commitRename}
+                      onKeyDown={(event) => {
+                        if (event.key === "Enter") commitRename();
+                        if (event.key === "Escape") setRenaming(null);
+                      }}
+                    />
+                  ) : (
+                    <div className="flex flex-wrap items-center gap-2 font-medium text-[var(--scry-ink2)]">
+                      {filter.name}
+                      {filter.isDefault ? (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-[rgba(var(--scry-accent-rgb),0.2)] px-1.5 py-0.5 text-[11px] font-semibold text-[var(--scry-accent-text)]">
+                          <Star className="h-3 w-3 fill-current" />
+                          Default
+                        </span>
+                      ) : null}
+                    </div>
+                  )}
+                  <div className="text-sm text-[var(--scry-muted3)]">
+                    {filter.summary}
+                    {filter.withSort ? " · keeps sort and layout" : ""}
+                  </div>
+                </div>
+                <div className="flex shrink-0 flex-wrap gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() =>
+                      makeDefault(filter.id, filter.scope, !filter.isDefault)
+                    }
+                  >
+                    {filter.isDefault ? "Clear default" : "Make default"}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setDraft(filter.name);
+                      setRenaming(filter.id);
+                    }}
+                  >
+                    Rename
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="destructive"
+                    size="sm"
+                    onClick={() =>
+                      setSavedFilters(
+                        savedFilters.filter((item) => item.id !== filter.id),
+                      )
+                    }
+                  >
+                    Delete
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        );
+      })}
+      {filters.length === 0 ? (
+        <p className="text-sm text-[var(--scry-muted3)]">
+          No saved filters yet. Open Filters in a catalog and choose Save
+          filter.
+        </p>
+      ) : null}
+    </section>
   );
 }
 
@@ -695,20 +1107,6 @@ function MoreFields({ fields }: { fields: string[] }) {
     </div>
   );
 }
-
-export const CATALOG_SAVED_VIEWS = [
-  { name: "All" },
-  { name: "Critics' picks", count: 212 },
-  { name: "Waiting for release", count: 38 },
-  { name: "4K HDR, no Atmos", count: 97 },
-  { name: "Korean drama", count: 54 },
-];
-
-export const DISCOVERY_SAVED_VIEWS = [
-  { name: "Everything" },
-  { name: "Well reviewed, not anime" },
-  { name: "Family night" },
-];
 
 /** Proposed builder for a library catalog: every stored value is filterable. */
 export function CatalogFilterBuilderMock({ series }: { series: boolean }) {

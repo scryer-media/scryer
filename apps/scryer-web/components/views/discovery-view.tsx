@@ -64,7 +64,6 @@ import {
 } from "@/lib/utils/poster-images";
 import { cn } from "@/lib/utils";
 import {
-  DISCOVERY_SAVED_VIEWS,
   DiscoveryFilterBuilderMock,
   ListFilterField,
   SavedViewsMock,
@@ -1102,10 +1101,7 @@ function DiscoveryFilters({
           ) : null}
         </div>
       </div>
-      <SavedViewsMock
-        views={DISCOVERY_SAVED_VIEWS}
-        saveLabel="Save as my default"
-      />
+      <SavedViewsMock scope="Discover" />
       <DiscoveryFilterLabel
         icon={<Disc3 className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
       >
