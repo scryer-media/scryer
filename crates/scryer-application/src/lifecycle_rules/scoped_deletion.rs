@@ -212,6 +212,53 @@ impl ScopedDeletionCheckpoint {
             }
         }
     }
+
+    /// Add this journal's completed targets back to a view of the subject
+    /// that the journal's own baseline does not describe: the whole title's
+    /// view, over every quality profile's files. Only a completed target
+    /// whose file is no longer among `live_files` is added back, by count
+    /// and size; a target still listed is already counted, and nothing the
+    /// journal did not remove is touched. A journal with a target of unknown
+    /// size restores nothing.
+    pub(super) fn restore_completed_targets_absent_from(
+        &self,
+        input: &mut LifecycleInput,
+        live_files: &[crate::types::TitleMediaFile],
+    ) {
+        if !self.mutation_started {
+            return;
+        }
+        let live: HashSet<&str> = live_files.iter().map(|file| file.id.as_str()).collect();
+        let Some(absent) = self
+            .files
+            .iter()
+            .filter(|file| file.completed && !live.contains(file.file_id.as_str()))
+            .map(|file| file.file_size_bytes)
+            .collect::<Option<Vec<_>>>()
+        else {
+            return;
+        };
+        if absent.is_empty() {
+            return;
+        }
+        let count = absent.len() as i64;
+        let size: i64 = absent.into_iter().sum();
+        let narrow_subject = !std::ptr::eq(input.subject_facts(), &input.facts);
+        let facts = input.subject_facts_mut();
+        add_known_delta(&mut facts.file_count, count);
+        add_known_delta(&mut facts.total_file_size_bytes, size);
+        if matches!(facts.has_file, Observation::Known { .. }) {
+            facts.has_file = Observation::known(true);
+        }
+        // A season's or episode's files are also its title's.
+        if narrow_subject {
+            add_known_delta(&mut input.facts.file_count, count);
+            add_known_delta(&mut input.facts.total_file_size_bytes, size);
+            if matches!(input.facts.has_file, Observation::Known { .. }) {
+                input.facts.has_file = Observation::known(true);
+            }
+        }
+    }
 }
 
 /// Put `delta` back on `current` when it reads exactly `baseline - delta`.

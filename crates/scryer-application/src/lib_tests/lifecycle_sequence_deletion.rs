@@ -164,7 +164,7 @@ async fn persist_succeeded_step(
     .await;
 }
 
-async fn persist_succeeded_step_with_before(
+pub(super) async fn persist_succeeded_step_with_before(
     fixture: &ExecutionFixture,
     candidate: &scryer_domain::LifecycleCandidate,
     sequence: &LifecycleActionSequence,

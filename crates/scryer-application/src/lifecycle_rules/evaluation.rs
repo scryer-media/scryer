@@ -74,6 +74,8 @@ struct LifecycleChunkLiveCandidates {
     /// Each subject's live candidate per evaluation key, the highest match
     /// generation when a store holds more than one.
     by_subject: HashMap<(&'static str, String, String), LifecycleCandidate>,
+    /// The evaluation keys each subject has a live candidate under.
+    keys_by_subject: HashMap<(&'static str, String), Vec<String>>,
     /// Every live candidate the reads returned.
     found: Vec<LifecycleCandidate>,
 }
@@ -91,6 +93,29 @@ impl LifecycleChunkLiveCandidates {
             self.by_subject
                 .get(&(kind, subject.id.clone(), evaluation_key.to_string()))
                 .cloned()
+        })
+    }
+
+    /// The subject's live candidates under every evaluation key but
+    /// `evaluation_key`, or `None` when its kind could not be read.
+    fn others_for(
+        &self,
+        subject: &super::subjects::LifecycleSubject,
+        evaluation_key: &str,
+    ) -> Option<Vec<LifecycleCandidate>> {
+        let kind = subject.kind.as_storage_str();
+        self.read_kinds.contains(kind).then(|| {
+            self.keys_by_subject
+                .get(&(kind, subject.id.clone()))
+                .into_iter()
+                .flatten()
+                .filter(|key| key.as_str() != evaluation_key)
+                .filter_map(|key| {
+                    self.by_subject
+                        .get(&(kind, subject.id.clone(), key.clone()))
+                        .cloned()
+                })
+                .collect()
         })
     }
 }
@@ -1939,6 +1964,11 @@ impl AppUseCase {
                                 .insert((subject.id.clone(), evaluation.stored_key().to_string()));
                         }
                         let live = chunk_live.active_for(&subject, evaluation.stored_key());
+                        // The whole title is judged as it was before a
+                        // delete one of its quality profiles began.
+                        let siblings = (kind == LifecyclePageEntryKind::Whole
+                            && detail.declared_actions.destructive)
+                            .then(|| chunk_live.others_for(&subject, evaluation.stored_key()));
                         let role = match kind {
                             LifecyclePageEntryKind::Single => LifecycleWholeTitleRole::Single,
                             LifecyclePageEntryKind::Whole => LifecycleWholeTitleRole::Whole {
@@ -1962,6 +1992,7 @@ impl AppUseCase {
                                 &quality_profiles.profiles,
                                 &subject,
                                 live,
+                                siblings,
                                 title_input.as_ref(),
                                 title_document.as_ref(),
                                 people,
@@ -2145,6 +2176,10 @@ impl AppUseCase {
                                 }
                             }
                             std::collections::hash_map::Entry::Vacant(slot) => {
+                                live.keys_by_subject
+                                    .entry((kind, candidate.subject_id.clone()))
+                                    .or_default()
+                                    .push(candidate.profile_slot.clone());
                                 slot.insert(candidate.clone());
                             }
                         }
@@ -2396,6 +2431,7 @@ impl AppUseCase {
         quality_profiles: &super::profile_evaluations::LifecycleQualityProfiles,
         subject: &super::subjects::LifecycleSubject,
         live: Option<Option<LifecycleCandidate>>,
+        siblings: Option<Option<Vec<LifecycleCandidate>>>,
         title_input: Option<&scryer_rules::lifecycle::LifecycleInput>,
         title_document: Option<&scryer_rules::lifecycle::LifecycleTitleDocument>,
         people: LifecycleTitlePeople<'_>,
@@ -2584,12 +2620,82 @@ impl AppUseCase {
             },
             None => None,
         };
+        // A delete one of the title's quality profiles already began changed
+        // the subject's monitoring and files too. The whole title is judged
+        // on the subject as it was before that work, as a title with one
+        // quality profile judges its own half-finished delete; otherwise it
+        // could decide to remove the title on the strength of a delete that
+        // only meant to remove one profile's files.
+        let mut started_siblings: Vec<LifecycleCandidate> = Vec::new();
+        if let Some(siblings) = siblings {
+            let read = match siblings {
+                Some(siblings) => Ok(siblings),
+                None => candidates
+                    .list_active_subject_candidates(
+                        rule_set_id,
+                        subject.kind.as_storage_str(),
+                        std::slice::from_ref(&subject.id),
+                    )
+                    .await
+                    .map(|found| {
+                        found
+                            .into_iter()
+                            .filter(|candidate| candidate.profile_slot != evaluation_key)
+                            .collect()
+                    }),
+            };
+            let mut failed = read.as_ref().err().map(ToString::to_string);
+            for sibling in read.unwrap_or_default() {
+                if sibling.revision_number != detail.rule_set.current_revision_number {
+                    continue;
+                }
+                match self
+                    .lifecycle_sibling_started_delete(&sibling, started_reads)
+                    .await
+                {
+                    Ok(Some(_)) => started_siblings.push(sibling),
+                    Ok(None) => {}
+                    Err(error) => failed = Some(error.to_string()),
+                }
+            }
+            if let Some(error) = failed {
+                warn!(
+                    rule_set_id,
+                    title_id = title.id.as_str(),
+                    error,
+                    "could not read a quality profile's started lifecycle delete; the whole title waits"
+                );
+                counts.errors += 1;
+                counts.failed_titles.insert(title.id.clone());
+                *incomplete = true;
+                if let Some(candidate) = active.as_ref() {
+                    candidates
+                        .hold_candidate(&candidate.id, evaluation_time, evaluation_time)
+                        .await?;
+                    counts.held += 1;
+                    counts.record_hold(title, candidate);
+                    return Ok(stored_decision(candidate, true));
+                }
+                return Ok(None);
+            }
+        }
         let deletion_checkpoint = started_delete
             .as_ref()
             .and_then(|started| started.checkpoint.as_ref());
-        let completed_retention_episode_ids = deletion_checkpoint
+        let mut completed_retention_episode_ids = deletion_checkpoint
             .as_ref()
             .map(|checkpoint| checkpoint.completed_retention_episode_ids());
+        for sibling in &started_siblings {
+            if let Ok(Some(started)) = self
+                .lifecycle_sibling_started_delete(sibling, started_reads)
+                .await
+                && let Some(checkpoint) = started.checkpoint.as_ref()
+            {
+                completed_retention_episode_ids
+                    .get_or_insert_with(Default::default)
+                    .extend(checkpoint.completed_retention_episode_ids());
+            }
+        }
         let mut input = build_subject_input_with_episode_watch(
             evaluation_time,
             title,
@@ -2621,7 +2727,8 @@ impl AppUseCase {
         // that one subject is nested into a copy of the title's input.
         let nests_beside =
             title_input.filter(|_| subject.kind != scryer_domain::LifecycleRuleSubjectKind::Title);
-        let restores_own_effects = active.is_some() && started_delete.is_some();
+        let restores_own_effects =
+            (active.is_some() && started_delete.is_some()) || !started_siblings.is_empty();
         let evaluation = if let (Some(_), Some(title_document), false) =
             (nests_beside, title_document, restores_own_effects)
         {
@@ -2658,6 +2765,51 @@ impl AppUseCase {
                     .await?;
                 counts.record_hold(title, candidate);
                 return Ok(stored_decision(candidate, true));
+            }
+            for sibling in &started_siblings {
+                let restored = match self
+                    .lifecycle_sibling_started_delete(sibling, started_reads)
+                    .await
+                {
+                    Ok(Some(started)) => {
+                        if let Some(checkpoint) = started.checkpoint.as_ref() {
+                            checkpoint
+                                .restore_completed_targets_absent_from(&mut input, &subject.files);
+                        }
+                        self.restore_sequence_own_effects(
+                            sibling,
+                            title,
+                            quality_profiles,
+                            &started.sequence,
+                            &started.steps,
+                            None,
+                            &mut input,
+                            super::action_execution::SequenceOwnEffects::MonitoringAndFiles,
+                            super::action_execution::OwnMonitoringEvidence::Pass(subject),
+                        )
+                        .await
+                    }
+                    Ok(None) => Ok(()),
+                    Err(_) => Err(super::execution_reason::UNKNOWN_AT_EXECUTION),
+                };
+                if let Err(reason) = restored {
+                    debug!(
+                        rule_set_id,
+                        sibling_id = sibling.id.as_str(),
+                        reason,
+                        "could not restore a quality profile's started delete for the whole title"
+                    );
+                    *incomplete = true;
+                    if let Some(candidate) = active.as_ref() {
+                        counts.held += 1;
+                        candidates
+                            .hold_candidate(&candidate.id, evaluation_time, evaluation_time)
+                            .await?;
+                        counts.record_hold(title, candidate);
+                        return Ok(stored_decision(candidate, true));
+                    }
+                    return Ok(None);
+                }
             }
             evaluator.evaluate(&input)
         };

@@ -180,6 +180,17 @@ impl InMemoryLifecycleEvaluationRepo {
         }
     }
 
+    /// Set one candidate's grace deadline, which orders the due candidates
+    /// an action pass runs.
+    pub(super) async fn set_due_at(&self, id: &str, due_at: DateTime<Utc>) {
+        let mut rows = self.candidates.lock().await;
+        let candidate = rows
+            .iter_mut()
+            .find(|candidate| candidate.id == id)
+            .expect("candidate exists");
+        candidate.due_at = due_at;
+    }
+
     /// Durable step rows for one step id, across every candidate.
     pub(super) async fn action_steps_with_id(&self, step_id: &str) -> Vec<LifecycleActionStepRun> {
         self.action_steps

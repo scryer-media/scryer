@@ -2367,3 +2367,243 @@ async fn a_per_profile_step_that_stopped_holding_runs_again_once_main_only() {
     assert_eq!(main_only, 2, "main-only");
     assert_eq!(split, 2, "with an added profile");
 }
+
+// ── The whole title is judged as it was before a profile's delete ──────────
+
+/// Deletes main's files, and the title once it is unmonitored and still
+/// has a file.
+const MAIN_DELETE_THEN_TITLE: &str = "package rules\nimport rego.v1\n\n\
+     delete_files if input.quality_profile.main\n\n\
+     delete_title if {\n\tnot input.facts.monitored\n\tinput.facts.file_count >= 1\n}\n";
+
+impl ProfilesFixture {
+    async fn set_monitored(&self, monitored: bool) {
+        self.app()
+            .set_title_monitored(&self.execution.user, &self.title.id, monitored)
+            .await
+            .expect("set the title's monitoring");
+    }
+
+    /// Leave `candidate`'s delete between its steps: held, with its
+    /// unmonitor finished and the title unmonitored by it.
+    async fn hold_between_unmonitor_and_delete(&self, candidate: &LifecycleCandidate) {
+        assert!(
+            self.execution
+                .evaluation
+                .transition_candidate_state(
+                    &candidate.id,
+                    LifecycleCandidateState::Blocked,
+                    "synthetic_hold_between_steps",
+                    &[candidate.state],
+                    chrono::Utc::now(),
+                )
+                .await
+                .expect("hold the candidate between its steps")
+        );
+        self.set_monitored(false).await;
+        crate::lib_tests::lifecycle_sequence_deletion::persist_succeeded_step_with_before(
+            &self.execution,
+            candidate,
+            &crate::lifecycle_rules::action_execution::declared_candidate_sequence(
+                candidate,
+                &Default::default(),
+            )
+            .expect("the candidate's own sequence"),
+            LifecycleActionStepKind::Unmonitor,
+            serde_json::json!({
+                "schema_version": 1,
+                "facts_monitored": true,
+                "monitoring_changed": true,
+            }),
+        )
+        .await;
+    }
+}
+
+/// Main's delete held between its unmonitor and its delete, then resumed:
+/// the title stays and main's file goes, with or without an added profile.
+async fn main_delete_held_between_steps_keeps_the_title(name: &str, split: bool) {
+    let fixture = profiles_fixture(
+        name,
+        MediaFacet::Movie,
+        split.then_some(ProfileSlotPlacement::SameFolder),
+    )
+    .await;
+    let (main_path, main_file) = fixture
+        .add_file("Between Harbor/movie.mkv", ProfileSlot::main(), None)
+        .await;
+    let (rule_set_id, candidates) =
+        arm_and_evaluate_all(&fixture.execution, raw_draft(MAIN_DELETE_THEN_TITLE)).await;
+    assert_eq!(keys_of(&candidates), [""], "{candidates:?}");
+    fixture
+        .hold_between_unmonitor_and_delete(&candidates[0])
+        .await;
+
+    // The whole title reads the title as it was before main's delete began.
+    fixture.evaluate().await;
+    assert!(
+        fixture.live_under("*").await.is_empty(),
+        "no whole-title delete is opened on main's half-finished delete"
+    );
+
+    fixture.arm_destructive(&rule_set_id).await;
+    fixture.handle().await;
+    fixture.evaluate().await;
+    fixture.handle().await;
+
+    assert!(fixture.title_now().await.is_some(), "the title stays");
+    assert!(!main_path.exists(), "main's delete finishes");
+    assert!(!fixture.file_row_exists(&main_file).await);
+}
+
+#[tokio::test]
+async fn main_delete_held_between_steps_keeps_a_main_only_title() {
+    main_delete_held_between_steps_keeps_the_title("Synthetic Between Lone", false).await;
+}
+
+#[tokio::test]
+async fn main_delete_held_between_steps_keeps_a_title_with_an_added_profile() {
+    main_delete_held_between_steps_keeps_the_title("Synthetic Between Split", true).await;
+}
+
+/// The whole title's delete was planned while the title was unmonitored
+/// from outside. It is monitored again, then main's delete begins and holds
+/// between its steps. The whole title's delete, run first, reads the title
+/// as it was before main's delete: monitored, so it does not run. A
+/// main-only title's single candidate holds on its changed actions.
+async fn a_title_delete_planned_before_mains_delete_holds(name: &str, split: bool) {
+    let fixture = profiles_fixture(
+        name,
+        MediaFacet::Movie,
+        split.then_some(ProfileSlotPlacement::SameFolder),
+    )
+    .await;
+    let (main_path, main_file) = fixture
+        .add_file("Planned Harbor/movie.mkv", ProfileSlot::main(), None)
+        .await;
+    fixture.set_monitored(false).await;
+    let (rule_set_id, candidates) =
+        arm_and_evaluate_all(&fixture.execution, raw_draft(MAIN_DELETE_THEN_TITLE)).await;
+    fixture.set_monitored(true).await;
+    fixture.arm_destructive(&rule_set_id).await;
+    if split {
+        assert_eq!(keys_of(&candidates), ["", "*"], "{candidates:?}");
+        let main = fixture.live_under("").await.remove(0);
+        let whole = fixture.live_under("*").await.remove(0);
+        let now = chrono::Utc::now();
+        fixture
+            .execution
+            .evaluation
+            .set_due_at(&whole.id, now - chrono::Duration::seconds(2))
+            .await;
+        fixture
+            .execution
+            .evaluation
+            .set_due_at(&main.id, now - chrono::Duration::seconds(1))
+            .await;
+        let main = fixture.candidate(&main.id).await;
+        fixture.hold_between_unmonitor_and_delete(&main).await;
+    } else {
+        assert_eq!(keys_of(&candidates), [""], "{candidates:?}");
+    }
+
+    let report = fixture.handle().await;
+
+    assert_eq!(report.executed, 0, "{report:?}");
+    assert!(fixture.title_now().await.is_some(), "the title stays");
+    assert!(
+        main_path.exists(),
+        "main's file is not removed with the title"
+    );
+    assert!(fixture.file_row_exists(&main_file).await);
+    if split {
+        assert!(
+            fixture.live_under("*").await.is_empty(),
+            "the whole title's delete ends"
+        );
+    }
+}
+
+#[tokio::test]
+async fn a_title_delete_planned_before_a_main_only_delete_holds() {
+    a_title_delete_planned_before_mains_delete_holds("Synthetic Planned Lone", false).await;
+}
+
+#[tokio::test]
+async fn a_title_delete_planned_before_mains_delete_holds_at_execution() {
+    a_title_delete_planned_before_mains_delete_holds("Synthetic Planned Split", true).await;
+}
+
+/// Monitors a title with exactly one file, and deletes main's files when
+/// their roots' storage is known.
+const MONITOR_ONE_FILE_BESIDE_MAIN_DELETE: &str = "package rules\nimport rego.v1\n\n\
+     monitor if input.facts.file_count == 1\n\n\
+     delete_files if {\n\tinput.quality_profile.main\n\
+     \tsome root in input.facts.storage_roots\n\troot.available_percent >= 0\n}\n";
+
+/// Main's delete of its two files holds after the first, and resumes once
+/// the storage reads again. The files its own delete removed still count in
+/// the whole title's view, so the title does not read as one with a single
+/// file and the delete finishes, as it does on a main-only title.
+async fn a_resumed_main_delete_finishes(name: &str, split: bool) {
+    let fixture = profiles_fixture(
+        name,
+        MediaFacet::Movie,
+        split.then_some(ProfileSlotPlacement::SameFolder),
+    )
+    .await;
+    let first = fixture
+        .add_file("Resumed Harbor/first.mkv", ProfileSlot::main(), None)
+        .await;
+    let second = fixture
+        .add_file("Resumed Harbor/second.mkv", ProfileSlot::main(), None)
+        .await;
+    let mut ordered = [first, second];
+    ordered.sort_unstable_by(|left, right| left.1.cmp(&right.1));
+    let [(deleted_path, _), (remaining_path, remaining_file)] = ordered;
+    let recovered = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let probe_path = deleted_path.clone();
+    let probe_recovered = recovered.clone();
+    let _probe =
+        crate::lifecycle_rules::storage::install_lifecycle_storage_capacity_probe_for_test(
+            Arc::new(move |_: &str| {
+                (probe_path.exists() || probe_recovered.load(Ordering::SeqCst)).then_some(
+                    crate::helpers::FilesystemSpace {
+                        total_bytes: 1_000,
+                        available_bytes: 100,
+                    },
+                )
+            }),
+        )
+        .await;
+    let (rule_set_id, candidates) = arm_and_evaluate_all(
+        &fixture.execution,
+        raw_draft(MONITOR_ONE_FILE_BESIDE_MAIN_DELETE),
+    )
+    .await;
+    assert_eq!(keys_of(&candidates), [""], "{candidates:?}");
+    fixture.arm_destructive(&rule_set_id).await;
+    let report = fixture.handle().await;
+    assert_eq!(report.held, 1, "{report:?}");
+    assert!(!deleted_path.exists(), "the first file is deleted");
+    assert!(remaining_path.exists(), "the second file waits");
+
+    recovered.store(true, Ordering::SeqCst);
+    fixture.evaluate().await;
+    let report = fixture.handle().await;
+
+    assert_eq!(report.executed, 1, "{report:?}");
+    assert!(!remaining_path.exists(), "the delete resumes to the end");
+    assert!(!fixture.file_row_exists(&remaining_file).await);
+    assert!(fixture.title_now().await.is_some());
+}
+
+#[tokio::test]
+async fn a_resumed_main_delete_finishes_on_a_main_only_title() {
+    a_resumed_main_delete_finishes("Synthetic Resumed Lone", false).await;
+}
+
+#[tokio::test]
+async fn a_resumed_main_delete_finishes_beside_an_added_profile() {
+    a_resumed_main_delete_finishes("Synthetic Resumed Split", true).await;
+}

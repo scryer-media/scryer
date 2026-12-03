@@ -2257,6 +2257,74 @@ impl AppUseCase {
                 return SafetyDecision::Hold(reason);
             }
         }
+        // The whole title is judged as it was before a delete one of its
+        // quality profiles already began, as the evaluator judges it: the
+        // subject's other live candidates are read in one statement.
+        if evaluation.heads == super::profile_evaluations::LifecycleEvaluationHeads::WholeTitle
+            && detail.declared_actions.destructive
+        {
+            let siblings: Vec<LifecycleCandidate> = match self
+                .services
+                .customization
+                .lifecycle_evaluation
+                .list_active_subject_candidates(
+                    &candidate.rule_set_id,
+                    &candidate.subject_kind,
+                    std::slice::from_ref(&candidate.subject_id),
+                )
+                .await
+            {
+                Ok(found) => found
+                    .into_iter()
+                    .filter(|sibling| {
+                        sibling.id != candidate.id
+                            && sibling.profile_slot != candidate.profile_slot
+                            && sibling.revision_number == candidate.revision_number
+                    })
+                    .collect(),
+                Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+            };
+            if !siblings.is_empty() {
+                let mut reads = StartedDeleteReads::default();
+                self.lifecycle_read_ahead_started_delete_steps(siblings.clone(), &mut reads)
+                    .await;
+                for sibling in &siblings {
+                    match self
+                        .lifecycle_sibling_started_delete(sibling, &mut reads)
+                        .await
+                    {
+                        Ok(Some(started)) => {
+                            if let Some(checkpoint) = started.checkpoint.as_ref() {
+                                checkpoint.restore_completed_targets_absent_from(
+                                    &mut input,
+                                    &subject.files,
+                                );
+                            }
+                            if let Err(reason) = self
+                                .restore_sequence_own_effects(
+                                    sibling,
+                                    &title,
+                                    quality_profiles,
+                                    &started.sequence,
+                                    &started.steps,
+                                    None,
+                                    &mut input,
+                                    SequenceOwnEffects::MonitoringAndFiles,
+                                    OwnMonitoringEvidence::Catalog,
+                                )
+                                .await
+                            {
+                                return SafetyDecision::Hold(reason);
+                            }
+                        }
+                        Ok(None) => {}
+                        Err(_) => {
+                            return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION);
+                        }
+                    }
+                }
+            }
+        }
         // The whole title's view of the subject: the same facts over every
         // file of the title, judged with the main quality profile. What this
         // candidate's own completed steps changed is put back as it was on
@@ -2344,6 +2412,14 @@ impl AppUseCase {
                     ),
                     None => whole_subject_input,
                 };
+                // The files this candidate's own delete already removed are
+                // counted back in, as they are on its own input.
+                if let Some(checkpoint) = deletion_checkpoint.as_ref() {
+                    checkpoint.restore_completed_targets_absent_from(
+                        &mut whole_input,
+                        &whole_subject.files,
+                    );
+                }
                 whole_input.subject_facts_mut().monitored = input.subject_facts().monitored.clone();
                 whole_input.subject_facts_mut().monitored_episode_count =
                     input.subject_facts().monitored_episode_count.clone();
@@ -2998,6 +3074,10 @@ const STARTED_DELETE_STEP_READ_PAGE: usize = 100;
 pub(crate) struct StartedDeleteReads {
     quality_profile_ids: Option<HashMap<String, String>>,
     steps: HashMap<String, (LifecycleCandidate, Vec<LifecycleActionStepRun>)>,
+    /// Started deletes already worked out for another evaluation of the
+    /// same title, each beside the candidate row it was worked out for, so
+    /// the candidate's own reconcile does not read them again.
+    resolved: HashMap<String, (LifecycleCandidate, Option<StartedSequenceDelete>)>,
 }
 
 #[cfg(test)]
@@ -3132,19 +3212,19 @@ impl AppUseCase {
 
     /// The sequence a candidate's started delete would belong to, with its
     /// DeleteFiles and Unmonitor step ids. `None` for a candidate that is
-    /// observing or executing, whose decided actions delete no files, or
-    /// whose sequence cannot be built. Reads the quality profile ids the
-    /// first time the pass meets a candidate that needs them.
+    /// observing, executing unless `executing` allows it, whose decided
+    /// actions delete no files, or whose sequence cannot be built. Reads the
+    /// quality profile ids the first time the pass meets a candidate that
+    /// needs them.
     async fn lifecycle_started_delete_plan(
         &self,
         candidate: &LifecycleCandidate,
         reads: &mut StartedDeleteReads,
+        executing: bool,
     ) -> AppResult<Option<StartedDeletePlan>> {
         if candidate.action_kind != ACTION_SEQUENCE_KIND
-            || matches!(
-                candidate.state,
-                LifecycleCandidateState::Observing | LifecycleCandidateState::Executing
-            )
+            || candidate.state == LifecycleCandidateState::Observing
+            || (!executing && candidate.state == LifecycleCandidateState::Executing)
         {
             return Ok(None);
         }
@@ -3197,9 +3277,16 @@ impl AppUseCase {
         reads: &mut StartedDeleteReads,
     ) {
         reads.steps.clear();
+        reads.resolved.clear();
         let mut wanted = Vec::new();
         for candidate in candidates {
-            if let Ok(Some(_)) = self.lifecycle_started_delete_plan(&candidate, reads).await {
+            // A leased candidate's rows are read too: its own reconcile
+            // leaves it alone, but the whole title's evaluation of its title
+            // reads what its delete already did.
+            if let Ok(Some(_)) = self
+                .lifecycle_started_delete_plan(&candidate, reads, true)
+                .await
+            {
                 wanted.push(candidate);
             }
         }
@@ -3258,11 +3345,57 @@ impl AppUseCase {
         candidate: &LifecycleCandidate,
         reads: &mut StartedDeleteReads,
     ) -> AppResult<Option<StartedSequenceDelete>> {
+        if let Some((read_with, started)) = reads.resolved.remove(&candidate.id)
+            && read_with == *candidate
+            && candidate.state != LifecycleCandidateState::Executing
+        {
+            return Ok(started);
+        }
+        self.lifecycle_read_started_sequence_delete(candidate, reads, false)
+            .await
+    }
+
+    /// The delete another evaluation of the same subject already began, for
+    /// the whole-title evaluation to judge the title as it was before it. A
+    /// leased candidate counts: its delete may be between two steps. What is
+    /// worked out is kept for the candidate's own reconcile later in the
+    /// pass.
+    pub(crate) async fn lifecycle_sibling_started_delete<'r>(
+        &self,
+        candidate: &LifecycleCandidate,
+        reads: &'r mut StartedDeleteReads,
+    ) -> AppResult<Option<&'r StartedSequenceDelete>> {
+        let current = reads
+            .resolved
+            .get(&candidate.id)
+            .is_some_and(|(read_with, _)| read_with == candidate);
+        if !current {
+            let started = self
+                .lifecycle_read_started_sequence_delete(candidate, reads, true)
+                .await?;
+            reads
+                .resolved
+                .insert(candidate.id.clone(), (candidate.clone(), started));
+        }
+        Ok(reads
+            .resolved
+            .get(&candidate.id)
+            .and_then(|(_, started)| started.as_ref()))
+    }
+
+    async fn lifecycle_read_started_sequence_delete(
+        &self,
+        candidate: &LifecycleCandidate,
+        reads: &mut StartedDeleteReads,
+        executing: bool,
+    ) -> AppResult<Option<StartedSequenceDelete>> {
         let Some(StartedDeletePlan {
             sequence,
             delete_step_id,
             unmonitor_step_id,
-        }) = self.lifecycle_started_delete_plan(candidate, reads).await?
+        }) = self
+            .lifecycle_started_delete_plan(candidate, reads, executing)
+            .await?
         else {
             return Ok(None);
         };
