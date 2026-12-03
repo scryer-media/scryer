@@ -14050,7 +14050,7 @@ const cs: LocaleDictionary = {
   "settings.posterOverlays.renderingTitle": "Vykreslování",
   "settings.posterOverlays.reconcileHours": "Pojistná kontrola (hodiny)",
   "settings.posterOverlays.reconcileHelp":
-    "Jak často se každý plakát znovu kontroluje kvůli zmeškaným změnám a novým obrázkům.",
+    "Jak často se každý plakát znovu kontroluje kvůli zmeškaným změnám a novým obrázkům. Kontroly probíhají jen v noci, mezi 3. a 9. hodinou ranní.",
   "settings.posterOverlays.settingsSaved": "Nastavení překryvů uloženo.",
   "settings.posterOverlays.settingsInvalid": "Zadejte číslo do obou nastavení.",
   "settings.posterOverlays.templatesTitle": "Šablony",

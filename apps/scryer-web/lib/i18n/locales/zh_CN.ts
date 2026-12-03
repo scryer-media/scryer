@@ -12787,7 +12787,7 @@ const zh_CN: LocaleDictionary = {
   "settings.posterOverlays.renderingTitle": "绘制",
   "settings.posterOverlays.reconcileHours": "兜底检查（小时）",
   "settings.posterOverlays.reconcileHelp":
-    "每张海报重新检查遗漏的更改和新图像的频率。",
+    "每张海报重新检查遗漏的更改和新图像的频率。检查只在夜间凌晨 3 点到上午 9 点之间进行。",
   "settings.posterOverlays.settingsSaved": "叠加层设置已保存。",
   "settings.posterOverlays.settingsInvalid": "请为两项设置都输入数字。",
   "settings.posterOverlays.templatesTitle": "模板",

@@ -14424,7 +14424,7 @@ const it: LocaleDictionary = {
   "settings.posterOverlays.renderingTitle": "Disegno",
   "settings.posterOverlays.reconcileHours": "Controllo di sicurezza (ore)",
   "settings.posterOverlays.reconcileHelp":
-    "Ogni quanto ogni poster viene ricontrollato per modifiche perse e nuove immagini.",
+    "Ogni quanto ogni poster viene ricontrollato per modifiche perse e nuove immagini. I controlli avvengono solo di notte, tra le 3 e le 9.",
   "settings.posterOverlays.settingsSaved":
     "Impostazioni degli overlay salvate.",
   "settings.posterOverlays.settingsInvalid":

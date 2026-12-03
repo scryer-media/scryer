@@ -14232,7 +14232,7 @@ const ja: LocaleDictionary = {
   "settings.posterOverlays.renderingTitle": "描画",
   "settings.posterOverlays.reconcileHours": "定期確認（時間）",
   "settings.posterOverlays.reconcileHelp":
-    "見落とした変更や新しい画像がないか、各ポスターを再確認する間隔です。",
+    "見落とした変更や新しい画像がないか、各ポスターを再確認する間隔です。確認は夜間の午前3時から9時の間にのみ行われます。",
   "settings.posterOverlays.settingsSaved": "オーバーレイの設定を保存しました。",
   "settings.posterOverlays.settingsInvalid":
     "両方の設定に数値を入力してください。",

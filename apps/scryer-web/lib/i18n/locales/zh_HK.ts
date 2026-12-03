@@ -12780,7 +12780,7 @@ const zh_HK: LocaleDictionary = {
   "settings.posterOverlays.renderingTitle": "繪製",
   "settings.posterOverlays.reconcileHours": "保底檢查（小時）",
   "settings.posterOverlays.reconcileHelp":
-    "每張海報重新檢查遺漏的變更和新圖片的頻率。",
+    "每張海報重新檢查遺漏的變更和新圖片的頻率。檢查只會在夜間凌晨 3 時至上午 9 時之間進行。",
   "settings.posterOverlays.settingsSaved": "疊加層設定已儲存。",
   "settings.posterOverlays.settingsInvalid": "請為兩項設定都輸入數字。",
   "settings.posterOverlays.templatesTitle": "範本",

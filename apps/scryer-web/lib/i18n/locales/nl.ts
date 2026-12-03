@@ -14349,7 +14349,7 @@ const nl: LocaleDictionary = {
   "settings.posterOverlays.renderingTitle": "Weergave",
   "settings.posterOverlays.reconcileHours": "Vangnetcontrole (uren)",
   "settings.posterOverlays.reconcileHelp":
-    "Hoe vaak elke poster opnieuw wordt gecontroleerd op gemiste wijzigingen en nieuwe afbeeldingen.",
+    "Hoe vaak elke poster opnieuw wordt gecontroleerd op gemiste wijzigingen en nieuwe afbeeldingen. Controles draaien alleen 's nachts, tussen 3 en 9 uur.",
   "settings.posterOverlays.settingsSaved": "Overlay-instellingen opgeslagen.",
   "settings.posterOverlays.settingsInvalid":
     "Vul voor beide instellingen een getal in.",

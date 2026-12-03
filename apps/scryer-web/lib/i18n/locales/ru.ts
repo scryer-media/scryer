@@ -14372,7 +14372,7 @@ const ru: LocaleDictionary = {
   "settings.posterOverlays.renderingTitle": "Отрисовка",
   "settings.posterOverlays.reconcileHours": "Контрольная проверка (часы)",
   "settings.posterOverlays.reconcileHelp":
-    "Как часто все постеры перепроверяются на пропущенные изменения и новые изображения.",
+    "Как часто все постеры перепроверяются на пропущенные изменения и новые изображения. Проверки идут только ночью, с 3 до 9 часов утра.",
   "settings.posterOverlays.settingsSaved": "Настройки наложений сохранены.",
   "settings.posterOverlays.settingsInvalid":
     "Введите число для обеих настроек.",

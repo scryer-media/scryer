@@ -38,6 +38,10 @@ const PRESENTED_VERSION_LEN: usize = 16;
 /// two or four workers; this keeps each busy without holding more decoded
 /// posters in memory than it can work on.
 const RENDERS_IN_FLIGHT: usize = 4;
+/// Finished renders recorded in one write while a page is still drawing.
+const SAVE_FLUSH_TITLES: usize = 50;
+/// Longest a finished render waits to be recorded while a page draws.
+const SAVE_FLUSH_INTERVAL: std::time::Duration = std::time::Duration::from_secs(30);
 /// Fitted posters kept from a page's renders for its push, about 6 MB each.
 /// A copy past the bound is composed again from the original.
 const MAX_HELD_PUSH_BASES: usize = 16;
@@ -552,6 +556,7 @@ impl AppPosterOverlayServices {
         let mut retired = Vec::new();
         let mut held_bases = 0;
         let mut outcomes = Vec::with_capacity(title_ids.len());
+        let mut last_flush = std::time::Instant::now();
         while let Some(work) = works.next().await {
             summary.record(&work.outcome);
             if track {
@@ -581,6 +586,22 @@ impl AppPosterOverlayServices {
                 current.push((work.title_id.clone(), push_key, work.rerendered, base));
             }
             outcomes.push((work.title_id, work.outcome));
+            // Renders can take many seconds each, so finished ones are
+            // recorded in batches as the page goes: a restart mid-page keeps
+            // them instead of fetching and drawing them all again.
+            let pending = saves.len().max(presented.len());
+            if pending >= SAVE_FLUSH_TITLES
+                || (pending > 0 && last_flush.elapsed() >= SAVE_FLUSH_INTERVAL)
+            {
+                if let Err(error) = self.repository.save_states(&saves, &presented).await {
+                    tracing::warn!(%error, "could not record poster overlay renders");
+                    summary.failed += pending;
+                    return (summary, outcomes);
+                }
+                saves.clear();
+                presented.clear();
+                last_flush = std::time::Instant::now();
+            }
         }
         drop(works);
         if (!saves.is_empty() || !presented.is_empty())

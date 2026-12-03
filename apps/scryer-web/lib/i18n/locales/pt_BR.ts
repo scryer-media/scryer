@@ -14399,7 +14399,7 @@ const pt_BR: LocaleDictionary = {
   "settings.posterOverlays.renderingTitle": "Desenho",
   "settings.posterOverlays.reconcileHours": "Verificação de segurança (horas)",
   "settings.posterOverlays.reconcileHelp":
-    "Com que frequência cada pôster é verificado de novo em busca de alterações perdidas e novas imagens.",
+    "Com que frequência cada pôster é verificado de novo em busca de alterações perdidas e novas imagens. As verificações rodam só de madrugada, entre 3h e 9h.",
   "settings.posterOverlays.settingsSaved":
     "Configurações de sobreposição salvas.",
   "settings.posterOverlays.settingsInvalid":

@@ -14436,7 +14436,7 @@ const de: LocaleDictionary = {
   "settings.posterOverlays.renderingTitle": "Darstellung",
   "settings.posterOverlays.reconcileHours": "Sicherheitsprüfung (Stunden)",
   "settings.posterOverlays.reconcileHelp":
-    "Wie oft jedes Poster auf verpasste Änderungen und neue Bilder geprüft wird.",
+    "Wie oft jedes Poster auf verpasste Änderungen und neue Bilder geprüft wird. Die Prüfung läuft nur nachts, zwischen 3 und 9 Uhr.",
   "settings.posterOverlays.settingsSaved": "Overlay-Einstellungen gespeichert.",
   "settings.posterOverlays.settingsInvalid":
     "Gib für beide Einstellungen eine Zahl ein.",

@@ -8101,7 +8101,7 @@ const en: LocaleDictionary = {
   "settings.posterOverlays.renderingTitle": "Rendering",
   "settings.posterOverlays.reconcileHours": "Safety-net check (hours)",
   "settings.posterOverlays.reconcileHelp":
-    "How often every poster is rechecked for missed changes and new artwork.",
+    "How often every poster is rechecked for missed changes and new artwork. Checks run only overnight, between 3 and 9 AM.",
   "settings.posterOverlays.settingsSaved": "Overlay settings saved.",
   "settings.posterOverlays.settingsInvalid":
     "Enter a number for both settings.",

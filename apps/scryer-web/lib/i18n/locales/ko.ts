@@ -13882,7 +13882,7 @@ const ko: LocaleDictionary = {
   "settings.posterOverlays.renderingTitle": "그리기",
   "settings.posterOverlays.reconcileHours": "안전 확인 주기(시간)",
   "settings.posterOverlays.reconcileHelp":
-    "놓친 변경 사항과 새 이미지가 있는지 각 포스터를 다시 확인하는 주기입니다.",
+    "놓친 변경 사항과 새 이미지가 있는지 각 포스터를 다시 확인하는 주기입니다. 확인은 밤사이 오전 3시부터 9시 사이에만 실행됩니다.",
   "settings.posterOverlays.settingsSaved": "오버레이 설정을 저장했습니다.",
   "settings.posterOverlays.settingsInvalid":
     "두 설정 모두에 숫자를 입력하세요.",

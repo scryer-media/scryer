@@ -14493,7 +14493,7 @@ const es: LocaleDictionary = {
   "settings.posterOverlays.renderingTitle": "Dibujo",
   "settings.posterOverlays.reconcileHours": "Comprobación de seguridad (horas)",
   "settings.posterOverlays.reconcileHelp":
-    "Con qué frecuencia se vuelve a comprobar cada póster en busca de cambios perdidos e imágenes nuevas.",
+    "Con qué frecuencia se vuelve a comprobar cada póster en busca de cambios perdidos e imágenes nuevas. Las comprobaciones solo se hacen de noche, entre las 3 y las 9 de la mañana.",
   "settings.posterOverlays.settingsSaved":
     "Ajustes de superposiciones guardados.",
   "settings.posterOverlays.settingsInvalid":

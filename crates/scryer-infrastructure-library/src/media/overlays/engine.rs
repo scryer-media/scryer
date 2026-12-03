@@ -351,7 +351,11 @@ impl PosterOverlayEngine for OverlayEngine {
     }
 
     async fn render_preview(&self, request: PosterOverlayPreviewRequest) -> AppResult<Vec<u8>> {
-        self.on_pool("overlay preview", move |renderer| {
+        // An editor preview is one small PNG or JPEG with no AVIF encode, so
+        // it runs on its own blocking thread instead of queueing on the
+        // artwork pool behind a library's worth of renders.
+        let renderer = self.renderer.clone();
+        let preview = tokio::task::spawn_blocking(move || {
             if request.layer_only {
                 renderer.render_preview_layer(&request.template_svg, &request.values)
             } else {
@@ -361,8 +365,10 @@ impl PosterOverlayEngine for OverlayEngine {
                     &request.values,
                 )
             }
-        })
-        .await
+        });
+        preview
+            .await
+            .map_err(|error| AppError::Repository(format!("overlay preview failed: {error}")))?
     }
 
     async fn store_collection_logo(&self, subscription_id: &str, bytes: Vec<u8>) -> AppResult<()> {

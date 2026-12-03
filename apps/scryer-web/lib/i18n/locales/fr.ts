@@ -14545,7 +14545,7 @@ const fr: LocaleDictionary = {
   "settings.posterOverlays.renderingTitle": "Rendu",
   "settings.posterOverlays.reconcileHours": "Vérification de sécurité (heures)",
   "settings.posterOverlays.reconcileHelp":
-    "Fréquence à laquelle chaque affiche est revérifiée pour les changements manqués et les nouvelles images.",
+    "Fréquence à laquelle chaque affiche est revérifiée pour les changements manqués et les nouvelles images. Les vérifications ont lieu uniquement la nuit, entre 3 h et 9 h.",
   "settings.posterOverlays.settingsSaved":
     "Paramètres des superpositions enregistrés.",
   "settings.posterOverlays.settingsInvalid":

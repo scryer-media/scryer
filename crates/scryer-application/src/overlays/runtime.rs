@@ -1,10 +1,12 @@
 use std::collections::BTreeSet;
 use std::time::Duration;
 
+use chrono::{DateTime, Local, TimeDelta, TimeZone, Utc};
 use scryer_domain::{DomainEvent, DomainEventFilter, DomainEventPayload, DomainEventType};
 use tokio_util::sync::CancellationToken;
 
 use crate::AppUseCase;
+use crate::catalog::title_images::next_artwork_window;
 
 pub(crate) const POSTER_OVERLAY_SUBSCRIBER: &str = "poster_overlays";
 const OVERLAY_EVENT_BATCH_LIMIT: usize = 500;
@@ -117,7 +119,9 @@ impl OverlayEventCursor {
 
 /// Rebuild posters on import, analysis, upgrade and delete events, and run a
 /// slow library-wide reconcile as a safety net (it is also the only way new
-/// upstream artwork is noticed, since image refreshes emit no event).
+/// upstream artwork is noticed, since image refreshes emit no event). The
+/// scheduled reconcile runs only in the nightly artwork window; a requested
+/// rebuild runs at once.
 pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationToken) {
     let Some(overlays) = app.poster_overlays().cloned() else {
         return;
@@ -131,7 +135,7 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
         tracing::warn!(%error, "failed to read poster overlay libraries");
     }
 
-    // A fresh install starts at the head of the log: the startup reconcile
+    // A fresh install starts at the head of the log: the nightly reconcile
     // covers everything that happened before.
     let last_sequence = match events
         .get_subscriber_offset(POSTER_OVERLAY_SUBSCRIBER)
@@ -155,7 +159,8 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
 
     let mut cursor = OverlayEventCursor::new(last_sequence, events.sequences_commit_in_order());
     let mut reconcile_every = Duration::from_secs(settings.reconcile_interval_seconds);
-    let mut next_reconcile = tokio::time::Instant::now();
+    // Never on startup: the first pass waits for the nightly window.
+    let mut next_reconcile = next_reconcile_instant(&app, None);
     let mut poll_events = true;
 
     loop {
@@ -185,7 +190,7 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
                 if let Ok(settings) = repository.get_settings().await {
                     reconcile_every = Duration::from_secs(settings.reconcile_interval_seconds);
                 }
-                next_reconcile = tokio::time::Instant::now() + reconcile_every;
+                next_reconcile = next_reconcile_instant(&app, Some(reconcile_every));
             }
             _ = overlays.collections_wake.notified() => sync_collections(&app).await,
             _ = overlays.wake.notified() => {
@@ -214,6 +219,33 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
             } => {}
         }
     }
+}
+
+/// When the next scheduled library-wide pass starts: inside the nightly
+/// artwork window only, and no sooner than `every` after the last one. With
+/// no last pass (startup) it is the next opening of the window, never now, so
+/// a restart renders nothing on its own.
+pub(crate) fn next_reconcile_at<T: TimeZone>(
+    now: &DateTime<T>,
+    every: Option<Duration>,
+) -> Option<DateTime<Utc>> {
+    match every {
+        None => next_artwork_window(now, false),
+        Some(every) => {
+            let earliest = now.clone() + TimeDelta::from_std(every).ok()?;
+            next_artwork_window(&earliest, true)
+        }
+    }
+}
+
+fn next_reconcile_instant(app: &AppUseCase, every: Option<Duration>) -> tokio::time::Instant {
+    let now = app.runtime.environment.now().with_timezone(&Local);
+    let wait = next_reconcile_at(&now, every)
+        .and_then(|at| (at - now.with_timezone(&Utc)).to_std().ok())
+        // A window that cannot be placed (a time zone with no valid hour for
+        // days) is tried again a day later rather than run now.
+        .unwrap_or(Duration::from_secs(24 * 60 * 60));
+    tokio::time::Instant::now() + wait
 }
 
 /// One library-wide pass, leaving out facets turned off for the instance.
@@ -474,6 +506,41 @@ mod tests {
         cursor.drained(drained_to, known);
         assert_eq!(log.handled, vec![overlay]);
         assert_eq!(cursor.offset, overlay);
+    }
+
+    fn at(hour: u32, minute: u32) -> DateTime<chrono::FixedOffset> {
+        chrono::FixedOffset::west_opt(7 * 3600)
+            .unwrap()
+            .with_ymd_and_hms(2026, 12, 3, hour, minute, 0)
+            .unwrap()
+    }
+
+    #[test]
+    fn startup_waits_for_the_next_nightly_window() {
+        // Started in the afternoon: tonight's opening.
+        assert_eq!(
+            next_reconcile_at(&at(13, 0), None),
+            Some(at(3, 0).with_timezone(&Utc) + TimeDelta::days(1))
+        );
+        // Started inside the window: still not now, but the next night.
+        assert_eq!(
+            next_reconcile_at(&at(4, 30), None),
+            Some(at(3, 0).with_timezone(&Utc) + TimeDelta::days(1))
+        );
+    }
+
+    #[test]
+    fn later_passes_stay_inside_the_window() {
+        // An interval that still lands inside the window runs then.
+        assert_eq!(
+            next_reconcile_at(&at(3, 0), Some(Duration::from_secs(3600))),
+            Some(at(4, 0).with_timezone(&Utc))
+        );
+        // One that lands past it waits for the next night.
+        assert_eq!(
+            next_reconcile_at(&at(3, 0), Some(Duration::from_secs(6 * 3600))),
+            Some(at(3, 0).with_timezone(&Utc) + TimeDelta::days(1))
+        );
     }
 
     #[test]
