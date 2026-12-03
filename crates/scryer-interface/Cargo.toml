@@ -1,6 +1,6 @@
 [package]
 name = "scryer-interface"
-version = "0.23.1"
+version = "0.23.3"
 edition.workspace = true
 
 [dependencies]
@@ -17,6 +17,7 @@ scryer-interface-settings = { path = "../scryer-interface-settings" }
 scryer-interface-subscription = { path = "../scryer-interface-subscription" }
 scryer-interface-system = { path = "../scryer-interface-system" }
 async-graphql = { workspace = true }
+base64 = { workspace = true }
 chrono = { workspace = true }
 metrics = { workspace = true }
 serde_json = { workspace = true }

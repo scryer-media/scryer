@@ -17,6 +17,7 @@ const PLUGIN_LOGO_SVG_SLUGS = [
   "gotify",
   "iptorrents",
   "mailgun",
+  "mattermost",
   "emby",
   "notifiarr",
   "ntfy",

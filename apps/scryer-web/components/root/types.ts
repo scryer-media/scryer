@@ -16,7 +16,7 @@ export type ViewId =
 export type SystemSection = "overview" | "jobs" | "recycleBin";
 export type LogsSection = "logs" | "audit";
 export type ActivitySection = "activity" | "import" | "history";
-export type WantedSection = "wanted" | "cutoff" | "pending";
+export type WantedSection = "wanted" | "waiting" | "cutoff" | "pending";
 /// Panes of the Lists page. Public lists are the default and have no segment
 /// of their own, so `/lists` keeps meaning the list table.
 export type ListsSection =
@@ -43,7 +43,10 @@ export type SettingsSection =
   | "listProviderApps"
   | "notifications"
   | "post-processing"
-  | "subtitles";
+  | "subtitles"
+  | "posterOverlays"
+  | "posterOverlayCollections"
+  | "posterOverlaySync";
 
 /// Panes of the Rules page. Scoring, lifecycle and request rules are three
 /// kinds of the same subject, so they share one sidebar entry and are listed

@@ -80,7 +80,7 @@ fn assert_ranked(category: Option<&str>, best_first: &[&str]) {
         .iter()
         .map(|raw| (*raw, corpus_decision(raw, category)))
         .collect::<Vec<_>>();
-    for pair in scored.windows(2) {
+    for pair in scored.array_windows::<2>() {
         let (better, worse) = (&pair[0], &pair[1]);
         assert!(
             better.1.preference_score > worse.1.preference_score,

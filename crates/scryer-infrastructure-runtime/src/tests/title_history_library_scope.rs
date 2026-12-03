@@ -155,6 +155,7 @@ async fn library_scope_selects_the_rows_of_its_listed_titles() {
                                 scope,
                                 include_titleless,
                                 None,
+                                &scryer_application::TitleHistoryConditions::default(),
                                 500,
                                 0,
                             )
@@ -168,6 +169,7 @@ async fn library_scope_selects_the_rows_of_its_listed_titles() {
                     library_count, title_count,
                     "{library_ids:?} {include_titleless}"
                 );
+                let no_conditions = scryer_application::TitleHistoryConditions::default();
                 for (limit, offset) in [(1, 0), (10, 5), (500, 0), (10, 1_000)] {
                     let page = |scope| {
                         domain_events.list_title_history_page_events(
@@ -175,6 +177,7 @@ async fn library_scope_selects_the_rows_of_its_listed_titles() {
                             scope,
                             include_titleless,
                             None,
+                            &no_conditions,
                             limit,
                             offset,
                         )
@@ -200,6 +203,7 @@ async fn library_scope_selects_the_rows_of_its_listed_titles() {
             ))),
             false,
             None,
+            &scryer_application::TitleHistoryConditions::default(),
             500,
             0,
         )
@@ -222,6 +226,7 @@ async fn library_scoped_page_uses_the_event_and_title_indexes() {
             Some(TitleHistoryTitleScope::Libraries(&library_ids)),
             include_titleless,
             None,
+            &scryer_application::TitleHistoryConditions::default(),
         );
         args.push(SqlArg::I64(50));
         args.push(SqlArg::I64(0));
@@ -254,4 +259,45 @@ async fn library_scoped_page_uses_the_event_and_title_indexes() {
             "{include_titleless}: {plan:?}"
         );
     }
+}
+
+/// An event-time range is read from the event-type and time index, so a range
+/// far in the past does not walk every newer event first. Sequence order is
+/// not time order (a deferred append keeps the time it was recorded), so the
+/// range is never turned into sequence bounds.
+#[tokio::test]
+async fn history_time_range_is_read_from_the_time_index() {
+    use scryer_infrastructure_workflow::workflow::stores::build_title_history_merged_page_sql;
+    let (services, _db) = temp_services("scryer_title_history_time_plan").await;
+    let datastore = services.datastore();
+    let before = scryer_application::TitleHistoryConditions {
+        occurred_until: Some("2024-01-01T00:00:00Z".parse().expect("instant")),
+        ..Default::default()
+    };
+    let (sql, args) = build_title_history_merged_page_sql(None, None, false, None, &before, 51, 0)
+        .expect("a merged page");
+    let plan = SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        &format!("EXPLAIN QUERY PLAN {sql}"),
+        &args,
+    )
+    .await
+    .expect("query plan")
+    .iter()
+    .map(|row| row.text("detail").expect("plan detail"))
+    .collect::<Vec<_>>();
+    let searches = plan
+        .iter()
+        .filter(|detail| detail.starts_with("SEARCH domain_events"))
+        .collect::<Vec<_>>();
+    assert!(!searches.is_empty(), "{plan:?}");
+    assert!(
+        searches.iter().all(|detail| detail
+            .contains("idx_domain_events_event_type_occurred_at (event_type=? AND occurred_at<?)")),
+        "{plan:?}"
+    );
+    assert!(
+        !plan.iter().any(|detail| detail == "SCAN domain_events"),
+        "{plan:?}"
+    );
 }

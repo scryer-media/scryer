@@ -115,7 +115,10 @@ import type {
   CatalogDiscoveryItem,
   TitleCatalogFilterOptionsRecord,
 } from "@/lib/types";
-import type { TitleCatalogAdvancedFilters } from "@/lib/utils/title-catalog-query";
+import {
+  titleCatalogAdvancedFiltersActive,
+  type TitleCatalogAdvancedFilters,
+} from "@/lib/utils/title-catalog-query";
 import type {
   InteractiveSearchIndexerProgress,
   InteractiveSearchProgress,
@@ -133,6 +136,7 @@ import { FacetSettingsSection } from "./media-content/facet-settings-section";
 import { AddTitleForm } from "./media-content/add-title-form";
 import { PosterGrid } from "./media-content/poster-grid";
 import { CatalogFiltersPanel } from "./media-content/catalog-filters-panel";
+import type { CatalogSavedFiltersBinding } from "./media-content/catalog-saved-filters-bar";
 import { TitleTable } from "./media-content/title-table";
 import { CompactTitleTable } from "./media-content/compact-title-table";
 import {
@@ -176,6 +180,7 @@ import type {
   ScoringPersonaId,
 } from "@/lib/types/quality-profiles";
 import { buildViewPath } from "@/lib/utils/routing";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import {
   selectedOverviewEscapeClosesOverview,
   selectedSeriesSidePanelTitleId,
@@ -195,6 +200,7 @@ import { releaseSupportsAdditionalFileQueue } from "@/lib/utils/release-queue-sc
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
 import type { ContentViewMode } from "./media-content/content-view-mode";
 import { catalogViewModeOptions } from "@/lib/utils/catalog-view-preferences";
+import { posterCountdownKey } from "@/lib/utils/poster-countdown-refresh";
 import {
   INITIAL_GRAPH_PAGING_STATE,
   graphPagingStep,
@@ -331,11 +337,12 @@ function mediaTitleLabel(view: ViewId, t: Translate): string {
 }
 
 function managedStorageSummary(rawBytes: number): string {
-  const gigabytes = rawBytes / (1024 * 1024 * 1024);
-  if (gigabytes >= 2000) {
-    return `${(gigabytes / 1024).toFixed(2)} TB`;
-  }
-  return `${gigabytes.toFixed(2)} GB`;
+  const unit = rawBytes >= 2000 * 1024 ** 3 ? "TiB" : "GiB";
+  return formatByteCount(rawBytes, {
+    fractionDigits: 2,
+    minUnit: unit,
+    maxUnit: unit,
+  });
 }
 
 function useMinViewportWidth(query: string) {
@@ -1031,6 +1038,7 @@ function TitleContextPanel({
   onRetryFilterOptions,
   onAdvancedFiltersChange,
   onClearAdvancedFilters,
+  savedFilters,
   view,
   blocklistEntries,
   onBlocklistChanged,
@@ -1082,6 +1090,7 @@ function TitleContextPanel({
     updates: Partial<TitleCatalogAdvancedFilters>,
   ) => void;
   onClearAdvancedFilters: () => void;
+  savedFilters: CatalogSavedFiltersBinding;
   view: ViewId;
   blocklistEntries: TitleReleaseBlocklistEntry[];
   /** Reloads the blocklist of the title with this id. */
@@ -1323,6 +1332,7 @@ function TitleContextPanel({
           searchValue={titleFilterValue}
           onSearchValueChange={onTitleFilterValueChange}
           onClear={onClearAdvancedFilters}
+          savedFilters={savedFilters}
           quickFilters={quickFilters}
           quickFilterCounts={quickFilterCounts}
           quickFilterView={quickFilterView}
@@ -1430,6 +1440,8 @@ function TitleContextPanel({
             >
               <TitlePosterSlot
                 src={posterUrl}
+                countdown={title.posterCountdown}
+                countdownKey={posterCountdownKey("title", title.id)}
                 metadataFetchedAt={title.metadataFetchedAt}
                 createdAt={title.createdAt}
                 alt={t("media.posterAlt", { name: title.name })}
@@ -2040,6 +2052,7 @@ export function MediaContentView({
       updates: Partial<TitleCatalogAdvancedFilters>,
     ) => void;
     clearAdvancedTitleFilters: () => void;
+    catalogSavedFilters: CatalogSavedFiltersBinding;
     toggleTitleQuickMonitoringFilter: (
       filter: "monitored" | "unmonitored",
     ) => void;
@@ -2324,6 +2337,7 @@ export function MediaContentView({
     retryTitleCatalogFilterOptions,
     updateAdvancedTitleFilters,
     clearAdvancedTitleFilters,
+    catalogSavedFilters,
     toggleTitleQuickMonitoringFilter,
     toggleTitleQuickStatusFilter,
     clearTitleQuickFilters,
@@ -2829,7 +2843,9 @@ export function MediaContentView({
   const showTitleBulkSelectionBar =
     multiSelectActive &&
     !contextPanelAvailable &&
-    (collectionViewMode === "compact" || collectionViewMode === "poster-table");
+    (collectionViewMode === "compact" ||
+      collectionViewMode === "poster-table" ||
+      collectionViewMode === "poster");
 
   // The graph draws the whole filtered catalog, so it keeps paging until every
   // title of the listing in view is loaded and builds once paging is over.
@@ -3988,6 +4004,7 @@ export function MediaContentView({
                                     handleTitleFilterValueChange
                                   }
                                   onClear={clearAdvancedTitleFilters}
+                                  savedFilters={catalogSavedFilters}
                                   quickFilters={titleQuickFilters}
                                   quickFilterCounts={titleQuickFilterCounts}
                                   quickFilterView={view}
@@ -4134,6 +4151,10 @@ export function MediaContentView({
                       scanLibraryNotice={libraryScanNotice}
                       scrollContainer={!selectedTitleLayoutActive}
                       activeDownloadTitleIds={activeDownloadTitleIds}
+                      selectedTitleIds={selectedTitleIds}
+                      onToggleSelected={toggleTitleSelection}
+                      selectionMode={multiSelectActive}
+                      bulkActionBusy={bulkActionBusy}
                     />
                   );
                 } else if (collectionViewMode === "graph") {
@@ -4159,10 +4180,8 @@ export function MediaContentView({
                         titlesComplete={graphTitlesAreComplete}
                         allowOverviewPreview={
                           !hasActiveTitleDisplayFilters &&
-                          !Object.values(advancedTitleFilters).some((value) =>
-                            Array.isArray(value)
-                              ? value.length > 0
-                              : value !== null && value !== false,
+                          !titleCatalogAdvancedFiltersActive(
+                            advancedTitleFilters,
                           )
                         }
                         totalTitles={catalogTotalTitleCount}
@@ -4471,6 +4490,7 @@ export function MediaContentView({
                     onRetryFilterOptions={retryTitleCatalogFilterOptions}
                     onAdvancedFiltersChange={updateAdvancedTitleFilters}
                     onClearAdvancedFilters={clearAdvancedTitleFilters}
+                    savedFilters={catalogSavedFilters}
                     view={view}
                     blocklistEntries={selectedOverviewBlocklistEntries}
                     onBlocklistChanged={reloadSelectedOverviewBlocklist}

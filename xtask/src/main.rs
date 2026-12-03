@@ -404,6 +404,27 @@ fn delegate_ci(ctx: &TaskContext, args: &CiArgs) -> Result<()> {
     delegate_to_package(ctx, "xtask-release", &forwarded)
 }
 
+/// The `channel` pinned in the `[toolchain]` table of `rust-toolchain.toml`,
+/// so the fixture build follows the repository's one toolchain pin.
+fn pinned_toolchain_channel(toolchain_toml: &str) -> Option<String> {
+    let mut in_toolchain = false;
+    toolchain_toml.lines().find_map(|line| {
+        let line = line.trim();
+        if line.starts_with('[') {
+            in_toolchain = line == "[toolchain]";
+            return None;
+        }
+        if !in_toolchain {
+            return None;
+        }
+        let value = line.strip_prefix("channel")?.trim_start();
+        let value = value.strip_prefix('=')?.trim();
+        let quote = value.chars().next().filter(|c| matches!(c, '"' | '\''))?;
+        let (channel, _) = value[1..].split_once(quote)?;
+        (!channel.is_empty()).then(|| channel.to_string())
+    })
+}
+
 fn build_test_plugin_fixture(ctx: &TaskContext) -> Result<()> {
     let manifest = ctx.repo_root.join("test-plugins/test-indexer/Cargo.toml");
     let build_target = ctx.repo_root.join("target/test-plugin-build");
@@ -411,14 +432,20 @@ fn build_test_plugin_fixture(ctx: &TaskContext) -> Result<()> {
     let fixture_dir = fixtures_dir.join("test-indexer");
 
     step("Building test indexer WebAssembly fixture from source");
+    let toolchain_file = ctx.repo_root.join("rust-toolchain.toml");
+    let toolchain = pinned_toolchain_channel(
+        &fs::read_to_string(&toolchain_file)
+            .with_context(|| format!("read {}", toolchain_file.display()))?,
+    )
+    .with_context(|| format!("no toolchain channel in {}", toolchain_file.display()))?;
     let mut locate_rustc = ctx.command_in("rustup", &ctx.repo_root);
-    locate_rustc.args(["which", "rustc", "--toolchain", "1.99.1"]);
+    locate_rustc.args(["which", "rustc", "--toolchain", &toolchain]);
     let rustc = PathBuf::from(run_capture(&mut locate_rustc)?.trim());
     let mut build = ctx.command_in("rustup", &ctx.repo_root);
     build
         .args([
             "run",
-            "1.99.1",
+            &toolchain,
             "cargo",
             "build",
             "--locked",
@@ -584,7 +611,7 @@ fn wait_for_local_backend(
     signal_forwarder: &SignalForwarder,
 ) -> Result<BackendStartupOutcome> {
     let address = format!("127.0.0.1:{port}");
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(180);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_mins(3);
     while std::time::Instant::now() < deadline {
         if signal_forwarder.shutdown_requested() {
             return Ok(BackendStartupOutcome::Interrupted);
@@ -686,9 +713,9 @@ fn backend_graphql_auth_runtime_state_looks_ready(
     authless_headers: Option<(&str, &str)>,
 ) -> bool {
     let body = r#"{"query":"query { authRuntimeState { effectiveFormLoginEnabled skipLoginForLocalIps } }"}"#;
-    let authless_headers = authless_headers
-        .map(|(cookie, proof)| format!("Cookie: {cookie}\r\nx-scryer-web-client: {proof}\r\n"))
-        .unwrap_or_default();
+    let authless_headers = authless_headers.map_or_default(|(cookie, proof)| {
+        format!("Cookie: {cookie}\r\nx-scryer-web-client: {proof}\r\n")
+    });
     let request = format!(
         "POST /graphql HTTP/1.1\r\n\
 Host: 127.0.0.1:{port}\r\n\
@@ -938,7 +965,7 @@ fn reset_serve_postgres(ctx: &TaskContext, config: &ServePostgresConfig) -> Resu
 }
 
 fn wait_for_serve_postgres(ctx: &TaskContext, config: &ServePostgresConfig) -> Result<()> {
-    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(60);
+    let deadline = std::time::Instant::now() + std::time::Duration::from_mins(1);
     while std::time::Instant::now() < deadline {
         if matches!(
             docker_inspect_state(&config.container_name)?.as_deref(),
@@ -1435,8 +1462,7 @@ fn install_signal_forwarder(process_ids: &[u32]) -> Result<SignalForwarder> {
             shutdown_requested_for_thread.store(true, Ordering::SeqCst);
             let process_groups = process_groups_for_thread
                 .lock()
-                .map(|groups| groups.clone())
-                .unwrap_or_default();
+                .map_or_default(|groups| groups.clone());
             for process_id in process_groups {
                 let _ = signal_process_group(process_id, signal);
             }
@@ -1541,6 +1567,49 @@ pub(crate) fn run_capture(command: &mut Command) -> Result<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn fixture_toolchain_comes_from_the_repository_pin() {
+        let pinned = fs::read_to_string(
+            Path::new(env!("CARGO_MANIFEST_DIR")).join("../rust-toolchain.toml"),
+        )
+        .unwrap();
+        let channel = pinned_toolchain_channel(&pinned).unwrap();
+        assert!(pinned.contains(&format!("channel = \"{channel}\"")));
+
+        assert_eq!(
+            pinned_toolchain_channel("[toolchain]\nchannel = \"1.2.3\"\nprofile = \"minimal\"\n")
+                .as_deref(),
+            Some("1.2.3")
+        );
+        assert_eq!(
+            pinned_toolchain_channel("[toolchain]\nprofile = \"minimal\"\n"),
+            None
+        );
+        assert_eq!(
+            pinned_toolchain_channel("[toolchain]\nchannel = \"\"\n"),
+            None
+        );
+        assert_eq!(
+            pinned_toolchain_channel("[toolchain]\nchannel = '1.4.5'\n").as_deref(),
+            Some("1.4.5")
+        );
+        // A `channel` key outside the `[toolchain]` table is not the pin.
+        assert_eq!(pinned_toolchain_channel("channel = \"1.2.3\"\n"), None);
+        assert_eq!(
+            pinned_toolchain_channel(
+                "[other]\nchannel = \"9.9.9\"\n[toolchain]\nchannel = \"1.2.3\"\n[after]\nchannel = \"8.8.8\"\n"
+            )
+            .as_deref(),
+            Some("1.2.3")
+        );
+        assert_eq!(
+            pinned_toolchain_channel(
+                "[toolchain]\nprofile = \"minimal\"\n[other]\nchannel = \"9.9.9\"\n"
+            ),
+            None
+        );
+    }
 
     #[test]
     fn serve_checkout_root_uses_the_invoked_worktree() {

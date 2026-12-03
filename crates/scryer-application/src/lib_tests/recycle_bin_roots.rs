@@ -2397,7 +2397,7 @@ async fn recycled_kept_file(fixture: &TitleDeleteFixture, original: &Path) -> St
     let root_a = fixture.fixture.root_a();
     std::fs::create_dir_all(original.parent().unwrap()).unwrap();
     std::fs::write(original, "synthetic-other-feature content").unwrap();
-    let mut manifest = removal_manifest(&original);
+    let mut manifest = removal_manifest(original);
     manifest.title_id = Some(fixture.kept.id.clone());
     let recycled = crate::recycle_bin::recycle_file(
         &crate::recycle_bin::RecycleBinConfig {

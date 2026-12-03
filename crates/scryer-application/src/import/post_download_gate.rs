@@ -416,7 +416,7 @@ fn truncate_rule_error_detail(detail: &str) -> String {
         .map(str::trim)
         .rfind(|line| !line.is_empty())
         .unwrap_or_default();
-    let last_line = last_line.strip_prefix("error:").unwrap_or(last_line);
+    let last_line = last_line.trim_prefix("error:");
     let detail = single_line(last_line);
     let mut chars = detail.chars();
     let truncated: String = chars.by_ref().take(RULE_ERROR_DETAIL_MAX_CHARS).collect();
@@ -1289,7 +1289,7 @@ async fn evaluate_import_analysis(
         .details
         .disc
         .as_ref()
-        .map(|disc| {
+        .map_or_default(|disc| {
             disc.selection
                 .episode_mappings
                 .iter()
@@ -1301,8 +1301,7 @@ async fn evaluate_import_analysis(
                 })
                 .map(|item| crate::media::disc_analysis::for_title(&accepted_analysis, item))
                 .collect::<Vec<_>>()
-        })
-        .unwrap_or_default();
+        });
     if scoring_analyses.is_empty() {
         scoring_analyses.push(accepted_analysis.clone());
     }
@@ -2778,6 +2777,7 @@ async fn reopen_series_movie_link_scope(
 mod tests {
     use super::*;
     use scryer_domain::Episode;
+    use std::assert_matches;
 
     #[cfg(feature = "runtime-media-analysis")]
     #[tokio::test]
@@ -2861,7 +2861,7 @@ mod tests {
     ) -> ImportedFileGateDecision {
         let parsed = crate::parse_release_metadata(release);
         let profile = crate::QualityProfile::default();
-        let size = std::fs::metadata(path).map_or(0, |metadata| metadata.len() as i64);
+        let size = std::fs::metadata(path).map_or_default(|metadata| metadata.len() as i64);
         tokio::time::timeout(
             crate::test_wait::TEST_WAIT_DEADLINE,
             probe_and_validate_with_disc_selection(
@@ -2892,7 +2892,7 @@ mod tests {
         assert_eq!(&bytes[0x28..0x2c], &[0x18, 0x53, 0x80, 0x67]);
         assert_eq!(bytes[0x2c], 0x01);
         let size =
-            u64::from_be_bytes(bytes[0x2c..0x34].try_into().unwrap()) & 0x00ff_ffff_ffff_ffff;
+            u64::from_be_bytes(*bytes[0x2c..0x34].as_array().unwrap()) & 0x00ff_ffff_ffff_ffff;
         assert_eq!(0x34 + size, bytes.len() as u64);
         const VOIDS: u64 = 200;
         let grown = (size + 2 * VOIDS) | 0x0100_0000_0000_0000;
@@ -3741,14 +3741,12 @@ mod tests {
 
     #[test]
     fn post_download_rule_error_message_stays_bounded() {
-        let errors = (0..6)
-            .map(|index| scryer_rules::RuleEvalError {
-                rule_set_id: format!("rule_{index}"),
-                rule_set_name: format!("Rule {index}"),
-                origin: scryer_rules::PolicyOrigin::User,
-                message: "x".repeat(10_000),
-            })
-            .collect();
+        let errors = Vec::from_fn(6, |index| scryer_rules::RuleEvalError {
+            rule_set_id: format!("rule_{index}"),
+            rule_set_name: format!("Rule {index}"),
+            origin: scryer_rules::PolicyOrigin::User,
+            message: "x".repeat(10_000),
+        });
         let rejection = post_download_rule_entries(Ok(scryer_rules::EvalResult {
             entries: Vec::new(),
             errors,
@@ -4463,12 +4461,12 @@ mod tests {
             false,
             crate::import_decide::ImportOrigin::Automatic,
         );
-        assert!(matches!(action, TruthVerdictAction::Reject(_)));
+        assert_matches!(action, TruthVerdictAction::Reject(_));
     }
 
     #[test]
     fn a_consistent_verdict_just_imports() {
-        assert!(matches!(
+        assert_matches!(
             resolve_truth_verdict_action_for_origin(
                 &TruthVerdict::Consistent,
                 &tiered_criteria(),
@@ -4476,7 +4474,7 @@ mod tests {
                 crate::import_decide::ImportOrigin::Automatic,
             ),
             TruthVerdictAction::Import
-        ));
+        );
     }
 
     /// The analyzed pass vetoed the file. No scope takes it, occupied or not,
@@ -4514,7 +4512,7 @@ mod tests {
             false,
             crate::import_decide::ImportOrigin::OperatorQueued,
         );
-        assert!(matches!(action, TruthVerdictAction::Reject(_)));
+        assert_matches!(action, TruthVerdictAction::Reject(_));
 
         let quality_lie = resolve_truth_verdict_action_for_origin(
             &TruthVerdict::Contradicted {
@@ -4524,7 +4522,7 @@ mod tests {
             false,
             crate::import_decide::ImportOrigin::OperatorQueued,
         );
-        assert!(matches!(quality_lie, TruthVerdictAction::Hold(_)));
+        assert_matches!(quality_lie, TruthVerdictAction::Hold(_));
     }
 
     /// Advertised 1080p, landed 720p, and something already occupies the scope:
@@ -4571,18 +4569,16 @@ mod tests {
     #[test]
     fn a_size_only_contradiction_imports_normally() {
         for occupied in [true, false] {
-            assert!(
-                matches!(
-                    resolve_truth_verdict_action_for_origin(
-                        &TruthVerdict::Contradicted {
-                            codes: codes(&["size_slightly_small", "bitrate_low"]),
-                        },
-                        &tiered_criteria(),
-                        occupied,
-                        crate::import_decide::ImportOrigin::Automatic,
-                    ),
-                    TruthVerdictAction::Import
+            assert_matches!(
+                resolve_truth_verdict_action_for_origin(
+                    &TruthVerdict::Contradicted {
+                        codes: codes(&["size_slightly_small", "bitrate_low"]),
+                    },
+                    &tiered_criteria(),
+                    occupied,
+                    crate::import_decide::ImportOrigin::Automatic,
                 ),
+                TruthVerdictAction::Import,
                 "a score-only contradiction must never blocklist (occupied = {occupied})"
             );
         }
@@ -4592,7 +4588,7 @@ mod tests {
     /// *better* than advertised.
     #[test]
     fn a_quality_contradiction_that_landed_better_imports_normally() {
-        assert!(matches!(
+        assert_matches!(
             resolve_truth_verdict_action_for_origin(
                 &TruthVerdict::Contradicted {
                     codes: codes(&["quality_contradicted:720P->1080P"]),
@@ -4602,7 +4598,7 @@ mod tests {
                 crate::import_decide::ImportOrigin::Automatic,
             ),
             TruthVerdictAction::Import
-        ));
+        );
     }
 
     /// A landed quality the profile does not rank at all is below every quality

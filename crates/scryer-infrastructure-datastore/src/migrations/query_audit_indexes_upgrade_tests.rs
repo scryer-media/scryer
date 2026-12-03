@@ -120,9 +120,13 @@ async fn assert_plan_uses_without_sort(
     );
 }
 
-/// The name an index added here carries after the full catalog: 0348 renames
-/// the lifecycle rule tables' indexes.
+/// The name an index added or kept here carries after the full catalog: 0348
+/// renames the lifecycle rule tables' indexes, and 0376 replaces the media
+/// files title and path index with one that also covers sizes.
 fn current_index_name(name: &str) -> String {
+    if name == "idx_media_files_title_path" {
+        return "idx_media_files_title_path_size".to_string();
+    }
     match name.strip_prefix("idx_maintenance_") {
         Some(rest) => format!("idx_lifecycle_{rest}"),
         None => name.to_string(),

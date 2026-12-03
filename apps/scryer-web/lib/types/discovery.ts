@@ -25,6 +25,39 @@ export type DiscoveryHomeFilters = {
   minimumYear?: number | null;
   maximumYear?: number | null;
   minimumRating?: number | null;
+  excludeGenreTagKeys?: string[] | null;
+  excludeThemeTagKeys?: string[] | null;
+  ratings?: DiscoveryRatingConditionInput[] | null;
+  ratingsMatch?: "ALL" | "ANY" | null;
+  ratingsIncludeUnrated?: boolean | null;
+  values?: DiscoveryValueConditionInput[] | null;
+  texts?: DiscoveryTextConditionInput[] | null;
+};
+
+/** A stored value Discover can include or exclude titles by. */
+export type DiscoveryValueField =
+  "ORIGINAL_LANGUAGE" | "COUNTRY" | "AGE_RATING";
+/** A stored text Discover can match. */
+export type DiscoveryTextField = "TITLE" | "ORIGINAL_TITLE";
+
+export type DiscoveryRatingConditionInput = {
+  source: string;
+  operator: "AT_LEAST" | "AT_MOST" | "BETWEEN";
+  value: number;
+  maximum?: number;
+  minimumVotes?: number;
+};
+
+export type DiscoveryValueConditionInput = {
+  field: DiscoveryValueField;
+  include?: string[];
+  exclude?: string[];
+};
+
+export type DiscoveryTextConditionInput = {
+  field: DiscoveryTextField;
+  operator: string;
+  value: string;
 };
 
 export type CanonicalTagFilterOption = {
@@ -35,7 +68,10 @@ export type CanonicalTagFilterOption = {
 export type DiscoveryHomeFilterOptionsInput = Pick<
   DiscoveryHomeInput,
   "includePublic" | "includePersonalized" | "includeUnresolved"
->;
+> & {
+  /** Facets to list options for; empty lists every discoverable facet. */
+  contentTypes?: Facet[];
+};
 
 export type DiscoveryHomeFilterOptions = {
   genres: CanonicalTagFilterOption[];

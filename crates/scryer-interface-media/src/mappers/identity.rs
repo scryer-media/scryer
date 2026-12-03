@@ -81,6 +81,7 @@ pub fn from_media_server_connection(
 ) -> MediaServerConnectionPayload {
     let api_key_present = connection.api_key_present();
     let machine_id_present = connection.machine_id.is_some();
+    let silo_detected = connection.is_silo();
     let emby_server_id_present = connection
         .emby_server_id
         .as_deref()
@@ -119,6 +120,8 @@ pub fn from_media_server_connection(
         api_key_present,
         emby_server_id_present,
         emby_connect_enabled: connection.emby_connect_enabled,
+        silo_detected,
+        silo_api_url: connection.silo_api_url,
         path_mappings: connection
             .path_mappings
             .into_iter()

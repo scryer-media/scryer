@@ -16,7 +16,7 @@ use std::sync::{Mutex, OnceLock};
 use std::time::{Duration, Instant};
 
 /// How long a carried session waits for the operator to answer and save.
-pub(crate) const CARRY_TTL: Duration = Duration::from_secs(10 * 60);
+pub(crate) const CARRY_TTL: Duration = Duration::from_mins(10);
 /// Carried sessions kept at once; the oldest is dropped beyond this.
 const MAX_CARRIED_SESSIONS: usize = 32;
 

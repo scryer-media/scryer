@@ -249,7 +249,7 @@ impl AppUseCase {
         actor: &User,
         run_id: &str,
     ) -> AppResult<SourceImportProgress> {
-        self.wait_source_import_for(actor, run_id, std::time::Duration::from_secs(1800))
+        self.wait_source_import_for(actor, run_id, std::time::Duration::from_mins(30))
             .await?
             .ok_or_else(|| {
                 refusal(

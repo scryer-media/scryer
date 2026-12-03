@@ -2510,6 +2510,7 @@ mod tests {
     use async_trait::async_trait;
     use chrono::Utc;
     use scryer_domain::MediaFacet;
+    use std::assert_matches;
     use std::collections::VecDeque;
     use std::sync::{Arc, Mutex};
 
@@ -3539,10 +3540,7 @@ mod tests {
         ));
 
         assert_eq!(queue.queued.len(), 1);
-        assert!(matches!(
-            queue.queued[0].scope,
-            LibraryScanTitleWorkScope::FullFolder
-        ));
+        assert_matches!(queue.queued[0].scope, LibraryScanTitleWorkScope::FullFolder);
     }
 
     #[test]

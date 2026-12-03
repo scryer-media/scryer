@@ -18,6 +18,7 @@ use scryer_domain::{
 };
 use scryer_infrastructure_workflow::workflow::stores::{AcquisitionStore, DownloadSubmissionStore};
 use sqlx::{Row, query};
+use std::assert_matches;
 
 // ---------------------------------------------------------------------------
 // Helpers
@@ -267,10 +268,10 @@ async fn direct_wanted_item_lookup_requires_access_to_item_library() {
         .get_wanted_item(&viewer, &wanted.id)
         .await
         .expect_err("viewer should not see another library wanted item");
-    assert!(matches!(
+    assert_matches!(
         error,
         AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-    ));
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -536,7 +537,7 @@ async fn rss_pending_query_excludes_history_and_preserves_explicit_replays() {
         .update_pending_release_status(&seeded[0].id, PendingReleaseStatus::Expired, None)
         .await
         .unwrap();
-    let mut replay_ids: Vec<_> = (0..401).map(|i| format!("missing-replay-{i}")).collect();
+    let mut replay_ids: Vec<_> = Vec::from_fn(401, |i| format!("missing-replay-{i}"));
     replay_ids.extend([
         seeded[0].id.clone(),
         seeded[4].id.clone(),
@@ -1557,10 +1558,10 @@ async fn dismiss_nonexistent_returns_error() {
         .dismiss_pending_release(&admin(), "nonexistent-id")
         .await
         .unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         err,
         AppError::Repository(_) | AppError::RepositoryFailure { .. }
-    ));
+    );
 }
 
 #[tokio::test]
@@ -1589,10 +1590,10 @@ async fn dismiss_non_waiting_returns_error() {
         .dismiss_pending_release(&admin(), &pr.id)
         .await
         .unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         err,
         AppError::Repository(_) | AppError::RepositoryFailure { .. }
-    ));
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -1608,10 +1609,10 @@ async fn force_grab_nonexistent_returns_error() {
         .force_grab_pending_release(&admin(), "nonexistent-id")
         .await
         .unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         err,
         AppError::Repository(_) | AppError::RepositoryFailure { .. }
-    ));
+    );
 }
 
 #[tokio::test]
@@ -1640,10 +1641,10 @@ async fn force_grab_non_waiting_returns_error() {
         .force_grab_pending_release(&admin(), &pr.id)
         .await
         .unwrap_err();
-    assert!(matches!(
+    assert_matches!(
         err,
         AppError::Repository(_) | AppError::RepositoryFailure { .. }
-    ));
+    );
 }
 
 // ---------------------------------------------------------------------------

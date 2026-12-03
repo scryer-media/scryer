@@ -270,7 +270,7 @@ impl AppUseCase {
             .collect::<HashSet<_>>();
         roots.into_iter().find_map(|root| {
             let normalized = normalize(root);
-            if normalized.as_os_str().is_empty() || existing_roots.contains(&normalized) {
+            if normalized.is_empty() || existing_roots.contains(&normalized) {
                 return None;
             }
             Self::recycle_bin_validation_error(&bin, true, std::slice::from_ref(&normalized))
@@ -298,7 +298,7 @@ impl AppUseCase {
                 roots
                     .into_iter()
                     .map(|root| Self::normalize_recycle_config_path(Path::new(root.path.trim())))
-                    .filter(|root| !root.as_os_str().is_empty())
+                    .filter(|root| !root.is_empty())
                     .collect()
             })
             .map_err(|error| {
@@ -383,7 +383,7 @@ impl AppUseCase {
         let configured_roots = media_root
             .into_iter()
             .map(|root| Self::normalize_recycle_config_path(Path::new(root.trim())))
-            .filter(|root| !root.as_os_str().is_empty())
+            .filter(|root| !root.is_empty())
             .collect::<Vec<_>>();
         Self::recycle_bin_config_from_values(
             enabled,
@@ -406,7 +406,7 @@ impl AppUseCase {
         let configured_roots = media_root
             .into_iter()
             .map(Self::normalize_recycle_config_path)
-            .filter(|root| !root.as_os_str().is_empty())
+            .filter(|root| !root.is_empty())
             .collect::<Vec<_>>();
         Self::recycle_bin_config_from_path_values(
             enabled,
@@ -468,7 +468,7 @@ impl AppUseCase {
         let configured_roots = media_roots
             .iter()
             .map(|media_root| Self::normalize_recycle_config_path(Path::new(media_root)))
-            .filter(|path| !path.as_os_str().is_empty())
+            .filter(|path| !path.is_empty())
             .collect::<Vec<_>>();
         let mut configs = Vec::new();
         let mut seen_paths = HashSet::new();
@@ -561,7 +561,7 @@ impl AppUseCase {
                 .await?
                 .into_iter()
                 .map(|root| Self::normalize_recycle_config_path(Path::new(root.path.trim())))
-                .filter(|root| !root.as_os_str().is_empty())
+                .filter(|root| !root.is_empty())
                 .collect::<Vec<_>>();
             if let Some(error) =
                 Self::recycle_bin_validation_error(Path::new(path), true, &configured_roots)
@@ -730,13 +730,10 @@ impl AppUseCase {
             }
             let plan = match plans.iter_mut().find(|plan| plan.from == old_base) {
                 Some(plan) => plan,
-                None => {
-                    plans.push(crate::recycle_bin::RecycleRelocationPlan {
-                        from: old_base.clone(),
-                        targets: Vec::new(),
-                    });
-                    plans.last_mut().expect("plan was just pushed")
-                }
+                None => plans.push_mut(crate::recycle_bin::RecycleRelocationPlan {
+                    from: old_base.clone(),
+                    targets: Vec::new(),
+                }),
             };
             for (after_root, new_base) in new_bins {
                 let target = match plan
@@ -745,14 +742,12 @@ impl AppUseCase {
                     .find(|target| target.base_path == new_base)
                 {
                     Some(target) => target,
-                    None => {
-                        plan.targets
-                            .push(crate::recycle_bin::RecycleRelocationTarget {
-                                base_path: new_base,
-                                media_roots: Vec::new(),
-                            });
-                        plan.targets.last_mut().expect("target was just pushed")
-                    }
+                    None => plan
+                        .targets
+                        .push_mut(crate::recycle_bin::RecycleRelocationTarget {
+                            base_path: new_base,
+                            media_roots: Vec::new(),
+                        }),
                 };
                 if let Some(after_root) = after_root
                     && !target.media_roots.contains(&after_root)

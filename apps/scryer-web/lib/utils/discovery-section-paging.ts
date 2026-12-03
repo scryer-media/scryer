@@ -74,6 +74,14 @@ export function discoverySectionQueryKey(query: DiscoverySectionQuery): string {
     filters.minimumYear ?? null,
     filters.maximumYear ?? null,
     filters.minimumRating ?? null,
+    sortedList(filters.excludeGenreTagKeys),
+    sortedList(filters.excludeThemeTagKeys),
+    // Condition rows arrive in their wire form, already in a stable order.
+    filters.ratings ?? [],
+    filters.ratingsMatch ?? null,
+    filters.ratingsIncludeUnrated ?? null,
+    filters.values ?? [],
+    filters.texts ?? [],
   ]);
 }
 

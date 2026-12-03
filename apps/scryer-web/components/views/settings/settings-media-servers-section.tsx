@@ -1205,6 +1205,44 @@ export function SettingsMediaServersSection({
                         </>
                       ) : null}
                     </div>
+                    {draft.provider === "JELLYFIN" ? (
+                      <label className="block">
+                        <span className="mb-2 flex items-center gap-2">
+                          <Label htmlFor="settings-media-server-silo-api-url">
+                            {t("settings.mediaServerSiloApiUrl")}
+                          </Label>
+                          {connections.some(
+                            (connection) =>
+                              connection.id === editingConnectionId &&
+                              connection.siloDetected &&
+                              connection.siloApiUrl === draft.siloApiUrl.trim(),
+                          ) ? (
+                            <Badge
+                              id="settings-media-server-silo-detected"
+                              tone="positive"
+                            >
+                              {t("settings.mediaServerSiloDetected")}
+                            </Badge>
+                          ) : null}
+                        </span>
+                        <Input
+                          id="settings-media-server-silo-api-url"
+                          type="url"
+                          value={draft.siloApiUrl}
+                          onChange={(event) =>
+                            setDraft((previous) => ({
+                              ...previous,
+                              siloApiUrl: event.target.value,
+                            }))
+                          }
+                          autoComplete="off"
+                          placeholder="http://silo:8090"
+                        />
+                        <span className="mt-1 block text-xs text-muted-foreground">
+                          {t("settings.mediaServerSiloApiUrlHelp")}
+                        </span>
+                      </label>
+                    ) : null}
                     <div>
                       <LocalRemotePathMappingsField
                         fieldKey="path_mappings"

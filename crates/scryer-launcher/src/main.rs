@@ -203,7 +203,7 @@ fn resolved_db_path(raw: Option<String>) -> PathBuf {
         return PathBuf::from(DEFAULT_DB_PATH);
     }
 
-    let stripped = trimmed.strip_prefix("sqlite://").unwrap_or(trimmed);
+    let stripped = trimmed.trim_prefix("sqlite://");
     let without_query = stripped.split('?').next().unwrap_or(stripped).trim();
     if without_query.is_empty() {
         PathBuf::from(DEFAULT_DB_PATH)
@@ -243,7 +243,7 @@ fn parse_octal_mode(raw: &str) -> Result<Option<u32>, String> {
     if trimmed.is_empty() {
         return Ok(None);
     }
-    let digits = trimmed.strip_prefix("0o").unwrap_or(trimmed);
+    let digits = trimmed.trim_prefix("0o");
     if digits.is_empty() || !digits.chars().all(|ch| matches!(ch, '0'..='7')) {
         return Err("expected an octal mode such as 022".into());
     }

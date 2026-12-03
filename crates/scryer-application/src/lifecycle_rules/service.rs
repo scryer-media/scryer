@@ -595,6 +595,9 @@ impl AppUseCase {
             .integrations
             .lifecycle_progress_rules
             .invalidate();
+        // Candidates of the earlier revision no longer promise a date.
+        self.announce_lifecycle_rule_deletion_dates_changed(actor)
+            .await;
         Ok(LifecycleRuleSetDetail {
             action_refusal: action_refusal_for(&rule_set, &prepared.declared),
             rule_set,
@@ -724,6 +727,11 @@ impl AppUseCase {
         rule_set.updated_at = now;
         if rescheduled || renamed {
             self.reload_lifecycle_rule_schedule().await;
+        }
+        if scope_changed {
+            // A disarmed rule deletes nothing until it is enabled again.
+            self.announce_lifecycle_rule_deletion_dates_changed(actor)
+                .await;
         }
         Ok(rule_set)
     }
@@ -1157,10 +1165,7 @@ impl AppUseCase {
                     id: title.library_id.clone(),
                     name: String::new(),
                 });
-            let files = files_by_title
-                .get(&title.id)
-                .map(Vec::as_slice)
-                .unwrap_or_default();
+            let files = files_by_title.get(&title.id).map_or_default(Vec::as_slice);
             let people = LifecycleTitlePeople::from_requesters(
                 requesters_by_title.get(&title.id),
                 &usernames,
@@ -1179,8 +1184,7 @@ impl AppUseCase {
             };
             let series_movies = series_movies_by_title
                 .get(&title.id)
-                .map(Vec::as_slice)
-                .unwrap_or_default();
+                .map_or_default(Vec::as_slice);
             let mut subjects = Vec::new();
             if title.facet == MediaFacet::Movie {
                 if evaluates_titles {

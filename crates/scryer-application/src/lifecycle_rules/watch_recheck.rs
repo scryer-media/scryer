@@ -455,8 +455,7 @@ impl AppUseCase {
                 if let Some(favorites_by_item) = &favorites_by_item {
                     let stored_favorites = favorites_by_item
                         .get(&(connection_id, item_id))
-                        .map(Vec::as_slice)
-                        .unwrap_or_default();
+                        .map_or_default(Vec::as_slice);
                     let outcome = fold_item_favorites(stored_favorites, recheck);
                     if outcome != WatchRecheck::Clear {
                         return outcome;
@@ -494,8 +493,7 @@ pub(crate) fn fold_parent_favorites(
     let newer = live.iter().any(|(item_id, accounts)| {
         let rows = stored
             .get(&(connection_id, item_id.trim()))
-            .map(Vec::as_slice)
-            .unwrap_or_default();
+            .map_or_default(Vec::as_slice);
         accounts
             .iter()
             .any(|account| !rows.iter().any(|row| row.external_account_id == *account))

@@ -38,6 +38,7 @@ import { useTranslate } from "@/lib/context/translate-context";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { cn } from "@/lib/utils";
 import type { BoxedActionButtonTone } from "@/lib/utils/action-button-styles";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import { LoadingMark } from "@/components/common/loading-mark";
 
 const PLUGIN_PANEL_CLASS =
@@ -180,13 +181,7 @@ export function formatPluginBytes(bytes?: number | null): string | null {
   if (bytes == null) {
     return null;
   }
-  if (bytes < 1024) {
-    return `${bytes} B`;
-  }
-  if (bytes < 1024 * 1024) {
-    return `${(bytes / 1024).toFixed(1)} KB`;
-  }
-  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  return formatByteCount(bytes, { fractionDigits: 1, maxUnit: "MiB" });
 }
 
 export function isRunningPluginProgress(

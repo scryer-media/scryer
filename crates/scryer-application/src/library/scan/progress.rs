@@ -1670,6 +1670,7 @@ mod tests {
     use scryer_domain::{
         DomainEventStream, LibraryScanDeltaRecordedEventData, LibraryScanSummaryEventData,
     };
+    use std::assert_matches;
 
     fn test_library_scan_event(
         sequence: i64,
@@ -1748,12 +1749,12 @@ mod tests {
             .await
             .expect_err("reject duplicate movie scan");
 
-        assert!(matches!(
+        assert_matches!(
             err,
             AppError::Validation(_)
                 | AppError::ValidationRefused { .. }
                 | AppError::ValidationRefusedWithCount { .. }
-        ));
+        );
         assert_eq!(first.facet, MediaFacet::Movie);
     }
 
@@ -1789,12 +1790,12 @@ mod tests {
             .await
             .expect_err("reject duplicate scan for the same library");
 
-        assert!(matches!(
+        assert_matches!(
             duplicate,
             AppError::Validation(_)
                 | AppError::ValidationRefused { .. }
                 | AppError::ValidationRefusedWithCount { .. }
-        ));
+        );
         assert_eq!(first.library_id.as_deref(), Some("movie-library-a"));
         assert_eq!(second.library_id.as_deref(), Some("movie-library-b"));
         assert_eq!(tracker.list_active().await.len(), 2);
@@ -1823,12 +1824,12 @@ mod tests {
             .await
             .expect_err("reject a reused active session id");
 
-        assert!(matches!(
+        assert_matches!(
             duplicate_id,
             AppError::Validation(_)
                 | AppError::ValidationRefused { .. }
                 | AppError::ValidationRefusedWithCount { .. }
-        ));
+        );
         assert_eq!(tracker.list_active().await, vec![first]);
         assert!(
             tracker
@@ -1869,18 +1870,18 @@ mod tests {
             .await
             .expect_err("scoped scan should block unscoped scan");
 
-        assert!(matches!(
+        assert_matches!(
             scoped_error,
             AppError::Validation(_)
                 | AppError::ValidationRefused { .. }
                 | AppError::ValidationRefusedWithCount { .. }
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             unscoped_error,
             AppError::Validation(_)
                 | AppError::ValidationRefused { .. }
                 | AppError::ValidationRefusedWithCount { .. }
-        ));
+        );
     }
 
     #[tokio::test]
@@ -1950,12 +1951,12 @@ mod tests {
             )
             .await
             .expect_err("other active replacement should keep its scope locked");
-        assert!(matches!(
+        assert_matches!(
             still_active_error,
             AppError::Validation(_)
                 | AppError::ValidationRefused { .. }
                 | AppError::ValidationRefusedWithCount { .. }
-        ));
+        );
     }
 
     // The paused clock fires the coalescing flush timer only once every task
@@ -2101,10 +2102,10 @@ mod tests {
 
         assert_eq!(initial_sessions.len(), 1);
         assert_eq!(initial_sessions[0].session_id, session.session_id);
-        assert!(matches!(
+        assert_matches!(
             receiver.try_recv(),
             Err(broadcast::error::TryRecvError::Empty)
-        ));
+        );
     }
 
     #[tokio::test]

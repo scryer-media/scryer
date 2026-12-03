@@ -835,8 +835,7 @@ async fn prune_stale_restore_uploads(data_dir: &Path) {
 fn next_restore_upload_id() -> String {
     let timestamp_micros = SystemTime::now()
         .duration_since(UNIX_EPOCH)
-        .map(|duration| duration.as_micros())
-        .unwrap_or(0);
+        .map_or_default(|duration| duration.as_micros());
     format!("restore_{}_{}", timestamp_micros, std::process::id())
 }
 
@@ -1081,7 +1080,7 @@ mod tests {
             .unwrap();
         let deadline = scryer_application::RestoreDeadline::resume(job.expires_at);
         let result = tokio::time::timeout(
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             inspect_staged_upload(&coordinator, &job.id, &deadline, upload_dir.clone(), None),
         )
         .await

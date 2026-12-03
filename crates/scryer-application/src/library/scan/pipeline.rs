@@ -776,13 +776,13 @@ async fn run_library_scan_pipeline_with_discovery(
         .map_err(|error| {
             AppError::Repository(format!("library scan candidate producer panicked: {error}"))
         })
-        .and_then(|result| result);
+        .flatten();
     let worker_result = worker_handle
         .await
         .map_err(|error| {
             AppError::Repository(format!("library scan match worker panicked: {error}"))
         })
-        .and_then(|result| result);
+        .flatten();
     if let Err(error) = candidate_result.and(worker_result) {
         hydration.abort_and_drain().await;
         pool.drain_for_failure().await?;
@@ -3430,6 +3430,7 @@ mod tests {
     use super::*;
     use crate::test_wait::TEST_WAIT_DEADLINE;
     use async_trait::async_trait;
+    use std::assert_matches;
 
     struct GatedDiscoveryInventory {
         started: tokio::sync::Semaphore,
@@ -3608,8 +3609,8 @@ mod tests {
                 .expect("healthy matching and media must settle")
                 .unwrap()
                 .expect_err("incomplete discovery must fail the pipeline");
-            assert!(
-                matches!(error, AppError::Repository(message) | AppError::RepositoryFailure { message, .. } | AppError::RepositoryFailed { message, .. } if message == "fixture incomplete discovery")
+            assert_matches!(
+                error, AppError::Repository(message) | AppError::RepositoryFailure { message, .. } | AppError::RepositoryFailed { message, .. } if message == "fixture incomplete discovery"
             );
             let remaining = app
                 .services
@@ -3765,8 +3766,8 @@ mod tests {
                 ScanCandidateJobEvent::DiscoveryIncomplete { error } => error,
                 _ => panic!("terminal discovery failure must be retained"),
             };
-            assert!(
-                matches!(error, AppError::Repository(message) | AppError::RepositoryFailure { message, .. } | AppError::RepositoryFailed { message, .. } if message == "fixture discovery I/O failure")
+            assert_matches!(
+                error, AppError::Repository(message) | AppError::RepositoryFailure { message, .. } | AppError::RepositoryFailed { message, .. } if message == "fixture discovery I/O failure"
             );
 
             let mut inventoried = HashSet::new();

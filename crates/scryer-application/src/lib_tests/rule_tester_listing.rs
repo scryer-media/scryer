@@ -6,6 +6,7 @@ use super::*;
 use crate::rules::workflow::tests::TestRuleSetRepo;
 use crate::{RuleSetTestDraft, RuleSetTestListingInput, RuleSetTestRequest};
 use chrono::TimeZone;
+use std::assert_matches;
 
 const RELEASE_NAME: &str = "Synthetic.Feature.2024.1080p.WEB-DL.DDP5.1-SYNGRP";
 
@@ -215,13 +216,11 @@ async fn an_unparseable_publish_time_is_rejected() {
         .test_rule_set(&user, request)
         .await
         .expect_err("publish time must be RFC 3339");
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error}"
     );
 }
@@ -379,11 +378,9 @@ async fn a_stored_file_of_another_title_is_not_found() {
         .test_rule_set(&user, stored_file_request(&title.id, &file_id))
         .await
         .expect_err("another title's file is not reachable through this title");
-    assert!(
-        matches!(
-            error,
-            AppError::NotFound(_) | AppError::NotFoundReason { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::NotFound(_) | AppError::NotFoundReason { .. },
         "{error}"
     );
 }
@@ -425,13 +422,11 @@ async fn a_preview_needs_exactly_one_of_a_release_name_and_a_stored_file() {
         ("stored with size", stored_with_size),
     ] {
         let error = app.test_rule_set(&user, request).await.expect_err(case);
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. },
             "{case}: {error}"
         );
     }
@@ -467,13 +462,11 @@ async fn negative_votes_are_rejected() {
             .test_rule_set(&user, request)
             .await
             .expect_err("votes cannot be negative");
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. },
             "{error}"
         );
     }

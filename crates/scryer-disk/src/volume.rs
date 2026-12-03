@@ -184,14 +184,13 @@ impl Volumes {
     pub(crate) fn replaced(&self, roots: Vec<(PathBuf, VolumeClass)>) -> Self {
         let roots = roots
             .into_iter()
-            .filter(|(root, _)| !root.as_os_str().is_empty())
+            .filter(|(root, _)| !root.is_empty())
             .map(|(root, class)| {
                 let learned = self
                     .roots
                     .iter()
                     .find(|volume| volume.root == root)
-                    .map(|volume| volume.learned.clone())
-                    .unwrap_or_default();
+                    .map_or_default(|volume| volume.learned.clone());
                 Volume {
                     root,
                     class,

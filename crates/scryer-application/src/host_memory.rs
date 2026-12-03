@@ -2,7 +2,7 @@
 //! process may use once a container memory limit is taken into account.
 
 #[cfg(target_os = "linux")]
-use crate::disk::{Disk, PathReading};
+use crate::disk::Disk;
 #[cfg(target_os = "linux")]
 use std::path::Path;
 

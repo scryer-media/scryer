@@ -157,6 +157,9 @@ pub enum CustomJobTarget {
     /// A lifecycle rule: evaluate it, then act on what it decided. The id
     /// is the rule's.
     LifecycleRule,
+    /// Local midnight, when lifecycle deletion countdowns move on a day. The
+    /// id is empty.
+    LifecycleBadgeRollover,
 }
 
 /// A script or lifecycle rule that came due, as handed to the dispatcher.
@@ -207,6 +210,8 @@ struct SchedulerState {
     rules: HashMap<String, CustomJobEntry>,
     /// Rules whose fire is still running; a rule never overlaps itself.
     running_rules: std::collections::HashSet<String>,
+    /// The next local midnight, once the countdown rollover is on.
+    badge_rollover: Option<DateTime<Utc>>,
     /// The one deadline the worker's timer is armed for, if any.
     armed: Option<DateTime<Utc>>,
 }
@@ -214,6 +219,13 @@ struct SchedulerState {
 impl SchedulerState {
     fn all_entries(&self) -> impl Iterator<Item = &CustomJobEntry> {
         self.entries.values().chain(self.rules.values())
+    }
+
+    fn earliest_deadline(&self) -> Option<DateTime<Utc>> {
+        self.all_entries()
+            .filter_map(CustomJobEntry::next_run_at)
+            .chain(self.badge_rollover)
+            .min()
     }
 }
 
@@ -544,19 +556,22 @@ impl CustomJobScheduler {
 
     #[cfg(test)]
     fn earliest_deadline(&self) -> Option<DateTime<Utc>> {
-        self.lock()
-            .all_entries()
-            .filter_map(CustomJobEntry::next_run_at)
-            .min()
+        self.lock().earliest_deadline()
+    }
+
+    /// Wake once at every local midnight from now on, for lifecycle
+    /// deletion countdowns. Wakes the worker so it re-arms.
+    pub fn enable_lifecycle_badge_rollover(&self) {
+        let next =
+            crate::lifecycle_rules::poster_badges::next_lifecycle_badge_rollover(self.clock.now());
+        self.lock().badge_rollover = Some(next);
+        self.reload.notify_one();
     }
 
     /// Pick the earliest deadline and record it as the one armed timer.
     fn arm(&self) -> Option<DateTime<Utc>> {
         let mut state = self.lock();
-        let deadline = state
-            .all_entries()
-            .filter_map(CustomJobEntry::next_run_at)
-            .min();
+        let deadline = state.earliest_deadline();
         state.armed = deadline;
         deadline
     }
@@ -567,11 +582,18 @@ impl CustomJobScheduler {
     }
 
     /// Take every fire due at `now` and advance those entries only. Scripts
-    /// come first, then lifecycle rules, each in id order.
+    /// come first, then lifecycle rules, each in id order, then the
+    /// countdown rollover. A rollover missed while the host slept fires
+    /// once, and the next is the first local midnight after `now`.
     pub fn take_due(&self, now: DateTime<Utc>) -> Vec<DueCustomJob> {
         let mut due = Vec::new();
         let mut state = self.lock();
         let state = &mut *state;
+        let rollover_due = state.badge_rollover.is_some_and(|at| at <= now);
+        if rollover_due {
+            state.badge_rollover =
+                Some(crate::lifecycle_rules::poster_badges::next_lifecycle_badge_rollover(now));
+        }
         for (target, entries) in [
             (CustomJobTarget::Script, &mut state.entries),
             (CustomJobTarget::LifecycleRule, &mut state.rules),
@@ -600,6 +622,14 @@ impl CustomJobScheduler {
             }
             taken.sort_by(|a, b| a.script_id.cmp(&b.script_id));
             due.extend(taken);
+        }
+        if rollover_due {
+            due.push(DueCustomJob {
+                target: CustomJobTarget::LifecycleBadgeRollover,
+                script_id: String::new(),
+                trigger_source: JobTriggerSource::ScheduledDaily,
+                execution_mode: ExecutionMode::FireAndForget,
+            });
         }
         due
     }
@@ -1404,6 +1434,59 @@ mod tests {
 
         token.cancel();
         handle.await.expect("worker exits");
+    }
+
+    #[tokio::test(start_paused = true)]
+    async fn the_badge_rollover_fires_once_at_each_local_midnight() {
+        use crate::lifecycle_rules::poster_badges::next_lifecycle_badge_rollover;
+
+        let scheduler = CustomJobScheduler::new(SchedulerClock::tokio_at(base()));
+        let source = Arc::new(CountingSource::default());
+        assert_eq!(scheduler.earliest_deadline(), None, "off until enabled");
+        scheduler.enable_lifecycle_badge_rollover();
+        let first = next_lifecycle_badge_rollover(base());
+        assert_eq!(scheduler.earliest_deadline(), Some(first));
+        let (mut fires, token, handle) = spawn_worker(&scheduler, source.clone());
+        // A day apart, so the bound is two days.
+        let next_rollover = async |fires: &mut tokio::sync::mpsc::UnboundedReceiver<_>| {
+            tokio::time::timeout(std::time::Duration::from_secs(48 * 3600), fires.recv())
+                .await
+                .expect("a rollover within the bound")
+                .expect("worker alive")
+        };
+
+        let (at, due) = next_rollover(&mut fires).await;
+        assert_eq!(at, first);
+        assert_eq!(due.target, CustomJobTarget::LifecycleBadgeRollover);
+        assert!(due.script_id.is_empty());
+        let second = next_lifecycle_badge_rollover(first);
+        assert_eq!(scheduler.armed_deadline(), Some(second));
+        let (at, due) = next_rollover(&mut fires).await;
+        assert_eq!(at, second);
+        assert_eq!(due.target, CustomJobTarget::LifecycleBadgeRollover);
+        assert!(fires.try_recv().is_err(), "one fire per midnight");
+        assert_eq!(source.loads.load(Ordering::SeqCst), 1);
+
+        token.cancel();
+        handle.await.expect("worker exits");
+    }
+
+    #[test]
+    fn a_missed_rollover_fires_once_and_the_next_is_after_now() {
+        use crate::lifecycle_rules::poster_badges::next_lifecycle_badge_rollover;
+
+        let scheduler = CustomJobScheduler::new(SchedulerClock::System);
+        scheduler.lock().badge_rollover = Some(base());
+        // The host slept through three midnights.
+        let now = base() + chrono::Duration::days(3) + chrono::Duration::hours(1);
+        let due = scheduler.take_due(now);
+        assert_eq!(due.len(), 1);
+        assert_eq!(due[0].target, CustomJobTarget::LifecycleBadgeRollover);
+        assert_eq!(
+            scheduler.earliest_deadline(),
+            Some(next_lifecycle_badge_rollover(now))
+        );
+        assert!(scheduler.take_due(now).is_empty());
     }
 
     /// Let every ready task run until it blocks on a timer or a channel.

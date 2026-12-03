@@ -2241,14 +2241,13 @@ pub async fn start_download_queue_poller_with_options(
                         .snapshot()
                         .await
                         .updated_at
-                        .map(|updated_at| {
+                        .map_or_default(|updated_at| {
                             chrono::Utc::now()
                                 .signed_duration_since(updated_at)
                                 .num_milliseconds()
                                 .max(0) as f64
                                 / 1_000.0
-                        })
-                        .unwrap_or(0.0),
+                        }),
                 );
                 let crate::ports::DownloadClientSnapshotOutcome {
                     items,

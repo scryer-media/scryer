@@ -10,7 +10,13 @@ type TitleHistoryViewProps = Parameters<typeof TitleHistoryView>[0];
 const require = createRequire(import.meta.url);
 
 type Deferred = {
-  variables: { filter: { titleIds: string[] | null } };
+  variables: {
+    filter: {
+      titleIds: string[] | null;
+      offset: number;
+      actorKinds?: string[];
+    };
+  };
   resolve: (value: unknown) => void;
 };
 
@@ -99,6 +105,17 @@ function mountContainer() {
   const setGlobalStatus = () => {};
   const translate = (key: string) => key;
   const historyRequests: Deferred[] = [];
+  // The page filter hook is stubbed; a test swaps its signature to stand for
+  // a filter the user built or a saved filter that was applied.
+  const pageFilters = {
+    state: {},
+    setState: () => {},
+    clear: () => {},
+    count: 0,
+    signature: "{}",
+    settled: true,
+    savedFilters: {},
+  };
   let registration: Registration | null = null;
   const client = {
     query(query: string, variables: Deferred["variables"]) {
@@ -142,6 +159,16 @@ function mountContainer() {
     "@/lib/reactive/domain-event-feed": { forEventTypes: () => () => true },
     "@/components/views/title-history-view": {
       TitleHistoryView: "title-history-view",
+    },
+    "@/components/common/page-filter-builder": {
+      PageFilterBuilder: "page-filter-builder",
+    },
+    "@/components/common/page-filter-sections": {
+      HistoryFilterSections: "history-filter-sections",
+    },
+    "@/lib/hooks/use-page-filters": {
+      HISTORY_FILTERS: {},
+      usePageFilters: () => pageFilters,
     },
     "@/lib/utils/library-filter": {
       normalizeLibraryFilterSelection: (current: string[]) => current,
@@ -189,6 +216,12 @@ function mountContainer() {
     render,
     unmount,
     historyRequests,
+    setFilterSignature: (signature: string) => {
+      pageFilters.signature = signature;
+    },
+    setFiltersSettled: (settled: boolean) => {
+      pageFilters.settled = settled;
+    },
     liveRefresh: () => {
       assert.ok(registration, "the container registers a live refresh");
       registration.run();
@@ -284,5 +317,48 @@ test("a live-event refetch that overtakes a user load still clears the loading s
   assert.deepEqual(
     view.events.map((event) => event.id),
     ["live-row"],
+  );
+});
+
+test("a new page filter reaches the query and starts from the first page", async (t) => {
+  const screen = mountContainer();
+  t.after(screen.unmount);
+
+  screen.render();
+  screen.historyRequests[0].resolve(historyPage(["first-row"]));
+  await settle();
+  const view = screen.render();
+  view.onNextPage();
+  screen.render();
+  const paged = screen.historyRequests.at(-1)!;
+  assert.equal(paged.variables.filter.offset, 50);
+
+  screen.setFilterSignature(JSON.stringify({ actorKinds: ["USER"] }));
+  screen.render();
+  screen.render();
+  const filtered = screen.historyRequests.at(-1)!;
+  assert.deepEqual(filtered.variables.filter.actorKinds, ["USER"]);
+  assert.equal(filtered.variables.filter.offset, 0);
+});
+
+test("no history request goes out before the opening restore is decided", async (t) => {
+  const screen = mountContainer();
+  t.after(screen.unmount);
+
+  screen.setFiltersSettled(false);
+  screen.render();
+  screen.render();
+  assert.equal(screen.historyRequests.length, 0);
+
+  // The restore applies a saved filter and settles in the same update; the
+  // first request already carries it.
+  screen.setFilterSignature(JSON.stringify({ actorKinds: ["SYSTEM"] }));
+  screen.setFiltersSettled(true);
+  screen.render();
+  screen.render();
+  assert.equal(screen.historyRequests.length, 1);
+  assert.deepEqual(
+    screen.historyRequests[0].variables.filter.actorKinds,
+    ["SYSTEM"],
   );
 });

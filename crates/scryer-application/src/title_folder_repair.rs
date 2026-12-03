@@ -101,7 +101,7 @@ pub fn title_folder_overlap_components(titles: &[TitleFolderRepairCandidate]) ->
         }
     };
     for indices in by_key.values() {
-        for pair in indices.windows(2) {
+        for pair in indices.array_windows::<2>() {
             union(&mut parent, pair[0], pair[1]);
         }
     }
@@ -524,9 +524,9 @@ mod tests {
 
     #[test]
     fn twenty_thousand_titles_on_one_folder_resolve() {
-        let titles = (0..20_000)
-            .map(|index| candidate(&format!("cinderwake-{index:05}"), "/tv/Cinderwake", 0, 1))
-            .collect::<Vec<_>>();
+        let titles = Vec::from_fn(20_000, |index| {
+            candidate(&format!("cinderwake-{index:05}"), "/tv/Cinderwake", 0, 1)
+        });
         let plan = plan_title_folder_repair(&titles);
         assert_eq!(plan.len(), 1);
         assert_eq!(plan[0].cleared.len(), 19_999);

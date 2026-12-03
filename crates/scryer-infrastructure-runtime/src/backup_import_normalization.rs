@@ -881,10 +881,24 @@ mod tests {
             ("list_exclusion_external_ids", 259),
             ("user_list_policies", 259),
             ("list_sync_runs", 259),
+            ("poster_overlay_libraries", 378),
+            ("poster_overlay_settings", 378),
+            ("poster_overlay_templates", 378),
+            ("poster_overlay_push_connections", 378),
+            ("plex_collection_lists", 378),
+            ("plex_collection_providers", 378),
+            ("poster_overlay_item_state", 380),
+            ("user_saved_filters", 382),
+            ("arr_compat_ids", 383),
+            ("arr_compat_commands", 383),
+            ("arr_compat_command_runs", 383),
         ];
         let mut export_tables = vec!["titles".to_string()];
         export_tables.extend(introduced.iter().map(|(table, _)| table.to_string()));
-        for source_version in [224, 225, 233, 234, 235, 236, 258, 259, 260] {
+        for source_version in [
+            224, 225, 233, 234, 235, 236, 258, 259, 260, 264, 265, 267, 268, 376, 377, 378, 379,
+            380, 381, 382, 383, 384,
+        ] {
             let mut row_counts = BTreeMap::from_iter([("titles".to_string(), 1)]);
             row_counts.extend(
                 introduced

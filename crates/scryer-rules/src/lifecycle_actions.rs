@@ -711,9 +711,8 @@ fn helper_redefined(name: &str, at: (usize, usize)) -> LifecycleActionScanIssue 
 /// would let a decision depend on something the hold never sees, so the
 /// only `data` a rule may name is its own package's.
 fn foreign_data_references(module: &Module) -> Vec<LifecycleActionScanIssue> {
-    let package = static_reference(&module.package.refr)
-        .map(|reference| reference.fields())
-        .unwrap_or_default();
+    let package =
+        static_reference(&module.package.refr).map_or_default(|reference| reference.fields());
     let is_foreign = |expr: &Expr| {
         static_reference(expr).is_some_and(|reference| {
             let fields = reference.fields();

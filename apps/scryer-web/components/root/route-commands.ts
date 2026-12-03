@@ -11,6 +11,7 @@ import {
   FileText,
   FolderCog,
   Inbox,
+  Layers,
   LayoutDashboard,
   ListChecks,
   ListPlus,
@@ -477,6 +478,22 @@ export function buildRouteCommands({
     ...(canViewLibraryInternals
       ? [
           {
+            id: "wanted-waiting",
+            label: `${t("nav.wanted")} / ${t("wanted.tabWaiting")}`,
+            description: t("wanted.tabWaiting"),
+            groupLabel: automationGroupLabel,
+            keywords: ["wanted", "waiting", "availability", "unreleased"],
+            icon: ListChecks,
+            onSelect: buildNavigate(
+              onNavigate,
+              "wanted",
+              undefined,
+              undefined,
+              undefined,
+              "waiting",
+            ),
+          } satisfies RouteCommand,
+          {
             id: "wanted-cutoff",
             label: `${t("nav.wanted")} / ${t("wanted.tabCutoff")}`,
             description: t("wanted.tabCutoff"),
@@ -747,6 +764,15 @@ export function buildRouteCommands({
             ],
             icon: Captions,
             onSelect: buildNavigate(onNavigate, "settings", "subtitles"),
+          } satisfies RouteCommand,
+          {
+            id: "settings-poster-overlays",
+            label: `${integrationsGroupLabel} / ${t("settings.posterOverlays.title")}`,
+            description: t("settings.posterOverlays.title"),
+            groupLabel: integrationsGroupLabel,
+            keywords: ["settings", "overlays", "posters", "badges", "artwork", "kometa"],
+            icon: Layers,
+            onSelect: buildNavigate(onNavigate, "settings", "posterOverlays"),
           } satisfies RouteCommand,
         ]
       : []),

@@ -107,7 +107,7 @@ pub(super) fn scratch_bytes(
         .fold(0usize, usize::saturating_add);
     let reference = 512usize
         .saturating_add(json_bytes(&authenticated.client.id))
-        .saturating_add(result.indexer_id.as_deref().map_or(0, json_bytes))
+        .saturating_add(result.indexer_id.as_deref().map_or_default(json_bytes))
         .saturating_add(source)
         .saturating_add(
             result
@@ -122,7 +122,7 @@ pub(super) fn scratch_bytes(
                 .extra
                 .get("info_hash")
                 .and_then(serde_json::Value::as_str)
-                .map_or(0, json_bytes),
+                .map_or_default(json_bytes),
         );
     // Owned fields, growing JSON/encryption vectors, nonce envelope, base64,
     // formatted URL, GUID input, and category clone/sort storage may overlap.
@@ -206,7 +206,7 @@ pub(super) fn scratch_bytes(
                     attribute
                         .name
                         .len()
-                        .saturating_add(attribute.namespace.as_ref().map_or(0, String::len))
+                        .saturating_add(attribute.namespace.as_ref().map_or_default(String::len))
                         .saturating_mul(2)
                         .saturating_add(512)
                 })

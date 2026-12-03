@@ -41,6 +41,8 @@ async fn seed_connection(services: &SqliteServices) {
             api_key: Some("api-key".to_string()),
             emby_server_id: None,
             emby_connect_enabled: false,
+            silo_api_url: None,
+            silo_server_id: None,
             path_mappings: Vec::new(),
             created_at: now,
             updated_at: now,
@@ -1327,9 +1329,7 @@ async fn a_favourite_title_read_past_the_bind_limit_is_chunked() {
         .await
         .expect("sweep");
 
-    let mut ids = (0..40_000)
-        .map(|index| format!("title-absent-{index}"))
-        .collect::<Vec<_>>();
+    let mut ids = Vec::from_fn(40_000, |index| format!("title-absent-{index}"));
     ids.push("title-movie".to_string());
     let favourites = store
         .audience_favorites_for_titles(&ids)

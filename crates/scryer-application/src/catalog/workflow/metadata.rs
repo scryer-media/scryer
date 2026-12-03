@@ -115,12 +115,7 @@ impl AppUseCase {
             &Utc::now(),
         );
         Ok(Some(crate::types::MovieAvailabilityProjection {
-            status: match decision.status {
-                crate::types::MovieAvailabilityStatus::Available => "available",
-                crate::types::MovieAvailabilityStatus::Waiting => "waiting",
-                crate::types::MovieAvailabilityStatus::Unknown => "unknown",
-            }
-            .to_string(),
+            status: decision.status.as_str().to_string(),
             effective_date: decision.effective_date,
             estimated: decision.estimated,
             reason: decision.reason,

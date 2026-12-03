@@ -3,6 +3,7 @@
 //! it claims to read.
 
 use super::*;
+use std::assert_matches;
 
 use crate::lifecycle_rules::{LifecycleActivityCheck, LifecyclePlaybackHold};
 use crate::ports::{
@@ -179,10 +180,7 @@ async fn a_session_on_a_known_file_holds_only_that_title() {
         let hold = app
             .lifecycle_playback_hold_for_title("title-a", destructive)
             .await;
-        assert!(
-            matches!(hold, LifecyclePlaybackHold::Hold { .. }),
-            "{hold:?}"
-        );
+        assert_matches!(hold, LifecyclePlaybackHold::Hold { .. }, "{hold:?}");
         assert_eq!(
             app.lifecycle_playback_hold_for_title("title-b", destructive)
                 .await,
@@ -231,10 +229,7 @@ async fn an_unreachable_connection_holds_only_destructive_work() {
     });
 
     let hold = app.lifecycle_playback_hold_for_title("title-a", true).await;
-    assert!(
-        matches!(hold, LifecyclePlaybackHold::Unknown { .. }),
-        "{hold:?}"
-    );
+    assert_matches!(hold, LifecyclePlaybackHold::Unknown { .. }, "{hold:?}");
     assert!(hold.holds());
     assert_eq!(
         app.lifecycle_playback_hold_for_title("title-a", false)
@@ -251,10 +246,7 @@ async fn a_broken_probe_is_unknown_rather_than_an_error() {
     });
 
     let hold = app.lifecycle_playback_hold_for_title("title-a", true).await;
-    assert!(
-        matches!(hold, LifecyclePlaybackHold::Unknown { .. }),
-        "{hold:?}"
-    );
+    assert_matches!(hold, LifecyclePlaybackHold::Unknown { .. }, "{hold:?}");
 }
 
 // ── Active acquisition ──────────────────────────────────────────────────────
@@ -372,10 +364,7 @@ async fn a_queued_import_naming_no_title_is_unknown() {
         .title_has_active_acquisition("title-1")
         .await
         .expect("activity");
-    assert!(
-        matches!(check, LifecycleActivityCheck::Unknown { .. }),
-        "{check:?}"
-    );
+    assert_matches!(check, LifecycleActivityCheck::Unknown { .. }, "{check:?}");
     assert!(check.holds_destructive_work());
 }
 
@@ -387,8 +376,5 @@ async fn an_empty_title_id_is_unknown() {
         .title_has_active_acquisition("  ")
         .await
         .expect("activity");
-    assert!(
-        matches!(check, LifecycleActivityCheck::Unknown { .. }),
-        "{check:?}"
-    );
+    assert_matches!(check, LifecycleActivityCheck::Unknown { .. }, "{check:?}");
 }

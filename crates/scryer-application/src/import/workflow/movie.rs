@@ -41,8 +41,7 @@ fn build_augmented_movie_import_metadata_for_title(
 ) -> ParsedReleaseMetadata {
     release_evidence
         .release_title(Some(source_video))
-        .map(|release_title| {
+        .map_or_default(|release_title| {
             normalize_release_title_signal(parse_import_release_for_title(&release_title, title))
         })
-        .unwrap_or_default()
 }

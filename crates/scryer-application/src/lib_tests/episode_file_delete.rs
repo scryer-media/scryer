@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 /// Seed a series title whose media files live under a real temp root, so the
 /// delete manifests can be built from actual files on disk.
@@ -131,13 +132,11 @@ async fn rejected_title_delete_does_not_record_an_inferred_folder() {
             .await
             .unwrap_err();
         assert!(!fixture.app.title_is_being_deleted(&fixture.title_id));
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. },
             "{error}"
         );
         let title = fixture
@@ -388,12 +387,12 @@ async fn nested_title_single_file_delete_refuses_sibling_path_and_keeps_row() {
         .app
         .preview_delete_media_file(&fixture.admin, &file_id)
         .await;
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Validation(_)
             | AppError::ValidationRefused { .. }
             | AppError::ValidationRefusedWithCount { .. })
-    ));
+    );
     assert_eq!(fixture.remaining_file_ids().await, vec![file_id]);
     assert_eq!(blake3::hash(&std::fs::read(path).unwrap()), before);
 }
@@ -856,13 +855,11 @@ async fn preview_delete_episode_files_rejects_an_empty_selection() {
         .preview_delete_episode_files(&fixture.admin, &fixture.title_id, &[])
         .await
         .expect_err("empty selection must be rejected");
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
 
@@ -871,13 +868,11 @@ async fn preview_delete_episode_files_rejects_an_empty_selection() {
         .start_delete_episode_files_job(&fixture.admin, &fixture.title_id, &[], false, None)
         .await
         .expect_err("empty selection must be rejected before a run is created");
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
     assert!(fixture.deletion_runs().await.is_empty());
@@ -905,11 +900,9 @@ async fn preview_delete_episode_files_requires_manage_titles() {
         .await
         .expect_err("viewer must not preview episode file deletes");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "expected Unauthorized, got {error:?}"
     );
 }
@@ -966,8 +959,8 @@ async fn delete_episode_files_requires_confirmation_for_disk_deletes() {
         .await
         .expect_err("disk delete without confirmation must be rejected");
 
-    assert!(
-        matches!(&error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("confirmation")),
+    assert_matches!(
+        &error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("confirmation"),
         "expected a confirmation validation error, got {error:?}"
     );
     assert!(
@@ -1026,8 +1019,8 @@ async fn delete_episode_files_rejects_a_busy_media_file_guard() {
         .await
         .expect_err("a busy media file must abort the whole batch");
 
-    assert!(
-        matches!(&error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains(&busy)),
+    assert_matches!(
+        &error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains(&busy),
         "expected a busy-file validation error, got {error:?}"
     );
     assert!(

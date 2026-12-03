@@ -61,6 +61,7 @@ import {
   type ManualImportVerdictEstimate,
 } from "@/lib/utils/manual-import-verdict";
 import { buildViewPath } from "@/lib/utils/routing";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import { useNavigate } from "react-router";
 import { useClient } from "urql";
 import { LoadingMark } from "@/components/common/loading-mark";
@@ -158,14 +159,6 @@ type ManualImportFileMapping = {
   seriesMovieLinkId?: string;
   discSelection?: import("@/lib/utils/manual-import-video-facts").ManualDiscSelection;
 };
-
-function formatFileSize(bytes: number) {
-  if (bytes <= 0) return "—";
-  const units = ["B", "KB", "MB", "GB", "TB"];
-  const i = Math.floor(Math.log(bytes) / Math.log(1024));
-  const val = bytes / Math.pow(1024, i);
-  return `${val.toFixed(i > 0 ? 1 : 0)} ${units[i]}`;
-}
 
 // The target a file's preview suggests, or "unassigned" when it suggests none.
 function suggestedTargetValue(file: FilePreview): string {
@@ -855,7 +848,11 @@ export function ManualImportDialog({
                           </div>
                         </TableCell>
                         <TableCell className="text-right font-[family-name:var(--font-code)] text-xs text-muted-foreground">
-                          {formatFileSize(file.sizeBytes)}
+                          {file.sizeBytes > 0
+                            ? formatByteCount(file.sizeBytes, {
+                                fractionDigits: 1,
+                              })
+                            : "—"}
                         </TableCell>
                         <TableCell className="text-center">
                           {file.quality ? (

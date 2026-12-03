@@ -466,6 +466,11 @@ pub fn from_library(
                 title_count: root_title_counts
                     .get(&root.id)
                     .map_or(0, |count| i32::try_from(*count).unwrap_or(i32::MAX)),
+                available_bytes: scryer_application::sampled_available_bytes(
+                    &root.path,
+                    Utc::now(),
+                )
+                .map(Long::from),
                 id: root.id.into(),
                 path: root.path,
                 is_default: root.is_default,

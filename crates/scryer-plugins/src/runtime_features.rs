@@ -80,6 +80,7 @@ fn compile_plugin_module(wasm: &[u8]) -> wasmtime::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn failed_simd_probe_degrades_to_baseline() {
@@ -157,11 +158,9 @@ mod tests {
     fn detected_features_use_catalog_feature_tokens() {
         let features = detect_supported_plugin_required_features();
         for feature in &features {
-            assert!(
-                matches!(
-                    feature.as_str(),
-                    PLUGIN_REQUIRED_FEATURE_SIMD128 | PLUGIN_REQUIRED_FEATURE_RELAXED_SIMD
-                ),
+            assert_matches!(
+                feature.as_str(),
+                PLUGIN_REQUIRED_FEATURE_SIMD128 | PLUGIN_REQUIRED_FEATURE_RELAXED_SIMD,
                 "unexpected feature token {feature}"
             );
         }
@@ -189,13 +188,11 @@ mod tests {
             assert!(capabilities.contains(&feature));
         }
         for capability in &capabilities {
-            assert!(
-                matches!(
-                    capability.as_str(),
-                    PLUGIN_RUNTIME_TARGET_WASIP2
-                        | PLUGIN_REQUIRED_FEATURE_SIMD128
-                        | PLUGIN_REQUIRED_FEATURE_RELAXED_SIMD
-                ),
+            assert_matches!(
+                capability.as_str(),
+                PLUGIN_RUNTIME_TARGET_WASIP2
+                    | PLUGIN_REQUIRED_FEATURE_SIMD128
+                    | PLUGIN_REQUIRED_FEATURE_RELAXED_SIMD,
                 "unexpected capability token {capability}"
             );
         }

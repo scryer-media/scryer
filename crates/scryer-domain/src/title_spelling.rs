@@ -891,6 +891,7 @@ pub fn compare_title_spelling_for_resolution(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn swedish_resolution_keeps_collation_distinct_from_accent_omission() {
@@ -1262,11 +1263,9 @@ mod tests {
                 &normalize_title_spelling(right),
                 Some(language),
             );
-            assert!(
-                matches!(
-                    result,
-                    Some(SpellingEquivalence::Exact | SpellingEquivalence::Locale(_))
-                ),
+            assert_matches!(
+                result,
+                Some(SpellingEquivalence::Exact | SpellingEquivalence::Locale(_)),
                 "{language}: {left} / {right}: {result:?}"
             );
         }
@@ -1334,11 +1333,9 @@ mod tests {
                 &normalize_title_spelling(right),
                 Some("uk"),
             );
-            assert!(
-                matches!(
-                    result,
-                    Some(SpellingEquivalence::Exact | SpellingEquivalence::Locale("uk"))
-                ),
+            assert_matches!(
+                result,
+                Some(SpellingEquivalence::Exact | SpellingEquivalence::Locale("uk")),
                 "{left} / {right}: {result:?}"
             );
         }
@@ -1544,11 +1541,9 @@ mod tests {
         ] {
             for language in ["x-jat", "ja", "jpn", "ja-Latn"] {
                 let result = compare_title_spelling(left, right, Some(language));
-                assert!(
-                    matches!(
-                        result,
-                        Some(SpellingEquivalence::Exact | SpellingEquivalence::Locale(_))
-                    ),
+                assert_matches!(
+                    result,
+                    Some(SpellingEquivalence::Exact | SpellingEquivalence::Locale(_)),
                     "{language} / {axis}: {left} / {right}: {result:?}"
                 );
             }
@@ -1578,11 +1573,9 @@ mod tests {
         // transliteration tag an anime catalog actually carries reads it. The
         // plain `ja` tag does not; that inconsistency is pinned in
         // `doubled_long_vowels_fold_for_every_vowel`.
-        assert!(
-            matches!(
-                compare_title_spelling("tôkyô monogatari", "tōkyō monogatari", Some("x-jat")),
-                Some(SpellingEquivalence::Exact | SpellingEquivalence::Locale(_))
-            ),
+        assert_matches!(
+            compare_title_spelling("tôkyô monogatari", "tōkyō monogatari", Some("x-jat")),
+            Some(SpellingEquivalence::Exact | SpellingEquivalence::Locale(_)),
             "a circumflex is a macron under the romanization tag"
         );
 
@@ -1688,11 +1681,9 @@ mod tests {
             // tag, not only `x-jat`.
             ("circumflex", "ja", "tôkyô monogatari", "tōkyō monogatari"),
         ] {
-            assert!(
-                matches!(
-                    compare_title_spelling(left, right, Some(language)),
-                    Some(SpellingEquivalence::Exact | SpellingEquivalence::Locale(_))
-                ),
+            assert_matches!(
+                compare_title_spelling(left, right, Some(language)),
+                Some(SpellingEquivalence::Exact | SpellingEquivalence::Locale(_)),
                 "{axis} under {language}: {left} / {right}"
             );
         }

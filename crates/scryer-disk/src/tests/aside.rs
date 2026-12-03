@@ -5,6 +5,7 @@
 
 use super::mark::numbered;
 use super::*;
+use std::assert_matches;
 
 const SOURCE: &str = "/srv/fixture-media/downloads/sample.mkv";
 
@@ -86,10 +87,7 @@ fn a_destination_that_reads_missing_once_the_source_is_aside_puts_it_back() {
         let (disk, backend) = scripted();
         let answer =
             disk.remove_source_beside_blocking(&p(SOURCE), &source_mark(), &p(dest), &mark(kept));
-        assert!(
-            matches!(answer, AsideRemoval::SameEntry),
-            "{dest}: {answer:?}"
-        );
+        assert_matches!(answer, AsideRemoval::SameEntry, "{dest}: {answer:?}");
         assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE), aside()]);
         assert_eq!(backend.paths_of("lstat"), [p(dest)]);
         assert_eq!(backend.calls_of("stat") + backend.calls_of("list"), 0);
@@ -113,10 +111,7 @@ fn on_the_sources_volume_a_destination_still_read_as_adopted_lets_the_set_aside_
         backend.stat_is(dest, Ok(kept));
         let answer =
             disk.remove_source_beside_blocking(&p(SOURCE), &source_mark(), &p(dest), &mark(kept));
-        assert!(
-            matches!(answer, AsideRemoval::Removed),
-            "{dest}: {answer:?}"
-        );
+        assert_matches!(answer, AsideRemoval::Removed, "{dest}: {answer:?}");
         assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE)]);
         assert_eq!(backend.paths_of("lstat"), [p(dest)]);
         assert_eq!(backend.calls_of("list"), 0);
@@ -144,9 +139,9 @@ fn a_destination_with_the_sources_number_and_no_other_name_keeps_the_source() {
         let answer =
             disk.remove_source_beside_blocking(&p(SOURCE), &source_mark(), &p(dest), &mark(kept));
         if one_volume {
-            assert!(matches!(answer, AsideRemoval::SameEntry), "{answer:?}");
+            assert_matches!(answer, AsideRemoval::SameEntry, "{answer:?}");
         } else {
-            assert!(matches!(answer, AsideRemoval::CannotTell), "{answer:?}");
+            assert_matches!(answer, AsideRemoval::CannotTell, "{answer:?}");
         }
         assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE), aside()]);
         assert_eq!(
@@ -164,7 +159,7 @@ fn a_destination_with_the_sources_number_and_no_other_name_keeps_the_source() {
     );
     let answer =
         disk.remove_source_beside_blocking(&p(SOURCE), &source_mark(), &p(dest), &mark(kept));
-    assert!(matches!(answer, AsideRemoval::Removed), "{answer:?}");
+    assert_matches!(answer, AsideRemoval::Removed, "{answer:?}");
     assert_eq!(backend.paths_of("remove_file"), [aside()]);
 }
 
@@ -182,7 +177,7 @@ fn on_the_sources_volume_an_unnumbered_destination_must_be_listed_in_its_folder(
         backend.lists(folder, &[("sample.mkv", None)]);
         let answer =
             disk.remove_source_beside_blocking(&p(SOURCE), &source_mark(), &p(dest), &mark(kept));
-        assert!(matches!(answer, AsideRemoval::Removed), "{answer:?}");
+        assert_matches!(answer, AsideRemoval::Removed, "{answer:?}");
         assert_eq!(backend.paths_of("list"), [p(folder)]);
         assert_eq!(backend.paths_of("remove_file"), [aside()]);
 
@@ -191,7 +186,7 @@ fn on_the_sources_volume_an_unnumbered_destination_must_be_listed_in_its_folder(
         backend.lists(folder, &[("other.mkv", None)]);
         let answer =
             disk.remove_source_beside_blocking(&p(SOURCE), &source_mark(), &p(dest), &mark(kept));
-        assert!(matches!(answer, AsideRemoval::CannotTell), "{answer:?}");
+        assert_matches!(answer, AsideRemoval::CannotTell, "{answer:?}");
         assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE), aside()]);
         assert_eq!(backend.calls_of("remove_file"), 0);
     }
@@ -212,7 +207,7 @@ fn off_the_sources_volume_the_destination_must_be_listed_in_its_folder() {
         backend.lists(folder, &[("other.mkv", None), ("sample.mkv", None)]);
         let answer =
             disk.remove_source_beside_blocking(&p(SOURCE), &source_mark(), &p(dest), &mark(kept));
-        assert!(matches!(answer, AsideRemoval::Removed), "{answer:?}");
+        assert_matches!(answer, AsideRemoval::Removed, "{answer:?}");
         assert_eq!(backend.paths_of("list"), [p(folder)]);
         assert_eq!(backend.paths_of("remove_file"), [aside()]);
 
@@ -226,7 +221,7 @@ fn off_the_sources_volume_the_destination_must_be_listed_in_its_folder() {
                 &p(dest),
                 &mark(kept),
             );
-            assert!(matches!(answer, AsideRemoval::CannotTell), "{answer:?}");
+            assert_matches!(answer, AsideRemoval::CannotTell, "{answer:?}");
             assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE), aside()]);
             assert_eq!(backend.calls_of("remove_file"), 0);
         }
@@ -235,11 +230,9 @@ fn off_the_sources_volume_the_destination_must_be_listed_in_its_folder() {
         backend.stat_is(dest, Ok(kept));
         let answer =
             disk.remove_source_beside_blocking(&p(SOURCE), &source_mark(), &p(dest), &mark(kept));
-        assert!(
-            matches!(
-                answer,
-                AsideRemoval::DestinationUnread(PathReading::Unreachable { .. })
-            ),
+        assert_matches!(
+            answer,
+            AsideRemoval::DestinationUnread(PathReading::Unreachable { .. }),
             "{answer:?}"
         );
         assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE), aside()]);
@@ -261,7 +254,7 @@ fn telling_a_destination_apart_puts_the_source_back_and_removes_nothing() {
         &p(dest),
         &mark(on_volume(2, 7, Some(1))),
     );
-    assert!(matches!(answer, AsideRemoval::SameEntry), "{answer:?}");
+    assert_matches!(answer, AsideRemoval::SameEntry, "{answer:?}");
     assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE), aside()]);
     assert_eq!(backend.paths_of("lstat"), [p(dest)]);
     assert_eq!(
@@ -278,7 +271,7 @@ fn telling_a_destination_apart_puts_the_source_back_and_removes_nothing() {
     );
     let answer =
         disk.tell_apart_by_set_aside_blocking(&p(SOURCE), &source_mark(), &p(dest), &mark(kept));
-    assert!(matches!(answer, AsideRemoval::Apart), "{answer:?}");
+    assert_matches!(answer, AsideRemoval::Apart, "{answer:?}");
     assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE), aside()]);
     assert_eq!(
         backend.paths_of("list"),
@@ -326,7 +319,7 @@ fn a_destination_link_to_the_source_puts_the_source_back() {
     backend.stats_in_turn(&dest, &[Ok(link(9)), Err(io::ErrorKind::NotFound)]);
     let answer =
         disk.remove_source_beside_blocking(&p(SOURCE), &source_mark(), &dest, &mark(link(9)));
-    assert!(matches!(answer, AsideRemoval::SameEntry), "{answer:?}");
+    assert_matches!(answer, AsideRemoval::SameEntry, "{answer:?}");
     assert_eq!(backend.paths_of("lstat"), std::slice::from_ref(&dest));
     assert_eq!(backend.paths_of("stat"), std::slice::from_ref(&dest));
     assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE), aside()]);
@@ -336,7 +329,7 @@ fn a_destination_link_to_the_source_puts_the_source_back() {
     backend.stats_in_turn(&dest, &[Ok(link(9)), Ok(named(8, 1))]);
     let answer =
         disk.remove_source_beside_blocking(&p(SOURCE), &source_mark(), &dest, &mark(link(9)));
-    assert!(matches!(answer, AsideRemoval::Removed), "{answer:?}");
+    assert_matches!(answer, AsideRemoval::Removed, "{answer:?}");
     assert_eq!(backend.paths_of("remove_file"), [aside()]);
 }
 
@@ -354,10 +347,7 @@ fn a_changed_or_unread_destination_puts_the_source_back() {
         &p(dest),
         &mark(named(8, 1)),
     );
-    assert!(
-        matches!(answer, AsideRemoval::DestinationChanged),
-        "{answer:?}"
-    );
+    assert_matches!(answer, AsideRemoval::DestinationChanged, "{answer:?}");
     assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE), aside()]);
     assert_eq!(backend.calls_of("remove_file"), 0);
 
@@ -369,10 +359,7 @@ fn a_changed_or_unread_destination_puts_the_source_back() {
         &p(dest),
         &mark(named(8, 1)),
     );
-    assert!(
-        matches!(answer, AsideRemoval::DestinationUnread(_)),
-        "{answer:?}"
-    );
+    assert_matches!(answer, AsideRemoval::DestinationUnread(_), "{answer:?}");
     assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE), aside()]);
     assert_eq!(backend.calls_of("remove_file"), 0);
 }
@@ -412,7 +399,7 @@ fn a_refused_set_aside_leaves_the_source_alone_and_names_a_taken_name() {
         &p(dest),
         &mark(named(8, 1)),
     );
-    assert!(matches!(answer, AsideRemoval::NotSetAside(_)), "{answer:?}");
+    assert_matches!(answer, AsideRemoval::NotSetAside(_), "{answer:?}");
     assert_eq!(
         backend.calls_of("lstat") + backend.calls_of("remove_file"),
         0
@@ -455,7 +442,7 @@ fn a_claimed_set_aside_that_left_a_name_puts_back_only_the_sources_own_file() {
             &p(dest),
             &mark(named(8, 1)),
         );
-        assert!(matches!(answer, AsideRemoval::NotSetAside(_)), "{answer:?}");
+        assert_matches!(answer, AsideRemoval::NotSetAside(_), "{answer:?}");
         assert_eq!(backend.paths_of("rename_claimed"), [p(SOURCE)]);
         assert_eq!(backend.paths_of("lstat"), std::slice::from_ref(&aside));
     }
@@ -468,7 +455,7 @@ fn a_claimed_set_aside_that_left_a_name_puts_back_only_the_sources_own_file() {
         &p(dest),
         &mark(named(8, 1)),
     );
-    assert!(matches!(answer, AsideRemoval::NotSetAside(_)), "{answer:?}");
+    assert_matches!(answer, AsideRemoval::NotSetAside(_), "{answer:?}");
     assert_eq!(
         backend.paths_of("rename_claimed"),
         [p(SOURCE), aside.clone()]
@@ -491,7 +478,7 @@ fn a_claimed_set_aside_that_left_a_name_puts_back_only_the_sources_own_file() {
             &p(dest),
             &mark(named(8, 1)),
         );
-        assert!(matches!(answer, AsideRemoval::NotSetAside(_)), "{answer:?}");
+        assert_matches!(answer, AsideRemoval::NotSetAside(_), "{answer:?}");
         assert_eq!(backend.paths_of("lstat"), [aside.clone(), p(SOURCE)]);
         let renamed: &[PathBuf] = if put_back {
             &[p(SOURCE), aside.clone()]
@@ -510,7 +497,7 @@ fn a_claimed_set_aside_that_left_a_name_puts_back_only_the_sources_own_file() {
         &p(dest),
         &mark(named(8, 1)),
     );
-    assert!(matches!(answer, AsideRemoval::NotSetAside(_)), "{answer:?}");
+    assert_matches!(answer, AsideRemoval::NotSetAside(_), "{answer:?}");
     assert_eq!(backend.paths_of("lstat"), std::slice::from_ref(&aside));
     assert_eq!(backend.paths_of("rename_claimed"), [p(SOURCE)]);
 }
@@ -559,7 +546,7 @@ fn a_failed_put_back_or_removal_says_where_the_file_is() {
         &p(dest),
         &mark(named(8, 1)),
     );
-    assert!(matches!(answer, AsideRemoval::NotRemoved(_)), "{answer:?}");
+    assert_matches!(answer, AsideRemoval::NotRemoved(_), "{answer:?}");
     assert_eq!(
         backend.paths_of("rename_no_replace"),
         [p(SOURCE), aside.clone()]
@@ -607,11 +594,8 @@ fn a_failed_put_back_or_removal_says_where_the_file_is() {
             &mark(named(8, 1)),
         );
         match put_back_by_another {
-            true => assert!(
-                matches!(answer, AsideRemoval::RemovalUnconfirmed(_)),
-                "{answer:?}"
-            ),
-            false => assert!(matches!(answer, AsideRemoval::Removed), "{answer:?}"),
+            true => assert_matches!(answer, AsideRemoval::RemovalUnconfirmed(_), "{answer:?}"),
+            false => assert_matches!(answer, AsideRemoval::Removed, "{answer:?}"),
         }
         assert_eq!(backend.paths_of("rename_no_replace"), [p(SOURCE)]);
         assert_eq!(
@@ -638,7 +622,7 @@ fn a_set_aside_source_left_by_an_interruption_is_put_back() {
     let (disk, backend) = scripted();
     backend.stat_is(aside.to_str().unwrap(), Ok(named(7, 1)));
     let answer = disk.put_back_set_aside_source_blocking(&p(SOURCE));
-    assert!(matches!(answer, PutBackAside::PutBack), "{answer:?}");
+    assert_matches!(answer, PutBackAside::PutBack, "{answer:?}");
     assert_eq!(backend.paths_of("lstat"), std::slice::from_ref(&aside));
     assert_eq!(
         backend.paths_of("rename_no_replace"),
@@ -656,7 +640,7 @@ fn a_set_aside_source_left_by_an_interruption_is_put_back() {
             backend.stat_is(aside.to_str().unwrap(), Ok(stat));
         }
         let answer = disk.put_back_set_aside_source_blocking(&p(SOURCE));
-        assert!(matches!(answer, PutBackAside::Nothing), "{answer:?}");
+        assert_matches!(answer, PutBackAside::Nothing, "{answer:?}");
         assert_eq!(backend.paths_of("lstat"), std::slice::from_ref(&aside));
         assert_eq!(backend.calls_of("rename_no_replace"), 0);
         assert_eq!(backend.calls_of("remove_file"), 0);
@@ -669,7 +653,7 @@ fn a_set_aside_source_left_by_an_interruption_is_put_back() {
             backend.stat_is(SOURCE, Ok(named(8, 1)));
         }
         let answer = disk.put_back_set_aside_source_blocking(&p(SOURCE));
-        assert!(matches!(answer, PutBackAside::Nothing), "{answer:?}");
+        assert_matches!(answer, PutBackAside::Nothing, "{answer:?}");
         assert_eq!(backend.paths_of("lstat"), std::slice::from_ref(&aside));
         assert_eq!(
             backend.paths_of("remove_file"),
@@ -725,7 +709,7 @@ fn a_failed_put_back_names_the_set_aside_file_only_while_it_is_there() {
         io::ErrorKind::PermissionDenied,
     );
     let answer = disk.put_back_set_aside_source_blocking(&p(SOURCE));
-    assert!(matches!(answer, PutBackAside::Nothing), "{answer:?}");
+    assert_matches!(answer, PutBackAside::Nothing, "{answer:?}");
     assert_eq!(backend.paths_of("lstat"), [aside.clone(), aside.clone()]);
     assert_eq!(backend.calls_of("remove_file"), 0);
 }
@@ -753,7 +737,7 @@ fn an_empty_file_at_the_set_aside_name_is_cleared_and_a_nonempty_one_kept() {
         &p(dest),
         &mark(named(8, 1)),
     );
-    assert!(matches!(answer, AsideRemoval::Removed), "{answer:?}");
+    assert_matches!(answer, AsideRemoval::Removed, "{answer:?}");
     assert_eq!(
         backend.paths_of("rename_no_replace"),
         [p(SOURCE), p(SOURCE)]
@@ -817,7 +801,7 @@ async fn a_put_back_that_succeeds_on_an_early_retry_answers_what_was_found() {
             &mark(named(7, 1)),
         )
         .await;
-    assert!(matches!(answer, AsideRemoval::SameEntry), "{answer:?}");
+    assert_matches!(answer, AsideRemoval::SameEntry, "{answer:?}");
     assert_eq!(
         backend.paths_of("rename_no_replace"),
         [p(SOURCE), aside(), aside(), aside(), aside()]
@@ -875,10 +859,7 @@ async fn a_put_back_that_keeps_failing_leaves_the_file_at_its_set_aside_name() {
         &p(SAME_ENTRY),
         &mark(named(7, 1)),
     );
-    assert!(
-        matches!(answer, AsideRemoval::PutBackFailed { .. }),
-        "{answer:?}"
-    );
+    assert_matches!(answer, AsideRemoval::PutBackFailed { .. }, "{answer:?}");
     assert_eq!(clock.now(), at(30));
     assert_eq!(backend.calls_of("rename_no_replace"), 1 + 12);
     assert_eq!(backend.calls_of("remove_file"), 0);
@@ -905,7 +886,7 @@ async fn a_put_back_stops_once_the_set_aside_name_no_longer_holds_the_file() {
             )
             .await;
         match at_source {
-            true => assert!(matches!(answer, AsideRemoval::SameEntry), "{answer:?}"),
+            true => assert_matches!(answer, AsideRemoval::SameEntry, "{answer:?}"),
             false => match answer {
                 AsideRemoval::SetAsideMoved { at, .. } => assert_eq!(at, aside()),
                 other => panic!("{other:?}"),
@@ -940,7 +921,7 @@ async fn a_put_back_retries_a_set_aside_file_its_volume_renumbered() {
             .await;
         match put_back_on_retry {
             true => {
-                assert!(matches!(answer, AsideRemoval::SameEntry), "{answer:?}");
+                assert_matches!(answer, AsideRemoval::SameEntry, "{answer:?}");
                 assert_eq!(
                     backend.paths_of("rename_no_replace"),
                     [p(SOURCE), aside(), aside()]
@@ -977,10 +958,7 @@ async fn a_put_back_retries_a_set_aside_file_its_volume_renumbered() {
             &mark(named(7, 1)),
         )
         .await;
-    assert!(
-        matches!(answer, AsideRemoval::SetAsideMoved { .. }),
-        "{answer:?}"
-    );
+    assert_matches!(answer, AsideRemoval::SetAsideMoved { .. }, "{answer:?}");
     assert_eq!(backend.calls_of("remove_file"), 0);
 }
 
@@ -1011,20 +989,20 @@ fn on_real_files_a_linked_folder_alias_keeps_the_source() {
         &through_alias,
         &read(&through_alias),
     );
-    assert!(matches!(answer, AsideRemoval::SameEntry), "{answer:?}");
+    assert_matches!(answer, AsideRemoval::SameEntry, "{answer:?}");
     assert_eq!(std::fs::read(&source).unwrap(), b"payload");
     assert!(!aside_path_for(&source).exists());
 
     let link = library.join("link.mkv");
     std::os::unix::fs::symlink(&source, &link).unwrap();
     let answer = disk.remove_source_beside_blocking(&source, &source_read, &link, &read(&link));
-    assert!(matches!(answer, AsideRemoval::SameEntry), "{answer:?}");
+    assert_matches!(answer, AsideRemoval::SameEntry, "{answer:?}");
     assert_eq!(std::fs::read(&source).unwrap(), b"payload");
 
     let second = library.join("second.mkv");
     std::fs::hard_link(&source, &second).unwrap();
     let answer = disk.remove_source_beside_blocking(&source, &source_read, &second, &read(&second));
-    assert!(matches!(answer, AsideRemoval::Removed), "{answer:?}");
+    assert_matches!(answer, AsideRemoval::Removed, "{answer:?}");
     assert!(!source.exists());
     assert!(!aside_path_for(&source).exists());
     assert_eq!(std::fs::read(&second).unwrap(), b"payload");

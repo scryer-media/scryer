@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 fn hydration_test_movie(tvdb_id: i64, name: &str) -> MovieMetadata {
     MovieMetadata {
@@ -51,18 +52,16 @@ async fn movie_defaults_remain_inherited_and_reject_unassigned_markets() {
     assert_eq!(explicit.min_availability.as_deref(), Some("in_cinemas"));
 
     for market in ["AA", "ZZ", "UK", "USA", "1A"] {
-        assert!(
-            matches!(
-                app.update_media_settings(
-                    &user,
-                    MediaFacet::Movie,
-                    movie_availability_update(None, Some(market), None),
-                )
-                .await,
-                Err(AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. })
-            ),
+        assert_matches!(
+            app.update_media_settings(
+                &user,
+                MediaFacet::Movie,
+                movie_availability_update(None, Some(market), None),
+            )
+            .await,
+            Err(AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. }),
             "{market}"
         );
     }
@@ -292,7 +291,7 @@ async fn movie_availability_resolves_title_then_library_then_facet() {
 
     let mut series_override = empty_library_settings_override();
     series_override.movie_availability.release_market = Some("GB".into());
-    assert!(matches!(
+    assert_matches!(
         app.update_library_settings(
             &user,
             &scryer_domain::default_library_id_for_facet(&MediaFacet::Series),
@@ -302,7 +301,7 @@ async fn movie_availability_resolves_title_then_library_then_facet() {
         Err(AppError::Validation(_)
             | AppError::ValidationRefused { .. }
             | AppError::ValidationRefusedWithCount { .. })
-    ));
+    );
 }
 
 fn movie_availability_update(
@@ -653,19 +652,17 @@ async fn movie_smg_identity_backfill_keeps_its_cursor_after_an_unresolved_pass()
     let first =
         crate::catalog::title_hydration::run_movie_smg_identity_backfill_tick(&app, &token, 1)
             .await;
-    assert!(matches!(
-        first,
-        crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Completed(ref summary)
-            if summary.unresolved == 1
-    ));
+    assert!(
+        matches!(first, crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Completed(ref summary)
+            if summary.unresolved == 1)
+    );
     let second =
         crate::catalog::title_hydration::run_movie_smg_identity_backfill_tick(&app, &token, 1)
             .await;
-    assert!(matches!(
-        second,
-        crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Completed(ref summary)
-            if summary == &Default::default()
-    ));
+    assert!(
+        matches!(second, crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Completed(ref summary)
+            if summary == &Default::default())
+    );
     assert_eq!(gateway.calls.lock().await.len(), 1);
     assert_eq!(
         titles
@@ -698,19 +695,17 @@ async fn movie_smg_identity_backfill_excludes_a_title_after_the_attempt_cap() {
     let first =
         crate::catalog::title_hydration::run_movie_smg_identity_backfill_tick(&app, &token, 1)
             .await;
-    assert!(matches!(
-        first,
-        crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Completed(ref summary)
-            if summary.unresolved == 1
-    ));
+    assert!(
+        matches!(first, crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Completed(ref summary)
+            if summary.unresolved == 1)
+    );
     let second =
         crate::catalog::title_hydration::run_movie_smg_identity_backfill_tick(&app, &token, 1)
             .await;
-    assert!(matches!(
-        second,
-        crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Completed(ref summary)
-            if summary == &Default::default()
-    ));
+    assert!(
+        matches!(second, crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Completed(ref summary)
+            if summary == &Default::default())
+    );
     assert_eq!(gateway.calls.lock().await.len(), 1);
     assert_eq!(
         titles
@@ -741,11 +736,8 @@ async fn movie_smg_identity_backfill_reports_a_gateway_error_as_a_failed_tick() 
             crate::catalog::title_hydration::run_movie_smg_identity_backfill_tick(&app, &token, 1)
                 .await;
         assert!(
-            matches!(
-                &tick,
-                crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Failed(error)
-                    if error.to_string().contains("fixture title surface failure")
-            ),
+            matches!(&tick, crate::catalog::title_hydration::MovieSmgIdentityBackfillTick::Failed(error)
+                if error.to_string().contains("fixture title surface failure")),
             "a gateway error must surface as a failed tick"
         );
     }
@@ -865,7 +857,7 @@ async fn movie_smg_identity_backfill_backs_off_while_the_gateway_fails_and_reset
 #[tokio::test]
 async fn movie_smg_identity_backfill_waits_out_a_gateway_retry_after() {
     let gateway = Arc::new(MovieTitleResolutionGateway::default());
-    *gateway.resolve_failure.lock().unwrap() = Some(Some(std::time::Duration::from_secs(12 * 60)));
+    *gateway.resolve_failure.lock().unwrap() = Some(Some(std::time::Duration::from_mins(12)));
     let (app, user, _titles) = bootstrap_with_metadata_gateway_and_titles(gateway.clone());
     app.add_title_with_outcome(&user, hydration_test_title("Retry After", 951_103))
         .await

@@ -17,7 +17,7 @@ use sqlx::{ConnectOptions, Connection};
 use tokio::time::Instant;
 
 pub(super) const STARTUP_TIMEOUT_ENV: &str = "SCRYER_POSTGRES_STARTUP_TIMEOUT_SECS";
-const DEFAULT_STARTUP_WINDOW: Duration = Duration::from_secs(120);
+const DEFAULT_STARTUP_WINDOW: Duration = Duration::from_mins(2);
 const MAX_STARTUP_WINDOW_SECS: u64 = 86_400;
 const INITIAL_BACKOFF: Duration = Duration::from_secs(1);
 const MAX_BACKOFF: Duration = Duration::from_secs(10);
@@ -568,7 +568,7 @@ mod tests {
         let exhausted = RetryFailure {
             error: StartupConnectError::Sqlx(io_error(io::ErrorKind::ConnectionRefused)),
             attempts: 7,
-            elapsed: Duration::from_secs(120),
+            elapsed: Duration::from_mins(2),
             window_exhausted: true,
         };
         let message = startup_failure_message(&exhausted);

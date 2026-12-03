@@ -1,5 +1,6 @@
 use super::*;
 use crate::queries::sql_runtime::{SqlArg, SqlRuntime, StoreDatastore};
+use std::assert_matches;
 
 #[tokio::test]
 async fn nzbget_client_is_sendable() {
@@ -122,22 +123,22 @@ async fn title_create_requires_an_existing_library_for_the_title_facet() {
     let missing_err = TitleRepository::create(&catalog, missing_library)
         .await
         .expect_err("missing library should reject title creation");
-    assert!(matches!(
+    assert_matches!(
         missing_err,
         scryer_application::AppError::Validation(message) | scryer_application::AppError::ValidationRefused { message, .. }
             if message.contains("missing-library") && message.contains("movie")
-    ));
+    );
 
     let mut wrong_facet = make_test_title("title-wrong-library-facet", None);
     wrong_facet.facet = MediaFacet::Series;
     let facet_err = TitleRepository::create(&catalog, wrong_facet)
         .await
         .expect_err("library from another facet should reject title creation");
-    assert!(matches!(
+    assert_matches!(
         facet_err,
         scryer_application::AppError::Validation(message) | scryer_application::AppError::ValidationRefused { message, .. }
             if message.contains("series")
-    ));
+    );
 
     let _ = std::fs::remove_file(db);
 }
@@ -485,11 +486,11 @@ async fn title_update_metadata_keeps_validation_and_not_found_errors() {
     let empty_err = TitleRepository::update_metadata(&catalog, &title.id, None, None, None, None)
         .await
         .expect_err("empty update should fail validation");
-    assert!(matches!(
+    assert_matches!(
         empty_err,
         scryer_application::AppError::Validation(message) | scryer_application::AppError::ValidationRefused { message, .. }
             if message.contains("at least one title field")
-    ));
+    );
 
     let blank_name_err = TitleRepository::update_metadata(
         &catalog,
@@ -501,11 +502,11 @@ async fn title_update_metadata_keeps_validation_and_not_found_errors() {
     )
     .await
     .expect_err("blank title name should fail validation");
-    assert!(matches!(
+    assert_matches!(
         blank_name_err,
         scryer_application::AppError::Validation(message) | scryer_application::AppError::ValidationRefused { message, .. }
             if message.contains("title name cannot be empty")
-    ));
+    );
 
     let missing_err = TitleRepository::update_metadata(
         &catalog,
@@ -517,10 +518,10 @@ async fn title_update_metadata_keeps_validation_and_not_found_errors() {
     )
     .await
     .expect_err("missing title update should fail not found");
-    assert!(matches!(
+    assert_matches!(
         missing_err,
         scryer_application::AppError::NotFound(message) | scryer_application::AppError::NotFoundReason { message, .. } if message.contains("missing-title")
-    ));
+    );
 
     let renamed = TitleRepository::update_metadata(
         &catalog,
@@ -1945,11 +1946,11 @@ async fn title_queries_get_by_facet_and_slug_trim_input_and_reject_duplicates() 
         TitleRepository::get_by_facet_and_slug(&catalog, MediaFacet::Movie, "earth-defenders")
             .await
             .expect_err("duplicate slug lookup should fail validation");
-    assert!(matches!(
+    assert_matches!(
         err,
         scryer_application::AppError::Validation(message) | scryer_application::AppError::ValidationRefused { message, .. }
             if message.contains("earth-defenders") && message.contains("multiple titles")
-    ));
+    );
 
     let _ = std::fs::remove_file(db);
 }
@@ -2000,11 +2001,11 @@ async fn title_queries_get_by_facet_libraries_and_slug_trim_input_and_reject_dup
     )
     .await
     .expect_err("duplicate library slug lookup should fail validation");
-    assert!(matches!(
+    assert_matches!(
         err,
         scryer_application::AppError::Validation(message) | scryer_application::AppError::ValidationRefused { message, .. }
             if message.contains("planet-heroes") && message.contains("multiple titles")
-    ));
+    );
 
     let _ = std::fs::remove_file(db);
 }
@@ -2600,10 +2601,7 @@ async fn replace_title_image_and_append_event_commits_image_and_event_atomically
         .expect("domain event list should succeed");
     assert_eq!(events.len(), 1);
     assert_eq!(events[0].event_id, event.event_id);
-    assert!(matches!(
-        events[0].payload,
-        DomainEventPayload::TitleUpdated(_)
-    ));
+    assert_matches!(events[0].payload, DomainEventPayload::TitleUpdated(_));
 
     let _ = std::fs::remove_file(db);
 }
@@ -3797,6 +3795,73 @@ async fn leaving_community_numbering_clears_the_layout_in_the_same_save() {
         vec![frozen],
         "the frozen season stays for a later switch back"
     );
+
+    let _ = std::fs::remove_file(db);
+}
+
+#[tokio::test]
+async fn tagging_layouts_applied_together_matches_tagging_each_title() {
+    let (services, db) = temp_services("scryer_title_layout_applied_batch").await;
+    let catalog = title_store(&services);
+    let community = vec!["scryer:library-numbering:community".to_string()];
+    let mut seeded = Vec::new();
+    for lane in ["together", "each"] {
+        let mut ids = Vec::new();
+        for (index, pre_applied) in [false, true, false].into_iter().enumerate() {
+            let mut title = make_test_title(&format!("layout-{lane}-{index}"), None);
+            title.facet = MediaFacet::Anime;
+            title.library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Anime);
+            title.tags = community.clone();
+            TitleRepository::create(&catalog, title.clone())
+                .await
+                .expect("title should insert");
+            if pre_applied {
+                TitleRepository::set_library_layout_applied(&catalog, &title.id)
+                    .await
+                    .expect("tag should set");
+            }
+            ids.push(title.id);
+        }
+        ids.push(format!("layout-{lane}-absent"));
+        seeded.push(ids);
+    }
+
+    TitleRepository::set_library_layout_applied_for_titles(&catalog, &seeded[0])
+        .await
+        .expect("titles should tag together");
+    for title_id in &seeded[1] {
+        TitleRepository::set_library_layout_applied(&catalog, title_id)
+            .await
+            .expect("title should tag");
+    }
+
+    for (together, each) in seeded[0].iter().zip(&seeded[1]) {
+        let together = TitleRepository::get_by_id(&catalog, together)
+            .await
+            .expect("title should load");
+        let each = TitleRepository::get_by_id(&catalog, each)
+            .await
+            .expect("title should load");
+        assert_eq!(
+            together.as_ref().map(|title| &title.tags),
+            each.as_ref().map(|title| &title.tags)
+        );
+        if let Some(title) = together {
+            assert_eq!(
+                title
+                    .tags
+                    .iter()
+                    .filter(|tag| *tag == scryer_domain::LIBRARY_LAYOUT_APPLIED_TAG)
+                    .count(),
+                1,
+                "{}: tagged once",
+                title.id
+            );
+        }
+    }
+    TitleRepository::set_library_layout_applied_for_titles(&catalog, &[])
+        .await
+        .expect("no titles writes nothing");
 
     let _ = std::fs::remove_file(db);
 }

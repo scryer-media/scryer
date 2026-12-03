@@ -211,7 +211,7 @@ impl ApplyFileChunks {
     fn next_index(&self, library_id: &str) -> i32 {
         self.libraries
             .get(library_id)
-            .map_or(0, |(_, index)| *index)
+            .map_or_default(|(_, index)| *index)
     }
 
     async fn mark_ready(
@@ -2297,12 +2297,10 @@ impl ExternalImportMutations {
         source_order.sort_by(|left, right| {
             let left_source = source_results
                 .get(left)
-                .map(|source| source.source_key.as_str())
-                .unwrap_or_default();
+                .map_or_default(|source| source.source_key.as_str());
             let right_source = source_results
                 .get(right)
-                .map(|source| source.source_key.as_str())
-                .unwrap_or_default();
+                .map_or_default(|source| source.source_key.as_str());
             left_source.cmp(right_source).then_with(|| left.cmp(right))
         });
         let source_roots = source_results
@@ -4362,7 +4360,7 @@ mod tests {
                 root_folder_path: "/arr-data/series".into(),
                 path: Some(format!("/arr-data/series/Synthetic Show {index:06}")),
                 tvdb_id: Some((400_000 + index).to_string()),
-                monitored: index % 3 != 0,
+                monitored: !index.is_multiple_of(3),
                 quality_profile_id: None,
                 series_type: None,
                 season_folder: Some(true),
@@ -4375,21 +4373,21 @@ mod tests {
                     monitored_episode_count: None,
                 },
             };
-            let episodes = (0..episodes_per_series)
-                .map(|episode_index| ArrEpisode {
-                    id: (index * episodes_per_series + episode_index) as i64,
-                    series_id: index as i64,
-                    tvdb_id: Some((9_000_000 + index * episodes_per_series + episode_index).to_string()),
-                    season_number: 1,
-                    episode_number: episode_index as i32 + 1,
-                    file_path: Some(format!(
-                        "/arr-data/series/Synthetic Show {index:06}/Season 01/Synthetic.Show.{index:06}.S01E{:02}.mkv",
-                        episode_index + 1
-                    )),
-                    file_evidence: None,
-                    monitored: true,
-                })
-                .collect::<Vec<_>>();
+            let episodes = Vec::from_fn(episodes_per_series, |episode_index| ArrEpisode {
+                id: (index * episodes_per_series + episode_index) as i64,
+                series_id: index as i64,
+                tvdb_id: Some(
+                    (9_000_000 + index * episodes_per_series + episode_index).to_string(),
+                ),
+                season_number: 1,
+                episode_number: episode_index as i32 + 1,
+                file_path: Some(format!(
+                    "/arr-data/series/Synthetic Show {index:06}/Season 01/Synthetic.Show.{index:06}.S01E{:02}.mkv",
+                    episode_index + 1
+                )),
+                file_evidence: None,
+                monitored: true,
+            });
 
             push_sonarr_scan_hints_for_mapping(&mut scan_hints, &facet, &series, &episodes);
             let series_id = series.id;
@@ -4417,7 +4415,7 @@ mod tests {
                 file_evidence: None,
                 tmdb_id: Some((600_000 + index).to_string()),
                 imdb_id: None,
-                monitored: index % 2 == 0,
+                monitored: index.is_multiple_of(2),
                 quality_profile_id: None,
                 minimum_availability: None,
                 original_language: None,

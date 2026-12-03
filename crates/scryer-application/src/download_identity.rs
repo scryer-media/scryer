@@ -139,14 +139,14 @@ struct MemoizedObservationResolution {
 }
 
 /// Longest a memoized resolution is trusted, regardless of registry generation.
-pub(crate) const OBSERVATION_MEMO_TTL: std::time::Duration = std::time::Duration::from_secs(600);
+pub(crate) const OBSERVATION_MEMO_TTL: std::time::Duration = std::time::Duration::from_mins(10);
 
 /// How often a live binding's `last_seen_at` is refreshed while its row keeps
 /// being observed. Mirrors the 60 s throttle the resolving transaction applies
 /// (`observation_timestamp_write_required`), so memoizing a row does not stop
 /// its freshness being recorded.
 pub(crate) const OBSERVATION_TOUCH_INTERVAL: std::time::Duration =
-    std::time::Duration::from_secs(60);
+    std::time::Duration::from_mins(1);
 
 /// Hard cap on the process-wide memo. Reaching it means far more distinct rows
 /// than any client set observes in a TTL window, so the whole memo is dropped
@@ -861,13 +861,15 @@ pub fn accepted_download_submission_identity(
         );
     }
 
-    let download_id = actual_info_hash
+    // A client that reports the grab's download id back does so for its
+    // torrents too, so that id wins over the torrent's hash: the import looks
+    // the grab up by what the client reports.
+    let round_trip = client_round_trips_download_id(input.client_type)
+        .then(|| normalize_token(input.initial_download_id))
+        .flatten();
+    let download_id = round_trip
+        .or(actual_info_hash)
         .or(expected_info_hash)
-        .or_else(|| {
-            client_round_trips_download_id(input.client_type)
-                .then(|| normalize_token(input.initial_download_id))
-                .flatten()
-        })
         .or_else(|| normalize_token(input.client_item_id))
         .or_else(|| normalize_token(input.initial_download_id));
 
@@ -877,7 +879,7 @@ pub fn accepted_download_submission_identity(
 /// Clients that store the grab's download id with the job and report it back
 /// on every queue and completed row. Their identity is that id, so the import
 /// finds the grab by what the client reports rather than by its item id.
-fn client_round_trips_download_id(client_type: Option<&str>) -> bool {
+pub(crate) fn client_round_trips_download_id(client_type: Option<&str>) -> bool {
     matches!(
         normalize_lower(client_type).as_deref(),
         Some("nzbget" | "weaver" | "http" | "torbox")
@@ -940,8 +942,7 @@ fn completed_download_release_observation_key(completed: &CompletedDownload) -> 
         completed
             .category
             .as_deref()
-            .map(normalize_observed_identity_field)
-            .unwrap_or_default(),
+            .map_or_default(normalize_observed_identity_field),
         completed.size_bytes
     )
 }
@@ -997,6 +998,27 @@ mod tests {
         });
 
         assert_eq!(identity.download_id.as_deref(), Some("scryer-download:1"));
+    }
+
+    #[test]
+    fn round_trip_clients_keep_the_download_id_for_torrents() {
+        for client_type in ["weaver", "torbox"] {
+            let identity = accepted_download_submission_identity(AcceptedDownloadIdentityInput {
+                initial_download_id: Some("scryer-download:1"),
+                source_kind: Some(DownloadSourceKind::TorrentFile),
+                source_hint: Some("https://indexer.example/release.torrent"),
+                info_hash_hint: Some("0123456789abcdef0123456789abcdef01234567"),
+                client_type: Some(client_type),
+                client_item_id: Some("91"),
+                accepted_info_hash: Some("ABCDEFABCDEFABCDEFABCDEFABCDEFABCDEFABCD"),
+            });
+
+            assert_eq!(
+                identity.download_id.as_deref(),
+                Some("scryer-download:1"),
+                "{client_type}"
+            );
+        }
     }
 
     #[test]

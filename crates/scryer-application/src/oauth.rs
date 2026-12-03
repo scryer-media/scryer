@@ -1337,8 +1337,7 @@ fn is_e2e_redirect(url: &Url) -> bool {
 
 fn env_flag_enabled(name: &str) -> bool {
     std::env::var(name)
-        .map(|value| matches!(value.as_str(), "1" | "true" | "TRUE" | "yes" | "YES"))
-        .unwrap_or(false)
+        .map_or_default(|value| matches!(value.as_str(), "1" | "true" | "TRUE" | "yes" | "YES"))
 }
 
 fn constrain_oauth_scope_for_authorization(scope: String, form_login_enabled: bool) -> String {

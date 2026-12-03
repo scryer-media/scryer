@@ -53,6 +53,7 @@ mod tests {
     // run with SCRYER_MANUAL_KEYCHAIN_TEST=1 only while debugging this backend.
 
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn manual_keychain_round_trip_is_opt_in() {
@@ -78,7 +79,7 @@ mod tests {
             }
             None => {
                 store.delete_key().unwrap();
-                assert!(matches!(store.get_key(), Ok(None)));
+                assert_matches!(store.get_key(), Ok(None));
             }
         }
     }

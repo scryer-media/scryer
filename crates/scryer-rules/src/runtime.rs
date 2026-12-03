@@ -215,6 +215,7 @@ pub(crate) fn rewrite_package_declaration_with_prefix(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn content_hash_is_stable_and_distinguishes_sources() {
@@ -232,7 +233,7 @@ mod tests {
         limits.max_input_bytes = 8;
         let err = bounded_input_value(&serde_json::json!({"key": "a long enough value"}), &limits)
             .unwrap_err();
-        assert!(matches!(err, RulesError::InputTooLarge { .. }), "{err:?}");
+        assert_matches!(err, RulesError::InputTooLarge { .. }, "{err:?}");
     }
 
     /// What the bound did before: keep the serialized text, measure it, and

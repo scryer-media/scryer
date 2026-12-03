@@ -554,7 +554,7 @@ pub async fn quick_recheck(
 }
 
 pub(crate) async fn sync_parent_directory_after_promotion(destination: &Path) {
-    let Some(parent) = destination.parent().filter(|p| !p.as_os_str().is_empty()) else {
+    let Some(parent) = destination.parent().filter(|p| !p.is_empty()) else {
         return;
     };
     if let Err(error) = Disk::process().sync_dir(parent).await {
@@ -666,6 +666,7 @@ impl VerifiedCopier {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     /// The streamed pair must match the one-shot values for the same bytes, and
     /// the CRC must be the algorithm the persisted tag claims.
@@ -739,7 +740,7 @@ mod tests {
     const THREE_WINDOWS: usize = crate::fs_integrity::IMPORT_CONTENT_PROOF_SAMPLE_BYTES * 3;
 
     fn write_pattern(path: &Path, len: usize) -> Vec<u8> {
-        let data: Vec<u8> = (0..len).map(|index| (index % 251) as u8).collect();
+        let data: Vec<u8> = Vec::from_fn(len, |index| (index % 251) as u8);
         std::fs::write(path, &data).expect("write test file");
         data
     }
@@ -1359,7 +1360,7 @@ mod tests {
         )
         .await
         .expect_err("refused");
-        assert!(matches!(error, AppError::Repository(_)), "{error:?}");
+        assert_matches!(error, AppError::Repository(_), "{error:?}");
         assert_eq!(std::fs::read(&blocker).unwrap().len(), 1);
     }
 
@@ -1370,29 +1371,29 @@ mod tests {
     fn only_unreachable_storage_is_reported_as_temporarily_unavailable() {
         let refused = |refused| copy_refusal(refused, "synthetic".to_owned());
         let unreachable = refused(Refused::Unreachable(crate::disk::Side::Destination));
-        assert!(matches!(
+        assert_matches!(
             unreachable,
             AppError::TemporaryUnavailable {
                 reason: Some(crate::disk::reason::DISK_PATH_UNREACHABLE),
                 ..
             }
-        ));
+        );
         assert!(crate::location::executor::move_error_is_transient(
             &unreachable
         ));
         // A timeout keeps its own reason instead of reading as unreachable.
         let timed_out = refused(Refused::TimedOut(crate::disk::Side::Source));
-        assert!(matches!(
+        assert_matches!(
             timed_out,
             AppError::TemporaryUnavailable {
                 reason: Some(crate::disk::reason::DISK_TIMED_OUT),
                 ..
             }
-        ));
+        );
         assert!(crate::location::executor::move_error_is_transient(
             &timed_out
         ));
-        assert!(matches!(refused(Refused::Failed), AppError::Repository(_)));
+        assert_matches!(refused(Refused::Failed), AppError::Repository(_));
     }
 
     /// A full destination, one Scryer may not write to, and a source that is

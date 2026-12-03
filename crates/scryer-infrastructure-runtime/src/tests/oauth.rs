@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[tokio::test]
 async fn revoke_authless_refresh_grants_revokes_only_authless_grants_and_tokens() {
@@ -187,11 +188,11 @@ async fn custom_client_grant_creation_requires_an_enabled_registration() {
         .create_refresh_grant(grant, token, true)
         .await
         .expect_err("disabled client must not receive a grant");
-    assert!(matches!(
+    assert_matches!(
         error,
         scryer_application::AppError::Unauthorized(_)
             | scryer_application::AppError::UnauthorizedReason { .. }
-    ));
+    );
 
     let exchange_grant = scryer_application::OAuthRefreshGrantRecord {
         id: "grant-disabled-client-exchange".to_string(),
@@ -231,11 +232,11 @@ async fn custom_client_grant_creation_requires_an_enabled_registration() {
         )
         .await
         .expect_err("disabled client must not consume an authorization code");
-    assert!(matches!(
+    assert_matches!(
         error,
         scryer_application::AppError::Unauthorized(_)
             | scryer_application::AppError::UnauthorizedReason { .. }
-    ));
+    );
     let code = oauth
         .get_authorization_code("code-disabled-client")
         .await
@@ -369,11 +370,11 @@ async fn authorization_code_exchange_rechecks_the_registered_redirect_uri() {
         )
         .await
         .expect_err("a removed redirect must not receive a grant");
-    assert!(matches!(
+    assert_matches!(
         error,
         scryer_application::AppError::Unauthorized(_)
             | scryer_application::AppError::UnauthorizedReason { .. }
-    ));
+    );
     let code = oauth
         .get_authorization_code("code-redirect-change")
         .await
@@ -449,9 +450,8 @@ async fn create_grant_with_token(
     revoked: Option<(chrono::DateTime<chrono::Utc>, &str)>,
 ) {
     let now = Utc::now();
-    let (revoked_at, revoked_reason) = revoked
-        .map(|(revoked_at, reason)| (Some(revoked_at), Some(reason.to_string())))
-        .unwrap_or((None, None));
+    let (revoked_at, revoked_reason) =
+        revoked.map_or_default(|(revoked_at, reason)| (Some(revoked_at), Some(reason.to_string())));
     let grant = scryer_application::OAuthRefreshGrantRecord {
         id: grant_id.to_string(),
         family_id: family_id.to_string(),

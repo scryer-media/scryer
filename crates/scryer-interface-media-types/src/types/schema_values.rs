@@ -924,6 +924,9 @@ pub enum DomainEventTypeValue {
     ListSubscriptionChanged,
     /// A lifecycle rule applied its actions and sent its own message.
     LifecycleRuleNotified,
+    /// The dates lifecycle rules will delete titles, seasons or episodes on
+    /// may have moved, for posters that show them.
+    LifecycleDeletionDatesChanged,
 }
 
 impl DomainEventTypeValue {
@@ -1000,6 +1003,7 @@ impl DomainEventTypeValue {
             DomainEventType::ListSyncFinished => Self::ListSyncFinished,
             DomainEventType::ListSubscriptionChanged => Self::ListSubscriptionChanged,
             DomainEventType::LifecycleRuleNotified => Self::LifecycleRuleNotified,
+            DomainEventType::LifecycleDeletionDatesChanged => Self::LifecycleDeletionDatesChanged,
         }
     }
 
@@ -1076,6 +1080,7 @@ impl DomainEventTypeValue {
             Self::ListSyncFinished => DomainEventType::ListSyncFinished,
             Self::ListSubscriptionChanged => DomainEventType::ListSubscriptionChanged,
             Self::LifecycleRuleNotified => DomainEventType::LifecycleRuleNotified,
+            Self::LifecycleDeletionDatesChanged => DomainEventType::LifecycleDeletionDatesChanged,
         }
     }
 }
@@ -1979,7 +1984,7 @@ pub enum RecencyLaneValue {
     Cold,
 }
 
-/// Derived acquisition-target set represented by a wanted view.
+/// Derived set represented by a wanted view: acquisition targets, or the movies search waits on.
 #[derive(Enum, Copy, Clone, Eq, PartialEq, Default)]
 #[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
 pub enum WantedKindValue {
@@ -1988,6 +1993,9 @@ pub enum WantedKindValue {
     Missing,
     /// Scope has a file below the effective profile cutoff.
     CutoffUpgrade,
+    /// Monitored movie with no file whose availability gate has not opened.
+    /// It is not searched until it becomes Missing.
+    AwaitingAvailability,
 }
 
 impl WantedKindValue {
@@ -1995,6 +2003,7 @@ impl WantedKindValue {
         match self {
             Self::Missing => "missing",
             Self::CutoffUpgrade => "cutoff_upgrade",
+            Self::AwaitingAvailability => "awaiting_availability",
         }
     }
 }

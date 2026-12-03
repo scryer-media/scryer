@@ -1,6 +1,7 @@
 //! Provider and client tests for list plugins, driven by the hand-built
 //! runtime fixture component.
 
+use std::assert_matches;
 use std::collections::BTreeMap;
 
 use scryer_application::{ListPluginProvider, RuntimePluginLoad};
@@ -170,11 +171,9 @@ async fn a_member_only_provider_is_never_invoked_without_a_credential() {
         .fetch(fetch_request(None))
         .await
         .expect_err("a credential-less fetch must be refused");
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_) | AppError::ValidationRefused { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_) | AppError::ValidationRefused { .. },
         "{error}"
     );
 
@@ -310,7 +309,7 @@ fn fetch_calls_to_one_provider_are_spaced_by_its_interval() {
         Some(start + interval * 2)
     );
     // A call long after the last slot runs at once.
-    let later = start + Duration::from_secs(600);
+    let later = start + Duration::from_mins(10);
     assert_eq!(pacer.reserve("fixture-feeds", interval, later), Some(later));
 }
 

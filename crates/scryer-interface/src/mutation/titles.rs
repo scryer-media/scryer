@@ -417,8 +417,7 @@ impl TitleMutations {
             .and_then(|options| options.metadata_language.clone());
         let options_patch = resolved_options
             .as_ref()
-            .map(ResolvedTitleOptionsInput::to_application_patch)
-            .unwrap_or_default();
+            .map_or_default(ResolvedTitleOptionsInput::to_application_patch);
         let link_same_film = input.link_same_film.clone().map(String::from);
         let request = map_add_input(input, resolved_options)?;
         let result = if let Some(library_id) = library_id {
@@ -500,8 +499,7 @@ impl TitleMutations {
             .and_then(|options| options.metadata_language.clone());
         let options_patch = resolved_options
             .as_ref()
-            .map(ResolvedTitleOptionsInput::to_application_patch)
-            .unwrap_or_default();
+            .map_or_default(ResolvedTitleOptionsInput::to_application_patch);
         let request = map_add_input(input, resolved_options)?;
         let queued_release = QueuedReleaseSelection {
             indexer_id: None,
@@ -584,6 +582,9 @@ impl TitleMutations {
         let mut monitor_selection_update = None;
         let mut min_availability_override = None;
         let mut audio_languages_update = TitleOptionsPatch::default();
+        // The tags before the edit and whether it supplied an advanced
+        // selection, kept when the edit names a monitor type or selection.
+        let mut monitor_policy_edit = None;
 
         if let Some(options) = options {
             let title = app
@@ -606,6 +607,10 @@ impl TitleMutations {
             root_folder_id = resolved_options.root_folder_id.clone();
             metadata_language_override = resolved_options.metadata_language.clone();
             min_availability_override = resolved_options.min_availability.clone();
+            let selection_supplied = matches!(resolved_options.monitor_selection, Some(Some(_)));
+            if resolved_options.monitor_type.is_some() || selection_supplied {
+                monitor_policy_edit = Some((title.tags.clone(), selection_supplied));
+            }
             // Applied after the tags land: whether the selection is kept or
             // cleared is decided by the monitor type the update just stored.
             monitor_selection_update = Some(resolved_options.monitor_selection.clone());
@@ -630,6 +635,17 @@ impl TitleMutations {
             .map_err(to_gql_error)?;
         if let Some(monitor_selection) = monitor_selection_update {
             app.set_title_monitor_selection(&actor, &title.id, monitor_selection)
+                .await
+                .map_err(to_gql_error)?;
+        }
+        if let Some((previous_tags, selection_supplied)) = monitor_policy_edit {
+            title = app
+                .apply_title_monitor_type_change(
+                    &actor,
+                    &title.id,
+                    &previous_tags,
+                    selection_supplied,
+                )
                 .await
                 .map_err(to_gql_error)?;
         }

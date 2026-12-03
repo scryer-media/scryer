@@ -253,7 +253,7 @@ test("formatters map codecs, containers and resolutions to display labels", () =
   assert.equal(formatDurationSeconds(3723), "1h 02m 03s");
   assert.equal(formatDurationSeconds(75), "1m 15s");
   assert.equal(formatDurationSeconds(null), null);
-  assert.equal(formatMediaFileSize(1024 ** 3), "1.00 GB");
+  assert.equal(formatMediaFileSize(1024 ** 3), "1.00 GiB");
   assert.equal(formatMediaFileSize(0), "-");
   assert.equal(
     mediaFileBaseName(
@@ -544,6 +544,6 @@ test("chapterRows and attachmentRows read straight from the analysis", () => {
     { index: 1, start: "0s", end: "1m 30s", title: "Cold open" },
   ]);
   assert.deepEqual(attachmentRows(file), [
-    { id: "a1", name: "cover.jpg", mediaType: "image/jpeg", size: "2.00 KB" },
+    { id: "a1", name: "cover.jpg", mediaType: "image/jpeg", size: "2.00 KiB" },
   ]);
 });

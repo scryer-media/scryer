@@ -2,6 +2,7 @@ import * as React from "react";
 import { RefreshScoresButton } from "@/components/common/refresh-scores-button";
 import { useAuth } from "@/lib/hooks/use-auth";
 import { canManageLibrarySubtitles } from "@/lib/utils/permissions";
+import { posterCountdownKey } from "@/lib/utils/poster-countdown-refresh";
 import { useEpisodeSubtitleSearch } from "@/lib/hooks/use-episode-subtitle-search";
 import { episodeSelectionActions } from "@/lib/utils/episode-subtitle-search";
 import { FolderOpen, Trash2, Search, X } from "lucide-react";
@@ -1390,12 +1391,14 @@ function SeriesOverviewViewImpl({
               <div
                 className={
                   heroLeadingAction
-                    ? "mx-auto shrink-0 sm:mx-0 sm:mt-8"
-                    : "mx-auto shrink-0 sm:mx-0"
+                    ? "relative mx-auto shrink-0 sm:mx-0 sm:mt-8"
+                    : "relative mx-auto shrink-0 sm:mx-0"
                 }
               >
                 <TitlePosterSlot
                   src={title.posterUrl}
+                  countdown={title.posterCountdown}
+                  countdownKey={posterCountdownKey("title", title.id)}
                   metadataFetchedAt={title.metadataFetchedAt}
                   createdAt={title.createdAt}
                   alt={title.name}

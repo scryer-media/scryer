@@ -175,6 +175,9 @@ pub struct GeneralSettings {
     pub image_cache_max_size_env_override_active: bool,
     pub plugin_http_ca_bundle_pem: String,
     pub plugin_http_trusted_certificates: Vec<GeneralSettingsTrustedCertificate>,
+    /// Instance-wide metadata language (ISO 639-3) that discovery and
+    /// hydration fetch in. Changed only through metadata rehydration.
+    pub metadata_language: String,
 }
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GeneralSettingsTrustedCertificate {
@@ -446,6 +449,7 @@ impl AppUseCase {
             image_cache_max_size_env_override_active,
             plugin_http_ca_bundle_pem,
             plugin_http_trusted_certificates,
+            metadata_language: self.metadata_language().await,
         })
     }
 }
@@ -752,6 +756,7 @@ impl AppUseCase {
             image_cache_max_size_env_override_active,
             plugin_http_ca_bundle_pem,
             plugin_http_trusted_certificates,
+            metadata_language: self.metadata_language().await,
         })
     }
 }

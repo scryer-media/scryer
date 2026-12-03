@@ -31,7 +31,7 @@ use tower::ServiceExt as _;
 
 const HOST: &str = "scryer.lan:8080";
 /// A failure bound for every await; a correct run never gets near it.
-const BOUND: Duration = Duration::from_secs(120);
+const BOUND: Duration = Duration::from_mins(2);
 
 /// Awaits `future`, failing the test instead of hanging it.
 async fn within<F: Future>(what: &str, future: F) -> F::Output {
@@ -2360,12 +2360,10 @@ async fn seed_arr_source(fixture: &Fixture, shape: &ArrSourceShape) -> String {
     } else {
         "/arr-data/shows"
     };
-    let root_folders = (0..shape.roots)
-        .map(|id| ArrRootFolder {
-            id: id as i64 + 1,
-            path: format!("{base}-{id}"),
-        })
-        .collect::<Vec<_>>();
+    let root_folders = Vec::from_fn(shape.roots, |id| ArrRootFolder {
+        id: id as i64 + 1,
+        path: format!("{base}-{id}"),
+    });
     let mut title_root_paths = root_folders
         .iter()
         .map(|root| root.path.clone())
@@ -2373,48 +2371,44 @@ async fn seed_arr_source(fixture: &Fixture, shape: &ArrSourceShape) -> String {
     title_root_paths
         .extend((0..shape.stray_parents).map(|id| format!("/arr-data/loose/shelf-{id:04}")));
     let field = |value: Value| value;
-    let clients = (0..shape.clients)
-        .map(|id| {
-            let (implementation, port) = if id % 2 == 0 {
-                ("Sabnzbd", 8080)
-            } else {
-                ("QBittorrent", 8090)
-            };
-            ArrDownloadClient {
-                id: id as i64 + 1,
-                name: format!("Fixture client {id}"),
-                implementation: implementation.into(),
-                fields: [
-                    (
-                        "host".to_string(),
-                        field(json!(format!("client-{id}.fixture.test"))),
-                    ),
-                    ("port".to_string(), json!(port)),
-                    ("apiKey".to_string(), json!("********")),
-                    ("password".to_string(), json!("********")),
-                ]
-                .into_iter()
-                .collect(),
-            }
-        })
-        .collect();
-    let mut indexers = (0..shape.direct_indexers)
-        .map(|id| ArrIndexer {
+    let clients = Vec::from_fn(shape.clients, |id| {
+        let (implementation, port) = if id.is_multiple_of(2) {
+            ("Sabnzbd", 8080)
+        } else {
+            ("QBittorrent", 8090)
+        };
+        ArrDownloadClient {
             id: id as i64 + 1,
-            name: format!("Fixture indexer {id}"),
-            implementation: "Newznab".into(),
+            name: format!("Fixture client {id}"),
+            implementation: implementation.into(),
             fields: [
                 (
-                    "baseUrl".to_string(),
-                    json!(format!("https://indexer-{id}.fixture.test")),
+                    "host".to_string(),
+                    field(json!(format!("client-{id}.fixture.test"))),
                 ),
-                ("apiPath".to_string(), json!("/api")),
+                ("port".to_string(), json!(port)),
                 ("apiKey".to_string(), json!("********")),
+                ("password".to_string(), json!("********")),
             ]
             .into_iter()
             .collect(),
-        })
-        .collect::<Vec<_>>();
+        }
+    });
+    let mut indexers = Vec::from_fn(shape.direct_indexers, |id| ArrIndexer {
+        id: id as i64 + 1,
+        name: format!("Fixture indexer {id}"),
+        implementation: "Newznab".into(),
+        fields: [
+            (
+                "baseUrl".to_string(),
+                json!(format!("https://indexer-{id}.fixture.test")),
+            ),
+            ("apiPath".to_string(), json!("/api")),
+            ("apiKey".to_string(), json!("********")),
+        ]
+        .into_iter()
+        .collect(),
+    });
     indexers.extend((0..shape.prowlarr_indexers).map(|id| {
         ArrIndexer {
             id: 1000 + id as i64,

@@ -1,4 +1,7 @@
-use super::{Long, MediaFacetValue};
+use super::{
+    Long, MediaFacetValue, TitleCatalogMatchValue, TitleCatalogRatingConditionInput,
+    TitleCatalogTextOperatorValue,
+};
 use async_graphql::{Enum, ID, InputObject, SimpleObject};
 use chrono::{DateTime, Utc};
 
@@ -66,6 +69,64 @@ pub struct DiscoveryHomeFiltersInput {
     pub maximum_year: Option<i32>,
     /// Inclusive rating floor on a finite 0 through 10 scale.
     pub minimum_rating: Option<f64>,
+    /// Drop titles having any of these canonical genre tag keys.
+    pub exclude_genre_tag_keys: Option<Vec<String>>,
+    /// Drop titles having any of these canonical theme tag keys.
+    pub exclude_theme_tag_keys: Option<Vec<String>>,
+    /// Rating conditions, each on one source's own scale. Combined with `ratingsMatch`.
+    pub ratings: Option<Vec<TitleCatalogRatingConditionInput>>,
+    /// Whether a title must pass every rating condition or any one; null means ALL.
+    pub ratings_match: Option<TitleCatalogMatchValue>,
+    /// Under ALL, let a title a condition's source has not rated pass that condition. Under ANY, keep a title none of the sources rates. Null or false keeps neither.
+    pub ratings_include_unrated: Option<bool>,
+    /// Include and exclude lists over stored values such as language, country or age rating. Conditions are ANDed.
+    pub values: Option<Vec<DiscoveryValueConditionInput>>,
+    /// Text conditions, ANDed. Matching ignores case.
+    pub texts: Option<Vec<DiscoveryTextConditionInput>>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// A stored value discovery can include or exclude titles by.
+pub enum DiscoveryValueFieldValue {
+    /// The title's original language code, such as `ja`.
+    OriginalLanguage,
+    /// The title's country of origin, such as `JP`.
+    Country,
+    /// A US certification, such as `PG-13` or `TV-MA`.
+    AgeRating,
+}
+
+#[derive(InputObject, Clone)]
+/// Any-of and none-of lists over one stored value. Matching ignores case. A title without the value fails the include list and passes the exclude list.
+pub struct DiscoveryValueConditionInput {
+    /// The value compared.
+    pub field: DiscoveryValueFieldValue,
+    /// Keep titles holding any of these; null or empty keeps every title.
+    pub include: Option<Vec<String>>,
+    /// Drop titles holding any of these.
+    pub exclude: Option<Vec<String>>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// A stored text discovery can match.
+pub enum DiscoveryTextFieldValue {
+    /// The title as shown.
+    Title,
+    /// The title in its original language.
+    OriginalTitle,
+}
+
+#[derive(InputObject, Clone)]
+/// One text condition. A missing text reads as empty.
+pub struct DiscoveryTextConditionInput {
+    /// The text compared.
+    pub field: DiscoveryTextFieldValue,
+    /// How it is compared.
+    pub operator: TitleCatalogTextOperatorValue,
+    /// The value compared against.
+    pub value: String,
 }
 
 #[derive(InputObject, Clone, Default)]
@@ -77,6 +138,8 @@ pub struct DiscoveryHomeFilterOptionsInput {
     pub include_personalized: Option<bool>,
     /// Include unresolved items in option generation; defaults to false when omitted.
     pub include_unresolved: Option<bool>,
+    /// Facets to list options for; omitted or empty lists every facet the caller can discover.
+    pub content_types: Option<Vec<MediaFacetValue>>,
 }
 
 #[derive(InputObject, Clone, Default)]

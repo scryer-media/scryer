@@ -937,8 +937,7 @@ mod tests {
             .all_stats()
             .into_iter()
             .find(|stats| stats.indexer_id == indexer_id)
-            .map(|stats| stats.grabs_last_24h)
-            .unwrap_or(0)
+            .map_or_default(|stats| stats.grabs_last_24h)
     }
 
     #[test]

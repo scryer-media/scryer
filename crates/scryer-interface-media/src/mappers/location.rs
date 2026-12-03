@@ -434,8 +434,7 @@ fn from_classified_title(title: &TitleClassification) -> LocationClassifiedTitle
         same_named_destination_title_name: identity
             .and_then(|outcome| outcome.same_name_title_name.clone()),
         ambiguous_destination_title_ids: identity
-            .map(DestinationIdentityOutcome::ambiguous_title_ids)
-            .unwrap_or_default()
+            .map_or_default(DestinationIdentityOutcome::ambiguous_title_ids)
             .into_iter()
             .map(ID::from)
             .collect(),
@@ -446,7 +445,7 @@ fn from_classified_title(title: &TitleClassification) -> LocationClassifiedTitle
         // the two lists always agree.
         ambiguous_destination_candidates: identity
             .filter(|outcome| outcome.needs_resolution())
-            .map(|outcome| {
+            .map_or_default(|outcome| {
                 outcome
                     .candidates
                     .iter()
@@ -460,8 +459,7 @@ fn from_classified_title(title: &TitleClassification) -> LocationClassifiedTitle
                             .collect(),
                     })
                     .collect()
-            })
-            .unwrap_or_default(),
+            }),
         facet_conversion: title.facet_conversion.as_ref().map(from_facet_conversion),
     }
 }

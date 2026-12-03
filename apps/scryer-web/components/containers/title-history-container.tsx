@@ -18,6 +18,9 @@ import {
 import { useReactiveRefresh } from "@/lib/context/reactive-refresh-context";
 import { forEventTypes } from "@/lib/reactive/domain-event-feed";
 import { TitleHistoryView } from "@/components/views/title-history-view";
+import { PageFilterBuilder } from "@/components/common/page-filter-builder";
+import { HistoryFilterSections } from "@/components/common/page-filter-sections";
+import { HISTORY_FILTERS, usePageFilters } from "@/lib/hooks/use-page-filters";
 import {
   normalizeLibraryFilterSelection,
   selectedLibraryIdsToQueryValue,
@@ -47,6 +50,20 @@ export function TitleHistoryContainer({
     [],
   );
 
+  // The signature is the filter as JSON, so a row still being typed reloads
+  // nothing; a new filter starts again from the first page.
+  const historyFilters = usePageFilters(HISTORY_FILTERS);
+  const filterSignature = historyFilters.signature;
+  const filterFields = React.useMemo(
+    () => JSON.parse(filterSignature) as Record<string, unknown>,
+    [filterSignature],
+  );
+  const [pagedSignature, setPagedSignature] = React.useState(filterSignature);
+  if (pagedSignature !== filterSignature) {
+    setPagedSignature(filterSignature);
+    setPage(0);
+  }
+
   const selectedEventTypes = React.useMemo(
     () =>
       activeFilters.length > 0 ? activeFilters : [...WANTED_HISTORY_FILTERS],
@@ -59,8 +76,12 @@ export function TitleHistoryContainer({
 
   // A background load (a live-event refetch) keeps the current rows on screen
   // instead of flashing the loading state; loads the user caused show it.
+  // Nothing loads until the opening restore is decided, so the page never
+  // loads a list for filters it is about to replace.
+  const filtersSettled = historyFilters.settled;
   const fetchHistory = React.useCallback(
     async (options?: { background?: boolean }) => {
+      if (!filtersSettled) return;
       const requestId = requestSequenceRef.current + 1;
       requestSequenceRef.current = requestId;
       if (!options?.background) {
@@ -71,6 +92,7 @@ export function TitleHistoryContainer({
         const result = await client
           .query<{ titleHistory: TitleHistoryPage }>(titleHistoryQuery, {
             filter: {
+              ...filterFields,
               // Chips use the lowercase display keys; TitleHistoryEventTypeValue
               // members are their exact uppercase.
               eventTypes: selectedEventTypes.map((value) =>
@@ -110,7 +132,16 @@ export function TitleHistoryContainer({
         }
       }
     },
-    [client, offset, selectedEventTypes, selectedLibraryIds, selectedTitle, t],
+    [
+      client,
+      filterFields,
+      filtersSettled,
+      offset,
+      selectedEventTypes,
+      selectedLibraryIds,
+      selectedTitle,
+      t,
+    ],
   );
 
   React.useEffect(() => {
@@ -249,6 +280,19 @@ export function TitleHistoryContainer({
     [client, fetchHistory, setGlobalStatus, t],
   );
 
+  const filterControl = (
+    <PageFilterBuilder
+      count={historyFilters.count}
+      onClear={historyFilters.clear}
+      binding={historyFilters.savedFilters}
+    >
+      <HistoryFilterSections
+        state={historyFilters.state}
+        onChange={historyFilters.setState}
+      />
+    </PageFilterBuilder>
+  );
+
   return (
     <TitleHistoryView
       events={events}
@@ -270,6 +314,7 @@ export function TitleHistoryContainer({
       onRetry={showRetryActions ? handleRetry : undefined}
       hasPreviousPage={page > 0}
       hasNextPage={hasMore}
+      filterControl={filterControl}
     />
   );
 }

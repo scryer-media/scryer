@@ -13,6 +13,7 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { useTranslate } from "@/lib/context/translate-context";
+import { rootFolderFreeSpaceLabel } from "@/lib/utils/root-folder-free-space";
 import { defaultMonitorTypeForFacet } from "@/lib/facets/helpers";
 import { useFacets } from "@/lib/facets/use-facets";
 import { CatalogActionDialogSummary } from "@/components/root/catalog-action-dialog-summary";
@@ -655,13 +656,21 @@ export function AddToCatalogDialog({
                     <SelectValue />
                   </SelectTrigger>
                   <SelectContent>
-                    {selectableRootFolders.map((rf) => (
-                      <SelectItem key={rf.id} value={rf.id}>
-                        <span className="font-[family-name:var(--font-code)]">
-                          {rf.path}
-                        </span>
-                      </SelectItem>
-                    ))}
+                    {selectableRootFolders.map((rf) => {
+                      const freeSpace = rootFolderFreeSpaceLabel(rf, t);
+                      return (
+                        <SelectItem key={rf.id} value={rf.id}>
+                          <span className="font-[family-name:var(--font-code)]">
+                            {rf.path}
+                          </span>
+                          {freeSpace ? (
+                            <span className="ml-2 text-xs text-muted-foreground">
+                              {freeSpace}
+                            </span>
+                          ) : null}
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </label>

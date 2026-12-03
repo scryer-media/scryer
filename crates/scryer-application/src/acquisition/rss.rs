@@ -149,8 +149,7 @@ fn rss_seen_guid_indexer(result: &IndexerSearchResult) -> &str {
 }
 
 /// The shipped healthy-quota RSS cadence.
-pub const DEFAULT_RSS_TARGET_INTERVAL: std::time::Duration =
-    std::time::Duration::from_secs(15 * 60);
+pub const DEFAULT_RSS_TARGET_INTERVAL: std::time::Duration = std::time::Duration::from_mins(15);
 /// Shortens (or lengthens) the healthy-quota RSS cadence. Automatic upgrades
 /// ride RSS, so a test harness that cannot wait a quarter of an hour between
 /// polls has no other way to exercise them.
@@ -163,7 +162,7 @@ pub const MINIMUM_RSS_TARGET_INTERVAL: std::time::Duration = std::time::Duration
 /// Every cycle considers all due indexers, with bounded poll concurrency.
 /// The scheduler still owns per-indexer quota/backoff and learned cadence.
 /// Shortened test cadences pull the worker interval down with them.
-pub const DEFAULT_RSS_SYNC_TICK: std::time::Duration = std::time::Duration::from_secs(15 * 60);
+pub const DEFAULT_RSS_SYNC_TICK: std::time::Duration = std::time::Duration::from_mins(15);
 /// Shortens (or lengthens) how often the sync worker wakes, independently of
 /// the cadence itself. A harness that shortens the cadence normally wants the
 /// tick to follow it, which happens automatically; this exists for the reverse
@@ -646,7 +645,7 @@ fn merge_rss_indexer_routing<'a>(
             if entry.is_some_and(|entry| !entry.enabled) {
                 continue;
             }
-            let priority = entry.map_or(0, |entry| entry.priority);
+            let priority = entry.map_or_default(|entry| entry.priority);
             target.priority = if target.enabled {
                 target.priority.min(priority)
             } else {
@@ -698,6 +697,10 @@ struct TitleContextCandidate {
 struct TitleContextBank {
     matcher: crate::import_title_resolution::MonitoredTitleMatcher,
     in_scope: Box<dyn Fn(&Title) -> bool + Send + Sync>,
+    /// Whether a title's own library routing lets the given indexer, and the
+    /// item's categories, supply it. Asked only for a feed item that names
+    /// its indexer.
+    admits_indexer: Box<dyn Fn(&Title, &str, &[String]) -> bool + Send + Sync>,
 }
 
 impl TitleContextBank {
@@ -708,7 +711,25 @@ impl TitleContextBank {
         Self {
             matcher,
             in_scope: Box::new(in_scope),
+            admits_indexer: Box::new(|_, _, _| true),
         }
+    }
+
+    fn with_indexer_admission(
+        mut self,
+        admits_indexer: impl Fn(&Title, &str, &[String]) -> bool + Send + Sync + 'static,
+    ) -> Self {
+        self.admits_indexer = Box::new(admits_indexer);
+        self
+    }
+
+    /// Whether a discovered title may be considered for a feed item from
+    /// `indexer_id` filed under `categories`.
+    fn admits(&self, title: &Title, indexer_id: Option<&str>, categories: &[String]) -> bool {
+        title.monitored
+            && (self.in_scope)(title)
+            && indexer_id
+                .is_none_or(|indexer_id| (self.admits_indexer)(title, indexer_id, categories))
     }
 
     /// One candidate, with the evidence the proof below needs.
@@ -780,6 +801,39 @@ fn scope_polls_any_rss_indexer(
             .get(indexer_id)
             .is_none_or(|entry| entry.enabled)
     })
+}
+
+/// Whether one library scope's own routing lets `indexer_id` supply its
+/// titles over RSS with an item filed under `item_categories`.
+///
+/// The poll merges every scope's routing, so a feed is fetched when any
+/// library enables its indexer. Each title still answers to its own
+/// library: only an explicit exclusion there refuses the indexer, and a
+/// missing plan or entry inherits the facet defaults, as in
+/// `merge_rss_indexer_routing`.
+///
+/// Categories narrow only where the library names them for this indexer.
+/// An item the indexer filed under no category, and a library on the facet
+/// defaults (which the poll already requested), are judged on the indexer
+/// alone.
+fn library_routing_admits_indexer(
+    plan: Option<&IndexerRoutingPlan>,
+    indexer_id: &str,
+    item_categories: &[String],
+) -> bool {
+    let Some(entry) = plan.and_then(|plan| plan.entries.get(indexer_id)) else {
+        return true;
+    };
+    entry.enabled
+        && (entry.categories.is_empty()
+            || item_categories.is_empty()
+            || item_categories.iter().any(|category| {
+                entry.categories.iter().any(|allowed| {
+                    crate::catalog::interactive_release_search::scope_filter::category_contains(
+                        allowed, category,
+                    )
+                })
+            }))
 }
 
 /// The RSS lane's own answer to "which title is this feed item", over the
@@ -856,6 +910,9 @@ const RSS_MATCH_BATCH_SIZE: usize = 256;
 struct ReleaseMatchRequest<'a> {
     release_title: &'a str,
     response_attributes: &'a IndexerResponseAttributes,
+    /// The indexer the item came from, when known. A title whose library
+    /// routing excludes it is never a candidate.
+    indexer_id: Option<&'a str>,
 }
 
 /// Match an RSS release against monitored titles using real title contexts.
@@ -877,6 +934,7 @@ async fn match_release_to_title_context(
         &[ReleaseMatchRequest {
             release_title,
             response_attributes,
+            indexer_id: None,
         }],
         context_bank,
     )
@@ -998,12 +1056,13 @@ async fn match_release_batch(
     // alone: key shapes, then the asserted ids, then spelling.
     let mut discovered_sets = Vec::with_capacity(requests.len());
     for (index, asserted_ids) in asserted.iter().enumerate() {
+        let indexer_id = requests[index].indexer_id;
+        let categories = &requests[index].response_attributes.categories;
         let mut discovered = Vec::<Title>::new();
         let mut seen = HashSet::<String>::new();
         let mut admit = |titles: Vec<Title>, discovered: &mut Vec<Title>| {
             for title in titles {
-                if title.monitored
-                    && (context_bank.in_scope)(&title)
+                if context_bank.admits(&title, indexer_id, categories)
                     && seen.insert(title.id.clone())
                 {
                     discovered.push(title);
@@ -1283,6 +1342,7 @@ pub(crate) async fn rss_title_ids_for_cycle(
         .map(|(release_title, response_attributes)| ReleaseMatchRequest {
             release_title,
             response_attributes,
+            indexer_id: None,
         })
         .collect::<Vec<_>>();
     Ok(match_releases_to_title_context(&requests, &bank)
@@ -1651,6 +1711,7 @@ impl AppUseCase {
             .map(|result| ReleaseMatchRequest {
                 release_title: &result.title,
                 response_attributes: &result.response_attributes,
+                indexer_id: result.indexer_id.as_deref(),
             })
             .collect::<Vec<_>>();
         let title_matches =
@@ -1892,19 +1953,26 @@ impl AppUseCase {
         // Resolved before matching begins, because a scope whose routing
         // enables no indexer contributes no feed for its titles to match
         // against.
+        //
+        // Each covered scope keeps its own plan as well: the merged plan says
+        // which feeds to fetch, and a feed item may then only match titles
+        // whose own library routing allows the indexer it came from.
         let mut rss_plans = Vec::new();
-        let mut rss_covered_scopes: HashSet<(String, String)> = HashSet::new();
+        let mut rss_covered_scopes: HashMap<(String, String), Option<IndexerRoutingPlan>> =
+            HashMap::new();
         for (library_id, scope) in &library_scopes {
             let plan = self
                 .resolve_indexer_routing(Some(library_id), Some(scope))
                 .await;
             if scope_polls_any_rss_indexer(plan.as_ref(), &known_indexers) {
-                rss_covered_scopes.insert((library_id.clone(), scope.clone()));
+                rss_covered_scopes.insert((library_id.clone(), scope.clone()), plan.clone());
             }
             rss_plans.push((scope.as_str(), plan));
         }
         let rss_routing = merge_rss_indexer_routing(rss_plans);
-        let covered = rss_covered_scopes.clone();
+        let covered = Arc::new(rss_covered_scopes);
+        let covered_for_indexer = covered.clone();
+        let no_covered_scopes = covered.is_empty();
         // Candidates are scoped; the collision guard and the spelling lane
         // stay global, because an out-of-scope title is still a collider and
         // still a near-spelling of an in-scope one.
@@ -1917,11 +1985,20 @@ impl AppUseCase {
                 self.services.catalog.titles.clone(),
             ),
             move |title: &Title| {
-                covered.contains(&(title.library_id.clone(), title.facet.as_str().to_string()))
+                covered.contains_key(&(title.library_id.clone(), title.facet.as_str().to_string()))
+            },
+        )
+        .with_indexer_admission(
+            move |title: &Title, indexer_id: &str, categories: &[String]| {
+                covered_for_indexer
+                    .get(&(title.library_id.clone(), title.facet.as_str().to_string()))
+                    .is_some_and(|plan| {
+                        library_routing_admits_indexer(plan.as_ref(), indexer_id, categories)
+                    })
             },
         );
 
-        if rss_covered_scopes.is_empty() {
+        if no_covered_scopes {
             debug!("RSS sync: no monitored titles in an RSS-routed scope, skipping");
             metrics::counter!("scryer_rss_sync_total", "outcome" => "no_titles").increment(1);
             metrics::histogram!("scryer_rss_sync_duration_seconds")
@@ -2187,6 +2264,21 @@ impl AppUseCase {
         // scope that is missing or below cutoff — never gated on a pre-existing
         // wanted row. The activity ledger row, when present, still supplies
         // upgrade state and is created on the first anchored write.
+        if !pass.movie_facet_disabled {
+            pass.following_series_movies =
+                match crate::import_workflow::film_link::following_series_movie_link_ids_for_titles(
+                    self,
+                    &title_order,
+                )
+                .await
+                {
+                    Ok(following) => FollowingSeriesMovies::Read(following),
+                    Err(err) => {
+                        warn!(error = %err, "RSS sync: failed to load the film links of series movies");
+                        FollowingSeriesMovies::Failed
+                    }
+                };
+        }
         let locked_titles = self.location_owned_title_ids().await?;
         let mut titles_processed = 0usize;
         let mut carry_over = Vec::new();
@@ -2233,8 +2325,7 @@ impl AppUseCase {
             let has_episodes = self
                 .facet_registry
                 .get(&title.facet)
-                .map(|h| h.has_episodes())
-                .unwrap_or(false);
+                .map_or_default(|h| h.has_episodes());
 
             // D18: one submission read per title, shared by every scope this
             // pass touches.
@@ -3071,11 +3162,21 @@ impl AppUseCase {
         let following = if pass.movie_facet_disabled || !links.iter().any(is_target) {
             HashSet::new()
         } else {
-            match crate::import_workflow::film_link::following_series_movie_link_ids(
-                self, &title.id,
-            )
-            .await
-            {
+            let read = match &pass.following_series_movies {
+                FollowingSeriesMovies::Read(following) => {
+                    Ok(following.get(&title.id).cloned().unwrap_or_default())
+                }
+                FollowingSeriesMovies::Failed => Err(AppError::Repository(
+                    "the film links of the pass could not be read".to_string(),
+                )),
+                FollowingSeriesMovies::NotRead => {
+                    crate::import_workflow::film_link::following_series_movie_link_ids(
+                        self, &title.id,
+                    )
+                    .await
+                }
+            };
+            match read {
                 Ok(following) => following,
                 Err(err) => {
                     warn!(
@@ -3585,8 +3686,8 @@ impl AppUseCase {
             let decision = candidate.quality_profile_decision.as_ref();
             let facts = crate::admission::CandidateFacts::new(
                 decision.and_then(|decision| decision.tier_index),
-                parsed.map_or(0, crate::acquisition::scoring::revision_rank),
-                decision.map_or(0, |decision| decision.preference_score),
+                parsed.map_or_default(crate::acquisition::scoring::revision_rank),
+                decision.map_or_default(|decision| decision.preference_score),
             )
             .with_profile_policy(
                 parsed.and_then(|parsed| parsed.release_group.as_deref()),
@@ -3625,8 +3726,7 @@ impl AppUseCase {
             let is_allowed = candidate
                 .quality_profile_decision
                 .as_ref()
-                .map(|d| d.allowed)
-                .unwrap_or(false);
+                .map_or_default(|d| d.allowed);
             if is_allowed && dl_snapshot.is_active(&candidate.title) {
                 continue;
             }
@@ -3805,8 +3905,7 @@ impl AppUseCase {
             let candidate_score = candidate
                 .quality_profile_decision
                 .as_ref()
-                .map(|d| d.preference_score)
-                .unwrap_or(0);
+                .map_or_default(|d| d.preference_score);
             if let Some(outcome) = report.external_outcome.as_mut() {
                 outcome.reasons = vec![decision_code.summary().to_owned()];
             }
@@ -4030,8 +4129,7 @@ impl AppUseCase {
         let candidate_score = best
             .quality_profile_decision
             .as_ref()
-            .map(|d| d.preference_score)
-            .unwrap_or(0);
+            .map_or_default(|d| d.preference_score);
 
         let canonical_source = best.canonical_download_source();
         let source_hint = canonical_source.as_ref().map(|(source, _)| source.clone());
@@ -4121,8 +4219,9 @@ impl AppUseCase {
                 .shows
                 .list_episodes_for_collection(collection_id)
                 .await
-                .map(|episodes| episodes.into_iter().map(|episode| episode.id).collect())
-                .unwrap_or_default(),
+                .map_or_default(|episodes| {
+                    episodes.into_iter().map(|episode| episode.id).collect()
+                }),
             SubmissionScope::Title
             | SubmissionScope::SeriesMovie { .. }
             | SubmissionScope::Orphan => Vec::new(),
@@ -4301,7 +4400,7 @@ impl AppUseCase {
                 let winner_revision = best
                     .parsed_release_metadata
                     .as_ref()
-                    .map_or(0, crate::acquisition::scoring::revision_rank);
+                    .map_or_default(crate::acquisition::scoring::revision_rank);
                 let winner_pending = pending_scopes
                     .iter()
                     .find(|(pending, scope)| {
@@ -4339,7 +4438,7 @@ impl AppUseCase {
                         let pending_revision = pending_candidate
                             .parsed_release_metadata
                             .as_ref()
-                            .map_or(0, crate::acquisition::scoring::revision_rank);
+                            .map_or_default(crate::acquisition::scoring::revision_rank);
                         let lower_or_equal = match (winner_tier, pending_tier) {
                             (Some(winner), Some(pending)) => {
                                 winner < pending
@@ -4589,6 +4688,23 @@ pub(crate) struct RssPassState {
     /// with a monitored movie title then grabs for itself, as the wanted walk
     /// does.
     pub(crate) movie_facet_disabled: bool,
+    /// The series movies that follow a paired movie title, read once for
+    /// every title of the pass before the walk.
+    following_series_movies: FollowingSeriesMovies,
+}
+
+/// What an RSS pass read ahead of the walk about series movies that follow a
+/// paired movie title.
+#[derive(Default)]
+enum FollowingSeriesMovies {
+    /// Nothing was read ahead; each title reads its own.
+    #[default]
+    NotRead,
+    /// The following series movies of every title of the pass, by series
+    /// title id; a title with none is absent.
+    Read(HashMap<String, HashSet<String>>),
+    /// The read ahead failed.
+    Failed,
 }
 
 impl RssPassState {
@@ -4619,9 +4735,7 @@ mod tests {
     use scryer_domain::{MediaFacet, Title};
 
     fn feed_guids(indexer: &str, page: usize, count: usize) -> Vec<String> {
-        (0..count)
-            .map(|index| format!("{indexer}-page-{page}-guid-{index}"))
-            .collect()
+        Vec::from_fn(count, |index| format!("{indexer}-page-{page}-guid-{index}"))
     }
 
     /// Runs one cycle that polls each listed indexer, returning how many of
@@ -4687,7 +4801,7 @@ mod tests {
     fn capping_seen_guids_keeps_indexers_not_polled_this_cycle() {
         // Forty indexers with a full hundred-item page each hold more live
         // GUIDs than one shared cap ever allowed.
-        let indexers: Vec<String> = (0..40).map(|index| format!("indexer-{index}")).collect();
+        let indexers: Vec<String> = Vec::from_fn(40, |index| format!("indexer-{index}"));
         let first_pages: Vec<(&str, Vec<String>)> = indexers
             .iter()
             .map(|indexer| (indexer.as_str(), feed_guids(indexer, 0, 100)))
@@ -4733,7 +4847,7 @@ mod tests {
             None,
             "this test asserts the unset default; the suite must not set the override"
         );
-        assert_eq!(DEFAULT_RSS_SYNC_TICK, std::time::Duration::from_secs(900));
+        assert_eq!(DEFAULT_RSS_SYNC_TICK, std::time::Duration::from_mins(15));
         assert_eq!(rss_sync_tick_period(), DEFAULT_RSS_SYNC_TICK);
         assert_eq!(
             rss_sync_tick_period_for(DEFAULT_RSS_TARGET_INTERVAL, DEFAULT_RSS_SYNC_TICK),
@@ -4744,7 +4858,7 @@ mod tests {
     #[test]
     fn a_cadence_longer_than_the_tick_never_slows_the_worker_down() {
         assert_eq!(
-            rss_sync_tick_period_for(std::time::Duration::from_secs(3600), DEFAULT_RSS_SYNC_TICK),
+            rss_sync_tick_period_for(std::time::Duration::from_hours(1), DEFAULT_RSS_SYNC_TICK),
             DEFAULT_RSS_SYNC_TICK,
             "how often an indexer is due is the scheduler's decision, not the worker's"
         );
@@ -4797,7 +4911,7 @@ mod tests {
         assert_eq!(
             rss_sync_tick_period_for(
                 std::time::Duration::from_secs(30),
-                std::time::Duration::from_secs(900)
+                std::time::Duration::from_mins(15)
             ),
             std::time::Duration::from_secs(30),
             "a cadence shorter than the tick still pulls the tick down"
@@ -4829,7 +4943,7 @@ mod tests {
         );
         assert_eq!(
             parse_rss_sync_tick(Some("7200")),
-            std::time::Duration::from_secs(7200)
+            std::time::Duration::from_hours(2)
         );
     }
 
@@ -5486,6 +5600,140 @@ mod tests {
                 .shared_lookup_keys,
             scoped_ambiguity,
             "scoping must not change what the guard sees"
+        );
+    }
+
+    #[test]
+    fn a_library_refuses_only_the_indexers_it_explicitly_excludes() {
+        let plan = rss_routing_plan(&[("torrent", false, &[], 1), ("newznab", true, &[], 1)]);
+        assert!(!library_routing_admits_indexer(
+            plan.as_ref(),
+            "torrent",
+            &[]
+        ));
+        assert!(library_routing_admits_indexer(
+            plan.as_ref(),
+            "newznab",
+            &[]
+        ));
+        assert!(
+            library_routing_admits_indexer(plan.as_ref(), "unnamed", &[]),
+            "an indexer the plan never names inherits the facet defaults"
+        );
+        assert!(
+            library_routing_admits_indexer(None, "torrent", &[]),
+            "no routing override admits every indexer"
+        );
+    }
+
+    #[test]
+    fn a_library_with_named_categories_takes_only_items_filed_under_them() {
+        let cats = |values: &[&str]| values.iter().map(|v| (*v).to_string()).collect::<Vec<_>>();
+        let plan = rss_routing_plan(&[("newznab", true, &["2040", "100100"], 1)]);
+        assert!(library_routing_admits_indexer(
+            plan.as_ref(),
+            "newznab",
+            &cats(&["2000", "2040"])
+        ));
+        assert!(
+            !library_routing_admits_indexer(plan.as_ref(), "newznab", &cats(&["2045"])),
+            "a sibling subcategory the library does not name is refused"
+        );
+        assert!(
+            !library_routing_admits_indexer(plan.as_ref(), "newznab", &cats(&["2000"])),
+            "a parent does not stand in for the subcategory the library named"
+        );
+        assert!(
+            library_routing_admits_indexer(plan.as_ref(), "newznab", &cats(&["100100"])),
+            "custom categories match exactly"
+        );
+        assert!(
+            library_routing_admits_indexer(plan.as_ref(), "newznab", &[]),
+            "an uncategorized item is judged on the indexer alone"
+        );
+
+        let parent = rss_routing_plan(&[("newznab", true, &["2000"], 1)]);
+        assert!(
+            library_routing_admits_indexer(parent.as_ref(), "newznab", &cats(&["2040"])),
+            "a standard parent family includes its subcategories"
+        );
+        let defaults = rss_routing_plan(&[("newznab", true, &[], 1)]);
+        assert!(
+            library_routing_admits_indexer(defaults.as_ref(), "newznab", &cats(&["5040"])),
+            "a library on the facet defaults does not narrow by category"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_feed_item_only_matches_titles_whose_library_routes_its_indexer() {
+        let mut stream = make_title("stream-title", "Harbor Signal", Some(2021));
+        stream.library_id = "library-stream".to_string();
+        let mut local = make_title("local-title", "Quiet Orchard", Some(2019));
+        local.library_id = "library-local".to_string();
+
+        let mut plans = HashMap::new();
+        plans.insert(
+            "library-stream".to_string(),
+            rss_routing_plan(&[("torrent", false, &[], 1), ("newznab", true, &[], 1)]),
+        );
+        plans.insert("library-local".to_string(), None);
+        let bank = TitleContextBank::new(
+            crate::import_title_resolution::MonitoredTitleMatcher::over_titles(vec![stream, local]),
+            |_| true,
+        )
+        .with_indexer_admission(move |title, indexer_id, categories| {
+            plans.get(&title.library_id).is_some_and(|plan| {
+                library_routing_admits_indexer(plan.as_ref(), indexer_id, categories)
+            })
+        });
+
+        let attributes = IndexerResponseAttributes::default();
+        let matched = |release_title: &'static str, indexer_id: Option<&'static str>| {
+            let attributes = &attributes;
+            let bank = &bank;
+            async move {
+                match_releases_to_title_context(
+                    &[ReleaseMatchRequest {
+                        release_title,
+                        response_attributes: attributes,
+                        indexer_id,
+                    }],
+                    bank,
+                )
+                .await
+                .expect("matching runs")
+                .pop()
+                .flatten()
+                .map(|info| info.title_id)
+            }
+        };
+
+        let stream_release = "Harbor.Signal.2021.1080p.WEB.H264-GRP";
+        assert_eq!(
+            matched(stream_release, Some("torrent")).await,
+            None,
+            "the stream library excludes the torrent indexer"
+        );
+        assert_eq!(
+            matched(stream_release, Some("newznab")).await.as_deref(),
+            Some("stream-title")
+        );
+        assert_eq!(
+            matched(stream_release, Some("unnamed")).await.as_deref(),
+            Some("stream-title"),
+            "an indexer the library never names keeps the facet defaults"
+        );
+        assert_eq!(
+            matched(stream_release, None).await.as_deref(),
+            Some("stream-title"),
+            "an item with no indexer is judged on scope alone"
+        );
+        assert_eq!(
+            matched("Quiet.Orchard.2019.1080p.WEB.H264-GRP", Some("torrent"))
+                .await
+                .as_deref(),
+            Some("local-title"),
+            "a library without overrides still takes the torrent feed"
         );
     }
 

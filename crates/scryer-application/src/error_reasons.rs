@@ -1762,6 +1762,9 @@ pub mod rules {
     /// Duplicate rule pack priority template ID.
     pub const PACK_PRIORITY_TEMPLATE_ID_DUPLICATED: &str =
         "RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED";
+    /// Duplicate rule pack tag filter template ID.
+    pub const PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED: &str =
+        "RULE_PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED";
     /// Rule pack settings reference an unknown or removed template.
     pub const PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE: &str =
         "RULE_PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE";
@@ -1852,6 +1855,7 @@ pub mod rules {
         TRACKED_RULE_PACK_NOT_FOUND,
         PACK_TEMPLATE_ID_DUPLICATED,
         PACK_PRIORITY_TEMPLATE_ID_DUPLICATED,
+        PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED,
         PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE,
         TRACKED_RULE_REQUIRED,
         SET_NOT_TRACKED_RULE_PACK,
@@ -3710,6 +3714,10 @@ pub mod download_client_config {
 pub mod settings {
     /// Catalog view columns must match the saved device class and facet.
     pub const CATALOG_VIEW_COLUMNS_INVALID: &str = "SETTINGS_CATALOG_VIEW_COLUMNS_INVALID";
+    /// A catalog sort key is not one the catalog can sort by.
+    pub const CATALOG_SORT_KEY_UNSUPPORTED: &str = "SETTINGS_CATALOG_SORT_KEY_UNSUPPORTED";
+    /// A catalog sort was saved for a device class and facet with no saved layout; a view mode creates one.
+    pub const CATALOG_VIEW_MODE_REQUIRED: &str = "SETTINGS_CATALOG_VIEW_MODE_REQUIRED";
     /// A dashboard layout's column count is outside the supported range.
     pub const DASHBOARD_LAYOUT_COLUMNS_OUT_OF_RANGE: &str =
         "SETTINGS_DASHBOARD_LAYOUT_COLUMNS_OUT_OF_RANGE";
@@ -3986,8 +3994,33 @@ pub mod settings {
     /// [`AUDIO_LANGUAGE_UNKNOWN`] refusal, and on the list route refusal that
     /// relays it.
     pub const AUDIO_LANGUAGE_FACT: &str = "audioLanguage";
+    /// A saved filter was submitted with a blank name.
+    pub const SAVED_FILTER_NAME_REQUIRED: &str = "SETTINGS_SAVED_FILTER_NAME_REQUIRED";
+    /// A saved filter name is longer than the allowed length.
+    pub const SAVED_FILTER_NAME_TOO_LONG: &str = "SETTINGS_SAVED_FILTER_NAME_TOO_LONG";
+    /// The user already has a saved filter with this name in the same scope.
+    pub const SAVED_FILTER_NAME_TAKEN: &str = "SETTINGS_SAVED_FILTER_NAME_TAKEN";
+    /// The user already holds the maximum number of saved filters in this scope.
+    pub const SAVED_FILTER_LIMIT_REACHED: &str = "SETTINGS_SAVED_FILTER_LIMIT_REACHED";
+    /// No saved filter with this id belongs to the user.
+    pub const SAVED_FILTER_NOT_FOUND: &str = "SETTINGS_SAVED_FILTER_NOT_FOUND";
+    /// The saved filter's conditions or view are larger than allowed.
+    pub const SAVED_FILTER_TOO_LARGE: &str = "SETTINGS_SAVED_FILTER_TOO_LARGE";
+    /// The saved filter's conditions or view are not a JSON object.
+    pub const SAVED_FILTER_INVALID: &str = "SETTINGS_SAVED_FILTER_INVALID";
+    /// Another change made a different saved filter the default at the same
+    /// moment, and this one could not take its place.
+    pub const SAVED_FILTER_DEFAULT_CONFLICT: &str = "SETTINGS_SAVED_FILTER_DEFAULT_CONFLICT";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        SAVED_FILTER_NAME_REQUIRED,
+        SAVED_FILTER_NAME_TOO_LONG,
+        SAVED_FILTER_NAME_TAKEN,
+        SAVED_FILTER_LIMIT_REACHED,
+        SAVED_FILTER_NOT_FOUND,
+        SAVED_FILTER_TOO_LARGE,
+        SAVED_FILTER_INVALID,
+        SAVED_FILTER_DEFAULT_CONFLICT,
         DELAY_PROFILE_CATALOG_INVALID,
         TRUSTED_PROXY_POLICY_INVALID,
         LOCAL_TRUST_HOST_INVALID,
@@ -3995,6 +4028,8 @@ pub mod settings {
         LOCAL_TRUST_PROXY_LIST_EMPTY,
         AUDIO_LANGUAGE_UNKNOWN,
         CATALOG_VIEW_COLUMNS_INVALID,
+        CATALOG_SORT_KEY_UNSUPPORTED,
+        CATALOG_VIEW_MODE_REQUIRED,
         DASHBOARD_LAYOUT_COLUMNS_OUT_OF_RANGE,
         DASHBOARD_LAYOUT_TOO_MANY_ITEMS,
         DASHBOARD_PANEL_ID_INVALID,
@@ -4288,6 +4323,11 @@ pub mod media_servers {
     pub const EXTERNAL_URL_QUERY_OR_FRAGMENT: &str = "MEDIA_SERVER_EXTERNAL_URL_QUERY_OR_FRAGMENT";
     /// Media server path mappings must have unique source paths.
     pub const PATH_MAPPINGS_INVALID: &str = "MEDIA_SERVER_PATH_MAPPINGS_INVALID";
+    /// The Silo API address is not an HTTP or HTTPS URL without credentials,
+    /// query or fragment.
+    pub const SILO_API_URL_INVALID: &str = "MEDIA_SERVER_SILO_API_URL_INVALID";
+    /// The Silo API address did not answer as Silo's native v2 API.
+    pub const SILO_NOT_DETECTED: &str = "MEDIA_SERVER_SILO_NOT_DETECTED";
     /// Plex did not return any accessible servers for that account.
     pub const PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT: &str =
         "MEDIA_SERVER_PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT";
@@ -4407,6 +4447,8 @@ pub mod media_servers {
         EXTERNAL_URL_CREDENTIALS_FORBIDDEN,
         EXTERNAL_URL_QUERY_OR_FRAGMENT,
         PATH_MAPPINGS_INVALID,
+        SILO_API_URL_INVALID,
+        SILO_NOT_DETECTED,
         PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT,
         SELECTED_PLEX_SERVER_NOT_RETURNED_PLEX_DISCOVERY,
         SELECT_PLEX_SERVER_BEFORE_SAVING_CONNECTION,

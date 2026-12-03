@@ -473,6 +473,7 @@ pub fn build_declared_action_sequence(
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     /// Every head is classified, and the delete heads are held exactly as
     /// before: a playing session holds every delete.
@@ -805,10 +806,10 @@ mod tests {
             delete_files: true,
             ..LifecycleActions::default()
         };
-        assert!(matches!(
+        assert_matches!(
             build_declared_action_sequence(&monitor_and_delete, LifecycleSubjectKind::Movie, None),
             Err(LifecycleActionSequenceError::ConflictingSteps { .. })
-        ));
+        );
     }
 
     #[test]

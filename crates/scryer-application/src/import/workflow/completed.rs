@@ -8,8 +8,7 @@ fn maybe_trigger_subtitle_search(app: &AppUseCase, title_id: &str, media_file_id
             .subtitle_settings()
             .await
             .ok()
-            .map(|settings| settings.auto_download_on_import)
-            .unwrap_or(false);
+            .map_or_default(|settings| settings.auto_download_on_import);
         if auto {
             crate::spawn_subtitle_search_for_file(app, title_id, media_file_id);
         }

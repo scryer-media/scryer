@@ -1280,8 +1280,9 @@ fn subjects_from_episode_inventory(
                 collection: Some(collection.clone()),
                 episodes: episodes_by_collection
                     .get(collection.id.as_str())
-                    .map(|episodes| episodes.iter().map(|&episode| episode.clone()).collect())
-                    .unwrap_or_default(),
+                    .map_or_default(|episodes| {
+                        episodes.iter().map(|&episode| episode.clone()).collect()
+                    }),
                 files: vec![],
                 episode_file_count: 0,
                 episode_file_count_unresolved: false,
@@ -1316,8 +1317,7 @@ fn subjects_from_episode_inventory(
                     episode
                         .title
                         .as_ref()
-                        .map(|name| format!(" · {name}"))
-                        .unwrap_or_default()
+                        .map_or_default(|name| format!(" · {name}"))
                 ),
             });
         }
@@ -1367,18 +1367,16 @@ mod tests {
     /// the per-title loader leaves the role its last 100-episode read gave.
     #[test]
     fn a_file_spanning_two_reads_keeps_the_role_of_the_last_one() {
-        let episodes: Vec<Episode> = (0..150)
-            .map(|index| {
-                episode(
-                    &format!("episode-{index:03}"),
-                    "season-1",
-                    "1",
-                    &index.to_string(),
-                    None,
-                    EpisodeType::Standard,
-                )
-            })
-            .collect();
+        let episodes: Vec<Episode> = Vec::from_fn(150, |index| {
+            episode(
+                &format!("episode-{index:03}"),
+                "season-1",
+                "1",
+                &index.to_string(),
+                None,
+                EpisodeType::Standard,
+            )
+        });
         let read_of = episode_reads(&episodes);
         let scoped = |links: &[(usize, bool)]| EpisodeScopedMediaFile {
             media_file: TitleMediaFile {

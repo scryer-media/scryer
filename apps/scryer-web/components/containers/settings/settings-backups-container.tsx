@@ -63,6 +63,7 @@ import {
 import { scryerFetch } from "@/lib/graphql/urql-client";
 import { useSettingsSubscription } from "@/lib/hooks/use-settings-subscription";
 import { buildAppUrl } from "@/lib/runtime-config";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import {
   readResponseErrorMessage,
@@ -227,18 +228,10 @@ function formatBytes(sizeBytes: number): string {
     return String(sizeBytes);
   }
 
-  if (value < 1024) {
-    return `${value} B`;
-  }
-
-  const units = ["KB", "MB", "GB", "TB"];
-  let current = value / 1024;
-  let unitIndex = 0;
-  while (current >= 1024 && unitIndex < units.length - 1) {
-    current /= 1024;
-    unitIndex += 1;
-  }
-  return `${current.toFixed(current >= 100 ? 0 : current >= 10 ? 1 : 2)} ${units[unitIndex]}`;
+  return formatByteCount(value, {
+    fractionDigits: (scaled) => (scaled >= 100 ? 0 : scaled >= 10 ? 1 : 2),
+    maxUnit: "TiB",
+  });
 }
 
 function formatDateTime(

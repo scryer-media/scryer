@@ -565,6 +565,9 @@ fn attribute_session(
                         titles.insert(title_id.clone());
                     }
                 }
+                // A session plays an episode or a movie, never a season item,
+                // and a season row carries no title of its own.
+                MediaServerPlaybackEntityKind::Season => {}
             }
         }
     }
@@ -1340,6 +1343,32 @@ mod tests {
         assert_eq!(
             attribute_playback_sessions(&snapshot, &evidence),
             vec![vec![titles(&["series-title"])]]
+        );
+    }
+
+    #[test]
+    fn a_season_mapping_places_no_session() {
+        // A season row names a collection, never a title or an episode.
+        let snapshot = snapshot(vec![playing("jellyfin", vec![episode("jf-ep", None)])]);
+        let evidence = PlaybackEvidence {
+            mapped: mapped(&[(
+                "jellyfin",
+                "jf-ep",
+                MediaServerPlaybackEntityKind::Season,
+                "season-collection-1",
+            )]),
+            episode_titles: [(
+                "season-collection-1".to_string(),
+                "series-title".to_string(),
+            )]
+            .into_iter()
+            .collect(),
+            ..PlaybackEvidence::default()
+        };
+        let attributed = attribute_playback_sessions(&snapshot, &evidence);
+        assert!(
+            !matches!(attributed[0][0], SessionAttribution::Titles(_)),
+            "{attributed:?}"
         );
     }
 

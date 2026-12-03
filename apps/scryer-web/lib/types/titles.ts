@@ -6,6 +6,7 @@ import type {
   RequestRuleDecisionRecord,
 } from "./request-rule-sets";
 import type { ImportMode } from "./settings";
+import type { PosterCountdown } from "../utils/poster-countdown";
 
 export type { CanonicalMediaTag };
 
@@ -263,6 +264,8 @@ export type TitleRecord = {
   contentStatus?: string | null;
   posterUrl?: string | null;
   posterSourceUrl?: string | null;
+  /** When lifecycle rules will delete the title, for its poster's countdown. */
+  posterCountdown?: PosterCountdown | null;
   backgroundUrl?: string | null;
   backgroundSourceUrl?: string | null;
   runtimeMinutes?: number | null;
@@ -316,6 +319,8 @@ export type RootFolderOption = {
   id?: string;
   path: string;
   isDefault: boolean;
+  /** Bytes free on the root's volume when the source query selects it. */
+  availableBytes?: number | string | null;
 };
 
 export type TitleCatalogTagFilterOption = {
@@ -336,6 +341,11 @@ export type LibraryRootRecord = {
   isDefault: boolean;
   /** Titles currently under this root; read only where a query selects it. */
   titleCount?: number;
+  /**
+   * Bytes free on the root's volume, read only where a query selects it;
+   * null when the server has no current sample.
+   */
+  availableBytes?: number | string | null;
 };
 
 export type LibraryRecord = {

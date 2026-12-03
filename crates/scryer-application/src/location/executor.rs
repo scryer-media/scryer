@@ -1334,9 +1334,7 @@ impl<'a> LocationOperationRunner<'a> {
                         "verification of {} failed ({}){}",
                         file.destination_path.display(),
                         outcome.as_str(),
-                        detail
-                            .map(|detail| format!(": {detail}"))
-                            .unwrap_or_default()
+                        detail.map_or_default(|detail| format!(": {detail}"))
                     ),
                 ));
             }
@@ -2131,10 +2129,7 @@ impl RunProgress {
     }
 
     fn in_flight_bytes(&self) -> i64 {
-        self.in_flight
-            .as_ref()
-            .map(|(_, bytes)| *bytes)
-            .unwrap_or(0)
+        self.in_flight.as_ref().map_or_default(|(_, bytes)| *bytes)
     }
 
     fn files_done(&self, title_id: &str) -> i64 {
@@ -2234,6 +2229,7 @@ impl RunProgress {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     use std::sync::{Mutex, atomic::AtomicBool};
 
@@ -3047,15 +3043,13 @@ mod tests {
                 destination_root_id: Some("root-2".to_string()),
                 ..TitleCheckpointPlacement::default()
             },
-            files: (0..files)
-                .map(|index| PlannedFile {
-                    media_file_id: Some(format!("{title_id}-file-{index}")),
-                    source_path: PathBuf::from(format!("/source/{title_id}/{index}.mkv")),
-                    destination_path: PathBuf::from(format!("/destination/{title_id}/{index}.mkv")),
-                    size_bytes: 100,
-                    source_content: None,
-                })
-                .collect(),
+            files: Vec::from_fn(files, |index| PlannedFile {
+                media_file_id: Some(format!("{title_id}-file-{index}")),
+                source_path: PathBuf::from(format!("/source/{title_id}/{index}.mkv")),
+                destination_path: PathBuf::from(format!("/destination/{title_id}/{index}.mkv")),
+                size_bytes: 100,
+                source_content: None,
+            }),
             outcomes: TitleOutcomeCounts::default(),
             planned_rename_sources: BTreeSet::new(),
         }
@@ -3517,20 +3511,16 @@ mod tests {
             .unwrap();
         // The earlier detail stays on the row, so the run may end with a
         // warning; the refusal is gone either way.
-        assert!(
-            matches!(
-                result.state,
-                LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-            ),
+        assert_matches!(
+            result.state,
+            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
             "{:?}",
             result.state
         );
         let row = store.transfer_title_row("op-1", "first").expect("row");
-        assert!(
-            matches!(
-                row.state,
-                TitleCheckpointState::Completed | TitleCheckpointState::CompletedWithWarnings
-            ),
+        assert_matches!(
+            row.state,
+            TitleCheckpointState::Completed | TitleCheckpointState::CompletedWithWarnings,
             "{:?}",
             row.state
         );
@@ -3718,7 +3708,7 @@ mod tests {
             tokio::time::sleep(Duration::from_secs(30)).await;
             std::fs::rename(placement.detached.as_ref().unwrap(), &placement.destination).unwrap();
         };
-        let (result, ()) = tokio::time::timeout(Duration::from_secs(600), async {
+        let (result, ()) = tokio::time::timeout(Duration::from_mins(10), async {
             tokio::join!(runner.run("op-1", &plan), reconnect)
         })
         .await
@@ -3747,7 +3737,7 @@ mod tests {
         let hub = crate::location::live::TransferHub::default();
         let runner = LocationOperationRunner::new(&store, &mover, &admission, &reconciler)
             .with_transfers(&hub);
-        let result = tokio::time::timeout(Duration::from_secs(600), runner.run("op-1", &plan))
+        let result = tokio::time::timeout(Duration::from_mins(10), runner.run("op-1", &plan))
             .await
             .expect("a given-up media file never strands its companion")
             .unwrap();
@@ -3802,7 +3792,7 @@ mod tests {
             }
             store.request_cancel("op-1");
         };
-        let (result, ()) = tokio::time::timeout(Duration::from_secs(60), async {
+        let (result, ()) = tokio::time::timeout(Duration::from_mins(1), async {
             tokio::join!(runner.run("op-1", &plan), cancel)
         })
         .await
@@ -4069,17 +4059,13 @@ mod tests {
         // one loop can record them.
         let titles = 60;
         let files_per_title = 10;
-        let plan = OperationWorkPlan::new(
-            (0..titles)
-                .map(|index| {
-                    planned_title(
-                        &format!("synthetic-fixture-{index:04}"),
-                        index as i64,
-                        files_per_title,
-                    )
-                })
-                .collect(),
-        );
+        let plan = OperationWorkPlan::new(Vec::from_fn(titles, |index| {
+            planned_title(
+                &format!("synthetic-fixture-{index:04}"),
+                index as i64,
+                files_per_title,
+            )
+        }));
         let runner = LocationOperationRunner::new(&store, &mover, &admission, &reconciler)
             .with_transfers(&hub);
         let result = tokio::time::timeout(

@@ -1596,13 +1596,12 @@ async fn reference_subtitle_path_for_sync(
 fn is_supported_reference_subtitle_path(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())
-        .map(|extension| {
+        .map_or_default(|extension| {
             matches!(
                 extension.to_ascii_lowercase().as_str(),
                 "srt" | "vtt" | "ass" | "ssa"
             )
         })
-        .unwrap_or(false)
 }
 
 fn same_filesystem_path(left: &Path, right: &Path) -> bool {
@@ -1841,9 +1840,7 @@ fn media_file_to_subtitle_sync_metadata(
 }
 
 fn sync_summary_suffix(result: Option<&sync::SyncResult>) -> String {
-    result
-        .map(|sync_result| format!(" [sync: {}]", sync_result.summary()))
-        .unwrap_or_default()
+    result.map_or_default(|sync_result| format!(" [sync: {}]", sync_result.summary()))
 }
 
 fn parse_release_metadata_candidate(raw: Option<&str>) -> Option<ParsedReleaseMetadata> {
@@ -2144,9 +2141,7 @@ fn build_subtitle_query(
         parse_release_metadata_candidate(media_file.grabbed_release_title.as_deref());
 
     let preferred_release = scene_release.as_ref().or(grabbed_release.as_ref());
-    let fallback_episode_context = preferred_release
-        .map(parsed_episode_context)
-        .unwrap_or_default();
+    let fallback_episode_context = preferred_release.map_or_default(parsed_episode_context);
     let episode_context = SubtitleEpisodeContext {
         season: episode_context.season.or(fallback_episode_context.season),
         episode: episode_context.episode.or(fallback_episode_context.episode),
@@ -2347,8 +2342,7 @@ impl SubtitleSearchBackoffCache {
         Ok(self
             .by_file
             .get(media_file_id)
-            .map(Vec::as_slice)
-            .unwrap_or_default())
+            .map_or_default(Vec::as_slice))
     }
 }
 

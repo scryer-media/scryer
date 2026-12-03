@@ -61,7 +61,7 @@ use crate::{AppError, AppResult, AppUseCase, MediaFileHashCandidate};
 
 /// Hashing has its own cadence and lifetime; acquisition, RSS and pending
 /// releases never await this worker.
-const FULL_HASH_BACKFILL_INTERVAL: Duration = Duration::from_secs(30 * 60);
+const FULL_HASH_BACKFILL_INTERVAL: Duration = Duration::from_mins(30);
 const FULL_HASH_BACKFILL_WINDOW_START_HOUR: u32 = 2;
 const FULL_HASH_BACKFILL_WINDOW_END_HOUR: u32 = 6;
 

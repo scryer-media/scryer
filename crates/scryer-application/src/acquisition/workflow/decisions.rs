@@ -188,8 +188,7 @@ fn explained_release_decision_record(
     let candidate_score = candidate
         .quality_profile_decision
         .as_ref()
-        .map(|decision| decision.preference_score)
-        .unwrap_or(0);
+        .map_or_default(|decision| decision.preference_score);
     ReleaseDecision {
         id: Id::new().0,
         wanted_item_id: item.id.clone(),

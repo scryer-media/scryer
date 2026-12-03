@@ -439,7 +439,7 @@ async fn instrumented_list_component(
     let call_result = store
         .run_concurrent(async move |accessor| plugin.call_process(accessor, request_bytes).await)
         .await
-        .and_then(|inner| inner)
+        .flatten()
         .map(|result| result.map_err(invocation_error_label));
     let denied = store.data().limits.memory_denied;
     let stderr_tail = tail_of(&stderr);

@@ -2,6 +2,7 @@ use scryer_domain::{ListMembershipState, ListOnLeave, ListScope};
 
 use super::*;
 use crate::lists::test_support::{at, membership, subscription};
+use std::assert_matches;
 
 fn on_list(subscription_id: &str, key: &str, title_id: &str) -> ListMembership {
     let mut row = membership(subscription_id, key, ListMembershipState::InLibrary);
@@ -765,10 +766,10 @@ fn a_watchlist_that_is_not_syncing_holds_every_watchlist_fact() {
     }
 
     // With none of them, the member's own synced list answers as before.
-    assert!(matches!(
+    assert_matches!(
         watchlists_from_rows(&rows, &[kept], now),
         WatchlistLoad::Loaded(by_title) if by_title.contains_key("title-alpha")
-    ));
+    );
 }
 
 /// A watchlist Scryer has not read lately could hold any title, so every
@@ -801,10 +802,10 @@ fn an_unsynced_or_stale_watchlist_holds_every_watchlist_fact() {
         watchlists_from_rows(&rows, &[stale], now),
         WatchlistLoad::Unknown(unknown_reason::WATCHLIST_STALE)
     );
-    assert!(matches!(
+    assert_matches!(
         watchlists_from_rows(&rows, &[recent], now),
         WatchlistLoad::Loaded(_)
-    ));
+    );
 
     let names = usernames();
     let mut input = built_input();

@@ -466,9 +466,7 @@ impl ReadBefore {
         Self {
             answered: Answered {
                 source: source_read,
-                folder_is_dir: dest
-                    .parent()
-                    .is_some_and(|folder| !folder.as_os_str().is_empty()),
+                folder_is_dir: dest.parent().is_some_and(|folder| !folder.is_empty()),
                 folder_lane: None,
             },
             source: source.to_path_buf(),
@@ -681,10 +679,7 @@ impl Disk {
             .await
             .map_err(|reading| unanswered(source, Side::Source, reading))?;
         let (mut folder_is_dir, mut folder_lane) = (false, None);
-        if let Some(folder) = dest
-            .parent()
-            .filter(|folder| !folder.as_os_str().is_empty())
-        {
+        if let Some(folder) = dest.parent().filter(|folder| !folder.is_empty()) {
             let resolved = |disk: &Self, path: &Path| Ok(disk.fingerprint_followed_blocking(path));
             let folder_read = self
                 .probe_with(folder.to_path_buf(), resolved, Err)
@@ -1129,10 +1124,7 @@ impl Job<'_> {
     fn run(&self) -> Result<Done, Fail> {
         let creates =
             self.policy.parents == Parents::Create && self.policy.method != Method::HardLink;
-        let parent = self
-            .dest
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty());
+        let parent = self.dest.parent().filter(|parent| !parent.is_empty());
         let make_folders = |parent: &Path| {
             self.disk
                 .create_dir_blocking(parent, Parents::Create)
