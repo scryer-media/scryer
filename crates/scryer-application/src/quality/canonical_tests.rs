@@ -195,6 +195,7 @@ fn ctx<'a>(profile: &'a QualityProfile, tags: &'a [String]) -> ScoringContext<'a
         original_country: None,
         title_tags: tags,
         is_filler: false,
+        profile_main: true,
     }
 }
 
@@ -1209,6 +1210,7 @@ fn episode_ctx<'a>(
         original_country: None,
         title_tags: tags,
         is_filler: false,
+        profile_main: true,
     }
 }
 

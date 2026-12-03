@@ -125,6 +125,7 @@ impl ResolvedScoringContext {
             original_country: self.original_country.as_deref(),
             title_tags: &self.title_tags,
             is_filler,
+            profile_main: self.profile_slot.is_main(),
         }
     }
 
@@ -2152,6 +2153,80 @@ score_entry["seen_subtotal"] := 1 if {
         drop(held);
         assert_eq!(contended, expected);
         assert_eq!(counter.evaluators.load(Ordering::SeqCst), 2);
+    }
+
+    fn memo_key(context: &ResolvedScoringContext) -> String {
+        let mut hasher = blake3::Hasher::new();
+        context.hash_memo_inputs(&mut hasher);
+        hasher.finalize().to_hex().to_string()
+    }
+
+    fn added_key() -> scryer_domain::ProfileSlot {
+        scryer_domain::ProfileSlot::parse_added("q00000000000000a1").expect("generated form")
+    }
+
+    /// Main's key is the sequence it was before quality profile keys existed:
+    /// nothing about the key is hashed for main, so every bar memoised for
+    /// main stays valid.
+    #[test]
+    fn main_memo_key_is_unchanged_by_the_quality_profile_key() {
+        use crate::quality::landed_bar_memo::{SCORER_VERSION, hash_debug, hash_json};
+        let title = title();
+        let context = context(&title, scryer_rules::UserRulesEngine::empty());
+        assert!(
+            context
+                .view(CoverageSizeBasis::default(), false)
+                .profile_main
+        );
+
+        let mut reference = blake3::Hasher::new();
+        reference.update(&SCORER_VERSION.to_le_bytes());
+        hash_json(
+            &mut reference,
+            &serde_json::to_value(&context.profile).unwrap_or(serde_json::Value::Null),
+        );
+        hash_debug(&mut reference, &context.required_audio_languages);
+        hash_debug(&mut reference, &context.language_preferences);
+        hash_debug(&mut reference, &context.category);
+        hash_debug(&mut reference, &context.title_id);
+        hash_debug(&mut reference, &context.library_name);
+        hash_debug(&mut reference, &context.original_language);
+        hash_debug(&mut reference, &context.original_country);
+        hash_debug(&mut reference, &context.title_tags);
+        hash_debug(&mut reference, &context.default_runtime_minutes);
+        assert_eq!(
+            memo_key(&context),
+            reference.finalize().to_hex().to_string()
+        );
+    }
+
+    /// The same quality profile judged for main and for an added key reads a
+    /// different `input.profile.main`, so the two never share a memo entry.
+    #[test]
+    fn main_and_an_added_quality_profile_do_not_share_a_memo_entry() {
+        let title = title();
+        let rules = || {
+            scryer_rules::UserRulesEngine::build(&[scryer_rules::UserPolicy {
+                id: "added_bonus".to_string(),
+                name: "added_bonus".to_string(),
+                rego_source: scryer_rules::rewrite_package_declaration(
+                    "import rego.v1\nscore_entry[\"added\"] := 250 if { not input.profile.main }\n",
+                    "added_bonus",
+                ),
+                origin: scryer_rules::PolicyOrigin::User,
+                applied_facets: vec!["movie".to_string()],
+            }])
+            .expect("rule builds")
+        };
+        let main = context(&title, rules());
+        let added = context(&title, rules()).for_profile_slot(added_key());
+        assert!(!added.view(CoverageSizeBasis::default(), false).profile_main);
+        assert_ne!(memo_key(&main), memo_key(&added));
+
+        let file = file(0, RELEASES[0].0, RELEASES[0].1);
+        let main_bar = incumbent_facts(&file, &main, CoverageSizeBasis::default(), &[]);
+        let added_bar = incumbent_facts(&file, &added, CoverageSizeBasis::default(), &[]);
+        assert_eq!(added_bar.score, main_bar.score + 250);
     }
 }
 

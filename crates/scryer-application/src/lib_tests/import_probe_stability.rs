@@ -36,6 +36,7 @@ async fn probe_stability_metadata_matrix() {
             let (release, references) =
                 crate::media::analyzer::hold_native_probe_for_test(path.clone()).await;
             let bad_files = crate::post_download_gate::TitleBadFiles::for_title(&fixture.title.id);
+            let main_profile = scryer_domain::ProfileSlot::main();
             let (decision, ()) = tokio::join!(
                 crate::post_download_gate::prepare_import_candidate_with_disc_selection(
                     &fixture.app,
@@ -51,6 +52,7 @@ async fn probe_stability_metadata_matrix() {
                     None,
                     None,
                     &bad_files,
+                    &main_profile,
                 ),
                 async {
                     while references() < 3 {
@@ -141,6 +143,7 @@ async fn probe_stability_metadata_matrix() {
                 None,
                 None,
                 &crate::post_download_gate::TitleBadFiles::for_title(&fixture.title.id),
+                &scryer_domain::ProfileSlot::main(),
             )
             .await;
             assert!(retried.is_ok(), "{case}: stable retry should pass");
@@ -176,6 +179,7 @@ async fn probe_stability_missing_source_has_distinct_retryable_reason() {
         None,
         None,
         &crate::post_download_gate::TitleBadFiles::for_title(&fixture.title.id),
+        &scryer_domain::ProfileSlot::main(),
     )
     .await;
     let Err(rejection) = result else {
@@ -486,6 +490,7 @@ async fn probe_stability_second_validation_still_enforces_runtime_policy() {
             None,
             None,
             &crate::post_download_gate::TitleBadFiles::for_title(&fixture.title.id),
+            &scryer_domain::ProfileSlot::main(),
         )
         .await;
         let Err(rejection) = result else {
@@ -567,10 +572,12 @@ async fn probe_stability_preserves_inner_rejection_when_outer_snapshots_match() 
         let parsed = crate::release_parser::parse_release_metadata("Example.S01E01.mkv");
         let bad_files = crate::post_download_gate::TitleBadFiles::for_title(&fixture.title.id);
         let (release, references) = crate::media::analyzer::hold_native_probe_for_test(path.clone()).await;
+        let main_profile = scryer_domain::ProfileSlot::main();
         let (result, ()) = tokio::join!(
             crate::post_download_gate::prepare_import_candidate_with_disc_selection(
                 &fixture.app, &fixture.title, &parsed, &profile, &path, before.identity.file.len as i64,
                 false, None, false, crate::post_download_gate::RuntimeSampleValidation::manual_override(None), None, None, &bad_files,
+                &main_profile,
             ),
             async {
                 while references() < 3 { tokio::task::yield_now().await; }
@@ -632,6 +639,7 @@ async fn prepare_against_bad_files(
         None,
         None,
         bad_files,
+        &scryer_domain::ProfileSlot::main(),
     )
     .await
 }

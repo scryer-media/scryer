@@ -1978,6 +1978,7 @@ mod tests {
             original_country: title.country.as_deref(),
             title_tags: &title.tags,
             is_filler: false,
+            profile_main: true,
         };
         let score = |parsed: &crate::ParsedReleaseMetadata| {
             crate::canonical_scoring::score_release(

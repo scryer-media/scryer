@@ -8051,6 +8051,7 @@ async fn unknown_program_video_codec_is_held_for_review_across_production_paths(
         crate::post_download_gate::RuntimeSampleValidation::manual_override(None),
         None,
         None,
+        &scryer_domain::ProfileSlot::main(),
     )
     .await;
     let crate::post_download_gate::ImportedFileGateDecision::Rejected(rejection) = decision else {
@@ -8088,6 +8089,7 @@ async fn catalog_scan_and_final_import_join_the_same_native_probe() {
     let (release, references) =
         crate::media::analyzer::hold_native_probe_for_test(path.clone()).await;
     let analyzer = crate::media::analyzer::NativeMediaAnalyzer;
+    let main_profile = scryer_domain::ProfileSlot::main();
     let (catalog, imported, ()) = tokio::join!(
         analyzer.analyze_file(path.clone()),
         crate::post_download_gate::probe_and_validate_with_disc_selection(
@@ -8103,6 +8105,7 @@ async fn catalog_scan_and_final_import_join_the_same_native_probe() {
             crate::post_download_gate::RuntimeSampleValidation::manual_override(None),
             None,
             None,
+            &main_profile,
         ),
         async {
             // One held handle, one worker, and both production waiters.
@@ -8150,6 +8153,7 @@ async fn shared_native_probe_rejects_source_changes_in_both_production_paths() {
     let (release, references) =
         crate::media::analyzer::hold_native_probe_for_test(path.clone()).await;
     let analyzer = crate::media::analyzer::NativeMediaAnalyzer;
+    let main_profile = scryer_domain::ProfileSlot::main();
     let (catalog, imported, ()) = tokio::join!(
         analyzer.analyze_file(path.clone()),
         crate::post_download_gate::probe_and_validate_with_disc_selection(
@@ -8165,6 +8169,7 @@ async fn shared_native_probe_rejects_source_changes_in_both_production_paths() {
             crate::post_download_gate::RuntimeSampleValidation::manual_override(None),
             None,
             None,
+            &main_profile,
         ),
         async {
             wait_until(
@@ -8296,6 +8301,7 @@ async fn canonical_catalog_and_import_paths_preserve_the_same_analysis_contract(
             crate::post_download_gate::RuntimeSampleValidation::manual_override(None),
             None,
             None,
+            &scryer_domain::ProfileSlot::main(),
         )
         .await;
         let crate::post_download_gate::ImportedFileGateDecision::Accepted(imported) = decision
@@ -13544,6 +13550,7 @@ async fn operator_preparation_bypasses_rules_and_audio_but_automatic_enforces_th
                 None,
                 None,
                 &crate::post_download_gate::TitleBadFiles::for_title(&fixture.title.id),
+                &scryer_domain::ProfileSlot::main(),
             )
             .await;
             if manual {

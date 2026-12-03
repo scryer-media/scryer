@@ -378,6 +378,7 @@ impl AppUseCase {
                     &page,
                     title,
                     &profile,
+                    profile_slot,
                     &slot_scopes,
                     &mut tally,
                 )
@@ -426,16 +427,20 @@ impl AppUseCase {
         page: &LandedBarPage<'_>,
         title: &scryer_domain::Title,
         profile: &QualityProfile,
+        profile_slot: &scryer_domain::ProfileSlot,
         slot_scopes: &[usize],
         tally: &mut LandedBarTally,
     ) {
+        // Tagged with its key so rules see which quality profile they judge
+        // for, and an added profile's bars never share main's memo entries.
         let context = self
             .resolve_canonical_scoring_context_with_library_names(
                 title,
                 profile,
                 &mut tally.library_names,
             )
-            .await;
+            .await
+            .for_profile_slot(profile_slot.clone());
         let memo_base = page.memo_ticket.map(|_| {
             let mut hasher = blake3::Hasher::new();
             context.hash_memo_inputs(&mut hasher);

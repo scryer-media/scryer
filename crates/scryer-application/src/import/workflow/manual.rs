@@ -3316,6 +3316,7 @@ async fn execute_manual_series_movie_import(
         mapping.disc_selection.as_ref(),
         release_evidence.release_listing_json(),
         &crate::post_download_gate::TitleBadFiles::for_title(&title.id),
+        &profile_slot,
     )
     .await
     {
