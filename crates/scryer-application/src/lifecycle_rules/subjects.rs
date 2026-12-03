@@ -794,6 +794,7 @@ impl AppUseCase {
     /// tell its failure from the subject's. With `profile` set, both see only
     /// that quality profile's files, as its evaluation does; `files` must
     /// already be that profile's.
+    #[cfg(test)]
     pub(crate) async fn lifecycle_resolve_subject_with_title(
         &self,
         kind: &str,
@@ -803,6 +804,39 @@ impl AppUseCase {
         probe_presence: bool,
         profile: Option<&scryer_domain::ProfileSlot>,
     ) -> AppResult<(LifecycleSubject, Option<AppResult<LifecycleSubject>>)> {
+        let (subject, title_subject, _) = self
+            .lifecycle_resolve_subject_with_whole_title(
+                kind,
+                subject_id,
+                title,
+                files,
+                probe_presence,
+                profile,
+                None,
+            )
+            .await?;
+        Ok((subject, title_subject))
+    }
+
+    /// [`Self::lifecycle_resolve_subject_with_title`], and with `whole_files`
+    /// set (every file of the title), the same subject and title as the
+    /// whole-title evaluation sees them, projected from the same inventory
+    /// load: no further read and no further probe.
+    #[allow(clippy::type_complexity, clippy::too_many_arguments)]
+    pub(crate) async fn lifecycle_resolve_subject_with_whole_title(
+        &self,
+        kind: &str,
+        subject_id: &str,
+        title: &Title,
+        files: &[TitleMediaFile],
+        probe_presence: bool,
+        profile: Option<&scryer_domain::ProfileSlot>,
+        whole_files: Option<&[TitleMediaFile]>,
+    ) -> AppResult<(
+        LifecycleSubject,
+        Option<AppResult<LifecycleSubject>>,
+        Option<(LifecycleSubject, Option<AppResult<LifecycleSubject>>)>,
+    )> {
         let scope = subject_coordinates_kind(kind, subject_id)?;
         if title.facet == scryer_domain::MediaFacet::Movie {
             // A movie's only subject is its title, read without an inventory.
@@ -810,29 +844,51 @@ impl AppUseCase {
                 .lifecycle_resolve_subject(kind, subject_id, title, files)
                 .await?;
             let title_subject = (scope != Scope::Title).then(|| Err(subject_no_longer_belongs()));
-            return Ok((subject, title_subject));
+            let whole = match whole_files {
+                Some(whole_files) => Some((
+                    self.lifecycle_resolve_subject(kind, subject_id, title, whole_files)
+                        .await?,
+                    (scope != Scope::Title).then(|| Err(subject_no_longer_belongs())),
+                )),
+                None => None,
+            };
+            return Ok((subject, title_subject, whole));
         }
         let presence = if probe_presence {
             FilePresence::Probe(None)
         } else {
             FilePresence::Skip
         };
-        let mut inventory = self.load_title_episode_inventory(title, presence).await?;
-        if let Some(profile) = profile {
-            inventory = inventory.for_profile(profile);
-        }
-        let subject = self
-            .lifecycle_subjects_from_episode_inventory(scope, title, files, &inventory)?
-            .into_iter()
-            .find(|subject| subject.id == subject_id)
-            .ok_or_else(subject_no_longer_belongs)?;
-        let title_subject = (scope != Scope::Title).then(|| {
-            self.lifecycle_subjects_from_episode_inventory(Scope::Title, title, files, &inventory)?
+        let loaded = self.load_title_episode_inventory(title, presence).await?;
+        let project = |files: &[TitleMediaFile],
+                       inventory: &Arc<LifecycleTitleEpisodeInventory>| {
+            let subject = self
+                .lifecycle_subjects_from_episode_inventory(scope, title, files, inventory)?
+                .into_iter()
+                .find(|subject| subject.id == subject_id)
+                .ok_or_else(subject_no_longer_belongs)?;
+            let title_subject = (scope != Scope::Title).then(|| {
+                self.lifecycle_subjects_from_episode_inventory(
+                    Scope::Title,
+                    title,
+                    files,
+                    inventory,
+                )?
                 .into_iter()
                 .find(|subject| subject.id == title.id)
                 .ok_or_else(subject_no_longer_belongs)
-        });
-        Ok((subject, title_subject))
+            });
+            AppResult::Ok((subject, title_subject))
+        };
+        let whole = match whole_files {
+            Some(whole_files) => Some(project(whole_files, &loaded)?),
+            None => None,
+        };
+        let (subject, title_subject) = match profile {
+            Some(profile) => project(files, &loaded.for_profile(profile))?,
+            None => project(files, &loaded)?,
+        };
+        Ok((subject, title_subject, whole))
     }
 
     /// [`Self::lifecycle_resolve_subject`] from catalog rows alone, for a

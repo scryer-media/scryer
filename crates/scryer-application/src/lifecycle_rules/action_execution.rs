@@ -2047,14 +2047,25 @@ impl AppUseCase {
         };
         // A season or episode is evaluated beside its title's own facts. Both
         // come from one fresh inventory read now, rather than one each.
-        let (subject, title_subject) = match self
-            .lifecycle_resolve_subject_with_title(
+        // A quality profile's candidate is also judged as the whole-title
+        // evaluation of the title judges the same subject now, over every
+        // file of the title, from the same inventory read.
+        let judges_whole_title = evaluation.heads
+            == super::profile_evaluations::LifecycleEvaluationHeads::QualityProfile;
+        let (subject, title_subject, whole_subjects) = match self
+            .lifecycle_resolve_subject_with_whole_title(
                 &candidate.subject_kind,
                 &candidate.subject_id,
                 &title,
                 files,
                 presence == RecheckFilePresence::Probe,
                 evaluation.files.as_ref(),
+                judges_whole_title.then(|| {
+                    files_by_title
+                        .get(&title.id)
+                        .map(Vec::as_slice)
+                        .unwrap_or_default()
+                }),
             )
             .await
         {
@@ -2246,6 +2257,107 @@ impl AppUseCase {
                 return SafetyDecision::Hold(reason);
             }
         }
+        // The whole title's view of the subject: the same facts over every
+        // file of the title, judged with the main quality profile. What this
+        // candidate's own completed steps changed is put back as it was on
+        // the candidate's own input; only the files differ.
+        let whole_inputs = match whole_subjects {
+            None => None,
+            Some((whole_subject, whole_title_subject)) => {
+                let whole_title_subject = match whole_title_subject {
+                    None => None,
+                    Some(Ok(title_subject)) => Some(title_subject),
+                    Some(Err(_)) => {
+                        return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION);
+                    }
+                };
+                let whole_profile = super::profile_evaluations::whole_title_evaluation(
+                    quality_profiles.main_id_of(&title).as_deref(),
+                    quality_profiles,
+                )
+                .quality_profile;
+                let mut whole_subject_input = build_subject_input_with_completed_retention_episodes(
+                    recheck_time,
+                    &title,
+                    &library,
+                    &whole_subject,
+                    people,
+                    watch,
+                    claims,
+                    series_movies,
+                    completed_retention_episode_ids.as_ref(),
+                );
+                let mut whole_title_input = whole_title_subject.as_ref().map(|title_subject| {
+                    build_subject_input(
+                        recheck_time,
+                        &title,
+                        &library,
+                        title_subject,
+                        people,
+                        watch,
+                        claims,
+                        series_movies,
+                    )
+                });
+                for (whole, files) in [
+                    (
+                        Some(&mut whole_subject_input),
+                        whole_subject.files.as_slice(),
+                    ),
+                    (
+                        whole_title_input.as_mut(),
+                        whole_title_subject
+                            .as_ref()
+                            .map(|title_subject| title_subject.files.as_slice())
+                            .unwrap_or_default(),
+                    ),
+                ] {
+                    let Some(whole) = whole else { continue };
+                    super::list_facts::apply_list_facts(whole, &lists_by_title, &title.id);
+                    super::list_facts::apply_watchlist_and_metadata_facts(
+                        whole,
+                        &lists_by_title,
+                        &title.id,
+                        people,
+                    );
+                    self.populate_lifecycle_storage_roots(
+                        &mut whole.facts,
+                        files,
+                        storage_roots,
+                        &mut capacities,
+                        super::storage::LifecycleStorageRead::RefreshUncached,
+                    )
+                    .await;
+                    whole.quality_profile = whole_profile.clone();
+                }
+                // Only a season or episode the title's own decision can
+                // conflict with is judged beside the whole title's.
+                let whole_title_only = whole_title_input
+                    .as_ref()
+                    .filter(|_| cross_level_title_input.is_some())
+                    .cloned();
+                let mut whole_input = match whole_title_input {
+                    Some(title_input) => super::facts::nest_subject_input(
+                        title_input,
+                        whole_subject_input,
+                        &whole_subject,
+                    ),
+                    None => whole_subject_input,
+                };
+                whole_input.subject_facts_mut().monitored = input.subject_facts().monitored.clone();
+                whole_input.subject_facts_mut().monitored_episode_count =
+                    input.subject_facts().monitored_episode_count.clone();
+                whole_input.facts.tags = input.facts.tags.clone();
+                whole_input.library = input.library.clone();
+                if candidate.profile_slot
+                    == scryer_domain::LifecycleEvaluationKey::main().as_stored()
+                {
+                    whole_input.quality_profile.id = input.quality_profile.id.clone();
+                    whole_input.quality_profile.name = input.quality_profile.name.clone();
+                }
+                Some((whole_input, whole_title_only))
+            }
+        };
         // Judged as the evaluator judges it: only the actions this evaluation
         // owns, and a match left with none is no match.
         let decision = evaluator.evaluate(&input).ok().and_then(|result| {
@@ -2297,6 +2409,61 @@ impl AppUseCase {
                         .and_then(|result| result.records.into_iter().next())
                         .map(|record| record.decision);
                     if let Some(title_decision) = title_decision
+                        && title_decision.outcome == LifecycleOutcome::Match
+                        && super::cross_level::first_conflict(
+                            &super::cross_level::heads_at_level(&decision.actions, level),
+                            &super::cross_level::heads_at_level(
+                                &title_decision.actions,
+                                scryer_rules::lifecycle::LifecycleSubjectKind::Title,
+                            ),
+                        )
+                        .is_some()
+                    {
+                        return SafetyDecision::Hold(execution_reason::ACTIONS_CONFLICT);
+                    }
+                }
+                // A quality profile's candidate holds when the whole-title
+                // evaluation of the subject is unknown now, decides
+                // conflicting actions, or decides an action that conflicts
+                // with this candidate's, as the single decision of a title
+                // with one quality profile would hold.
+                if let (Some((whole_input, whole_title_input)), Some(decision)) =
+                    (whole_inputs.as_ref(), decision.as_ref())
+                {
+                    let Some(level) = super::evaluation::subject_level(&candidate.subject_kind)
+                    else {
+                        return SafetyDecision::Hold(execution_reason::RULE_NOT_ELIGIBLE);
+                    };
+                    let whole = evaluator
+                        .evaluate(whole_input)
+                        .ok()
+                        .and_then(|result| result.records.into_iter().next())
+                        .map(|record| record.decision);
+                    let Some(whole) = whole else {
+                        return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION);
+                    };
+                    match whole.outcome {
+                        LifecycleOutcome::Unknown => {
+                            return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION);
+                        }
+                        LifecycleOutcome::Match
+                            if whole.actions.conflict().is_some()
+                                || super::cross_level::first_conflict(
+                                    &super::cross_level::heads_at_level(&decision.actions, level),
+                                    &super::cross_level::heads_at_level(&whole.actions, level),
+                                )
+                                .is_some() =>
+                        {
+                            return SafetyDecision::Hold(execution_reason::ACTIONS_CONFLICT);
+                        }
+                        _ => {}
+                    }
+                    if let Some(whole_title_input) = whole_title_input.as_ref()
+                        && let Some(title_decision) = evaluator
+                            .evaluate(whole_title_input)
+                            .ok()
+                            .and_then(|result| result.records.into_iter().next())
+                            .map(|record| record.decision)
                         && title_decision.outcome == LifecycleOutcome::Match
                         && super::cross_level::first_conflict(
                             &super::cross_level::heads_at_level(&decision.actions, level),

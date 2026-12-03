@@ -1835,3 +1835,291 @@ async fn a_switched_off_profiles_candidate_closes_once_the_rule_is_edited() {
         crate::lifecycle_rules::execution_reason::QUALITY_PROFILE_GONE
     );
 }
+
+// ── The whole title's verdict holds every quality profile's ────────────────
+
+/// Monitors a title with at least `files` files while it deletes main's
+/// files: the whole title's view and main's differ in how many files they see.
+fn monitor_beside_main_delete(files: usize) -> crate::lifecycle_rules::LifecycleRuleDraft {
+    raw_draft(&format!(
+        "package rules\nimport rego.v1\n\n\
+         monitor if input.facts.file_count >= {files}\n\n\
+         delete_files if input.quality_profile.main\n"
+    ))
+}
+
+/// Deletes main's files when the storage their root is on is known.
+const MAIN_DELETE_ON_KNOWN_STORAGE: &str = "package rules\nimport rego.v1\n\n\
+     delete_files if {\n\tinput.quality_profile.main\n\
+     \tsome root in input.facts.storage_roots\n\troot.available_bytes >= 0\n}\n";
+
+impl ProfilesFixture {
+    /// A second root of the library, with an added profile's file on it.
+    async fn add_file_on_second_root(&self) -> (PathBuf, String) {
+        let other = self.root.with_file_name("other-root");
+        std::fs::create_dir_all(other.join("Harbor")).expect("create the second root");
+        update_default_library_roots(
+            self.app(),
+            &self.execution.user,
+            self.title.facet.clone(),
+            vec![
+                build_root_folder_entry(&self.root, true),
+                build_root_folder_entry(&other, false),
+            ],
+        )
+        .await
+        .expect("save the second root");
+        let path = other.join("Harbor/movie - Compact.mkv");
+        std::fs::write(&path, b"video").expect("write the added file");
+        let file_id = self
+            .app()
+            .services
+            .library
+            .media_files
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: self.title.id.clone(),
+                file_path: path.to_string_lossy().to_string(),
+                size_bytes: 5,
+                role: MediaFileRole::Primary,
+                profile_slot: added_key(),
+                ..Default::default()
+            })
+            .await
+            .expect("insert the added file");
+        (path, file_id)
+    }
+
+    /// The live candidates stored under `key`.
+    async fn live_under(&self, key: &str) -> Vec<LifecycleCandidate> {
+        self.execution
+            .evaluation
+            .all_candidates()
+            .await
+            .into_iter()
+            .filter(|candidate| candidate.profile_slot == key && !candidate.state.is_terminal())
+            .collect()
+    }
+}
+
+/// A capacity probe that reads the second root as unknown while `unknown`
+/// is set, and every other root as known.
+fn second_root_probe(
+    unknown: Arc<std::sync::atomic::AtomicBool>,
+) -> crate::lifecycle_rules::storage::TestCapacityProbe {
+    Arc::new(move |path: &str| {
+        (!(path.contains("other-root") && unknown.load(Ordering::SeqCst))).then_some(
+            crate::helpers::FilesystemSpace {
+                total_bytes: 1_000,
+                available_bytes: 900,
+            },
+        )
+    })
+}
+
+/// The whole title decides conflicting actions only because it sees the
+/// added profile's file too: main's delete holds and deletes nothing.
+#[tokio::test]
+async fn main_delete_holds_while_the_whole_title_decides_a_conflict() {
+    let fixture = profiles_fixture(
+        "Synthetic Split Harbor",
+        MediaFacet::Movie,
+        Some(ProfileSlotPlacement::SameFolder),
+    )
+    .await;
+    let (main_path, main_file) = fixture
+        .add_file("Split Harbor/movie.mkv", ProfileSlot::main(), None)
+        .await;
+    fixture
+        .add_file("Split Harbor/movie - Compact.mkv", added_key(), None)
+        .await;
+    let (rule_set_id, candidates) =
+        arm_and_evaluate_all(&fixture.execution, monitor_beside_main_delete(2)).await;
+    assert_eq!(keys_of(&candidates), ["", "*"], "{candidates:?}");
+    let main = fixture.live_under("").await;
+    assert!(
+        main[0].actions_conflict.is_some(),
+        "main's candidate is marked at evaluation: {main:?}"
+    );
+    fixture.arm_destructive(&rule_set_id).await;
+    let report = fixture.handle().await;
+
+    assert_eq!(report.executed, 0, "{report:?}");
+    // The whole title's own actions hold it; main's carries the marker.
+    for held in fixture.execution.evaluation.all_candidates().await {
+        assert_eq!(held.state, LifecycleCandidateState::Blocked, "{held:?}");
+        assert_eq!(
+            held.state_reason,
+            crate::lifecycle_rules::execution_reason::ACTIONS_CONFLICT,
+            "{held:?}"
+        );
+        assert_eq!(
+            held.actions_conflict.is_some(),
+            held.profile_slot.is_empty(),
+            "{held:?}"
+        );
+        assert!(fixture.steps_of(&held).await.is_empty(), "{held:?}");
+    }
+    assert!(main_path.exists(), "main's file stays on disk");
+    assert!(fixture.file_row_exists(&main_file).await);
+}
+
+/// The same conflict appearing only after planning holds at execution.
+#[tokio::test]
+async fn main_delete_holds_when_the_whole_title_conflicts_at_execution() {
+    let fixture = profiles_fixture(
+        "Synthetic Late Harbor",
+        MediaFacet::Movie,
+        Some(ProfileSlotPlacement::SameFolder),
+    )
+    .await;
+    let (main_path, main_file) = fixture
+        .add_file("Late Harbor/movie.mkv", ProfileSlot::main(), None)
+        .await;
+    fixture
+        .add_file("Late Harbor/movie - Compact.mkv", added_key(), None)
+        .await;
+    let (rule_set_id, candidates) =
+        arm_and_evaluate_all(&fixture.execution, monitor_beside_main_delete(3)).await;
+    assert_eq!(keys_of(&candidates), [""], "{candidates:?}");
+    fixture.arm_destructive(&rule_set_id).await;
+    // The whole title now has a third file; main still has one.
+    fixture
+        .add_file("Late Harbor/movie - Compact Extra.mkv", added_key(), None)
+        .await;
+    let report = fixture.handle().await;
+
+    assert_eq!(report.executed, 0, "{report:?}");
+    let held = fixture.candidate(&candidates[0].id).await;
+    assert_eq!(held.state, LifecycleCandidateState::Blocked, "{held:?}");
+    assert_eq!(
+        held.state_reason,
+        crate::lifecycle_rules::execution_reason::ACTIONS_CONFLICT
+    );
+    assert!(fixture.steps_of(&held).await.is_empty(), "{held:?}");
+    assert!(main_path.exists(), "main's file stays on disk");
+    assert!(fixture.file_row_exists(&main_file).await);
+}
+
+/// A title head only the whole title decides pairs with main's season
+/// delete: the season's delete holds and deletes nothing.
+#[tokio::test]
+async fn main_season_delete_holds_against_a_title_head_only_the_whole_title_decides() {
+    let fixture = profiles_fixture(
+        "Synthetic Split Season",
+        MediaFacet::Series,
+        Some(ProfileSlotPlacement::SameFolder),
+    )
+    .await;
+    let episode = fixture.first_episode().await;
+    let (main_path, main_file) = fixture
+        .add_file(
+            "Split Season/Season 01/S01E01.mkv",
+            ProfileSlot::main(),
+            Some(&episode.id),
+        )
+        .await;
+    fixture
+        .add_file(
+            "Split Season/Season 01/S01E01 - Compact.mkv",
+            added_key(),
+            Some(&episode.id),
+        )
+        .await;
+    let (rule_set_id, candidates) = arm_and_evaluate_all(
+        &fixture.execution,
+        raw_draft(
+            "package rules\nimport rego.v1\n\n\
+             monitor if input.facts.file_count >= 2\n\n\
+             delete_season_files if {\n\tinput.quality_profile.main\n\
+             \tinput.subject.season_number == 1\n}\n",
+        ),
+    )
+    .await;
+    assert_eq!(keys_of(&candidates), ["", "*"], "{candidates:?}");
+    fixture.arm_destructive(&rule_set_id).await;
+    let report = fixture.handle().await;
+
+    assert_eq!(report.executed, 0, "{report:?}");
+    fixture
+        .assert_every_candidate_held_for_conflict("title head beside a season delete", true)
+        .await;
+    assert!(main_path.exists(), "main's file stays on disk");
+    assert!(fixture.file_row_exists(&main_file).await);
+}
+
+/// The whole title is unknown because a root only the added profile's file
+/// is on has no capacity figure: main's delete is not planned.
+#[tokio::test]
+async fn main_delete_holds_while_the_whole_title_is_unknown() {
+    let fixture = profiles_fixture(
+        "Synthetic Unknown Harbor",
+        MediaFacet::Movie,
+        Some(ProfileSlotPlacement::SameFolder),
+    )
+    .await;
+    let (main_path, main_file) = fixture
+        .add_file("Unknown Harbor/movie.mkv", ProfileSlot::main(), None)
+        .await;
+    fixture.add_file_on_second_root().await;
+    let unknown = Arc::new(std::sync::atomic::AtomicBool::new(true));
+    let _probe =
+        crate::lifecycle_rules::storage::install_lifecycle_storage_capacity_probe_for_test(
+            second_root_probe(unknown),
+        )
+        .await;
+    let (rule_set_id, candidates) =
+        arm_and_evaluate_all(&fixture.execution, raw_draft(MAIN_DELETE_ON_KNOWN_STORAGE)).await;
+    assert!(candidates.is_empty(), "{candidates:?}");
+    fixture.arm_destructive(&rule_set_id).await;
+    let report = fixture.handle().await;
+
+    assert_eq!(report.executed, 0, "{report:?}");
+    assert!(main_path.exists(), "main's file stays on disk");
+    assert!(fixture.file_row_exists(&main_file).await);
+}
+
+/// The whole title turning unknown after planning holds main's delete at
+/// execution; once it is known again the delete runs.
+#[tokio::test]
+async fn main_delete_holds_when_the_whole_title_is_unknown_at_execution() {
+    let fixture = profiles_fixture(
+        "Synthetic Unknown Cove",
+        MediaFacet::Movie,
+        Some(ProfileSlotPlacement::SameFolder),
+    )
+    .await;
+    let (main_path, main_file) = fixture
+        .add_file("Unknown Cove/movie.mkv", ProfileSlot::main(), None)
+        .await;
+    let (added_path, added_file) = fixture.add_file_on_second_root().await;
+    let unknown = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let _probe =
+        crate::lifecycle_rules::storage::install_lifecycle_storage_capacity_probe_for_test(
+            second_root_probe(unknown.clone()),
+        )
+        .await;
+    let (rule_set_id, candidates) =
+        arm_and_evaluate_all(&fixture.execution, raw_draft(MAIN_DELETE_ON_KNOWN_STORAGE)).await;
+    assert_eq!(keys_of(&candidates), [""], "{candidates:?}");
+    fixture.arm_destructive(&rule_set_id).await;
+    unknown.store(true, Ordering::SeqCst);
+    let report = fixture.handle().await;
+
+    assert_eq!(report.executed, 0, "{report:?}");
+    let held = fixture.candidate(&candidates[0].id).await;
+    assert_eq!(held.state, LifecycleCandidateState::Blocked, "{held:?}");
+    assert_eq!(
+        held.state_reason,
+        crate::lifecycle_rules::execution_reason::UNKNOWN_AT_EXECUTION
+    );
+    assert!(main_path.exists(), "main's file stays on disk");
+    assert!(fixture.file_row_exists(&main_file).await);
+
+    // Known again: the delete that does not conflict runs, main's file alone.
+    unknown.store(false, Ordering::SeqCst);
+    fixture.evaluate().await;
+    fixture.handle().await;
+    assert!(!main_path.exists(), "main's file is deleted");
+    assert!(added_path.exists(), "the added file stays on disk");
+    assert!(fixture.file_row_exists(&added_file).await);
+}

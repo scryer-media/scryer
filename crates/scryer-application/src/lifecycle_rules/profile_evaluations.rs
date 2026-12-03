@@ -491,6 +491,24 @@ pub(crate) fn added_quality_profile_evaluation(
     }
 }
 
+/// The whole-title evaluation of a title that adds a quality profile: every
+/// file of the title, judged with the main quality profile.
+pub(crate) fn whole_title_evaluation(
+    main_id: Option<&str>,
+    profiles: &LifecycleQualityProfiles,
+) -> LifecycleTitleEvaluation {
+    LifecycleTitleEvaluation {
+        key: LifecycleEvaluationKey::WholeTitle,
+        heads: LifecycleEvaluationHeads::WholeTitle,
+        files: None,
+        quality_profile: main_quality_profile_doc(
+            main_id,
+            profiles,
+            LifecycleEvaluationKind::Title,
+        ),
+    }
+}
+
 /// A title's evaluations. `main_id` is the quality profile main resolves to;
 /// `effective` is the title's quality profiles as the resolver reads them.
 /// `None`, or the main profile alone, is a title with one evaluation.
@@ -519,16 +537,7 @@ pub(crate) fn title_evaluations(
         ))];
     }
     let mut evaluations = Vec::with_capacity(added.len() + 2);
-    evaluations.push(LifecycleTitleEvaluation {
-        key: LifecycleEvaluationKey::WholeTitle,
-        heads: LifecycleEvaluationHeads::WholeTitle,
-        files: None,
-        quality_profile: main_quality_profile_doc(
-            main_id,
-            profiles,
-            LifecycleEvaluationKind::Title,
-        ),
-    });
+    evaluations.push(whole_title_evaluation(main_id, profiles));
     evaluations.push(LifecycleTitleEvaluation {
         key: LifecycleEvaluationKey::main(),
         heads: LifecycleEvaluationHeads::QualityProfile,
