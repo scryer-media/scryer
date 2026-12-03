@@ -21,6 +21,7 @@
 //! decision is about: an entry recycled *before* the configuration flip.
 
 use super::*;
+use std::assert_matches;
 
 use crate::location::model::{
     LocationExecutionMode, LocationOperation, LocationOperationState, LocationOperationType,
@@ -321,6 +322,7 @@ impl RootChangeFixture {
                 replacement_path: None,
                 episode_ids: None,
                 media_row: None,
+                link_target: None,
             },
             crate::location::model::VerificationDepth::Full,
         )
@@ -338,8 +340,7 @@ fn plan_items(
     preview
         .plan
         .section(kind)
-        .map(|section| section.items.items.iter().collect())
-        .unwrap_or_default()
+        .map_or_default(|section| section.items.items.iter().collect())
 }
 
 // ── US4.1 ────────────────────────────────────────────────────────────────────
@@ -472,14 +473,12 @@ async fn a_blocked_title_is_named_and_stops_the_root_change_until_it_is_repaired
         )
         .await
         .expect_err("a root change holding a blocked title cannot start");
-    assert!(
-        matches!(
-            error,
-            AppError::LocationPlanRefused {
-                code: crate::location::preview::PlanConfirmationError::Blocked,
-                ..
-            }
-        ),
+    assert_matches!(
+        error,
+        AppError::LocationPlanRefused {
+            code: crate::location::preview::PlanConfirmationError::Blocked,
+            ..
+        },
         "got {error:?}"
     );
 
@@ -826,12 +825,10 @@ async fn a_destination_that_already_holds_content_is_refused() {
         .preview_root_scope(&fixture.user, &fixture.request())
         .await
         .expect_err("a non-empty destination is not a root-change destination");
-    assert!(
-        matches!(
-            &error,
-            AppError::LocationRootRefused { code, .. }
-                if *code == refusal_codes::CHANGE_DESTINATION_NOT_EMPTY
-        ),
+    assert_matches!(
+        &error,
+        AppError::LocationRootRefused { code, .. }
+            if *code == refusal_codes::CHANGE_DESTINATION_NOT_EMPTY,
         "got {error:?}"
     );
 }

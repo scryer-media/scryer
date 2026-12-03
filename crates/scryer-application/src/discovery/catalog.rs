@@ -937,8 +937,7 @@ pub(super) fn display_discovery_affinity_label(value: &str) -> String {
 pub(super) fn discovery_item_comparable_rating(item: &DiscoveryItemRecord) -> f64 {
     item.rating
         .filter(|rating| rating.is_finite())
-        .map(|rating| if rating <= 1.0 { rating * 10.0 } else { rating })
-        .unwrap_or_default()
+        .map_or_default(|rating| if rating <= 1.0 { rating * 10.0 } else { rating })
 }
 
 pub(super) fn normalize_discovery_affinity_key(value: &str) -> String {

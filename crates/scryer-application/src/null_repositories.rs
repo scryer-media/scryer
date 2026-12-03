@@ -1162,6 +1162,13 @@ impl MediaFileRepository for NullMediaFileRepository {
         Ok(Vec::new())
     }
 
+    async fn list_episode_ids_with_files_for_title(
+        &self,
+        _title_id: &str,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+
     async fn list_title_media_size_summaries(
         &self,
         _title_ids: &[String],
@@ -1260,17 +1267,6 @@ impl MediaFileRepository for NullMediaFileRepository {
         _primary_file_id: &str,
         _additional_file_ids: &[String],
     ) -> AppResult<()> {
-        Err(AppError::Repository(
-            "media file repository is not configured".to_string(),
-        ))
-    }
-
-    async fn promote_sole_additional_media_file_for_episodes(
-        &self,
-        _title_id: &str,
-        _file_id: &str,
-        _episode_ids: &[String],
-    ) -> AppResult<bool> {
         Err(AppError::Repository(
             "media file repository is not configured".to_string(),
         ))
@@ -1895,6 +1891,7 @@ impl crate::ports::LifecycleCandidateRepository for NullLifecycleEvaluationRepos
         _due_before: DateTime<Utc>,
         _stale_before: DateTime<Utc>,
         _held_after: Option<DateTime<Utc>>,
+        _excluded_facets: &[scryer_domain::MediaFacet],
         _after: Option<&crate::LifecycleDueCursor>,
         _limit: usize,
     ) -> AppResult<Vec<scryer_domain::LifecycleCandidate>> {
@@ -2637,6 +2634,7 @@ impl DomainEventRepository for NullDomainEventRepository {
         _: Option<crate::TitleHistoryTitleScope<'_>>,
         _: bool,
         _: Option<&str>,
+        _: &crate::TitleHistoryConditions,
         _: usize,
         _: usize,
     ) -> AppResult<Vec<DomainEvent>> {
@@ -4270,6 +4268,7 @@ impl UserUiSettingsRepository for NullUserUiSettingsRepository {
         current.hide_sponsor_button = settings.hide_sponsor_button;
         current.discovery_grid_hide_owned = settings.discovery_grid_hide_owned;
         current.discovery_grid_hide_requested = settings.discovery_grid_hide_requested;
+        current.restore_last_catalog_filters = settings.restore_last_catalog_filters;
         current.density = settings.density;
         current.sidebar_mode = settings.sidebar_mode;
         current.default_landing_view = settings.default_landing_view;
@@ -4290,6 +4289,7 @@ impl UserUiSettingsRepository for NullUserUiSettingsRepository {
                 device_class: update.device_class,
                 facet: update.facet,
                 view_mode,
+                sort: update.sort,
             });
         }
         current.table_columns = update.columns.unwrap_or_default();
@@ -4330,6 +4330,67 @@ impl UserUiSettingsRepository for NullUserUiSettingsRepository {
             })
             .collect();
         Ok(current)
+    }
+
+    async fn list_saved_filters(
+        &self,
+        _user_id: &str,
+        _scope: Option<crate::SavedFilterScope>,
+    ) -> AppResult<Vec<crate::SavedFilter>> {
+        Ok(Vec::new())
+    }
+
+    async fn count_saved_filters(
+        &self,
+        _user_id: &str,
+        _scope: crate::SavedFilterScope,
+    ) -> AppResult<usize> {
+        Ok(0)
+    }
+
+    async fn create_saved_filter(
+        &self,
+        user_id: &str,
+        draft: crate::SavedFilterDraft,
+    ) -> AppResult<crate::SavedFilter> {
+        let now = chrono::Utc::now();
+        Ok(crate::SavedFilter {
+            id: scryer_domain::Id::new().0,
+            user_id: user_id.to_string(),
+            scope: draft.scope,
+            name: draft.name,
+            conditions: draft.conditions,
+            default_for: if draft.is_default {
+                vec![draft.scope]
+            } else {
+                Vec::new()
+            },
+            view: draft.view,
+            created_at: now,
+            updated_at: now,
+        })
+    }
+
+    async fn update_saved_filter(
+        &self,
+        _user_id: &str,
+        _id: &str,
+        _update: crate::SavedFilterUpdate,
+    ) -> AppResult<Option<crate::SavedFilter>> {
+        Ok(None)
+    }
+
+    async fn delete_saved_filter(&self, _user_id: &str, _id: &str) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    async fn set_default_saved_filter(
+        &self,
+        _user_id: &str,
+        _scope: crate::SavedFilterScope,
+        id: Option<&str>,
+    ) -> AppResult<bool> {
+        Ok(id.is_none())
     }
 }
 
@@ -4833,6 +4894,7 @@ pub mod test_nulls {
             _: &str,
             _: &str,
             _: &[String],
+            _: &crate::CalendarFilter,
         ) -> AppResult<Vec<CalendarEpisode>> {
             Ok(vec![])
         }

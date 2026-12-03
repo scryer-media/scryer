@@ -50,6 +50,8 @@ const FRIEND: &str = "user-friend";
 const FRIEND_ACCOUNT: &str = "jf-friend";
 const STRANGER_ACCOUNT: &str = "jf-stranger";
 const TVDB: &str = "7350001";
+/// A second fixture show's TVDB id.
+const OTHER_TVDB: &str = "7350002";
 
 /// A probe reporting the sessions the test sets on the one connection, and
 /// counting how often it was asked.
@@ -87,6 +89,7 @@ struct WatcherFixture {
     media_requests: Arc<MockMediaRequestRepo>,
     sessions: Arc<std::sync::Mutex<Vec<PlayingMedia>>>,
     probes: Arc<AtomicUsize>,
+    rules: Arc<InMemoryLifecycleRuleRepo>,
 }
 
 /// A show with a ten-episode first season and an unmonitored second season,
@@ -108,12 +111,13 @@ fn watcher_app() -> WatcherFixture {
     let media_requests = Arc::new(MockMediaRequestRepo::default());
     let sessions = Arc::new(std::sync::Mutex::new(Vec::new()));
     let probes = Arc::new(AtomicUsize::new(0));
+    let rules = Arc::new(InMemoryLifecycleRuleRepo::default());
     let job_runs = Arc::new(RecordingJobRunRepo::with_lifecycle_action_job_receipts(
         evaluation.action_job_receipts.clone(),
     ));
     let app = app.with_test_overrides(|services| {
         services
-            .with_lifecycle_rule_set_store(Arc::new(InMemoryLifecycleRuleRepo::default()))
+            .with_lifecycle_rule_set_store(rules.clone())
             .with_lifecycle_evaluation_store(evaluation.clone())
             .with_media_files(Arc::new(MockMediaFileRepo::default()))
             .with_media_requests(media_requests.clone())
@@ -138,17 +142,30 @@ fn watcher_app() -> WatcherFixture {
         media_requests,
         sessions,
         probes,
+        rules,
     }
 }
 
 /// An episode session of the show, played by `account`.
 fn episode_session(season: i64, episode: i64, account: &str) -> PlayingMedia {
+    episode_session_of(TVDB, "jf", season, episode, account)
+}
+
+/// An episode session of the show with `tvdb`, whose server item ids start
+/// with `item_prefix`.
+fn episode_session_of(
+    tvdb: &str,
+    item_prefix: &str,
+    season: i64,
+    episode: i64,
+    account: &str,
+) -> PlayingMedia {
     PlayingMedia::video_by(
         ProviderPlayedItem {
-            provider_item_id: format!("jf-episode-{season}-{episode}"),
+            provider_item_id: format!("{item_prefix}-episode-{season}-{episode}"),
             kind: MediaServerSignalKind::Episode,
-            series_external_ids: BTreeMap::from([("tvdb".to_string(), TVDB.to_string())]),
-            series_provider_item_id: Some("jf-series".to_string()),
+            series_external_ids: BTreeMap::from([("tvdb".to_string(), tvdb.to_string())]),
+            series_provider_item_id: Some(format!("{item_prefix}-series")),
             season_number: Some(season),
             episode_number: Some(episode),
             ..ProviderPlayedItem::default()
@@ -164,16 +181,28 @@ impl WatcherFixture {
 
     /// [`Self::seed_show`] in `facet`, tagged with `tags`.
     async fn seed_show_as(&self, facet: MediaFacet, tags: Vec<String>) -> Show {
+        self.seed_named_show(facet, tags, "Synthetic Rolling Show", TVDB)
+            .await
+    }
+
+    /// [`Self::seed_show_as`] named `name`, with `tvdb` as its TVDB id.
+    async fn seed_named_show(
+        &self,
+        facet: MediaFacet,
+        tags: Vec<String>,
+        name: &str,
+        tvdb: &str,
+    ) -> Show {
         let title = self
             .app
             .add_title(
                 &self.user,
                 NewTitle {
-                    name: "Synthetic Rolling Show".to_string(),
+                    name: name.to_string(),
                     facet,
                     monitored: true,
                     tags,
-                    external_ids: vec![ExternalId::new("tvdb".to_string(), TVDB.to_string())],
+                    external_ids: vec![ExternalId::new("tvdb".to_string(), tvdb.to_string())],
                     ..Default::default()
                 },
             )
@@ -294,13 +323,21 @@ impl WatcherFixture {
 
     /// One watcher tick, with the probe asked afresh.
     async fn tick(&self) -> crate::lifecycle_rules::playback_watch::LifecyclePlaybackWatchTick {
+        self.tick_at(Utc::now()).await
+    }
+
+    /// One watcher tick at `now`, with the probe asked afresh.
+    async fn tick_at(
+        &self,
+        now: chrono::DateTime<Utc>,
+    ) -> crate::lifecycle_rules::playback_watch::LifecyclePlaybackWatchTick {
         self.app
             .runtime
             .integrations
             .lifecycle_playback
             .clear()
             .await;
-        self.app.run_lifecycle_playback_watch_tick().await
+        self.app.run_lifecycle_playback_watch_tick_at(now).await
     }
 
     async fn season_monitored(&self, season_id: &str) -> bool {
@@ -512,25 +549,139 @@ async fn an_advance_seen_while_the_rule_runs_is_evaluated_next_tick() {
     assert_eq!(quiet.rules_evaluated, 0, "{quiet:?}");
 }
 
-/// A failed evaluation keeps the title owed; the next tick evaluates it.
+/// When `rule_id`'s owed evaluation of `title_id` is next tried.
+fn next_attempt_at(
+    fixture: &WatcherFixture,
+    rule_id: &str,
+    title_id: &str,
+) -> Option<chrono::DateTime<Utc>> {
+    fixture
+        .app
+        .runtime
+        .integrations
+        .lifecycle_playback_pending
+        .next_attempt_at(rule_id, title_id)
+}
+
+/// A failed evaluation keeps the title owed and backs off: a tick before the
+/// hour is up evaluates nothing and records no run, and the first tick after
+/// it evaluates the title.
 #[tokio::test]
-async fn a_failed_evaluation_is_tried_again_next_tick() {
+async fn a_failed_evaluation_is_tried_again_after_an_hour() {
     let fixture = watcher_app();
     let show = fixture.seed_show().await;
     let rule_id = fixture.live_rule(ROLLING_SEASONS).await;
     fixture.play(vec![episode_session(1, 8, REQUESTER_ACCOUNT)]);
+    let start = Utc::now();
 
     fixture
         .evaluation
         .fail_next_run_start
         .store(true, Ordering::SeqCst);
-    let failed = fixture.tick().await;
+    let failed = fixture.tick_at(start).await;
     assert_eq!(failed.titles_advanced, 1, "{failed:?}");
     assert_eq!(failed.rules_evaluated, 0, "{failed:?}");
     assert!(!fixture.season_monitored(&show.season_two).await);
     assert!(owed(&fixture).contains_key(&rule_id));
+    assert_eq!(
+        next_attempt_at(&fixture, &rule_id, &show.title.id),
+        Some(start + chrono::TimeDelta::hours(1))
+    );
 
-    let next = fixture.tick().await;
+    let runs = fixture.evaluation.all_runs().await;
+    let early = fixture
+        .tick_at(start + chrono::TimeDelta::minutes(45))
+        .await;
+    assert_eq!(early.titles_pending, 0, "backing off: {early:?}");
+    assert_eq!(early.rules_evaluated, 0, "{early:?}");
+    assert_eq!(fixture.evaluation.all_runs().await, runs, "no run row");
+    assert!(owed(&fixture).contains_key(&rule_id));
+
+    let next = fixture.tick_at(start + chrono::TimeDelta::hours(1)).await;
+    assert_eq!(next.titles_advanced, 0, "same session: {next:?}");
+    assert_eq!(next.titles_pending, 1, "{next:?}");
+    assert_eq!(next.rules_evaluated, 1, "{next:?}");
+    assert!(fixture.season_monitored(&show.season_two).await);
+    assert!(owed(&fixture).is_empty());
+}
+
+/// Each further failure doubles the wait, up to four hours, and a success
+/// settles the title.
+#[tokio::test]
+async fn repeated_failures_back_off_one_two_then_four_hours() {
+    let fixture = watcher_app();
+    let show = fixture.seed_show().await;
+    let rule_id = fixture.live_rule(ROLLING_SEASONS).await;
+    fixture.play(vec![episode_session(1, 8, REQUESTER_ACCOUNT)]);
+    let start = Utc::now();
+    let hours = chrono::TimeDelta::hours;
+
+    let mut at = start;
+    for wait in [hours(1), hours(2), hours(4), hours(4)] {
+        fixture
+            .evaluation
+            .fail_next_run_start
+            .store(true, Ordering::SeqCst);
+        let failed = fixture.tick_at(at).await;
+        assert_eq!(failed.rules_evaluated, 0, "{failed:?}");
+        assert_eq!(
+            next_attempt_at(&fixture, &rule_id, &show.title.id),
+            Some(at + wait),
+            "after the failure at {at}"
+        );
+        at += wait;
+    }
+
+    let next = fixture.tick_at(at).await;
+    assert_eq!(next.rules_evaluated, 1, "{next:?}");
+    assert!(fixture.season_monitored(&show.season_two).await);
+    assert!(owed(&fixture).is_empty());
+}
+
+/// A subject whose write fails keeps its title owed even though the rule
+/// itself evaluated; it is evaluated again once its back-off is over.
+#[tokio::test]
+async fn a_failed_subject_keeps_its_title_owed() {
+    let fixture = watcher_app();
+    let show = fixture.seed_show().await;
+    let other = fixture
+        .seed_named_show(
+            MediaFacet::Series,
+            Vec::new(),
+            "Synthetic Second Show",
+            OTHER_TVDB,
+        )
+        .await;
+    let rule_id = fixture.live_rule(ROLLING_SEASONS).await;
+    fixture.play(vec![
+        episode_session(1, 8, REQUESTER_ACCOUNT),
+        episode_session_of(OTHER_TVDB, "jf-other", 1, 8, REQUESTER_ACCOUNT),
+    ]);
+
+    *fixture.evaluation.fail_create_for_subject.lock().unwrap() = Some(show.season_two.clone());
+    let start = Utc::now();
+    let failed = fixture.tick_at(start).await;
+    assert_eq!(failed.titles_advanced, 2, "{failed:?}");
+    assert_eq!(failed.rules_evaluated, 1, "{failed:?}");
+    assert!(!fixture.season_monitored(&show.season_two).await);
+    assert!(fixture.season_monitored(&other.season_two).await);
+    let still_owed = owed(&fixture);
+    assert_eq!(
+        still_owed.get(&rule_id),
+        Some(&std::collections::BTreeSet::from([show.title.id.clone()])),
+        "only the failed title stays owed"
+    );
+
+    assert_eq!(
+        next_attempt_at(&fixture, &rule_id, &show.title.id),
+        Some(start + chrono::TimeDelta::hours(1)),
+        "the failed title backs off"
+    );
+
+    *fixture.evaluation.fail_create_for_subject.lock().unwrap() = None;
+    let early = fixture.tick_at(start).await;
+    assert_eq!(early.rules_evaluated, 0, "still backing off: {early:?}");
+    let next = fixture.tick_at(start + chrono::TimeDelta::hours(1)).await;
     assert_eq!(next.titles_advanced, 0, "same session: {next:?}");
     assert_eq!(next.rules_evaluated, 1, "{next:?}");
     assert!(fixture.season_monitored(&show.season_two).await);
@@ -566,6 +717,47 @@ async fn owed_work_is_dropped_when_its_rule_is_disabled() {
     assert_eq!(tick.progress_rules, 0, "{tick:?}");
     assert!(!tick.probed, "{tick:?}");
     assert_eq!(fixture.probes.load(Ordering::SeqCst), probes);
+    assert!(owed(&fixture).is_empty());
+}
+
+/// Work owed to a rule survives a tick that cannot list the rules: that
+/// tick asks no server and drops nothing, and once the rules can be listed
+/// again the owed title is evaluated with the same session still playing.
+#[tokio::test]
+async fn owed_work_is_kept_when_the_rules_cannot_be_listed() {
+    let fixture = watcher_app();
+    let show = fixture.seed_show().await;
+    let rule_id = fixture.live_rule(ROLLING_SEASONS).await;
+    fixture.play(vec![episode_session(1, 8, REQUESTER_ACCOUNT)]);
+    let claim = fixture
+        .app
+        .claim_lifecycle_rule_run(&rule_id)
+        .expect("claim the rule");
+    fixture.tick().await;
+    drop(claim);
+    assert!(owed(&fixture).contains_key(&rule_id));
+
+    fixture
+        .app
+        .runtime
+        .integrations
+        .lifecycle_progress_rules
+        .invalidate();
+    fixture.rules.fail_listing(true);
+    let probes = fixture.probes.load(Ordering::SeqCst);
+    let failed = fixture.tick().await;
+    assert_eq!(failed.progress_rules, 0, "{failed:?}");
+    assert!(!failed.probed, "{failed:?}");
+    assert_eq!(fixture.probes.load(Ordering::SeqCst), probes);
+    assert!(owed(&fixture).contains_key(&rule_id), "owed work is kept");
+    assert!(!fixture.season_monitored(&show.season_two).await);
+
+    fixture.rules.fail_listing(false);
+    let next = fixture.tick().await;
+    assert_eq!(next.progress_rules, 1, "{next:?}");
+    assert_eq!(next.titles_advanced, 0, "same session: {next:?}");
+    assert_eq!(next.rules_evaluated, 1, "{next:?}");
+    assert!(fixture.season_monitored(&show.season_two).await);
     assert!(owed(&fixture).is_empty());
 }
 
@@ -799,6 +991,60 @@ async fn an_unplaced_session_holds_a_monitor_of_a_season_with_files() {
     assert_eq!(reason.as_deref(), Some(execution_reason::PLAYBACK_HOLD));
 }
 
+/// Monitors the show itself when it is not monitored.
+const MONITOR_THE_TITLE: &str =
+    "package rules\nimport rego.v1\n\nmonitor if not input.facts.monitored\n";
+
+/// Monitoring an unmonitored show, with `playing` on it, and whether the show
+/// ended up monitored, with the action pass's held count.
+async fn title_monitor_under_playback(playing: Vec<PlayingMedia>) -> (usize, bool) {
+    let fixture = watcher_app();
+    let show = fixture.seed_show().await;
+    fixture
+        .app
+        .set_title_monitored(&fixture.user, &show.title.id, false)
+        .await
+        .expect("unmonitor the show");
+    fixture.live_rule(MONITOR_THE_TITLE).await;
+    fixture.play(playing);
+    fixture
+        .app
+        .run_lifecycle_rule_evaluation_job()
+        .await
+        .expect("evaluation pass");
+    let report = fixture
+        .app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("handler pass");
+    let monitored = fixture
+        .app
+        .get_title(&fixture.user, &show.title.id)
+        .await
+        .expect("read title")
+        .expect("title exists")
+        .monitored;
+    (report.held, monitored)
+}
+
+/// Monitoring an unmonitored show makes its monitored episodes wanted at
+/// once, which can start an upgrade of the episode playing: it waits.
+#[tokio::test]
+async fn monitoring_an_unmonitored_show_while_an_episode_plays_is_held() {
+    let (held, monitored) =
+        title_monitor_under_playback(vec![episode_session(1, 8, REQUESTER_ACCOUNT)]).await;
+    assert_eq!(held, 1);
+    assert!(!monitored);
+}
+
+/// With nothing playing the same monitor runs.
+#[tokio::test]
+async fn monitoring_an_unmonitored_show_with_nothing_playing_runs() {
+    let (held, monitored) = title_monitor_under_playback(Vec::new()).await;
+    assert_eq!(held, 0);
+    assert!(monitored);
+}
+
 /// Deletes stay held title-wide: deleting season 2's files waits while an
 /// episode of season 1 plays.
 #[tokio::test]
@@ -846,6 +1092,90 @@ async fn a_disabled_facets_title_is_not_evaluated() {
     assert_eq!(tick.rules_evaluated, 0, "{tick:?}");
     assert!(!fixture.season_monitored(&show.season_two).await);
     assert!(fixture.evaluation.all_runs().await.is_empty());
+}
+
+async fn turn_series_off(fixture: &WatcherFixture) {
+    fixture
+        .app
+        .services
+        .config
+        .settings
+        .upsert_global_settings_json(
+            crate::SETTINGS_SCOPE_SYSTEM,
+            &[(
+                crate::DISABLED_FACETS_KEY.to_string(),
+                "[\"series\"]".to_string(),
+            )],
+            crate::settings::keys::SETTINGS_SOURCE_TYPED_GRAPHQL,
+            None,
+        )
+        .await
+        .expect("disable series");
+}
+
+/// A scheduled pass leaves a turned off facet's titles out: no candidate is
+/// made for them.
+#[tokio::test]
+async fn a_scheduled_pass_skips_a_disabled_facets_titles() {
+    let fixture = watcher_app();
+    let _show = fixture.seed_show().await;
+    fixture.live_rule(MONITOR_SEASON_TWO).await;
+    fixture.play(Vec::new());
+    turn_series_off(&fixture).await;
+
+    fixture
+        .app
+        .run_lifecycle_rule_evaluation_job()
+        .await
+        .expect("evaluation pass");
+
+    assert!(fixture.evaluation.all_candidates().await.is_empty());
+}
+
+/// A candidate made before its facet was turned off is frozen: the next
+/// pass neither cancels it as out of scope nor acts on it.
+#[tokio::test]
+async fn a_disabled_facets_candidate_is_kept_and_not_acted_on() {
+    let fixture = watcher_app();
+    let show = fixture.seed_show().await;
+    fixture.live_rule(MONITOR_SEASON_TWO).await;
+    fixture.play(Vec::new());
+    fixture
+        .app
+        .run_lifecycle_rule_evaluation_job()
+        .await
+        .expect("evaluation pass");
+    let before = fixture
+        .evaluation
+        .all_candidates()
+        .await
+        .into_iter()
+        .find(|candidate| candidate.subject_id == show.season_two)
+        .expect("season 2 candidate");
+    turn_series_off(&fixture).await;
+
+    fixture
+        .app
+        .run_lifecycle_rule_evaluation_job()
+        .await
+        .expect("second evaluation pass");
+    let report = fixture
+        .app
+        .run_every_rule_action_pass_for_tests()
+        .await
+        .expect("handler pass");
+
+    let after = fixture
+        .evaluation
+        .all_candidates()
+        .await
+        .into_iter()
+        .find(|candidate| candidate.id == before.id)
+        .expect("the candidate is still there");
+    assert_eq!(after.state, before.state);
+    assert_eq!(after.first_matched_at, before.first_matched_at);
+    assert_eq!(report.candidates_considered, 0, "{report:?}");
+    assert!(!fixture.season_monitored(&show.season_two).await);
 }
 
 /// Monitors season 2 whatever it holds, so a monitored season is matched too.

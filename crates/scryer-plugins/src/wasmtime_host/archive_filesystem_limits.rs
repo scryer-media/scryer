@@ -763,6 +763,7 @@ pub(super) fn add_to_linker(linker: &mut Linker<ArchiveComponentCtx>) -> wasmtim
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     fn quota() -> FilesystemLimits {
         FilesystemLimits::new(ArchiveExtractionLimits {
@@ -990,7 +991,7 @@ mod tests {
         )
         .await
         .unwrap();
-        assert!(matches!(result, Ok(0) | Err(streams::StreamError::Closed)));
+        assert_matches!(result, Ok(0) | Err(streams::StreamError::Closed));
         assert_eq!(ctx.filesystem_limits.bytes[0], 8);
         assert_eq!(ctx.filesystem_limits.streams[&out].offset, 8);
         assert!(!ctx.filesystem_limits.denied);

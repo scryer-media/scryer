@@ -511,9 +511,7 @@ fn targeted_audio_codec(
         "eac3" => Some(SubtitleSyncAudioCodec::Eac3),
         "truehd" | "mlp" => Some(SubtitleSyncAudioCodec::TrueHd),
         "dts" => {
-            if profile
-                .map(|profile| profile.to_ascii_lowercase().contains("dts-hd ma"))
-                .unwrap_or(false)
+            if profile.map_or_default(|profile| profile.to_ascii_lowercase().contains("dts-hd ma"))
             {
                 Some(SubtitleSyncAudioCodec::DtsHdMaCore)
             } else {
@@ -555,7 +553,7 @@ fn detect_subtitle_format(path: &Path, content: &[u8]) -> Option<SubtitleTimingF
     if contains_ascii_case_insensitive(content, b"WEBVTT") {
         return Some(SubtitleTimingFormat::Vtt);
     }
-    if content.windows(3).any(|window| window == b"-->") {
+    if content.array_windows::<3>().any(|window| window == b"-->") {
         return Some(SubtitleTimingFormat::Srt);
     }
     if contains_ascii_case_insensitive(content, b"[Events]")

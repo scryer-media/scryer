@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 use tokio_util::sync::CancellationToken;
 
 struct GatedJpegCache {
@@ -10,20 +11,16 @@ struct GatedJpegCache {
 impl GatedJpegCache {
     fn new() -> Self {
         Self {
-            pending: Mutex::new(
-                (0..8)
-                    .map(|i| ImageProxyCacheEntryRecord {
-                        token: format!("{i:064}"),
-                        variant: "w250".into(),
-                        content_type: "image/jpeg".into(),
-                        byte_size: 100,
-                        upstream_etag: None,
-                        upstream_last_modified: None,
-                        fetched_at: Utc::now(),
-                        last_accessed_at: Utc::now(),
-                    })
-                    .collect(),
-            ),
+            pending: Mutex::new(Vec::from_fn(8, |i| ImageProxyCacheEntryRecord {
+                token: format!("{i:064}"),
+                variant: "w250".into(),
+                content_type: "image/jpeg".into(),
+                byte_size: 100,
+                upstream_etag: None,
+                upstream_last_modified: None,
+                fetched_at: Utc::now(),
+                last_accessed_at: Utc::now(),
+            })),
             started: AtomicUsize::new(0),
             gate: tokio::sync::Semaphore::new(0),
         }
@@ -256,13 +253,11 @@ async fn clear_title_image_cache_collapses_duplicate_requests_and_waits_for_scan
 
     // The request path spawns exactly this refresh. Driving it directly
     // proves the collapse without racing a detached task against the release.
-    assert!(
-        matches!(
-            app.run_title_image_cache_refresh().await,
-            Err(AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. })
-        ),
+    assert_matches!(
+        app.run_title_image_cache_refresh().await,
+        Err(AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. }),
         "a reset requested while one runs must collapse into it"
     );
     assert_eq!(
@@ -312,16 +307,12 @@ struct ChunkedTitleImageRepo {
 impl ChunkedTitleImageRepo {
     fn new(count: usize) -> Self {
         Self {
-            pending: Mutex::new(
-                (0..count)
-                    .map(|index| TitleImageSyncTask {
-                        title_id: format!("title-{index}"),
-                        kind: TitleImageKind::Poster,
-                        source_url: format!("https://example.test/poster-{index}.jpg"),
-                        variants: Vec::new(),
-                    })
-                    .collect(),
-            ),
+            pending: Mutex::new(Vec::from_fn(count, |index| TitleImageSyncTask {
+                title_id: format!("title-{index}"),
+                kind: TitleImageKind::Poster,
+                source_url: format!("https://example.test/poster-{index}.jpg"),
+                variants: Vec::new(),
+            })),
             list_failures: AtomicUsize::new(0),
             list_calls: AtomicUsize::new(0),
         }
@@ -845,9 +836,9 @@ async fn artwork_scheduler_bounds_retries_of_persistent_repository_errors() {
             tokio::task::yield_now().await;
         }
         assert_eq!(images.list_calls.load(Ordering::SeqCst), attempt);
-        tokio::time::advance(Duration::from_secs(60)).await;
+        tokio::time::advance(Duration::from_mins(1)).await;
     }
-    tokio::time::advance(Duration::from_secs(600)).await;
+    tokio::time::advance(Duration::from_mins(10)).await;
     for _ in 0..20 {
         tokio::task::yield_now().await;
     }
@@ -976,7 +967,7 @@ async fn artwork_scheduler_starts_inside_window_and_after_a_sleep_or_clock_jump(
         wait_for_image_processor_starts(&processor, 2).await;
         sleep(Duration::from_millis(25)).await;
         let admitted = processor.started.load(Ordering::SeqCst);
-        assert!(matches!(admitted, 2 | 4));
+        assert_matches!(admitted, 2 | 4);
         token.cancel();
         within_deadline(
             "artwork scheduler shutdown",

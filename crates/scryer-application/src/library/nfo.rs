@@ -585,8 +585,7 @@ pub(crate) fn render_series_movie_episode_nfo(
         movie
             .ratings
             .as_ref()
-            .map(|ratings| ratings.external_ratings.as_slice())
-            .unwrap_or_default(),
+            .map_or_default(|ratings| ratings.external_ratings.as_slice()),
         Some("tmdb"),
     );
     write_element(&mut w, "season", "0");
@@ -1191,7 +1190,7 @@ fn kodi_video_codec(codec: crate::release_parser::VideoCodec) -> &'static str {
 fn kodi_audio_codec(codec: Option<&str>, profile: Option<&str>) -> Option<String> {
     let codec = codec.map(str::trim).filter(|codec| !codec.is_empty())?;
     let codec = codec.to_ascii_lowercase();
-    let profile = profile.map(str::trim).unwrap_or_default();
+    let profile = profile.map_or_default(str::trim);
     let refined = match (codec.as_str(), profile) {
         ("dts", "DTS-HD HRA") => "dtshd_hra",
         ("dts", "DTS-HD MA") => "dtshd_ma",

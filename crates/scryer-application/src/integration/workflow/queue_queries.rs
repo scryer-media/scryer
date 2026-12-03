@@ -253,7 +253,7 @@ fn matches_download_history_client_ids(
     }
 }
 pub(crate) fn extract_url_origin(raw: &str) -> Option<String> {
-    let trimmed = raw.trim().strip_prefix("nzb_url|").unwrap_or(raw.trim());
+    let trimmed = raw.trim().trim_prefix("nzb_url|");
     let (_, remainder) = trimmed.split_once("://")?;
     let authority = remainder.split(['/', '?', '#']).next()?.trim();
     let host = authority.rsplit('@').next()?.trim();

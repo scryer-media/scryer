@@ -20,7 +20,13 @@ import {
   useUiSettings,
 } from "@/lib/context/ui-settings-context";
 import { useRefreshInstanceFeatures } from "@/lib/context/instance-features-context";
-import type { LocaleCode, LanguageOption } from "@/lib/i18n";
+import {
+  getLanguageLabel,
+  metadataLanguageForUi,
+  type LocaleCode,
+  type LanguageOption,
+} from "@/lib/i18n";
+import { languageSelectAction } from "@/lib/utils/language-change";
 import type {
   GeneralSettings,
   GeneralSettingsUpdate,
@@ -43,6 +49,7 @@ const DEFAULT_GENERAL_SETTINGS: GeneralSettings = {
   pluginHttpCaBundlePem: "",
   pluginHttpTrustedCertificates: [],
   disabledFacets: [],
+  metadataLanguage: "",
 };
 
 type SettingsOverviewContainerProps = {
@@ -188,25 +195,56 @@ export function SettingsOverviewContainer({
     ],
   );
 
+  // Unknown until general settings load; "" is the placeholder default.
+  const instanceMetadataLanguage =
+    generalLoading || !generalSettings.metadataLanguage
+      ? null
+      : generalSettings.metadataLanguage;
+
   const handleLanguageSelect = React.useCallback(
     (code: string) => {
-      if (code === uiLanguage) return;
-      setPendingLanguage(code);
+      switch (
+        languageSelectAction(code, uiLanguage, instanceMetadataLanguage)
+      ) {
+        case "none":
+          return;
+        case "ui-only":
+          onSelectLanguage(code);
+          return;
+        case "rehydrate":
+          setPendingLanguage(code);
+      }
     },
-    [uiLanguage],
+    [instanceMetadataLanguage, onSelectLanguage, uiLanguage],
   );
+
+  // The interface language can follow the browser while metadata stays in
+  // another language; offer to bring metadata in line with the interface.
+  const metadataLanguageMismatch =
+    instanceMetadataLanguage !== null &&
+    languageSelectAction(uiLanguage, uiLanguage, instanceMetadataLanguage) ===
+      "rehydrate"
+      ? {
+          current: getLanguageLabel(instanceMetadataLanguage),
+          target: getLanguageLabel(uiLanguage),
+        }
+      : null;
 
   const handleConfirmLanguageChange = React.useCallback(async () => {
     if (!pendingLanguage) return;
     setRehydrating(true);
     try {
       // Change UI language immediately
-      onSelectLanguage(pendingLanguage);
+      if (pendingLanguage !== uiLanguage) {
+        onSelectLanguage(pendingLanguage);
+      }
 
-      // Trigger backend metadata rehydration
+      // Trigger backend metadata rehydration. Regional interface languages
+      // (zh-HK, zh-TW) map to the generic metadata code the backend accepts.
+      const metadataLanguage = metadataLanguageForUi(pendingLanguage);
       const { error } = await client
         .mutation(rehydrateAllMetadataMutation, {
-          input: { language: pendingLanguage },
+          input: { language: metadataLanguage },
         })
         .toPromise();
 
@@ -216,6 +254,7 @@ export function SettingsOverviewContainer({
           { level: "ERROR" },
         );
       } else {
+        setGeneralSettings((current) => ({ ...current, metadataLanguage }));
         setGlobalStatus(t("settings.metadataRehydrationStarted"));
       }
     } catch (error) {
@@ -227,7 +266,14 @@ export function SettingsOverviewContainer({
       setRehydrating(false);
       setPendingLanguage(null);
     }
-  }, [client, onSelectLanguage, pendingLanguage, setGlobalStatus, t]);
+  }, [
+    client,
+    onSelectLanguage,
+    pendingLanguage,
+    setGlobalStatus,
+    t,
+    uiLanguage,
+  ]);
 
   const pendingLanguageLabel = pendingLanguage
     ? (availableLanguages.find((l) => l.code === pendingLanguage)?.label ??
@@ -383,6 +429,8 @@ export function SettingsOverviewContainer({
         selectedLanguage={selectedLanguage}
         uiLanguage={uiLanguage}
         onSelectLanguage={handleLanguageSelect}
+        metadataLanguageMismatch={metadataLanguageMismatch}
+        onApplyMetadataLanguage={() => handleLanguageSelect(uiLanguage)}
         dateTimeFormat={uiSettings.dateTimeFormat}
         dateTimeFormatLoading={uiSettingsLoading || !uiSettingsLoaded}
         dateTimeFormatSaving={uiSettingsSaving}

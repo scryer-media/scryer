@@ -73,6 +73,17 @@ An administrator can also turn a facet off for the whole instance in Settings â†
 - **Discovery items go through `discoveryItemFacet(item, hidden)`** (or `useDiscoveryItemFacet()`). While Anime is hidden, an anime film counts as a Movie, so it stays searchable, addable and requestable into a Movie library. Anime series are filtered out with the rest of the facet. Never read an item's `contentType` to choose its facet.
 - **A hidden facet's route redirects** to the first visible facet's overview. Direct links to an owned title still open.
 
+## Translations
+
+The web app ships 14 locales in `apps/scryer-web/lib/i18n/locales/`: `en`, `cs`, `de`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pt_BR`, `ru`, `zh_CN`, `zh_HK` and `zh_TW`. English is the source, and every other locale stays at full parity with it. `lib/i18n/locale-coverage.test.ts` enforces this in CI.
+
+- **A new string lands in all 14 locales in the same change.** Add the key to `en.ts` and a real translation to each of the other 13 files. Do not copy the English value as a placeholder. A value stays identical to English only when that is the correct translation: a product name, a code, a unit, or a string that is only placeholders.
+- **A reworded English string is retranslated.** When the meaning of an `en.ts` value changes, update all 13 translations in the same change. The coverage test cannot see a stale translation.
+- **A removed string leaves every locale.** Delete the key from all 14 files. No locale keeps a key that `en.ts` does not have.
+- **Placeholders match exactly.** Every `{{name}}` in the English value appears in each translation, and no translation adds one.
+- **Keep each locale's own terms.** Reuse the words a locale already uses for recurring concepts (library, title, release, indexer, download client, monitored, wanted), and use the plural forms that language needs. `zh_CN` is Simplified; `zh_TW` and `zh_HK` are Traditional with their own regional vocabulary; `pt_BR` is Brazilian Portuguese.
+- **Run the translation checks** from `apps/scryer-web`: `npm run check:i18n` and `node --test "lib/i18n/*.test.ts"`.
+
 ## Performance invariants
 
 Scryer scales. Libraries hold 200,000+ files and tens of thousands of titles, and history, event and decision tables grow without bound. Never reason "this is low cardinality, so it does not matter". These rules apply to every change, and to review of every change.

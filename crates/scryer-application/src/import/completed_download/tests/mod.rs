@@ -545,6 +545,7 @@ impl ShowRepository for TestShowRepo {
         _: &str,
         _: &str,
         _: &[String],
+        _: &crate::CalendarFilter,
     ) -> AppResult<Vec<CalendarEpisode>> {
         Ok(vec![])
     }
@@ -953,8 +954,7 @@ fn test_tracked_state_key(
         source_identity
             .client_id
             .as_deref()
-            .map(str::trim)
-            .unwrap_or_default(),
+            .map_or_default(str::trim),
         client_type.to_ascii_lowercase(),
         download_id
     ))
@@ -1600,6 +1600,7 @@ impl DomainEventRepository for TestDomainEventRepo {
         title_scope: Option<crate::TitleHistoryTitleScope<'_>>,
         _include_titleless: bool,
         download_id: Option<&str>,
+        _conditions: &crate::TitleHistoryConditions,
         limit: usize,
         offset: usize,
     ) -> AppResult<Vec<DomainEvent>> {
@@ -1608,6 +1609,9 @@ impl DomainEventRepository for TestDomainEventRepo {
             crate::TitleHistoryTitleScope::Titles(title_ids) => title_ids,
             crate::TitleHistoryTitleScope::Libraries(_) => {
                 unimplemented!("these tests never read history by library")
+            }
+            crate::TitleHistoryTitleScope::Matching(_) => {
+                unimplemented!("these tests never read history by catalog filter")
             }
         });
         let events = self.events.lock().await;

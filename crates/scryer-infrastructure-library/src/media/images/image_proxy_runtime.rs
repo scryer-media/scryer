@@ -1090,14 +1090,15 @@ fn valid_raster_bytes(content_type: &str, bytes: &[u8]) -> bool {
             bytes.len() >= 12
                 && bytes.starts_with(b"RIFF")
                 && &bytes[8..12] == b"WEBP"
-                && u32::from_le_bytes(bytes[4..8].try_into().unwrap_or_default()) as usize + 8
+                && u32::from_le_bytes(bytes[4..8].as_array().copied().unwrap_or_default()) as usize
+                    + 8
                     == bytes.len()
         }
         "image/avif" => {
             bytes.len() >= 12
                 && &bytes[4..8] == b"ftyp"
                 && bytes[8..bytes.len().min(64)]
-                    .windows(4)
+                    .array_windows::<4>()
                     .any(|brand| matches!(brand, b"avif" | b"avis"))
         }
         _ => false,
@@ -1197,8 +1198,7 @@ fn outbound_error(error: OutboundHttpError) -> AppError {
             "image proxy fetch was rate limited{}",
             rate_limited
                 .retry_after
-                .map(|delay| format!(" for {}s", delay.as_secs()))
-                .unwrap_or_default()
+                .map_or_default(|delay| format!(" for {}s", delay.as_secs()))
         )),
         OutboundHttpError::Transport { source, .. } => {
             AppError::Repository(format!("image proxy fetch failed: {source}"))

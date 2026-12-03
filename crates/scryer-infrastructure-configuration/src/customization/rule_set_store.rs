@@ -739,6 +739,7 @@ async fn insert_rule_set_history(
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
     use std::sync::Arc;
 
     use chrono::Utc;
@@ -951,9 +952,9 @@ mod tests {
             .get_rule_set("old-rule")
             .await
             .expect_err("unknown stored phase must not silently change evaluation order");
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::Repository(message) | AppError::RepositoryFailure { message, .. } if message.contains("invalid rule set evaluation phase: future_phase")
-        ));
+        );
     }
 }

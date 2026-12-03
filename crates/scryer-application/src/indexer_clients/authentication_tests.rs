@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 use std::sync::{Arc, Mutex};
 
 struct ClientFixture(Mutex<Option<IndexerClientRecord>>);
@@ -71,13 +72,13 @@ async fn authentication_and_delivery_revalidation_reject_changed_authority() {
         .authenticate_indexer_client(&issued.raw_key)
         .await
         .unwrap();
-    assert!(matches!(
+    assert_matches!(
         authenticated.principal(),
         crate::SearchPrincipal::IndexerClient {
             key_generation: 1,
             ..
         }
-    ));
+    );
     assert!(app.revalidate_indexer_client(&authenticated).await.is_ok());
     assert!(app.authenticate_api_key(&issued.raw_key).await.is_err());
 

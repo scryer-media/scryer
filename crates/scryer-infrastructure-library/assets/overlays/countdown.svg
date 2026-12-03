@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1500" data-scryer-version="1">
+  <!-- Scryer lifecycle countdown, drawn over a poster whose template shows
+       no lifecycle field of its own. A full-width band in the lower third,
+       sized to stay legible on the smallest poster thumbnails. -->
+  <g data-scryer-if="lifecycle_days_left">
+    <rect x="0" y="930" width="1000" height="250" fill="#b3261e" fill-opacity="0.92"/>
+    <text x="500" y="1010" font-family="Inter" font-weight="700" font-size="60" fill="#ffffff" text-anchor="middle" letter-spacing="10">LEAVING</text>
+    <text data-scryer-if="lifecycle_days_left=0" x="500" y="1140" font-family="Inter" font-weight="700" font-size="130" fill="#ffffff" text-anchor="middle">TODAY</text>
+    <text data-scryer-if="lifecycle_days_left=1" x="500" y="1140" font-family="Inter" font-weight="700" font-size="130" fill="#ffffff" text-anchor="middle">TOMORROW</text>
+    <text data-scryer-unless="lifecycle_days_left=0|1" x="500" y="1140" font-family="Inter" font-weight="700" font-size="130" fill="#ffffff" text-anchor="middle" data-scryer-fit="40 1040 920 130">IN {{lifecycle_days_left}} DAYS</text>
+  </g>
+</svg>

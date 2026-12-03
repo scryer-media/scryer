@@ -565,6 +565,7 @@ impl AppUseCase {
                                     submission.purpose,
                                     DownloadSubmissionPurpose::Standard
                                         | DownloadSubmissionPurpose::OperatorQueued
+                                        | DownloadSubmissionPurpose::OperatorUnlinked
                                 )))
                         && submission.scope == intent.scope
                 })

@@ -1017,8 +1017,7 @@ impl AppUseCase {
             .integrations
             .plugin_provider
             .available()
-            .map(|provider| provider.scoring_policies())
-            .unwrap_or_default();
+            .map_or_default(|provider| provider.scoring_policies());
         // Compiling every pack is CPU work; keep it off the async workers, as
         // validation and preview do. A build that never finished is an error,
         // never an empty engine.

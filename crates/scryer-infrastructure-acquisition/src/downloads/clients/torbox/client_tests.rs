@@ -537,6 +537,10 @@ async fn cached_magnet_is_fetched_as_a_season_folder() {
     assert_eq!(queued.len(), 1);
     assert_eq!(queued[0].id, grab.job_id);
     assert_eq!(queued[0].download_client_item_id, grab.job_id);
+    assert_eq!(
+        queued[0].client_job_protocol,
+        Some(scryer_domain::ClientJobProtocol::Torrent)
+    );
 
     runtime.poll_once().await.unwrap();
     let job = wait_for_engine_job(&runtime, &grab.job_id, |job| job.state.is_terminal()).await;
@@ -567,6 +571,10 @@ async fn cached_magnet_is_fetched_as_a_season_folder() {
     assert_eq!(completed.len(), 1);
     assert_eq!(completed[0].download_client_item_id, grab.job_id);
     assert_eq!(completed[0].client_type, "torbox");
+    assert_eq!(
+        completed[0].client_job_protocol,
+        Some(scryer_domain::ClientJobProtocol::Torrent)
+    );
     assert_eq!(Path::new(&completed[0].dest_dir), folder);
     assert!(client.list_queue().await.unwrap().is_empty());
 
@@ -1147,6 +1155,13 @@ async fn each_job_reports_whether_it_can_be_paused_and_resumed_as_it_stands() {
     runtime.poll_once().await.unwrap();
     let done = wait_for_engine_job(&runtime, &finished.id, |job| job.state.is_terminal()).await;
     assert_eq!(done.state, HttpJobState::Completed, "{:?}", done.error);
+    assert!(!record_of(&runtime, &finished.id).await.fetch_completed);
+    let refusal = client.pause_queue_item(&finished.id).await.unwrap_err();
+    assert_eq!(
+        refusal.validation_reason(),
+        Some(torbox_refusal::ACTION_UNSUPPORTED),
+        "the engine's refusal to pause a completed fetch is TorBox's"
+    );
     let queue = client.list_queue().await.unwrap();
     let history = client.list_history().await.unwrap();
     let capability = |id: &str| {
@@ -1172,6 +1187,33 @@ async fn each_job_reports_whether_it_can_be_paused_and_resumed_as_it_stands() {
     assert_eq!(
         refusal.validation_reason(),
         Some(torbox_refusal::ACTION_UNSUPPORTED)
+    );
+    // A finished torrent TorBox seeds cannot be stopped by pausing the
+    // finished fetch; the refusal says so instead of an engine error.
+    let refusal = client.pause_queue_item(&finished.id).await.unwrap_err();
+    assert_eq!(
+        refusal.validation_reason(),
+        Some(torbox_refusal::ACTION_UNSUPPORTED)
+    );
+    // Each job states its own protocol, in every phase.
+    let protocol = |id: &str| {
+        queue
+            .iter()
+            .chain(history.iter())
+            .find(|item| item.id == id)
+            .and_then(|item| item.client_job_protocol)
+    };
+    assert_eq!(
+        protocol(&torrent.id),
+        Some(scryer_domain::ClientJobProtocol::Torrent)
+    );
+    assert_eq!(
+        protocol(&finished.id),
+        Some(scryer_domain::ClientJobProtocol::Torrent)
+    );
+    assert_eq!(
+        protocol(&usenet.id),
+        Some(scryer_domain::ClientJobProtocol::Usenet)
     );
 }
 
@@ -2185,8 +2227,60 @@ async fn private_torrent_without_seed_goal_holds_after_a_restart() {
     );
     assert_eq!(seeding.seed_goal_ratio, None);
     assert_eq!(seeding.seed_goal_seconds, None);
+    assert!(!seeding.torrent_gone);
+}
+
+#[tokio::test]
+async fn private_torrent_without_seed_goal_is_watched_until_torbox_drops_it() {
+    let fixture = Fixture::new().await;
+    fixture.mount_torrent_create(101).await;
+    let mut private = item(101, "uploading", true, season_files());
+    private["private"] = json!(true);
+    fixture.mount_list("torrents", vec![private.clone()]).await;
+    fixture.mount_links("torrents").await;
+    let first = fixture.runtime();
+    let job_id =
+        run_torrent_to_completion(&fixture, &first, &magnet_request("Synthetic.Show.S01.WEB"))
+            .await;
+    assert_eq!(record_of(&first, &job_id).await.private, Some(true));
+
+    // After a restart the held torrent is still read while TorBox holds it.
+    fixture.server.reset().await;
+    fixture.mount_list("torrents", vec![private]).await;
+    let second = fixture.restarted(first);
     second.poll_once().await.unwrap();
-    assert!(fixture.server.received_requests().await.unwrap().is_empty());
+    second.poll_once().await.unwrap();
+    assert_eq!(
+        fixture.requests_to("/v1/api/torrents/mylist").await.len(),
+        2,
+        "read on every poll while held"
+    );
+    let client = TorboxDownloadClient::with_runtime(Arc::clone(&second));
+    let seeding = client.list_history().await.unwrap()[0]
+        .seeding
+        .clone()
+        .unwrap();
+    assert_eq!(seeding.is_private, Some(true));
+    assert!(!seeding.torrent_gone, "TorBox still holds the item");
+
+    // TorBox drops the item: the hold can end.
+    fixture.server.reset().await;
+    fixture.mount_list("torrents", vec![]).await;
+    second.poll_once().await.unwrap();
+    let seeding = client.list_history().await.unwrap()[0]
+        .seeding
+        .clone()
+        .unwrap();
+    assert_eq!(seeding.is_private, Some(true));
+    assert!(seeding.torrent_gone, "TorBox confirmed the item is gone");
+
+    // Gone is final: nothing more is read.
+    let reads = fixture.requests_to("/v1/api/torrents/mylist").await.len();
+    second.poll_once().await.unwrap();
+    assert_eq!(
+        fixture.requests_to("/v1/api/torrents/mylist").await.len(),
+        reads
+    );
 }
 
 #[tokio::test]
@@ -3467,7 +3561,8 @@ async fn a_torrent_refused_after_torbox_finished_follows_the_privacy_rule() {
         "TorBox may be seeding a private torrent"
     );
 
-    // The poller reads it once for its privacy, then leaves it alone.
+    // The poller reads its privacy, then keeps reading the private torrent
+    // the seeding gate holds while TorBox holds it.
     fixture.server.reset().await;
     let mut private = silent;
     private["private"] = json!(true);
@@ -3476,7 +3571,7 @@ async fn a_torrent_refused_after_torbox_finished_follows_the_privacy_rule() {
     runtime.poll_once().await.unwrap();
     assert_eq!(
         fixture.requests_to("/v1/api/torrents/mylist").await.len(),
-        1
+        2
     );
     assert_eq!(record_of(&runtime, &grab.job_id).await.private, Some(true));
     let seeding = seeding_of(&runtime, &grab.job_id).await;
@@ -3847,9 +3942,10 @@ async fn an_account_past_the_list_cap_is_refused_and_keeps_its_slot() {
         .await
         .expect_err("too many items to check against");
     assert_eq!(error.reason(), Some(torbox_refusal::ACCOUNT_TOO_LARGE));
+    // Every allowed page, then the one-entry read that finds more.
     assert_eq!(
         fixture.requests_to("/v1/api/torrents/mylist").await.len(),
-        MAX_LIST_PAGES
+        MAX_LIST_PAGES + 1
     );
     assert!(runtime.records().await.is_empty(), "no job was recorded");
     // The refused grab gave its slot back: the next one is not refused for
@@ -3919,6 +4015,107 @@ async fn a_lost_create_is_looked_for_on_every_page() {
     let found = record_of(&runtime, &lost.id).await;
     assert_eq!(found.torbox_id, Some(5001));
     assert_eq!(found.phase, TorboxJobPhase::Remote);
+}
+
+/// Every allowed page full, and the one-entry read past them answered with
+/// `past_cap`.
+async fn mount_full_account(fixture: &Fixture, past_cap: ResponseTemplate) {
+    use super::api::{LIST_PAGE_SIZE, MAX_LIST_PAGES};
+    Mock::given(method("GET"))
+        .and(path("/v1/api/torrents/mylist"))
+        .respond_with(ok(unrelated_items(10_000, 1000)))
+        .with_priority(2)
+        .mount(&fixture.server)
+        .await;
+    mount_torrent_page(
+        fixture,
+        LIST_PAGE_SIZE * u32::try_from(MAX_LIST_PAGES).unwrap(),
+        past_cap,
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn a_lost_create_waits_while_the_listing_does_not_cover_the_account() {
+    for (case, past_cap) in [
+        ("more items past the cap", ok(unrelated_items(90_000, 1))),
+        (
+            "the read past the cap failed",
+            ResponseTemplate::new(503)
+                .set_body_json(json!({ "success": false, "error": null, "detail": "busy" })),
+        ),
+    ] {
+        let fixture = Fixture::new().await;
+        let lost = orphan(
+            TorboxItemKind::Torrent,
+            "Synthetic.Show.S01.WEB",
+            Some(HASH),
+        );
+        save_records(&fixture, std::slice::from_ref(&lost)).await;
+        mount_full_account(&fixture, past_cap).await;
+        let runtime = fixture.runtime();
+        runtime.poll_once().await.unwrap();
+        let waiting = record_of(&runtime, &lost.id).await;
+        assert_eq!(waiting.phase, TorboxJobPhase::Submitting, "{case}");
+        assert_eq!(waiting.error_reason, None, "{case}");
+    }
+}
+
+// A removed job whose create was lost is settled as on a complete listing
+// even while the listing stops short of the account: its record is dropped
+// after the grace period, and nothing is sent to TorBox for it.
+#[tokio::test]
+async fn a_removed_lost_create_is_settled_while_the_listing_does_not_cover_the_account() {
+    let fixture = Fixture::new().await;
+    let mut removed = orphan(
+        TorboxItemKind::Torrent,
+        "Synthetic.Show.S01.WEB",
+        Some(HASH),
+    );
+    removed.cancelled = true;
+    save_records(&fixture, std::slice::from_ref(&removed)).await;
+    mount_full_account(&fixture, ok(unrelated_items(90_000, 1))).await;
+    Mock::given(method("POST"))
+        .and(path("/v1/api/torrents/controltorrent"))
+        .respond_with(ResponseTemplate::new(200))
+        .expect(0)
+        .mount(&fixture.server)
+        .await;
+    let runtime = fixture.runtime();
+    runtime.poll_once().await.unwrap();
+    assert!(runtime.records().await.is_empty());
+}
+
+#[tokio::test]
+async fn a_create_returns_the_failed_read_past_the_cap_not_too_large() {
+    let fixture = Fixture::new().await;
+    mount_full_account(
+        &fixture,
+        ResponseTemplate::new(429)
+            .insert_header("Retry-After", "120")
+            .set_body_json(json!({ "success": false, "error": null, "detail": "slow down" })),
+    )
+    .await;
+    Mock::given(method("POST"))
+        .and(path("/v1/api/torrents/createtorrent"))
+        .respond_with(fixture.create_answer(json!({ "torrent_id": 5002 })))
+        .expect(0)
+        .mount(&fixture.server)
+        .await;
+    let runtime = fixture.runtime_with(false, false, budget_of_one());
+    let client = TorboxDownloadClient::with_runtime(Arc::clone(&runtime));
+    let before = tokio::time::Instant::now();
+    let error = client
+        .submit_download(&magnet_request("Synthetic.Show.S01.WEB"))
+        .await
+        .expect_err("the read past the cap was rate limited");
+    assert_eq!(error.reason(), Some(torbox_refusal::RATE_LIMITED));
+    assert!(
+        runtime
+            .poll_not_before()
+            .is_some_and(|at| at >= before + Duration::from_secs(120))
+    );
+    assert!(runtime.records().await.is_empty());
 }
 
 #[tokio::test]

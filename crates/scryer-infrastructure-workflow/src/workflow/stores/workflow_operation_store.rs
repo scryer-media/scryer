@@ -493,17 +493,15 @@ impl JobRunRepository for WorkflowOperationStore {
         }
         // Each arm is the single-key `list_job_runs(Some(key), 1)` read with
         // its own ORDER BY and LIMIT; the arm number keeps the keys' order.
-        let arms = (0..job_keys.len())
-            .map(|arm| {
-                format!(
-                    "SELECT {arm} AS latest_arm, newest.* FROM (
+        let arms = Vec::from_fn(job_keys.len(), |arm| {
+            format!(
+                "SELECT {arm} AS latest_arm, newest.* FROM (
                          SELECT * FROM workflow_operations WHERE job_key = {{}}
                          ORDER BY started_at DESC LIMIT 1
                      ) newest"
-                )
-            })
-            .collect::<Vec<_>>()
-            .join(" UNION ALL ");
+            )
+        })
+        .join(" UNION ALL ");
         let sql = format!("SELECT * FROM ({arms}) latest ORDER BY latest_arm");
         let args = job_keys
             .iter()

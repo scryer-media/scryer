@@ -45,6 +45,7 @@ pub(crate) fn classify_validation(error: crate::AppError, reason: &'static str) 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
     #[test]
     fn delete_refusals_are_distinct_and_preserve_error_classes() {
         let mut seen = std::collections::HashSet::new();
@@ -57,12 +58,12 @@ mod tests {
             crate::AppError::Repository("database unavailable".into()),
             ROOT_UNAVAILABLE,
         );
-        assert!(matches!(
+        assert_matches!(
             error,
             crate::AppError::Repository(_)
                 | crate::AppError::RepositoryFailure { .. }
                 | crate::AppError::RepositoryFailed { .. }
-        ));
+        );
         let error = classify_validation(
             crate::AppError::validation_refused(PREVIEW_STALE, "changed"),
             ROOT_UNAVAILABLE,

@@ -267,10 +267,12 @@ pub(crate) struct TitlePlayingEpisodes {
 /// Whether a monitor of `subject` disturbs what plays on its title. It does
 /// when it would newly monitor an episode being played: a season or episode
 /// not yet monitored whose unmonitored episode is playing now. Monitoring a
-/// title changes none of its episodes, and an episode already monitored, or
-/// any episode but the one playing, is not disturbed. A session that could
-/// not be placed on an episode holds the monitor when the subject has files,
-/// since what it plays cannot be told apart.
+/// title that is not monitored makes its monitored episodes wanted at once,
+/// which can start an upgrade of the one playing, so it is held while any
+/// episode of the title plays. An episode already monitored, or any episode
+/// but the one playing, is not disturbed. A session that could not be placed
+/// on an episode holds the monitor when the subject has files, since what it
+/// plays cannot be told apart.
 pub(crate) fn monitor_disturbs_playback(
     subject: &super::subjects::LifecycleSubject,
     playing: &TitlePlayingEpisodes,
@@ -281,7 +283,7 @@ pub(crate) fn monitor_disturbs_playback(
         return subject_has_files;
     }
     if subject.kind == Scope::Title {
-        return false;
+        return !subject.monitored && !playing.places.is_empty();
     }
     // An episode the filler or recap policy skips stays unmonitored, so the
     // monitor never touches it.
@@ -563,6 +565,9 @@ fn attribute_session(
                         titles.insert(title_id.clone());
                     }
                 }
+                // A session plays an episode or a movie, never a season item,
+                // and a season row carries no title of its own.
+                MediaServerPlaybackEntityKind::Season => {}
             }
         }
     }
@@ -1338,6 +1343,32 @@ mod tests {
         assert_eq!(
             attribute_playback_sessions(&snapshot, &evidence),
             vec![vec![titles(&["series-title"])]]
+        );
+    }
+
+    #[test]
+    fn a_season_mapping_places_no_session() {
+        // A season row names a collection, never a title or an episode.
+        let snapshot = snapshot(vec![playing("jellyfin", vec![episode("jf-ep", None)])]);
+        let evidence = PlaybackEvidence {
+            mapped: mapped(&[(
+                "jellyfin",
+                "jf-ep",
+                MediaServerPlaybackEntityKind::Season,
+                "season-collection-1",
+            )]),
+            episode_titles: [(
+                "season-collection-1".to_string(),
+                "series-title".to_string(),
+            )]
+            .into_iter()
+            .collect(),
+            ..PlaybackEvidence::default()
+        };
+        let attributed = attribute_playback_sessions(&snapshot, &evidence);
+        assert!(
+            !matches!(attributed[0][0], SessionAttribution::Titles(_)),
+            "{attributed:?}"
         );
     }
 

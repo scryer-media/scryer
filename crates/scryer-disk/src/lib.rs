@@ -1772,10 +1772,7 @@ impl Disk {
     }
 
     fn create_parent(&self, path: &Path) -> Result<(), DiskError> {
-        match path
-            .parent()
-            .filter(|parent| !parent.as_os_str().is_empty())
-        {
+        match path.parent().filter(|parent| !parent.is_empty()) {
             Some(parent) => self.create_dir_blocking(parent, Parents::Create),
             None => Ok(()),
         }

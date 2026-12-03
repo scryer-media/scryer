@@ -207,7 +207,7 @@ async fn harvest(context: &ToolContext) -> AppResult<DiagnosticsHarvest> {
 }
 
 fn insert_value(result: &mut Map<String, Value>, value: Value) {
-    let chars = serde_json::to_string(&value).map_or(0, |text| text.chars().count());
+    let chars = serde_json::to_string(&value).map_or_default(|text| text.chars().count());
     if chars > SECTION_BUDGET_CHARS {
         result.insert("value".into(), Value::Null);
         result.insert("withheld_for_size_chars".into(), json!(chars));
@@ -242,7 +242,7 @@ fn cap(section: DiagnosticsSection, mut value: Value) -> Value {
             let by_job = value
                 .get("by_job")
                 .and_then(Value::as_object)
-                .map(|jobs| {
+                .map_or_default(|jobs| {
                     jobs.iter()
                         .map(|(key, job)| {
                             (
@@ -255,8 +255,7 @@ fn cap(section: DiagnosticsSection, mut value: Value) -> Value {
                             )
                         })
                         .collect::<Map<_, _>>()
-                })
-                .unwrap_or_default();
+                });
             json!({"sampled": value.get("sampled"), "by_job": by_job})
         }
         _ => value,

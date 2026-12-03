@@ -1102,9 +1102,7 @@ impl ImportRepository for ImportStore {
                     let Some(selection) = selection else {
                         return Ok(None);
                     };
-                    let placeholders = (0..candidate_ids.len())
-                        .map(|_| "{}")
-                        .collect::<Vec<_>>()
+                    let placeholders = Vec::from_fn(candidate_ids.len(), |_| "{}")
                         .join(", ");
                     let mut candidate_args = Vec::with_capacity(candidate_ids.len() + 1);
                     candidate_args.push(SqlArg::Text(selection_id.clone()));
@@ -2070,7 +2068,7 @@ mod tests {
 
         // The doubled identity is requested again at the end so it falls in
         // both the first and the last chunk.
-        let mut identities = (0..IDENTITY_COUNT).map(identity).collect::<Vec<_>>();
+        let mut identities = Vec::from_fn(IDENTITY_COUNT, identity);
         identities.push(identity(0));
 
         let records = store

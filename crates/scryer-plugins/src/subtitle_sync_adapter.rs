@@ -79,7 +79,7 @@ const GUEST_SCRATCH_ROOT: &str = "/scratch";
 /// Alignment decodes and correlates a whole audio track, so it keeps the
 /// hour-long budget the Preview 1 runner used rather than the 30s budget a
 /// catalog lookup runs under.
-const SUBTITLE_SYNC_TIMEOUT: std::time::Duration = std::time::Duration::from_secs(60 * 60);
+const SUBTITLE_SYNC_TIMEOUT: std::time::Duration = std::time::Duration::from_hours(1);
 const MAX_REWRITTEN_SUBTITLE_BYTES: u64 = 16 * 1024 * 1024;
 
 /// A subtitle-sync plugin, backed by the subtitle component world.
@@ -522,6 +522,7 @@ mod tests {
     use super::*;
     use scryer_plugin_sdk::SubtitleSyncOptions;
     use scryer_plugin_sdk::host::{PluginConfigGetRequest, PluginHostRequest, PluginHostResponse};
+    use std::assert_matches;
 
     fn sample_job() -> SubtitleSyncJob {
         SubtitleSyncJob {
@@ -598,11 +599,9 @@ mod tests {
             .align_response_to_port(response)
             .expect_err("symlink escape must be rejected");
 
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_) | AppError::ValidationRefused { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_) | AppError::ValidationRefused { .. },
             "expected a validation error, got {error:?}"
         );
         // The secret bytes must never surface, not even in the error text.
@@ -627,11 +626,9 @@ mod tests {
         let error = prepared
             .align_response_to_port(response)
             .expect_err("symlink output must be rejected");
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_) | AppError::ValidationRefused { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_) | AppError::ValidationRefused { .. },
             "expected a validation error, got {error:?}"
         );
     }

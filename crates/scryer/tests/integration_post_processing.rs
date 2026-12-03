@@ -4,6 +4,7 @@
 
 mod common;
 
+use std::assert_matches;
 use std::path::PathBuf;
 
 use common::TestContext;
@@ -848,12 +849,10 @@ async fn script_interpreter_settings_require_system_settings_permission() {
         .get_script_interpreter_settings(&admin())
         .await
         .expect_err("reading requires system settings");
-    assert!(
-        matches!(
-            read_error,
-            scryer_application::AppError::Unauthorized(_)
-                | scryer_application::AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        read_error,
+        scryer_application::AppError::Unauthorized(_)
+            | scryer_application::AppError::UnauthorizedReason { .. },
         "unexpected error: {read_error:?}"
     );
     let update_error = ctx
@@ -867,12 +866,10 @@ async fn script_interpreter_settings_require_system_settings_permission() {
         )
         .await
         .expect_err("updating requires system settings");
-    assert!(
-        matches!(
-            update_error,
-            scryer_application::AppError::Unauthorized(_)
-                | scryer_application::AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        update_error,
+        scryer_application::AppError::Unauthorized(_)
+            | scryer_application::AppError::UnauthorizedReason { .. },
         "unexpected error: {update_error:?}"
     );
 }
@@ -898,12 +895,10 @@ async fn script_interpreter_pins_must_be_absolute_paths_or_command_names() {
             )
             .await
             .expect_err("relative interpreter paths are rejected");
-        assert!(
-            matches!(
-                error,
-                scryer_application::AppError::Validation(_)
-                    | scryer_application::AppError::ValidationRefused { .. }
-            ),
+        assert_matches!(
+            error,
+            scryer_application::AppError::Validation(_)
+                | scryer_application::AppError::ValidationRefused { .. },
             "{rejected:?} gave {error:?}"
         );
     }

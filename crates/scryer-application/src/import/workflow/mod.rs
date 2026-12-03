@@ -266,8 +266,8 @@ pub(crate) async fn import_file_with_record_progress(
     });
 
     let execution_context = crate::ImportFileExecutionContext::new(
-        completed.map_or("", |item| item.client_id.as_str()),
-        completed.map_or("", |item| item.client_type.as_str()),
+        completed.map_or_default(|item| item.client_id.as_str()),
+        completed.map_or_default(|item| item.client_type.as_str()),
     )
     .with_active_import_stream(active_stream.clone())
     .with_archive_workspace_source(crate::archive_extractor::is_archive_workspace_output(

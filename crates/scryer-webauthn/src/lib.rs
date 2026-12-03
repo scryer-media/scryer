@@ -1209,6 +1209,7 @@ mod tests {
         rand::SystemRandom,
         signature::{ECDSA_P256_SHA256_ASN1_SIGNING, EcdsaKeyPair, KeyPair},
     };
+    use std::assert_matches;
 
     // WebAuthn fixes rpIdHash and clientDataHash as SHA-256.
     #[allow(clippy::disallowed_methods)]
@@ -1420,7 +1421,7 @@ mod tests {
         assert_eq!(header.counter, 42);
         assert!(header.user_verified);
 
-        assert!(matches!(
+        assert_matches!(
             validate_client_data_json(
                 client_data_json,
                 "webauthn.get",
@@ -1428,31 +1429,31 @@ mod tests {
                 "https://scryer.test",
             ),
             Err(WebauthnError::InvalidClientData)
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             parse_authenticator_data(&authenticator_data, Some("other.test")),
             Err(WebauthnError::RpIdHashMismatch)
-        ));
+        );
     }
 
     #[test]
     fn backup_state_requires_backup_eligible_flag() {
         let authenticator_data = authenticator_data_for("scryer.test", FLAG_UP | FLAG_BS, 0);
 
-        assert!(matches!(
+        assert_matches!(
             parse_authenticator_data(&authenticator_data, Some("scryer.test")),
             Err(WebauthnError::InvalidAuthenticatorData)
-        ));
+        );
     }
 
     #[test]
     fn user_verification_is_required() {
         let authenticator_data = authenticator_data_for("scryer.test", FLAG_UP, 0);
 
-        assert!(matches!(
+        assert_matches!(
             parse_authenticator_data(&authenticator_data, Some("scryer.test")),
             Err(WebauthnError::UserVerificationRequired)
-        ));
+        );
     }
 
     #[test]
@@ -1520,10 +1521,10 @@ mod tests {
             extensions: serde_json::Value::Object(Default::default()),
         };
 
-        assert!(matches!(
+        assert_matches!(
             runtime.finish_passkey_registration(&credential, &state),
             Err(WebauthnError::InvalidAttestationObject)
-        ));
+        );
     }
 
     #[test]
@@ -1547,7 +1548,7 @@ mod tests {
 
         let mut tampered = client_data_json.to_vec();
         tampered.extend_from_slice(b" ");
-        assert!(matches!(
+        assert_matches!(
             verify_es256_assertion_signature(
                 &public_key_cose,
                 &authenticator_data,
@@ -1555,7 +1556,7 @@ mod tests {
                 signature.as_ref(),
             ),
             Err(WebauthnError::InvalidSignature)
-        ));
+        );
     }
 
     #[test]
@@ -1598,7 +1599,7 @@ mod tests {
             type_: "public-key".to_string(),
         };
 
-        assert!(matches!(
+        assert_matches!(
             finish_authentication_with_passkey(
                 &credential,
                 &passkey,
@@ -1607,7 +1608,7 @@ mod tests {
                 BackupEligibilityPolicy::AllowFalseToTrueBackupEligibilityUpgrade,
             ),
             Err(WebauthnError::CounterReplay)
-        ));
+        );
     }
 
     #[test]
@@ -1646,10 +1647,10 @@ mod tests {
         let credential =
             signed_public_key_credential(&key_pair, FLAG_UP | FLAG_UV, 1, Some(user_handle));
 
-        assert!(matches!(
+        assert_matches!(
             runtime.finish_passkey_authentication(&credential, &username_auth_state(), &passkey),
             Err(WebauthnError::CredentialBackupEligibilityInconsistent)
-        ));
+        );
     }
 
     #[test]
@@ -1666,10 +1667,10 @@ mod tests {
             Some(user_handle),
         );
 
-        assert!(matches!(
+        assert_matches!(
             runtime.finish_passkey_authentication(&credential, &username_auth_state(), &passkey),
             Err(WebauthnError::CredentialBackupEligibilityInconsistent)
-        ));
+        );
     }
 
     #[test]
@@ -1682,14 +1683,14 @@ mod tests {
             signed_public_key_credential(&key_pair, FLAG_UP | FLAG_UV | FLAG_BE, 1, None);
         let discoverable = DiscoverableKey::from(passkey);
 
-        assert!(matches!(
+        assert_matches!(
             runtime.finish_discoverable_authentication(
                 &credential,
                 discoverable_auth_state(),
                 &[discoverable],
             ),
             Err(WebauthnError::CredentialBackupEligibilityInconsistent)
-        ));
+        );
     }
 
     #[test]
@@ -1730,10 +1731,10 @@ mod tests {
             Some(Uuid::max().as_bytes().to_vec()),
         );
 
-        assert!(matches!(
+        assert_matches!(
             runtime.finish_passkey_authentication(&credential, &username_auth_state(), &passkey),
             Err(WebauthnError::InvalidCredential)
-        ));
+        );
     }
 
     #[test]

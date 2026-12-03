@@ -366,7 +366,7 @@ async fn graphql_ui_settings_reject_invalid_table_column() {
 
 const CATALOG_VIEW_SELECTION: &str = r#"
     language
-    catalogViews { deviceClass facet viewMode }
+    catalogViews { deviceClass facet viewMode sort { key direction } }
     tableColumns { deviceClass facet tableViewMode columnId columnOrder visible }
 "#;
 
@@ -376,9 +376,14 @@ async fn graphql_catalog_views_and_language_are_saved_per_user_and_device_class(
     let user_a = create_ui_settings_test_user(&ctx, "catalog_user_a").await;
     let user_b = create_ui_settings_test_user(&ctx, "catalog_user_b").await;
 
-    for (device_class, view_mode, column_id) in [
-        ("DESKTOP", "POSTER_TABLE", "year"),
-        ("MOBILE", "POSTER", "size"),
+    for (device_class, view_mode, column_id, sort) in [
+        (
+            "DESKTOP",
+            "POSTER_TABLE",
+            "year",
+            r#"sort: { key: "size", direction: DESC }"#,
+        ),
+        ("MOBILE", "POSTER", "size", ""),
     ] {
         let saved = schema_exec(
             &ctx,
@@ -392,6 +397,7 @@ async fn graphql_catalog_views_and_language_are_saved_per_user_and_device_class(
                     columns: [
                       {{ tableViewMode: COMPACT, columnId: "{column_id}", columnOrder: 0, visible: true }}
                     ]
+                    {sort}
                   }}) {{ {CATALOG_VIEW_SELECTION} }}
                 }}
                 "#
@@ -455,8 +461,13 @@ async fn graphql_catalog_views_and_language_are_saved_per_user_and_device_class(
     assert_eq!(
         settings["catalogViews"],
         json!([
-            { "deviceClass": "DESKTOP", "facet": "MOVIES", "viewMode": "POSTER_TABLE" },
-            { "deviceClass": "MOBILE", "facet": "MOVIES", "viewMode": "POSTER" }
+            {
+                "deviceClass": "DESKTOP",
+                "facet": "MOVIES",
+                "viewMode": "POSTER_TABLE",
+                "sort": { "key": "size", "direction": "DESC" }
+            },
+            { "deviceClass": "MOBILE", "facet": "MOVIES", "viewMode": "POSTER", "sort": null }
         ])
     );
     assert_eq!(
@@ -549,7 +560,7 @@ async fn graphql_catalog_graph_view_mode_is_saved_and_read_back() {
     assert_no_errors(&read);
     assert_eq!(
         read["data"]["myUiSettings"]["catalogViews"],
-        json!([{ "deviceClass": "DESKTOP", "facet": "SERIES", "viewMode": "GRAPH" }])
+        json!([{ "deviceClass": "DESKTOP", "facet": "SERIES", "viewMode": "GRAPH", "sort": null }])
     );
 }
 
@@ -1207,5 +1218,189 @@ async fn graphql_hidden_facets_persist_until_changed_and_one_facet_stays_visible
     assert_eq!(
         cleared["data"]["setMyUiSettings"]["hiddenFacets"],
         json!([])
+    );
+}
+
+const SAVED_FILTER_SELECTION: &str = "id scope name conditions view defaultFor";
+
+async fn create_saved_filter(ctx: &TestContext, user: &User, input: Value) -> Value {
+    dashboard_exec(
+        ctx,
+        &format!(
+            "mutation($input: CreateSavedFilterInput!) {{
+               createMySavedFilter(input: $input) {{ {SAVED_FILTER_SELECTION} }}
+             }}"
+        ),
+        json!({ "input": input }),
+        user,
+    )
+    .await
+}
+
+async fn read_saved_filters(ctx: &TestContext, user: &User, scope: Option<&str>) -> Value {
+    let body = dashboard_exec(
+        ctx,
+        &format!(
+            "query($scope: SavedFilterScopeValue) {{
+               mySavedFilters(scope: $scope) {{ {SAVED_FILTER_SELECTION} }}
+             }}"
+        ),
+        json!({ "scope": scope }),
+        user,
+    )
+    .await;
+    assert_no_errors(&body);
+    body["data"]["mySavedFilters"].clone()
+}
+
+#[tokio::test]
+async fn graphql_saved_filters_round_trip_stay_private_and_refuse_with_reasons() {
+    let ctx = TestContext::new().await;
+    let owner = create_ui_settings_test_user(&ctx, "saved_filter_owner").await;
+    let other = create_ui_settings_test_user(&ctx, "saved_filter_other").await;
+    let conditions = json!({ "tags": ["alpha"], "ratings": [{ "source": "imdb", "minimum": 7 }] });
+
+    let created = create_saved_filter(
+        &ctx,
+        &owner,
+        json!({ "scope": "MOVIES", "name": "  Alpha picks ", "conditions": conditions, "isDefault": true }),
+    )
+    .await;
+    assert_no_errors(&created);
+    let filter = &created["data"]["createMySavedFilter"];
+    assert_eq!(filter["name"], json!("Alpha picks"));
+    assert_eq!(filter["conditions"], conditions);
+    assert_eq!(filter["view"], Value::Null);
+    assert_eq!(filter["defaultFor"], json!(["MOVIES"]));
+    let id = filter["id"].as_str().expect("saved filter id").to_string();
+
+    for (input, reason) in [
+        (
+            json!({ "scope": "MOVIES", "name": "ALPHA PICKS", "conditions": {} }),
+            "SETTINGS_SAVED_FILTER_NAME_TAKEN",
+        ),
+        (
+            json!({ "scope": "MOVIES", "name": "   ", "conditions": {} }),
+            "SETTINGS_SAVED_FILTER_NAME_REQUIRED",
+        ),
+        (
+            json!({ "scope": "MOVIES", "name": "Listed", "conditions": ["alpha"] }),
+            "SETTINGS_SAVED_FILTER_INVALID",
+        ),
+    ] {
+        let refused = create_saved_filter(&ctx, &owner, input.clone()).await;
+        assert_eq!(
+            refused["errors"][0]["extensions"]["reason"],
+            json!(reason),
+            "{input}: {refused}"
+        );
+    }
+
+    // Private: the other user sees nothing and cannot change the owner's filter.
+    assert_eq!(read_saved_filters(&ctx, &other, None).await, json!([]));
+    let foreign = dashboard_exec(
+        &ctx,
+        "mutation($id: ID!) { deleteMySavedFilter(id: $id) }",
+        json!({ "id": id }),
+        &other,
+    )
+    .await;
+    assert_eq!(
+        foreign["errors"][0]["extensions"]["reason"],
+        json!("SETTINGS_SAVED_FILTER_NOT_FOUND"),
+        "{foreign}"
+    );
+
+    let updated = dashboard_exec(
+        &ctx,
+        &format!(
+            "mutation($input: UpdateSavedFilterInput!) {{
+               updateMySavedFilter(input: $input) {{ {SAVED_FILTER_SELECTION} }}
+             }}"
+        ),
+        json!({ "input": { "id": id, "name": "Bravo picks", "view": { "sortKey": "year" } } }),
+        &owner,
+    )
+    .await;
+    assert_no_errors(&updated);
+    assert_eq!(
+        updated["data"]["updateMySavedFilter"]["view"],
+        json!({ "sortKey": "year" })
+    );
+    assert_eq!(
+        updated["data"]["updateMySavedFilter"]["conditions"],
+        conditions
+    );
+
+    // A filter saved on Movies applies on any page, so it can open Wanted too.
+    let set_default = |scope: &'static str, id: Option<String>| {
+        let ctx = &ctx;
+        let owner = &owner;
+        async move {
+            let body = dashboard_exec(
+                ctx,
+                &format!(
+                    "mutation($input: SetDefaultSavedFilterInput!) {{
+                       setMyDefaultSavedFilter(input: $input) {{ {SAVED_FILTER_SELECTION} }}
+                     }}"
+                ),
+                json!({ "input": { "scope": scope, "id": id } }),
+                owner,
+            )
+            .await;
+            assert_no_errors(&body);
+            body["data"]["setMyDefaultSavedFilter"].clone()
+        }
+    };
+    let both = set_default("WANTED", Some(id.clone())).await;
+    assert_eq!(both[0]["defaultFor"], json!(["MOVIES", "WANTED"]));
+    let wanted_page = create_saved_filter(
+        &ctx,
+        &owner,
+        json!({ "scope": "WANTED", "name": "Alpha picks", "conditions": {} }),
+    )
+    .await;
+    assert_no_errors(&wanted_page);
+    let everything = read_saved_filters(&ctx, &owner, None).await;
+    assert_eq!(everything.as_array().map(Vec::len), Some(2), "{everything}");
+    let movies_only = read_saved_filters(&ctx, &owner, Some("MOVIES")).await;
+    assert_eq!(
+        movies_only.as_array().map(Vec::len),
+        Some(1),
+        "{movies_only}"
+    );
+
+    let cleared = set_default("MOVIES", None).await;
+    let first = cleared
+        .as_array()
+        .and_then(|filters| filters.iter().find(|filter| filter["id"] == json!(id)))
+        .expect("the filter is still listed");
+    assert_eq!(first["defaultFor"], json!(["WANTED"]));
+
+    let deleted = dashboard_exec(
+        &ctx,
+        "mutation($id: ID!) { deleteMySavedFilter(id: $id) }",
+        json!({ "id": id }),
+        &owner,
+    )
+    .await;
+    assert_no_errors(&deleted);
+    assert_eq!(
+        read_saved_filters(&ctx, &owner, Some("MOVIES")).await,
+        json!([])
+    );
+
+    // The reopen preference defaults on and saves like any other setting.
+    let settings = dashboard_exec(
+        &ctx,
+        "query { myUiSettings { restoreLastCatalogFilters } }",
+        json!({}),
+        &owner,
+    )
+    .await;
+    assert_eq!(
+        settings["data"]["myUiSettings"]["restoreLastCatalogFilters"],
+        json!(true),
+        "{settings}"
     );
 }

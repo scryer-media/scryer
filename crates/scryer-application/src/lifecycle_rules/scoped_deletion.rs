@@ -708,17 +708,15 @@ impl AppUseCase {
                 };
                 let mut files = Vec::new();
                 for file in &subject_files {
-                    let retention_episode_ids = retention_inventory
-                        .as_ref()
-                        .map(|inventory| {
+                    let retention_episode_ids =
+                        retention_inventory.as_ref().map_or_default(|inventory| {
                             inventory
                                 .retention_episode_ids_for_file_ids(&HashSet::from([file
                                     .id
                                     .clone()]))
                                 .into_iter()
                                 .collect()
-                        })
-                        .unwrap_or_default();
+                        });
                     let (plan, error) = match self.prepare_policy_media_file_delete(&file.id).await
                     {
                         Ok(plan) => (Some(plan), None),

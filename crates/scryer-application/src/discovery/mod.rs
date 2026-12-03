@@ -495,6 +495,51 @@ impl AppUseCase {
         actor: &User,
         query: DiscoveryHomeQuery,
     ) -> AppResult<DiscoveryHomeFilterOptions> {
+        let scope = self.discovery_filter_option_scope(actor, &query).await?;
+        self.services
+            .library
+            .discovery
+            .list_discovery_home_filter_options(
+                scope.public_run_id.as_deref(),
+                scope.context_run_id.as_deref(),
+                &scope.readable_library_ids,
+                &scope.allowed_media_kinds,
+                query.include_unresolved,
+            )
+            .await
+    }
+
+    /// The distinct stored values of one discovery value field over the
+    /// titles the home's filter options read, for a filter picker. Sorted and
+    /// capped at [`crate::TITLE_CATALOG_VALUE_OPTION_LIMIT`].
+    pub async fn discovery_value_options(
+        &self,
+        actor: &User,
+        query: DiscoveryHomeQuery,
+        field: crate::DiscoveryValueField,
+    ) -> AppResult<Vec<String>> {
+        let scope = self.discovery_filter_option_scope(actor, &query).await?;
+        self.services
+            .library
+            .discovery
+            .list_discovery_value_options(
+                scope.public_run_id.as_deref(),
+                scope.context_run_id.as_deref(),
+                &scope.readable_library_ids,
+                &scope.allowed_media_kinds,
+                query.include_unresolved,
+                field,
+                crate::TITLE_CATALOG_VALUE_OPTION_LIMIT,
+            )
+            .await
+    }
+
+    /// The runs, libraries and media kinds a caller's filter options read.
+    async fn discovery_filter_option_scope(
+        &self,
+        actor: &User,
+        query: &DiscoveryHomeQuery,
+    ) -> AppResult<DiscoveryFilterOptionScope> {
         let visibility = self.discovery_visibility(actor).await?;
         let readable_library_ids = &visibility.readable_library_ids;
         // The instance-wide switch is a second input to the same per-caller
@@ -505,31 +550,37 @@ impl AppUseCase {
         let status = self
             .load_discovery_sync_status_for_visibility(can_view_personalized)
             .await?;
+        // A facet the instance has turned off offers no values: its kind
+        // leaves the scope, read once for the request. The caller may narrow
+        // the scope further to the facets it shows.
+        let disabled_media_kinds = self
+            .disabled_facets()
+            .await?
+            .into_iter()
+            .map(discovery_media_kind_for_facet)
+            .collect::<HashSet<_>>();
         let mut allowed_media_kinds = visibility
             .allowed_media_kinds
             .iter()
+            .filter(|media_kind| !disabled_media_kinds.contains(*media_kind))
+            .filter(|media_kind| {
+                let wanted = &query.filters.content_types;
+                wanted.is_empty() || wanted.iter().any(|kind| kind == **media_kind)
+            })
             .map(|media_kind| (*media_kind).to_string())
             .collect::<Vec<_>>();
         allowed_media_kinds.sort();
-        let readable_library_id_list = sorted_discovery_library_ids(readable_library_ids);
-        let options = self
-            .services
-            .library
-            .discovery
-            .list_discovery_home_filter_options(
-                query
-                    .include_public
-                    .then_some(status.state.last_public_feed_generation_id.as_deref())
-                    .flatten(),
-                (can_view_personalized && query.include_personalized)
-                    .then_some(status.state.last_success_generation_id.as_deref())
-                    .flatten(),
-                &readable_library_id_list,
-                &allowed_media_kinds,
-                query.include_unresolved,
-            )
-            .await?;
-        Ok(options)
+        Ok(DiscoveryFilterOptionScope {
+            public_run_id: query
+                .include_public
+                .then_some(status.state.last_public_feed_generation_id)
+                .flatten(),
+            context_run_id: (can_view_personalized && query.include_personalized)
+                .then_some(status.state.last_success_generation_id)
+                .flatten(),
+            readable_library_ids: sorted_discovery_library_ids(readable_library_ids),
+            allowed_media_kinds,
+        })
     }
 
     pub async fn discovery_home_projected(
@@ -1834,3 +1885,11 @@ fn discovery_library_affinity_profile_from_projection(
 
 #[cfg(test)]
 mod tests;
+
+/// What a caller's discovery filter options are read over.
+struct DiscoveryFilterOptionScope {
+    public_run_id: Option<String>,
+    context_run_id: Option<String>,
+    readable_library_ids: Vec<String>,
+    allowed_media_kinds: Vec<String>,
+}

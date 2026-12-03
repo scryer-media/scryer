@@ -5,7 +5,7 @@ use super::{normalize_title_image_source_url, title_image_blob_digest};
 use async_trait::async_trait;
 use fast_image_resize as fir;
 use image::codecs::avif::AvifEncoder;
-use image::{DynamicImage, ImageEncoder, ImageFormat, RgbaImage};
+use image::{DynamicImage, ImageBuffer, ImageEncoder, ImageFormat, Rgba, RgbaImage};
 use reqwest::header::{CONTENT_LENGTH, CONTENT_TYPE, ETAG, LAST_MODIFIED};
 use scryer_application::{
     AppError, AppResult, TitleImageKind, TitleImageProcessor, TitleImageSourceResult,
@@ -133,7 +133,7 @@ impl HttpTitleImageProcessor {
         }
     }
 
-    async fn fetch_source(
+    pub(crate) async fn fetch_source(
         &self,
         source_url: &str,
     ) -> AppResult<(String, Vec<u8>, Option<String>, Option<String>)> {
@@ -239,6 +239,62 @@ impl HttpTitleImageProcessor {
         Ok((source_url, bytes, etag, last_modified))
     }
 
+    /// One processor for the whole process, so title artwork and poster
+    /// overlays share the one artwork pool.
+    pub fn shared() -> Self {
+        static SHARED: std::sync::OnceLock<HttpTitleImageProcessor> = std::sync::OnceLock::new();
+        SHARED.get_or_init(Self::new).clone()
+    }
+
+    /// Whether AVIF variants are built. When off, no variants are stored
+    /// and the source is what gets served.
+    pub fn avif_enabled(&self) -> bool {
+        self.avif_enabled
+    }
+
+    /// Run CPU work on the artwork pool, starting it with two workers if
+    /// title artwork has not configured it yet. A panic fails only this job.
+    pub async fn run_on_artwork_pool<T, F>(&self, what: &'static str, work: F) -> AppResult<T>
+    where
+        T: Send + 'static,
+        F: FnOnce() -> AppResult<T> + Send + 'static,
+    {
+        let existing = self.encoding_pool.read().await.clone();
+        let pool = match existing {
+            Some(pool) => pool,
+            None => {
+                let mut slot = self.encoding_pool.write().await;
+                match slot.clone() {
+                    Some(pool) => pool,
+                    None => {
+                        let pool = tokio::task::spawn_blocking(|| artwork_pool(2))
+                            .await
+                            .map_err(|error| {
+                                AppError::Repository(format!(
+                                    "artwork pool startup failed: {error}"
+                                ))
+                            })??;
+                        let pool = Arc::new(pool);
+                        *slot = Some(pool.clone());
+                        pool
+                    }
+                }
+            }
+        };
+        let (send, receive) = tokio::sync::oneshot::channel();
+        pool.spawn(move || {
+            if send.is_closed() {
+                return;
+            }
+            let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(work))
+                .unwrap_or_else(|_| Err(AppError::Repository(format!("{what} panicked"))));
+            let _ = send.send(result);
+        });
+        receive
+            .await
+            .map_err(|error| AppError::Repository(format!("{what} was dropped: {error}")))?
+    }
+
     fn process_bytes(
         &self,
         kind: TitleImageKind,
@@ -248,34 +304,8 @@ impl HttpTitleImageProcessor {
         source_last_modified: Option<String>,
         variant_specs: Vec<TitleImageVariantSpec>,
     ) -> AppResult<TitleImageSourceResult> {
-        let guessed_format = image::guess_format(bytes).map_err(|err| {
-            AppError::validation_refused(
-                crate::error_reasons::MEDIA_IMAGE_FORMAT_DETECTION_FAILED,
-                format!("failed to detect image format: {err}"),
-            )
-        })?;
-        let source_format =
-            SupportedImageFormat::from_image_format(guessed_format).ok_or_else(|| {
-                AppError::validation_refused(
-                    crate::error_reasons::MEDIA_IMAGE_FORMAT_UNSUPPORTED,
-                    "unsupported image format".to_string(),
-                )
-            })?;
-        let max_pixels = source_pixel_limit();
-        refuse_oversized_dimensions(bytes, guessed_format, max_pixels)?;
-        let decoded = decode_source_image(bytes, guessed_format, max_pixels)?;
-        // Converting by value frees the decoded buffer as soon as the RGBA
-        // copy exists, and costs nothing when the decode is RGBA already.
-        let rgba =
-            apply_orientation(decoded, read_exif_orientation(bytes).unwrap_or(1)).into_rgba8();
+        let (source_format, rgba) = decode_artwork_with_format(bytes)?;
         let (source_width, source_height) = rgba.dimensions();
-
-        if source_width == 0 || source_height == 0 {
-            return Err(AppError::validation_refused(
-                crate::error_reasons::MEDIA_IMAGE_DIMENSIONS_EMPTY,
-                "image dimensions must be non-zero".to_string(),
-            ));
-        }
 
         let variants = if self.avif_enabled {
             build_requested_variants(&rgba, &variant_specs)?
@@ -307,6 +337,42 @@ impl HttpTitleImageProcessor {
         artwork_pool(2)?
             .install(|| self.process_bytes(kind, source_url, bytes, None, None, variant_specs))
     }
+}
+
+/// Decode artwork the way the poster pipeline does: detected format, the
+/// pixel limit checked before and during decoding, EXIF orientation
+/// applied, as RGBA.
+pub(crate) fn decode_artwork(bytes: &[u8]) -> AppResult<RgbaImage> {
+    decode_artwork_with_format(bytes).map(|(_, rgba)| rgba)
+}
+
+fn decode_artwork_with_format(bytes: &[u8]) -> AppResult<(SupportedImageFormat, RgbaImage)> {
+    let guessed_format = image::guess_format(bytes).map_err(|err| {
+        AppError::validation_refused(
+            crate::error_reasons::MEDIA_IMAGE_FORMAT_DETECTION_FAILED,
+            format!("failed to detect image format: {err}"),
+        )
+    })?;
+    let source_format =
+        SupportedImageFormat::from_image_format(guessed_format).ok_or_else(|| {
+            AppError::validation_refused(
+                crate::error_reasons::MEDIA_IMAGE_FORMAT_UNSUPPORTED,
+                "unsupported image format".to_string(),
+            )
+        })?;
+    let max_pixels = source_pixel_limit();
+    refuse_oversized_dimensions(bytes, guessed_format, max_pixels)?;
+    let decoded = decode_source_image(bytes, guessed_format, max_pixels)?;
+    // Converting by value frees the decoded buffer as soon as the RGBA
+    // copy exists, and costs nothing when the decode is RGBA already.
+    let rgba = apply_orientation(decoded, read_exif_orientation(bytes).unwrap_or(1)).into_rgba8();
+    if rgba.width() == 0 || rgba.height() == 0 {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::MEDIA_IMAGE_DIMENSIONS_EMPTY,
+            "image dimensions must be non-zero".to_string(),
+        ));
+    }
+    Ok((source_format, rgba))
 }
 
 /// Reads a title image body, refusing it once it passes `max_source_bytes`
@@ -526,7 +592,7 @@ fn build_requested_variants(
     Ok(variants)
 }
 
-fn build_width_variant(
+pub(crate) fn build_width_variant(
     rgba: &RgbaImage,
     variant_key: &str,
     target_width: u32,
@@ -553,36 +619,66 @@ fn build_width_variant(
     })
 }
 
-fn resize_rgba_linear_box(image: &RgbaImage, width: u32, height: u32) -> AppResult<RgbaImage> {
+pub(crate) fn resize_rgba_linear_box(
+    image: &RgbaImage,
+    width: u32,
+    height: u32,
+) -> AppResult<RgbaImage> {
     let linear = rgba_to_premultiplied_linear(image);
-    let src = fir::images::ImageRef::from_pixels(image.width(), image.height(), &linear)
+    resize_linear_box(linear, image.dimensions(), width, height)
+}
+
+/// [`resize_rgba_linear_box`] for a source that is not needed afterwards:
+/// it is dropped once converted, so it is not held while resizing.
+pub(crate) fn resize_rgba_linear_box_owned<C: std::ops::Deref<Target = [u8]>>(
+    image: ImageBuffer<Rgba<u8>, C>,
+    width: u32,
+    height: u32,
+) -> AppResult<RgbaImage> {
+    let dimensions = image.dimensions();
+    let linear = rgba_to_premultiplied_linear(&image);
+    drop(image);
+    resize_linear_box(linear, dimensions, width, height)
+}
+
+/// Box-resizes premultiplied linear pixels. The colour arrives already
+/// multiplied by alpha once, from [`rgba_to_premultiplied_linear`], and is
+/// divided by alpha once, in [`linear_to_rgba`], so `fir`'s own alpha
+/// handling stays off: it would multiply and divide a second time.
+fn resize_linear_box(
+    linear: Vec<fir::pixels::F32x4>,
+    (source_width, source_height): (u32, u32),
+    width: u32,
+    height: u32,
+) -> AppResult<RgbaImage> {
+    let src = fir::images::TypedImageRef::new(source_width, source_height, &linear)
         .map_err(|err| AppError::Repository(format!("failed to prepare resize source: {err}")))?;
     let mut dst_pixels = vec![fir::pixels::F32x4::default(); width as usize * height as usize];
     let mut resizer = fir::Resizer::new();
 
     {
-        let (head, dst_bytes, tail) = unsafe { dst_pixels.align_to_mut::<u8>() };
-        debug_assert!(head.is_empty());
-        debug_assert!(tail.is_empty());
-        let mut dst =
-            fir::images::Image::from_slice_u8(width, height, dst_bytes, fir::PixelType::F32x4)
-                .map_err(|err| {
-                    AppError::Repository(format!("failed to prepare resize destination: {err}"))
-                })?;
+        let mut dst = fir::images::TypedImage::from_pixels_slice(width, height, &mut dst_pixels)
+            .map_err(|err| {
+                AppError::Repository(format!("failed to prepare resize destination: {err}"))
+            })?;
         resizer
-            .resize(
+            .resize_typed(
                 &src,
                 &mut dst,
                 &fir::ResizeOptions::new()
-                    .resize_alg(fir::ResizeAlg::Convolution(fir::FilterType::Box)),
+                    .resize_alg(fir::ResizeAlg::Convolution(fir::FilterType::Box))
+                    .use_alpha(false),
             )
             .map_err(|err| AppError::Repository(format!("failed to resize image: {err}")))?;
     }
+    drop(linear);
 
     Ok(linear_to_rgba(width, height, &dst_pixels))
 }
 
-fn rgba_to_premultiplied_linear(image: &RgbaImage) -> Vec<fir::pixels::F32x4> {
+fn rgba_to_premultiplied_linear<C: std::ops::Deref<Target = [u8]>>(
+    image: &ImageBuffer<Rgba<u8>, C>,
+) -> Vec<fir::pixels::F32x4> {
     let mut out = Vec::with_capacity(image.width() as usize * image.height() as usize);
     for pixel in image.as_raw().as_chunks::<4>().0 {
         let alpha = pixel[3] as f32 / 255.0;
@@ -629,7 +725,25 @@ fn linear_to_srgb_u8(value: f32) -> u8 {
     (channel.clamp(0.0, 1.0) * 255.0).round() as u8
 }
 
+/// AVIF at the poster pipeline's speed and quality, with `exif` attached
+/// when given. Runs on an artwork worker only.
+pub(crate) fn encode_artwork_avif<C: std::ops::Deref<Target = [u8]>>(
+    image: &ImageBuffer<Rgba<u8>, C>,
+    exif: Option<Vec<u8>>,
+) -> AppResult<Vec<u8>> {
+    encode_avif_inner(image, AVIF_SPEED, AVIF_QUALITY, exif)
+}
+
 fn encode_avif(image: &RgbaImage, speed: u8, quality: u8) -> AppResult<Vec<u8>> {
+    encode_avif_inner(image, speed, quality, None)
+}
+
+fn encode_avif_inner<C: std::ops::Deref<Target = [u8]>>(
+    image: &ImageBuffer<Rgba<u8>, C>,
+    speed: u8,
+    quality: u8,
+    exif: Option<Vec<u8>>,
+) -> AppResult<Vec<u8>> {
     if !std::thread::current()
         .name()
         .is_some_and(|name| name.starts_with(ARTWORK_THREAD_PREFIX))
@@ -639,9 +753,15 @@ fn encode_avif(image: &RgbaImage, speed: u8, quality: u8) -> AppResult<Vec<u8>> 
         ));
     }
     let mut bytes = Vec::new();
-    AvifEncoder::new_with_speed_quality(&mut bytes, speed, quality)
+    let mut encoder = AvifEncoder::new_with_speed_quality(&mut bytes, speed, quality)
         // None keeps ravif/rav1e's nested Rayon work in our current pool.
-        .with_num_threads(None)
+        .with_num_threads(None);
+    if let Some(exif) = exif {
+        encoder
+            .set_exif_metadata(exif)
+            .map_err(|err| AppError::Repository(format!("failed to attach AVIF EXIF: {err}")))?;
+    }
+    encoder
         .write_image(
             image.as_raw(),
             image.width(),
@@ -652,7 +772,7 @@ fn encode_avif(image: &RgbaImage, speed: u8, quality: u8) -> AppResult<Vec<u8>> 
     Ok(bytes)
 }
 
-fn scaled_height(source_width: u32, source_height: u32, target_width: u32) -> u32 {
+pub(crate) fn scaled_height(source_width: u32, source_height: u32, target_width: u32) -> u32 {
     if target_width >= source_width {
         source_height
     } else {
@@ -764,7 +884,7 @@ mod tests {
         });
         // Only a deadlock bound: low-priority AVIF encoding on a loaded runner
         // can take tens of seconds.
-        let outcome = tokio::time::timeout(std::time::Duration::from_secs(120), encode).await;
+        let outcome = tokio::time::timeout(std::time::Duration::from_mins(2), encode).await;
         let _ = release.send(());
         outcome
             .expect("AVIF must finish without the global pool")
@@ -788,9 +908,12 @@ mod tests {
                 .unwrap();
             let encoded = processor.encode_cached_jpeg(jpeg, target).await.unwrap();
             assert_eq!(image::guess_format(&encoded).unwrap(), ImageFormat::Avif);
-            let ispe = encoded.windows(4).position(|v| v == b"ispe").unwrap();
-            let width = u32::from_be_bytes(encoded[ispe + 8..ispe + 12].try_into().unwrap());
-            let height = u32::from_be_bytes(encoded[ispe + 12..ispe + 16].try_into().unwrap());
+            let ispe = encoded
+                .array_windows::<4>()
+                .position(|v| v == b"ispe")
+                .unwrap();
+            let width = u32::from_be_bytes(*encoded[ispe + 8..ispe + 12].as_array().unwrap());
+            let height = u32::from_be_bytes(*encoded[ispe + 12..ispe + 16].as_array().unwrap());
             assert_eq!((width, height), expected);
         }
         assert!(
@@ -852,6 +975,192 @@ mod tests {
                 encode_avif(&source, AVIF_SPEED, AVIF_QUALITY).expect("direct encode")
             );
         });
+    }
+
+    /// The resize as it was before alpha was applied only once: the source
+    /// arrives premultiplied and `fir` multiplies a copy of it by alpha again
+    /// and divides the result, before `linear_to_rgba` divides once more.
+    fn resize_with_double_alpha(image: &RgbaImage, width: u32, height: u32) -> RgbaImage {
+        let linear = rgba_to_premultiplied_linear(image);
+        let src = fir::images::ImageRef::from_pixels(image.width(), image.height(), &linear)
+            .expect("source");
+        let mut dst_pixels = vec![fir::pixels::F32x4::default(); width as usize * height as usize];
+        {
+            let (_, dst_bytes, _) = unsafe { dst_pixels.align_to_mut::<u8>() };
+            let mut dst =
+                fir::images::Image::from_slice_u8(width, height, dst_bytes, fir::PixelType::F32x4)
+                    .expect("destination");
+            fir::Resizer::new()
+                .resize(
+                    &src,
+                    &mut dst,
+                    &fir::ResizeOptions::new()
+                        .resize_alg(fir::ResizeAlg::Convolution(fir::FilterType::Box)),
+                )
+                .expect("resize");
+        }
+        linear_to_rgba(width, height, &dst_pixels)
+    }
+
+    /// Opaque, graded and fully transparent pixels, with colour behind the
+    /// transparent ones.
+    fn graded_alpha_image(width: u32, height: u32) -> RgbaImage {
+        RgbaImage::from_fn(width, height, |x, y| {
+            let alpha = match (x + y) % 7 {
+                0 => 0,
+                1 => 255,
+                n => (n * 37 + x) as u8,
+            };
+            image::Rgba([(x * 5) as u8, (y * 3) as u8, ((x ^ y) * 7) as u8, alpha])
+        })
+    }
+
+    /// The premultiplied-alpha box resample for an integer downscale factor,
+    /// worked out in f64 independently of the code under test: sRGB to
+    /// linear, multiply by alpha once, average each block, divide by the
+    /// averaged alpha once, back to sRGB.
+    fn reference_box_downscale(image: &RgbaImage, factor: u32) -> Vec<[f64; 4]> {
+        fn to_linear(value: u8) -> f64 {
+            let channel = f64::from(value) / 255.0;
+            if channel <= 0.04045 {
+                channel / 12.92
+            } else {
+                ((channel + 0.055) / 1.055).powf(2.4)
+            }
+        }
+        fn to_srgb_levels(value: f64) -> f64 {
+            let channel = if value <= 0.0031308 {
+                value * 12.92
+            } else {
+                1.055 * value.powf(1.0 / 2.4) - 0.055
+            };
+            channel.clamp(0.0, 1.0) * 255.0
+        }
+        let (width, height) = (image.width() / factor, image.height() / factor);
+        let count = f64::from(factor * factor);
+        let mut out = Vec::new();
+        for y in 0..height {
+            for x in 0..width {
+                let mut sums = [0.0f64; 4];
+                for dy in 0..factor {
+                    for dx in 0..factor {
+                        let pixel = image.get_pixel(x * factor + dx, y * factor + dy).0;
+                        let alpha = f64::from(pixel[3]) / 255.0;
+                        for channel in 0..3 {
+                            sums[channel] += to_linear(pixel[channel]) * alpha;
+                        }
+                        sums[3] += alpha;
+                    }
+                }
+                let alpha = sums[3] / count;
+                let colour = |sum: f64| {
+                    if alpha > 0.0 {
+                        to_srgb_levels(sum / count / alpha)
+                    } else {
+                        0.0
+                    }
+                };
+                out.push([
+                    colour(sums[0]),
+                    colour(sums[1]),
+                    colour(sums[2]),
+                    alpha * 255.0,
+                ]);
+            }
+        }
+        out
+    }
+
+    /// The largest distance, in 8-bit levels, between `actual` and the
+    /// reference over every channel of every pixel.
+    fn worst_level_error(actual: &RgbaImage, reference: &[[f64; 4]]) -> f64 {
+        actual
+            .pixels()
+            .zip(reference)
+            .flat_map(|(pixel, expected)| {
+                (0..4).map(move |channel| (f64::from(pixel.0[channel]) - expected[channel]).abs())
+            })
+            .fold(0.0, f64::max)
+    }
+
+    #[test]
+    fn resize_applies_alpha_once_like_a_premultiplied_box_resample() {
+        let source = graded_alpha_image(48, 72);
+        for factor in [2, 3, 4] {
+            let (width, height) = (48 / factor, 72 / factor);
+            let reference = reference_box_downscale(&source, factor);
+            let resized = resize_rgba_linear_box(&source, width, height).expect("resize");
+            let owned =
+                resize_rgba_linear_box_owned(source.clone(), width, height).expect("resize");
+            assert_eq!(resized, owned, "factor {factor}");
+            let error = worst_level_error(&resized, &reference);
+            assert!(error <= 1.0, "factor {factor}: off by {error} levels");
+
+            // The double multiply this replaces blends edges with alpha
+            // squared and misses the reference by far more than a level.
+            let old_error = worst_level_error(
+                &resize_with_double_alpha(&source, width, height),
+                &reference,
+            );
+            assert!(
+                old_error > 8.0,
+                "factor {factor}: old path off by {old_error}"
+            );
+        }
+    }
+
+    #[test]
+    fn opaque_resize_is_unchanged_by_the_alpha_fix() {
+        let opaque = RgbaImage::from_fn(97, 143, |x, y| {
+            image::Rgba([(x * 5) as u8, (y * 3) as u8, ((x ^ y) * 7) as u8, 255])
+        });
+        for (width, height) in [(48, 71), (31, 45), (96, 142), (97, 143), (13, 143), (1, 1)] {
+            let expected = resize_with_double_alpha(&opaque, width, height);
+            assert_eq!(
+                resize_rgba_linear_box(&opaque, width, height).expect("resize"),
+                expected,
+                "{width}x{height}"
+            );
+            assert_eq!(
+                resize_rgba_linear_box_owned(opaque.clone(), width, height).expect("resize"),
+                expected,
+                "owned {width}x{height}"
+            );
+        }
+    }
+
+    #[test]
+    fn same_size_resize_is_unchanged_by_the_alpha_fix() {
+        // A same-size resize never took the second alpha pass.
+        let source = graded_alpha_image(97, 143);
+        assert_eq!(
+            resize_rgba_linear_box(&source, 97, 143).expect("resize"),
+            resize_with_double_alpha(&source, 97, 143)
+        );
+    }
+
+    #[test]
+    fn transparent_pixels_contribute_no_colour() {
+        // Left column fully transparent with bright red behind it, right
+        // column opaque blue: the result is pure blue at half alpha.
+        let split = RgbaImage::from_fn(4, 4, |x, _| {
+            if x % 2 == 0 {
+                image::Rgba([255, 0, 0, 0])
+            } else {
+                image::Rgba([0, 0, 255, 255])
+            }
+        });
+        let resized = resize_rgba_linear_box(&split, 2, 2).expect("resize");
+        for pixel in resized.pixels() {
+            assert_eq!(pixel.0, [0, 0, 255, 128]);
+        }
+
+        // All transparent: zero colour and zero alpha, never NaN noise.
+        let clear = RgbaImage::from_pixel(9, 7, image::Rgba([200, 100, 50, 0]));
+        for (width, height) in [(3, 2), (4, 3), (9, 7)] {
+            let resized = resize_rgba_linear_box(&clear, width, height).expect("resize");
+            assert!(resized.pixels().all(|pixel| pixel.0 == [0, 0, 0, 0]));
+        }
     }
 
     #[test]
@@ -1078,7 +1387,10 @@ mod tests {
             let (mut stream, _) = listener.accept().await.expect("accept fixture request");
             let mut seen = Vec::new();
             let mut buffer = [0_u8; 1024];
-            while !seen.windows(4).any(|window| window == b"\r\n\r\n") {
+            while !seen
+                .array_windows::<4>()
+                .any(|window| window == b"\r\n\r\n")
+            {
                 let read = stream
                     .read(&mut buffer)
                     .await
@@ -1114,7 +1426,7 @@ mod tests {
             .await
             .expect("fixture response");
         tokio::time::timeout(
-            std::time::Duration::from_secs(60),
+            std::time::Duration::from_mins(1),
             read_title_image_body(response, limit),
         )
         .await

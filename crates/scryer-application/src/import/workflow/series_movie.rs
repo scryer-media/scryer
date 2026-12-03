@@ -962,32 +962,41 @@ async fn try_match_titleless_archive_from_inner_video(
                     crate::import::archive_extraction::begin_keyless_reextraction(
                         app, completed,
                     )?;
-                    mark_import_extracting(app, import_id).await?;
-                    let destination =
-                        archive_extraction_destination_for_title(app, import_id, None, &title)
-                            .await?;
-                    ({
-                        let _archive_extraction_permit = app
-                            .runtime
-                            .imports
-                            .execution_coordinator
-                            .acquire_archive_extraction()
-                            .await;
-                        crate::archive_extractor::extract_archives_if_needed(
-                            dest_dir,
-                            is_sample,
-                            Some(destination),
-                            &passwords,
-                            archive_provider.clone(),
-                        )
-                        .await?
-                    })
-                    .ok_or_else(|| {
-                        AppError::validation_refused(crate::error_reasons::import::ARCHIVE_REEXTRACTION_FAILED, format!(
-                            "archive matched title '{}' but could not be re-extracted under the matched title destination",
-                            title.name
-                        ))
-                    })?
+                    let reextracted = async {
+                        mark_import_extracting(app, import_id).await?;
+                        let destination =
+                            archive_extraction_destination_for_title(app, import_id, None, &title)
+                                .await?;
+                        ({
+                            let _archive_extraction_permit = app
+                                .runtime
+                                .imports
+                                .execution_coordinator
+                                .acquire_archive_extraction()
+                                .await;
+                            crate::archive_extractor::extract_archives_if_needed(
+                                dest_dir,
+                                is_sample,
+                                Some(destination),
+                                &passwords,
+                                archive_provider.clone(),
+                            )
+                            .await?
+                        })
+                        .ok_or_else(|| {
+                            AppError::validation_refused(crate::error_reasons::import::ARCHIVE_REEXTRACTION_FAILED, format!(
+                                "archive matched title '{}' but could not be re-extracted under the matched title destination",
+                                title.name
+                            ))
+                        })
+                    }
+                    .await;
+                    crate::import::archive_extraction::finish_keyless_reextraction(
+                        app,
+                        completed,
+                        &reextracted,
+                    );
+                    reextracted?
                 }
             };
             workspace_reference.retain();
@@ -1923,8 +1932,7 @@ async fn import_additional_movie_download(
     {
         let linked_episode_ids = series_movie_context
             .and_then(|context| context.linked_episode_id)
-            .map(|episode_id| vec![episode_id.to_string()])
-            .unwrap_or_default();
+            .map_or_default(|episode_id| vec![episode_id.to_string()]);
         return carry_out_import_rejection(
             app,
             actor,
@@ -1948,8 +1956,7 @@ async fn import_additional_movie_download(
                 series_movie_link_id: series_movie_context
                     .map(|context| context.series_movie_link_id),
                 episode_artifacts: series_movie_context
-                    .map(|context| context.linked_episode_artifacts)
-                    .unwrap_or(&[]),
+                    .map_or_default(|context| context.linked_episode_artifacts),
             },
             started_at,
         )
@@ -1965,24 +1972,21 @@ async fn import_additional_movie_download(
     // a retry is refused as a duplicate under every import mode.
     let check_existing_files = prior_additional_file
         .as_ref()
-        .map(|prior| {
+        .map_or_default(|prior| {
             let mut files = existing_files.to_vec();
             files.push(prior.clone());
             files
-        })
-        .unwrap_or_default();
+        });
     let existing_files = if prior_additional_file.is_some() {
         check_existing_files.as_slice()
     } else {
         existing_files
     };
     let linked_episode_artifacts = series_movie_context
-        .map(|context| context.linked_episode_artifacts)
-        .unwrap_or(&[]);
+        .map_or_default(|context| context.linked_episode_artifacts);
     let linked_episode_ids = series_movie_context
         .and_then(|context| context.linked_episode_id)
-        .map(|episode_id| vec![episode_id.to_string()])
-        .unwrap_or_default();
+        .map_or_default(|episode_id| vec![episode_id.to_string()]);
 
     let import_mode = crate::seeding_gate::resolve_seeding_safe_import_mode(
         app,
@@ -2403,7 +2407,7 @@ async fn import_movie_download(
                 )
                 .await;
             }
-            if origin == crate::import_decide::ImportOrigin::OperatorQueued {
+            if origin.is_operator_grab() {
                 return hold_replacement_for_manual_resolution(
                     app,
                     title,
@@ -3275,8 +3279,7 @@ async fn import_series_movie_download(
     let linked_episode_id = linked_episode.as_ref().map(|episode| episode.id.clone());
     let linked_episode_ids = linked_episode
         .as_ref()
-        .map(|episode| vec![episode.id.clone()])
-        .unwrap_or_default();
+        .map_or_default(|episode| vec![episode.id.clone()]);
     let linked_episode_artifacts = linked_episode.iter().cloned().collect::<Vec<_>>();
     let season_episode = linked_episode
         .as_ref()
@@ -3430,7 +3433,7 @@ async fn import_series_movie_download(
                 )
                 .await;
             }
-            if origin == crate::import_decide::ImportOrigin::OperatorQueued {
+            if origin.is_operator_grab() {
                 return hold_replacement_for_manual_resolution(
                     app,
                     title,

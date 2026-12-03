@@ -138,9 +138,7 @@ impl FileImporter for CopyingFileImporter {
                 scryer_domain::ImportStrategy::Move
             }
         };
-        let size_bytes = std::fs::metadata(dest)
-            .map(|metadata| metadata.len())
-            .unwrap_or(0);
+        let size_bytes = std::fs::metadata(dest).map_or_default(|metadata| metadata.len());
 
         Ok(scryer_domain::ImportFileResult {
             strategy,
@@ -202,9 +200,7 @@ impl FileImporter for ProgressReportingFileImporter {
         progress: Option<crate::ImportFileTransferProgressSender>,
         _permissions: &crate::ImportFilePermissions,
     ) -> AppResult<scryer_domain::ImportFileResult> {
-        let total_bytes = std::fs::metadata(source)
-            .map(|metadata| metadata.len())
-            .unwrap_or(0);
+        let total_bytes = std::fs::metadata(source).map_or_default(|metadata| metadata.len());
         if let Some(progress) = progress.as_ref() {
             for (phase, bytes) in [
                 (scryer_domain::ImportTransferPhase::Copying, 0),
@@ -881,10 +877,7 @@ impl MediaFileRepository for MockMediaFileRepo {
                 .position(|(file, _, _)| file.id == entry.id)
             {
                 Some(index) => &mut spans[index],
-                None => {
-                    spans.push((entry.clone(), Vec::new(), Vec::new()));
-                    spans.last_mut().expect("span just pushed")
-                }
+                None => spans.push_mut((entry.clone(), Vec::new(), Vec::new())),
             };
             if !span.1.contains(&episode_id) {
                 span.1.push(episode_id.clone());
@@ -923,6 +916,22 @@ impl MediaFileRepository for MockMediaFileRepo {
         _title_id: &str,
     ) -> AppResult<Vec<String>> {
         Ok(vec![])
+    }
+
+    async fn list_episode_ids_with_files_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<String>> {
+        let mut episode_ids = Vec::new();
+        for entry in self.store.lock().await.iter() {
+            if entry.title_id == title_id
+                && let Some(episode_id) = &entry.episode_id
+                && !episode_ids.contains(episode_id)
+            {
+                episode_ids.push(episode_id.clone());
+            }
+        }
+        Ok(episode_ids)
     }
 
     async fn list_title_media_size_summaries(
@@ -1299,40 +1308,6 @@ impl MediaFileRepository for MockMediaFileRepo {
             )));
         }
         Ok(())
-    }
-
-    async fn promote_sole_additional_media_file_for_episodes(
-        &self,
-        title_id: &str,
-        file_id: &str,
-        episode_ids: &[String],
-    ) -> AppResult<bool> {
-        let mut list = self.store.lock().await;
-        let eligible = episode_ids.iter().all(|episode_id| {
-            let linked = list
-                .iter()
-                .filter(|entry| entry.episode_id.as_deref() == Some(episode_id.as_str()))
-                .collect::<Vec<_>>();
-            matches!(
-                linked.as_slice(),
-                [entry] if entry.id == file_id
-                    && entry.title_id == title_id
-                    && !entry.role.is_primary()
-            )
-        });
-        if !eligible || episode_ids.is_empty() {
-            return Ok(false);
-        }
-        for entry in list.iter_mut().filter(|entry| {
-            entry.id == file_id
-                && entry
-                    .episode_id
-                    .as_ref()
-                    .is_some_and(|episode_id| episode_ids.contains(episode_id))
-        }) {
-            entry.role = crate::MediaFileRole::Primary;
-        }
-        Ok(true)
     }
 
     async fn mark_scan_failed(&self, file_id: &str, _error: &str) -> AppResult<()> {

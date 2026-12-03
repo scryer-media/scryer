@@ -93,6 +93,7 @@ impl PurgeFixture {
                 replacement_path: None,
                 episode_ids: None,
                 media_row: None,
+                link_target: None,
             };
             let recycled = crate::recycle_bin::recycle_file(
                 &config,

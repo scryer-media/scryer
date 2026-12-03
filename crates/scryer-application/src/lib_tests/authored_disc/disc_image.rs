@@ -55,14 +55,15 @@ pub fn iso(files: &[(&str, Vec<u8>)]) -> Vec<u8> {
     for (path, sector) in &directories {
         let mut contents = record(&[0], *sector, 2048, true);
         for (child, child_sector) in &directories {
-            if !child.is_empty() && child.rsplit_once('/').map_or("", |(parent, _)| parent) == path
+            if !child.is_empty()
+                && child.rsplit_once('/').map_or_default(|(parent, _)| parent) == path
             {
                 let name = child.rsplit('/').next().unwrap();
                 contents.extend(record(name.as_bytes(), *child_sector, 2048, true));
             }
         }
         for (child, child_sector, data) in &allocations {
-            if child.rsplit_once('/').map_or("", |(parent, _)| parent) == path {
+            if child.rsplit_once('/').map_or_default(|(parent, _)| parent) == path {
                 contents.extend(record(
                     format!("{};1", child.rsplit('/').next().unwrap()).as_bytes(),
                     *child_sector,

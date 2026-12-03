@@ -55,8 +55,10 @@ keys:
 | `max_connections_per_host` | intValue | both | default 2 |
 | `bandwidth_limit_kbps` | intValue | both | empty or 0 means no limit |
 
-`torbox` accepts both torrents and NZBs. So does `weaver`; a Weaver without
-torrents refuses a torrent grab, which then goes to the next client.
+`torbox` accepts both torrents and NZBs. So does `weaver` from version
+0.17.6; an older Weaver, or one whose version cannot be read, still takes
+NZBs but refuses a torrent grab (`ACQUISITION_WEAVER_VERSION_UNSUPPORTED`),
+which then goes to the next client.
 
 `infinidysk` is a Usenet streaming mount with a SABnzbd-style API. It takes
 `host`, `port` (default 3000), `use_ssl`, `url_base` and a required

@@ -197,7 +197,7 @@ fn encode_raw(
             cluster
                 .label_key
                 .as_deref()
-                .map_or(0, |label_key| index[label_key] + 1),
+                .map_or_default(|label_key| index[label_key] + 1),
         );
         out.varint(index[cluster.label.as_str()]);
         out.varint(index[cluster.medoid.as_str()]);

@@ -5,6 +5,7 @@ use scryer_rules::{
     rewrite_package_declaration, runtime::RuntimeLimits, validation::validate_user_rule_with_limits,
 };
 use serde::Deserialize;
+use std::assert_matches;
 use std::collections::{HashMap, HashSet};
 
 #[derive(Deserialize)]
@@ -49,7 +50,7 @@ struct SourceFormat {
 
 fn corpus_limits() -> RuntimeLimits {
     RuntimeLimits {
-        max_execution_time: std::time::Duration::from_secs(60),
+        max_execution_time: std::time::Duration::from_mins(1),
         ..RuntimeLimits::release_defaults()
     }
 }
@@ -212,7 +213,7 @@ fn translated_arr_corpus_passes_regorus_validation() {
             other => panic!("unexpected source application: {other}"),
         };
         totals[source] += 1;
-        assert!(matches!(format.status.as_str(), "translated" | "disabled"));
+        assert_matches!(format.status.as_str(), "translated" | "disabled");
         disabled += usize::from(format.status == "disabled");
         // Match the editor: restore the package, then compile and dry-run the
         // policy and its runtime wrapper with the registered Scryer builtins.

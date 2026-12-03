@@ -168,11 +168,16 @@ struct TitleDeletionFailure {
 #[derive(Clone, Debug, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 struct TitleDeletionSummary {
+    /// Requested titles; `succeeded` and `failed` count only these.
     total: usize,
     succeeded: usize,
     failed: usize,
     succeeded_title_ids: Vec<String>,
     failures: Vec<TitleDeletionFailure>,
+    /// Other titles' film files a both-names choice was to remove and did
+    /// not, each under the title that keeps it. Those titles were never
+    /// requested, so they are not counted above.
+    linked_film_file_failures: Vec<TitleDeletionFailure>,
 }
 impl AppUseCase {
     pub(crate) async fn should_remove_completed_download(
@@ -230,9 +235,9 @@ impl AppUseCase {
 
     /// [`Self::delete_title`] for a title that may share a film file with
     /// another title. A delete with files of a paired title needs `linked`;
-    /// with [`crate::LinkedFilmChoice::BothNames`] the other titles are
-    /// deleted after this one, each through the same checks, and a failure
-    /// there keeps that title and answers with
+    /// with [`crate::LinkedFilmChoice::BothNames`] the other titles' film
+    /// files are removed after this title, and the other titles stay. A
+    /// failure there keeps that file and answers with
     /// `FILM_LINK_SECOND_DELETE_FAILED`.
     pub async fn delete_title_with_linked_film(
         &self,
@@ -261,8 +266,9 @@ impl AppUseCase {
         } else {
             Default::default()
         };
-        // Removing both names counts every file either title holds toward the
-        // typed confirmation, checked before anything is removed.
+        // Removing both names counts this title's files and the other
+        // titles' film files toward the typed confirmation, checked before
+        // anything is removed.
         if !followers.items.is_empty()
             && typed_confirmation.map(str::trim)
                 != Some(crate::library::user_delete::DELETE_TYPED_CONFIRMATION_VALUE)
@@ -290,13 +296,71 @@ impl AppUseCase {
         }
         self.delete_title_job_item(actor, &item, delete_files_on_disk, typed_confirmation)
             .await?;
-        for other in followers.items {
-            self.delete_title_job_item(actor, &other, true, typed_confirmation)
+        for other in &followers.items {
+            self.delete_linked_film_other_file(actor, other, typed_confirmation)
                 .await
                 .map_err(|error| {
                     crate::import_workflow::film_link::second_delete_failed(&other.title_id, error)
                 })?;
         }
+        Ok(())
+    }
+
+    /// After a both-names title delete removed the requested titles: remove
+    /// another title's film file for the pair. The other title stays, like a
+    /// single file delete. Grants are read again, and the file is read again
+    /// by id; a file already gone removes nothing, and one now under another
+    /// title is refused as a stale preview.
+    pub(crate) async fn delete_linked_film_other_file(
+        &self,
+        actor: &User,
+        other: &crate::import_workflow::film_link::LinkedFilmOtherFile,
+        typed_confirmation: Option<&str>,
+    ) -> AppResult<()> {
+        let Some(media_file) = self
+            .services
+            .library
+            .media_files
+            .get_media_file_by_id(&other.file_id)
+            .await?
+        else {
+            return Ok(());
+        };
+        let stale = || {
+            AppError::validation_refused(
+                crate::delete_refusal::PREVIEW_STALE,
+                "the other title's film file changed; preview the delete again",
+            )
+        };
+        if media_file.title_id != other.title_id {
+            return Err(stale());
+        }
+        // The grant is checked against the library the title is in now, not
+        // the one the preview saw.
+        let title = self
+            .services
+            .catalog
+            .titles
+            .get_by_id(&media_file.title_id)
+            .await?
+            .ok_or_else(stale)?;
+        let mut current_actor = actor.clone();
+        current_actor.authorization = self.load_user_authorization(actor).await?;
+        self.require_library_permission(
+            &current_actor,
+            &title.library_id,
+            scryer_domain::LibraryPermission::ManageTitles,
+        )
+        .await?;
+        self.delete_media_file_authorized(
+            &current_actor,
+            media_file,
+            MediaFileDiskDeletion::DeleteConfirmed(DeleteExecutionConfirmation {
+                preview_fingerprint: other.preview_fingerprint.clone(),
+                typed_confirmation: typed_confirmation.map(str::to_owned),
+            }),
+        )
+        .await?;
         Ok(())
     }
 
@@ -521,7 +585,8 @@ impl AppUseCase {
             && request.typed_confirmation.as_deref().map(str::trim)
                 != Some(crate::library::user_delete::DELETE_TYPED_CONFIRMATION_VALUE)
         {
-            // The other titles a both-names choice removes count too.
+            // The other titles' film files a both-names choice removes count
+            // too.
             let mut previews = self
                 .preview_delete_titles_files(actor, &accepted_title_ids)
                 .await?
@@ -605,10 +670,10 @@ impl AppUseCase {
         mut run: JobRunRecord,
         actor: User,
         mut request: DeleteTitlesJobRequest,
-        linked_film_titles: Vec<DeleteTitlesJobItem>,
+        linked_film_files: Vec<crate::import_workflow::film_link::LinkedFilmOtherFile>,
         _deletion_guard: tokio::sync::OwnedMutexGuard<()>,
     ) {
-        let total = request.items.len() + linked_film_titles.len();
+        let total = request.items.len();
         let mut succeeded_title_ids = Vec::new();
         let mut failures = Vec::new();
 
@@ -660,13 +725,7 @@ impl AppUseCase {
         } else {
             Vec::new()
         };
-        // The other titles a both-names choice removes go last, so every
-        // requested title has gone first.
-        let follower_ids = linked_film_titles
-            .iter()
-            .map(|item| item.title_id.clone())
-            .collect::<HashSet<_>>();
-        for item in one_at_a_time.into_iter().chain(linked_film_titles) {
+        for item in one_at_a_time {
             let phase = "validating";
             let _ = self
                 .update_title_deletion_progress(
@@ -683,35 +742,14 @@ impl AppUseCase {
                 )
                 .await;
 
-            let follower = follower_ids.contains(&item.title_id);
-            let result = if follower && !failures.is_empty() {
-                // A requested title was kept, so the other names stay too.
-                Err(crate::import_workflow::film_link::second_delete_failed(
-                    &item.title_id,
-                    AppError::validation_refused(
-                        deletion_reason::CATALOG_CLEANUP_FAILED,
-                        "a requested title was not deleted",
-                    ),
-                ))
-            } else {
-                self.delete_title_job_item(
+            let result = self
+                .delete_title_job_item(
                     &actor,
                     &item,
                     request.delete_files_on_disk,
                     request.typed_confirmation.as_deref(),
                 )
-                .await
-                .map_err(|error| {
-                    if follower {
-                        crate::import_workflow::film_link::second_delete_failed(
-                            &item.title_id,
-                            error,
-                        )
-                    } else {
-                        error
-                    }
-                })
-            };
+                .await;
             record_title_deletion_result(
                 item.title_id,
                 result,
@@ -735,14 +773,47 @@ impl AppUseCase {
                 .await;
         }
 
+        // The other titles' film files a both-names choice removes go last,
+        // once every requested title has gone. The other titles stay, so a
+        // removal is not a title deleted; one that is kept is reported apart,
+        // against its title.
+        let requested_kept = !failures.is_empty();
+        let mut linked_film_file_failures = Vec::new();
+        for other in linked_film_files {
+            let result = if requested_kept {
+                Err(AppError::validation_refused(
+                    deletion_reason::CATALOG_CLEANUP_FAILED,
+                    "a requested title was not deleted",
+                ))
+            } else {
+                self.delete_linked_film_other_file(
+                    &actor,
+                    &other,
+                    request.typed_confirmation.as_deref(),
+                )
+                .await
+            };
+            if let Err(error) = result {
+                let error =
+                    crate::import_workflow::film_link::second_delete_failed(&other.title_id, error);
+                linked_film_file_failures.push(TitleDeletionFailure {
+                    title_id: other.title_id,
+                    reason: error.reason().map(str::to_owned),
+                    error: error.to_string(),
+                });
+            }
+        }
+
         let summary = TitleDeletionSummary {
             total,
             succeeded: succeeded_title_ids.len(),
             failed: failures.len(),
             succeeded_title_ids,
             failures,
+            linked_film_file_failures,
         };
-        let status = if summary.failed == 0 {
+        let linked_failed = summary.linked_film_file_failures.len();
+        let status = if summary.failed == 0 && linked_failed == 0 {
             JobRunStatus::Completed
         } else if summary.succeeded == 0 {
             JobRunStatus::Failed
@@ -751,6 +822,10 @@ impl AppUseCase {
         };
         let summary_text = match status {
             JobRunStatus::Completed => format!("Deleted {} title(s)", summary.succeeded),
+            JobRunStatus::Warning if summary.failed == 0 => format!(
+                "Deleted {} title(s); {linked_failed} linked film file(s) not removed",
+                summary.succeeded
+            ),
             JobRunStatus::Warning => format!(
                 "Deleted {} title(s); {} failed",
                 summary.succeeded, summary.failed
@@ -1933,19 +2008,15 @@ impl AppUseCase {
             }
             _ => None,
         };
-        let promotion_scope = self.primary_promotion_scope(&media_file).await;
+        // An Additional file left behind stays Additional: only the operator
+        // makes a file Primary.
         self.delete_media_file_authorized(actor, media_file, disk_deletion)
             .await?;
-        if let Some(scope) = promotion_scope {
-            self.promote_sole_additional_media_file(&DomainEventActor::from(actor), &scope)
-                .await;
-        }
         // Both titles stay and the pair's record keeps its state and reason:
         // a pair that still follows links the next import into the other
         // title, and a broken one stays broken.
         if let Some((other, confirmation, record)) = other_name {
             let other_title_id = other.title_id.clone();
-            let promotion_scope = self.primary_promotion_scope(&other).await;
             self.delete_media_file_authorized(
                 actor,
                 other,
@@ -1955,10 +2026,6 @@ impl AppUseCase {
             .map_err(|error| {
                 crate::import_workflow::film_link::second_delete_failed(&other_title_id, error)
             })?;
-            if let Some(scope) = promotion_scope {
-                self.promote_sole_additional_media_file(&DomainEventActor::from(actor), &scope)
-                    .await;
-            }
             // Both titles stay: removing their film files clears the pair, so
             // it is written back as it was, a broken pair keeping its reason.
             if let Err(error) = self
@@ -2279,7 +2346,6 @@ impl AppUseCase {
         // only unmonitored when every one of its requested files is gone.
         let mut deleted_episode_ids = std::collections::BTreeSet::new();
         let mut failed_episode_ids = std::collections::BTreeSet::new();
-        let mut promotions = PrimaryPromotionBatch::default();
 
         for item in &items {
             let _ = self
@@ -2311,8 +2377,6 @@ impl AppUseCase {
                 });
                 continue;
             }
-            self.record_primary_promotion_candidate(&mut promotions, &title_id, &item.file_id)
-                .await;
             match self
                 .delete_preapproved_media_file(&actor, &item.file_id, delete_from_disk)
                 .await
@@ -2337,9 +2401,6 @@ impl AppUseCase {
                 }
             }
         }
-
-        self.finish_primary_promotion_batch(&actor_event, promotions)
-            .await;
 
         let fully_deleted_episode_ids = deleted_episode_ids
             .difference(&failed_episode_ids)
@@ -2702,359 +2763,6 @@ impl AppUseCase {
     }
 }
 
-/// What a Primary episode file covered, captured before it leaves the
-/// catalog so a sole remaining Additional file for the same episodes can take
-/// its place.
-#[derive(Clone, Debug, PartialEq, Eq)]
-struct PrimaryPromotionScope {
-    deleted_file_id: String,
-    title_id: String,
-    /// Every episode the deleted file was linked to.
-    episode_ids: std::collections::BTreeSet<String>,
-    /// The episodes it was Primary for.
-    primary_episode_ids: std::collections::BTreeSet<String>,
-}
-
-impl AppUseCase {
-    /// Record what `media_file` is Primary for, or `None` when it is not
-    /// Primary for anything automatic promotion may act on. A failed read
-    /// only skips the later promotion; it never affects the delete.
-    async fn primary_promotion_scope(
-        &self,
-        media_file: &TitleMediaFile,
-    ) -> Option<PrimaryPromotionScope> {
-        let title_rows = match self
-            .services
-            .library
-            .media_files
-            .list_media_files_for_title(&media_file.title_id)
-            .await
-        {
-            Ok(rows) => rows,
-            Err(error) => {
-                warn!(
-                    error = %error,
-                    file_id = %media_file.id,
-                    "skipping primary promotion: could not read the title's media files"
-                );
-                return None;
-            }
-        };
-        let series_movie_episode_ids = self
-            .series_movie_linked_episode_ids(&media_file.title_id)
-            .await;
-        primary_promotion_scope_from_rows(
-            &title_rows,
-            series_movie_episode_ids.as_ref(),
-            &media_file.title_id,
-            &media_file.id,
-        )
-    }
-
-    /// The episodes a series movie of `title_id` is linked to, or `None` when
-    /// the links could not be read, which then blocks automatic promotion.
-    pub(crate) async fn series_movie_linked_episode_ids(
-        &self,
-        title_id: &str,
-    ) -> Option<std::collections::BTreeSet<String>> {
-        match self
-            .services
-            .catalog
-            .shows
-            .list_series_movie_links_for_title(title_id)
-            .await
-        {
-            Ok(links) => Some(
-                links
-                    .into_iter()
-                    .filter_map(|link| link.linked_episode_id)
-                    .collect(),
-            ),
-            Err(error) => {
-                warn!(
-                    error = %error,
-                    title_id = %title_id,
-                    "skipping primary promotion: could not read the title's series movie links"
-                );
-                None
-            }
-        }
-    }
-
-    /// Capture what `file_id` is Primary for before a batch removes its row.
-    /// The title's rows are read once per batch, before its first removal, and
-    /// a scope is kept only when another file is Additional for part of it.
-    pub(crate) async fn record_primary_promotion_candidate(
-        &self,
-        batch: &mut PrimaryPromotionBatch,
-        title_id: &str,
-        file_id: &str,
-    ) {
-        if !batch.rows_by_title.contains_key(title_id) {
-            let rows = match self
-                .services
-                .library
-                .media_files
-                .list_media_files_for_title(title_id)
-                .await
-            {
-                Ok(rows) => rows,
-                Err(error) => {
-                    warn!(
-                        error = %error,
-                        title_id = %title_id,
-                        "skipping primary promotion: could not read the title's media files"
-                    );
-                    Vec::new()
-                }
-            };
-            let series_movie_episode_ids = self.series_movie_linked_episode_ids(title_id).await;
-            batch
-                .rows_by_title
-                .insert(title_id.to_string(), (rows, series_movie_episode_ids));
-        }
-        let (rows, series_movie_episode_ids) = &batch.rows_by_title[title_id];
-        if let Some(scope) = primary_promotion_scope_from_rows(
-            rows,
-            series_movie_episode_ids.as_ref(),
-            title_id,
-            file_id,
-        )
-        .filter(|scope| scope.has_additional_candidate(rows))
-        {
-            batch.scopes.push(scope);
-        }
-    }
-
-    /// Evaluate promotion once for every scope a finished batch recorded.
-    /// Returns the episodes that got a Primary file back.
-    pub(crate) async fn finish_primary_promotion_batch(
-        &self,
-        actor: &DomainEventActor,
-        batch: PrimaryPromotionBatch,
-    ) -> std::collections::BTreeSet<String> {
-        let mut promoted_episode_ids = std::collections::BTreeSet::new();
-        for scope in &batch.scopes {
-            if self.promote_sole_additional_media_file(actor, scope).await {
-                promoted_episode_ids.extend(scope.primary_episode_ids.iter().cloned());
-            }
-        }
-        promoted_episode_ids
-    }
-}
-
-/// Primary files removed during one batch (a bulk delete, a scan's stale
-/// cleanup, housekeeping), so the sole remaining Additional file is promoted
-/// once after the batch rather than after each removal.
-#[derive(Default)]
-pub(crate) struct PrimaryPromotionBatch {
-    rows_by_title: std::collections::HashMap<
-        String,
-        (
-            Vec<TitleMediaFile>,
-            Option<std::collections::BTreeSet<String>>,
-        ),
-    >,
-    scopes: Vec<PrimaryPromotionScope>,
-}
-
-/// The one gate for automatic promotion, after a delete and in a scan: the
-/// rows of `file_id` and the episodes they cover when the file is positively
-/// an ordinary episode file, or `None` otherwise.
-///
-/// It is an allow-list. A file qualifies only when every row of it is linked
-/// to an episode, it has no series movie link, and none of its episodes is
-/// the linked episode of a series movie (`series_movie_episode_ids`; `None`
-/// when those links could not be read, which qualifies nothing). Movie
-/// files, series movie files and anything else keep their Additional file as
-/// it is until the operator chooses a Primary.
-pub(crate) fn ordinary_episode_file_rows<'a>(
-    title_rows: &'a [TitleMediaFile],
-    series_movie_episode_ids: Option<&std::collections::BTreeSet<String>>,
-    file_id: &str,
-) -> Option<(Vec<&'a TitleMediaFile>, std::collections::BTreeSet<String>)> {
-    let series_movie_episode_ids = series_movie_episode_ids?;
-    let rows = title_rows
-        .iter()
-        .filter(|row| row.id == file_id)
-        .collect::<Vec<_>>();
-    if rows.is_empty()
-        || rows
-            .iter()
-            .any(|row| row.episode_id.is_none() || !row.series_movie_link_ids.is_empty())
-    {
-        return None;
-    }
-    let episode_ids = rows
-        .iter()
-        .filter_map(|row| row.episode_id.clone())
-        .collect::<std::collections::BTreeSet<_>>();
-    if episode_ids
-        .iter()
-        .any(|episode_id| series_movie_episode_ids.contains(episode_id))
-    {
-        return None;
-    }
-    Some((rows, episode_ids))
-}
-
-/// What `file_id` is Primary for, read from the title's rows, or `None` when
-/// automatic promotion must leave its scope alone (see
-/// [`ordinary_episode_file_rows`]).
-fn primary_promotion_scope_from_rows(
-    title_rows: &[TitleMediaFile],
-    series_movie_episode_ids: Option<&std::collections::BTreeSet<String>>,
-    title_id: &str,
-    file_id: &str,
-) -> Option<PrimaryPromotionScope> {
-    let (rows, episode_ids) =
-        ordinary_episode_file_rows(title_rows, series_movie_episode_ids, file_id)?;
-    let primary_episode_ids = rows
-        .iter()
-        .filter(|row| row.role.is_primary())
-        .filter_map(|row| row.episode_id.clone())
-        .collect::<std::collections::BTreeSet<_>>();
-    if primary_episode_ids.is_empty() {
-        return None;
-    }
-
-    Some(PrimaryPromotionScope {
-        deleted_file_id: file_id.to_string(),
-        title_id: title_id.to_string(),
-        episode_ids,
-        primary_episode_ids,
-    })
-}
-
-impl PrimaryPromotionScope {
-    /// Whether another file holds an Additional row for part of this scope.
-    /// A coarse pre-check only; promotion re-reads and decides on fresh rows.
-    fn has_additional_candidate(&self, title_rows: &[TitleMediaFile]) -> bool {
-        title_rows
-            .iter()
-            .filter(|row| row.id != self.deleted_file_id && !row.role.is_primary())
-            .any(|row| {
-                row.episode_id
-                    .as_ref()
-                    .is_some_and(|episode_id| self.episode_ids.contains(episode_id))
-            })
-    }
-}
-
-impl AppUseCase {
-    /// After the Primary episode file described by `scope` was removed, make
-    /// the one Additional file left for exactly the same episodes Primary.
-    /// Zero or several remaining files, or one that covers a different set of
-    /// episodes or is itself a series movie file, leave every role as it is.
-    /// The store applies the change only if no Primary has appeared for those
-    /// episodes in the meantime, and it never demotes anything. Only catalog
-    /// roles change; nothing on disk is touched. Failures are logged, because
-    /// the delete itself has already completed. Returns whether it promoted.
-    async fn promote_sole_additional_media_file(
-        &self,
-        actor: &DomainEventActor,
-        scope: &PrimaryPromotionScope,
-    ) -> bool {
-        match self
-            .try_promote_sole_additional_media_file(actor, scope)
-            .await
-        {
-            Ok(promoted) => promoted,
-            Err(error) => {
-                warn!(
-                    error = %error,
-                    title_id = %scope.title_id,
-                    deleted_file_id = %scope.deleted_file_id,
-                    "failed to promote the remaining additional media file to primary"
-                );
-                false
-            }
-        }
-    }
-
-    async fn try_promote_sole_additional_media_file(
-        &self,
-        actor: &DomainEventActor,
-        scope: &PrimaryPromotionScope,
-    ) -> AppResult<bool> {
-        let _location_guard = self
-            .acquire_location_title_mutation(
-                &crate::location::ownership_guard::MEDIA_FILE_PRIMARY_ENTRY,
-                &scope.title_id,
-            )
-            .await?;
-        let media_files = &self.services.library.media_files;
-        if media_files
-            .get_media_file_by_id(&scope.deleted_file_id)
-            .await?
-            .is_some()
-        {
-            return Ok(false);
-        }
-        let Some(title) = self
-            .services
-            .catalog
-            .titles
-            .get_by_id(&scope.title_id)
-            .await?
-        else {
-            return Ok(false);
-        };
-        let rows = media_files.list_media_files_for_title(&title.id).await?;
-        let mut candidate_ids = rows
-            .iter()
-            .filter(|row| {
-                row.episode_id
-                    .as_ref()
-                    .is_some_and(|episode_id| scope.episode_ids.contains(episode_id))
-            })
-            .map(|row| row.id.as_str())
-            .collect::<std::collections::BTreeSet<_>>()
-            .into_iter();
-        let candidate_id = match (candidate_ids.next(), candidate_ids.next()) {
-            (Some(file_id), None) => file_id.to_string(),
-            _ => return Ok(false),
-        };
-        let candidate_rows = rows
-            .iter()
-            .filter(|row| row.id == candidate_id)
-            .collect::<Vec<_>>();
-        let candidate_episode_ids = candidate_rows
-            .iter()
-            .filter_map(|row| row.episode_id.clone())
-            .collect::<std::collections::BTreeSet<_>>();
-        let candidate_is_episode_file = candidate_rows
-            .iter()
-            .all(|row| row.episode_id.is_some() && row.series_movie_link_ids.is_empty());
-        if candidate_episode_ids != scope.episode_ids || !candidate_is_episode_file {
-            return Ok(false);
-        }
-        let primary_episode_ids = scope
-            .primary_episode_ids
-            .iter()
-            .cloned()
-            .collect::<Vec<_>>();
-        if !media_files
-            .promote_sole_additional_media_file_for_episodes(
-                &title.id,
-                &candidate_id,
-                &primary_episode_ids,
-            )
-            .await?
-        {
-            return Ok(false);
-        }
-        info!(
-            title_id = %title.id,
-            deleted_file_id = %scope.deleted_file_id,
-            promoted_file_id = %candidate_id,
-            "promoted the remaining additional episode file to primary"
-        );
-        self.emit_title_updated_activity(actor.clone(), &title)
-            .await;
-        Ok(true)
-    }
-}
 impl AppUseCase {
     pub async fn delete_collection(&self, actor: &User, collection_id: &str) -> AppResult<()> {
         self.require_collection_permission(

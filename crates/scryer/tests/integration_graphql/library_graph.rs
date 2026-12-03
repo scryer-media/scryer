@@ -224,9 +224,7 @@ fn graph_viewer(library_id: &str) -> User {
 }
 
 fn library_graph_query(library_ids: Option<&[&str]>) -> String {
-    let library_ids = library_ids
-        .map(|ids| format!(", libraryIds: {}", json!(ids)))
-        .unwrap_or_default();
+    let library_ids = library_ids.map_or_default(|ids| format!(", libraryIds: {}", json!(ids)));
     format!(
         r#"{{
           libraryGraph(input: {{ facet: MOVIE{library_ids} }}) {{

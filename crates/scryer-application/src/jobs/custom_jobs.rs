@@ -74,6 +74,7 @@ fn custom_job_schedule_info(entry: &crate::scripts::scheduler::CustomJobEntry) -
         initial_delay_seconds: None,
         next_run_at: entry.next_run_at(),
         last_idle_check_at: None,
+        error_reason: entry.schedule_error.map(str::to_string),
     }
 }
 
@@ -583,6 +584,18 @@ impl CustomJobSource for AppUseCase {
 #[async_trait]
 impl CustomJobDispatcher for AppUseCase {
     async fn dispatch(&self, due: DueCustomJob) {
+        if due.target == CustomJobTarget::LifecycleBadgeRollover {
+            if self.restore_coordinator().shutdown_workers.is_cancelled()
+                || self.restore_coordinator().blocks_application()
+            {
+                return;
+            }
+            let app = self.clone();
+            self.restore_coordinator().spawn_task(
+                async move { app.announce_lifecycle_badge_rollover().await }.in_current_span(),
+            );
+            return;
+        }
         if due.target == CustomJobTarget::LifecycleRule {
             // A restore or shutdown drain has begun: no new rule work starts,
             // and work already running is tracked so the drain waits for it.
@@ -629,6 +642,7 @@ pub async fn start_background_custom_job_scheduler(
     token: tokio_util::sync::CancellationToken,
 ) {
     let scheduler = app.runtime.jobs.custom_job_scheduler.clone();
+    scheduler.enable_lifecycle_badge_rollover();
     run_custom_job_scheduler(scheduler, &app, &app, token).await;
     // The scheduler returns only once `token` is cancelled; from here on no
     // script may keep running. The server's shutdown waits for them through

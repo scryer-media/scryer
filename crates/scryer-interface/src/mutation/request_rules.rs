@@ -305,8 +305,7 @@ impl RequestRuleMutations {
                 .get_request_rule_set(&actor, &rule_set_id, false)
                 .await
                 .map_err(to_gql_error)?
-                .map(|detail| detail.rule_set.name)
-                .unwrap_or_default(),
+                .map_or_default(|detail| detail.rule_set.name),
             None => "Unsaved draft".to_string(),
         };
 

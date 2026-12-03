@@ -42,6 +42,8 @@ pub(crate) use release::{
 };
 
 #[cfg(test)]
+mod evaluation_depth_tests;
+#[cfg(test)]
 mod trash_pack_validation;
 
 #[cfg(test)]

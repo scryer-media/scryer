@@ -917,11 +917,10 @@ async fn verify_manual_import_ignores_leftover_for_already_imported_episode() {
     let loaded = import_artifacts_for_completed_download(&app, &td, Some(&completed))
         .await
         .expect("load import artifacts");
-    assert!(matches!(
-        visible_source_episode_units(&app, &td, &loaded, Some(&completed)).await,
-        SourceVideoEpisodeResolution::Resolved(ref units)
-            if *units == HashSet::from(["ep-1".to_string()])
-    ));
+    assert!(
+        matches!(visible_source_episode_units(&app, &td, &loaded, Some(&completed)).await, SourceVideoEpisodeResolution::Resolved(ref units)
+            if *units == HashSet::from(["ep-1".to_string()]))
+    );
     assert!(verify_manual_import(&app, &td, 1, Some(1)).await);
 }
 
@@ -1392,10 +1391,9 @@ async fn verify_import_accepts_resolved_season_pack_when_visible_source_units_ar
         .await,
         Some(true)
     );
-    assert!(matches!(
-        visible_source_episode_units(&app, &td, &artifacts, Some(&completed)).await,
-        SourceVideoEpisodeResolution::Resolved(ref units) if units.len() == 2
-    ));
+    assert!(
+        matches!(visible_source_episode_units(&app, &td, &artifacts, Some(&completed)).await, SourceVideoEpisodeResolution::Resolved(ref units) if units.len() == 2)
+    );
     assert!(verify_import_inner(&app, &td, 2, Some(&completed)).await);
 }
 

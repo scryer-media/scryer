@@ -9,6 +9,7 @@ import { TableBody, TableCell, TableRow } from "@/components/ui/table";
 import type { ViewId, Translate } from "@/components/root/types";
 import type { TitleRecord } from "@/lib/types";
 import type { UiDateTimeFormat } from "@/lib/types/settings";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import { formatUiDate } from "@/lib/utils/date-format";
 import {
   type EpisodeProgressCounts,
@@ -151,6 +152,14 @@ export const TITLE_TABLE_COLUMN_KEYS: readonly TitleTableColumnKey[] = [
   "ratingMdblist",
   "actions",
 ];
+
+export function isTitleTableSortKey(key: string): key is TitleTableSortKey {
+  return (
+    key === "name" ||
+    (key !== "actions" &&
+      (TITLE_TABLE_COLUMN_KEYS as readonly string[]).includes(key))
+  );
+}
 
 export const MOVIE_TITLE_TABLE_ONLY_COLUMNS = new Set<TitleTableColumnKey>([
   "quality",
@@ -577,16 +586,7 @@ export function bytesToReadable(raw: number | null | undefined) {
   if (!raw || raw <= 0) {
     return "—";
   }
-  if (raw > 1024 * 1024 * 1024) {
-    return `${(raw / (1024 * 1024 * 1024)).toFixed(2)} GB`;
-  }
-  if (raw > 1024 * 1024) {
-    return `${(raw / (1024 * 1024)).toFixed(2)} MB`;
-  }
-  if (raw > 1024) {
-    return `${(raw / 1024).toFixed(2)} KB`;
-  }
-  return `${raw} B`;
+  return formatByteCount(raw, { fractionDigits: 2, maxUnit: "GiB" });
 }
 
 export function formatRuntimeMinutes(

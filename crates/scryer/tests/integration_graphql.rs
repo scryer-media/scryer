@@ -624,6 +624,15 @@ impl MediaFileRepository for FailingMediaFileRepo {
             .await
     }
 
+    async fn list_episode_ids_with_files_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<String>> {
+        self.inner
+            .list_episode_ids_with_files_for_title(title_id)
+            .await
+    }
+
     async fn list_title_media_size_summaries(
         &self,
         title_ids: &[String],
@@ -765,17 +774,6 @@ impl MediaFileRepository for FailingMediaFileRepo {
                 primary_file_id,
                 additional_file_ids,
             )
-            .await
-    }
-
-    async fn promote_sole_additional_media_file_for_episodes(
-        &self,
-        title_id: &str,
-        file_id: &str,
-        episode_ids: &[String],
-    ) -> AppResult<bool> {
-        self.inner
-            .promote_sole_additional_media_file_for_episodes(title_id, file_id, episode_ids)
             .await
     }
 
@@ -970,6 +968,15 @@ impl MediaFileRepository for CountingMediaFileRepo {
             .await
     }
 
+    async fn list_episode_ids_with_files_for_title(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<String>> {
+        self.inner
+            .list_episode_ids_with_files_for_title(title_id)
+            .await
+    }
+
     async fn collection_media_size_bytes(
         &self,
         title_id: &str,
@@ -1107,17 +1114,6 @@ impl MediaFileRepository for CountingMediaFileRepo {
                 primary_file_id,
                 additional_file_ids,
             )
-            .await
-    }
-
-    async fn promote_sole_additional_media_file_for_episodes(
-        &self,
-        title_id: &str,
-        file_id: &str,
-        episode_ids: &[String],
-    ) -> AppResult<bool> {
-        self.inner
-            .promote_sole_additional_media_file_for_episodes(title_id, file_id, episode_ids)
             .await
     }
 

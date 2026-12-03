@@ -1,6 +1,7 @@
 //! The copy the disk writes and proves: the write loop's claim, the turns on
 //! a volume, and a recorded copy on synthetic files in a temporary directory.
 
+use std::assert_matches;
 use std::future::Future;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::task::{Context, Poll, Waker};
@@ -675,8 +676,8 @@ fn a_staged_copy_gives_up_after_its_pauses() {
         .expect_err("no attempt lands");
 
     assert_eq!((refusal.step, refusal.attempts), (StagedStep::Transfer, 3));
-    assert!(
-        matches!(refusal.cause, StagedCause::Io(error) if error.raw_os_error() == Some(DROPPED))
+    assert_matches!(
+        refusal.cause, StagedCause::Io(error) if error.raw_os_error() == Some(DROPPED)
     );
     assert_eq!(fixture.paused(), chrono::Duration::seconds(4));
     assert!(fixture.left_nothing());
@@ -717,7 +718,7 @@ fn a_staged_copy_stops_when_its_source_is_not_the_file_read() {
         (refusal.step, refusal.attempts),
         (StagedStep::SourceBefore, 1)
     );
-    assert!(matches!(refusal.cause, StagedCause::SourceChanged));
+    assert_matches!(refusal.cause, StagedCause::SourceChanged);
     assert!(fixture.left_nothing());
 
     // Rewritten while its last chunk is reported: caught by name afterwards.
@@ -733,7 +734,7 @@ fn a_staged_copy_stops_when_its_source_is_not_the_file_read() {
     };
     let refusal = fixture.copy(&watch).expect_err("the source changed");
     assert_eq!(refusal.step, StagedStep::SourceAfter);
-    assert!(matches!(refusal.cause, StagedCause::SourceChanged));
+    assert_matches!(refusal.cause, StagedCause::SourceChanged);
     assert!(fixture.left_nothing());
 }
 
@@ -766,7 +767,7 @@ fn a_staged_copy_stops_when_only_the_owner_of_its_source_changed() {
         (refusal.step, refusal.attempts),
         (StagedStep::SourceBefore, 1)
     );
-    assert!(matches!(refusal.cause, StagedCause::SourceChanged));
+    assert_matches!(refusal.cause, StagedCause::SourceChanged);
     assert_eq!(backend.calls_of("open"), 0);
     assert_eq!(backend.calls_of("stat"), 0, "a file is not followed");
 }
@@ -798,7 +799,7 @@ fn a_staged_copy_stops_when_its_opened_source_is_no_regular_file() {
         (refusal.step, refusal.attempts),
         (StagedStep::SourceHandle, 1)
     );
-    assert!(matches!(refusal.cause, StagedCause::SourceNotAFile));
+    assert_matches!(refusal.cause, StagedCause::SourceNotAFile);
     // Cleared before the attempt and after it; nothing else was removed.
     assert_eq!(backend.paths_of("remove_file"), [staged.clone(), staged]);
     // Only the source was opened: no staged file was written.
@@ -829,7 +830,7 @@ fn a_staged_copy_stops_when_its_source_is_reowned_under_it() {
         (refusal.step, refusal.attempts),
         (StagedStep::SourceAfter, 1)
     );
-    assert!(matches!(refusal.cause, StagedCause::SourceChanged));
+    assert_matches!(refusal.cause, StagedCause::SourceChanged);
     assert!(fixture.left_nothing());
     assert_eq!(std::fs::read(&fixture.source).unwrap(), payload());
 }
@@ -855,7 +856,7 @@ fn a_staged_copy_stops_at_a_link_where_its_source_was() {
             (refusal.step, refusal.attempts),
             (StagedStep::SourceBefore, 1)
         );
-        assert!(matches!(refusal.cause, StagedCause::SourceChanged));
+        assert_matches!(refusal.cause, StagedCause::SourceChanged);
         assert!(fixture.left_nothing());
     }
 }
@@ -873,7 +874,7 @@ fn a_cancelled_staged_copy_leaves_nothing_staged() {
 
     let refusal = fixture.copy(&watch).expect_err("the copy is cancelled");
 
-    assert!(matches!(refusal.cause, StagedCause::Cancelled));
+    assert_matches!(refusal.cause, StagedCause::Cancelled);
     assert_eq!(refusal.attempts, 1);
     assert!(fixture.left_nothing());
 }
@@ -1129,8 +1130,8 @@ fn a_staged_copy_never_replaces_a_destination_taken_under_it() {
 
         let case = (exclusive_rename, hard_link);
         assert_eq!(refusal.step, StagedStep::Promote, "{case:?}");
-        assert!(
-            matches!(&refusal.cause, StagedCause::Io(error) if error.kind() == io::ErrorKind::AlreadyExists),
+        assert_matches!(
+            &refusal.cause, StagedCause::Io(error) if error.kind() == io::ErrorKind::AlreadyExists,
             "{case:?}: {:?}",
             refusal.cause
         );

@@ -528,17 +528,19 @@ pub(crate) async fn apply_import_result_with_completed(
 /// Whether a completed import that took nothing ends its download as failed
 /// rather than import-blocked: a torrent of Scryer's own grab whose files all
 /// lost to the library, or whose archives failed every allowed extraction.
-/// Refusals an operator has to resolve, downloads Scryer did not grab and
-/// Usenet downloads stay import-blocked.
+/// Refusals an operator has to resolve, extractions held for a reason other
+/// than the archives themselves, downloads Scryer did not grab and Usenet
+/// downloads stay import-blocked.
 fn import_refusal_settles_torrent(
     app: &AppUseCase,
     td: &TrackedDownload,
     result: &ImportResult,
 ) -> bool {
+    let archives_failed = result.skip_reason == Some(ImportSkipReason::ArchiveExtractionBlocked)
+        && result.reason_code.as_deref() == Some(crate::error_reasons::archive_extraction::BLOCKED);
     result.decision != ImportDecision::Imported
         && !result.needs_reconciliation
-        && (result.release_refused
-            || result.skip_reason == Some(ImportSkipReason::ArchiveExtractionBlocked))
+        && (result.release_refused || archives_failed)
         && td.client_item.is_scryer_origin
         && crate::seeding_gate::download_job_is_torrent(app, &td.client_type, td.job_protocol)
 }

@@ -4214,3 +4214,384 @@ async fn set_episodes_monitored_refuses_a_title_under_a_location_operation() {
     assert!(stored_episode_monitored(&app, &free[0].id).await);
     assert!(stored_episode_monitored(&app, &held[0].id).await);
 }
+
+/// A series with seasons 1 and 2. Season 1 has an episode aired long ago, a
+/// second aired one and one airing far in the future; season 2 has one future
+/// episode. Every season and episode starts monitored.
+async fn series_with_dated_episodes(
+    app: &AppUseCase,
+    user: &User,
+    name: &str,
+) -> (Title, Vec<Collection>, Vec<Episode>) {
+    let title = app
+        .add_title(
+            user,
+            NewTitle {
+                name: name.into(),
+                facet: MediaFacet::Series,
+                monitored: true,
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("series should be added");
+    let mut collections = Vec::new();
+    let mut episodes = Vec::new();
+    for (season, dates) in [
+        ("1", vec!["2001-01-01", "2001-01-08", "2999-01-01"]),
+        ("2", vec!["2999-06-01"]),
+    ] {
+        let collection = app
+            .create_collection(
+                user,
+                title.id.clone(),
+                "season".into(),
+                season.into(),
+                None,
+                None,
+                None,
+                None,
+            )
+            .await
+            .expect("season should be created");
+        for (index, date) in dates.into_iter().enumerate() {
+            let number = index + 1;
+            episodes.push(
+                app.create_episode(
+                    user,
+                    title.id.clone(),
+                    Some(collection.id.clone()),
+                    "standard".into(),
+                    Some(number.to_string()),
+                    Some(season.into()),
+                    None,
+                    Some(format!("Synthetic Episode {season}x{number}")),
+                    Some(date.into()),
+                    None,
+                    false,
+                    false,
+                )
+                .await
+                .expect("episode should be created"),
+            );
+        }
+        collections.push(collection);
+    }
+    save_monitor_type(app, user, &title.id, "allepisodes").await;
+    (title, collections, episodes)
+}
+
+/// Saves `monitor_type` on the title without applying it, as stored state
+/// that a later change starts from.
+async fn save_monitor_type(app: &AppUseCase, user: &User, title_id: &str, monitor_type: &str) {
+    app.update_title_metadata(
+        user,
+        title_id,
+        None,
+        None,
+        Some(vec![format!("scryer:monitor-type:{monitor_type}")]),
+    )
+    .await
+    .expect("monitor type should be saved");
+}
+
+/// Saves `monitor_type` on the title the way an edit does, then applies it.
+async fn change_monitor_type(
+    app: &AppUseCase,
+    user: &User,
+    title_id: &str,
+    monitor_type: &str,
+) -> Title {
+    let previous = app.get_title(user, title_id).await.unwrap().unwrap();
+    let mut tags = previous
+        .tags
+        .iter()
+        .filter(|tag| !tag.starts_with("scryer:monitor-type:"))
+        .cloned()
+        .collect::<Vec<_>>();
+    tags.push(format!("scryer:monitor-type:{monitor_type}"));
+    app.update_title_metadata(user, title_id, None, None, Some(tags))
+        .await
+        .expect("monitor type should be saved");
+    app.apply_title_monitor_type_change(user, title_id, &previous.tags, false)
+        .await
+        .expect("monitor type should be applied")
+}
+
+async fn stored_collection_monitored(app: &AppUseCase, collection_id: &str) -> bool {
+    app.services
+        .catalog
+        .shows
+        .get_collection_by_id(collection_id)
+        .await
+        .unwrap()
+        .unwrap()
+        .monitored
+}
+
+async fn monitored_episode_ids(app: &AppUseCase, episodes: &[Episode]) -> Vec<String> {
+    let mut monitored = Vec::new();
+    for episode in episodes {
+        if stored_episode_monitored(app, &episode.id).await {
+            monitored.push(episode.id.clone());
+        }
+    }
+    monitored
+}
+
+#[tokio::test]
+async fn monitor_type_change_to_none_and_back_to_all_applies_to_existing_episodes() {
+    let (app, user) = bootstrap();
+    let (title, collection, episodes) =
+        series_with_season_episodes(&app, &user, "Policy Switch", 3, true).await;
+
+    let updated = change_monitor_type(&app, &user, &title.id, "none").await;
+    assert!(monitored_episode_ids(&app, &episodes).await.is_empty());
+    assert!(!stored_collection_monitored(&app, &collection.id).await);
+    assert!(
+        updated.monitored,
+        "a policy change never unmonitors the title itself"
+    );
+
+    change_monitor_type(&app, &user, &title.id, "allepisodes").await;
+    assert_eq!(
+        monitored_episode_ids(&app, &episodes).await.len(),
+        episodes.len()
+    );
+    assert!(stored_collection_monitored(&app, &collection.id).await);
+}
+
+#[tokio::test]
+async fn monitor_type_change_to_all_monitors_an_unmonitored_title() {
+    let (app, user) = bootstrap();
+    let (title, _, episodes) =
+        series_with_season_episodes(&app, &user, "Policy Wake", 2, false).await;
+    save_monitor_type(&app, &user, &title.id, "none").await;
+
+    let updated = change_monitor_type(&app, &user, &title.id, "allepisodes").await;
+
+    assert!(updated.monitored);
+    assert_eq!(
+        monitored_episode_ids(&app, &episodes).await.len(),
+        episodes.len()
+    );
+}
+
+#[tokio::test]
+async fn naming_a_monitor_type_on_a_title_without_one_applies_it() {
+    let (app, user) = bootstrap();
+    let (title, _, episodes) =
+        series_with_season_episodes(&app, &user, "Policy Untagged", 3, true).await;
+    app.update_title_metadata(&user, &title.id, None, None, Some(Vec::new()))
+        .await
+        .expect("monitor type should be cleared");
+    app.set_episodes_monitored(
+        &user,
+        &[episodes[0].id.clone(), episodes[2].id.clone()],
+        false,
+    )
+    .await
+    .expect("episodes should be unmonitored");
+    let untagged = app.get_title(&user, &title.id).await.unwrap().unwrap();
+    assert!(
+        !untagged
+            .tags
+            .iter()
+            .any(|tag| tag.starts_with("scryer:monitor-type:")),
+        "the title stores no monitor type, as titles added before one was stored do"
+    );
+
+    change_monitor_type(&app, &user, &title.id, "allepisodes").await;
+
+    assert_eq!(
+        monitored_episode_ids(&app, &episodes).await.len(),
+        episodes.len()
+    );
+}
+
+#[tokio::test]
+async fn monitor_type_change_applies_to_every_title_of_a_bulk_edit() {
+    let (app, user) = bootstrap();
+    let (first, _, first_episodes) =
+        series_with_season_episodes(&app, &user, "Bulk Policy A", 2, true).await;
+    let (second, _, second_episodes) =
+        series_with_season_episodes(&app, &user, "Bulk Policy B", 3, true).await;
+
+    for title in [&first, &second] {
+        change_monitor_type(&app, &user, &title.id, "none").await;
+    }
+    assert!(
+        monitored_episode_ids(&app, &first_episodes)
+            .await
+            .is_empty()
+    );
+    assert!(
+        monitored_episode_ids(&app, &second_episodes)
+            .await
+            .is_empty()
+    );
+
+    for title in [&first, &second] {
+        change_monitor_type(&app, &user, &title.id, "allepisodes").await;
+    }
+    assert_eq!(monitored_episode_ids(&app, &first_episodes).await.len(), 2);
+    assert_eq!(monitored_episode_ids(&app, &second_episodes).await.len(), 3);
+}
+
+#[tokio::test]
+async fn edit_that_keeps_the_monitor_type_keeps_per_episode_choices() {
+    let (app, user) = bootstrap();
+    let (title, _, episodes) =
+        series_with_season_episodes(&app, &user, "Policy Keep", 3, true).await;
+    save_monitor_type(&app, &user, &title.id, "allepisodes").await;
+    app.set_episode_monitored(&user, &episodes[1].id, false)
+        .await
+        .expect("episode should be unmonitored");
+
+    let previous = app.get_title(&user, &title.id).await.unwrap().unwrap();
+    app.update_title_metadata(&user, &title.id, Some("Policy Kept".into()), None, None)
+        .await
+        .unwrap();
+    app.apply_title_monitor_type_change(&user, &title.id, &previous.tags, false)
+        .await
+        .unwrap();
+    assert!(!stored_episode_monitored(&app, &episodes[1].id).await);
+
+    // Saving the type the title already has is not a change either.
+    change_monitor_type(&app, &user, &title.id, "allepisodes").await;
+    assert!(!stored_episode_monitored(&app, &episodes[1].id).await);
+    assert!(stored_episode_monitored(&app, &episodes[0].id).await);
+}
+
+#[tokio::test]
+async fn selective_monitor_types_monitor_only_the_episodes_they_qualify() {
+    let (app, user) = bootstrap();
+    let (title, seasons, episodes) =
+        series_with_dated_episodes(&app, &user, "Policy Choices").await;
+    let ids = |indexes: &[usize]| {
+        indexes
+            .iter()
+            .map(|index| episodes[*index].id.clone())
+            .collect::<Vec<_>>()
+    };
+
+    change_monitor_type(&app, &user, &title.id, "futureepisodes").await;
+    assert_eq!(monitored_episode_ids(&app, &episodes).await, ids(&[2, 3]));
+
+    change_monitor_type(&app, &user, &title.id, "pilot").await;
+    assert_eq!(monitored_episode_ids(&app, &episodes).await, ids(&[0]));
+    assert!(stored_collection_monitored(&app, &seasons[0].id).await);
+    assert!(!stored_collection_monitored(&app, &seasons[1].id).await);
+
+    change_monitor_type(&app, &user, &title.id, "allseasonpilots").await;
+    assert_eq!(monitored_episode_ids(&app, &episodes).await, ids(&[0, 3]));
+    assert!(stored_collection_monitored(&app, &seasons[1].id).await);
+}
+
+#[tokio::test]
+async fn missing_and_future_leaves_an_aired_episode_with_a_file_unmonitored() {
+    let (mut app, user) = bootstrap();
+    let media_files = Arc::new(MockMediaFileRepo::default());
+    app.services.library.media_files = media_files.clone();
+    let (title, _, episodes) = series_with_dated_episodes(&app, &user, "Policy Missing").await;
+    change_monitor_type(&app, &user, &title.id, "none").await;
+    let file_id = media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: "/media/Policy Missing/Season 01/episode-1.mkv".into(),
+            size_bytes: 128,
+            role: MediaFileRole::Primary,
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    media_files
+        .link_file_to_episode(&file_id, &episodes[0].id)
+        .await
+        .unwrap();
+
+    change_monitor_type(&app, &user, &title.id, "missingandfutureepisodes").await;
+
+    assert_eq!(
+        monitored_episode_ids(&app, &episodes).await,
+        episodes[1..]
+            .iter()
+            .map(|episode| episode.id.clone())
+            .collect::<Vec<_>>(),
+        "the aired episode without a file and both future episodes are monitored"
+    );
+}
+
+/// Monitoring episodes monitors their titles. When one title's films cannot
+/// follow, the others still do, every title is announced, and the call
+/// succeeds, since the titles were already written monitored.
+#[tokio::test]
+async fn one_titles_film_reconcile_failure_does_not_stop_the_others() {
+    let (mut app, user, titles, _snapshots) = snapshot_test_app();
+    let shows = Arc::new(MockShowRepo {
+        titles: Some(titles.clone()),
+        ..Default::default()
+    });
+    app.services.catalog.shows = shows.clone();
+    let mut episode_ids = Vec::new();
+    let mut title_ids = Vec::new();
+    for id in ["801", "802"] {
+        let title = snapshot_test_title(&app, &user, MediaFacet::Anime, id).await;
+        let collection = app
+            .create_collection(
+                &user,
+                title.id.clone(),
+                "season".into(),
+                "1".into(),
+                None,
+                None,
+                None,
+                None,
+            )
+            .await
+            .unwrap();
+        let episode = app
+            .create_episode(
+                &user,
+                title.id.clone(),
+                Some(collection.id),
+                "standard".into(),
+                Some("1".into()),
+                Some("1".into()),
+                None,
+                None,
+                None,
+                None,
+                false,
+                false,
+            )
+            .await
+            .unwrap();
+        shows
+            .set_episodes_monitored(std::slice::from_ref(&episode.id), false)
+            .await
+            .unwrap();
+        episode_ids.push(episode.id);
+        title_ids.push(title.id);
+    }
+    shows
+        .fail_series_movie_links_for
+        .lock()
+        .await
+        .insert(title_ids[0].clone());
+    let before = [
+        title_updated_events(&app, &title_ids[0]).await.len(),
+        title_updated_events(&app, &title_ids[1]).await.len(),
+    ];
+
+    let episodes = app
+        .set_episodes_monitored(&user, &episode_ids, true)
+        .await
+        .expect("the titles were monitored");
+
+    assert!(episodes.iter().all(|episode| episode.monitored));
+    for (title_id, before) in title_ids.iter().zip(before) {
+        assert!(titles.get_by_id(title_id).await.unwrap().unwrap().monitored);
+        assert_eq!(title_updated_events(&app, title_id).await.len(), before + 1);
+    }
+}

@@ -14,6 +14,7 @@ import {
 import {
   createReactiveRefreshEngine,
   type DomainEvent,
+  normalizeDomainEvent,
 } from "../reactive/domain-event-feed.ts";
 
 test("committed deletions name the removed titles, ignoring replay and other facets", () => {
@@ -30,16 +31,23 @@ test("committed deletions name the removed titles, ignoring replay and other fac
       },
     }),
   );
-  const event: DomainEvent = {
+  // As `domainEventFeed` delivers it: enum values for the type, facet and
+  // stream kind, and the snake_case name only inside the payload.
+  const event: DomainEvent = normalizeDomainEvent({
     sequence: 1,
     eventId: "deleted",
-    eventType: "title_deleted",
+    occurredAt: "2031-01-01T00:00:00Z",
+    actorKind: "USER",
+    actorUserId: "user-1",
+    actorDisplayName: "Fixture User",
     titleId: "removed",
-    facet: "series",
-    streamKind: "title",
+    facet: "SERIES",
+    eventType: "TITLE_DELETED",
+    streamKind: "TITLE",
     streamId: "removed",
-  };
-  engine.handleEvent({ ...event, sequence: 1, facet: "movie" });
+    payloadJson: { type: "title_deleted", data: {} },
+  });
+  engine.handleEvent({ ...event, sequence: 1, facet: "MOVIE" });
   engine.flush();
   assert.deepEqual(removed, []);
 
@@ -106,6 +114,20 @@ test("a finished deletion run names the titles it left in place", () => {
       summaryJson: JSON.stringify(summary),
     }),
     ["title-2"],
+  );
+});
+
+test("a run that kept only another title's film file deleted every title", () => {
+  assert.deepEqual(
+    titleDeletionFailedTitleIds({
+      status: "WARNING",
+      summaryJson: {
+        succeededTitleIds: ["title-1"],
+        failures: [],
+        linkedFilmFileFailures: [{ titleId: "title-other", error: "refused" }],
+      },
+    }),
+    [],
   );
 });
 

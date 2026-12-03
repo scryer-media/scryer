@@ -187,15 +187,12 @@ pub(crate) fn build_rule_input(
             age_days: release_runtime.age_days,
             thumbs_up: release_runtime.thumbs_up,
             thumbs_down: release_runtime.thumbs_down,
-            extra: release_runtime
-                .extra
-                .map(|extra| {
-                    extra
-                        .iter()
-                        .map(|(key, value)| (key.clone(), value.clone()))
-                        .collect()
-                })
-                .unwrap_or_default(),
+            extra: release_runtime.extra.map_or_default(|extra| {
+                extra
+                    .iter()
+                    .map(|(key, value)| (key.clone(), value.clone()))
+                    .collect()
+            }),
         },
         profile: ProfileDoc {
             id: profile.id.clone(),

@@ -1501,7 +1501,7 @@ mod tests {
         for (index, expression) in NEVER.iter().enumerate() {
             let (ours, theirs) = assert_same_parse(expression)
                 .unwrap_or_else(|| panic!("{expression:?} should be accepted"));
-            let start = if index % 2 == 0 {
+            let start = if index.is_multiple_of(2) {
                 instant("2026-01-14T10:07:00Z").with_timezone(&Tz::UTC)
             } else {
                 instant("2026-11-01T05:30:00Z").with_timezone(&Tz::America__New_York)

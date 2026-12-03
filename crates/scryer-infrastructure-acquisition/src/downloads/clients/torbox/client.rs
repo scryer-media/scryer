@@ -36,8 +36,8 @@ use scryer_application::{
     DownloadClientObservation, DownloadGrabResult, ResolvedDownloadArtifact, torbox_refusal,
 };
 use scryer_domain::{
-    CompletedDownload, DownloadClientConfig, DownloadQueueItem, DownloadQueueState,
-    DownloadSeedingSnapshot, ProxyConfig,
+    ClientJobProtocol, CompletedDownload, DownloadClientConfig, DownloadQueueItem,
+    DownloadQueueState, DownloadSeedingSnapshot, ProxyConfig,
 };
 use tokio::sync::{Notify, OnceCell, watch};
 use tokio_util::sync::CancellationToken;
@@ -46,8 +46,8 @@ use tracing::{debug, info, warn};
 
 use super::api::{
     LIST_PAGE_SIZE, MAX_LIST_PAGES, TorboxApi, TorboxCreated, TorboxDownloadTarget, TorboxError,
-    TorboxItem, TorboxItemKind, TorboxListQuery, TorboxSeedPreference, TorboxTorrentCreate,
-    TorboxTorrentSource, TorboxUsenetCreate, TorboxUsenetSource,
+    TorboxItem, TorboxItemKind, TorboxListQuery, TorboxListing, TorboxSeedPreference,
+    TorboxTorrentCreate, TorboxTorrentSource, TorboxUsenetCreate, TorboxUsenetSource,
 };
 use super::budget::{TorboxBudgetLane, TorboxHourlyBudget, TorboxReservation};
 use super::fetch::{self, FetchRefusal};
@@ -322,12 +322,14 @@ struct RuntimeState {
 
 impl RuntimeState {
     /// A torrent TorBox finished that the poller still reads: one that
-    /// seeds to a goal, or one with no goal whose privacy TorBox has not
-    /// reported yet. It may be fetching or have failed after TorBox finished.
+    /// seeds to a goal, one with no goal whose privacy TorBox has not
+    /// reported yet, or a private one with no goal until TorBox no longer
+    /// holds it. It may be fetching or have failed after TorBox finished.
     fn reads_fetching(&self, record: &TorboxJobRecord) -> bool {
         record.torbox_finished()
             && !record.cancelled
-            && ((record.watches_seeding() && !self.seeding_ended.contains_key(&record.id))
+            && (((record.watches_seeding() || record.holds_as_private())
+                && !self.seeding_ended.contains_key(&record.id))
                 || (record.awaits_privacy() && !self.privacy_checked.contains(&record.id)))
     }
 
@@ -944,11 +946,17 @@ impl TorboxRuntime {
         }
         let api = self.api();
         let mut listed: HashMap<TorboxItemKind, Vec<TorboxItem>> = HashMap::new();
+        // Families whose full read stopped short of the whole account: an
+        // item missing from them proves nothing.
+        let mut truncated: HashSet<TorboxItemKind> = HashSet::new();
         for (kind, full) in kinds {
             let read = if full {
-                api.list_all(kind, true, true)
-                    .await
-                    .map(|listing| listing.items)
+                api.list_all(kind, true, true).await.map(|listing| {
+                    if listing.truncated {
+                        truncated.insert(kind);
+                    }
+                    listing.items
+                })
             } else {
                 let query = TorboxListQuery {
                     bypass_cache: true,
@@ -1079,6 +1087,12 @@ impl TorboxRuntime {
                                 torbox_id = item.id,
                                 "TorBox item found for a create whose answer was lost"
                             );
+                        } else if truncated.contains(&record.kind) && !record.cancelled {
+                            // The item may sit past what was read; the job
+                            // waits for a listing that covers the account.
+                            // A job the operator removed is settled as on a
+                            // complete listing.
+                            continue;
                         } else if now - record.created_at >= SUBMIT_GRACE {
                             if record.cancelled {
                                 // Removed, and TorBox made nothing to delete.
@@ -1138,7 +1152,10 @@ impl TorboxRuntime {
                             record.watches_seeding() && !seeding_ended.contains_key(&record.id);
                         let privacy =
                             record.awaits_privacy() && !privacy_checked.contains(&record.id);
-                        if record.cancelled || !(seeds || privacy) {
+                        // Held as private until TorBox no longer holds it.
+                        let held =
+                            record.holds_as_private() && !seeding_ended.contains_key(&record.id);
+                        if record.cancelled || !(seeds || privacy || held) {
                             continue;
                         }
                         let Some(torbox_id) = record.torbox_id else {
@@ -1957,6 +1974,16 @@ impl TorboxDownloadClient {
         // no item listed here is ever adopted or deleted for this job.
         let api = runtime.api();
         let before = match api.list_all(kind, true, false).await {
+            Ok(TorboxListing {
+                past_cap_error: Some(error),
+                ..
+            }) => {
+                // The account may hold no more than was read; the read that
+                // would say so failed, and that failure is what is returned.
+                runtime.note_rate_limit(&error);
+                release(&mut reservation);
+                return Err(error.into_app_error());
+            }
             Ok(listing) if listing.truncated => {
                 release(&mut reservation);
                 return Err(account_too_large_refusal());
@@ -2492,6 +2519,7 @@ fn queue_item(
     item.download_client_item_id = record.id.clone();
     item.download_id = record.download_id.clone();
     item.queued_at = Some(record.created_at.to_rfc3339());
+    item.client_job_protocol = Some(job_protocol(record.kind));
     if record.kind == TorboxItemKind::Torrent {
         item.seeding = Some(seeding_snapshot(
             record,
@@ -2501,6 +2529,15 @@ fn queue_item(
         ));
     }
     item
+}
+
+/// The protocol of a job, from the kind of TorBox item it created. TorBox
+/// carries both, so each job states its own.
+fn job_protocol(kind: TorboxItemKind) -> ClientJobProtocol {
+    match kind {
+        TorboxItemKind::Torrent => ClientJobProtocol::Torrent,
+        TorboxItemKind::Usenet => ClientJobProtocol::Usenet,
+    }
 }
 
 /// Whether `pause_queue_item` and `resume_queue_item` act on this job as it
@@ -2573,7 +2610,7 @@ fn remote_queue_item(
     DownloadQueueItem {
         supports_pause: true,
         supports_resume: true,
-        client_job_protocol: None,
+        client_job_protocol: Some(job_protocol(record.kind)),
         id: record.id.clone(),
         title_id: Some(record.title_id.clone()).filter(|id| !id.is_empty()),
         episode_id: None,
@@ -2738,13 +2775,18 @@ impl DownloadClient for TorboxDownloadClient {
 
     async fn list_completed_downloads(&self) -> AppResult<Vec<CompletedDownload>> {
         self.runtime.ensure_loaded().await?;
-        let fetching: HashMap<String, String> = {
+        let fetching: HashMap<String, (String, TorboxItemKind)> = {
             let state = self.runtime.state.lock().await;
             state
                 .records
                 .iter()
                 .filter(|record| record.phase == TorboxJobPhase::Fetching)
-                .filter_map(|record| Some((record.engine_job_id.clone()?, record.id.clone())))
+                .filter_map(|record| {
+                    Some((
+                        record.engine_job_id.clone()?,
+                        (record.id.clone(), record.kind),
+                    ))
+                })
                 .collect()
         };
         if fetching.is_empty() {
@@ -2763,28 +2805,51 @@ impl DownloadClient for TorboxDownloadClient {
         jobs.sort_by_key(|job| std::cmp::Reverse(job.completed_at));
         let finished: Vec<&str> = jobs
             .iter()
-            .filter_map(|job| fetching.get(&job.id).map(String::as_str))
+            .filter_map(|job| fetching.get(&job.id).map(|(id, _)| id.as_str()))
             .collect();
         self.runtime.note_fetches_completed(&finished).await?;
         Ok(jobs
             .iter()
             .filter_map(|job| {
+                let (id, kind) = fetching.get(&job.id)?;
                 let mut completed = completed_download_for(job, CLIENT_TYPE)?;
-                completed.download_client_item_id = fetching.get(&job.id)?.clone();
+                completed.download_client_item_id = id.clone();
+                completed.client_job_protocol = Some(job_protocol(*kind));
                 Some(completed)
             })
             .collect())
     }
 
+    /// Pauses the local fetch while it runs, or a usenet download TorBox
+    /// still works on. Nothing else can be paused: TorBox offers no pause
+    /// for torrents, so a finished torrent it seeds cannot be stopped here.
     async fn pause_queue_item(&self, id: &str) -> AppResult<()> {
         let record = self.known_record(id).await?;
+        let unsupported = || {
+            AppError::validation_refused(
+                torbox_refusal::ACTION_UNSUPPORTED,
+                "TorBox cannot pause this download at this stage",
+            )
+        };
         match (
             record.phase,
             record.engine_job_id.as_deref(),
             record.torbox_id,
         ) {
+            (TorboxJobPhase::Fetching, _, _) if record.fetch_completed => Err(unsupported()),
+            // A fetch that has ended, or that the engine has forgotten,
+            // has nothing left to pause.
             (TorboxJobPhase::Fetching, Some(engine_id), _) => {
-                self.runtime.engine.pause(engine_id).await
+                self.runtime.engine.pause(engine_id).await.map_err(|error| {
+                    if error.reason()
+                        == Some(crate::error_reasons::ACQUISITION_DOWNLOAD_NOT_PAUSABLE)
+                        || is_engine_not_found(&error)
+                    {
+                        unsupported()
+                    } else {
+                        error
+                    }
+                })
             }
             (TorboxJobPhase::Remote, _, Some(torbox_id))
                 if record.kind == TorboxItemKind::Usenet =>
@@ -2795,10 +2860,7 @@ impl DownloadClient for TorboxDownloadClient {
                     .await
                     .map_err(TorboxError::into_app_error)
             }
-            _ => Err(AppError::validation_refused(
-                torbox_refusal::ACTION_UNSUPPORTED,
-                "TorBox cannot pause this download at this stage",
-            )),
+            _ => Err(unsupported()),
         }
     }
 

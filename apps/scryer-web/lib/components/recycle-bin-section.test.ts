@@ -75,6 +75,7 @@ function mountSection(
     },
     "@/lib/context/ui-settings-context": { useUiDateTimeFormat: () => "auto" },
     "@/lib/utils/recycle-bin": require("../utils/recycle-bin.ts"),
+    "@/lib/utils/byte-size": require("../utils/byte-size.ts"),
     "@/lib/utils/dom-ids": require("../utils/dom-ids.ts"),
     "@/lib/utils/calendar-event-href": require("../utils/calendar-event-href.ts"),
     "@/lib/utils/date-format": { formatUiDateTime: (value: string) => value },

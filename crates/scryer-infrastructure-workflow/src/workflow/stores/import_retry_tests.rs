@@ -1,4 +1,5 @@
 use scryer_application::{DownloadCleanupClaim, DownloadSubmissionRepository};
+use std::assert_matches;
 use scryer_domain::{TrackedDownloadState, download_identity::DownloadId};
 
 async fn assert_preservation_payload_decoding(datastore: StoreDatastore) {
@@ -156,13 +157,13 @@ async fn archive_preservation_hold_survives_completion_and_restart_until_release
             .await
             .unwrap()
     );
-    assert!(matches!(
+    assert_matches!(
         cleanup
             .claim_download_cleanup(&claim.download_id)
             .await
             .unwrap(),
         DownloadCleanupClaim::Deferred
-    ));
+    );
     recovered
         .set_archive_processing_pending(&claim.import_id, false)
         .await
@@ -173,13 +174,13 @@ async fn archive_preservation_hold_survives_completion_and_restart_until_release
             .await
             .unwrap()
     );
-    assert!(matches!(
+    assert_matches!(
         cleanup
             .claim_download_cleanup(&claim.download_id)
             .await
             .unwrap(),
         DownloadCleanupClaim::Claimed(_)
-    ));
+    );
 }
 
 // A held download's claim is deferred inside the claim transaction: its row
@@ -196,13 +197,13 @@ async fn deferred_claim_leaves_the_due_listing_until_its_recheck() {
         .await
         .unwrap();
     let deferred_at = Utc::now();
-    assert!(matches!(
+    assert_matches!(
         cleanup
             .claim_download_cleanup(&claim.download_id)
             .await
             .unwrap(),
         DownloadCleanupClaim::Deferred
-    ));
+    );
     let row = SqlRuntime::fetch_optional(
         store.datastore.read_exec(),
         "SELECT next_attempt_at, outcome, attempts, lease_until FROM download_cleanup",
@@ -228,13 +229,13 @@ async fn deferred_claim_leaves_the_due_listing_until_its_recheck() {
         .set_archive_processing_pending(&claim.import_id, false)
         .await
         .unwrap();
-    assert!(matches!(
+    assert_matches!(
         cleanup
             .claim_download_cleanup(&claim.download_id)
             .await
             .unwrap(),
         DownloadCleanupClaim::Claimed(record) if record.attempts == 1
-    ));
+    );
 }
 
 #[tokio::test]
@@ -265,25 +266,25 @@ async fn archive_preservation_hold_survives_retry_payload_replacement() {
             .unwrap()
             .is_finalized()
     );
-    assert!(matches!(
+    assert_matches!(
         cleanup
             .claim_download_cleanup(&claim.download_id)
             .await
             .unwrap(),
         DownloadCleanupClaim::Deferred
-    ));
+    );
 }
 
 #[tokio::test]
 async fn archive_preservation_refuses_active_cleanup_but_accepts_retained_attempts() {
     let (store, cleanup, claim, _) = retry_fixture().await;
-    assert!(matches!(
+    assert_matches!(
         cleanup
             .claim_download_cleanup(&claim.download_id)
             .await
             .unwrap(),
         DownloadCleanupClaim::Claimed(_)
-    ));
+    );
     assert!(
         store
             .set_archive_processing_pending(&claim.import_id, true)
@@ -367,13 +368,13 @@ async fn library_file_mark_is_read_with_the_holds_and_survives_a_retry() {
     drop(cleanup);
 
     let (store, cleanup, claim, _) = retry_fixture().await;
-    assert!(matches!(
+    assert_matches!(
         cleanup
             .claim_download_cleanup(&claim.download_id)
             .await
             .unwrap(),
         DownloadCleanupClaim::Claimed(_)
-    ));
+    );
     let refused = store
         .record_library_holds_download_payload(&claim.import_id)
         .await
@@ -494,13 +495,13 @@ async fn unsettled_library_files_are_read_kept_and_settled_once() {
         scryer_application::DownloadImportSources::default(),
         "separate files leave no mark and no question"
     );
-    assert!(matches!(
+    assert_matches!(
         cleanup
             .claim_download_cleanup(&claim.download_id)
             .await
             .unwrap(),
         DownloadCleanupClaim::Claimed(_)
-    ));
+    );
     let refused = store
         .record_library_files_unsettled(&claim.import_id, &[first])
         .await
@@ -536,13 +537,13 @@ async fn import_retry_claim_defers_cleanup_and_preserves_blocked_source_checkpoi
             .unwrap()
             .is_claimed()
     );
-    assert!(matches!(
+    assert_matches!(
         cleanup
             .claim_download_cleanup(&claim.download_id)
             .await
             .unwrap(),
         DownloadCleanupClaim::Deferred
-    ));
+    );
     retry_record_result(&store, &claim).await;
     assert!(
         store
@@ -556,13 +557,13 @@ async fn import_retry_claim_defers_cleanup_and_preserves_blocked_source_checkpoi
             .unwrap()
             .is_finalized()
     );
-    assert!(matches!(
+    assert_matches!(
         cleanup
             .claim_download_cleanup(&claim.download_id)
             .await
             .unwrap(),
         DownloadCleanupClaim::Deferred
-    ));
+    );
     let StoreDatastore::Sqlite { pool, .. } = &store.datastore else {
         unreachable!()
     };
@@ -584,13 +585,13 @@ async fn import_retry_claim_defers_cleanup_and_preserves_blocked_source_checkpoi
 #[tokio::test]
 async fn import_retry_cleanup_first_keeps_failed_removal_and_rejects_claim() {
     let (store, cleanup, claim, expected) = retry_fixture().await;
-    assert!(matches!(
+    assert_matches!(
         cleanup
             .claim_download_cleanup(&claim.download_id)
             .await
             .unwrap(),
         DownloadCleanupClaim::Claimed(_)
-    ));
+    );
     assert!(
         !store
             .claim_import_retry(&claim, expected, "{}")
@@ -695,13 +696,13 @@ async fn import_retry_finalization_failure_retains_marker_across_repository_rest
             .await
             .is_err()
     );
-    assert!(matches!(
+    assert_matches!(
         cleanup
             .claim_download_cleanup(&claim.download_id)
             .await
             .unwrap(),
         DownloadCleanupClaim::Deferred
-    ));
+    );
     let restarted = ImportStore::new(store.datastore.clone());
     let pending = restarted
         .list_import_retry_recovery(None, 25)
@@ -727,8 +728,8 @@ async fn import_retry_finalization_failure_retains_marker_across_repository_rest
             .unwrap()
             .is_finalized()
     );
-    assert!(
-        matches!(cleanup.claim_download_cleanup(&claim.download_id).await.unwrap(), DownloadCleanupClaim::Claimed(record) if record.tracked_state == "imported")
+    assert_matches!(
+        cleanup.claim_download_cleanup(&claim.download_id).await.unwrap(), DownloadCleanupClaim::Claimed(record) if record.tracked_state == "imported"
     );
 }
 
@@ -968,20 +969,20 @@ async fn hold_release_without_a_canonical_download_is_refused_and_changes_nothin
         .await
         .expect_err("nothing serializes the release against the cleanup claim");
 
-    assert!(matches!(error, AppError::Validation(_) | AppError::ValidationRefused { .. }), "{error:?}");
+    assert_matches!(error, AppError::Validation(_) | AppError::ValidationRefused { .. }, "{error:?}");
     let payload = payload_of(&store, &claim.import_id).await;
     assert_eq!(payload["archive_processing_pending"], true);
     assert_eq!(
         payload[scryer_application::ARCHIVE_HOLD_REASON_PAYLOAD_KEY],
         "subtitles_pending"
     );
-    assert!(matches!(
+    assert_matches!(
         cleanup
             .claim_download_cleanup(&claim.download_id)
             .await
             .unwrap(),
         DownloadCleanupClaim::Deferred
-    ));
+    );
 }
 
 #[tokio::test]
@@ -990,13 +991,13 @@ async fn released_holds_clear_together_and_let_the_cleanup_claim_proceed() {
     let other = second_import(&store, &claim, "manual_import").await;
     complete_held(&store, &claim.import_id, "subtitles_pending").await;
     complete_held(&store, &other, "source_cleanup_incomplete").await;
-    assert!(matches!(
+    assert_matches!(
         cleanup
             .claim_download_cleanup(&claim.download_id)
             .await
             .unwrap(),
         DownloadCleanupClaim::Deferred
-    ));
+    );
     store
         .release_archive_holds(
             &claim.source,
@@ -1023,13 +1024,13 @@ async fn released_holds_clear_together_and_let_the_cleanup_claim_proceed() {
         )
         .await
         .unwrap();
-    assert!(matches!(
+    assert_matches!(
         cleanup
             .claim_download_cleanup(&claim.download_id)
             .await
             .unwrap(),
         DownloadCleanupClaim::Claimed(_)
-    ));
+    );
 }
 
 #[tokio::test]
@@ -1054,13 +1055,13 @@ async fn hold_release_refused_for_an_unlisted_held_import_changes_nothing() {
             true
         );
     }
-    assert!(matches!(
+    assert_matches!(
         cleanup
             .claim_download_cleanup(&claim.download_id)
             .await
             .unwrap(),
         DownloadCleanupClaim::Deferred
-    ));
+    );
 }
 
 #[tokio::test]
@@ -1082,26 +1083,26 @@ async fn hold_release_refused_while_an_import_of_the_download_is_pending() {
         payload_of(&store, &claim.import_id).await["archive_processing_pending"],
         true
     );
-    assert!(matches!(
+    assert_matches!(
         cleanup
             .claim_download_cleanup(&claim.download_id)
             .await
             .unwrap(),
         DownloadCleanupClaim::Deferred
-    ));
+    );
 }
 
 #[tokio::test]
 async fn cleanup_claim_waits_for_a_queued_manual_import_of_the_download() {
     let (store, cleanup, claim, _) = retry_fixture().await;
     let manual = second_import(&store, &claim, "manual_import").await;
-    assert!(matches!(
+    assert_matches!(
         cleanup
             .claim_download_cleanup(&claim.download_id)
             .await
             .unwrap(),
         DownloadCleanupClaim::Deferred
-    ));
+    );
     store
         .update_import_status(
             &manual,
@@ -1110,13 +1111,13 @@ async fn cleanup_claim_waits_for_a_queued_manual_import_of_the_download() {
         )
         .await
         .unwrap();
-    assert!(matches!(
+    assert_matches!(
         cleanup
             .claim_download_cleanup(&claim.download_id)
             .await
             .unwrap(),
         DownloadCleanupClaim::Claimed(_)
-    ));
+    );
 }
 
 #[tokio::test]
@@ -1183,14 +1184,12 @@ async fn nzbget_password_holds_block_actual_cleanup_claim_after_store_restart() 
             let recovered = super::super::download_submission_store::DownloadSubmissionStore::new(
                 store.datastore.clone(),
             );
-            assert!(
-                matches!(
-                    recovered
-                        .claim_download_cleanup(&claim.download_id)
-                        .await
-                        .unwrap(),
-                    DownloadCleanupClaim::Deferred
-                ),
+            assert_matches!(
+                recovered
+                    .claim_download_cleanup(&claim.download_id)
+                    .await
+                    .unwrap(),
+                DownloadCleanupClaim::Deferred,
                 "{reason}"
             );
         }

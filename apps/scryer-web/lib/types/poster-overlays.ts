@@ -1,0 +1,132 @@
+export type PosterOverlaySettings = {
+  reconcileIntervalSeconds: number;
+  /** Titles a lifecycle rule is about to delete show a "leaving in N days" badge. */
+  showDeletionDates: boolean;
+};
+
+/** A media-server connection posters can be pushed to, with its switch and totals. */
+export type PosterPushTarget = {
+  connectionId: string;
+  displayName: string;
+  provider: "PLEX" | "JELLYFIN" | "EMBY";
+  /** A Jellyfin connection detected as Silo. */
+  silo: boolean;
+  enabled: boolean;
+  /** Scryer can push to it now. */
+  available: boolean;
+  pushed: number;
+  changed: number;
+  failed: number;
+  /** Countdown badges on season posters and episode title cards. */
+  itemBadges: PosterItemBadgeCounts[];
+};
+
+/** Countdown badge totals of one kind on one connection. */
+export type PosterItemBadgeCounts = {
+  kind: "SEASON" | "EPISODE";
+  badged: number;
+  unsupported: number;
+  skipped: number;
+  changed: number;
+  failed: number;
+};
+
+export type PosterOverlayLibrary = {
+  libraryId: string;
+  libraryName: string;
+  facet: string;
+  enabled: boolean;
+  /** Null when the library uses the built-in template. */
+  templateId: string | null;
+};
+
+/** A custom template as the template list shows it; its SVG is read on edit. */
+export type PosterOverlayTemplate = {
+  id: string;
+  name: string;
+};
+
+export type PosterOverlayCounts = {
+  enabledTitles: number;
+  rendered: number;
+  failed: number;
+  noArtwork: number;
+};
+
+/** A library-wide pass, such as a requested rebuild. */
+export type PosterOverlayPass = {
+  queued: boolean;
+  running: boolean;
+  total: number;
+  processed: number;
+  rendered: number;
+  failed: number;
+};
+
+export type PosterOverlayOverview = {
+  settings: PosterOverlaySettings;
+  libraries: PosterOverlayLibrary[];
+  templates: PosterOverlayTemplate[];
+  counts: PosterOverlayCounts;
+  pass: PosterOverlayPass;
+  builtinTemplate: string;
+  templateSpecVersion: number;
+  templateFields: string[];
+  sampleOptions: PosterOverlaySampleOptions;
+};
+
+/** One value of a badge field: the token conditions match, and its label. */
+export type PosterOverlaySampleOption = {
+  token: string;
+  label: string;
+};
+
+export type PosterOverlaySampleOptions = {
+  resolutions: PosterOverlaySampleOption[];
+  hdr: PosterOverlaySampleOption[];
+  audio: PosterOverlaySampleOption[];
+  audioChannels: string[];
+  seriesStatus: PosterOverlaySampleOption[];
+  videoCodec: PosterOverlaySampleOption[];
+  source: PosterOverlaySampleOption[];
+};
+
+/** Values the template preview shows. Empty strings leave a field unset. */
+export type PosterOverlaySample = {
+  resolution: string;
+  hdr: string;
+  audio: string;
+  audioChannels: string;
+  edition: string;
+  seriesStatus: string;
+  videoCodec: string;
+  source: string;
+  /** Days until a lifecycle rule deletes the title, as digits; empty for none. */
+  lifecycleDaysLeft: string;
+};
+
+/** The kind of library the preview poster comes from. */
+export type PosterOverlayPreviewFacet = "movie" | "series" | "anime";
+
+export type PosterOverlayPreviewState = {
+  /** `data:` URL of the last rendered preview. */
+  image: string | null;
+  /** True when drawn on a poster from the library. */
+  libraryPoster: boolean;
+  /** The library title the preview is drawn on. */
+  posterTitleName: string | null;
+  error: string | null;
+  loading: boolean;
+};
+
+export type PosterOverlayTemplateDraft = {
+  /** Empty for a new template. */
+  id: string;
+  name: string;
+  svg: string;
+};
+
+export type PosterOverlayTemplateValidation = {
+  valid: boolean;
+  error: string | null;
+};

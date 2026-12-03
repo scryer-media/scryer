@@ -232,7 +232,7 @@ fn renames_for(title: &RootMoveTitleExecution, done: bool) -> Vec<RenamedAsset> 
                 destination_path: destination_path.clone(),
                 destination_name,
                 media_file_id: file.and_then(|file| file.media_file_id.clone()),
-                size_bytes: file.map(|file| file.size_bytes).unwrap_or(0),
+                size_bytes: file.map_or_default(|file| file.size_bytes),
                 done,
             })
         })
@@ -288,7 +288,7 @@ fn surviving_destination(title: &RootMoveTitleExecution, source_path: &str) -> O
                 .ok()
                 .map(|relative| relative.to_path_buf())
         })
-        .filter(|relative| !relative.as_os_str().is_empty());
+        .filter(|relative| !relative.is_empty());
     let destination = match relative {
         Some(relative) => destination_folder.join(relative),
         None => destination_folder.join(source.file_name()?),
@@ -561,9 +561,7 @@ mod tests {
             Some(TitleCheckpointState::Blocked),
             Some(TitleCheckpointState::Skipped),
         ] {
-            let checkpoints = state
-                .map(|state| vec![checkpoint("title-1", 1, state)])
-                .unwrap_or_default();
+            let checkpoints = state.map_or_default(|state| vec![checkpoint("title-1", 1, state)]);
 
             let listing = build_asset_listing("operation-1", &plan, &checkpoints);
 

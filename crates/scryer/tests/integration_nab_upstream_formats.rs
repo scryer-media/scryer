@@ -221,13 +221,13 @@ async fn authenticated_http_json_upstream_preserves_xml_metadata_and_stable_link
             .body(Body::empty())
             .unwrap();
         let response =
-            tokio::time::timeout(Duration::from_secs(180), router.clone().oneshot(request))
+            tokio::time::timeout(Duration::from_mins(3), router.clone().oneshot(request))
                 .await
                 .unwrap()
                 .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
         let bytes = tokio::time::timeout(
-            Duration::from_secs(60),
+            Duration::from_mins(1),
             to_bytes(response.into_body(), 8 * 1024 * 1024),
         )
         .await
@@ -295,7 +295,7 @@ async fn authenticated_http_json_upstream_preserves_xml_metadata_and_stable_link
         .uri(format!("{}?{}", url.path(), url.query().unwrap()))
         .body(Body::empty())
         .unwrap();
-    let response = tokio::time::timeout(Duration::from_secs(60), router.oneshot(request))
+    let response = tokio::time::timeout(Duration::from_mins(1), router.oneshot(request))
         .await
         .unwrap()
         .unwrap();
@@ -338,7 +338,7 @@ async fn real_json_upstream_search_emits_xml_and_uses_host_caps() {
         .client_for_provider(&config(&server.uri()))
         .unwrap();
     let response = tokio::time::timeout(
-        Duration::from_secs(180),
+        Duration::from_mins(3),
         client.search_raw_text(
             RawTextSearchRequest {
                 query: "software".into(),
@@ -478,7 +478,7 @@ async fn typed_json_search_refreshes_missing_or_stale_host_caps_once_before_wasm
         };
         for _ in 0..2 {
             let response = tokio::time::timeout(
-                Duration::from_secs(180),
+                Duration::from_mins(3),
                 multi.search_raw_text(request.clone(), CancellationToken::new()),
             )
             .await

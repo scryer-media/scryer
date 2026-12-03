@@ -5,11 +5,12 @@ use scryer_application::rule_import::{
 use scryer_application::rule_import_arr;
 use scryer_application::{JobKey, JobRunRecord, JobRunRepository, JobRunStatus, JobTriggerSource};
 use scryer_infrastructure_workflow::workflow::stores::WorkflowOperationStore;
+use std::assert_matches;
 use tokio::time::{Duration, timeout};
 use wiremock::MockServer;
 use wiremock::matchers::header;
 
-const FAILURE_BOUND: Duration = Duration::from_secs(120);
+const FAILURE_BOUND: Duration = Duration::from_mins(2);
 
 fn store(ctx: &TestContext) -> WorkflowOperationStore {
     WorkflowOperationStore::new(ctx.db.datastore())
@@ -236,11 +237,9 @@ async fn rule_import_needs_catalog_settings_permission_and_hides_other_users_run
             .start_rule_import(&viewer, "denied", maintainerr_connection(&server))
             .await
             .expect_err("no system settings permission");
-        assert!(
-            matches!(
-                denied,
-                AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-            ),
+        assert_matches!(
+            denied,
+            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
             "{denied:?}"
         );
 
@@ -275,12 +274,10 @@ async fn rule_import_needs_catalog_settings_permission_and_hides_other_users_run
             .await
             .expect_err("Maintainerr report needs system settings");
         for refused in [refused_start, refused_status] {
-            assert!(
-                matches!(
-                    &refused,
-                    AppError::UnauthorizedReason { reason, .. }
-                        if *reason == scryer_application::error_reasons::authorization::ACTION_PERMISSION_DENIED
-                ),
+            assert_matches!(
+                &refused,
+                AppError::UnauthorizedReason { reason, .. }
+                    if *reason == scryer_application::error_reasons::authorization::ACTION_PERMISSION_DENIED,
                 "{refused:?}"
             );
         }

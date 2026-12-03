@@ -1518,6 +1518,69 @@ fn primary_audio_rename_uses_mono_main_track_instead_of_stereo_commentary() {
 }
 
 #[test]
+fn rename_tokens_expose_audio_languages_and_video_bit_depth() {
+    let title = test_movie_title("Movie");
+    let parsed = parse_release_metadata("Movie.2024.1080p.WEB-DL-GROUP");
+    let mut media_file = test_media_file("/library/Movie.2024.1080p.WEB-DL-GROUP.mkv");
+    media_file.video_bit_depth = Some(10);
+    media_file.audio_languages = vec!["jpn".into(), "eng".into(), "und".into(), "jpn".into()];
+
+    let tokens = title_rename_tokens(
+        &title,
+        Some(RenameMediaEvidence::from_media_file(&media_file)),
+        &parsed,
+        "mkv",
+    )
+    .0;
+    assert_eq!(
+        tokens.get("audio_languages").map(String::as_str),
+        Some("JPN+ENG")
+    );
+    assert_eq!(
+        tokens.get("video_bit_depth").map(String::as_str),
+        Some("10")
+    );
+
+    let analysis = crate::MediaFileAnalysis {
+        video_bit_depth: Some(8),
+        audio_languages: vec!["eng".into()],
+        ..Default::default()
+    };
+    let tokens = title_rename_tokens(
+        &title,
+        Some(RenameMediaEvidence::from_analysis(&analysis)),
+        &parsed,
+        "mkv",
+    )
+    .0;
+    assert_eq!(
+        tokens.get("audio_languages").map(String::as_str),
+        Some("ENG")
+    );
+    assert_eq!(tokens.get("video_bit_depth").map(String::as_str), Some("8"));
+
+    // Unknown facts render empty, like every other optional token.
+    media_file.video_bit_depth = None;
+    media_file.audio_languages.clear();
+    for evidence in [
+        None,
+        Some(RenameMediaEvidence::from_media_file(&media_file)),
+    ] {
+        let tokens = title_rename_tokens(&title, evidence, &parsed, "mkv").0;
+        assert_eq!(tokens.get("audio_languages").map(String::as_str), Some(""));
+        assert_eq!(tokens.get("video_bit_depth").map(String::as_str), Some(""));
+    }
+
+    for facet in [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime] {
+        validate_rename_template_for_facet(
+            "{title} [{audio_languages}][{video_bit_depth}bit].{ext}",
+            &facet,
+        )
+        .expect("both tokens are offered for every facet");
+    }
+}
+
+#[test]
 fn resolve_rename_common_metadata_prefers_analysis_over_parsed_metadata() {
     let media_file = test_media_file("/library/Movie.2024.720p.WEB-DL.AAC2.0.H.264-Parsed.mkv");
     let parsed = parse_release_metadata("Movie.2024.720p.WEB-DL.AAC2.0.H.264-Parsed");
@@ -1691,6 +1754,8 @@ fn media_file_recorded_from_analysis(
     media_file.audio_profile = analysis.audio_profile.clone();
     media_file.audio_channels = analysis.audio_channels;
     media_file.audio_streams = analysis.audio_streams.clone();
+    media_file.audio_languages = analysis.audio_languages.clone();
+    media_file.video_bit_depth = analysis.video_bit_depth;
     media_file.quality_label = None;
     media_file.release_group = None;
     media_file.source_type = None;
@@ -2416,4 +2481,65 @@ fn a_planned_folder_nested_with_another_titles_current_folder_overlaps() {
         overlap_titles(&overlap),
         ("title-moving".to_string(), "title-idle".to_string())
     );
+}
+
+// ── layout check ──────────────────────────────────────────────────────────
+
+fn apply_result(
+    path: &str,
+    write_action: RenameWriteAction,
+    status: RenameApplyStatus,
+) -> RenameApplyItemResult {
+    RenameApplyItemResult {
+        collection_id: None,
+        media_file_id: None,
+        series_movie_link_ids: Vec::new(),
+        current_path: path.to_string(),
+        proposed_path: None,
+        final_path: None,
+        write_action,
+        status,
+        reason_code: String::new(),
+        error_message: None,
+    }
+}
+
+/// A title follows its layout only when every laid-out file has a result and
+/// every result for it ended in place.
+#[test]
+fn a_layout_is_followed_only_when_every_laid_out_file_ended_in_place() {
+    let check = |paths: &[&str]| RenameLayoutCheck {
+        title_id: "title-1".to_string(),
+        layouts: Vec::new(),
+        layout_file_paths: paths.iter().map(|path| path.to_string()).collect(),
+    };
+    let results = vec![
+        apply_result(
+            "/a.mkv",
+            RenameWriteAction::Move,
+            RenameApplyStatus::Applied,
+        ),
+        apply_result(
+            "/b.mkv",
+            RenameWriteAction::Noop,
+            RenameApplyStatus::Skipped,
+        ),
+        apply_result("/c.mkv", RenameWriteAction::Move, RenameApplyStatus::Failed),
+        apply_result(
+            "/d.mkv",
+            RenameWriteAction::Move,
+            RenameApplyStatus::Applied,
+        ),
+        apply_result(
+            "/d.mkv",
+            RenameWriteAction::Move,
+            RenameApplyStatus::Skipped,
+        ),
+    ];
+    let placement = rename_results_in_place(&results);
+    assert!(check(&["/a.mkv", "/b.mkv"]).files_follow_layout(&placement));
+    assert!(check(&[]).files_follow_layout(&placement));
+    assert!(!check(&["/a.mkv", "/c.mkv"]).files_follow_layout(&placement));
+    assert!(!check(&["/a.mkv", "/missing.mkv"]).files_follow_layout(&placement));
+    assert!(!check(&["/d.mkv"]).files_follow_layout(&placement));
 }

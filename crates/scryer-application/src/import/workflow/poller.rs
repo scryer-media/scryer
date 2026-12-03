@@ -690,8 +690,9 @@ pub(crate) fn completed_import_error_skip_reason(error: &AppError) -> Option<Imp
         Some(ImportSkipReason::ArchiveExtractionPluginRequired)
     } else if crate::archive_extractor::is_timeout_error(error) {
         Some(ImportSkipReason::ArchiveExtractionTimedOut)
-    } else if error.validation_reason()
-        == Some(crate::error_reasons::archive_extraction::BLOCKED)
+    } else if error
+        .validation_reason()
+        .is_some_and(archive_extraction_waits_for_operator)
     {
         Some(ImportSkipReason::ArchiveExtractionBlocked)
     } else if error
@@ -702,6 +703,19 @@ pub(crate) fn completed_import_error_skip_reason(error: &AppError) -> Option<Imp
     } else {
         None
     }
+}
+
+/// Extraction refusals that stand until an operator retries the import: the
+/// archives failed every attempt, the workspace path is held by something
+/// else, or the extraction was blocked before its cause was recorded.
+fn archive_extraction_waits_for_operator(reason: &str) -> bool {
+    use crate::error_reasons::archive_extraction as extraction;
+    [
+        extraction::BLOCKED,
+        extraction::WORKSPACE_OCCUPIED,
+        extraction::HELD,
+    ]
+    .contains(&reason)
 }
 
 /// Folder refusals that stay true until the operator changes a title's folder

@@ -116,6 +116,8 @@ function normalizeJobDefinition(value: unknown): JobDefinition | null {
         typeof schedule.lastIdleCheckAt === "string"
           ? schedule.lastIdleCheckAt
           : null,
+      errorReason:
+        typeof schedule.errorReason === "string" ? schedule.errorReason : null,
     },
   };
 }
@@ -157,6 +159,7 @@ function customJobDefinition(
       initialDelaySeconds: null,
       nextRunAt: null,
       lastIdleCheckAt: null,
+      errorReason: null,
     },
   };
 }

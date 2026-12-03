@@ -423,6 +423,11 @@ function jobStatusFromLibraryScanStatus(
   }
 }
 
+/** Translation keys for the reasons a job's stored schedule cannot run. */
+const JOB_SCHEDULE_REASON_KEYS: Readonly<Record<string, string>> = {
+  SCRIPTS_SCHEDULE_INVALID: "jobs.scheduleReason.SCRIPTS_SCHEDULE_INVALID",
+};
+
 /**
  * When the scheduler last found nothing to do for `job`, if that visit is
  * newer than the run shown. Such a visit records no run, so without this the
@@ -988,6 +993,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
               className={`w-[12rem] max-w-[12rem] ${JOBS_MUTED_TEXT_CLASS}`}
             >
               {describeCustomSchedule(script, job)}
+              {renderScheduleError(job)}
             </TableCell>
             <TableCell
               id={nameId("next-run")}
@@ -1051,6 +1057,22 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
       uiLanguage,
       { use24HourTimeFormat: dateTimeFormat === "ISO24H" ? true : undefined },
     ) ?? "--";
+
+  /** An attention line for a stored schedule the server cannot evaluate. */
+  const renderScheduleError = (job: JobTableRow["job"]) => {
+    const reason = job.schedule.errorReason;
+    if (!reason) {
+      return null;
+    }
+    return (
+      <span
+        role="status"
+        className="mt-1 block text-xs font-medium text-[var(--scry-warning-text)]"
+      >
+        {t(JOB_SCHEDULE_REASON_KEYS[reason] ?? "jobs.scheduleReason.unknown")}
+      </span>
+    );
+  };
 
   function renderCustomJobActions(
     script: PostProcessingScript,
@@ -1160,6 +1182,7 @@ export function SystemJobsView({ state }: { state: SystemJobsViewState }) {
                   <p className="text-sm text-[var(--scry-ink2)]">
                     {describeCustomSchedule(script, job)}
                   </p>
+                  {renderScheduleError(job)}
                 </div>
                 <div className="space-y-1">
                   <p

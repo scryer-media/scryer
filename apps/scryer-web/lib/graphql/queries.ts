@@ -162,6 +162,14 @@ export const discoveryHomeFilterOptionsQuery = `query DiscoveryHomeFilterOptions
   }
 }`;
 
+/** Stored values one Discover value condition can pick from. */
+export const discoveryValueOptionsQuery = `query DiscoveryValueOptions(
+  $field: DiscoveryValueFieldValue!,
+  $input: DiscoveryHomeFilterOptionsInput
+) {
+  discoveryValueOptions(field: $field, input: $input)
+}`;
+
 export const discoveryItemsQuery = `query DiscoveryItems($input: DiscoveryItemsInput) {
   discoveryItems(input: $input) {
     totalCount
@@ -632,8 +640,49 @@ export const seriesMoviesTrackingFilmQuery = `query SeriesMoviesTrackingFilm($tm
   }
 }`;
 
+/**
+ * The countdown a title's poster, a season's poster or an episode's title
+ * card shows; see `PosterCountdown`.
+ */
+export const TITLE_POSTER_COUNTDOWN_FIELDS =
+  "posterCountdown { dueDate daysLeft rolloverAt }";
+
+/** The poster countdowns of some titles, and nothing else about them. */
+export const titlePosterCountdownsQuery = `query TitlePosterCountdowns($titleIds: [ID!]!, $limit: Int!) {
+  titles(filter: { titleIds: $titleIds }, limit: $limit) {
+    items {
+      id
+      ${TITLE_POSTER_COUNTDOWN_FIELDS}
+    }
+  }
+}`;
+
+/**
+ * The title-card countdowns of `count` episodes in one request, and nothing
+ * else about them. Variables are `t0`/`e0` through `t{count-1}`/`e{count-1}`
+ * (title id and episode id); each answer comes back under alias `e{n}`.
+ */
+export function episodePosterCountdownsQuery(count: number): string {
+  const indexes = Array.from({ length: count }, (_, index) => index);
+  const variables = indexes
+    .map((index) => `$t${index}: ID!, $e${index}: ID!`)
+    .join(", ");
+  const fields = indexes
+    .map(
+      (index) => `
+  e${index}: episode(titleId: $t${index}, episodeId: $e${index}) {
+    id
+    ${TITLE_POSTER_COUNTDOWN_FIELDS}
+  }`,
+    )
+    .join("");
+  return `query EpisodePosterCountdowns(${variables}) {${fields}
+}`;
+}
+
 const MOVIE_SIDE_PANEL_TITLE_FIELDS = `
     id
+    ${TITLE_POSTER_COUNTDOWN_FIELDS}
     name
     facet
     libraryId
@@ -719,6 +768,7 @@ const MOVIE_SIDE_PANEL_TITLE_FIELDS = `
 
 const SERIES_SIDE_PANEL_TITLE_FIELDS = `
     id
+    ${TITLE_POSTER_COUNTDOWN_FIELDS}
     sizeBytes
     name
     facet
@@ -1015,6 +1065,8 @@ export const MEDIA_SERVER_CONNECTION_FIELDS = `
     apiKeyPresent
     embyServerIdPresent
     embyConnectEnabled
+    siloApiUrl
+    siloDetected
     pathMappings {
       sourcePath
       destinationPath
@@ -1287,6 +1339,7 @@ export const episodeSidePanelDetailQuery = `query EpisodeSidePanelDetail($titleI
     id
     overview
     imageUrl
+    ${TITLE_POSTER_COUNTDOWN_FIELDS}
     playbackLinks {
       connectionId
       displayName
@@ -1357,6 +1410,7 @@ export const deleteTitlesPreviewQuery = `query DeleteTitlesPreview($input: Delet
       fileCount
       sizeBytes
       previewFingerprint
+      fileId
     }
     bothNamesRequiresTypedConfirmation
   }
@@ -1638,6 +1692,8 @@ export type TitleCatalogTitleProjection = {
   popularity?: boolean;
   /** The title's provider ids, which the library graph joins on. */
   externalIds?: boolean;
+  /** The lifecycle deletion countdown drawn over the title's poster. */
+  posterCountdown?: boolean;
 };
 
 export type TitleCatalogQueryBuildOptions = {
@@ -1687,6 +1743,10 @@ function titleCatalogListFields(projection: TitleCatalogTitleProjection = {}) {
     effectiveUseSeasonFolders
     inheritsUseSeasonFolders
     `);
+  }
+  if (projection.posterCountdown) {
+    fields.push(`
+    ${TITLE_POSTER_COUNTDOWN_FIELDS}`);
   }
   if (projection.library) {
     fields.push(`
@@ -1987,6 +2047,42 @@ export const titleCatalogFilterOptionsQuery = `query TitleCatalogFilterOptions(
     themes { key name }
     minimumYear
     maximumYear
+  }
+}`;
+
+/** Stored values one catalog value condition can pick from. */
+export const titleCatalogValueOptionsQuery = `query TitleCatalogValueOptions(
+  $field: TitleCatalogValueFieldValue!,
+  $facet: MediaFacetValue,
+  $libraryIds: [ID!]
+) {
+  titleCatalogValueOptions(
+    field: $field,
+    facet: $facet,
+    libraryIds: $libraryIds
+  )
+}`;
+
+// The catalog's quality profile filter reads its choices here, not from the
+// quality profile settings, which a viewer without settings access cannot read.
+export const titleCatalogQualityProfileOptionsQuery = `query TitleCatalogQualityProfileOptions(
+  $facet: MediaFacetValue,
+  $libraryIds: [ID!]
+) {
+  titleCatalogQualityProfileOptions(facet: $facet, libraryIds: $libraryIds) {
+    id
+    name
+  }
+}`;
+
+export const mySavedFiltersQuery = `query MySavedFilters {
+  mySavedFilters {
+    id
+    scope
+    name
+    conditions
+    view
+    defaultFor
   }
 }`;
 
@@ -2602,6 +2698,7 @@ export const jobsQuery = `query Jobs {
       initialDelaySeconds
       nextRunAt
       lastIdleCheckAt
+      errorReason
     }
   }
 }`;
@@ -3265,6 +3362,7 @@ export const globalSearchInitQuery = `query GlobalSearchInit($includeMediaSettin
       id
       path
       isDefault
+      availableBytes
     }
   }
   requestableLibraries: libraries(permission: REQUEST) {
@@ -3420,6 +3518,7 @@ export const generalSettingsQuery = `query GeneralSettings {
       fingerprintSha256
       pem
     }
+    metadataLanguage
   }
 }`;
 
@@ -3439,6 +3538,7 @@ export const myUiSettingsQuery = `query MyUiSettings {
     sidebarMode
     defaultLandingView
     hiddenFacets
+    restoreLastCatalogFilters
     language
     tableColumns {
       deviceClass
@@ -3452,6 +3552,10 @@ export const myUiSettingsQuery = `query MyUiSettings {
       deviceClass
       facet
       viewMode
+      sort {
+        key
+        direction
+      }
     }
     tours {
       tourId
@@ -4079,8 +4183,8 @@ export const serviceLogLinesSubscription = `subscription ServiceLogLines {
   serviceLogLines
 }`;
 
-export const wantedNavigationCountsQuery = `query WantedNavigationCounts($libraryIds: [ID!], $titleSearch: String, $cutoffFacet: MediaFacetValue) {
-  wantedItems(wantedKind: MISSING, facet: null, libraryIds: $libraryIds, titleSearch: $titleSearch, limit: 1, offset: 0) {
+export const wantedNavigationCountsQuery = `query WantedNavigationCounts($libraryIds: [ID!], $titleSearch: String, $titleFilter: TitleCatalogFilterInput, $itemTypes: [WantedItemTypeValue!], $excludeItemTypes: [WantedItemTypeValue!], $cutoffFacet: MediaFacetValue) {
+  wantedItems(wantedKind: MISSING, facet: null, libraryIds: $libraryIds, titleSearch: $titleSearch, titleFilter: $titleFilter, itemTypes: $itemTypes, excludeItemTypes: $excludeItemTypes, limit: 1, offset: 0) {
     totalCount
   }
   cutoffUnmetTitlesPage(facet: $cutoffFacet, libraryIds: $libraryIds, limit: 1, offset: 0) {
@@ -4091,8 +4195,8 @@ export const wantedNavigationCountsQuery = `query WantedNavigationCounts($librar
   }
 }`;
 
-export const wantedItemsQuery = `query WantedItems($wantedKind: WantedKindValue!, $facet: MediaFacetValue, $libraryIds: [ID!], $titleSearch: String, $limit: Int, $offset: Int) {
-  wantedItems(wantedKind: $wantedKind, facet: $facet, libraryIds: $libraryIds, titleSearch: $titleSearch, limit: $limit, offset: $offset) {
+export const wantedItemsQuery = `query WantedItems($wantedKind: WantedKindValue!, $facet: MediaFacetValue, $libraryIds: [ID!], $titleSearch: String, $titleFilter: TitleCatalogFilterInput, $itemTypes: [WantedItemTypeValue!], $excludeItemTypes: [WantedItemTypeValue!], $limit: Int, $offset: Int) {
+  wantedItems(wantedKind: $wantedKind, facet: $facet, libraryIds: $libraryIds, titleSearch: $titleSearch, titleFilter: $titleFilter, itemTypes: $itemTypes, excludeItemTypes: $excludeItemTypes, limit: $limit, offset: $offset) {
     items {
       id
       titleId
@@ -4122,6 +4226,12 @@ export const wantedItemsQuery = `query WantedItems($wantedKind: WantedKindValue!
       recencyLane
       createdAt
       updatedAt
+      movieAvailability {
+        status
+        effectiveDate
+        estimated
+        reason
+      }
     }
     totalCount
     hasMore
@@ -4843,6 +4953,8 @@ export const trackedRulePacksQuery = `query TrackedRulePacks {
       name
       description
       appliedFacets
+      managedTagFilter
+      tagFilterSupported
     }
   }
 }`;
@@ -5193,8 +5305,8 @@ export const pendingReleasesQuery = `query PendingReleases($filter: PendingRelea
   }
 }`;
 
-export const calendarEpisodesQuery = `query CalendarEpisodes($startDate: Date!, $endDate: Date!, $libraryIds: [ID!]) {
-  calendarEpisodes(startDate: $startDate, endDate: $endDate, libraryIds: $libraryIds) {
+export const calendarEpisodesQuery = `query CalendarEpisodes($startDate: Date!, $endDate: Date!, $libraryIds: [ID!], $filter: CalendarFilterInput) {
+  calendarEpisodes(startDate: $startDate, endDate: $endDate, libraryIds: $libraryIds, filter: $filter) {
     id
     titleId
     libraryId
@@ -5332,8 +5444,8 @@ export const externalSubtitlesQuery = `query ExternalSubtitles($titleId: ID!) {
   }
 }`;
 
-export const titleHistoryQuery = `query TitleHistory($filter: TitleHistoryFilterInput!) {
-  titleHistory(filter: $filter) {
+export const titleHistoryQuery = `query TitleHistory($filter: TitleHistoryFilterInput!, $titleFilter: TitleCatalogFilterInput) {
+  titleHistory(filter: $filter, titleFilter: $titleFilter) {
     items {
       ${HISTORY_SCORING_FIELDS}
       ${HISTORY_FILE_PLACEMENT_FIELDS}
@@ -6568,5 +6680,84 @@ export const manualImportVerdictsQuery = `query ManualImportVerdicts($selectionI
     candidateId
     episodeIds
     verdict
+  }
+}`;
+
+const POSTER_OVERLAY_PASS_FIELDS =
+  "queued running total processed rendered failed";
+
+const POSTER_OVERLAY_COUNTS_FIELDS = "enabledTitles rendered failed noArtwork";
+
+export const posterOverlayPassQuery = `query PosterOverlayPass {
+  posterOverlayPass {${POSTER_OVERLAY_PASS_FIELDS}}
+}`;
+
+/** Only the counts and the pass, after a change that moves them. */
+export const posterOverlayProgressQuery = `query PosterOverlayProgress {
+  posterOverlays {
+    counts {${POSTER_OVERLAY_COUNTS_FIELDS}}
+    pass {${POSTER_OVERLAY_PASS_FIELDS}}
+  }
+}`;
+
+/** One template with its SVG, when it is opened for editing. */
+export const posterOverlayTemplateQuery = `query PosterOverlayTemplate($id: ID!) {
+  posterOverlayTemplate(id: $id) { id name svg }
+}`;
+
+export const plexCollectionListsQuery = `query PlexCollectionLists {
+  plexCollectionLists {
+    subscriptionId name enabled titles pushedItems failedItems lastError
+    provider slot position sortTitle
+    posterEnabled posterBackground posterText posterLogo posterLogoAvailable
+    posterLogoSource posterCustomLogo
+  }
+}`;
+
+export const previewPlexCollectionPosterQuery = `query PreviewPlexCollectionPoster($input: PlexCollectionPosterInput!) {
+  previewPlexCollectionPoster(input: $input) { image error errorReason }
+}`;
+
+export const posterOverlaysQuery = `query PosterOverlays {
+  posterOverlays {
+    settings { reconcileIntervalSeconds showDeletionDates }
+    libraries { libraryId libraryName facet enabled templateId }
+    templates { id name }
+    counts {${POSTER_OVERLAY_COUNTS_FIELDS}}
+    pass {${POSTER_OVERLAY_PASS_FIELDS}}
+    builtinTemplate
+    templateSpecVersion
+    templateFields
+    sampleOptions {
+      resolutions { token label }
+      hdr { token label }
+      audio { token label }
+      audioChannels
+      seriesStatus { token label }
+      videoCodec { token label }
+      source { token label }
+    }
+  }
+}`;
+
+export const previewPosterOverlayTemplateQuery = `query PreviewPosterOverlayTemplate($input: PreviewPosterOverlayTemplateInput!) {
+  previewPosterOverlayTemplate(input: $input) {
+    image
+    libraryPoster
+    posterTitleId
+    posterTitleName
+    error
+    errorReason
+  }
+}`;
+
+export const validatePosterOverlayTemplateQuery = `query ValidatePosterOverlayTemplate($svg: String!) {
+  validatePosterOverlayTemplate(svg: $svg) { valid error errorReason }
+}`;
+
+export const posterPushTargetsQuery = `query PosterPushTargets {
+  posterPushTargets {
+    connectionId displayName provider silo enabled available pushed changed failed
+    itemBadges { kind badged unsupported skipped changed failed }
   }
 }`;

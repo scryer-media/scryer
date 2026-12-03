@@ -3276,11 +3276,12 @@ impl PendingReleaseRepository for PendingReleaseStore {
             "UPDATE pending_releases
                 SET status = 'needs_review', last_decision_code = {}
               WHERE id = {}
-                AND release_age_unknown = 1
+                AND release_age_unknown = {}
                 AND status IN ('waiting', 'standby', 'processing')",
             vec![
                 SqlArg::Text(decision_code.to_string()),
                 SqlArg::Text(id.to_string()),
+                SqlArg::Bool(true),
             ],
         )
         .await?;
@@ -5092,9 +5093,7 @@ mod index_plan_tests {
         let select = wanted_item_projection_sql(WantedProjection::WithoutLatestDecision);
         for count in [1, 3, 1_000] {
             let sql = grabbed_scopes_for_titles_sql(&select, count);
-            let args = (0..count)
-                .map(|n| SqlArg::Text(format!("title-{n}")))
-                .collect::<Vec<_>>();
+            let args = Vec::from_fn(count, |n| SqlArg::Text(format!("title-{n}")));
             let plan = query_plan(&datastore, &sql, &args).await;
             assert!(
                 plan.iter().any(|line| {

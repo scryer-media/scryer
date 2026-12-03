@@ -6,7 +6,7 @@ use std::time::Duration;
 use tokio_util::sync::CancellationToken;
 use tracing::{info, warn};
 
-const SCHEDULE_POLL: Duration = Duration::from_secs(60);
+const SCHEDULE_POLL: Duration = Duration::from_mins(1);
 
 /// How many refresh candidates one selection query fetches. Sized well above the
 /// encode concurrency so the `titles` scan is amortised across many encode groups,

@@ -96,6 +96,7 @@ impl UpgradeFixture {
                 replacement_path: replacement.map(|(_, path)| path.to_string_lossy().to_string()),
                 episode_ids: None,
                 media_row: None,
+                link_target: None,
             },
         )
         .await
@@ -122,6 +123,7 @@ impl UpgradeFixture {
                 replacement_path: None,
                 episode_ids: None,
                 media_row: None,
+                link_target: None,
             },
         )
         .await
@@ -391,6 +393,7 @@ async fn a_series_entry_whose_replacement_row_is_gone_is_quarantined() {
                 replacement_path: Some(gone.to_string_lossy().to_string()),
                 episode_ids: None,
                 media_row: None,
+                link_target: None,
             },
         )
         .await;
@@ -528,6 +531,7 @@ impl UpgradeFixture {
                 episode_ids: episode_ids
                     .map(|ids| ids.iter().map(|id| (*id).to_string()).collect()),
                 media_row: None,
+                link_target: None,
             },
         )
         .await

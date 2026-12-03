@@ -466,6 +466,11 @@ pub fn from_library(
                 title_count: root_title_counts
                     .get(&root.id)
                     .map_or(0, |count| i32::try_from(*count).unwrap_or(i32::MAX)),
+                available_bytes: scryer_application::sampled_available_bytes(
+                    &root.path,
+                    Utc::now(),
+                )
+                .map(Long::from),
                 id: root.id.into(),
                 path: root.path,
                 is_default: root.is_default,
@@ -685,6 +690,7 @@ pub fn from_job_definition(definition: JobDefinition) -> JobDefinitionPayload {
                 .map(|value| value as i32),
             next_run_at: definition.schedule.next_run_at,
             last_idle_check_at: definition.schedule.last_idle_check_at,
+            error_reason: definition.schedule.error_reason,
         },
     }
 }

@@ -801,6 +801,7 @@ mod tests {
     use scryer_application::StagedNzbStore;
     use scryer_outbound_http::OutboundHttpError;
     use serde_json::{Value, json};
+    use std::assert_matches;
     use std::path::Path;
     use tempfile::TempDir;
     use wiremock::matchers::{any, method};
@@ -1073,11 +1074,11 @@ mod tests {
             Err(error) => error,
         };
         assert_eq!(error.validation_reason(), Some("INDEXER_CATEGORY_MISMATCH"));
-        assert!(matches!(
+        assert_matches!(
             error,
             scryer_application::AppError::Validation(_)
                 | scryer_application::AppError::ValidationRefused { .. }
-        ));
+        );
     }
 
     #[tokio::test]

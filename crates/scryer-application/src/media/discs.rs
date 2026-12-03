@@ -75,8 +75,7 @@ impl AppUseCase {
             .analysis_details
             .disc
             .as_ref()
-            .map(|disc| disc.selection.clone())
-            .unwrap_or_default();
+            .map_or_default(|disc| disc.selection.clone());
         let result = self
             .services
             .library
@@ -126,8 +125,7 @@ impl AppUseCase {
         let selection = expected
             .as_ref()
             .and_then(|file| file.analysis_details.disc.as_ref())
-            .map(|disc| disc.selection.clone())
-            .unwrap_or_default();
+            .map_or_default(|disc| disc.selection.clone());
         let source = MediaSourceVersion::read(&path).await?;
         let outcome = self
             .services
@@ -388,8 +386,7 @@ impl AppUseCase {
             .analysis_details
             .disc
             .as_ref()
-            .map(|disc| disc.selection.clone())
-            .unwrap_or_default();
+            .map_or_default(|disc| disc.selection.clone());
         selection.episode_mappings = mappings;
         let source = MediaSourceVersion::read(&path).await?;
         let outcome = self
@@ -486,8 +483,7 @@ impl AppUseCase {
             .analysis_details
             .disc
             .as_ref()
-            .map(|disc| disc.selection.clone())
-            .unwrap_or_default();
+            .map_or_default(|disc| disc.selection.clone());
         selection.title_id = title_id;
         let source = MediaSourceVersion::read(&path).await?;
         let outcome = self

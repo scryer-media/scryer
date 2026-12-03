@@ -470,7 +470,7 @@ mod tests {
         assert_eq!(deadline_ticks(EPOCH_TICK), 1);
         assert_eq!(deadline_ticks(EPOCH_TICK * 2), 2);
         // 1-hour archive budget at a 100ms tick.
-        assert_eq!(deadline_ticks(Duration::from_secs(3600)), 36_000);
+        assert_eq!(deadline_ticks(Duration::from_hours(1)), 36_000);
     }
 
     #[test]
@@ -483,7 +483,7 @@ mod tests {
             .create_new(true)
             .open(&lock_path)
             .unwrap();
-        let old_time = std::time::SystemTime::UNIX_EPOCH + Duration::from_secs(3600);
+        let old_time = std::time::SystemTime::UNIX_EPOCH + Duration::from_hours(1);
         lock.set_times(std::fs::FileTimes::new().set_modified(old_time))
             .unwrap();
         drop(lock);

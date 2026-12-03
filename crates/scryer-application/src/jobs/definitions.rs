@@ -660,6 +660,10 @@ pub struct JobScheduleInfo {
     /// When the scheduler last visited the job and found nothing to do, so
     /// recorded no run. Held in memory only; `None` after a restart.
     pub last_idle_check_at: Option<DateTime<Utc>>,
+    /// Reason code when the job's stored schedule cannot be evaluated, so the
+    /// job never runs on its schedule. `None` for a healthy schedule.
+    #[serde(default)]
+    pub error_reason: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -694,6 +698,7 @@ impl JobDefinition {
                 initial_delay_seconds: key.initial_delay_seconds(),
                 next_run_at,
                 last_idle_check_at: None,
+                error_reason: None,
             },
         }
     }

@@ -4,6 +4,7 @@ import type {
   MediaStreamDetail,
   MediaStreamMetadata,
 } from "../types/media-analysis.ts";
+import { formatByteCount } from "./byte-size.ts";
 import { hdrFormatPills } from "./media-format-pills.ts";
 import type { MediaFileReleaseListing } from "../types/titles.ts";
 
@@ -290,16 +291,7 @@ export function formatMediaFileSize(
   if (!Number.isFinite(bytes) || bytes <= 0) {
     return "-";
   }
-  if (bytes >= 1024 ** 3) {
-    return `${(bytes / 1024 ** 3).toFixed(2)} GB`;
-  }
-  if (bytes >= 1024 ** 2) {
-    return `${(bytes / 1024 ** 2).toFixed(2)} MB`;
-  }
-  if (bytes >= 1024) {
-    return `${(bytes / 1024).toFixed(2)} KB`;
-  }
-  return `${bytes.toFixed(0)} B`;
+  return formatByteCount(bytes, { fractionDigits: 2, maxUnit: "GiB" });
 }
 
 /**

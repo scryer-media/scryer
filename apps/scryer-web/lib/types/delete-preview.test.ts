@@ -5,6 +5,7 @@ import {
   episodeIdsCoveredByEpisodeFileDelete,
   linkedFilmBothNamesAllowed,
   linkedFilmDeleteInput,
+  linkedFilmOthersInput,
   type LinkedFilmPreview,
 } from "./delete-preview.ts";
 
@@ -92,5 +93,33 @@ test("both names is not offered when the other title is out of reach", () => {
       ],
     }),
     false,
+  );
+});
+
+test("a bulk both-names delete names each other film file, even two of one title", () => {
+  const other = {
+    titleId: "title-series",
+    titleName: "Example Show",
+    otherVisible: true,
+    fileCount: 1,
+    sizeBytes: 10,
+  };
+  assert.deepEqual(
+    linkedFilmOthersInput([
+      { ...other, fileId: "file-one", previewFingerprint: "fp-one" },
+      { ...other, fileId: "file-two", previewFingerprint: "fp-two" },
+      {
+        ...other,
+        fileId: null,
+        fileCount: null,
+        previewFingerprint: "fp-title",
+      },
+      { ...other, fileId: "file-hidden", previewFingerprint: null },
+    ]),
+    [
+      { id: "file-one", previewFingerprint: "fp-one" },
+      { id: "file-two", previewFingerprint: "fp-two" },
+      { id: "title-series", previewFingerprint: "fp-title" },
+    ],
   );
 });

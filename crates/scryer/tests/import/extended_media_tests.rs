@@ -45,7 +45,7 @@ async fn assert_extended_movie_import(extension: &str, contents: &[u8], allowed:
         "movie",
     );
     let result = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         import_completed_download(&app, &user, &completed),
     )
     .await
@@ -160,7 +160,7 @@ score_entry["unknown_duration"] := scryer.block_score() if {
     );
     let import_id = queue_import_record(&ctx, &completed).await;
     let results = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         scryer_application::execute_manual_import(
             &app,
             &user,
@@ -292,7 +292,7 @@ async fn unsupported_self_contained_episode_without_runtime_is_not_imported_auto
         "series",
     );
     let result = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         import_completed_download(&app, &user, &completed),
     )
     .await
@@ -367,7 +367,7 @@ async fn assert_unverified_replacement_preserved(extension: &str, contents: &[u8
         "movie",
     );
     let result = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         import_completed_download(&app, &user, &completed),
     )
     .await
@@ -400,7 +400,7 @@ async fn known_short_duration_still_rejects_an_extended_container_episode() {
         "Extended.Series.S01E01.720p.ogm",
     );
     let outcome = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         scryer_application::MediaAnalyzer::analyze_file(
             &scryer_application::NativeMediaAnalyzer,
             source.clone(),
@@ -430,7 +430,7 @@ async fn known_short_duration_still_rejects_an_extended_container_episode() {
         "series",
     );
     let result = tokio::time::timeout(
-        Duration::from_secs(60),
+        Duration::from_mins(1),
         import_completed_download(&app, &user, &completed),
     )
     .await

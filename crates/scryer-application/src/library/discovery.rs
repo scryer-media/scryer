@@ -658,9 +658,7 @@ impl BoundaryEvidence {
             crate::library_filename_parser::library_title_walk_with_id_conflicts(name);
         Self {
             conflict,
-            ids: walk
-                .map(|walk| [walk.imdb_id, walk.tmdb_id, walk.tvdb_id])
-                .unwrap_or_default(),
+            ids: walk.map_or_default(|walk| [walk.imdb_id, walk.tmdb_id, walk.tvdb_id]),
             ..Default::default()
         }
     }
@@ -668,7 +666,7 @@ impl BoundaryEvidence {
     /// The title a name carries. This runs the full release parser.
     fn title_from_name(name: &str) -> Option<String> {
         #[cfg(test)]
-        BOUNDARY_TITLE_PARSES.with(|count| count.set(count.get() + 1));
+        BOUNDARY_TITLE_PARSES.update(|count| count + 1);
         crate::helpers::parse_usable_release_title(name)
             .map(|parsed| crate::title_matching::canonical_lookup_key(&parsed.normalized_title))
             .filter(|title| !title.is_empty())
@@ -885,7 +883,7 @@ pub(crate) fn is_title_part_folder_name(name: &str) -> bool {
     }
     ["disc", "disk", "cd", "dvd"].iter().any(|prefix| {
         name.strip_prefix(prefix).is_some_and(|rest| {
-            let digits = rest.strip_prefix([' ', '_', '-', '.']).unwrap_or(rest);
+            let digits = rest.trim_prefix([' ', '_', '-', '.']);
             (1..=2).contains(&digits.len()) && digits.bytes().all(|byte| byte.is_ascii_digit())
         })
     })
@@ -1590,7 +1588,7 @@ async fn directory_has_episode_layout(
     });
     found
         .await
-        .and_then(|found| found)
+        .flatten()
         .map_err(|error| AppError::Repository(error.to_string()))
 }
 
@@ -2186,13 +2184,11 @@ pub(crate) fn is_movie_feature_media_candidate(folder: &Path, path: &Path) -> bo
 }
 
 pub(crate) fn is_sample_video_candidate(path: &Path) -> bool {
-    path.file_stem()
-        .map(|stem| {
-            stem.to_string_lossy()
-                .to_ascii_lowercase()
-                .contains("sample")
-        })
-        .unwrap_or(false)
+    path.file_stem().map_or_default(|stem| {
+        stem.to_string_lossy()
+            .to_ascii_lowercase()
+            .contains("sample")
+    })
 }
 
 fn is_allowed_video_path(path: &Path) -> bool {
@@ -2418,8 +2414,7 @@ fn compute_library_probe_signature_blocking(path: PathBuf) -> AppResult<(String,
             let marker = probe_marker(followed);
             let name = child_path
                 .file_name()
-                .map(|value| value.to_string_lossy().into_owned())
-                .unwrap_or_default();
+                .map_or_default(|value| value.to_string_lossy().into_owned());
             markers.push(format!("{name}|{kind}|{marker}"));
         }
         markers.sort();
@@ -2576,11 +2571,11 @@ mod tests {
             let pairwise_keys = std::cell::Cell::new(0usize);
             let indexed_keys = std::cell::Cell::new(0usize);
             let pairwise_key = |path: &str| {
-                pairwise_keys.set(pairwise_keys.get() + 1);
+                pairwise_keys.update(|count| count + 1);
                 crate::stored_paths::folder_path_identity_key_for_platform(path, windows)
             };
             let indexed_key = |path: &str| {
-                indexed_keys.set(indexed_keys.get() + 1);
+                indexed_keys.update(|count| count + 1);
                 crate::stored_paths::folder_path_identity_key_for_platform(path, windows)
             };
             let index = FolderOwnershipIndex::new_with(&policy, indexed_key);

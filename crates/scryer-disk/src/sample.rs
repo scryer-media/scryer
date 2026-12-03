@@ -147,7 +147,7 @@ mod tests {
             2 * window,
             3 * window + 5,
         ] {
-            let bytes: Vec<u8> = (0..len).map(|index| (index % 253) as u8).collect();
+            let bytes: Vec<u8> = Vec::from_fn(len, |index| (index % 253) as u8);
             let read = sample_reader(&mut io::Cursor::new(&bytes), len as u64).unwrap();
             for piece in [1usize << 12, window / 3 + 1, window, 2 * window + 1] {
                 let mut streamed = StreamedSample::default();

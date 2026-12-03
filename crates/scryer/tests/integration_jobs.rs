@@ -6,6 +6,7 @@ mod common;
 
 use chrono::Utc;
 use serde_json::Value;
+use std::assert_matches;
 use tokio::time::{Duration, timeout};
 
 use common::TestContext;
@@ -460,12 +461,12 @@ async fn domain_events_omit_titleless_operational_events_for_library_viewer() {
         .expect("list domain events");
 
     assert_eq!(events.len(), 1);
-    assert!(matches!(
+    assert_matches!(
         &events[0].payload,
         DomainEventPayload::ConfigurationChanged(data)
             if data.resource_type == "library"
                 && data.resource_id.as_deref() == Some("movie_default_library")
-    ));
+    );
 }
 
 #[tokio::test]

@@ -125,6 +125,21 @@ pub(crate) fn resolved_folder_identity(path: &Path) -> AppResult<std::path::Path
     }
 }
 
+/// Where the entry at `path` itself sits: its folder resolved as
+/// [`resolved_folder_identity`] resolves it, with the final name joined
+/// unresolved. A link at `path` is judged by its own location, never by what
+/// it names, so a dead link or one naming a file elsewhere still resolves.
+fn resolved_entry_location(path: &Path) -> AppResult<std::path::PathBuf> {
+    match (path.parent(), path.file_name()) {
+        (Some(parent), Some(name)) if absolute_without_parent_traversal(path) => {
+            let mut resolved = resolved_folder_identity(parent)?;
+            resolved.push(name);
+            Ok(resolved)
+        }
+        _ => resolved_folder_identity(path),
+    }
+}
+
 /// Nothing on the way to `path` exists, down to its drive or volume. The
 /// refusal names both, so the reader knows which drive to bring back. They
 /// travel as facts too, because a client shows its own sentence for the reason.
@@ -491,10 +506,7 @@ pub(crate) async fn title_folder_is_stale(title: &Title) -> bool {
         return false;
     }
     let owned_path = stored_path_to_path_buf(owned_path);
-    let Some(parent) = owned_path
-        .parent()
-        .filter(|parent| !parent.as_os_str().is_empty())
-    else {
+    let Some(parent) = owned_path.parent().filter(|parent| !parent.is_empty()) else {
         return false;
     };
     matches!(
@@ -612,14 +624,13 @@ pub(crate) async fn title_folder_is_outside_its_library(
             .libraries
             .get_by_id(&title.library_id)
             .await?
-            .map(|library| {
+            .map_or_default(|library| {
                 library
                     .roots
                     .into_iter()
                     .map(|root| root.path)
                     .collect::<Vec<_>>()
             })
-            .unwrap_or_default()
     };
     Ok(folder_is_outside_roots(
         folder_path,
@@ -1104,7 +1115,7 @@ async fn ensure_folder_claim_available_to_title(
     title: &Title,
     folder_path: &Path,
 ) -> AppResult<Option<ScanClaimReservation>> {
-    if !folder_path.as_os_str().is_empty()
+    if !folder_path.is_empty()
         && let Some(context) = ScanOwnershipContext::current()
     {
         return context
@@ -1122,7 +1133,7 @@ pub(crate) async fn ensure_folder_move_available_to_title(
     title: &Title,
     folder_path: &Path,
 ) -> AppResult<()> {
-    if folder_path.as_os_str().is_empty() {
+    if folder_path.is_empty() {
         return Err(AppError::validation_refused(
             crate::error_reasons::folder_ownership::TITLE_FOLDER_PATH_REQUIRED,
             "title folder path is required",
@@ -1272,7 +1283,9 @@ fn restore_ownership_check(
         .filter(|folder| !folder.is_empty());
     if let Some(folder) = current_folder {
         let resolved_folder = resolved_folder_identity(&stored_path_to_path_buf(folder))?;
-        let resolved_destination = resolved_folder_identity(&stored_path_to_path_buf(destination))?;
+        // A link already at the destination is replaced as a link, so the
+        // destination is where it sits; its folder chain is still resolved.
+        let resolved_destination = resolved_entry_location(&stored_path_to_path_buf(destination))?;
         if !crate::title_folder_rules::path_is_strictly_within(destination, folder)
             || resolved_destination == resolved_folder
             || !resolved_destination.starts_with(&resolved_folder)
@@ -1302,7 +1315,7 @@ pub(crate) async fn ensure_folder_available_to_title(
     title: &Title,
     folder_path: &Path,
 ) -> AppResult<()> {
-    if folder_path.as_os_str().is_empty() {
+    if folder_path.is_empty() {
         return Err(AppError::validation_refused(
             crate::error_reasons::folder_ownership::TITLE_FOLDER_PATH_REQUIRED,
             "title folder path is required",
@@ -2727,7 +2740,7 @@ mod tests {
             title: &Title,
             folder_path: &Path,
         ) -> AppResult<()> {
-            if folder_path.as_os_str().is_empty() {
+            if folder_path.is_empty() {
                 return Err(AppError::validation_refused(
                     crate::error_reasons::folder_ownership::TITLE_FOLDER_PATH_REQUIRED,
                     "title folder path is required",
@@ -3149,8 +3162,7 @@ mod tests {
             let relative = |fixture: &GuardFixture, title: &Title| {
                 title.folder_path.as_deref().map(|recorded| {
                     recorded
-                        .strip_prefix(&path_to_stored_string(&fixture.root))
-                        .unwrap_or(recorded)
+                        .trim_prefix(&path_to_stored_string(&fixture.root))
                         .to_string()
                 })
             };

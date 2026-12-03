@@ -165,8 +165,7 @@ async fn title_content_ratings(
         .map_err(to_gql_error)?
         .into_iter()
         .next()
-        .map(|(_, ratings)| ratings)
-        .unwrap_or_default())
+        .map_or_default(|(_, ratings)| ratings))
 }
 
 /// A title's episode progress counts, through the request's loader when there is
@@ -234,6 +233,57 @@ async fn caller_has_privileged_access(ctx: &Context<'_>, library_id: &str) -> Gq
     app.has_privileged_library_access(&actor, library_id)
         .await
         .map_err(to_gql_error)
+}
+
+/// The countdown over one title's own poster. Titles of one request share
+/// one read of whole-title dates.
+async fn load_title_poster_countdown(
+    ctx: &Context<'_>,
+    title_id: &str,
+) -> GqlResult<Option<scryer_application::lifecycle_rules::poster_dates::TitlePosterCountdown>> {
+    match loaders_from_ctx(ctx) {
+        Some(loaders) => Ok(loaders
+            .title_poster_countdown
+            .load_one(title_id.to_string())
+            .await?),
+        None => Ok(app_from_ctx(ctx)?
+            .title_poster_countdowns(&[title_id.to_string()])
+            .await
+            .map_err(to_gql_error)?
+            .remove(title_id)),
+    }
+}
+
+/// The countdowns over one title's season posters and episode title cards.
+/// Seasons and episodes of one request share one read.
+async fn load_item_poster_countdowns(
+    ctx: &Context<'_>,
+    title_id: &str,
+) -> GqlResult<
+    Option<std::sync::Arc<scryer_application::lifecycle_rules::poster_dates::ItemPosterCountdowns>>,
+> {
+    match loaders_from_ctx(ctx) {
+        Some(loaders) => Ok(loaders
+            .item_poster_countdown
+            .load_one(title_id.to_string())
+            .await?),
+        None => Ok(app_from_ctx(ctx)?
+            .item_poster_countdowns(&[title_id.to_string()])
+            .await
+            .map_err(to_gql_error)?
+            .remove(title_id)
+            .map(std::sync::Arc::new)),
+    }
+}
+
+fn poster_countdown_payload(
+    countdown: scryer_application::lifecycle_rules::poster_dates::TitlePosterCountdown,
+) -> TitlePosterCountdownPayload {
+    TitlePosterCountdownPayload {
+        due_date: countdown.due_date.format("%Y-%m-%d").to_string(),
+        days_left: i32::try_from(countdown.days_left).unwrap_or(i32::MAX),
+        rollover_at: countdown.rollover_at.to_rfc3339(),
+    }
 }
 
 fn relation_page_limit(limit: i32) -> i32 {
@@ -485,14 +535,7 @@ impl TitlePayload {
             .get_movie_availability_for_title(&actor, self.id.as_ref())
             .await
             .map_err(to_gql_error)?;
-        Ok(projection.map(|projection| MovieAvailabilityPayload {
-            status: projection.status,
-            effective_date: projection.effective_date,
-            estimated: projection.estimated,
-            reason: projection.reason,
-            market: projection.release_market,
-            minimum_availability: projection.minimum_availability,
-        }))
+        Ok(projection.map(crate::mappers::from_movie_availability_projection))
     }
 
     /// Provider-native playback links for this title, when an exact catalog mapping exists.
@@ -710,6 +753,19 @@ impl TitlePayload {
                 .and_then(|summary| summary.audio_codec))
         })
         .await
+    }
+
+    /// When a lifecycle rule will delete this title, for the countdown drawn
+    /// over its poster. Null when no rule deletes it, while lifecycle is off,
+    /// or while deletion dates are not shown on posters. Titles of one
+    /// request are read together.
+    async fn poster_countdown(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Option<TitlePosterCountdownPayload>> {
+        Ok(load_title_poster_countdown(ctx, &self.id)
+            .await?
+            .map(poster_countdown_payload))
     }
 
     /// Name of the title's library when it is visible to the caller, otherwise null.
@@ -1445,6 +1501,21 @@ impl TitlePayload {
 
 #[ComplexObject]
 impl CollectionPayload {
+    /// When a lifecycle rule will first delete something in this season, for
+    /// the countdown drawn over its poster: the same date its pushed season
+    /// badge shows. Null when nothing in it is dated, while lifecycle is off,
+    /// or while deletion dates are not shown on posters. Read together with
+    /// the request's other countdowns.
+    async fn poster_countdown(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Option<TitlePosterCountdownPayload>> {
+        Ok(load_item_poster_countdowns(ctx, &self.title_id)
+            .await?
+            .and_then(|countdowns| countdowns.seasons.get(self.id.as_str()).copied())
+            .map(poster_countdown_payload))
+    }
+
     /// Aggregated live media-file size for this collection.
     async fn size_bytes(&self, ctx: &Context<'_>) -> GqlResult<Option<Long>> {
         if let Some(loaders) = loaders_from_ctx(ctx) {
@@ -1595,6 +1666,21 @@ impl CollectionPayload {
 
 #[ComplexObject]
 impl EpisodePayload {
+    /// When a lifecycle rule will delete this episode, for the countdown drawn
+    /// over its title card: the same date its pushed episode badge shows.
+    /// Null when it is not dated, while lifecycle is off, or while deletion
+    /// dates are not shown on posters. Read together with the request's other
+    /// countdowns.
+    async fn poster_countdown(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Option<TitlePosterCountdownPayload>> {
+        Ok(load_item_poster_countdowns(ctx, &self.title_id)
+            .await?
+            .and_then(|countdowns| countdowns.episodes.get(self.id.as_str()).copied())
+            .map(poster_countdown_payload))
+    }
+
     /// Aggregated live media-file size for this episode.
     async fn size_bytes(&self, ctx: &Context<'_>) -> GqlResult<Option<Long>> {
         if let Some(loaders) = loaders_from_ctx(ctx) {

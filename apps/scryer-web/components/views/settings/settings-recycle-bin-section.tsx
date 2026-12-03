@@ -27,6 +27,7 @@ import { selectorId } from "@/lib/utils/dom-ids";
 import { buildCalendarEventHref } from "@/lib/utils/calendar-event-href";
 import type { LibraryRecord } from "@/lib/types";
 import type { UiDateTimeFormat } from "@/lib/types/settings";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import {
   RECYCLE_BIN_MAX_RETENTION_DAYS,
@@ -87,11 +88,10 @@ type Props = {
 };
 
 function formatSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
-  if (bytes < 1024 * 1024 * 1024)
-    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
-  return `${(bytes / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  return formatByteCount(bytes, {
+    fractionDigits: (_, unit) => (unit === "GiB" ? 2 : 1),
+    maxUnit: "GiB",
+  });
 }
 
 function formatDate(iso: string, dateTimeFormat: UiDateTimeFormat): string {

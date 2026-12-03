@@ -38,8 +38,7 @@ impl AppUseCase {
         let previous = self.published_navigation_badge_facts().await;
         let mut durable = previous
             .as_ref()
-            .map(|facts| (*facts.durable).clone())
-            .unwrap_or_default();
+            .map_or_default(|facts| (*facts.durable).clone());
 
         self.recount_navigation_badge_library_sections(&mut durable)
             .await;
@@ -96,8 +95,7 @@ impl AppUseCase {
         }
         let import_attention = published
             .as_ref()
-            .map(|facts| facts.import_attention.clone())
-            .unwrap_or_default();
+            .map_or_default(|facts| facts.import_attention.clone());
         published.replace(std::sync::Arc::new(crate::services::NavigationBadgeFacts {
             durable: std::sync::Arc::new(durable),
             import_attention,
@@ -209,8 +207,7 @@ impl AppUseCase {
             .await;
         let durable = published
             .as_ref()
-            .map(|facts| facts.durable.clone())
-            .unwrap_or_default();
+            .map_or_default(|facts| facts.durable.clone());
         published.replace(std::sync::Arc::new(crate::services::NavigationBadgeFacts {
             durable,
             import_attention,

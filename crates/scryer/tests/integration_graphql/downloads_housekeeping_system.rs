@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 fn run_large_stack_graphql_test<F>(future: F)
 where
@@ -944,18 +945,14 @@ async fn graphql_system_health() {
         body["data"]["systemHealth"]["serviceReady"].is_boolean(),
         "should return serviceReady boolean"
     );
-    assert!(
-        matches!(
-            body["data"]["systemHealth"]["runtimePathStyle"].as_str(),
-            Some("UNIX") | Some("WINDOWS")
-        ),
+    assert_matches!(
+        body["data"]["systemHealth"]["runtimePathStyle"].as_str(),
+        Some("UNIX") | Some("WINDOWS"),
         "should return runtime path style"
     );
-    assert!(
-        matches!(
-            body["data"]["runtimeInfo"]["runtimePathStyle"].as_str(),
-            Some("UNIX") | Some("WINDOWS")
-        ),
+    assert_matches!(
+        body["data"]["runtimeInfo"]["runtimePathStyle"].as_str(),
+        Some("UNIX") | Some("WINDOWS"),
         "should return lightweight runtime path style"
     );
 }
@@ -1200,7 +1197,7 @@ async fn graphql_application_upgrade_status_requires_system_settings_permission(
     assert!(status["updateVersion"].is_null() || status["updateVersion"].is_string());
     assert!(status["updateTag"].is_null() || status["updateTag"].is_string());
     assert!(status["updateAvailable"].is_boolean());
-    assert!(matches!(
+    assert_matches!(
         status["installationKind"].as_str(),
         Some(
             "PORTABLE"
@@ -1213,15 +1210,15 @@ async fn graphql_application_upgrade_status_requires_system_settings_permission(
                 | "DISABLED"
                 | "UNSUPPORTED"
         )
-    ));
-    assert!(matches!(
+    );
+    assert_matches!(
         status["managementOwner"].as_str(),
         Some("IN_APP" | "OPERATOR")
-    ));
+    );
     assert!(status["eligible"].is_boolean());
     assert!(status["activeRun"].is_null());
     assert!(status["latestRun"].is_null());
-    assert!(matches!(
+    assert_matches!(
         status["eligibilityReason"].as_str(),
         Some(
             "disabled_by_operator"
@@ -1236,7 +1233,7 @@ async fn graphql_application_upgrade_status_requires_system_settings_permission(
                 | "app_bundle_read_only_volume"
                 | "app_bundle_not_tray_supervised"
         )
-    ));
+    );
 }
 
 #[tokio::test]

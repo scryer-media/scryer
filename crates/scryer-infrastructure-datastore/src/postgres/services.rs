@@ -578,15 +578,13 @@ mod tests {
             // $-placeholders restart at $1; a correct multi-chunk insert proves
             // per-statement renumbering lands every bind in the right slot.
             let row_count = 700usize;
-            let rows: Vec<Vec<SqlArg>> = (0..row_count)
-                .map(|index| {
+            let rows: Vec<Vec<SqlArg>> = Vec::from_fn(row_count, |index| {
                     vec![
                         SqlArg::I32(index as i32),
                         SqlArg::Text(format!("row-{index}")),
                         SqlArg::Text(format!("note-{index}")),
                     ]
-                })
-                .collect();
+                });
 
             let datastore = StoreDatastore::Postgres { pool: pool.clone() };
             let affected =
@@ -1321,6 +1319,10 @@ mod tests {
         // 0360 replaces the title-only index with the title and release-name index.
         assert!(indexes.remove("idx_blocklist_title_id"));
         assert!(indexes.insert("idx_blocklist_title_release_name".to_string()));
+        // 0376 replaces the title-and-path index with one that also covers
+        // the file's size and id.
+        assert!(indexes.remove("idx_media_files_title_path"));
+        assert!(indexes.insert("idx_media_files_title_path_size".to_string()));
         // 0348 drops the operator-keep claim index, which nothing writes, and
         // renames the lifecycle rule tables' indexes.
         assert!(indexes.remove("idx_lifecycle_claims_live_operator_keep"));

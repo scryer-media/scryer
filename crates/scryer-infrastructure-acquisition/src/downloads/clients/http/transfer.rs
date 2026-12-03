@@ -976,6 +976,9 @@ pub(crate) async fn transfer_file_from(
             Ok(()) => return finish_file(context, file).await,
             Err(StreamError::Cancelled) => return Err(TransferError::Cancelled),
             Err(StreamError::Permanent(message)) => return Err(TransferError::Permanent(message)),
+            Err(StreamError::Refused(reason, message)) => {
+                return Err(TransferError::Refused(reason, message));
+            }
             Err(StreamError::Restart(reason)) => {
                 restarts += 1;
                 if restarts > MAX_RESTARTS {
@@ -1288,12 +1291,17 @@ enum StreamError {
     Transient(String),
     Restart(String),
     Permanent(String),
+    /// Retrying cannot help, for a reason persisted beside the explanation.
+    Refused(&'static str, String),
     Cancelled,
 }
 
 fn disk_error(path: &Path, error: &std::io::Error) -> StreamError {
     if error.kind() == std::io::ErrorKind::StorageFull {
-        StreamError::Permanent(format!("the disk is full writing {}", path.display()))
+        StreamError::Refused(
+            http_release_refusal::DISK_FULL,
+            format!("the disk is full writing {}", path.display()),
+        )
     } else {
         StreamError::Permanent(format!("writing {} failed: {error}", path.display()))
     }
@@ -1811,4 +1819,24 @@ pub(crate) fn check_final_size(
         );
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod disk_error_tests {
+    use super::*;
+
+    #[test]
+    fn a_full_disk_carries_its_own_reason() {
+        let path = Path::new("synthetic/Synthetic.Movie.2001.mkv.part");
+        let full = std::io::Error::from(std::io::ErrorKind::StorageFull);
+        assert!(matches!(
+            disk_error(path, &full),
+            StreamError::Refused(http_release_refusal::DISK_FULL, _)
+        ));
+        let denied = std::io::Error::from(std::io::ErrorKind::PermissionDenied);
+        assert!(matches!(
+            disk_error(path, &denied),
+            StreamError::Permanent(_)
+        ));
+    }
 }

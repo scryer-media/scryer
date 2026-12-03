@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 /// Seed a series title whose media files live under a real temp root, so the
 /// delete manifests can be built from actual files on disk.
@@ -131,13 +132,11 @@ async fn rejected_title_delete_does_not_record_an_inferred_folder() {
             .await
             .unwrap_err();
         assert!(!fixture.app.title_is_being_deleted(&fixture.title_id));
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. },
             "{error}"
         );
         let title = fixture
@@ -388,12 +387,12 @@ async fn nested_title_single_file_delete_refuses_sibling_path_and_keeps_row() {
         .app
         .preview_delete_media_file(&fixture.admin, &file_id)
         .await;
-    assert!(matches!(
+    assert_matches!(
         result,
         Err(AppError::Validation(_)
             | AppError::ValidationRefused { .. }
             | AppError::ValidationRefusedWithCount { .. })
-    ));
+    );
     assert_eq!(fixture.remaining_file_ids().await, vec![file_id]);
     assert_eq!(blake3::hash(&std::fs::read(path).unwrap()), before);
 }
@@ -856,13 +855,11 @@ async fn preview_delete_episode_files_rejects_an_empty_selection() {
         .preview_delete_episode_files(&fixture.admin, &fixture.title_id, &[])
         .await
         .expect_err("empty selection must be rejected");
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
 
@@ -871,13 +868,11 @@ async fn preview_delete_episode_files_rejects_an_empty_selection() {
         .start_delete_episode_files_job(&fixture.admin, &fixture.title_id, &[], false, None)
         .await
         .expect_err("empty selection must be rejected before a run is created");
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
     assert!(fixture.deletion_runs().await.is_empty());
@@ -905,11 +900,9 @@ async fn preview_delete_episode_files_requires_manage_titles() {
         .await
         .expect_err("viewer must not preview episode file deletes");
 
-    assert!(
-        matches!(
-            error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "expected Unauthorized, got {error:?}"
     );
 }
@@ -966,8 +959,8 @@ async fn delete_episode_files_requires_confirmation_for_disk_deletes() {
         .await
         .expect_err("disk delete without confirmation must be rejected");
 
-    assert!(
-        matches!(&error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("confirmation")),
+    assert_matches!(
+        &error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("confirmation"),
         "expected a confirmation validation error, got {error:?}"
     );
     assert!(
@@ -1026,8 +1019,8 @@ async fn delete_episode_files_rejects_a_busy_media_file_guard() {
         .await
         .expect_err("a busy media file must abort the whole batch");
 
-    assert!(
-        matches!(&error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains(&busy)),
+    assert_matches!(
+        &error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains(&busy),
         "expected a busy-file validation error, got {error:?}"
     );
     assert!(
@@ -2702,7 +2695,7 @@ impl EpisodeDeleteFixture {
 }
 
 #[tokio::test]
-async fn deleting_a_primary_promotes_the_sole_additional_file_of_its_episode() {
+async fn deleting_a_primary_leaves_the_sole_additional_file_of_its_episode_additional() {
     let fixture = seed_episode_delete_fixture().await;
     let primary = fixture
         .add_file_with_role(
@@ -2744,7 +2737,8 @@ async fn deleting_a_primary_promotes_the_sole_additional_file_of_its_episode() {
     );
     assert_eq!(
         fixture.role_of(&additional).await,
-        vec![MediaFileRole::Primary]
+        vec![MediaFileRole::Additional],
+        "only the operator makes a file Primary"
     );
     assert_eq!(
         fixture.role_of(&other_episode).await,
@@ -2757,7 +2751,7 @@ async fn deleting_a_primary_promotes_the_sole_additional_file_of_its_episode() {
                 .root
                 .join("Emberfall/Season 01/Emberfall - S01E01 - second cut.mkv")
         )
-        .expect("promoted file stays on disk"),
+        .expect("additional file stays on disk"),
         b"second cut bytes"
     );
     assert_eq!(
@@ -2881,7 +2875,8 @@ async fn deleting_a_primary_leaves_an_additional_file_spanning_other_episodes_un
 }
 
 #[tokio::test]
-async fn deleting_a_multi_episode_primary_promotes_an_additional_file_with_the_same_episodes() {
+async fn deleting_a_multi_episode_primary_leaves_an_additional_file_with_the_same_episodes_additional()
+ {
     let fixture = seed_episode_delete_fixture().await;
     let primary = fixture
         .add_file_with_role(
@@ -2907,7 +2902,7 @@ async fn deleting_a_multi_episode_primary_promotes_an_additional_file_with_the_s
 
     assert_eq!(
         fixture.role_of(&additional).await,
-        vec![MediaFileRole::Primary, MediaFileRole::Primary]
+        vec![MediaFileRole::Additional, MediaFileRole::Additional]
     );
 }
 
@@ -3153,7 +3148,7 @@ async fn deleting_the_primary_of_an_episode_a_series_movie_is_linked_to_does_not
 }
 
 #[tokio::test]
-async fn an_ordinary_episode_still_promotes_beside_a_series_movie() {
+async fn an_ordinary_episodes_additional_file_stays_additional_beside_a_series_movie() {
     let fixture = seed_episode_delete_fixture().await;
     let (_, movie_additional) = fixture.add_series_movie_pair("episode-movie").await;
     let primary = fixture
@@ -3180,7 +3175,7 @@ async fn an_ordinary_episode_still_promotes_beside_a_series_movie() {
 
     assert_eq!(
         fixture.role_of(&additional).await,
-        vec![MediaFileRole::Primary]
+        vec![MediaFileRole::Additional]
     );
     assert_eq!(
         fixture.role_of(&movie_additional).await,
@@ -3346,7 +3341,7 @@ impl EpisodeDeleteFixture {
 }
 
 #[tokio::test]
-async fn bulk_episode_delete_promotes_the_sole_surviving_additional_file_after_the_batch() {
+async fn bulk_episode_delete_leaves_the_sole_surviving_additional_file_additional() {
     let fixture = seed_episode_delete_fixture().await;
     let primary = fixture
         .add_file_with_role(
@@ -3384,7 +3379,7 @@ async fn bulk_episode_delete_promotes_the_sole_surviving_additional_file_after_t
     assert!(fixture.role_of(&primary).await.is_empty());
     assert_eq!(
         fixture.role_of(&survivor).await,
-        vec![MediaFileRole::Primary]
+        vec![MediaFileRole::Additional]
     );
     assert_eq!(
         fixture.role_of(&other_episode).await,
@@ -3448,7 +3443,7 @@ async fn bulk_episode_delete_leaves_two_surviving_additional_files_additional() 
 }
 
 #[tokio::test]
-async fn housekeeping_orphan_cleanup_promotes_the_sole_remaining_additional_file() {
+async fn housekeeping_orphan_cleanup_leaves_the_sole_remaining_additional_file_additional() {
     let fixture = seed_episode_delete_fixture().await;
     let primary = fixture
         .add_file_with_role(
@@ -3488,7 +3483,7 @@ async fn housekeeping_orphan_cleanup_promotes_the_sole_remaining_additional_file
     assert!(fixture.role_of(&primary).await.is_empty());
     assert_eq!(
         fixture.role_of(&additional).await,
-        vec![MediaFileRole::Primary]
+        vec![MediaFileRole::Additional]
     );
     assert_eq!(
         fixture.role_of(&other_episode).await,
@@ -3501,7 +3496,7 @@ async fn housekeeping_orphan_cleanup_promotes_the_sole_remaining_additional_file
                 .root
                 .join("Emberfall/Season 01/Emberfall - S01E01 - second cut.mkv")
         )
-        .expect("promoted file stays on disk"),
+        .expect("additional file stays on disk"),
         b"second cut"
     );
     assert_eq!(

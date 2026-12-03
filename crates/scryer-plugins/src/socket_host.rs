@@ -629,6 +629,7 @@ mod tests {
         NotificationCapabilities, NotificationDescriptor, PluginDescriptor, ProviderDescriptor,
         SDK_VERSION, SocketPermission, current_sdk_constraint,
     };
+    use std::assert_matches;
 
     #[test]
     fn disabled_socket_host_denies_open() {
@@ -649,10 +650,7 @@ mod tests {
         let SocketCallError::Socket(error) = error else {
             panic!("a permission denial is a socket answer, not a host fault");
         };
-        assert!(
-            matches!(error.code, SocketErrorCode::PermissionDenied),
-            "{error:?}"
-        );
+        assert_matches!(error.code, SocketErrorCode::PermissionDenied, "{error:?}");
     }
 
     #[test]

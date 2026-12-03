@@ -1,6 +1,8 @@
 //! Derived wanted/upgrades views. The Missing and Upgrades tabs
 //! read the SAME derived target set the convergence cursor rotates over
-//! (`derive_missing_targets` / `compute_cutoff_unmet_items`), joined to the
+//! (`derive_missing_targets_for_search` / `compute_cutoff_unmet_items`), and
+//! the Waiting tab the movies held behind their availability gate
+//! (`derive_held_movies`), each joined to the
 //! activity-driven state row when one exists and enriched with the per-scope
 //! convergence progress the UI shows instead of a search cadence. Convergence is
 //! derived for a whole page in ONE coverage round-trip (#12): resolve each scope's
@@ -21,8 +23,9 @@ use scryer_domain::{
 };
 
 use super::*;
+use crate::TitleCatalogFilter;
 use crate::acquisition::convergence::convergence_scope_key;
-use crate::acquisition::targets::AcquisitionTarget;
+use crate::acquisition::targets::{AcquisitionTarget, HeldMovie};
 use crate::contracts::{QueueDownloadOutcome, SubmissionConflictPolicy, SubmissionScope};
 use crate::ports::LifecycleSearchJobRunCreation;
 
@@ -46,6 +49,57 @@ pub struct WantedViewConvergence {
     pub state: WantedConvergenceState,
     pub indexers_covered: i32,
     pub indexers_routed: i32,
+}
+
+/// What the Wanted page can be narrowed to beyond its kind, facet, libraries
+/// and title search. A read-side view only: the wanted walk and searches
+/// never read it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct WantedViewFilter {
+    /// Conditions on each item's title, the ones the catalog takes.
+    pub title: TitleCatalogFilter,
+    /// Item types to keep, any-of. Empty keeps every type.
+    pub item_types: Vec<WantedItemType>,
+    /// Item types to drop.
+    pub exclude_item_types: Vec<WantedItemType>,
+}
+
+impl WantedViewFilter {
+    fn keeps_item_type(&self, item_type: WantedItemType) -> bool {
+        (self.item_types.is_empty() || self.item_types.contains(&item_type))
+            && !self.exclude_item_types.contains(&item_type)
+    }
+}
+
+/// What a wanted item is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum WantedItemType {
+    /// A movie, including a movie that belongs to a series.
+    Movie,
+    /// An episode of a numbered season.
+    Episode,
+    /// An episode of season 0.
+    Special,
+}
+
+impl WantedItemType {
+    fn of(view: &WantedScopeView) -> Self {
+        Self::classify(&view.media_type, view.season_number.as_deref())
+    }
+
+    /// An episode whose season is stored as 0 is a special; one whose
+    /// season is missing or unreadable counts as an episode.
+    fn classify(media_type: &str, season_number: Option<&str>) -> Self {
+        if media_type != "episode" {
+            return Self::Movie;
+        }
+        let season = season_number.and_then(|season| season.trim().parse::<i64>().ok());
+        if season == Some(0) {
+            Self::Special
+        } else {
+            Self::Episode
+        }
+    }
 }
 
 /// One derived wanted/upgrades row: the target coordinates, the
@@ -85,6 +139,10 @@ pub struct WantedScopeView {
     /// Number of saved fallback candidates keyed to this scope.
     pub standby_count: i64,
     pub convergence: WantedViewConvergence,
+    /// Why automatic search is waiting on this movie, when it is: the
+    /// availability gate has not opened. Set on every row of the Waiting view
+    /// and `None` on every scope search acts on: a held movie is not a target.
+    pub availability_hold: Option<crate::types::MovieAvailabilityProjection>,
 }
 
 /// Resolved `(fingerprint, facet, routed indexers)` for one title — identical
@@ -98,7 +156,10 @@ struct TitleConvergenceContext {
 
 fn wanted_projection_time_bucket(kind: WantedKind, now: chrono::DateTime<Utc>) -> Option<i64> {
     match kind {
-        WantedKind::Missing => Some(now.timestamp().div_euclid(60)),
+        // Both sides of the availability gate move with the clock.
+        WantedKind::Missing | WantedKind::AwaitingAvailability => {
+            Some(now.timestamp().div_euclid(60))
+        }
         WantedKind::CutoffUpgrade => None,
     }
 }
@@ -121,6 +182,10 @@ mod wanted_projection_time_bucket_tests {
             Some(2)
         );
         assert_eq!(
+            wanted_projection_time_bucket(WantedKind::AwaitingAvailability, after),
+            Some(2)
+        );
+        assert_eq!(
             wanted_projection_time_bucket(WantedKind::CutoffUpgrade, after),
             None
         );
@@ -131,7 +196,9 @@ impl AppUseCase {
     /// One page of the derived Missing/Upgrades view. Mirrors the
     /// cutoff-unmet authorization: results are limited to the actor's authorized
     /// libraries. `MISSING` derives from the same fileless-scope query the cursor
-    /// uses; `CUTOFF_UPGRADE` reuses the cutoff-unmet compute. Both join the state
+    /// uses; `CUTOFF_UPGRADE` reuses the cutoff-unmet compute;
+    /// `AWAITING_AVAILABILITY` lists the movies held behind their availability
+    /// gate, from the same query but only when asked for. All join the state
     /// row (excluding paused/grabbed-active scopes), enrich title/library names,
     /// sort deterministically, then slice — the convergence progress for the sliced
     /// page is derived in one batched coverage round-trip.
@@ -146,6 +213,7 @@ impl AppUseCase {
         facet: Option<MediaFacet>,
         library_ids: Vec<String>,
         title_search: Option<String>,
+        mut filter: WantedViewFilter,
         limit: i64,
         offset: i64,
     ) -> AppResult<(Vec<WantedScopeView>, i64)> {
@@ -190,7 +258,23 @@ impl AppUseCase {
                         .is_some_and(|name| name.to_ascii_lowercase().contains(needle))
                 })
             })
+            .filter(|view| filter.keeps_item_type(WantedItemType::of(view)))
             .collect::<Vec<_>>();
+        let filtered = if filter.title == TitleCatalogFilter::default() {
+            filtered
+        } else {
+            let mut library_ids = authorized_ids.iter().cloned().collect::<Vec<_>>();
+            library_ids.sort_unstable();
+            self.prepare_title_catalog_filter(&mut filter.title, &library_ids)
+                .await?;
+            let matching = self
+                .wanted_titles_matching(facet, &library_ids, &filtered, filter.title)
+                .await?;
+            filtered
+                .into_iter()
+                .filter(|view| matching.contains(&view.title_id))
+                .collect()
+        };
 
         let total = filtered.len() as i64;
         let offset = offset.max(0) as usize;
@@ -207,6 +291,42 @@ impl AppUseCase {
         self.attach_page_convergence(&mut page).await?;
 
         Ok((page, total))
+    }
+
+    /// The titles among `views` that pass the catalog conditions in `filter`.
+    /// The store splits the candidates across statements by its bind limit.
+    async fn wanted_titles_matching(
+        &self,
+        facet: Option<MediaFacet>,
+        library_ids: &[String],
+        views: &[&WantedScopeView],
+        filter: TitleCatalogFilter,
+    ) -> AppResult<HashSet<String>> {
+        let mut candidates = views
+            .iter()
+            .map(|view| view.title_id.clone())
+            .collect::<Vec<_>>();
+        candidates.sort_unstable();
+        candidates.dedup();
+        // No candidates would read as no id narrowing at all.
+        if candidates.is_empty() {
+            return Ok(HashSet::new());
+        }
+        Ok(self
+            .services
+            .catalog
+            .titles
+            .list_title_ids_matching_catalog_filter(
+                facet,
+                library_ids,
+                TitleCatalogFilter {
+                    title_ids: candidates,
+                    ..filter
+                },
+            )
+            .await?
+            .into_iter()
+            .collect())
     }
 
     async fn current_wanted_projection(
@@ -267,10 +387,16 @@ impl AppUseCase {
             let started_at = Instant::now();
             let mut rows = match kind {
                 WantedKind::Missing => self
-                    .derive_missing_targets(&now)
+                    .derive_missing_targets_for_search(&now, None, true)
                     .await?
                     .into_iter()
                     .map(missing_target_to_view)
+                    .collect::<Vec<_>>(),
+                WantedKind::AwaitingAvailability => self
+                    .derive_held_movies(&now)
+                    .await?
+                    .into_iter()
+                    .map(held_movie_to_view)
                     .collect::<Vec<_>>(),
                 WantedKind::CutoffUpgrade => self
                     .cutoff_unmet_items_under_build_lock()
@@ -600,8 +726,10 @@ impl AppUseCase {
         if page.is_empty() {
             return Ok(());
         }
+        // A held movie is not searched, so it has no coverage to derive.
         let scopes: Vec<(String, String)> = page
             .iter()
+            .filter(|view| view.availability_hold.is_none())
             .map(|view| (view.title_id.clone(), view.scope_key.clone()))
             .collect();
         let by_scope = self.page_convergence_by_scope_key(&scopes).await;
@@ -689,15 +817,12 @@ impl AppUseCase {
                 continue;
             };
             let routed = &context.routed_indexer_ids;
-            let covered: HashSet<&str> = coverage_by_scope
-                .get(scope_key)
-                .map(|rows| {
-                    rows.iter()
-                        .filter(|row| row.fingerprint == context.fingerprint)
-                        .map(|row| row.indexer_id.as_str())
-                        .collect()
-                })
-                .unwrap_or_default();
+            let covered: HashSet<&str> = coverage_by_scope.get(scope_key).map_or_default(|rows| {
+                rows.iter()
+                    .filter(|row| row.fingerprint == context.fingerprint)
+                    .map(|row| row.indexer_id.as_str())
+                    .collect()
+            });
             let covered_count = routed
                 .iter()
                 .filter(|id| covered.contains(id.as_str()))
@@ -813,6 +938,34 @@ fn missing_target_to_view(target: AcquisitionTarget) -> WantedScopeView {
         landed_bar: None,
         standby_count: 0,
         convergence: pending_convergence(),
+        availability_hold: None,
+    }
+}
+
+/// A movie held behind its availability gate as a view row. It is cold, and
+/// its convergence stays at the placeholder: nothing searches it.
+fn held_movie_to_view(movie: HeldMovie) -> WantedScopeView {
+    WantedScopeView {
+        scope_key: movie.scope_key,
+        title_id: movie.title_id,
+        library_id: movie.library_id,
+        facet: movie.facet,
+        media_type: "movie".to_string(),
+        episode_id: None,
+        collection_id: None,
+        series_movie_link_id: None,
+        season_number: None,
+        episode_number: None,
+        title_name: None,
+        title_slug: None,
+        library_name: None,
+        library_slug: None,
+        is_hot: false,
+        state: None,
+        landed_bar: None,
+        standby_count: 0,
+        convergence: pending_convergence(),
+        availability_hold: Some(movie.availability),
     }
 }
 
@@ -847,6 +1000,7 @@ fn cutoff_item_to_view(item: CutoffUnmetItem) -> Option<WantedScopeView> {
         landed_bar: None,
         standby_count: 0,
         convergence: pending_convergence(),
+        availability_hold: None,
     })
 }
 
@@ -2134,6 +2288,9 @@ impl AppUseCase {
         let excluded_scope_keys = self.non_wanted_state_scope_keys().await?;
         let scopes = current
             .iter()
+            // A movie held behind its availability gate is listed in the
+            // Waiting view, never searched by a bulk search over it.
+            .filter(|view| view.availability_hold.is_none())
             .filter(|view| !excluded_scope_keys.contains(&view.scope_key))
             .filter(|view| authorized_ids.contains(&view.library_id))
             .filter(|view| {
@@ -2758,16 +2915,10 @@ impl AppUseCase {
         AcquisitionSearchJobView {
             id: run.id.clone(),
             state,
-            total: progress.as_ref().map(|p| p.total as i32).unwrap_or(0),
-            processed: progress.as_ref().map(|p| p.processed as i32).unwrap_or(0),
-            grabbed_count: progress
-                .as_ref()
-                .map(|p| p.grabbed_count as i32)
-                .unwrap_or(0),
-            failed_count: progress
-                .as_ref()
-                .map(|p| p.failed_count as i32)
-                .unwrap_or(0),
+            total: progress.as_ref().map_or_default(|p| p.total as i32),
+            processed: progress.as_ref().map_or_default(|p| p.processed as i32),
+            grabbed_count: progress.as_ref().map_or_default(|p| p.grabbed_count as i32),
+            failed_count: progress.as_ref().map_or_default(|p| p.failed_count as i32),
             current_title: progress.and_then(|p| p.current_title),
             started_at: run.started_at.to_rfc3339(),
             finished_at: run.completed_at.map(|at| at.to_rfc3339()),
@@ -2844,4 +2995,46 @@ fn sort_wanted_views(rows: &mut [WantedScopeView]) {
             })
             .then_with(|| left.scope_key.cmp(&right.scope_key))
     });
+}
+
+#[cfg(test)]
+mod wanted_item_type_tests {
+    use super::{WantedItemType, WantedViewFilter};
+
+    #[test]
+    fn item_type_reads_media_type_and_stored_season() {
+        use WantedItemType::*;
+        for (media_type, season, expected) in [
+            ("movie", None, Movie),
+            ("movie", Some("0"), Movie),
+            ("episode", Some("0"), Special),
+            ("episode", Some(" 0 "), Special),
+            ("episode", Some("00"), Special),
+            ("episode", Some("1"), Episode),
+            ("episode", None, Episode),
+            ("episode", Some("x"), Episode),
+        ] {
+            assert_eq!(
+                WantedItemType::classify(media_type, season),
+                expected,
+                "{media_type} {season:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn item_types_include_then_exclude() {
+        use WantedItemType::*;
+        let filter = |item_types: Vec<WantedItemType>, exclude_item_types| WantedViewFilter {
+            item_types,
+            exclude_item_types,
+            ..WantedViewFilter::default()
+        };
+        assert!(filter(vec![], vec![]).keeps_item_type(Special));
+        assert!(filter(vec![Episode], vec![]).keeps_item_type(Episode));
+        assert!(!filter(vec![Episode], vec![]).keeps_item_type(Special));
+        assert!(!filter(vec![], vec![Special]).keeps_item_type(Special));
+        assert!(filter(vec![], vec![Special]).keeps_item_type(Movie));
+        assert!(!filter(vec![Episode], vec![Episode]).keeps_item_type(Episode));
+    }
 }

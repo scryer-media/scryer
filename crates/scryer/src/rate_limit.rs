@@ -399,7 +399,7 @@ impl Bucket {
         Self {
             limiter: DefaultKeyedRateLimiter::keyed(quota_for_window(
                 requests.max(1),
-                Duration::from_secs(3_600),
+                Duration::from_hours(1),
             )),
         }
     }
@@ -478,7 +478,7 @@ impl PrincipalFailureBucket {
     fn for_test(requests: usize) -> Self {
         Self {
             requests: requests.max(1),
-            window: Duration::from_secs(3_600),
+            window: Duration::from_hours(1),
             max_tracked: 128,
             primary_hasher: std::collections::hash_map::RandomState::new(),
             secondary_hasher: std::collections::hash_map::RandomState::new(),
@@ -1395,7 +1395,7 @@ mod tests {
     fn principal_failure_bucket(requests: usize, max_tracked: usize) -> PrincipalFailureBucket {
         PrincipalFailureBucket {
             requests,
-            window: Duration::from_secs(60),
+            window: Duration::from_mins(1),
             max_tracked,
             primary_hasher: std::collections::hash_map::RandomState::new(),
             secondary_hasher: std::collections::hash_map::RandomState::new(),

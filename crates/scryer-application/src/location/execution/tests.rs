@@ -6,6 +6,7 @@
 
 use super::*;
 use crate::location::verify::{VerifiedCopier, VerifiedCopyRequest};
+use std::assert_matches;
 
 use std::sync::Mutex;
 
@@ -141,9 +142,7 @@ impl RootMoveCatalog for FakeCatalog {
         let mut state = self.state.lock().expect("lock");
         // One write string, facet included, so a test can assert that the facet
         // conversion landed in the same call as the library and root (FR-057).
-        let facet = converted_facet
-            .map(|facet| format!("+facet:{}", facet.as_str()))
-            .unwrap_or_default();
+        let facet = converted_facet.map_or_default(|facet| format!("+facet:{}", facet.as_str()));
         let dropped = if drop_tag_prefixes.is_empty() {
             String::new()
         } else {
@@ -1272,8 +1271,9 @@ async fn a_transfer_that_already_flipped_its_library_is_admitted_on_resume() {
         })
         .await
         .expect("admission");
-    assert!(
-        matches!(verdict, TitleAdmission::Stale(_)),
+    assert_matches!(
+        verdict,
+        TitleAdmission::Stale(_),
         "unexpected verdict: {verdict:?}"
     );
 }
@@ -2176,7 +2176,7 @@ async fn an_already_verified_destination_is_not_stale() {
         })
         .await
         .expect("admission");
-    assert!(matches!(admitted, TitleAdmission::Stale(_)));
+    assert_matches!(admitted, TitleAdmission::Stale(_));
 }
 
 /// A title the catalog no longer knows is a stale plan, not a crash.
@@ -2211,7 +2211,7 @@ async fn a_deleted_title_stales_the_plan() {
         .await
         .expect("admission");
 
-    assert!(matches!(admitted, TitleAdmission::Stale(_)));
+    assert_matches!(admitted, TitleAdmission::Stale(_));
 }
 
 /// A tracked file that appeared after the preview changes what the plan would
@@ -2252,7 +2252,7 @@ async fn a_newly_tracked_file_stales_the_plan() {
         .await
         .expect("admission");
 
-    assert!(matches!(admitted, TitleAdmission::Stale(_)));
+    assert_matches!(admitted, TitleAdmission::Stale(_));
 }
 
 /// FR-042: when the full read-back cannot run, verification falls back to the
@@ -2429,7 +2429,7 @@ impl TitleFileMover for CopyThenCorrupt {
 /// Writes a byte pattern so a flipped bit is a real content difference rather
 /// than a coincidence of repeated bytes.
 fn write_pattern_file(path: &Path, len: usize) {
-    let data: Vec<u8> = (0..len).map(|index| (index % 251) as u8).collect();
+    let data: Vec<u8> = Vec::from_fn(len, |index| (index % 251) as u8);
     write_file(path, &data);
 }
 
@@ -4325,8 +4325,9 @@ fn an_unproven_link_that_could_not_be_removed_names_where_it_was_left() {
         }),
     )
     .expect_err("refused");
-    assert!(
-        matches!(cannot_inspect, AppError::Repository(_)),
+    assert_matches!(
+        cannot_inspect,
+        AppError::Repository(_),
         "{cannot_inspect:?}"
     );
 

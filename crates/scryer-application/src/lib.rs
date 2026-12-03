@@ -130,6 +130,7 @@ mod metrics_support;
 mod notifications;
 mod null_repositories;
 mod oauth;
+pub mod overlays;
 pub mod persisted_records;
 pub mod plugin_failure;
 pub use plugin_failure::{PluginFailure, PluginFailureReason, plugin_codes};
@@ -217,9 +218,10 @@ pub(crate) use events::activity;
 pub(crate) use events::domain_events;
 pub(crate) use events::event_views;
 pub use import::archive_extraction::{
-    ARCHIVE_EXTRACTION_DIR_NAME, ArchiveExtractionRecord, ArchiveExtractionRepository,
-    ArchiveExtractionState, ArchiveScratchSummary, InMemoryArchiveExtractionRepository,
-    UnsettledArchiveExtraction, sweep_archive_workspaces_at_startup,
+    ARCHIVE_EXTRACTION_DIR_NAME, ArchiveExtractionFailureKind, ArchiveExtractionRecord,
+    ArchiveExtractionRepository, ArchiveExtractionState, ArchiveScratchSummary,
+    InMemoryArchiveExtractionRepository, UnsettledArchiveExtraction,
+    sweep_archive_workspaces_at_startup,
 };
 pub(crate) use import::archive_extractor;
 pub use import::archive_extractor::initialize_archive_workspace_ownership;
@@ -263,25 +265,27 @@ pub use ports::{
     CatalogDiscoveryQuery, CatalogDiscoveryResult, CatalogDiscoverySectionCandidatesRecord,
     CatalogDiscoverySurface, DISCOVERY_DEFAULT_SCOPE_KEY, DiscoveryAffinitySignalRecord,
     DiscoveryBrowseLabel, DiscoveryBrowseLabelFamily, DiscoveryCanonicalTagFilterOption,
-    DiscoveryContextIncrementalCommit, DiscoveryContextSnapshotCommit, DiscoveryExternalIdRecord,
-    DiscoveryFacetRecord, DiscoveryHomeCandidate, DiscoveryHomeFilterOptions, DiscoveryHomeFilters,
-    DiscoveryHomeQuery, DiscoveryHomeResult, DiscoveryHomeSectionCandidatesRecord,
-    DiscoveryItemDetailQuery, DiscoveryItemLibraryProvenanceRecord, DiscoveryItemRecord,
-    DiscoveryItemsPageRecord, DiscoveryItemsQuery, DiscoveryItemsResult,
-    DiscoveryItemsStorageQuery, DiscoveryNeighborCacheRecord, DiscoveryNeighborItemRecord,
-    DiscoveryPendingContextChangeRecord, DiscoveryPruneReport, DiscoveryPublicFeedCommit,
-    DiscoveryRankComponentRecord, DiscoveryRepository, DiscoverySectionItemsQuery,
-    DiscoverySectionItemsRecord, DiscoverySectionRecord, DiscoverySectionResult,
-    DiscoverySectionSort, DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord,
-    DiscoverySyncRunRecord, DiscoverySyncStateRecord, DiscoverySyncStatus, EpisodeImageUrlUpdate,
-    EpisodeLayoutWrite, EpisodeWrite, FilmFileLink, FilmFileLinkState, LibraryGraphClusterRecord,
-    LibraryGraphEdgeRecord, LibraryGraphNodeRecord, LibraryGraphRunRecord,
-    LibraryGraphSnapshotRecord, MediaRequestQualityProfileReferenceCounts, MediaRequestResolution,
-    MediaRequestResolutionResult, MediaRequestSubmissionResult, MediaRequestUpdateResult,
-    SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, SubtitleSyncClient, SubtitleSyncJob,
-    TitleArtworkUrlUpdate, TitleDeletePreviewInfo, TitleExternalIdLookup,
-    TitleExternalIdLookupMatch, TitleExternalIdPresence, TitleExternalIdPresenceLookup,
-    UserUiSettingsRepository,
+    DiscoveryConditions, DiscoveryContextIncrementalCommit, DiscoveryContextSnapshotCommit,
+    DiscoveryExternalIdRecord, DiscoveryFacetRecord, DiscoveryHomeCandidate,
+    DiscoveryHomeFilterOptions, DiscoveryHomeFilters, DiscoveryHomeQuery, DiscoveryHomeResult,
+    DiscoveryHomeSectionCandidatesRecord, DiscoveryItemDetailQuery,
+    DiscoveryItemLibraryProvenanceRecord, DiscoveryItemRecord, DiscoveryItemsPageRecord,
+    DiscoveryItemsQuery, DiscoveryItemsResult, DiscoveryItemsStorageQuery,
+    DiscoveryNeighborCacheRecord, DiscoveryNeighborItemRecord, DiscoveryNumberCondition,
+    DiscoveryNumberField, DiscoveryPendingContextChangeRecord, DiscoveryPruneReport,
+    DiscoveryPublicFeedCommit, DiscoveryRankComponentRecord, DiscoveryRepository,
+    DiscoverySectionItemsQuery, DiscoverySectionItemsRecord, DiscoverySectionRecord,
+    DiscoverySectionResult, DiscoverySectionSort, DiscoverySourceTagRecord,
+    DiscoverySubmittedSubjectRecord, DiscoverySyncRunRecord, DiscoverySyncStateRecord,
+    DiscoverySyncStatus, DiscoveryTextCondition, DiscoveryTextField, DiscoveryValueCondition,
+    DiscoveryValueField, EpisodeImageUrlUpdate, EpisodeLayoutWrite, EpisodeWrite, FilmFileLink,
+    FilmFileLinkState, LibraryGraphClusterRecord, LibraryGraphEdgeRecord, LibraryGraphNodeRecord,
+    LibraryGraphRunRecord, LibraryGraphSnapshotRecord, MediaRequestQualityProfileReferenceCounts,
+    MediaRequestResolution, MediaRequestResolutionResult, MediaRequestSubmissionResult,
+    MediaRequestUpdateResult, SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch,
+    SubtitleSyncClient, SubtitleSyncJob, TitleArtworkUrlUpdate, TitleDeletePreviewInfo,
+    TitleExternalIdLookup, TitleExternalIdLookupMatch, TitleExternalIdPresence,
+    TitleExternalIdPresenceLookup, UserUiSettingsRepository,
 };
 pub(crate) mod normalize;
 pub use acquisition::submission::describe_acquisition_metrics;
@@ -398,7 +402,8 @@ pub use acquisition::targets::AcquisitionDerivationProfile;
 pub use acquisition::walk_intensity::{AUTO_QUIET_TARGET_THRESHOLD, AcquisitionWalkIntensity};
 pub use acquisition::wanted_views::{
     AcquisitionSearchJobView, AcquisitionSearchProgress, AcquisitionSearchRequest,
-    WantedConvergenceState, WantedScopeView, WantedViewConvergence,
+    WantedConvergenceState, WantedItemType, WantedScopeView, WantedViewConvergence,
+    WantedViewFilter,
 };
 pub use acquisition_workflow::start_background_acquisition_poller;
 pub use app_usecase_integration::derive_download_queue_display_state;
@@ -471,11 +476,11 @@ pub use contracts::{
     SeedingProfileUpdate, StagedNzbRef, StandbyQueueChoice, StandbyQueueOutcome, StorageRootUsage,
     SubmissionConflictPolicy, SubmissionScope, SubmissionScopeConflict, SubtitleGenerationInput,
     SubtitleProviderConfigUpdate, SubtitleProviderValidationResult, SubtitleStreamDetail,
-    SuccessfulGrabCommit, TerminalDownloadHistoryRow, TitleHistoryFilter, TitleHistoryPage,
-    UnconfirmedDownloadSubmission, UnmarkedMediaIssue, WantedSearchOutcome,
-    indexer_search_eligibility,
+    SuccessfulGrabCommit, TerminalDownloadHistoryRow, TitleHistoryConditions, TitleHistoryFilter,
+    TitleHistoryOccurred, TitleHistoryPage, UnconfirmedDownloadSubmission, UnmarkedMediaIssue,
+    WantedSearchOutcome, indexer_search_eligibility,
 };
-pub use disk::capacity::start_storage_capacity_sampler;
+pub use disk::capacity::{sampled_available_bytes, start_storage_capacity_sampler};
 pub use domain_events::DomainEventActor;
 pub use download_client_path_mappings::{
     DownloadClientRemotePathMapping, apply_remote_path_mappings_to_completed_download,
@@ -625,9 +630,10 @@ pub use acquisition::release_search::release_strategy_kind_for_label;
 pub use helpers::{
     HashDomain, MAX_USER_TAGS_PER_TITLE, MAX_USER_TITLE_TAG_LEN, RESERVED_TITLE_TAG_PREFIX,
     accepted_inputs_for_client, background_worker_priority, blake3_identity_bytes,
-    blake3_identity_hex, http_capabilities_for_client, indexer_listing_page_fingerprint,
-    is_password_protection_marker, is_reserved_title_tag, nice_thread, normalize_release_name,
-    normalize_release_password, normalize_user_title_tag, normalize_user_title_tags,
+    blake3_identity_hex, blake3_identity_hex_of_bytes, http_capabilities_for_client,
+    indexer_listing_page_fingerprint, is_password_protection_marker, is_reserved_title_tag,
+    nice_thread, normalize_release_name, normalize_release_password, normalize_user_title_tag,
+    normalize_user_title_tags,
 };
 pub(crate) use helpers::{
     INHERIT_QUALITY_PROFILE_VALUE, NATIVE_DOWNLOAD_CLIENT_TYPES, await_cancellable,
@@ -765,8 +771,8 @@ pub use ports::{
     LifecycleActionStepCandidateKey, LifecycleActionStepClaim, LifecycleActionStepRepository,
     LifecycleCandidateMatch, LifecycleCandidateQuery, LifecycleCandidateRepository,
     LifecycleClaimRepository, LifecycleDueCursor, LifecycleEvaluationRepository,
-    LifecycleEvaluationRunRepository, LifecycleExclusionRepository, LifecycleRuleScheduleAnchor,
-    LifecycleRuleSetRepository, LifecycleSearchJobRunCreation,
+    LifecycleEvaluationRunRepository, LifecycleExclusionRepository, LifecyclePosterDeletionDateRow,
+    LifecycleRuleScheduleAnchor, LifecycleRuleSetRepository, LifecycleSearchJobRunCreation,
     LifecycleSequenceCompletionRepository, LifecycleStepAct, LocationOperationProgress,
     LocationOperationRepository, LocationOwnershipClaim, LocationOwnershipOutcome,
     LogicalBackupExporter, MEDIA_REQUEST_TITLE_IDENTITY_MAX_IDS, MediaAnalyzer,
@@ -793,10 +799,11 @@ pub use ports::{
     SeedingProfileRepository, SettingsRepository, ShowRepository, SrrdbFilenameLookup, SrrdbOutage,
     StagedMediaRequestMetadata, StagedNzbStore, SubtitleDownloadRepository, SubtitlePluginProvider,
     SubtitleProviderClient, SubtitleProviderConfigRepository, SystemInfoProvider,
-    TitleHistoryTitleScope, TitleImageProcessor, TitleImageRepository, TitleListProjection,
-    TitleNameBucketQuery, TitleNameCandidate, TitleRepository, TitleRowProjection, TotpRepository,
-    UserExternalAccountRepository, UserRepository, VerifiedExternalIdentity, WebauthnRepository,
-    WorkflowOperationInfo, WorkflowOperationRepository,
+    TitleCatalogMatch, TitleHistoryTitleScope, TitleImageProcessor, TitleImageRepository,
+    TitleListProjection, TitleNameBucketQuery, TitleNameCandidate, TitleRepository,
+    TitleRowProjection, TitleSqlPredicate, TotpRepository, UserExternalAccountRepository,
+    UserRepository, VerifiedExternalIdentity, WebauthnRepository, WorkflowOperationInfo,
+    WorkflowOperationRepository,
 };
 pub use ports::{
     AudienceFavorite, AudienceFavoriteAccount, AudienceFavoriteAccountRead, AudienceFavoriteRead,
@@ -905,16 +912,17 @@ pub use types::{
     AcquisitionScopePauseTransition, AcquisitionScopeState, AcquisitionScopeStatus,
     AddTitleAndQueueDownloadOutcome, AddTitleHydrationState, AddTitleOutcome,
     ApiKeyProvisioningSource, ApiKeyRecord, AuthenticatedTokenClaims, BackupDownloadTicket,
-    BackupInfo, BackupStatus, BackupTrigger, CancelLibraryScanResult,
-    CollectionEpisodeProgressSummary, CollectionMediaSizeSummary, ContentCertification,
-    ContentRating, CreateTitleOutcome, CutoffUnmetItem, CutoffUnmetPage, CutoffUnmetQualitySummary,
-    DecisionCodeCount, DiskSpaceInfo, DownloadActivityFilter, DownloadDisplayState,
-    DownloadGrabResult, DownloadHistoryFilter, DownloadHistoryPage, DownloadHistorySort,
-    DownloadHistorySortKey, DownloadImportFilter, DownloadImportPage, DownloadQueueCommandRecord,
-    DownloadQueuePage, DownloadSourceKind, EpisodeMediaAvailability, EpisodeMediaAvailabilityState,
-    EpisodeMediaSizeSummary, EpisodeScopedMediaFile, FixTitleMatchResult, HealthCheckResult,
-    HealthCheckStatus, HousekeepingReport, IgnorePendingImportResult, IgnorePendingImportsResult,
-    IndexerQueryStats, JwtAuthConfig, JwtSessionScope, LibraryManagedBytes, LibraryRootDraft,
+    BackupInfo, BackupStatus, BackupTrigger, CalendarEntryKind, CalendarFilter,
+    CalendarTextCondition, CancelLibraryScanResult, CollectionEpisodeProgressSummary,
+    CollectionMediaSizeSummary, ContentCertification, ContentRating, CreateTitleOutcome,
+    CutoffUnmetItem, CutoffUnmetPage, CutoffUnmetQualitySummary, DecisionCodeCount, DiskSpaceInfo,
+    DownloadActivityFilter, DownloadDisplayState, DownloadGrabResult, DownloadHistoryFilter,
+    DownloadHistoryPage, DownloadHistorySort, DownloadHistorySortKey, DownloadImportFilter,
+    DownloadImportPage, DownloadQueueCommandRecord, DownloadQueuePage, DownloadSourceKind,
+    EpisodeMediaAvailability, EpisodeMediaAvailabilityState, EpisodeMediaSizeSummary,
+    EpisodeScopedMediaFile, FixTitleMatchResult, HealthCheckResult, HealthCheckStatus,
+    HousekeepingReport, IgnorePendingImportResult, IgnorePendingImportsResult, IndexerQueryStats,
+    JwtAuthConfig, JwtSessionScope, LibraryManagedBytes, LibraryRootDraft,
     LibraryScanUnmatchedItem, LibraryScanUnmatchedSearchAttempt, LoginFailureTimingClass,
     LoginVerificationChallengeRecord, LoginVerificationMethod, LoginVerificationRequirement,
     LoginVerificationSatisfied, ManualImportSelection, ManualImportSelectionCandidate,
@@ -932,27 +940,33 @@ pub use types::{
     RecycleBinSettings, RecycleRestoreConflictPolicy, RecycleRestorePreview,
     RecycleRestorePreviewItem, RecycledItem, RecycledItemHistory, ReleaseDecision,
     ReleaseDecisionExplanation, ReleaseDownloadAttemptOutcome, ReleaseDownloadFailureRecord,
-    ReleaseDownloadFailureSignature, ResolvePendingImportResult, RuntimePathStyle,
-    ScopedExternalId, SortDirection, SystemHealth, TitleAcquisitionDiagnostics, TitleAward,
-    TitleCatalogAggregates, TitleCatalogContentStatus, TitleCatalogFilter,
-    TitleCatalogFilterCounts, TitleCatalogFilterOptions, TitleCatalogPresence,
-    TitleCatalogProfileNames, TitleCatalogResult, TitleCatalogSort, TitleCatalogSortKey,
-    TitleCatalogTagFilterOption, TitleCredit, TitleEpisodeProgressSummary, TitleExternalRating,
-    TitleImageBlob, TitleImageKind, TitleImageSourceResult, TitleImageSyncTask,
-    TitleImageVariantRecord, TitleImageVariantSpec, TitleMediaFile, TitleMediaSizeSummary,
-    TitleMetadataUpdate, TitleMovieMediaSummary, TitleQualitySummary, TitleRatingSummary,
-    TitleReleaseBlocklistEntry, TitleReleaseDateWindow, TitleRequesters, TitleTagDefinitionSummary,
-    TitleTagDefinitionUpdate, TitleTagMembershipCounts, TitleTagRewriteCounts,
-    TotpCredentialRecord, TotpEnrollmentChallengeRecord, TotpEnrollmentComplete,
-    TotpEnrollmentStart, TotpFailedAttemptRecord, TotpRecoveryCodeRecord, TotpStatus,
-    UiCatalogViewMode, UiCatalogViewSetting, UiCatalogViewUpdate, UiDashboardBreakpoint,
-    UiDashboardLayout, UiDashboardLayoutItem, UiDateTimeFormat, UiDefaultLandingView, UiDensity,
-    UiDeviceClass, UiPalette, UiSettings, UiSettingsFacet, UiSettingsUpdate, UiSidebarMode,
-    UiTableColumnSetting, UiTableViewMode, UiTheme, UiTourOutcome, UiTourProgress,
-    UpdateRecycleBinSettings, UpdateVerificationSettings, UpdatedLibrary, UserAccountTimestamps,
-    UserAuthFactorStatus, UserLoginSnapshot, VerificationSettings, VerifiedLocalCredentials,
-    WantedKind, WantedStatusCount, WebauthnChallengePurpose, WebauthnChallengeRecord,
-    WebauthnChallengeStart, WebauthnChallengeType, WebauthnCredentialRecord,
+    ReleaseDownloadFailureSignature, ResolvePendingImportResult, RuntimePathStyle, SavedFilter,
+    SavedFilterDraft, SavedFilterScope, SavedFilterUpdate, ScopedExternalId, SortDirection,
+    SystemHealth, TITLE_CATALOG_VALUE_OPTION_LIMIT, TitleAcquisitionDiagnostics, TitleAward,
+    TitleCatalogAggregates, TitleCatalogConditions, TitleCatalogContentStatus,
+    TitleCatalogDateCondition, TitleCatalogDateKind, TitleCatalogDateRange, TitleCatalogFilter,
+    TitleCatalogFilterCounts, TitleCatalogFilterOptions, TitleCatalogMonitoredShare,
+    TitleCatalogNumberComparison, TitleCatalogNumberCondition, TitleCatalogNumberField,
+    TitleCatalogPresence, TitleCatalogProfileNames, TitleCatalogRatingCondition,
+    TitleCatalogResult, TitleCatalogSort, TitleCatalogSortKey, TitleCatalogTagFilterOption,
+    TitleCatalogTextCondition, TitleCatalogTextField, TitleCatalogTextOperator,
+    TitleCatalogValueCondition, TitleCatalogValueField, TitleCredit, TitleEpisodeProgressSummary,
+    TitleExternalRating, TitleImageBlob, TitleImageKind, TitleImageSourceResult,
+    TitleImageSyncTask, TitleImageVariantRecord, TitleImageVariantSpec, TitleMediaFile,
+    TitleMediaSizeSummary, TitleMetadataUpdate, TitleMovieMediaSummary, TitleQualitySummary,
+    TitleRatingSummary, TitleReleaseBlocklistEntry, TitleReleaseDateWindow, TitleRequesters,
+    TitleTagDefinitionSummary, TitleTagDefinitionUpdate, TitleTagMembershipCounts,
+    TitleTagRewriteCounts, TotpCredentialRecord, TotpEnrollmentChallengeRecord,
+    TotpEnrollmentComplete, TotpEnrollmentStart, TotpFailedAttemptRecord, TotpRecoveryCodeRecord,
+    TotpStatus, UiCatalogSort, UiCatalogViewMode, UiCatalogViewSetting, UiCatalogViewUpdate,
+    UiDashboardBreakpoint, UiDashboardLayout, UiDashboardLayoutItem, UiDateTimeFormat,
+    UiDefaultLandingView, UiDensity, UiDeviceClass, UiPalette, UiSettings, UiSettingsFacet,
+    UiSettingsUpdate, UiSidebarMode, UiTableColumnSetting, UiTableViewMode, UiTheme, UiTourOutcome,
+    UiTourProgress, UpdateRecycleBinSettings, UpdateVerificationSettings, UpdatedLibrary,
+    UserAccountTimestamps, UserAuthFactorStatus, UserLoginSnapshot, VerificationSettings,
+    VerifiedLocalCredentials, WantedKind, WantedStatusCount, WebauthnChallengePurpose,
+    WebauthnChallengeRecord, WebauthnChallengeStart, WebauthnChallengeType,
+    WebauthnCredentialRecord,
 };
 pub use types::{
     CapturedIndexerHttpHeader, CapturedIndexerHttpResponse, INDEXER_PAGE_CURSOR_MAX_BYTES,
@@ -1026,6 +1040,8 @@ impl RefusalFact {
 }
 
 pub use scryer_rules::ReleaseProtocol;
+pub use scryer_rules::reads_configured_tags;
+pub use scryer_rules::request::CERTIFICATION_LADDER;
 /// Rule source facts retained by both validation and save refusals.
 pub use scryer_rules::validation::ValidationDiagnostic as RuleValidationDiagnostic;
 

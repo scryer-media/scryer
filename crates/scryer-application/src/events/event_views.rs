@@ -497,8 +497,7 @@ fn sanitize_history_json_value(value: Value) -> Value {
                     let value = match key.as_str() {
                         "source_hint" => match value {
                             Value::String(value) => source_provider_label(None, Some(&value))
-                                .map(Value::String)
-                                .unwrap_or(Value::Null),
+                                .map_or_default(Value::String),
                             _ => Value::Null,
                         },
                         "request_signature" | "source_password" => {

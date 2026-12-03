@@ -1,6 +1,7 @@
 //! Lists remain available independently of the experimental-features switch.
 
 use super::*;
+use std::assert_matches;
 
 fn list_manager() -> User {
     let mut manager = User::new_admin("list-manager");
@@ -643,11 +644,9 @@ async fn a_list_manager_can_read_quality_profiles_for_list_routes() {
         .get_quality_profile_settings(&outsider)
         .await
         .expect_err("a user without any of the permissions is refused");
-    assert!(
-        matches!(
-            error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "{error:?}"
     );
 }

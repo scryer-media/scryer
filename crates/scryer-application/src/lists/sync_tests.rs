@@ -5,6 +5,7 @@ use scryer_domain::{
     ListSyncState, UserListPolicy,
 };
 use scryer_plugin_sdk::{PluginError, PluginErrorCode};
+use std::assert_matches;
 
 use super::*;
 use crate::AppError;
@@ -1010,10 +1011,10 @@ async fn personal_manager_add_adds_and_revoked_grants_request() {
     actions.owner_manages_titles = false;
     let outcome = crate::lists::act::act_on_candidate(&actions, &list, &item, false).await;
     assert_eq!(outcome.state, ListMembershipState::Requested);
-    assert!(matches!(
+    assert_matches!(
         actions.calls().last(),
         Some(RecordedAction::Request { hold: false, .. })
-    ));
+    );
 }
 
 #[tokio::test]
@@ -1606,9 +1607,7 @@ async fn a_failed_owed_action_is_retried_after_the_guard_lifts() {
 #[tokio::test]
 async fn one_run_syncs_every_due_list_across_batches() {
     let count = LIST_SYNC_BATCH_LIMIT * 2 + 7;
-    let ids = (0..count)
-        .map(|index| format!("list-{index:03}"))
-        .collect::<Vec<_>>();
+    let ids = Vec::from_fn(count, |index| format!("list-{index:03}"));
     let harness = Harness::new(ids.iter().map(|id| subscription(id)).collect());
     for id in &ids {
         harness.lists.serve(id, &["alpha"]);
@@ -1633,12 +1632,10 @@ async fn one_run_syncs_every_due_list_across_batches() {
 #[tokio::test]
 async fn a_list_that_stays_due_is_tried_once_and_does_not_hide_the_rest() {
     // More stuck lists than one batch, all ahead of the healthy ones.
-    let stuck = (0..LIST_SYNC_BATCH_LIMIT + 3)
-        .map(|index| format!("stuck-{index:03}"))
-        .collect::<Vec<_>>();
-    let healthy = (0..5)
-        .map(|index| format!("healthy-{index}"))
-        .collect::<Vec<_>>();
+    let stuck = Vec::from_fn(LIST_SYNC_BATCH_LIMIT + 3, |index| {
+        format!("stuck-{index:03}")
+    });
+    let healthy = Vec::from_fn(5, |index| format!("healthy-{index}"));
     let harness = Harness::new(
         stuck
             .iter()

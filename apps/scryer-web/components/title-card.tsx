@@ -5,6 +5,7 @@ import type { Facet } from "@/lib/types/titles";
 import { TitlePosterSlot } from "@/components/title-poster-slot";
 import { ActionTooltip } from "@/components/ui/tooltip";
 import { useTranslate } from "@/lib/context/translate-context";
+import type { PosterCountdown } from "@/lib/utils/poster-countdown";
 import { facetById } from "@/lib/facets/registry";
 import { cn } from "@/lib/utils";
 
@@ -65,6 +66,10 @@ export type TitleCardProps = {
   /** Override the badge text (already localized). Defaults to the facet label. */
   facetLabel?: string | null;
   posterUrl?: string | null;
+  /** When lifecycle rules will delete the title: draws the countdown band. */
+  posterCountdown?: PosterCountdown | null;
+  /** The title's key among countdowns read again since the page loaded. */
+  posterCountdownKey?: string;
   /** Hydration hints so a still-fetching poster shows a brief spinner, not empty art. */
   metadataFetchedAt?: string | null;
   createdAt?: string | null;
@@ -95,6 +100,12 @@ export type TitleCardProps = {
   onDismiss?: () => void;
   /** Accessible label for the dismiss control (already localized). */
   dismissLabel?: string;
+  /**
+   * Optional selection control (a checkbox) shown in the top-left corner ahead
+   * of the monitored indicator. The caller owns its visibility classes; the
+   * card only makes it clickable above the full-card target.
+   */
+  selectionControl?: React.ReactNode;
   /** Click the card body (opens overview/detail). When omitted, the body is inert. */
   onOpen?: () => void;
   onAdd?: () => void;
@@ -133,6 +144,8 @@ function TitleCardImpl({
   facet,
   facetLabel,
   posterUrl,
+  posterCountdown,
+  posterCountdownKey,
   metadataFetchedAt,
   createdAt,
   emptyLabel,
@@ -146,6 +159,7 @@ function TitleCardImpl({
   cornerBadge,
   onDismiss,
   dismissLabel,
+  selectionControl,
   onOpen,
   onAdd,
   onRequest,
@@ -226,6 +240,8 @@ function TitleCardImpl({
           fallbackSubtitle={hasYear ? year : null}
           fallbackTone={facet ?? "neutral"}
           fallbackShowText={false}
+          countdown={posterCountdown}
+          countdownKey={posterCountdownKey}
           loading="lazy"
           decoding="async"
         />
@@ -255,8 +271,14 @@ function TitleCardImpl({
         />
       ) : null}
 
-      {/* Top-left: facet badge + optional monitored indicator (always visible) */}
+      {/* Top-left: optional selection control, facet badge + optional monitored
+          indicator (always visible) */}
       <div className="pointer-events-none absolute left-2.5 top-2.5 z-10 flex items-center gap-1.5">
+        {selectionControl ? (
+          <span className="pointer-events-auto flex items-center">
+            {selectionControl}
+          </span>
+        ) : null}
         {badgeLabel ? (
           <span
             className={cn(

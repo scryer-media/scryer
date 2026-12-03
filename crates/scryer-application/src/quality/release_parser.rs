@@ -456,7 +456,7 @@ fn normalize_context_imdb_id(token: &str) -> Option<String> {
     let normalized = token
         .trim()
         .trim_matches(|ch| matches!(ch, '{' | '}' | '[' | ']'));
-    let imdb = normalized.strip_prefix("tt").unwrap_or(normalized);
+    let imdb = normalized.trim_prefix("tt");
     (!imdb.is_empty() && imdb.chars().all(|ch| ch.is_ascii_digit())).then(|| format!("tt{imdb}"))
 }
 

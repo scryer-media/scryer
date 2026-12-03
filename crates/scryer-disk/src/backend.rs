@@ -885,6 +885,13 @@ fn settle_sync(
 
 /// Matched on the errno as well as the kind: std reports macOS `ENOTSUP`
 /// (errno 45) as `Uncategorized`, not `Unsupported`.
+#[cfg_attr(
+    not(unix),
+    expect(
+        clippy::needless_bool,
+        reason = "the unix errno check sits after the early return and is compiled out here"
+    )
+)]
 fn is_unsupported_sync_error(error: &io::Error) -> bool {
     if error.kind() == io::ErrorKind::Unsupported {
         return true;
@@ -1246,6 +1253,7 @@ fn exclusive_rename(_source: &Path, _dest: &Path) -> io::Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn stat_lstat_and_list_report_kinds_on_synthetic_files() {
@@ -1550,11 +1558,9 @@ mod tests {
         let refused = SystemBackend
             .rename_no_replace(&source, &dest)
             .expect_err("an existing destination is refused");
-        assert!(
-            matches!(
-                refused.kind(),
-                io::ErrorKind::AlreadyExists | io::ErrorKind::Unsupported
-            ),
+        assert_matches!(
+            refused.kind(),
+            io::ErrorKind::AlreadyExists | io::ErrorKind::Unsupported,
             "{refused:?}"
         );
         // NTFS has an exclusive rename, so this platform never falls back.

@@ -933,5 +933,5 @@ fn push_unique_opt(values: &mut Vec<String>, value: Option<String>) {
 }
 
 fn bind_placeholders(count: usize) -> String {
-    (0..count).map(|_| "{}").collect::<Vec<_>>().join(", ")
+    Vec::from_fn(count, |_| "{}").join(", ")
 }

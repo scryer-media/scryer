@@ -667,14 +667,15 @@ mod tests {
     use scryer_plugin_sdk::{
         ArchivePluginOperation, ArchivePluginProcessRequest, ArchivePluginStatus,
     };
+    use std::assert_matches;
 
     #[test]
     fn a_filesystem_quota_denial_is_an_extraction_failure() {
         assert!(filesystem_limit_outcome(false).is_ok());
-        assert!(matches!(
+        assert_matches!(
             filesystem_limit_outcome(true),
             Err(AppError::ArchiveExtractionFailed { .. })
-        ));
+        );
     }
 
     #[test]
@@ -725,7 +726,7 @@ mod tests {
         let (mut store, run) = epoch_loop().await;
         configure_epoch_deadline(
             &mut store,
-            tokio::time::Instant::now() + Duration::from_secs(3600),
+            tokio::time::Instant::now() + Duration::from_hours(1),
         );
         // The guest is polled first, then the already-expired outer timer.
         // A cooperative epoch yield lets that timer cancel the whole call
@@ -1136,10 +1137,10 @@ mod tests {
             .expect("the fixture must self-describe through the world's describe export");
 
         assert_eq!(descriptor.id, "fixture-archive");
-        assert!(matches!(
+        assert_matches!(
             descriptor.provider,
             scryer_plugin_sdk::ProviderDescriptor::ArchiveExtractor(_)
-        ));
+        );
     }
 
     /// The end-to-end host path: the request crosses as JSON, both crypto

@@ -85,7 +85,7 @@ async fn seed(ctx: &TestContext) -> Seeded {
         let id = format!("synthetic-movie-{index:06}");
         let year = 1990 + (index % 30) as i32;
         let name = format!("Synthetic Fixture {index:05} ({year})");
-        let created_at = if index % 500 == 0 {
+        let created_at = if index.is_multiple_of(500) {
             &recent_add
         } else {
             &created
@@ -108,7 +108,7 @@ async fn seed(ctx: &TestContext) -> Seeded {
             .await
             .expect("insert movie");
         titles += 1;
-        if index % MOVIE_MISSING_EVERY == 0 {
+        if index.is_multiple_of(MOVIE_MISSING_EVERY) {
             continue;
         }
         let (width, height) = if index % LOW_QUALITY_EVERY == 1 {
@@ -133,7 +133,7 @@ async fn seed(ctx: &TestContext) -> Seeded {
         let id = format!("synthetic-series-{series:05}");
         let year = 1995 + (series % 28) as i32;
         let name = format!("Synthetic Fixture Series {series:05} ({year})");
-        let created_at = if series % 300 == 0 {
+        let created_at = if series.is_multiple_of(300) {
             &recent_add
         } else {
             &created
@@ -173,7 +173,7 @@ async fn seed(ctx: &TestContext) -> Seeded {
                 let episode_id = format!("{id}-s{season:02}e{episode:02}");
                 // The newest season of every twentieth series aired over the
                 // last ten days, so the hot lane has work in it.
-                let air_date = if series % 20 == 0 && season == SEASONS_PER_SERIES {
+                let air_date = if series.is_multiple_of(20) && season == SEASONS_PER_SERIES {
                     (now - chrono::Duration::days(((EPISODES_PER_SEASON - episode) % 10) as i64))
                         .format("%Y-%m-%d")
                         .to_string()

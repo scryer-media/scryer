@@ -656,3 +656,34 @@ async fn choosing_a_numbering_for_another_kind_of_pending_import_is_refused() {
         (LibraryNumbering::Official, false)
     );
 }
+
+#[tokio::test]
+async fn choosing_a_numbering_for_a_turned_off_facet_is_refused() {
+    let (ctx, media_root) = detection_context().await;
+    let fixture = seed_title(&ctx, media_root.path(), "Tidewater Lanterns", true).await;
+    let files = write_files(&fixture, &[(2, 1), (3, 1)]);
+    first_scan(&ctx, &fixture).await;
+    let held = pending(&ctx).await;
+    assert_eq!(held.len(), 1);
+    let before = numbering_and_mark(&ctx, &fixture.title_id).await;
+
+    ctx.settings_store
+        .upsert_setting_value(
+            "system",
+            "ui.disabled_facets",
+            None,
+            r#"["anime"]"#.to_string(),
+            "integration_test",
+            None,
+        )
+        .await
+        .expect("turn the anime facet off");
+
+    let body = choose(&ctx, &held[0].0, "COMMUNITY").await;
+    assert_eq!(
+        body["errors"][0]["extensions"]["reason"], "SETTINGS_FACET_DISABLED",
+        "{body}"
+    );
+    assert_eq!(numbering_and_mark(&ctx, &fixture.title_id).await, before);
+    assert_nothing_moved(&fixture, &files);
+}

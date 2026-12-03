@@ -602,6 +602,110 @@ async fn a_title_manager_can_report_a_file_and_a_viewer_cannot() {
     assert_eq!(manager["data"]["submitMediaIssue"]["status"], "PENDING");
 }
 
+/// A caller who cannot report a file gets the same answer whether or not it
+/// exists: refused access when they can report nowhere, not found when they
+/// can report only in another library.
+#[tokio::test]
+async fn reporting_a_file_never_tells_an_existing_file_from_a_missing_one() {
+    let ctx = TestContext::new().await;
+    let fixture = reassign_fixture(&ctx, "Report Probe Fixture", "97111").await;
+    let (file_id, _path) =
+        seed_primary_file(&ctx, &fixture, "synthetic.mkv", &fixture.episodes[0]).await;
+    let schema = scryer_interface::build_schema(ctx.app.clone(), ctx.auth_runtime.clone());
+    let operator = ctx
+        .app
+        .find_or_create_default_user()
+        .await
+        .expect("operator");
+    let member = |library_id: &str, permissions: &[LibraryPermission]| {
+        let mut actor = operator.clone();
+        actor.authorization = scryer_domain::UserAuthorization {
+            app: scryer_domain::AppPermissionMask::NONE,
+            libraries: std::collections::HashMap::from([(
+                library_id.to_string(),
+                scryer_domain::LibraryPermissionMask::from_permissions(permissions.iter().copied()),
+            )]),
+            loaded: true,
+            ..Default::default()
+        };
+        actor
+    };
+    let reason = |actor: User, media_file_id: String| {
+        let schema = schema.clone();
+        async move {
+            let response = serde_json::to_value(
+                schema
+                    .execute(
+                        async_graphql::Request::new(
+                            "mutation($input: SubmitMediaIssueInput!) {
+                                submitMediaIssue(input: $input) { id }
+                            }",
+                        )
+                        .variables(async_graphql::Variables::from_json(json!({
+                            "input": {
+                                "mediaFileId": media_file_id,
+                                "reasonCode": "corrupted",
+                                "remediation": "MARK_BAD"
+                            }
+                        })))
+                        .data(actor),
+                    )
+                    .await,
+            )
+            .unwrap();
+            response["errors"][0]["extensions"]["reason"]
+                .as_str()
+                .unwrap_or_else(|| panic!("refused: {response}"))
+                .to_string()
+        }
+    };
+
+    let viewer = member(&fixture.title.library_id, &[LibraryPermission::View]);
+    let elsewhere = member(
+        "synthetic-other-library",
+        &[LibraryPermission::View, LibraryPermission::ManageTitles],
+    );
+    for (actor, expected) in [
+        (viewer, "AUTHORIZATION_LIBRARY_ACCESS_DENIED"),
+        (elsewhere, "MEDIA_FILE_NOT_FOUND"),
+    ] {
+        assert_eq!(reason(actor.clone(), file_id.clone()).await, expected);
+        assert_eq!(
+            reason(actor, "synthetic-missing-file".to_string()).await,
+            expected
+        );
+    }
+
+    // A file whose title row is gone answers as a missing file does.
+    let mut conn = ctx.db.pool().acquire().await.expect("connection");
+    sqlx::query("PRAGMA foreign_keys = OFF")
+        .execute(&mut *conn)
+        .await
+        .expect("suspend foreign keys");
+    sqlx::query("UPDATE media_files SET title_id = 'synthetic-gone-title' WHERE id = ?")
+        .bind(&file_id)
+        .execute(&mut *conn)
+        .await
+        .expect("orphan the file");
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&mut *conn)
+        .await
+        .expect("restore foreign keys");
+    drop(conn);
+    let manager = member(
+        &fixture.title.library_id,
+        &[LibraryPermission::View, LibraryPermission::ManageTitles],
+    );
+    assert_eq!(
+        reason(manager.clone(), file_id.clone()).await,
+        "MEDIA_FILE_NOT_FOUND"
+    );
+    assert_eq!(
+        reason(manager, "synthetic-missing-file".to_string()).await,
+        "MEDIA_FILE_NOT_FOUND"
+    );
+}
+
 /// A file marked bad stays the scope's file: the wanted pass does not count
 /// the scope as missing, and an upgrade import for the scope is held rather
 /// than recycling the marked file.
