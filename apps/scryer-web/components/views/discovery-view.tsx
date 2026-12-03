@@ -123,10 +123,18 @@ type DiscoveryViewProps = {
   requestableFacets: Facet[];
   /** False until the two facet lists above have loaded for this sign-in. */
   facetsLoaded: boolean;
+  /** True when the facet lists could not be loaded for this sign-in. */
+  facetsFailed: boolean;
   filterOptions: DiscoveryHomeFilterOptions;
   /** The scope filter options are listed in; value lists follow it. */
   filterOptionsInput: DiscoveryHomeFilterOptionsInput;
   onFiltersChange: (filters: DiscoveryHomeFilters) => void;
+  /**
+   * Called once the opening saved-filter restore is decided, with the
+   * filters to load when they differ from the last ones published (null
+   * when they do not). Discover holds its first load until then.
+   */
+  onFiltersSettled: (filters: DiscoveryHomeFilters | null) => void;
   onRefresh: () => void;
   onAction: (item: DiscoveryHomeCard) => void;
 };
@@ -1460,9 +1468,11 @@ export function DiscoveryView({
   manageableFacets,
   requestableFacets,
   facetsLoaded,
+  facetsFailed,
   filterOptions,
   filterOptionsInput,
   onFiltersChange,
+  onFiltersSettled,
   onRefresh,
   onAction,
 }: DiscoveryViewProps) {
@@ -1827,7 +1837,20 @@ export function DiscoveryView({
     replaceState: replaceFilterState,
     discoverableFacets,
     ready: facetsLoaded,
+    readyFailed: facetsFailed,
   });
+  // The restore and `settled` land in one render, so the filters it restored
+  // are published at once rather than after the conditions' debounce, and
+  // the first load asks for them alone.
+  const filtersSettled = savedFilters.settled;
+  React.useEffect(() => {
+    if (!filtersSettled) return;
+    const currentSignature = serverFiltersSignatureRef.current;
+    const changed =
+      lastPublishedFiltersSignatureRef.current !== currentSignature;
+    lastPublishedFiltersSignatureRef.current = currentSignature;
+    onFiltersSettled(changed ? serverFiltersRef.current : null);
+  }, [filtersSettled, onFiltersSettled]);
   const changeConditions = React.useCallback(
     (updates: Partial<DiscoveryConditionState>) =>
       setConditions((current) => ({ ...current, ...updates })),

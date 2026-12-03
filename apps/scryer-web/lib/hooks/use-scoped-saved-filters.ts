@@ -7,7 +7,10 @@ import {
   useSavedFilters,
 } from "@/lib/hooks/use-saved-filters";
 import type { SavedFilterRecord, SavedFilterScope } from "@/lib/types/settings";
-import { savedFilterToRestore } from "@/lib/utils/saved-filter-restore";
+import {
+  savedFilterRestoreStep,
+  savedFilterToRestore,
+} from "@/lib/utils/saved-filter-restore";
 
 export type ScopedSavedFiltersBinding = CatalogSavedFiltersBinding & {
   /**
@@ -35,6 +38,7 @@ export function useScopedSavedFilters<State>({
   signature: signatureOf,
   conditions: conditionsOf,
   ready = true,
+  readyFailed = false,
   applicable,
 }: {
   scope: SavedFilterScope;
@@ -47,6 +51,8 @@ export function useScopedSavedFilters<State>({
   conditions: (state: State) => Record<string, unknown>;
   /** False until the data `applicable` reads has loaded. */
   ready?: boolean;
+  /** True when that data failed to load; the page settles without a restore. */
+  readyFailed?: boolean;
   /** False for a readable filter the user cannot use here. */
   applicable?: (state: State) => boolean;
 }): ScopedSavedFiltersBinding {
@@ -57,14 +63,11 @@ export function useScopedSavedFilters<State>({
     latest.current = { fromSaved, signatureOf, applicable };
   });
 
-  const usableState = React.useCallback(
-    (conditions: unknown): State | null => {
-      const { fromSaved: read, applicable: allowed } = latest.current;
-      const next = read(conditions);
-      return next && (!allowed || allowed(next)) ? next : null;
-    },
-    [],
-  );
+  const usableState = React.useCallback((conditions: unknown): State | null => {
+    const { fromSaved: read, applicable: allowed } = latest.current;
+    const next = read(conditions);
+    return next && (!allowed || allowed(next)) ? next : null;
+  }, []);
 
   const apply = React.useCallback(
     (saved: SavedFilterRecord | null) => {
@@ -91,14 +94,19 @@ export function useScopedSavedFilters<State>({
   const [settled, setSettled] = React.useState(false);
   React.useEffect(() => {
     if (restored.current) return;
-    if (snapshot.status === "error") {
-      // Without the saved filters there is nothing to restore; the page
-      // loads with the filters it has.
+    const step = savedFilterRestoreStep({
+      savedFilters: snapshot.status,
+      ready,
+      readyFailed,
+    });
+    if (step === "wait") return;
+    if (step === "skip") {
+      // Without the saved filters, or the data that judges them, nothing
+      // is restored; the page loads with the filters it has.
       restored.current = true;
       setSettled(true);
       return;
     }
-    if (snapshot.status !== "loaded" || !ready) return;
     restored.current = true;
     setSettled(true);
     const firstOpen = claimCatalogOpen(scope);
@@ -117,6 +125,7 @@ export function useScopedSavedFilters<State>({
   }, [
     apply,
     ready,
+    readyFailed,
     scope,
     signature,
     snapshot.activeId,
@@ -148,6 +157,14 @@ export function useScopedSavedFilters<State>({
       applicable: isApplicable,
       settled,
     }),
-    [apply, conditions, isApplicable, savedSignature, scope, settled, signature],
+    [
+      apply,
+      conditions,
+      isApplicable,
+      savedSignature,
+      scope,
+      settled,
+      signature,
+    ],
   );
 }

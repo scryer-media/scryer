@@ -153,6 +153,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
   const tRef = useRef(t);
   const {
     addMetadataSearchResultToCatalog,
+    catalogConfigFailed,
     catalogConfigLoaded,
     catalogConfigLoading,
     catalogQualityProfileOptions,
@@ -201,6 +202,16 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
   // The home input the shown home answers; a refresh of it skips the cache.
   const shownHomeInputRef = useRef<DiscoveryHomeInput | null>(null);
   const [filters, setFilters] = useState<DiscoveryHomeFilters>({});
+  // False until the view has decided its opening saved-filter restore; no
+  // home or grid request goes out before then, so Discover loads once.
+  const [filtersSettled, setFiltersSettled] = useState(false);
+  const handleFiltersSettled = useCallback(
+    (settledFilters: DiscoveryHomeFilters | null) => {
+      if (settledFilters) setFilters(settledFilters);
+      setFiltersSettled(true);
+    },
+    [],
+  );
   const [filterOptions, setFilterOptions] =
     useState<DiscoveryHomeFilterOptions>({
       genres: [],
@@ -368,18 +379,22 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
   }, [authorizationSignature, filters, homeInput, uiLanguage, userId]);
 
   const refresh = useCallback(async () => {
+    // Before the opening restore settles, the first load is still to come.
+    if (!filtersSettled) {
+      return;
+    }
     if (sectionId !== null) {
       setSectionReload((current) => current + 1);
       return;
     }
     await refreshHome();
-  }, [refreshHome, sectionId]);
+  }, [filtersSettled, refreshHome, sectionId]);
 
   useEffect(() => {
-    if (sectionId === null) {
+    if (sectionId === null && filtersSettled) {
       void refreshHome();
     }
-  }, [refreshHome, sectionId]);
+  }, [filtersSettled, refreshHome, sectionId]);
 
   const effectiveSectionSort: DiscoverySectionSort =
     sectionSort.sectionId === sectionId ? sectionSort.sort : "RELEVANCE";
@@ -508,9 +523,10 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
 
   // A new query (section, sort, filters, toggles, scope or reload) clears the
   // grid and asks for its first page. Toggles wait for the saved settings so
-  // the first page is not fetched under the defaults and then thrown away.
+  // the first page is not fetched under the defaults and then thrown away;
+  // so does the opening saved-filter restore.
   useEffect(() => {
-    if (sectionQueryKey === null || !uiSettingsLoaded) {
+    if (sectionQueryKey === null || !uiSettingsLoaded || !filtersSettled) {
       return;
     }
     if (sectionPagingRef.current.queryKey !== sectionQueryKey) {
@@ -520,7 +536,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
       setSectionPaging(fresh);
     }
     void loadNextSectionPage();
-  }, [loadNextSectionPage, sectionQueryKey, uiSettingsLoaded]);
+  }, [filtersSettled, loadNextSectionPage, sectionQueryKey, uiSettingsLoaded]);
 
   const saveGridPreference = useCallback(
     async (
@@ -795,8 +811,10 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
         requestableFacets={requestableFacets}
         filterOptions={filterOptions}
         facetsLoaded={catalogConfigLoaded}
+        facetsFailed={catalogConfigFailed}
         filterOptionsInput={filterOptionsInput}
         onFiltersChange={setFilters}
+        onFiltersSettled={handleFiltersSettled}
         onRefresh={refresh}
         onAction={handleAction}
       />

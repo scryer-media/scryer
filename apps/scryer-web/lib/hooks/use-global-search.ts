@@ -375,6 +375,11 @@ export interface UseGlobalSearchResult {
   catalogConfigLoading: boolean;
   /** True once the libraries for the current sign-in have loaded. */
   catalogConfigLoaded: boolean;
+  /**
+   * True when the libraries for the current sign-in could not be loaded at
+   * all; a page waiting on `catalogConfigLoaded` goes on without them.
+   */
+  catalogConfigFailed: boolean;
   ensureCatalogConfigReady: (facet: Facet) => Promise<void>;
   isCatalogConfigReady: (facet: Facet) => boolean;
   resolveDefaultQualityProfileIdForFacet: (facet: Facet) => string;
@@ -649,6 +654,15 @@ export function useGlobalSearch({
   ] = useState<string | null>(null);
   const catalogConfigMatchesAuthorization =
     catalogConfigAuthorizationSignature === catalogAuthorizationSignature;
+  // The sign-in whose libraries last failed to load, so a stale failure never
+  // speaks for a newer sign-in.
+  const [
+    catalogConfigFailedAuthorizationSignature,
+    setCatalogConfigFailedAuthorizationSignature,
+  ] = useState<string | null>(null);
+  const catalogConfigFailed =
+    !catalogConfigMatchesAuthorization &&
+    catalogConfigFailedAuthorizationSignature === catalogAuthorizationSignature;
   const visibleLibrariesByFacet = catalogConfigMatchesAuthorization
     ? librariesByFacet
     : EMPTY_LIBRARIES_BY_FACET;
@@ -901,6 +915,9 @@ export function useGlobalSearch({
           setCatalogConfigAuthorizationSignature(catalogAuthorizationSignature);
         } catch (fallbackError) {
           if (isCurrentRefresh()) {
+            setCatalogConfigFailedAuthorizationSignature(
+              catalogAuthorizationSignature,
+            );
             setGlobalStatus(
               fallbackError instanceof Error
                 ? fallbackError.message
@@ -1948,6 +1965,7 @@ export function useGlobalSearch({
     catalogQualityProfileOptions,
     catalogConfigLoading,
     catalogConfigLoaded: catalogConfigMatchesAuthorization,
+    catalogConfigFailed,
     ensureCatalogConfigReady,
     isCatalogConfigReady,
     resolveDefaultQualityProfileIdForFacet,

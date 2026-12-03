@@ -1,6 +1,30 @@
 import type { SavedFilterRecord } from "../types/settings.ts";
 
 /**
+ * What a page's opening restore does now: `wait` while either input is still
+ * loading, `restore` once the saved filters and the data that judges them
+ * have both loaded, and `skip` when either failed, so the page goes on with
+ * the filters it has instead of waiting forever.
+ */
+export type SavedFilterRestoreStep = "wait" | "restore" | "skip";
+
+export function savedFilterRestoreStep({
+  savedFilters,
+  ready,
+  readyFailed,
+}: {
+  savedFilters: "idle" | "loading" | "loaded" | "error";
+  /** The data `usable` reads has loaded. */
+  ready: boolean;
+  /** That data could not be loaded. */
+  readyFailed: boolean;
+}): SavedFilterRestoreStep {
+  if (savedFilters === "error") return "skip";
+  if (ready) return savedFilters === "loaded" ? "restore" : "wait";
+  return readyFailed ? "skip" : "wait";
+}
+
+/**
  * The saved filter a page restores when it opens. On the first open in a page
  * session the default wins; otherwise the filter last chosen does. Only a
  * filter `usable` accepts qualifies: one this version cannot read, or one
