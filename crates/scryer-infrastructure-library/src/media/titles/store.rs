@@ -6806,7 +6806,9 @@ fn title_catalog_media_quality_rank_expression(alias: &str) -> String {
 
 /// The quality rank of the file the catalog shows as a title's quality: its
 /// lowest-quality primary file, or its best additional file when it has no
-/// primary. Keep the file choice in step with `list_title_quality_summaries`.
+/// primary, among the main quality profile's files. An added quality profile's
+/// files never set the title's quality. Keep the file choice in step with
+/// `list_title_quality_summaries`.
 ///
 /// `scope_join` narrows the files read to whole titles; every window partition is
 /// one title, so a title it keeps ranks exactly as it would unscoped.
@@ -6830,6 +6832,7 @@ fn title_catalog_media_quality_subquery_scoped(
                   FROM media_files mf
                   {scope_join}
                  WHERE {}
+                   AND mf.profile_slot = ''
                    AND mf.role IN ('primary', 'additional')
                    AND mf.scan_status <> 'review_required'
                    AND (
@@ -6844,7 +6847,9 @@ fn title_catalog_media_quality_subquery_scoped(
     )
 }
 
-/// The file a movie's media columns describe: its largest live primary file.
+/// The file a movie's media columns describe: its largest live primary file
+/// of the main quality profile. An added quality profile's file, however large,
+/// never takes over the columns.
 ///
 /// `scope_join` narrows the files read to whole titles; every window partition is
 /// one title, so a title it keeps picks the same file it would unscoped.
@@ -6875,6 +6880,7 @@ fn title_catalog_movie_media_subquery_scoped(
                   JOIN titles t ON t.id = mf.title_id
                  WHERE t.facet = 'movie'
                    AND {}
+                   AND mf.profile_slot = ''
                    AND mf.role = 'primary'
            ) ranked
           WHERE media_row = 1",

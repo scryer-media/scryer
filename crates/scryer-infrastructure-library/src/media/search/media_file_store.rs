@@ -1333,6 +1333,7 @@ impl MediaFileStore {
                   FROM media_files
                  WHERE media_files.title_id IN ({placeholders})
                    AND {}
+                   AND media_files.profile_slot = ''
                    AND media_files.role IN ('primary', 'additional')
                    AND media_files.scan_status <> 'review_required'
                    AND {normalized_quality} IS NOT NULL
@@ -1389,6 +1390,7 @@ impl MediaFileStore {
                  WHERE media_files.title_id IN ({placeholders})
                    AND titles.facet = 'movie'
                    AND {}
+                   AND media_files.profile_slot = ''
                    AND media_files.role = 'primary' AND media_files.scan_status <> 'review_required'
              ) ranked
              WHERE media_row = 1",
