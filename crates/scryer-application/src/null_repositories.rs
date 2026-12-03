@@ -352,6 +352,8 @@ pub struct InMemoryQualityProfileSlotRepository {
     state: std::sync::Mutex<InMemoryQualityProfileSlots>,
     /// Every `effective_profile_slots_for_titles` call.
     pub effective_reads: std::sync::atomic::AtomicUsize,
+    /// Every `set_titles_profile_slot_enabled` call.
+    pub bulk_switch_writes: std::sync::atomic::AtomicUsize,
 }
 
 #[cfg(test)]
@@ -542,6 +544,55 @@ impl crate::ports::QualityProfileSlotRepository for InMemoryQualityProfileSlotRe
                 ))
             })
             .collect())
+    }
+
+    async fn set_titles_profile_slot_enabled(
+        &self,
+        profile_slot: &scryer_domain::ProfileSlot,
+        title_ids: &[String],
+        enabled: bool,
+    ) -> AppResult<u64> {
+        self.bulk_switch_writes
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let mut state = self.state.lock().expect("profile slot test state");
+        let mut changed = 0;
+        for title_id in title_ids {
+            let adds_key = state.title_libraries.get(title_id).is_some_and(|library| {
+                state
+                    .library_slots
+                    .iter()
+                    .any(|slot| &slot.library_id == library && &slot.profile_slot == profile_slot)
+            });
+            if !adds_key {
+                continue;
+            }
+            let existing = state.overrides.iter_mut().find(|choice| {
+                &choice.title_id == title_id && &choice.profile_slot == profile_slot
+            });
+            match (existing, enabled) {
+                (Some(choice), true) if !choice.enabled => {
+                    choice.enabled = true;
+                    changed += 1;
+                }
+                (Some(_), true) | (None, true) => {}
+                (Some(choice), false) => {
+                    choice.enabled = false;
+                    changed += 1;
+                }
+                (None, false) => {
+                    state
+                        .overrides
+                        .push(scryer_domain::TitleProfileSlotOverride {
+                            title_id: title_id.clone(),
+                            profile_slot: profile_slot.clone(),
+                            enabled: false,
+                            quality_profile_id: None,
+                        });
+                    changed += 1;
+                }
+            }
+        }
+        Ok(changed)
     }
 
     async fn list_all_library_profile_slots(

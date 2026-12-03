@@ -537,3 +537,157 @@ async fn a_refused_template_saves_nothing_and_the_stored_one_saves_again() {
             .contains(&FOLDER_TEMPLATE_KEY.to_string())
     );
 }
+
+#[tokio::test]
+async fn a_bulk_switch_changes_an_added_quality_profile_for_many_titles_at_once() {
+    let (app, user, slots) = profile_slot_app().await;
+    let mut titles = Vec::new();
+    for name in ["Synthetic Film A", "Synthetic Film B", "Synthetic Film C"] {
+        titles.push(
+            app.add_title(
+                &user,
+                NewTitle {
+                    name: name.into(),
+                    facet: MediaFacet::Movie,
+                    monitored: true,
+                    ..Default::default()
+                },
+            )
+            .await
+            .expect("create title"),
+        );
+    }
+    let (first, second, unplaced) = (&titles[0], &titles[1], &titles[2]);
+    slots.place_title(&first.id, &first.library_id);
+    slots.place_title(&second.id, &second.library_id);
+    let uhd = app
+        .set_library_profile_slot(&user, &first.library_id, slot_input(None, "p1080"))
+        .await
+        .expect("add profile")
+        .profile_slot;
+    let effective = |title_id: String| {
+        let slots = slots.clone();
+        async move {
+            slots
+                .effective_profile_slots_for_titles(std::slice::from_ref(&title_id))
+                .await
+                .unwrap()
+                .remove(&title_id)
+                .unwrap()
+        }
+    };
+
+    // Off for the selection: titles the library adds it for change in one
+    // write; the rest are counted by reason.
+    let ids = vec![
+        first.id.clone(),
+        second.id.clone(),
+        unplaced.id.clone(),
+        "synthetic-missing-title".to_string(),
+    ];
+    let outcome = app
+        .set_titles_added_quality_profile_enabled(&user, &ids, "p1080", false)
+        .await
+        .expect("switch off");
+    assert_eq!(outcome.changed, 2);
+    assert_eq!(outcome.unchanged, 0);
+    assert_eq!(
+        outcome.skipped,
+        vec![
+            crate::BulkQualityProfileSwitchSkip {
+                reason: reasons::NOT_ADDED_BY_LIBRARY,
+                count: 1,
+            },
+            crate::BulkQualityProfileSwitchSkip {
+                reason: reasons::TITLE_NOT_FOUND,
+                count: 1,
+            },
+        ]
+    );
+    assert_eq!(
+        slots
+            .bulk_switch_writes
+            .load(std::sync::atomic::Ordering::SeqCst),
+        1
+    );
+    assert_eq!(
+        effective(first.id.clone()).await,
+        vec![scryer_domain::EffectiveProfileSlot::Main]
+    );
+    assert_eq!(
+        effective(second.id.clone()).await,
+        vec![scryer_domain::EffectiveProfileSlot::Main]
+    );
+
+    // A quality profile chosen while the key was off is checked on the way
+    // back on, as a single title's switch-on would check it.
+    app.set_title_profile_slot_override(
+        &user,
+        &first.id,
+        TitleProfileSlotOverrideInput {
+            profile_slot: uhd.as_str().into(),
+            enabled: false,
+            quality_profile_id: Some("p720".into()),
+        },
+    )
+    .await
+    .expect("keep a choice while off");
+    let outcome = app
+        .set_titles_added_quality_profile_enabled(
+            &user,
+            &[first.id.clone(), second.id.clone()],
+            "p1080",
+            true,
+        )
+        .await
+        .expect("switch on");
+    assert_eq!(outcome.changed, 1);
+    assert_eq!(
+        outcome.skipped,
+        vec![crate::BulkQualityProfileSwitchSkip {
+            reason: reasons::SAME_AS_MAIN_PROFILE,
+            count: 1,
+        }]
+    );
+    assert_eq!(
+        effective(second.id.clone()).await,
+        vec![
+            scryer_domain::EffectiveProfileSlot::Main,
+            scryer_domain::EffectiveProfileSlot::Added {
+                profile_slot: uhd.clone(),
+                quality_profile_id: "p1080".into(),
+                placement: ProfileSlotPlacement::SameFolder,
+            },
+        ]
+    );
+    assert_eq!(
+        effective(first.id.clone()).await,
+        vec![scryer_domain::EffectiveProfileSlot::Main]
+    );
+
+    // Asking again changes nothing and writes nothing.
+    let outcome = app
+        .set_titles_added_quality_profile_enabled(&user, &[second.id.clone()], "p1080", true)
+        .await
+        .expect("switch on again");
+    assert_eq!(outcome.changed, 0);
+    assert_eq!(outcome.unchanged, 1);
+    assert_eq!(
+        slots
+            .bulk_switch_writes
+            .load(std::sync::atomic::Ordering::SeqCst),
+        2
+    );
+
+    let too_many = (0..=crate::MAX_BULK_QUALITY_PROFILE_SWITCH_TITLES)
+        .map(|index| format!("synthetic-title-{index}"))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        refusal(
+            app.set_titles_added_quality_profile_enabled(&user, &too_many, "p1080", false)
+                .await
+                .unwrap_err()
+        ),
+        reasons::BULK_TOO_MANY_TITLES
+    );
+}

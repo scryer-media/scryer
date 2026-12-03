@@ -150,3 +150,39 @@ export function qualityProfileSelectValue(key: string): string {
 export function qualityProfileKeyFromSelectValue(value: string): string {
   return value === "main" ? "" : value;
 }
+
+/** One added quality profile a bulk edit switches on or off. */
+export type BulkQualityProfileSwitch = {
+  qualityProfileId: string;
+  enabled: boolean;
+};
+
+/** An added quality profile a bulk edit can switch, once per profile. */
+export type BulkAddedQualityProfileOption = {
+  qualityProfileId: string;
+  qualityProfileName: string | null;
+};
+
+/**
+ * The added quality profiles across the libraries of a selection, each
+ * quality profile once, by name. Libraries add the same quality profile
+ * under their own keys, so a bulk switch names the quality profile.
+ */
+export function mergeBulkAddedQualityProfiles(
+  perLibrary: readonly (readonly BulkAddedQualityProfileOption[])[],
+): BulkAddedQualityProfileOption[] {
+  const byId = new Map<string, BulkAddedQualityProfileOption>();
+  for (const rows of perLibrary) {
+    for (const row of rows) {
+      const seen = byId.get(row.qualityProfileId);
+      if (!seen || (!seen.qualityProfileName && row.qualityProfileName)) {
+        byId.set(row.qualityProfileId, row);
+      }
+    }
+  }
+  return [...byId.values()].sort((left, right) =>
+    (left.qualityProfileName ?? "").localeCompare(
+      right.qualityProfileName ?? "",
+    ),
+  );
+}

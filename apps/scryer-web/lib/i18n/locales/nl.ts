@@ -12968,6 +12968,12 @@ const nl: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Er zijn nog geen tags gedefinieerd. Een beheerder definieert ze in Instellingen > Tags.",
   "title.bulkAddTags": "Tags toevoegen",
+  "title.bulkAddedQualityProfiles":
+    "Toegevoegde kwaliteitsprofielen",
+  "title.bulkQualityProfileSkipped":
+    "{{count}} titels ongewijzigd: {{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "De wijziging is niet op hen van toepassing.",
   "title.bulkRemoveTags": "Tags verwijderen",
   "title.catalogFilters.themes": "Thema's",
   "title.catalogFilters.selectThemes": "Thema's selecteren...",
@@ -14573,6 +14579,10 @@ const nl: LocaleDictionary = {
     "Bestanden van een kwaliteitsprofiel in een andere rootmap bewaren is nog niet beschikbaar.",
   "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND":
     "De titel kon niet worden gevonden.",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "De bibliotheek van de titel voegt dit kwaliteitsprofiel niet toe.",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "Er zijn te veel titels geselecteerd om in één keer te wijzigen. Selecteer minder titels en probeer het nog eens.",
   "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
     "Dat kwaliteitsprofiel is niet toegevoegd aan de bibliotheek van deze titel. Laad de pagina opnieuw en probeer het nog eens.",
   "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":

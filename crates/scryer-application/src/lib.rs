@@ -1634,7 +1634,8 @@ pub(crate) mod lib_tests;
 pub(crate) mod test_wait;
 
 pub use library::profile_slots::{
-    LibraryProfileSlotInput, LibraryProfileSlotView, TitleProfileSlotOverrideInput,
+    BulkQualityProfileSwitchOutcome, BulkQualityProfileSwitchSkip, LibraryProfileSlotInput,
+    LibraryProfileSlotView, MAX_BULK_QUALITY_PROFILE_SWITCH_TITLES, TitleProfileSlotOverrideInput,
     TitleQualityProfileOrigin, TitleQualityProfileView, parse_quality_profile_key,
 };
 pub use ports::TitleCounts;

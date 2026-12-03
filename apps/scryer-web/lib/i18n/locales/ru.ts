@@ -6170,6 +6170,12 @@ const ru: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Теги ещё не определены. Их задаёт администратор в «Настройки › Теги».",
   "title.bulkAddTags": "Добавить теги",
+  "title.bulkAddedQualityProfiles":
+    "Добавленные профили качества",
+  "title.bulkQualityProfileSkipped":
+    "Тайтлов без изменений: {{count}}. {{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "Изменение к ним не относится.",
   "title.bulkRemoveTags": "Убрать теги",
   "title.catalogFilters.themes": "Темы",
   "title.catalogFilters.selectThemes": "Выберите темы...",
@@ -14597,6 +14603,10 @@ const ru: LocaleDictionary = {
   "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
     "Хранение файлов профиля качества в другой корневой папке пока недоступно.",
   "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "Не удалось найти тайтл.",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "Библиотека тайтла не добавляет этот профиль качества.",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "Выбрано слишком много тайтлов, чтобы изменить их за раз. Выберите меньше тайтлов и попробуйте снова.",
   "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
     "Этот профиль качества не добавлен в библиотеку этого тайтла. Обновите страницу и попробуйте снова.",
   "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":

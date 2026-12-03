@@ -113,6 +113,36 @@ impl QualityProfileMutations {
         title_quality_profiles(ctx, input.title_id.as_str()).await
     }
 
+    /// Switch an added quality profile on or off for many titles in one
+    /// request. Titles whose library does not add the quality profile, or
+    /// that a single title's change would refuse, are left alone and counted
+    /// by reason. Switching off keeps the files; titles stop searching and
+    /// importing for that profile.
+    async fn set_titles_added_quality_profile_enabled(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Titles, the added quality profile, and whether it is on.")]
+        input: SetTitlesAddedQualityProfileEnabledInput,
+    ) -> GqlResult<BulkQualityProfileSwitchPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let title_ids = input
+            .title_ids
+            .into_iter()
+            .map(String::from)
+            .collect::<Vec<_>>();
+        Ok(app
+            .set_titles_added_quality_profile_enabled(
+                &actor,
+                &title_ids,
+                input.quality_profile_id.as_str(),
+                input.enabled,
+            )
+            .await
+            .map_err(to_gql_error)?
+            .into())
+    }
+
     /// Drop a title's own choice for an added quality profile, so the
     /// library's stands again. Returns the title's quality profiles.
     async fn clear_title_quality_profile_choice(

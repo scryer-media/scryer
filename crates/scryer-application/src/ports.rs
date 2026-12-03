@@ -6637,6 +6637,24 @@ pub trait QualityProfileSlotRepository: Send + Sync {
         ))
     }
 
+    /// Switch one added quality profile on or off for many titles, in one
+    /// transaction. Switching off stores the choice for each title, keeping
+    /// any quality profile the title chose for the key, and retires what
+    /// acquisition tracked under the key for those titles (as
+    /// [`Self::retire_profile_slot_state`]). Switching on changes only the
+    /// titles that had switched the key off. Returns how many titles' choices
+    /// changed. No file is touched.
+    async fn set_titles_profile_slot_enabled(
+        &self,
+        _profile_slot: &scryer_domain::ProfileSlot,
+        _title_ids: &[String],
+        _enabled: bool,
+    ) -> AppResult<u64> {
+        Err(crate::AppError::Repository(
+            "switching added quality profiles for many titles is unavailable".to_string(),
+        ))
+    }
+
     /// Every library's added quality profiles, for a pass that walks many
     /// libraries at once.
     async fn list_all_library_profile_slots(

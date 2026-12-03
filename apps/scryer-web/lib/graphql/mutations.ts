@@ -1495,6 +1495,18 @@ export const updateTitleTagsMutation = `mutation UpdateTitleTags($input: UpdateT
   }
 }`;
 
+/// Switches one added quality profile on or off for every selected title in
+/// one call; titles it does not apply to come back counted by reason.
+export const setTitlesAddedQualityProfileEnabledMutation = `mutation SetTitlesAddedQualityProfileEnabled($input: SetTitlesAddedQualityProfileEnabledInput!) {
+  setTitlesAddedQualityProfileEnabled(input: $input) {
+    changed
+    skipped {
+      reason
+      count
+    }
+  }
+}`;
+
 /// The series-movie twin of `updateTitleTags`. A series movie is a link row,
 /// not a title, so its tags are patched by link id and read back off the link.
 export const updateSeriesMovieTagsMutation = `mutation UpdateSeriesMovieTags($input: UpdateSeriesMovieTagsInput!) {

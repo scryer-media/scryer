@@ -11840,6 +11840,12 @@ const ja: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "タグはまだ定義されていません。管理者が設定 > タグで定義します。",
   "title.bulkAddTags": "タグを追加",
+  "title.bulkAddedQualityProfiles":
+    "追加の品質プロファイル",
+  "title.bulkQualityProfileSkipped":
+    "{{count}} 件のタイトルは変更されませんでした: {{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "この変更はそれらには適用されません。",
   "title.bulkRemoveTags": "タグを外す",
   "title.catalogFilters.themes": "テーマ",
   "title.catalogFilters.selectThemes": "テーマを選択...",
@@ -14452,6 +14458,10 @@ const ja: LocaleDictionary = {
     "品質プロファイルのファイルを別のルートフォルダに置く機能はまだ利用できません。",
   "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND":
     "タイトルが見つかりませんでした。",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "このタイトルのライブラリはこの品質プロファイルを追加していません。",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "一度に変更するには選択したタイトルが多すぎます。タイトルを減らしてもう一度お試しください。",
   "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
     "その品質プロファイルはこのタイトルのライブラリに追加されていません。ページを再読み込みしてもう一度お試しください。",
   "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":

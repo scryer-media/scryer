@@ -10017,6 +10017,12 @@ const cs: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Zatím nejsou definovány žádné štítky. Definuje je administrátor v Nastavení > Štítky.",
   "title.bulkAddTags": "Přidat štítky",
+  "title.bulkAddedQualityProfiles":
+    "Přidané profily kvality",
+  "title.bulkQualityProfileSkipped":
+    "Titulů ponechaných beze změny: {{count}}. {{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "Změna se na ně nevztahuje.",
   "title.bulkRemoveTags": "Odebrat štítky",
   "title.catalogFilters.themes": "Témata",
   "title.catalogFilters.selectThemes": "Vybrat témata...",
@@ -14264,6 +14270,10 @@ const cs: LocaleDictionary = {
   "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
     "Ukládání souborů profilu kvality do jiné kořenové složky zatím není k dispozici.",
   "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "Titul nebyl nalezen.",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "Knihovna titulu tento profil kvality nepřidává.",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "Najednou je vybráno příliš mnoho titulů. Vyberte méně titulů a zkuste to znovu.",
   "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
     "Tento profil kvality není přidán do knihovny tohoto titulu. Obnovte stránku a zkuste to znovu.",
   "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":

@@ -37,6 +37,28 @@ pub struct TitleProfileSlotOverrideInput {
     pub quality_profile_id: Option<String>,
 }
 
+/// Most titles one bulk switch of an added quality profile may name.
+pub const MAX_BULK_QUALITY_PROFILE_SWITCH_TITLES: usize = 100_000;
+
+/// Titles a bulk switch of an added quality profile left alone for one
+/// reason, a code from [`crate::error_reasons::profile_slots`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct BulkQualityProfileSwitchSkip {
+    pub reason: &'static str,
+    pub count: usize,
+}
+
+/// What a bulk switch of an added quality profile did.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct BulkQualityProfileSwitchOutcome {
+    /// Titles whose choice changed.
+    pub changed: usize,
+    /// Titles that already had the quality profile switched as asked.
+    pub unchanged: usize,
+    /// Titles left alone, counted by reason, in a stable order.
+    pub skipped: Vec<BulkQualityProfileSwitchSkip>,
+}
+
 /// A library's added quality profile with the name of the profile behind it.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct LibraryProfileSlotView {
@@ -696,6 +718,207 @@ impl AppUseCase {
             ));
         }
         Ok(parsed)
+    }
+
+    /// Switch the added quality profile `quality_profile_id` on or off for
+    /// many titles. Titles are matched to the key under which their own
+    /// library adds that quality profile, so a selection may span libraries.
+    /// Each library is checked for management permission once, and one
+    /// refusal changes nothing. Titles that do not exist, whose library does
+    /// not add the quality profile, or that a single title's switch would
+    /// refuse, are left alone and counted by reason.
+    ///
+    /// Switching off keeps a quality profile the title chose for the key and
+    /// retires what acquisition tracked under it, as a single title's switch
+    /// does. No file is touched.
+    ///
+    /// One read of the titles and one of their quality profiles, then one
+    /// write per distinct key; nothing is read or written per title.
+    pub async fn set_titles_added_quality_profile_enabled(
+        &self,
+        actor: &User,
+        title_ids: &[String],
+        quality_profile_id: &str,
+        enabled: bool,
+    ) -> AppResult<BulkQualityProfileSwitchOutcome> {
+        let mut ids = title_ids
+            .iter()
+            .map(|id| id.trim())
+            .filter(|id| !id.is_empty())
+            .map(str::to_string)
+            .collect::<Vec<_>>();
+        ids.sort();
+        ids.dedup();
+        if ids.len() > MAX_BULK_QUALITY_PROFILE_SWITCH_TITLES {
+            return Err(AppError::validation_refused(
+                reasons::BULK_TOO_MANY_TITLES,
+                format!(
+                    "Switch a quality profile for at most \
+                     {MAX_BULK_QUALITY_PROFILE_SWITCH_TITLES} titles at once."
+                ),
+            ));
+        }
+        let quality_profile_id = quality_profile_id.trim();
+        let mut outcome = BulkQualityProfileSwitchOutcome::default();
+        if ids.is_empty() {
+            return Ok(outcome);
+        }
+        let titles = self.services.catalog.titles.get_by_ids(&ids).await?;
+        let mut library_ids = titles
+            .iter()
+            .map(|title| title.library_id.as_str())
+            .collect::<Vec<_>>();
+        library_ids.sort_unstable();
+        library_ids.dedup();
+        for library_id in library_ids {
+            self.require_library_management_permission(actor, library_id)
+                .await?;
+        }
+
+        let mut skipped = std::collections::BTreeMap::<&'static str, usize>::new();
+        let missing = ids.len().saturating_sub(titles.len());
+        if missing > 0 {
+            skipped.insert(reasons::TITLE_NOT_FOUND, missing);
+        }
+        let title_ids_found = titles
+            .iter()
+            .map(|title| title.id.clone())
+            .collect::<Vec<_>>();
+        let mut rows = self
+            .services
+            .library
+            .quality_profile_slots
+            .title_profile_slot_rows(&title_ids_found)
+            .await?;
+
+        let mut catalog = None;
+        let mut template_allows = std::collections::HashMap::<String, bool>::new();
+        let mut by_key = std::collections::BTreeMap::<ProfileSlot, Vec<String>>::new();
+        for title in &titles {
+            let Some(crate::ports::TitleProfileSlotRows {
+                library_slots,
+                title_choices,
+            }) = rows.remove(&title.id)
+            else {
+                *skipped.entry(reasons::NOT_ADDED_BY_LIBRARY).or_default() += 1;
+                continue;
+            };
+            let Some(slot) = library_slots
+                .iter()
+                .find(|slot| slot.quality_profile_id == quality_profile_id)
+            else {
+                *skipped.entry(reasons::NOT_ADDED_BY_LIBRARY).or_default() += 1;
+                continue;
+            };
+            let choice = title_choices
+                .iter()
+                .find(|choice| choice.profile_slot == slot.profile_slot);
+            if choice.is_none_or(|choice| choice.enabled) == enabled {
+                outcome.unchanged += 1;
+                continue;
+            }
+            if enabled {
+                if slot.placement == ProfileSlotPlacement::SameFolder {
+                    let facet = title.facet.as_str().to_string();
+                    let allows = match template_allows.get(&facet) {
+                        Some(allows) => *allows,
+                        None => {
+                            let allows = match self
+                                .ensure_same_folder_template_names_quality_profile(&title.facet)
+                                .await
+                            {
+                                Ok(()) => true,
+                                Err(error)
+                                    if error.validation_reason()
+                                        == Some(
+                                            reasons::SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE,
+                                        ) =>
+                                {
+                                    false
+                                }
+                                Err(error) => return Err(error),
+                            };
+                            template_allows.insert(facet, allows);
+                            allows
+                        }
+                    };
+                    if !allows {
+                        *skipped
+                            .entry(reasons::SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE)
+                            .or_default() += 1;
+                        continue;
+                    }
+                }
+                // A quality profile the title chose while the key was off was
+                // never checked; check it as a single title's switch-on does.
+                if let Some(chosen) = choice.and_then(|choice| choice.quality_profile_id.as_deref())
+                {
+                    if catalog.is_none() {
+                        catalog = Some(self.load_quality_profiles().await?);
+                    }
+                    let known = catalog.as_deref().is_some_and(|catalog| {
+                        crate::settings::runtime::quality_profile_by_id(catalog, chosen)
+                            .ok()
+                            .flatten()
+                            .is_some()
+                    });
+                    if !known {
+                        *skipped.entry(reasons::UNKNOWN_PROFILE).or_default() += 1;
+                        continue;
+                    }
+                    let main = self.resolve_quality_profile_for_title(title).await?;
+                    if main.id == chosen {
+                        *skipped.entry(reasons::SAME_AS_MAIN_PROFILE).or_default() += 1;
+                        continue;
+                    }
+                    let duplicate =
+                        scryer_domain::effective_profile_slots(&library_slots, &title_choices)
+                            .iter()
+                            .any(|effective| match effective {
+                                EffectiveProfileSlot::Added {
+                                    profile_slot: other,
+                                    quality_profile_id: other_profile,
+                                    ..
+                                } => other != &slot.profile_slot && other_profile == chosen,
+                                EffectiveProfileSlot::Main => false,
+                            });
+                    if duplicate {
+                        *skipped.entry(reasons::DUPLICATE_PROFILE).or_default() += 1;
+                        continue;
+                    }
+                }
+            }
+            by_key
+                .entry(slot.profile_slot.clone())
+                .or_default()
+                .push(title.id.clone());
+        }
+
+        let slots = &self.services.library.quality_profile_slots;
+        for (profile_slot, key_title_ids) in &by_key {
+            let changed = slots
+                .set_titles_profile_slot_enabled(profile_slot, key_title_ids, enabled)
+                .await?;
+            let changed = usize::try_from(changed).unwrap_or(usize::MAX);
+            outcome.changed += changed;
+            // The write reaches only titles whose library still adds the key,
+            // so one removed since the read leaves its titles unchanged.
+            let lost = key_title_ids.len().saturating_sub(changed);
+            if lost > 0 {
+                *skipped.entry(reasons::NOT_ADDED_BY_LIBRARY).or_default() += lost;
+            }
+        }
+        if !by_key.is_empty() {
+            self.runtime.acquisition.added_profile_keys.invalidate();
+            for title_id in by_key.values().flatten() {
+                self.runtime.acquisition.target_cache.mark_title(title_id);
+            }
+        }
+        outcome.skipped = skipped
+            .into_iter()
+            .map(|(reason, count)| BulkQualityProfileSwitchSkip { reason, count })
+            .collect();
+        Ok(outcome)
     }
 
     /// A title's own choice changes which quality profiles it keeps and which

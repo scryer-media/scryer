@@ -1965,6 +1965,15 @@ export const libraryAddedQualityProfilesQuery = `query LibraryAddedQualityProfil
   }
 }`;
 
+/// The bulk edit's switches: each added quality profile a library adds, by
+/// quality profile, since keys differ between libraries.
+export const bulkAddedQualityProfilesQuery = `query BulkAddedQualityProfiles($libraryId: ID!) {
+  libraryAddedQualityProfiles(libraryId: $libraryId) {
+    qualityProfileId
+    qualityProfileName
+  }
+}`;
+
 /// The approval form's switches: each added quality profile's key and name.
 export const approvalAddedQualityProfilesQuery = `query ApprovalAddedQualityProfiles($libraryId: ID!) {
   libraryAddedQualityProfiles(libraryId: $libraryId) {

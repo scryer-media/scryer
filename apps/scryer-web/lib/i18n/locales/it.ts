@@ -11992,6 +11992,12 @@ const it: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Nessun tag è ancora definito. Un amministratore li definisce in Impostazioni > Tag.",
   "title.bulkAddTags": "Aggiungi tag",
+  "title.bulkAddedQualityProfiles":
+    "Profili qualità aggiunti",
+  "title.bulkQualityProfileSkipped":
+    "{{count}} titoli invariati: {{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "La modifica non si applica a loro.",
   "title.bulkRemoveTags": "Rimuovi tag",
   "title.catalogFilters.themes": "Temi",
   "title.catalogFilters.selectThemes": "Seleziona temi...",
@@ -14646,6 +14652,10 @@ const it: LocaleDictionary = {
     "Tenere i file di un profilo qualità in un'altra cartella radice non è ancora disponibile.",
   "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND":
     "Impossibile trovare il titolo.",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "La libreria del titolo non aggiunge questo profilo qualità.",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "Sono selezionati troppi titoli da modificare in una volta. Selezionane meno e riprova.",
   "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
     "Quel profilo qualità non è aggiunto alla libreria di questo titolo. Ricarica la pagina e riprova.",
   "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":

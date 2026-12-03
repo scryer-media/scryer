@@ -667,3 +667,86 @@ async fn switching_a_title_key_off_retires_its_state_and_switching_it_on_keeps_i
 
     assert_only_dropped_retired(&datastore, &kept).await;
 }
+
+#[tokio::test]
+async fn a_bulk_switch_retires_state_keeps_title_choices_and_skips_other_libraries() {
+    let (store, datastore) = test_store().await;
+    let (dropped, kept) = seed_retire_fixture(&datastore).await;
+    insert_title(&datastore, "title-chooser", "library-retire").await;
+    insert_library(&datastore, "library-plain").await;
+    insert_title(&datastore, "title-plain", "library-plain").await;
+    for slot in ["dropped", "kept"] {
+        store
+            .upsert_library_profile_slot(&library_slot("library-retire", slot, slot, 0))
+            .await
+            .expect("add the key");
+    }
+    store
+        .upsert_title_profile_slot_override(&title_choice(
+            "title-chooser",
+            "dropped",
+            true,
+            Some("profile-remux"),
+        ))
+        .await
+        .expect("fill the key with another profile");
+    let ids = ["title-retire", "title-chooser", "title-plain"]
+        .map(str::to_string)
+        .to_vec();
+
+    // Twelve binds hold one title per statement, so each title takes its own
+    // chunk of the one transaction.
+    let limit = lower_max_binds_for_tests(12);
+    let changed = store
+        .set_titles_profile_slot_enabled(&dropped, &ids, false)
+        .await
+        .expect("switch off");
+    drop(limit);
+    assert_eq!(
+        changed, 2,
+        "a title whose library lacks the key gets no choice"
+    );
+    assert_only_dropped_retired(&datastore, &kept).await;
+    assert_eq!(
+        store
+            .list_title_profile_slot_overrides("title-chooser")
+            .await
+            .expect("list choices"),
+        vec![title_choice(
+            "title-chooser",
+            "dropped",
+            false,
+            Some("profile-remux")
+        )]
+    );
+    assert!(
+        store
+            .list_title_profile_slot_overrides("title-plain")
+            .await
+            .expect("list choices")
+            .is_empty()
+    );
+
+    let changed = store
+        .set_titles_profile_slot_enabled(&dropped, &ids, true)
+        .await
+        .expect("switch on");
+    assert_eq!(changed, 2);
+    let resolved = resolve(&store, &["title-retire", "title-chooser"]).await;
+    assert_eq!(
+        resolved["title-chooser"],
+        vec![
+            EffectiveProfileSlot::Main,
+            added("dropped", "profile-remux", ProfileSlotPlacement::SameFolder),
+            added("kept", "kept", ProfileSlotPlacement::SameFolder),
+        ]
+    );
+    assert_eq!(
+        store
+            .set_titles_profile_slot_enabled(&dropped, &ids, true)
+            .await
+            .expect("switch on again"),
+        0,
+        "titles already on are not written"
+    );
+}

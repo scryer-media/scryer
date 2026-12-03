@@ -32,7 +32,9 @@ import {
   updateLibraryMutation,
   updateRuleSetMutation,
   updateTitleTagsMutation,
+  setTitlesAddedQualityProfileEnabledMutation,
 } from "@/lib/graphql/mutations";
+import type { BulkQualityProfileSwitch } from "@/lib/types/title-quality-profiles";
 import {
   browsePathQuery,
   deleteTitlePreviewQuery,
@@ -502,6 +504,31 @@ function batchFailureDetail(
 
 function withFailureDetail(message: string, detail: string | null): string {
   return detail ? `${message} ${detail}` : message;
+}
+
+type BulkQualityProfileSwitchResult = {
+  setTitlesAddedQualityProfileEnabled?: {
+    changed: number;
+    skipped: { reason: string; count: number }[];
+  } | null;
+};
+
+/**
+ * The titles each added quality profile switch left alone, summed by reason
+ * and read from the reason code, or null when none were.
+ */
+function bulkQualityProfileSkippedDetail(
+  skipped: ReadonlyMap<string, number>,
+  t: (key: string, values?: Record<string, string | number>) => string,
+): string | null {
+  const lines = [...skipped].map(([reason, count]) => {
+    const key = ERROR_REASON_KEYS[reason];
+    return t("title.bulkQualityProfileSkipped", {
+      count,
+      reason: key ? t(key) : t("title.bulkQualityProfileSkippedOther"),
+    });
+  });
+  return lines.length > 0 ? lines.join(" ") : null;
 }
 
 function libraryRootsInput(roots: RootFolderOption[]) {
@@ -4208,6 +4235,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     async (
       changes: TitleOptionUpdates,
       tagChanges: TitleTagsDelta = EMPTY_TITLE_TAGS_DELTA,
+      qualityProfileSwitches: BulkQualityProfileSwitch[] = [],
     ) => {
       const targets = [...editDialogTitles];
       if (targets.length === 0 || bulkActionBusy) {
@@ -4215,7 +4243,11 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
       }
       const hasOptionChanges = Object.keys(changes).length > 0;
       const hasTagChanges = !isEmptyTitleTagsDelta(tagChanges);
-      if (!hasOptionChanges && !hasTagChanges) {
+      if (
+        !hasOptionChanges &&
+        !hasTagChanges &&
+        qualityProfileSwitches.length === 0
+      ) {
         return;
       }
 
@@ -4246,13 +4278,55 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           }
         }
 
+        // Each added quality profile switch is one call for the whole
+        // selection; titles it does not apply to come back counted by reason.
+        const qualityProfileSkipped = new Map<string, number>();
+        for (const qualityProfileSwitch of qualityProfileSwitches) {
+          const switchResult = await client
+            .mutation<BulkQualityProfileSwitchResult>(
+              setTitlesAddedQualityProfileEnabledMutation,
+              {
+                input: {
+                  titleIds: targets.map((title) => title.id),
+                  qualityProfileId: qualityProfileSwitch.qualityProfileId,
+                  enabled: qualityProfileSwitch.enabled,
+                },
+              },
+            )
+            .toPromise();
+          if (switchResult.error) {
+            setGlobalStatus(
+              withFailureDetail(
+                t("status.bulkTitleUpdateFailed"),
+                batchFailureDetail(switchResult.error, t),
+              ),
+              { level: "ERROR" },
+            );
+            return;
+          }
+          for (const skip of switchResult.data
+            ?.setTitlesAddedQualityProfileEnabled?.skipped ?? []) {
+            qualityProfileSkipped.set(
+              skip.reason,
+              (qualityProfileSkipped.get(skip.reason) ?? 0) + skip.count,
+            );
+          }
+        }
+        const qualityProfileSkippedDetail = bulkQualityProfileSkippedDetail(
+          qualityProfileSkipped,
+          t,
+        );
+
         if (!hasOptionChanges) {
           await refetchCatalogTitlesById(targets.map((title) => title.id));
           setSelectedTitleIds(new Set());
           setBulkEditDialogOpen(false);
           setGlobalStatus(
-            t("status.bulkTitleUpdateSuccess", { count: targets.length }),
-            { level: "SUCCESS" },
+            withFailureDetail(
+              t("status.bulkTitleUpdateSuccess", { count: targets.length }),
+              qualityProfileSkippedDetail,
+            ),
+            { level: qualityProfileSkippedDetail ? "WARNING" : "SUCCESS" },
           );
           return;
         }
@@ -4315,8 +4389,11 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
         }
 
         setGlobalStatus(
-          t("status.bulkTitleUpdateSuccess", { count: succeededIds.length }),
-          { level: "SUCCESS" },
+          withFailureDetail(
+            t("status.bulkTitleUpdateSuccess", { count: succeededIds.length }),
+            qualityProfileSkippedDetail,
+          ),
+          { level: qualityProfileSkippedDetail ? "WARNING" : "SUCCESS" },
         );
       } catch (error) {
         setGlobalStatus(

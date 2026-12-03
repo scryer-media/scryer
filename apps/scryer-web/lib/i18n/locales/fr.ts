@@ -12088,6 +12088,12 @@ const fr: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Aucune étiquette n'est encore définie. Un administrateur les définit dans Paramètres > Étiquettes.",
   "title.bulkAddTags": "Ajouter des étiquettes",
+  "title.bulkAddedQualityProfiles":
+    "Profils de qualité ajoutés",
+  "title.bulkQualityProfileSkipped":
+    "{{count}} titres inchangés : {{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "La modification ne s'applique pas à eux.",
   "title.bulkRemoveTags": "Retirer des étiquettes",
   "title.catalogFilters.themes": "Thèmes",
   "title.catalogFilters.selectThemes": "Sélectionner des thèmes...",
@@ -14769,6 +14775,10 @@ const fr: LocaleDictionary = {
   "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
     "Ranger les fichiers d'un profil de qualité dans un autre dossier racine n'est pas encore disponible.",
   "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "Le titre est introuvable.",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "La bibliothèque du titre n'ajoute pas ce profil de qualité.",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "Trop de titres sont sélectionnés pour être modifiés en une fois. Sélectionnez moins de titres et réessayez.",
   "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
     "Ce profil de qualité n'est pas ajouté à la bibliothèque de ce titre. Rechargez la page et réessayez.",
   "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":

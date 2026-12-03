@@ -7030,8 +7030,15 @@ pub mod profile_slots {
     /// The request names another quality profile than the one the wanted
     /// item or search result it acts on belongs to.
     pub const KEY_MISMATCH: &str = "PROFILE_SLOTS_KEY_MISMATCH";
+    /// The title's library does not add the quality profile a bulk change
+    /// switches on or off.
+    pub const NOT_ADDED_BY_LIBRARY: &str = "PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY";
+    /// A bulk change names more titles than one request may change.
+    pub const BULK_TOO_MANY_TITLES: &str = "PROFILE_SLOTS_BULK_TOO_MANY_TITLES";
     /// Every reason owned by added quality profiles.
     pub const ALL: &[&str] = &[
+        NOT_ADDED_BY_LIBRARY,
+        BULK_TOO_MANY_TITLES,
         KEY_MISMATCH,
         SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE,
         SAME_AS_MAIN_PROFILE,

@@ -1592,6 +1592,39 @@ type BoolConfigValuePayload {
 }
 
 """
+What switching an added quality profile for many titles did.
+"""
+type BulkQualityProfileSwitchPayload {
+	"""
+	Titles whose choice changed.
+	"""
+	changed: Int!
+	"""
+	Titles that already had the quality profile switched as asked.
+	"""
+	unchanged: Int!
+	"""
+	Titles left alone, counted by reason.
+	"""
+	skipped: [BulkQualityProfileSwitchSkipPayload!]!
+}
+
+"""
+Titles a bulk change left alone for one reason.
+"""
+type BulkQualityProfileSwitchSkipPayload {
+	"""
+	Stable reason code, such as PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY when a
+	title's library does not add the quality profile.
+	"""
+	reason: String!
+	"""
+	How many titles were left alone for this reason.
+	"""
+	count: Int!
+}
+
+"""
 Calendar episode with title, library, monitoring, and air-date context.
 """
 type CalendarEpisodePayload {
@@ -24463,6 +24496,19 @@ type MutationRoot {
 		input: SetTitleQualityProfileChoiceInput!
 	): [TitleQualityProfilePayload!]!
 	"""
+	Switch an added quality profile on or off for many titles in one
+	request. Titles whose library does not add the quality profile, or
+	that a single title's change would refuse, are left alone and counted
+	by reason. Switching off keeps the files; titles stop searching and
+	importing for that profile.
+	"""
+	setTitlesAddedQualityProfileEnabled(
+		"""
+		Titles, the added quality profile, and whether it is on.
+		"""
+		input: SetTitlesAddedQualityProfileEnabledInput!
+	): BulkQualityProfileSwitchPayload!
+	"""
 	Drop a title's own choice for an added quality profile, so the
 	library's stands again. Returns the title's quality profiles.
 	"""
@@ -34130,6 +34176,26 @@ type SetTitleRequiredAudioPayload {
 	Whether the stored value changed.
 	"""
 	updated: Boolean!
+}
+
+"""
+Switch one added quality profile on or off for many titles at once.
+"""
+input SetTitlesAddedQualityProfileEnabledInput {
+	"""
+	Titles to change; at most 100000. Titles may belong to different
+	libraries.
+	"""
+	titleIds: [ID!]!
+	"""
+	The quality profile the titles' libraries add. Each title is changed
+	under the key its own library adds it with.
+	"""
+	qualityProfileId: ID!
+	"""
+	Whether the titles keep files under this quality profile.
+	"""
+	enabled: Boolean!
 }
 
 """

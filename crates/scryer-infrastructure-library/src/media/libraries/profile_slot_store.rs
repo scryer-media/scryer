@@ -475,6 +475,52 @@ impl QualityProfileSlotRepository for QualityProfileSlotStore {
         .await
     }
 
+    /// One transaction. Each chunk of titles takes one upsert (or, switching
+    /// on, one update) and, switching off, the three retire statements bound
+    /// to the chunk's ids. Only titles whose library adds the key when the
+    /// statement runs get a choice written.
+    async fn set_titles_profile_slot_enabled(
+        &self,
+        profile_slot: &ProfileSlot,
+        title_ids: &[String],
+        enabled: bool,
+    ) -> AppResult<u64> {
+        require_added(profile_slot)?;
+        if title_ids.is_empty() {
+            return Ok(0);
+        }
+        // The coverage statement binds the chunk four times, with the key's
+        // suffix once each time.
+        let per_statement = TITLES_PER_STATEMENT
+            .min(max_binds(&self.datastore.read_exec()).saturating_sub(8) / 4)
+            .max(1);
+        let chunks = title_ids
+            .chunks(per_statement)
+            .map(<[String]>::to_vec)
+            .collect::<Vec<_>>();
+        let slot = profile_slot.as_str().to_string();
+        let now = self.now_arg()?;
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "set_titles_profile_slot_enabled",
+            move |tx| {
+                let chunks = chunks.clone();
+                let slot = slot.clone();
+                let now = now.clone();
+                Box::pin(async move {
+                    let mut changed = 0;
+                    for chunk in &chunks {
+                        changed +=
+                            switch_titles_profile_slot_chunk(tx, &slot, chunk, enabled, &now)
+                                .await?;
+                    }
+                    Ok(changed)
+                })
+            },
+        )
+        .await
+    }
+
     /// The library side is one row per added key. The title side reads the
     /// distinct profiles titles fill a key with from the index on that
     /// column, so its size follows the quality profiles, not the titles.
@@ -499,6 +545,116 @@ impl QualityProfileSlotRepository for QualityProfileSlotStore {
         })
         .collect()
     }
+}
+
+/// Switch the added key `slot` on or off for one chunk of titles, in the
+/// caller's transaction; see
+/// [`QualityProfileSlotRepository::set_titles_profile_slot_enabled`].
+async fn switch_titles_profile_slot_chunk(
+    tx: &mut SqlTx<'_>,
+    slot: &str,
+    title_ids: &[String],
+    enabled: bool,
+    now: &SqlArg,
+) -> AppResult<u64> {
+    let placeholders = vec!["{}"; title_ids.len()].join(", ");
+    let ids = || title_ids.iter().cloned().map(SqlArg::Text);
+    if enabled {
+        let args = [
+            SqlArg::Bool(true),
+            now.clone(),
+            SqlArg::Text(slot.to_string()),
+            SqlArg::Bool(false),
+        ]
+        .into_iter()
+        .chain(ids())
+        .collect::<Vec<_>>();
+        return SqlRuntime::execute(
+            SqlExec::Tx(tx),
+            &format!(
+                "UPDATE title_quality_profile_slots SET enabled = {{}}, updated_at = {{}}
+                  WHERE profile_slot = {{}} AND enabled = {{}}
+                    AND title_id IN ({placeholders})"
+            ),
+            &args,
+        )
+        .await;
+    }
+    // What acquisition tracked under the key for these titles goes in the
+    // same transaction as their choices, as a single title's switch-off does.
+    let slot_and_ids = std::iter::once(SqlArg::Text(slot.to_string()))
+        .chain(ids())
+        .collect::<Vec<_>>();
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        &format!(
+            "DELETE FROM wanted_items
+              WHERE profile_slot = {{}} AND title_id IN ({placeholders})"
+        ),
+        &slot_and_ids,
+    )
+    .await?;
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        &format!(
+            "UPDATE pending_releases SET status = 'dismissed'
+              WHERE profile_slot = {{}}
+                AND status IN ('waiting', 'standby', 'needs_review')
+                AND title_id IN ({placeholders})"
+        ),
+        &slot_and_ids,
+    )
+    .await?;
+    let suffix = format!("#{slot}");
+    let coverage_args = (0..4)
+        .flat_map(|_| std::iter::once(SqlArg::Text(suffix.clone())).chain(ids()))
+        .collect::<Vec<_>>();
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        &format!(
+            "DELETE FROM scope_indexer_coverage
+              WHERE scope_key IN (
+                    SELECT 'title:' || t.id || {{}} FROM titles t WHERE t.id IN ({placeholders})
+                    UNION ALL
+                    SELECT 'episode:' || e.id || {{}} FROM episodes e
+                     WHERE e.title_id IN ({placeholders})
+                    UNION ALL
+                    SELECT 'collection:' || c.id || {{}} FROM collections c
+                     WHERE c.title_id IN ({placeholders})
+                    UNION ALL
+                    SELECT 'series_movie:' || l.id || {{}} FROM series_movie_links l
+                     WHERE l.series_title_id IN ({placeholders}))"
+        ),
+        &coverage_args,
+    )
+    .await?;
+    let args = [
+        SqlArg::Text(slot.to_string()),
+        SqlArg::Bool(false),
+        now.clone(),
+        now.clone(),
+        SqlArg::Text(slot.to_string()),
+    ]
+    .into_iter()
+    .chain(ids())
+    .collect::<Vec<_>>();
+    SqlRuntime::execute(
+        SqlExec::Tx(tx),
+        &format!(
+            "INSERT INTO title_quality_profile_slots
+             (title_id, profile_slot, enabled, quality_profile_id, created_at, updated_at)
+             SELECT t.id, {{}}, {{}}, NULL, {{}}, {{}}
+               FROM titles t
+               JOIN library_quality_profile_slots ls
+                 ON ls.library_id = t.library_id AND ls.profile_slot = {{}}
+              WHERE t.id IN ({placeholders})
+             ON CONFLICT(title_id, profile_slot) DO UPDATE SET
+                enabled = excluded.enabled,
+                updated_at = excluded.updated_at"
+        ),
+        &args,
+    )
+    .await
 }
 
 /// Each title's library quality profiles and its own choices, as read.

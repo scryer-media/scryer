@@ -10565,6 +10565,12 @@ const zh_CN: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "尚未定义任何标签。管理员可在“设置 > 标签”中定义。",
   "title.bulkAddTags": "添加标签",
+  "title.bulkAddedQualityProfiles":
+    "已添加的质量配置文件",
+  "title.bulkQualityProfileSkipped":
+    "{{count}} 个作品未更改：{{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "此更改不适用于这些作品。",
   "title.bulkRemoveTags": "移除标签",
   "title.catalogFilters.themes": "主题",
   "title.catalogFilters.selectThemes": "选择主题...",
@@ -12991,6 +12997,10 @@ const zh_CN: LocaleDictionary = {
   "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
     "将质量配置文件的文件存放在另一个根文件夹中的功能尚不可用。",
   "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "找不到作品。",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "此作品的媒体库未添加该质量配置文件。",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "一次选择的作品过多，无法同时更改。请减少所选作品后重试。",
   "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
     "该质量配置文件未添加到此作品的媒体库。请刷新页面后重试。",
   "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE": "该质量配置文件已不存在。",

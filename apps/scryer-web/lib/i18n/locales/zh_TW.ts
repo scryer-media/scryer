@@ -9092,6 +9092,12 @@ const zh_TW: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "尚未定義任何標籤。管理員可在「設定 > 標籤」中定義。",
   "title.bulkAddTags": "新增標籤",
+  "title.bulkAddedQualityProfiles":
+    "已新增的品質設定檔",
+  "title.bulkQualityProfileSkipped":
+    "{{count}} 個作品未變更：{{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "此變更不適用於這些作品。",
   "title.bulkRemoveTags": "移除標籤",
   "title.catalogFilters.themes": "主題",
   "title.catalogFilters.selectThemes": "選擇主題...",
@@ -12997,6 +13003,10 @@ const zh_TW: LocaleDictionary = {
   "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
     "將品質設定檔的檔案存放在另一個根資料夾中的功能尚未提供。",
   "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "找不到作品。",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "此作品的媒體庫未新增該品質設定檔。",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "一次選取的作品過多，無法同時變更。請減少所選作品後重試。",
   "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
     "該品質設定檔未新增到此作品的媒體庫。請重新載入頁面後重試。",
   "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE": "該品質設定檔已不存在。",

@@ -147,6 +147,59 @@ pub struct SetTitleQualityProfileChoiceInput {
     pub quality_profile_id: Option<ID>,
 }
 
+#[derive(InputObject, Clone)]
+/// Switch one added quality profile on or off for many titles at once.
+pub struct SetTitlesAddedQualityProfileEnabledInput {
+    /// Titles to change; at most 100000. Titles may belong to different
+    /// libraries.
+    #[graphql(validator(max_items = 100000))]
+    pub title_ids: Vec<ID>,
+    /// The quality profile the titles' libraries add. Each title is changed
+    /// under the key its own library adds it with.
+    pub quality_profile_id: ID,
+    /// Whether the titles keep files under this quality profile.
+    pub enabled: bool,
+}
+
+#[derive(SimpleObject, Clone)]
+/// Titles a bulk change left alone for one reason.
+pub struct BulkQualityProfileSwitchSkipPayload {
+    /// Stable reason code, such as PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY when a
+    /// title's library does not add the quality profile.
+    pub reason: String,
+    /// How many titles were left alone for this reason.
+    pub count: i64,
+}
+
+#[derive(SimpleObject, Clone)]
+/// What switching an added quality profile for many titles did.
+pub struct BulkQualityProfileSwitchPayload {
+    /// Titles whose choice changed.
+    pub changed: i64,
+    /// Titles that already had the quality profile switched as asked.
+    pub unchanged: i64,
+    /// Titles left alone, counted by reason.
+    pub skipped: Vec<BulkQualityProfileSwitchSkipPayload>,
+}
+
+impl From<scryer_application::BulkQualityProfileSwitchOutcome> for BulkQualityProfileSwitchPayload {
+    fn from(outcome: scryer_application::BulkQualityProfileSwitchOutcome) -> Self {
+        let count = |value: usize| i64::try_from(value).unwrap_or(i64::MAX);
+        Self {
+            changed: count(outcome.changed),
+            unchanged: count(outcome.unchanged),
+            skipped: outcome
+                .skipped
+                .into_iter()
+                .map(|skip| BulkQualityProfileSwitchSkipPayload {
+                    reason: skip.reason.to_string(),
+                    count: count(skip.count),
+                })
+                .collect(),
+        }
+    }
+}
+
 #[derive(SimpleObject, Clone)]
 /// The quality profile a file, wanted item or decision belongs to.
 pub struct QualityProfileAssignmentPayload {

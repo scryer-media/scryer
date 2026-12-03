@@ -11540,6 +11540,12 @@ const ko: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "아직 정의된 태그가 없습니다. 관리자가 설정 > 태그에서 정의합니다.",
   "title.bulkAddTags": "태그 추가",
+  "title.bulkAddedQualityProfiles":
+    "추가 품질 프로필",
+  "title.bulkQualityProfileSkipped":
+    "타이틀 {{count}}개는 변경되지 않았습니다: {{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "이 변경은 해당 타이틀에 적용되지 않습니다.",
   "title.bulkRemoveTags": "태그 제거",
   "title.catalogFilters.themes": "테마",
   "title.catalogFilters.selectThemes": "테마 선택...",
@@ -14094,6 +14100,10 @@ const ko: LocaleDictionary = {
   "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
     "품질 프로필의 파일을 다른 루트 폴더에 두는 기능은 아직 사용할 수 없습니다.",
   "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "타이틀을 찾을 수 없습니다.",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "이 타이틀의 라이브러리는 이 품질 프로필을 추가하지 않습니다.",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "한 번에 변경하기에는 선택한 타이틀이 너무 많습니다. 타이틀을 줄인 뒤 다시 시도하세요.",
   "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
     "해당 품질 프로필은 이 타이틀의 라이브러리에 추가되어 있지 않습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
   "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":
