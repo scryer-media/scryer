@@ -379,3 +379,109 @@ async fn an_added_profiles_file_is_evaluated_under_its_own_profile() {
         saved.evaluation.entries
     );
 }
+
+/// Refresh one file's score, read it back and return it with the score the
+/// file gets under `profile` and its kept key.
+async fn refreshed_and_expected_score(
+    app: &AppUseCase,
+    user: &User,
+    files: &MockMediaFileRepo,
+    id: &str,
+    profile: &QualityProfile,
+) -> (i32, i32) {
+    app.refresh_file_score(user, id, &chrono::Utc::now().to_rfc3339())
+        .await
+        .expect("refresh the file's score");
+    let saved = app
+        .media_file_score_evaluation(user, id)
+        .await
+        .expect("read the file's score")
+        .expect("a saved score");
+    assert!(!saved.stale);
+    let row = files.get_media_file_by_id(id).await.unwrap().unwrap();
+    let title = app.get_title(user, &row.title_id).await.unwrap().unwrap();
+    let context = app
+        .resolve_canonical_scoring_context(&title, profile)
+        .await
+        .for_profile_slot(row.profile_slot.clone());
+    let expected = crate::canonical_scoring::score_media_file_preview(
+        &row,
+        &context.view(Default::default(), false),
+    );
+    (saved.evaluation.score, expected.scored.total)
+}
+
+/// A file stays scorable when its title switches the added quality profile
+/// it is kept for off: it is judged under the built-in default, as a scan's
+/// role election judges it, while a live added profile's file is judged
+/// under that profile and a main file under the title's main profile.
+#[tokio::test]
+async fn a_file_kept_after_its_added_profile_is_switched_off_is_still_scored() {
+    use crate::null_repositories::InMemoryQualityProfileSlotRepository;
+    use crate::ports::QualityProfileSlotRepository;
+
+    let (app, user, files, id) = fixture().await;
+    let slots = Arc::new(InMemoryQualityProfileSlotRepository::default());
+    let app =
+        app.with_test_overrides(|services| services.with_quality_profile_slot_store(slots.clone()));
+    let added =
+        scryer_domain::ProfileSlot::parse_added("q00000000000000c2").expect("generated form");
+    let row = files.get_media_file_by_id(&id).await.unwrap().unwrap();
+    let title = app.get_title(&user, &row.title_id).await.unwrap().unwrap();
+    slots
+        .upsert_library_profile_slot(&scryer_domain::LibraryProfileSlot {
+            library_id: title.library_id.clone(),
+            profile_slot: added.clone(),
+            quality_profile_id: "4k".to_string(),
+            position: 1,
+            placement: scryer_domain::ProfileSlotPlacement::SameFolder,
+        })
+        .await
+        .unwrap();
+    slots.place_title(&title.id, &title.library_id);
+
+    let main = app.resolve_quality_profile_for_title(&title).await.unwrap();
+    let (saved, expected) = refreshed_and_expected_score(&app, &user, &files, &id, &main).await;
+    assert_eq!(saved, expected, "a main file is judged as before");
+
+    files
+        .store
+        .lock()
+        .await
+        .iter_mut()
+        .find(|file| file.id == id)
+        .unwrap()
+        .profile_slot = added.clone();
+    let live = app
+        .resolve_quality_profile_for_title_in_slot(&title, Some("movie"), &added)
+        .await
+        .unwrap();
+    assert_eq!(live.id, "4k");
+    let (saved, expected) = refreshed_and_expected_score(&app, &user, &files, &id, &live).await;
+    assert_eq!(
+        saved, expected,
+        "a live added profile's file is judged under it"
+    );
+
+    slots
+        .upsert_title_profile_slot_override(&scryer_domain::TitleProfileSlotOverride {
+            title_id: title.id.clone(),
+            profile_slot: added.clone(),
+            enabled: false,
+            quality_profile_id: None,
+        })
+        .await
+        .unwrap();
+    let (saved, expected) = refreshed_and_expected_score(
+        &app,
+        &user,
+        &files,
+        &id,
+        &crate::builtin_default_quality_profile(),
+    )
+    .await;
+    assert_eq!(
+        saved, expected,
+        "a switched-off profile's file is judged under the built-in default"
+    );
+}

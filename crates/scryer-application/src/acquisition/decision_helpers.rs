@@ -303,6 +303,34 @@ impl AppUseCase {
         .await
     }
 
+    /// The quality profile a kept file is scored under: the one of the key it
+    /// is kept for, as [`Self::resolve_quality_profile_for_title_in_slot`]
+    /// resolves it. A file kept after its title switched that added quality
+    /// profile off stays scorable: like a library scan's role election, it
+    /// is judged under the built-in default instead of being refused.
+    pub(crate) async fn resolve_quality_profile_for_kept_file(
+        &self,
+        title: &Title,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<QualityProfile> {
+        if profile_slot.is_main() {
+            return self.resolve_quality_profile_for_title(title).await;
+        }
+        let category = crate::post_download_gate::facet_to_category_hint(&title.facet);
+        match self
+            .resolve_quality_profile_for_title_in_slot(title, Some(category), profile_slot)
+            .await
+        {
+            Err(error)
+                if error.validation_reason()
+                    == Some(crate::error_reasons::profile_slots::UNKNOWN_KEY) =>
+            {
+                Ok(crate::builtin_default_quality_profile())
+            }
+            result => result,
+        }
+    }
+
     /// [`Self::resolve_quality_profile_for_title_in_slot`] reading the title's
     /// quality profiles through `reads` when it covers the title, so a walk or
     /// an RSS visit reads them once per title.

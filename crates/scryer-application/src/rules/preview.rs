@@ -523,13 +523,9 @@ impl AppUseCase {
             .as_ref()
             .map(|(file, _)| file.profile_slot.clone())
             .unwrap_or_else(scryer_domain::ProfileSlot::main);
-        let profile = if profile_slot.is_main() {
-            self.resolve_quality_profile_for_title(&title).await?
-        } else {
-            let category = crate::post_download_gate::facet_to_category_hint(&title.facet);
-            self.resolve_quality_profile_for_title_in_slot(&title, Some(category), &profile_slot)
-                .await?
-        };
+        let profile = self
+            .resolve_quality_profile_for_kept_file(&title, &profile_slot)
+            .await?;
         let episodes = self
             .services
             .catalog
