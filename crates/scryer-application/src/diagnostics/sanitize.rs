@@ -10,18 +10,25 @@
 //! 2. URLs, whose host, userinfo, path and query are dropped;
 //! 3. email addresses;
 //! 4. absolute Unix, Windows and UNC paths, whose directory portion is dropped
-//!    (see [`PATH_POLICY`]);
+//!    and whose file name becomes a stand-in (see [`PATH_POLICY`]);
 //! 5. known values gathered from the instance (names, hosts, usernames,
 //!    labels, secrets, paths), each replaced by a stable pseudonym;
 //! 6. `host:port` pairs, bare host names under common top-level domains, and
 //!    IP addresses.
 //!
 //! Structured log lines are additionally sanitized by field name, so a field
-//! called `password` or `base_url` loses its value whatever it looks like.
+//! called `password` or `base_url` loses its value whatever it looks like, and
+//! a `title` or `release` field becomes a stand-in.
+//!
+//! Title, release and file names become `<name-N>` stand-ins that keep the
+//! segments naming a file's kind: its extension and any part, volume or
+//! recovery marker. One name reads as the same stand-in throughout a bundle,
+//! and a release and its files share one (`<name-2>`, `<name-2>.mkv`,
+//! `<name-2>.part01.rar`).
 
 use std::collections::HashMap;
 use std::net::{Ipv4Addr, Ipv6Addr};
-use std::sync::OnceLock;
+use std::sync::{Mutex, OnceLock};
 
 use regex::{Regex, RegexBuilder};
 use serde_json::Value;
@@ -30,16 +37,18 @@ use serde_json::Value;
 /// stripped. Directories are always removed.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum PathPolicy {
-    /// Keep a final component that looks like a file or release name (it
-    /// contains a `.`); parse and import problems cannot be diagnosed without
-    /// it. A final component without a `.` is treated as a directory.
-    KeepFileName,
+    /// Replace a final component that looks like a file or release name (it
+    /// contains a `.`) with a stand-in that keeps its extension and its part,
+    /// volume and recovery markers; parse and import problems cannot be
+    /// diagnosed without them. A final component without a `.` is treated as
+    /// a directory.
+    KeepFileKind,
     /// Replace the whole path with a placeholder.
     RedactAll,
 }
 
 /// The single policy point for file and release names inside paths.
-pub const PATH_POLICY: PathPolicy = PathPolicy::KeepFileName;
+pub const PATH_POLICY: PathPolicy = PathPolicy::KeepFileKind;
 
 /// Names shorter than this are not replaced: a two-letter name would rewrite
 /// every occurrence of those letters. The count of skipped values is reported.
@@ -231,7 +240,7 @@ impl KnownValues {
             FieldClass::Secret => self.secret(text),
             FieldClass::Url | FieldClass::Host => self.url(pseudonym, text),
             FieldClass::User | FieldClass::EntityName => self.name(pseudonym, text),
-            FieldClass::Path | FieldClass::Plain => {}
+            FieldClass::Path | FieldClass::MediaName | FieldClass::Plain => {}
         }
         for line in text.lines() {
             for piece in line.split("=>") {
@@ -306,6 +315,8 @@ pub(crate) enum FieldClass {
     Path,
     User,
     EntityName,
+    /// A title, release or file name: replaced by a stand-in.
+    MediaName,
     Plain,
 }
 
@@ -379,10 +390,22 @@ const USER_KEYS: &[&str] = &[
     "externaluserid",
 ];
 
-/// Names that end in `name` but carry a code-defined value or a release name.
-const NAME_ALLOWLIST: &[&str] = &[
-    "filename",
+/// Fields that name a title, a release or a file.
+const MEDIA_NAME_KEYS: &[&str] = &[
+    "release",
     "releasename",
+    "filename",
+    "nzbname",
+    "torrentname",
+    "downloadname",
+];
+
+/// Field-name endings for a title, a release or a file name (`title`,
+/// `release_title`, `source_title`, `client_title_name`, `standby_release`).
+const MEDIA_NAME_SUFFIXES: &[&str] = &["title", "titlename", "release", "filename"];
+
+/// Names that end in `name` but carry a code-defined value.
+const NAME_ALLOWLIST: &[&str] = &[
     "operationname",
     "jobname",
     "eventname",
@@ -449,6 +472,13 @@ pub(crate) fn classify_field(key: &str) -> FieldClass {
         || key.ends_with("email")
     {
         return FieldClass::User;
+    }
+    if MEDIA_NAME_KEYS.contains(&key.as_str())
+        || MEDIA_NAME_SUFFIXES
+            .iter()
+            .any(|suffix| key.ends_with(suffix))
+    {
+        return FieldClass::MediaName;
     }
     if NAME_ALLOWLIST.contains(&key.as_str()) {
         return FieldClass::Plain;
@@ -665,6 +695,27 @@ fn looks_like_absolute_path(text: &str) -> bool {
         || (bytes.len() >= 3 && bytes[0] == b'\\' && bytes[1] == b'\\')
 }
 
+/// Where a path in free text ends: at the first delimiter, except an
+/// apostrophe inside a word (`Don't`, `JoJo's`), which belongs to the name.
+fn path_extent_end(rest: &str) -> usize {
+    let mut previous = None;
+    let mut characters = rest.char_indices().peekable();
+    while let Some((index, character)) = characters.next() {
+        if is_path_delimiter(character) {
+            let inside_word = character == '\''
+                && previous.is_some_and(char::is_alphanumeric)
+                && characters
+                    .peek()
+                    .is_some_and(|(_, next)| next.is_alphanumeric());
+            if !inside_word {
+                return index;
+            }
+        }
+        previous = Some(character);
+    }
+    rest.len()
+}
+
 /// Characters that end a path in free text.
 fn is_path_delimiter(character: char) -> bool {
     matches!(
@@ -685,6 +736,7 @@ pub struct Sanitizer {
     paths: Vec<(String, String)>,
     skipped_short: usize,
     skipped_protected: usize,
+    media: Mutex<MediaNames>,
 }
 
 impl Sanitizer {
@@ -710,6 +762,7 @@ impl Sanitizer {
             paths,
             skipped_short: known.skipped_short,
             skipped_protected: known.skipped_protected,
+            media: Mutex::new(MediaNames::default()),
         }
     }
 
@@ -838,8 +891,26 @@ impl Sanitizer {
                     self.value(value)
                 }
             }
+            FieldClass::MediaName => {
+                let trimmed = value.trim();
+                if trimmed.is_empty() || (trimmed.starts_with('<') && trimmed.ends_with('>')) {
+                    value.to_string()
+                } else if looks_like_absolute_path(trimmed) {
+                    join(self.render_path(value))
+                } else {
+                    self.media_stand_in(value)
+                }
+            }
             FieldClass::Plain => self.text(value),
         }
+    }
+
+    /// The stand-in for a title, release or file name.
+    fn media_stand_in(&self, name: &str) -> String {
+        self.media
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .stand_in(name)
     }
 
     /// Sanitizes a JSON value in place: object fields by name, then strings by
@@ -1066,7 +1137,7 @@ impl Sanitizer {
                 continue;
             }
             let rest = &text[offset..];
-            let mut extent_end = rest.find(is_path_delimiter).unwrap_or(rest.len());
+            let mut extent_end = path_extent_end(rest);
             // A REMOTE => LOCAL mapping line holds two paths.
             if let Some(arrow) = rest.find("=>") {
                 extent_end = extent_end.min(arrow);
@@ -1145,6 +1216,10 @@ impl Sanitizer {
         }
         let last_separator = path.rfind(['/', '\\']);
         let name = last_separator.map_or(path, |index| &path[index + 1..]);
+        // A path in prose runs on into the words after it: the file name
+        // ends at the first word that ends in a kind segment, and the rest
+        // stays text.
+        let (name, rest) = split_name_from_prose(name);
         // Under a known root, `<…>` marks dropped directories below it; an
         // unknown `<path>` already stands for the whole directory.
         let nested = root.is_some_and(|(root, _)| {
@@ -1156,12 +1231,18 @@ impl Sanitizer {
         });
         let middle = if nested { "/<…>/" } else { "/" };
         match PATH_POLICY {
-            PathPolicy::KeepFileName if name.contains('.') && !name.trim().is_empty() => vec![
-                Segment::Done(format!("{prefix}{middle}")),
-                Segment::Raw(name.to_string()),
-            ],
-            PathPolicy::KeepFileName if name.is_empty() => vec![Segment::Done(prefix)],
-            PathPolicy::KeepFileName => {
+            PathPolicy::KeepFileKind if name.contains('.') && !name.trim().is_empty() => {
+                let mut segments = vec![Segment::Done(format!(
+                    "{prefix}{middle}{}",
+                    self.media_stand_in(name)
+                ))];
+                if !rest.is_empty() {
+                    segments.push(Segment::Raw(rest.to_string()));
+                }
+                segments
+            }
+            PathPolicy::KeepFileKind if name.is_empty() => vec![Segment::Done(prefix)],
+            PathPolicy::KeepFileKind => {
                 vec![Segment::Done(format!(
                     "{prefix}{middle}{}",
                     placeholder("dir")
@@ -1243,6 +1324,125 @@ impl Sanitizer {
                 &captures[2]
             ))])
         })
+    }
+}
+
+/// How many distinct names one sanitizer gives a numbered stand-in; past it
+/// a name becomes `<name>`. A bundle's logs are bounded, so this is only a
+/// backstop.
+const MAX_MEDIA_NAMES: usize = 100_000;
+
+/// File extensions that name a file's kind and stay on its stand-in.
+const KIND_EXTENSIONS: &[&str] = &[
+    "mkv", "mp4", "m4v", "avi", "mov", "wmv", "mpg", "mpeg", "m2ts", "ts", "webm", "flv", "iso",
+    "img", "vob", "srt", "ass", "ssa", "sub", "idx", "sup", "vtt", "nfo", "sfv", "nzb", "torrent",
+    "par", "par2", "par3", "rar", "zip", "7z", "gz", "bz2", "xz", "zst", "tar", "txt", "jpg",
+    "jpeg", "png", "webp", "gif", "mp3", "flac", "m4a", "m4b", "aac", "ogg", "opus", "wav", "exe",
+    "log", "json", "toml", "yaml", "yml", "db", "sqlite", "nzbget", "partial", "tmp",
+];
+
+/// One segment of a file name that names its kind rather than the file: a
+/// known extension, a recovery volume (`.rev`), a split part (`.r04`, `.z01`,
+/// `.001`), or a volume marker (`.part02`, `.vol003+04`, `.vol003-04`).
+fn is_kind_segment(segment: &str) -> bool {
+    let lowered = segment.to_ascii_lowercase();
+    let numbered_after = |prefix: &str| {
+        lowered.strip_prefix(prefix).is_some_and(|number| {
+            number.starts_with(|c: char| c.is_ascii_digit())
+                && number
+                    .chars()
+                    .all(|c| c.is_ascii_digit() || matches!(c, '+' | '-'))
+        })
+    };
+    if lowered == "rev" || numbered_after("part") || numbered_after("vol") {
+        return true;
+    }
+    let bytes = lowered.as_bytes();
+    if bytes.len() >= 3
+        && matches!(bytes[0], b'r' | b's' | b'z')
+        && bytes[1..].iter().all(u8::is_ascii_digit)
+    {
+        return true;
+    }
+    if bytes.len() == 3 && bytes.iter().all(u8::is_ascii_digit) {
+        return true;
+    }
+    KIND_EXTENSIONS.contains(&lowered.as_str())
+}
+
+/// Where a name's stem may end: after each kind segment peeled from the end,
+/// longest stem first. `Name.mkv.vol003+04.par2` may end at
+/// `Name.mkv.vol003+04`, `Name.mkv` or `Name`.
+fn stem_cuts(name: &str) -> Vec<usize> {
+    let mut cuts = Vec::new();
+    let mut cut = name.len();
+    while let Some(dot) = name[..cut].rfind('.') {
+        if dot == 0 || !is_kind_segment(&name[dot + 1..cut]) {
+            break;
+        }
+        cut = dot;
+        cuts.push(cut);
+    }
+    cuts
+}
+
+/// Splits a path's last component into the file name and the prose after it:
+/// the name ends after the first whitespace-separated word that ends in a
+/// kind segment. With no such word the whole component is the name.
+fn split_name_from_prose(component: &str) -> (&str, &str) {
+    if !component.contains(char::is_whitespace) {
+        return (component, "");
+    }
+    let mut start = 0;
+    for word in component.split_inclusive(char::is_whitespace) {
+        let end = start + word.trim_end().len();
+        if !stem_cuts(&component[start..end]).is_empty() {
+            return (&component[..end], &component[end..]);
+        }
+        start += word.len();
+    }
+    (component, "")
+}
+
+/// The stand-ins one sanitizer has given out, so a name reads the same
+/// throughout a bundle and the files of one release share its stand-in.
+#[derive(Default)]
+struct MediaNames {
+    /// ASCII-lowercased name or stem -> stand-in.
+    found: HashMap<String, String>,
+    count: usize,
+}
+
+impl MediaNames {
+    fn stand_in(&mut self, name: &str) -> String {
+        let name = name.trim();
+        let lowered = name.to_ascii_lowercase();
+        if let Some(stand_in) = self.found.get(&lowered) {
+            return stand_in.clone();
+        }
+        let cuts = stem_cuts(name);
+        // A stem an earlier name already holds keeps its stand-in.
+        let known = cuts.iter().find_map(|cut| {
+            self.found
+                .get(&lowered[..*cut])
+                .map(|stand_in| format!("{stand_in}{}", &name[*cut..]))
+        });
+        if let Some(stand_in) = known {
+            if self.found.len() < MAX_MEDIA_NAMES {
+                self.found.insert(lowered, stand_in.clone());
+            }
+            return stand_in;
+        }
+        let cut = cuts.last().copied().unwrap_or(name.len());
+        if self.found.len() >= MAX_MEDIA_NAMES {
+            return format!("{}{}", placeholder("name"), &name[cut..]);
+        }
+        self.count += 1;
+        let stem = placeholder(&format!("name-{}", self.count));
+        let stand_in = format!("{stem}{}", &name[cut..]);
+        self.found.insert(lowered[..cut].to_string(), stem);
+        self.found.insert(lowered, stand_in.clone());
+        stand_in
     }
 }
 

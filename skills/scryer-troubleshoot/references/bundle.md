@@ -37,8 +37,8 @@ Never read a log or `metrics.prom` whole.
 
 `sanitization`: `best_effort` (always true), `passes` (in order:
 structured_field_names, secret_patterns, urls, emails,
-paths_keep_file_name, known_values, host_port, bare_hosts, ip_addresses),
-`path_policy` (`keep_file_name` or `redact_all`), `known_values` (count of
+paths_keep_file_kind, known_values, host_port, bare_hosts, ip_addresses),
+`path_policy` (`keep_file_kind` or `redact_all`), `known_values` (count of
 configured values replaced), `short_values_not_replaced`,
 `vocabulary_values_not_replaced`.
 
