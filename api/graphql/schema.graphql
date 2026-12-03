@@ -8759,6 +8759,10 @@ type GeneralSettingsPayload {
 	Additional trusted plugin HTTP certificates.
 	"""
 	pluginHttpTrustedCertificates: [PluginHttpTrustedCertificatePayload!]!
+	"""
+	Instance-wide metadata language (ISO 639-3) that discovery and title metadata are fetched in. Change it with `rehydrateAllMetadata`.
+	"""
+	metadataLanguage: String!
 }
 
 """

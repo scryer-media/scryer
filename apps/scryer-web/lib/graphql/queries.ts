@@ -3474,6 +3474,7 @@ export const generalSettingsQuery = `query GeneralSettings {
       fingerprintSha256
       pem
     }
+    metadataLanguage
   }
 }`;
 

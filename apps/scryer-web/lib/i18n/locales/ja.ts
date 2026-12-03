@@ -6447,6 +6447,9 @@ const ja: LocaleDictionary = {
   "settings.languageChangeConfirm": "言語を変更する",
   "settings.metadataRehydrationStarted":
     "メタデータのリハイドレーションが開始されました。タイトルはバックグラウンドで更新されます。",
+  "settings.metadataLanguageMismatch":
+    "タイトルと説明は次の言語で取得されています: {{current}}",
+  "settings.metadataLanguageApply": "メタデータに{{language}}を使用",
   "theme.label": "テーマ",
   "theme.light": "ライト",
   "theme.dark": "ダーク",

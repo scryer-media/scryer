@@ -1496,6 +1496,9 @@ const ru: LocaleDictionary = {
   "settings.languageChangeConfirm": "Изменить язык",
   "settings.metadataRehydrationStarted":
     "Обновление метаданных запущено. Материалы будут обновляться в фоновом режиме.",
+  "settings.metadataLanguageMismatch":
+    "Названия и описания загружаются на языке: {{current}}.",
+  "settings.metadataLanguageApply": "Использовать {{language}} для метаданных",
   "theme.light": "Светлая",
   "theme.dark": "Тёмная",
   "theme.system": "Системная",

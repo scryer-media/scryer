@@ -6273,6 +6273,9 @@ const nl: LocaleDictionary = {
   "settings.languageChangeConfirm": "Taal wijzigen",
   "settings.metadataRehydrationStarted":
     "Metadata-herladen gestart. Titels worden op de achtergrond bijgewerkt.",
+  "settings.metadataLanguageMismatch":
+    "Titels en beschrijvingen worden in deze taal opgehaald: {{current}}.",
+  "settings.metadataLanguageApply": "{{language}} gebruiken voor metadata",
   "theme.label": "Thema",
 
   "theme.light": "Licht",

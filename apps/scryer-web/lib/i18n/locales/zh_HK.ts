@@ -3041,6 +3041,9 @@ const zh_HK: LocaleDictionary = {
     "更改為 {{language}} 將以新語言重新下載庫中所有標題的元數據（名稱、描述、排序標題）。這可能需要幾分鐘的時間，具體取決於您的庫大小。界面將立即改變。",
   "settings.languageChangeConfirm": "更改語言",
   "settings.metadataRehydrationStarted": "元數據補充開始。標題將在後台更新。",
+  "settings.metadataLanguageMismatch":
+    "標題和簡介目前以此語言取得：{{current}}",
+  "settings.metadataLanguageApply": "將{{language}}用於元數據",
   "theme.label": "主題",
   "theme.light": "淺色",
   "theme.dark": "深色",

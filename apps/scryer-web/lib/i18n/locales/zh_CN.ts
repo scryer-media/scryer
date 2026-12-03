@@ -6061,6 +6061,9 @@ const zh_CN: LocaleDictionary = {
     "更改为 {{language}} 将以新语言重新下载库中所有标题的元数据（名称、描述、排序标题）。这可能需要几分钟的时间，具体取决于您的库大小。界面将立即改变。",
   "settings.languageChangeConfirm": "更改语言",
   "settings.metadataRehydrationStarted": "元数据补充开始。标题将在后台更新。",
+  "settings.metadataLanguageMismatch":
+    "标题和简介当前以此语言获取：{{current}}",
+  "settings.metadataLanguageApply": "将{{language}}用于元数据",
   "theme.label": "主题",
   "theme.light": "浅色",
   "theme.dark": "深色",

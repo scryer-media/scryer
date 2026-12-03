@@ -6534,6 +6534,9 @@ const en: LocaleDictionary = {
   "settings.languageChangeConfirm": "Change Language",
   "settings.metadataRehydrationStarted":
     "Metadata rehydration started. Titles will update in the background.",
+  "settings.metadataLanguageMismatch":
+    "Titles and descriptions are fetched in {{current}}.",
+  "settings.metadataLanguageApply": "Use {{language}} for metadata",
 
   "theme.label": "Theme",
   "theme.light": "Light",

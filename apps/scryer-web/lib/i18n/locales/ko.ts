@@ -6316,6 +6316,9 @@ const ko: LocaleDictionary = {
   "settings.languageChangeConfirm": "언어 변경",
   "settings.metadataRehydrationStarted":
     "메타데이터 복원이 시작되었습니다. 제목은 백그라운드에서 업데이트됩니다.",
+  "settings.metadataLanguageMismatch":
+    "제목과 설명을 다음 언어로 가져옵니다: {{current}}",
+  "settings.metadataLanguageApply": "메타데이터에 {{language}} 사용",
   "theme.label": "테마",
   "theme.light": "라이트",
   "theme.dark": "다크",

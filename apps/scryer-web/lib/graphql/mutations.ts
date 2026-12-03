@@ -986,6 +986,7 @@ export const updateGeneralSettingsMutation = `mutation UpdateGeneralSettings($in
       fingerprintSha256
       pem
     }
+    metadataLanguage
   }
 }`;
 

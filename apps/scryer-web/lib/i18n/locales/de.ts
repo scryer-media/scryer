@@ -6489,6 +6489,9 @@ const de: LocaleDictionary = {
   "settings.languageChangeConfirm": "Sprache ändern",
   "settings.metadataRehydrationStarted":
     "Metadaten-Rehydrierung gestartet. Die Titel werden im Hintergrund aktualisiert.",
+  "settings.metadataLanguageMismatch":
+    "Titel und Beschreibungen werden in dieser Sprache abgerufen: {{current}}.",
+  "settings.metadataLanguageApply": "{{language}} für Metadaten verwenden",
   "theme.label": "Design",
   "theme.light": "Hell",
   "theme.dark": "Dunkel",

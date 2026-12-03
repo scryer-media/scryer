@@ -199,6 +199,8 @@ pub struct GeneralSettingsPayload {
     pub plugin_http_ca_bundle_pem: String,
     /// Additional trusted plugin HTTP certificates.
     pub plugin_http_trusted_certificates: Vec<PluginHttpTrustedCertificatePayload>,
+    /// Instance-wide metadata language (ISO 639-3) that discovery and title metadata are fetched in. Change it with `rehydrateAllMetadata`.
+    pub metadata_language: String,
 }
 
 #[derive(SimpleObject, Clone)]

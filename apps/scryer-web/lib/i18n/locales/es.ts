@@ -6528,6 +6528,9 @@ const es: LocaleDictionary = {
   "settings.languageChangeConfirm": "Cambiar idioma",
   "settings.metadataRehydrationStarted":
     "Se inició la rehidratación de metadatos. Los títulos se actualizarán en segundo plano.",
+  "settings.metadataLanguageMismatch":
+    "Los títulos y las descripciones se obtienen en este idioma: {{current}}.",
+  "settings.metadataLanguageApply": "Usar {{language}} para los metadatos",
   "theme.label": "Tema",
   "theme.light": "Claro",
   "theme.dark": "Oscuro",

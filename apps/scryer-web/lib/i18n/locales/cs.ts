@@ -3506,6 +3506,9 @@ const cs: LocaleDictionary = {
   "settings.languageChangeConfirm": "Změnit jazyk",
   "settings.metadataRehydrationStarted":
     "Obnovení metadat zahájeno. Tituly se budou aktualizovat na pozadí.",
+  "settings.metadataLanguageMismatch":
+    "Názvy a popisy se stahují v jazyce: {{current}}.",
+  "settings.metadataLanguageApply": "Použít pro metadata: {{language}}",
   "theme.label": "Motiv",
   "theme.light": "Světlý",
   "theme.dark": "Tmavý",

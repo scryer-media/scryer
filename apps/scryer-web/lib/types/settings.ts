@@ -67,6 +67,11 @@ export type GeneralSettings = {
   pluginHttpTrustedCertificates: TrustedCertificateEntry[];
   /** Facets turned off for every user; they run no background work. */
   disabledFacets: Facet[];
+  /**
+   * Instance-wide metadata language (ISO 639-3). Read-only here; it changes
+   * through `rehydrateAllMetadata`.
+   */
+  metadataLanguage: string;
 };
 
 export type GeneralSettingsUpdate = Partial<

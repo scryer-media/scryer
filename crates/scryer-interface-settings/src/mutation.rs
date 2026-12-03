@@ -133,6 +133,7 @@ fn from_general_settings(settings: scryer_application::GeneralSettings) -> Gener
         effective_image_cache_max_size_mb: settings.effective_image_cache_max_size_mb,
         image_cache_max_size_env_override_active: settings.image_cache_max_size_env_override_active,
         plugin_http_ca_bundle_pem: settings.plugin_http_ca_bundle_pem,
+        metadata_language: settings.metadata_language,
         plugin_http_trusted_certificates: settings
             .plugin_http_trusted_certificates
             .into_iter()
