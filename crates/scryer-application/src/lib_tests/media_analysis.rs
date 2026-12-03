@@ -226,6 +226,7 @@ async fn disc_review_is_the_grab_incumbent_and_landed_score_but_not_an_import_in
                 episode_id: None,
                 collection_id: None,
                 series_movie_link_id: None,
+                profile_slot: Default::default(),
             }])
             .await;
         assert!(bars[0].is_some(), "{status}");

@@ -76,6 +76,10 @@ pub(super) struct InMemoryLifecycleEvaluationRepo {
     pub(super) single_subject_candidate_reads: std::sync::atomic::AtomicUsize,
     /// When set, every batched live-candidate read fails.
     pub(super) fail_subject_candidate_lists: AtomicBool,
+    /// How many single-subject finished-membership reads were made.
+    pub(super) single_subject_completion_reads: std::sync::atomic::AtomicUsize,
+    /// When set, every batched finished-membership read fails.
+    pub(super) fail_subject_completion_lists: AtomicBool,
     /// When set to a subject id, recording a continuing match for that
     /// subject's candidate fails, as a lost database write would.
     pub(super) fail_record_match_for_subject: std::sync::Mutex<Option<String>>,
@@ -178,6 +182,17 @@ impl InMemoryLifecycleEvaluationRepo {
         for candidate in self.candidates.lock().await.iter_mut() {
             candidate.due_at = Utc::now() - chrono::Duration::seconds(1);
         }
+    }
+
+    /// Set one candidate's grace deadline, which orders the due candidates
+    /// an action pass runs.
+    pub(super) async fn set_due_at(&self, id: &str, due_at: DateTime<Utc>) {
+        let mut rows = self.candidates.lock().await;
+        let candidate = rows
+            .iter_mut()
+            .find(|candidate| candidate.id == id)
+            .expect("candidate exists");
+        candidate.due_at = due_at;
     }
 
     /// Durable step rows for one step id, across every candidate.
@@ -284,6 +299,7 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
         rule_set_id: &str,
         subject_kind: &str,
         subject_id: &str,
+        profile_slot: &str,
     ) -> AppResult<Option<LifecycleCandidate>> {
         self.single_subject_candidate_reads
             .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
@@ -296,6 +312,7 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
                 candidate.rule_set_id == rule_set_id
                     && candidate.subject_kind == subject_kind
                     && candidate.subject_id == subject_id
+                    && candidate.profile_slot == profile_slot
                     && !candidate.state.is_terminal()
             })
             .cloned())
@@ -431,6 +448,7 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
                         && membership.revision_number == candidate.revision_number
                         && membership.subject_kind == candidate.subject_kind
                         && membership.subject_id == candidate.subject_id
+                        && membership.profile_slot == candidate.profile_slot
                         && membership.released_at.is_none()
                 })
         {
@@ -443,6 +461,7 @@ impl LifecycleCandidateRepository for InMemoryLifecycleEvaluationRepo {
             row.rule_set_id == candidate.rule_set_id
                 && row.subject_kind == candidate.subject_kind
                 && row.subject_id == candidate.subject_id
+                && row.profile_slot == candidate.profile_slot
                 && !row.state.is_terminal()
         }) {
             return Err(AppError::Validation(format!(
@@ -1225,6 +1244,7 @@ async fn update_in_memory_action_step(
         stored.lease_expires_at = None;
         stored.hold_reason = step.hold_reason.clone();
         stored.error = step.error.clone();
+        stored.cause_code = step.cause_code.clone();
         stored.updated_at = step.updated_at;
         stored.finished_at = step.finished_at;
     } else {
@@ -1266,6 +1286,7 @@ impl LifecycleSequenceCompletionRepository for InMemoryLifecycleEvaluationRepo {
         revision_number: i64,
         subject_kind: &str,
         subject_id: &str,
+        profile_slot: &str,
     ) -> AppResult<Option<LifecycleSequenceTerminalMembership>> {
         Ok(self
             .sequence_terminal_memberships
@@ -1277,6 +1298,7 @@ impl LifecycleSequenceCompletionRepository for InMemoryLifecycleEvaluationRepo {
                     && membership.revision_number == revision_number
                     && membership.subject_kind == subject_kind
                     && membership.subject_id == subject_id
+                    && membership.profile_slot == profile_slot
                     && membership.released_at.is_none()
             })
             .cloned())
@@ -1390,6 +1412,7 @@ impl LifecycleSequenceCompletionRepository for InMemoryLifecycleEvaluationRepo {
                 && existing.revision_number == membership.revision_number
                 && existing.subject_kind == membership.subject_kind
                 && existing.subject_id == membership.subject_id
+                && existing.profile_slot == membership.profile_slot
                 && existing.released_at.is_none()
         }) {
             return Ok(false);
@@ -1420,20 +1443,124 @@ impl LifecycleSequenceCompletionRepository for InMemoryLifecycleEvaluationRepo {
         revision_number: i64,
         subject_kind: &str,
         subject_id: &str,
+        profile_slots: &[&str],
         released_at: DateTime<Utc>,
     ) -> AppResult<bool> {
         let mut memberships = self.sequence_terminal_memberships.lock().await;
-        let Some(membership) = memberships.iter_mut().find(|membership| {
+        let mut released = false;
+        for membership in memberships.iter_mut().filter(|membership| {
             membership.rule_set_id == rule_set_id
                 && membership.revision_number == revision_number
                 && membership.subject_kind == subject_kind
                 && membership.subject_id == subject_id
+                && profile_slots.contains(&membership.profile_slot.as_str())
                 && membership.released_at.is_none()
                 && membership.created_at <= released_at
-        }) else {
+        }) {
+            membership.released_at = Some(released_at);
+            released = true;
+        }
+        Ok(released)
+    }
+
+    async fn list_active_sequence_completions(
+        &self,
+        rule_set_id: &str,
+        revision_number: i64,
+        subject_kind: &str,
+        subject_id: &str,
+        profile_slots: &[&str],
+    ) -> AppResult<Vec<LifecycleSequenceTerminalMembership>> {
+        self.single_subject_completion_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(self
+            .sequence_terminal_memberships
+            .lock()
+            .await
+            .iter()
+            .filter(|membership| {
+                membership.rule_set_id == rule_set_id
+                    && membership.revision_number == revision_number
+                    && membership.subject_kind == subject_kind
+                    && membership.subject_id == subject_id
+                    && profile_slots.contains(&membership.profile_slot.as_str())
+                    && membership.released_at.is_none()
+            })
+            .cloned()
+            .collect())
+    }
+
+    async fn list_active_sequence_completions_for_subjects(
+        &self,
+        rule_set_id: &str,
+        revision_number: i64,
+        subject_kind: &str,
+        subject_ids: &[String],
+    ) -> AppResult<Vec<LifecycleSequenceTerminalMembership>> {
+        if self
+            .fail_subject_completion_lists
+            .load(std::sync::atomic::Ordering::SeqCst)
+        {
+            return Err(AppError::Repository(
+                "synthetic membership list failure".into(),
+            ));
+        }
+        Ok(self
+            .sequence_terminal_memberships
+            .lock()
+            .await
+            .iter()
+            .filter(|membership| {
+                membership.rule_set_id == rule_set_id
+                    && membership.revision_number == revision_number
+                    && membership.subject_kind == subject_kind
+                    && subject_ids.contains(&membership.subject_id)
+                    && membership.released_at.is_none()
+            })
+            .cloned()
+            .collect())
+    }
+
+    async fn rehome_sequence_completion(
+        &self,
+        membership: &LifecycleSequenceTerminalMembership,
+        profile_slot: &str,
+        expected_step_ids: &[String],
+        completed_step_ids: &[String],
+    ) -> AppResult<bool> {
+        if membership.profile_slot != profile_slot
+            && self.candidates.lock().await.iter().any(|candidate| {
+                candidate.rule_set_id == membership.rule_set_id
+                    && candidate.revision_number == membership.revision_number
+                    && candidate.subject_kind == membership.subject_kind
+                    && candidate.subject_id == membership.subject_id
+                    && candidate.profile_slot == profile_slot
+                    && !candidate.state.is_terminal()
+            })
+        {
+            return Ok(false);
+        }
+        let mut memberships = self.sequence_terminal_memberships.lock().await;
+        if memberships.iter().any(|other| {
+            other.id != membership.id
+                && other.rule_set_id == membership.rule_set_id
+                && other.revision_number == membership.revision_number
+                && other.subject_kind == membership.subject_kind
+                && other.subject_id == membership.subject_id
+                && other.profile_slot == profile_slot
+                && other.released_at.is_none()
+        }) {
+            return Ok(false);
+        }
+        let Some(stored) = memberships
+            .iter_mut()
+            .find(|stored| stored.id == membership.id && stored.released_at.is_none())
+        else {
             return Ok(false);
         };
-        membership.released_at = Some(released_at);
+        stored.profile_slot = profile_slot.to_string();
+        stored.expected_step_ids = expected_step_ids.to_vec();
+        stored.completed_step_ids = completed_step_ids.to_vec();
         Ok(true)
     }
 }
@@ -1449,6 +1576,7 @@ fn same_terminal_membership(
         && left.title_id == right.title_id
         && left.subject_kind == right.subject_kind
         && left.subject_id == right.subject_id
+        && left.profile_slot == right.profile_slot
         && left.match_generation == right.match_generation
         && left.sequence_content_hash == right.sequence_content_hash
         && left.outcome == right.outcome

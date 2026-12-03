@@ -1,0 +1,40 @@
+# Pending media requests, oldest first, with what the rules decided. Read-only.
+# Variables: {"libraryIds": ["<library id>"], "limit": 20}
+query PendingMediaRequests($libraryIds: [ID!], $limit: Int, $offset: Int) {
+  mediaRequests(status: PENDING, libraryIds: $libraryIds, limit: $limit, offset: $offset, order: OLDEST_CREATED) {
+    id
+    libraryId
+    facet
+    title
+    year
+    requestedQualityProfileId
+    requestedQualityProfileName
+    requestedMonitorType
+    requestedLeaseDays
+    createdByUserId
+    externalIds {
+      source
+      kind
+      value
+    }
+    requesters {
+      username
+    }
+    decision {
+      policyOutcome
+      fallbackReason
+      reasons {
+        code
+        ruleName
+      }
+      shaping {
+        qualityProfile { value }
+        leaseDays { value }
+        monitor { value }
+        disabledQualityProfiles { value }
+        conflicts
+        invalid
+      }
+    }
+  }
+}

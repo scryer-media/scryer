@@ -505,6 +505,7 @@ fn jellyfin_notification_payload(
         manual_interaction: None,
         media_request: None,
         title_move: None,
+        quality_profile_name: None,
     }
 }
 
@@ -537,6 +538,7 @@ fn test_notification_payload() -> NotificationPayload {
         manual_interaction: None,
         media_request: None,
         title_move: None,
+        quality_profile_name: None,
     }
 }
 
@@ -677,6 +679,7 @@ fn import_completed_event_data(
         size_bytes: None,
         upgrade: false,
         file_placements: Vec::new(),
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 
@@ -2027,6 +2030,7 @@ async fn notification_dispatcher_delivers_release_grabbed() {
             download_id: Some("download-1".to_string()),
             episode_ids: vec!["episode-1".to_string()],
             release_facts: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }),
     ))
     .await
@@ -2354,6 +2358,7 @@ async fn notification_dispatcher_withholds_recycle_bin_purges_from_media_server_
             file_id: Some("file-1".to_string()),
             reason: MediaFileDeletedReason::RecycleBinPurged,
             episode_ids: Vec::new(),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }),
     ))
     .await
@@ -2372,6 +2377,7 @@ async fn notification_dispatcher_withholds_recycle_bin_purges_from_media_server_
             file_id: Some("file-2".to_string()),
             reason: MediaFileDeletedReason::Deleted,
             episode_ids: Vec::new(),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }),
     ))
     .await
@@ -2713,6 +2719,7 @@ async fn notification_dispatcher_deduplicates_overlapping_file_delete_subscripti
                 file_id: Some("file-old".to_string()),
                 reason: MediaFileDeletedReason::UpgradeCleanup,
                 episode_ids: Vec::new(),
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         ))
         .await
@@ -2845,6 +2852,7 @@ async fn notification_dispatcher_delivers_structured_lifecycle_metadata() {
                     size_bytes: None,
                     import_id: None,
                     source_ref: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             ),
         ),
@@ -2926,6 +2934,7 @@ async fn notification_dispatcher_delivers_structured_lifecycle_metadata() {
                     file_id: Some("file-1".to_string()),
                     reason: MediaFileDeletedReason::Deleted,
                     episode_ids: Vec::new(),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             ),
         ),
@@ -2966,6 +2975,7 @@ async fn notification_dispatcher_delivers_structured_lifecycle_metadata() {
                     file_id: Some("file-old".to_string()),
                     reason: MediaFileDeletedReason::UpgradeCleanup,
                     episode_ids: Vec::new(),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             ),
         ),

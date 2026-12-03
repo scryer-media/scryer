@@ -4764,3 +4764,71 @@ kind = "sql"
 file = "postgres/migrations/0383_user_saved_filter_defaults.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 384
+description = "quality profile slots"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0384_quality_profile_slots.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0384_quality_profile_slots.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 385
+description = "title quality profile slot profile index"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0385_title_quality_profile_slot_profile_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0385_title_quality_profile_slot_profile_index.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 386
+description = "lifecycle quality profile evaluations"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0386_lifecycle_quality_profile_evaluations.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0386_lifecycle_quality_profile_evaluations.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 387
+description = "media request rule switched off profiles"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0387_media_request_rule_switched_off_profiles.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0387_media_request_rule_switched_off_profiles.sql"
+engine = "postgres"
+scope = "all"

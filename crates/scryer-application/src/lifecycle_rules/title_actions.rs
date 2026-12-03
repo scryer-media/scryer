@@ -236,7 +236,24 @@ impl AppUseCase {
         let mut files_by_title = self
             .lifecycle_files_for_titles(std::slice::from_ref(title))
             .await?;
-        let title_files = files_by_title.remove(&title.id).unwrap_or_default();
+        // Only the files the candidate's evaluation sees: every file of a
+        // title with one quality profile, else the main profile's or one
+        // added profile's. A whole-title evaluation never fetches subtitles.
+        let profile = super::scoped_deletion::candidate_deletion_profile(candidate)?;
+        let sees_every_file = self
+            .lifecycle_title_evaluation_now(
+                title,
+                &candidate.profile_slot,
+                &super::profile_evaluations::LifecycleQualityProfiles::default(),
+            )
+            .await?
+            .is_some_and(|evaluation| evaluation.files.is_none());
+        let title_files: Vec<_> = files_by_title
+            .remove(&title.id)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|file| sees_every_file || file.profile_slot == profile)
+            .collect();
         let files = if candidate.subject_kind == Scope::Title.as_storage_str() {
             title_files
         } else {

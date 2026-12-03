@@ -77,6 +77,9 @@ pub enum RequestActionHeadValue {
     SetRequiredAudioLanguages,
     /// Approve with these preferred audio languages, in order.
     SetPreferredAudioLanguages,
+    /// Switch these added quality profiles off for the title an approval
+    /// creates.
+    DisableQualityProfiles,
     /// Stamp these tags on the title an approval creates.
     AddTags,
     /// Add this text to the notification sent when the request is submitted.
@@ -219,6 +222,8 @@ pub struct RequestDeclaredActions {
     pub required_audio_languages: Vec<String>,
     /// Audio language codes `set_preferred_audio_languages` can set.
     pub preferred_audio_languages: Vec<String>,
+    /// Added quality profile names `disable_quality_profiles` can switch off.
+    pub disabled_quality_profiles: Vec<String>,
     /// Tags `add_tags` can stamp.
     pub add_tags: Vec<String>,
     /// Texts `notify` can send.
@@ -285,6 +290,9 @@ pub struct RequestShaping {
     pub required_audio_languages: Option<RequestShapedTextList>,
     /// Preferred audio language codes, in order.
     pub preferred_audio_languages: Option<RequestShapedTextList>,
+    /// Names of the library's added quality profiles to switch off for the
+    /// title. The main quality profile is never among them.
+    pub disabled_quality_profiles: Option<RequestShapedTextList>,
     /// Texts the rules added to the submission notification, in evaluation
     /// order. Always empty on the requester's own surfaces.
     pub notifications: Vec<RequestShapedText>,

@@ -549,7 +549,14 @@ pub(super) struct MockMediaRequestRepo {
     pub(super) fail_policy_tag_rewrites: AtomicBool,
     /// Stands in for a store failure while approving a request.
     pub(super) fail_approvals: AtomicBool,
+    /// Where an approval stores the title's own quality profile choices.
+    pub(super) profile_slots:
+        std::sync::OnceLock<Arc<crate::null_repositories::InMemoryQualityProfileSlotRepository>>,
     pub(super) requests: Arc<Mutex<Vec<MediaRequest>>>,
+    /// The added quality profiles the rules switched off, by request id, as
+    /// the request row stores them.
+    pub(super) rule_switched_off_profiles:
+        std::sync::Mutex<HashMap<String, Vec<scryer_domain::ProfileSlot>>>,
     pub(super) domain_events: Option<Arc<MockDomainEventRepo>>,
     /// The staged request metadata, by staging key.
     pub(super) staged_metadata:
@@ -565,6 +572,8 @@ impl MockMediaRequestRepo {
             staged_metadata: Arc::default(),
             fail_policy_tag_rewrites: AtomicBool::new(false),
             fail_approvals: AtomicBool::new(false),
+            profile_slots: std::sync::OnceLock::new(),
+            rule_switched_off_profiles: std::sync::Mutex::default(),
         }
     }
 }
@@ -631,6 +640,7 @@ impl MediaRequestRepository for MockMediaRequestRepo {
         request: &MediaRequest,
         title: Title,
         options: TitleOptionsPatch,
+        profile_choices: crate::ports::ApprovalProfileChoices,
         resolution: MediaRequestResolution,
         added_event: NewDomainEvent,
     ) -> AppResult<(
@@ -651,6 +661,45 @@ impl MediaRequestRepository for MockMediaRequestRepo {
             titles
                 .replace_title_monitor_selection(&created.title.id, selection)
                 .await?;
+        }
+        let switched_off = match profile_choices {
+            crate::ports::ApprovalProfileChoices::SwitchedOff(keys) => keys,
+            crate::ports::ApprovalProfileChoices::RequestRules => self
+                .rule_switched_off_profiles
+                .lock()
+                .expect("rule choices")
+                .get(&request.id)
+                .cloned()
+                .unwrap_or_default(),
+        };
+        if !created.reused_existing && !switched_off.is_empty() {
+            let slots = self
+                .profile_slots
+                .get()
+                .expect("an approval that switches quality profiles off needs a profile store");
+            slots.place_title(&created.title.id, &created.title.library_id);
+            // As the store does: a key the library no longer adds is skipped.
+            let library_keys =
+                crate::ports::QualityProfileSlotRepository::list_library_profile_slots(
+                    slots.as_ref(),
+                    &created.title.library_id,
+                )
+                .await?
+                .into_iter()
+                .map(|slot| slot.profile_slot)
+                .collect::<Vec<_>>();
+            for key in switched_off.iter().filter(|key| library_keys.contains(key)) {
+                crate::ports::QualityProfileSlotRepository::upsert_title_profile_slot_override(
+                    slots.as_ref(),
+                    &scryer_domain::TitleProfileSlotOverride {
+                        title_id: created.title.id.clone(),
+                        profile_slot: key.clone(),
+                        enabled: false,
+                        quality_profile_id: None,
+                    },
+                )
+                .await?;
+            }
         }
         let result = self
             .resolve_pending_overlapping(request, resolution)
@@ -1117,7 +1166,12 @@ impl MediaRequestRepository for MockMediaRequestRepo {
         decision_id: Option<&str>,
         rule_set_ids: &[String],
         tags: &[String],
+        switched_off_profiles: &[scryer_domain::ProfileSlot],
     ) -> AppResult<()> {
+        self.rule_switched_off_profiles
+            .lock()
+            .expect("rule choices")
+            .insert(request_id.to_string(), switched_off_profiles.to_vec());
         let mut requests = self.requests.lock().await;
         let Some(request) = requests.iter_mut().find(|request| request.id == request_id) else {
             return Ok(());

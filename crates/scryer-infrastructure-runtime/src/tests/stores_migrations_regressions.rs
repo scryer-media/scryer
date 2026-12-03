@@ -43,6 +43,7 @@ async fn pending_release_tracker_minimums_round_trip_and_legacy_rows_read_back_a
         release_age_unknown: false,
         release_listing_json: None,
         http_release: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     parked.seed_minimums = scryer_application::ReleaseSeedMinimums {
         min_seed_ratio: Some(1.5),
@@ -1104,6 +1105,7 @@ async fn download_submission_release_listing_snapshot_round_trips() {
             request_signature: None,
             purpose: scryer_application::DownloadSubmissionPurpose::Standard,
             scope: SubmissionScope::Title,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("submission with a listing snapshot should persist");
@@ -1126,6 +1128,7 @@ async fn download_submission_release_listing_snapshot_round_trips() {
             request_signature: None,
             purpose: scryer_application::DownloadSubmissionPurpose::Standard,
             scope: SubmissionScope::Title,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("submission without a listing snapshot should persist");
@@ -1195,6 +1198,7 @@ async fn pending_release_listing_snapshot_survives_park_standby_and_promotion() 
         release_age_unknown: false,
         release_listing_json: Some(SAMPLE_LISTING_JSON.to_string()),
         http_release: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     let id = PendingReleaseRepository::insert_pending_release(&pending_store, &parked)
         .await
@@ -1725,6 +1729,7 @@ async fn pending_release_narrow_reads_match_the_full_lists() {
             release_age_unknown: false,
             release_listing_json: None,
             http_release: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     };
 

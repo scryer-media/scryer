@@ -758,6 +758,54 @@ export const reassignEpisodeFileMutation = `mutation ReassignEpisodeFile($input:
   }
 }`;
 
+const LIBRARY_ADDED_QUALITY_PROFILE_FIELDS = `
+    key
+    qualityProfileId
+    qualityProfileName`;
+
+export const setLibraryAddedQualityProfileMutation = `mutation SetLibraryAddedQualityProfile($input: SetLibraryAddedQualityProfileInput!) {
+  setLibraryAddedQualityProfile(input: $input) {${LIBRARY_ADDED_QUALITY_PROFILE_FIELDS}
+  }
+}`;
+
+export const removeLibraryAddedQualityProfileMutation = `mutation RemoveLibraryAddedQualityProfile($libraryId: ID!, $key: String!) {
+  removeLibraryAddedQualityProfile(libraryId: $libraryId, key: $key) {${LIBRARY_ADDED_QUALITY_PROFILE_FIELDS}
+  }
+}`;
+
+const TITLE_QUALITY_PROFILE_FIELDS = `
+    key
+    isMain
+    qualityProfileId
+    qualityProfileName
+    origin
+    enabled
+    hasTitleChoice`;
+
+export const setTitleQualityProfileChoiceMutation = `mutation SetTitleQualityProfileChoice($input: SetTitleQualityProfileChoiceInput!) {
+  setTitleQualityProfileChoice(input: $input) {${TITLE_QUALITY_PROFILE_FIELDS}
+  }
+}`;
+
+export const clearTitleQualityProfileChoiceMutation = `mutation ClearTitleQualityProfileChoice($titleId: ID!, $key: String!) {
+  clearTitleQualityProfileChoice(titleId: $titleId, key: $key) {${TITLE_QUALITY_PROFILE_FIELDS}
+  }
+}`;
+
+export const moveMediaFileToQualityProfileMutation = `mutation MoveMediaFileToQualityProfile($input: MoveMediaFileToQualityProfileInput!) {
+  moveMediaFileToQualityProfile(input: $input) {
+    file {
+      id
+      filePath
+      role
+      qualityProfile { key isMain qualityProfileName titleHasMultipleQualityProfiles }
+    }
+    previousPath
+    arrivedAsPrimary
+    leftPrimary
+  }
+}`;
+
 export const deleteEpisodeFilesMutation = `mutation DeleteEpisodeFiles($input: DeleteEpisodeFilesInput!) {
   deleteEpisodeFiles(input: $input) {
     acceptedFileIds
@@ -1448,6 +1496,18 @@ export const updateTitleTagsMutation = `mutation UpdateTitleTags($input: UpdateT
   updateTitleTags(input: $input) {
     id
     tags
+  }
+}`;
+
+/// Switches one added quality profile on or off for every selected title in
+/// one call; titles it does not apply to come back counted by reason.
+export const setTitlesAddedQualityProfileEnabledMutation = `mutation SetTitlesAddedQualityProfileEnabled($input: SetTitlesAddedQualityProfileEnabledInput!) {
+  setTitlesAddedQualityProfileEnabled(input: $input) {
+    changed
+    skipped {
+      reason
+      count
+    }
   }
 }`;
 

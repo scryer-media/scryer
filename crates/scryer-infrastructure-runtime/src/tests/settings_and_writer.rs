@@ -801,6 +801,7 @@ async fn source_password_writes_are_encrypted_at_rest_sqlite() {
         release_age_unknown: false,
         release_listing_json: None,
         http_release: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     PendingReleaseRepository::insert_pending_release(&pending_store, &pending_release)
         .await

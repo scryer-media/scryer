@@ -13,6 +13,9 @@ mod submission_race_tests;
 #[path = "import/extended_media_tests.rs"]
 mod extended_media_tests;
 
+#[path = "import/multi_profile_tests.rs"]
+mod multi_profile_tests;
+
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
@@ -206,6 +209,7 @@ async fn record_grab_submission(
             purpose: DownloadSubmissionPurpose::Standard,
             scope,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record grab submission");
@@ -475,6 +479,7 @@ async fn seed_movie_wanted_item(
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: chrono::Utc::now().to_rfc3339(),
         updated_at: chrono::Utc::now().to_rfc3339(),
     };
@@ -576,6 +581,7 @@ async fn seed_episode_wanted_item(
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: chrono::Utc::now().to_rfc3339(),
         updated_at: chrono::Utc::now().to_rfc3339(),
     };
@@ -2159,6 +2165,7 @@ async fn manual_import_series_pack_maps_each_file_within_the_bound_title() {
                 episode_id: Some(episode_1.id.clone()),
                 episode_ids: Vec::new(),
                 series_movie_link_id: None,
+                profile_slot: None,
             },
             scryer_application::ManualImportFileMapping {
                 disc_selection: None,
@@ -2166,6 +2173,7 @@ async fn manual_import_series_pack_maps_each_file_within_the_bound_title() {
                 episode_id: Some(episode_2.id.clone()),
                 episode_ids: Vec::new(),
                 series_movie_link_id: None,
+                profile_slot: None,
             },
         ],
         Some(source_dir.path().to_path_buf()),
@@ -2241,6 +2249,7 @@ async fn manual_import_multi_episode_filename_keeps_the_explicit_single_episode_
             episode_id: Some(episode_1.id.clone()),
             episode_ids: Vec::new(),
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(source_dir.path().to_path_buf()),
     )
@@ -2330,6 +2339,7 @@ async fn manual_import_rejects_a_mixed_title_pack_before_moving_any_file() {
                 episode_id: Some(bound_episode.id),
                 episode_ids: Vec::new(),
                 series_movie_link_id: None,
+                profile_slot: None,
             },
             scryer_application::ManualImportFileMapping {
                 disc_selection: None,
@@ -2337,6 +2347,7 @@ async fn manual_import_rejects_a_mixed_title_pack_before_moving_any_file() {
                 episode_id: Some(foreign_episode.id),
                 episode_ids: Vec::new(),
                 series_movie_link_id: None,
+                profile_slot: None,
             },
         ],
         Some(source_dir.path().to_path_buf()),
@@ -2360,6 +2371,7 @@ async fn manual_import_rejects_a_mixed_title_pack_before_moving_any_file() {
             episode_id: None,
             episode_ids: Vec::new(),
             series_movie_link_id: Some(foreign_series_movie.id),
+            profile_slot: None,
         }],
         Some(source_dir.path().to_path_buf()),
     )
@@ -2422,6 +2434,7 @@ async fn manual_import_series_persists_media_analysis_and_acquisition_score() {
             episode_id: Some(episode.id.clone()),
             episode_ids: Vec::new(),
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(source_dir.path().to_path_buf()),
     )
@@ -2497,6 +2510,7 @@ async fn manual_import_series_reuses_existing_title_folder_path_even_when_templa
             episode_id: Some(episode.id.clone()),
             episode_ids: Vec::new(),
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(source_dir.path().to_path_buf()),
     )
@@ -2592,6 +2606,7 @@ async fn manual_import_series_rejects_when_incumbent_covers_broader_episode_set(
             episode_id: Some(episode1.id.clone()),
             episode_ids: Vec::new(),
             series_movie_link_id: None,
+            profile_slot: None,
         }],
         Some(source_dir.path().to_path_buf()),
     )
@@ -3005,6 +3020,7 @@ fn movie_manual_mapping(path: &Path) -> scryer_application::ManualImportFileMapp
         episode_id: None,
         episode_ids: Vec::new(),
         series_movie_link_id: None,
+        profile_slot: None,
     }
 }
 
@@ -3891,6 +3907,7 @@ async fn manual_import_never_asks_srrdb_for_a_filename() {
                 episode_id: Some(episode_1.id.clone()),
                 episode_ids: Vec::new(),
                 series_movie_link_id: None,
+                profile_slot: None,
             },
             scryer_application::ManualImportFileMapping {
                 disc_selection: None,
@@ -3898,6 +3915,7 @@ async fn manual_import_never_asks_srrdb_for_a_filename() {
                 episode_id: Some(episode_2.id.clone()),
                 episode_ids: Vec::new(),
                 series_movie_link_id: None,
+                profile_slot: None,
             },
         ],
         Some(source_dir.clone()),

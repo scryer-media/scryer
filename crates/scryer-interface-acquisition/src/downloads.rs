@@ -321,32 +321,47 @@ impl DownloadMutations {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let selection_id = input.selection_id.to_string();
+        let files = input
+            .files
+            .into_iter()
+            .map(|file| {
+                let profile_slot = file
+                    .quality_profile_key
+                    .as_deref()
+                    .map(scryer_application::parse_quality_profile_key)
+                    .transpose()
+                    .map_err(to_gql_error)?;
+                Ok::<_, async_graphql::Error>((file, profile_slot))
+            })
+            .collect::<GqlResult<Vec<_>>>()?;
         let queued = app
             .queue_manual_import_selection(
                 &actor,
                 selection_id.clone(),
-                input
-                    .files
+                files
                     .into_iter()
-                    .map(|file| scryer_application::ManualImportCandidateMapping {
-                        candidate_id: file.candidate_id.to_string(),
-                        // The deprecated single `episodeId` is merged in as
-                        // the head of the set so an older client that still
-                        // sends it keeps working unchanged.
-                        episode_ids: file
-                            .episode_id
-                            .map(String::from)
-                            .into_iter()
-                            .chain(file.episode_ids.into_iter().map(String::from))
-                            .fold(Vec::new(), |mut ids: Vec<String>, id| {
-                                if !id.trim().is_empty() && !ids.contains(&id) {
-                                    ids.push(id);
-                                }
-                                ids
-                            }),
-                        series_movie_link_id: file.series_movie_link_id.map(String::from),
-                        disc_selection: file.disc_selection.map(Into::into),
-                    })
+                    .map(
+                        |(file, profile_slot)| scryer_application::ManualImportCandidateMapping {
+                            profile_slot,
+                            candidate_id: file.candidate_id.to_string(),
+                            // The deprecated single `episodeId` is merged in as
+                            // the head of the set so an older client that still
+                            // sends it keeps working unchanged.
+                            episode_ids: file
+                                .episode_id
+                                .map(String::from)
+                                .into_iter()
+                                .chain(file.episode_ids.into_iter().map(String::from))
+                                .fold(Vec::new(), |mut ids: Vec<String>, id| {
+                                    if !id.trim().is_empty() && !ids.contains(&id) {
+                                        ids.push(id);
+                                    }
+                                    ids
+                                }),
+                            series_movie_link_id: file.series_movie_link_id.map(String::from),
+                            disc_selection: file.disc_selection.map(Into::into),
+                        },
+                    )
                     .collect(),
             )
             .await

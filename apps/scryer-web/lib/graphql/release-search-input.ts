@@ -14,6 +14,8 @@ export type InteractiveReleaseSearchInput = {
   categories?: string[];
   limit?: number;
   aggregatePageSize?: number;
+  /** Key of the title's quality profile to search for; omitted for the main one. */
+  qualityProfileKey?: string;
 };
 
 /** What part of a catalog title an interactive search covers. */
@@ -30,13 +32,20 @@ export type TitleReleaseSearchScope =
 export function titleReleaseSearchInput(
   titleId: string,
   scope: TitleReleaseSearchScope,
+  qualityProfileKey?: string,
 ): InteractiveReleaseSearchInput {
+  const profile = qualityProfileKey ? { qualityProfileKey } : {};
   switch (scope.kind) {
     case "title":
-      return { titleId };
+      return { titleId, ...profile };
     case "season":
-      return { titleId, season: scope.season };
+      return { titleId, season: scope.season, ...profile };
     case "episode":
-      return { titleId, season: scope.season, episode: scope.episode };
+      return {
+        titleId,
+        season: scope.season,
+        episode: scope.episode,
+        ...profile,
+      };
   }
 }

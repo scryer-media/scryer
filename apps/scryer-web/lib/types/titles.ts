@@ -120,6 +120,10 @@ export type TitleMediaFileRecord = {
   sizeBytes?: number | null;
   qualityLabel?: string | null;
   scanStatus?: string | null;
+  /** The title's quality profile this file is kept under. */
+  qualityProfile?:
+    | import("@/lib/types/title-quality-profiles").QualityProfileAssignment
+    | null;
   createdAt?: string | null;
   videoCodec?: string | null;
   videoWidth?: number | null;
@@ -296,6 +300,19 @@ export type TitleRecord = {
   minAvailability?: string | null;
   movieAvailability?: MovieAvailabilityRecord | null;
   qualityProfileId?: string | null;
+  /** The main quality profile first, then each one the library adds. */
+  qualityProfiles?:
+    import("@/lib/types/title-quality-profiles").TitleQualityProfile[] | null;
+  /** The title's wanted scopes, each for one of its quality profiles. */
+  wantedItems?: {
+    items: {
+      id: string;
+      status: string;
+      qualityProfile?:
+        | import("@/lib/types/title-quality-profiles").QualityProfileAssignment
+        | null;
+    }[];
+  } | null;
   rootFolderId?: string;
   rootFolderPath?: string | null;
   /** Whether renaming is turned on for this title's media type. */

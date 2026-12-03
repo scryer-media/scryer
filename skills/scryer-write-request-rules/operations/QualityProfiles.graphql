@@ -1,0 +1,9 @@
+# Quality profile ids and names, to pick the one an approval uses. Read-only. Variables: none.
+query QualityProfiles {
+  qualityProfileSettings {
+    profiles {
+      id
+      name
+    }
+  }
+}

@@ -64,6 +64,9 @@ import {
   type MediaFileOnDisk,
 } from "@/components/common/media-files-on-disk-panel";
 import { TitleFilesOnDiskRail } from "@/components/common/title-files-on-disk-rail";
+import { useQualityProfileMove } from "@/components/common/media-file-quality-profile-move";
+import { TitleQualityProfilesControl } from "@/components/common/title-quality-profiles-control";
+import { useQualityProfileSearchChoice } from "@/components/common/quality-profile-search-picker";
 import { MovieOverviewDownloadList } from "@/components/common/download-queue-overview";
 import { TitleHistoryModal } from "@/components/common/title-history-modal";
 import { WatchInMediaServerMenu } from "@/components/common/watch-in-media-server-menu";
@@ -773,11 +776,13 @@ function TitleContextReleaseSearchPanel({
   disabled = false,
   runRequestId = 0,
   onLoadingChange,
+  qualityProfileKey,
 }: {
   title: TitleRecord;
   onInteractiveSearch: (
     title: TitleRecord,
     onUpdate?: (snapshot: InteractiveSearchProgress) => void,
+    qualityProfileKey?: string,
   ) => Promise<Release[]> | Release[];
   onQueueFromInteractive: (
     title: TitleRecord,
@@ -790,6 +795,8 @@ function TitleContextReleaseSearchPanel({
   disabled?: boolean;
   runRequestId?: number;
   onLoadingChange?: (loading: boolean) => void;
+  /** Key of the title's quality profile to search for; omitted for the main one. */
+  qualityProfileKey?: string;
 }) {
   const t = useTranslate();
   const requestIdRef = React.useRef(0);
@@ -879,7 +886,9 @@ function TitleContextReleaseSearchPanel({
       setIndexerProgress(snapshot.indexers);
     };
 
-    void Promise.resolve(onInteractiveSearch(title, onUpdate))
+    void Promise.resolve(
+      onInteractiveSearch(title, onUpdate, qualityProfileKey),
+    )
       .then((nextResults) => {
         if (requestIdRef.current !== requestId) {
           return;
@@ -898,7 +907,7 @@ function TitleContextReleaseSearchPanel({
           setLoading(false);
         }
       });
-  }, [disabled, loading, onInteractiveSearch, title]);
+  }, [disabled, loading, onInteractiveSearch, qualityProfileKey, title]);
 
   React.useEffect(() => {
     if (runRequestId <= 0 || lastRunRequestIdRef.current === runRequestId) {
@@ -1118,6 +1127,7 @@ function TitleContextPanel({
   onInteractiveSearch: (
     title: TitleRecord,
     onUpdate?: (snapshot: InteractiveSearchProgress) => void,
+    qualityProfileKey?: string,
   ) => Promise<Release[]> | Release[];
   onQueueFromInteractive: (
     title: TitleRecord,
@@ -1169,10 +1179,15 @@ function TitleContextPanel({
     hasDownloadClients,
   });
   const refreshDownloadFeedback = downloadFeedback.refresh;
+  const searchQualityProfile = useQualityProfileSearchChoice(
+    title?.id,
+    title?.qualityProfiles,
+  );
   const searchAction = useTitleSearchAction({
     titleId,
     titleName: title?.name ?? "",
     hasDownloadClients,
+    qualityProfileKey: searchQualityProfile.qualityProfileKey,
   });
   const rename = useTitleRename({
     title,
@@ -1206,13 +1221,33 @@ function TitleContextPanel({
   });
   const manualImportTitle = React.useMemo(
     () =>
-      title ? { id: title.id, name: title.name, facet: title.facet } : null,
+      title
+        ? {
+            id: title.id,
+            name: title.name,
+            facet: title.facet,
+            qualityProfiles: title.qualityProfiles,
+          }
+        : null,
     [title],
   );
   const manualImport = useManualImportLauncher({
     title: manualImportTitle,
     onImportQueued: reloadTitleAndDownloads,
   });
+  const qualityProfileMove = useQualityProfileMove({
+    qualityProfiles: title?.qualityProfiles,
+    onMoved: reloadTitleAndDownloads,
+  });
+  const qualityProfileWantedKeys = React.useMemo(
+    () =>
+      new Set(
+        (title?.wantedItems?.items ?? [])
+          .filter((item) => item.status === "WANTED")
+          .map((item) => item.qualityProfile?.key ?? ""),
+      ),
+    [title?.wantedItems],
+  );
   const panelClassName = cn(
     "min-h-0 w-full min-w-0 flex-col overflow-visible min-[1024px]:overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)]",
     className,
@@ -1605,6 +1640,7 @@ function TitleContextPanel({
           </TitleWorkspaceHero>
         </div>
 
+        {canManageThisTitle ? searchQualityProfile.picker : null}
         {canManageThisTitle ? (
           <TitleOverviewActions
             key={title.id}
@@ -1679,6 +1715,7 @@ function TitleContextPanel({
                 disabled={bulkActionBusy}
                 runRequestId={releaseSearchRequestId}
                 onLoadingChange={setReleaseSearchLoading}
+                qualityProfileKey={searchQualityProfile.qualityProfileKey}
               />
             )}
           </div>
@@ -1724,6 +1761,12 @@ function TitleContextPanel({
               />
             }
           >
+            <TitleQualityProfilesControl
+              titleId={title.id}
+              libraryId={title.libraryId ?? null}
+              qualityProfiles={title.qualityProfiles}
+              onChanged={reloadTitleAndDownloads}
+            />
             <MediaFilesOnDiskPanel
               emptyMessage={t("title.noFilesTracked")}
               emptyHint={t("title.noFilesTrackedHint")}
@@ -1754,6 +1797,25 @@ function TitleContextPanel({
                   : undefined
               }
               primaryFileUpdatingId={primaryMediaFileUpdatingId}
+              qualityProfiles={title.qualityProfiles}
+              qualityProfileWantedKeys={qualityProfileWantedKeys}
+              onMoveFileToQualityProfile={
+                canManageThisTitle
+                  ? (fileId) => {
+                      const file = titleMediaFiles.find(
+                        (candidate) => candidate.id === fileId,
+                      );
+                      if (file) {
+                        qualityProfileMove.openMove({
+                          fileId: file.id,
+                          filePath: file.filePath,
+                          qualityProfile: file.qualityProfile,
+                        });
+                      }
+                    }
+                  : undefined
+              }
+              moveQualityProfileIdPrefix={`title-context-file-move-quality-profile-${title.id}`}
               showPrimaryRoleBadge
               fileRowIdPrefix={`title-context-file-row-${title.id}`}
               filePathIdPrefix={`title-context-file-path-${title.id}`}
@@ -1765,6 +1827,7 @@ function TitleContextPanel({
               presentation="selected-title"
             />
           </TitleFilesOnDiskRail>
+          {qualityProfileMove.moveDialog}
 
           <TitleContextMoreLikeThisStrip
             items={moreLikeThisItems}
@@ -2066,6 +2129,7 @@ export function MediaContentView({
     runInteractiveSearchForTitle: (
       title: TitleRecord,
       onUpdate?: (snapshot: InteractiveSearchProgress) => void,
+      qualityProfileKey?: string,
     ) => Promise<Release[]> | Release[];
     queueExistingFromRelease: (
       title: TitleRecord,

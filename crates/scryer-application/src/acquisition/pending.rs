@@ -231,6 +231,7 @@ impl AppUseCase {
             release_age_unknown: false,
             // Test-only helper built from loose fields: no listing in hand.
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
 
         match self
@@ -302,13 +303,18 @@ impl AppUseCase {
             releases.sort_by_key(|release| std::cmp::Reverse(release.release_score));
             return;
         };
-        let Ok(profile) = self.resolve_quality_profile_for_title(&title).await else {
+        // The rows rank under the profile they wait for.
+        let Ok(profile) = self
+            .resolve_quality_profile_for_title_in_slot(&title, None, &wanted.profile_slot)
+            .await
+        else {
             releases.sort_by_key(|release| std::cmp::Reverse(release.release_score));
             return;
         };
         let context = self
             .resolve_canonical_scoring_context(&title, &profile)
-            .await;
+            .await
+            .for_profile_slot(wanted.profile_slot.clone());
         let catalog_episodes = self
             .services
             .catalog
@@ -459,7 +465,7 @@ impl AppUseCase {
         let membership = self
             .scope_membership_for_with_reads(title, scope, reads)
             .await;
-        self.queued_releases_with_grabbed_claims(
+        self.queued_releases_with_grabbed_claims_with_reads(
             queued,
             title,
             &membership.view(),
@@ -469,6 +475,7 @@ impl AppUseCase {
                 collections: catalog_collections,
             },
             include_recent_missing,
+            reads,
         )
         .await
     }
@@ -555,6 +562,7 @@ impl AppUseCase {
             ),
             release_age_unknown: false,
             release_listing_json: ReleaseListingSnapshot::json_for_candidate(candidate, now),
+            profile_slot: wanted.profile_slot.clone(),
         };
 
         match self
@@ -1438,7 +1446,14 @@ impl AppUseCase {
         // is resolved before the series-pack check so that check reads its
         // missing-share threshold from the same profile the grab scores under.
         let upgrade_context = match self
-            .resolve_upgrade_context_for_scope(&title, None, &existing_files, &cutoff_scope)
+            .resolve_upgrade_context_for_scope_in_slot(
+                &title,
+                None,
+                &existing_files,
+                &cutoff_scope,
+                &wanted.profile_slot,
+                Some(&reads),
+            )
             .await
         {
             Ok(context) => context,
@@ -1452,8 +1467,10 @@ impl AppUseCase {
             }
         };
         if is_series_pack && trigger != PendingGrabTrigger::StandbyOperator {
+            // Only this profile's own files and downloads own an episode.
             let mut owned_episode_ids = existing_files
                 .iter()
+                .filter(|file| file.profile_slot == wanted.profile_slot)
                 .filter_map(|file| file.episode_id.clone())
                 .collect::<std::collections::HashSet<_>>();
             let submissions = match self
@@ -1503,6 +1520,7 @@ impl AppUseCase {
             owned_episode_ids.extend(
                 crate::acquisition_coverage::in_flight_series_pack_episode_ids(
                     &catalog_episodes,
+                    &wanted.profile_slot,
                     &submissions,
                     &tracked_states,
                     &dl_snapshot,
@@ -1525,7 +1543,8 @@ impl AppUseCase {
         // queued — the wait is exactly when the library can have moved on.
         let scoring_context = self
             .resolve_canonical_scoring_context(&title, &upgrade_context.profile)
-            .await;
+            .await
+            .for_profile_slot(wanted.profile_slot.clone());
 
         // **Re-scored, not remembered** (D13/D20). The stored `release_score` was
         // written when the release was parked, under whatever profile, persona,
@@ -1909,6 +1928,7 @@ impl AppUseCase {
             source_provider_name: pr.indexer_source.clone(),
             release_size_bytes: pr.release_size_bytes,
             release_listing_json: release_listing_json.clone(),
+            profile_slot: wanted.profile_slot.clone(),
         };
         let canonical_result = if trigger == PendingGrabTrigger::StandbyOperator {
             self.submit_canonical_download_locked(intent, true).await
@@ -1933,6 +1953,22 @@ impl AppUseCase {
                 | CanonicalDownloadSubmissionOutcome::Deferred,
             ) => {
                 return Ok(PendingGrabOutcome::Deferred);
+            }
+            Ok(CanonicalDownloadSubmissionOutcome::HeldForOtherProfile) => {
+                // Another quality profile is downloading this release; that
+                // is not this profile's grab, so the row moves on.
+                crate::acquisition_workflow::record_pending_release_decision(
+                    self,
+                    wanted,
+                    &title,
+                    pr,
+                    candidate_score,
+                    crate::acquisition_release_search::ReleaseAutoDecisionCode::HeldForOtherProfile,
+                    incumbent_best_score,
+                    now,
+                )
+                .await;
+                return Ok(PendingGrabOutcome::Rejected);
             }
             Err(error) => Err(error),
         };
@@ -2003,6 +2039,7 @@ impl AppUseCase {
                     .covered_wanted_item_ids_for_submission_scope(
                         &title.id,
                         &submission_scope,
+                        &wanted.profile_slot,
                         &wanted.id,
                     )
                     .await?;
@@ -2042,6 +2079,7 @@ impl AppUseCase {
                             download_id: Some(download_job_id),
                             episode_ids: wanted.episode_id.iter().cloned().collect(),
                             release_facts: Some(release_facts),
+                            profile_slot: wanted.profile_slot.clone(),
                         }),
                     ))
                     .await;

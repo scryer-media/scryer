@@ -1,0 +1,12 @@
+# Save a new request rule; it is created disabled. Side effect: confirm with the operator first.
+# Variables: {"input": {"name": "...", "description": "", "regoSource": "...", "libraryIds": ["<id>"]}}
+mutation CreateRequestRuleSet($input: CreateRequestRuleSetInput!) {
+  createRequestRuleSet(input: $input) {
+    ruleSet {
+      id
+      name
+      enabled
+      currentRevisionNumber
+    }
+  }
+}

@@ -577,6 +577,7 @@ pub(crate) fn disposition_for(
         | Reason::LostAtStep { .. }
         | Reason::QueuedEqualOrBetter { .. }
         | Reason::QueuedSameRelease { .. }
+        | Reason::HeldForOtherProfile { .. }
         // Grab-only: import never consults the queue. Skipping is the queued
         // refusals' answer, and it burns nothing.
         | Reason::QueuedItemBlocksUpgrade { .. } => RejectionDisposition::Skip,
@@ -617,6 +618,7 @@ pub(crate) fn better_library_copy(
         | Reason::LostAtStep { .. } => {}
         Reason::QueuedEqualOrBetter { .. }
         | Reason::QueuedSameRelease { .. }
+        | Reason::HeldForOtherProfile { .. }
         | Reason::QueuedItemBlocksUpgrade { .. }
         | Reason::FormatCutoffReached { .. }
         | Reason::UpgradesDisabled
@@ -651,6 +653,7 @@ pub(crate) fn lost_library_comparison(reason: &crate::admission::AdmissionReject
         | Reason::LostAtStep { .. } => true,
         Reason::QueuedEqualOrBetter { .. }
         | Reason::QueuedSameRelease { .. }
+        | Reason::HeldForOtherProfile { .. }
         | Reason::QueuedItemBlocksUpgrade { .. }
         | Reason::FormatCutoffReached { .. }
         | Reason::UpgradesDisabled
@@ -776,6 +779,7 @@ pub(crate) fn admission_rejection_to_import(
         ),
         Reason::QueuedEqualOrBetter { .. }
         | Reason::QueuedSameRelease { .. }
+        | Reason::HeldForOtherProfile { .. }
         | Reason::QueuedItemBlocksUpgrade { .. } => (
             "already_imported",
             ImportSkipReason::AlreadyImported,

@@ -122,6 +122,7 @@ fn trash_pack_matches_native_numeric_golden() {
                 coverage_member_runtime_minutes: basis.member_runtime_minutes,
                 coverage_member_count: Some(basis.member_count),
                 is_filler: false,
+                profile_main: true,
             },
             None,
         );

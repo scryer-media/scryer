@@ -207,10 +207,14 @@ impl TitleMergeRepository for TitleMergeStore {
             destination_file_episode_rows: load_file_episode_rows(exec(), destination_title_id)
                 .await?,
             source_title_slot_files: load_title_slot_files(exec(), source_title_id).await?,
-            destination_title_slot_has_primary: load_title_slot_files(exec(), destination_title_id)
+            destination_title_slot_primaries: load_title_slot_files(exec(), destination_title_id)
                 .await?
-                .iter()
-                .any(|file| file.role == MergedMediaRole::Primary),
+                .into_iter()
+                .filter(|file| file.role == MergedMediaRole::Primary)
+                .map(|file| file.profile_slot)
+                .collect(),
+            destination_profile_slots: load_title_profile_slots(exec(), destination_title_id)
+                .await?,
             source_media_file_names: load_media_file_names(exec(), source_title_id).await?,
             source_file_link_ids: load_file_link_ids(exec(), source_title_id).await?,
             history_episode_ids,
@@ -408,7 +412,7 @@ async fn load_file_episode_rows(
 ) -> AppResult<Vec<FileEpisodeRoleRow>> {
     let rows = SqlRuntime::fetch_all(
         exec,
-        "SELECT map.file_id, map.episode_id, map.role, map.is_filler
+        "SELECT map.file_id, map.episode_id, map.role, map.is_filler, file.profile_slot
            FROM file_episode_map AS map
            INNER JOIN media_files AS file ON file.id = map.file_id
           WHERE file.title_id = {}
@@ -427,9 +431,26 @@ async fn load_file_episode_rows(
                     MergedMediaRole::Additional
                 },
                 is_filler: row.opt_bool("is_filler")?.unwrap_or(false),
+                profile_slot: scryer_domain::ProfileSlot::from_stored(row.text("profile_slot")?),
             })
         })
         .collect()
+}
+
+/// The added quality profiles the title acquires for, from its library's
+/// list and its own choices. Main is always implied and never listed.
+async fn load_title_profile_slots(
+    exec: SqlExec<'_, '_>,
+    title_id: &str,
+) -> AppResult<BTreeSet<scryer_domain::ProfileSlot>> {
+    Ok(
+        super::profile_slot_store::load_effective_profile_slots_for_title(exec, title_id)
+            .await?
+            .into_iter()
+            .map(|slot| slot.profile_slot())
+            .filter(|profile_slot| !profile_slot.is_main())
+            .collect(),
+    )
 }
 
 /// Media files that hang off the title itself rather than off an episode: a
@@ -441,7 +462,7 @@ async fn load_title_slot_files(
 ) -> AppResult<Vec<TitleSlotFileRow>> {
     let rows = SqlRuntime::fetch_all(
         exec,
-        "SELECT file.id AS file_id, file.role AS role
+        "SELECT file.id AS file_id, file.role AS role, file.profile_slot
            FROM media_files AS file
           WHERE file.title_id = {}
             AND NOT EXISTS (SELECT 1 FROM file_episode_map AS map WHERE map.file_id = file.id)
@@ -459,6 +480,7 @@ async fn load_title_slot_files(
                 } else {
                     MergedMediaRole::Additional
                 },
+                profile_slot: scryer_domain::ProfileSlot::from_stored(row.text("profile_slot")?),
             })
         })
         .collect()
@@ -809,13 +831,15 @@ async fn repoint_media_files(
     for row in &plan.role_plan.rows {
         let inserted = tx
             .execute(
-                "INSERT INTO file_episode_map (file_id, episode_id, role, is_filler)
-                 VALUES ({}, {}, {}, {})",
+                "INSERT INTO file_episode_map (file_id, episode_id, role, is_filler, profile_slot)
+                 VALUES ({}, {}, {}, {},
+                         COALESCE((SELECT profile_slot FROM media_files WHERE id = {}), ''))",
                 &[
                     SqlArg::Text(row.file_id.clone()),
                     SqlArg::Text(row.episode_id.clone()),
                     SqlArg::Text(row.role.as_str().to_string()),
                     SqlArg::Bool(row.is_filler),
+                    SqlArg::Text(row.file_id.clone()),
                 ],
             )
             .await?;

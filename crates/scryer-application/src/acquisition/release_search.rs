@@ -185,6 +185,9 @@ pub(crate) struct ResolvedReleaseSearchSubject {
     pub(crate) pre_release: bool,
     /// The scoped episode's automatic acquisition window; absent for an unknown schedule.
     pub(crate) episode_search_not_before: Option<DateTime<Utc>>,
+    /// The title's quality profile this subject is searched and scored for.
+    /// Its own convergence key and coverage follow it; main keeps today's.
+    pub(crate) profile_slot: scryer_domain::ProfileSlot,
 }
 
 /// How long after an air or availability date a search still counts as
@@ -246,6 +249,9 @@ pub(crate) enum ReleaseAutoDecisionCode {
     /// The release beats the one downloading for its scope, but an automatic
     /// grab is not submitted beside a download the client is still working.
     QueuedItemBlocksUpgrade,
+    /// The same release is already held for another quality profile of the
+    /// title; one download is not fetched twice.
+    HeldForOtherProfile,
     DbBlocklisted,
     PendingDelay,
     MinimumAge,
@@ -306,6 +312,7 @@ impl ReleaseAutoDecisionCode {
             "already_active" => Some(Self::AlreadyActive),
             "queued_better_or_equal" => Some(Self::QueuedBetterOrEqual),
             "queued_item_blocks_upgrade" => Some(Self::QueuedItemBlocksUpgrade),
+            "held_for_other_profile" => Some(Self::HeldForOtherProfile),
             "db_blocklisted" => Some(Self::DbBlocklisted),
             "pending_delay" => Some(Self::PendingDelay),
             "minimum_age" => Some(Self::MinimumAge),
@@ -347,6 +354,7 @@ impl ReleaseAutoDecisionCode {
             Self::AlreadyActive => "already_active",
             Self::QueuedBetterOrEqual => "queued_better_or_equal",
             Self::QueuedItemBlocksUpgrade => "queued_item_blocks_upgrade",
+            Self::HeldForOtherProfile => "held_for_other_profile",
             Self::DbBlocklisted => "db_blocklisted",
             Self::PendingDelay => "pending_delay",
             Self::MinimumAge => "minimum_age",
@@ -408,6 +416,9 @@ impl ReleaseAutoDecisionCode {
             }
             Self::QueuedItemBlocksUpgrade => {
                 "a worse release is still downloading for this scope; this one waits until it leaves the queue"
+            }
+            Self::HeldForOtherProfile => {
+                "this release is already held for another quality profile of this title"
             }
             Self::DbBlocklisted => "release is blocklisted from prior failures",
             Self::PendingDelay => "release is eligible but held by a delay profile",
@@ -2671,6 +2682,9 @@ fn evaluate_auto_candidate_recording(
             crate::admission::AdmissionRejectionReason::QueuedItemBlocksUpgrade { .. } => {
                 ReleaseAutoDecisionCode::QueuedItemBlocksUpgrade
             }
+            crate::admission::AdmissionRejectionReason::HeldForOtherProfile { .. } => {
+                ReleaseAutoDecisionCode::HeldForOtherProfile
+            }
             _ => ReleaseAutoDecisionCode::UpgradeRejected,
         };
     }
@@ -3054,11 +3068,13 @@ impl AppUseCase {
         };
         let cutoff_scope = self.cutoff_scope_for(&subject.submission_scope).await;
         let upgrade_context = match self
-            .resolve_upgrade_context_for_scope(
+            .resolve_upgrade_context_for_scope_in_slot(
                 title,
                 Some(subject.category.as_str()),
                 &existing_files,
                 &cutoff_scope,
+                &subject.profile_slot,
+                Some(reads),
             )
             .await
         {
@@ -3094,7 +3110,8 @@ impl AppUseCase {
         // it — not the ledger's recollection of a past grab.
         let scoring_context = self
             .resolve_canonical_scoring_context(title, &upgrade_context.profile)
-            .await;
+            .await
+            .for_profile_slot(subject.profile_slot.clone());
         let mut admission = self
             .admission_subject_for_scope_with_reads(
                 title,
@@ -3163,7 +3180,7 @@ impl AppUseCase {
         // The ledger's recorded grab claims the scope even when the client
         // shows nothing for it this pass.
         let queued = self
-            .queued_releases_with_grabbed_claims(
+            .queued_releases_with_grabbed_claims_with_reads(
                 queued,
                 title,
                 &membership.view(),
@@ -3173,6 +3190,7 @@ impl AppUseCase {
                     collections: &catalog_collections,
                 },
                 include_recent_missing,
+                reads,
             )
             .await?;
         admission = admission.with_queued(queued);
@@ -3183,6 +3201,7 @@ impl AppUseCase {
                 .covered_wanted_item_ids_for_submission_scope(
                     &title.id,
                     &subject.submission_scope,
+                    &subject.profile_slot,
                     "",
                 )
                 .await
@@ -3299,7 +3318,7 @@ impl AppUseCase {
                     )
                     .await;
                 let queued = self
-                    .queued_releases_with_grabbed_claims(
+                    .queued_releases_with_grabbed_claims_with_reads(
                         queued,
                         title,
                         &membership.view(),
@@ -3309,6 +3328,7 @@ impl AppUseCase {
                             collections: &catalog_collections,
                         },
                         include_recent_missing,
+                        reads,
                     )
                     .await?;
                 self.admission_subject_for_scope_with_reads(
@@ -3492,6 +3512,7 @@ impl AppUseCase {
                     title.digital_release_date.as_deref(),
                     &Utc::now(),
                 ),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
     }
 
@@ -3688,6 +3709,7 @@ impl AppUseCase {
                     .as_ref()
                     .and_then(|episode| episode.air_date.as_deref()),
             ),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
     }
 
@@ -3700,15 +3722,19 @@ impl AppUseCase {
         runtime_minutes: Option<i32>,
         reads: Option<&crate::acquisition::title_reads::TitleCatalogReads>,
     ) -> AppResult<PendingReleaseSearchSubject> {
-        self.season_pack_search_subject(
-            title,
-            episode.and_then(|episode| episode.collection_id.as_deref()),
-            collection_download_submission_scope_for_wanted_item(item, episode),
-            season_num,
-            runtime_minutes,
-            reads,
-        )
-        .await
+        let mut pending = self
+            .season_pack_search_subject(
+                title,
+                episode.and_then(|episode| episode.collection_id.as_deref()),
+                collection_download_submission_scope_for_wanted_item(item, episode),
+                season_num,
+                runtime_minutes,
+                reads,
+            )
+            .await?;
+        // The pack is searched for the wanted item's own quality profile.
+        pending.subject.profile_slot = item.profile_slot.clone();
+        Ok(pending)
     }
 
     /// An operator's search for a whole season: the same season-pack subject
@@ -3819,6 +3845,7 @@ impl AppUseCase {
                 submission_scope,
                 episode_search_not_before: None,
                 pre_release: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             // Results come back under any name the index holds for the title,
             // a cour name included, so the evidence is built from the index's
@@ -3890,6 +3917,7 @@ impl AppUseCase {
                 },
                 episode_search_not_before: None,
                 pre_release: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
         ))
     }
@@ -4044,6 +4072,7 @@ impl AppUseCase {
                     ),
                     _ => false,
                 },
+                profile_slot: item.profile_slot.clone(),
             },
             evidence: PendingTitleEvidence::Ambiguity(search_title.clone()),
         })
@@ -5250,6 +5279,7 @@ mod tests {
             episode_id: episode_id.map(str::to_string),
             series_movie_link_ids: Vec::new(),
             role: crate::MediaFileRole::Primary,
+            profile_slot: crate::ProfileSlot::main(),
             file_path: format!("/data/series/{release_title}.mkv"),
             size_bytes: 1,
             announced_size_bytes: None,
@@ -5332,6 +5362,7 @@ mod tests {
             },
             pre_release: false,
             episode_search_not_before: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -5502,6 +5533,7 @@ mod tests {
             submission_scope: SubmissionScope::Title,
             pre_release: false,
             episode_search_not_before: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let profile = QualityProfile::default();
         let thresholds = AcquisitionThresholds::default();
@@ -5581,6 +5613,7 @@ mod tests {
             submission_scope: SubmissionScope::Title,
             pre_release: false,
             episode_search_not_before: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let profile = QualityProfile::default();
         let thresholds = AcquisitionThresholds::default();
@@ -5678,6 +5711,7 @@ mod tests {
             submission_scope: SubmissionScope::Title,
             pre_release: false,
             episode_search_not_before: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -6288,6 +6322,7 @@ mod tests {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: String::new(),
             updated_at: String::new(),
         };
@@ -7804,6 +7839,7 @@ mod tests {
             submission_scope: SubmissionScope::Title,
             pre_release: false,
             episode_search_not_before: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let profile = QualityProfile::default();
         let thresholds = AcquisitionThresholds::default();
@@ -7899,6 +7935,7 @@ mod tests {
                 submission_scope: SubmissionScope::Title,
                 pre_release: false,
                 episode_search_not_before: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }
         }
 
@@ -8259,6 +8296,7 @@ mod tests {
                                     score: 900,
                                     language: held_language,
                                     release_key: None,
+                                    held_for_profile: None,
                                 },
                             ])
                         };
@@ -8357,6 +8395,7 @@ mod tests {
                     score: 900,
                     language: held_language,
                     release_key: None,
+                    held_for_profile: None,
                 };
                 let candidate = CandidateFacts::new(Some(1), 0, 900)
                     .with_language(candidate_language)

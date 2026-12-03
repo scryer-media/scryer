@@ -5063,6 +5063,13 @@
               "type": "null"
             }
           ]
+        },
+        "quality_profile_name": {
+          "description": "Name of the added quality profile a grab, import, upgrade or file\ndeletion belongs to. Absent for the title's main quality profile and\nfor every other event.",
+          "type": [
+            "string",
+            "null"
+          ]
         }
       },
       "required": [

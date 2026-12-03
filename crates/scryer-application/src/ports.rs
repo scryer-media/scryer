@@ -4039,6 +4039,17 @@ pub struct NewMediaRequest {
     pub origin: scryer_domain::MediaRequestOrigin,
 }
 
+/// Which of the library's added quality profiles an approval switches off
+/// on the title it creates.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ApprovalProfileChoices {
+    /// The ones the request rules switched off, as stamped on the request
+    /// row when the rules judged it.
+    RequestRules,
+    /// These keys, replacing what the rules chose.
+    SwitchedOff(Vec<scryer_domain::ProfileSlot>),
+}
+
 #[derive(Clone, Debug)]
 pub struct MediaRequestResolution {
     pub status: scryer_domain::MediaRequestStatus,
@@ -4328,11 +4339,16 @@ pub trait MediaRequestRepository: Send + Sync {
 
     /// Commit the title, monitoring selection, approval, claim and events as
     /// one unit. The caller holds the mutation guard for title.id.
+    /// `profile_choices` names the library's added quality profiles switched
+    /// off on the title, stored in the same unit only when the approval
+    /// creates the title: a title already in the library keeps its own. A
+    /// key the library no longer adds when the unit commits is skipped.
     async fn approve_with_title(
         &self,
         _request: &MediaRequest,
         _title: Title,
         _options: TitleOptionsPatch,
+        _profile_choices: ApprovalProfileChoices,
         _resolution: MediaRequestResolution,
         _added_event: NewDomainEvent,
     ) -> AppResult<(
@@ -4547,12 +4563,17 @@ pub trait MediaRequestRepository: Send + Sync {
     /// resolve paths carry the same three fields on
     /// [`MediaRequestResolution`]; this is the pending case, which has no
     /// resolution to ride along with.
+    ///
+    /// `switched_off_profiles` are the library's added quality profiles the
+    /// rules switch off on the title an approval creates, which a person's
+    /// approval applies unless they choose otherwise.
     async fn record_decision_on_request(
         &self,
         request_id: &str,
         decision_id: Option<&str>,
         rule_set_ids: &[String],
         tags: &[String],
+        switched_off_profiles: &[scryer_domain::ProfileSlot],
     ) -> AppResult<()>;
 
     /// Rename `label` to `replacement`, or drop it when `replacement` is
@@ -6818,6 +6839,189 @@ pub trait ScopeIndexerCoverageRepository: Send + Sync {
         &self,
         scope_keys: &[String],
     ) -> AppResult<Vec<ScopeCoverageRow>>;
+}
+
+/// Instance-wide counts of titles' added quality profiles, for the
+/// diagnostics bundle. Every figure is a count; no id or name is included.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct QualityProfileSlotCounts {
+    /// Titles in a library that adds at least one quality profile.
+    pub titles_in_libraries_with_added: u64,
+    /// Titles that switched at least one added quality profile off.
+    pub titles_with_added_switched_off: u64,
+    /// Active lifecycle candidates of a main quality profile's evaluation,
+    /// which is also the only evaluation of a title with no added quality
+    /// profile.
+    pub active_lifecycle_candidates_main: u64,
+    /// Active lifecycle candidates of the whole-title evaluation of a title
+    /// with added quality profiles.
+    pub active_lifecycle_candidates_whole_title: u64,
+    /// Active lifecycle candidates of an added quality profile's evaluation.
+    pub active_lifecycle_candidates_added: u64,
+}
+
+/// The quality profiles a library adds to its titles, and each title's own
+/// choices for them. The main quality profile is never stored here.
+#[async_trait]
+pub trait QualityProfileSlotRepository: Send + Sync {
+    /// How many libraries add each number of quality profiles, as
+    /// `(added quality profiles, libraries)` in ascending order, for the
+    /// diagnostics bundle. Libraries that add none are not listed.
+    async fn libraries_by_added_quality_profile_count(&self) -> AppResult<Vec<(u64, u64)>> {
+        Err(crate::AppError::Repository(
+            "counting added quality profiles is unavailable".to_string(),
+        ))
+    }
+
+    /// Instance-wide counts of titles' added quality profiles for the
+    /// diagnostics bundle, each a `COUNT` or `GROUP BY` statement.
+    async fn quality_profile_slot_counts(&self) -> AppResult<QualityProfileSlotCounts> {
+        Err(crate::AppError::Repository(
+            "counting added quality profiles is unavailable".to_string(),
+        ))
+    }
+
+    /// The library's added quality profiles in `(position, profile_slot)`
+    /// order.
+    async fn list_library_profile_slots(
+        &self,
+        library_id: &str,
+    ) -> AppResult<Vec<scryer_domain::LibraryProfileSlot>>;
+
+    /// Add an added quality profile to its library, or change the quality
+    /// profile, position or placement behind its key.
+    async fn upsert_library_profile_slot(
+        &self,
+        slot: &scryer_domain::LibraryProfileSlot,
+    ) -> AppResult<()>;
+
+    /// Remove an added quality profile from its library, with every title's
+    /// choice for it and, in the same transaction, what acquisition tracked
+    /// under it for the library's titles (as
+    /// [`Self::retire_profile_slot_state`]). Files kept under it are not
+    /// touched. `false` when the library had no such key.
+    async fn delete_library_profile_slot(
+        &self,
+        library_id: &str,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<bool>;
+
+    /// The title's own choices, in `profile_slot` order.
+    async fn list_title_profile_slot_overrides(
+        &self,
+        title_id: &str,
+    ) -> AppResult<Vec<scryer_domain::TitleProfileSlotOverride>>;
+
+    /// Store a title's own choice for a key. A choice that switches the key
+    /// off retires what acquisition tracked under it for the title (as
+    /// [`Self::retire_profile_slot_state`]) in the same transaction.
+    async fn upsert_title_profile_slot_override(
+        &self,
+        choice: &scryer_domain::TitleProfileSlotOverride,
+    ) -> AppResult<()>;
+
+    /// Drop the title's own choice, so the library's stands again. `false`
+    /// when there was none.
+    async fn delete_title_profile_slot_override(
+        &self,
+        title_id: &str,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<bool>;
+
+    /// Each title's quality profiles in order, as
+    /// [`scryer_domain::effective_profile_slots`] folds them. Every requested
+    /// id has an entry; a title whose library adds none, or that does not
+    /// exist, has only the main quality profile.
+    async fn effective_profile_slots_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, Vec<scryer_domain::EffectiveProfileSlot>>>;
+
+    /// Each title's library quality profiles and its own choices for them,
+    /// as stored, by title id, for a view that also shows the added quality
+    /// profiles a title switched off. A title whose library adds none, or
+    /// that does not exist, has no entry.
+    async fn title_profile_slot_rows(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<std::collections::HashMap<String, TitleProfileSlotRows>> {
+        Err(crate::AppError::Repository(
+            "reading titles' added quality profiles is unavailable".to_string(),
+        ))
+    }
+
+    /// Switch one added quality profile on or off for many titles, in one
+    /// transaction. Switching off stores the choice for each title, keeping
+    /// any quality profile the title chose for the key, and retires what
+    /// acquisition tracked under the key for those titles (as
+    /// [`Self::retire_profile_slot_state`]). Switching on changes only the
+    /// titles that had switched the key off. Returns how many titles' choices
+    /// changed. No file is touched.
+    async fn set_titles_profile_slot_enabled(
+        &self,
+        _profile_slot: &scryer_domain::ProfileSlot,
+        _title_ids: &[String],
+        _enabled: bool,
+    ) -> AppResult<u64> {
+        Err(crate::AppError::Repository(
+            "switching added quality profiles for many titles is unavailable".to_string(),
+        ))
+    }
+
+    /// Every library's added quality profiles, for a pass that walks many
+    /// libraries at once.
+    async fn list_all_library_profile_slots(
+        &self,
+    ) -> AppResult<Vec<scryer_domain::LibraryProfileSlot>>;
+
+    /// Retire what acquisition tracks under one added quality profile for a
+    /// library's titles or for one title: its wanted rows (with their release
+    /// decisions), its waiting pending releases, and its indexer coverage.
+    /// Nothing under the main quality profile or any other key is touched, and
+    /// no file is.
+    async fn retire_profile_slot_state(
+        &self,
+        scope: &ProfileSlotRetireScope,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<ProfileSlotRetirement>;
+
+    /// Every quality profile an added profile uses: each library's added
+    /// profiles, and once each, the profiles titles fill a key with. The
+    /// list is bounded by the libraries' keys and the quality profiles that
+    /// exist, not by the number of titles.
+    async fn quality_profile_slot_references(&self) -> AppResult<Vec<QualityProfileSlotReference>>;
+}
+
+/// A quality profile an added profile uses, for refusing its deletion.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct QualityProfileSlotReference {
+    pub quality_profile_id: String,
+    /// The library that adds it; `None` when only a title's own choice
+    /// names it.
+    pub library_id: Option<String>,
+}
+
+/// Whose state [`QualityProfileSlotRepository::retire_profile_slot_state`]
+/// retires.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum ProfileSlotRetireScope {
+    Library(String),
+    Title(String),
+}
+
+/// One title's library quality profiles and its own choices for them.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TitleProfileSlotRows {
+    pub library_slots: Vec<scryer_domain::LibraryProfileSlot>,
+    pub title_choices: Vec<scryer_domain::TitleProfileSlotOverride>,
+}
+
+/// What retiring an added quality profile removed.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct ProfileSlotRetirement {
+    pub wanted_items: u64,
+    pub pending_releases: u64,
+    pub coverage_rows: u64,
 }
 
 #[async_trait]
@@ -10900,6 +11104,36 @@ pub trait MediaFileRepository: Send + Sync {
         ))
     }
 
+    /// Keep `request.file_id` under `request.to_profile_slot`, in one
+    /// transaction. The file and each of its episode links arrive primary
+    /// where the new quality profile has no primary file for that scope, and
+    /// additional where it has one. No other file's role changes: nothing is
+    /// promoted under the profile the file left, and nothing is demoted under
+    /// the one it joins. Nothing on disk is touched and no row is deleted.
+    /// [`MediaFileProfileMoveOutcome::Stale`] wrote nothing.
+    async fn move_media_file_profile_slot(
+        &self,
+        _request: &MediaFileProfileMoveRequest,
+    ) -> AppResult<MediaFileProfileMoveOutcome> {
+        Err(AppError::Repository(
+            "moving a media file to another quality profile is unavailable".into(),
+        ))
+    }
+
+    /// Undo [`Self::move_media_file_profile_slot`]: the file and its episode
+    /// links go back to the quality profile and roles they had, in one
+    /// transaction. Where that profile gained a primary file for the same
+    /// scope meanwhile, the file comes back additional and the result says so;
+    /// no other file's role changes.
+    async fn restore_media_file_profile_slot(
+        &self,
+        _moved: &MediaFileProfileMove,
+    ) -> AppResult<MediaFileProfileRestore> {
+        Err(AppError::Repository(
+            "moving a media file to another quality profile is unavailable".into(),
+        ))
+    }
+
     async fn link_file_to_series_movie(
         &self,
         file_id: &str,
@@ -11109,6 +11343,30 @@ pub trait MediaFileRepository: Send + Sync {
         _follow_linked_movies: bool,
     ) -> AppResult<MissingScopeCandidates> {
         self.list_missing_scope_candidates_for_title(title_id).await
+    }
+
+    /// The missing scopes one quality profile key tracks. The main key reads
+    /// as [`Self::list_missing_scope_candidates_for_search`]; an added key
+    /// covers only titles whose library adds it, and a scope is missing when
+    /// no file under that key holds it. The caller drops titles that switch
+    /// the key off.
+    async fn list_missing_scope_candidates_for_slot(
+        &self,
+        title_id: Option<&str>,
+        respect_title_monitoring: bool,
+        follow_linked_movies: bool,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<MissingScopeCandidates> {
+        if profile_slot.is_main() {
+            self.list_missing_scope_candidates_for_search(
+                title_id,
+                respect_title_monitoring,
+                follow_linked_movies,
+            )
+            .await
+        } else {
+            Ok(MissingScopeCandidates::default())
+        }
     }
 
     /// Episode progress per title. An episode counts as aired when its air
@@ -11445,8 +11703,13 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
         &self,
         item: &AcquisitionScopeState,
     ) -> AppResult<String> {
+        // One row per scope and quality profile key.
         if let Some(existing) = self
-            .get_acquisition_scope_state_for_scope(&item.title_id, AcquisitionScopeKey::of(item))
+            .get_acquisition_scope_state_for_scope_in_slot(
+                &item.title_id,
+                AcquisitionScopeKey::of(item),
+                &item.profile_slot,
+            )
             .await?
         {
             return Ok(existing.id);
@@ -11578,6 +11841,74 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
         Ok(true)
     }
 
+    /// [`Self::complete_acquisition_scope_for_key`] for the row one of the
+    /// title's quality profiles keeps for `scope`; main is exactly the plain
+    /// call. Completing one profile's row never completes another's.
+    async fn complete_acquisition_scope_for_key_in_slot(
+        &self,
+        title_id: &str,
+        scope: AcquisitionScopeKey<'_>,
+        profile_slot: &scryer_domain::ProfileSlot,
+        last_search_at: Option<&str>,
+        landed_import: bool,
+    ) -> AppResult<bool> {
+        if profile_slot.is_main() {
+            return self
+                .complete_acquisition_scope_for_key(title_id, scope, last_search_at, landed_import)
+                .await;
+        }
+        let Some(wanted) = self
+            .get_acquisition_scope_state_for_scope_in_slot(title_id, scope, profile_slot)
+            .await?
+        else {
+            return Ok(false);
+        };
+        self.transition_acquisition_scope_to_completed(&AcquisitionScopeCompleteTransition {
+            id: wanted.id,
+            last_search_at: last_search_at.map(str::to_string),
+            grabbed_release: if landed_import {
+                None
+            } else {
+                wanted.grabbed_release
+            },
+        })
+        .await?;
+        Ok(true)
+    }
+
+    /// [`Self::complete_acquisition_scopes_for_episodes`] for the rows one of
+    /// the title's quality profiles keeps; main is exactly the plain call.
+    async fn complete_acquisition_scopes_for_episodes_in_slot(
+        &self,
+        title_id: &str,
+        episode_ids: &[String],
+        profile_slot: &scryer_domain::ProfileSlot,
+        last_search_at: Option<&str>,
+        landed_import: bool,
+    ) -> AppResult<()> {
+        if profile_slot.is_main() {
+            return self
+                .complete_acquisition_scopes_for_episodes(
+                    title_id,
+                    episode_ids,
+                    last_search_at,
+                    landed_import,
+                )
+                .await;
+        }
+        for episode_id in episode_ids {
+            self.complete_acquisition_scope_for_key_in_slot(
+                title_id,
+                AcquisitionScopeKey::Episode(episode_id),
+                profile_slot,
+                last_search_at,
+                landed_import,
+            )
+            .await?;
+        }
+        Ok(())
+    }
+
     /// `complete_acquisition_scope_for_title` for each episode of one title.
     /// The SQL store writes them in one statement, so on an error nothing is
     /// kept and a caller can replay the episodes one by one. The default runs
@@ -11645,6 +11976,23 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
         title_id: &str,
         scope: AcquisitionScopeKey<'_>,
     ) -> AppResult<Option<AcquisitionScopeState>>;
+
+    /// [`Self::get_acquisition_scope_state_for_scope`] under one of the
+    /// title's quality profiles; the plain read is the main profile's. A
+    /// double that keeps no added profiles finds none.
+    async fn get_acquisition_scope_state_for_scope_in_slot(
+        &self,
+        title_id: &str,
+        scope: AcquisitionScopeKey<'_>,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<Option<AcquisitionScopeState>> {
+        if profile_slot.is_main() {
+            self.get_acquisition_scope_state_for_scope(title_id, scope)
+                .await
+        } else {
+            Ok(None)
+        }
+    }
 
     async fn delete_acquisition_scope_states_for_title(&self, title_id: &str) -> AppResult<()>;
 
@@ -11758,6 +12106,7 @@ pub trait AcquisitionScopeStateRepository: Send + Sync {
                 episode_id: state.episode_id,
                 collection_id: state.collection_id,
                 series_movie_link_id: state.series_movie_link_id,
+                profile_slot: state.profile_slot,
             })
             .collect())
     }
@@ -12714,14 +13063,18 @@ pub struct LifecycleCandidateMatch {
 /// when an active candidate already exists.
 #[async_trait]
 pub trait LifecycleCandidateRepository: Send + Sync {
+    /// The non-terminal candidate of one subject's evaluation, `profile_slot`
+    /// being the evaluation's stored key.
     async fn get_active_subject_candidate(
         &self,
         rule_set_id: &str,
         subject_kind: &str,
         subject_id: &str,
+        profile_slot: &str,
     ) -> AppResult<Option<scryer_domain::LifecycleCandidate>>;
 
-    /// The non-terminal candidate of each listed subject that has one, in no
+    /// The non-terminal candidates of the listed subjects, one per subject
+    /// and evaluation, in no
     /// particular order. One read for a whole page of subjects; any number of
     /// ids is accepted.
     async fn list_active_subject_candidates(
@@ -13200,6 +13553,7 @@ pub trait LifecycleSequenceCompletionRepository: Send + Sync {
         revision_number: i64,
         subject_kind: &str,
         subject_id: &str,
+        profile_slot: &str,
     ) -> AppResult<Option<scryer_domain::LifecycleSequenceTerminalMembership>>;
 
     /// Verify the durable per-step evidence and atomically write the terminal
@@ -13216,14 +13570,73 @@ pub trait LifecycleSequenceCompletionRepository: Send + Sync {
         finished_at: DateTime<Utc>,
     ) -> AppResult<bool>;
 
+    /// Release the subject's active memberships under any of
+    /// `profile_slots`, the evaluation keys a confirmed no-match ends.
     async fn release_sequence_completion_on_confirmed_non_match(
         &self,
         rule_set_id: &str,
         revision_number: i64,
         subject_kind: &str,
         subject_id: &str,
+        profile_slots: &[&str],
         released_at: DateTime<Utc>,
     ) -> AppResult<bool>;
+
+    /// The subject's active memberships under any of `profile_slots`, in
+    /// one read.
+    async fn list_active_sequence_completions(
+        &self,
+        rule_set_id: &str,
+        revision_number: i64,
+        subject_kind: &str,
+        subject_id: &str,
+        profile_slots: &[&str],
+    ) -> AppResult<Vec<scryer_domain::LifecycleSequenceTerminalMembership>> {
+        let mut found = Vec::new();
+        for slot in profile_slots {
+            found.extend(
+                self.get_active_sequence_completion(
+                    rule_set_id,
+                    revision_number,
+                    subject_kind,
+                    subject_id,
+                    slot,
+                )
+                .await?,
+            );
+        }
+        Ok(found)
+    }
+
+    /// The active memberships of one revision for many subjects of one
+    /// kind, under every evaluation key, read together. A store that cannot
+    /// read them so answers with an error, and its callers then read each
+    /// subject on its own.
+    async fn list_active_sequence_completions_for_subjects(
+        &self,
+        _rule_set_id: &str,
+        _revision_number: i64,
+        _subject_kind: &str,
+        _subject_ids: &[String],
+    ) -> AppResult<Vec<scryer_domain::LifecycleSequenceTerminalMembership>> {
+        Err(AppError::Repository(
+            "this store does not read memberships for many subjects".into(),
+        ))
+    }
+
+    /// Keep an active membership for only `expected_step_ids` (with the
+    /// `completed_step_ids` among them) and file it under `profile_slot`,
+    /// unless another active membership of the subject is already filed
+    /// there. Whether it changed.
+    async fn rehome_sequence_completion(
+        &self,
+        _membership: &scryer_domain::LifecycleSequenceTerminalMembership,
+        _profile_slot: &str,
+        _expected_step_ids: &[String],
+        _completed_step_ids: &[String],
+    ) -> AppResult<bool> {
+        Ok(false)
+    }
 }
 
 /// Subjects a lifecycle rule must never act on.
@@ -14745,6 +15158,9 @@ pub struct NotificationPayload {
     pub manual_interaction: Option<NotificationManualInteractionPayload>,
     pub media_request: Option<NotificationMediaRequestPayload>,
     pub title_move: Option<NotificationTitleMovePayload>,
+    /// Name of the added quality profile a grab, import, upgrade or file
+    /// deletion belongs to; `None` for the main quality profile.
+    pub quality_profile_name: Option<String>,
 }
 
 #[async_trait]

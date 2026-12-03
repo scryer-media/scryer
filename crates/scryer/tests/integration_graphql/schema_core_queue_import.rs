@@ -1529,6 +1529,7 @@ async fn graphql_traverses_core_graph_relationships() {
         landed_bar: Some(120),
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: "2026-03-20T00:00:00Z".to_string(),
         updated_at: "2026-03-20T00:00:00Z".to_string(),
     };
@@ -1610,6 +1611,7 @@ async fn graphql_traverses_core_graph_relationships() {
         last_decision_code: Some("pending_delay".to_string()),
         release_age_unknown: false,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     scryer_infrastructure_library::media::libraries::state_store::PendingReleaseStore::new(
         ctx.db.datastore(),
@@ -2043,6 +2045,7 @@ async fn graphql_wanted_latest_decision_explanation_follows_the_selection() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: "2026-03-20T00:00:00Z".to_string(),
         updated_at: "2026-03-20T00:00:00Z".to_string(),
     };
@@ -2530,12 +2533,14 @@ async fn graphql_manual_import_schema_exposes_candidate_only_contract() {
         field_names("mappingInput"),
         // `episodeId` is deprecated in favour of `episodeIds` (a file can hold
         // more than one episode) and introspection hides deprecated input
-        // fields by default; it is still accepted.
+        // fields by default; it is still accepted. `qualityProfileKey` names
+        // the title's quality profile the file is imported for.
         [
             "candidateId",
             "episodeIds",
             "seriesMovieLinkId",
-            "discSelection"
+            "discSelection",
+            "qualityProfileKey"
         ]
     );
     assert_eq!(
@@ -3804,6 +3809,7 @@ async fn drive_unlinked_completed_grab(with_identity: bool, staged: u8) -> Optio
         purpose: DownloadSubmissionPurpose::OperatorQueued,
         scope: SubmissionScope::Orphan,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     if with_identity {
         submissions

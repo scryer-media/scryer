@@ -43,6 +43,7 @@ import {
 } from "@/lib/utils/history-hover";
 import { selectorId } from "@/lib/utils/dom-ids";
 import { failedLinkPlacements } from "@/lib/utils/history-placements";
+import { qualityProfileRowLabel } from "@/lib/types/title-quality-profiles";
 import { buildOverviewDetailPath } from "@/lib/utils/routing";
 import type { ViewId } from "@/components/root/types";
 import { HistoryEventIcon } from "./history-event-icon";
@@ -548,6 +549,10 @@ export function HistoryEventTable({
             const meta = getTitleHistoryEventMeta(event.eventType);
             const titleHref = titleHistoryHref(event);
             const releaseName = primarySourceLabel(event);
+            const qualityProfileLabel = qualityProfileRowLabel(
+              event.qualityProfile,
+              t,
+            );
             const source = historySource(event);
             const isExpanded = expandedRows[event.id] ?? false;
             const detail = buildHistoryEventDetail(event);
@@ -653,6 +658,11 @@ export function HistoryEventTable({
                         {releaseName}
                       </div>
                     </ActionTooltip>
+                    {qualityProfileLabel ? (
+                      <div className="mt-1 truncate text-xs text-muted-foreground">
+                        {qualityProfileLabel}
+                      </div>
+                    ) : null}
                   </TableCell>
                   <TableCell className="align-middle text-center text-sm">
                     <span className="mb-1 hidden text-xs text-muted-foreground @max-[64rem]/history:block">

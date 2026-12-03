@@ -6,7 +6,7 @@ use super::media_request_requesters::{
     new_request, request_event, request_store, seed_library, seed_user, user,
 };
 use super::*;
-use scryer_application::{MediaRequestRepository, MediaRequestResolution};
+use scryer_application::{ApprovalProfileChoices, MediaRequestRepository, MediaRequestResolution};
 use scryer_domain::MediaRequestStatus;
 
 #[tokio::test]
@@ -83,6 +83,7 @@ async fn list_movie_approval_preserves_parent_and_scopes_request_ownership() {
                     monitor_selection: Some(Some(selection.clone())),
                     ..Default::default()
                 },
+                ApprovalProfileChoices::SwitchedOff(Vec::new()),
                 MediaRequestResolution {
                     status: MediaRequestStatus::Approved,
                     resolved_by_user_id: Some("requester-1".into()),
@@ -229,6 +230,7 @@ async fn approval_rolls_back_title_events_and_claims_together() {
                 &request,
                 title.clone(),
                 Default::default(),
+                ApprovalProfileChoices::SwitchedOff(Vec::new()),
                 resolution.clone(),
                 added.clone()
             )
@@ -263,6 +265,7 @@ async fn approval_rolls_back_title_events_and_claims_together() {
             &request,
             title.clone(),
             Default::default(),
+            ApprovalProfileChoices::SwitchedOff(Vec::new()),
             resolution,
             added,
         )
@@ -282,6 +285,307 @@ async fn approval_rolls_back_title_events_and_claims_together() {
             .await
             .unwrap();
     assert_eq!(claims, 1);
+}
+
+/// A quality profile an approval switches off is stored in the approval's
+/// own transaction, so the new title never keeps files under it; a failed
+/// approval leaves no choice behind, and a title already in the library keeps
+/// its own choices.
+#[tokio::test]
+async fn approval_switches_added_quality_profiles_off_in_the_same_unit() {
+    use scryer_application::QualityProfileSlotRepository;
+    use scryer_domain::{
+        EffectiveProfileSlot, LibraryProfileSlot, ProfileSlot, ProfileSlotPlacement,
+        TitleProfileSlotOverride,
+    };
+    let (services, _db) = temp_services("request_approval_profile_choices").await;
+    seed_library(&services, "library-1").await;
+    seed_user(&services, "requester-1").await;
+    let slots = crate::QualityProfileSlotStore::new(services.datastore());
+    let uhd = ProfileSlot::parse_added("q0000000000000001").expect("generated form");
+    let remux = ProfileSlot::parse_added("q0000000000000002").expect("generated form");
+    for (key, profile, position) in [(&uhd, "profile-uhd", 1), (&remux, "profile-remux", 2)] {
+        slots
+            .upsert_library_profile_slot(&LibraryProfileSlot {
+                library_id: "library-1".into(),
+                profile_slot: key.clone(),
+                quality_profile_id: profile.into(),
+                position,
+                placement: ProfileSlotPlacement::SameFolder,
+            })
+            .await
+            .expect("add the quality profile to the library");
+    }
+    let store = request_store(&services);
+    let request = store
+        .submit(
+            new_request("choice-request", "library-1", "requester-1"),
+            &user("requester-1"),
+            request_event("choice-request"),
+        )
+        .await
+        .unwrap()
+        .request;
+    let mut title = make_test_title("choice-title", None);
+    title.library_id = "library-1".into();
+    let switched_off = vec![TitleProfileSlotOverride {
+        title_id: title.id.clone(),
+        profile_slot: uhd.clone(),
+        enabled: false,
+        quality_profile_id: None,
+    }];
+    let resolution = |event: &str| MediaRequestResolution {
+        status: MediaRequestStatus::Approved,
+        resolved_by_user_id: Some("requester-1".into()),
+        resolved_at: Utc::now(),
+        created_title_id: Some(title.id.clone()),
+        approved_quality_profile_id: None,
+        approved_quality_profile_name: None,
+        approved_lease_days: Some(14),
+        decision_id: None,
+        decided_by_rule_set_ids: vec![],
+        policy_tags: vec![],
+        event: request_event(event),
+    };
+
+    sqlx::query(
+        "CREATE TRIGGER fail_claim BEFORE INSERT ON lifecycle_claims
+        BEGIN SELECT RAISE(ABORT, 'injected claim failure'); END",
+    )
+    .execute(services.pool())
+    .await
+    .unwrap();
+    assert!(
+        store
+            .approve_with_title(
+                &request,
+                title.clone(),
+                Default::default(),
+                ApprovalProfileChoices::SwitchedOff(vec![uhd.clone()]),
+                resolution("choice-approved-failed"),
+                request_event("choice-added-failed"),
+            )
+            .await
+            .is_err()
+    );
+    assert!(
+        slots
+            .list_title_profile_slot_overrides(&title.id)
+            .await
+            .unwrap()
+            .is_empty(),
+        "a failed approval leaves no choice behind"
+    );
+    sqlx::query("DROP TRIGGER fail_claim")
+        .execute(services.pool())
+        .await
+        .unwrap();
+
+    let (created, result, _) = store
+        .approve_with_title(
+            &request,
+            title.clone(),
+            Default::default(),
+            ApprovalProfileChoices::SwitchedOff(vec![uhd.clone()]),
+            resolution("choice-approved"),
+            request_event("choice-added"),
+        )
+        .await
+        .unwrap();
+    assert!(!created.reused_existing);
+    assert_eq!(result.updated, 1);
+    assert_eq!(
+        slots
+            .list_title_profile_slot_overrides(&title.id)
+            .await
+            .unwrap(),
+        switched_off
+    );
+    let effective = slots
+        .effective_profile_slots_for_titles(std::slice::from_ref(&title.id))
+        .await
+        .unwrap()
+        .remove(&title.id)
+        .unwrap();
+    let keys: Vec<ProfileSlot> = effective
+        .iter()
+        .map(|slot| match slot {
+            EffectiveProfileSlot::Main => ProfileSlot::main(),
+            EffectiveProfileSlot::Added { profile_slot, .. } => profile_slot.clone(),
+        })
+        .collect();
+    assert_eq!(
+        keys,
+        vec![ProfileSlot::main(), remux.clone()],
+        "the title keeps files under the main profile and the one left on"
+    );
+
+    // A request whose title is already in the library reuses it and leaves
+    // its choices as they are.
+    let mut existing = make_test_title("choice-existing", None);
+    existing.library_id = "library-1".into();
+    existing.external_ids = vec![ExternalId::new("tvdb", "9000101")];
+    title_store(&services)
+        .create(existing.clone())
+        .await
+        .unwrap();
+    let mut again = new_request("choice-request-again", "library-1", "requester-1");
+    again.identity_fingerprint = "choice-again".into();
+    let again = store
+        .submit(
+            again,
+            &user("requester-1"),
+            request_event("choice-request-again"),
+        )
+        .await
+        .unwrap()
+        .request;
+    let (created, _, added) = store
+        .approve_with_title(
+            &again,
+            existing.clone(),
+            Default::default(),
+            ApprovalProfileChoices::SwitchedOff(vec![remux.clone()]),
+            MediaRequestResolution {
+                created_title_id: Some(existing.id.clone()),
+                ..resolution("choice-approved-again")
+            },
+            request_event("choice-added-again"),
+        )
+        .await
+        .unwrap();
+    assert!(created.reused_existing);
+    assert!(added.is_none());
+    assert!(
+        slots
+            .list_title_profile_slot_overrides(&existing.id)
+            .await
+            .unwrap()
+            .is_empty(),
+        "a request never edits a title already in the library"
+    );
+}
+
+/// An approval that leaves the choice to the rules applies what the rules
+/// stamped on the request row, read in the approval's own transaction; a key
+/// the library stopped adding since is skipped rather than stored.
+#[tokio::test]
+async fn approval_applies_the_rules_stamped_choice_and_skips_a_removed_key() {
+    use scryer_application::QualityProfileSlotRepository;
+    use scryer_domain::{
+        LibraryProfileSlot, ProfileSlot, ProfileSlotPlacement, TitleProfileSlotOverride,
+    };
+    let (services, _db) = temp_services("request_approval_rule_profile_choices").await;
+    seed_library(&services, "library-1").await;
+    seed_user(&services, "requester-1").await;
+    let slots = crate::QualityProfileSlotStore::new(services.datastore());
+    let uhd = ProfileSlot::parse_added("q0000000000000001").expect("generated form");
+    let removed = ProfileSlot::parse_added("q0000000000000002").expect("generated form");
+    slots
+        .upsert_library_profile_slot(&LibraryProfileSlot {
+            library_id: "library-1".into(),
+            profile_slot: uhd.clone(),
+            quality_profile_id: "profile-uhd".into(),
+            position: 1,
+            placement: ProfileSlotPlacement::SameFolder,
+        })
+        .await
+        .expect("add the quality profile to the library");
+    let store = request_store(&services);
+    let resolution = |title_id: &str, event: &str| MediaRequestResolution {
+        status: MediaRequestStatus::Approved,
+        resolved_by_user_id: Some("requester-1".into()),
+        resolved_at: Utc::now(),
+        created_title_id: Some(title_id.to_string()),
+        approved_quality_profile_id: None,
+        approved_quality_profile_name: None,
+        approved_lease_days: None,
+        decision_id: None,
+        decided_by_rule_set_ids: vec![],
+        policy_tags: vec![],
+        event: request_event(event),
+    };
+    let switched_off = |title_id: &str| {
+        vec![TitleProfileSlotOverride {
+            title_id: title_id.to_string(),
+            profile_slot: uhd.clone(),
+            enabled: false,
+            quality_profile_id: None,
+        }]
+    };
+
+    // The rules switched off the 4K profile and one the library no longer
+    // adds; the approver left the choice to them.
+    let request = store
+        .submit(
+            new_request("rules-request", "library-1", "requester-1"),
+            &user("requester-1"),
+            request_event("rules-request"),
+        )
+        .await
+        .unwrap()
+        .request;
+    store
+        .record_decision_on_request(&request.id, None, &[], &[], &[uhd.clone(), removed.clone()])
+        .await
+        .expect("stamp the verdict");
+    let mut title = make_test_title("rules-title", None);
+    title.library_id = "library-1".into();
+    store
+        .approve_with_title(
+            &request,
+            title.clone(),
+            Default::default(),
+            ApprovalProfileChoices::RequestRules,
+            resolution(&title.id, "rules-approved"),
+            request_event("rules-added"),
+        )
+        .await
+        .unwrap();
+    assert_eq!(
+        slots
+            .list_title_profile_slot_overrides(&title.id)
+            .await
+            .unwrap(),
+        switched_off(&title.id),
+        "the rules' choice lands, without the key the library no longer adds"
+    );
+
+    // An approver's own keys replace the rules' choice, and a key the library
+    // does not add is skipped there too.
+    let mut other = new_request("own-request", "library-1", "requester-1");
+    other.identity_fingerprint = "own-request".into();
+    let other = store
+        .submit(other, &user("requester-1"), request_event("own-request"))
+        .await
+        .unwrap()
+        .request;
+    store
+        .record_decision_on_request(&other.id, None, &[], &[], &[uhd.clone()])
+        .await
+        .expect("stamp the verdict");
+    let mut own_title = make_test_title("own-title", None);
+    own_title.library_id = "library-1".into();
+    own_title.external_ids = vec![ExternalId::new("tvdb", "9000202")];
+    store
+        .approve_with_title(
+            &other,
+            own_title.clone(),
+            Default::default(),
+            ApprovalProfileChoices::SwitchedOff(vec![removed.clone()]),
+            resolution(&own_title.id, "own-approved"),
+            request_event("own-added"),
+        )
+        .await
+        .unwrap();
+    assert!(
+        slots
+            .list_title_profile_slot_overrides(&own_title.id)
+            .await
+            .unwrap()
+            .is_empty(),
+        "the approver kept the 4K profile, and the removed key leaves no row"
+    );
 }
 
 #[tokio::test]
@@ -456,6 +760,7 @@ async fn pending_request_writes_carry_the_verdict_and_the_edited_lease() {
             Some("decision-7"),
             &["rule-a".to_string()],
             &["kids".to_string(), "family".to_string()],
+            &[],
         )
         .await
         .expect("stamp the verdict");

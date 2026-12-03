@@ -739,6 +739,9 @@ scryer_smg_enrolled{instance=\"5ca1ab1e-0000-4000-8000-00000000c0de\"} 1\n";
     assert_eq!(summary["download_clients"]["with_remote_path_mappings"], 1);
     assert!(summary["libraries"]["by_facet"]["movie"].as_u64() >= Some(1));
     assert!(summary["libraries"]["root_folders"].as_u64() >= Some(1));
+    assert!(summary["libraries"]["by_added_quality_profile_count"].is_object());
+    assert!(summary["titles"]["with_added_quality_profile_switched_off"].is_u64());
+    assert!(summary["titles"]["active_lifecycle_candidates"]["added_quality_profile"].is_u64());
     assert!(summary["quality_profiles"]["profiles"][0]["criteria"].is_object());
     assert_eq!(
         summary["quality_profiles"]["profiles"][0]["pseudonym"],

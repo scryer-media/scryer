@@ -2365,6 +2365,7 @@ async fn queue_existing_title_download_adopts_same_title_client_identity() {
             purpose: crate::DownloadSubmissionPurpose::Standard,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record client-created seed binding");
@@ -2478,6 +2479,7 @@ async fn queue_existing_title_download_adopts_a_foreign_observation_stub_identit
         purpose: crate::DownloadSubmissionPurpose::Standard,
         scope: SubmissionScope::Orphan,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     assert!(stub.is_observation_stub());
     download_submissions
@@ -2577,6 +2579,7 @@ async fn queue_existing_title_download_rejects_cross_title_client_identity() {
             purpose: crate::DownloadSubmissionPurpose::Standard,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record canonical owner submission");
@@ -2723,6 +2726,7 @@ async fn queue_existing_title_download_blocks_a_durable_unbound_submission() {
             request_signature: Some("first-signature".to_string()),
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record ambiguous submission");
@@ -2807,6 +2811,7 @@ async fn queue_existing_title_download_conflicts_for_state(state: DownloadQueueS
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");
@@ -2923,6 +2928,7 @@ async fn queue_existing_title_download_additional_file_ignores_standard_blocker(
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record standard submission");
@@ -3039,6 +3045,7 @@ async fn queue_existing_title_download_additional_file_supports_series_movie_sco
             request_signature: None,
             scope: scope.clone(),
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record standard submission");
@@ -3434,6 +3441,7 @@ async fn queue_existing_title_download_replace_early_deletes_old_submission() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");
@@ -3522,6 +3530,7 @@ async fn queue_existing_title_download_replace_early_deletes_all_blockers() {
                 request_signature: None,
                 scope: SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
             .await
             .expect("record submission");
@@ -3599,6 +3608,7 @@ async fn commit_successful_grab_marks_covered_wanted_set_and_supersedes_pending_
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.clone(),
         updated_at: now.clone(),
     };
@@ -3676,6 +3686,7 @@ async fn commit_successful_grab_marks_covered_wanted_set_and_supersedes_pending_
                 last_decision_code: None,
                 release_age_unknown: false,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
             .await
             .expect("seed pending release");
@@ -3781,6 +3792,7 @@ async fn trigger_title_wanted_search_conflicts_before_seeding_movie_wanted_item(
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");
@@ -3897,6 +3909,7 @@ async fn trigger_title_wanted_search_skips_conflicted_first_seed_episode_items()
                 episode_id: episode.id.clone(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");
@@ -4731,6 +4744,7 @@ async fn series_movie_wanted_subject_uses_parent_owner_when_title_facet_is_missi
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.clone(),
         updated_at: now,
     };
@@ -4973,6 +4987,7 @@ async fn convergence_test_title_and_subject(
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.clone(),
         updated_at: now,
     };
@@ -5530,6 +5545,7 @@ async fn coverage_reopen_policies_preserve_the_required_indexers() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -5644,6 +5660,7 @@ async fn background_acquisition_requeries_only_the_pruned_indexer() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -5896,6 +5913,7 @@ async fn covered_background_walk_reads_no_persona_or_acquisition_thresholds() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -6367,6 +6385,7 @@ async fn a_failed_grab_walks_the_saved_search_results_without_querying_an_indexe
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -6391,6 +6410,7 @@ async fn a_failed_grab_walks_the_saved_search_results_without_querying_an_indexe
     assert_eq!(covered_before.len(), 2, "fixture: both indexers covered");
 
     let saved = |suffix: &str, score: i32| PendingRelease {
+        profile_slot: scryer_domain::ProfileSlot::main(),
         http_release: None,
         id: Id::new().0,
         wanted_item_id: wanted.id.clone(),
@@ -6448,6 +6468,7 @@ async fn a_failed_grab_walks_the_saved_search_results_without_querying_an_indexe
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record first grab");
@@ -6694,6 +6715,7 @@ async fn a_grab_saves_every_remaining_eligible_search_result() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -7352,6 +7374,7 @@ async fn wanted_item_subject_evidence_carries_the_anime_bridge_cour_names() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.clone(),
         updated_at: now,
     };
@@ -7427,6 +7450,7 @@ async fn a_submission_the_client_no_longer_lists_does_not_block_a_new_grab() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record prior submission");
@@ -7517,6 +7541,7 @@ async fn a_submission_on_a_blocked_client_fails_closed_until_the_client_returns(
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record prior submission");
@@ -7597,6 +7622,7 @@ async fn a_failed_queue_row_is_replaced_without_asking_for_snapshot_authority() 
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record prior submission");
@@ -8152,6 +8178,7 @@ impl AnidbSelectionFixture {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: now.clone(),
             updated_at: now,
         }

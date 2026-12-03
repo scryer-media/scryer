@@ -196,6 +196,7 @@ mod tests {
                 scope: SubmissionScope::Episode {
                     episode_id: "episode-3".to_string(),
                 },
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             target_title_id: Some("title-1".to_string()),
         };
@@ -312,6 +313,7 @@ mod tests {
                 purpose: DownloadSubmissionPurpose::Standard,
                 scope,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             identity: None,
         }))
@@ -706,6 +708,34 @@ mod tests {
             evidence.release_title(None).as_deref(),
             Some("Tokan.2024.S01E03.1080p.WEB-DL.DDP5.1.H.264-NTb")
         );
+        assert!(evidence.profile_slot().is_main());
+    }
+
+    #[test]
+    fn release_evidence_stores_main_as_before_and_an_added_profile_by_its_key() {
+        let main = ReleaseEvidence::DownloaderObservation {
+            release_name: Some("Paper.Lantern.2012.1080p.WEB-DL".to_string()),
+            profile_slot: scryer_domain::ProfileSlot::main(),
+        };
+        assert_eq!(
+            serde_json::to_value(&main).unwrap(),
+            serde_json::json!({
+                "DownloaderObservation": {
+                    "release_name": "Paper.Lantern.2012.1080p.WEB-DL",
+                }
+            }),
+            "main evidence keeps the stored form it had before added profiles"
+        );
+
+        let added_key = scryer_domain::ProfileSlot::new_added();
+        let added = main.for_profile_slot(&added_key);
+        let stored = serde_json::to_value(&added).unwrap();
+        assert_eq!(
+            stored["DownloaderObservation"]["profile_slot"],
+            serde_json::json!(added_key.as_str())
+        );
+        let decoded: ReleaseEvidence = serde_json::from_value(stored).unwrap();
+        assert_eq!(decoded.profile_slot(), &added_key);
     }
 
     #[test]
@@ -751,6 +781,7 @@ mod tests {
             release_listing_json: None,
             purpose: DownloadSubmissionPurpose::Standard,
             scope: SubmissionScope::Title,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -828,7 +859,7 @@ mod tests {
         assert_eq!(selected.source, CompletedImportEvidenceSource::FreshRow);
         assert!(matches!(
             selected.release_evidence,
-            ReleaseEvidence::DownloaderObservation { ref release_name }
+            ReleaseEvidence::DownloaderObservation { ref release_name, .. }
                 if release_name.as_deref() == Some("Client.Release.Name")
         ));
         assert_eq!(selected.target_title_id.as_deref(), Some("title-b"));
@@ -884,7 +915,7 @@ mod tests {
         );
         assert!(matches!(
             selected.release_evidence,
-            ReleaseEvidence::DownloaderObservation { ref release_name }
+            ReleaseEvidence::DownloaderObservation { ref release_name, .. }
                 if release_name.as_deref() == Some("Client.Release.Name")
         ));
         assert_eq!(selected.target_title_id.as_deref(), Some("title-b"));
@@ -1668,6 +1699,7 @@ mod tests {
         let neither = ManualImportCandidateMapping {
             disc_selection: None,
             candidate_id: "candidate-1".to_string(),
+            profile_slot: None,
             episode_ids: Vec::new(),
             series_movie_link_id: None,
         };
@@ -1678,6 +1710,7 @@ mod tests {
         let both = ManualImportCandidateMapping {
             disc_selection: None,
             candidate_id: "candidate-1".to_string(),
+            profile_slot: None,
             episode_ids: vec!["episode-1".to_string()],
             series_movie_link_id: Some("series-movie-link-1".to_string()),
         };
@@ -1688,6 +1721,7 @@ mod tests {
         let series_movie = ManualImportCandidateMapping {
             disc_selection: None,
             candidate_id: "candidate-1".to_string(),
+            profile_slot: None,
             episode_ids: Vec::new(),
             series_movie_link_id: Some("series-movie-link-1".to_string()),
         };
@@ -1701,6 +1735,7 @@ mod tests {
         let movie = ManualImportCandidateMapping {
             disc_selection: None,
             candidate_id: "candidate-1".to_string(),
+            profile_slot: None,
             episode_ids: Vec::new(),
             series_movie_link_id: None,
         };
@@ -1712,6 +1747,7 @@ mod tests {
         let movie_with_both = ManualImportCandidateMapping {
             disc_selection: None,
             candidate_id: "candidate-1".to_string(),
+            profile_slot: None,
             episode_ids: vec!["episode-1".to_string()],
             series_movie_link_id: Some("series-movie-link-1".to_string()),
         };
@@ -1725,6 +1761,7 @@ mod tests {
         let duplicate = ManualImportCandidateMapping {
             disc_selection: None,
             candidate_id: "candidate-1".to_string(),
+            profile_slot: None,
             episode_ids: vec!["episode-1".to_string()],
             series_movie_link_id: None,
         };
@@ -1941,6 +1978,7 @@ mod tests {
             original_country: title.country.as_deref(),
             title_tags: &title.tags,
             is_filler: false,
+            profile_main: true,
         };
         let score = |parsed: &crate::ParsedReleaseMetadata| {
             crate::canonical_scoring::score_release(

@@ -631,6 +631,39 @@ impl AppUseCase {
             )));
         }
 
+        if let Some(reference) = self
+            .services
+            .library
+            .quality_profile_slots
+            .quality_profile_slot_references()
+            .await?
+            .into_iter()
+            .find(|reference| referenced(&reference.quality_profile_id))
+        {
+            use crate::error_reasons::settings as reasons;
+            let mut facts = vec![crate::RefusalFact::new(
+                reasons::ADDED_PROFILE_REFERENCE_QUALITY_PROFILE_ID_FACT,
+                reference.quality_profile_id.as_str(),
+            )];
+            let message = match reference.library_id.as_deref() {
+                Some(library_id) => {
+                    facts.push(crate::RefusalFact::new(
+                        reasons::ADDED_PROFILE_REFERENCE_LIBRARY_ID_FACT,
+                        library_id,
+                    ));
+                    "This quality profile cannot be removed while a library adds it beside its main quality profile."
+                }
+                None => {
+                    "This quality profile cannot be removed while a title keeps files under it as an added quality profile."
+                }
+            };
+            return Err(AppError::validation_refused_with_facts(
+                reasons::CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES,
+                message,
+                facts,
+            ));
+        }
+
         for profile_id in removed_profile_ids {
             let title_count = self
                 .services

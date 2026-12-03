@@ -66,6 +66,7 @@ const COMMON_RENAME_TOKENS = [
   "ext",
   "title_with_article",
   "title_first_character",
+  "quality_profile",
 ];
 const EXTERNAL_ID_RENAME_TOKENS = [
   "imdb_id",
@@ -173,6 +174,10 @@ const SHARED_RENAME_TOKEN_DESCRIPTIONS: { token: string; labelKey: string }[] =
       labelKey: "settings.renameTokenVideoBitDepth",
     },
     { token: "group", labelKey: "settings.renameTokenGroup" },
+    {
+      token: "quality_profile",
+      labelKey: "settings.renameTokenQualityProfile",
+    },
     { token: "ext", labelKey: "settings.renameTokenExt" },
   ];
 
@@ -1121,6 +1126,18 @@ function RenameFunctionReference({ t }: { t: Translate }) {
           </code>
           <p className="mt-1 text-xs leading-snug text-muted-foreground">
             {t("settings.renameOptionalGroupDescription")}
+          </p>
+        </div>
+
+        <div className="rounded-md border border-border/70 bg-muted/40 px-3 py-2.5">
+          <p className="text-sm font-medium text-card-foreground">
+            {t("settings.renameFunctionQualityProfileTitle")}
+          </p>
+          <code className="mt-1 block break-all font-[family-name:var(--font-code)] text-xs text-[var(--scry-accent-text)]">
+            {"{?quality_profile: - {quality_profile}}"}
+          </code>
+          <p className="mt-1 text-xs leading-snug text-muted-foreground">
+            {t("settings.renameQualityProfileGroupDescription")}
           </p>
         </div>
 

@@ -223,6 +223,17 @@ impl AcquisitionScopeStateRepository for TestLibraryStateStore {
             .await
     }
 
+    async fn get_acquisition_scope_state_for_scope_in_slot(
+        &self,
+        title_id: &str,
+        scope: scryer_application::AcquisitionScopeKey<'_>,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<Option<scryer_application::AcquisitionScopeState>> {
+        self.wanted
+            .get_acquisition_scope_state_for_scope_in_slot(title_id, scope, profile_slot)
+            .await
+    }
+
     async fn delete_acquisition_scope_states_for_title(&self, title_id: &str) -> AppResult<()> {
         self.wanted
             .delete_acquisition_scope_states_for_title(title_id)
@@ -326,6 +337,44 @@ impl AcquisitionScopeStateRepository for TestLibraryStateStore {
     ) -> AppResult<bool> {
         self.wanted
             .complete_acquisition_scope_for_key(title_id, scope, last_search_at, landed_import)
+            .await
+    }
+
+    async fn complete_acquisition_scope_for_key_in_slot(
+        &self,
+        title_id: &str,
+        scope: scryer_application::AcquisitionScopeKey<'_>,
+        profile_slot: &scryer_domain::ProfileSlot,
+        last_search_at: Option<&str>,
+        landed_import: bool,
+    ) -> AppResult<bool> {
+        self.wanted
+            .complete_acquisition_scope_for_key_in_slot(
+                title_id,
+                scope,
+                profile_slot,
+                last_search_at,
+                landed_import,
+            )
+            .await
+    }
+
+    async fn complete_acquisition_scopes_for_episodes_in_slot(
+        &self,
+        title_id: &str,
+        episode_ids: &[String],
+        profile_slot: &scryer_domain::ProfileSlot,
+        last_search_at: Option<&str>,
+        landed_import: bool,
+    ) -> AppResult<()> {
+        self.wanted
+            .complete_acquisition_scopes_for_episodes_in_slot(
+                title_id,
+                episode_ids,
+                profile_slot,
+                last_search_at,
+                landed_import,
+            )
             .await
     }
 

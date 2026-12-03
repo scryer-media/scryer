@@ -83,7 +83,7 @@ Counts and tallies only; names as pseudonyms such as `indexer-1(newznab)` or
 | `quality_profiles` | total, global_scoring_persona, profiles[{pseudonym, global_default, criteria}] |
 | `indexers` | total, by_provider_type{type:{enabled,disabled}}, interactive_search_enabled, auto_search_enabled, with_proxy, health_status, last_error_codes |
 | `download_clients` | total, by_client_type, status, with_remote_path_mappings |
-| `libraries` | total, by_facet, root_folders, root_folders_by_facet |
+| `libraries` | total, by_facet, root_folders, root_folders_by_facet, by_added_quality_profile_count{added quality profiles: libraries} (libraries that add none are not listed) |
 | `rule_sets` | user{total,enabled,by_phase}, managed{total,enabled,disabled_reason_codes}, packs[...] |
 | `delay_profiles` | total, enabled |
 | `seeding_profiles` | total |
@@ -94,7 +94,7 @@ Counts and tallies only; names as pseudonyms such as `indexer-1(newznab)` or
 | `plugins` | [{plugin_id, version, plugin_type, provider_type, builtin, enabled, sdk_version, support_tier}] |
 | `health_checks` | [{kind, severity, reason, facts}] |
 | `job_runs` | sampled (last 500), by_job{key:{statuses, latest_status, latest_started_at, latest_trigger}} |
-| `titles` | total, monitored, movie, series, anime |
+| `titles` | total, monitored, movie, series, anime, in_libraries_with_added_quality_profiles, with_added_quality_profile_switched_off, active_lifecycle_candidates{main_quality_profile, whole_title, added_quality_profile} |
 | `download_queue` | items, by_state, by_client_type |
 | `release_decisions` | total_rows, sampled (up to 500), by_code |
 | `indexer_errors` | sampled (up to 500), by_classification, by_operation |

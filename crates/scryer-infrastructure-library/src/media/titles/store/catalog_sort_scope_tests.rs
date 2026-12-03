@@ -983,3 +983,146 @@ async fn postgres_catalog_sorts_match_the_queries_they_replaced() {
         .await
         .unwrap();
 }
+
+/// What the catalog's media columns read for one title: the movie media row and
+/// the quality rank, as the catalog subqueries and the title summaries pick them.
+async fn catalog_media_columns(datastore: &StoreDatastore, title_id: &str) -> Vec<String> {
+    let dialect = title_catalog_dialect_for_datastore(datastore);
+    let media = SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        &format!(
+            "SELECT resolution, hdr_format, audio_codec, resolution_rank, hdr_rank
+               FROM ({}) media WHERE media.title_id = {{}}",
+            title_catalog_movie_media_subquery_scoped(dialect, "")
+        ),
+        &[SqlArg::Text(title_id.into())],
+    )
+    .await
+    .unwrap();
+    let quality = SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        &format!(
+            "SELECT quality_rank FROM ({}) quality WHERE quality.title_id = {{}}",
+            title_catalog_media_quality_subquery_scoped(dialect, "")
+        ),
+        &[SqlArg::Text(title_id.into())],
+    )
+    .await
+    .unwrap();
+    use scryer_application::MediaFileRepository as _;
+    let files = crate::media::search::media_file_store::MediaFileStore::new(datastore.clone());
+    let ids = [title_id.to_string()];
+    let mut columns = Vec::new();
+    for row in &media {
+        columns.push(format!(
+            "media {:?} {:?} {:?} {:?} {:?}",
+            row.opt_text("resolution").unwrap(),
+            row.opt_text("hdr_format").unwrap(),
+            row.opt_text("audio_codec").unwrap(),
+            row.i64("resolution_rank").unwrap(),
+            row.i64("hdr_rank").unwrap(),
+        ));
+    }
+    for row in &quality {
+        columns.push(format!("quality {:?}", row.i64("quality_rank").unwrap()));
+    }
+    for summary in files.list_title_quality_summaries(&ids).await.unwrap() {
+        columns.push(format!("tier {}", summary.quality_tier));
+    }
+    for summary in files.list_title_movie_media_summaries(&ids).await.unwrap() {
+        columns.push(format!(
+            "summary {:?} {:?} {:?}",
+            summary.resolution, summary.hdr_format, summary.audio_codec
+        ));
+    }
+    columns
+}
+
+/// A title's quality columns describe its main quality profile's file: an added
+/// quality profile's larger, better file does not take them over, and the title
+/// reads exactly as a title holding only the main file.
+#[tokio::test]
+async fn catalog_media_columns_describe_the_main_quality_profiles_file() {
+    let pool = sqlx::sqlite::SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect("sqlite::memory:")
+        .await
+        .unwrap();
+    scryer_infrastructure_datastore::migrations::replay_source_catalog_for_fresh_install(
+        &pool, None, true,
+    )
+    .await
+    .unwrap();
+    let datastore = StoreDatastore::sqlite(pool, Arc::new(tokio::sync::Mutex::new(())));
+    let library = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let root = SqlRuntime::fetch_optional(
+        datastore.read_exec(),
+        "SELECT id FROM library_roots WHERE library_id = {} LIMIT 1",
+        &[SqlArg::Text(library.clone())],
+    )
+    .await
+    .unwrap()
+    .unwrap()
+    .text("id")
+    .unwrap();
+    let store = TitleStore::new(datastore.clone());
+    for (id, name) in [
+        ("m-tidewell", "Tidewell"),
+        ("m-tidewell-main-only", "Tidewell Main Only"),
+    ] {
+        let mut title = fixture_title(id, name, Some(2001));
+        title.library_id = library.clone();
+        title.facet = MediaFacet::Movie;
+        title.root_folder_id = root.clone();
+        TitleRepository::create(&store, title).await.unwrap();
+        insert_file(
+            &datastore,
+            MovieFile {
+                path: if id == "m-tidewell" {
+                    "/media/Movies/Tidewell/Tidewell.mkv"
+                } else {
+                    "/media/Movies/Tidewell Main Only/Tidewell.mkv"
+                },
+                hdr: Some("HDR10"),
+                audio: Some("ac3"),
+                quality_id: "720p",
+                ..movie_file(
+                    if id == "m-tidewell" {
+                        "f-tidewell-main"
+                    } else {
+                        "f-tidewell-main-only"
+                    },
+                    id,
+                    100,
+                    (1280, 720),
+                )
+            },
+        )
+        .await;
+    }
+    insert_file(
+        &datastore,
+        MovieFile {
+            path: "/media/Movies/Tidewell/Tidewell (UHD).mkv",
+            hdr: Some("Dolby Vision"),
+            audio: Some("TrueHD"),
+            quality_id: "2160p",
+            ..movie_file("f-tidewell-added", "m-tidewell", 9_000, (3840, 2160))
+        },
+    )
+    .await;
+    exec(
+        &datastore,
+        "UPDATE media_files SET profile_slot = {} WHERE id = {}",
+        vec![
+            SqlArg::Text("q00000000000000c1".into()),
+            SqlArg::Text("f-tidewell-added".into()),
+        ],
+    )
+    .await;
+
+    let with_added = catalog_media_columns(&datastore, "m-tidewell").await;
+    let main_only = catalog_media_columns(&datastore, "m-tidewell-main-only").await;
+    assert_eq!(with_added.len(), 4, "{with_added:?}");
+    assert_eq!(with_added, main_only);
+}

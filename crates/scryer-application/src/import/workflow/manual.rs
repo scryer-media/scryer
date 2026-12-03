@@ -658,6 +658,9 @@ pub struct ManualImportCandidateMapping {
     pub episode_ids: Vec<String>,
     pub series_movie_link_id: Option<String>,
     pub disc_selection: Option<scryer_media_types::DiscSelection>,
+    /// The title's quality profile this file is imported for. `None` keeps
+    /// the download's own.
+    pub profile_slot: Option<scryer_domain::ProfileSlot>,
 }
 
 async fn manual_import_preview_targets(
@@ -2476,6 +2479,11 @@ pub struct ManualImportFileMapping {
     pub series_movie_link_id: Option<String>,
     #[serde(default)]
     pub disc_selection: Option<scryer_media_types::DiscSelection>,
+    /// The quality profile of the title this file is imported for. `None`
+    /// keeps the download's own: the quality profile it was grabbed for, or
+    /// the main one for a download Scryer did not grab.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub profile_slot: Option<scryer_domain::ProfileSlot>,
 }
 
 #[derive(Clone)]
@@ -2670,6 +2678,7 @@ pub(crate) fn validate_manual_import_candidate_mapping_targets(
             episode_ids: mapping.episode_ids.clone(),
             series_movie_link_id: mapping.series_movie_link_id.clone(),
             disc_selection: mapping.disc_selection.clone(),
+            profile_slot: None,
         };
         manual_import_mapping_target(&target, facet)?;
     }
@@ -3279,13 +3288,20 @@ async fn execute_manual_series_movie_import(
             source.display()
         )));
     };
-    let quality_profile = resolve_import_quality_profile(app, title).await?;
-    let existing_files = app
+    let profile_slot = release_evidence.profile_slot().clone();
+    let quality_profile = resolve_import_quality_profile(app, title, &profile_slot).await?;
+    let all_title_files = app
         .services
         .library
         .media_files
         .list_media_files_for_title(&title.id)
         .await?;
+    // Only the mapping's own quality profile's files are its incumbents.
+    let existing_files = all_title_files
+        .iter()
+        .filter(|file| file.profile_slot == profile_slot)
+        .cloned()
+        .collect::<Vec<_>>();
     let prepared = match crate::post_download_gate::prepare_import_candidate_with_disc_selection(
         app,
         title,
@@ -3300,6 +3316,7 @@ async fn execute_manual_series_movie_import(
         mapping.disc_selection.as_ref(),
         release_evidence.release_listing_json(),
         &crate::post_download_gate::TitleBadFiles::for_title(&title.id),
+        &profile_slot,
     )
     .await
     {
@@ -3325,10 +3342,11 @@ async fn execute_manual_series_movie_import(
         .as_ref()
         .and_then(series_movie_season_episode_token);
     let rendered_filename = if rename_enabled {
-        sanitize_filesystem_component(&series_movie_import_filename(
+        sanitize_filesystem_component(&series_movie_import_filename_for_profile(
             &title.name,
             season_episode.as_deref(),
             &link.movie.title,
+            (!profile_slot.is_main()).then_some(quality_profile.name.as_str()),
             &ext,
         ))
     } else {
@@ -3345,6 +3363,15 @@ async fn execute_manual_series_movie_import(
         None,
     )
     .join(rendered_filename);
+    if destination_kept_for_other_profile(&all_title_files, &dest_path, &profile_slot).is_some() {
+        return Ok(manual_import_file_result(
+            mapping,
+            false,
+            None,
+            Some(ImportErrorCode::PolicyMismatch),
+            Some(destination_other_profile_message(&dest_path)),
+        ));
+    }
     let import_mode = crate::seeding_gate::resolve_seeding_safe_import_mode(
         app,
         Some(&title.library_id),
@@ -3426,7 +3453,8 @@ async fn execute_manual_series_movie_import(
     let destination_ownership = ImportDestinationOwnership::series_movie(
         series_movie_link_id,
         linked_episode_id.as_deref(),
-    );
+    )
+    .in_profile_slot(&profile_slot);
     let file_result = match import_file_with_record_progress(
         app,
         import_id,
@@ -3583,7 +3611,14 @@ async fn execute_manual_series_movie_import(
     )
     .await;
 
-    mark_wanted_completed_for_series_movie_link(app, &title.id, series_movie_link_id, false).await;
+    mark_wanted_completed_for_series_movie_link_in_slot(
+        app,
+        &title.id,
+        series_movie_link_id,
+        &profile_slot,
+        false,
+    )
+    .await;
     spawn_post_processing(PostProcessingContext {
         app: app.clone(),
         actor: crate::domain_events::DomainEventActor::from(actor),
@@ -3630,7 +3665,10 @@ pub async fn execute_manual_import(
         Some(completed) => {
             resolve_release_evidence_for_completed_download(app, completed, None).await?
         }
-        None => ReleaseEvidence::DownloaderObservation { release_name: None },
+        None => ReleaseEvidence::DownloaderObservation {
+            release_name: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
+        },
     };
     execute_manual_import_with_release_evidence(
         app,
@@ -3806,6 +3844,61 @@ async fn record_manual_hold_reason(
     clippy::too_many_arguments,
     reason = "manual execution carries explicit user mappings, trusted root, and durable release evidence"
 )]
+/// The quality profile one mapping's file is imported for: the operator's
+/// pick, else the download's own (main for a download Scryer did not grab).
+fn manual_import_mapping_profile_slot<'a>(
+    mapping: &'a ManualImportFileMapping,
+    release_evidence: &'a ReleaseEvidence,
+) -> &'a scryer_domain::ProfileSlot {
+    mapping
+        .profile_slot
+        .as_ref()
+        .unwrap_or_else(|| release_evidence.profile_slot())
+}
+
+/// Refuse a manual import that names a quality profile the title does not
+/// keep, or has switched off, before any file is read or moved. Such a file
+/// is never imported under the main profile instead. A request that names
+/// only the main profile costs no read.
+async fn ensure_manual_import_profile_slots_on_title(
+    app: &AppUseCase,
+    title: &scryer_domain::Title,
+    release_evidence: &ReleaseEvidence,
+    files: &[ManualImportFileMapping],
+) -> AppResult<()> {
+    let named = files
+        .iter()
+        .map(|mapping| manual_import_mapping_profile_slot(mapping, release_evidence))
+        .filter(|profile_slot| !profile_slot.is_main())
+        .collect::<std::collections::BTreeSet<_>>();
+    if named.is_empty() {
+        return Ok(());
+    }
+    let kept = app
+        .services
+        .library
+        .quality_profile_slots
+        .effective_profile_slots_for_titles(std::slice::from_ref(&title.id))
+        .await?
+        .remove(&title.id)
+        .unwrap_or_default();
+    match named.into_iter().find(|profile_slot| {
+        !kept
+            .iter()
+            .any(|slot| &slot.profile_slot() == *profile_slot)
+    }) {
+        Some(missing) => Err(AppError::validation_refused_with_facts(
+            crate::error_reasons::import::QUALITY_PROFILE_NOT_ON_TITLE,
+            "A file is mapped to a quality profile this title does not have.",
+            vec![crate::RefusalFact::new(
+                crate::error_reasons::import::PROFILE_SLOT_FACT,
+                missing.as_str(),
+            )],
+        )),
+        None => Ok(()),
+    }
+}
+
 async fn execute_manual_import_with_release_evidence_inner(
     app: &AppUseCase,
     actor: &User,
@@ -3865,6 +3958,7 @@ async fn execute_manual_import_with_release_evidence_inner(
         )
         .await?;
     }
+    ensure_manual_import_profile_slots_on_title(app, &title, release_evidence, &files).await?;
     let trusted_source_root = trusted_source_root
         .as_deref()
         .ok_or_else(|| AppError::validation_refused(crate::error_reasons::import::MANUAL_IMPORT_SOURCE_ROOT_REQUIRED, "manual import source root is required".to_string()))?;
@@ -3962,7 +4056,11 @@ async fn execute_manual_import_with_release_evidence_inner(
     } = resolve_import_paths(app, &title).await?;
     let full_folder_path = effective_title_folder_path(&media_root, &title, &folder_template, None);
     ensure_import_title_folder_available(app, &title, &full_folder_path).await?;
-    let quality_profile = resolve_import_quality_profile(app, &title).await?;
+    let quality_profile =
+        resolve_import_quality_profile(app, &title, &scryer_domain::ProfileSlot::main()).await?;
+    // Added quality profiles a mapping names, resolved once each.
+    let mut added_quality_profiles: HashMap<scryer_domain::ProfileSlot, crate::QualityProfile> =
+        HashMap::new();
     let movie_primary_index = (title.facet == MediaFacet::Movie)
         .then(|| {
             std::iter::once(&trusted_source_root)
@@ -4035,6 +4133,15 @@ async fn execute_manual_import_with_release_evidence_inner(
             .as_ref()
             .map(ContentQualifiedVideo::from_video_facts);
         let source = qualified.canonical_path;
+        // A mapping may name the quality profile its file is kept for; with
+        // none, the download's own profile (or main) holds, as before.
+        let mapping_evidence = match mapping.profile_slot.as_ref() {
+            Some(profile_slot) if profile_slot != release_evidence.profile_slot() => {
+                std::borrow::Cow::Owned(release_evidence.for_profile_slot(profile_slot))
+            }
+            _ => std::borrow::Cow::Borrowed(release_evidence),
+        };
+        let release_evidence: &ReleaseEvidence = &mapping_evidence;
 
         let target = match manual_import_mapping_target(mapping, &title.facet) {
             Ok(target) => target,
@@ -4292,6 +4399,31 @@ async fn execute_manual_import_with_release_evidence_inner(
         } else {
             mapped_episodes
         };
+        let mapping_profile_slot = release_evidence.profile_slot();
+        if !mapping_profile_slot.is_main()
+            && !added_quality_profiles.contains_key(mapping_profile_slot)
+        {
+            match resolve_import_quality_profile(app, &title, mapping_profile_slot).await {
+                Ok(profile) => {
+                    added_quality_profiles.insert(mapping_profile_slot.clone(), profile);
+                }
+                Err(error) if error.requires_manual_reconciliation() => return Err(error),
+                Err(error) => {
+                    let message = error.to_string();
+                    results.push(manual_import_file_result(
+                        mapping,
+                        false,
+                        None,
+                        Some(classify_manual_import_error(&error)),
+                        Some(message),
+                    ));
+                    continue;
+                }
+            }
+        }
+        let mapping_quality_profile = added_quality_profiles
+            .get(mapping_profile_slot)
+            .unwrap_or(&quality_profile);
         match execute_resolved_episode_import(
             app,
             actor,
@@ -4312,7 +4444,7 @@ async fn execute_manual_import_with_release_evidence_inner(
             &ep_num_str,
             episode.absolute_number.as_deref(),
             episode.title.as_deref(),
-            &quality_profile,
+            mapping_quality_profile,
             None,
             crate::post_download_gate::RuntimeSampleValidationMode::BypassRuntimeSampleCheck,
             crate::import_decide::ImportOrigin::OperatorQueued,
@@ -4322,6 +4454,7 @@ async fn execute_manual_import_with_release_evidence_inner(
             mapping.disc_selection.as_ref(),
             &placed_files,
             &bad_files,
+            mapping_profile_slot,
         )
         .await
         {
@@ -4602,6 +4735,7 @@ async fn execute_manual_import_with_release_evidence_inner(
                     })
                     .filter_map(|index| result_placements.remove(&index))
                     .collect(),
+                profile_slot: release_evidence.profile_slot().clone(),
             }),
         ))
         .await?;
@@ -5946,6 +6080,7 @@ mod manual_movie_primary_selection_tests {
             episode_id: None,
             episode_ids: Vec::new(),
             series_movie_link_id: None,
+            profile_slot: None,
         }
     }
 
@@ -5982,6 +6117,7 @@ mod manual_movie_primary_selection_tests {
             episode_id: None,
             episode_ids: Vec::new(),
             series_movie_link_id: None,
+            profile_slot: None,
         };
         let first = write_video(&root, "Movie.2024.1080p.mkv", PAST_SAMPLE_THRESHOLD);
         let second = write_video(&root, "Movie.2024.1080p.PROPER.mkv", PAST_SAMPLE_THRESHOLD);

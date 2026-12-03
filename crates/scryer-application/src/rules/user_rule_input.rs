@@ -54,6 +54,9 @@ pub(crate) struct RuleContextInfo<'a> {
     pub coverage_member_runtime_minutes: Option<i32>,
     pub coverage_member_count: Option<i32>,
     pub is_filler: bool,
+    /// Whether the release is judged for the title's main quality profile,
+    /// taken from the quality profile key the caller already holds.
+    pub profile_main: bool,
 }
 
 pub(crate) fn build_rule_input(
@@ -197,6 +200,7 @@ pub(crate) fn build_rule_input(
         profile: ProfileDoc {
             id: profile.id.clone(),
             name: profile.name.clone(),
+            main: context.profile_main,
             quality_tiers: profile.criteria.quality_tiers.clone(),
             archival_quality: profile.criteria.archival_quality.clone(),
             allow_unknown_quality: profile.criteria.allow_unknown_quality,
@@ -566,6 +570,7 @@ mod tests {
                     coverage_member_runtime_minutes: None,
                     coverage_member_count: None,
                     is_filler: false,
+                    profile_main: true,
                 },
                 None,
             );
@@ -672,6 +677,7 @@ mod tests {
                 coverage_member_runtime_minutes: Some(120),
                 coverage_member_count: Some(1),
                 is_filler: false,
+                profile_main: true,
             },
             Some(file_doc_from_analysis(
                 &crate::media::analysis_summary::summarize(details),
@@ -728,6 +734,7 @@ mod tests {
                 coverage_member_runtime_minutes: None,
                 coverage_member_count: None,
                 is_filler: false,
+                profile_main: true,
             },
             None,
         );
@@ -776,6 +783,7 @@ mod tests {
                 coverage_member_runtime_minutes: None,
                 coverage_member_count: None,
                 is_filler: false,
+                profile_main: true,
             },
             None,
         );
@@ -823,6 +831,7 @@ mod tests {
                 coverage_member_runtime_minutes: None,
                 coverage_member_count: None,
                 is_filler: false,
+                profile_main: true,
             },
             None,
         );
@@ -867,6 +876,7 @@ mod tests {
                 coverage_member_runtime_minutes: None,
                 coverage_member_count: None,
                 is_filler: false,
+                profile_main: true,
             },
             None,
         );
@@ -908,6 +918,7 @@ mod tests {
                 coverage_member_runtime_minutes: None,
                 coverage_member_count: None,
                 is_filler: false,
+                profile_main: true,
             },
             None,
         );
@@ -950,6 +961,7 @@ mod tests {
                 coverage_member_runtime_minutes: None,
                 coverage_member_count: None,
                 is_filler: false,
+                profile_main: true,
             },
             None,
         );
@@ -995,6 +1007,7 @@ mod tests {
                 coverage_member_runtime_minutes: None,
                 coverage_member_count: None,
                 is_filler: false,
+                profile_main: true,
             },
             None,
         );
@@ -1004,6 +1017,59 @@ mod tests {
         assert_eq!(value["release"]["is_obfuscated"], true);
         assert_eq!(value["release"]["is_retagged"], true);
     }
+    #[test]
+    fn profile_main_says_which_quality_profile_the_release_is_judged_for() {
+        for profile_main in [true, false] {
+            let input = build_rule_input(
+                &test_parsed(),
+                &test_profile(),
+                &test_decision(),
+                ReleaseRuntimeInfo::from_listing(None, None),
+                RuleContextInfo {
+                    title_id: Some("title-1"),
+                    library_name: Some("Movies"),
+                    category: Some("movie"),
+                    original_language: None,
+                    original_country: None,
+                    title_tags: &[],
+                    has_existing_file: false,
+                    existing_score: None,
+                    search_mode: "auto",
+                    runtime_minutes: None,
+                    coverage_total_runtime_minutes: None,
+                    coverage_member_runtime_minutes: None,
+                    coverage_member_count: None,
+                    is_filler: false,
+                    profile_main,
+                },
+                None,
+            );
+            let value = serde_json::to_value(&input).unwrap();
+            assert_eq!(value["profile"]["main"], profile_main);
+
+            let policy = scryer_rules::UserPolicy {
+                id: "added_only".into(),
+                name: "Added quality profiles only".into(),
+                origin: scryer_rules::PolicyOrigin::User,
+                applied_facets: vec![],
+                rego_source: scryer_rules::rewrite_package_declaration(
+                    "import rego.v1\nscore_entry[\"added\"] := 40 if { not input.profile.main }\n",
+                    "added_only",
+                ),
+            };
+            let result = scryer_rules::UserRulesEngine::build(&[policy])
+                .unwrap()
+                .evaluator()
+                .evaluate(&input, "movie")
+                .unwrap();
+            assert!(result.errors.is_empty(), "{result:?}");
+            assert_eq!(
+                result.entries.iter().map(|entry| entry.delta).sum::<i32>(),
+                if profile_main { 0 } else { 40 }
+            );
+        }
+    }
+
     /// `title.tags` on the release-rule context is the admin registry's
     /// vocabulary, not the whole storage bag. A reserved entry reaching a rule
     /// here would let a release rule branch on a per-title setting the profile
@@ -1046,6 +1112,7 @@ mod tests {
                 coverage_member_runtime_minutes: None,
                 coverage_member_count: None,
                 is_filler: false,
+                profile_main: true,
             },
             None,
         );

@@ -171,6 +171,7 @@ mod tests {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: "2026-06-19T00:00:00Z".to_string(),
             updated_at: "2026-06-19T00:00:00Z".to_string(),
         }
@@ -450,6 +451,22 @@ mod tests {
                 .contains("invalid title history occurred_at timestamp"),
             "{err}"
         );
+    }
+
+    #[test]
+    fn title_history_mapper_reads_the_recorded_quality_profile_key() {
+        let mut record = title_history_record_fixture();
+        record.data_json = Some(
+            r#"{"type":"release_grabbed","data":{"profile_slot":"q00000000000000c1"}}"#.to_string(),
+        );
+        let payload = from_title_history_record(record).expect("record should map");
+        assert_eq!(payload.profile_slot.as_str(), "q00000000000000c1");
+        assert!(payload.quality_profile.is_none());
+
+        let mut record = title_history_record_fixture();
+        record.data_json = Some(r#"{"type":"release_grabbed","data":{}}"#.to_string());
+        let payload = from_title_history_record(record).expect("record should map");
+        assert!(payload.profile_slot.is_main());
     }
 
     #[test]

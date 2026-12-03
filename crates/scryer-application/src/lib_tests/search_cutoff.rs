@@ -2235,6 +2235,7 @@ async fn a_multi_episode_files_landed_bar_matches_the_gates_incumbent_bar() {
             episode_id: Some(episode_ids[0].clone()),
             collection_id: None,
             series_movie_link_id: None,
+            profile_slot: Default::default(),
         }])
         .await;
     assert_eq!(
@@ -2315,6 +2316,7 @@ async fn a_multi_episode_files_landed_bar_matches_the_gates_incumbent_bar() {
             episode_id: Some(id.clone()),
             collection_id: None,
             series_movie_link_id: None,
+            profile_slot: Default::default(),
         })
         .collect();
     let mut expected = Vec::new();
@@ -2452,6 +2454,7 @@ async fn a_queued_releases_announced_size_affects_fit_without_creating_score_upg
             score: queued_facts.score,
             language: Default::default(),
             release_key: None,
+            held_for_profile: None,
         }]);
     let grab_policy = AdmissionPolicy {
         allow_upgrades: true,
@@ -2572,6 +2575,7 @@ async fn a_queued_release_the_profile_now_vetoes_still_holds_its_scope() {
             score: facts.score,
             language: Default::default(),
             release_key: None,
+            held_for_profile: None,
         }]);
     let policy = AdmissionPolicy {
         allow_upgrades: true,
@@ -2695,12 +2699,14 @@ async fn a_landed_bar_follows_the_per_episode_role_not_the_row_order() {
                 episode_id: Some(episode_ids[0].clone()),
                 collection_id: None,
                 series_movie_link_id: None,
+                profile_slot: Default::default(),
             },
             crate::acquisition_workflow::LandedBarScope {
                 title_id: title.id.clone(),
                 episode_id: Some(episode_ids[1].clone()),
                 collection_id: None,
                 series_movie_link_id: None,
+                profile_slot: Default::default(),
             },
         ])
         .await;
@@ -2824,7 +2830,14 @@ async fn a_season_with_a_missing_episode_has_not_reached_cutoff() {
         .expect("list media files");
     let cutoff_scope = app.cutoff_scope_for(&scope).await;
     let context = app
-        .resolve_upgrade_context_for_scope(&title, None, &existing_files, &cutoff_scope)
+        .resolve_upgrade_context_for_scope_in_slot(
+            &title,
+            None,
+            &existing_files,
+            &cutoff_scope,
+            &scryer_domain::ProfileSlot::main(),
+            None,
+        )
         .await
         .expect("resolve upgrade context");
     assert_eq!(
@@ -2866,7 +2879,14 @@ async fn a_season_with_a_missing_episode_has_not_reached_cutoff() {
         .await
         .expect("list media files");
     let context = app
-        .resolve_upgrade_context_for_scope(&title, None, &existing_files, &cutoff_scope)
+        .resolve_upgrade_context_for_scope_in_slot(
+            &title,
+            None,
+            &existing_files,
+            &cutoff_scope,
+            &scryer_domain::ProfileSlot::main(),
+            None,
+        )
         .await
         .expect("resolve upgrade context");
     assert!(context.cutoff_reached, "every member is at cutoff");

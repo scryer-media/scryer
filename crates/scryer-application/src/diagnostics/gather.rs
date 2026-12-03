@@ -520,22 +520,27 @@ impl AppUseCase {
                         }).count(),
                     })
                 }),
-            SummarySection::Libraries => self
-                .services
-                .catalog
-                .libraries
-                .list(None)
-                .await
-                .map(|libraries| {
-                    json!({
-                        "total": libraries.len(),
-                        "by_facet": tally(libraries.iter().map(|library| serde_label(&library.facet))),
-                        "root_folders": libraries.iter().map(|library| library.roots.len()).sum::<usize>(),
-                        "root_folders_by_facet": tally(libraries.iter().flat_map(|library| {
-                            library.roots.iter().map(|_| serde_label(&library.facet))
-                        })),
-                    })
-                }),
+            SummarySection::Libraries => {
+                let libraries = self.services.catalog.libraries.list(None).await?;
+                let by_added_count = self
+                    .services
+                    .library
+                    .quality_profile_slots
+                    .libraries_by_added_quality_profile_count()
+                    .await?;
+                Ok(json!({
+                    "total": libraries.len(),
+                    "by_facet": tally(libraries.iter().map(|library| serde_label(&library.facet))),
+                    "root_folders": libraries.iter().map(|library| library.roots.len()).sum::<usize>(),
+                    "root_folders_by_facet": tally(libraries.iter().flat_map(|library| {
+                        library.roots.iter().map(|_| serde_label(&library.facet))
+                    })),
+                    "by_added_quality_profile_count": by_added_count
+                        .into_iter()
+                        .map(|(added, libraries)| (added.to_string(), json!(libraries)))
+                        .collect::<serde_json::Map<_, _>>(),
+                }))
+            }
             SummarySection::RuleSets => self.summary_rule_sets().await,
             SummarySection::DelayProfiles => self.delay_profiles().await.map(|profiles| {
                 json!({
@@ -662,21 +667,29 @@ impl AppUseCase {
                 ))
             }
             SummarySection::JobRuns => self.summary_job_runs().await,
-            SummarySection::Titles => self
-                .services
-                .catalog
-                .titles
-                .title_counts()
-                .await
-                .map(|counts| {
-                    json!({
-                        "total": counts.total,
-                        "monitored": counts.monitored,
-                        "movie": counts.movie,
-                        "series": counts.series,
-                        "anime": counts.anime,
-                    })
-                }),
+            SummarySection::Titles => {
+                let counts = self.services.catalog.titles.title_counts().await?;
+                let added = self
+                    .services
+                    .library
+                    .quality_profile_slots
+                    .quality_profile_slot_counts()
+                    .await?;
+                Ok(json!({
+                    "total": counts.total,
+                    "monitored": counts.monitored,
+                    "movie": counts.movie,
+                    "series": counts.series,
+                    "anime": counts.anime,
+                    "in_libraries_with_added_quality_profiles": added.titles_in_libraries_with_added,
+                    "with_added_quality_profile_switched_off": added.titles_with_added_switched_off,
+                    "active_lifecycle_candidates": {
+                        "main_quality_profile": added.active_lifecycle_candidates_main,
+                        "whole_title": added.active_lifecycle_candidates_whole_title,
+                        "added_quality_profile": added.active_lifecycle_candidates_added,
+                    },
+                }))
+            }
             SummarySection::DownloadQueue => {
                 let queue = self
                     .runtime

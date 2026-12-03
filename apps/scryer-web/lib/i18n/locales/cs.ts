@@ -5062,6 +5062,8 @@ const cs: LocaleDictionary = {
   "settings.refSectionProfile": "— Konfigurace aktivního profilu kvality",
   "settings.refProfileId": "Unikátní identifikátor profilu",
   "settings.refProfileName": "Zobrazovaný název profilu",
+  "settings.refProfileMain":
+    "Zda jde o hlavní profil kvality titulu; false u přidaného profilu kvality",
   "settings.refProfileQualityTiers":
     "Seřazený seznam přijatelných úrovní kvality",
   "settings.refProfileArchivalQuality":
@@ -7693,6 +7695,15 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleSectionLibrary": "— Knihovna, ve které subjekt žije",
   "settings.refLifecycleLibraryId": "Identifikátor knihovny obsahující subjekt",
   "settings.refLifecycleLibraryName": "Zobrazovaný název této knihovny",
+  "settings.refLifecycleSectionQualityProfile":
+    "— Profil kvality, pro který je toto vyhodnocení",
+  "settings.refLifecycleQualityProfileId": "ID profilu kvality, pokud je známé",
+  "settings.refLifecycleQualityProfileName":
+    "Název profilu kvality, pokud je známý",
+  "settings.refLifecycleQualityProfileMain":
+    "Zda jde o hlavní profil kvality titulu",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" rozhoduje o akcích pro celý titul nad všemi soubory; "quality_profile" rozhoduje o akcích se soubory, hledání, profilem kvality a titulky jen pro soubory tohoto profilu',
   "settings.refLifecycleSectionSeason": "Řada (jen akce pro řadu)",
   "settings.refLifecycleSeasonId": "ID posuzované řady.",
   "settings.refLifecycleSeasonFacts":
@@ -10008,6 +10019,12 @@ const cs: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Zatím nejsou definovány žádné štítky. Definuje je administrátor v Nastavení > Štítky.",
   "title.bulkAddTags": "Přidat štítky",
+  "title.bulkAddedQualityProfiles":
+    "Přidané profily kvality",
+  "title.bulkQualityProfileSkipped":
+    "Titulů ponechaných beze změny: {{count}}. {{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "Změna se na ně nevztahuje.",
   "title.bulkRemoveTags": "Odebrat štítky",
   "title.catalogFilters.themes": "Témata",
   "title.catalogFilters.selectThemes": "Vybrat témata...",
@@ -13321,6 +13338,10 @@ const cs: LocaleDictionary = {
     "Pozdrženo: kořenová složka, kterou tento přesun uvádí, nepatří do knihovny titulu.",
   "settings.lifecycleExecutionReason.moveRefused":
     "Pozdrženo: přesun byl odmítnut nebo jeho plán zastaral. Soubory zůstávají na místě a přesun se zopakuje.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "Neprovedeno: profil kvality, pro který bylo rozhodnuto, už k titulu nepatří. Byl odebrán nebo vypnut.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "Soubory série nebo epizody nelze smazat pro přidaný profil kvality. Smazat lze jen soubory celého titulu v tomto profilu.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "Plán přesunu se změnil dřív, než mohl začít. Při dalším průchodu se naplánuje znovu.",
   "settings.lifecycleExecutionCause.blockedItems":
@@ -13343,6 +13364,10 @@ const cs: LocaleDictionary = {
     "Žádný profil kvality nemá tento název, takže ho pravidlo nemůže použít.",
   "error.ruleQualityProfileAmbiguous":
     "Tento název má více profilů kvality. Jeden přejmenujte, aby pravidlo určovalo jediný profil.",
+  "error.ruleAddedQualityProfileUnknown":
+    "Žádná knihovna, na kterou se pravidlo vztahuje, nepřidává profil kvality s tímto názvem, takže ho pravidlo nemůže vypnout.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "Knihovna, na kterou se pravidlo vztahuje, přidává více než jeden profil kvality s tímto názvem. Jeden přejmenujte, aby pravidlo jmenovalo jediný profil.",
   "error.ruleMonitorUnsupported":
     "Žádná knihovna, na kterou se pravidlo vztahuje, tento typ sledování nepřijímá.",
   "error.ruleAudioLanguageUnknown": "Scryer tento jazyk zvuku nezná.",
@@ -13761,6 +13786,7 @@ const cs: LocaleDictionary = {
   "ruleOutput.request.set_required_audio_languages": "Požadované jazyky zvuku",
   "ruleOutput.request.set_preferred_audio_languages":
     "Preferované jazyky zvuku",
+  "ruleOutput.request.disable_quality_profiles": "Vypnout profily kvality",
   "ruleOutput.request.add_tags": "Přidat štítky",
   "ruleOutput.request.notify": "Oznámit",
   "ruleOutput.request.notify.placeholder": "Text oznámení",
@@ -14383,6 +14409,134 @@ const cs: LocaleDictionary = {
   "savedFilters.skippedHere": "Podmínky, které zde neplatí: {{count}}",
   "savedFilters.savedOn": "Uloženo na stránce {{page}}",
   "savedFilters.defaultFor": "Výchozí na:",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "Tento titul tento profil kvality nemá, nebo je pro tento titul vypnutý.",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "Cíl souboru je už uložen pro jiný profil kvality tohoto titulu, takže toto stahování čeká na ruční import.",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "Soubor v knihovně, který by se nahradil, je uložen pro jiný profil kvality tohoto titulu, takže zůstal na místě.",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "To patří k jinému profilu kvality tohoto titulu. Načtěte stránku znovu a zkuste to znovu.",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "Tato požadovaná položka patří k jinému titulu. Načtěte stránku znovu a zkuste to znovu.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "Tento profil kvality nelze odebrat, protože ho knihovna přidává vedle svého hlavního profilu kvality nebo pro něj titul uchovává soubory.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "Toto vyhledávání nemůže zvolit profil kvality. Použijte místo toho interaktivní vyhledávání.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "Šablona přejmenování umisťuje {quality_profile} nebo volitelnou skupinu, která ho obsahuje, hned za tečku. Vložte před něj místo toho mezeru nebo pomlčku.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "Tato knihovna přidává profily kvality, takže její šablona přejmenování musí obsahovat {quality_profile}. Přidejte token do šablony a pak znovu uložte.",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "Tyto soubory patří k různým profilům kvality titulu, takže mezi nimi nelze zvolit jeden primární soubor.",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "Sloučení by přeneslo soubory uložené pro profil kvality, který knihovna cílového titulu nepřidává. Nejprve tento profil kvality přidejte do cílové knihovny.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "Jiný soubor na disku už má název, který by tento soubor u tohoto profilu kvality dostal.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "Soubor se během přesunu změnil, takže nebylo nic přesunuto. Zkuste to znovu.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "Tento titul tento profil kvality nemá, nebo je pro tento titul vypnutý.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "Přejmenování souboru selhalo. Soubor zůstal beze změny.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "Pro soubor u tohoto profilu kvality nelze naplánovat název. Zkontrolujte šablonu přejmenování knihovny.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "Soubor už patří k tomuto profilu kvality.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "Tento profil kvality ukládá soubory do jiné kořenové složky a přesun souborů tam zatím není podporován.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "Tento soubor sdílí propojený film jiného titulu, takže ho nelze přesunout do jiného profilu kvality.",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "Tato knihovna už tento profil kvality přidává.",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "Tento profil kvality nebyl nalezen. Obnovte stránku a zkuste to znovu.",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND": "Knihovnu nelze najít.",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED":
+    "Hlavní profil kvality zde nelze změnit.",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "Náhradní soubor patří k jinému profilu kvality než soubor, který by nahradil.",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "To už je hlavní profil kvality knihovny. Zvolte jiný.",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "Soubory všech profilů kvality jsou ve složce titulu, takže šablona přejmenování musí obsahovat {quality_profile}, aby měly vlastní názvy. Přidejte token do šablony a zkuste to znovu.",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "Ukládání souborů profilu kvality do jiné kořenové složky zatím není k dispozici.",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "Titul nebyl nalezen.",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "Knihovna titulu tento profil kvality nepřidává.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "Titul místo tohoto profilu kvality používá jiný.",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "Najednou je vybráno příliš mnoho titulů. Vyberte méně titulů a zkuste to znovu.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "Tento profil kvality není přidán do knihovny tohoto titulu. Obnovte stránku a zkuste to znovu.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":
+    "Tento profil kvality už neexistuje.",
+  "qualityProfiles.addedFallback": "Doplňkový profil kvality",
+  "qualityProfiles.mainFallback": "Hlavní profil kvality",
+  "qualityProfiles.wanted": "Požadováno",
+  "qualityProfiles.noFileYet": "Zatím žádný soubor.",
+  "qualityProfiles.moveAction": "Přesunout do jiného profilu kvality",
+  "qualityProfiles.import.asDownloaded": "Podle stažení",
+  "qualityProfiles.import.fileLabel": "Profil kvality pro {{file}}",
+  "qualityProfiles.library.addLabel": "Přidat profil kvality",
+  "qualityProfiles.library.empty":
+    "Žádné doplňkové profily kvality. Tituly uchovávají soubory jen pro hlavní profil kvality.",
+  "qualityProfiles.library.heading": "Doplňkové profily kvality",
+  "qualityProfiles.library.help":
+    "Tituly v této knihovně uchovávají také soubor pro každý zde přidaný profil kvality, vedle hlavního ve složce titulu. Šablona přejmenování musí obsahovat {quality_profile}.",
+  "qualityProfiles.library.loadFailed":
+    "Doplňkové profily kvality se nepodařilo načíst.",
+  "qualityProfiles.library.profileLabel": "Profil kvality",
+  "qualityProfiles.library.remove": "Odebrat {{name}}",
+  "qualityProfiles.library.removeDescription":
+    "Tituly přestanou hledat {{name}}. Jeho požadované položky a čekající vydání se zruší a stahování, které pro něj ještě probíhá, počká na ruční import. Soubory, které už pro něj jsou uložené, zůstanou na disku; nic se nesmaže. Pokud ho později přidáte znovu, tyto soubory se k němu znovu nepřiřadí.",
+  "qualityProfiles.library.removeTitle": "Odebrat tento profil kvality?",
+  "qualityProfiles.library.saveFailed":
+    "Doplňkové profily kvality se nepodařilo uložit.",
+  "qualityProfiles.merge.blockedHeading":
+    "Tyto soubory patří k profilu kvality, který knihovna cílového titulu nepřidává:",
+  "qualityProfiles.merge.planItemBlocked":
+    "Patří k profilu kvality, který knihovna cílového titulu nepřidává.",
+  "qualityProfiles.merge.unnamedFile": "Soubor bez názvu",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "Tento profil kvality už měl primární soubor, takže tento soubor je uložen jako doplňkový.",
+  "qualityProfiles.move.confirm": "Přesunout",
+  "qualityProfiles.move.description":
+    "Zvolte, ke kterému profilu kvality soubor {{file}} patří. Soubor se podle toho přejmenuje.",
+  "qualityProfiles.move.destination": "Profil kvality",
+  "qualityProfiles.move.done": "Soubor {{file}} nyní patří k profilu {{name}}.",
+  "qualityProfiles.move.failed": "Soubor se nepodařilo přesunout.",
+  "qualityProfiles.move.leftPrimary": "{{name}} teď nemá primární soubor.",
+  "qualityProfiles.move.nothingDeleted":
+    "Nic se nesmaže. Změní se jen profil kvality a název tohoto souboru.",
+  "qualityProfiles.move.title": "Přesunout do jiného profilu kvality",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "Tento titul nemá profil kvality {{name}}, nebo je pro tento titul vypnutý.",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "Tento titul nemá profil kvality {{name}}, nebo je pro tento titul vypnutý.",
+  "qualityProfiles.search.label": "Profil kvality pro hledání",
+  "qualityProfiles.title.heading": "Profily kvality",
+  "qualityProfiles.title.help":
+    "Zvolte, pro které přidané profily kvality tento titul uchovává soubory. Hlavní profil kvality platí vždy.",
+  "qualityProfiles.title.keepFiles": "Uchovávat soubory pro {{name}}",
+  "qualityProfiles.title.offConfirm": "Přestat uchovávat",
+  "qualityProfiles.title.offDescription":
+    "Tento titul přestane hledat {{name}}. Jeho požadované položky a čekající vydání pro tento titul se zruší a stahování, které pro něj ještě probíhá, počká na ruční import. Soubory, které už pro něj jsou uložené, zůstanou na disku; nic se nesmaže.",
+  "qualityProfiles.title.offTitle": "Přestat uchovávat soubory pro {{name}}?",
+  "qualityProfiles.title.ownChoice": "Nastaveno pro tento titul",
+  "qualityProfiles.title.saveFailed":
+    "Volbu profilu kvality se nepodařilo uložit.",
+  "qualityProfiles.title.useLibrary": "Použít nastavení knihovny",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "Názvy profilů kvality tohoto titulu nelze načíst, takže jeho soubory si ponechají současné názvy.",
+  "settings.renameFunctionQualityProfileTitle": "Profil kvality",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile} je název přidaného profilu kvality, ke kterému soubor patří, a u hlavního je prázdný, takže skupina z názvů hlavních souborů vypadne. Knihovny s doplňkovými profily kvality tento token potřebují.",
+  "settings.renameTokenQualityProfile":
+    "Profil kvality (jen doplňkové profily)",
+  "wanted.decision.heldForOtherProfile": "Drženo pro jiný profil kvality",
 };
 
 export default cs;

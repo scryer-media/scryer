@@ -85,10 +85,19 @@ pub(crate) enum ReleaseEvidence {
         release_listing_json: Option<String>,
         purpose: crate::DownloadSubmissionPurpose,
         scope: SubmissionScope,
+        /// The quality profile of the title the grab was made for. Main is
+        /// left out of the stored form, so evidence persisted before added
+        /// quality profiles existed reads back as main.
+        #[serde(default, skip_serializing_if = "scryer_domain::ProfileSlot::is_main")]
+        profile_slot: scryer_domain::ProfileSlot,
     },
     DownloaderObservation {
         #[serde(default)]
         release_name: Option<String>,
+        /// The quality profile an operator chose for a manual import of a
+        /// download Scryer did not grab; main otherwise.
+        #[serde(default, skip_serializing_if = "scryer_domain::ProfileSlot::is_main")]
+        profile_slot: scryer_domain::ProfileSlot,
     },
 }
 
@@ -149,13 +158,35 @@ impl ReleaseEvidence {
             release_listing_json: submission.release_listing_json.clone(),
             purpose: submission.purpose,
             scope: submission.scope.clone(),
+            profile_slot: submission.profile_slot.clone(),
         }
     }
 
     fn from_completed_observation(completed: &CompletedDownload) -> Self {
         Self::DownloaderObservation {
             release_name: completed_observed_release_name(completed),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
+    }
+
+    /// The quality profile of the title this import fills: the grab's own,
+    /// or the operator's pick for a manual import; main otherwise.
+    pub(crate) fn profile_slot(&self) -> &scryer_domain::ProfileSlot {
+        match self {
+            Self::ScryerSubmission { profile_slot, .. }
+            | Self::DownloaderObservation { profile_slot, .. } => profile_slot,
+        }
+    }
+
+    /// The same evidence for another quality profile of the title, as an
+    /// operator picks it for one file of a manual import.
+    pub(crate) fn for_profile_slot(&self, slot: &scryer_domain::ProfileSlot) -> Self {
+        let mut evidence = self.clone();
+        match &mut evidence {
+            Self::ScryerSubmission { profile_slot, .. }
+            | Self::DownloaderObservation { profile_slot, .. } => *profile_slot = slot.clone(),
+        }
+        evidence
     }
 
     pub(crate) fn title_id(&self) -> Option<&str> {
@@ -244,7 +275,7 @@ impl ReleaseEvidence {
                 .clone()
                 .or_else(|| observed_release_name.clone())
                 .or_else(|| source_video_stem(source_video)),
-            Self::DownloaderObservation { release_name } => release_name
+            Self::DownloaderObservation { release_name, .. } => release_name
                 .clone()
                 .or_else(|| source_video_stem(source_video)),
         }

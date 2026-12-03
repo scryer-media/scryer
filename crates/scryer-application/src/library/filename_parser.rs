@@ -2530,6 +2530,7 @@ mod tests {
             resolved.title.as_deref(),
             None,
             None,
+            "",
         );
         let imported_name = imported
             .file_name()
@@ -2561,6 +2562,7 @@ mod tests {
             "Specials",
             template,
             &crate::library_rename::RenameMissingMetadataPolicy::default(),
+            &Default::default(),
             &mut planning,
         );
         assert_eq!(items.len(), 1);
@@ -3793,6 +3795,7 @@ mod tests {
             "Specials",
             LAYOUT_TEMPLATE,
             &crate::library_rename::RenameMissingMetadataPolicy::default(),
+            &Default::default(),
             &mut planning,
         )
     }
@@ -3898,6 +3901,7 @@ mod tests {
             None,
             None,
             placement.season_name,
+            "",
         );
         assert_eq!(
             imported,

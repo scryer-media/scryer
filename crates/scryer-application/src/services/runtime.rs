@@ -1101,6 +1101,9 @@ pub struct AppRuntimeAcquisitionState {
     /// The background walk's target set, kept between walks and patched on
     /// change. See [`crate::acquisition::target_cache`].
     pub(crate) target_cache: Arc<crate::acquisition::target_cache::AcquisitionTargetCache>,
+    /// The added quality profile keys libraries hold, read once and kept
+    /// until a library's added profiles change.
+    pub(crate) added_profile_keys: Arc<crate::acquisition::targets::AddedProfileKeysCache>,
     /// The intensity the latest background walk runs at, after auto-quiet,
     /// as [`crate::acquisition::walk_intensity::AcquisitionWalkIntensity::to_index`].
     /// Only background searches read it; one walk runs at a time.
@@ -2666,6 +2669,7 @@ impl AppRuntimeState {
                 raw_search_budget: Arc::default(),
                 landed_bar_memo: Arc::default(),
                 target_cache: Arc::default(),
+                added_profile_keys: Arc::default(),
                 walk_intensity: Arc::new(std::sync::atomic::AtomicU8::new(
                     crate::acquisition::walk_intensity::AcquisitionWalkIntensity::default()
                         .to_index(),

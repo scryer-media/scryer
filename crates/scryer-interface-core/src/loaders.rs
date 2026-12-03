@@ -713,6 +713,25 @@ loader!(
     }
 );
 
+// One read of the quality profiles of every title a request names, shared by
+// the titles, their files, wanted items and decisions. Titles the actor cannot
+// see are absent.
+loader!(
+    TitleQualityProfilesLoader,
+    String,
+    Arc<Vec<scryer_application::TitleQualityProfileView>>,
+    |ctx, keys| {
+        Ok(ctx
+            .app
+            .title_quality_profiles(&ctx.actor, keys)
+            .await
+            .map_err(to_gql_error)?
+            .into_iter()
+            .map(|(title_id, profiles)| (title_id, Arc::new(profiles)))
+            .collect())
+    }
+);
+
 /// Everything a request needs to resolve relationships with batched reads.
 ///
 /// Build once per HTTP request; never store beyond it.
@@ -759,6 +778,7 @@ pub struct RequestLoaders {
     pub linked_media_servers: DataLoader<LinkedMediaServersLoader>,
     pub title_poster_countdown: DataLoader<TitlePosterCountdownLoader>,
     pub item_poster_countdown: DataLoader<ItemPosterCountdownLoader>,
+    pub title_quality_profiles: DataLoader<TitleQualityProfilesLoader>,
 }
 
 impl RequestLoaders {
@@ -816,6 +836,7 @@ impl RequestLoaders {
             linked_media_servers: dl!(LinkedMediaServersLoader),
             title_poster_countdown: dl!(TitlePosterCountdownLoader),
             item_poster_countdown: dl!(ItemPosterCountdownLoader),
+            title_quality_profiles: dl!(TitleQualityProfilesLoader),
         })
     }
 }

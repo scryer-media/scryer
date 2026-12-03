@@ -203,6 +203,9 @@ pub(crate) struct ScoringContext<'a> {
     pub original_country: Option<&'a str>,
     pub title_tags: &'a [String],
     pub is_filler: bool,
+    /// Whether this scores for the title's main quality profile. Rules read
+    /// it as `input.profile.main`.
+    pub profile_main: bool,
 }
 
 impl<'a> ScoringContext<'a> {
@@ -887,6 +890,7 @@ fn append_rule_scores(
             coverage_member_runtime_minutes: ctx.size_basis.member_runtime_minutes,
             coverage_member_count: Some(ctx.size_basis.member_count),
             is_filler: ctx.is_filler,
+            profile_main: ctx.profile_main,
         },
         file_doc,
     );

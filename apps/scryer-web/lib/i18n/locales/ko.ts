@@ -8042,6 +8042,8 @@ const ko: LocaleDictionary = {
   "settings.refSectionProfile": "— 활성 품질 프로필 구성",
   "settings.refProfileId": "프로필 고유 식별자",
   "settings.refProfileName": "프로필 표시 이름",
+  "settings.refProfileMain":
+    "타이틀의 기본 품질 프로필인지 여부. 추가된 품질 프로필이면 false",
   "settings.refProfileQualityTiers": "허용되는 품질 티어 목록(순서 있음)",
   "settings.refProfileArchivalQuality": "보관용으로 간주하는 최고 품질 티어",
   "settings.refProfileAllowUnknown": "인식되지 않은 품질의 허용 여부",
@@ -10306,6 +10308,13 @@ const ko: LocaleDictionary = {
   "settings.refLifecycleSectionLibrary": "— 대상이 있는 라이브러리",
   "settings.refLifecycleLibraryId": "대상을 보유한 라이브러리의 식별자",
   "settings.refLifecycleLibraryName": "해당 라이브러리의 표시 이름",
+  "settings.refLifecycleSectionQualityProfile": "— 이 평가의 대상 품질 프로필",
+  "settings.refLifecycleQualityProfileId": "품질 프로필 ID(알려진 경우)",
+  "settings.refLifecycleQualityProfileName": "품질 프로필 이름(알려진 경우)",
+  "settings.refLifecycleQualityProfileMain":
+    "타이틀의 기본 품질 프로필인지 여부",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title"은 모든 파일을 기준으로 타이틀 전체 작업을 결정하고, "quality_profile"은 이 프로필의 파일만 대상으로 파일, 검색, 품질 프로필, 자막 작업을 결정합니다',
   "settings.refLifecycleSectionSeason": "시즌(시즌 헤드 전용)",
   "settings.refLifecycleSeasonId": "판단 중인 시즌의 ID입니다.",
   "settings.refLifecycleSeasonFacts":
@@ -11533,6 +11542,12 @@ const ko: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "아직 정의된 태그가 없습니다. 관리자가 설정 > 태그에서 정의합니다.",
   "title.bulkAddTags": "태그 추가",
+  "title.bulkAddedQualityProfiles":
+    "추가 품질 프로필",
+  "title.bulkQualityProfileSkipped":
+    "타이틀 {{count}}개는 변경되지 않았습니다: {{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "이 변경은 해당 타이틀에 적용되지 않습니다.",
   "title.bulkRemoveTags": "태그 제거",
   "title.catalogFilters.themes": "테마",
   "title.catalogFilters.selectThemes": "테마 선택...",
@@ -12857,6 +12872,10 @@ const ko: LocaleDictionary = {
     "보류됨: 이 이동이 지정한 루트 폴더는 타이틀 라이브러리의 루트가 아닙니다.",
   "settings.lifecycleExecutionReason.moveRefused":
     "보류됨: 이동이 거부되었거나 계획이 오래되었습니다. 파일은 그대로 있으며 이동을 재시도합니다.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "작업 안 함: 결정 대상이던 품질 프로필이 더 이상 이 타이틀의 것이 아닙니다. 제거되었거나 꺼졌습니다.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "추가 품질 프로필에서는 시즌이나 에피소드의 파일을 삭제할 수 없습니다. 해당 프로필의 타이틀 전체 파일만 삭제할 수 있습니다.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "이동 계획이 시작 전에 바뀌었습니다. 다음 패스에서 다시 계획합니다.",
   "settings.lifecycleExecutionCause.blockedItems":
@@ -12879,6 +12898,10 @@ const ko: LocaleDictionary = {
     "이 이름의 품질 프로필이 없어 규칙이 적용할 수 없습니다.",
   "error.ruleQualityProfileAmbiguous":
     "이 이름의 품질 프로필이 둘 이상입니다. 규칙이 하나의 프로필을 지정하도록 하나의 이름을 바꾸세요.",
+  "error.ruleAddedQualityProfileUnknown":
+    "이 규칙이 적용되는 라이브러리 중 이 이름의 품질 프로필을 추가한 곳이 없어 규칙이 이를 끌 수 없습니다.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "이 규칙이 적용되는 라이브러리에 이 이름의 품질 프로필이 둘 이상 추가되어 있습니다. 규칙이 하나의 프로필을 가리키도록 하나의 이름을 바꾸세요.",
   "error.ruleMonitorUnsupported":
     "이 규칙이 적용되는 라이브러리 중 이 모니터링 유형을 받는 라이브러리가 없습니다.",
   "error.ruleAudioLanguageUnknown": "Scryer가 알지 못하는 오디오 언어입니다.",
@@ -13656,6 +13679,7 @@ const ko: LocaleDictionary = {
     "쉼표로 구분한 시즌 번호",
   "ruleOutput.request.set_required_audio_languages": "필수 오디오 언어",
   "ruleOutput.request.set_preferred_audio_languages": "선호 오디오 언어",
+  "ruleOutput.request.disable_quality_profiles": "품질 프로필 끄기",
   "ruleOutput.request.add_tags": "태그 추가",
   "ruleOutput.request.notify": "알림",
   "ruleOutput.request.mark_bad": "파일 불량 표시",
@@ -14214,6 +14238,133 @@ const ko: LocaleDictionary = {
   "savedFilters.skippedHere": "여기에 적용되지 않는 조건: {{count}}",
   "savedFilters.savedOn": "{{page}}에서 저장됨",
   "savedFilters.defaultFor": "기본값으로 쓰는 곳:",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "이 타이틀에는 해당 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "파일의 대상 위치가 이미 이 타이틀의 다른 품질 프로필용으로 보관되어 있어, 이 다운로드는 수동 가져오기를 기다립니다.",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "교체될 라이브러리 파일이 이 타이틀의 다른 품질 프로필용으로 보관되어 있어 그대로 두었습니다.",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "이 항목은 이 타이틀의 다른 품질 프로필에 속합니다. 페이지를 새로 고친 후 다시 시도하세요.",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "이 찾는 항목은 다른 타이틀에 속합니다. 페이지를 새로 고친 후 다시 시도하세요.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "라이브러리가 기본 품질 프로필 외에 이 품질 프로필을 추가했거나 타이틀이 이 프로필의 파일을 보관하고 있어 제거할 수 없습니다.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "이 검색에서는 품질 프로필을 선택할 수 없습니다. 대신 수동 검색을 사용하세요.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "이름 변경 템플릿에서 {quality_profile} 또는 이를 포함한 선택적 그룹이 점 바로 뒤에 있습니다. 대신 앞에 공백이나 대시를 넣으세요.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "이 라이브러리는 품질 프로필을 추가하므로 이름 변경 템플릿에 {quality_profile}이(가) 있어야 합니다. 템플릿에 토큰을 추가한 뒤 다시 저장하세요.",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "이 파일들은 타이틀의 서로 다른 품질 프로필에 속하므로, 그중에서 기본 파일 하나를 고를 수 없습니다.",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "병합하면 대상 타이틀의 라이브러리가 추가하지 않은 품질 프로필의 파일이 들어옵니다. 먼저 해당 품질 프로필을 대상 라이브러리에 추가하세요.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "해당 품질 프로필에서 이 파일이 갖게 될 이름을 디스크의 다른 파일이 이미 사용하고 있습니다.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "이동 중에 파일이 바뀌어 아무것도 이동하지 않았습니다. 다시 시도하세요.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "이 타이틀에는 해당 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "파일 이름을 바꾸지 못했습니다. 파일은 그대로 남아 있습니다.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "해당 품질 프로필에서 파일 이름을 정할 수 없었습니다. 라이브러리의 이름 변경 템플릿을 확인하세요.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "이 파일은 이미 해당 품질 프로필에 속합니다.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "해당 품질 프로필은 다른 루트 폴더에 파일을 두며, 그곳으로 파일을 옮기는 기능은 아직 지원되지 않습니다.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "이 파일은 다른 타이틀의 연결된 영화와 공유되므로 다른 품질 프로필로 옮길 수 없습니다.",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "이 라이브러리는 이미 해당 품질 프로필을 추가했습니다.",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "해당 품질 프로필을 찾을 수 없습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND":
+    "라이브러리를 찾을 수 없습니다.",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED":
+    "기본 품질 프로필은 여기서 바꿀 수 없습니다.",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "교체 파일이 교체될 파일과 다른 품질 프로필에 속합니다.",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "이미 라이브러리의 기본 품질 프로필입니다. 다른 프로필을 선택하세요.",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "각 품질 프로필의 파일은 타이틀 폴더에 있으므로, 각자의 이름을 갖도록 이름 변경 템플릿에 {quality_profile}이(가) 있어야 합니다. 템플릿에 토큰을 추가한 뒤 다시 시도하세요.",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "품질 프로필의 파일을 다른 루트 폴더에 두는 기능은 아직 사용할 수 없습니다.",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "타이틀을 찾을 수 없습니다.",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "이 타이틀의 라이브러리는 이 품질 프로필을 추가하지 않습니다.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "이 타이틀은 이 품질 프로필 대신 다른 품질 프로필을 사용합니다.",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "한 번에 변경하기에는 선택한 타이틀이 너무 많습니다. 타이틀을 줄인 뒤 다시 시도하세요.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "해당 품질 프로필은 이 타이틀의 라이브러리에 추가되어 있지 않습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":
+    "해당 품질 프로필은 더 이상 존재하지 않습니다.",
+  "qualityProfiles.addedFallback": "추가 품질 프로필",
+  "qualityProfiles.mainFallback": "기본 품질 프로필",
+  "qualityProfiles.wanted": "대기 중",
+  "qualityProfiles.noFileYet": "아직 파일이 없습니다.",
+  "qualityProfiles.moveAction": "다른 품질 프로필로 이동",
+  "qualityProfiles.import.asDownloaded": "다운로드 그대로",
+  "qualityProfiles.import.fileLabel": "{{file}}의 품질 프로필",
+  "qualityProfiles.library.addLabel": "품질 프로필 추가",
+  "qualityProfiles.library.empty":
+    "추가 품질 프로필이 없습니다. 타이틀은 기본 품질 프로필의 파일만 보관합니다.",
+  "qualityProfiles.library.heading": "추가 품질 프로필",
+  "qualityProfiles.library.help":
+    "이 라이브러리의 타이틀은 여기에 추가한 품질 프로필마다 파일을 하나씩 더 보관하며, 타이틀 폴더에서 기본 파일 옆에 둡니다. 이름 변경 템플릿에 {quality_profile}이(가) 있어야 합니다.",
+  "qualityProfiles.library.loadFailed":
+    "추가 품질 프로필을 불러오지 못했습니다.",
+  "qualityProfiles.library.profileLabel": "품질 프로필",
+  "qualityProfiles.library.remove": "{{name}} 제거",
+  "qualityProfiles.library.removeDescription":
+    "타이틀이 {{name}} 검색을 멈춥니다. 해당 찾는 항목과 대기 중인 릴리스는 취소되고, 아직 진행 중인 다운로드는 수동 가져오기를 기다립니다. 이미 보관 중인 파일은 디스크에 남으며, 아무것도 삭제되지 않습니다. 나중에 다시 추가해도 그 파일은 다시 연결되지 않습니다.",
+  "qualityProfiles.library.removeTitle": "이 품질 프로필을 제거할까요?",
+  "qualityProfiles.library.saveFailed":
+    "추가 품질 프로필을 저장하지 못했습니다.",
+  "qualityProfiles.merge.blockedHeading":
+    "이 파일들은 대상 타이틀의 라이브러리가 추가하지 않은 품질 프로필에 속합니다:",
+  "qualityProfiles.merge.planItemBlocked":
+    "대상 타이틀의 라이브러리가 추가하지 않은 품질 프로필에 속합니다.",
+  "qualityProfiles.merge.unnamedFile": "이름 없는 파일",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "해당 품질 프로필에 이미 기본 파일이 있어 이 파일은 추가 파일로 보관됩니다.",
+  "qualityProfiles.move.confirm": "이동",
+  "qualityProfiles.move.description":
+    "{{file}}이(가) 속할 품질 프로필을 선택하세요. 파일 이름이 그에 맞게 바뀝니다.",
+  "qualityProfiles.move.destination": "품질 프로필",
+  "qualityProfiles.move.done": "{{file}}이(가) 이제 {{name}}에 속합니다.",
+  "qualityProfiles.move.failed": "파일을 이동하지 못했습니다.",
+  "qualityProfiles.move.leftPrimary": "{{name}}에 이제 기본 파일이 없습니다.",
+  "qualityProfiles.move.nothingDeleted":
+    "아무것도 삭제되지 않습니다. 이 파일의 품질 프로필과 이름만 바뀝니다.",
+  "qualityProfiles.move.title": "다른 품질 프로필로 이동",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "이 타이틀에는 {{name}} 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "이 타이틀에는 {{name}} 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
+  "qualityProfiles.search.label": "검색할 품질 프로필",
+  "qualityProfiles.title.heading": "품질 프로필",
+  "qualityProfiles.title.help":
+    "이 타이틀이 파일을 보관할 추가 품질 프로필을 선택하세요. 기본 품질 프로필은 항상 적용됩니다.",
+  "qualityProfiles.title.keepFiles": "{{name}} 파일 보관",
+  "qualityProfiles.title.offConfirm": "보관 중지",
+  "qualityProfiles.title.offDescription":
+    "이 타이틀이 {{name}} 검색을 멈춥니다. 이 타이틀의 해당 찾는 항목과 대기 중인 릴리스는 취소되고, 아직 진행 중인 다운로드는 수동 가져오기를 기다립니다. 이미 보관 중인 파일은 디스크에 남으며, 아무것도 삭제되지 않습니다.",
+  "qualityProfiles.title.offTitle": "{{name}} 파일 보관을 중지할까요?",
+  "qualityProfiles.title.ownChoice": "이 타이틀에 설정됨",
+  "qualityProfiles.title.saveFailed": "품질 프로필 선택을 저장하지 못했습니다.",
+  "qualityProfiles.title.useLibrary": "라이브러리 설정 사용",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "이 타이틀의 품질 프로필 이름을 읽을 수 없어 파일 이름을 그대로 유지합니다.",
+  "settings.renameFunctionQualityProfileTitle": "품질 프로필",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile}은(는) 파일이 속한 추가 품질 프로필의 이름이며 기본 프로필에서는 비어 있으므로, 기본 파일 이름에서는 그룹이 빠집니다. 추가 품질 프로필이 있는 라이브러리에는 이 토큰이 필요합니다.",
+  "settings.renameTokenQualityProfile": "품질 프로필 (추가 프로필만)",
+  "wanted.decision.heldForOtherProfile": "다른 품질 프로필을 위해 보류됨",
 };
 
 export default ko;

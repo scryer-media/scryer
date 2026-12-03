@@ -414,6 +414,11 @@ impl AppServicesBuilder {
         Arc<dyn LibraryRenamer>
     );
     app_services_builder_setter!(
+        with_quality_profile_slot_store,
+        library.quality_profile_slots,
+        Arc<dyn crate::ports::QualityProfileSlotRepository>
+    );
+    app_services_builder_setter!(
         with_media_analyzer,
         library.media_analyzer,
         Arc<dyn MediaAnalyzer>

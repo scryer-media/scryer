@@ -119,6 +119,9 @@ test("import blocks translate the code and suppress duplicated server prose", ()
   for (const code of [
     "IMPORT_DESTINATION_IS_SOURCE",
     "IMPORT_DESTINATION_ALIAS_UNKNOWN",
+    "IMPORT_DESTINATION_OTHER_QUALITY_PROFILE",
+    "IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE",
+    "IMPORT_QUALITY_PROFILE_NOT_ON_TITLE",
   ]) {
     const item = queueItem({
       attentionReasonCode: code,

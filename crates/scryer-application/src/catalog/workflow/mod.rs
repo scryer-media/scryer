@@ -50,3 +50,4 @@ include!("permissions.rs");
 include!("tests.rs");
 
 mod episode_file_reassign;
+mod media_file_profile_move;

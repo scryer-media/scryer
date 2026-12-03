@@ -73,6 +73,7 @@ fn candidate(id: &str, rule_set_id: &str, title_id: &str, generation: i64) -> Li
         source_content_hash: "hash-1".to_string(),
         title_id: title_id.to_string(),
         subject_id: title_id.to_string(),
+        profile_slot: String::new(),
         library_id: "library-1".to_string(),
         facet: "movie".to_string(),
         subject_kind: "title".to_string(),
@@ -154,7 +155,7 @@ async fn candidates_round_trip_with_their_reason_codes_and_timestamps() {
         .expect("create candidate");
 
     let loaded = store
-        .get_active_subject_candidate("rule-a", "title", "title-1")
+        .get_active_subject_candidate("rule-a", "title", "title-1", "")
         .await
         .expect("read candidate")
         .expect("candidate exists");
@@ -380,6 +381,7 @@ async fn sequence_step_journal_and_terminal_marker_block_readmission_until_confi
         title_id: first.title_id.clone(),
         subject_kind: first.subject_kind.clone(),
         subject_id: first.subject_id.clone(),
+        profile_slot: String::new(),
         match_generation: first.match_generation,
         sequence_content_hash: "sequence-hash".to_string(),
         outcome: LifecycleSequenceTerminalOutcome::Succeeded,
@@ -413,6 +415,7 @@ async fn sequence_step_journal_and_terminal_marker_block_readmission_until_confi
                 1,
                 "title",
                 "title-1",
+                &[""],
                 finished_at + chrono::Duration::seconds(1),
             )
             .await
@@ -482,6 +485,7 @@ async fn failed_terminal_sequence_membership_preserves_the_exhausted_generation(
         title_id: first.title_id.clone(),
         subject_kind: first.subject_kind.clone(),
         subject_id: first.subject_id.clone(),
+        profile_slot: String::new(),
         match_generation: first.match_generation,
         sequence_content_hash: "sequence-hash".to_string(),
         outcome: LifecycleSequenceTerminalOutcome::Failed,
@@ -569,6 +573,7 @@ async fn stale_candidate_lease_cannot_commit_a_terminal_sequence_membership() {
         title_id: candidate.title_id.clone(),
         subject_kind: candidate.subject_kind.clone(),
         subject_id: candidate.subject_id.clone(),
+        profile_slot: String::new(),
         match_generation: candidate.match_generation,
         sequence_content_hash: "sequence-hash".to_string(),
         outcome: LifecycleSequenceTerminalOutcome::Succeeded,
@@ -593,7 +598,7 @@ async fn stale_candidate_lease_cannot_commit_a_terminal_sequence_membership() {
     );
     assert!(
         store
-            .get_active_sequence_completion("rule-a", 1, "title", "title-stale")
+            .get_active_sequence_completion("rule-a", 1, "title", "title-stale", "")
             .await
             .expect("membership reload")
             .is_none()
@@ -981,7 +986,7 @@ async fn recording_a_match_advances_the_last_match_and_clears_a_hold() {
         .await
         .expect("hold");
     let held = store
-        .get_active_subject_candidate("rule-a", "title", "title-1")
+        .get_active_subject_candidate("rule-a", "title", "title-1", "")
         .await
         .expect("read")
         .expect("exists");
@@ -1003,7 +1008,7 @@ async fn recording_a_match_advances_the_last_match_and_clears_a_hold() {
         .await
         .expect("hold again");
     let still_held = store
-        .get_active_subject_candidate("rule-a", "title", "title-1")
+        .get_active_subject_candidate("rule-a", "title", "title-1", "")
         .await
         .expect("read")
         .expect("exists");
@@ -1023,7 +1028,7 @@ async fn recording_a_match_advances_the_last_match_and_clears_a_hold() {
         .await
         .expect("record match");
     let matched = store
-        .get_active_subject_candidate("rule-a", "title", "title-1")
+        .get_active_subject_candidate("rule-a", "title", "title-1", "")
         .await
         .expect("read")
         .expect("exists");
@@ -2209,7 +2214,7 @@ async fn a_candidate_transition_lands_only_from_a_state_the_caller_expected() {
         "a transition whose expectation does not hold must not write"
     );
     let unchanged = store
-        .get_active_subject_candidate("rule-a", "title", "title-1")
+        .get_active_subject_candidate("rule-a", "title", "title-1", "")
         .await
         .expect("read")
         .expect("exists");
@@ -2292,7 +2297,7 @@ async fn stale_sequence_worker_cannot_finish_a_newer_execution_lease() {
         "the first worker must not overwrite the newer executing lease"
     );
     let current = store
-        .get_active_subject_candidate("rule-a", "title", "title-lease")
+        .get_active_subject_candidate("rule-a", "title", "title-lease", "")
         .await
         .expect("reload candidate")
         .expect("candidate remains active");
@@ -2319,6 +2324,7 @@ async fn action_runs_append_finish_and_enforce_attempt_uniqueness() {
         revision_number: 1,
         title_id: "title-1".to_string(),
         subject_id: "title-1".to_string(),
+        profile_slot: String::new(),
         subject_kind: "title".to_string(),
         action_kind: "unmonitor_scope_keep_files".to_string(),
         match_generation: 1,
@@ -2398,6 +2404,7 @@ async fn lifecycle_scoped_deletion_checkpoint_survives_unbounded_safety_holds() 
         title_id: "title-1".into(),
         subject_kind: "episode".into(),
         subject_id: "episode-1".into(),
+        profile_slot: String::new(),
         action_kind: "unmonitor_scope_delete_files".into(),
         match_generation: 1,
         idempotency_key: "checkpoint:1".into(),
@@ -2598,6 +2605,7 @@ async fn housekeeping_prunes_old_held_action_runs_but_keeps_journals_and_the_new
                 title_id: "title".into(),
                 subject_kind: "episode".into(),
                 subject_id: "episode-1".into(),
+                profile_slot: String::new(),
                 action_kind: kind.into(),
                 match_generation: *generation,
                 idempotency_key: format!("hold:{id}"),
@@ -2754,7 +2762,7 @@ async fn deletion_confirmation_and_attempts_round_trip() {
     row.action_attempts = 2;
     store.create_candidate(&row).await.expect("create");
     let stored = store
-        .get_active_subject_candidate("rule-a", "title", "title-1")
+        .get_active_subject_candidate("rule-a", "title", "title-1", "")
         .await
         .expect("read")
         .expect("exists");
@@ -2782,7 +2790,7 @@ async fn lifecycle_scope_candidates_and_exclusions_have_independent_subject_iden
         row.subject_id = subject.into();
         store.create_candidate(&row).await.unwrap();
         let loaded = store
-            .get_active_subject_candidate("rule-a", kind, subject)
+            .get_active_subject_candidate("rule-a", kind, subject, "")
             .await
             .unwrap()
             .unwrap();
@@ -2923,7 +2931,7 @@ async fn guarded_rule_deletion_cannot_erase_a_concurrently_created_candidate() {
             assert!(rules.get_rule_set(&rule_id).await.unwrap().is_some());
             assert_eq!(
                 evaluation
-                    .get_active_subject_candidate(&rule_id, "title", "title")
+                    .get_active_subject_candidate(&rule_id, "title", "title", "")
                     .await
                     .unwrap()
                     .unwrap()
@@ -2955,6 +2963,7 @@ async fn guarded_rule_deletion_preserves_action_history_even_for_terminal_candid
         revision_number: 1,
         title_id: row.title_id.clone(),
         subject_id: row.subject_id.clone(),
+        profile_slot: String::new(),
         subject_kind: row.subject_kind.clone(),
         action_kind: row.action_kind.clone(),
         match_generation: 1,
@@ -3080,6 +3089,7 @@ async fn confirmed_non_match_release_matches_the_unconditional_update() {
                 1,
                 "title",
                 subject,
+                &[""],
                 released_at,
             )
             .await
@@ -3101,6 +3111,7 @@ async fn confirmed_non_match_release_matches_the_unconditional_update() {
             1,
             "title",
             "subject-without-membership",
+            &[""],
             released_at,
         ),
     )
@@ -3114,6 +3125,191 @@ async fn confirmed_non_match_release_matches_the_unconditional_update() {
     new_path.pool().close().await;
     let _ = std::fs::remove_file(old_db);
     let _ = std::fs::remove_file(new_db);
+}
+
+/// A subject's memberships under several keys are read in one statement,
+/// many subjects' together, and one is narrowed or filed under another key
+/// only while that key holds no other active membership and no live
+/// candidate of the subject.
+#[tokio::test]
+async fn sequence_completions_list_and_rehome_by_key() {
+    let at = Utc::now();
+    let (services, db) = temp_services("scryer_sequence_completion_rehome").await;
+    seed_rule_set(&services, "rule-a").await;
+    let store = evaluation_store(&services);
+    // (key, expected steps, completed steps, released)
+    let rows = [
+        (
+            "",
+            r#"["add_tags","unmonitor","delete_files"]"#,
+            r#"["add_tags","unmonitor","delete_files"]"#,
+            false,
+        ),
+        ("*", r#"["monitor"]"#, r#"["monitor"]"#, false),
+        ("q00000000000000d4", r#"["search"]"#, r#"["search"]"#, true),
+    ];
+    for (index, (key, expected, completed, released)) in rows.into_iter().enumerate() {
+        let mut candidate = candidate(&format!("candidate-{index}"), "rule-a", "subject", 1);
+        candidate.profile_slot = key.to_string();
+        store.create_candidate(&candidate).await.expect("candidate");
+        sqlx::query(
+            "INSERT INTO lifecycle_sequence_terminal_memberships
+             (id, candidate_id, rule_set_id, revision_number, source_content_hash, title_id,
+              subject_kind, subject_id, match_generation, sequence_content_hash, outcome,
+              expected_step_ids_json, completed_step_ids_json, created_at, released_at,
+              profile_slot)
+             VALUES (?, ?, 'rule-a', 1, 'hash-1', 'subject', 'title', 'subject', 1,
+                     'sequence-hash', 'succeeded', ?, ?, ?, ?, ?)",
+        )
+        .bind(format!("membership-{index}"))
+        .bind(&candidate.id)
+        .bind(expected)
+        .bind(completed)
+        .bind(at.to_rfc3339())
+        .bind(released.then(|| at.to_rfc3339()))
+        .bind(key)
+        .execute(services.pool())
+        .await
+        .expect("membership");
+    }
+    async fn listed(
+        store: &crate::LifecycleEvaluationStore,
+        slots: &[&str],
+    ) -> Vec<(String, Vec<String>)> {
+        let mut found: Vec<(String, Vec<String>)> = store
+            .list_active_sequence_completions("rule-a", 1, "title", "subject", slots)
+            .await
+            .expect("list")
+            .into_iter()
+            .map(|membership| (membership.profile_slot, membership.expected_step_ids))
+            .collect();
+        found.sort();
+        found
+    }
+    let list = |slots: &'static [&'static str]| listed(&store, slots);
+    let strings = |steps: &[&str]| {
+        steps
+            .iter()
+            .map(|step| step.to_string())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(
+        list(&["", "*", "q00000000000000d4"]).await,
+        [
+            (
+                String::new(),
+                strings(&["add_tags", "unmonitor", "delete_files"])
+            ),
+            ("*".to_string(), strings(&["monitor"])),
+        ]
+    );
+    assert!(list(&["q00000000000000d4"]).await.is_empty());
+    // Many subjects read together answer every active key of each.
+    let mut batched: Vec<(String, String)> = store
+        .list_active_sequence_completions_for_subjects(
+            "rule-a",
+            1,
+            "title",
+            &[
+                "subject".to_string(),
+                "subject-without-membership".to_string(),
+            ],
+        )
+        .await
+        .expect("batched list")
+        .into_iter()
+        .map(|membership| (membership.subject_id, membership.profile_slot))
+        .collect();
+    batched.sort();
+    assert_eq!(
+        batched,
+        [
+            ("subject".to_string(), String::new()),
+            ("subject".to_string(), "*".to_string()),
+        ]
+    );
+    assert!(
+        store
+            .list_active_sequence_completions_for_subjects(
+                "rule-a",
+                2,
+                "title",
+                &["subject".to_string()]
+            )
+            .await
+            .expect("other revision")
+            .is_empty()
+    );
+
+    let main = store
+        .get_active_sequence_completion("rule-a", 1, "title", "subject", "")
+        .await
+        .expect("read")
+        .expect("main's membership");
+    // The whole-title key is taken, so main's cannot move there.
+    assert!(
+        !store
+            .rehome_sequence_completion(
+                &main,
+                "*",
+                &strings(&["add_tags"]),
+                &strings(&["add_tags"])
+            )
+            .await
+            .expect("rehome")
+    );
+    // Narrowed under its own key.
+    let per_profile = strings(&["unmonitor", "delete_files"]);
+    assert!(
+        store
+            .rehome_sequence_completion(&main, "", &per_profile, &per_profile)
+            .await
+            .expect("narrow")
+    );
+    let narrowed = store
+        .get_active_sequence_completion("rule-a", 1, "title", "subject", "")
+        .await
+        .expect("read")
+        .expect("still active");
+    assert_eq!(narrowed.expected_step_ids, per_profile);
+    assert_eq!(narrowed.completed_step_ids, per_profile);
+
+    // Once the whole-title key is free, main's moves there.
+    store
+        .release_sequence_completion_on_confirmed_non_match(
+            "rule-a",
+            1,
+            "title",
+            "subject",
+            &["*"],
+            at + chrono::Duration::seconds(1),
+        )
+        .await
+        .expect("release");
+    // A live candidate under the whole-title key would find the moved
+    // membership in its place and never finish, so it stays put.
+    assert!(
+        !store
+            .rehome_sequence_completion(&narrowed, "*", &per_profile, &per_profile)
+            .await
+            .expect("refused move")
+    );
+    assert_eq!(list(&["*"]).await, []);
+    sqlx::query("UPDATE lifecycle_candidates SET state = ? WHERE id = 'candidate-1'")
+        .bind(LifecycleCandidateState::Canceled.as_storage_str())
+        .execute(services.pool())
+        .await
+        .expect("end the whole-title candidate");
+    assert!(
+        store
+            .rehome_sequence_completion(&narrowed, "*", &per_profile, &per_profile)
+            .await
+            .expect("move")
+    );
+    assert_eq!(list(&[""]).await, []);
+    assert_eq!(list(&["*"]).await, [("*".to_string(), per_profile.clone())]);
+    services.pool().close().await;
+    let _ = std::fs::remove_file(db);
 }
 
 fn evaluation_run(

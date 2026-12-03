@@ -1779,6 +1779,7 @@ mod tests {
                     download_id: Some("download-1".to_string()),
                     episode_ids: vec!["episode-1".to_string()],
                     release_facts: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
                 r#"{"type":"release_grabbed","data":{"title":{"title_name":"Fixture","facet":"series","external_ids":{"imdb_id":null,"tmdb_id":null,"tvdb_id":null,"anidb_id":null},"poster_url":null,"year":2024},"source_title":"Grab.Release","source_hint":"rss","source_provider":null,"download_id":"download-1","episode_ids":["episode-1"]}}"#,
                 ActivityKind::AcquisitionCandidateAccepted,
@@ -1838,6 +1839,7 @@ mod tests {
                     size_bytes: Some(1024),
                     upgrade: false,
                     file_placements: Vec::new(),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
                 r#"{"type":"import_completed","data":{"title":{"title_name":"Fixture","facet":"series","external_ids":{"imdb_id":null,"tmdb_id":null,"tvdb_id":null,"anidb_id":null},"poster_url":null,"year":2024},"media_updates":[{"path":"/library/Fixture.mkv","update_type":"created"}],"imported_count":1,"import_id":"import-1","source_system":"nzbget","source_ref":"queue-1","source_title":"Imported.Release","source_path":"/downloads/Fixture.mkv","dest_path":"/library/Fixture.mkv","quality":"1080p","episode_ids":["episode-1"],"size_bytes":1024,"upgrade":false}}"#,
                 ActivityKind::SeriesEpisodeImported,
@@ -1942,6 +1944,7 @@ mod tests {
                 download_id: Some("download-1".to_string()),
                 episode_ids: Vec::new(),
                 release_facts: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         );
 
@@ -1968,6 +1971,7 @@ mod tests {
                 download_id: Some("download-1".to_string()),
                 episode_ids: Vec::new(),
                 release_facts: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         );
         event.title_id = None;
@@ -2003,6 +2007,7 @@ mod tests {
                 download_id: Some("download-1".to_string()),
                 episode_ids: Vec::new(),
                 release_facts: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         );
         event.actor_kind = scryer_domain::DomainEventActorKind::User;
@@ -2085,6 +2090,7 @@ mod tests {
                     size_bytes: Some(2_048),
                     import_id: None,
                     source_ref: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             ),
             event(
@@ -2099,6 +2105,7 @@ mod tests {
                     file_id: Some("old-file".to_string()),
                     reason: MediaFileDeletedReason::UpgradeCleanup,
                     episode_ids: vec!["ep-1".to_string()],
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             ),
             event(
@@ -2113,6 +2120,7 @@ mod tests {
                     file_id: Some("old-file".to_string()),
                     reason: MediaFileDeletedReason::RecycleBinPurged,
                     episode_ids: Vec::new(),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             ),
         ];
@@ -2215,6 +2223,7 @@ mod tests {
                     size_bytes: Some(1_024),
                     upgrade: false,
                     file_placements: Vec::new(),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             ),
             event(
@@ -2238,6 +2247,7 @@ mod tests {
                     size_bytes: Some(4_096),
                     upgrade: false,
                     file_placements: Vec::new(),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             ),
         ];

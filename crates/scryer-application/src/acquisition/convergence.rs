@@ -810,6 +810,29 @@ pub(crate) struct ConvergenceInputMemo {
     pack_thresholds: std::sync::Mutex<
         std::collections::HashMap<QualityProfileContextKey, AcquisitionThresholds>,
     >,
+    /// Pack thresholds of a title's added quality profiles, by title id and
+    /// profile key. An added profile does not depend on the category lookup.
+    added_pack_thresholds: std::sync::Mutex<
+        std::collections::HashMap<(String, scryer_domain::ProfileSlot), AcquisitionThresholds>,
+    >,
+    /// Each title's quality profiles, read once per walk for its added
+    /// profiles' stages.
+    profile_slots: std::sync::Mutex<
+        std::collections::HashMap<String, std::sync::Arc<Vec<scryer_domain::EffectiveProfileSlot>>>,
+    >,
+}
+
+impl ConvergenceInputMemo {
+    /// Seed a title's quality profiles from a batch read that covers it.
+    pub(crate) fn seed_profile_slots(
+        &self,
+        title_id: &str,
+        slots: Vec<scryer_domain::EffectiveProfileSlot>,
+    ) {
+        memo_lock(&self.profile_slots)
+            .entry(title_id.to_string())
+            .or_insert_with(|| std::sync::Arc::new(slots));
+    }
 }
 
 /// Every title field the quality profile lookup reads
@@ -1043,7 +1066,10 @@ impl AppUseCase {
         title: &Title,
         subject: &ResolvedReleaseSearchSubject,
     ) -> Option<ScopeConvergence> {
-        let scope_key = convergence_scope_key(&subject.submission_scope, &subject.title_id)?;
+        let scope_key = subject.profile_slot.scope_key(&convergence_scope_key(
+            &subject.submission_scope,
+            &subject.title_id,
+        )?);
         self.resolve_scope_convergence_for_key(title, subject, scope_key, None)
             .await
     }
@@ -1058,21 +1084,78 @@ impl AppUseCase {
         subject: &ResolvedReleaseSearchSubject,
         memo: &ConvergenceInputMemo,
     ) -> Option<ScopeConvergence> {
-        let scope_key = convergence_scope_key(&subject.submission_scope, &subject.title_id)?;
+        let scope_key = subject.profile_slot.scope_key(&convergence_scope_key(
+            &subject.submission_scope,
+            &subject.title_id,
+        )?);
         self.resolve_scope_convergence_for_key(title, subject, scope_key, Some(memo))
             .await
     }
 
     /// Convergence coordinates for the series-pack title lane. The set key is
-    /// based on eligible collection membership, never `title:<id>`.
+    /// based on eligible collection membership, never `title:<id>`. An added
+    /// quality profile converges under its own key.
     pub(crate) async fn resolve_series_pack_convergence(
         &self,
         title: &Title,
         subject: &ResolvedReleaseSearchSubject,
         collection_ids: &[String],
     ) -> Option<ScopeConvergence> {
-        let scope_key = series_pack_set_scope_key(collection_ids)?;
+        let scope_key = subject
+            .profile_slot
+            .scope_key(&series_pack_set_scope_key(collection_ids)?);
         self.resolve_scope_convergence_for_key(title, subject, scope_key, None)
+            .await
+    }
+
+    /// The quality profile a convergence stage is fingerprinted under: main
+    /// as before, an added profile from the walk's memo of the title's
+    /// quality profiles when there is one.
+    async fn convergence_quality_profile(
+        &self,
+        title: &Title,
+        subject: &ResolvedReleaseSearchSubject,
+        memo: Option<&ConvergenceInputMemo>,
+    ) -> AppResult<crate::QualityProfile> {
+        let Some(memo) = memo.filter(|_| !subject.profile_slot.is_main()) else {
+            return self
+                .resolve_quality_profile_for_title_in_slot(
+                    title,
+                    Some(subject.category.as_str()),
+                    &subject.profile_slot,
+                )
+                .await;
+        };
+        self.added_quality_profile_from_memo(title, &subject.profile_slot, memo)
+            .await
+    }
+
+    /// An added quality profile of the title, through the walk's memo of the
+    /// title's quality profiles.
+    async fn added_quality_profile_from_memo(
+        &self,
+        title: &Title,
+        profile_slot: &scryer_domain::ProfileSlot,
+        memo: &ConvergenceInputMemo,
+    ) -> AppResult<crate::QualityProfile> {
+        let cached = memo_lock(&memo.profile_slots).get(&title.id).cloned();
+        let slots = match cached {
+            Some(slots) => slots,
+            None => {
+                let slots = std::sync::Arc::new(
+                    self.services
+                        .library
+                        .quality_profile_slots
+                        .effective_profile_slots_for_titles(std::slice::from_ref(&title.id))
+                        .await?
+                        .remove(&title.id)
+                        .unwrap_or_default(),
+                );
+                memo_lock(&memo.profile_slots).insert(title.id.clone(), slots.clone());
+                slots
+            }
+        };
+        self.added_quality_profile_from_slots(&slots, profile_slot)
             .await
     }
 
@@ -1090,10 +1173,7 @@ impl AppUseCase {
     ) -> Option<ScopeConvergence> {
         let facet = subject.owner_facet.as_str().to_string();
 
-        let profile = match self
-            .resolve_quality_profile_for_title_with_category(title, Some(subject.category.as_str()))
-            .await
-        {
+        let profile = match self.convergence_quality_profile(title, subject, memo).await {
             Ok(profile) => profile,
             Err(error) => {
                 tracing::warn!(
@@ -1104,11 +1184,19 @@ impl AppUseCase {
                 return None;
             }
         };
+        // The pack gates read these thresholds from the memo: main's under its
+        // lookup key, an added quality profile's under its own key.
         if let Some(memo) = memo {
-            memo_lock(&memo.pack_thresholds).insert(
-                QualityProfileContextKey::for_lookup(title, Some(subject.category.as_str())),
-                AcquisitionThresholds::for_profile(&profile.criteria),
-            );
+            let thresholds = AcquisitionThresholds::for_profile(&profile.criteria);
+            if subject.profile_slot.is_main() {
+                memo_lock(&memo.pack_thresholds).insert(
+                    QualityProfileContextKey::for_lookup(title, Some(subject.category.as_str())),
+                    thresholds,
+                );
+            } else {
+                memo_lock(&memo.added_pack_thresholds)
+                    .insert((title.id.clone(), subject.profile_slot.clone()), thresholds);
+            }
         }
         let required_audio_languages = match self
             .required_audio_languages_for_convergence(title, memo)
@@ -1179,13 +1267,27 @@ impl AppUseCase {
     /// The pack thresholds of the quality profile that governs `title` under
     /// `category_hint`, read at most once per walk. A memoized convergence
     /// resolved earlier in the walk for the same lookup has already recorded
-    /// them. Failed reads are not memoized.
+    /// them. Failed reads are not memoized. An added quality profile's
+    /// thresholds come from that profile, read once per walk.
     pub(crate) async fn pack_thresholds_for_walk(
         &self,
         title: &Title,
         category_hint: Option<&str>,
+        profile_slot: &scryer_domain::ProfileSlot,
         memo: &ConvergenceInputMemo,
     ) -> AppResult<AcquisitionThresholds> {
+        if !profile_slot.is_main() {
+            let key = (title.id.clone(), profile_slot.clone());
+            if let Some(hit) = memo_lock(&memo.added_pack_thresholds).get(&key) {
+                return Ok(hit.clone());
+            }
+            let profile = self
+                .added_quality_profile_from_memo(title, profile_slot, memo)
+                .await?;
+            let thresholds = AcquisitionThresholds::for_profile(&profile.criteria);
+            memo_lock(&memo.added_pack_thresholds).insert(key, thresholds.clone());
+            return Ok(thresholds);
+        }
         let key = QualityProfileContextKey::for_lookup(title, category_hint);
         if let Some(hit) = memo_lock(&memo.pack_thresholds).get(&key) {
             return Ok(hit.clone());

@@ -1032,6 +1032,7 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
     runtime_sample_validation: RuntimeSampleValidation,
     disc_selection: Option<&scryer_media_types::DiscSelection>,
     release_listing_json: Option<&str>,
+    profile_slot: &scryer_domain::ProfileSlot,
 ) -> ImportedFileGateDecision {
     // Before anything touches the file, and on the calling thread (the override
     // is thread-local, and the real probe hands off to `spawn_blocking`).
@@ -1252,6 +1253,7 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
         runtime_sample_validation,
         release_listing_json,
         accepted_analysis,
+        profile_slot,
     )
     .await
 }
@@ -1272,6 +1274,7 @@ async fn evaluate_import_analysis(
     runtime_sample_validation: RuntimeSampleValidation,
     release_listing_json: Option<&str>,
     accepted_analysis: crate::MediaFileAnalysis,
+    profile_slot: &scryer_domain::ProfileSlot,
 ) -> ImportedFileGateDecision {
     let category_hint = facet_to_category_hint(&title.facet);
     let required_audio_resolution = app.resolve_required_audio_languages_for_title(title).await;
@@ -1466,6 +1469,7 @@ async fn evaluate_import_analysis(
                     coverage_member_runtime_minutes: title.runtime_minutes,
                     coverage_member_count: Some(1),
                     is_filler,
+                    profile_main: profile_slot.is_main(),
                 },
                 Some(scoped_file_doc),
             );
@@ -1528,6 +1532,7 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
     _runtime_sample_validation: RuntimeSampleValidation,
     _disc_selection: Option<&scryer_media_types::DiscSelection>,
     _release_listing_json: Option<&str>,
+    profile_slot: &scryer_domain::ProfileSlot,
 ) -> ImportedFileGateDecision {
     if scryer_domain::is_disc_image(path) {
         return ImportedFileGateDecision::Rejected(disc_review_rejection(
@@ -1586,6 +1591,7 @@ pub(crate) async fn probe_and_validate_with_disc_selection(
         _runtime_sample_validation,
         _release_listing_json,
         analysis,
+        profile_slot,
     )
     .await
 }
@@ -1685,6 +1691,7 @@ pub(crate) async fn prepare_import_candidate(
     runtime_sample_validation: RuntimeSampleValidation,
     release_listing_json: Option<&str>,
     bad_files: &TitleBadFiles,
+    profile_slot: &scryer_domain::ProfileSlot,
 ) -> Result<PreparedImportCandidate, ImportedFileRejection> {
     prepare_import_candidate_with_disc_selection(
         app,
@@ -1700,6 +1707,7 @@ pub(crate) async fn prepare_import_candidate(
         None,
         release_listing_json,
         bad_files,
+        profile_slot,
     )
     .await
 }
@@ -1722,6 +1730,7 @@ pub(crate) async fn prepare_import_candidate_with_disc_selection(
     disc_selection: Option<&scryer_media_types::DiscSelection>,
     release_listing_json: Option<&str>,
     bad_files: &TitleBadFiles,
+    profile_slot: &scryer_domain::ProfileSlot,
 ) -> Result<PreparedImportCandidate, ImportedFileRejection> {
     if disc_selection.is_some() && !scryer_domain::is_disc_image(path) {
         return Err(disc_review_rejection(
@@ -1759,6 +1768,7 @@ pub(crate) async fn prepare_import_candidate_with_disc_selection(
             runtime_sample_validation,
             disc_selection,
             release_listing_json,
+            profile_slot,
         )
         .await;
         let accepted = match decision {
@@ -2816,6 +2826,7 @@ mod tests {
                 automatic(Some(7200)),
                 None,
                 None,
+                &scryer_domain::ProfileSlot::main(),
             ),
         )
         .await
@@ -2877,6 +2888,7 @@ mod tests {
                 validation,
                 None,
                 None,
+                &scryer_domain::ProfileSlot::main(),
             ),
         )
         .await
@@ -3294,6 +3306,7 @@ mod tests {
                 coverage_member_runtime_minutes: None,
                 coverage_member_count: None,
                 is_filler: false,
+                profile_main: true,
             },
             None,
         );
@@ -3346,6 +3359,7 @@ mod tests {
                 coverage_member_runtime_minutes: None,
                 coverage_member_count: Some(1),
                 is_filler: false,
+                profile_main: true,
             },
             Some(crate::user_rule_input::file_doc_from_analysis(&analysis)),
         );
@@ -3514,6 +3528,7 @@ mod tests {
                 coverage_member_runtime_minutes: None,
                 coverage_member_count: Some(1),
                 is_filler: false,
+                profile_main: true,
             },
             None,
         );

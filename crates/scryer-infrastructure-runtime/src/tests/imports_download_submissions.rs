@@ -412,6 +412,7 @@ async fn list_download_submissions_for_client_items_handles_large_batched_lookup
                 request_signature: None,
                 scope: SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
             .await
             .expect("record submission should succeed");
@@ -466,6 +467,7 @@ async fn download_submission_identity_does_not_fall_back_to_legacy_rows() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("legacy submission should persist");
@@ -522,6 +524,7 @@ async fn record_download_submission_persists_episode_set_scope() {
                 episode_ids: vec!["ep-13".to_string(), "ep-1".to_string()],
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission should succeed");
@@ -579,6 +582,7 @@ async fn download_submission_signature_lookup_matches_scope() {
                     episode_id: episode_id.to_string(),
                 },
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
             .await
             .expect("record submission should succeed");

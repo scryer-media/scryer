@@ -1,0 +1,15 @@
+# Evaluation passes with their counts, newest first. Read-only.
+# Variables: {"ruleSetId": "<id>", "limit": 10}
+query LifecycleEvaluationRuns($ruleSetId: ID, $limit: Int) {
+  lifecycleEvaluationRuns(ruleSetId: $ruleSetId, limit: $limit) {
+    status
+    revisionNumber
+    startedAt
+    evaluatedCount
+    matchedCount
+    noMatchCount
+    unknownCount
+    errorCount
+    error
+  }
+}

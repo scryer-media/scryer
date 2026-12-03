@@ -239,6 +239,8 @@ pub struct CutoffUnmetItem {
     pub digital_release_date: Option<String>,
     pub metadata_fetched: bool,
     pub movie_release_dates: Option<scryer_domain::MovieReleaseDates>,
+    /// The quality profile whose cutoff the scope's file falls short of.
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 /// One bounded page of cutoff-unmet targets. `total` is
@@ -971,6 +973,8 @@ pub struct MediaFileCutoffSummary {
     /// has no quality label.
     pub resolution: Option<String>,
     pub created_at: String,
+    /// The quality profile the file is filed under.
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 impl From<&TitleMediaFile> for MediaFileCutoffSummary {
@@ -986,6 +990,7 @@ impl From<&TitleMediaFile> for MediaFileCutoffSummary {
             quality_label: file.quality_label.clone(),
             resolution: file.resolution.clone(),
             created_at: file.created_at.clone(),
+            profile_slot: file.profile_slot.clone(),
         }
     }
 }
@@ -1008,6 +1013,8 @@ pub struct TitleMediaFile {
     /// files, adopted downloads, and files that landed short of the band.
     pub announced_size_bytes: Option<i64>,
     pub role: crate::MediaFileRole,
+    /// The quality profile the file is filed under.
+    pub profile_slot: scryer_domain::ProfileSlot,
     pub source_signature_scheme: Option<String>,
     pub source_signature_value: Option<String>,
     /// Persisted full-file hashes (migration 0205, FR-041/046/047), separate
@@ -2096,6 +2103,21 @@ pub struct ReassignEpisodeFileResult {
     pub promoted_file_ids: Vec<String>,
 }
 
+/// What a move of one media file to another quality profile of its title did.
+#[derive(Clone, Debug)]
+pub struct MoveMediaFileProfileResult {
+    /// The file as stored now: its quality profile, role and path.
+    pub file: TitleMediaFile,
+    pub previous_path: String,
+    pub previous_profile_slot: scryer_domain::ProfileSlot,
+    /// Whether the file serves as a primary file under its new quality
+    /// profile. It arrives additional where that profile already had one.
+    pub arrived_as_primary: bool,
+    /// Whether the file was a primary file under the quality profile it left.
+    /// Nothing takes its place there, so that profile wants the file again.
+    pub left_primary: bool,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct PendingImportCounts {
     pub movie: i64,
@@ -2426,6 +2448,9 @@ pub struct AcquisitionScopeState {
     pub landed_bar: Option<i32>,
     pub latest_release_decision: Option<ReleaseDecision>,
     pub mismatch_recovery_eligible: bool,
+    /// The quality profile this scope is wanted under; the main one for every
+    /// row written before titles could keep more than one.
+    pub profile_slot: scryer_domain::ProfileSlot,
     pub created_at: String,
     pub updated_at: String,
 }
@@ -2640,6 +2665,8 @@ pub struct PendingRelease {
     /// parked, so the delayed grab can resolve and submit it. `None` for
     /// every other protocol family and for rows parked before the column.
     pub http_release: Option<scryer_plugin_sdk::PluginHttpRelease>,
+    /// The quality profile the release waits for; always its wanted row's.
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 impl PendingReleaseObservation {
@@ -4717,6 +4744,10 @@ pub(crate) struct ReleaseCandidateTokenClaims {
     /// that token's short TTL.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub seeders: Option<i64>,
+    /// The quality profile key the candidate was searched for. Empty for the
+    /// title's main profile and on tokens minted before added profiles existed.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub profile_slot: String,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -4786,6 +4817,9 @@ pub struct CutoffUnmetQualitySummary {
     pub season_number: Option<String>,
     pub episode_number: Option<String>,
     pub quality_tier: String,
+    /// The quality profile the primary file is kept for; each profile's
+    /// best primary file is its own row.
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 /// The two derived acquisition-target kinds, and the movies search waits on.

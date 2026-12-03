@@ -2475,6 +2475,8 @@ const ru: LocaleDictionary = {
   "settings.refSectionProfile": "— Конфигурация активного профиля качества",
   "settings.refProfileId": "Уникальный идентификатор профиля",
   "settings.refProfileName": "Отображаемое имя профиля",
+  "settings.refProfileMain":
+    "Является ли это основным профилем качества тайтла; false для добавленного профиля качества",
   "settings.refProfileQualityTiers":
     "Упорядоченный список допустимых уровней качества",
   "settings.refProfileArchivalQuality":
@@ -4462,6 +4464,15 @@ const ru: LocaleDictionary = {
   "settings.refLifecycleLibraryId":
     "Идентификатор библиотеки, содержащей субъект",
   "settings.refLifecycleLibraryName": "Отображаемое имя этой библиотеки",
+  "settings.refLifecycleSectionQualityProfile":
+    "— Профиль качества, для которого выполняется эта оценка",
+  "settings.refLifecycleQualityProfileId": "ID профиля качества, если известен",
+  "settings.refLifecycleQualityProfileName":
+    "Название профиля качества, если известно",
+  "settings.refLifecycleQualityProfileMain":
+    "Является ли он основным профилем качества тайтла",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" решает действия для всего тайтла по всем файлам; "quality_profile" решает действия с файлами, поиском, профилем качества и субтитрами только для файлов этого профиля',
   "settings.refLifecycleSectionSeason": "Сезон (только действия для сезона)",
   "settings.refLifecycleSeasonId": "ID рассматриваемого сезона.",
   "settings.refLifecycleSeasonFacts":
@@ -6161,6 +6172,12 @@ const ru: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Теги ещё не определены. Их задаёт администратор в «Настройки › Теги».",
   "title.bulkAddTags": "Добавить теги",
+  "title.bulkAddedQualityProfiles":
+    "Добавленные профили качества",
+  "title.bulkQualityProfileSkipped":
+    "Тайтлов без изменений: {{count}}. {{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "Изменение к ним не относится.",
   "title.bulkRemoveTags": "Убрать теги",
   "title.catalogFilters.themes": "Темы",
   "title.catalogFilters.selectThemes": "Выберите темы...",
@@ -6681,6 +6698,10 @@ const ru: LocaleDictionary = {
     "Отложено: корневая папка, указанная для перемещения, не принадлежит библиотеке тайтла.",
   "settings.lifecycleExecutionReason.moveRefused":
     "Отложено: перемещение отклонено или его план устарел. Файлы остаются на месте, перемещение будет повторено.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "Не выполнено: профиль качества, для которого принято решение, больше не относится к тайтлу. Он удалён или выключен.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "Файлы сезона или эпизода нельзя удалить для добавленного профиля качества. Удалить можно только файлы всего тайтла в этом профиле.",
   "error.ruleActionRequired":
     "Определите хотя бы одно действие, например unmonitor, delete_files или add_tags, чтобы правило могло что-то делать.",
   "error.ruleActionHeadFunction":
@@ -6697,6 +6718,10 @@ const ru: LocaleDictionary = {
     "Профиля качества с таким именем нет, поэтому правило не может его применить.",
   "error.ruleQualityProfileAmbiguous":
     "Это имя носят несколько профилей качества. Переименуйте один, чтобы правило указывало на единственный профиль.",
+  "error.ruleAddedQualityProfileUnknown":
+    "Ни одна библиотека, к которой применяется это правило, не добавляет профиль качества с таким именем, поэтому правило не может его отключить.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "Библиотека, к которой применяется это правило, добавляет несколько профилей качества с таким именем. Переименуйте один, чтобы правило называло единственный профиль.",
   "error.ruleMonitorUnsupported":
     "Ни одна библиотека, к которой относится правило, не принимает этот тип отслеживания.",
   "error.ruleAudioLanguageUnknown": "Scryer не знает этот язык аудио.",
@@ -14102,6 +14127,7 @@ const ru: LocaleDictionary = {
   "ruleOutput.request.set_required_audio_languages": "Обязательные языки аудио",
   "ruleOutput.request.set_preferred_audio_languages":
     "Предпочитаемые языки аудио",
+  "ruleOutput.request.disable_quality_profiles": "Отключить профили качества",
   "ruleOutput.request.add_tags": "Добавить теги",
   "ruleOutput.request.notify": "Уведомить",
   "ruleOutput.request.mark_bad": "Пометить файл плохим",
@@ -14717,6 +14743,136 @@ const ru: LocaleDictionary = {
     "Условия, которые здесь не применяются: {{count}}",
   "savedFilters.savedOn": "Сохранено на странице «{{page}}»",
   "savedFilters.defaultFor": "По умолчанию на:",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "У этого тайтла нет такого профиля качества, или он отключён для этого тайтла.",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "Место назначения файла уже занято файлом другого профиля качества этого тайтла, поэтому эта загрузка ждёт ручного импорта.",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "Файл библиотеки, который был бы заменён, хранится для другого профиля качества этого тайтла, поэтому он оставлен на месте.",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "Это относится к другому профилю качества этого тайтла. Перезагрузите страницу и попробуйте снова.",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "Этот разыскиваемый элемент относится к другому тайтлу. Перезагрузите страницу и попробуйте снова.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "Нельзя удалить этот профиль качества: библиотека добавляет его к своему основному профилю качества или тайтл хранит для него файлы.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "Этот поиск не может выбрать профиль качества. Используйте интерактивный поиск.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "Шаблон переименования ставит {quality_profile} или содержащую его необязательную группу сразу после точки. Поставьте перед ним пробел или дефис.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "Эта библиотека добавляет профили качества, поэтому её шаблон переименования должен содержать {quality_profile}. Добавьте токен в шаблон и сохраните снова.",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "Эти файлы относятся к разным профилям качества тайтла, поэтому среди них нельзя выбрать один основной файл.",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "Объединение перенесло бы файлы профиля качества, который библиотека целевого тайтла не добавляет. Сначала добавьте этот профиль качества в целевую библиотеку.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "Другой файл на диске уже носит имя, которое этот файл получил бы в этом профиле качества.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "Файл изменился во время перемещения, поэтому ничего не перемещено. Попробуйте снова.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "У этого тайтла нет такого профиля качества, или он отключён для этого тайтла.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "Не удалось переименовать файл. Файл остался без изменений.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "Не удалось подобрать имя для файла в этом профиле качества. Проверьте шаблон переименования библиотеки.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "Файл уже относится к этому профилю качества.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "Этот профиль качества хранит файлы в другой корневой папке, а перемещение файлов туда пока не поддерживается.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "Этот файл общий со связанным фильмом другого тайтла, поэтому его нельзя перенести в другой профиль качества.",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "Эта библиотека уже добавляет этот профиль качества.",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "Этот профиль качества не найден. Обновите страницу и попробуйте снова.",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND":
+    "Не удалось найти библиотеку.",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED":
+    "Основной профиль качества здесь изменить нельзя.",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "Файл замены относится к другому профилю качества, чем файл, который он заменил бы.",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "Это уже основной профиль качества библиотеки. Выберите другой.",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "Файлы всех профилей качества лежат в папке тайтла, поэтому шаблон переименования должен содержать {quality_profile}, чтобы у них были собственные имена. Добавьте токен в шаблон и попробуйте снова.",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "Хранение файлов профиля качества в другой корневой папке пока недоступно.",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "Не удалось найти тайтл.",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "Библиотека тайтла не добавляет этот профиль качества.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "Тайтл использует другой профиль качества вместо этого.",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "Выбрано слишком много тайтлов, чтобы изменить их за раз. Выберите меньше тайтлов и попробуйте снова.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "Этот профиль качества не добавлен в библиотеку этого тайтла. Обновите страницу и попробуйте снова.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":
+    "Этот профиль качества больше не существует.",
+  "qualityProfiles.addedFallback": "Дополнительный профиль качества",
+  "qualityProfiles.mainFallback": "Основной профиль качества",
+  "qualityProfiles.wanted": "Требуется",
+  "qualityProfiles.noFileYet": "Файла пока нет.",
+  "qualityProfiles.moveAction": "Перенести в другой профиль качества",
+  "qualityProfiles.import.asDownloaded": "Как при загрузке",
+  "qualityProfiles.import.fileLabel": "Профиль качества для {{file}}",
+  "qualityProfiles.library.addLabel": "Добавить профиль качества",
+  "qualityProfiles.library.empty":
+    "Дополнительных профилей качества нет. Тайтлы хранят файлы только для основного профиля качества.",
+  "qualityProfiles.library.heading": "Дополнительные профили качества",
+  "qualityProfiles.library.help":
+    "Тайтлы этой библиотеки также хранят по файлу для каждого добавленного здесь профиля качества, рядом с основным в папке тайтла. Шаблон переименования должен содержать {quality_profile}.",
+  "qualityProfiles.library.loadFailed":
+    "Не удалось загрузить дополнительные профили качества.",
+  "qualityProfiles.library.profileLabel": "Профиль качества",
+  "qualityProfiles.library.remove": "Убрать {{name}}",
+  "qualityProfiles.library.removeDescription":
+    "Тайтлы перестанут искать {{name}}. Его разыскиваемые элементы и ожидающие релизы отменяются, а ещё идущая для него загрузка ждёт ручного импорта. Уже сохранённые для него файлы остаются на диске; ничего не удаляется. Если позже добавить его снова, эти файлы не будут снова к нему привязаны.",
+  "qualityProfiles.library.removeTitle": "Убрать этот профиль качества?",
+  "qualityProfiles.library.saveFailed":
+    "Не удалось сохранить дополнительные профили качества.",
+  "qualityProfiles.merge.blockedHeading":
+    "Эти файлы относятся к профилю качества, который библиотека целевого тайтла не добавляет:",
+  "qualityProfiles.merge.planItemBlocked":
+    "Относится к профилю качества, который библиотека целевого тайтла не добавляет.",
+  "qualityProfiles.merge.unnamedFile": "Файл без имени",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "У этого профиля качества уже был основной файл, поэтому этот файл сохранён как дополнительный.",
+  "qualityProfiles.move.confirm": "Перенести",
+  "qualityProfiles.move.description":
+    "Выберите, к какому профилю качества относится {{file}}. Файл будет переименован соответственно.",
+  "qualityProfiles.move.destination": "Профиль качества",
+  "qualityProfiles.move.done": "{{file}} теперь относится к {{name}}.",
+  "qualityProfiles.move.failed": "Не удалось перенести файл.",
+  "qualityProfiles.move.leftPrimary": "У {{name}} теперь нет основного файла.",
+  "qualityProfiles.move.nothingDeleted":
+    "Ничего не удаляется. Меняются только профиль качества и имя этого файла.",
+  "qualityProfiles.move.title": "Перенести в другой профиль качества",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "У этого тайтла нет профиля качества {{name}}, или он отключён для этого тайтла.",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "У этого тайтла нет профиля качества {{name}}, или он отключён для этого тайтла.",
+  "qualityProfiles.search.label": "Профиль качества для поиска",
+  "qualityProfiles.title.heading": "Профили качества",
+  "qualityProfiles.title.help":
+    "Выберите, для каких добавленных профилей качества этот тайтл хранит файлы. Основной профиль качества действует всегда.",
+  "qualityProfiles.title.keepFiles": "Хранить файлы для {{name}}",
+  "qualityProfiles.title.offConfirm": "Перестать хранить",
+  "qualityProfiles.title.offDescription":
+    "Этот тайтл перестанет искать {{name}}. Его разыскиваемые элементы и ожидающие релизы для этого профиля отменяются, а ещё идущая для него загрузка ждёт ручного импорта. Уже сохранённые для него файлы остаются на диске; ничего не удаляется.",
+  "qualityProfiles.title.offTitle": "Перестать хранить файлы для {{name}}?",
+  "qualityProfiles.title.ownChoice": "Задано для этого тайтла",
+  "qualityProfiles.title.saveFailed":
+    "Не удалось сохранить выбор профиля качества.",
+  "qualityProfiles.title.useLibrary": "Использовать настройку библиотеки",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "Не удалось прочитать названия профилей качества этого тайтла, поэтому его файлы сохраняют текущие имена.",
+  "settings.renameFunctionQualityProfileTitle": "Профиль качества",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile} — это название добавленного профиля качества, к которому относится файл; для основного оно пустое, поэтому группа выпадает из имён основных файлов. Библиотекам с дополнительными профилями качества нужен этот токен.",
+  "settings.renameTokenQualityProfile":
+    "Профиль качества (только дополнительные профили)",
+  "wanted.decision.heldForOtherProfile":
+    "Удерживается для другого профиля качества",
 };
 
 export default ru;

@@ -3743,6 +3743,7 @@ async fn an_approver_can_replace_or_drop_the_requested_audio_languages() {
                 required: Some(None),
                 preferred: Some(Some(vec!["de".to_string()])),
             },
+            None,
         )
         .await
         .expect("approved");
@@ -3851,6 +3852,7 @@ async fn an_approver_audio_override_is_validated_before_the_title_is_created() {
                 required: Some(Some(vec!["zzzzzz".to_string()])),
                 preferred: None,
             },
+            None,
         )
         .await
         .expect_err("refused");

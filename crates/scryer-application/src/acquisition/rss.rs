@@ -2280,6 +2280,29 @@ impl AppUseCase {
                 };
         }
         let locked_titles = self.location_owned_title_ids().await?;
+        // Every matched title's quality profiles in one batch, so each title
+        // visit judges its added profiles without a read of its own. When no
+        // library adds a quality profile every title has only main, so nothing
+        // is read. A failed batch leaves each visit to read its own.
+        let main_only_profiles =
+            matches!(self.added_profile_keys().await, Ok(keys) if keys.is_empty());
+        let mut profile_slots_by_title = if main_only_profiles {
+            None
+        } else {
+            match self
+                .services
+                .library
+                .quality_profile_slots
+                .effective_profile_slots_for_titles(&title_order)
+                .await
+            {
+                Ok(slots) => Some(slots),
+                Err(error) => {
+                    warn!(error = %error, "RSS sync: failed to read added quality profiles");
+                    None
+                }
+            }
+        };
         let mut titles_processed = 0usize;
         let mut carry_over = Vec::new();
         let mut title_durations = Vec::with_capacity(title_order.len());
@@ -2332,6 +2355,15 @@ impl AppUseCase {
             let queue = self.title_queue_snapshot(&title.id, &dl_snapshot).await;
             let queue = queue.as_ref();
             let mut context = RssTitleContext::new(&title.id);
+            if main_only_profiles {
+                context
+                    .reads
+                    .seed_effective_profile_slots(vec![scryer_domain::EffectiveProfileSlot::Main]);
+            } else if let Some(slots_by_title) = profile_slots_by_title.as_mut() {
+                context.reads.seed_effective_profile_slots(
+                    slots_by_title.remove(&title.id).unwrap_or_default(),
+                );
+            }
 
             if has_episodes {
                 // For series: route each release to its covered episode(s) or
@@ -2626,27 +2658,6 @@ impl AppUseCase {
         report: &mut RssSyncReport,
         now: &DateTime<Utc>,
     ) {
-        // The activity ledger row is optional: when absent, an unpersisted view
-        // stands in and is materialized on the first anchored write.
-        let wanted = match self
-            .find_wanted_state_for_scope(&title.id, None, None, None)
-            .await
-        {
-            Ok(Some(existing)) => existing,
-            Ok(None) => self.new_wanted_state_view(title, "movie", None, None, None, None),
-            Err(err) => {
-                warn!(
-                    title_id = title.id.as_str(),
-                    error = %err,
-                    "RSS sync: failed to load movie acquisition state"
-                );
-                return;
-            }
-        };
-        // A user pause is honored even against a monitored missing scope (§D5).
-        if wanted.status == AcquisitionScopeStatus::Paused {
-            return;
-        }
         let category = self
             .facet_registry
             .get(&title.facet)
@@ -2660,53 +2671,136 @@ impl AppUseCase {
             .map(|id| id.value.clone());
         let parse_context = build_release_parse_context(title, None, None, Some(category.as_str()));
 
-        // Score all releases against quality profile
-        let scored = match self
-            .score_rss_releases(
-                context,
-                releases,
-                &title.id,
-                &title.library_id,
-                title.imdb_id.clone(),
-                tvdb_id.clone(),
-                Some(category.clone()),
-                &title.tags,
-                title.runtime_minutes,
-                &parse_context,
-                None,
-                None,
-                None,
-                *now,
-            )
-            .await
-        {
-            Ok(s) => s,
-            Err(err) => {
-                warn!(
-                    title = title.name.as_str(),
-                    error = %err,
-                    "RSS sync: failed to score releases"
-                );
-                return;
+        // Each of the title's quality profiles judges the feed on its own.
+        for profile_slot in self.rss_profile_slots(context).await {
+            // The activity ledger row is optional: when absent, an unpersisted
+            // view stands in and is materialized on the first anchored write.
+            let wanted = match self
+                .find_wanted_state_for_scope_in_slot(&title.id, None, None, None, &profile_slot)
+                .await
+            {
+                Ok(Some(existing)) => existing,
+                Ok(None) => {
+                    let mut view =
+                        self.new_wanted_state_view(title, "movie", None, None, None, None);
+                    view.profile_slot = profile_slot.clone();
+                    view
+                }
+                Err(err) => {
+                    warn!(
+                        title_id = title.id.as_str(),
+                        error = %err,
+                        "RSS sync: failed to load movie acquisition state"
+                    );
+                    // One profile's failure never costs the title's others
+                    // their turn at the feed.
+                    continue;
+                }
+            };
+            // A user pause is honored even against a monitored missing scope (§D5).
+            if wanted.status == AcquisitionScopeStatus::Paused {
+                continue;
             }
-        };
+            let quality_profile_override =
+                match self.rss_added_quality_profile(context, &profile_slot).await {
+                    Ok(profile) => profile,
+                    Err(err) => {
+                        warn!(
+                            title_id = title.id.as_str(),
+                            error = %err,
+                            "RSS sync: failed to resolve the added quality profile"
+                        );
+                        continue;
+                    }
+                };
 
-        // Try to grab the best candidate using the same logic as acquisition
-        self.try_grab_rss_release(
-            &context.reads,
-            title,
-            &wanted,
-            &scored,
-            &category,
-            None,
-            dl_snapshot,
-            queue,
-            delay_profiles,
-            pass,
-            report,
-            now,
-        )
-        .await;
+            // Score all releases against quality profile
+            let scored = match self
+                .score_rss_releases(
+                    context,
+                    releases,
+                    &title.id,
+                    &title.library_id,
+                    title.imdb_id.clone(),
+                    tvdb_id.clone(),
+                    Some(category.clone()),
+                    &title.tags,
+                    title.runtime_minutes,
+                    &parse_context,
+                    None,
+                    None,
+                    None,
+                    quality_profile_override,
+                    &profile_slot,
+                    *now,
+                )
+                .await
+            {
+                Ok(s) => s,
+                Err(err) => {
+                    warn!(
+                        title = title.name.as_str(),
+                        error = %err,
+                        "RSS sync: failed to score releases"
+                    );
+                    continue;
+                }
+            };
+
+            // Try to grab the best candidate using the same logic as acquisition
+            self.try_grab_rss_release(
+                &context.reads,
+                title,
+                &wanted,
+                &scored,
+                &category,
+                None,
+                dl_snapshot,
+                queue,
+                delay_profiles,
+                pass,
+                report,
+                now,
+            )
+            .await;
+        }
+    }
+
+    /// The title's quality profiles RSS judges a scope for: main first, then
+    /// each added profile, from the visit's memo.
+    async fn rss_profile_slots(
+        &self,
+        context: &RssTitleContext,
+    ) -> Vec<scryer_domain::ProfileSlot> {
+        let mut slots = vec![scryer_domain::ProfileSlot::main()];
+        match context.reads.effective_profile_slots(self).await {
+            Ok(effective) => slots.extend(
+                effective
+                    .iter()
+                    .map(scryer_domain::EffectiveProfileSlot::profile_slot)
+                    .filter(|slot| !slot.is_main()),
+            ),
+            Err(error) => warn!(
+                error = %error,
+                "RSS sync: failed to read the title's added quality profiles; judging main only"
+            ),
+        }
+        slots
+    }
+
+    /// The added quality profile RSS scores a feed under, or `None` for main.
+    async fn rss_added_quality_profile(
+        &self,
+        context: &RssTitleContext,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> AppResult<Option<crate::QualityProfile>> {
+        if profile_slot.is_main() {
+            return Ok(None);
+        }
+        let slots = context.reads.effective_profile_slots(self).await?;
+        self.added_quality_profile_from_slots(&slots, profile_slot)
+            .await
+            .map(Some)
     }
 
     /// Process RSS releases matched to a series title. Single-episode postings
@@ -2821,6 +2915,7 @@ impl AppUseCase {
             }
         }
 
+        let profile_slots = self.rss_profile_slots(context).await;
         for (episode_id, episode_releases) in &by_episode {
             let Some(episode_record) = episodes_by_id.get(episode_id).cloned() else {
                 continue;
@@ -2832,23 +2927,6 @@ impl AppUseCase {
             if !self.rss_episode_scope_is_target(&episode_record, &monitored_collection_ids) {
                 continue;
             }
-            let wanted = match self
-                .find_wanted_state_for_scope(&title.id, Some(episode_id), None, None)
-                .await
-            {
-                Ok(Some(existing)) if existing.status == AcquisitionScopeStatus::Paused => continue,
-                Ok(Some(existing)) => existing,
-                Ok(None) => self.new_wanted_state_view(
-                    title,
-                    "episode",
-                    Some(episode_id.clone()),
-                    episode_record.collection_id.clone(),
-                    None,
-                    episode_record.season_number.clone(),
-                ),
-                Err(_) => continue,
-            };
-
             let episode_parse_context = build_release_parse_context(
                 title,
                 Some(&episode_record),
@@ -2856,73 +2934,117 @@ impl AppUseCase {
                 Some(category.as_str()),
             );
             let absolute_episode = absolute_scale.episode_absolute(&episode_record);
-
-            // Score these releases
             let owned_releases: Vec<IndexerSearchResult> = episode_releases.to_vec();
-            let scored = match self
-                .score_rss_releases(
-                    context,
-                    &owned_releases,
-                    &title.id,
-                    &title.library_id,
-                    title.imdb_id.clone(),
-                    tvdb_id.clone(),
-                    Some(category.clone()),
-                    &title.tags,
-                    title.runtime_minutes,
-                    &episode_parse_context,
-                    episode_record
-                        .season_number
-                        .as_deref()
-                        .and_then(|value| value.parse::<u32>().ok()),
-                    episode_record
-                        .episode_number
-                        .as_deref()
-                        .and_then(|value| value.parse::<u32>().ok()),
-                    absolute_episode,
-                    *now,
-                )
-                .await
-            {
-                Ok(s) => s,
-                Err(_) => continue,
-            };
 
-            self.try_grab_rss_release(
-                &context.reads,
-                title,
-                &wanted,
-                &scored,
-                &category,
-                None,
-                dl_snapshot,
-                queue,
-                delay_profiles,
-                pass,
-                report,
-                now,
-            )
-            .await;
+            // Each of the title's quality profiles judges the episode on its own.
+            for profile_slot in &profile_slots {
+                let wanted = match self
+                    .find_wanted_state_for_scope_in_slot(
+                        &title.id,
+                        Some(episode_id),
+                        None,
+                        None,
+                        profile_slot,
+                    )
+                    .await
+                {
+                    Ok(Some(existing)) if existing.status == AcquisitionScopeStatus::Paused => {
+                        continue;
+                    }
+                    Ok(Some(existing)) => existing,
+                    Ok(None) => {
+                        let mut view = self.new_wanted_state_view(
+                            title,
+                            "episode",
+                            Some(episode_id.clone()),
+                            episode_record.collection_id.clone(),
+                            None,
+                            episode_record.season_number.clone(),
+                        );
+                        view.profile_slot = profile_slot.clone();
+                        view
+                    }
+                    Err(_) => continue,
+                };
+                let Ok(quality_profile_override) =
+                    self.rss_added_quality_profile(context, profile_slot).await
+                else {
+                    continue;
+                };
+
+                // Score these releases
+                let scored = match self
+                    .score_rss_releases(
+                        context,
+                        &owned_releases,
+                        &title.id,
+                        &title.library_id,
+                        title.imdb_id.clone(),
+                        tvdb_id.clone(),
+                        Some(category.clone()),
+                        &title.tags,
+                        title.runtime_minutes,
+                        &episode_parse_context,
+                        episode_record
+                            .season_number
+                            .as_deref()
+                            .and_then(|value| value.parse::<u32>().ok()),
+                        episode_record
+                            .episode_number
+                            .as_deref()
+                            .and_then(|value| value.parse::<u32>().ok()),
+                        absolute_episode,
+                        quality_profile_override,
+                        profile_slot,
+                        *now,
+                    )
+                    .await
+                {
+                    Ok(s) => s,
+                    Err(_) => continue,
+                };
+
+                self.try_grab_rss_release(
+                    &context.reads,
+                    title,
+                    &wanted,
+                    &scored,
+                    &category,
+                    None,
+                    dl_snapshot,
+                    queue,
+                    delay_profiles,
+                    pass,
+                    report,
+                    now,
+                )
+                .await;
+            }
         }
 
         for (coverage, release) in pack_items {
-            self.process_rss_pack_release(
-                title,
-                context,
-                &coverage,
-                &release,
-                &category,
-                tvdb_id.as_deref(),
-                &catalog_episodes,
-                &monitored_collection_ids,
-                dl_snapshot,
-                queue,
-                delay_profiles,
-                pass,
-                report,
-                now,
-            )
-            .await;
+            // Each of the title's quality profiles judges the pack on its own,
+            // as it would if it were the title's only profile.
+            for profile_slot in &profile_slots {
+                self.process_rss_pack_release(
+                    title,
+                    context,
+                    &coverage,
+                    &release,
+                    &category,
+                    tvdb_id.as_deref(),
+                    &catalog_episodes,
+                    &monitored_collection_ids,
+                    profile_slot,
+                    dl_snapshot,
+                    queue,
+                    delay_profiles,
+                    pass,
+                    report,
+                    now,
+                )
+                .await;
+            }
         }
     }
 
@@ -3000,6 +3122,7 @@ impl AppUseCase {
         tvdb_id: Option<&str>,
         catalog_episodes: &[Episode],
         monitored_collection_ids: &HashSet<String>,
+        profile_slot: &scryer_domain::ProfileSlot,
         dl_snapshot: &super::acquisition_workflow::DownloadClientSnapshot,
         queue: Option<&TitleQueueSnapshot>,
         delay_profiles: &[DelayProfile],
@@ -3028,20 +3151,35 @@ impl AppUseCase {
         // Anchor the grab to the first monitored member's state row (optional;
         // created on the first anchored write). A paused anchor blocks the pack.
         let wanted = match self
-            .find_wanted_state_for_scope(&title.id, Some(&anchor.id), None, None)
+            .find_wanted_state_for_scope_in_slot(
+                &title.id,
+                Some(&anchor.id),
+                None,
+                None,
+                profile_slot,
+            )
             .await
         {
             Ok(Some(existing)) if existing.status == AcquisitionScopeStatus::Paused => return,
             Ok(Some(existing)) => existing,
-            Ok(None) => self.new_wanted_state_view(
-                title,
-                "episode",
-                Some(anchor.id.clone()),
-                anchor.collection_id.clone(),
-                None,
-                anchor.season_number.clone(),
-            ),
+            Ok(None) => {
+                let mut view = self.new_wanted_state_view(
+                    title,
+                    "episode",
+                    Some(anchor.id.clone()),
+                    anchor.collection_id.clone(),
+                    None,
+                    anchor.season_number.clone(),
+                );
+                view.profile_slot = profile_slot.clone();
+                view
+            }
             Err(_) => return,
+        };
+        let Ok(quality_profile_override) =
+            self.rss_added_quality_profile(context, profile_slot).await
+        else {
+            return;
         };
 
         // Parse the pack at title level (no episode anchor): anchoring to a
@@ -3067,6 +3205,8 @@ impl AppUseCase {
                 season,
                 None,
                 None,
+                quality_profile_override,
+                profile_slot,
                 *now,
             )
             .await
@@ -3279,6 +3419,7 @@ impl AppUseCase {
                 .score_release_results_with_prepared(
                     matched_releases,
                     &quality_profile,
+                    &scryer_domain::ProfileSlot::main(),
                     &subject.title_id,
                     indexer_routing.as_ref(),
                     subject.runtime_minutes,
@@ -3348,6 +3489,8 @@ impl AppUseCase {
         season: Option<u32>,
         episode: Option<u32>,
         absolute_episode: Option<u32>,
+        quality_profile_override: Option<crate::QualityProfile>,
+        profile_slot: &scryer_domain::ProfileSlot,
         now: DateTime<Utc>,
     ) -> AppResult<Vec<IndexerSearchResult>> {
         let quality_profile_lookup = crate::app_usecase_discovery::QualityProfileLookup {
@@ -3357,7 +3500,10 @@ impl AppUseCase {
             tvdb_id: tvdb_id.as_deref(),
             category_hint: category.as_deref(),
         };
-        let quality_profile = self.resolve_quality_profile(quality_profile_lookup).await?;
+        let quality_profile = match quality_profile_override {
+            Some(profile) => profile,
+            None => self.resolve_quality_profile(quality_profile_lookup).await?,
+        };
         let scope_id = self.quality_profile_scope_id(quality_profile_lookup);
         let indexer_routing = self
             .resolve_indexer_routing(Some(library_id), scope_id.as_deref())
@@ -3366,6 +3512,7 @@ impl AppUseCase {
         self.score_release_results_with_prepared(
             releases.to_vec(),
             &quality_profile,
+            profile_slot,
             title_id,
             indexer_routing.as_ref(),
             runtime_minutes,
@@ -3472,11 +3619,13 @@ impl AppUseCase {
         let existing_files = reads.primary_file_cutoffs(self).await.unwrap_or_default();
         let cutoff_scope = self.cutoff_scope_for(&subject.submission_scope).await;
         let upgrade_context = match self
-            .resolve_upgrade_context_for_scope(
+            .resolve_upgrade_context_for_scope_in_slot(
                 title,
                 Some(subject.owner_facet.as_str()),
                 &existing_files,
                 &cutoff_scope,
+                &wanted.profile_slot,
+                Some(reads),
             )
             .await
         {
@@ -3533,7 +3682,8 @@ impl AppUseCase {
         // Resolved once for the scope, not per candidate: this is a store read.
         let scoring_context = self
             .resolve_canonical_scoring_context(title, &upgrade_context.profile)
-            .await;
+            .await
+            .for_profile_slot(wanted.profile_slot.clone());
         let mut admission = self
             .admission_subject_for_scope_with_reads(
                 title,
@@ -3568,7 +3718,7 @@ impl AppUseCase {
         // job the client is post-processing (or has not surfaced yet) cannot
         // read as "nothing in flight" and be fetched again.
         let Ok(queued) = self
-            .queued_releases_with_grabbed_claims(
+            .queued_releases_with_grabbed_claims_with_reads(
                 queued,
                 title,
                 &membership.view(),
@@ -3578,6 +3728,7 @@ impl AppUseCase {
                     collections: &catalog_collections,
                 },
                 true,
+                reads,
             )
             .await
         else {
@@ -3656,7 +3807,7 @@ impl AppUseCase {
                     Vec::new()
                 };
                 let Ok(queued) = self
-                    .queued_releases_with_grabbed_claims(
+                    .queued_releases_with_grabbed_claims_with_reads(
                         queued,
                         title,
                         &membership.view(),
@@ -3666,6 +3817,7 @@ impl AppUseCase {
                             collections: &catalog_collections,
                         },
                         true,
+                        reads,
                     )
                     .await
                 else {
@@ -3789,7 +3941,19 @@ impl AppUseCase {
                 let (code, step) =
                     evaluate_auto_candidate_with_step(candidate, &evaluation_context);
                 decided_by = step;
-                code
+                if code.is_eligible()
+                    && pass.release_held_for_other_profile(
+                        &title.id,
+                        &candidate.title,
+                        &wanted.profile_slot,
+                    )
+                {
+                    // Another quality profile of this title grabbed it in
+                    // this pass; that is not this profile's grab.
+                    ReleaseAutoDecisionCode::HeldForOtherProfile
+                } else {
+                    code
+                }
             };
             let candidate = if decided_by.is_some() {
                 let mut annotated = candidate.clone();
@@ -3906,7 +4070,7 @@ impl AppUseCase {
                 .quality_profile_decision
                 .as_ref()
                 .map_or_default(|d| d.preference_score);
-            if let Some(outcome) = report.external_outcome.as_mut() {
+            if let Some(outcome) = report.external_outcome_for(&wanted.profile_slot) {
                 outcome.reasons = vec![decision_code.summary().to_owned()];
             }
 
@@ -4046,6 +4210,7 @@ impl AppUseCase {
                         rss_replayed_pending(candidate, existing_pending, &title_pending),
                         *now,
                     ),
+                    profile_slot: wanted.profile_slot.clone(),
                 };
                 let observation = PendingReleaseObservation {
                     eligible_at,
@@ -4064,13 +4229,14 @@ impl AppUseCase {
                     .await
                 {
                     Ok(id) => {
-                        if let Some(outcome) = report.external_outcome.as_mut() {
+                        reads.note_pending_release(&pending).await;
+                        if let Some(outcome) = report.external_outcome_for(&wanted.profile_slot) {
                             outcome.status = external::ExternalReleaseStatus::Held;
                             outcome.pending_id = Some(id);
                         }
                     }
                     Err(error) => {
-                        if let Some(outcome) = report.external_outcome.as_mut() {
+                        if let Some(outcome) = report.external_outcome_for(&wanted.profile_slot) {
                             outcome.reasons =
                                 vec![format!("Could not persist delayed release: {error}")];
                         }
@@ -4268,6 +4434,7 @@ impl AppUseCase {
                 source_provider_name: Some(best.source.clone()),
                 release_size_bytes: best.size_bytes,
                 release_listing_json: release_listing_json.clone(),
+                profile_slot: wanted.profile_slot.clone(),
             })
             .await;
 
@@ -4284,14 +4451,25 @@ impl AppUseCase {
         let canonical_submission = match canonical_result {
             Ok(CanonicalDownloadSubmissionOutcome::Accepted(submission)) => Ok(submission),
             Ok(CanonicalDownloadSubmissionOutcome::Deferred) => return,
+            Ok(CanonicalDownloadSubmissionOutcome::HeldForOtherProfile) => {
+                crate::acquisition_workflow::record_release_decisions(
+                    self,
+                    &wanted,
+                    title,
+                    &[(best, ReleaseAutoDecisionCode::HeldForOtherProfile, None)],
+                    now,
+                )
+                .await;
+                return;
+            }
             Ok(CanonicalDownloadSubmissionOutcome::Conflict(_)) => {
-                if let Some(outcome) = report.external_outcome.as_mut() {
+                if let Some(outcome) = report.external_outcome_for(&wanted.profile_slot) {
                     outcome.reasons = vec!["An active download already covers this release".into()];
                 }
                 return;
             }
             Err(error) => {
-                if let Some(outcome) = report.external_outcome.as_mut() {
+                if let Some(outcome) = report.external_outcome_for(&wanted.profile_slot) {
                     outcome.reasons = vec![error.to_string()];
                 }
                 Err(error)
@@ -4300,7 +4478,7 @@ impl AppUseCase {
 
         match canonical_submission {
             Ok(canonical_submission) => {
-                if let Some(outcome) = report.external_outcome.as_mut() {
+                if let Some(outcome) = report.external_outcome_for(&wanted.profile_slot) {
                     outcome.status = if canonical_submission.newly_submitted {
                         external::ExternalReleaseStatus::Queued
                     } else {
@@ -4319,6 +4497,12 @@ impl AppUseCase {
                         vec!["Release already submitted".into()]
                     };
                 }
+                if report.external_outcome.is_some() {
+                    report
+                        .external_grabbed_for
+                        .get_or_insert_with(|| wanted.profile_slot.clone());
+                }
+                pass.hold_release(&title.id, &best.title, &wanted.profile_slot);
                 // A reused submission re-attached to an existing download; the
                 // indexer was not asked for the release again, so it is not a
                 // grab — the same rule `scryer_grabs_total` applies.
@@ -4389,6 +4573,7 @@ impl AppUseCase {
                             download_id: None,
                             episode_ids: grabbed_episode_ids,
                             release_facts: Some(release_facts),
+                            profile_slot: wanted.profile_slot.clone(),
                         }),
                     ))
                     .await;
@@ -4691,6 +4876,10 @@ pub(crate) struct RssPassState {
     /// The series movies that follow a paired movie title, read once for
     /// every title of the pass before the walk.
     following_series_movies: FollowingSeriesMovies,
+    /// Releases grabbed in this pass, by title id and release key, with the
+    /// quality profile that grabbed each. Another quality profile of the same
+    /// title passes over them.
+    held_releases: HashMap<(String, u64), scryer_domain::ProfileSlot>,
 }
 
 /// What an RSS pass read ahead of the walk about series movies that follow a
@@ -4717,6 +4906,32 @@ impl RssPassState {
             self.limit_refused_indexers.insert(id.to_string());
         }
     }
+
+    /// Whether another quality profile of `title_id` grabbed this release in
+    /// this pass.
+    fn release_held_for_other_profile(
+        &self,
+        title_id: &str,
+        release_title: &str,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> bool {
+        crate::admission::release_key(release_title)
+            .and_then(|key| self.held_releases.get(&(title_id.to_string(), key)))
+            .is_some_and(|holder| holder != profile_slot)
+    }
+
+    fn hold_release(
+        &mut self,
+        title_id: &str,
+        release_title: &str,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) {
+        if let Some(key) = crate::admission::release_key(release_title) {
+            self.held_releases
+                .entry((title_id.to_string(), key))
+                .or_insert_with(|| profile_slot.clone());
+        }
+    }
 }
 
 #[derive(Default, Debug)]
@@ -4727,6 +4942,27 @@ pub struct RssSyncReport {
     pub releases_held: usize,
     external_outcome: Option<external::ExternalReleaseOutcome>,
     external_actor: Option<User>,
+    /// The quality profile whose grab settled the external outcome. The first
+    /// grab wins; another quality profile's later judgement leaves it alone.
+    external_grabbed_for: Option<scryer_domain::ProfileSlot>,
+}
+
+impl RssSyncReport {
+    /// The external outcome `profile_slot` may still write, or `None` once
+    /// another quality profile's grab settled it.
+    fn external_outcome_for(
+        &mut self,
+        profile_slot: &scryer_domain::ProfileSlot,
+    ) -> Option<&mut external::ExternalReleaseOutcome> {
+        if self
+            .external_grabbed_for
+            .as_ref()
+            .is_some_and(|holder| holder != profile_slot)
+        {
+            return None;
+        }
+        self.external_outcome.as_mut()
+    }
 }
 
 #[cfg(test)]
@@ -5038,6 +5274,8 @@ mod tests {
                     None,
                     None,
                     None,
+                    None,
+                    &scryer_domain::ProfileSlot::main(),
                     rss_now,
                 )
                 .await
@@ -6634,6 +6872,7 @@ mod tests {
             last_decision_code: Some("release_age_unknown".to_string()),
             release_age_unknown: true,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let mut hydrated = pending_release_as_rss_result(&pending);
         hydrated.published_at = Some("not-a-timestamp".to_string());
@@ -6739,6 +6978,7 @@ mod tests {
             last_decision_code: None,
             release_age_unknown: false,
             release_listing_json: release_listing_json.map(str::to_string),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 

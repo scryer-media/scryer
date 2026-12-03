@@ -1,0 +1,9 @@
+# Rename or re-scope a request rule; an omitted description is cleared. Side effect: confirm first.
+# Variables: {"input": {"ruleSetId": "<id>", "name": "...", "description": "...", "libraryIds": ["<id>"]}}
+mutation UpdateRequestRuleMetadata($input: UpdateRequestRuleMetadataInput!) {
+  updateRequestRuleMetadata(input: $input) {
+    id
+    name
+    libraryIds
+  }
+}

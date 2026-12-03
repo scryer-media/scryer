@@ -117,6 +117,7 @@ mod library_scan_titles;
 mod library_scan_unmatched;
 pub mod lifecycle_claims;
 pub mod lists;
+pub mod media_file_profile_move_refusal;
 pub use lists::{ListPluginProvider, ListProviderClient, NullListPluginProvider};
 pub mod lifecycle_rules;
 pub mod location;
@@ -138,6 +139,7 @@ mod plugins;
 mod polling_worker;
 mod ports;
 pub use acquisition::anime_numbering::{ExactCourTitleMatch, exact_cour_title_match};
+pub use ports::ApprovalProfileChoices;
 pub use ports::ObservationTouch;
 pub use ports::ReleaseDecisionCodeTally;
 pub use ports::UnfinishedLibraryScanSession;
@@ -384,6 +386,11 @@ use tokio::sync::{Mutex, OnceCell, RwLock, Semaphore, broadcast};
 
 pub type AppResult<T> = Result<T, AppError>;
 
+pub use scryer_domain::{
+    EffectiveProfileSlot, LibraryProfileSlot, ProfileSlot, ProfileSlotPlacement,
+    TitleProfileSlotOverride, effective_profile_slots,
+};
+
 use crate::quality_profile::resolve_profile_id_for_title;
 pub use acquisition::delay_profile::{
     DELAY_PROFILE_CATALOG_KEY, DelayDecision, DelayProfile, PreferredProtocol, is_usenet_source,
@@ -467,8 +474,9 @@ pub use contracts::{
     IndexerRoutingEntry, IndexerRoutingPlan, IndexerSearchEligibility, IndexerSyncPlan,
     IndexerValidationResult, InsertMediaFileInput, ManagedIndexerChildPlan,
     ManagedIndexerRoutingScope, MediaAnalysisOutcome, MediaFileAnalysis,
-    MediaFileCatalogDisposition, MediaFileRole, MediaIssueRecycleIntent, NewBlocklistEntry,
-    NewMediaIssue, NewProxyConfig, NewSeedingProfile, NotificationScopeIdUpdate,
+    MediaFileCatalogDisposition, MediaFileProfileMove, MediaFileProfileMoveOutcome,
+    MediaFileProfileMoveRequest, MediaFileProfileRestore, MediaFileRole, MediaIssueRecycleIntent,
+    NewBlocklistEntry, NewMediaIssue, NewProxyConfig, NewSeedingProfile, NotificationScopeIdUpdate,
     ObservationResolution, ObservedClientJob, PendingReleasePageSort, PendingReleasesPageQuery,
     PendingStagedNzb, PersistedSeedGoals, PreparedIndexerArtifact, ProxyConfigUpdate,
     ProxyTestResult, QueueDownloadOutcome, QueuedDownloadResult, QueuedManualImport,
@@ -523,10 +531,11 @@ pub use jobs::jobs::start_background_custom_job_scheduler;
 pub use jobs::jobs::start_background_library_refresh_loop;
 pub use library::rename::{
     LibraryNumberingSwitchResult, LibraryRenamer, NullLibraryRenamer,
-    RENAME_COLLISION_WITH_OTHER_EPISODE, RenameApplyItemResult, RenameApplyResult,
-    RenameApplyStatus, RenameCollisionPolicy, RenameMissingMetadataPolicy, RenamePlan,
-    RenamePlanItem, RenamePlanTitleFolder, RenameWriteAction, build_rename_plan_fingerprint,
-    render_rename_template, sanitize_filesystem_component,
+    RENAME_COLLISION_WITH_OTHER_EPISODE, RENAME_QUALITY_PROFILE_NAMES_UNAVAILABLE,
+    RenameApplyItemResult, RenameApplyResult, RenameApplyStatus, RenameCollisionPolicy,
+    RenameMissingMetadataPolicy, RenamePlan, RenamePlanItem, RenamePlanTitleFolder,
+    RenameWriteAction, build_rename_plan_fingerprint, render_rename_template,
+    sanitize_filesystem_component,
 };
 pub(crate) use library::rename::{
     effective_title_folder_path, normalize_season_folder_template_or_default,
@@ -928,14 +937,15 @@ pub use types::{
     LoginVerificationSatisfied, ManualImportSelection, ManualImportSelectionCandidate,
     MdblistSummary, MediaFileAssociations, MediaFileCutoffSummary, MediaRequestCounts,
     MissingEpisodeCandidate, MissingScopeCandidates, MissingSeriesMovieLinkCandidate,
-    MissingTitleCandidate, MovieAvailabilityDecision, MovieAvailabilityProjection,
-    MovieAvailabilityStatus, OAuthAuthorizationCodeRecord, OAuthAuthorizationSource,
-    OAuthClientRegistrationRecord, OAuthConnectedAppRecord, OAuthRefreshGrantRecord,
-    OAuthRefreshRotation, OAuthRefreshRotationOutcome, OAuthRefreshTokenRecord, PasskeySummary,
-    PendingImportBindingFilePreview, PendingImportBindingPreview, PendingImportConnection,
-    PendingImportCounts, PendingImportItem, PendingImportReasonClass, PendingImportSearchAttempt,
-    PendingImportStatus, PendingImportTitleSearchItem, PendingRelease, PendingReleaseObservation,
-    PendingReleaseRole, PendingReleaseStatus, PendingReleaseStatusCount, PendingTitleHydration,
+    MissingTitleCandidate, MoveMediaFileProfileResult, MovieAvailabilityDecision,
+    MovieAvailabilityProjection, MovieAvailabilityStatus, OAuthAuthorizationCodeRecord,
+    OAuthAuthorizationSource, OAuthClientRegistrationRecord, OAuthConnectedAppRecord,
+    OAuthRefreshGrantRecord, OAuthRefreshRotation, OAuthRefreshRotationOutcome,
+    OAuthRefreshTokenRecord, PasskeySummary, PendingImportBindingFilePreview,
+    PendingImportBindingPreview, PendingImportConnection, PendingImportCounts, PendingImportItem,
+    PendingImportReasonClass, PendingImportSearchAttempt, PendingImportStatus,
+    PendingImportTitleSearchItem, PendingRelease, PendingReleaseObservation, PendingReleaseRole,
+    PendingReleaseStatus, PendingReleaseStatusCount, PendingTitleHydration,
     PrimaryCollectionSummary, ReassignEpisodeFileResult, RecycleBinBatchJobAccepted,
     RecycleBinSettings, RecycleRestoreConflictPolicy, RecycleRestorePreview,
     RecycleRestorePreviewItem, RecycledItem, RecycledItemHistory, ReleaseDecision,
@@ -1634,8 +1644,17 @@ pub(crate) mod lib_tests;
 #[cfg(test)]
 pub(crate) mod test_wait;
 
+pub use library::profile_slots::{
+    BulkQualityProfileSwitchOutcome, BulkQualityProfileSwitchSkip, LibraryProfileSlotInput,
+    LibraryProfileSlotView, MAX_BULK_QUALITY_PROFILE_SWITCH_TITLES, TitleProfileSlotOverrideInput,
+    TitleQualityProfileOrigin, TitleQualityProfileView, parse_quality_profile_key,
+};
 pub use ports::TitleCounts;
 pub use ports::TitleEpisodeShape;
 pub use ports::TitleRecyclePurge;
 pub use ports::{LIBRARY_FILE_UNSETTLED_PAYLOAD_KEY, UnsettledLibraryFile};
+pub use ports::{
+    ProfileSlotRetireScope, ProfileSlotRetirement, QualityProfileSlotCounts,
+    QualityProfileSlotReference, QualityProfileSlotRepository, TitleProfileSlotRows,
+};
 pub use types::{DashboardImportEvidence, DashboardImportKind, DashboardRecentImport};

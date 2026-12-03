@@ -107,6 +107,7 @@ fn test_completed_download(name: &str, dest_dir: &std::path::Path) -> CompletedD
 fn observation_evidence(completed: &CompletedDownload) -> ReleaseEvidence {
     ReleaseEvidence::DownloaderObservation {
         release_name: completed.release_name.clone(),
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 
@@ -441,6 +442,7 @@ fn exact_submission_episode_fallback_requires_one_episode_and_one_video() {
         release_listing_json: None,
         purpose: crate::DownloadSubmissionPurpose::Standard,
         scope,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     let episode = evidence(SubmissionScope::Episode {
         episode_id: "ep-1".to_string(),
@@ -470,6 +472,7 @@ fn exact_submission_episode_fallback_requires_one_episode_and_one_video() {
         sole_submission_episode_id(
             &ReleaseEvidence::DownloaderObservation {
                 release_name: Some("Test.Series.S01E01.1080p.WEB-DL.x264".to_string()),
+                profile_slot: scryer_domain::ProfileSlot::main(),
             },
             false,
         ),
@@ -485,6 +488,7 @@ fn unresolved_absolute_episode_message_names_the_detected_number() {
     std::fs::write(&file_path, b"episode").expect("write file");
     let evidence = ReleaseEvidence::DownloaderObservation {
         release_name: Some(release_title.to_string()),
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     let parsed = build_augmented_episode_import_metadata_for_title(
         &file_path,
@@ -751,6 +755,7 @@ fn bluey_submission_evidence(release_title: &str, scope: SubmissionScope) -> Rel
         release_listing_json: None,
         purpose: crate::DownloadSubmissionPurpose::Standard,
         scope,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 
@@ -904,6 +909,7 @@ fn episode_identity_dotted_season_members_do_not_inherit_episode_set() {
         scope: SubmissionScope::EpisodeSet {
             episode_ids: (1..=16).map(|number| format!("ep-{number}")).collect(),
         },
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     for number in 1..=16 {
         let filename = format!("Zarvik.S01.E{number:02}.2026.WEB-DL.1080p.GRP.mkv");
@@ -938,6 +944,7 @@ fn episode_identity_season_only_filename_is_not_a_whole_season_video() {
         scope: SubmissionScope::EpisodeSet {
             episode_ids: (1..=16).map(|number| format!("ep-{number}")).collect(),
         },
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     for filename in ["Zarvik.S01.2026.WEB-DL.1080p.GRP.mkv", "unknown.mkv"] {
         for other_video_files in [false, true] {
@@ -1090,6 +1097,7 @@ fn episode_identity_pack_member_resolves_anime_absolute_numbering_with_title_con
         scope: SubmissionScope::Collection {
             collection_id: "season-1".to_string(),
         },
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
 
     let parsed =
@@ -1633,6 +1641,7 @@ fn episode_import_dest_path_uses_rescored_parsed_quality_without_override() {
         None,
         None,
         None, None,
+        "",
     );
 
     assert_eq!(
@@ -1664,6 +1673,7 @@ fn episode_import_dest_path_preserves_source_filename_when_renamer_disabled() {
         None,
         None,
         None, None,
+        "",
     );
 
     assert_eq!(
@@ -1697,6 +1707,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         None,
         None,
         None, None,
+        "",
     );
     assert_eq!(
         regular,
@@ -1720,6 +1731,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         None,
         None,
         None, None,
+        "",
     );
     assert_eq!(
         specials,
@@ -1744,6 +1756,7 @@ fn episode_import_dest_path_uses_configured_regular_and_specials_folders() {
         None,
         None,
         None, None,
+        "",
     );
     assert_eq!(
         flat,
@@ -1824,6 +1837,7 @@ fn episode_import_renders_probed_audio_tokens_and_padded_absolute_episode() {
             Some("1"),
             None,
             None, None,
+        "",
         );
 
         assert_eq!(
@@ -2154,6 +2168,7 @@ fn scoped_media_file(
             episode_id: episode_ids.first().map(|value| (*value).to_string()),
             series_movie_link_ids: Vec::new(),
             role: crate::MediaFileRole::Primary,
+            profile_slot: crate::ProfileSlot::main(),
             file_path: file_path.to_string(),
             size_bytes: 1_000,
             announced_size_bytes: None,
