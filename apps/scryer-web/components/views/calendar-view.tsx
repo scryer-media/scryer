@@ -1,4 +1,11 @@
-import { useEffect, useMemo, useCallback, useRef, useState } from "react";
+import {
+  useEffect,
+  useMemo,
+  useCallback,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { createPortal } from "react-dom";
 import { useTranslate } from "@/lib/context/translate-context";
 import FullCalendar from "@fullcalendar/react";
@@ -18,7 +25,6 @@ import type {
   MoreLinkInfo,
   MountInfo,
 } from "@fullcalendar/react";
-import { PageFilterBuilderMock } from "@/components/common/filter-builder-mock";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import {
   WatchInMediaServerMenu,
@@ -145,6 +151,8 @@ type CalendarViewProps = {
   onSelectedLibraryIdsChange: (value: string[]) => void;
   onDateRangeChange: (start: string, end: string) => void;
   onEpisodeClick?: (episode: CalendarEpisodeItem) => void;
+  /** The Filters button, shown with the library and facet filters. */
+  filterControl?: ReactNode;
 };
 
 const FACET_COLORS: Record<string, string> = {
@@ -207,6 +215,7 @@ function CalendarLibraryFacetFilters({
   onSelectedLibraryIdsChange,
   facetFilter,
   onFacetFilterChange,
+  filterControl,
 }: {
   libraries: LibraryRecord[];
   librariesLoading: boolean;
@@ -214,6 +223,7 @@ function CalendarLibraryFacetFilters({
   onSelectedLibraryIdsChange: (value: string[]) => void;
   facetFilter: string[];
   onFacetFilterChange: (value: string[]) => void;
+  filterControl?: ReactNode;
 }) {
   const t = useTranslate();
   const { values: visibleFacetValues } = useFacets();
@@ -226,12 +236,7 @@ function CalendarLibraryFacetFilters({
         disabled={librariesLoading || libraries.length === 0}
         triggerClassName="h-8 w-full rounded-[10px] text-[12.5px] sm:w-[150px]"
       />
-      <PageFilterBuilderMock
-        page="Calendar"
-        count={3}
-        compact
-        className="h-8 px-2.5 text-[12.5px]"
-      />
+      {filterControl}
       <ToggleGroup
         type="multiple"
         variant="outline"
@@ -536,6 +541,7 @@ export function CalendarView({
   onSelectedLibraryIdsChange,
   onDateRangeChange,
   onEpisodeClick,
+  filterControl,
 }: CalendarViewProps) {
   const t = useTranslate();
   const isMobile = useIsMobile();
@@ -836,6 +842,7 @@ export function CalendarView({
           onSelectedLibraryIdsChange={onSelectedLibraryIdsChange}
           facetFilter={facetFilter}
           onFacetFilterChange={handleFacetChange}
+          filterControl={filterControl}
         />
       ),
       calendarMonitoringFilter: () => (
@@ -853,6 +860,7 @@ export function CalendarView({
       onSelectedLibraryIdsChange,
       facetFilter,
       handleFacetChange,
+      filterControl,
       visibleMonitoringStatuses,
       monitoringCounts,
     ],
@@ -901,6 +909,7 @@ export function CalendarView({
                 onSelectedLibraryIdsChange={onSelectedLibraryIdsChange}
                 facetFilter={facetFilter}
                 onFacetFilterChange={handleFacetChange}
+                filterControl={filterControl}
               />
               <CalendarMonitoringFilterControl
                 visibleStatuses={visibleMonitoringStatuses}

@@ -5,9 +5,24 @@ import {
   Suspense,
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
+import { PageFilterBuilder } from "@/components/common/page-filter-builder";
+import { CalendarFilterSections } from "@/components/common/page-filter-sections";
+import { useFacets } from "@/lib/facets/use-facets";
+import {
+  CALENDAR_FILTERS,
+  useFilterDraft,
+  usePageFilters,
+} from "@/lib/hooks/use-page-filters";
+import type { CatalogSavedFiltersBinding } from "@/components/views/media-content/catalog-saved-filters-bar";
+import {
+  calendarFilterSignature,
+  pageOptionLibraryIds,
+  type CalendarFilterState,
+} from "@/lib/utils/page-filter-state";
 import { useClient } from "urql";
 import { calendarEpisodesQuery, librariesQuery } from "@/lib/graphql/queries";
 import { facetById } from "@/lib/facets/registry";
@@ -35,6 +50,44 @@ type CalendarContainerProps = {
   ) => void;
 };
 
+/** The calendar's Filters button, holding its own working copy of the rows. */
+function CalendarFilterControl({
+  count,
+  clear,
+  savedFilters,
+  state,
+  setState,
+  libraryIds,
+}: {
+  count: number;
+  clear: () => void;
+  savedFilters: CatalogSavedFiltersBinding;
+  state: CalendarFilterState;
+  setState: (next: CalendarFilterState) => void;
+  libraryIds: string[];
+}) {
+  const [draft, change] = useFilterDraft(
+    state,
+    setState,
+    calendarFilterSignature,
+  );
+  return (
+    <PageFilterBuilder
+      compact
+      className="h-8 px-2.5 text-[12.5px]"
+      count={count}
+      onClear={clear}
+      binding={savedFilters}
+    >
+      <CalendarFilterSections
+        state={draft}
+        onChange={change}
+        libraryIds={libraryIds}
+      />
+    </PageFilterBuilder>
+  );
+}
+
 function sameStringArray(left: string[], right: string[]) {
   return (
     left.length === right.length &&
@@ -57,6 +110,19 @@ export const CalendarContainer = memo(function CalendarContainer({
   const [selectedLibraryIds, setSelectedLibraryIds] = useState<string[]>([]);
   const lastCalendarRangeRef = useRef<{ start: string; end: string } | null>(
     null,
+  );
+  // The signature is the filter as JSON, so a row still being typed reloads
+  // nothing.
+  const calendarFilters = usePageFilters(CALENDAR_FILTERS);
+  const filterSignature = calendarFilters.signature;
+  const filter = useMemo(
+    () => JSON.parse(filterSignature) as Record<string, unknown> | null,
+    [filterSignature],
+  );
+  const { isVisible } = useFacets();
+  const optionLibraryIds = useMemo(
+    () => pageOptionLibraryIds(libraries, selectedLibraryIds, isVisible),
+    [isVisible, libraries, selectedLibraryIds],
   );
 
   useEffect(() => {
@@ -106,9 +172,13 @@ export const CalendarContainer = memo(function CalendarContainer({
     };
   }, [client, setGlobalStatus, t]);
 
+  // The range is kept from the first call, but nothing loads until the
+  // opening restore is decided; the effect below then loads it once.
+  const filtersSettled = calendarFilters.settled;
   const refreshCalendar = useCallback(
     async (start: string, end: string) => {
       lastCalendarRangeRef.current = { start, end };
+      if (!filtersSettled) return;
       setCalendarLoading(true);
       try {
         const { data, error } = await client
@@ -116,6 +186,7 @@ export const CalendarContainer = memo(function CalendarContainer({
             startDate: start,
             endDate: end,
             libraryIds: selectedLibraryIdsToQueryValue(selectedLibraryIds),
+            filter,
           })
           .toPromise();
         if (error) throw error;
@@ -131,7 +202,7 @@ export const CalendarContainer = memo(function CalendarContainer({
         setCalendarLoading(false);
       }
     },
-    [client, selectedLibraryIds, setGlobalStatus, t],
+    [client, filter, filtersSettled, selectedLibraryIds, setGlobalStatus, t],
   );
 
   useEffect(() => {
@@ -159,6 +230,24 @@ export const CalendarContainer = memo(function CalendarContainer({
     [onOpenOverview],
   );
 
+  // Memoized: FullCalendar rebuilds its toolbar whenever this changes. The
+  // control keeps rows still being typed to itself, so this changes only
+  // when the rows the calendar asks for change, or the libraries do.
+  const { count, clear, savedFilters, state, setState } = calendarFilters;
+  const filterControl = useMemo(
+    () => (
+      <CalendarFilterControl
+        count={count}
+        clear={clear}
+        savedFilters={savedFilters}
+        state={state}
+        setState={setState}
+        libraryIds={optionLibraryIds}
+      />
+    ),
+    [clear, count, optionLibraryIds, savedFilters, setState, state],
+  );
+
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain bg-transparent">
       <div className="mx-auto flex min-h-0 w-full max-w-none flex-1 flex-col px-4 py-4 pb-[calc(env(safe-area-inset-bottom)+5rem)] sm:px-6 md:px-[30px] md:py-[26px] md:pb-[60px]">
@@ -178,6 +267,7 @@ export const CalendarContainer = memo(function CalendarContainer({
             onSelectedLibraryIdsChange={setSelectedLibraryIds}
             onDateRangeChange={refreshCalendar}
             onEpisodeClick={handleCalendarEpisodeClick}
+            filterControl={filterControl}
           />
         </Suspense>
       </div>

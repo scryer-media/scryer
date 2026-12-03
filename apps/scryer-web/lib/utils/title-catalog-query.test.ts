@@ -8,6 +8,8 @@ import {
   buildTitleCatalogQueryVariables,
   titleCatalogProjectionForTable,
   titleCatalogQueryKey,
+  titleCatalogAdvancedFiltersActive,
+  titleCatalogRatingInput,
   titleCatalogSortInput,
   type TitleCatalogAdvancedFilters,
 } from "./title-catalog-query.ts";
@@ -107,6 +109,7 @@ test("title catalog variables include normalized advanced filters", () => {
     query: "",
     filters: EMPTY_TITLE_QUICK_FILTERS,
     advancedFilters: {
+      ...EMPTY_TITLE_ADVANCED_FILTERS,
       rootFolderIds: ["root-2", "root-1"],
       genreTagKeys: ["canonical:genre:beta", "canonical:genre:alpha"],
       themeTagKeys: ["canonical:theme:sample"],
@@ -466,4 +469,210 @@ test("title catalog query key changes when projection changes", () => {
   });
 
   assert.notEqual(baseKey, projectedKey);
+});
+
+test("the default advanced filters send no condition", () => {
+  assert.equal(
+    buildTitleCatalogQueryVariables({
+      facet: "movie",
+      libraryIds: [],
+      query: "",
+      filters: EMPTY_TITLE_QUICK_FILTERS,
+      advancedFilters: EMPTY_TITLE_ADVANCED_FILTERS,
+      sort: { key: "name", direction: "asc" },
+      limit: 72,
+      offset: 0,
+    }).filter,
+    null,
+  );
+  assert.equal(
+    titleCatalogAdvancedFiltersActive(EMPTY_TITLE_ADVANCED_FILTERS),
+    false,
+  );
+  // The match and unrated settings say nothing until a rating row exists.
+  assert.equal(
+    titleCatalogAdvancedFiltersActive({
+      ...EMPTY_TITLE_ADVANCED_FILTERS,
+      ratingsMatch: "ANY",
+      ratingsIncludeUnrated: true,
+      values: { COUNTRY: { include: [], exclude: [] } },
+    }),
+    false,
+  );
+});
+
+test("only complete condition rows reach the wire", () => {
+  const filter = (advanced: Partial<TitleCatalogAdvancedFilters>) =>
+    buildTitleCatalogQueryVariables({
+      facet: "series",
+      libraryIds: [],
+      query: "",
+      filters: EMPTY_TITLE_QUICK_FILTERS,
+      advancedFilters: { ...EMPTY_TITLE_ADVANCED_FILTERS, ...advanced },
+      sort: { key: "name", direction: "asc" },
+      limit: 72,
+      offset: 0,
+    }).filter;
+
+  assert.equal(
+    filter({
+      ratings: [
+        {
+          id: "row-a",
+          source: "imdb",
+          operator: "BETWEEN",
+          value: "8",
+          maximum: "7",
+          minimumVotes: null,
+        },
+      ],
+      dates: [
+        {
+          id: "row-b",
+          kind: "ADDED",
+          operator: "IN_LAST",
+          days: "",
+          date: "",
+          endDate: "",
+        },
+      ],
+      texts: [
+        { id: "row-c", field: "PATH", operator: "CONTAINS", value: "  " },
+      ],
+    }),
+    null,
+  );
+
+  assert.deepEqual(
+    filter({
+      ratings: [
+        {
+          id: "row-a",
+          source: "tomatoes",
+          operator: "AT_LEAST",
+          value: "90",
+          maximum: "",
+          minimumVotes: "250",
+        },
+      ],
+      ratingsMatch: "ANY",
+      dates: [
+        {
+          id: "row-b",
+          kind: "FIRST_AIRED",
+          operator: "BETWEEN",
+          days: "",
+          date: "2001-02-03",
+          endDate: "2002-03-04",
+        },
+      ],
+      texts: [
+        {
+          id: "row-c",
+          field: "RELEASE_GROUP",
+          operator: "IS_NOT",
+          value: " GRP ",
+        },
+      ],
+      numbers: [
+        {
+          id: "row-d",
+          field: "SIZE_ON_DISK",
+          operator: "BETWEEN",
+          value: "1.5",
+          maximum: "2",
+        },
+      ],
+      values: {
+        NETWORK: { include: ["Network B", "Network A"], exclude: [] },
+        AGE_RATING: { include: [], exclude: ["TV-MA"] },
+      },
+      excludeGenreTagKeys: ["canonical:genre:beta", "canonical:genre:alpha"],
+      seasonsMonitored: ["NONE", "SOME"],
+      hasMissingSeason: false,
+    }),
+    {
+      monitored: null,
+      contentStatuses: [],
+      excludeGenreTagKeys: ["canonical:genre:alpha", "canonical:genre:beta"],
+      ratings: [
+        {
+          source: "tomatoes",
+          operator: "AT_LEAST",
+          value: 90,
+          minimumVotes: 250,
+        },
+      ],
+      ratingsMatch: "ANY",
+      values: [
+        { field: "NETWORK", include: ["Network A", "Network B"] },
+        { field: "AGE_RATING", exclude: ["TV-MA"] },
+      ],
+      dates: [
+        {
+          kind: "FIRST_AIRED",
+          operator: "BETWEEN",
+          date: "2001-02-03",
+          endDate: "2002-03-04",
+        },
+      ],
+      texts: [{ field: "RELEASE_GROUP", operator: "IS_NOT", value: "GRP" }],
+      numbers: [
+        {
+          field: "SIZE_ON_DISK",
+          operator: "BETWEEN",
+          value: 1.5 * 1024 ** 3,
+          maximum: 2 * 1024 ** 3,
+        },
+      ],
+      seasonsMonitored: ["SOME", "NONE"],
+      hasMissingSeason: false,
+    },
+  );
+});
+
+test("the quality profile filter sends profile ids, never names", () => {
+  const filter = buildTitleCatalogQueryVariables({
+    facet: "movie",
+    libraryIds: [],
+    query: "",
+    filters: EMPTY_TITLE_QUICK_FILTERS,
+    advancedFilters: {
+      ...EMPTY_TITLE_ADVANCED_FILTERS,
+      values: {
+        QUALITY_PROFILE: {
+          include: ["profile-uhd", "profile-hd"],
+          exclude: ["profile-sd"],
+        },
+      },
+    },
+    sort: { key: "name", direction: "asc" },
+    limit: 72,
+    offset: 0,
+  }).filter;
+  assert.deepEqual(filter?.values, [
+    {
+      field: "QUALITY_PROFILE",
+      include: ["profile-hd", "profile-uhd"],
+      exclude: ["profile-sd"],
+    },
+  ]);
+});
+
+test("rating values stay within the source's own scale", () => {
+  const row = (source: string, value: string) => ({
+    id: "row-a",
+    source,
+    operator: "AT_LEAST" as const,
+    value,
+    maximum: "",
+    minimumVotes: null,
+  });
+  assert.equal(titleCatalogRatingInput(row("letterboxd", "6")), null);
+  assert.deepEqual(titleCatalogRatingInput(row("letterboxd", "4.5")), {
+    source: "letterboxd",
+    operator: "AT_LEAST",
+    value: 4.5,
+  });
+  assert.equal(titleCatalogRatingInput(row("unknownsource", "5")), null);
 });

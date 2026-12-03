@@ -1006,6 +1006,7 @@ export const setMyUiSettingsMutation = `mutation SetMyUiSettings($input: SetMyUi
     sidebarMode
     defaultLandingView
     hiddenFacets
+    restoreLastCatalogFilters
     language
     tableColumns {
       deviceClass
@@ -1059,6 +1060,7 @@ export const setMyCatalogViewMutation = `mutation SetMyCatalogView($input: SetMy
     sidebarMode
     defaultLandingView
     hiddenFacets
+    restoreLastCatalogFilters
     language
     tableColumns {
       deviceClass
@@ -1111,6 +1113,7 @@ const UI_SETTINGS_PAYLOAD_FIELDS = `
     sidebarMode
     defaultLandingView
     hiddenFacets
+    restoreLastCatalogFilters
     language
     tableColumns {
       deviceClass
@@ -3707,5 +3710,32 @@ export const setLibraryFullHashBackfillMutation = `mutation SetLibraryFullHashBa
   setLibraryFullHashBackfill(input: $input) {
     id
     fullHashBackfillEnabled
+  }
+}`;
+
+const SAVED_FILTER_FIELDS = `
+    id
+    scope
+    name
+    conditions
+    view
+    isDefault`;
+
+export const createMySavedFilterMutation = `mutation CreateMySavedFilter($input: CreateSavedFilterInput!) {
+  createMySavedFilter(input: $input) {${SAVED_FILTER_FIELDS}
+  }
+}`;
+
+export const updateMySavedFilterMutation = `mutation UpdateMySavedFilter($input: UpdateSavedFilterInput!) {
+  updateMySavedFilter(input: $input) {${SAVED_FILTER_FIELDS}
+  }
+}`;
+
+export const deleteMySavedFilterMutation = `mutation DeleteMySavedFilter($id: ID!) {
+  deleteMySavedFilter(id: $id)
+}`;
+
+export const setMyDefaultSavedFilterMutation = `mutation SetMyDefaultSavedFilter($input: SetDefaultSavedFilterInput!) {
+  setMyDefaultSavedFilter(input: $input) {${SAVED_FILTER_FIELDS}
   }
 }`;

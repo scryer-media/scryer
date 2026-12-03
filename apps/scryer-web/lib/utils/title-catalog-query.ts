@@ -51,7 +51,170 @@ export type TitleCatalogAdvancedFilters = {
    * rather than a state because the two scan statuses are one question.
    */
   needsAttention: boolean;
+  /** Genre, theme and user tags to leave out, any-of. */
+  excludeGenreTagKeys: string[];
+  excludeThemeTagKeys: string[];
+  excludeUserTagLabels: string[];
+  /** Rating rows, each on its source's own scale. */
+  ratings: TitleCatalogRatingRow[];
+  ratingsMatch: TitleCatalogMatch;
+  /** Let a title a row's source has not rated pass that row. */
+  ratingsIncludeUnrated: boolean;
+  /** Include and exclude lists over stored values, keyed by field. */
+  values: Partial<Record<TitleCatalogValueField, TitleCatalogValueSelection>>;
+  dates: TitleCatalogDateRow[];
+  texts: TitleCatalogTextRow[];
+  numbers: TitleCatalogNumberRow[];
+  seasonsMonitored: TitleCatalogMonitoredShare[];
+  episodesMonitored: TitleCatalogMonitoredShare[];
+  /** True keeps series with a missing season, false the rest; null both. */
+  hasMissingSeason: boolean | null;
 };
+
+export type TitleCatalogMatch = "ALL" | "ANY";
+export type TitleCatalogMonitoredShare = "ALL" | "SOME" | "NONE";
+export const TITLE_CATALOG_MONITORED_SHARES: readonly TitleCatalogMonitoredShare[] =
+  ["ALL", "SOME", "NONE"];
+
+export const TITLE_CATALOG_VALUE_FIELDS = [
+  "ORIGINAL_LANGUAGE",
+  "COUNTRY",
+  "STUDIO",
+  "NETWORK",
+  "AGE_RATING",
+  "MINIMUM_AVAILABILITY",
+  "QUALITY_PROFILE",
+  "RELEASE_GROUP",
+  "RESOLUTION",
+  "HDR_FORMAT",
+  "AUDIO_CODEC",
+] as const;
+export type TitleCatalogValueField =
+  (typeof TITLE_CATALOG_VALUE_FIELDS)[number];
+export type TitleCatalogValueSelection = {
+  include: string[];
+  exclude: string[];
+};
+
+export type TitleCatalogRatingOperator = "AT_LEAST" | "AT_MOST" | "BETWEEN";
+export const TITLE_CATALOG_RATING_OPERATORS: readonly TitleCatalogRatingOperator[] =
+  ["AT_LEAST", "AT_MOST", "BETWEEN"];
+/** One rating condition as typed: values stay text until they reach the wire. */
+export type TitleCatalogRatingRow = {
+  id: string;
+  source: string;
+  operator: TitleCatalogRatingOperator;
+  value: string;
+  maximum: string;
+  /** Null when the row asks for no vote count. */
+  minimumVotes: string | null;
+};
+
+/** Rating sources the catalog filters on, with each one's native scale. */
+export const TITLE_CATALOG_RATING_SCALES: Readonly<Record<string, number>> = {
+  imdb: 10,
+  tomatoes: 100,
+  audience: 100,
+  metacritic: 100,
+  mcuser: 10,
+  letterboxd: 5,
+  tmdb: 10,
+  tvdb: 10,
+  trakt: 10,
+  mal: 10,
+  anilist: 100,
+  anidb: 10,
+  mdblist: 100,
+};
+
+export const TITLE_CATALOG_DATE_KINDS = [
+  "RELEASE",
+  "DIGITAL_RELEASE",
+  "FIRST_AIRED",
+  "EPISODE_AIRED",
+  "ADDED",
+] as const;
+export type TitleCatalogDateKind = (typeof TITLE_CATALOG_DATE_KINDS)[number];
+export const TITLE_CATALOG_DATE_OPERATORS = [
+  "IN_NEXT",
+  "IN_LAST",
+  "NOT_IN_NEXT",
+  "NOT_IN_LAST",
+  "BEFORE",
+  "AFTER",
+  "BETWEEN",
+] as const;
+export type TitleCatalogDateOperator =
+  (typeof TITLE_CATALOG_DATE_OPERATORS)[number];
+export type TitleCatalogDateRow = {
+  id: string;
+  kind: TitleCatalogDateKind;
+  operator: TitleCatalogDateOperator;
+  days: string;
+  /** `YYYY-MM-DD`. */
+  date: string;
+  endDate: string;
+};
+
+export const TITLE_CATALOG_TEXT_FIELDS = [
+  "TITLE",
+  "PATH",
+  "RELEASE_GROUP",
+  "FILE_NAME",
+] as const;
+export type TitleCatalogTextField = (typeof TITLE_CATALOG_TEXT_FIELDS)[number];
+export const TITLE_CATALOG_TEXT_OPERATORS = [
+  "CONTAINS",
+  "DOES_NOT_CONTAIN",
+  "STARTS_WITH",
+  "DOES_NOT_START_WITH",
+  "ENDS_WITH",
+  "DOES_NOT_END_WITH",
+  "IS",
+  "IS_NOT",
+] as const;
+export type TitleCatalogTextOperator =
+  (typeof TITLE_CATALOG_TEXT_OPERATORS)[number];
+export type TitleCatalogTextRow = {
+  id: string;
+  field: TitleCatalogTextField;
+  operator: TitleCatalogTextOperator;
+  value: string;
+};
+
+export const TITLE_CATALOG_NUMBER_FIELDS = [
+  "SIZE_ON_DISK",
+  "AVERAGE_EPISODE_SIZE",
+  "SEASON_COUNT",
+  "EPISODE_PROGRESS",
+  "RUNTIME",
+] as const;
+export type TitleCatalogNumberField =
+  (typeof TITLE_CATALOG_NUMBER_FIELDS)[number];
+export const TITLE_CATALOG_NUMBER_OPERATORS = [
+  "AT_LEAST",
+  "AT_MOST",
+  "EXACTLY",
+  "BETWEEN",
+] as const;
+export type TitleCatalogNumberOperator =
+  (typeof TITLE_CATALOG_NUMBER_OPERATORS)[number];
+/** Sizes are typed in GiB and sent in bytes. */
+export type TitleCatalogNumberRow = {
+  id: string;
+  field: TitleCatalogNumberField;
+  operator: TitleCatalogNumberOperator;
+  value: string;
+  maximum: string;
+};
+
+/** Sizes are typed in GiB, the binary unit the catalog shows sizes in. */
+export const TITLE_CATALOG_SIZE_UNIT_BYTES = 1024 ** 3;
+/** The server's per-kind and per-list ceilings. */
+export const TITLE_CATALOG_MAX_CONDITIONS_PER_KIND = 64;
+export const TITLE_CATALOG_MAX_VALUES_PER_LIST = 500;
+export const TITLE_CATALOG_MAX_VALUE_CHARS = 512;
+export const TITLE_CATALOG_MAX_RELATIVE_DAYS = 36_500;
 
 export type TitleCatalogSortStateLike = {
   key: string;
@@ -106,6 +269,19 @@ export const EMPTY_TITLE_ADVANCED_FILTERS: TitleCatalogAdvancedFilters = {
   minimumRating: null,
   presences: [],
   needsAttention: false,
+  excludeGenreTagKeys: [],
+  excludeThemeTagKeys: [],
+  excludeUserTagLabels: [],
+  ratings: [],
+  ratingsMatch: "ALL",
+  ratingsIncludeUnrated: false,
+  values: {},
+  dates: [],
+  texts: [],
+  numbers: [],
+  seasonsMonitored: [],
+  episodesMonitored: [],
+  hasMissingSeason: null,
 };
 
 const EMPTY_TITLE_CATALOG_PROJECTION: TitleCatalogProjection = {
@@ -196,6 +372,240 @@ export function titleCatalogSortInput(sort: TitleCatalogSortStateLike) {
   };
 }
 
+/** A typed bound as a finite, non-negative number, or null. */
+function parseBound(text: string, ceiling: number): number | null {
+  const trimmed = text.trim().replace(",", ".");
+  if (!/^\d+(\.\d+)?$|^\.\d+$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  return Number.isFinite(value) && value >= 0 && value <= ceiling
+    ? value
+    : null;
+}
+
+function parseWholeNumber(text: string, ceiling: number): number | null {
+  const trimmed = text.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const value = Number(trimmed);
+  return Number.isSafeInteger(value) && value <= ceiling ? value : null;
+}
+
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+function isDay(text: string): boolean {
+  if (!DAY_PATTERN.test(text)) return false;
+  const parsed = new Date(`${text}T00:00:00Z`);
+  return (
+    !Number.isNaN(parsed.getTime()) &&
+    parsed.toISOString().slice(0, 10) === text
+  );
+}
+
+/** The wire form of one rating row, or null while it is incomplete. */
+export function titleCatalogRatingInput(row: TitleCatalogRatingRow) {
+  const scale = TITLE_CATALOG_RATING_SCALES[row.source];
+  if (scale === undefined) return null;
+  const value = parseBound(row.value, scale);
+  if (value === null) return null;
+  let maximum: number | null = null;
+  if (row.operator === "BETWEEN") {
+    maximum = parseBound(row.maximum, scale);
+    if (maximum === null || maximum < value) return null;
+  }
+  let minimumVotes: number | null = null;
+  if (row.minimumVotes !== null && row.minimumVotes.trim() !== "") {
+    minimumVotes = parseWholeNumber(row.minimumVotes, 2_147_483_647);
+    if (minimumVotes === null) return null;
+  }
+  return {
+    source: row.source,
+    operator: row.operator,
+    value,
+    ...(maximum !== null ? { maximum } : {}),
+    ...(minimumVotes ? { minimumVotes } : {}),
+  };
+}
+
+/** The wire form of one date row, or null while it is incomplete. */
+export function titleCatalogDateInput(row: TitleCatalogDateRow) {
+  switch (row.operator) {
+    case "IN_NEXT":
+    case "IN_LAST":
+    case "NOT_IN_NEXT":
+    case "NOT_IN_LAST": {
+      const days = parseWholeNumber(row.days, TITLE_CATALOG_MAX_RELATIVE_DAYS);
+      return days === null
+        ? null
+        : { kind: row.kind, operator: row.operator, days };
+    }
+    case "BEFORE":
+    case "AFTER":
+      return isDay(row.date)
+        ? { kind: row.kind, operator: row.operator, date: row.date }
+        : null;
+    case "BETWEEN":
+      return isDay(row.date) && isDay(row.endDate) && row.endDate >= row.date
+        ? {
+            kind: row.kind,
+            operator: row.operator,
+            date: row.date,
+            endDate: row.endDate,
+          }
+        : null;
+  }
+}
+
+/** The wire form of one text row, or null while it is blank or too long. */
+export function titleCatalogTextInput<Field extends string>(
+  row: Pick<TitleCatalogTextRow, "operator" | "value"> & { field: Field },
+) {
+  const value = row.value.trim();
+  return value.length > 0 && [...value].length <= TITLE_CATALOG_MAX_VALUE_CHARS
+    ? { field: row.field, operator: row.operator, value }
+    : null;
+}
+
+function numberUnit(field: TitleCatalogNumberField): {
+  factor: number;
+  ceiling: number;
+} {
+  switch (field) {
+    case "SIZE_ON_DISK":
+    case "AVERAGE_EPISODE_SIZE":
+      // About a petabyte in GiB, far past any library.
+      return { factor: TITLE_CATALOG_SIZE_UNIT_BYTES, ceiling: 1_000_000 };
+    case "EPISODE_PROGRESS":
+      return { factor: 1, ceiling: 100 };
+    case "SEASON_COUNT":
+    case "RUNTIME":
+      return { factor: 1, ceiling: 1_000_000 };
+  }
+}
+
+/** The wire form of one size or count row, or null while it is incomplete. */
+export function titleCatalogNumberInput(row: TitleCatalogNumberRow) {
+  const { factor, ceiling } = numberUnit(row.field);
+  const value = parseBound(row.value, ceiling);
+  if (value === null) return null;
+  if (row.operator !== "BETWEEN") {
+    return {
+      field: row.field,
+      operator: row.operator,
+      value: Math.round(value * factor),
+    };
+  }
+  const maximum = parseBound(row.maximum, ceiling);
+  if (maximum === null || maximum < value) return null;
+  return {
+    field: row.field,
+    operator: row.operator,
+    value: Math.round(value * factor),
+    maximum: Math.round(maximum * factor),
+  };
+}
+
+/** A list as sent: blanks and repeats dropped, capped and sorted. */
+export function titleCatalogSortedUnique(values: readonly string[]): string[] {
+  return [...new Set(values.filter((value) => value.trim().length > 0))]
+    .slice(0, TITLE_CATALOG_MAX_VALUES_PER_LIST)
+    .sort();
+}
+
+/** The complete rows of one kind on the wire, up to the server's ceiling. */
+export function titleCatalogCompleteRows<Row, Wire>(
+  rows: readonly Row[],
+  toWire: (row: Row) => Wire | null,
+): Wire[] {
+  return rows
+    .map(toWire)
+    .filter((wire): wire is Wire => wire !== null)
+    .slice(0, TITLE_CATALOG_MAX_CONDITIONS_PER_KIND);
+}
+
+/** The value conditions on the wire, in `fields` order, skipping empty ones. */
+export function titleCatalogValueConditions<Field extends string>(
+  values: Partial<Record<Field, TitleCatalogValueSelection>>,
+  fields: readonly Field[],
+) {
+  return fields.flatMap((field) => {
+    const selection = values[field];
+    const include = titleCatalogSortedUnique(selection?.include ?? []);
+    const exclude = titleCatalogSortedUnique(selection?.exclude ?? []);
+    return include.length > 0 || exclude.length > 0
+      ? [
+          {
+            field,
+            ...(include.length > 0 ? { include } : {}),
+            ...(exclude.length > 0 ? { exclude } : {}),
+          },
+        ]
+      : [];
+  });
+}
+
+/**
+ * The finer conditions on the wire. Only complete rows are sent, so a row
+ * still being typed neither reloads the catalog nor draws a refusal.
+ */
+function titleCatalogConditionInput(advanced: TitleCatalogAdvancedFilters) {
+  const excludeGenreTagKeys = titleCatalogSortedUnique(
+    advanced.excludeGenreTagKeys,
+  );
+  const excludeThemeTagKeys = titleCatalogSortedUnique(
+    advanced.excludeThemeTagKeys,
+  );
+  const excludeTags = userTitleTags(advanced.excludeUserTagLabels);
+  const ratings = titleCatalogCompleteRows(
+    advanced.ratings,
+    titleCatalogRatingInput,
+  );
+  const values = titleCatalogValueConditions(
+    advanced.values,
+    TITLE_CATALOG_VALUE_FIELDS,
+  );
+  const dates = titleCatalogCompleteRows(advanced.dates, titleCatalogDateInput);
+  const texts = titleCatalogCompleteRows(advanced.texts, titleCatalogTextInput);
+  const numbers = titleCatalogCompleteRows(
+    advanced.numbers,
+    titleCatalogNumberInput,
+  );
+  const seasonsMonitored = TITLE_CATALOG_MONITORED_SHARES.filter((share) =>
+    advanced.seasonsMonitored.includes(share),
+  );
+  const episodesMonitored = TITLE_CATALOG_MONITORED_SHARES.filter((share) =>
+    advanced.episodesMonitored.includes(share),
+  );
+  return {
+    ...(excludeGenreTagKeys.length > 0 ? { excludeGenreTagKeys } : {}),
+    ...(excludeThemeTagKeys.length > 0 ? { excludeThemeTagKeys } : {}),
+    ...(excludeTags.length > 0 ? { excludeTags } : {}),
+    ...(ratings.length > 0
+      ? {
+          ratings,
+          ...(advanced.ratingsMatch === "ANY" ? { ratingsMatch: "ANY" } : {}),
+          ...(advanced.ratingsIncludeUnrated
+            ? { ratingsIncludeUnrated: true }
+            : {}),
+        }
+      : {}),
+    ...(values.length > 0 ? { values } : {}),
+    ...(dates.length > 0 ? { dates } : {}),
+    ...(texts.length > 0 ? { texts } : {}),
+    ...(numbers.length > 0 ? { numbers } : {}),
+    ...(seasonsMonitored.length > 0 ? { seasonsMonitored } : {}),
+    ...(episodesMonitored.length > 0 ? { episodesMonitored } : {}),
+    ...(advanced.hasMissingSeason !== null
+      ? { hasMissingSeason: advanced.hasMissingSeason }
+      : {}),
+  };
+}
+
+/** Whether any advanced filter narrows the catalog. */
+export function titleCatalogAdvancedFiltersActive(
+  advanced: TitleCatalogAdvancedFilters,
+): boolean {
+  return titleCatalogFilterInput(EMPTY_TITLE_QUICK_FILTERS, advanced) !== null;
+}
+
 export function titleCatalogFilterInput(
   filters: TitleCatalogQuickFilters,
   advancedFilters: TitleCatalogAdvancedFilters = EMPTY_TITLE_ADVANCED_FILTERS,
@@ -222,8 +632,10 @@ export function titleCatalogFilterInput(
     advancedFilters.minimumRating != null && advancedFilters.minimumRating > 0
       ? advancedFilters.minimumRating
       : null;
+  const conditions = titleCatalogConditionInput(advancedFilters);
 
   if (
+    Object.keys(conditions).length === 0 &&
     monitored === null &&
     contentStatuses.length === 0 &&
     rootFolderIds.length === 0 &&
@@ -257,6 +669,7 @@ export function titleCatalogFilterInput(
     // way the tag and root lists above already behave.
     ...(presences.length > 0 ? { presences } : {}),
     ...(advancedFilters.needsAttention ? { needsAttention: true } : {}),
+    ...conditions,
   };
 }
 

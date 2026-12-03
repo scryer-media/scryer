@@ -373,6 +373,8 @@ export interface UseGlobalSearchResult {
   resetGlobalSearch: () => void;
   catalogQualityProfileOptions: CatalogQualityProfileOption[];
   catalogConfigLoading: boolean;
+  /** True once the libraries for the current sign-in have loaded. */
+  catalogConfigLoaded: boolean;
   ensureCatalogConfigReady: (facet: Facet) => Promise<void>;
   isCatalogConfigReady: (facet: Facet) => boolean;
   resolveDefaultQualityProfileIdForFacet: (facet: Facet) => string;
@@ -1945,6 +1947,7 @@ export function useGlobalSearch({
     resetGlobalSearch,
     catalogQualityProfileOptions,
     catalogConfigLoading,
+    catalogConfigLoaded: catalogConfigMatchesAuthorization,
     ensureCatalogConfigReady,
     isCatalogConfigReady,
     resolveDefaultQualityProfileIdForFacet,

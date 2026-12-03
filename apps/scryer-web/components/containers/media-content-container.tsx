@@ -8,6 +8,7 @@ import {
   catalogDiscoveryScope,
 } from "@/lib/utils/discovery-in-flight";
 import { useCatalogFilterState } from "@/lib/hooks/use-catalog-filter-state";
+import { useCatalogSavedFilters } from "@/lib/hooks/use-catalog-saved-filters";
 import { createCatalogPageRequestGate } from "@/lib/utils/catalog-page-request";
 import { loadCatalogBulk } from "@/lib/utils/catalog-bulk-load";
 import { useAutomaticSearch } from "@/lib/hooks/use-automatic-search";
@@ -735,6 +736,8 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     setTitleFilter,
     debouncedTitleFilter,
     clearFilters: clearAdvancedTitleFilters,
+    filterState: catalogFilterState,
+    replaceFilters: replaceCatalogFilters,
   } = useCatalogFilterState(activeFacet);
   const [
     titleCatalogFilterOptionsByFacet,
@@ -770,7 +773,16 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
         updates.themeTagKeys !== undefined ||
         updates.userTagLabels !== undefined ||
         updates.presences !== undefined ||
-        updates.needsAttention !== undefined
+        updates.needsAttention !== undefined ||
+        updates.excludeGenreTagKeys !== undefined ||
+        updates.excludeThemeTagKeys !== undefined ||
+        updates.excludeUserTagLabels !== undefined ||
+        updates.values !== undefined ||
+        updates.ratingsMatch !== undefined ||
+        updates.ratingsIncludeUnrated !== undefined ||
+        updates.seasonsMonitored !== undefined ||
+        updates.episodesMonitored !== undefined ||
+        updates.hasMissingSeason !== undefined
       ) {
         markCatalogTiming("filter-intent");
         reloadCatalogForAdvancedFiltersRef.current?.(nextFilters);
@@ -980,6 +992,16 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     sort: savedTitleCatalogSort,
     setSort: setTitleCatalogSort,
   } = useCatalogViewPreferences(view, t);
+  const catalogSavedFilters = useCatalogSavedFilters({
+    facet: activeFacet,
+    enabled: shouldLoadCatalogTitles,
+    filterState: catalogFilterState,
+    replaceFilters: replaceCatalogFilters,
+    sort: savedTitleCatalogSort,
+    setSort: setTitleCatalogSort,
+    viewMode: effectiveViewMode,
+    setViewMode,
+  });
   const [selectedTitleIds, setSelectedTitleIds] = React.useState<Set<string>>(
     () => new Set(),
   );
@@ -1320,7 +1342,11 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     catalogSurfaceAllowsDependentRequests;
   // The sidebar waits for the viewer and library scope only, never for the
   // title grid, so both requests run side by side.
+  // The opening default may change the libraries in view, so the sidebar and
+  // the title grid both wait until it is decided.
+  const catalogFiltersSettled = catalogSavedFilters.settled;
   React.useEffect(() => {
+    if (!catalogFiltersSettled) return;
     if (librariesLoading || librariesFacet !== activeFacet) return;
     const gate = catalogDiscoveryGate.current;
     void refreshCatalogDiscovery();
@@ -1330,6 +1356,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
   }, [
     activeFacet,
     authorizationSignature,
+    catalogFiltersSettled,
     librariesFacet,
     librariesLoading,
     refreshCatalogDiscovery,
@@ -3265,7 +3292,9 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     }));
     if (
       selectedOverviewTitleRecord &&
-      !visibleTitles.some((title) => title.id === selectedOverviewTitleRecord.id)
+      !visibleTitles.some(
+        (title) => title.id === selectedOverviewTitleRecord.id,
+      )
     ) {
       subjects.push({
         subject: "title",
@@ -5241,6 +5270,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     const isRoutingSection = contentSettingsSection === "routing";
 
     if (shouldLoadCatalogTitles) {
+      if (!catalogFiltersSettled) return;
       if (catalogSurfaceState.phase === "resolving") {
         if (catalogBootstrapInFlightKeyRef.current === catalogBootstrapKey) {
           return;
@@ -5456,6 +5486,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     activeFacet,
     activeQualityScopeId,
     catalogBootstrapKey,
+    catalogFiltersSettled,
     catalogSurfaceState.phase,
     canManageConfig,
     canManageLibrarySettings,
@@ -5632,6 +5663,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           retryTitleCatalogFilterOptions: refreshTitleCatalogFilterOptions,
           updateAdvancedTitleFilters,
           clearAdvancedTitleFilters,
+          catalogSavedFilters,
           toggleTitleQuickMonitoringFilter,
           toggleTitleQuickStatusFilter,
           clearTitleQuickFilters,

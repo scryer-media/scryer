@@ -70,7 +70,7 @@ import {
   type ServerAccountOption,
 } from "@/lib/utils/external-account-link-gate";
 import { LoadingMark } from "@/components/common/loading-mark";
-import { SavedFiltersProfileMock } from "@/components/common/filter-builder-mock";
+import { SavedFiltersProfileCard } from "@/components/views/settings/saved-filters-profile-card";
 // eslint-disable-next-line no-restricted-imports -- the hidden-facets switch lists every facet so a hidden one can be shown again
 import { FACET_REGISTRY } from "@/lib/facets/registry";
 import {
@@ -614,7 +614,7 @@ export function SettingsProfileSection({
         />
       </div>
 
-      <SavedFiltersProfileMock />
+      <SavedFiltersProfileCard />
 
       {canChangePassword ? (
         <div className={PROFILE_CARD_CLASS}>

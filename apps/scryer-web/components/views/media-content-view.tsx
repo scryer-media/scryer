@@ -115,7 +115,10 @@ import type {
   CatalogDiscoveryItem,
   TitleCatalogFilterOptionsRecord,
 } from "@/lib/types";
-import type { TitleCatalogAdvancedFilters } from "@/lib/utils/title-catalog-query";
+import {
+  titleCatalogAdvancedFiltersActive,
+  type TitleCatalogAdvancedFilters,
+} from "@/lib/utils/title-catalog-query";
 import type {
   InteractiveSearchIndexerProgress,
   InteractiveSearchProgress,
@@ -133,6 +136,7 @@ import { FacetSettingsSection } from "./media-content/facet-settings-section";
 import { AddTitleForm } from "./media-content/add-title-form";
 import { PosterGrid } from "./media-content/poster-grid";
 import { CatalogFiltersPanel } from "./media-content/catalog-filters-panel";
+import type { CatalogSavedFiltersBinding } from "./media-content/catalog-saved-filters-bar";
 import { TitleTable } from "./media-content/title-table";
 import { CompactTitleTable } from "./media-content/compact-title-table";
 import {
@@ -1034,6 +1038,7 @@ function TitleContextPanel({
   onRetryFilterOptions,
   onAdvancedFiltersChange,
   onClearAdvancedFilters,
+  savedFilters,
   view,
   blocklistEntries,
   onBlocklistChanged,
@@ -1085,6 +1090,7 @@ function TitleContextPanel({
     updates: Partial<TitleCatalogAdvancedFilters>,
   ) => void;
   onClearAdvancedFilters: () => void;
+  savedFilters: CatalogSavedFiltersBinding;
   view: ViewId;
   blocklistEntries: TitleReleaseBlocklistEntry[];
   /** Reloads the blocklist of the title with this id. */
@@ -1326,6 +1332,7 @@ function TitleContextPanel({
           searchValue={titleFilterValue}
           onSearchValueChange={onTitleFilterValueChange}
           onClear={onClearAdvancedFilters}
+          savedFilters={savedFilters}
           quickFilters={quickFilters}
           quickFilterCounts={quickFilterCounts}
           quickFilterView={quickFilterView}
@@ -2045,6 +2052,7 @@ export function MediaContentView({
       updates: Partial<TitleCatalogAdvancedFilters>,
     ) => void;
     clearAdvancedTitleFilters: () => void;
+    catalogSavedFilters: CatalogSavedFiltersBinding;
     toggleTitleQuickMonitoringFilter: (
       filter: "monitored" | "unmonitored",
     ) => void;
@@ -2329,6 +2337,7 @@ export function MediaContentView({
     retryTitleCatalogFilterOptions,
     updateAdvancedTitleFilters,
     clearAdvancedTitleFilters,
+    catalogSavedFilters,
     toggleTitleQuickMonitoringFilter,
     toggleTitleQuickStatusFilter,
     clearTitleQuickFilters,
@@ -3995,6 +4004,7 @@ export function MediaContentView({
                                     handleTitleFilterValueChange
                                   }
                                   onClear={clearAdvancedTitleFilters}
+                                  savedFilters={catalogSavedFilters}
                                   quickFilters={titleQuickFilters}
                                   quickFilterCounts={titleQuickFilterCounts}
                                   quickFilterView={view}
@@ -4170,10 +4180,8 @@ export function MediaContentView({
                         titlesComplete={graphTitlesAreComplete}
                         allowOverviewPreview={
                           !hasActiveTitleDisplayFilters &&
-                          !Object.values(advancedTitleFilters).some((value) =>
-                            Array.isArray(value)
-                              ? value.length > 0
-                              : value !== null && value !== false,
+                          !titleCatalogAdvancedFiltersActive(
+                            advancedTitleFilters,
                           )
                         }
                         totalTitles={catalogTotalTitleCount}
@@ -4482,6 +4490,7 @@ export function MediaContentView({
                     onRetryFilterOptions={retryTitleCatalogFilterOptions}
                     onAdvancedFiltersChange={updateAdvancedTitleFilters}
                     onClearAdvancedFilters={clearAdvancedTitleFilters}
+                    savedFilters={catalogSavedFilters}
                     view={view}
                     blocklistEntries={selectedOverviewBlocklistEntries}
                     onBlocklistChanged={reloadSelectedOverviewBlocklist}

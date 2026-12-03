@@ -1,6 +1,11 @@
-import { Fragment, useEffect, useRef, useState } from "react";
+import {
+  Fragment,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { StandbyDownloadButton } from "@/components/common/standby-download-button";
-import { PageFilterBuilderMock } from "@/components/common/filter-builder-mock";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import { TitleAutocompletePicker } from "@/components/common/title-autocomplete-picker";
 import type {
@@ -124,6 +129,8 @@ type WantedViewState = {
   pauseItem: (id: string) => Promise<void>;
   resumeItem: (id: string) => Promise<void>;
   triggerMismatchRecovery: (titleId: string) => Promise<void>;
+  /** The Filters button for the list, beside the title and library pickers. */
+  filterControl: ReactNode;
 };
 
 function formatWantedMediaType(mediaType: WantedMediaType, t: Translate) {
@@ -664,6 +671,7 @@ function WantedItemsCard({
     pauseItem,
     resumeItem,
     triggerMismatchRecovery,
+    filterControl,
   } = state;
   const [expandedDecisionIds, setExpandedDecisionIds] = useState<Set<string>>(
     new Set(),
@@ -739,7 +747,7 @@ function WantedItemsCard({
             triggerClassName="h-10 w-full rounded-[10px] border-[var(--scry-border2)] bg-[var(--scry-inset)] text-[13px] text-[var(--scry-body)] shadow-none sm:w-[180px]"
           />
 
-          <PageFilterBuilderMock page="Wanted" count={5} />
+          {filterControl}
 
           <span className="self-center text-sm font-medium text-[var(--scry-muted3)] sm:ml-auto">
             {t("wanted.totalCount", { count: total })}

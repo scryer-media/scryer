@@ -60,6 +60,7 @@ import {
 import type {
   DiscoveryHomeCard,
   DiscoveryHomeFilterOptions,
+  DiscoveryHomeFilterOptionsInput,
   DiscoveryHomeFilters,
   DiscoveryHomeInput,
   DiscoveryHomePayload,
@@ -68,6 +69,7 @@ import type {
   DiscoverySectionPagePayload,
   DiscoverySectionSort,
   ExternalId,
+  Facet,
 } from "@/lib/types";
 
 type DiscoveryContainerProps = {
@@ -85,6 +87,13 @@ const DISCOVERY_HOME_INPUT: DiscoveryHomeInput = {
   includePersonalized: true,
   includeUnresolved: true,
   limitPerSection: DISCOVERY_HOME_LIMIT_PER_SECTION,
+};
+
+/** The scope filter options, and the value lists, are read in. */
+const DISCOVERY_FILTER_OPTIONS_INPUT: DiscoveryHomeFilterOptionsInput = {
+  includePublic: DISCOVERY_HOME_INPUT.includePublic,
+  includePersonalized: DISCOVERY_HOME_INPUT.includePersonalized,
+  includeUnresolved: DISCOVERY_HOME_INPUT.includeUnresolved,
 };
 
 function externalIdsForDiscoveryItem(item: DiscoveryItem): ExternalId[] {
@@ -144,6 +153,7 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
   const tRef = useRef(t);
   const {
     addMetadataSearchResultToCatalog,
+    catalogConfigLoaded,
     catalogConfigLoading,
     catalogQualityProfileOptions,
     ensureCatalogConfigReady,
@@ -169,6 +179,23 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
         (facet) => (requestableLibrariesByFacet[facet] ?? []).length > 0,
       ),
     [requestableLibrariesByFacet, visibleFacetIds],
+  );
+  // Options are listed only for facets this user can discover, so a hidden or
+  // turned-off facet never fills the pickers.
+  const discoverableFacetKey = visibleFacetIds
+    .filter(
+      (facet) =>
+        manageableFacets.includes(facet) || requestableFacets.includes(facet),
+    )
+    .join(",");
+  const filterOptionsInput = useMemo<DiscoveryHomeFilterOptionsInput>(
+    () => ({
+      ...DISCOVERY_FILTER_OPTIONS_INPUT,
+      contentTypes: discoverableFacetKey
+        ? (discoverableFacetKey.split(",") as Facet[])
+        : [],
+    }),
+    [discoverableFacetKey],
   );
   const [home, setHome] = useState<DiscoveryHomePayload | null>(null);
   // The home input the shown home answers; a refresh of it skips the cache.
@@ -615,16 +642,14 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
   useEffect(() => {
     const requestId = filterOptionsRequestIdRef.current + 1;
     filterOptionsRequestIdRef.current = requestId;
+    // Until the user's facets load, an empty list would read as every facet.
+    if (!catalogConfigLoaded || filterOptionsInput.contentTypes?.length === 0) {
+      return;
+    }
     void client
       .query(
         discoveryHomeFilterOptionsQuery,
-        {
-          input: {
-            includePublic: DISCOVERY_HOME_INPUT.includePublic,
-            includePersonalized: DISCOVERY_HOME_INPUT.includePersonalized,
-            includeUnresolved: DISCOVERY_HOME_INPUT.includeUnresolved,
-          },
-        },
+        { input: filterOptionsInput },
         { requestPolicy: "network-only" },
       )
       .toPromise()
@@ -642,7 +667,14 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
           setFilterOptions(nextOptions);
         }
       });
-  }, [authorizationSignature, client, uiLanguage, userId]);
+  }, [
+    authorizationSignature,
+    catalogConfigLoaded,
+    client,
+    filterOptionsInput,
+    uiLanguage,
+    userId,
+  ]);
 
   const selectedFacet = selectedItem
     ? (itemFacet(selectedItem) ?? "MOVIE")
@@ -762,6 +794,8 @@ export const DiscoveryContainer = memo(function DiscoveryContainer({
         manageableFacets={manageableFacets}
         requestableFacets={requestableFacets}
         filterOptions={filterOptions}
+        facetsLoaded={catalogConfigLoaded}
+        filterOptionsInput={filterOptionsInput}
         onFiltersChange={setFilters}
         onRefresh={refresh}
         onAction={handleAction}

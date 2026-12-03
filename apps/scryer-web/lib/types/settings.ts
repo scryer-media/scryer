@@ -175,6 +175,11 @@ export type UiSettings = {
    * Read it through `useFacets()`, not directly.
    */
   hiddenFacets: UiSettingsFacet[];
+  /**
+   * Where a catalog has no default saved filter, whether it reopens with the
+   * filters and sort last used. False opens it unfiltered in the default sort.
+   */
+  restoreLastCatalogFilters: boolean;
   /** Interface language saved on the profile; null follows the browser. */
   language: string | null;
   tableColumns: UiTableColumnSetting[];
@@ -254,10 +259,13 @@ export type SetMyUiSettingsInput = Omit<
   | "discoveryGridHideOwned"
   | "discoveryGridHideRequested"
   | "hiddenFacets"
+  | "restoreLastCatalogFilters"
 > & {
   language?: string;
   /** Omitted keeps the saved value. */
   hiddenFacets?: UiSettingsFacet[];
+  /** Omitted keeps the saved value. */
+  restoreLastCatalogFilters?: boolean;
   /** Omitted keeps the saved value. */
   discoveryGridHideOwned?: boolean;
   /** Omitted keeps the saved value. */
@@ -652,4 +660,26 @@ export type PublicUrlChangePreview = {
   passkeyUserCount: number | null;
   passkeyOnlyUserCount: number | null;
   acknowledgementRequired: boolean;
+};
+
+/** Where a saved filter applies. */
+export type SavedFilterScope =
+  | "MOVIES"
+  | "SERIES"
+  | "ANIME"
+  | "DISCOVER"
+  | "WANTED"
+  | "CALENDAR"
+  | "HISTORY";
+
+/** A named filter kept on the user's profile, private to them. */
+export type SavedFilterRecord = {
+  id: string;
+  scope: SavedFilterScope;
+  name: string;
+  /** The catalog filter state as the web saved it. */
+  conditions: unknown;
+  /** The sort and layout saved with it, or null to keep the catalog's. */
+  view: unknown;
+  isDefault: boolean;
 };

@@ -35,6 +35,10 @@ export type SubtitleLanguagePickerProps = {
   tone?: "default" | "danger";
   placeholder?: string;
   searchPlaceholder?: string;
+  /** Called when the panel opens or closes, e.g. to load its options. */
+  onOpenChange?: (open: boolean) => void;
+  /** A short note under the list, e.g. that it is incomplete. */
+  note?: string;
 };
 
 function matchesFilter(lang: SubtitleLanguage, filter: string): boolean {
@@ -66,10 +70,22 @@ export const SubtitleLanguagePicker = React.memo(
     tone = "default",
     placeholder,
     searchPlaceholder,
+    onOpenChange,
+    note,
   }: SubtitleLanguagePickerProps) {
     const t = useTranslate();
     const searchInputRef = React.useRef<HTMLInputElement>(null);
     const [isOpen, setIsOpen] = React.useState(false);
+    const onOpenChangeRef = React.useRef(onOpenChange);
+    const reportedOpen = React.useRef(false);
+    React.useLayoutEffect(() => {
+      onOpenChangeRef.current = onOpenChange;
+    });
+    React.useEffect(() => {
+      if (reportedOpen.current === isOpen) return;
+      reportedOpen.current = isOpen;
+      onOpenChangeRef.current?.(isOpen);
+    }, [isOpen]);
     const [filter, setFilter] = React.useState("");
 
     React.useEffect(() => {
@@ -202,7 +218,9 @@ export const SubtitleLanguagePicker = React.memo(
                   <Checkbox
                     checked={selectedSet.has(lang.code)}
                     onCheckedChange={() => toggleLanguage(lang.code)}
-                    aria-label={`${lang.name} (${lang.code})`}
+                    aria-label={
+                      showCode ? `${lang.name} (${lang.code})` : lang.name
+                    }
                   />
                   <span className="flex min-w-0 flex-1 items-center gap-2">
                     <span className="truncate">
@@ -224,6 +242,11 @@ export const SubtitleLanguagePicker = React.memo(
             </div>
           )}
         </div>
+        {note ? (
+          <p className="border-t border-border px-3 py-2 text-xs text-muted-foreground">
+            {note}
+          </p>
+        ) : null}
       </PopoverContent>
     ) : null;
 

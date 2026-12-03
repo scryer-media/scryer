@@ -1,5 +1,10 @@
 import { userFacingGraphQlErrorMessage } from "../../lib/graphql/error-message.ts";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PageFilterBuilder } from "@/components/common/page-filter-builder";
+import { WantedFilterSections } from "@/components/common/page-filter-sections";
+import { useFacets } from "@/lib/facets/use-facets";
+import { usePageFilters, WANTED_FILTERS } from "@/lib/hooks/use-page-filters";
+import { pageOptionLibraryIds } from "@/lib/utils/page-filter-state";
 import type {
   OverviewTitleTarget,
   ViewId,
@@ -145,6 +150,28 @@ export const WantedContainer = memo(function WantedContainer({
   const [offset, setOffset] = useState(0);
   const limit = 50;
 
+  // The Missing and Waiting lists narrowed by the page's filters. The
+  // signature is the variables as JSON, so a row still being typed reloads
+  // nothing.
+  const wantedFilters = usePageFilters(WANTED_FILTERS);
+  const filterSignature = wantedFilters.signature;
+  const filterVariables = useMemo(
+    () =>
+      JSON.parse(filterSignature) as {
+        titleFilter: Record<string, unknown> | null;
+        itemTypes: string[] | null;
+        excludeItemTypes: string[] | null;
+      },
+    [filterSignature],
+  );
+  // A new filter starts the list from its first page.
+  const [pagedSignature, setPagedSignature] = useState(filterSignature);
+  if (pagedSignature !== filterSignature) {
+    setPagedSignature(filterSignature);
+    setOffset(0);
+  }
+  const { isVisible } = useFacets();
+
   const [expandedItemId, setExpandedItemId] = useState<string | null>(null);
   const detailsRequests = useRef(createWantedDetailsRequests());
   const [decisions, setDecisions] = useState<ReleaseDecisionItem[]>([]);
@@ -211,7 +238,11 @@ export const WantedContainer = memo(function WantedContainer({
     lastNavigationCounts.pending = pendingTotal;
   }, [lastNavigationCounts, total, waitingTotal, cutoffTotal, pendingTotal]);
 
+  // The counts and the Missing and Waiting lists wait for the opening
+  // restore, so the page never loads them for filters it is about to replace.
+  const filtersSettled = wantedFilters.settled;
   const refreshWantedNavigationCounts = useCallback(async () => {
+    if (!filtersSettled) return;
     try {
       const { data, error } = await client
         .query(
@@ -219,6 +250,7 @@ export const WantedContainer = memo(function WantedContainer({
           {
             libraryIds: selectedLibraryIdsToQueryValue(selectedLibraryIds),
             titleSearch: selectedTitle?.name?.trim() || null,
+            ...filterVariables,
             cutoffFacet: cutoffFacetFilter ?? null,
           },
           { requestPolicy: "network-only" },
@@ -232,7 +264,14 @@ export const WantedContainer = memo(function WantedContainer({
     } catch (error) {
       console.warn("Failed to refresh wanted navigation counts", error);
     }
-  }, [client, cutoffFacetFilter, selectedLibraryIds, selectedTitle]);
+  }, [
+    client,
+    cutoffFacetFilter,
+    filterVariables,
+    filtersSettled,
+    selectedLibraryIds,
+    selectedTitle,
+  ]);
 
   useEffect(() => {
     void refreshWantedNavigationCounts();
@@ -422,6 +461,7 @@ export const WantedContainer = memo(function WantedContainer({
   }, [client, setGlobalStatus, t, wantedSection]);
 
   const refreshItems = useCallback(async () => {
+    if (!filtersSettled) return;
     setLoading(true);
     try {
       // The derived Missing or Waiting view: the state-row status/media-type
@@ -432,6 +472,7 @@ export const WantedContainer = memo(function WantedContainer({
           facet: null,
           libraryIds: selectedLibraryIdsToQueryValue(selectedLibraryIds),
           titleSearch: selectedTitle?.name?.trim() || null,
+          ...filterVariables,
           limit,
           offset,
         })
@@ -456,6 +497,8 @@ export const WantedContainer = memo(function WantedContainer({
     }
   }, [
     client,
+    filterVariables,
+    filtersSettled,
     listedKind,
     selectedTitle,
     selectedLibraryIds,
@@ -987,6 +1030,11 @@ export const WantedContainer = memo(function WantedContainer({
     setSelectedLibraryIds(libraryIds);
   }, []);
 
+  const optionLibraryIds = useMemo(
+    () => pageOptionLibraryIds(libraries, selectedLibraryIds, isVisible),
+    [isVisible, libraries, selectedLibraryIds],
+  );
+
   return (
     <>
       <div className="flex h-full min-h-0 flex-col">
@@ -1019,6 +1067,19 @@ export const WantedContainer = memo(function WantedContainer({
             pauseItem,
             resumeItem,
             triggerMismatchRecovery,
+            filterControl: (
+              <PageFilterBuilder
+                count={wantedFilters.count}
+                onClear={wantedFilters.clear}
+                binding={wantedFilters.savedFilters}
+              >
+                <WantedFilterSections
+                  state={wantedFilters.state}
+                  onChange={wantedFilters.setState}
+                  libraryIds={optionLibraryIds}
+                />
+              </PageFilterBuilder>
+            ),
           }}
           cutoffState={{
             items: cutoffItems,

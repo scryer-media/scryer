@@ -162,6 +162,14 @@ export const discoveryHomeFilterOptionsQuery = `query DiscoveryHomeFilterOptions
   }
 }`;
 
+/** Stored values one Discover value condition can pick from. */
+export const discoveryValueOptionsQuery = `query DiscoveryValueOptions(
+  $field: DiscoveryValueFieldValue!,
+  $input: DiscoveryHomeFilterOptionsInput
+) {
+  discoveryValueOptions(field: $field, input: $input)
+}`;
+
 export const discoveryItemsQuery = `query DiscoveryItems($input: DiscoveryItemsInput) {
   discoveryItems(input: $input) {
     totalCount
@@ -2042,6 +2050,42 @@ export const titleCatalogFilterOptionsQuery = `query TitleCatalogFilterOptions(
   }
 }`;
 
+/** Stored values one catalog value condition can pick from. */
+export const titleCatalogValueOptionsQuery = `query TitleCatalogValueOptions(
+  $field: TitleCatalogValueFieldValue!,
+  $facet: MediaFacetValue,
+  $libraryIds: [ID!]
+) {
+  titleCatalogValueOptions(
+    field: $field,
+    facet: $facet,
+    libraryIds: $libraryIds
+  )
+}`;
+
+// The catalog's quality profile filter reads its choices here, not from the
+// quality profile settings, which a viewer without settings access cannot read.
+export const titleCatalogQualityProfileOptionsQuery = `query TitleCatalogQualityProfileOptions(
+  $facet: MediaFacetValue,
+  $libraryIds: [ID!]
+) {
+  titleCatalogQualityProfileOptions(facet: $facet, libraryIds: $libraryIds) {
+    id
+    name
+  }
+}`;
+
+export const mySavedFiltersQuery = `query MySavedFilters($scope: SavedFilterScopeValue!) {
+  mySavedFilters(scope: $scope) {
+    id
+    scope
+    name
+    conditions
+    view
+    isDefault
+  }
+}`;
+
 export function buildTitlesQuery(
   projection: TitleCatalogTitleProjection = {},
   options: TitleCatalogQueryBuildOptions = {},
@@ -3494,6 +3538,7 @@ export const myUiSettingsQuery = `query MyUiSettings {
     sidebarMode
     defaultLandingView
     hiddenFacets
+    restoreLastCatalogFilters
     language
     tableColumns {
       deviceClass
@@ -4138,8 +4183,8 @@ export const serviceLogLinesSubscription = `subscription ServiceLogLines {
   serviceLogLines
 }`;
 
-export const wantedNavigationCountsQuery = `query WantedNavigationCounts($libraryIds: [ID!], $titleSearch: String, $cutoffFacet: MediaFacetValue) {
-  wantedItems(wantedKind: MISSING, facet: null, libraryIds: $libraryIds, titleSearch: $titleSearch, limit: 1, offset: 0) {
+export const wantedNavigationCountsQuery = `query WantedNavigationCounts($libraryIds: [ID!], $titleSearch: String, $titleFilter: TitleCatalogFilterInput, $itemTypes: [WantedItemTypeValue!], $excludeItemTypes: [WantedItemTypeValue!], $cutoffFacet: MediaFacetValue) {
+  wantedItems(wantedKind: MISSING, facet: null, libraryIds: $libraryIds, titleSearch: $titleSearch, titleFilter: $titleFilter, itemTypes: $itemTypes, excludeItemTypes: $excludeItemTypes, limit: 1, offset: 0) {
     totalCount
   }
   cutoffUnmetTitlesPage(facet: $cutoffFacet, libraryIds: $libraryIds, limit: 1, offset: 0) {
@@ -4150,8 +4195,8 @@ export const wantedNavigationCountsQuery = `query WantedNavigationCounts($librar
   }
 }`;
 
-export const wantedItemsQuery = `query WantedItems($wantedKind: WantedKindValue!, $facet: MediaFacetValue, $libraryIds: [ID!], $titleSearch: String, $limit: Int, $offset: Int) {
-  wantedItems(wantedKind: $wantedKind, facet: $facet, libraryIds: $libraryIds, titleSearch: $titleSearch, limit: $limit, offset: $offset) {
+export const wantedItemsQuery = `query WantedItems($wantedKind: WantedKindValue!, $facet: MediaFacetValue, $libraryIds: [ID!], $titleSearch: String, $titleFilter: TitleCatalogFilterInput, $itemTypes: [WantedItemTypeValue!], $excludeItemTypes: [WantedItemTypeValue!], $limit: Int, $offset: Int) {
+  wantedItems(wantedKind: $wantedKind, facet: $facet, libraryIds: $libraryIds, titleSearch: $titleSearch, titleFilter: $titleFilter, itemTypes: $itemTypes, excludeItemTypes: $excludeItemTypes, limit: $limit, offset: $offset) {
     items {
       id
       titleId
@@ -5260,8 +5305,8 @@ export const pendingReleasesQuery = `query PendingReleases($filter: PendingRelea
   }
 }`;
 
-export const calendarEpisodesQuery = `query CalendarEpisodes($startDate: Date!, $endDate: Date!, $libraryIds: [ID!]) {
-  calendarEpisodes(startDate: $startDate, endDate: $endDate, libraryIds: $libraryIds) {
+export const calendarEpisodesQuery = `query CalendarEpisodes($startDate: Date!, $endDate: Date!, $libraryIds: [ID!], $filter: CalendarFilterInput) {
+  calendarEpisodes(startDate: $startDate, endDate: $endDate, libraryIds: $libraryIds, filter: $filter) {
     id
     titleId
     libraryId

@@ -15,14 +15,9 @@ import {
   Sparkles,
   Tag,
   TriangleAlert,
-  X,
 } from "lucide-react";
 
-import {
-  CatalogFilterBuilderMock,
-  ListFilterField,
-  SavedViewsMock,
-} from "@/components/common/filter-builder-mock";
+import { IncludeExcludeField } from "@/components/common/filter-builder";
 import { LibraryMultiSelect } from "@/components/common/library-multi-select";
 import {
   UnderlineFilterButton,
@@ -41,11 +36,19 @@ import type {
   LibraryRecord,
   TitleCatalogFilterOptionsRecord,
 } from "@/lib/types";
-import type {
-  TitleCatalogAdvancedFilters,
-  TitleCatalogPresence,
+import type { Facet } from "@/lib/types";
+import {
+  titleCatalogAdvancedFiltersActive,
+  type TitleCatalogAdvancedFilters,
+  type TitleCatalogPresence,
 } from "@/lib/utils/title-catalog-query";
 import { cn } from "@/lib/utils";
+
+import { CatalogConditionSections } from "./catalog-condition-sections";
+import {
+  CatalogSavedFiltersBar,
+  type CatalogSavedFiltersBinding,
+} from "./catalog-saved-filters-bar";
 
 import {
   hasActiveTitleQuickFilters,
@@ -82,6 +85,8 @@ type CatalogFiltersPanelProps = {
   onToggleQuickStatus: (filter: "continuing" | "ended") => void;
   onClearQuickFilters: () => void;
   onCollapse?: () => void;
+  /** Saved filters for this catalog; absent where none can be saved. */
+  savedFilters?: CatalogSavedFiltersBinding;
   className?: string;
 };
 
@@ -199,33 +204,6 @@ function FilterLabel({
   );
 }
 
-function FilterChips({
-  values,
-  labels,
-  onRemove,
-}: {
-  values: string[];
-  labels: Map<string, string>;
-  onRemove: (value: string) => void;
-}) {
-  if (values.length === 0) return null;
-  return (
-    <div className="mt-2.5 flex flex-wrap gap-2">
-      {values.map((value) => (
-        <button
-          key={value}
-          type="button"
-          onClick={() => onRemove(value)}
-          className="inline-flex max-w-full items-center gap-2 rounded-[8px] border border-[rgba(var(--scry-accent-rgb),0.34)] bg-[rgba(var(--scry-accent-rgb),0.15)] px-2.5 py-1 text-xs font-semibold text-[var(--scry-accent-text)] transition hover:border-[rgba(var(--scry-accent-rgb),0.48)] hover:bg-[rgba(var(--scry-accent-rgb),0.22)]"
-        >
-          <span className="truncate">{labels.get(value) ?? value}</span>
-          <X className="h-3.5 w-3.5 opacity-75" aria-hidden="true" />
-        </button>
-      ))}
-    </div>
-  );
-}
-
 export function CatalogFiltersPanel({
   libraries,
   librariesLoading,
@@ -246,6 +224,7 @@ export function CatalogFiltersPanel({
   onToggleQuickStatus,
   onClearQuickFilters,
   onCollapse,
+  savedFilters,
   className,
 }: CatalogFiltersPanelProps) {
   const t = useTranslate();
@@ -283,19 +262,27 @@ export function CatalogFiltersPanel({
         : t("title.catalogFilters.selectedCount", {
             count: filters.rootFolderIds.length,
           });
+  const facet: Facet =
+    quickFilterView === "movies"
+      ? "MOVIE"
+      : quickFilterView === "anime"
+        ? "ANIME"
+        : "SERIES";
   const genreOptions = React.useMemo(
     () =>
       options.genres.map((option) => ({
-        value: option.key,
-        label: option.name,
+        code: option.key,
+        name: option.name,
+        nativeName: option.name,
       })),
     [options.genres],
   );
   const themeOptions = React.useMemo(
     () =>
       options.themes.map((option) => ({
-        value: option.key,
-        label: option.name,
+        code: option.key,
+        name: option.name,
+        nativeName: option.name,
       })),
     [options.themes],
   );
@@ -304,11 +291,13 @@ export function CatalogFiltersPanel({
     [onFiltersChange],
   );
   const handleGenreChange = React.useCallback(
-    (genreTagKeys: string[]) => onFiltersChange({ genreTagKeys }),
+    (genreTagKeys: string[], excludeGenreTagKeys: string[]) =>
+      onFiltersChange({ genreTagKeys, excludeGenreTagKeys }),
     [onFiltersChange],
   );
   const handleThemeChange = React.useCallback(
-    (themeTagKeys: string[]) => onFiltersChange({ themeTagKeys }),
+    (themeTagKeys: string[], excludeThemeTagKeys: string[]) =>
+      onFiltersChange({ themeTagKeys, excludeThemeTagKeys }),
     [onFiltersChange],
   );
   // The user-tag vocabulary comes from the registry rather than from the
@@ -316,21 +305,22 @@ export function CatalogFiltersPanel({
   // be offerable, and there is no free text to fall back on.
   const { definitions: tagDefinitions, loading: tagDefinitionsLoading } =
     useTitleTagDefinitions();
+  // Labels already chosen stay offered, so a tag removed from the registry
+  // can still be cleared.
   const userTagOptions = React.useMemo(
     () =>
-      availableTitleTagLabels(tagDefinitions, []).map((label) => ({
-        value: label,
-        label,
-      })),
-    [tagDefinitions],
-  );
-  const userTagLabels = React.useMemo(
-    () => new Map(userTagOptions.map((option) => [option.value, option.label])),
-    [userTagOptions],
+      [
+        ...new Set([
+          ...availableTitleTagLabels(tagDefinitions, []),
+          ...filters.userTagLabels,
+          ...filters.excludeUserTagLabels,
+        ]),
+      ].map((label) => ({ code: label, name: label, nativeName: label })),
+    [filters.excludeUserTagLabels, filters.userTagLabels, tagDefinitions],
   );
   const handleUserTagChange = React.useCallback(
-    (userTagLabelValues: string[]) =>
-      onFiltersChange({ userTagLabels: userTagLabelValues }),
+    (userTagLabels: string[], excludeUserTagLabels: string[]) =>
+      onFiltersChange({ userTagLabels, excludeUserTagLabels }),
     [onFiltersChange],
   );
   const minimumYearBound = options.minimumYear ?? DEFAULT_MINIMUM_YEAR;
@@ -351,20 +341,16 @@ export function CatalogFiltersPanel({
     ((minimumYear - minimumYearBound) / yearSpan) * 100;
   const maximumYearPercent =
     ((maximumYear - minimumYearBound) / yearSpan) * 100;
-  const minimumRating = filters.minimumRating ?? 0; // kept: mock replaces its slider
+  // Rows still being typed count too: Clear all removes them.
   const hasActiveFilters =
     hasActiveTitleQuickFilters(quickFilters, quickFilterView) ||
     searchValue.trim().length > 0 ||
     selectedLibraryIds.length > 0 ||
-    filters.rootFolderIds.length > 0 ||
-    filters.genreTagKeys.length > 0 ||
-    filters.themeTagKeys.length > 0 ||
-    filters.userTagLabels.length > 0 ||
-    filters.minimumYear !== null ||
-    filters.maximumYear !== null ||
-    minimumRating > 0 ||
-    filters.presences.length > 0 ||
-    filters.needsAttention;
+    titleCatalogAdvancedFiltersActive(filters) ||
+    filters.ratings.length > 0 ||
+    filters.dates.length > 0 ||
+    filters.texts.length > 0 ||
+    filters.numbers.length > 0;
   const fileGroups = fileFilterGroups({
     t,
     filters,
@@ -426,15 +412,7 @@ export function CatalogFiltersPanel({
         />
       </div>
 
-      <SavedViewsMock
-        scope={
-          quickFilterView === "movies"
-            ? "Movies"
-            : quickFilterView === "anime"
-              ? "Anime"
-              : "Series"
-        }
-      />
+      {savedFilters ? <CatalogSavedFiltersBar binding={savedFilters} /> : null}
 
       <div className="mb-4 border-b border-[var(--scry-border2)] pb-4">
         <TitleQuickFilterBar
@@ -552,77 +530,52 @@ export function CatalogFiltersPanel({
         </div>
       </div>
 
-      <ListFilterField
+      <IncludeExcludeField
         icon={<Film className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
         label={t("discovery.genres")}
-        options={genreOptions.map((option) => ({
-          code: option.value,
-          name: option.label,
-          nativeName: option.label,
-        }))}
+        options={genreOptions}
         include={filters.genreTagKeys}
-        onIncludeChange={handleGenreChange}
+        exclude={filters.excludeGenreTagKeys}
+        onChange={handleGenreChange}
         placeholder={t("discovery.selectGenres")}
       />
-      <ListFilterField
+      <IncludeExcludeField
         icon={<Sparkles className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
         label={t("title.catalogFilters.themes")}
-        options={themeOptions.map((option) => ({
-          code: option.value,
-          name: option.label,
-          nativeName: option.label,
-        }))}
+        options={themeOptions}
         include={filters.themeTagKeys}
-        onIncludeChange={handleThemeChange}
+        exclude={filters.excludeThemeTagKeys}
+        onChange={handleThemeChange}
         placeholder={t("title.catalogFilters.selectThemes")}
       />
-      <div className="mb-4" />
 
-      {/* User tags: any-of, drawn from the administrator-defined registry. An
-          empty registry has nothing to offer and no free text to fall back on,
-          so the control says where tags come from instead. */}
-      <div className="mb-4 min-w-0">
-        <FilterLabel
-          icon={<Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
-        >
-          {t("title.catalogFilters.userTags")}
-        </FilterLabel>
-        {userTagOptions.length === 0 && !tagDefinitionsLoading ? (
+      {/* User tags come from the administrator-defined registry. An empty
+          registry has nothing to offer and no free text to fall back on, so
+          the control says where tags come from instead. */}
+      {userTagOptions.length === 0 && !tagDefinitionsLoading ? (
+        <div className="mb-4 min-w-0">
+          <FilterLabel
+            icon={<Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+          >
+            {t("title.catalogFilters.userTags")}
+          </FilterLabel>
           <p className="text-[11.5px] text-[var(--scry-faint)]">
             {t("title.tagsEmptyRegistry")}
           </p>
-        ) : (
-          <MultiSelectDropdown
-            options={userTagOptions}
-            selectedValues={filters.userTagLabels}
-            onSelectedValuesChange={handleUserTagChange}
-            triggerLabel={
-              filters.userTagLabels.length === 0
-                ? t("title.catalogFilters.selectUserTags")
-                : filters.userTagLabels.length === 1
-                  ? filters.userTagLabels[0]
-                  : t("title.catalogFilters.selectedCount", {
-                      count: filters.userTagLabels.length,
-                    })
-            }
-            ariaLabel={t("title.catalogFilters.userTags")}
-            disabled={tagDefinitionsLoading}
-            size="compact"
-            chrome="toolbar"
-          />
-        )}
-        <FilterChips
-          values={filters.userTagLabels}
-          labels={userTagLabels}
-          onRemove={(label) =>
-            onFiltersChange({
-              userTagLabels: filters.userTagLabels.filter(
-                (candidate) => candidate !== label,
-              ),
-            })
-          }
+        </div>
+      ) : (
+        <IncludeExcludeField
+          icon={<Tag className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+          label={t("title.catalogFilters.userTags")}
+          options={userTagOptions}
+          include={filters.userTagLabels}
+          exclude={filters.excludeUserTagLabels}
+          onChange={handleUserTagChange}
+          disabled={tagDefinitionsLoading}
+          placeholder={t("title.catalogFilters.selectUserTags")}
         />
-      </div>
+      )}
+      <div className="mb-4" />
 
       <div className="mb-2.5 flex items-center justify-between">
         <FilterLabel
@@ -683,7 +636,12 @@ export function CatalogFiltersPanel({
         />
       </div>
 
-      <CatalogFilterBuilderMock series={quickFilterView !== "movies"} />
+      <CatalogConditionSections
+        facet={facet}
+        libraryIds={selectedLibraryIds}
+        filters={filters}
+        onFiltersChange={onFiltersChange}
+      />
     </aside>
   );
 }

@@ -135,9 +135,13 @@ export function useCatalogViewPreferences(
 
   // Until the profile loads, the sort this browser stored for this device
   // class and view applies, so the first catalog load already uses the
-  // remembered sort.
+  // remembered sort. A user who asked not to reopen catalogs as last left
+  // starts from the default sort; this browser then stores none.
   const savedSort = React.useMemo(() => {
     if (!facet) {
+      return null;
+    }
+    if (uiSettingsLoaded && uiSettings.restoreLastCatalogFilters === false) {
       return null;
     }
     return uiSettingsLoaded
