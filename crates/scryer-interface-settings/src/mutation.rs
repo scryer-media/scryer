@@ -21,9 +21,9 @@ use scryer_application::{
 use super::{
     catalog_view_update_from_input, dashboard_layout_from_input, from_api_key,
     from_oauth_client_registration, from_plugin_auto_update_settings, from_recycle_bin_settings,
-    from_title_tag_definition, from_title_tag_rewrite_counts, from_ui_settings,
-    from_verification_settings, into_oauth_client_kind, to_app_ui_dashboard_breakpoint,
-    to_verification_depth, ui_settings_update_from_input,
+    from_saved_filter, from_title_tag_definition, from_title_tag_rewrite_counts, from_ui_settings,
+    from_verification_settings, into_oauth_client_kind, to_app_saved_filter_scope,
+    to_app_ui_dashboard_breakpoint, to_verification_depth, ui_settings_update_from_input,
 };
 use scryer_interface_core::{
     AuthlessDefaultSession, LoginAttemptPrincipal, LoginErrorClassification,
@@ -904,7 +904,7 @@ impl SettingsMutations {
         &self,
         ctx: &Context<'_>,
         #[graphql(
-            desc = "Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, hidden_facets, language or table_columns keeps its current value."
+            desc = "Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, hidden_facets, language, restore_last_catalog_filters or table_columns keeps its current value."
         )]
         input: SetMyUiSettingsInput,
     ) -> GqlResult<UiSettingsPayload> {
@@ -987,6 +987,93 @@ impl SettingsMutations {
             .await
             .map_err(to_gql_error)?;
         Ok(from_ui_settings(settings))
+    }
+
+    /// Saves a named filter for the authenticated user.
+    async fn create_my_saved_filter(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Filter to save.")] input: CreateSavedFilterInput,
+    ) -> GqlResult<SavedFilterPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let filter = app
+            .create_my_saved_filter(
+                &actor,
+                scryer_application::SavedFilterDraft {
+                    scope: to_app_saved_filter_scope(input.scope),
+                    name: input.name,
+                    conditions: input.conditions.0,
+                    view: input.view.map(|view| view.0),
+                    is_default: input.is_default.unwrap_or(false),
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_saved_filter(filter))
+    }
+
+    /// Renames one of the authenticated user's saved filters or replaces its conditions or view.
+    async fn update_my_saved_filter(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Changes to apply; omitted fields keep their saved values.")]
+        input: UpdateSavedFilterInput,
+    ) -> GqlResult<SavedFilterPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let view = match input.view {
+            MaybeUndefined::Undefined => None,
+            MaybeUndefined::Null => Some(None),
+            MaybeUndefined::Value(view) => Some(Some(view.0)),
+        };
+        let filter = app
+            .update_my_saved_filter(
+                &actor,
+                input.id.as_str(),
+                scryer_application::SavedFilterUpdate {
+                    name: input.name,
+                    conditions: input.conditions.map(|conditions| conditions.0),
+                    view,
+                },
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(from_saved_filter(filter))
+    }
+
+    /// Deletes one of the authenticated user's saved filters.
+    async fn delete_my_saved_filter(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Identifier of the saved filter.")] id: ID,
+    ) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.delete_my_saved_filter(&actor, id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(true)
+    }
+
+    /// Chooses the saved filter a catalog opens with, or clears it, and returns the scope's saved filters.
+    async fn set_my_default_saved_filter(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Scope and saved filter; a null id clears the default.")]
+        input: SetDefaultSavedFilterInput,
+    ) -> GqlResult<Vec<SavedFilterPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let scope = to_app_saved_filter_scope(input.scope);
+        app.set_my_default_saved_filter(&actor, scope, input.id.as_ref().map(|id| id.as_str()))
+            .await
+            .map_err(to_gql_error)?;
+        let filters = app
+            .list_my_saved_filters(&actor, scope)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(filters.into_iter().map(from_saved_filter).collect())
     }
 
     /// Saves subtitle preferences after checking the catalog-settings permission.

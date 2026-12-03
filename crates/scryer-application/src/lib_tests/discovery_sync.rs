@@ -6556,6 +6556,8 @@ struct RecordingDiscoveryRepository {
     // the personalized generation the caller asked for is the only observable
     // that proves the visibility gate was applied.
     filter_option_context_run_ids: Mutex<Vec<Option<String>>>,
+    // The media kinds each filter-option read was scoped to.
+    filter_option_media_kinds: Mutex<Vec<Vec<String>>>,
     // Simulates a metadata language change landing between the SMG fetch and
     // the public-feed commit: the store rolls the commit back as superseded.
     supersede_public_feed_commits: Mutex<bool>,
@@ -7212,13 +7214,17 @@ impl DiscoveryRepository for RecordingDiscoveryRepository {
         _public_run_id: Option<&str>,
         context_run_id: Option<&str>,
         _readable_library_ids: &[String],
-        _allowed_media_kinds: &[String],
+        allowed_media_kinds: &[String],
         _include_unresolved: bool,
     ) -> AppResult<DiscoveryHomeFilterOptions> {
         self.filter_option_context_run_ids
             .lock()
             .await
             .push(context_run_id.map(str::to_string));
+        self.filter_option_media_kinds
+            .lock()
+            .await
+            .push(allowed_media_kinds.to_vec());
         Ok(DiscoveryHomeFilterOptions::default())
     }
 
@@ -8698,6 +8704,61 @@ async fn discovery_sync_reenabling_personalized_submits_on_the_next_run() {
     assert_eq!(submitted_inputs[0].subjects[0].tmdb_id, Some(603));
     drop(submitted_inputs);
     assert_eq!(discovery.commits.lock().await.len(), 1);
+}
+
+/// Filter options leave out a facet the instance has turned off, and follow
+/// the facets the caller shows when it names them.
+#[tokio::test]
+async fn discovery_filter_options_skip_disabled_facets_and_follow_named_ones() {
+    let gateway = Arc::new(SnapshotMetadataGateway::default());
+    let settings = settings_with_personalized_discovery(true).await;
+    let (app, admin, _titles) =
+        bootstrap_with_metadata_gateway_settings_and_titles(gateway, settings);
+    let discovery = Arc::new(RecordingDiscoveryRepository::default());
+    let app = app.with_test_overrides(|builder| builder.with_discovery_store(discovery.clone()));
+    let read = |content_types: Vec<&'static str>| {
+        let app = &app;
+        let admin = &admin;
+        let discovery = &discovery;
+        async move {
+            app.discovery_home_filter_options(
+                admin,
+                DiscoveryHomeQuery {
+                    filters: DiscoveryHomeFilters {
+                        content_types: content_types.into_iter().map(str::to_string).collect(),
+                        ..DiscoveryHomeFilters::default()
+                    },
+                    ..DiscoveryHomeQuery::default()
+                },
+            )
+            .await
+            .expect("discovery filter options load");
+            discovery
+                .filter_option_media_kinds
+                .lock()
+                .await
+                .pop()
+                .expect("the options read was scoped")
+        }
+    };
+    assert_eq!(read(vec![]).await, vec!["anime", "movie", "series"]);
+    assert_eq!(read(vec!["series", "movie"]).await, vec!["movie", "series"]);
+
+    app.services
+        .config
+        .settings
+        .upsert_setting_json(
+            SETTINGS_SCOPE_SYSTEM,
+            crate::DISABLED_FACETS_KEY,
+            None,
+            serde_json::to_string(&["anime"]).expect("serialize the disabled facets"),
+            "test",
+            None,
+        )
+        .await
+        .expect("store the disabled facets");
+    assert_eq!(read(vec![]).await, vec!["movie", "series"]);
+    assert_eq!(read(vec!["anime"]).await, Vec::<String>::new());
 }
 
 #[tokio::test]

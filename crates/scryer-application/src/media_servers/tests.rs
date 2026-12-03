@@ -629,6 +629,7 @@ impl DomainEventRepository for TestDomainEventRepository {
         _: Option<crate::TitleHistoryTitleScope<'_>>,
         _: bool,
         _: Option<&str>,
+        _: &crate::TitleHistoryConditions,
         _: usize,
         _: usize,
     ) -> AppResult<Vec<DomainEvent>> {

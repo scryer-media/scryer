@@ -23,6 +23,7 @@ use scryer_domain::{
 };
 
 use super::*;
+use crate::TitleCatalogFilter;
 use crate::acquisition::convergence::convergence_scope_key;
 use crate::acquisition::targets::{AcquisitionTarget, HeldMovie};
 use crate::contracts::{QueueDownloadOutcome, SubmissionConflictPolicy, SubmissionScope};
@@ -48,6 +49,57 @@ pub struct WantedViewConvergence {
     pub state: WantedConvergenceState,
     pub indexers_covered: i32,
     pub indexers_routed: i32,
+}
+
+/// What the Wanted page can be narrowed to beyond its kind, facet, libraries
+/// and title search. A read-side view only: the wanted walk and searches
+/// never read it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct WantedViewFilter {
+    /// Conditions on each item's title, the ones the catalog takes.
+    pub title: TitleCatalogFilter,
+    /// Item types to keep, any-of. Empty keeps every type.
+    pub item_types: Vec<WantedItemType>,
+    /// Item types to drop.
+    pub exclude_item_types: Vec<WantedItemType>,
+}
+
+impl WantedViewFilter {
+    fn keeps_item_type(&self, item_type: WantedItemType) -> bool {
+        (self.item_types.is_empty() || self.item_types.contains(&item_type))
+            && !self.exclude_item_types.contains(&item_type)
+    }
+}
+
+/// What a wanted item is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum WantedItemType {
+    /// A movie, including a movie that belongs to a series.
+    Movie,
+    /// An episode of a numbered season.
+    Episode,
+    /// An episode of season 0.
+    Special,
+}
+
+impl WantedItemType {
+    fn of(view: &WantedScopeView) -> Self {
+        Self::classify(&view.media_type, view.season_number.as_deref())
+    }
+
+    /// An episode whose season is stored as 0 is a special; one whose
+    /// season is missing or unreadable counts as an episode.
+    fn classify(media_type: &str, season_number: Option<&str>) -> Self {
+        if media_type != "episode" {
+            return Self::Movie;
+        }
+        let season = season_number.and_then(|season| season.trim().parse::<i64>().ok());
+        if season == Some(0) {
+            Self::Special
+        } else {
+            Self::Episode
+        }
+    }
 }
 
 /// One derived wanted/upgrades row: the target coordinates, the
@@ -161,6 +213,7 @@ impl AppUseCase {
         facet: Option<MediaFacet>,
         library_ids: Vec<String>,
         title_search: Option<String>,
+        mut filter: WantedViewFilter,
         limit: i64,
         offset: i64,
     ) -> AppResult<(Vec<WantedScopeView>, i64)> {
@@ -205,7 +258,23 @@ impl AppUseCase {
                         .is_some_and(|name| name.to_ascii_lowercase().contains(needle))
                 })
             })
+            .filter(|view| filter.keeps_item_type(WantedItemType::of(view)))
             .collect::<Vec<_>>();
+        let filtered = if filter.title == TitleCatalogFilter::default() {
+            filtered
+        } else {
+            let mut library_ids = authorized_ids.iter().cloned().collect::<Vec<_>>();
+            library_ids.sort_unstable();
+            self.prepare_title_catalog_filter(&mut filter.title, &library_ids)
+                .await?;
+            let matching = self
+                .wanted_titles_matching(facet, &library_ids, &filtered, filter.title)
+                .await?;
+            filtered
+                .into_iter()
+                .filter(|view| matching.contains(&view.title_id))
+                .collect()
+        };
 
         let total = filtered.len() as i64;
         let offset = offset.max(0) as usize;
@@ -222,6 +291,42 @@ impl AppUseCase {
         self.attach_page_convergence(&mut page).await?;
 
         Ok((page, total))
+    }
+
+    /// The titles among `views` that pass the catalog conditions in `filter`.
+    /// The store splits the candidates across statements by its bind limit.
+    async fn wanted_titles_matching(
+        &self,
+        facet: Option<MediaFacet>,
+        library_ids: &[String],
+        views: &[&WantedScopeView],
+        filter: TitleCatalogFilter,
+    ) -> AppResult<HashSet<String>> {
+        let mut candidates = views
+            .iter()
+            .map(|view| view.title_id.clone())
+            .collect::<Vec<_>>();
+        candidates.sort_unstable();
+        candidates.dedup();
+        // No candidates would read as no id narrowing at all.
+        if candidates.is_empty() {
+            return Ok(HashSet::new());
+        }
+        Ok(self
+            .services
+            .catalog
+            .titles
+            .list_title_ids_matching_catalog_filter(
+                facet,
+                library_ids,
+                TitleCatalogFilter {
+                    title_ids: candidates,
+                    ..filter
+                },
+            )
+            .await?
+            .into_iter()
+            .collect())
     }
 
     async fn current_wanted_projection(
@@ -2890,4 +2995,46 @@ fn sort_wanted_views(rows: &mut [WantedScopeView]) {
             })
             .then_with(|| left.scope_key.cmp(&right.scope_key))
     });
+}
+
+#[cfg(test)]
+mod wanted_item_type_tests {
+    use super::{WantedItemType, WantedViewFilter};
+
+    #[test]
+    fn item_type_reads_media_type_and_stored_season() {
+        use WantedItemType::*;
+        for (media_type, season, expected) in [
+            ("movie", None, Movie),
+            ("movie", Some("0"), Movie),
+            ("episode", Some("0"), Special),
+            ("episode", Some(" 0 "), Special),
+            ("episode", Some("00"), Special),
+            ("episode", Some("1"), Episode),
+            ("episode", None, Episode),
+            ("episode", Some("x"), Episode),
+        ] {
+            assert_eq!(
+                WantedItemType::classify(media_type, season),
+                expected,
+                "{media_type} {season:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn item_types_include_then_exclude() {
+        use WantedItemType::*;
+        let filter = |item_types: Vec<WantedItemType>, exclude_item_types| WantedViewFilter {
+            item_types,
+            exclude_item_types,
+            ..WantedViewFilter::default()
+        };
+        assert!(filter(vec![], vec![]).keeps_item_type(Special));
+        assert!(filter(vec![Episode], vec![]).keeps_item_type(Episode));
+        assert!(!filter(vec![Episode], vec![]).keeps_item_type(Special));
+        assert!(!filter(vec![], vec![Special]).keeps_item_type(Special));
+        assert!(filter(vec![], vec![Special]).keeps_item_type(Movie));
+        assert!(!filter(vec![Episode], vec![Episode]).keeps_item_type(Episode));
+    }
 }

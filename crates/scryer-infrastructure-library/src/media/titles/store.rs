@@ -5,13 +5,14 @@ use chrono::{DateTime, Utc};
 use scryer_application::{
     AppError, AppResult, CatalogOwnedExternalIdRecord, CatalogOwnedProbe, CatalogOwnedTitleRecord,
     CreateTitleOutcome, MAX_USER_TAGS_PER_TITLE, MetadataFieldUpdate, PendingImportStatus,
-    PendingTitleHydration, SortDirection, TitleArtworkUrlUpdate, TitleCatalogContentStatus,
-    TitleCatalogFilter, TitleCatalogFilterCounts, TitleCatalogFilterOptions, TitleCatalogPresence,
-    TitleCatalogProfileNames, TitleCatalogResult, TitleCatalogSort, TitleCatalogSortKey,
-    TitleCatalogTagFilterOption, TitleCredit, TitleDeletePreviewInfo, TitleExternalIdLookup,
-    TitleExternalIdLookupMatch, TitleFolderWrite, TitleListProjection, TitleMetadataUpdate,
-    TitleOptionsPatch, TitleRatingSummary, TitleRepository, TitleTagDefinitionSummary,
-    TitleTagMembershipCounts, is_reserved_title_tag,
+    PendingTitleHydration, SortDirection, TITLE_CATALOG_VALUE_OPTION_LIMIT, TitleArtworkUrlUpdate,
+    TitleCatalogContentStatus, TitleCatalogFilter, TitleCatalogFilterCounts,
+    TitleCatalogFilterOptions, TitleCatalogPresence, TitleCatalogProfileNames, TitleCatalogResult,
+    TitleCatalogSort, TitleCatalogSortKey, TitleCatalogTagFilterOption, TitleCatalogValueField,
+    TitleCredit, TitleDeletePreviewInfo, TitleExternalIdLookup, TitleExternalIdLookupMatch,
+    TitleFolderWrite, TitleListProjection, TitleMetadataUpdate, TitleOptionsPatch,
+    TitleRatingSummary, TitleRepository, TitleTagDefinitionSummary, TitleTagMembershipCounts,
+    is_reserved_title_tag,
     persisted_records::{
         PersistedTitleDecodeOptions, PersistedTitleReadMode, finalize_persisted_title,
     },
@@ -238,10 +239,17 @@ impl Drop for TitleFolderWriteScope {
     }
 }
 
-#[derive(Clone, Copy)]
-enum TitleCatalogSqlDialect {
+/// The SQL dialect a catalog or discovery condition is written for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TitleCatalogSqlDialect {
     Sqlite,
     Postgres,
+}
+
+impl TitleCatalogSqlDialect {
+    pub fn for_datastore(datastore: &StoreDatastore) -> Self {
+        title_catalog_dialect_for_datastore(datastore)
+    }
 }
 
 #[derive(Clone)]
@@ -1677,6 +1685,65 @@ impl TitleRepository for TitleStore {
         catalog_owned_title_records_from_rows(rows)
     }
 
+    /// One statement over the catalog's own filter predicate, reading only the
+    /// id: the same indexes serve it as serve the catalog page.
+    async fn list_title_ids_matching_catalog_filter(
+        &self,
+        facet: Option<MediaFacet>,
+        library_ids: &[String],
+        filter: TitleCatalogFilter,
+    ) -> AppResult<Vec<String>> {
+        if library_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let dialect = title_catalog_dialect_for_datastore(&self.datastore);
+        if filter.title_ids.is_empty() {
+            let (where_sql, args) =
+                build_title_catalog_where_sql(facet, library_ids, None, &filter, dialect);
+            let sql = format!("SELECT titles.id FROM titles WHERE {where_sql}");
+            return SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+                .await?
+                .iter()
+                .map(|row| row.text("id"))
+                .collect();
+        }
+        // The candidate ids share each statement with the filter's own binds,
+        // so a chunk holds what the engine's limit leaves after those.
+        let (_, other_args) = build_title_catalog_where_sql(
+            facet.clone(),
+            library_ids,
+            None,
+            &TitleCatalogFilter {
+                title_ids: Vec::new(),
+                ..filter.clone()
+            },
+            dialect,
+        );
+        let limit = max_binds(&self.datastore.read_exec());
+        let room = limit.saturating_sub(other_args.len()).max(1);
+        let (candidates, per_statement) =
+            id_list_statements(&filter.title_ids, 1, other_args.len(), limit, room);
+        let mut matching = Vec::new();
+        for chunk in candidates.chunks(per_statement) {
+            let chunk_filter = TitleCatalogFilter {
+                title_ids: chunk.to_vec(),
+                ..filter.clone()
+            };
+            let (where_sql, args) = build_title_catalog_where_sql(
+                facet.clone(),
+                library_ids,
+                None,
+                &chunk_filter,
+                dialect,
+            );
+            let sql = format!("SELECT titles.id FROM titles WHERE {where_sql}");
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                matching.push(row.text("id")?);
+            }
+        }
+        Ok(matching)
+    }
+
     /// Served by `idx_titles_library_name` (`library_id, lower(name), id`),
     /// which covers the filter, the order and the id.
     async fn list_title_ids_for_libraries(
@@ -1877,6 +1944,28 @@ impl TitleRepository for TitleStore {
     ) -> AppResult<TitleCatalogFilterOptions> {
         fetch_title_catalog_filter_options(&self.datastore, facet, library_ids, root_folder_ids)
             .await
+    }
+
+    async fn title_catalog_value_options(
+        &self,
+        facet: Option<MediaFacet>,
+        library_ids: &[String],
+        root_folder_ids: &[String],
+        field: TitleCatalogValueField,
+    ) -> AppResult<Vec<String>> {
+        if library_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (scope_sql, scope_args) =
+            build_title_catalog_options_scope_sql(facet, library_ids, root_folder_ids);
+        let sql = catalog_conditions::value_options_sql(
+            field,
+            title_catalog_dialect_for_datastore(&self.datastore),
+            &scope_sql,
+            TITLE_CATALOG_VALUE_OPTION_LIMIT,
+        );
+        let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &scope_args).await?;
+        rows.iter().map(|row| row.text("value")).collect()
     }
 
     async fn list_by_external_ids(&self, source: &str, values: &[String]) -> AppResult<Vec<Title>> {
@@ -6002,17 +6091,38 @@ fn build_title_catalog_where_sql(
     filter: &TitleCatalogFilter,
     dialect: TitleCatalogSqlDialect,
 ) -> (String, Vec<SqlArg>) {
+    build_title_catalog_where_sql_scoped(Some(library_ids), facet, query, filter, dialect)
+}
+
+/// The catalog predicate on `titles` for a caller that has already scoped
+/// the title to its libraries, such as a join from another table.
+pub(crate) fn build_title_catalog_condition_sql(
+    filter: &TitleCatalogFilter,
+    dialect: TitleCatalogSqlDialect,
+) -> (String, Vec<SqlArg>) {
+    build_title_catalog_where_sql_scoped(None, None, None, filter, dialect)
+}
+
+fn build_title_catalog_where_sql_scoped(
+    library_ids: Option<&[String]>,
+    facet: Option<MediaFacet>,
+    query: Option<&crate::queries::title_search::ResolvedTitleSearch>,
+    filter: &TitleCatalogFilter,
+    dialect: TitleCatalogSqlDialect,
+) -> (String, Vec<SqlArg>) {
     let mut clauses = Vec::<String>::new();
     let mut args = Vec::new();
 
-    if library_ids.is_empty() {
-        clauses.push("1 = 0".to_string());
-    } else {
-        let placeholders = std::iter::repeat_n("{}", library_ids.len())
-            .collect::<Vec<_>>()
-            .join(", ");
-        clauses.push(format!("library_id IN ({placeholders})"));
-        args.extend(library_ids.iter().cloned().map(SqlArg::Text));
+    match library_ids {
+        None => {}
+        Some([]) => clauses.push("1 = 0".to_string()),
+        Some(library_ids) => {
+            let placeholders = std::iter::repeat_n("{}", library_ids.len())
+                .collect::<Vec<_>>()
+                .join(", ");
+            clauses.push(format!("library_id IN ({placeholders})"));
+            args.extend(library_ids.iter().cloned().map(SqlArg::Text));
+        }
     }
 
     if let Some(facet) = facet {
@@ -6130,6 +6240,16 @@ fn build_title_catalog_where_sql(
         clauses.push(clause);
     }
 
+    catalog_conditions::push_condition_clauses(
+        &filter.conditions,
+        dialect,
+        &mut clauses,
+        &mut args,
+    );
+
+    if clauses.is_empty() {
+        clauses.push("1 = 1".to_string());
+    }
     (clauses.join(" AND "), args)
 }
 
@@ -6536,7 +6656,9 @@ fn nullable_text_missing_direction(direction: SortDirection) -> &'static str {
     }
 }
 
-fn title_catalog_dialect_for_datastore(datastore: &StoreDatastore) -> TitleCatalogSqlDialect {
+pub(crate) fn title_catalog_dialect_for_datastore(
+    datastore: &StoreDatastore,
+) -> TitleCatalogSqlDialect {
     match datastore {
         StoreDatastore::Sqlite { .. } => TitleCatalogSqlDialect::Sqlite,
         StoreDatastore::Postgres { .. } => TitleCatalogSqlDialect::Postgres,
@@ -8361,6 +8483,9 @@ async fn delete_indexer_search_learning_for_title_tx(
     Ok(())
 }
 
+#[cfg(test)]
+mod catalog_condition_tests;
+pub mod catalog_conditions;
 #[cfg(test)]
 mod catalog_presence_tests;
 #[cfg(test)]

@@ -845,8 +845,18 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The template list carries names only; one template is read whole
     // through `posterOverlayTemplate`: 218->219.
     assert!(query_field_names.contains(&"posterOverlayTemplate"));
+    // Catalog filter pickers list stored values through
+    // `titleCatalogValueOptions`, and saved filters are read through
+    // `mySavedFilters`, and the quality profile filter lists its choices
+    // through `titleCatalogQualityProfileOptions`: 219->222.
+    assert!(query_field_names.contains(&"titleCatalogValueOptions"));
+    assert!(query_field_names.contains(&"mySavedFilters"));
+    assert!(query_field_names.contains(&"titleCatalogQualityProfileOptions"));
+    // Discover's filter pickers list stored values through
+    // `discoveryValueOptions`: 222->223.
+    assert!(query_field_names.contains(&"discoveryValueOptions"));
     assert_eq!(
-        query_field_count, 219,
+        query_field_count, 223,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -1020,8 +1030,20 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // setting, not a mutation of their own.
     assert!(mutation_field_names.contains(&"setPosterPushConnection"));
     assert!(!mutation_field_names.contains(&"setLifecycleRuleShowDeletionDateOnPosters"));
+    // Saved filters add create, update, delete and set-default: 323->327.
+    for name in [
+        "createMySavedFilter",
+        "updateMySavedFilter",
+        "deleteMySavedFilter",
+        "setMyDefaultSavedFilter",
+    ] {
+        assert!(
+            mutation_field_names.contains(&name),
+            "missing mutation {name}"
+        );
+    }
     assert_eq!(
-        mutation_field_count, 323,
+        mutation_field_count, 327,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1744,9 +1766,45 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // Catalog conditions add five inputs and nine enums; saved filters add
+    // SavedFilterPayload, SavedFilterScopeValue and three inputs: 1122->1141.
+    for name in [
+        "TitleCatalogRatingConditionInput",
+        "TitleCatalogValueFieldValue",
+        "SavedFilterPayload",
+        "SavedFilterScopeValue",
+        "CreateSavedFilterInput",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // The quality profile filter lists its choices as
+    // TitleCatalogQualityProfileOptionPayload, and Discover conditions add
+    // DiscoveryValueConditionInput, DiscoveryTextConditionInput and their two
+    // field enums: 1141->1146.
+    for name in [
+        "TitleCatalogQualityProfileOptionPayload",
+        "DiscoveryValueConditionInput",
+        "DiscoveryValueFieldValue",
+        "DiscoveryTextConditionInput",
+        "DiscoveryTextFieldValue",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
+    // Filters on Wanted, the calendar and history add WantedItemTypeValue,
+    // CalendarEntryKindValue, CalendarFilterInput,
+    // CalendarTextConditionInput and TitleHistoryEventTimeInput: 1146->1151.
+    for name in [
+        "WantedItemTypeValue",
+        "CalendarEntryKindValue",
+        "CalendarFilterInput",
+        "CalendarTextConditionInput",
+        "TitleHistoryEventTimeInput",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
     assert_eq!(
         public_types.len(),
-        1122,
+        1151,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1767,7 +1825,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Rule-picked seasons add RequestShapedNumberList: OBJECT 591->592.
     // The library numbering switch adds SwitchLibraryNumberingPayload:
     // OBJECT 592->593.
-    assert_eq!(kind_count("OBJECT"), 609);
+    // Saved filters add SavedFilterPayload: OBJECT 609->610, and the quality
+    // profile filter adds TitleCatalogQualityProfileOptionPayload: 610->611.
+    assert_eq!(kind_count("OBJECT"), 611);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -1775,14 +1835,22 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     assert!(public_type_names.contains(&"SetLibraryFullHashBackfillInput"));
     // Library numbering adds its switch, preview and pending-choice inputs:
     // INPUT_OBJECT 260->263, and poster overlays add five: 263->268.
-    assert_eq!(kind_count("INPUT_OBJECT"), 270);
+    // Catalog conditions add five condition inputs, and saved filters add
+    // their create, update and set-default inputs: 270->278. Discover adds its
+    // value and text condition inputs: 278->280. Calendar and history
+    // filters add three: 280->283.
+    assert_eq!(kind_count("INPUT_OBJECT"), 283);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
     // outcome enums, and manual-import verdicts add ManualImportVerdictValue:
     // ENUM 223->229.
     // Library numbering adds LibraryNumberingValue: ENUM 229->230.
-    assert_eq!(kind_count("ENUM"), 231);
+    // Catalog conditions add nine field, operator and match enums, and saved
+    // filters add SavedFilterScopeValue: ENUM 231->241. Discover adds its value
+    // and text field enums: 241->243. Wanted item types and calendar entry
+    // kinds: 243->245.
+    assert_eq!(kind_count("ENUM"), 245);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
@@ -3112,6 +3180,17 @@ async fn graphql_introspection_title_history_filter_uses_event_type_enum() {
     let collection_id = id_list_input("collectionId");
     assert_eq!(collection_id["type"]["kind"], "SCALAR");
     assert_eq!(collection_id["type"]["name"], "ID");
+    let event_time = id_list_input("eventTime");
+    assert_eq!(event_time["type"]["kind"], "INPUT_OBJECT");
+    assert_eq!(event_time["type"]["name"], "TitleHistoryEventTimeInput");
+    for name in ["actorKinds", "excludeActorKinds"] {
+        let field = id_list_input(name);
+        assert_eq!(field["type"]["kind"], "LIST", "{name}");
+        assert_eq!(
+            field["type"]["ofType"]["ofType"]["name"], "ActorKindValue",
+            "{name}"
+        );
+    }
 
     let names: Vec<&str> = body["data"]["eventType"]["enumValues"]
         .as_array()

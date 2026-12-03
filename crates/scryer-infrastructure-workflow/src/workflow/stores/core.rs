@@ -6,7 +6,7 @@ use scryer_application::{
     DownloadSubmission, DownloadSubmissionActorSnapshot, DownloadSubmissionIdentity,
     ExternalImportMonitorSnapshotChunk, ExternalImportMonitorSnapshotEntryKind, ImportArtifact,
     JobKey, JobRunRecord, JobRunStatus, JobTriggerSource, PendingReleaseStatus, SubmissionScope,
-    SuccessfulGrabCommit, TitleHistoryTitleScope, WorkflowOperationInfo,
+    SuccessfulGrabCommit, TitleHistoryConditions, TitleHistoryTitleScope, WorkflowOperationInfo,
 };
 use scryer_domain::download_identity::DownloadId;
 use scryer_domain::{
@@ -1470,6 +1470,7 @@ pub fn build_title_history_filter_sql(
     title_scope: Option<TitleHistoryTitleScope<'_>>,
     include_titleless: bool,
     download_id: Option<&str>,
+    conditions: &TitleHistoryConditions,
 ) -> (String, Vec<SqlArg>) {
     // No `title_id IS NOT NULL` here. A row with no `title_id` is not a
     // malformed row, it is an event with no catalog title behind it: FR-026
@@ -1505,7 +1506,7 @@ pub fn build_title_history_filter_sql(
         }
     }
     let (scope_clauses, scope_args) =
-        title_history_scope_clauses(title_scope, include_titleless, download_id);
+        title_history_scope_clauses(title_scope, include_titleless, download_id, conditions);
     clauses.extend(scope_clauses);
     args.extend(scope_args);
     // Every `event_types` arm pushes a clause, so this is never empty today;
@@ -1712,12 +1713,14 @@ fn title_history_event_type_parts(
     out
 }
 
-/// The title-scope and download clauses of a title-history read, with their
-/// binds in placeholder order.
+/// The title-scope, download and condition clauses of a title-history read,
+/// with their binds in placeholder order. The conditions are tests on the
+/// rows the event-type and title indexes walk.
 fn title_history_scope_clauses(
     title_scope: Option<TitleHistoryTitleScope<'_>>,
     include_titleless: bool,
     download_id: Option<&str>,
+    conditions: &TitleHistoryConditions,
 ) -> (Vec<String>, Vec<SqlArg>) {
     let mut clauses: Vec<String> = Vec::new();
     let mut args = Vec::new();
@@ -1761,6 +1764,47 @@ fn title_history_scope_clauses(
         clauses.push("download_id = {}".to_string());
         args.push(SqlArg::Text(download_id.to_string()));
     }
+    let mut range = Vec::new();
+    if let Some(from) = conditions.occurred_from {
+        range.push("occurred_at >= {}");
+        args.push(SqlArg::Timestamp(from));
+    }
+    if let Some(until) = conditions.occurred_until {
+        range.push("occurred_at < {}");
+        args.push(SqlArg::Timestamp(until));
+    }
+    if !range.is_empty() {
+        let range = range.join(" AND ");
+        clauses.push(if conditions.occurred_negate {
+            format!("NOT ({range})")
+        } else {
+            format!("({range})")
+        });
+    }
+    if !conditions.actor_kinds.is_empty() {
+        clauses.push(format!(
+            "actor_kind IN ({})",
+            placeholders(conditions.actor_kinds.len())
+        ));
+        args.extend(
+            conditions
+                .actor_kinds
+                .iter()
+                .map(|kind| SqlArg::Text(kind.as_str().to_string())),
+        );
+    }
+    if !conditions.exclude_actor_kinds.is_empty() {
+        clauses.push(format!(
+            "actor_kind NOT IN ({})",
+            placeholders(conditions.exclude_actor_kinds.len())
+        ));
+        args.extend(
+            conditions
+                .exclude_actor_kinds
+                .iter()
+                .map(|kind| SqlArg::Text(kind.as_str().to_string())),
+        );
+    }
     (clauses, args)
 }
 
@@ -1783,6 +1827,7 @@ pub fn build_title_history_merged_page_sql(
     title_scope: Option<TitleHistoryTitleScope<'_>>,
     include_titleless: bool,
     download_id: Option<&str>,
+    conditions: &TitleHistoryConditions,
     page_size: usize,
     offset: usize,
 ) -> Option<(String, Vec<SqlArg>)> {
@@ -1822,7 +1867,7 @@ pub fn build_title_history_merged_page_sql(
     let mut branches = Vec::with_capacity(parts.len());
     for (index, (part, part_args)) in parts.into_iter().enumerate() {
         let (scope_clauses, scope_args) =
-            title_history_scope_clauses(title_scope, include_titleless, None);
+            title_history_scope_clauses(title_scope, include_titleless, None, conditions);
         let mut predicate = part;
         for clause in scope_clauses {
             predicate.push_str(" AND ");

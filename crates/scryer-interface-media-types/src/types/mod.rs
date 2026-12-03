@@ -1,5 +1,6 @@
 mod acquisition;
 mod analysis;
+mod conditions;
 mod discovery;
 mod events;
 mod external_import;
@@ -26,6 +27,7 @@ mod subtitles;
 
 pub use acquisition::*;
 pub use analysis::*;
+pub use conditions::*;
 pub use discovery::*;
 pub use events::*;
 pub use external_import::*;

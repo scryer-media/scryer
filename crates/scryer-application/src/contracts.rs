@@ -1692,9 +1692,98 @@ pub struct TitleHistoryFilter {
     pub download_id: Option<String>,
     pub episode_id: Option<String>,
     pub collection_id: Option<String>,
+    /// Keep events whose time falls in this day range, counted in the
+    /// viewer's days from the application clock; `None` keeps every time.
+    pub occurred: Option<TitleHistoryOccurred>,
+    /// Who started the event, any-of. Empty keeps every actor kind.
+    pub actor_kinds: Vec<scryer_domain::DomainEventActorKind>,
+    /// Actor kinds to drop.
+    pub exclude_actor_kinds: Vec<scryer_domain::DomainEventActorKind>,
     pub group_by_event: bool,
     pub limit: usize,
     pub offset: usize,
+}
+
+/// A day range on a history event's time.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleHistoryOccurred {
+    pub range: TitleCatalogDateRange,
+    /// Keep the events outside the range instead.
+    pub negate: bool,
+    /// Minutes the viewer's clock is ahead of UTC. Days, today included,
+    /// start at the viewer's midnight; 0 counts UTC days.
+    pub utc_offset_minutes: i32,
+}
+
+/// The history conditions a store applies, with relative days already
+/// resolved to instants. A read-side view only: nothing recorded or retained
+/// changes with it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TitleHistoryConditions {
+    /// First instant kept, inclusive.
+    pub occurred_from: Option<DateTime<Utc>>,
+    /// First instant past the range, exclusive.
+    pub occurred_until: Option<DateTime<Utc>>,
+    /// Keep the events outside `occurred_from..occurred_until` instead.
+    pub occurred_negate: bool,
+    pub actor_kinds: Vec<scryer_domain::DomainEventActorKind>,
+    pub exclude_actor_kinds: Vec<scryer_domain::DomainEventActorKind>,
+}
+
+impl TitleHistoryConditions {
+    /// The store conditions of `filter`, with its day range read in the
+    /// viewer's days as of `now`.
+    pub fn from_filter(filter: &TitleHistoryFilter, now: DateTime<Utc>) -> Self {
+        let mut conditions = Self {
+            actor_kinds: filter.actor_kinds.clone(),
+            exclude_actor_kinds: filter.exclude_actor_kinds.clone(),
+            ..Self::default()
+        };
+        if let Some(occurred) = &filter.occurred {
+            // An offset past a day is not a clock; it reads as UTC.
+            let offset =
+                chrono::FixedOffset::east_opt(occurred.utc_offset_minutes.saturating_mul(60))
+                    .unwrap_or(chrono::FixedOffset::east_opt(0).expect("UTC is an offset"));
+            let today = now.with_timezone(&offset).date_naive();
+            let (first, last) = occurred.range.bounds(today);
+            let start_of = |day: chrono::NaiveDate| {
+                day.and_time(chrono::NaiveTime::MIN)
+                    .and_local_timezone(offset)
+                    .single()
+                    .map(|start| start.with_timezone(&Utc))
+            };
+            conditions.occurred_from = first.and_then(start_of);
+            conditions.occurred_until = last.and_then(|day| day.succ_opt()).and_then(start_of);
+            conditions.occurred_negate = occurred.negate;
+        }
+        conditions
+    }
+
+    /// Whether an event at `occurred_at` by `actor_kind` passes. A record
+    /// whose time cannot be read passes no time range and every negated one.
+    pub fn matches(
+        &self,
+        occurred_at: &str,
+        actor_kind: Option<scryer_domain::DomainEventActorKind>,
+    ) -> bool {
+        let actor_kind = actor_kind.unwrap_or(scryer_domain::DomainEventActorKind::System);
+        if !self.actor_kinds.is_empty() && !self.actor_kinds.contains(&actor_kind) {
+            return false;
+        }
+        if self.exclude_actor_kinds.contains(&actor_kind) {
+            return false;
+        }
+        if self.occurred_from.is_none() && self.occurred_until.is_none() {
+            return true;
+        }
+        let inside = DateTime::parse_from_rfc3339(occurred_at)
+            .map(|at| at.with_timezone(&Utc))
+            .is_ok_and(|at| {
+                self.occurred_from.is_none_or(|from| at >= from)
+                    && self.occurred_until.is_none_or(|until| at < until)
+            });
+        inside != self.occurred_negate
+    }
 }
 
 /// One page of title history. It carries no count of the matching records:

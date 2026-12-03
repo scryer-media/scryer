@@ -45,9 +45,18 @@ async fn list(
     kind: WantedKind,
     facet: Option<MediaFacet>,
 ) -> (Vec<WantedScopeView>, i64) {
-    app.list_wanted_scope_views(user, kind, facet, Vec::new(), None, 50, 0)
-        .await
-        .expect("list the wanted view")
+    app.list_wanted_scope_views(
+        user,
+        kind,
+        facet,
+        Vec::new(),
+        None,
+        Default::default(),
+        50,
+        0,
+    )
+    .await
+    .expect("list the wanted view")
 }
 
 /// Missing means "should exist and does not": the held movie is neither a
@@ -174,4 +183,112 @@ async fn a_held_movie_is_not_searched() {
             "the held movie is not a bulk search scope of {kind:?}"
         );
     }
+}
+
+/// Two missing movies, `film-old` from 2001 and `film-new` from 2024, both
+/// past their availability gate and present in the catalog.
+async fn two_missing_movies() -> (AppUseCase, User) {
+    let open_theatrical = Utc::now().date_naive() - chrono::Duration::days(200);
+    let (app, user) = bootstrap();
+    for (id, year) in [("film-old", 2001), ("film-new", 2024)] {
+        let mut title = make_due_hydration_title(id, MediaFacet::Movie, 1);
+        title.year = Some(year);
+        app.services
+            .catalog
+            .titles
+            .create(title)
+            .await
+            .expect("create title");
+    }
+    let app = app.with_test_overrides(|services| {
+        services.with_media_files(Arc::new(MockMediaFileRepo {
+            missing_scope_candidates_override: Some(MissingScopeCandidates {
+                titles: vec![
+                    movie_candidate("film-old", open_theatrical),
+                    movie_candidate("film-new", open_theatrical),
+                ],
+                ..Default::default()
+            }),
+            ..Default::default()
+        }))
+    });
+    (app, user)
+}
+
+async fn filtered(app: &AppUseCase, user: &User, filter: WantedViewFilter) -> (Vec<String>, i64) {
+    let (views, total) = app
+        .list_wanted_scope_views(
+            user,
+            WantedKind::Missing,
+            None,
+            Vec::new(),
+            None,
+            filter,
+            50,
+            0,
+        )
+        .await
+        .expect("list the wanted view");
+    let mut ids = views
+        .into_iter()
+        .map(|view| view.title_id)
+        .collect::<Vec<_>>();
+    ids.sort();
+    (ids, total)
+}
+
+/// Item types and title conditions narrow the page and its total alike; an
+/// empty filter lists what the page listed before.
+#[tokio::test]
+async fn wanted_filter_narrows_rows_and_total_by_item_type_and_title() {
+    let (app, user) = two_missing_movies().await;
+    let both = (vec!["film-new".to_string(), "film-old".to_string()], 2);
+    assert_eq!(
+        filtered(&app, &user, WantedViewFilter::default()).await,
+        both
+    );
+    let types = |item_types: Vec<WantedItemType>, exclude_item_types: Vec<WantedItemType>| {
+        WantedViewFilter {
+            item_types,
+            exclude_item_types,
+            ..WantedViewFilter::default()
+        }
+    };
+    assert_eq!(
+        filtered(&app, &user, types(vec![WantedItemType::Movie], vec![])).await,
+        both
+    );
+    assert_eq!(
+        filtered(
+            &app,
+            &user,
+            types(
+                vec![WantedItemType::Episode, WantedItemType::Special],
+                vec![]
+            )
+        )
+        .await,
+        (vec![], 0)
+    );
+    assert_eq!(
+        filtered(&app, &user, types(vec![], vec![WantedItemType::Movie])).await,
+        (vec![], 0)
+    );
+    assert_eq!(
+        filtered(&app, &user, types(vec![], vec![WantedItemType::Special])).await,
+        both
+    );
+    let from_year = |minimum_year| WantedViewFilter {
+        title: TitleCatalogFilter {
+            minimum_year: Some(minimum_year),
+            ..TitleCatalogFilter::default()
+        },
+        ..WantedViewFilter::default()
+    };
+    assert_eq!(
+        filtered(&app, &user, from_year(2010)).await,
+        (vec!["film-new".to_string()], 1)
+    );
+    assert_eq!(filtered(&app, &user, from_year(2030)).await, (vec![], 0));
+    assert_eq!(filtered(&app, &user, from_year(1990)).await, both);
 }

@@ -519,6 +519,10 @@ impl MetadataQueries {
             desc = "Optional library IDs; omitted, null, or an empty list includes all accessible libraries."
         )]
         library_ids: Option<Vec<ID>>,
+        #[graphql(
+            desc = "Optional conditions narrowing what the calendar shows; null shows every entry. The calendar feed is not affected."
+        )]
+        filter: Option<CalendarFilterInput>,
     ) -> GqlResult<Vec<CalendarEpisodePayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -526,8 +530,13 @@ impl MetadataQueries {
         let end_date = end_date.to_iso_string();
         let library_ids =
             library_ids.map(|ids| ids.into_iter().map(String::from).collect::<Vec<String>>());
+        let filter =
+            scryer_interface_media::mappers::title_catalog_filter::calendar_filter_from_input(
+                filter,
+            )
+            .map_err(to_gql_error)?;
         let episodes = app
-            .list_calendar_episodes(&actor, &start_date, &end_date, library_ids)
+            .list_calendar_episodes(&actor, &start_date, &end_date, library_ids, filter)
             .await
             .map_err(to_gql_error)?;
         if episodes.is_empty() {

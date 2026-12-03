@@ -538,11 +538,25 @@ pub fn is_supported_title_history_event_type(event_type: TitleHistoryEventType) 
     SUPPORTED_TITLE_HISTORY_EVENT_TYPES.contains(&event_type)
 }
 
-fn title_history_record_matches(record: &TitleHistoryRecord, filter: &TitleHistoryFilter) -> bool {
-    filter
-        .event_types
-        .as_ref()
-        .is_none_or(|event_types| event_types.contains(&record.event_type))
+/// The store-facing conditions of `filter`, read against the application
+/// clock, in the viewer's days.
+fn title_history_conditions(
+    app: &AppUseCase,
+    filter: &TitleHistoryFilter,
+) -> TitleHistoryConditions {
+    TitleHistoryConditions::from_filter(filter, app.runtime.environment.now())
+}
+
+fn title_history_record_matches(
+    record: &TitleHistoryRecord,
+    filter: &TitleHistoryFilter,
+    conditions: &TitleHistoryConditions,
+) -> bool {
+    conditions.matches(&record.occurred_at, record.actor_kind)
+        && filter
+            .event_types
+            .as_ref()
+            .is_none_or(|event_types| event_types.contains(&record.event_type))
         && filter.title_ids.as_ref().is_none_or(|title_ids| {
             // A record with no catalog title behind it (an unlinked grab)
             // can never satisfy a title-scoped filter.
@@ -764,6 +778,7 @@ async fn project_title_history_page(
         .iter()
         .map(String::as_str)
         .collect::<HashSet<_>>();
+    let conditions = title_history_conditions(app, filter);
     let mut matched = 0usize;
     let mut records = Vec::new();
 
@@ -796,7 +811,7 @@ async fn project_title_history_page(
             {
                 continue;
             }
-            if !title_history_record_matches(&record, filter)
+            if !title_history_record_matches(&record, filter, &conditions)
                 || !title_history_collection_matches(
                     &record,
                     filter.collection_id.as_deref(),
@@ -858,6 +873,7 @@ async fn project_grouped_title_history_page(
     // The store serves at most the cap; holding the limit to it here keeps the
     // page the same size whichever store answers.
     let limit = filter.limit.clamp(1, TITLE_HISTORY_GROUPED_PAGE_CAP);
+    let conditions = title_history_conditions(app, filter);
     let domain_events = &app.services.events.domain_events;
     let (page_events, has_more) = if limit < TITLE_HISTORY_GROUPED_PAGE_CAP {
         let mut page_events = domain_events
@@ -866,6 +882,7 @@ async fn project_grouped_title_history_page(
                 title_scope,
                 include_titleless,
                 filter.download_id.as_deref(),
+                &conditions,
                 limit + 1,
                 filter.offset,
             )
@@ -882,6 +899,7 @@ async fn project_grouped_title_history_page(
                 title_scope,
                 include_titleless,
                 filter.download_id.as_deref(),
+                &conditions,
                 limit,
                 filter.offset,
             )
@@ -893,6 +911,7 @@ async fn project_grouped_title_history_page(
                     title_scope,
                     include_titleless,
                     filter.download_id.as_deref(),
+                    &conditions,
                     1,
                     filter.offset.saturating_add(page_events.len()),
                 )
@@ -2512,6 +2531,9 @@ impl AppUseCase {
                 episode_id: None,
                 collection_id: None,
                 group_by_event: false,
+                occurred: None,
+                actor_kinds: Vec::new(),
+                exclude_actor_kinds: Vec::new(),
                 limit,
                 offset,
             },
@@ -2597,6 +2619,129 @@ mod title_history_request_filter_tests {
             event_types,
             ..Default::default()
         }
+    }
+
+    fn day(text: &str) -> chrono::NaiveDate {
+        chrono::NaiveDate::parse_from_str(text, "%Y-%m-%d").unwrap()
+    }
+
+    fn instant(text: &str) -> chrono::DateTime<chrono::Utc> {
+        chrono::DateTime::parse_from_rfc3339(text)
+            .unwrap()
+            .with_timezone(&chrono::Utc)
+    }
+
+    fn occurred(range: crate::TitleCatalogDateRange, negate: bool) -> TitleHistoryFilter {
+        local_occurred(range, negate, 0)
+    }
+
+    fn local_occurred(
+        range: crate::TitleCatalogDateRange,
+        negate: bool,
+        utc_offset_minutes: i32,
+    ) -> TitleHistoryFilter {
+        TitleHistoryFilter {
+            occurred: Some(crate::TitleHistoryOccurred {
+                range,
+                negate,
+                utc_offset_minutes,
+            }),
+            ..Default::default()
+        }
+    }
+
+    #[test]
+    fn history_day_ranges_resolve_to_whole_utc_days_from_today() {
+        use crate::TitleCatalogDateRange::*;
+        let today = instant("2031-04-10T12:00:00Z");
+        let conditions =
+            |range| TitleHistoryConditions::from_filter(&occurred(range, false), today);
+        let last = conditions(Last(1));
+        assert_eq!(last.occurred_from, Some(instant("2031-04-09T00:00:00Z")));
+        assert_eq!(last.occurred_until, Some(instant("2031-04-11T00:00:00Z")));
+        let before = conditions(Before(day("2031-04-10")));
+        assert_eq!(before.occurred_from, None);
+        assert_eq!(before.occurred_until, Some(instant("2031-04-10T00:00:00Z")));
+        let after = conditions(After(day("2031-04-10")));
+        assert_eq!(after.occurred_from, Some(instant("2031-04-11T00:00:00Z")));
+        assert_eq!(after.occurred_until, None);
+        let between = conditions(Between(day("2031-04-01"), day("2031-04-01")));
+        assert_eq!(between.occurred_from, Some(instant("2031-04-01T00:00:00Z")));
+        assert_eq!(
+            between.occurred_until,
+            Some(instant("2031-04-02T00:00:00Z"))
+        );
+        assert_eq!(
+            TitleHistoryConditions::from_filter(&TitleHistoryFilter::default(), today),
+            TitleHistoryConditions::default()
+        );
+    }
+
+    /// Days follow the viewer's clock: a viewer seven hours behind UTC has
+    /// not reached the 11th at 03:00 UTC, and their days start at 07:00 UTC.
+    #[test]
+    fn history_day_ranges_follow_the_viewers_days() {
+        use crate::TitleCatalogDateRange::*;
+        let now = instant("2031-04-11T03:00:00Z");
+        let behind = |range| {
+            TitleHistoryConditions::from_filter(&local_occurred(range, false, -7 * 60), now)
+        };
+        let last = behind(Last(0));
+        assert_eq!(last.occurred_from, Some(instant("2031-04-10T07:00:00Z")));
+        assert_eq!(last.occurred_until, Some(instant("2031-04-11T07:00:00Z")));
+        let between = behind(Between(day("2031-04-01"), day("2031-04-02")));
+        assert_eq!(between.occurred_from, Some(instant("2031-04-01T07:00:00Z")));
+        assert_eq!(
+            between.occurred_until,
+            Some(instant("2031-04-03T07:00:00Z"))
+        );
+
+        // Ahead of UTC, the 11th has begun and starts the evening before.
+        let ahead = TitleHistoryConditions::from_filter(
+            &local_occurred(Last(0), false, 9 * 60),
+            instant("2031-04-10T20:00:00Z"),
+        );
+        assert_eq!(ahead.occurred_from, Some(instant("2031-04-10T15:00:00Z")));
+        assert_eq!(ahead.occurred_until, Some(instant("2031-04-11T15:00:00Z")));
+    }
+
+    #[test]
+    fn history_conditions_match_boundaries_negation_and_unread_times() {
+        use scryer_domain::DomainEventActorKind::*;
+        let today = instant("2031-04-10T12:00:00Z");
+        let range = crate::TitleCatalogDateRange::Between(day("2031-04-01"), day("2031-04-01"));
+        let inside = TitleHistoryConditions::from_filter(&occurred(range.clone(), false), today);
+        let outside = TitleHistoryConditions::from_filter(&occurred(range, true), today);
+        for (at, expected) in [
+            ("2031-03-31T23:59:59.999999+00:00", false),
+            ("2031-04-01T00:00:00+00:00", true),
+            ("2031-04-01T23:59:59.999999+00:00", true),
+            ("2031-04-02T00:00:00+00:00", false),
+            // Another offset is read as its UTC instant.
+            ("2031-04-01T20:00:00-05:00", false),
+        ] {
+            assert_eq!(inside.matches(at, Some(User)), expected, "{at}");
+            assert_eq!(outside.matches(at, Some(User)), !expected, "{at}");
+        }
+        // A time that cannot be read passes no range and every negated one.
+        assert!(!inside.matches("not a time", Some(User)));
+        assert!(outside.matches("not a time", Some(User)));
+
+        let users = TitleHistoryConditions {
+            actor_kinds: vec![User],
+            ..Default::default()
+        };
+        assert!(users.matches("not a time", Some(User)));
+        assert!(!users.matches("not a time", Some(Anonymous)));
+        // A record with no recorded actor counts as the system.
+        assert!(!users.matches("not a time", None));
+        let not_system = TitleHistoryConditions {
+            exclude_actor_kinds: vec![System],
+            ..Default::default()
+        };
+        assert!(!not_system.matches("not a time", None));
+        assert!(not_system.matches("not a time", Some(Anonymous)));
+        assert!(TitleHistoryConditions::default().matches("not a time", None));
     }
 
     #[test]

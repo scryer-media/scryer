@@ -260,7 +260,7 @@ impl AppUseCase {
         facet: Option<MediaFacet>,
         requested_library_ids: Option<Vec<String>>,
         query: Option<String>,
-        filter: crate::TitleCatalogFilter,
+        mut filter: crate::TitleCatalogFilter,
         mut sort: crate::TitleCatalogSort,
         limit: usize,
         offset: usize,
@@ -290,6 +290,8 @@ impl AppUseCase {
         {
             sort.episodes_aired_through = Some(self.runtime.environment.now().date_naive());
         }
+        self.prepare_title_catalog_filter(&mut filter, &library_ids)
+            .await?;
         self.services
             .catalog
             .titles
@@ -305,6 +307,30 @@ impl AppUseCase {
                 aggregates,
             )
             .await
+    }
+
+    /// Fills in what a catalog filter's conditions need from the application
+    /// before a store reads them: the clock's date for relative conditions,
+    /// and each scope's effective quality profile for a profile condition.
+    pub(crate) async fn prepare_title_catalog_filter(
+        &self,
+        filter: &mut crate::TitleCatalogFilter,
+        library_ids: &[String],
+    ) -> AppResult<()> {
+        filter
+            .conditions
+            .stamp_today(self.runtime.environment.now().date_naive());
+        if filter.conditions.quality_profile_ids.is_none()
+            && filter
+                .conditions
+                .values
+                .iter()
+                .any(|condition| condition.field == crate::TitleCatalogValueField::QualityProfile)
+        {
+            filter.conditions.quality_profile_ids =
+                Some(self.title_catalog_profile_ids(library_ids).await?);
+        }
+        Ok(())
     }
 
     pub async fn title_catalog_filter_options(
@@ -335,6 +361,130 @@ impl AppUseCase {
             .catalog
             .titles
             .title_catalog_filter_options(facet, &library_ids, &root_folder_ids)
+            .await
+    }
+
+    /// The libraries whose titles a filter's option lists read: those the
+    /// actor may view in scope, narrowed to `requested_library_ids` when any
+    /// are named, each with its facet. A facet the instance has turned off
+    /// offers no options; the setting is read once per request.
+    async fn title_catalog_option_libraries(
+        &self,
+        actor: &User,
+        facet: Option<MediaFacet>,
+        requested_library_ids: Option<Vec<String>>,
+    ) -> AppResult<Vec<(String, Option<MediaFacet>)>> {
+        let permissions = self.library_permission_context(actor, facet.clone()).await?;
+        let disabled_facets = self.disabled_facets().await?;
+        let requested_library_ids = requested_library_ids
+            .as_ref()
+            .map_or_default(|requested| {
+                requested
+                    .iter()
+                    .map(|library_id| library_id.trim())
+                    .filter(|library_id| !library_id.is_empty())
+                    .map(str::to_owned)
+                    .collect::<HashSet<_>>()
+            });
+        let facet_by_library_id = permissions
+            .libraries
+            .iter()
+            .map(|library| (library.id.as_str(), library.facet.clone()))
+            .collect::<HashMap<_, _>>();
+        let library_facet = |library_id: &str| {
+            facet_by_library_id.get(library_id).cloned().or_else(|| {
+                [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+                    .into_iter()
+                    .find(|facet| {
+                        scryer_domain::default_library_id_for_facet(facet) == library_id
+                    })
+            })
+        };
+        Ok(permissions
+            .library_ids(scryer_domain::LibraryPermission::View)
+            .into_iter()
+            .filter(|library_id| {
+                requested_library_ids.is_empty() || requested_library_ids.contains(library_id)
+            })
+            .map(|library_id| {
+                let facet = library_facet(&library_id);
+                (library_id, facet)
+            })
+            .filter(|(_, facet)| {
+                facet
+                    .as_ref()
+                    .is_none_or(|facet| !disabled_facets.contains(facet))
+            })
+            .collect())
+    }
+
+    /// The distinct stored values of `field` across the titles the actor may
+    /// view in scope, for a filter picker.
+    pub async fn title_catalog_value_options(
+        &self,
+        actor: &User,
+        facet: Option<MediaFacet>,
+        requested_library_ids: Option<Vec<String>>,
+        root_folder_ids: Vec<String>,
+        field: crate::TitleCatalogValueField,
+    ) -> AppResult<Vec<String>> {
+        if field == crate::TitleCatalogValueField::QualityProfile {
+            // Profiles are listed with their names by
+            // `title_catalog_quality_profile_options`.
+            return Ok(Vec::new());
+        }
+        let library_ids = self
+            .title_catalog_option_libraries(actor, facet.clone(), requested_library_ids)
+            .await?
+            .into_iter()
+            .map(|(library_id, _)| library_id)
+            .collect::<Vec<_>>();
+        self.services
+            .catalog
+            .titles
+            .title_catalog_value_options(facet, &library_ids, &root_folder_ids, field)
+            .await
+    }
+
+    /// The quality profiles the titles the actor may view in scope can
+    /// resolve to, as `(id, name)` sorted by name: the choices of the
+    /// catalog's quality profile filter. Needs only view access to a library,
+    /// unlike the quality profile settings. A facet's default profile is a
+    /// choice only when a library of that facet is in scope.
+    pub async fn title_catalog_quality_profile_options(
+        &self,
+        actor: &User,
+        facet: Option<MediaFacet>,
+        requested_library_ids: Option<Vec<String>>,
+    ) -> AppResult<Vec<(String, String)>> {
+        let libraries = self
+            .title_catalog_option_libraries(actor, facet.clone(), requested_library_ids)
+            .await?;
+        if libraries.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut facets = Vec::new();
+        for library_facet in libraries.iter().filter_map(|(_, facet)| facet.clone()) {
+            if !facets.contains(&library_facet) {
+                facets.push(library_facet);
+            }
+        }
+        let library_ids = libraries
+            .into_iter()
+            .map(|(library_id, _)| library_id)
+            .collect::<Vec<_>>();
+        let override_ids = self
+            .services
+            .catalog
+            .titles
+            .title_catalog_value_options(
+                facet,
+                &library_ids,
+                &[],
+                crate::TitleCatalogValueField::QualityProfile,
+            )
+            .await?;
+        self.title_catalog_profile_choices(&library_ids, &facets, &override_ids)
             .await
     }
 

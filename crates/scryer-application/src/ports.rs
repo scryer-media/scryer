@@ -566,6 +566,91 @@ pub struct DiscoveryHomeFilters {
     pub minimum_year: Option<i32>,
     pub maximum_year: Option<i32>,
     pub minimum_rating: Option<f64>,
+    /// The filter builder's finer conditions, ANDed with the fields above.
+    pub conditions: DiscoveryConditions,
+}
+
+/// Conditions on the data a discovery title already stores, ANDed together.
+/// They only narrow the rows a read returns; they never change its order.
+///
+/// Within one value condition the included values are any-of and every
+/// excluded value must be absent. Only the ratings may be combined any-of,
+/// through [`Self::ratings_match_any`].
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct DiscoveryConditions {
+    pub exclude_genre_tag_keys: Vec<String>,
+    pub exclude_theme_tag_keys: Vec<String>,
+    pub ratings: Vec<crate::TitleCatalogRatingCondition>,
+    /// `true` keeps a title that passes any rating condition, `false` one that
+    /// passes all of them.
+    pub ratings_match_any: bool,
+    /// Under all-of, a title without a rating from a condition's source passes
+    /// that condition. Under any-of, a title no listed source rates passes.
+    pub ratings_keep_unrated: bool,
+    pub values: Vec<DiscoveryValueCondition>,
+    pub texts: Vec<DiscoveryTextCondition>,
+}
+
+impl DiscoveryConditions {
+    pub fn is_empty(&self) -> bool {
+        let Self {
+            exclude_genre_tag_keys,
+            exclude_theme_tag_keys,
+            ratings,
+            ratings_match_any: _,
+            ratings_keep_unrated: _,
+            values,
+            texts,
+        } = self;
+        exclude_genre_tag_keys.is_empty()
+            && exclude_theme_tag_keys.is_empty()
+            && ratings.is_empty()
+            && values.is_empty()
+            && texts.is_empty()
+    }
+}
+
+/// A stored value a discovery title can be included or excluded by.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiscoveryValueField {
+    /// The original language code SMG reported.
+    OriginalLanguage,
+    /// The country of origin SMG reported.
+    Country,
+    /// A US certification from the title's content ratings.
+    AgeRating,
+}
+
+impl DiscoveryValueField {
+    pub const ALL: [Self; 3] = [Self::OriginalLanguage, Self::Country, Self::AgeRating];
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiscoveryValueCondition {
+    pub field: DiscoveryValueField,
+    /// Any-of. Empty keeps every title. A title without the value fails it.
+    pub include: Vec<String>,
+    /// None-of. A title without the value passes it.
+    pub exclude: Vec<String>,
+}
+
+/// A stored text a discovery title can be matched on.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum DiscoveryTextField {
+    /// The title shown in the interface language.
+    Title,
+    /// The title in its original language.
+    OriginalTitle,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct DiscoveryTextCondition {
+    pub field: DiscoveryTextField,
+    pub operator: crate::TitleCatalogTextOperator,
+    pub value: String,
+    /// Keep the titles the operator does not match instead. A missing text
+    /// reads as empty.
+    pub negate: bool,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1300,6 +1385,22 @@ pub trait DiscoveryRepository: Send + Sync {
         allowed_media_kinds: &[String],
         include_unresolved: bool,
     ) -> AppResult<DiscoveryHomeFilterOptions>;
+    /// The distinct stored values of `field` over the same titles
+    /// [`Self::list_discovery_home_filter_options`] reads, sorted and at most
+    /// `limit` of them, for a filter picker.
+    #[allow(clippy::too_many_arguments)]
+    async fn list_discovery_value_options(
+        &self,
+        _public_run_id: Option<&str>,
+        _context_run_id: Option<&str>,
+        _readable_library_ids: &[String],
+        _allowed_media_kinds: &[String],
+        _include_unresolved: bool,
+        _field: DiscoveryValueField,
+        _limit: usize,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
     /// Enrich only sidebar cards chosen by the application composer.
     /// In-memory repositories already return complete fixture records.
     async fn hydrate_catalog_discovery_items(
@@ -2166,6 +2267,42 @@ pub trait TitleRepository: Send + Sync {
             .map(|title| title.id)
             .collect())
     }
+    /// Ids of the titles in `library_ids` that pass `filter`, the same titles
+    /// [`Self::list_for_libraries_catalog`] lists under it, in no set order.
+    /// A store splits a long `filter.title_ids` across statements to stay
+    /// inside its bind limit; pages pick the rows they show from their own
+    /// sets and keep the ones whose title is here.
+    async fn list_title_ids_matching_catalog_filter(
+        &self,
+        facet: Option<MediaFacet>,
+        library_ids: &[String],
+        filter: TitleCatalogFilter,
+    ) -> AppResult<Vec<String>> {
+        const PAGE: usize = 1000;
+        let mut ids = Vec::new();
+        let mut offset = 0;
+        loop {
+            let page = self
+                .list_for_libraries_catalog(
+                    facet.clone(),
+                    library_ids,
+                    None,
+                    filter.clone(),
+                    TitleCatalogSort::default(),
+                    PAGE,
+                    offset,
+                    TitleListProjection::without_canonical_tags().without_external_ids(),
+                    crate::TitleCatalogAggregates::default(),
+                )
+                .await?;
+            let count = page.items.len();
+            ids.extend(page.items.into_iter().map(|title| title.id));
+            if count < PAGE {
+                return Ok(ids);
+            }
+            offset += count;
+        }
+    }
     /// How many titles one library holds, for the request-rule
     /// `library_title_count` fact (spec 0003 §3.2).
     ///
@@ -2486,6 +2623,21 @@ pub trait TitleRepository: Send + Sync {
             minimum_year,
             maximum_year,
         })
+    }
+    /// The distinct stored values of one value field across the titles in
+    /// scope, for a filter picker. Bounded by
+    /// [`TITLE_CATALOG_VALUE_OPTION_LIMIT`].
+    async fn title_catalog_value_options(
+        &self,
+        facet: Option<MediaFacet>,
+        library_ids: &[String],
+        root_folder_ids: &[String],
+        field: TitleCatalogValueField,
+    ) -> AppResult<Vec<String>> {
+        // Non-SQL test repositories carry none of the stored values these
+        // options read.
+        let _ = (facet, library_ids, root_folder_ids, field);
+        Ok(Vec::new())
     }
     /// Every title matching any exact `(source, value)` pair. Titles are only
     /// unique within a library, so callers must not treat this as a single-row
@@ -3558,6 +3710,13 @@ fn title_matches_catalog_filter(title: &Title, filter: &TitleCatalogFilter) -> b
     // not carry at all. It cannot answer either one, and guessing would be worse
     // than matching nothing: the production store applies both in SQL.
     if !filter.presences.is_empty() || filter.needs_attention.is_some() {
+        return false;
+    }
+
+    // The finer conditions read ratings, content ratings, episodes and files
+    // this surface does not carry. Like presence, they match nothing here; the
+    // production store applies them in SQL.
+    if !filter.conditions.is_empty() {
         return false;
     }
 
@@ -4886,12 +5045,14 @@ pub trait ShowRepository: Send + Sync {
     ) -> AppResult<Vec<PrimaryCollectionSummary>>;
     /// Episodes of non-movie titles in `library_ids` whose air date falls
     /// between the two dates, both inclusive, in air-date order. An empty
-    /// `library_ids` matches nothing.
+    /// `library_ids` matches nothing. `filter` narrows the episodes by their
+    /// title's catalog conditions, their kind and their own title.
     async fn list_episodes_in_date_range(
         &self,
         start_date: &str,
         end_date: &str,
         library_ids: &[String],
+        filter: &crate::CalendarFilter,
     ) -> AppResult<Vec<CalendarEpisode>>;
     async fn replace_anibridge_scoped_external_ids_for_title(
         &self,
@@ -5060,6 +5221,41 @@ pub trait UserUiSettingsRepository: Send + Sync {
         tour_ids: &[String],
         outcome: UiTourOutcome,
     ) -> AppResult<UiSettings>;
+    /// The user's saved filters for one scope, by name.
+    async fn list_saved_filters(
+        &self,
+        user_id: &str,
+        scope: SavedFilterScope,
+    ) -> AppResult<Vec<SavedFilter>>;
+    /// How many saved filters the user holds in one scope.
+    async fn count_saved_filters(&self, user_id: &str, scope: SavedFilterScope)
+    -> AppResult<usize>;
+    /// Stores a new saved filter. A default draft takes the default from any
+    /// other filter of its scope in the same write.
+    async fn create_saved_filter(
+        &self,
+        user_id: &str,
+        draft: SavedFilterDraft,
+    ) -> AppResult<SavedFilter>;
+    /// Changes one of the user's saved filters; `None` when the user has no
+    /// filter with that id.
+    async fn update_saved_filter(
+        &self,
+        user_id: &str,
+        id: &str,
+        update: SavedFilterUpdate,
+    ) -> AppResult<Option<SavedFilter>>;
+    /// Removes one of the user's saved filters; `false` when there was none.
+    async fn delete_saved_filter(&self, user_id: &str, id: &str) -> AppResult<bool>;
+    /// Makes one saved filter its scope's default, or clears the scope's
+    /// default when `id` is `None`. `false` when `id` names no filter of the
+    /// user's in that scope.
+    async fn set_default_saved_filter(
+        &self,
+        user_id: &str,
+        scope: SavedFilterScope,
+        id: Option<&str>,
+    ) -> AppResult<bool>;
 }
 
 #[async_trait]
@@ -6139,6 +6335,7 @@ pub trait DomainEventRepository: Send + Sync {
         title_scope: Option<TitleHistoryTitleScope<'_>>,
         include_titleless: bool,
         download_id: Option<&str>,
+        conditions: &crate::TitleHistoryConditions,
         limit: usize,
         offset: usize,
     ) -> AppResult<Vec<DomainEvent>>;

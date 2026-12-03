@@ -676,3 +676,65 @@ fn cutoff_falls_back_to_the_scanned_resolution_when_a_file_has_no_quality() {
         );
     }
 }
+
+async fn store_setting(app: &AppUseCase, key: &str, scope_id: Option<&str>, value: &str) {
+    app.services
+        .config
+        .settings
+        .upsert_setting_json(
+            SETTINGS_SCOPE_SYSTEM,
+            key,
+            scope_id.map(str::to_string),
+            value.to_string(),
+            "test",
+            None,
+        )
+        .await
+        .expect("store the setting");
+}
+
+/// A facet's default profile is a quality profile choice only for a caller
+/// who can view a library of that facet, and a facet the instance has turned
+/// off offers no choices at all.
+#[tokio::test]
+async fn quality_profile_options_follow_the_facets_in_scope() {
+    let (app, admin) = bootstrap();
+    store_setting(&app, QUALITY_PROFILE_ID_KEY, None, "\"1080p\"").await;
+    store_setting(&app, QUALITY_PROFILE_ID_KEY, Some("series"), "\"4k\"").await;
+    let names =
+        |choices: Vec<(String, String)>| choices.into_iter().map(|(id, _)| id).collect::<Vec<_>>();
+    let movie_viewer = library_permission_user(
+        "movie-viewer",
+        &scryer_domain::default_library_id_for_facet(&MediaFacet::Movie),
+        &[scryer_domain::LibraryPermission::View],
+    );
+
+    let options = |actor: User, facet: Option<MediaFacet>| {
+        let app = &app;
+        async move {
+            app.title_catalog_quality_profile_options(&actor, facet, None)
+                .await
+                .expect("quality profile options load")
+        }
+    };
+    assert_eq!(
+        names(options(admin.clone(), None).await),
+        vec!["1080p", "4k"]
+    );
+    assert_eq!(
+        names(options(movie_viewer.clone(), None).await),
+        vec!["1080p"]
+    );
+    assert_eq!(
+        names(options(admin.clone(), Some(MediaFacet::Series)).await),
+        vec!["1080p", "4k"]
+    );
+    assert_eq!(
+        names(options(admin.clone(), Some(MediaFacet::Movie)).await),
+        vec!["1080p"]
+    );
+
+    store_setting(&app, crate::DISABLED_FACETS_KEY, None, "[\"series\"]").await;
+    assert_eq!(names(options(admin.clone(), None).await), vec!["1080p"]);
+    assert!(options(admin, Some(MediaFacet::Series)).await.is_empty());
+}

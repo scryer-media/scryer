@@ -6,22 +6,24 @@ use scryer_application::{
     ActivityEvent, ActivityWindowCounts, AppUseCase, BackupInfo, CatalogDiscoveryGroup,
     CatalogDiscoveryGroupKind, CatalogDiscoveryQuery, CatalogDiscoveryResult,
     CatalogDiscoverySurface, DashboardActivityStats, DeletePreview, DiscoveryBrowseLabel,
-    DiscoveryBrowseLabelFamily, DiscoveryFacetRecord, DiscoveryHomeFilterOptions,
-    DiscoveryHomeFilters, DiscoveryHomeQuery, DiscoveryHomeResult, DiscoveryItemDetailQuery,
-    DiscoveryItemRecord, DiscoveryItemsQuery, DiscoveryItemsResult, DiscoverySectionItemsQuery,
-    DiscoverySectionResult, DiscoverySectionSort, DiscoverySyncStateRecord, DiscoverySyncStatus,
-    DownloadClientRoutingSettingsEntry, EpisodeMediaAvailability, EpisodeMediaAvailabilityState,
-    FacetScoringPersonaSelection, IgnorePendingImportResult, ImageProxyKind,
-    IndexerRoutingSettingsEntry, IndexerSearchResult, JobDefinition, JobRun, LibraryPathsSettings,
-    LibraryScanSummary, LibrarySettings, ManualPluginPreview, MediaRequestCounts, MediaSettings,
-    ParsedEpisodeMetadata, ParsedReleaseMetadata, PendingImportConnection, PendingImportCounts,
-    PendingImportItem, PendingImportSearchAttempt, PendingRelease, PluginCatalogStatus,
-    ProxyTestResult, QualityProfile, QualityProfileCriteria, QualityProfileDecision,
-    QualityProfileSelection, QualityProfileSettings, RegistryPlugin, RenameApplyItemResult,
-    RenameApplyResult, RenamePlan, RenamePlanItem, ResolvePendingImportResult, RssSyncReport,
-    ScoringEntry, ScoringSource, ServiceSettings, SmgScryerUpdateNotice,
-    SmgVersionCompatibilityNotice, StorageRootUsage, SubmissionScope, SystemHealth, TitleCredit,
-    TitleHistoryPage, TitleRatingSummary, TitleReleaseBlocklistEntry,
+    DiscoveryBrowseLabelFamily, DiscoveryConditions, DiscoveryFacetRecord,
+    DiscoveryHomeFilterOptions, DiscoveryHomeFilters, DiscoveryHomeQuery, DiscoveryHomeResult,
+    DiscoveryItemDetailQuery, DiscoveryItemRecord, DiscoveryItemsQuery, DiscoveryItemsResult,
+    DiscoverySectionItemsQuery, DiscoverySectionResult, DiscoverySectionSort,
+    DiscoverySyncStateRecord, DiscoverySyncStatus, DiscoveryTextCondition, DiscoveryTextField,
+    DiscoveryValueCondition, DiscoveryValueField, DownloadClientRoutingSettingsEntry,
+    EpisodeMediaAvailability, EpisodeMediaAvailabilityState, FacetScoringPersonaSelection,
+    IgnorePendingImportResult, ImageProxyKind, IndexerRoutingSettingsEntry, IndexerSearchResult,
+    JobDefinition, JobRun, LibraryPathsSettings, LibraryScanSummary, LibrarySettings,
+    ManualPluginPreview, MediaRequestCounts, MediaSettings, ParsedEpisodeMetadata,
+    ParsedReleaseMetadata, PendingImportConnection, PendingImportCounts, PendingImportItem,
+    PendingImportSearchAttempt, PendingRelease, PluginCatalogStatus, ProxyTestResult,
+    QualityProfile, QualityProfileCriteria, QualityProfileDecision, QualityProfileSelection,
+    QualityProfileSettings, RegistryPlugin, RenameApplyItemResult, RenameApplyResult, RenamePlan,
+    RenamePlanItem, ResolvePendingImportResult, RssSyncReport, ScoringEntry, ScoringSource,
+    ServiceSettings, SmgScryerUpdateNotice, SmgVersionCompatibilityNotice, StorageRootUsage,
+    SubmissionScope, SystemHealth, TitleCredit, TitleHistoryPage, TitleRatingSummary,
+    TitleReleaseBlocklistEntry,
 };
 use scryer_domain::{
     CalendarEpisode, Collection, ConfigFieldDef, ConfigFieldType, DomainEvent,
@@ -34,6 +36,7 @@ use scryer_rules;
 use serde_json::Value;
 
 mod acquisition;
+pub mod condition_inputs;
 mod configuration;
 mod discovery;
 mod identity;
@@ -44,6 +47,7 @@ mod location;
 mod request_rules;
 mod runtime;
 mod scalars;
+pub mod title_catalog_filter;
 
 pub use acquisition::*;
 pub use configuration::*;
@@ -74,8 +78,16 @@ mod tests {
         PluginConfigFieldTypeValue, ProviderConfigFieldValue, ProviderConfigValueInput,
         SecretConfigValuePayload,
     };
+    use crate::types::{
+        DiscoveryTextConditionInput, DiscoveryTextFieldValue, DiscoveryValueConditionInput,
+        DiscoveryValueFieldValue, TitleCatalogMatchValue, TitleCatalogNumberOperatorValue,
+        TitleCatalogRatingConditionInput, TitleCatalogTextOperatorValue,
+    };
     use chrono::Utc;
-    use scryer_application::{AcquisitionScopeState, AcquisitionScopeStatus};
+    use scryer_application::{
+        AcquisitionScopeState, AcquisitionScopeStatus, DiscoveryTextCondition, DiscoveryTextField,
+        DiscoveryValueCondition, DiscoveryValueField,
+    };
     use scryer_domain::{
         ChallengeSolverProtocol, CompletedDownload, ConfigFieldDef, ConfigFieldType,
         ConfigFieldValueSource, ImportRecord, ImportStatus, ImportType, IndexerConfig, ProxyConfig,
@@ -544,6 +556,122 @@ mod tests {
         assert_eq!(
             query.filters.theme_tag_keys,
             ["canonical:theme:found-family"]
+        );
+    }
+
+    #[test]
+    fn discovery_home_filters_map_builder_conditions() {
+        let filters = |filters: DiscoveryHomeFiltersInput| {
+            discovery_home_query_from_input(Some(DiscoveryHomeInput {
+                filters: Some(filters),
+                ..Default::default()
+            }))
+        };
+        let query = filters(DiscoveryHomeFiltersInput {
+            exclude_genre_tag_keys: Some(vec![" canonical:genre:comedy ".to_string()]),
+            ratings: Some(vec![TitleCatalogRatingConditionInput {
+                source: "IMDb".to_string(),
+                operator: TitleCatalogNumberOperatorValue::AtLeast,
+                value: 7.5,
+                maximum: None,
+                minimum_votes: Some(0),
+            }]),
+            ratings_match: Some(TitleCatalogMatchValue::Any),
+            ratings_include_unrated: Some(true),
+            values: Some(vec![
+                DiscoveryValueConditionInput {
+                    field: DiscoveryValueFieldValue::AgeRating,
+                    include: None,
+                    exclude: Some(vec!["R".to_string(), " R ".to_string()]),
+                },
+                DiscoveryValueConditionInput {
+                    field: DiscoveryValueFieldValue::Country,
+                    include: Some(Vec::new()),
+                    exclude: None,
+                },
+            ]),
+            texts: Some(vec![DiscoveryTextConditionInput {
+                field: DiscoveryTextFieldValue::OriginalTitle,
+                operator: TitleCatalogTextOperatorValue::DoesNotStartWith,
+                value: " The ".to_string(),
+            }]),
+            ..Default::default()
+        })
+        .expect("builder conditions should map");
+        let conditions = query.filters.conditions;
+        assert_eq!(
+            conditions.exclude_genre_tag_keys,
+            ["canonical:genre:comedy"]
+        );
+        assert_eq!(conditions.ratings.len(), 1);
+        assert_eq!(conditions.ratings[0].source, "imdb");
+        assert_eq!(conditions.ratings[0].minimum_votes, None);
+        assert!(conditions.ratings_match_any && conditions.ratings_keep_unrated);
+        assert_eq!(
+            conditions.values,
+            [DiscoveryValueCondition {
+                field: DiscoveryValueField::AgeRating,
+                include: Vec::new(),
+                exclude: vec!["R".to_string()],
+            }],
+            "an empty condition is dropped and values are deduplicated"
+        );
+        assert_eq!(
+            conditions.texts,
+            [DiscoveryTextCondition {
+                field: DiscoveryTextField::OriginalTitle,
+                operator: scryer_application::TitleCatalogTextOperator::StartsWith,
+                value: "The".to_string(),
+                negate: true,
+            }]
+        );
+
+        let refused = |input: DiscoveryHomeFiltersInput| {
+            filters(input)
+                .expect_err("the input should be refused")
+                .validation_reason()
+        };
+        assert_eq!(
+            refused(DiscoveryHomeFiltersInput {
+                ratings: Some(vec![TitleCatalogRatingConditionInput {
+                    source: "example-source".to_string(),
+                    operator: TitleCatalogNumberOperatorValue::AtLeast,
+                    value: 1.0,
+                    maximum: None,
+                    minimum_votes: None,
+                }]),
+                ..Default::default()
+            }),
+            Some(scryer_interface_core::refusal::INTERFACE_FILTER_RATING_SOURCE_UNKNOWN)
+        );
+        assert_eq!(
+            refused(DiscoveryHomeFiltersInput {
+                texts: Some(vec![DiscoveryTextConditionInput {
+                    field: DiscoveryTextFieldValue::Title,
+                    operator: TitleCatalogTextOperatorValue::Contains,
+                    value: "  ".to_string(),
+                }]),
+                ..Default::default()
+            }),
+            Some(scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK)
+        );
+        assert_eq!(
+            refused(DiscoveryHomeFiltersInput {
+                exclude_genre_tag_keys: Some(vec![" ".to_string()]),
+                ..Default::default()
+            }),
+            Some(scryer_interface_core::refusal::INTERFACE_DISCOVERY_FILTER_BLANK)
+        );
+        assert_eq!(
+            refused(DiscoveryHomeFiltersInput {
+                exclude_theme_tag_keys: Some(
+                    (0..=500)
+                        .map(|index| format!("canonical:theme:{index}"))
+                        .collect()
+                ),
+                ..Default::default()
+            }),
+            Some(scryer_interface_core::refusal::INTERFACE_FILTER_CONDITIONS_TOO_MANY)
         );
     }
 

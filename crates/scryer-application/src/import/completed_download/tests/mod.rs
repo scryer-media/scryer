@@ -545,6 +545,7 @@ impl ShowRepository for TestShowRepo {
         _: &str,
         _: &str,
         _: &[String],
+        _: &crate::CalendarFilter,
     ) -> AppResult<Vec<CalendarEpisode>> {
         Ok(vec![])
     }
@@ -1599,6 +1600,7 @@ impl DomainEventRepository for TestDomainEventRepo {
         title_scope: Option<crate::TitleHistoryTitleScope<'_>>,
         _include_titleless: bool,
         download_id: Option<&str>,
+        _conditions: &crate::TitleHistoryConditions,
         limit: usize,
         offset: usize,
     ) -> AppResult<Vec<DomainEvent>> {

@@ -546,6 +546,9 @@ pub struct UiSettingsPayload {
     pub discovery_grid_hide_owned: bool,
     /// Whether discovery section grids leave out titles with a pending request.
     pub discovery_grid_hide_requested: bool,
+    /// Whether a catalog with no default saved filter reopens with the filters
+    /// and sort last used.
+    pub restore_last_catalog_filters: bool,
     /// Selected density.
     pub density: UiDensityValue,
     /// Selected sidebar mode.
@@ -703,6 +706,9 @@ pub struct SetMyUiSettingsInput {
     /// Whether discovery section grids leave out titles with a pending
     /// request; omitted or null preserves the saved value.
     pub discovery_grid_hide_requested: Option<bool>,
+    /// Whether a catalog with no default saved filter reopens with the filters
+    /// and sort last used; omitted or null preserves the saved value.
+    pub restore_last_catalog_filters: Option<bool>,
     /// Selected density.
     pub density: UiDensityValue,
     /// Selected sidebar mode.
@@ -782,6 +788,87 @@ pub struct SetMyDashboardLayoutInput {
     pub columns: i32,
     /// Every panel on the grid, at most 64; an empty list saves a layout with no panels.
     pub items: Vec<UiDashboardLayoutItemInput>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// What a saved filter applies to.
+pub enum SavedFilterScopeValue {
+    /// The movies catalog.
+    Movies,
+    /// The series catalog.
+    Series,
+    /// The anime catalog.
+    Anime,
+    /// The Discover page.
+    Discover,
+    /// The Wanted page.
+    Wanted,
+    /// The Calendar.
+    Calendar,
+    /// The History page.
+    History,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A named filter the authenticated user saved. Private to that user.
+pub struct SavedFilterPayload {
+    /// Identifier of the saved filter.
+    pub id: ID,
+    /// What the filter applies to.
+    pub scope: SavedFilterScopeValue,
+    /// Name the user gave the filter; unique per scope, ignoring case.
+    pub name: String,
+    /// The catalog filter as the web client saved it, a JSON object.
+    pub conditions: Json<serde_json::Value>,
+    /// The sort and layout saved with the filter, a JSON object, or null when
+    /// the filter keeps the catalog's current view.
+    pub view: Option<Json<serde_json::Value>>,
+    /// Whether the catalog opens with this filter. At most one per scope.
+    pub is_default: bool,
+    /// When the filter was saved.
+    pub created_at: DateTime<Utc>,
+    /// When the filter last changed.
+    pub updated_at: DateTime<Utc>,
+}
+
+#[derive(InputObject, Clone)]
+/// A filter to save for the authenticated user.
+pub struct CreateSavedFilterInput {
+    /// What the filter applies to.
+    pub scope: SavedFilterScopeValue,
+    /// Name, 1 to 120 characters after trimming; unique per scope, ignoring case.
+    pub name: String,
+    /// The catalog filter, a JSON object of at most 64 KiB when serialized.
+    pub conditions: Json<serde_json::Value>,
+    /// The sort and layout to restore with the filter, a JSON object of at most
+    /// 8 KiB when serialized. Omitted or null keeps the catalog's view.
+    pub view: Option<Json<serde_json::Value>>,
+    /// Whether the catalog opens with this filter; replaces the scope's
+    /// previous default. Omitted means false.
+    pub is_default: Option<bool>,
+}
+
+#[derive(InputObject, Clone)]
+/// Changes to one of the authenticated user's saved filters.
+pub struct UpdateSavedFilterInput {
+    /// Identifier of the saved filter.
+    pub id: ID,
+    /// New name; omitted or null keeps the current name.
+    pub name: Option<String>,
+    /// New catalog filter; omitted or null keeps the current conditions.
+    pub conditions: Option<Json<serde_json::Value>>,
+    /// New view; omitted keeps it, null stops restoring a view.
+    pub view: MaybeUndefined<Json<serde_json::Value>>,
+}
+
+#[derive(InputObject, Clone)]
+/// Chooses the saved filter a catalog opens with.
+pub struct SetDefaultSavedFilterInput {
+    /// What the default applies to.
+    pub scope: SavedFilterScopeValue,
+    /// Saved filter to open with; null clears the scope's default.
+    pub id: Option<ID>,
 }
 
 #[derive(SimpleObject, Clone)]

@@ -1490,6 +1490,7 @@ async fn wanted_scope_views_report_the_re_derived_landed_bar() {
             Some(MediaFacet::Movie),
             Vec::new(),
             None,
+            Default::default(),
             50,
             0,
         )

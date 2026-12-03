@@ -4352,6 +4352,7 @@ mod tests {
             title_scope: Option<crate::TitleHistoryTitleScope<'_>>,
             _include_titleless: bool,
             download_id: Option<&str>,
+            _conditions: &crate::TitleHistoryConditions,
             limit: usize,
             offset: usize,
         ) -> AppResult<Vec<DomainEvent>> {

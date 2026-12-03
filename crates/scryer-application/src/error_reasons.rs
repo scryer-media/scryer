@@ -3994,8 +3994,33 @@ pub mod settings {
     /// [`AUDIO_LANGUAGE_UNKNOWN`] refusal, and on the list route refusal that
     /// relays it.
     pub const AUDIO_LANGUAGE_FACT: &str = "audioLanguage";
+    /// A saved filter was submitted with a blank name.
+    pub const SAVED_FILTER_NAME_REQUIRED: &str = "SETTINGS_SAVED_FILTER_NAME_REQUIRED";
+    /// A saved filter name is longer than the allowed length.
+    pub const SAVED_FILTER_NAME_TOO_LONG: &str = "SETTINGS_SAVED_FILTER_NAME_TOO_LONG";
+    /// The user already has a saved filter with this name in the same scope.
+    pub const SAVED_FILTER_NAME_TAKEN: &str = "SETTINGS_SAVED_FILTER_NAME_TAKEN";
+    /// The user already holds the maximum number of saved filters in this scope.
+    pub const SAVED_FILTER_LIMIT_REACHED: &str = "SETTINGS_SAVED_FILTER_LIMIT_REACHED";
+    /// No saved filter with this id belongs to the user.
+    pub const SAVED_FILTER_NOT_FOUND: &str = "SETTINGS_SAVED_FILTER_NOT_FOUND";
+    /// The saved filter's conditions or view are larger than allowed.
+    pub const SAVED_FILTER_TOO_LARGE: &str = "SETTINGS_SAVED_FILTER_TOO_LARGE";
+    /// The saved filter's conditions or view are not a JSON object.
+    pub const SAVED_FILTER_INVALID: &str = "SETTINGS_SAVED_FILTER_INVALID";
+    /// Another change made a different saved filter the default at the same
+    /// moment, and this one could not take its place.
+    pub const SAVED_FILTER_DEFAULT_CONFLICT: &str = "SETTINGS_SAVED_FILTER_DEFAULT_CONFLICT";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        SAVED_FILTER_NAME_REQUIRED,
+        SAVED_FILTER_NAME_TOO_LONG,
+        SAVED_FILTER_NAME_TAKEN,
+        SAVED_FILTER_LIMIT_REACHED,
+        SAVED_FILTER_NOT_FOUND,
+        SAVED_FILTER_TOO_LARGE,
+        SAVED_FILTER_INVALID,
+        SAVED_FILTER_DEFAULT_CONFLICT,
         DELAY_PROFILE_CATALOG_INVALID,
         TRUSTED_PROXY_POLICY_INVALID,
         LOCAL_TRUST_HOST_INVALID,

@@ -1,10 +1,11 @@
 use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{
-    AppError, AppResult, CatalogOwnedProbe, CatalogOwnedSeriesMovieRecord, CollectionUpdate,
-    EpisodeImageUrlUpdate, EpisodeUpdate, EpisodeWrite, FilmFileLink, FilmFileLinkState,
-    PrimaryCollectionSummary, ScopedExternalId, SeriesMovieExternalIdLookupMatch,
-    SeriesMovieTmdbMatch, ShowRepository, TitleExternalIdLookup,
+    AppError, AppResult, CalendarEntryKind, CalendarFilter, CatalogOwnedProbe,
+    CatalogOwnedSeriesMovieRecord, CollectionUpdate, EpisodeImageUrlUpdate, EpisodeUpdate,
+    EpisodeWrite, FilmFileLink, FilmFileLinkState, PrimaryCollectionSummary, ScopedExternalId,
+    SeriesMovieExternalIdLookupMatch, SeriesMovieTmdbMatch, ShowRepository, TitleCatalogFilter,
+    TitleExternalIdLookup,
 };
 use scryer_domain::{
     AbsoluteScale, AnimeCommunitySeason, AnimeNumberingBridge, CalendarEpisode, Collection,
@@ -23,7 +24,11 @@ use crate::media::title_credits::{load_movie_entity_credits, replace_movie_entit
 // patch, the per-owner cap, and the reserved-namespace guard are the title
 // store's function rather than a second copy that could drift from it.
 use crate::media::titles::owned_probe;
-use crate::media::titles::store::apply_user_tag_patch;
+use crate::media::titles::store::catalog_conditions::text_like_test;
+use crate::media::titles::store::{
+    TitleCatalogSqlDialect, apply_user_tag_patch, build_title_catalog_condition_sql,
+    title_catalog_dialect_for_datastore,
+};
 use crate::queries::sql_runtime::{
     SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTarget, SqlTx, StoreDatastore,
 };
@@ -887,9 +892,18 @@ impl ShowRepository for ShowStore {
         start_date: &str,
         end_date: &str,
         library_ids: &[String],
+        filter: &CalendarFilter,
     ) -> AppResult<Vec<CalendarEpisode>> {
-        list_episodes_in_date_range_query(self.read_target(), start_date, end_date, library_ids)
-            .await
+        let dialect = title_catalog_dialect_for_datastore(&self.datastore);
+        list_episodes_in_date_range_query(
+            self.read_target(),
+            start_date,
+            end_date,
+            library_ids,
+            filter,
+            dialect,
+        )
+        .await
     }
 
     async fn replace_anibridge_scoped_external_ids_for_title(
@@ -2033,15 +2047,27 @@ async fn list_episodes_in_date_range_query(
     start_date: &str,
     end_date: &str,
     library_ids: &[String],
+    filter: &CalendarFilter,
+    dialect: TitleCatalogSqlDialect,
 ) -> AppResult<Vec<CalendarEpisode>> {
     if library_ids.is_empty() {
         return Ok(Vec::new());
     }
     // The range reads `idx_episodes_air_date`; the library and facet terms
-    // only narrow the titles each episode in the range is joined to.
+    // only narrow the titles each episode in the range is joined to. The
+    // filter's terms are tests on those same rows: the title conditions
+    // probe the title by its key, and a season finale probes
+    // `idx_episodes_title` for a later episode of the season and for an
+    // episode of a later season.
     let library_placeholders = std::iter::repeat_n("{}", library_ids.len())
         .collect::<Vec<_>>()
         .join(", ");
+    let mut args = vec![
+        SqlArg::Text(start_date.to_string()),
+        SqlArg::Text(end_date.to_string()),
+    ];
+    args.extend(library_ids.iter().cloned().map(SqlArg::Text));
+    let filter_sql = calendar_filter_sql(filter, dialect, &mut args);
     let sql = format!(
         "SELECT e.id, e.title_id, t.library_id, l.name AS library_name, l.slug AS library_slug, \
                 t.name AS title_name, t.slug AS title_slug, t.facet AS title_facet, \
@@ -2056,16 +2082,110 @@ async fn list_episodes_in_date_range_query(
           WHERE e.air_date IS NOT NULL AND e.air_date != '' \
             AND e.air_date >= {{}} AND e.air_date <= {{}} \
             AND t.facet != 'movie' \
-            AND t.library_id IN ({library_placeholders}) \
+            AND t.library_id IN ({library_placeholders}){filter_sql} \
           ORDER BY e.air_date ASC"
     );
-    let mut args = vec![
-        SqlArg::Text(start_date.to_string()),
-        SqlArg::Text(end_date.to_string()),
-    ];
-    args.extend(library_ids.iter().cloned().map(SqlArg::Text));
     let rows = SqlRuntime::fetch_all(SqlExec::Target(target), &sql, &args).await?;
     rows.iter().map(row_to_calendar_episode).collect()
+}
+
+/// The calendar filter's terms on `episodes e JOIN titles t`, each led by
+/// ` AND `, with their arguments pushed in order. Empty for an empty filter.
+fn calendar_filter_sql(
+    filter: &CalendarFilter,
+    dialect: TitleCatalogSqlDialect,
+    args: &mut Vec<SqlArg>,
+) -> String {
+    let mut sql = String::new();
+    if filter.title != TitleCatalogFilter::default() {
+        // The catalog's own predicate, on the joined title; the outer
+        // query already scopes it to the libraries in view.
+        let (where_sql, where_args) = build_title_catalog_condition_sql(&filter.title, dialect);
+        sql.push_str(&format!(
+            " AND EXISTS (SELECT 1 FROM titles WHERE titles.id = t.id AND {where_sql})"
+        ));
+        args.extend(where_args);
+    }
+    let postgres = matches!(dialect, TitleCatalogSqlDialect::Postgres);
+    if !filter.kinds.is_empty() {
+        let tests = filter
+            .kinds
+            .iter()
+            .map(|kind| calendar_entry_kind_test(*kind, postgres))
+            .collect::<Vec<_>>();
+        sql.push_str(&format!(" AND ({})", tests.join(" OR ")));
+    }
+    for kind in &filter.exclude_kinds {
+        sql.push_str(&format!(
+            " AND NOT ({})",
+            calendar_entry_kind_test(*kind, postgres)
+        ));
+    }
+    for condition in &filter.episode_title {
+        let test = text_like_test(
+            "e.title",
+            condition.operator,
+            &condition.value,
+            dialect,
+            args,
+        );
+        if condition.negate {
+            sql.push_str(&format!(" AND NOT ({test})"));
+        } else {
+            sql.push_str(&format!(" AND {test}"));
+        }
+    }
+    sql
+}
+
+/// A stored episode or season number read as a number: its trailing digits,
+/// NULL when it ends in none. SQLite would read such text as 0, so it is
+/// guarded to give NULL there as Postgres does.
+fn calendar_number(postgres: bool, column: &str) -> String {
+    let number = owned_probe::probe_numeric_expression(postgres, column);
+    if postgres {
+        number
+    } else {
+        format!("CASE WHEN TRIM({column}) GLOB '*[0-9]' THEN {number} END")
+    }
+}
+
+/// Whether the episode `e` is of `kind`, read from its stored numbers. A
+/// number that does not parse matches no kind; the test is false, never
+/// NULL, so `NOT` keeps such an episode.
+fn calendar_entry_kind_test(kind: CalendarEntryKind, postgres: bool) -> String {
+    let season = calendar_number(postgres, "e.season_number");
+    let episode = calendar_number(postgres, "e.episode_number");
+    match kind {
+        CalendarEntryKind::SeriesPremiere => {
+            format!("COALESCE({season} = 1 AND {episode} = 1, FALSE)")
+        }
+        CalendarEntryKind::SeasonPremiere => {
+            format!("COALESCE({season} > 0 AND {episode} = 1, FALSE)")
+        }
+        CalendarEntryKind::Special => format!("COALESCE({season} = 0, FALSE)"),
+        // No finale marker is stored, so the season must be known to be
+        // closed: the last stored episode of a numbered season, once a later
+        // season has an episode or the title has ended (the catalog's
+        // "ended" statuses). The newest episode of an airing season is not
+        // a finale.
+        CalendarEntryKind::SeasonFinale => {
+            let later = calendar_number(postgres, "later.episode_number");
+            let later_season = calendar_number(postgres, "season_after.season_number");
+            format!(
+                "COALESCE({season} > 0 AND {episode} IS NOT NULL AND NOT EXISTS (\
+                    SELECT 1 FROM episodes later \
+                     WHERE later.title_id = e.title_id \
+                       AND later.season_number = e.season_number \
+                       AND {later} > {episode}) \
+                   AND (LOWER(TRIM(COALESCE(t.content_status, ''))) IN ('ended', 'finished') \
+                        OR EXISTS (\
+                            SELECT 1 FROM episodes season_after \
+                             WHERE season_after.title_id = e.title_id \
+                               AND {later_season} > {season})), FALSE)"
+            )
+        }
+    }
 }
 
 async fn load_collection_tx(
@@ -3078,11 +3198,15 @@ fn row_to_calendar_episode(row: &SqlRow) -> AppResult<CalendarEpisode> {
 
 #[cfg(test)]
 mod tests {
+    use super::{SqlArg, TitleCatalogSqlDialect};
     use super::{
         SqlTarget, SummaryCandidate, list_series_movie_external_id_lookup_matches_query,
         summary_candidate_sort_key,
     };
-    use scryer_application::TitleExternalIdLookup;
+    use scryer_application::{
+        CalendarEntryKind, CalendarFilter, CalendarTextCondition, TitleCatalogFilter,
+        TitleCatalogTextOperator, TitleExternalIdLookup,
+    };
     use scryer_domain::CollectionType;
     use sqlx::sqlite::SqlitePoolOptions;
 
@@ -3174,7 +3298,7 @@ mod tests {
             "CREATE TABLE libraries (id TEXT PRIMARY KEY, name TEXT, slug TEXT)",
             "CREATE TABLE titles (id TEXT PRIMARY KEY, library_id TEXT NOT NULL, name TEXT NOT NULL, \
              slug TEXT, facet TEXT NOT NULL, overview TEXT, poster_url TEXT, background_url TEXT, \
-             monitored INTEGER NOT NULL DEFAULT 1)",
+             monitored INTEGER NOT NULL DEFAULT 1, content_status TEXT)",
             "CREATE TABLE episodes (id TEXT PRIMARY KEY, title_id TEXT NOT NULL, season_number TEXT, \
              episode_number TEXT, title TEXT, overview TEXT, image_url TEXT, air_date TEXT, \
              monitored INTEGER NOT NULL DEFAULT 1)",
@@ -3238,6 +3362,8 @@ mod tests {
             "2031-04-01",
             "2031-04-30",
             &["library-series".to_string(), "library-anime".to_string()],
+            &CalendarFilter::default(),
+            TitleCatalogSqlDialect::Sqlite,
         )
         .await
         .expect("list calendar range");
@@ -3259,10 +3385,261 @@ mod tests {
             "2031-01-01",
             "2031-12-31",
             &[],
+            &CalendarFilter::default(),
+            TitleCatalogSqlDialect::Sqlite,
         )
         .await
         .expect("list calendar range");
         assert!(episodes.is_empty());
+    }
+
+    #[test]
+    fn an_empty_calendar_filter_leaves_the_range_query_unchanged() {
+        for dialect in [
+            TitleCatalogSqlDialect::Sqlite,
+            TitleCatalogSqlDialect::Postgres,
+        ] {
+            let mut args = vec![SqlArg::Text("2031-04-01".to_string())];
+            let sql = super::calendar_filter_sql(&CalendarFilter::default(), dialect, &mut args);
+            assert_eq!(sql, "");
+            assert_eq!(args.len(), 1);
+        }
+    }
+
+    /// One library, two shows. `show-a` is still airing: it carries
+    /// premieres, a mid-season episode, a finale closed by season 2, the
+    /// newest episode of season 2 (not a finale yet), a special and an
+    /// episode whose numbers do not parse. `show-b` has ended and is
+    /// unmonitored, with a single-episode season.
+    async fn calendar_filter_pool() -> sqlx::SqlitePool {
+        let pool = calendar_range_pool().await;
+        for sql in [
+            "DELETE FROM episodes",
+            "UPDATE titles SET content_status = 'continuing' WHERE id = 'series-shown'",
+            "INSERT INTO titles (id, library_id, name, facet, monitored, content_status) \
+             VALUES ('show-b', 'library-series', 'Synthetic Other', 'series', 0, 'Ended')",
+        ] {
+            sqlx::query(sql)
+                .execute(&pool)
+                .await
+                .expect("seed calendar filter");
+        }
+        for (id, title_id, season, episode, name, air_date) in [
+            (
+                "a-s1e1",
+                "series-shown",
+                "1",
+                "1",
+                Some("Pilot"),
+                "2031-04-01",
+            ),
+            (
+                "a-s1e2",
+                "series-shown",
+                "1",
+                "2",
+                Some("Middle"),
+                "2031-04-02",
+            ),
+            (
+                "a-s1e3",
+                "series-shown",
+                "1",
+                "3",
+                Some("Finale Night"),
+                "2031-04-03",
+            ),
+            (
+                "a-s2e1",
+                "series-shown",
+                "2",
+                "1",
+                Some("Return"),
+                "2031-04-04",
+            ),
+            ("a-s2e2", "series-shown", "2", "2", None, "2031-04-05"),
+            (
+                "a-s0e1",
+                "series-shown",
+                "0",
+                "1",
+                Some("Special Cut"),
+                "2031-04-06",
+            ),
+            (
+                "a-odd",
+                "series-shown",
+                "x",
+                "y",
+                Some("Odd Numbers"),
+                "2031-04-07",
+            ),
+            ("b-s1e1", "show-b", "1", "1", Some("Only One"), "2031-04-08"),
+        ] {
+            sqlx::query(
+                "INSERT INTO episodes (id, title_id, season_number, episode_number, title, air_date) \
+                 VALUES (?, ?, ?, ?, ?, ?)",
+            )
+            .bind(id)
+            .bind(title_id)
+            .bind(season)
+            .bind(episode)
+            .bind(name)
+            .bind(air_date)
+            .execute(&pool)
+            .await
+            .expect("insert calendar filter episode");
+        }
+        pool
+    }
+
+    async fn filtered_calendar_ids(pool: &sqlx::SqlitePool, filter: CalendarFilter) -> Vec<String> {
+        super::list_episodes_in_date_range_query(
+            SqlTarget::Sqlite(pool),
+            "2031-04-01",
+            "2031-04-30",
+            &["library-series".to_string()],
+            &filter,
+            TitleCatalogSqlDialect::Sqlite,
+        )
+        .await
+        .expect("list filtered calendar range")
+        .into_iter()
+        .map(|episode| episode.id)
+        .collect()
+    }
+
+    #[tokio::test]
+    async fn calendar_entry_kinds_include_and_exclude_by_stored_numbers() {
+        let pool = calendar_filter_pool().await;
+        let kinds = |kinds: Vec<CalendarEntryKind>| CalendarFilter {
+            kinds,
+            ..CalendarFilter::default()
+        };
+        assert_eq!(
+            filtered_calendar_ids(&pool, CalendarFilter::default()).await,
+            vec![
+                "a-s1e1", "a-s1e2", "a-s1e3", "a-s2e1", "a-s2e2", "a-s0e1", "a-odd", "b-s1e1"
+            ]
+        );
+        assert_eq!(
+            filtered_calendar_ids(&pool, kinds(vec![CalendarEntryKind::SeriesPremiere])).await,
+            vec!["a-s1e1", "b-s1e1"]
+        );
+        assert_eq!(
+            filtered_calendar_ids(&pool, kinds(vec![CalendarEntryKind::SeasonPremiere])).await,
+            vec!["a-s1e1", "a-s2e1", "b-s1e1"]
+        );
+        // The last numbered episode of a season once a later season exists
+        // or the title has ended, a lone episode included. The newest
+        // episode of an airing season is not a finale, and specials never
+        // close a season.
+        assert_eq!(
+            filtered_calendar_ids(&pool, kinds(vec![CalendarEntryKind::SeasonFinale])).await,
+            vec!["a-s1e3", "b-s1e1"]
+        );
+        assert_eq!(
+            filtered_calendar_ids(&pool, kinds(vec![CalendarEntryKind::Special])).await,
+            vec!["a-s0e1"]
+        );
+        // Kinds are any-of.
+        assert_eq!(
+            filtered_calendar_ids(
+                &pool,
+                kinds(vec![
+                    CalendarEntryKind::Special,
+                    CalendarEntryKind::SeriesPremiere
+                ])
+            )
+            .await,
+            vec!["a-s1e1", "a-s0e1", "b-s1e1"]
+        );
+        // Exclusion keeps the episode whose numbers do not parse.
+        assert_eq!(
+            filtered_calendar_ids(
+                &pool,
+                CalendarFilter {
+                    exclude_kinds: vec![
+                        CalendarEntryKind::SeasonPremiere,
+                        CalendarEntryKind::SeasonFinale,
+                    ],
+                    ..CalendarFilter::default()
+                }
+            )
+            .await,
+            vec!["a-s1e2", "a-s2e2", "a-s0e1", "a-odd"]
+        );
+    }
+
+    #[tokio::test]
+    async fn calendar_episode_title_text_matches_and_negates_with_missing_titles_kept() {
+        let pool = calendar_filter_pool().await;
+        let text = |operator, value: &str, negate| CalendarFilter {
+            episode_title: vec![CalendarTextCondition {
+                operator,
+                value: value.to_string(),
+                negate,
+            }],
+            ..CalendarFilter::default()
+        };
+        assert_eq!(
+            filtered_calendar_ids(
+                &pool,
+                text(TitleCatalogTextOperator::Contains, "FINALE", false)
+            )
+            .await,
+            vec!["a-s1e3"]
+        );
+        assert_eq!(
+            filtered_calendar_ids(
+                &pool,
+                text(TitleCatalogTextOperator::StartsWith, "o", false)
+            )
+            .await,
+            vec!["a-odd", "b-s1e1"]
+        );
+        assert_eq!(
+            filtered_calendar_ids(
+                &pool,
+                text(TitleCatalogTextOperator::Equals, "Return", false)
+            )
+            .await,
+            vec!["a-s2e1"]
+        );
+        // A negated text keeps the episode with no stored title.
+        assert_eq!(
+            filtered_calendar_ids(&pool, text(TitleCatalogTextOperator::Contains, "e", true)).await,
+            vec!["a-s1e1", "a-s2e2"]
+        );
+    }
+
+    #[tokio::test]
+    async fn calendar_title_conditions_test_the_joined_title() {
+        let pool = calendar_filter_pool().await;
+        let monitored = |monitored| CalendarFilter {
+            title: TitleCatalogFilter {
+                monitored: Some(monitored),
+                ..TitleCatalogFilter::default()
+            },
+            ..CalendarFilter::default()
+        };
+        assert_eq!(
+            filtered_calendar_ids(&pool, monitored(false)).await,
+            vec!["b-s1e1"]
+        );
+        assert_eq!(filtered_calendar_ids(&pool, monitored(true)).await.len(), 7);
+        // Title and episode terms combine with AND.
+        assert_eq!(
+            filtered_calendar_ids(
+                &pool,
+                CalendarFilter {
+                    kinds: vec![CalendarEntryKind::SeriesPremiere],
+                    ..monitored(true)
+                }
+            )
+            .await,
+            vec!["a-s1e1"]
+        );
     }
 
     /// The bridge table as migrations 0209 + 0240 leave it.

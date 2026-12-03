@@ -11,7 +11,7 @@ use scryer_application::{
     DiscoveryPendingContextChangeRecord, DiscoveryPruneReport, DiscoveryPublicFeedCommit,
     DiscoveryRankComponentRecord, DiscoveryRelatedGroup, DiscoveryRepository,
     DiscoverySectionRecord, DiscoverySourceTagRecord, DiscoverySubmittedSubjectRecord,
-    DiscoverySyncRunRecord, DiscoverySyncStateRecord, LibraryGraphRunRecord,
+    DiscoverySyncRunRecord, DiscoverySyncStateRecord, DiscoveryValueField, LibraryGraphRunRecord,
     LibraryGraphSnapshotRecord, TitleRatingSummary,
 };
 use scryer_infrastructure_sql::json::{decode_compressed_json, encode_compressed_json};
@@ -29,6 +29,7 @@ use crate::queries::sql_runtime::{
     SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, repo_err,
 };
 use crate::storage::sql::json::opt_json_text;
+use scryer_infrastructure_library::media::titles::store::TitleCatalogSqlDialect;
 
 /// What one discovery neighbour cache row holds: the related titles, each
 /// with its group id, and the groups.
@@ -1250,6 +1251,41 @@ impl DiscoveryRepository for DiscoveryStore {
             include_unresolved,
         )
         .await
+    }
+
+    async fn list_discovery_value_options(
+        &self,
+        public_run_id: Option<&str>,
+        context_run_id: Option<&str>,
+        readable_library_ids: &[String],
+        allowed_media_kinds: &[String],
+        include_unresolved: bool,
+        field: DiscoveryValueField,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        if allowed_media_kinds.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut args = Vec::new();
+        let branches = discovery_filter_option_title_branches(
+            public_run_id,
+            context_run_id,
+            readable_library_ids,
+            allowed_media_kinds,
+            include_unresolved,
+            &mut args,
+        );
+        if branches.is_empty() {
+            return Ok(Vec::new());
+        }
+        let sql = super::condition_sql::value_options_sql(
+            field,
+            TitleCatalogSqlDialect::for_datastore(&self.datastore),
+            &branches.join("\nUNION\n"),
+            limit,
+        );
+        let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await?;
+        rows.iter().map(|row| row.text("value")).collect()
     }
 
     async fn hydrate_catalog_discovery_items(
@@ -2842,7 +2878,7 @@ async fn fetch_public_section_item_rows(
         allowed_media_kinds,
     );
     let mut home_filter_clauses = Vec::new();
-    append_discovery_home_filters(&mut home_filter_clauses, &mut args, filters);
+    append_discovery_home_filters(datastore, &mut home_filter_clauses, &mut args, filters);
     if !section_ids.is_empty() {
         home_filter_clauses.push(format!(
             "si.section_id IN ({})",
@@ -3017,7 +3053,7 @@ fn personalized_home_candidates_query(
         readable_library_ids,
         &mut args,
     ));
-    append_discovery_home_filters(&mut clauses, &mut args, filters);
+    append_discovery_home_filters(datastore, &mut clauses, &mut args, filters);
     if matches!(subset, Some(PersonalizedItemSubset::CompleteCollection)) {
         clauses.push(authoritative_media_kind_clause("t", "movie"));
         clauses.push(collection_signal_clause("i", "t"));
@@ -3093,7 +3129,7 @@ async fn fetch_discovery_home_top_rated_candidates(
                 "CASE WHEN TRIM(t.target_key) = '' THEN LOWER(i.id) ELSE LOWER(TRIM(t.target_key)) END",
             ));
         }
-        append_discovery_home_filters(&mut clauses, &mut args, filters);
+        append_discovery_home_filters(datastore, &mut clauses, &mut args, filters);
         branches.push(format!(
             "SELECT {},
                     CASE WHEN TRIM(t.target_key) = '' THEN LOWER(i.id) ELSE LOWER(TRIM(t.target_key)) END AS identity_key,
@@ -3159,7 +3195,7 @@ async fn fetch_discovery_home_top_rated_candidates(
                 "CASE WHEN TRIM(t.target_key) = '' THEN LOWER(i.id) ELSE LOWER(TRIM(t.target_key)) END",
             ));
         }
-        append_discovery_home_filters(&mut clauses, &mut args, filters);
+        append_discovery_home_filters(datastore, &mut clauses, &mut args, filters);
         branches.push(format!(
             "SELECT {},
                     CASE WHEN TRIM(t.target_key) = '' THEN LOWER(i.id) ELSE LOWER(TRIM(t.target_key)) END AS identity_key,
@@ -3244,18 +3280,18 @@ async fn fetch_discovery_home_top_rated_candidates(
     fetch_discovery_home_rating_candidates_with_sql(datastore, &sql, &args).await
 }
 
-async fn fetch_discovery_home_filter_options(
-    datastore: &StoreDatastore,
+/// One `SELECT DISTINCT i.discovery_title_id` per run the caller may read:
+/// the unowned, live items of the public run and, with readable libraries,
+/// of the context run. Joined with `UNION`, they are the titles filter
+/// options list values from.
+fn discovery_filter_option_title_branches(
     public_run_id: Option<&str>,
     context_run_id: Option<&str>,
     readable_library_ids: &[String],
     allowed_media_kinds: &[String],
     include_unresolved: bool,
-) -> AppResult<DiscoveryHomeFilterOptions> {
-    if allowed_media_kinds.is_empty() {
-        return Ok(DiscoveryHomeFilterOptions::default());
-    }
-    let mut args = Vec::new();
+    args: &mut Vec<SqlArg>,
+) -> Vec<String> {
     let mut branches = Vec::new();
     if let Some(run_id) = public_run_id {
         let mut clauses = vec![
@@ -3267,7 +3303,7 @@ async fn fetch_discovery_home_filter_options(
         if !include_unresolved {
             clauses.push("t.resolved = TRUE".to_string());
         }
-        append_authoritative_media_kind_filter(&mut clauses, &mut args, "t", allowed_media_kinds);
+        append_authoritative_media_kind_filter(&mut clauses, args, "t", allowed_media_kinds);
         branches.push(format!(
             "SELECT DISTINCT i.discovery_title_id
              FROM discovery_items i
@@ -3287,11 +3323,11 @@ async fn fetch_discovery_home_filter_options(
         if !include_unresolved {
             clauses.push("t.resolved = TRUE".to_string());
         }
-        append_authoritative_media_kind_filter(&mut clauses, &mut args, "t", allowed_media_kinds);
+        append_authoritative_media_kind_filter(&mut clauses, args, "t", allowed_media_kinds);
         clauses.push(library_provenance_exists_clause(
             "i",
             readable_library_ids,
-            &mut args,
+            args,
         ));
         branches.push(format!(
             "SELECT DISTINCT i.discovery_title_id
@@ -3302,6 +3338,29 @@ async fn fetch_discovery_home_filter_options(
             clauses.join(" AND ")
         ));
     }
+    branches
+}
+
+async fn fetch_discovery_home_filter_options(
+    datastore: &StoreDatastore,
+    public_run_id: Option<&str>,
+    context_run_id: Option<&str>,
+    readable_library_ids: &[String],
+    allowed_media_kinds: &[String],
+    include_unresolved: bool,
+) -> AppResult<DiscoveryHomeFilterOptions> {
+    if allowed_media_kinds.is_empty() {
+        return Ok(DiscoveryHomeFilterOptions::default());
+    }
+    let mut args = Vec::new();
+    let branches = discovery_filter_option_title_branches(
+        public_run_id,
+        context_run_id,
+        readable_library_ids,
+        allowed_media_kinds,
+        include_unresolved,
+        &mut args,
+    );
     if branches.is_empty() {
         return Ok(DiscoveryHomeFilterOptions::default());
     }
@@ -3949,7 +4008,7 @@ fn build_discovery_items_sql(
     // source where `t` is in scope rather than the projected union.
     let home_filter_clause = |args: &mut Vec<SqlArg>| {
         let mut clauses = Vec::new();
-        append_discovery_home_filters(&mut clauses, args, &query.home_filters);
+        append_discovery_home_filters(datastore, &mut clauses, args, &query.home_filters);
         if let Some((kind, label)) = &query.browse_label {
             append_canonical_facet_filter(&mut clauses, args, kind, std::slice::from_ref(label));
         }
@@ -4094,6 +4153,7 @@ fn target_key_norm_pushdown_clause(
 }
 
 fn append_discovery_home_filters(
+    datastore: &StoreDatastore,
     clauses: &mut Vec<String>,
     args: &mut Vec<SqlArg>,
     filters: &DiscoveryHomeFilters,
@@ -4135,6 +4195,12 @@ fn append_discovery_home_filters(
         );
         args.push(SqlArg::F64(minimum_rating));
     }
+    super::condition_sql::push_discovery_condition_clauses(
+        &filters.conditions,
+        TitleCatalogSqlDialect::for_datastore(datastore),
+        clauses,
+        args,
+    );
     if clauses.len() == clause_count {
         clauses.push("TRUE".to_string());
     }
@@ -7813,6 +7879,7 @@ mod tests {
             minimum_year: Some(2020),
             maximum_year: Some(2024),
             minimum_rating: Some(8.5),
+            conditions: Default::default(),
         };
         let candidates = fetch_personalized_home_candidates(
             &store.datastore,
@@ -8547,6 +8614,396 @@ mod tests {
             AppError::Repository(format!("failed to drop test schema: {error}"))
         })?;
         result
+    }
+
+    #[tokio::test]
+    async fn sqlite_discovery_conditions_narrow_on_stored_title_data() {
+        let db = std::env::temp_dir().join(format!(
+            "scryer_discovery_conditions_{}.db",
+            Utc::now().timestamp_micros()
+        ));
+        let services = SqliteServices::new(db.to_string_lossy())
+            .await
+            .expect("sqlite services should initialize");
+        let store = DiscoveryStore::new(services.datastore());
+        exercise_discovery_conditions(&store, &["not json", "{\"country\":\"US\"}", "[\"US\"]"])
+            .await
+            .expect("conditions should narrow");
+        let _ = std::fs::remove_file(db);
+    }
+
+    #[tokio::test]
+    async fn postgres_discovery_conditions_narrow_on_stored_title_data() -> AppResult<()> {
+        let Some(raw_url) = std::env::var("SCRYER_TEST_POSTGRES_URL")
+            .ok()
+            .map(|value| value.trim().to_string())
+            .filter(|value| !value.is_empty())
+        else {
+            eprintln!(
+                "skipping PostgreSQL discovery conditions test; SCRYER_TEST_POSTGRES_URL is not set"
+            );
+            return Ok(());
+        };
+        let admin_pool = sqlx::PgPool::connect(&raw_url).await.map_err(|error| {
+            AppError::Repository(format!("failed to connect to postgres: {error}"))
+        })?;
+        let schema = format!(
+            "scryer_test_{}_{}",
+            std::process::id(),
+            Id::new().0.replace('-', "_")
+        );
+        sqlx::query(sqlx::AssertSqlSafe(format!("CREATE SCHEMA {schema}")))
+            .execute(&admin_pool)
+            .await
+            .map_err(|error| {
+                AppError::Repository(format!("failed to create test schema: {error}"))
+            })?;
+        let result = async {
+            let mut url = url::Url::parse(&raw_url).map_err(|error| {
+                AppError::Validation(format!("invalid postgres test URL: {error}"))
+            })?;
+            url.query_pairs_mut()
+                .append_pair("options", &format!("-csearch_path={schema}"));
+            let services =
+                PostgresServices::new_with_mode(url.to_string(), MigrationMode::Apply).await?;
+            let store = DiscoveryStore::new(services.datastore());
+            // Postgres cannot read text that is not JSON at all; the column is
+            // only ever written by the serializer.
+            exercise_discovery_conditions(&store, &["{\"country\":\"US\"}", "[\"US\"]"]).await?;
+            services.pool().close().await;
+            Ok(())
+        }
+        .await;
+        let cleanup = sqlx::query(sqlx::AssertSqlSafe(format!("DROP SCHEMA {schema} CASCADE")))
+            .execute(&admin_pool)
+            .await;
+        admin_pool.close().await;
+        cleanup.map_err(|error| {
+            AppError::Repository(format!("failed to drop test schema: {error}"))
+        })?;
+        result
+    }
+
+    /// Three movies in one context run: Alpha has every value, Bravo none,
+    /// Charlie different ones. Each condition is checked with its negation,
+    /// and Bravo shows how a missing value is read.
+    async fn exercise_discovery_conditions(
+        store: &DiscoveryStore,
+        malformed_content_ratings: &[&str],
+    ) -> AppResult<()> {
+        use scryer_application::{
+            DiscoveryConditions, DiscoveryTextCondition, DiscoveryTextField,
+            DiscoveryValueCondition, DiscoveryValueField, TitleCatalogNumberComparison,
+            TitleCatalogRatingCondition, TitleCatalogTextOperator,
+        };
+
+        let now = Utc::now();
+        let run_id = "run-discovery-conditions";
+        let library_id = "movie-library";
+        store
+            .upsert_discovery_sync_run(&discovery_prune_run(
+                run_id,
+                "context_snapshot",
+                "complete",
+                now,
+            ))
+            .await?;
+        let tag = |key: &str, category: &str, name: &str| CanonicalMediaTag {
+            affinity_signals: Vec::new(),
+            key: key.to_string(),
+            category: category.to_string(),
+            name: name.to_string(),
+            confidence: Some(1.0),
+            sources: Vec::new(),
+            source_tag_keys: Vec::new(),
+            is_adult: false,
+            is_spoiler: false,
+        };
+        let rating = |source: &str, normalized: f64| TitleExternalRating {
+            source: source.to_string(),
+            value: Some(normalized),
+            score: None,
+            normalized,
+            votes: Some(500),
+            url: String::new(),
+        };
+        let us_rating = |certification: &str| DiscoveryContentRating {
+            country: "US".to_string(),
+            certifications: vec![DiscoveryContentCertification {
+                value: certification.to_string(),
+                source: "tmdb".to_string(),
+                release_type: None,
+            }],
+            age_rating: None,
+            age_rating_source: None,
+        };
+        let item = |key: &str, title: &str| {
+            let mut item = discovery_prune_item(run_id, now);
+            item.id = format!("{run_id}:{key}");
+            item.target_key = key.to_string();
+            item.display_title = title.to_string();
+            item.sort_title = Some(title.to_string());
+            item.poster_url = Some(format!("https://example.invalid/{title}.jpg"));
+            item.library_provenance = vec![DiscoveryItemLibraryProvenanceRecord {
+                subject_key: key.to_string(),
+                title_id: Some(format!("library-title-{title}")),
+                library_id: Some(library_id.to_string()),
+            }];
+            item
+        };
+
+        let mut alpha = item("tmdb:movie:901", "Alpha");
+        alpha.original_title = Some("Alfa Original".to_string());
+        alpha.original_language = Some("ja".to_string());
+        alpha.origin_country = Some("JP".to_string());
+        alpha.content_ratings = vec![us_rating("PG-13")];
+        alpha.external_ratings = vec![rating("imdb", 8.0)];
+        alpha.canonical_tags = vec![
+            tag("canonical:genre:drama", "genre", "Drama"),
+            tag("canonical:theme:noir", "theme", "Noir"),
+        ];
+        let mut bravo = item("tmdb:movie:902", "Bravo");
+        bravo.canonical_tags = vec![tag("canonical:genre:drama", "genre", "Drama")];
+        let mut charlie = item("tmdb:movie:903", "Charlie");
+        charlie.original_title = Some("Charlie".to_string());
+        charlie.original_language = Some("en".to_string());
+        charlie.origin_country = Some("US".to_string());
+        charlie.content_ratings = vec![
+            DiscoveryContentRating {
+                country: "GB".to_string(),
+                ..us_rating("PG-13")
+            },
+            us_rating("R"),
+        ];
+        charlie.external_ratings = vec![rating("imdb", 6.0)];
+        charlie.canonical_tags = vec![tag("canonical:genre:comedy", "genre", "Comedy")];
+        store
+            .replace_discovery_items(run_id, &[alpha, bravo, charlie])
+            .await?;
+
+        let matching = |conditions: DiscoveryConditions| async move {
+            let filters = DiscoveryHomeFilters {
+                conditions,
+                ..DiscoveryHomeFilters::default()
+            };
+            let mut titles = fetch_personalized_home_candidates(
+                &store.datastore,
+                run_id,
+                &[library_id.to_string()],
+                &["movie".to_string()],
+                true,
+                false,
+                &filters,
+                None,
+                25,
+            )
+            .await?
+            .into_iter()
+            .map(|candidate| candidate.item.display_title)
+            .collect::<Vec<_>>();
+            titles.sort();
+            AppResult::Ok(titles)
+        };
+        let value = |field, include: &[&str], exclude: &[&str]| DiscoveryConditions {
+            values: vec![DiscoveryValueCondition {
+                field,
+                include: include.iter().map(|value| value.to_string()).collect(),
+                exclude: exclude.iter().map(|value| value.to_string()).collect(),
+            }],
+            ..DiscoveryConditions::default()
+        };
+        let text = |field, operator, value: &str, negate| DiscoveryConditions {
+            texts: vec![DiscoveryTextCondition {
+                field,
+                operator,
+                value: value.to_string(),
+                negate,
+            }],
+            ..DiscoveryConditions::default()
+        };
+        let at_least = |source: &str, bound: f64| TitleCatalogRatingCondition {
+            source: source.to_string(),
+            source_aliases: vec![source.to_string()],
+            scale: 10.0,
+            comparison: TitleCatalogNumberComparison::AtLeast(bound),
+            minimum_votes: None,
+        };
+
+        assert_eq!(
+            matching(DiscoveryConditions::default()).await?,
+            ["Alpha", "Bravo", "Charlie"]
+        );
+        assert_eq!(
+            matching(DiscoveryConditions {
+                exclude_genre_tag_keys: vec!["canonical:genre:comedy".to_string()],
+                ..DiscoveryConditions::default()
+            })
+            .await?,
+            ["Alpha", "Bravo"]
+        );
+        assert_eq!(
+            matching(DiscoveryConditions {
+                exclude_theme_tag_keys: vec!["canonical:theme:noir".to_string()],
+                ..DiscoveryConditions::default()
+            })
+            .await?,
+            ["Bravo", "Charlie"]
+        );
+
+        let ratings =
+            |conditions: Vec<TitleCatalogRatingCondition>, any, unrated| DiscoveryConditions {
+                ratings: conditions,
+                ratings_match_any: any,
+                ratings_keep_unrated: unrated,
+                ..DiscoveryConditions::default()
+            };
+        assert_eq!(
+            matching(ratings(vec![at_least("imdb", 7.0)], false, false)).await?,
+            ["Alpha"]
+        );
+        assert_eq!(
+            matching(ratings(vec![at_least("imdb", 7.0)], false, true)).await?,
+            ["Alpha", "Bravo"],
+            "all-of keeps a title the source has not rated"
+        );
+        assert_eq!(
+            matching(ratings(
+                vec![at_least("imdb", 7.0), at_least("tmdb", 9.0)],
+                true,
+                true
+            ))
+            .await?,
+            ["Alpha", "Bravo"],
+            "any-of keeps an unrated title only when no listed source rates it"
+        );
+
+        let language = DiscoveryValueField::OriginalLanguage;
+        assert_eq!(matching(value(language, &["JA"], &[])).await?, ["Alpha"]);
+        assert_eq!(
+            matching(value(language, &[], &["ja"])).await?,
+            ["Bravo", "Charlie"],
+            "excluding a language keeps a title without one"
+        );
+        let country = DiscoveryValueField::Country;
+        assert_eq!(matching(value(country, &["us"], &[])).await?, ["Charlie"]);
+        assert_eq!(
+            matching(value(country, &[], &["US"])).await?,
+            ["Alpha", "Bravo"]
+        );
+        let age = DiscoveryValueField::AgeRating;
+        assert_eq!(
+            matching(value(age, &["pg-13"], &[])).await?,
+            ["Alpha"],
+            "only the US certification counts"
+        );
+        assert_eq!(
+            matching(value(age, &[], &["PG-13"])).await?,
+            ["Bravo", "Charlie"]
+        );
+
+        let title = DiscoveryTextField::Title;
+        let original = DiscoveryTextField::OriginalTitle;
+        assert_eq!(
+            matching(text(
+                title,
+                TitleCatalogTextOperator::Contains,
+                "RAV",
+                false
+            ))
+            .await?,
+            ["Bravo"]
+        );
+        assert_eq!(
+            matching(text(title, TitleCatalogTextOperator::Contains, "rav", true)).await?,
+            ["Alpha", "Charlie"]
+        );
+        assert_eq!(
+            matching(text(
+                original,
+                TitleCatalogTextOperator::StartsWith,
+                "alfa",
+                false
+            ))
+            .await?,
+            ["Alpha"]
+        );
+        assert_eq!(
+            matching(text(
+                original,
+                TitleCatalogTextOperator::StartsWith,
+                "alfa",
+                true
+            ))
+            .await?,
+            ["Bravo", "Charlie"],
+            "a missing original title reads as empty"
+        );
+        assert_eq!(
+            matching(text(
+                original,
+                TitleCatalogTextOperator::Equals,
+                "50%",
+                false
+            ))
+            .await?,
+            Vec::<String>::new(),
+            "wildcards match literally"
+        );
+
+        let options = |field| async move {
+            store
+                .list_discovery_value_options(
+                    None,
+                    Some(run_id),
+                    &[library_id.to_string()],
+                    &["movie".to_string()],
+                    true,
+                    field,
+                    2_000,
+                )
+                .await
+        };
+        assert_eq!(options(language).await?, ["en", "ja"]);
+        assert_eq!(options(country).await?, ["JP", "US"]);
+        assert_eq!(options(age).await?, ["PG-13", "R"]);
+        assert!(
+            store
+                .list_discovery_value_options(
+                    None,
+                    Some(run_id),
+                    &["another-library".to_string()],
+                    &["movie".to_string()],
+                    true,
+                    language,
+                    2_000,
+                )
+                .await?
+                .is_empty(),
+            "options follow the caller's readable libraries"
+        );
+
+        // A content rating column the condition cannot read counts as no
+        // rating instead of failing the statement. (The row decoder refuses
+        // such a row, so only reads that leave it out are checked.)
+        for malformed in malformed_content_ratings {
+            SqlRuntime::execute_write(
+                &store.datastore,
+                "test_malformed_content_ratings",
+                "UPDATE discovery_titles SET content_ratings_json = {} WHERE target_key = {}",
+                vec![
+                    SqlArg::Text((*malformed).to_string()),
+                    SqlArg::Text("tmdb:movie:902".to_string()),
+                ],
+            )
+            .await?;
+            assert_eq!(
+                matching(value(age, &["PG-13"], &[])).await?,
+                ["Alpha"],
+                "{malformed}"
+            );
+            assert_eq!(options(age).await?, ["PG-13", "R"], "{malformed}");
+        }
+        Ok(())
     }
 
     async fn exercise_discovery_presentation_and_evidence(store: &DiscoveryStore) -> AppResult<()> {

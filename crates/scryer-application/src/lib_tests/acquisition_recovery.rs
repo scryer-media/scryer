@@ -2681,6 +2681,7 @@ async fn process_download_failure_returns_already_handled_for_duplicate_failed_d
                 group_by_event: false,
                 limit: 10,
                 offset: 0,
+                ..Default::default()
             },
         )
         .await
@@ -3643,6 +3644,7 @@ async fn season_pack_failure_processed_twice_only_requeues_once_and_blocklists_o
                 group_by_event: false,
                 limit: 10,
                 offset: 0,
+                ..Default::default()
             },
         )
         .await

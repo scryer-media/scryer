@@ -4730,3 +4730,20 @@ kind = "sql"
 file = "postgres/migrations/0381_ui_catalog_view_sort.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 382
+description = "user saved filters"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0382_user_saved_filters.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0382_user_saved_filters.sql"
+engine = "postgres"
+scope = "all"

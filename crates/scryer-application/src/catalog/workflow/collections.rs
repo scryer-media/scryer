@@ -1858,6 +1858,7 @@ impl AppUseCase {
         start_date: &str,
         end_date: &str,
         library_ids: Option<Vec<String>>,
+        mut filter: crate::CalendarFilter,
     ) -> AppResult<Vec<CalendarEpisode>> {
         let authorized = self
             .authorized_library_ids(actor, None, scryer_domain::LibraryPermission::View)
@@ -1883,11 +1884,13 @@ impl AppUseCase {
         }
         let mut episode_library_ids = visible_library_ids.iter().cloned().collect::<Vec<_>>();
         episode_library_ids.sort_unstable();
+        self.prepare_title_catalog_filter(&mut filter.title, &episode_library_ids)
+            .await?;
         let episodes = self
             .services
             .catalog
             .shows
-            .list_episodes_in_date_range(start_date, end_date, &episode_library_ids)
+            .list_episodes_in_date_range(start_date, end_date, &episode_library_ids, &filter)
             .await?;
         let mut events = episodes
             .into_iter()
@@ -1911,7 +1914,7 @@ impl AppUseCase {
             .filter(|library| visible_library_ids.contains(&library.id))
             .map(|library| (library.id.clone(), library))
             .collect::<HashMap<_, _>>();
-        if !libraries.is_empty() {
+        if !libraries.is_empty() && filter.keeps_movie_entries() {
             let policies = self.movie_availability_policies().await?;
             let mut movie_library_ids = libraries.keys().cloned().collect::<Vec<_>>();
             movie_library_ids.sort_unstable();
@@ -1922,6 +1925,8 @@ impl AppUseCase {
             // The store only narrows the candidates to movies holding a date
             // that can land inside the range; the decision below is the rule.
             // Page the input so a calendar read does not hydrate the entire catalog.
+            // The title conditions narrow movies the same way they narrow
+            // episodes, on top of the release-date pre-filter.
             let filter = crate::TitleCatalogFilter {
                 release_date_window: calendar_movie_release_date_window(
                     start_date,
@@ -1930,7 +1935,7 @@ impl AppUseCase {
                         .iter()
                         .map(|library_id| policies.for_library(library_id).delay_days),
                 ),
-                ..Default::default()
+                ..filter.title
             };
             loop {
                 let page = self
@@ -2140,7 +2145,7 @@ mod calendar_episode_visibility_tests {
         .unwrap();
 
         let events = app
-            .list_calendar_episodes(&user, "2026-10-01", "2026-10-31", None)
+            .list_calendar_episodes(&user, "2026-10-01", "2026-10-31", None, Default::default())
             .await
             .unwrap();
         assert_eq!(events.len(), 2);
@@ -2171,13 +2176,13 @@ mod calendar_episode_visibility_tests {
             .unwrap();
         assert_eq!(events[1].air_date, projection.effective_date);
         assert!(
-            app.list_calendar_episodes(&user, "2026-01-01", "2026-01-31", None)
+            app.list_calendar_episodes(&user, "2026-01-01", "2026-01-31", None, Default::default())
                 .await
                 .unwrap()
                 .is_empty()
         );
         let boundary = app
-            .list_calendar_episodes(&user, "2026-10-21", "2026-10-21", None)
+            .list_calendar_episodes(&user, "2026-10-21", "2026-10-21", None, Default::default())
             .await
             .unwrap();
         assert_eq!(boundary.len(), 1);
@@ -2187,7 +2192,8 @@ mod calendar_episode_visibility_tests {
                 &user,
                 "2026-10-01",
                 "2026-10-31",
-                Some(vec!["inaccessible-library".into()])
+                Some(vec!["inaccessible-library".into()]),
+                Default::default(),
             )
             .await
             .unwrap()
@@ -2197,7 +2203,7 @@ mod calendar_episode_visibility_tests {
         denied.id = "calendar-viewer-without-grants".into();
         denied.authorization = Default::default();
         assert!(
-            app.list_calendar_episodes(&denied, "2026-10-01", "2026-10-31", None)
+            app.list_calendar_episodes(&denied, "2026-10-01", "2026-10-31", None, Default::default())
                 .await
                 .unwrap()
                 .is_empty()
@@ -2245,7 +2251,7 @@ mod calendar_episode_visibility_tests {
         )
         .await;
         let events = app
-            .list_calendar_episodes(&user, "2026-10-08", "2026-10-08", None)
+            .list_calendar_episodes(&user, "2026-10-08", "2026-10-08", None, Default::default())
             .await
             .unwrap();
         assert_eq!(events.len(), 3);
@@ -2317,7 +2323,7 @@ mod calendar_episode_visibility_tests {
             .await;
         }
         assert!(
-            app.list_calendar_episodes(&user, "2026-01-01", "2027-12-31", None)
+            app.list_calendar_episodes(&user, "2026-01-01", "2027-12-31", None, Default::default())
                 .await
                 .unwrap()
                 .is_empty()
@@ -2354,7 +2360,7 @@ mod calendar_episode_visibility_tests {
                 .unwrap();
         }
         let events = app
-            .list_calendar_episodes(&user, "2026-10-08", "2026-10-08", None)
+            .list_calendar_episodes(&user, "2026-10-08", "2026-10-08", None, Default::default())
             .await
             .unwrap();
         assert_eq!(events.len(), 257);
@@ -2405,7 +2411,7 @@ mod calendar_episode_visibility_tests {
         .unwrap();
 
         let events = app
-            .list_calendar_episodes(&user, "2026-10-01", "2026-10-31", None)
+            .list_calendar_episodes(&user, "2026-10-01", "2026-10-31", None, Default::default())
             .await
             .unwrap();
         assert_eq!(events.len(), 1);

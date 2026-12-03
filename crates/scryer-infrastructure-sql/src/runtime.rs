@@ -1031,6 +1031,24 @@ where
     }
 }
 
+/// The partial unique index that keeps one default saved filter per user and
+/// scope. Postgres names the index; SQLite names only its columns, which are
+/// all of the table's `(user_id, scope)` and nothing more, unlike the name
+/// index that adds `name_key`.
+const SAVED_FILTER_DEFAULT_INDEX: &str = "idx_user_saved_filters_one_default";
+const SAVED_FILTER_DEFAULT_SQLITE_COLUMNS: &str =
+    "user_saved_filters.user_id, user_saved_filters.scope";
+
+fn is_saved_filter_default_violation(database: &dyn sqlx::error::DatabaseError) -> bool {
+    if let Some(constraint) = database.constraint() {
+        return constraint == SAVED_FILTER_DEFAULT_INDEX;
+    }
+    database
+        .message()
+        .strip_prefix("UNIQUE constraint failed: ")
+        .is_some_and(|columns| columns == SAVED_FILTER_DEFAULT_SQLITE_COLUMNS)
+}
+
 /// Preserve SQL driver facts before rendering the diagnostic for operators.
 pub fn repo_err(error: impl std::fmt::Display + std::any::Any) -> AppError {
     let kind = (&error as &dyn std::any::Any)
@@ -1051,6 +1069,9 @@ fn repository_error_kind(error: &sqlx::Error) -> scryer_application::RepositoryE
                 || database.message().contains("title_external_ids.")
             {
                 return RepositoryErrorKind::TitleExternalIdConflict;
+            }
+            if is_saved_filter_default_violation(database) {
+                return RepositoryErrorKind::SavedFilterDefaultConflict;
             }
             return RepositoryErrorKind::UniqueViolation;
         }
@@ -1195,6 +1216,40 @@ mod tests {
         assert_eq!(
             repo_err(external).repository_kind(),
             Some(RepositoryErrorKind::TitleExternalIdConflict)
+        );
+        sqlx::query(
+            "CREATE TABLE user_saved_filters (id TEXT PRIMARY KEY, user_id TEXT NOT NULL,
+                 scope TEXT NOT NULL, name_key TEXT NOT NULL, is_default INTEGER NOT NULL)",
+        )
+        .execute(&pool)
+        .await
+        .unwrap();
+        for statement in [
+            "CREATE UNIQUE INDEX idx_user_saved_filters_user_scope_name
+                 ON user_saved_filters(user_id, scope, name_key)",
+            "CREATE UNIQUE INDEX idx_user_saved_filters_one_default
+                 ON user_saved_filters(user_id, scope) WHERE is_default = 1",
+            "INSERT INTO user_saved_filters VALUES ('a', 'u', 'movie', 'one', 1)",
+        ] {
+            sqlx::query(statement).execute(&pool).await.unwrap();
+        }
+        let name =
+            sqlx::query("INSERT INTO user_saved_filters VALUES ('b', 'u', 'movie', 'one', 0)")
+                .execute(&pool)
+                .await
+                .unwrap_err();
+        assert_eq!(
+            repo_err(name).repository_kind(),
+            Some(RepositoryErrorKind::UniqueViolation)
+        );
+        let default =
+            sqlx::query("INSERT INTO user_saved_filters VALUES ('c', 'u', 'movie', 'two', 1)")
+                .execute(&pool)
+                .await
+                .unwrap_err();
+        assert_eq!(
+            repo_err(default).repository_kind(),
+            Some(RepositoryErrorKind::SavedFilterDefaultConflict)
         );
         let missing = sqlx::query("SELECT * FROM absent_table")
             .fetch_all(&pool)

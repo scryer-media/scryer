@@ -12,9 +12,8 @@ use scryer_application::{
     ExternalImportSetupSecretDraftStatus, ExternalImportSetupSecretInstanceKind,
     ExternalImportSetupSecretOverrideDraft, ImageProxyKind, JwtSessionScope,
     OAuthAuthorizationSource, RenamePlan, RenameWriteAction, RulePackRegistryEntry,
-    RuntimePathStyle, SCRYER_VERSION, SortDirection, TitleCatalogContentStatus, TitleCatalogFilter,
-    TitleCatalogPresence, TitleCatalogSort, TitleCatalogSortKey, TitleHistoryFilter,
-    is_supported_title_history_event_type, supported_title_history_event_types,
+    RuntimePathStyle, SCRYER_VERSION, SortDirection, TitleCatalogSort, TitleCatalogSortKey,
+    TitleHistoryFilter, is_supported_title_history_event_type, supported_title_history_event_types,
 };
 use scryer_domain::{AppPermission, RulePackInstallation, RuleSet, TitleHistoryEventType};
 use scryer_interface_metadata::MetadataQueries;
@@ -31,6 +30,9 @@ use scryer_interface_core::{
     require_app_permission, require_config_app_permission, to_gql_error,
 };
 use scryer_interface_media::mappers;
+use scryer_interface_media::mappers::title_catalog_filter::{
+    self, normalize_catalog_filter_values, title_catalog_filter_from_input,
+};
 use scryer_interface_media::mappers::{
     ExplanationSelection, catalog_discovery_query_from_input,
     discovery_home_filter_options_query_from_input, discovery_home_query_from_input,
@@ -413,116 +415,22 @@ fn title_catalog_sort_from_input(sort: Option<TitleCatalogSortInput>) -> TitleCa
     TitleCatalogSort::new(key, direction)
 }
 
-fn title_catalog_tag_filter_keys(
-    field_name: &str,
-    keys: Option<Vec<String>>,
-) -> Result<Vec<String>, AppError> {
-    let keys = keys.unwrap_or_default();
-    if keys.iter().any(|key| key.trim().is_empty()) {
-        return Err(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_CATALOG_FILTER_BLANK,
-            format!("title catalog {field_name} entries must not be blank"),
-        ));
-    }
-    Ok(keys)
-}
-
-/// Normalize the requested user-tag labels the way the registry stores them,
-/// so a filter typed as `Needs  Review` finds the titles carrying
-/// `needs review`. Anything the registry could never hold — a blank label, the
-/// reserved namespace, an over-long label — is refused by name rather than
-/// silently matching nothing.
-fn title_catalog_user_tags(tags: Option<Vec<String>>) -> Result<Vec<String>, AppError> {
-    let tags = tags.unwrap_or_default();
-    if tags.is_empty() {
-        return Ok(Vec::new());
-    }
-    scryer_application::normalize_user_title_tags(&tags).map_err(|error| {
-        AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_CATALOG_TAG_FILTER_INVALID,
-            format!("title catalog tags entries are invalid: {error}"),
-        )
-    })
-}
-
-fn title_catalog_filter_from_input(
-    filter: Option<TitleCatalogFilterInput>,
-) -> Result<TitleCatalogFilter, AppError> {
-    let Some(filter) = filter else {
-        return Ok(TitleCatalogFilter::default());
-    };
-    if let (Some(minimum_year), Some(maximum_year)) = (filter.minimum_year, filter.maximum_year)
-        && minimum_year > maximum_year
-    {
-        return Err(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_CATALOG_YEARS_INVALID,
-            "title catalog minimumYear must not exceed maximumYear".to_owned(),
-        ));
-    }
-    let minimum_rating = filter.minimum_rating;
-    if minimum_rating.is_some_and(|rating| !rating.is_finite() || !(0.0..=10.0).contains(&rating)) {
-        return Err(AppError::validation_refused(
-            scryer_interface_core::refusal::INTERFACE_CATALOG_RATING_INVALID,
-            "title catalog minimumRating must be a finite value between 0 and 10".to_owned(),
-        ));
-    }
-
-    Ok(TitleCatalogFilter {
-        monitored: filter.monitored,
-        content_statuses: filter
-            .content_statuses
-            .unwrap_or_default()
-            .into_iter()
-            .map(|status| match status {
-                TitleCatalogContentStatusValue::Continuing => TitleCatalogContentStatus::Continuing,
-                TitleCatalogContentStatusValue::Ended => TitleCatalogContentStatus::Ended,
-            })
-            .collect(),
-        root_folder_ids: normalize_catalog_filter_values(
-            filter
-                .root_folder_ids
-                .unwrap_or_default()
-                .into_iter()
-                .map(String::from),
-        ),
-        genre_tag_keys: title_catalog_tag_filter_keys("genreTagKeys", filter.genre_tag_keys)?,
-        theme_tag_keys: title_catalog_tag_filter_keys("themeTagKeys", filter.theme_tag_keys)?,
-        user_tags: title_catalog_user_tags(filter.tags)?,
-        minimum_year: filter.minimum_year,
-        maximum_year: filter.maximum_year,
-        minimum_rating,
-        presences: filter
-            .presences
-            .unwrap_or_default()
-            .into_iter()
-            .map(|presence| match presence {
-                TitleCatalogPresenceValue::Missing => TitleCatalogPresence::Missing,
-                TitleCatalogPresenceValue::Partial => TitleCatalogPresence::Partial,
-                TitleCatalogPresenceValue::Complete => TitleCatalogPresence::Complete,
-            })
-            .collect(),
-        needs_attention: filter.needs_attention,
-        title_ids: normalize_catalog_filter_values(
-            filter
-                .title_ids
-                .unwrap_or_default()
-                .into_iter()
-                .map(String::from),
-        ),
-        // Not offered to clients: only the calendar narrows by release date.
-        release_date_window: None,
-    })
-}
-
-fn normalize_catalog_filter_values(values: impl IntoIterator<Item = String>) -> Vec<String> {
-    let mut normalized = Vec::new();
-    for value in values {
-        let value = value.trim();
-        if !value.is_empty() && !normalized.iter().any(|candidate| candidate == value) {
-            normalized.push(value.to_string());
+fn wanted_item_types(
+    values: Option<Vec<WantedItemTypeValue>>,
+) -> Vec<scryer_application::WantedItemType> {
+    use scryer_application::WantedItemType;
+    let mut types = Vec::new();
+    for value in values.unwrap_or_default() {
+        let item_type = match value {
+            WantedItemTypeValue::Movie => WantedItemType::Movie,
+            WantedItemTypeValue::Episode => WantedItemType::Episode,
+            WantedItemTypeValue::Special => WantedItemType::Special,
+        };
+        if !types.contains(&item_type) {
+            types.push(item_type);
         }
     }
-    normalized
+    types
 }
 
 fn usize_to_i32_saturating(value: usize) -> i32 {
@@ -1528,7 +1436,11 @@ impl CatalogQueries {
         let actor = actor_from_ctx(ctx)?;
         let selection = TitlePayloadSelection::from_ctx(ctx);
         let lookahead = ctx.look_ahead();
-        let catalog_filter = title_catalog_filter_from_input(filter).map_err(to_gql_error)?;
+        let catalog_filter = title_catalog_filter_from_input(
+            filter,
+            scryer_interface_core::refusal::INTERFACE_CATALOG_FILTER_BLANK,
+        )
+        .map_err(to_gql_error)?;
         let filter_counts_lookahead = lookahead.field("filterCounts");
         let aggregates = scryer_application::TitleCatalogAggregates {
             total_count: lookahead.field("totalCount").exists(),
@@ -1646,6 +1558,74 @@ impl CatalogQueries {
             minimum_year: options.minimum_year,
             maximum_year: options.maximum_year,
         })
+    }
+
+    /// Return the distinct stored values of one catalog value field in scope, for a filter picker, sorted and capped at 2000. Quality profiles are listed with their names by `titleCatalogQualityProfileOptions`; this field returns none for them.
+    async fn title_catalog_value_options(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The value field to list.")] field: TitleCatalogValueFieldValue,
+        #[graphql(
+            desc = "Restrict values to one media facet; omitted includes all facets visible to the caller."
+        )]
+        facet: Option<MediaFacetValue>,
+        #[graphql(
+            desc = "Restrict values to these library IDs; omitted or empty uses all libraries visible to the caller."
+        )]
+        library_ids: Option<Vec<ID>>,
+        #[graphql(
+            desc = "Restrict values to these root-folder IDs; omitted or empty uses all roots."
+        )]
+        root_folder_ids: Option<Vec<ID>>,
+    ) -> GqlResult<Vec<String>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.title_catalog_value_options(
+            &actor,
+            facet.map(MediaFacetValue::into_domain),
+            optional_ids_to_strings(library_ids),
+            normalize_catalog_filter_values(
+                root_folder_ids
+                    .unwrap_or_default()
+                    .into_iter()
+                    .map(String::from),
+            ),
+            title_catalog_filter::value_field(field),
+        )
+        .await
+        .map_err(to_gql_error)
+    }
+
+    /// List the quality profiles the titles in scope can resolve to (title choice, library, facet or global default), sorted by name, for the catalog quality profile filter. Needs only view access to a library.
+    async fn title_catalog_quality_profile_options(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(
+            desc = "Restrict profiles to one media facet; omitted includes all facets visible to the caller."
+        )]
+        facet: Option<MediaFacetValue>,
+        #[graphql(
+            desc = "Restrict profiles to these library IDs; omitted or empty uses all libraries visible to the caller."
+        )]
+        library_ids: Option<Vec<ID>>,
+    ) -> GqlResult<Vec<TitleCatalogQualityProfileOptionPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let profiles = app
+            .title_catalog_quality_profile_options(
+                &actor,
+                facet.map(MediaFacetValue::into_domain),
+                optional_ids_to_strings(library_ids),
+            )
+            .await
+            .map_err(to_gql_error)?;
+        Ok(profiles
+            .into_iter()
+            .map(|(id, name)| TitleCatalogQualityProfileOptionPayload {
+                id: ID::from(id),
+                name,
+            })
+            .collect())
     }
 
     /// List libraries visible to the caller that grant at least the requested permission; root folders are empty unless the caller has management access to the library.
@@ -2765,6 +2745,12 @@ impl CatalogQueries {
         let actor = actor_from_ctx(ctx)?;
 
         let parsed_types = parse_supported_title_history_event_types(filter.event_types)?;
+        let conditions = title_catalog_filter::title_history_conditions_from_input(
+            filter.event_time,
+            filter.actor_kinds,
+            filter.exclude_actor_kinds,
+        )
+        .map_err(to_gql_error)?;
 
         let f = TitleHistoryFilter {
             event_types: parsed_types,
@@ -2779,6 +2765,9 @@ impl CatalogQueries {
             episode_id: filter.episode_id.map(String::from),
             collection_id: filter.collection_id.map(String::from),
             group_by_event: filter.group_by_event.unwrap_or(false),
+            occurred: conditions.occurred,
+            actor_kinds: conditions.actor_kinds,
+            exclude_actor_kinds: conditions.exclude_actor_kinds,
             limit: filter.limit.unwrap_or(50).max(1) as usize,
             offset: filter.offset.unwrap_or(0).max(0) as usize,
         };
@@ -3424,6 +3413,25 @@ impl JobAndDownloadQueries {
             .await
             .map_err(to_gql_error)?;
         Ok(from_discovery_home_filter_options(options))
+    }
+
+    /// Return the distinct stored values of one discovery value field over the titles the caller's discovery shows, for a filter picker, sorted and capped at 2000.
+    async fn discovery_value_options(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The value field to list.")] field: DiscoveryValueFieldValue,
+        #[graphql(desc = "Public, personalized and unresolved scope; omitted uses defaults.")]
+        input: Option<DiscoveryHomeFilterOptionsInput>,
+    ) -> GqlResult<Vec<String>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.discovery_value_options(
+            &actor,
+            discovery_home_filter_options_query_from_input(input),
+            mappers::discovery_value_field(field),
+        )
+        .await
+        .map_err(to_gql_error)
     }
 
     /// List discovery items using optional filters, sorting, and pagination.
@@ -4323,6 +4331,15 @@ impl AcquisitionQueries {
         )]
         library_ids: Option<Vec<ID>>,
         #[graphql(desc = "Title search text, when supplied.")] title_search: Option<String>,
+        #[graphql(
+            desc = "Conditions on each item's title, the ones the catalog takes; null keeps every item. Narrows the list only, never what is searched."
+        )]
+        title_filter: Option<TitleCatalogFilterInput>,
+        #[graphql(desc = "Keep items of any of these types; null or empty keeps every type.")]
+        item_types: Option<Vec<WantedItemTypeValue>>,
+        #[graphql(desc = "Drop items of any of these types.")] exclude_item_types: Option<
+            Vec<WantedItemTypeValue>,
+        >,
         #[graphql(default = 50, desc = "Number of targets to return; defaults to 50.")] limit: i64,
         #[graphql(
             default = 0,
@@ -4332,6 +4349,15 @@ impl AcquisitionQueries {
     ) -> GqlResult<WantedItemsListPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
+        let filter = scryer_application::WantedViewFilter {
+            title: title_catalog_filter_from_input(
+                title_filter,
+                scryer_interface_core::refusal::INTERFACE_FILTER_BLANK,
+            )
+            .map_err(to_gql_error)?,
+            item_types: wanted_item_types(item_types),
+            exclude_item_types: wanted_item_types(exclude_item_types),
+        };
         let (views, total) = app
             .list_wanted_scope_views(
                 &actor,
@@ -4339,6 +4365,7 @@ impl AcquisitionQueries {
                 facet.map(MediaFacetValue::into_domain),
                 optional_ids_to_strings(library_ids).unwrap_or_default(),
                 title_search,
+                filter,
                 limit,
                 offset,
             )

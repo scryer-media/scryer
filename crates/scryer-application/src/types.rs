@@ -1479,6 +1479,355 @@ pub struct TitleCatalogFilter {
     /// it may keep titles whose dates turn out not to matter, never the
     /// reverse. Implementations that cannot evaluate it may ignore it.
     pub release_date_window: Option<TitleReleaseDateWindow>,
+    /// The finer conditions a catalog's filter panel builds. All of them are
+    /// combined with AND, with each other and with the fields above.
+    pub conditions: TitleCatalogConditions,
+}
+
+/// Conditions on stored title, metadata and file data, ANDed together.
+///
+/// Within one multi-value condition the included values are any-of and every
+/// excluded value must be absent. Only the ratings may be combined any-of,
+/// through [`Self::ratings_match_any`].
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct TitleCatalogConditions {
+    pub exclude_genre_tag_keys: Vec<String>,
+    pub exclude_theme_tag_keys: Vec<String>,
+    /// Normalized user-tag labels a title must not carry.
+    pub exclude_user_tags: Vec<String>,
+    pub exclude_content_statuses: Vec<TitleCatalogContentStatus>,
+    pub ratings: Vec<TitleCatalogRatingCondition>,
+    /// `true` keeps a title that passes any rating condition, `false` one that
+    /// passes all of them.
+    pub ratings_match_any: bool,
+    /// `true` lets a title without a rating from a condition's source pass that
+    /// condition; `false` fails it.
+    pub ratings_keep_unrated: bool,
+    pub values: Vec<TitleCatalogValueCondition>,
+    pub dates: Vec<TitleCatalogDateCondition>,
+    pub texts: Vec<TitleCatalogTextCondition>,
+    pub numbers: Vec<TitleCatalogNumberCondition>,
+    pub seasons_monitored: Vec<TitleCatalogMonitoredShare>,
+    pub episodes_monitored: Vec<TitleCatalogMonitoredShare>,
+    /// `Some(true)` keeps series with a monitored, numbered season that holds
+    /// no episode file at all; `Some(false)` keeps the rest.
+    pub has_missing_season: Option<bool>,
+    /// The day relative date conditions count from. `None` reads today's UTC
+    /// date at query time.
+    pub today: Option<chrono::NaiveDate>,
+    /// Each scope's effective quality profile id, lowercased, for a quality
+    /// profile condition. Resolved by the application; a store given a
+    /// quality profile condition without it matches no title on that
+    /// condition's include side.
+    pub quality_profile_ids: Option<TitleCatalogProfileNames>,
+}
+
+impl TitleCatalogConditions {
+    pub fn is_empty(&self) -> bool {
+        let Self {
+            exclude_genre_tag_keys,
+            exclude_theme_tag_keys,
+            exclude_user_tags,
+            exclude_content_statuses,
+            ratings,
+            ratings_match_any: _,
+            ratings_keep_unrated: _,
+            values,
+            dates,
+            texts,
+            numbers,
+            seasons_monitored,
+            episodes_monitored,
+            has_missing_season,
+            today: _,
+            quality_profile_ids: _,
+        } = self;
+        exclude_genre_tag_keys.is_empty()
+            && exclude_theme_tag_keys.is_empty()
+            && exclude_user_tags.is_empty()
+            && exclude_content_statuses.is_empty()
+            && ratings.is_empty()
+            && values.is_empty()
+            && dates.is_empty()
+            && texts.is_empty()
+            && numbers.is_empty()
+            && seasons_monitored.is_empty()
+            && episodes_monitored.is_empty()
+            && has_missing_season.is_none()
+    }
+
+    /// Fixes the day relative conditions count from to `today`, the
+    /// application clock's date, when any condition is set and no day was
+    /// given. Dates, episode progress and missing seasons all read it.
+    pub fn stamp_today(&mut self, today: chrono::NaiveDate) {
+        if self.today.is_none() && !self.is_empty() {
+            self.today = Some(today);
+        }
+    }
+}
+
+#[cfg(test)]
+mod title_catalog_conditions_tests {
+    use super::*;
+
+    #[test]
+    fn every_condition_family_reads_the_application_clock() {
+        let today = chrono::NaiveDate::from_ymd_opt(2026, 12, 2).unwrap();
+        let cases = [
+            TitleCatalogConditions {
+                numbers: vec![TitleCatalogNumberCondition {
+                    field: TitleCatalogNumberField::EpisodeProgress,
+                    comparison: TitleCatalogNumberComparison::AtLeast(50.0),
+                }],
+                ..Default::default()
+            },
+            TitleCatalogConditions {
+                has_missing_season: Some(true),
+                ..Default::default()
+            },
+        ];
+        for mut conditions in cases {
+            conditions.stamp_today(today);
+            assert_eq!(conditions.today, Some(today), "{conditions:?}");
+        }
+
+        let mut empty = TitleCatalogConditions::default();
+        empty.stamp_today(today);
+        assert_eq!(empty.today, None, "no condition needs a day");
+
+        let given = chrono::NaiveDate::from_ymd_opt(2025, 1, 1).unwrap();
+        let mut fixed = TitleCatalogConditions {
+            has_missing_season: Some(false),
+            today: Some(given),
+            ..Default::default()
+        };
+        fixed.stamp_today(today);
+        assert_eq!(fixed.today, Some(given), "a given day stays");
+    }
+}
+
+/// One rating source compared on its own scale.
+#[derive(Clone, Debug, PartialEq)]
+pub struct TitleCatalogRatingCondition {
+    /// Canonical source name, as [`crate::lists::rating_source`] returns it.
+    pub source: String,
+    /// Normalized source spellings stored ratings may carry for this source.
+    pub source_aliases: Vec<String>,
+    /// The source's full scale, such as 10 for IMDb or 100 for Metacritic.
+    pub scale: f64,
+    pub comparison: TitleCatalogNumberComparison,
+    pub minimum_votes: Option<i64>,
+}
+
+/// A numeric comparison. Bounds are inclusive.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum TitleCatalogNumberComparison {
+    AtLeast(f64),
+    AtMost(f64),
+    Exactly(f64),
+    Between(f64, f64),
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleCatalogValueCondition {
+    pub field: TitleCatalogValueField,
+    /// Any-of. Empty keeps every title.
+    pub include: Vec<String>,
+    /// None-of.
+    pub exclude: Vec<String>,
+}
+
+/// The most distinct values one value-options read returns.
+pub const TITLE_CATALOG_VALUE_OPTION_LIMIT: usize = 2_000;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TitleCatalogValueField {
+    OriginalLanguage,
+    Country,
+    Studio,
+    Network,
+    AgeRating,
+    MinimumAvailability,
+    /// Effective quality profile ids. The application resolves the profile
+    /// scopes before the store sees the condition.
+    QualityProfile,
+    ReleaseGroup,
+    Resolution,
+    HdrFormat,
+    AudioCodec,
+}
+
+impl TitleCatalogValueField {
+    pub const ALL: [Self; 11] = [
+        Self::OriginalLanguage,
+        Self::Country,
+        Self::Studio,
+        Self::Network,
+        Self::AgeRating,
+        Self::MinimumAvailability,
+        Self::QualityProfile,
+        Self::ReleaseGroup,
+        Self::Resolution,
+        Self::HdrFormat,
+        Self::AudioCodec,
+    ];
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleCatalogDateCondition {
+    pub kind: TitleCatalogDateKind,
+    pub range: TitleCatalogDateRange,
+    /// Keep the titles the range does not match instead.
+    pub negate: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TitleCatalogDateKind {
+    /// Any stored release date: first aired, digital, and every movie release
+    /// date list.
+    Release,
+    DigitalRelease,
+    FirstAired,
+    /// Any episode's air date.
+    EpisodeAired,
+    Added,
+}
+
+/// Inclusive day ranges. Relative ranges count from
+/// [`TitleCatalogConditions::today`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TitleCatalogDateRange {
+    /// Today through today plus the days.
+    Next(u32),
+    /// Today minus the days through today.
+    Last(u32),
+    Before(chrono::NaiveDate),
+    After(chrono::NaiveDate),
+    Between(chrono::NaiveDate, chrono::NaiveDate),
+}
+
+impl TitleCatalogDateRange {
+    /// Inclusive first and last day, `None` for an open side.
+    pub fn bounds(
+        &self,
+        today: chrono::NaiveDate,
+    ) -> (Option<chrono::NaiveDate>, Option<chrono::NaiveDate>) {
+        let shift = |days: u32| chrono::Days::new(u64::from(days));
+        match self {
+            Self::Next(days) => (Some(today), today.checked_add_days(shift(*days))),
+            Self::Last(days) => (today.checked_sub_days(shift(*days)), Some(today)),
+            Self::Before(day) => (None, day.pred_opt()),
+            Self::After(day) => (day.succ_opt(), None),
+            Self::Between(first, last) => (Some(*first), Some(*last)),
+        }
+    }
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleCatalogTextCondition {
+    pub field: TitleCatalogTextField,
+    pub operator: TitleCatalogTextOperator,
+    pub value: String,
+    /// Keep the titles the operator does not match instead.
+    pub negate: bool,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TitleCatalogTextField {
+    Title,
+    Path,
+    ReleaseGroup,
+    FileName,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TitleCatalogTextOperator {
+    Contains,
+    StartsWith,
+    EndsWith,
+    Equals,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct TitleCatalogNumberCondition {
+    pub field: TitleCatalogNumberField,
+    pub comparison: TitleCatalogNumberComparison,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TitleCatalogNumberField {
+    /// Bytes of the title's live primary files.
+    SizeOnDisk,
+    RuntimeMinutes,
+    /// Numbered seasons, specials left out.
+    SeasonCount,
+    /// Episodes on disk over episodes expected, as a percentage.
+    EpisodeProgress,
+    /// Bytes of live primary files over the episodes they cover.
+    AverageEpisodeSize,
+}
+
+/// What the calendar can be narrowed to beyond its dates and libraries.
+///
+/// A read-side view only: it never changes what the calendar feed holds.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct CalendarFilter {
+    /// Conditions on each entry's title, the ones the catalog takes.
+    pub title: TitleCatalogFilter,
+    /// Entry kinds to keep, any-of. Empty keeps every kind.
+    pub kinds: Vec<CalendarEntryKind>,
+    /// Entry kinds to drop.
+    pub exclude_kinds: Vec<CalendarEntryKind>,
+    /// Conditions on an episode's own title, ANDed. A movie has no episode
+    /// title, so it passes only negated conditions.
+    pub episode_title: Vec<CalendarTextCondition>,
+}
+
+impl CalendarFilter {
+    pub fn is_empty(&self) -> bool {
+        self.title == TitleCatalogFilter::default()
+            && self.kinds.is_empty()
+            && self.exclude_kinds.is_empty()
+            && self.episode_title.is_empty()
+    }
+
+    /// Whether a movie entry passes the kind and episode-title conditions.
+    /// Movies carry no episode kind, so any kind to keep drops them.
+    pub fn keeps_movie_entries(&self) -> bool {
+        self.kinds.is_empty() && self.episode_title.iter().all(|condition| condition.negate)
+    }
+}
+
+/// What kind of episode a calendar entry is, from the stored season and
+/// episode numbers.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum CalendarEntryKind {
+    /// Season 1, episode 1.
+    SeriesPremiere,
+    /// Episode 1 of a numbered season.
+    SeasonPremiere,
+    /// The last stored episode of a numbered season, once a later season
+    /// has an episode or the title has ended.
+    SeasonFinale,
+    /// An episode of season 0.
+    Special,
+}
+
+/// A text match on a calendar entry's episode title.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CalendarTextCondition {
+    pub operator: TitleCatalogTextOperator,
+    pub value: String,
+    /// Keep the entries the operator does not match instead.
+    pub negate: bool,
+}
+
+/// How much of a series is monitored.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum TitleCatalogMonitoredShare {
+    All,
+    Some,
+    None,
 }
 
 /// Inclusive `YYYY-MM-DD` bounds on the release dates a title stores: the
@@ -5341,6 +5690,9 @@ pub struct UiSettings {
     pub discovery_grid_hide_owned: bool,
     /// Discovery section grids leave out titles with a pending request.
     pub discovery_grid_hide_requested: bool,
+    /// Where no saved filter is the default, a catalog reopens with the
+    /// filters and sort last used.
+    pub restore_last_catalog_filters: bool,
     pub density: UiDensity,
     pub sidebar_mode: UiSidebarMode,
     pub default_landing_view: UiDefaultLandingView,
@@ -5373,6 +5725,9 @@ pub struct UiSettingsUpdate {
     pub discovery_grid_hide_owned: bool,
     /// Discovery section grids leave out titles with a pending request.
     pub discovery_grid_hide_requested: bool,
+    /// Where no saved filter is the default, a catalog reopens with the
+    /// filters and sort last used.
+    pub restore_last_catalog_filters: bool,
     pub density: UiDensity,
     pub sidebar_mode: UiSidebarMode,
     pub default_landing_view: UiDefaultLandingView,
@@ -5398,6 +5753,7 @@ impl UiSettings {
             hide_sponsor_button: false,
             discovery_grid_hide_owned: true,
             discovery_grid_hide_requested: false,
+            restore_last_catalog_filters: true,
             density: UiDensity::default(),
             sidebar_mode: UiSidebarMode::default(),
             default_landing_view: UiDefaultLandingView::default(),
@@ -5411,6 +5767,87 @@ impl UiSettings {
             updated_at: None,
         }
     }
+}
+
+/// What a saved filter applies to. More scopes can join without changing
+/// stored rows.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum SavedFilterScope {
+    Movies,
+    Series,
+    Anime,
+    /// The Discover page's filters.
+    Discover,
+    /// The Wanted page's filters.
+    Wanted,
+    /// The Calendar's filters.
+    Calendar,
+    /// The History page's filters.
+    History,
+}
+
+impl SavedFilterScope {
+    pub const ALL: [Self; 7] = [
+        Self::Movies,
+        Self::Series,
+        Self::Anime,
+        Self::Discover,
+        Self::Wanted,
+        Self::Calendar,
+        Self::History,
+    ];
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Movies => "movies",
+            Self::Series => "series",
+            Self::Anime => "anime",
+            Self::Discover => "discover",
+            Self::Wanted => "wanted",
+            Self::Calendar => "calendar",
+            Self::History => "history",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|scope| scope.as_str() == value)
+    }
+}
+
+/// A named filter one user saved for one scope. Private to that user.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SavedFilter {
+    pub id: String,
+    pub user_id: String,
+    pub scope: SavedFilterScope,
+    pub name: String,
+    /// The catalog filter as the web sends it. Opaque here: the catalog query
+    /// validates it when it is applied.
+    pub conditions: serde_json::Value,
+    /// The sort and layout to restore with the filter, when the user chose to.
+    pub view: Option<serde_json::Value>,
+    pub is_default: bool,
+    pub created_at: chrono::DateTime<chrono::Utc>,
+    pub updated_at: chrono::DateTime<chrono::Utc>,
+}
+
+/// A saved filter to create.
+#[derive(Clone, Debug, PartialEq)]
+pub struct SavedFilterDraft {
+    pub scope: SavedFilterScope,
+    pub name: String,
+    pub conditions: serde_json::Value,
+    pub view: Option<serde_json::Value>,
+    pub is_default: bool,
+}
+
+/// Changes to a saved filter. `None` keeps a field; `view: Some(None)` stops
+/// remembering the sort and layout.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SavedFilterUpdate {
+    pub name: Option<String>,
+    pub conditions: Option<serde_json::Value>,
+    pub view: Option<Option<serde_json::Value>>,
 }
 
 /// A server-owned file candidate. `canonical_path` never crosses the public API boundary.

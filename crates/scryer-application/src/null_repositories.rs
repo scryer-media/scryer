@@ -2634,6 +2634,7 @@ impl DomainEventRepository for NullDomainEventRepository {
         _: Option<crate::TitleHistoryTitleScope<'_>>,
         _: bool,
         _: Option<&str>,
+        _: &crate::TitleHistoryConditions,
         _: usize,
         _: usize,
     ) -> AppResult<Vec<DomainEvent>> {
@@ -4267,6 +4268,7 @@ impl UserUiSettingsRepository for NullUserUiSettingsRepository {
         current.hide_sponsor_button = settings.hide_sponsor_button;
         current.discovery_grid_hide_owned = settings.discovery_grid_hide_owned;
         current.discovery_grid_hide_requested = settings.discovery_grid_hide_requested;
+        current.restore_last_catalog_filters = settings.restore_last_catalog_filters;
         current.density = settings.density;
         current.sidebar_mode = settings.sidebar_mode;
         current.default_landing_view = settings.default_landing_view;
@@ -4328,6 +4330,63 @@ impl UserUiSettingsRepository for NullUserUiSettingsRepository {
             })
             .collect();
         Ok(current)
+    }
+
+    async fn list_saved_filters(
+        &self,
+        _user_id: &str,
+        _scope: crate::SavedFilterScope,
+    ) -> AppResult<Vec<crate::SavedFilter>> {
+        Ok(Vec::new())
+    }
+
+    async fn count_saved_filters(
+        &self,
+        _user_id: &str,
+        _scope: crate::SavedFilterScope,
+    ) -> AppResult<usize> {
+        Ok(0)
+    }
+
+    async fn create_saved_filter(
+        &self,
+        user_id: &str,
+        draft: crate::SavedFilterDraft,
+    ) -> AppResult<crate::SavedFilter> {
+        let now = chrono::Utc::now();
+        Ok(crate::SavedFilter {
+            id: scryer_domain::Id::new().0,
+            user_id: user_id.to_string(),
+            scope: draft.scope,
+            name: draft.name,
+            conditions: draft.conditions,
+            view: draft.view,
+            is_default: draft.is_default,
+            created_at: now,
+            updated_at: now,
+        })
+    }
+
+    async fn update_saved_filter(
+        &self,
+        _user_id: &str,
+        _id: &str,
+        _update: crate::SavedFilterUpdate,
+    ) -> AppResult<Option<crate::SavedFilter>> {
+        Ok(None)
+    }
+
+    async fn delete_saved_filter(&self, _user_id: &str, _id: &str) -> AppResult<bool> {
+        Ok(false)
+    }
+
+    async fn set_default_saved_filter(
+        &self,
+        _user_id: &str,
+        _scope: crate::SavedFilterScope,
+        id: Option<&str>,
+    ) -> AppResult<bool> {
+        Ok(id.is_none())
     }
 }
 
@@ -4831,6 +4890,7 @@ pub mod test_nulls {
             _: &str,
             _: &str,
             _: &[String],
+            _: &crate::CalendarFilter,
         ) -> AppResult<Vec<CalendarEpisode>> {
             Ok(vec![])
         }

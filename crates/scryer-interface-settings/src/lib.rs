@@ -609,6 +609,7 @@ pub(crate) fn from_ui_settings(settings: scryer_application::UiSettings) -> UiSe
         hide_sponsor_button: settings.hide_sponsor_button,
         discovery_grid_hide_owned: settings.discovery_grid_hide_owned,
         discovery_grid_hide_requested: settings.discovery_grid_hide_requested,
+        restore_last_catalog_filters: settings.restore_last_catalog_filters,
         density: from_ui_density(settings.density),
         sidebar_mode: from_ui_sidebar_mode(settings.sidebar_mode),
         default_landing_view: from_ui_default_landing_view(settings.default_landing_view),
@@ -713,6 +714,45 @@ pub(crate) fn to_app_ui_dashboard_breakpoint(
     }
 }
 
+pub(crate) fn to_app_saved_filter_scope(
+    scope: SavedFilterScopeValue,
+) -> scryer_application::SavedFilterScope {
+    match scope {
+        SavedFilterScopeValue::Movies => scryer_application::SavedFilterScope::Movies,
+        SavedFilterScopeValue::Series => scryer_application::SavedFilterScope::Series,
+        SavedFilterScopeValue::Anime => scryer_application::SavedFilterScope::Anime,
+        SavedFilterScopeValue::Discover => scryer_application::SavedFilterScope::Discover,
+        SavedFilterScopeValue::Wanted => scryer_application::SavedFilterScope::Wanted,
+        SavedFilterScopeValue::Calendar => scryer_application::SavedFilterScope::Calendar,
+        SavedFilterScopeValue::History => scryer_application::SavedFilterScope::History,
+    }
+}
+
+fn from_saved_filter_scope(scope: scryer_application::SavedFilterScope) -> SavedFilterScopeValue {
+    match scope {
+        scryer_application::SavedFilterScope::Movies => SavedFilterScopeValue::Movies,
+        scryer_application::SavedFilterScope::Series => SavedFilterScopeValue::Series,
+        scryer_application::SavedFilterScope::Anime => SavedFilterScopeValue::Anime,
+        scryer_application::SavedFilterScope::Discover => SavedFilterScopeValue::Discover,
+        scryer_application::SavedFilterScope::Wanted => SavedFilterScopeValue::Wanted,
+        scryer_application::SavedFilterScope::Calendar => SavedFilterScopeValue::Calendar,
+        scryer_application::SavedFilterScope::History => SavedFilterScopeValue::History,
+    }
+}
+
+pub(crate) fn from_saved_filter(filter: scryer_application::SavedFilter) -> SavedFilterPayload {
+    SavedFilterPayload {
+        id: ID::from(filter.id),
+        scope: from_saved_filter_scope(filter.scope),
+        name: filter.name,
+        conditions: async_graphql::Json(filter.conditions),
+        view: filter.view.map(async_graphql::Json),
+        is_default: filter.is_default,
+        created_at: filter.created_at,
+        updated_at: filter.updated_at,
+    }
+}
+
 pub(crate) fn dashboard_layout_from_input(
     input: SetMyDashboardLayoutInput,
 ) -> scryer_application::UiDashboardLayout {
@@ -759,6 +799,9 @@ pub(crate) fn ui_settings_update_from_input(
         discovery_grid_hide_requested: input
             .discovery_grid_hide_requested
             .unwrap_or(current.discovery_grid_hide_requested),
+        restore_last_catalog_filters: input
+            .restore_last_catalog_filters
+            .unwrap_or(current.restore_last_catalog_filters),
         density: to_app_ui_density(input.density),
         sidebar_mode: to_app_ui_sidebar_mode(input.sidebar_mode),
         default_landing_view: to_app_ui_default_landing_view(input.default_landing_view),
@@ -1085,6 +1128,21 @@ impl SettingsQueries {
         let actor = actor_from_ctx(ctx)?;
         let settings = app.get_my_ui_settings(&actor).await.map_err(to_gql_error)?;
         Ok(from_ui_settings(settings))
+    }
+
+    /// Returns the authenticated user's saved filters for one scope, ordered by name.
+    async fn my_saved_filters(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "What the filters apply to.")] scope: SavedFilterScopeValue,
+    ) -> GqlResult<Vec<SavedFilterPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let filters = app
+            .list_my_saved_filters(&actor, to_app_saved_filter_scope(scope))
+            .await
+            .map_err(to_gql_error)?;
+        Ok(filters.into_iter().map(from_saved_filter).collect())
     }
 
     /// Returns saved security settings together with effective and environment-overridden login state.
