@@ -2281,19 +2281,26 @@ impl AppUseCase {
         }
         let locked_titles = self.location_owned_title_ids().await?;
         // Every matched title's quality profiles in one batch, so each title
-        // visit judges its added profiles without a read of its own. A failed
-        // batch leaves each visit to read its own.
-        let mut profile_slots_by_title = match self
-            .services
-            .library
-            .quality_profile_slots
-            .effective_profile_slots_for_titles(&title_order)
-            .await
-        {
-            Ok(slots) => Some(slots),
-            Err(error) => {
-                warn!(error = %error, "RSS sync: failed to read added quality profiles");
-                None
+        // visit judges its added profiles without a read of its own. When no
+        // library adds a quality profile every title has only main, so nothing
+        // is read. A failed batch leaves each visit to read its own.
+        let main_only_profiles =
+            matches!(self.added_profile_keys().await, Ok(keys) if keys.is_empty());
+        let mut profile_slots_by_title = if main_only_profiles {
+            None
+        } else {
+            match self
+                .services
+                .library
+                .quality_profile_slots
+                .effective_profile_slots_for_titles(&title_order)
+                .await
+            {
+                Ok(slots) => Some(slots),
+                Err(error) => {
+                    warn!(error = %error, "RSS sync: failed to read added quality profiles");
+                    None
+                }
             }
         };
         let mut titles_processed = 0usize;
@@ -2348,7 +2355,11 @@ impl AppUseCase {
             let queue = self.title_queue_snapshot(&title.id, &dl_snapshot).await;
             let queue = queue.as_ref();
             let mut context = RssTitleContext::new(&title.id);
-            if let Some(slots_by_title) = profile_slots_by_title.as_mut() {
+            if main_only_profiles {
+                context
+                    .reads
+                    .seed_effective_profile_slots(vec![scryer_domain::EffectiveProfileSlot::Main]);
+            } else if let Some(slots_by_title) = profile_slots_by_title.as_mut() {
                 context.reads.seed_effective_profile_slots(
                     slots_by_title.remove(&title.id).unwrap_or_default(),
                 );

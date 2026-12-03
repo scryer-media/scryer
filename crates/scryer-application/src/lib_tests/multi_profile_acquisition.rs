@@ -963,6 +963,46 @@ async fn an_rss_failure_for_main_still_lets_the_added_profile_judge_the_feed() {
     );
 }
 
+/// When no library adds a quality profile, an RSS pass reads no title's
+/// quality profiles and grabs for main as before; once one is added, the
+/// feed is still judged for it.
+#[tokio::test]
+async fn an_rss_pass_reads_quality_profiles_only_when_a_library_adds_one() {
+    use std::sync::atomic::Ordering;
+
+    let fixture = multi_profile_fixture(false).await;
+    fixture
+        .app
+        .run_scheduled_rss_sync()
+        .await
+        .expect("run RSS sync");
+    assert_eq!(fixture.slots.effective_reads.load(Ordering::SeqCst), 0);
+    let submissions = fixture.submissions.store.lock().await.clone();
+    assert!(
+        submissions
+            .iter()
+            .any(|submission| submission.profile_slot.is_main()
+                && submission.source_title.as_deref() == Some(RELEASE)),
+        "main grabbed from the feed: {submissions:?}"
+    );
+
+    let fixture = multi_profile_fixture_with_main(true, "p-missing").await;
+    let added = fixture.added.clone().expect("added key");
+    fixture
+        .app
+        .run_scheduled_rss_sync()
+        .await
+        .expect("run RSS sync");
+    assert!(fixture.slots.effective_reads.load(Ordering::SeqCst) >= 1);
+    let submissions = fixture.submissions.store.lock().await.clone();
+    assert!(
+        submissions
+            .iter()
+            .any(|submission| submission.profile_slot == added),
+        "the added profile grabbed from the feed: {submissions:?}"
+    );
+}
+
 /// A key the title no longer keeps is never searched, even while a row
 /// written under it is still stored.
 #[tokio::test]
