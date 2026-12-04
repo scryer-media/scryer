@@ -2193,6 +2193,135 @@ async fn movie_title_scan_backfills_missing_source_signature_without_media_info(
     );
 }
 
+/// An analyzer that reports the same analysis for every file.
+struct FixedMediaAnalyzer(MediaFileAnalysis);
+
+#[async_trait]
+impl MediaAnalyzer for FixedMediaAnalyzer {
+    async fn analyze_file(&self, _path: std::path::PathBuf) -> AppResult<MediaAnalysisOutcome> {
+        Ok(MediaAnalysisOutcome::Valid(Box::new(self.0.clone())))
+    }
+}
+
+/// Rescans one seeded movie file whose size on disk differs from its row,
+/// with the analyzer reporting `rescanned`, and returns the row afterwards.
+async fn rescan_resized_movie_file(
+    name: &str,
+    seeded: MediaFileAnalysis,
+    rescanned: MediaFileAnalysis,
+) -> TitleMediaFile {
+    let tempdir = tempfile::tempdir().expect("tempdir");
+    let title_dir = tempdir.path().join(format!("{name} (2026)"));
+    std::fs::create_dir(&title_dir).expect("create movie folder");
+    let movie_path = title_dir.join(format!("{name}.2026.1080p.BluRay.mkv"));
+    std::fs::write(&movie_path, b"smaller media bytes").expect("write movie file");
+
+    let (base_app, user, _) = bootstrap_movie_scan_app(
+        tempdir.path(),
+        Vec::new(),
+        Arc::new(EmptySearchMetadataGateway),
+    )
+    .await;
+    let app = base_app.with_test_overrides(|builder| {
+        builder.with_media_analyzer(Arc::new(FixedMediaAnalyzer(rescanned)))
+    });
+    let title = create_movie_title_with_folder(&app, &user, name, title_dir.as_path()).await;
+    let file_id = app
+        .services
+        .library
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: title.id.clone(),
+            file_path: movie_path.to_string_lossy().to_string(),
+            size_bytes: 4_000,
+            role: MediaFileRole::Primary,
+            source_signature_scheme: Some(current_media_source_signature_scheme().to_string()),
+            source_signature_value: Some("before-encode".to_string()),
+            quality_label: Some("1080p".to_string()),
+            release_group: Some("SYNTH".to_string()),
+            ..Default::default()
+        })
+        .await
+        .expect("seed media file");
+    app.services
+        .library
+        .media_files
+        .update_media_file_analysis(&file_id, seeded)
+        .await
+        .expect("mark seeded file analyzed");
+
+    app.scan_title_library_with_discovered_files(
+        &user,
+        title,
+        vec![build_test_library_file(
+            movie_path.to_string_lossy().as_ref(),
+        )],
+    )
+    .await
+    .expect("rescan resized file");
+    app.services
+        .library
+        .media_files
+        .get_media_file_by_id(&file_id)
+        .await
+        .expect("read rescanned file")
+        .expect("rescanned file exists")
+}
+
+#[tokio::test]
+async fn a_file_reencoded_in_place_keeps_the_row_it_replaced_as_its_source() {
+    let with_codec = |codec, duration| MediaFileAnalysis {
+        video_codec: Some(codec),
+        duration_seconds: Some(duration),
+        ..test_valid_media_analysis()
+    };
+
+    let encoded = rescan_resized_movie_file(
+        "Encoded In Place",
+        with_codec(VideoCodec::H264, 5_400),
+        with_codec(VideoCodec::H265, 5_401),
+    )
+    .await;
+    assert_eq!(encoded.size_bytes, 19);
+    assert_eq!(
+        encoded.video_codec,
+        Some(VideoCodec::H265),
+        "the new analysis is published"
+    );
+    let source = encoded
+        .source
+        .as_deref()
+        .expect("the old row is the source");
+    assert_eq!(source.kind, crate::MediaFileSourceKind::ExternalEncode);
+    assert_eq!(source.size_bytes, 4_000);
+    assert_eq!(source.release_group.as_deref(), Some("SYNTH"));
+    assert_eq!(
+        source
+            .analysis
+            .as_ref()
+            .and_then(|analysis| analysis.video_codec),
+        Some(VideoCodec::H264)
+    );
+
+    // A different cut of the film is a replacement, not an encode.
+    let replaced = rescan_resized_movie_file(
+        "Replaced In Place",
+        with_codec(VideoCodec::H264, 5_400),
+        with_codec(VideoCodec::H265, 7_200),
+    )
+    .await;
+    assert!(replaced.source.is_none());
+
+    // Same codec at a new size is a replacement too.
+    let same_codec = rescan_resized_movie_file(
+        "Same Codec In Place",
+        with_codec(VideoCodec::H264, 5_400),
+        with_codec(VideoCodec::H264, 5_400),
+    )
+    .await;
+    assert!(same_codec.source.is_none());
+}
+
 /// Asserts the movie still has no Primary file: the missing search keys on a
 /// Primary file, so such a movie stays missing.
 fn assert_movie_has_no_primary(files: &[TitleMediaFile], context: &str) {

@@ -11432,6 +11432,22 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(false)
     }
 
+    /// [`Self::update_media_file_analysis_if_unchanged`] for a file the scan
+    /// found replaced in place by an encode: `source`, the row as it was, is
+    /// recorded in the same write as the new analysis, unless the file already
+    /// has a source.
+    async fn update_media_file_analysis_recording_source(
+        &self,
+        expected: &TitleMediaFile,
+        analysis: MediaFileAnalysis,
+        source: &crate::MediaFileSource,
+    ) -> AppResult<bool> {
+        let _ = (expected, analysis, source);
+        Err(AppError::Repository(
+            "media file sources are unavailable".into(),
+        ))
+    }
+
     /// Record what a media file was produced from. A file that already has a
     /// source keeps it, so an encode of an encode stays judged by the
     /// original; returns whether this call recorded the source.

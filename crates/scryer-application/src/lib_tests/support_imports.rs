@@ -1068,6 +1068,27 @@ impl MediaFileRepository for MockMediaFileRepo {
         Ok(true)
     }
 
+    async fn update_media_file_analysis_recording_source(
+        &self,
+        expected: &TitleMediaFile,
+        analysis: MediaFileAnalysis,
+        source: &crate::MediaFileSource,
+    ) -> AppResult<bool> {
+        if !self
+            .update_media_file_analysis_if_unchanged(expected, analysis)
+            .await?
+        {
+            return Ok(false);
+        }
+        let mut list = self.store.lock().await;
+        if let Some(entry) = list.iter_mut().find(|entry| entry.id == expected.id)
+            && entry.source.is_none()
+        {
+            entry.source = Some(Box::new(source.facts.clone()));
+        }
+        Ok(true)
+    }
+
     async fn update_media_file_analysis(
         &self,
         file_id: &str,

@@ -3597,6 +3597,8 @@ impl AppUseCase {
                         ),
                         replaced_episode_ids,
                         profile_slot: existing.profile_slot.clone(),
+                        prior: (existing.size_bytes != snapshot.size_bytes)
+                            .then(|| Box::new(existing.clone())),
                     }
                 } else {
                     PlannedTitleScanRecord::New

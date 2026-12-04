@@ -3015,83 +3015,18 @@ impl MediaFileRepository for MediaFileStore {
         expected: &TitleMediaFile,
         analysis: MediaFileAnalysis,
     ) -> AppResult<bool> {
-        let disc_links = analysis
-            .details
-            .disc
-            .as_ref()
-            .map(|disc| {
-                let mut ids = std::collections::BTreeSet::new();
-                for mapping in &disc.selection.episode_mappings {
-                    if mapping.episode_ids.len() != 1
-                        || !disc.titles.iter().any(|title| {
-                            (title.id == mapping.disc_title_id
-                                || title.aliases.contains(&mapping.disc_title_id))
-                                && title.report.status == scryer_media_types::ProbeStatus::Complete
-                        })
-                    {
-                        return Err(AppError::validation_refused(
-                            crate::error_reasons::MEDIA_DISC_EPISODE_MAPPING_INVALID,
-                            "invalid or incomplete disc episode mapping",
-                        ));
-                    }
-                    for id in &mapping.episode_ids {
-                        if !ids.insert(id.clone()) {
-                            return Err(AppError::validation_refused(
-                                crate::error_reasons::MEDIA_DISC_EPISODE_MAPPING_DUPLICATE,
-                                "duplicate disc episode mapping",
-                            ));
-                        }
-                    }
-                }
-                Ok(ids.into_iter().collect::<Vec<_>>())
-            })
-            .transpose()?;
-        let dialect = dialect_for_datastore(&self.datastore);
-        let update = media_analysis_update(&expected.id, analysis, dialect)?;
-        let query = format!(
-            "SELECT {} FROM media_files mf WHERE mf.id = {{}}{}",
-            media_file_select_columns(dialect, "NULL", "mf.role"),
-            if matches!(dialect, SqlDialect::Postgres) {
-                " FOR UPDATE"
-            } else {
-                ""
-            }
-        );
-        let expected = expected.clone();
-        SqlRuntime::run_in_transaction(&self.datastore, "publish_unchanged_media_analysis", move |tx| {
-            let (query, expected, update) = (query.clone(), expected.clone(), update.clone());
-            let disc_links = disc_links.clone();
-            Box::pin(async move {
-                let Some(current) = fetch_optional_media_file(SqlExec::Tx(tx), &query, &[SqlArg::Text(expected.id.clone())]).await? else { return Ok(false); };
-                if current.title_id != expected.title_id || current.file_path != expected.file_path
-                    || current.size_bytes != expected.size_bytes
-                    || current.source_signature_scheme != expected.source_signature_scheme
-                    || current.source_signature_value != expected.source_signature_value
-                    || current.analysis_details != expected.analysis_details
-                { return Ok(false); }
-                if let Some(episode_ids) = disc_links {
-                    for episode_id in &episode_ids {
-                        if SqlRuntime::fetch_optional(SqlExec::Tx(tx),
-                            "SELECT id FROM episodes WHERE id = {} AND title_id = {}",
-                            &[SqlArg::Text(episode_id.clone()), SqlArg::Text(expected.title_id.clone())]).await?.is_none()
-                        { return Err(AppError::validation_refused(crate::error_reasons::MEDIA_DISC_EPISODE_TITLE_MISMATCH, "disc episode belongs to a different title or no longer exists")); }
-                    }
-                    let mut delete_args = vec![SqlArg::Text(expected.id.clone())];
-                    let delete_sql = if episode_ids.is_empty() { "DELETE FROM file_episode_map WHERE file_id = {}".to_string() }
-                        else {
-                            delete_args.extend(episode_ids.iter().cloned().map(SqlArg::Text));
-                            format!("DELETE FROM file_episode_map WHERE file_id = {{}} AND episode_id NOT IN ({})", placeholders(episode_ids.len()))
-                        };
-                    SqlRuntime::execute(SqlExec::Tx(tx), &delete_sql, &delete_args).await?;
-                    for episode_id in episode_ids {
-                        SqlRuntime::execute(SqlExec::Tx(tx),
-                            INSERT_FILE_EPISODE_LINK_WITH_PROFILE_SLOT_IF_MISSING_SQL,
-                            &insert_file_episode_link_with_profile_slot_args(&expected.id, &episode_id, current.profile_slot.as_str())).await?;
-                    }
-                }
-                apply_media_analysis_update_tx(tx, &update).await
-            })
-        }).await
+        publish_media_analysis_if_unchanged(&self.datastore, expected, analysis, None).await
+    }
+
+    async fn update_media_file_analysis_recording_source(
+        &self,
+        expected: &TitleMediaFile,
+        analysis: MediaFileAnalysis,
+        source: &scryer_application::MediaFileSource,
+    ) -> AppResult<bool> {
+        let source_args = media_file_source_insert_args(&self.datastore, source)?;
+        publish_media_analysis_if_unchanged(&self.datastore, expected, analysis, Some(source_args))
+            .await
     }
 
     async fn record_media_file_source(
@@ -4423,6 +4358,98 @@ const MEDIA_ANALYSIS_UPSERT: &str =
      ON CONFLICT(media_file_id) DO UPDATE SET analysis = excluded.analysis";
 
 /// Applies an analysis write inside `tx`. The document is stored only when
+/// Publishes `analysis` only while the source row and previous analysis still
+/// match `expected`. `source_args`, when given, record what the file was
+/// produced from in the same write, before the row takes its new analysis.
+async fn publish_media_analysis_if_unchanged(
+    datastore: &StoreDatastore,
+    expected: &TitleMediaFile,
+    analysis: MediaFileAnalysis,
+    source_args: Option<Vec<SqlArg>>,
+) -> AppResult<bool> {
+    let disc_links = analysis
+        .details
+        .disc
+        .as_ref()
+        .map(|disc| {
+            let mut ids = std::collections::BTreeSet::new();
+            for mapping in &disc.selection.episode_mappings {
+                if mapping.episode_ids.len() != 1
+                    || !disc.titles.iter().any(|title| {
+                        (title.id == mapping.disc_title_id
+                            || title.aliases.contains(&mapping.disc_title_id))
+                            && title.report.status == scryer_media_types::ProbeStatus::Complete
+                    })
+                {
+                    return Err(AppError::validation_refused(
+                        crate::error_reasons::MEDIA_DISC_EPISODE_MAPPING_INVALID,
+                        "invalid or incomplete disc episode mapping",
+                    ));
+                }
+                for id in &mapping.episode_ids {
+                    if !ids.insert(id.clone()) {
+                        return Err(AppError::validation_refused(
+                            crate::error_reasons::MEDIA_DISC_EPISODE_MAPPING_DUPLICATE,
+                            "duplicate disc episode mapping",
+                        ));
+                    }
+                }
+            }
+            Ok(ids.into_iter().collect::<Vec<_>>())
+        })
+        .transpose()?;
+    let dialect = dialect_for_datastore(datastore);
+    let update = media_analysis_update(&expected.id, analysis, dialect)?;
+    let query = format!(
+        "SELECT {} FROM media_files mf WHERE mf.id = {{}}{}",
+        media_file_select_columns(dialect, "NULL", "mf.role"),
+        if matches!(dialect, SqlDialect::Postgres) {
+            " FOR UPDATE"
+        } else {
+            ""
+        }
+    );
+    let expected = expected.clone();
+    SqlRuntime::run_in_transaction(datastore, "publish_unchanged_media_analysis", move |tx| {
+            let (query, expected, update) = (query.clone(), expected.clone(), update.clone());
+            let disc_links = disc_links.clone();
+            let source_args = source_args.clone();
+            Box::pin(async move {
+                let Some(current) = fetch_optional_media_file(SqlExec::Tx(tx), &query, &[SqlArg::Text(expected.id.clone())]).await? else { return Ok(false); };
+                if current.title_id != expected.title_id || current.file_path != expected.file_path
+                    || current.size_bytes != expected.size_bytes
+                    || current.source_signature_scheme != expected.source_signature_scheme
+                    || current.source_signature_value != expected.source_signature_value
+                    || current.analysis_details != expected.analysis_details
+                { return Ok(false); }
+                if let Some(episode_ids) = disc_links {
+                    for episode_id in &episode_ids {
+                        if SqlRuntime::fetch_optional(SqlExec::Tx(tx),
+                            "SELECT id FROM episodes WHERE id = {} AND title_id = {}",
+                            &[SqlArg::Text(episode_id.clone()), SqlArg::Text(expected.title_id.clone())]).await?.is_none()
+                        { return Err(AppError::validation_refused(crate::error_reasons::MEDIA_DISC_EPISODE_TITLE_MISMATCH, "disc episode belongs to a different title or no longer exists")); }
+                    }
+                    let mut delete_args = vec![SqlArg::Text(expected.id.clone())];
+                    let delete_sql = if episode_ids.is_empty() { "DELETE FROM file_episode_map WHERE file_id = {}".to_string() }
+                        else {
+                            delete_args.extend(episode_ids.iter().cloned().map(SqlArg::Text));
+                            format!("DELETE FROM file_episode_map WHERE file_id = {{}} AND episode_id NOT IN ({})", placeholders(episode_ids.len()))
+                        };
+                    SqlRuntime::execute(SqlExec::Tx(tx), &delete_sql, &delete_args).await?;
+                    for episode_id in episode_ids {
+                        SqlRuntime::execute(SqlExec::Tx(tx),
+                            INSERT_FILE_EPISODE_LINK_WITH_PROFILE_SLOT_IF_MISSING_SQL,
+                            &insert_file_episode_link_with_profile_slot_args(&expected.id, &episode_id, current.profile_slot.as_str())).await?;
+                    }
+                }
+                if let Some(source_args) = &source_args {
+                    SqlRuntime::execute(SqlExec::Tx(tx), INSERT_MEDIA_FILE_SOURCE_SQL, source_args).await?;
+                }
+                apply_media_analysis_update_tx(tx, &update).await
+            })
+        }).await
+}
+
 /// the file row still exists, so a vanished file leaves nothing behind.
 async fn apply_media_analysis_update_tx(
     tx: &mut SqlTx<'_>,
@@ -6127,6 +6154,102 @@ mod tests {
         assert_eq!(
             stored.recorded_at.timestamp(),
             source.recorded_at.timestamp()
+        );
+    }
+
+    #[tokio::test]
+    async fn media_file_source_is_recorded_with_the_analysis_it_replaces() {
+        use scryer_application::{MediaFileSource, MediaFileSourceKind, VideoCodec};
+
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("encode.db").to_string_lossy())
+            .await
+            .unwrap();
+        let store = media_file_store(&services);
+        let title = make_test_series_title("encode-owner");
+        title_store(&services).create(title.clone()).await.unwrap();
+
+        let id = store
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: "/data/series/Sample.Show.S01E02.mkv".into(),
+                size_bytes: 40_000,
+                quality_label: Some("1080p".into()),
+                release_group: Some("SYNTH".into()),
+                video_codec_parsed: Some(VideoCodec::H264),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        store
+            .update_media_file_analysis(
+                &id,
+                MediaFileAnalysis {
+                    video_codec: Some(VideoCodec::H264),
+                    duration_seconds: Some(2_700),
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let original = store.get_media_file_by_id(&id).await.unwrap().unwrap();
+        let source = MediaFileSource::external_encode_of(&original, Utc::now());
+        let encoded = MediaFileAnalysis {
+            video_codec: Some(VideoCodec::H265),
+            duration_seconds: Some(2_701),
+            ..Default::default()
+        };
+
+        // A row that moved on since it was read publishes nothing and records nothing.
+        let mut stale = original.clone();
+        stale.size_bytes += 1;
+        assert!(
+            !store
+                .update_media_file_analysis_recording_source(&stale, encoded.clone(), &source)
+                .await
+                .unwrap()
+        );
+        assert!(
+            store
+                .list_media_file_sources(std::slice::from_ref(&id))
+                .await
+                .unwrap()
+                .is_empty()
+        );
+
+        assert!(
+            store
+                .update_media_file_analysis_recording_source(&original, encoded.clone(), &source)
+                .await
+                .unwrap()
+        );
+        let current = store.get_media_file_by_id(&id).await.unwrap().unwrap();
+        assert_eq!(current.video_codec, Some(VideoCodec::H265));
+        let facts = current.source.as_deref().expect("source is recorded");
+        assert_eq!(facts.kind, MediaFileSourceKind::ExternalEncode);
+        assert_eq!(facts.size_bytes, 40_000);
+        assert_eq!(facts.release_group.as_deref(), Some("SYNTH"));
+        assert_eq!(
+            facts
+                .analysis
+                .as_ref()
+                .and_then(|analysis| analysis.video_codec),
+            Some(VideoCodec::H264)
+        );
+
+        // A later publish keeps the first source.
+        let mut later = MediaFileSource::external_encode_of(&current, Utc::now());
+        later.facts.size_bytes = 1;
+        assert!(
+            store
+                .update_media_file_analysis_recording_source(&current, encoded, &later)
+                .await
+                .unwrap()
+        );
+        let kept = store.get_media_file_by_id(&id).await.unwrap().unwrap();
+        assert_eq!(
+            kept.source.as_deref().map(|facts| facts.size_bytes),
+            Some(40_000)
         );
     }
 

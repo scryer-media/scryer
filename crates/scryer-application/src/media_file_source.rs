@@ -180,6 +180,34 @@ impl MediaFileSource {
     }
 }
 
+/// How far a re-encode's duration may drift from its source's and still be
+/// the same programme: two seconds, or half a percent of a long one.
+fn durations_match(before: i32, after: i32) -> bool {
+    let tolerance = (before.max(after) / 200).max(2);
+    (before - after).abs() <= tolerance
+}
+
+/// Whether a library scan that re-analysed a known file at the same path
+/// found an encode of the file the row described: the size and the video
+/// codec changed while the duration still matches. Every fact must be
+/// measured on both sides; a missing one is no evidence.
+pub(crate) fn is_external_encode(
+    before: &TitleMediaFile,
+    new_size_bytes: i64,
+    after: &MediaFileAnalysis,
+) -> bool {
+    before.has_published_local_analysis()
+        && before.size_bytes != new_size_bytes
+        && matches!(
+            (before.video_codec, after.video_codec),
+            (Some(old), Some(new)) if old != new
+        )
+        && matches!(
+            (before.duration_seconds, after.duration_seconds),
+            (Some(old), Some(new)) if old > 0 && durations_match(old, new)
+        )
+}
+
 impl TitleMediaFile {
     /// The file as the upgrade ladder judges it: its source's size, analysed
     /// facts and release identity when it was produced from another file,
@@ -264,6 +292,70 @@ mod tests {
             duration_seconds: Some(duration),
             ..TitleMediaFile::default()
         }
+    }
+
+    fn analysis(codec: Option<VideoCodec>, duration: Option<i32>) -> MediaFileAnalysis {
+        MediaFileAnalysis {
+            video_codec: codec,
+            duration_seconds: duration,
+            ..MediaFileAnalysis::default()
+        }
+    }
+
+    #[test]
+    fn an_encode_changes_size_and_codec_and_keeps_the_duration() {
+        let before = scanned(8_000, VideoCodec::H264, 6_000);
+        assert!(is_external_encode(
+            &before,
+            3_000,
+            &analysis(Some(VideoCodec::Av1), Some(6_001))
+        ));
+        // Same codec: a re-download or repair, not an encode.
+        assert!(!is_external_encode(
+            &before,
+            3_000,
+            &analysis(Some(VideoCodec::H264), Some(6_000))
+        ));
+        // Same size: nothing was replaced.
+        assert!(!is_external_encode(
+            &before,
+            8_000,
+            &analysis(Some(VideoCodec::Av1), Some(6_000))
+        ));
+        // A different programme.
+        assert!(!is_external_encode(
+            &before,
+            3_000,
+            &analysis(Some(VideoCodec::Av1), Some(5_000))
+        ));
+        // Unmeasured facts are no evidence.
+        assert!(!is_external_encode(
+            &before,
+            3_000,
+            &analysis(None, Some(6_000))
+        ));
+        assert!(!is_external_encode(
+            &before,
+            3_000,
+            &analysis(Some(VideoCodec::Av1), None)
+        ));
+        let unanalysed = TitleMediaFile {
+            scan_status: "pending".into(),
+            ..before
+        };
+        assert!(!is_external_encode(
+            &unanalysed,
+            3_000,
+            &analysis(Some(VideoCodec::Av1), Some(6_000))
+        ));
+    }
+
+    #[test]
+    fn duration_tolerance_grows_with_length() {
+        assert!(durations_match(100, 102));
+        assert!(!durations_match(100, 103));
+        assert!(durations_match(7_200, 7_236));
+        assert!(!durations_match(7_200, 7_237));
     }
 
     #[test]
