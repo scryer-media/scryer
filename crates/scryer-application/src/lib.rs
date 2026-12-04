@@ -118,6 +118,7 @@ mod library_scan_unmatched;
 pub mod lifecycle_claims;
 pub mod lists;
 pub mod media_file_profile_move_refusal;
+pub mod media_file_source;
 pub use lists::{ListPluginProvider, ListProviderClient, NullListPluginProvider};
 pub mod lifecycle_rules;
 pub mod location;
@@ -551,6 +552,7 @@ pub use media::language::{
     normalize_detected_subtitle_languages, normalize_known_audio_language_code,
     normalize_metadata_language_code, normalize_search_language_code, normalize_search_languages,
 };
+pub use media_file_source::{MediaFileSource, MediaFileSourceFacts, MediaFileSourceKind};
 pub use media_requests::snapshot::{
     MEDIA_REQUEST_SNAPSHOT_SCHEMA_VERSION, MediaRequestMetadataSnapshot,
     MediaRequestMetadataSnapshotExt,

@@ -1070,6 +1070,9 @@ pub struct TitleMediaFile {
     pub release_listing_json: Option<String>,
     /// Supplemental release and media facts reported by Arr for this file.
     pub arr_file_evidence: Option<Box<crate::ArrFileEvidence>>,
+    /// What this file was produced from, when it is an encode of another
+    /// file. The upgrade ladder judges the file by it.
+    pub source: Option<Box<crate::MediaFileSourceFacts>>,
 }
 
 impl TitleMediaFile {
@@ -1138,6 +1141,9 @@ impl TitleMediaFile {
         self.release_listing_json = None;
         self.arr_file_evidence = None;
         self.grabbed_at = None;
+        self.source = self
+            .source
+            .map(|source| Box::new(source.redacted_for_viewer()));
         self
     }
 }

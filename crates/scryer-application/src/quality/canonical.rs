@@ -1082,7 +1082,7 @@ pub(crate) fn analyzed_facts_from_media_file(file: &crate::TitleMediaFile) -> An
     }
 }
 
-fn local_media_analysis(file: &crate::TitleMediaFile) -> MediaFileAnalysis {
+pub(crate) fn local_media_analysis(file: &crate::TitleMediaFile) -> MediaFileAnalysis {
     MediaFileAnalysis {
         details: file.analysis_details.clone(),
         video_codec: file.video_codec,

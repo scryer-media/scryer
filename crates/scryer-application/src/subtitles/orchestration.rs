@@ -3215,6 +3215,7 @@ mod tests {
             release_hash: None,
             release_listing_json: None,
             arr_file_evidence: None,
+            source: None,
         }
     }
 

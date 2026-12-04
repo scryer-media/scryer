@@ -414,6 +414,7 @@ fn mock_media_file(id: String, input: &InsertMediaFileInput) -> TitleMediaFile {
         release_hash: input.release_hash.clone(),
         release_listing_json: input.release_listing_json.clone(),
         arr_file_evidence: input.arr_file_evidence.clone(),
+        source: None,
     }
     .with_arr_media_fallback()
 }

@@ -3094,6 +3094,48 @@ impl MediaFileRepository for MediaFileStore {
         }).await
     }
 
+    async fn record_media_file_source(
+        &self,
+        source: &scryer_application::MediaFileSource,
+    ) -> AppResult<bool> {
+        let args = media_file_source_insert_args(&self.datastore, source)?;
+        let recorded = execute_write(
+            &self.datastore,
+            "record_media_file_source",
+            INSERT_MEDIA_FILE_SOURCE_SQL,
+            args,
+        )
+        .await?;
+        Ok(recorded > 0)
+    }
+
+    async fn list_media_file_sources(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<Vec<scryer_application::MediaFileSource>> {
+        if file_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let dialect = dialect_for_datastore(&self.datastore);
+        let facts = media_file_source_facts_json(dialect);
+        let (file_ids, per_statement) = self.title_id_statements(file_ids);
+        let mut sources = Vec::new();
+        for chunk in file_ids.chunks(per_statement) {
+            let sql = format!(
+                "SELECT {MEDIA_FILE_SOURCE_COLUMNS}, {facts} AS source_facts,
+                        mfs.analysis AS source_analysis
+                   FROM media_file_sources mfs
+                  WHERE mfs.media_file_id IN ({})",
+                placeholders(chunk.len())
+            );
+            let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                sources.push(row_to_media_file_source(&row)?);
+            }
+        }
+        Ok(sources)
+    }
+
     async fn list_media_files_needing_analysis(
         &self,
         library_id: &str,
@@ -4511,8 +4553,246 @@ fn media_file_select_columns(dialect: SqlDialect, episode_expr: &str, role_expr:
             mf.acquisition_score, mf.scoring_log,
             mf.indexer_source, mf.grabbed_release_title, mf.grabbed_at,
             mf.edition, mf.original_file_path, mf.release_hash, mf.release_listing_json,
-            mf.arr_file_evidence",
+            mf.arr_file_evidence,
+            (SELECT {source_facts} FROM media_file_sources mfs WHERE mfs.media_file_id = mf.id)
+                AS source_facts,
+            (SELECT mfs.analysis FROM media_file_sources mfs WHERE mfs.media_file_id = mf.id)
+                AS source_analysis",
+        source_facts = media_file_source_facts_json(dialect),
     )
+}
+
+/// The columns of a `media_file_sources` row (aliased `mfs`) that judge the
+/// file produced from it, as one JSON object. The analysis travels in its own
+/// column, compressed as it is stored.
+fn media_file_source_facts_json(dialect: SqlDialect) -> String {
+    const COLUMNS: [&str; 20] = [
+        "kind",
+        "file_path",
+        "size_bytes",
+        "announced_size_bytes",
+        "scan_status",
+        "quality_id",
+        "resolution",
+        "scene_name",
+        "release_group",
+        "source_type",
+        "video_codec_parsed",
+        "audio_codec_parsed",
+        "audio_channels_parsed",
+        "edition",
+        "grabbed_release_title",
+        "indexer_source",
+        "release_hash",
+        "release_listing_json",
+        "arr_file_evidence",
+        "acquisition_score",
+    ];
+    let pairs = COLUMNS
+        .iter()
+        .map(|column| format!("'{column}', mfs.{column}"))
+        .collect::<Vec<_>>()
+        .join(", ");
+    match dialect {
+        SqlDialect::Sqlite => format!("json_object({pairs})"),
+        SqlDialect::Postgres => format!("json_build_object({pairs})::text"),
+    }
+}
+
+/// The source columns of [`media_file_source_facts_json`], as decoded.
+#[derive(serde::Deserialize)]
+struct StoredMediaFileSourceFacts {
+    kind: String,
+    file_path: String,
+    size_bytes: i64,
+    announced_size_bytes: Option<i64>,
+    scan_status: String,
+    quality_id: Option<String>,
+    resolution: Option<String>,
+    scene_name: Option<String>,
+    release_group: Option<String>,
+    source_type: Option<String>,
+    video_codec_parsed: Option<String>,
+    audio_codec_parsed: Option<String>,
+    audio_channels_parsed: Option<String>,
+    edition: Option<String>,
+    grabbed_release_title: Option<String>,
+    indexer_source: Option<String>,
+    release_hash: Option<String>,
+    release_listing_json: Option<String>,
+    arr_file_evidence: Option<String>,
+    acquisition_score: Option<i64>,
+}
+
+/// Reads the source facts a media file read selected, `None` when the file
+/// has no source.
+fn media_file_source_facts_from_row(
+    row: &SqlRow,
+) -> AppResult<Option<scryer_application::MediaFileSourceFacts>> {
+    let Some(json) = row.opt_text("source_facts").ok().flatten() else {
+        return Ok(None);
+    };
+    let stored: StoredMediaFileSourceFacts = serde_json::from_str(&json).map_err(repo_err)?;
+    let kind =
+        scryer_application::MediaFileSourceKind::from_stored(&stored.kind).ok_or_else(|| {
+            repo_err(format!(
+                "invalid stored media file source kind {:?}",
+                stored.kind
+            ))
+        })?;
+    let analysis = row
+        .opt_bytes("source_analysis")?
+        .map(|stored| {
+            let json = scryer_infrastructure_sql::compressed_blob::decompress_text(
+                &stored,
+                ANALYSIS_MAX_BYTES,
+            )?;
+            serde_json::from_str::<MediaFileAnalysis>(&json).map_err(repo_err)
+        })
+        .transpose()?;
+    Ok(Some(scryer_application::MediaFileSourceFacts {
+        kind,
+        file_path: stored.file_path,
+        size_bytes: stored.size_bytes,
+        announced_size_bytes: stored.announced_size_bytes,
+        scan_status: stored.scan_status,
+        analysis,
+        quality_label: stored.quality_id,
+        resolution: stored.resolution,
+        scene_name: stored.scene_name,
+        release_group: stored.release_group,
+        source_type: stored.source_type,
+        video_codec_parsed: parse_stored_video_codec(stored.video_codec_parsed)?,
+        audio_codec_parsed: stored.audio_codec_parsed,
+        audio_channels_parsed: stored.audio_channels_parsed,
+        edition: stored.edition,
+        grabbed_release_title: stored.grabbed_release_title,
+        indexer_source: stored.indexer_source,
+        release_hash: stored.release_hash,
+        release_listing_json: stored.release_listing_json,
+        arr_file_evidence: stored
+            .arr_file_evidence
+            .as_deref()
+            .map(serde_json::from_str)
+            .transpose()
+            .map_err(repo_err)?,
+        acquisition_score: stored
+            .acquisition_score
+            .map(i32::try_from)
+            .transpose()
+            .map_err(repo_err)?,
+    }))
+}
+
+const MEDIA_FILE_SOURCE_COLUMNS: &str = "media_file_id, kind, file_path, original_file_path,
+    size_bytes, announced_size_bytes, scan_status, analysis,
+    full_blake3, move_crc, move_crc_algorithm, hash_computed_at, full_hash_mark,
+    quality_id, resolution, scene_name, release_group, source_type,
+    video_codec_parsed, audio_codec_parsed, audio_channels_parsed, edition,
+    grabbed_release_title, grabbed_at, indexer_source, release_hash,
+    release_listing_json, arr_file_evidence, acquisition_score,
+    transcode_profile_id, transcode_profile_revision, executor, encoder_name,
+    encoder_version, started_at, finished_at, recorded_at";
+
+/// Records a source while its media file row exists; a file that already has
+/// one keeps it.
+const INSERT_MEDIA_FILE_SOURCE_SQL: &str = "INSERT INTO media_file_sources (
+    media_file_id, kind, file_path, original_file_path,
+    size_bytes, announced_size_bytes, scan_status, analysis,
+    full_blake3, move_crc, move_crc_algorithm, hash_computed_at, full_hash_mark,
+    quality_id, resolution, scene_name, release_group, source_type,
+    video_codec_parsed, audio_codec_parsed, audio_channels_parsed, edition,
+    grabbed_release_title, grabbed_at, indexer_source, release_hash,
+    release_listing_json, arr_file_evidence, acquisition_score,
+    transcode_profile_id, transcode_profile_revision, executor, encoder_name,
+    encoder_version, started_at, finished_at, recorded_at)
+ SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+        {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+  WHERE EXISTS (SELECT 1 FROM media_files WHERE id = {})
+ ON CONFLICT (media_file_id) DO NOTHING";
+
+fn media_file_source_insert_args(
+    datastore: &StoreDatastore,
+    source: &scryer_application::MediaFileSource,
+) -> AppResult<Vec<SqlArg>> {
+    let facts = &source.facts;
+    let hashes = source.content_hashes.as_ref();
+    let analysis = facts
+        .analysis
+        .as_ref()
+        .map(|analysis| encode_media_analysis(&serialized_media_analysis(analysis)?))
+        .transpose()?;
+    Ok(vec![
+        SqlArg::Text(source.media_file_id.clone()),
+        SqlArg::Text(facts.kind.as_str().to_string()),
+        SqlArg::Text(facts.file_path.clone()),
+        SqlArg::OptText(source.original_file_path.clone()),
+        SqlArg::I64(facts.size_bytes),
+        SqlArg::OptI64(facts.announced_size_bytes),
+        SqlArg::Text(facts.scan_status.clone()),
+        SqlArg::OptBytes(analysis),
+        SqlArg::OptText(hashes.map(|hashes| hashes.full_blake3.clone())),
+        SqlArg::OptText(hashes.and_then(|hashes| hashes.move_crc.map(|crc| crc.to_string()))),
+        SqlArg::OptText(
+            hashes
+                .and_then(|hashes| hashes.crc_algorithm)
+                .map(|algorithm| algorithm.as_str().to_string()),
+        ),
+        SqlArg::OptTimestamp(hashes.and_then(|hashes| hashes.hash_computed_at)),
+        SqlArg::OptText(hashes.and_then(|hashes| hashes.mark.clone())),
+        SqlArg::OptText(facts.quality_label.clone()),
+        SqlArg::OptText(facts.resolution.clone()),
+        SqlArg::OptText(facts.scene_name.clone()),
+        SqlArg::OptText(facts.release_group.clone()),
+        SqlArg::OptText(facts.source_type.clone()),
+        SqlArg::OptText(facts.video_codec_parsed.as_ref().map(ToString::to_string)),
+        SqlArg::OptText(facts.audio_codec_parsed.clone()),
+        SqlArg::OptText(facts.audio_channels_parsed.clone()),
+        SqlArg::OptText(facts.edition.clone()),
+        SqlArg::OptText(facts.grabbed_release_title.clone()),
+        datastore.opt_timestamp_text_arg(source.grabbed_at.as_deref())?,
+        SqlArg::OptText(facts.indexer_source.clone()),
+        SqlArg::OptText(facts.release_hash.clone()),
+        SqlArg::OptText(facts.release_listing_json.clone()),
+        SqlArg::OptText(
+            facts
+                .arr_file_evidence
+                .as_deref()
+                .map(serde_json::to_string)
+                .transpose()
+                .map_err(repo_err)?,
+        ),
+        SqlArg::OptI32(facts.acquisition_score),
+        SqlArg::OptText(source.transcode_profile_id.clone()),
+        SqlArg::OptI64(source.transcode_profile_revision),
+        SqlArg::OptText(source.executor.clone()),
+        SqlArg::OptText(source.encoder_name.clone()),
+        SqlArg::OptText(source.encoder_version.clone()),
+        SqlArg::OptTimestamp(source.started_at),
+        SqlArg::OptTimestamp(source.finished_at),
+        SqlArg::Timestamp(source.recorded_at),
+        SqlArg::Text(source.media_file_id.clone()),
+    ])
+}
+
+fn row_to_media_file_source(row: &SqlRow) -> AppResult<scryer_application::MediaFileSource> {
+    let facts = media_file_source_facts_from_row(row)?
+        .ok_or_else(|| repo_err("media file source row without its facts"))?;
+    Ok(scryer_application::MediaFileSource {
+        media_file_id: row.text("media_file_id")?,
+        facts,
+        content_hashes: row_to_persisted_content_hashes(row)?,
+        original_file_path: row.opt_text("original_file_path")?,
+        grabbed_at: row.opt_timestamp_text("grabbed_at")?,
+        transcode_profile_id: row.opt_text("transcode_profile_id")?,
+        transcode_profile_revision: row.opt_i64("transcode_profile_revision")?,
+        executor: row.opt_text("executor")?,
+        encoder_name: row.opt_text("encoder_name")?,
+        encoder_version: row.opt_text("encoder_version")?,
+        started_at: row.opt_timestamp("started_at")?,
+        finished_at: row.opt_timestamp("finished_at")?,
+        recorded_at: row.timestamp("recorded_at")?,
+    })
 }
 
 fn series_movie_link_ids_aggregate(dialect: SqlDialect) -> &'static str {
@@ -5013,6 +5293,7 @@ fn title_media_file_columns(
             .map(serde_json::from_str)
             .transpose()
             .map_err(repo_err)?,
+        source: media_file_source_facts_from_row(row)?.map(Box::new),
         ..Default::default()
     })
 }
@@ -5732,6 +6013,121 @@ mod tests {
 
     fn media_file_store(services: &SqliteServices) -> MediaFileStore {
         MediaFileStore::new(services.datastore())
+    }
+
+    #[tokio::test]
+    async fn media_file_source_round_trips_and_keeps_the_first_recorded() {
+        use scryer_application::location::model::PersistedContentHashes;
+        use scryer_application::{MediaFileSource, MediaFileSourceKind, VideoCodec};
+
+        let dir = tempfile::tempdir().unwrap();
+        let services = SqliteServices::new(dir.path().join("sources.db").to_string_lossy())
+            .await
+            .unwrap();
+        let store = media_file_store(&services);
+        let title = make_test_series_title("source-owner");
+        title_store(&services).create(title.clone()).await.unwrap();
+
+        let id = store
+            .insert_media_file(&InsertMediaFileInput {
+                title_id: title.id.clone(),
+                file_path: "/data/series/Sample.Show.S01E01.mkv".into(),
+                size_bytes: 30_000,
+                announced_size_bytes: Some(30_500),
+                quality_label: Some("1080p".into()),
+                scene_name: Some("Sample.Show.S01E01.1080p.BluRay.REMUX-SYNTH".into()),
+                release_group: Some("SYNTH".into()),
+                source_type: Some("Remux".into()),
+                video_codec_parsed: Some(VideoCodec::H264),
+                grabbed_release_title: Some("Sample.Show.S01E01.1080p.BluRay.REMUX-SYNTH".into()),
+                grabbed_at: Some("2026-01-02T03:04:05Z".into()),
+                acquisition_score: Some(1_234),
+                ..Default::default()
+            })
+            .await
+            .unwrap();
+        store
+            .update_media_file_analysis(
+                &id,
+                MediaFileAnalysis {
+                    video_codec: Some(VideoCodec::H264),
+                    video_width: Some(1920),
+                    video_height: Some(1080),
+                    duration_seconds: Some(2_700),
+                    audio_languages: vec!["eng".into()],
+                    ..Default::default()
+                },
+            )
+            .await
+            .unwrap();
+        let original = store.get_media_file_by_id(&id).await.unwrap().unwrap();
+        assert!(original.source.is_none());
+
+        let mut source = MediaFileSource::external_encode_of(&original, Utc::now());
+        source.content_hashes = Some(PersistedContentHashes {
+            full_blake3: "synthetic-blake3".into(),
+            move_crc: None,
+            crc_algorithm: None,
+            hash_computed_at: Some(Utc::now()),
+            mark: None,
+        });
+        source.encoder_name = Some("synthetic-encoder".into());
+        assert!(store.record_media_file_source(&source).await.unwrap());
+
+        // A second source never replaces the first.
+        let mut later = source.clone();
+        later.facts.size_bytes = 1;
+        later.facts.kind = MediaFileSourceKind::Transcode;
+        assert!(!store.record_media_file_source(&later).await.unwrap());
+
+        // No source is recorded for a file that does not exist.
+        let mut orphan = source.clone();
+        orphan.media_file_id = "missing-file".into();
+        assert!(!store.record_media_file_source(&orphan).await.unwrap());
+
+        for file in [
+            store.get_media_file_by_id(&id).await.unwrap().unwrap(),
+            store
+                .list_media_files_for_title(&title.id)
+                .await
+                .unwrap()
+                .remove(0),
+        ] {
+            let facts = file.source.as_deref().expect("source facts are read");
+            assert_eq!(facts.kind, MediaFileSourceKind::ExternalEncode);
+            assert_eq!(facts.size_bytes, 30_000);
+            assert_eq!(facts.announced_size_bytes, Some(30_500));
+            assert_eq!(facts.quality_label.as_deref(), Some("1080p"));
+            assert_eq!(facts.release_group.as_deref(), Some("SYNTH"));
+            assert_eq!(facts.video_codec_parsed, Some(VideoCodec::H264));
+            assert_eq!(facts.acquisition_score, Some(1_234));
+            let analysis = facts.analysis.as_ref().expect("source analysis is read");
+            assert_eq!(analysis.video_codec, Some(VideoCodec::H264));
+            assert_eq!(analysis.duration_seconds, Some(2_700));
+            assert_eq!(analysis.audio_languages, ["eng"]);
+        }
+
+        let sources = store
+            .list_media_file_sources(&[id.clone(), "missing-file".into()])
+            .await
+            .unwrap();
+        assert_eq!(sources.len(), 1);
+        let stored = &sources[0];
+        assert_eq!(stored.media_file_id, id);
+        assert_eq!(stored.encoder_name.as_deref(), Some("synthetic-encoder"));
+        assert_eq!(
+            stored
+                .content_hashes
+                .as_ref()
+                .map(|hashes| hashes.full_blake3.as_str()),
+            Some("synthetic-blake3")
+        );
+        assert!(stored.grabbed_at.is_some());
+        assert_eq!(stored.transcode_profile_id, None);
+        assert_eq!(
+            stored.recorded_at.timestamp(),
+            source.recorded_at.timestamp()
+        );
     }
 
     #[tokio::test]

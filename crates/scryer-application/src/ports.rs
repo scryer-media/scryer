@@ -11432,6 +11432,28 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(false)
     }
 
+    /// Record what a media file was produced from. A file that already has a
+    /// source keeps it, so an encode of an encode stays judged by the
+    /// original; returns whether this call recorded the source.
+    async fn record_media_file_source(&self, source: &crate::MediaFileSource) -> AppResult<bool> {
+        let _ = source;
+        Err(AppError::Repository(
+            "media file sources are unavailable".into(),
+        ))
+    }
+
+    /// The recorded sources of the given media files; a file without one is
+    /// left out.
+    async fn list_media_file_sources(
+        &self,
+        file_ids: &[String],
+    ) -> AppResult<Vec<crate::MediaFileSource>> {
+        let _ = file_ids;
+        Err(AppError::Repository(
+            "media file sources are unavailable".into(),
+        ))
+    }
+
     /// Keep an unsuccessful attempt separate from the last successful analysis.
     async fn list_media_files_needing_analysis(
         &self,

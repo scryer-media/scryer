@@ -8344,3 +8344,104 @@ fn migration_0383_is_registered_for_sqlite_and_postgres() {
         assert!(sql.contains("DROP COLUMN is_default"), "{file}");
     }
 }
+
+#[tokio::test]
+async fn migration_0390_media_file_sources_follow_their_media_file() {
+    let directory = tempfile::tempdir().expect("synthetic schema fixture");
+    let db = directory.path().join("media-file-sources-0390.db");
+    let pool = SqlitePoolOptions::new()
+        .max_connections(1)
+        .connect(&sqlite_url_with_create(db.to_string_lossy().as_ref()))
+        .await
+        .expect("migration test database should open");
+    crate::migrations::replay_source_catalog_for_fresh_install(&pool, Some(389), true)
+        .await
+        .expect("0389 fixture schema should install");
+    // The media file stands alone; only the source's own key is under test.
+    sqlx::query("PRAGMA foreign_keys = OFF")
+        .execute(&pool)
+        .await
+        .expect("relax foreign keys for the seed");
+    sqlx::query(
+        "INSERT INTO media_files (id, title_id, file_path, size_bytes, scan_status, created_at)
+         VALUES ('encode-file', 'synthetic-title', '/synthetic/Sample.Film.2001.mkv', 8000,
+                 'scanned', '2026-11-01T00:00:00Z')",
+    )
+    .execute(&pool)
+    .await
+    .expect("seed a media file");
+    sqlx::raw_sql(include_str!(
+        "../../../scryer/src/db/migrations/0390_media_file_sources.sql"
+    ))
+    .execute(&pool)
+    .await
+    .expect("0390 should apply");
+    sqlx::query("PRAGMA foreign_keys = ON")
+        .execute(&pool)
+        .await
+        .expect("enforce foreign keys");
+
+    let insert = "INSERT INTO media_file_sources (
+                      media_file_id, kind, file_path, size_bytes, scan_status, recorded_at
+                  ) VALUES (?, 'external_encode', '/synthetic/Sample.Film.2001.mkv', 30000,
+                            'scanned', '2026-11-02T00:00:00Z')";
+    sqlx::query(insert)
+        .bind("encode-file")
+        .execute(&pool)
+        .await
+        .expect("record a source");
+    assert!(
+        sqlx::query(insert)
+            .bind("encode-file")
+            .execute(&pool)
+            .await
+            .is_err(),
+        "a file has at most one source"
+    );
+    assert!(
+        sqlx::query(insert)
+            .bind("missing-file")
+            .execute(&pool)
+            .await
+            .is_err(),
+        "a source needs its media file"
+    );
+
+    sqlx::query("DELETE FROM media_files WHERE id = 'encode-file'")
+        .execute(&pool)
+        .await
+        .expect("delete the media file");
+    let remaining: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM media_file_sources")
+        .fetch_one(&pool)
+        .await
+        .expect("count sources");
+    assert_eq!(remaining, 0, "a source goes with its media file");
+}
+
+#[test]
+fn migration_0390_is_registered_for_sqlite_and_postgres() {
+    let manifest_dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let repo_root = manifest_dir
+        .parent()
+        .and_then(std::path::Path::parent)
+        .expect("crate should live under repo/crates");
+    let manifest =
+        std::fs::read_to_string(repo_root.join("crates/scryer/src/db/migration_manifest.toml"))
+            .expect("migration manifest should load");
+    for file in [
+        "migrations/0390_media_file_sources.sql",
+        "postgres/migrations/0390_media_file_sources.sql",
+    ] {
+        assert!(
+            manifest.contains(&format!("file = \"{file}\"")),
+            "{file} should be registered"
+        );
+        let sql = std::fs::read_to_string(repo_root.join("crates/scryer/src/db").join(file))
+            .unwrap_or_else(|error| panic!("{file} should load: {error}"));
+        assert!(sql.contains("CREATE TABLE media_file_sources"), "{file}");
+        assert!(
+            sql.contains("REFERENCES media_files(id) ON DELETE CASCADE"),
+            "{file}"
+        );
+    }
+}
