@@ -4772,8 +4772,9 @@ const ja: LocaleDictionary = {
   "dashboard.storageUnavailable": "使用量を取得できません",
   "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "このライブラリで {{size}}",
-  "dashboard.storageLibraryUsageHint":
-    "このライブラリは {{library}} TiB を使用しています。ボリューム全体では {{used}} TiB が使用中です",
+  "dashboard.storageRootSize": "ここに {{size}}",
+  "dashboard.storageRingHint":
+    "このフォルダーはディスクの {{folder}}% を占めています。ディスクの使用率は {{disk}}% です。",
   "dashboard.tagLow": "残少",
   "dashboard.tagCrit": "危険",
   "dashboard.queueCount": "{{count}} 件実行中",

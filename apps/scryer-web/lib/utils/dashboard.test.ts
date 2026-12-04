@@ -10,7 +10,7 @@ import {
   formatTebibytes,
   groupStorageRootsByLibrary,
   isBreakingVersionChange,
-  storageTileUsedBytes,
+  storageRingPercents,
   isProviderCoolingDown,
   isProviderErroring,
   summarizeIndexerHealth,
@@ -300,31 +300,39 @@ test("equally healthy providers sort by usage then name", () => {
   );
 });
 
-test("a single-root library shows its own size in place of the volume's used figure", () => {
+test("a ring carries the disk's fullness and the folder's part of it", () => {
   assert.deepEqual(
-    storageTileUsedBytes({ usedBytes: 6_200, libraryBytes: 2_030 }, 1),
-    { usedBytes: 2_030, isLibrarySize: true },
+    storageRingPercents({ usedBytes: 680, totalBytes: 1_900, rootBytes: 250 }),
+    { diskPercent: (680 / 1_900) * 100, folderPercent: (250 / 1_900) * 100 },
   );
   assert.deepEqual(
-    storageTileUsedBytes({ usedBytes: 6_200, libraryBytes: 0 }, 1),
-    { usedBytes: 0, isLibrarySize: true },
-  );
-});
-
-test("a library over several roots keeps the volume's used figure", () => {
-  assert.deepEqual(
-    storageTileUsedBytes({ usedBytes: 6_200, libraryBytes: 2_030 }, 2),
-    { usedBytes: 6_200, isLibrarySize: false },
+    storageRingPercents({ usedBytes: 500, totalBytes: 1_000, rootBytes: 0 }),
+    { diskPercent: 50, folderPercent: 0 },
   );
 });
 
-test("an unreported library size keeps the volume's used figure", () => {
+test("a folder's part never passes the disk's fullness", () => {
+  // The catalog can record more bytes than the disk reports in use.
   assert.deepEqual(
-    storageTileUsedBytes({ usedBytes: 6_200, libraryBytes: null }, 1),
-    { usedBytes: 6_200, isLibrarySize: false },
+    storageRingPercents({ usedBytes: 200, totalBytes: 1_000, rootBytes: 900 }),
+    { diskPercent: 20, folderPercent: 20 },
   );
-  assert.deepEqual(storageTileUsedBytes({ usedBytes: null }, 1), {
-    usedBytes: null,
-    isLibrarySize: false,
+});
+
+test("an unreported folder size leaves the disk's fullness alone", () => {
+  assert.deepEqual(
+    storageRingPercents({ usedBytes: 200, totalBytes: 1_000, rootBytes: null }),
+    { diskPercent: 20, folderPercent: null },
+  );
+  assert.deepEqual(storageRingPercents({ usedBytes: 200, totalBytes: 1_000 }), {
+    diskPercent: 20,
+    folderPercent: null,
   });
+});
+
+test("an uninspectable disk shows neither reading", () => {
+  assert.deepEqual(
+    storageRingPercents({ usedBytes: null, totalBytes: null, rootBytes: 250 }),
+    { diskPercent: null, folderPercent: null },
+  );
 });

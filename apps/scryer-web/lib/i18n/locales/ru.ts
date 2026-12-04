@@ -11265,8 +11265,9 @@ const ru: LocaleDictionary = {
   "dashboard.storageUnavailable": "Данные об использовании недоступны",
   "dashboard.storageUsage": "{{used}}/{{total}} ТиБ",
   "dashboard.storageLibrarySize": "{{size}} в этой библиотеке",
-  "dashboard.storageLibraryUsageHint":
-    "Библиотека занимает {{library}} ТиБ; на томе занято {{used}} ТиБ",
+  "dashboard.storageRootSize": "здесь {{size}}",
+  "dashboard.storageRingHint":
+    "Эта папка занимает {{folder}} % диска. Диск заполнен на {{disk}} %.",
   "dashboard.tagLow": "МАЛО",
   "dashboard.tagCrit": "КРИТ",
   "dashboard.queueCount": "Активны: {{count}}",

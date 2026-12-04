@@ -5,6 +5,8 @@ const STORAGE_ROOT_STAT_TIMEOUT: std::time::Duration = std::time::Duration::from
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(crate) struct LibraryRootFolder {
+    /// The root's own id, which titles record as their root folder.
+    pub root_id: String,
     pub library_id: String,
     pub library_name: String,
     pub facet: MediaFacet,
@@ -79,6 +81,7 @@ pub(crate) fn library_root_folders_from_libraries(
                 continue;
             }
             roots.push(LibraryRootFolder {
+                root_id: root.id.clone(),
                 library_id: library.id.clone(),
                 library_name: library.name.clone(),
                 facet: library.facet.clone(),
@@ -556,6 +559,7 @@ impl AppUseCase {
             .map(|root| {
                 let usage = usage_by_path.get(&root.normalized_path).copied().flatten();
                 StorageRootUsage {
+                    root_id: root.root_id,
                     path: root.path,
                     library_id: root.library_id,
                     library_name: root.library_name,
@@ -597,6 +601,122 @@ impl AppUseCase {
             .titles
             .list_library_managed_bytes(&library_ids)
             .await
+    }
+
+    /// The managed bytes under each storage root in `roots`, given as
+    /// `(library_id, root_id)` and answered in the same order, with each
+    /// library's whole figure beside it: `(root_bytes, library_bytes)`. Read
+    /// from the catalog alone, in one pass. A root of a library the actor may
+    /// not manage, or with no tracked media file, holds `(0, 0)`.
+    pub async fn storage_root_managed_bytes(
+        &self,
+        actor: &User,
+        roots: &[(String, String)],
+    ) -> AppResult<Vec<(i64, i64)>> {
+        let privileged = self
+            .require_privileged_library_ids(actor, None)
+            .await?
+            .into_iter()
+            .collect::<HashSet<_>>();
+        let library_ids = roots
+            .iter()
+            .map(|(library_id, _)| library_id)
+            .filter(|library_id| privileged.contains(*library_id))
+            .cloned()
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        if library_ids.is_empty() {
+            return Ok(vec![(0, 0); roots.len()]);
+        }
+        let rows = self
+            .services
+            .catalog
+            .titles
+            .list_library_root_managed_bytes(&library_ids)
+            .await?;
+        Ok(storage_root_managed_bytes(&rows, roots))
+    }
+}
+
+/// Each root's `(root_bytes, library_bytes)`, in the order of `roots`, from
+/// the rows `list_library_root_managed_bytes` read. A root holds the bytes of
+/// the titles that record it. A library with one root gives that root its
+/// whole figure, so titles recording a root the library no longer has are
+/// counted there; with several roots there is no telling where such titles
+/// lie, and they count toward the library's figure alone.
+pub(crate) fn storage_root_managed_bytes(
+    rows: &[crate::LibraryRootManagedBytes],
+    roots: &[(String, String)],
+) -> Vec<(i64, i64)> {
+    let mut root_count: HashMap<&str, usize> = HashMap::new();
+    for (library_id, _) in roots {
+        *root_count.entry(library_id.as_str()).or_default() += 1;
+    }
+    let mut by_root: HashMap<(&str, &str), i64> = HashMap::new();
+    let mut by_library: HashMap<&str, i64> = HashMap::new();
+    for row in rows {
+        let library_id = row.library_id.as_str();
+        let total = by_library.entry(library_id).or_default();
+        *total = total.saturating_add(row.managed_bytes);
+        if let Some(root_id) = row.root_folder_id.as_deref() {
+            let own = by_root.entry((library_id, root_id)).or_default();
+            *own = own.saturating_add(row.managed_bytes);
+        }
+    }
+    roots
+        .iter()
+        .map(|(library_id, root_id)| {
+            let library = by_library.get(library_id.as_str()).copied().unwrap_or(0);
+            let own = if root_count.get(library_id.as_str()) == Some(&1) {
+                library
+            } else {
+                by_root
+                    .get(&(library_id.as_str(), root_id.as_str()))
+                    .copied()
+                    .unwrap_or(0)
+            };
+            (own, library)
+        })
+        .collect()
+}
+
+#[cfg(test)]
+mod storage_root_managed_bytes_tests {
+    use super::*;
+
+    fn row(library: &str, root: Option<&str>, bytes: i64) -> crate::LibraryRootManagedBytes {
+        crate::LibraryRootManagedBytes {
+            library_id: library.into(),
+            root_folder_id: root.map(str::to_string),
+            managed_bytes: bytes,
+        }
+    }
+
+    fn root(library: &str, root: &str) -> (String, String) {
+        (library.into(), root.into())
+    }
+
+    #[test]
+    fn each_root_holds_its_own_titles_and_a_lone_root_its_whole_library() {
+        let rows = [
+            row("movies", Some("main"), 2_000),
+            row("movies", Some("second"), 50),
+            row("movies", Some("gone"), 7),
+            row("series", Some("tv"), 3_000),
+            row("series", Some("gone"), 5),
+            row("series", None, 1),
+        ];
+        let roots = [
+            root("movies", "main"),
+            root("movies", "second"),
+            root("series", "tv"),
+            root("anime", "empty"),
+        ];
+        assert_eq!(
+            storage_root_managed_bytes(&rows, &roots),
+            vec![(2_000, 2_057), (50, 2_057), (3_006, 3_006), (0, 0)]
+        );
     }
 }
 

@@ -1708,7 +1708,7 @@ impl CatalogQueries {
             .collect())
     }
 
-    /// List root folders of libraries the caller has management access to, with the disk usage of each backing filesystem and, when selected, each owning library's own size; refuses callers with no such library.
+    /// List root folders of libraries the caller has management access to, with the disk usage of each backing filesystem and, when selected, each owning library's own size and its size in each root folder; refuses callers with no such library.
     async fn storage_roots(&self, ctx: &Context<'_>) -> GqlResult<Vec<StorageRootUsagePayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -1717,7 +1717,24 @@ impl CatalogQueries {
             .into_iter()
             .map(from_storage_root_usage)
             .collect::<Vec<_>>();
-        if ctx.look_ahead().field("libraryBytes").exists() && !payloads.is_empty() {
+        let wants_library_bytes = ctx.look_ahead().field("libraryBytes").exists();
+        if ctx.look_ahead().field("rootBytes").exists() && !payloads.is_empty() {
+            // One grouped read answers both sizes.
+            let roots = payloads
+                .iter()
+                .map(|root| (root.library_id.to_string(), root.root_id.clone()))
+                .collect::<Vec<_>>();
+            let sizes = app
+                .storage_root_managed_bytes(&actor, &roots)
+                .await
+                .map_err(to_gql_error)?;
+            for (root, (root_bytes, library_bytes)) in payloads.iter_mut().zip(sizes) {
+                root.root_bytes = Some(Long::from(root_bytes));
+                if wants_library_bytes {
+                    root.library_bytes = Some(Long::from(library_bytes));
+                }
+            }
+        } else if wants_library_bytes && !payloads.is_empty() {
             let library_ids = payloads
                 .iter()
                 .map(|root| root.library_id.to_string())

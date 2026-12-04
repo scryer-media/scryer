@@ -5786,6 +5786,7 @@ export const dashboardStorageQuery = `query DashboardStorage {
     totalBytes
     capacityCaveat
     libraryBytes
+    rootBytes
   }
 }`;
 

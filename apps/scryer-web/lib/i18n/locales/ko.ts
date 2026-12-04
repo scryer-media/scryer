@@ -4695,8 +4695,9 @@ const ko: LocaleDictionary = {
   "dashboard.storageUnavailable": "사용량을 확인할 수 없음",
   "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "이 라이브러리에 {{size}}",
-  "dashboard.storageLibraryUsageHint":
-    "이 라이브러리는 {{library}}TiB를 차지하며, 볼륨에서 {{used}}TiB가 사용 중입니다",
+  "dashboard.storageRootSize": "여기에 {{size}}",
+  "dashboard.storageRingHint":
+    "이 폴더는 디스크의 {{folder}}%를 차지합니다. 디스크는 {{disk}}% 찼습니다.",
   "dashboard.tagLow": "부족",
   "dashboard.tagCrit": "위험",
   "dashboard.queueCount": "{{count}}개 활성",

@@ -199,24 +199,27 @@ export type StorageRootUsage = {
 };
 
 /**
- * The used figure a root's tile shows. A library on a single root shows its
- * own size there; a library over several roots keeps the volume's used
- * figure, since its size cannot be split between them. The ring and its
- * warning tone always follow how full the volume is.
+ * The two readings of a storage tile's ring, as percentages of the disk.
+ * `diskPercent` is how full the disk is, the tile's main figure, which sets
+ * its warning tone. `folderPercent` is the part of that fullness this root
+ * folder's own files account for, drawn as a second colour inside the same
+ * arc; it never exceeds `diskPercent`, and is null when the server reported
+ * no size for the folder. Both are null when the disk cannot be inspected.
  */
-export function storageTileUsedBytes(
-  root: { usedBytes: number | null; libraryBytes?: number | null },
-  libraryRootCount: number,
-): { usedBytes: number | null; isLibrarySize: boolean } {
-  if (
-    libraryRootCount === 1 &&
-    typeof root.libraryBytes === "number" &&
-    Number.isFinite(root.libraryBytes) &&
-    root.libraryBytes >= 0
-  ) {
-    return { usedBytes: root.libraryBytes, isLibrarySize: true };
+export function storageRingPercents(root: {
+  usedBytes: number | null;
+  totalBytes: number | null;
+  rootBytes?: number | null;
+}): { diskPercent: number | null; folderPercent: number | null } {
+  const diskPercent = usagePercent(root.usedBytes, root.totalBytes);
+  if (diskPercent === null) {
+    return { diskPercent: null, folderPercent: null };
   }
-  return { usedBytes: root.usedBytes, isLibrarySize: false };
+  const own = usagePercent(root.rootBytes, root.totalBytes);
+  return {
+    diskPercent,
+    folderPercent: own === null ? null : Math.min(own, diskPercent),
+  };
 }
 
 export type StorageLibraryGroup<T extends StorageRootUsage = StorageRootUsage> =

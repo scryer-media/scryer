@@ -4543,8 +4543,9 @@ const zh_CN: LocaleDictionary = {
   "dashboard.storageUnavailable": "无法获取使用量",
   "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "此媒体库占 {{size}}",
-  "dashboard.storageLibraryUsageHint":
-    "此媒体库占用 {{library}} TiB；磁盘区已使用 {{used}} TiB",
+  "dashboard.storageRootSize": "此处 {{size}}",
+  "dashboard.storageRingHint":
+    "此文件夹占磁盘的 {{folder}}%，磁盘已用 {{disk}}%。",
   "dashboard.tagLow": "偏低",
   "dashboard.tagCrit": "紧急",
   "dashboard.queueCount": "{{count}} 个进行中",

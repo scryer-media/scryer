@@ -1919,8 +1919,9 @@ const cs: LocaleDictionary = {
   "dashboard.storageUnavailable": "Využití nedostupné",
   "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "{{size}} v této knihovně",
-  "dashboard.storageLibraryUsageHint":
-    "Knihovna zabírá {{library}} TiB; na svazku je obsazeno {{used}} TiB",
+  "dashboard.storageRootSize": "zde {{size}}",
+  "dashboard.storageRingHint":
+    "Tato složka zabírá {{folder}} % disku. Disk je zaplněn z {{disk}} %.",
   "dashboard.tagLow": "NÍZKÉ",
   "dashboard.tagCrit": "KRIT",
   "dashboard.queueCount": "Aktivních: {{count}}",

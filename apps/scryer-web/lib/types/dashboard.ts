@@ -64,6 +64,8 @@ export type DashboardStorageRoot = {
   capacityCaveat: StorageCapacityCaveat | null;
   /** The owning library's own size across all its roots, from the catalog. */
   libraryBytes: number | null;
+  /** The size of the owning library's files in this root, from the catalog. */
+  rootBytes: number | null;
 };
 
 export type DashboardOverview = {

@@ -12,9 +12,9 @@ use crate::location::ownership_guard::{OwnedEntity, OwnershipConflict};
 use crate::types::{
     ApiKeyRecord, CollectionMediaSizeSummary, EpisodeMediaAvailability, EpisodeMediaSizeSummary,
     IndexerSearchPlanCapability, IndexerSearchPlanRequest, IndexerSearchPlanSummary,
-    IndexerSearchStrategyEventSink, LibraryManagedBytes, LoginVerificationChallengeRecord,
-    OAuthClientRegistrationRecord, PendingReleaseObservation, PendingReleaseRole,
-    TitleCatalogFilterCounts,
+    IndexerSearchStrategyEventSink, LibraryManagedBytes, LibraryRootManagedBytes,
+    LoginVerificationChallengeRecord, OAuthClientRegistrationRecord, PendingReleaseObservation,
+    PendingReleaseRole, TitleCatalogFilterCounts,
 };
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
@@ -2633,6 +2633,18 @@ pub trait TitleRepository: Send + Sync {
         &self,
         library_ids: &[String],
     ) -> AppResult<Vec<LibraryManagedBytes>> {
+        // Non-SQL test repositories do not expose media-file aggregates.
+        let _ = library_ids;
+        Ok(Vec::new())
+    }
+    /// The managed bytes of each library in `library_ids` split by the root
+    /// folder its titles record, read in one pass over the catalog. A
+    /// library's rows add up to its [`Self::list_library_managed_bytes`]
+    /// figure.
+    async fn list_library_root_managed_bytes(
+        &self,
+        library_ids: &[String],
+    ) -> AppResult<Vec<LibraryRootManagedBytes>> {
         // Non-SQL test repositories do not expose media-file aggregates.
         let _ = library_ids;
         Ok(Vec::new())

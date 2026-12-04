@@ -567,6 +567,9 @@ pub enum StorageCapacityCaveatValue {
 #[derive(SimpleObject, Clone)]
 /// Filesystem usage of the volume backing one library root folder.
 pub struct StorageRootUsagePayload {
+    /// The root folder's id, used to attribute `rootBytes`; not exposed.
+    #[graphql(skip)]
+    pub root_id: String,
     /// Configured root-folder path as stored on the library.
     pub path: String,
     /// ID of the library that owns this root folder.
@@ -587,6 +590,11 @@ pub struct StorageRootUsagePayload {
     /// reports. Read from the catalog, not the filesystem, and only when
     /// selected.
     pub library_bytes: Option<Long>,
+    /// Bytes of the tracked media files of the owning library's titles that
+    /// live in this root folder: this folder's part of `usedBytes`. A library
+    /// with one root folder reports its whole `libraryBytes` here. Read from
+    /// the catalog, not the filesystem, and only when selected.
+    pub root_bytes: Option<Long>,
 }
 
 #[derive(SimpleObject, Clone)]

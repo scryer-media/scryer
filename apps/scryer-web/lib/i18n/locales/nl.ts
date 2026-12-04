@@ -4678,8 +4678,9 @@ const nl: LocaleDictionary = {
   "dashboard.storageUnavailable": "Gebruik niet beschikbaar",
   "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "{{size}} in deze bibliotheek",
-  "dashboard.storageLibraryUsageHint":
-    "Deze bibliotheek beslaat {{library}} TiB; {{used}} TiB van het volume is in gebruik",
+  "dashboard.storageRootSize": "{{size}} hier",
+  "dashboard.storageRingHint":
+    "Deze map beslaat {{folder}}% van de schijf. De schijf is voor {{disk}}% vol.",
   "dashboard.tagLow": "LAAG",
   "dashboard.tagCrit": "KRITIEK",
   "dashboard.queueCount": "{{count}} actief",

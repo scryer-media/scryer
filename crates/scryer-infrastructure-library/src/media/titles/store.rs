@@ -1976,6 +1976,29 @@ impl TitleRepository for TitleStore {
         Ok(totals)
     }
 
+    async fn list_library_root_managed_bytes(
+        &self,
+        library_ids: &[String],
+    ) -> AppResult<Vec<scryer_application::LibraryRootManagedBytes>> {
+        if library_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        // A library's titles all sit in the one statement that binds its id,
+        // so a chunk never splits a library's roots.
+        let (library_ids, per_statement) = id_list_statements(
+            library_ids,
+            1,
+            0,
+            max_binds(&self.datastore.read_exec()),
+            TITLE_ID_LIST_BIND_CHUNK,
+        );
+        let mut totals = Vec::new();
+        for chunk in library_ids.chunks(per_statement) {
+            totals.extend(fetch_library_root_managed_bytes(&self.datastore, chunk).await?);
+        }
+        Ok(totals)
+    }
+
     async fn title_catalog_filter_options(
         &self,
         facet: Option<MediaFacet>,
@@ -5586,6 +5609,57 @@ fn library_managed_bytes_sql(
            FROM ({media_size_sql}) catalog_media_size \
            JOIN scoped_titles ON scoped_titles.id = catalog_media_size.title_id \
           GROUP BY scoped_titles.library_id"
+    );
+    (sql, args)
+}
+
+/// Each library's managed bytes per root folder its titles record, in one
+/// grouped statement over the scope and media-size subquery of
+/// [`fetch_library_managed_bytes`], so a library's rows add up to its total.
+async fn fetch_library_root_managed_bytes(
+    datastore: &StoreDatastore,
+    library_ids: &[String],
+) -> AppResult<Vec<scryer_application::LibraryRootManagedBytes>> {
+    let (sql, args) =
+        library_root_managed_bytes_sql(title_catalog_dialect_for_datastore(datastore), library_ids);
+    SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args)
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(scryer_application::LibraryRootManagedBytes {
+                library_id: row.text("library_id")?,
+                root_folder_id: row
+                    .opt_text("root_folder_id")?
+                    .filter(|id| !id.trim().is_empty()),
+                managed_bytes: row.i64("managed_bytes")?.max(0),
+            })
+        })
+        .collect()
+}
+
+/// The statement [`fetch_library_root_managed_bytes`] runs: that of
+/// [`library_managed_bytes_sql`], grouped by the title's root folder as well.
+/// The root folder is read from the title rows the scope already visits.
+fn library_root_managed_bytes_sql(
+    dialect: TitleCatalogSqlDialect,
+    library_ids: &[String],
+) -> (String, Vec<SqlArg>) {
+    let (scope_sql, args) = build_title_catalog_where_sql(
+        None,
+        library_ids,
+        None,
+        &TitleCatalogFilter::default(),
+        dialect,
+    );
+    let media_size_sql =
+        title_catalog_media_size_subquery_scoped(dialect, TITLE_CATALOG_SCOPED_MEDIA_FILE_JOIN);
+    let sql = format!(
+        "WITH scoped_titles AS (SELECT id, library_id, root_folder_id FROM titles WHERE {scope_sql}) \
+         SELECT scoped_titles.library_id, scoped_titles.root_folder_id, \
+                CAST(COALESCE(SUM(catalog_media_size.total_size_bytes), 0) AS BIGINT) AS managed_bytes \
+           FROM ({media_size_sql}) catalog_media_size \
+           JOIN scoped_titles ON scoped_titles.id = catalog_media_size.title_id \
+          GROUP BY scoped_titles.library_id, scoped_titles.root_folder_id"
     );
     (sql, args)
 }

@@ -4786,8 +4786,9 @@ const fr: LocaleDictionary = {
   "dashboard.storageUnavailable": "Utilisation indisponible",
   "dashboard.storageUsage": "{{used}}/{{total}} Tio",
   "dashboard.storageLibrarySize": "{{size}} dans cette bibliothèque",
-  "dashboard.storageLibraryUsageHint":
-    "Cette bibliothèque occupe {{library}} Tio ; {{used}} Tio du volume sont utilisés",
+  "dashboard.storageRootSize": "{{size}} ici",
+  "dashboard.storageRingHint":
+    "Ce dossier occupe {{folder}} % du disque. Le disque est plein à {{disk}} %.",
   "dashboard.tagLow": "FAIBLE",
   "dashboard.tagCrit": "CRIT",
   "dashboard.queueCount": "{{count}} actifs",

@@ -2043,6 +2043,16 @@ pub struct LibraryManagedBytes {
     pub managed_bytes: i64,
 }
 
+/// The bytes of a library's tracked media files whose titles record one root
+/// folder. A library's rows add up to its [`LibraryManagedBytes`].
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LibraryRootManagedBytes {
+    pub library_id: String,
+    /// The root folder the titles record; `None` when they record none.
+    pub root_folder_id: Option<String>,
+    pub managed_bytes: i64,
+}
+
 #[derive(Clone, Debug)]
 pub struct TitleCatalogResult {
     pub items: Vec<Title>,

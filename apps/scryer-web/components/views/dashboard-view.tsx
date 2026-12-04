@@ -82,7 +82,7 @@ import {
   formatStorageSize,
   formatTebibytes,
   groupStorageRootsByLibrary,
-  storageTileUsedBytes,
+  storageRingPercents,
   isProviderCoolingDown,
   isProviderErroring,
   summarizeIndexerHealth,
@@ -1675,7 +1675,6 @@ export function StoragePanel({
                   <StorageRootTile
                     key={`${group.libraryId}:${root.path}`}
                     libraryName={group.libraryName}
-                    libraryRootCount={group.roots.length}
                     root={root}
                     compact={false}
                   />
@@ -1691,7 +1690,6 @@ export function StoragePanel({
               <StorageRootTile
                 key={`${group.libraryId}:${root.path}`}
                 libraryName={group.libraryName}
-                libraryRootCount={group.roots.length}
                 root={root}
                 compact={tier === "compact"}
               />
@@ -1730,32 +1728,34 @@ const STORAGE_CAVEAT_KEYS: Record<StorageCapacityCaveat, string> = {
 
 function StorageRootTile({
   libraryName,
-  libraryRootCount,
   root,
   compact,
 }: {
   libraryName: string;
-  /** Roots the owning library has; a single-root library shows its own size. */
-  libraryRootCount: number;
   root: DashboardStorageRoot;
   /** Path and percentage only, for a panel squeezed to its minimum. */
   compact: boolean;
 }) {
   const t = useTranslate();
-  const percent = usagePercent(root.usedBytes, root.totalBytes);
+  // The disk's fullness is the tile's reading: the percentage, the tone and
+  // the filled arc. The folder's own files are shown as their part of it.
+  const { diskPercent: percent, folderPercent } = storageRingPercents(root);
   const { tone, tag } = usageTone(percent ?? 0);
   const toneStyle = usageToneStyle(tone);
   const tagTone = percent === null ? null : usageTagBadgeTone(tag);
   const tagKey = percent === null ? null : usageTagLabelKey(tag);
-  const shownUsed = storageTileUsedBytes(root, libraryRootCount);
-  const usedTib = formatTebibytes(shownUsed.usedBytes);
+  const usedTib = formatTebibytes(root.usedBytes);
   const totalTib = formatTebibytes(root.totalBytes);
-  const usageHint = shownUsed.isLibrarySize
-    ? t("dashboard.storageLibraryUsageHint", {
-        library: usedTib ?? "—",
-        used: formatTebibytes(root.usedBytes) ?? "—",
-      })
-    : undefined;
+  const folderColor = facetPillStyle(root.facet).color;
+  const folderSize =
+    folderPercent === null ? null : formatStorageSize(root.rootBytes);
+  const ringHint =
+    percent === null || folderPercent === null
+      ? undefined
+      : t("dashboard.storageRingHint", {
+          disk: Math.round(percent),
+          folder: Math.round(folderPercent),
+        });
   const freeStorage =
     root.usedBytes !== null && root.totalBytes !== null
       ? formatStorageSize(Math.max(0, root.totalBytes - root.usedBytes))
@@ -1768,7 +1768,13 @@ function StorageRootTile({
 
   return (
     <div className="flex min-w-0 flex-[1_1_196px] items-center gap-2 rounded-lg border border-border px-2 py-1.5">
-      <StorageUsageRing percent={percent} />
+      <span className="flex shrink-0" title={ringHint}>
+        <StorageUsageRing
+          percent={percent}
+          folderPercent={folderPercent}
+          folderColor={folderColor}
+        />
+      </span>
       <div className="flex min-w-0 flex-1 flex-col gap-0.5">
         <div className="flex min-w-0 items-center gap-1.5">
           <span
@@ -1812,20 +1818,28 @@ function StorageRootTile({
               {Icon ? (
                 <Icon
                   className="h-2.5 w-2.5"
-                  style={{ color: facetPillStyle(root.facet).color }}
+                  style={{ color: folderColor }}
                   aria-hidden="true"
                 />
               ) : null}
               <span className="max-w-[90px] truncate">{libraryName}</span>
             </span>
+            {folderSize ? (
+              <span
+                className="shrink-0 tabular-nums"
+                style={{ color: folderColor }}
+                data-testid="storage-root-size"
+              >
+                {t("dashboard.storageRootSize", {
+                  size: `${folderSize.value} ${folderSize.unit}`,
+                })}
+              </span>
+            ) : null}
             {percent === null ? (
               <span>{t("dashboard.storageUnavailable")}</span>
             ) : (
               <>
-                <span
-                  className="min-w-0 truncate tabular-nums"
-                  title={usageHint}
-                >
+                <span className="min-w-0 truncate tabular-nums">
                   {t("dashboard.storageUsage", {
                     used: usedTib ?? "—",
                     total: totalTib ?? "—",

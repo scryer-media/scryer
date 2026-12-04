@@ -4788,8 +4788,9 @@ const de: LocaleDictionary = {
   "dashboard.storageUnavailable": "Belegung nicht verfügbar",
   "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "{{size}} in dieser Bibliothek",
-  "dashboard.storageLibraryUsageHint":
-    "Diese Bibliothek belegt {{library}} TiB; {{used}} TiB des Volumes sind belegt",
+  "dashboard.storageRootSize": "{{size}} hier",
+  "dashboard.storageRingHint":
+    "Dieser Ordner belegt {{folder}} % des Laufwerks. Das Laufwerk ist zu {{disk}} % voll.",
   "dashboard.tagLow": "KNAPP",
   "dashboard.tagCrit": "KRIT",
   "dashboard.queueCount": "{{count}} aktiv",

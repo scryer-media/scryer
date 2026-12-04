@@ -931,7 +931,7 @@ pub use types::{
     EpisodeMediaAvailability, EpisodeMediaAvailabilityState, EpisodeMediaSizeSummary,
     EpisodeScopedMediaFile, FixTitleMatchResult, HealthCheckResult, HealthCheckStatus,
     HousekeepingReport, IgnorePendingImportResult, IgnorePendingImportsResult, IndexerQueryStats,
-    JwtAuthConfig, JwtSessionScope, LibraryManagedBytes, LibraryRootDraft,
+    JwtAuthConfig, JwtSessionScope, LibraryManagedBytes, LibraryRootDraft, LibraryRootManagedBytes,
     LibraryScanUnmatchedItem, LibraryScanUnmatchedSearchAttempt, LoginFailureTimingClass,
     LoginVerificationChallengeRecord, LoginVerificationMethod, LoginVerificationRequirement,
     LoginVerificationSatisfied, ManualImportSelection, ManualImportSelectionCandidate,

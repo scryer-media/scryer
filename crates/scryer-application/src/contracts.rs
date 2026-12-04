@@ -1908,6 +1908,8 @@ pub struct DashboardActivityStats {
 /// backing it. Usage is `None` when the filesystem could not be inspected.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StorageRootUsage {
+    /// The root folder's own id, which titles record as their root.
+    pub root_id: String,
     pub path: String,
     pub library_id: String,
     pub library_name: String,

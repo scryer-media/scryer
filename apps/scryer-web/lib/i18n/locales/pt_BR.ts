@@ -4780,8 +4780,9 @@ const pt_BR: LocaleDictionary = {
   "dashboard.storageUnavailable": "Uso indisponível",
   "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "{{size}} nesta biblioteca",
-  "dashboard.storageLibraryUsageHint":
-    "Esta biblioteca ocupa {{library}} TiB; {{used}} TiB do volume estão em uso",
+  "dashboard.storageRootSize": "{{size}} aqui",
+  "dashboard.storageRingHint":
+    "Esta pasta ocupa {{folder}}% do disco. O disco está {{disk}}% cheio.",
   "dashboard.tagLow": "BAIXO",
   "dashboard.tagCrit": "CRÍT",
   "dashboard.queueCount": "{{count}} ativos",
