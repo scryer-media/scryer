@@ -1941,53 +1941,32 @@ impl AppUseCase {
             )
             .await?;
 
-        let now = chrono::Utc::now();
-        let mut run = JobRunRecord {
-            activity: Default::default(),
-            id: Id::new().0,
-            job_key: JobKey::RecycleBinRestore,
-            operation_type: format!("recycle_bin_restore:{library_id}:{entry_id}"),
-            status: JobRunStatus::Running,
-            trigger_source: JobTriggerSource::Manual,
-            actor_user_id: Some(actor.id.clone()),
-            progress_json: Some(
-                serde_json::json!({
-                    "status": JobRunStatus::Running.as_str(),
-                    "phase": "queued",
-                    "entryId": entry_id,
-                })
-                .to_string(),
-            ),
-            summary_json: None,
-            summary_text: None,
-            error_text: None,
-            started_at: now,
-            completed_at: None,
-            created_at: now,
-            updated_at: now,
-        };
-        run = self.services.events.job_runs.create_job_run(&run).await?;
-        let job_run = JobRun::from_record(&run, None);
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(job_run.clone())
-            .await;
         let actor_event = DomainEventActor::from(actor);
-        let _ = self
-            .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                actor_event.clone(),
-                run.id.clone(),
-                scryer_domain::DomainEventPayload::JobRunStarted(
-                    scryer_domain::JobRunStartedEventData {
-                        run_id: run.id.clone(),
-                        job_key: run.job_key.as_str().to_string(),
-                        operation_type: run.operation_type.clone(),
-                        trigger_source: run.trigger_source.as_str().to_string(),
-                    },
-                ),
-            ))
-            .await;
+        // Not cancellable: a restore moves files back, and stopping partway can leave less consistent state than finishing.
+        let handle = self
+            .register_job_run(
+                JobRunRegistration::new(
+                    JobKey::RecycleBinRestore,
+                    JobTriggerSource::Manual,
+                    actor_event.clone(),
+                )
+                .operation_type(format!("recycle_bin_restore:{library_id}:{entry_id}"))
+                .owner(Some(actor.id.clone()))
+                .progress_json(Some(
+                    serde_json::json!({
+                        "status": JobRunStatus::Running.as_str(),
+                        "phase": "queued",
+                        "entryId": entry_id,
+                    })
+                    .to_string(),
+                )),
+            )
+            .await?;
+        let job_run = self.registered_run_payload(&handle).await;
+        let run = handle.record().clone();
+        // The job ends its own run. One stopped before that stays open for
+        // the next start to end, as before.
+        handle.release();
 
         let app = self.clone();
         let actor = actor.clone();
@@ -2365,55 +2344,31 @@ impl AppUseCase {
         operation_type: String,
         entry_ids: &[String],
     ) -> AppResult<(JobRunRecord, JobRun, DomainEventActor)> {
-        let now = chrono::Utc::now();
-        let mut run = JobRunRecord {
-            activity: Default::default(),
-            id: Id::new().0,
-            job_key,
-            operation_type,
-            status: JobRunStatus::Running,
-            trigger_source: JobTriggerSource::Manual,
-            actor_user_id: Some(actor.id.clone()),
-            progress_json: Some(
-                serde_json::json!({
-                    "status": JobRunStatus::Running.as_str(),
-                    "phase": "queued",
-                    "total": entry_ids.len(),
-                    "completed": 0,
-                    "entryIds": entry_ids,
-                })
-                .to_string(),
-            ),
-            summary_json: None,
-            summary_text: None,
-            error_text: None,
-            started_at: now,
-            completed_at: None,
-            created_at: now,
-            updated_at: now,
-        };
-        run = self.services.events.job_runs.create_job_run(&run).await?;
-        let job_run = JobRun::from_record(&run, None);
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(job_run.clone())
-            .await;
         let actor_event = DomainEventActor::from(actor);
-        let _ = self
-            .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                actor_event.clone(),
-                run.id.clone(),
-                scryer_domain::DomainEventPayload::JobRunStarted(
-                    scryer_domain::JobRunStartedEventData {
-                        run_id: run.id.clone(),
-                        job_key: run.job_key.as_str().to_string(),
-                        operation_type: run.operation_type.clone(),
-                        trigger_source: run.trigger_source.as_str().to_string(),
-                    },
-                ),
-            ))
-            .await;
+        // Not cancellable: restores and purges move and remove files, and
+        // stopping partway can leave less consistent state than finishing.
+        let handle = self
+            .register_job_run(
+                JobRunRegistration::new(job_key, JobTriggerSource::Manual, actor_event.clone())
+                    .operation_type(operation_type)
+                    .owner(Some(actor.id.clone()))
+                    .progress_json(Some(
+                        serde_json::json!({
+                            "status": JobRunStatus::Running.as_str(),
+                            "phase": "queued",
+                            "total": entry_ids.len(),
+                            "completed": 0,
+                            "entryIds": entry_ids,
+                        })
+                        .to_string(),
+                    )),
+            )
+            .await?;
+        let job_run = self.registered_run_payload(&handle).await;
+        let run = handle.record().clone();
+        // The job ends its own run. One stopped before that stays open for
+        // the next start to end, as before.
+        handle.release();
         Ok((run, job_run, actor_event))
     }
 

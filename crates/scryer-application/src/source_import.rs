@@ -441,21 +441,16 @@ impl AppUseCase {
                 ));
             }
         } else {
-            let _ = self
-                .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                    crate::DomainEventActor::from(actor),
-                    run.id.clone(),
-                    scryer_domain::DomainEventPayload::JobRunStarted(
-                        scryer_domain::JobRunStartedEventData {
-                            run_id: run.id.clone(),
-                            job_key: run.job_key.as_str().into(),
-                            operation_type: run.operation_type.clone(),
-                            trigger_source: run.trigger_source.as_str().into(),
-                        },
-                    ),
-                ))
+            // Not cancellable: the import has no stop of its own beyond a
+            // shutdown.
+            let handle = self
+                .attach_job_run(
+                    run.clone(),
+                    crate::AttachedControls::new(crate::DomainEventActor::from(actor)),
+                    true,
+                )
                 .await;
-            self.spawn_source_import(actor.clone(), run.clone(), private)
+            self.spawn_source_import(actor.clone(), handle, private)
                 .await;
         }
         Ok(run)
@@ -624,12 +619,14 @@ impl AppUseCase {
         progress.revision = progress.revision.saturating_add(1);
         run.progress_json = Some(encode(&progress)?);
         let run = self.services.events.job_runs.update_job_run(&run).await?;
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(JobRun::from_record(&run, None))
+        let handle = self
+            .attach_job_run(
+                run.clone(),
+                crate::AttachedControls::new(crate::DomainEventActor::from(actor)),
+                false,
+            )
             .await;
-        self.spawn_source_import(actor.clone(), run.clone(), private)
+        self.spawn_source_import(actor.clone(), handle, private)
             .await;
         Ok(run)
     }
@@ -710,7 +707,12 @@ impl AppUseCase {
         Ok(())
     }
 
-    async fn spawn_source_import(&self, actor: User, run: JobRunRecord, private: Vec<PrivateItem>) {
+    async fn spawn_source_import(
+        &self,
+        actor: User,
+        handle: crate::JobRunHandle,
+        private: Vec<PrivateItem>,
+    ) {
         let attempt = Id::new().0;
         self.runtime
             .imports
@@ -718,7 +720,11 @@ impl AppUseCase {
             .active
             .lock()
             .await
-            .insert(run.id.clone(), attempt.clone());
+            .insert(handle.id().to_string(), attempt.clone());
+        let run = handle.record().clone();
+        // The import ends its own run. One stopped before that stays open
+        // for the next start to end, as before.
+        handle.release();
         let app = self.clone();
         self.restore_coordinator().spawn_task(async move {
             let id = run.id.clone();

@@ -65,46 +65,21 @@ impl AppUseCase {
         W: FnOnce(String) -> Fut + Send + 'static,
         Fut: Future<Output = GrabJobReport> + Send + 'static,
     {
-        let now = Utc::now();
-        let mut run = JobRunRecord {
-            activity: Default::default(),
-            id: Id::new().0,
-            job_key: JobKey::ReleaseGrab,
-            operation_type: format!("release_grab:{kind}"),
-            status: JobRunStatus::Running,
-            trigger_source: JobTriggerSource::Manual,
-            actor_user_id: Some(actor.id.clone()),
-            progress_json: None,
-            summary_json: None,
-            summary_text: None,
-            error_text: None,
-            started_at: now,
-            completed_at: None,
-            created_at: now,
-            updated_at: now,
-        };
-        run = self.services.events.job_runs.create_job_run(&run).await?;
-        let run_payload = JobRun::from_record(&run, None);
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(run_payload.clone())
-            .await;
         let actor_event = crate::domain_events::DomainEventActor::from(actor);
-        let _ = self
-            .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                actor_event.clone(),
-                run.id.clone(),
-                scryer_domain::DomainEventPayload::JobRunStarted(
-                    scryer_domain::JobRunStartedEventData {
-                        run_id: run.id.clone(),
-                        job_key: run.job_key.as_str().to_string(),
-                        operation_type: run.operation_type.clone(),
-                        trigger_source: run.trigger_source.as_str().to_string(),
-                    },
-                ),
-            ))
-            .await;
+        // Not cancellable: the work hands one release to a download client
+        // and takes no token.
+        let handle = self
+            .register_job_run(
+                JobRunRegistration::new(
+                    JobKey::ReleaseGrab,
+                    JobTriggerSource::Manual,
+                    actor_event.clone(),
+                )
+                .operation_type(format!("release_grab:{kind}"))
+                .owner(Some(actor.id.clone())),
+            )
+            .await?;
+        let run_payload = self.registered_run_payload(&handle).await;
 
         let app = self.clone();
         // Tracked by the restore coordinator, so a restore waits for a grab in
@@ -112,7 +87,7 @@ impl AppUseCase {
         self.restore_coordinator().spawn_task(async move {
             // A panic inside the grab is caught here, so it still ends the job
             // run instead of leaving it running.
-            let report = std::panic::AssertUnwindSafe(work(run.id.clone()))
+            let report = std::panic::AssertUnwindSafe(work(handle.id().to_string()))
                 .catch_unwind()
                 .await
                 .unwrap_or_else(|_| GrabJobReport {
@@ -121,6 +96,9 @@ impl AppUseCase {
                     summary_text: None,
                     error_text: Some("the grab stopped unexpectedly".to_string()),
                 });
+            let run = handle.record().clone();
+            // The grab writes its own end below.
+            handle.release();
             app.finish_grab_job(run, actor_event, kind, report).await;
         });
 

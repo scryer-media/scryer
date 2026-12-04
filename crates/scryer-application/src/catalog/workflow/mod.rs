@@ -23,11 +23,11 @@ use crate::quality::release_listing::ReleaseListingSnapshot;
 use crate::settings::settings::root_folder_entries_from_library_roots;
 use crate::title_delete as deletion_reason;
 use scryer_domain::{
-    DomainEventPayload, JobRunCompletedEventData, JobRunFailedEventData, JobRunStartedEventData,
-    MONITOR_TYPE_ADVANCED, MONITOR_TYPE_ALL_SEASON_PILOTS, MONITOR_TYPE_FIRST_SEASON,
-    MONITOR_TYPE_PILOT, MediaFileDeletedEventData, MediaFileDeletedReason, MetadataHydrationState,
-    MonitorSelection, ReleaseGrabbedEventData, SeriesMovieLink, TitleAddedEventData,
-    TitleDeletedEventData, TitleRematchedEventData,
+    DomainEventPayload, JobRunCompletedEventData, JobRunFailedEventData, MONITOR_TYPE_ADVANCED,
+    MONITOR_TYPE_ALL_SEASON_PILOTS, MONITOR_TYPE_FIRST_SEASON, MONITOR_TYPE_PILOT,
+    MediaFileDeletedEventData, MediaFileDeletedReason, MetadataHydrationState, MonitorSelection,
+    ReleaseGrabbedEventData, SeriesMovieLink, TitleAddedEventData, TitleDeletedEventData,
+    TitleRematchedEventData,
 };
 use std::collections::HashMap;
 use std::collections::HashSet;

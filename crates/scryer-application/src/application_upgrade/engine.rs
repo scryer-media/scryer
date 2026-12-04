@@ -30,13 +30,10 @@ use crate::application_upgrade::shared::{map_updater_error, to_updater_error};
 use crate::disk::{Disk, EntryKind, Parents};
 use crate::domain_events::DomainEventActor;
 use crate::{
-    AppError, AppResult, AppUseCase, JobKey, JobRun, JobRunRecord, JobRunStatus, JobTriggerSource,
-    SCRYER_VERSION,
+    AppError, AppResult, AppUseCase, JobKey, JobRun, JobRunRecord, JobRunRegistration,
+    JobRunStatus, JobTriggerSource, SCRYER_VERSION,
 };
-use scryer_domain::{
-    DomainEventPayload, Id, JobRunCompletedEventData, JobRunFailedEventData,
-    JobRunStartedEventData, User,
-};
+use scryer_domain::{DomainEventPayload, JobRunCompletedEventData, JobRunFailedEventData, User};
 
 /// Stable progress phase names consumed by the application-upgrade UI.
 pub use application_updater::phases;
@@ -185,49 +182,30 @@ impl AppUseCase {
             ));
         }
 
-        let now = chrono::Utc::now();
-        let mut run = JobRunRecord {
-            activity: Default::default(),
-            id: Id::new().0,
-            job_key: JobKey::ApplicationUpgrade,
-            operation_type: format!(
-                "application_upgrade:{SCRYER_VERSION}->{}",
-                request.expected_version
-            ),
-            status: JobRunStatus::Running,
-            trigger_source: JobTriggerSource::Manual,
-            actor_user_id: Some(actor.id.clone()),
-            progress_json: serde_json::to_string(&ApplicationUpgradeProgress::checking(&request))
-                .ok(),
-            summary_json: None,
-            summary_text: None,
-            error_text: None,
-            started_at: now,
-            completed_at: None,
-            created_at: now,
-            updated_at: now,
-        };
-        run = self.services.events.job_runs.create_job_run(&run).await?;
-        let job_run = JobRun::from_record(&run, None);
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(job_run.clone())
-            .await;
-
         let actor_event = DomainEventActor::from(actor);
-        let _ = self
-            .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                actor_event.clone(),
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().to_string(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().to_string(),
-                }),
-            ))
-            .await;
+        // Not cancellable: an upgrade replaces the installed application.
+        let handle = self
+            .register_job_run(
+                JobRunRegistration::new(
+                    JobKey::ApplicationUpgrade,
+                    JobTriggerSource::Manual,
+                    actor_event.clone(),
+                )
+                .operation_type(format!(
+                    "application_upgrade:{SCRYER_VERSION}->{}",
+                    request.expected_version
+                ))
+                .owner(Some(actor.id.clone()))
+                .progress_json(
+                    serde_json::to_string(&ApplicationUpgradeProgress::checking(&request)).ok(),
+                ),
+            )
+            .await?;
+        let job_run = self.registered_run_payload(&handle).await;
+        let run = handle.record().clone();
+        // The job ends its own run. One stopped before that stays open for
+        // the next start to end, as before.
+        handle.release();
 
         let app = self.clone();
         tokio::spawn(async move {
@@ -1506,6 +1484,7 @@ mod tests {
     };
     #[cfg(unix)]
     use application_updater::pipeline::UPGRADE_STAGING_RESERVE_BYTES;
+    use scryer_domain::Id;
     #[cfg(unix)]
     use std::fs;
     #[cfg(unix)]

@@ -604,53 +604,36 @@ impl AppUseCase {
                 ));
             }
         }
-        let now = chrono::Utc::now();
-        let mut run = JobRunRecord {
-            activity: Default::default(),
-            id: Id::new().0,
-            job_key: JobKey::TitleDeletion,
-            operation_type: format!("title_deletion:{}", accepted_title_ids.len()),
-            status: JobRunStatus::Running,
-            trigger_source: JobTriggerSource::Manual,
-            actor_user_id: Some(actor.id.clone()),
-            progress_json: serde_json::to_string(&TitleDeletionProgress {
-                status: JobRunStatus::Running.as_str().to_string(),
-                phase: "queued".to_string(),
-                total: accepted_title_ids.len(),
-                processed: 0,
-                succeeded: 0,
-                failed: 0,
-                current_title: None,
-            })
-            .ok(),
-            summary_json: None,
-            summary_text: None,
-            error_text: None,
-            started_at: now,
-            completed_at: None,
-            created_at: now,
-            updated_at: now,
-        };
-        run = self.services.events.job_runs.create_job_run(&run).await?;
-        let run_payload = JobRun::from_record(&run, None);
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(run_payload.clone())
-            .await;
         let actor_event = DomainEventActor::from(actor);
-        let _ = self
-            .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                actor_event.clone(),
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().to_string(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().to_string(),
-                }),
-            ))
-            .await;
+        // Not cancellable: stopping a delete partway can leave less consistent state than finishing it.
+        let handle = self
+            .register_job_run(
+                JobRunRegistration::new(
+                    JobKey::TitleDeletion,
+                    JobTriggerSource::Manual,
+                    actor_event.clone(),
+                )
+                .operation_type(format!("title_deletion:{}", accepted_title_ids.len()))
+                .owner(Some(actor.id.clone()))
+                .progress_json(
+                    serde_json::to_string(&TitleDeletionProgress {
+                        status: JobRunStatus::Running.as_str().to_string(),
+                        phase: "queued".to_string(),
+                        total: accepted_title_ids.len(),
+                        processed: 0,
+                        succeeded: 0,
+                        failed: 0,
+                        current_title: None,
+                    })
+                    .ok(),
+                ),
+            )
+            .await?;
+        let run_payload = self.registered_run_payload(&handle).await;
+        let run = handle.record().clone();
+        // The job ends its own run. One stopped before that stays open for
+        // the next start to end, as before.
+        handle.release();
 
         let app = self.clone();
         let actor = actor.clone();
@@ -1689,51 +1672,33 @@ impl AppUseCase {
             .await?
         };
 
-        let now = chrono::Utc::now();
-        let mut run = JobRunRecord {
-            activity: Default::default(),
-            id: Id::new().0,
-            job_key: JobKey::MediaFileDeletion,
-            operation_type: format!("media_file_deletion:{library_id}:{file_id}"),
-            status: JobRunStatus::Running,
-            trigger_source: JobTriggerSource::Manual,
-            actor_user_id: Some(actor.id.clone()),
-            progress_json: serde_json::json!({
-                "status": JobRunStatus::Running.as_str(),
-                "phase": "queued",
-                "fileId": file_id,
-                "deleteFromDisk": delete_from_disk,
-            })
-            .to_string()
-            .into(),
-            summary_json: None,
-            summary_text: None,
-            error_text: None,
-            started_at: now,
-            completed_at: None,
-            created_at: now,
-            updated_at: now,
-        };
-        run = self.services.events.job_runs.create_job_run(&run).await?;
-        let job_run = JobRun::from_record(&run, None);
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(job_run.clone())
-            .await;
         let actor_event = DomainEventActor::from(actor);
-        let _ = self
-            .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                actor_event.clone(),
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().to_string(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().to_string(),
-                }),
-            ))
-            .await;
+        // Not cancellable: stopping a delete partway can leave less consistent state than finishing it.
+        let handle = self
+            .register_job_run(
+                JobRunRegistration::new(
+                    JobKey::MediaFileDeletion,
+                    JobTriggerSource::Manual,
+                    actor_event.clone(),
+                )
+                .operation_type(format!("media_file_deletion:{library_id}:{file_id}"))
+                .owner(Some(actor.id.clone()))
+                .progress_json(Some(
+                    serde_json::json!({
+                        "status": JobRunStatus::Running.as_str(),
+                        "phase": "queued",
+                        "fileId": file_id,
+                        "deleteFromDisk": delete_from_disk,
+                    })
+                    .to_string(),
+                )),
+            )
+            .await?;
+        let job_run = self.registered_run_payload(&handle).await;
+        let run = handle.record().clone();
+        // The job ends its own run. One stopped before that stays open for
+        // the next start to end, as before.
+        handle.release();
 
         let app = self.clone();
         let actor = actor.clone();
@@ -2260,55 +2225,38 @@ impl AppUseCase {
             .map(|item| item.file_id.clone())
             .collect::<Vec<_>>();
         let total = accepted_file_ids.len();
-        let now = chrono::Utc::now();
-        let mut run = JobRunRecord {
-            activity: Default::default(),
-            id: Id::new().0,
-            job_key: JobKey::MediaFileDeletion,
-            operation_type: format!("media_file_deletion:{library_id}:episodes:{total}"),
-            status: JobRunStatus::Running,
-            trigger_source: JobTriggerSource::Manual,
-            actor_user_id: Some(actor.id.clone()),
-            progress_json: serde_json::to_string(&EpisodeFileDeletionProgress {
-                status: JobRunStatus::Running.as_str().to_string(),
-                phase: "queued".to_string(),
-                title_id: title_id.to_string(),
-                delete_from_disk,
-                total,
-                processed: 0,
-                deleted: 0,
-                failed: 0,
-                current_file_id: None,
-            })
-            .ok(),
-            summary_json: None,
-            summary_text: None,
-            error_text: None,
-            started_at: now,
-            completed_at: None,
-            created_at: now,
-            updated_at: now,
-        };
-        run = self.services.events.job_runs.create_job_run(&run).await?;
-        let job_run = JobRun::from_record(&run, None);
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(job_run.clone())
-            .await;
         let actor_event = DomainEventActor::from(actor);
-        let _ = self
-            .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                actor_event.clone(),
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().to_string(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().to_string(),
-                }),
-            ))
-            .await;
+        // Not cancellable: stopping a delete partway can leave less consistent state than finishing it.
+        let handle = self
+            .register_job_run(
+                JobRunRegistration::new(
+                    JobKey::MediaFileDeletion,
+                    JobTriggerSource::Manual,
+                    actor_event.clone(),
+                )
+                .operation_type(format!("media_file_deletion:{library_id}:episodes:{total}"))
+                .owner(Some(actor.id.clone()))
+                .progress_json(
+                    serde_json::to_string(&EpisodeFileDeletionProgress {
+                        status: JobRunStatus::Running.as_str().to_string(),
+                        phase: "queued".to_string(),
+                        title_id: title_id.to_string(),
+                        delete_from_disk,
+                        total,
+                        processed: 0,
+                        deleted: 0,
+                        failed: 0,
+                        current_file_id: None,
+                    })
+                    .ok(),
+                ),
+            )
+            .await?;
+        let job_run = self.registered_run_payload(&handle).await;
+        let run = handle.record().clone();
+        // The job ends its own run. One stopped before that stays open for
+        // the next start to end, as before.
+        handle.release();
 
         let app = self.clone();
         let actor = actor.clone();

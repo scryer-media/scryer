@@ -8222,59 +8222,40 @@ impl AppUseCase {
             .iter()
             .map(|title| title.id.clone())
             .collect::<Vec<_>>();
-        let now = chrono::Utc::now();
-        let mut run = crate::JobRunRecord {
-            activity: Default::default(),
-            id: scryer_domain::Id::new().0,
-            job_key: crate::JobKey::TitleRename,
-            operation_type: format!("title_rename:{}", accepted_title_ids.len()),
-            status: crate::JobRunStatus::Running,
-            trigger_source: crate::JobTriggerSource::Manual,
-            actor_user_id: Some(actor.id.clone()),
-            progress_json: serde_json::to_string(&TitleRenameProgress {
-                status: crate::JobRunStatus::Running.as_str().to_string(),
-                phase: "queued".to_string(),
-                total: accepted_title_ids.len(),
-                processed: 0,
-                succeeded: 0,
-                failed: 0,
-                files_renamed: 0,
-                current_title: None,
-            })
-            .ok(),
-            summary_json: None,
-            summary_text: None,
-            error_text: None,
-            started_at: now,
-            completed_at: None,
-            created_at: now,
-            updated_at: now,
-        };
-        run = self.services.events.job_runs.create_job_run(&run).await?;
-        let run_payload = crate::JobRun::from_record(&run, None);
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(run_payload.clone())
-            .await;
         let actor_event = crate::domain_events::DomainEventActor::from(actor);
-        let _ = self
-            .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                actor_event.clone(),
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(scryer_domain::JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().to_string(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().to_string(),
-                }),
-            ))
-            .await;
+        // Cancellable between titles: a title's rename finishes before the
+        // cancel is seen, and later titles are left as they are.
+        let handle = self
+            .register_job_run(
+                crate::JobRunRegistration::new(
+                    crate::JobKey::TitleRename,
+                    crate::JobTriggerSource::Manual,
+                    actor_event.clone(),
+                )
+                .operation_type(format!("title_rename:{}", accepted_title_ids.len()))
+                .owner(Some(actor.id.clone()))
+                .progress_json(
+                    serde_json::to_string(&TitleRenameProgress {
+                        status: crate::JobRunStatus::Running.as_str().to_string(),
+                        phase: "queued".to_string(),
+                        total: accepted_title_ids.len(),
+                        processed: 0,
+                        succeeded: 0,
+                        failed: 0,
+                        files_renamed: 0,
+                        current_title: None,
+                    })
+                    .ok(),
+                )
+                .cancellable(),
+            )
+            .await?;
+        let run_payload = self.registered_run_payload(&handle).await;
 
         let app = self.clone();
         let job_actor = actor.clone();
         tokio::spawn(async move {
-            app.run_rename_titles_job(run, job_actor, actor_event, titles, guards)
+            app.run_rename_titles_job(handle, job_actor, actor_event, titles, guards)
                 .await;
         });
 
@@ -8286,12 +8267,14 @@ impl AppUseCase {
 
     async fn run_rename_titles_job(
         &self,
-        mut run: crate::JobRunRecord,
+        handle: crate::JobRunHandle,
         actor: User,
         actor_event: crate::domain_events::DomainEventActor,
         titles: Vec<Title>,
         _guards: Vec<tokio::sync::OwnedMutexGuard<()>>,
     ) {
+        let mut run = handle.record().clone();
+        let cancel = handle.cancellation();
         let total = titles.len();
         let mut succeeded = 0usize;
         let mut files_renamed = 0usize;
@@ -8302,6 +8285,9 @@ impl AppUseCase {
         let overlap_context = std::sync::Arc::new(rename_overlap::RenameOverlapContext::default());
 
         for (index, title) in titles.iter().enumerate() {
+            if cancel.is_cancelled() {
+                break;
+            }
             let progress = TitleRenameProgress {
                 status: crate::JobRunStatus::Running.as_str().to_string(),
                 phase: "renaming".to_string(),
@@ -8355,16 +8341,27 @@ impl AppUseCase {
         }
 
         let failed = failures.len();
-        let status = if succeeded == 0 && failed > 0 {
+        let cancelled = handle.is_cancel_requested() && succeeded + failed < total;
+        // The job writes its own end below.
+        handle.release();
+        let status = if cancelled {
+            run.activity.outcome_reason =
+                Some(crate::error_reasons::jobs::RUN_CANCELLED.to_string());
+            crate::JobRunStatus::Cancelled
+        } else if succeeded == 0 && failed > 0 {
             crate::JobRunStatus::Failed
         } else if failed > 0 {
             crate::JobRunStatus::Warning
         } else {
             crate::JobRunStatus::Completed
         };
-        let summary_text = format!(
-            "Renamed {files_renamed} file(s) across {succeeded} title(s); {failed} failed."
-        );
+        let summary_text = if cancelled {
+            format!(
+                "Cancelled after renaming {files_renamed} file(s) across {succeeded} title(s); {failed} failed."
+            )
+        } else {
+            format!("Renamed {files_renamed} file(s) across {succeeded} title(s); {failed} failed.")
+        };
         let _ = self
             .finish_title_rename_job(
                 run,
@@ -8427,9 +8424,9 @@ impl AppUseCase {
         run.progress_json = Some(
             serde_json::json!({
                 "status": status.as_str(),
-                "phase": "completed",
+                "phase": if status == crate::JobRunStatus::Cancelled { "cancelled" } else { "completed" },
                 "total": summary.total,
-                "processed": summary.total,
+                "processed": summary.succeeded + summary.failed,
                 "succeeded": summary.succeeded,
                 "failed": summary.failed,
                 "filesRenamed": summary.files_renamed,
