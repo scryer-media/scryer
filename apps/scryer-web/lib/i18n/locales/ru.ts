@@ -1584,6 +1584,7 @@ const ru: LocaleDictionary = {
   "search.monitorType.missingAndFutureEpisodes":
     "Отсутствующие и будущие эпизоды",
   "search.monitorType.allEpisodes": "Все эпизоды",
+  "search.monitorType.firstSeason": "Первый сезон",
   "search.monitorType.pilot": "Пилотный эпизод",
   "search.monitorType.allSeasonPilots": "Первый эпизод каждого сезона",
   "search.monitorType.none": "Нет",
@@ -5131,7 +5132,7 @@ const ru: LocaleDictionary = {
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr: First Season Rolling",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "Для сериалов, добавленных только с мониторингом 1-го сезона. Каждый следующий сезон добавляется, когда кто-либо из зрителей находится в двух сериях от конца предыдущего сезона; это же запускает поиск. Это происходит примерно в течение 15 минут после начала этой серии. Сезон, который уже полностью отслеживается или который кто-то уже досмотрел, не трогается. Удерживается, пока картина просмотров неполная. Ничего не удаляется.",
+    "Для сериалов, добавленных с типом мониторинга «Первый сезон». Каждый следующий сезон добавляется, когда кто-либо из зрителей находится в двух сериях от конца предыдущего сезона; это же запускает поиск. Это происходит примерно в течение 15 минут после начала этой серии. Сезон, который уже полностью отслеживается или который кто-то уже досмотрел, не трогается. Удерживается, пока картина просмотров неполная. Ничего не удаляется.",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr: All Season Pilot Rolling",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":

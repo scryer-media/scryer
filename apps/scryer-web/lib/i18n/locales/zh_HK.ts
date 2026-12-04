@@ -3116,6 +3116,7 @@ const zh_HK: LocaleDictionary = {
   "search.monitorType.futureEpisodes": "未來集數",
   "search.monitorType.missingAndFutureEpisodes": "缺失 + 未來集數",
   "search.monitorType.allEpisodes": "所有集數",
+  "search.monitorType.firstSeason": "第一季",
   "search.monitorType.pilot": "試播集",
   "search.monitorType.allSeasonPilots": "每季第一集",
   "search.monitorType.none": "無",
@@ -7118,7 +7119,7 @@ const zh_HK: LocaleDictionary = {
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr：第一季滾動",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "適用於新增時只監控第 1 季的節目。當有觀看者看到前一季倒數第二集時，就會監控下一季，這也會搜尋該季。這會在該集開始播放後約 15 分鐘內發生。已完整監控或已有人看完的季不受影響。觀看資訊不完整時會保留。不會刪除任何內容。",
+    "適用於以「第一季」監控類型新增的節目。當有觀看者看到前一季倒數第二集時，就會監控下一季，這也會搜尋該季。這會在該集開始播放後約 15 分鐘內發生。已完整監控或已有人看完的季不受影響。觀看資訊不完整時會保留。不會刪除任何內容。",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr：每季首集滾動",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":

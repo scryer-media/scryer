@@ -6599,6 +6599,7 @@ const pt_BR: LocaleDictionary = {
   "search.monitorType.futureEpisodes": "Episódios futuros",
   "search.monitorType.missingAndFutureEpisodes": "Episódios ausentes + futuros",
   "search.monitorType.allEpisodes": "Todos os episódios",
+  "search.monitorType.firstSeason": "Primeira temporada",
   "search.monitorType.pilot": "Episódio piloto",
   "search.monitorType.allSeasonPilots": "Primeiro episódio de cada temporada",
   "search.monitorType.none": "Nenhum",
@@ -13042,7 +13043,7 @@ const pt_BR: LocaleDictionary = {
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr: First Season Rolling",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "Para séries adicionadas com apenas a temporada 1 monitorada. Cada temporada seguinte é monitorada quando alguém que está assistindo está a dois episódios do fim da temporada anterior, o que também faz uma busca por ela. Isso acontece cerca de 15 minutos depois do início desse episódio. Uma temporada que já está totalmente monitorada, ou que alguém já terminou, é mantida como está. Fica retido sempre que o quadro de reprodução está incompleto. Nada é excluído.",
+    "Para séries adicionadas com o tipo de monitoramento Primeira temporada. Cada temporada seguinte é monitorada quando alguém que está assistindo está a dois episódios do fim da temporada anterior, o que também faz uma busca por ela. Isso acontece cerca de 15 minutos depois do início desse episódio. Uma temporada que já está totalmente monitorada, ou que alguém já terminou, é mantida como está. Fica retido sempre que o quadro de reprodução está incompleto. Nada é excluído.",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr: All Season Pilot Rolling",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":

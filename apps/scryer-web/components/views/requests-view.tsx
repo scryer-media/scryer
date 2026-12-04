@@ -176,6 +176,7 @@ type RequestMonitorType =
   | "FUTURE_EPISODES"
   | "MISSING_AND_FUTURE_EPISODES"
   | "ALL_EPISODES"
+  | "FIRST_SEASON"
   | "PILOT"
   | "ALL_SEASON_PILOTS"
   | "NONE"
@@ -344,6 +345,8 @@ function monitorTypeLabel(
       return t("search.monitorType.missingAndFutureEpisodes");
     case "allepisodes":
       return t("search.monitorType.allEpisodes");
+    case "firstseason":
+      return t("search.monitorType.firstSeason");
     case "pilot":
       return t("search.monitorType.pilot");
     case "allseasonpilots":
@@ -371,6 +374,8 @@ function monitorTypeSelectValue(
       return "MISSING_AND_FUTURE_EPISODES";
     case "allepisodes":
       return "ALL_EPISODES";
+    case "firstseason":
+      return "FIRST_SEASON";
     case "pilot":
       return "PILOT";
     case "allseasonpilots":
@@ -395,6 +400,7 @@ function monitorOptions(
       label: t("search.monitorType.missingAndFutureEpisodes"),
     },
     { value: "ALL_EPISODES", label: t("search.monitorType.allEpisodes") },
+    { value: "FIRST_SEASON", label: t("search.monitorType.firstSeason") },
     { value: "PILOT", label: t("search.monitorType.pilot") },
     {
       value: "ALL_SEASON_PILOTS",

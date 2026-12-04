@@ -6368,6 +6368,7 @@ const nl: LocaleDictionary = {
   "search.monitorType.missingAndFutureEpisodes":
     "Ontbrekend + toekomstige afleveringen",
   "search.monitorType.allEpisodes": "Alle afleveringen",
+  "search.monitorType.firstSeason": "Eerste seizoen",
   "search.monitorType.pilot": "Pilotaflevering",
   "search.monitorType.allSeasonPilots": "Eerste aflevering van elk seizoen",
   "search.monitorType.none": "Geen",
@@ -11839,7 +11840,7 @@ const nl: LocaleDictionary = {
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr: First Season Rolling",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "Voor series die zijn toegevoegd met alleen seizoen 1 gemonitord. Elk later seizoen wordt gemonitord zodra een kijker twee afleveringen van het einde van het voorgaande seizoen is, waarmee er ook naar wordt gezocht. Dit gebeurt binnen ongeveer 15 minuten nadat die aflevering start. Een seizoen dat al volledig wordt gemonitord, of dat iemand al heeft uitgekeken, blijft ongemoeid. Wordt aangehouden zolang het kijkbeeld onvolledig is. Er wordt niets verwijderd.",
+    "Voor series die zijn toegevoegd met het monitortype Eerste seizoen. Elk later seizoen wordt gemonitord zodra een kijker twee afleveringen van het einde van het voorgaande seizoen is, waarmee er ook naar wordt gezocht. Dit gebeurt binnen ongeveer 15 minuten nadat die aflevering start. Een seizoen dat al volledig wordt gemonitord, of dat iemand al heeft uitgekeken, blijft ongemoeid. Wordt aangehouden zolang het kijkbeeld onvolledig is. Er wordt niets verwijderd.",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr: All Season Pilot Rolling",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":

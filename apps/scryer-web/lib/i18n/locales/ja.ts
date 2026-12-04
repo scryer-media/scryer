@@ -6538,6 +6538,7 @@ const ja: LocaleDictionary = {
   "search.monitorType.futureEpisodes": "今後のエピソード",
   "search.monitorType.missingAndFutureEpisodes": "未取得 + 今後のエピソード",
   "search.monitorType.allEpisodes": "すべてのエピソード",
+  "search.monitorType.firstSeason": "シーズン 1",
   "search.monitorType.pilot": "パイロットエピソード",
   "search.monitorType.allSeasonPilots": "各シーズンの第 1 話",
   "search.monitorType.none": "なし",
@@ -12892,7 +12893,7 @@ const ja: LocaleDictionary = {
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr: First Season Rolling",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "シーズン 1 のみをモニタリングして追加された番組向けです。以降の各シーズンは、視聴者の誰かが前のシーズンの最後から 2 話の位置に達するとモニタリングされ、あわせて検索も行います。これはそのエピソードの開始から約 15 分以内に行われます。すでに完全にモニタリングされているシーズンや、誰かがすでに見終えたシーズンはそのまま残ります。視聴状況が不完全な場合は保留になります。何も削除されません。",
+    "モニタリングの種類「シーズン 1」で追加された番組向けです。以降の各シーズンは、視聴者の誰かが前のシーズンの最後から 2 話の位置に達するとモニタリングされ、あわせて検索も行います。これはそのエピソードの開始から約 15 分以内に行われます。すでに完全にモニタリングされているシーズンや、誰かがすでに見終えたシーズンはそのまま残ります。視聴状況が不完全な場合は保留になります。何も削除されません。",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr: All Season Pilot Rolling",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":

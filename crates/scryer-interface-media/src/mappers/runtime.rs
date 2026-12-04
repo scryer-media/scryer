@@ -764,6 +764,7 @@ pub(super) fn monitor_type_value_from_normalized(value: &str) -> Option<MonitorT
         "advanced" => Some(MonitorTypeValue::Advanced),
         "pilot" => Some(MonitorTypeValue::Pilot),
         "allseasonpilots" => Some(MonitorTypeValue::AllSeasonPilots),
+        "firstseason" => Some(MonitorTypeValue::FirstSeason),
         "none" => Some(MonitorTypeValue::NoneSelected),
         _ => None,
     }

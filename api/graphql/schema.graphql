@@ -21213,6 +21213,10 @@ enum MonitorTypeValue {
 	"""
 	ALL_SEASON_PILOTS
 	"""
+	Monitor every episode of season 1 only.
+	"""
+	FIRST_SEASON
+	"""
 	Explicitly select no episodes; exposed as `NONE` in GraphQL.
 	"""
 	NONE

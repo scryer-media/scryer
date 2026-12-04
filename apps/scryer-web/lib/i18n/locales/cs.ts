@@ -3596,6 +3596,7 @@ const cs: LocaleDictionary = {
   "search.monitorType.futureEpisodes": "Budoucí epizody",
   "search.monitorType.missingAndFutureEpisodes": "Chybějící a budoucí epizody",
   "search.monitorType.allEpisodes": "Všechny epizody",
+  "search.monitorType.firstSeason": "První řada",
   "search.monitorType.pilot": "Pilotní epizoda",
   "search.monitorType.allSeasonPilots": "První epizoda každé řady",
   "search.monitorType.none": "Žádné",
@@ -8437,7 +8438,7 @@ const cs: LocaleDictionary = {
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr: First Season Rolling",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "Pro seriály přidané jen se sledovanou 1. řadou. Každá další řada se začne sledovat, jakmile je kterýkoli divák dvě epizody před koncem předchozí řady, čímž se také vyhledá. Stane se to přibližně do 15 minut od spuštění této epizody. Řada, která už je celá sledovaná nebo kterou už někdo dokončil, zůstane beze změny. Pozastaví se, kdykoli je obraz sledování neúplný. Nic se nemaže.",
+    "Pro seriály přidané s typem sledování První řada. Každá další řada se začne sledovat, jakmile je kterýkoli divák dvě epizody před koncem předchozí řady, čímž se také vyhledá. Stane se to přibližně do 15 minut od spuštění této epizody. Řada, která už je celá sledovaná nebo kterou už někdo dokončil, zůstane beze změny. Pozastaví se, kdykoli je obraz sledování neúplný. Nic se nemaže.",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr: All Season Pilot Rolling",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":

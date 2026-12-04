@@ -6581,6 +6581,7 @@ const de: LocaleDictionary = {
   "search.monitorType.missingAndFutureEpisodes":
     "Fehlende + zukünftige Episoden",
   "search.monitorType.allEpisodes": "Alle Episoden",
+  "search.monitorType.firstSeason": "Erste Staffel",
   "search.monitorType.pilot": "Pilotfolge",
   "search.monitorType.allSeasonPilots": "Erste Folge jeder Staffel",
   "search.monitorType.none": "Keine",
@@ -13076,7 +13077,7 @@ const de: LocaleDictionary = {
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr: First Season Rolling",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "Für Serien, die nur mit überwachter Staffel 1 hinzugefügt wurden. Jede weitere Staffel wird überwacht, sobald irgendein Zuschauer zwei Folgen vor dem Ende der vorherigen Staffel ist; dabei wird auch danach gesucht. Das geschieht innerhalb von etwa 15 Minuten nach dem Start dieser Folge. Eine Staffel, die bereits vollständig überwacht ist oder die jemand bereits beendet hat, bleibt unangetastet. Hält zurück, wann immer das Bild der Wiedergaben unvollständig ist. Es wird nichts gelöscht.",
+    "Für Serien, die mit dem Überwachungstyp „Erste Staffel“ hinzugefügt wurden. Jede weitere Staffel wird überwacht, sobald irgendein Zuschauer zwei Folgen vor dem Ende der vorherigen Staffel ist; dabei wird auch danach gesucht. Das geschieht innerhalb von etwa 15 Minuten nach dem Start dieser Folge. Eine Staffel, die bereits vollständig überwacht ist oder die jemand bereits beendet hat, bleibt unangetastet. Hält zurück, wann immer das Bild der Wiedergaben unvollständig ist. Es wird nichts gelöscht.",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr: All Season Pilot Rolling",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":

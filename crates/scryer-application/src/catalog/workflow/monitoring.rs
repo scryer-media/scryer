@@ -1757,7 +1757,7 @@ fn should_monitor_season(
         "none" | "unmonitored" => false,
         // The season reads monitored while only its first episode is: that
         // is the state hand-monitoring one episode already produces.
-        MONITOR_TYPE_PILOT => season_number == 1,
+        MONITOR_TYPE_PILOT | MONITOR_TYPE_FIRST_SEASON => season_number == 1,
         _ => true,
     }
 }
@@ -1785,6 +1785,7 @@ fn should_monitor_episode(
         "allepisodes" | "monitored" => true,
         MONITOR_TYPE_PILOT => season_number == 1 && episode_number == 1,
         MONITOR_TYPE_ALL_SEASON_PILOTS => episode_number == 1,
+        MONITOR_TYPE_FIRST_SEASON => season_number == 1,
         "futureepisodes" => {
             // Monitor only episodes that haven't aired yet
             match air_date {

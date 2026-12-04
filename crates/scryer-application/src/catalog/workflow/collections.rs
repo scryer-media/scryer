@@ -605,12 +605,20 @@ impl AppUseCase {
         // Under a pilot monitor type, a season someone has opened past its
         // first episode follows the show: an episode discovered later is
         // monitored like the rest of that season.
+        // Under first season, any later season with a monitored episode has
+        // been opened (by hand or by a rolling lifecycle rule) the same way.
         let opened_pilot_seasons: HashSet<String> =
             if monitor_type == MONITOR_TYPE_PILOT || monitor_type == MONITOR_TYPE_ALL_SEASON_PILOTS
             {
                 existing_episode_lookup
                     .iter()
                     .filter(|((_, number), episode)| episode.monitored && number.trim() != "1")
+                    .map(|((season, _), _)| season.clone())
+                    .collect()
+            } else if monitor_type == MONITOR_TYPE_FIRST_SEASON {
+                existing_episode_lookup
+                    .iter()
+                    .filter(|(_, episode)| episode.monitored)
                     .map(|((season, _), _)| season.clone())
                     .collect()
             } else {

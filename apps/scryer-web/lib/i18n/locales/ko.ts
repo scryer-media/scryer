@@ -6406,6 +6406,7 @@ const ko: LocaleDictionary = {
   "search.monitorType.futureEpisodes": "향후 에피소드",
   "search.monitorType.missingAndFutureEpisodes": "누락 + 향후 에피소드",
   "search.monitorType.allEpisodes": "모든 에피소드",
+  "search.monitorType.firstSeason": "첫 번째 시즌",
   "search.monitorType.pilot": "파일럿 에피소드",
   "search.monitorType.allSeasonPilots": "모든 시즌의 첫 에피소드",
   "search.monitorType.none": "없음",
@@ -12569,7 +12570,7 @@ const ko: LocaleDictionary = {
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr: First Season Rolling",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "시즌 1만 모니터링하도록 추가한 쇼용입니다. 이후 각 시즌은 시청자 누구든 이전 시즌의 끝에서 두 에피소드 전에 도달하면 모니터링하며, 이때 검색도 함께 실행됩니다. 해당 에피소드가 시작된 후 약 15분 이내에 이루어집니다. 이미 전부 모니터링 중이거나 누군가 이미 다 본 시즌은 그대로 둡니다. 시청 정보가 불완전하면 보류합니다. 아무것도 삭제하지 않습니다.",
+    "첫 번째 시즌 모니터링 유형으로 추가한 쇼용입니다. 이후 각 시즌은 시청자 누구든 이전 시즌의 끝에서 두 에피소드 전에 도달하면 모니터링하며, 이때 검색도 함께 실행됩니다. 해당 에피소드가 시작된 후 약 15분 이내에 이루어집니다. 이미 전부 모니터링 중이거나 누군가 이미 다 본 시즌은 그대로 둡니다. 시청 정보가 불완전하면 보류합니다. 아무것도 삭제하지 않습니다.",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr: All Season Pilot Rolling",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
