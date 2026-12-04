@@ -43,6 +43,7 @@ members = [
     "crates/scryer",
     "crates/scryer-mock-apis",
     "crates/scryer-media-types",
+    "crates/scryer-matroska-join",
 ]
 exclude = ["test-plugins/test-indexer", "benchmarks/criterion"]
 resolver = "2"

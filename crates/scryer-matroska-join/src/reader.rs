@@ -1,0 +1,633 @@
+//! A streaming Matroska reader: the header elements before the first
+//! cluster, then one block at a time. Memory is bounded by the largest
+//! header element and the largest block the limits allow; nothing else of
+//! the input is held.
+
+use std::collections::HashSet;
+use std::io::{self, Read};
+
+use crate::ebml::{self, UNKNOWN_SIZE, id};
+use crate::error::{InputRef, JoinError, Malformation};
+use crate::job::JoinLimits;
+
+/// A failure before it is tied to an input.
+#[derive(Debug)]
+pub(crate) enum RawErr {
+    Io(io::ErrorKind),
+    Eof {
+        at: u64,
+    },
+    NotMatroska,
+    Malformed {
+        at: u64,
+        what: Malformation,
+    },
+    TooLarge {
+        at: u64,
+        element: u32,
+        size: u64,
+        limit: u64,
+    },
+    UnknownTrack(u64),
+    TimestampOutOfRange(i64),
+    TooManyTracks,
+}
+
+impl RawErr {
+    pub(crate) fn with(self, input: InputRef) -> JoinError {
+        match self {
+            Self::Io(kind) => JoinError::InputUnreadable { input, kind },
+            Self::Eof { at } => JoinError::Truncated { input, at },
+            Self::NotMatroska => JoinError::NotMatroska { input },
+            Self::Malformed { at, what } => JoinError::Malformed { input, at, what },
+            Self::TooLarge {
+                at,
+                element,
+                size,
+                limit,
+            } => JoinError::ElementTooLarge {
+                input,
+                at,
+                element,
+                size,
+                limit,
+            },
+            Self::UnknownTrack(track) => JoinError::UnknownTrack { input, track },
+            Self::TimestampOutOfRange(timestamp) => {
+                JoinError::TimestampOutOfRange { input, timestamp }
+            }
+            Self::TooManyTracks => JoinError::JobOutOfBounds,
+        }
+    }
+}
+
+type Res<T> = Result<T, RawErr>;
+
+fn malformed<T>(at: u64, what: Malformation) -> Res<T> {
+    Err(RawErr::Malformed { at, what })
+}
+
+/// The byte source with its position.
+struct Src<R> {
+    r: R,
+    pos: u64,
+}
+
+impl<R: Read> Src<R> {
+    fn read_exact(&mut self, buf: &mut [u8]) -> Res<()> {
+        match self.r.read_exact(buf) {
+            Ok(()) => {
+                self.pos += buf.len() as u64;
+                Ok(())
+            }
+            Err(e) if e.kind() == io::ErrorKind::UnexpectedEof => Err(RawErr::Eof { at: self.pos }),
+            Err(e) => Err(RawErr::Io(e.kind())),
+        }
+    }
+
+    /// One byte, or `None` at a clean end of input.
+    fn first_byte(&mut self) -> Res<Option<u8>> {
+        let mut b = [0u8; 1];
+        loop {
+            match self.r.read(&mut b) {
+                Ok(0) => return Ok(None),
+                Ok(_) => {
+                    self.pos += 1;
+                    return Ok(Some(b[0]));
+                }
+                Err(e) if e.kind() == io::ErrorKind::Interrupted => {}
+                Err(e) => return Err(RawErr::Io(e.kind())),
+            }
+        }
+    }
+
+    /// The next element header: (id, size, offset of the element), or
+    /// `None` when the input ends cleanly before it.
+    fn header(&mut self) -> Res<Option<(u32, u64, u64)>> {
+        let start = self.pos;
+        let Some(first) = self.first_byte()? else {
+            return Ok(None);
+        };
+        let Some(il) = ebml::vint_len(first).filter(|l| *l <= 4) else {
+            return malformed(start, Malformation::BadVint);
+        };
+        let mut idb = [0u8; 4];
+        idb[0] = first;
+        self.read_exact(&mut idb[1..il])?;
+        let eid = idb[..il].iter().fold(0u32, |v, &x| (v << 8) | u32::from(x));
+        let mut sb = [0u8; 8];
+        self.read_exact(&mut sb[..1])?;
+        let Some(sl) = ebml::vint_len(sb[0]).filter(|l| *l <= 8) else {
+            return malformed(start, Malformation::BadVint);
+        };
+        self.read_exact(&mut sb[1..sl])?;
+        Ok(Some((eid, ebml::size_value(&sb[..sl]), start)))
+    }
+
+    /// Reads `size` bytes. The buffer grows only as bytes arrive, so a
+    /// lying size costs no more than the bytes actually present.
+    fn payload(&mut self, size: u64, limit: u64, element: u32, at: u64) -> Res<Vec<u8>> {
+        if size == UNKNOWN_SIZE {
+            return malformed(at, Malformation::UnknownSize);
+        }
+        if size > limit {
+            return Err(RawErr::TooLarge {
+                at,
+                element,
+                size,
+                limit,
+            });
+        }
+        let mut v = Vec::new();
+        let got = (&mut self.r)
+            .take(size)
+            .read_to_end(&mut v)
+            .map_err(|e| RawErr::Io(e.kind()))?;
+        self.pos += got as u64;
+        if (got as u64) < size {
+            return Err(RawErr::Eof { at: self.pos });
+        }
+        Ok(v)
+    }
+
+    fn skip(&mut self, size: u64, at: u64) -> Res<()> {
+        if size == UNKNOWN_SIZE {
+            return malformed(at, Malformation::UnknownSize);
+        }
+        let got = io::copy(&mut (&mut self.r).take(size), &mut io::sink())
+            .map_err(|e| RawErr::Io(e.kind()))?;
+        self.pos += got;
+        if got < size {
+            return Err(RawErr::Eof { at: self.pos });
+        }
+        Ok(())
+    }
+}
+
+/// One TrackEntry as read.
+#[derive(Debug, Clone)]
+pub(crate) struct TrackEntry {
+    pub number: u64,
+    pub uid: Option<u64>,
+    pub kind: u64,
+    pub codec_id: Vec<u8>,
+    pub default_duration_ns: Option<u64>,
+    /// Every child except TrackNumber, TrackUID, Void and CRC-32, as
+    /// (id, payload), in input order.
+    pub children: Vec<(u32, Vec<u8>)>,
+}
+
+impl TrackEntry {
+    fn parse(raw: &[u8], at: u64) -> Res<Self> {
+        let bad = || RawErr::Malformed {
+            at,
+            what: Malformation::BadHeader,
+        };
+        let mut t = TrackEntry {
+            number: 0,
+            uid: None,
+            kind: 0,
+            codec_id: vec![],
+            default_duration_ns: None,
+            children: vec![],
+        };
+        for c in ebml::children(raw) {
+            let (eid, p) = c.map_err(|()| bad())?;
+            match eid {
+                id::TRACK_NUMBER => t.number = ebml::parse_uint(p).ok_or_else(bad)?,
+                id::TRACK_UID => t.uid = Some(ebml::parse_uint(p).ok_or_else(bad)?),
+                id::VOID | id::CRC32 => {}
+                _ => {
+                    match eid {
+                        id::TRACK_TYPE => t.kind = ebml::parse_uint(p).ok_or_else(bad)?,
+                        id::CODEC_ID => t.codec_id = p.to_vec(),
+                        id::DEFAULT_DURATION => {
+                            t.default_duration_ns = Some(ebml::parse_uint(p).ok_or_else(bad)?)
+                        }
+                        _ => {}
+                    }
+                    t.children.push((eid, p.to_vec()));
+                }
+            }
+        }
+        if t.number == 0 || t.kind == 0 || t.codec_id.is_empty() {
+            return Err(bad());
+        }
+        Ok(t)
+    }
+
+    /// The entry with everything but its number and uid, for comparing
+    /// tracks across inputs.
+    pub(crate) fn same_stream(&self, other: &TrackEntry) -> bool {
+        self.children == other.children
+    }
+}
+
+/// The header elements read before the first cluster.
+#[derive(Debug, Clone, Default)]
+pub(crate) struct Header {
+    pub timestamp_scale: u64,
+    pub title: Option<Vec<u8>>,
+    pub tracks: Vec<TrackEntry>,
+    pub chapters: Option<Vec<u8>>,
+    pub tags: Option<Vec<u8>>,
+    /// The Attachments element: offset of its payload in the input, and its size.
+    pub attachments: Option<(u64, u64)>,
+}
+
+/// One block (SimpleBlock or BlockGroup).
+#[derive(Debug, Clone)]
+pub(crate) struct Block {
+    pub track: u64,
+    /// Absolute timestamp in the input's timestamp scale.
+    pub ts: i64,
+    pub key: bool,
+    /// A SimpleBlock; otherwise a BlockGroup.
+    pub simple: bool,
+    /// The flags byte as read.
+    pub flags: u8,
+    /// The block payload; frame data (lacing included) starts at `body`.
+    pub payload: Vec<u8>,
+    pub body: usize,
+    /// BlockGroup children other than the Block, Void and CRC-32, encoded.
+    pub extra: Vec<u8>,
+    /// BlockDuration, in ticks.
+    pub duration: Option<u64>,
+}
+
+impl Block {
+    pub(crate) fn data(&self) -> &[u8] {
+        &self.payload[self.body..]
+    }
+}
+
+pub(crate) struct MkvReader<R> {
+    src: Src<R>,
+    limits: JoinLimits,
+    pub header: Header,
+    track_numbers: HashSet<u64>,
+    seg_end: Option<u64>,
+    cluster_end: Option<u64>,
+    in_cluster: bool,
+    cluster_ts: Option<i64>,
+    /// The input ended cleanly while reading the header.
+    ended: bool,
+}
+
+impl<R: Read> MkvReader<R> {
+    /// Reads the EBML header and every Segment child up to the first cluster.
+    pub(crate) fn open(r: R, limits: &JoinLimits) -> Res<Self> {
+        let mut me = MkvReader {
+            src: Src { r, pos: 0 },
+            limits: limits.clone(),
+            header: Header::default(),
+            track_numbers: HashSet::new(),
+            seg_end: None,
+            cluster_end: None,
+            in_cluster: false,
+            cluster_ts: None,
+            ended: false,
+        };
+        me.read_header()?;
+        Ok(me)
+    }
+
+    fn read_header(&mut self) -> Res<()> {
+        let Some((eid, size, at)) = self.src.header().map_err(|e| match e {
+            RawErr::Eof { .. } | RawErr::Malformed { .. } => RawErr::NotMatroska,
+            e => e,
+        })?
+        else {
+            return Err(RawErr::NotMatroska);
+        };
+        if eid != id::EBML {
+            return Err(RawErr::NotMatroska);
+        }
+        let ebml_head = self.src.payload(size, 4096, eid, at)?;
+        let mut doc_ok = false;
+        for c in ebml::children(&ebml_head) {
+            let (cid, p) = c.map_err(|()| RawErr::Malformed {
+                at,
+                what: Malformation::UnsupportedEbml,
+            })?;
+            let v = || ebml::parse_uint(p);
+            let unsupported = match cid {
+                id::DOC_TYPE => {
+                    let d = p.split(|b| *b == 0).next().unwrap_or(&[]);
+                    doc_ok = d == b"matroska" || d == b"webm";
+                    false
+                }
+                id::EBML_MAX_ID_LENGTH => v().is_none_or(|n| n > 4),
+                id::EBML_MAX_SIZE_LENGTH => v().is_none_or(|n| n > 8),
+                id::EBML_READ_VERSION => v().is_none_or(|n| n > 1),
+                _ => false,
+            };
+            if unsupported {
+                return malformed(at, Malformation::UnsupportedEbml);
+            }
+        }
+        if !doc_ok {
+            return Err(RawErr::NotMatroska);
+        }
+        // The Segment, after any Void at level 0.
+        let seg_payload = loop {
+            let Some((eid, size, at)) = self.src.header()? else {
+                return Err(RawErr::NotMatroska);
+            };
+            match eid {
+                id::SEGMENT => break (size, self.src.pos),
+                id::VOID | id::CRC32 => self.src.skip(size, at)?,
+                _ => return Err(RawErr::NotMatroska),
+            }
+        };
+        if seg_payload.0 != UNKNOWN_SIZE {
+            self.seg_end = Some(seg_payload.1.checked_add(seg_payload.0).ok_or(
+                RawErr::Malformed {
+                    at: seg_payload.1,
+                    what: Malformation::OverrunsParent,
+                },
+            )?);
+        }
+        self.header.timestamp_scale = 1_000_000;
+        let (mut saw_info, mut saw_tracks) = (false, false);
+        let lim = self.limits.max_header_element_bytes;
+        loop {
+            if self.seg_end.is_some_and(|e| self.src.pos >= e) {
+                self.ended = true;
+                break;
+            }
+            let Some((eid, size, at)) = self.src.header()? else {
+                if self.seg_end.is_some() {
+                    return Err(RawErr::Eof { at: self.src.pos });
+                }
+                self.ended = true;
+                break;
+            };
+            self.check_fits(size, at, self.seg_end, eid == id::CLUSTER)?;
+            let bad = RawErr::Malformed {
+                at,
+                what: Malformation::BadHeader,
+            };
+            match eid {
+                id::CLUSTER => {
+                    self.enter_cluster(size);
+                    break;
+                }
+                id::INFO => {
+                    if std::mem::replace(&mut saw_info, true) {
+                        return Err(bad);
+                    }
+                    let b = self.src.payload(size, lim, eid, at)?;
+                    for c in ebml::children(&b) {
+                        let Ok((cid, p)) = c else {
+                            return Err(bad);
+                        };
+                        match cid {
+                            id::TIMESTAMP_SCALE => match ebml::parse_uint(p) {
+                                Some(s) if s > 0 => self.header.timestamp_scale = s,
+                                _ => return Err(bad),
+                            },
+                            id::TITLE => self.header.title = Some(p.to_vec()),
+                            _ => {}
+                        }
+                    }
+                }
+                id::TRACKS => {
+                    if std::mem::replace(&mut saw_tracks, true) {
+                        return Err(bad);
+                    }
+                    let b = self.src.payload(size, lim, eid, at)?;
+                    for c in ebml::children(&b) {
+                        let Ok((cid, p)) = c else {
+                            return Err(bad);
+                        };
+                        if cid != id::TRACK_ENTRY {
+                            continue;
+                        }
+                        if self.header.tracks.len() >= self.limits.max_tracks {
+                            return Err(RawErr::TooManyTracks);
+                        }
+                        let t = TrackEntry::parse(p, at)?;
+                        if !self.track_numbers.insert(t.number) {
+                            return Err(bad);
+                        }
+                        self.header.tracks.push(t);
+                    }
+                }
+                id::CHAPTERS | id::TAGS => {
+                    let b = self.src.payload(size, lim, eid, at)?;
+                    if !ebml::well_formed(&b) {
+                        return Err(bad);
+                    }
+                    let slot = if eid == id::CHAPTERS {
+                        &mut self.header.chapters
+                    } else {
+                        &mut self.header.tags
+                    };
+                    if slot.is_none() {
+                        *slot = Some(b);
+                    }
+                }
+                id::ATTACHMENTS => {
+                    if self.header.attachments.is_none() {
+                        self.header.attachments = Some((self.src.pos, size));
+                    }
+                    self.src.skip(size, at)?;
+                }
+                id::EBML | id::SEGMENT => return malformed(at, Malformation::SecondDocument),
+                _ => self.src.skip(size, at)?,
+            }
+        }
+        if self.header.tracks.is_empty() {
+            return malformed(0, Malformation::BadHeader);
+        }
+        Ok(())
+    }
+
+    /// Checks that an element of `size` starting after its header fits in
+    /// the parent ending at `end`. Only clusters may have an unknown size.
+    fn check_fits(&self, size: u64, at: u64, end: Option<u64>, may_be_unknown: bool) -> Res<()> {
+        if size == UNKNOWN_SIZE {
+            return if may_be_unknown {
+                Ok(())
+            } else {
+                malformed(at, Malformation::UnknownSize)
+            };
+        }
+        match end {
+            Some(e) if self.src.pos.checked_add(size).is_none_or(|x| x > e) => {
+                malformed(at, Malformation::OverrunsParent)
+            }
+            _ => Ok(()),
+        }
+    }
+
+    fn enter_cluster(&mut self, size: u64) {
+        self.in_cluster = true;
+        self.cluster_ts = None;
+        self.cluster_end = (size != UNKNOWN_SIZE).then(|| self.src.pos + size);
+    }
+
+    /// The next block, `Ok(None)` at a clean end, `Err(Eof)` when the input
+    /// ends inside an element or a sized parent.
+    pub(crate) fn next_block(&mut self) -> Res<Option<Block>> {
+        if self.ended {
+            return Ok(None);
+        }
+        loop {
+            if self.in_cluster && self.cluster_end.is_some_and(|e| self.src.pos >= e) {
+                self.in_cluster = false;
+            }
+            if self.seg_end.is_some_and(|e| self.src.pos >= e) {
+                self.ended = true;
+                return Ok(None);
+            }
+            let Some((eid, size, at)) = self.src.header()? else {
+                let sized_open =
+                    self.seg_end.is_some() || (self.in_cluster && self.cluster_end.is_some());
+                if sized_open {
+                    return Err(RawErr::Eof { at: self.src.pos });
+                }
+                self.ended = true;
+                return Ok(None);
+            };
+            if ebml::is_level1(eid) {
+                // A level-1 element ends an unknown-size cluster; inside a
+                // sized cluster it is an overrun.
+                if self.in_cluster && self.cluster_end.is_some() {
+                    return malformed(at, Malformation::OverrunsParent);
+                }
+                self.in_cluster = false;
+                self.check_fits(size, at, self.seg_end, eid == id::CLUSTER)?;
+                if eid == id::CLUSTER {
+                    self.enter_cluster(size);
+                } else {
+                    self.src.skip(size, at)?;
+                }
+                continue;
+            }
+            if eid == id::EBML || eid == id::SEGMENT {
+                return malformed(at, Malformation::SecondDocument);
+            }
+            let parent_end = if self.in_cluster {
+                self.cluster_end
+            } else {
+                self.seg_end
+            };
+            self.check_fits(size, at, parent_end, false)?;
+            if !self.in_cluster {
+                self.src.skip(size, at)?;
+                continue;
+            }
+            match eid {
+                id::CLUSTER_TIMESTAMP => {
+                    let b = self.src.payload(size, 8, eid, at)?;
+                    let v = ebml::parse_uint(&b).and_then(|v| i64::try_from(v).ok());
+                    match v {
+                        Some(v) => self.cluster_ts = Some(v),
+                        None => return Err(RawErr::TimestampOutOfRange(i64::MAX)),
+                    }
+                }
+                id::SIMPLE_BLOCK => {
+                    let b = self
+                        .src
+                        .payload(size, self.limits.max_block_bytes, eid, at)?;
+                    return self.block(b, true, vec![], None, false, at).map(Some);
+                }
+                id::BLOCK_GROUP => {
+                    let g = self
+                        .src
+                        .payload(size, self.limits.max_block_bytes, eid, at)?;
+                    let bad = RawErr::Malformed {
+                        at,
+                        what: Malformation::BadBlock,
+                    };
+                    let (mut blk, mut extra, mut dur, mut has_ref) = (None, vec![], None, false);
+                    for c in ebml::children(&g) {
+                        let Ok((cid, p)) = c else {
+                            return Err(bad);
+                        };
+                        match cid {
+                            id::BLOCK if blk.is_none() => blk = Some(p),
+                            id::BLOCK => return Err(bad),
+                            id::VOID | id::CRC32 => {}
+                            _ => {
+                                if cid == id::BLOCK_DURATION {
+                                    dur = Some(ebml::parse_uint(p).ok_or(RawErr::Malformed {
+                                        at,
+                                        what: Malformation::BadBlock,
+                                    })?);
+                                }
+                                has_ref |= cid == id::REFERENCE_BLOCK;
+                                ebml::put_elem(&mut extra, cid, p);
+                            }
+                        }
+                    }
+                    let Some(p) = blk else {
+                        return Err(bad);
+                    };
+                    return self
+                        .block(p.to_vec(), false, extra, dur, !has_ref, at)
+                        .map(Some);
+                }
+                _ => self.src.skip(size, at)?,
+            }
+        }
+    }
+
+    fn block(
+        &self,
+        payload: Vec<u8>,
+        simple: bool,
+        extra: Vec<u8>,
+        duration: Option<u64>,
+        group_key: bool,
+        at: u64,
+    ) -> Res<Block> {
+        let bad = RawErr::Malformed {
+            at,
+            what: Malformation::BadBlock,
+        };
+        let Some((track, n)) = ebml::parse_size(&payload) else {
+            return Err(bad);
+        };
+        if track == UNKNOWN_SIZE || payload.len() < n + 3 {
+            return Err(bad);
+        }
+        if !self.track_numbers.contains(&track) {
+            return Err(RawErr::UnknownTrack(track));
+        }
+        let Some(cts) = self.cluster_ts else {
+            return malformed(at, Malformation::MissingClusterTimestamp);
+        };
+        let rel = i64::from(i16::from_be_bytes([payload[n], payload[n + 1]]));
+        let ts = cts
+            .checked_add(rel)
+            .ok_or(RawErr::TimestampOutOfRange(cts))?;
+        let flags = payload[n + 2];
+        Ok(Block {
+            track,
+            ts,
+            key: if simple { flags & 0x80 != 0 } else { group_key },
+            simple,
+            flags,
+            payload,
+            body: n + 3,
+            extra,
+            duration,
+        })
+    }
+}
+
+/// Reads the input's header and every block, for tests and tools that
+/// check a joined file: (header, blocks).
+#[cfg(any(test, feature = "test-support"))]
+pub(crate) fn read_all(bytes: &[u8]) -> Result<(Header, Vec<Block>), JoinError> {
+    let input = InputRef::Segment(0);
+    let mut r = MkvReader::open(bytes, &JoinLimits::default()).map_err(|e| e.with(input))?;
+    let mut blocks = vec![];
+    while let Some(b) = r.next_block().map_err(|e| e.with(input))? {
+        blocks.push(b);
+    }
+    Ok((r.header.clone(), blocks))
+}

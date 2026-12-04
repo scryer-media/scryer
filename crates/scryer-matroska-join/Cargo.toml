@@ -1,0 +1,13 @@
+[package]
+name = "scryer-matroska-join"
+version = "0.23.3"
+edition.workspace = true
+
+[features]
+# Builders for synthetic Matroska inputs. Only tests and the measurement
+# example turn it on.
+test-support = []
+
+[[example]]
+name = "join_bench"
+required-features = ["test-support"]

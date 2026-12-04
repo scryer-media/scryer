@@ -6392,6 +6392,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "scryer-matroska-join"
+version = "0.23.3"
+
+[[package]]
 name = "scryer-media-types"
 version = "0.23.3"
 dependencies = [
