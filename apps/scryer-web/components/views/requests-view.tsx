@@ -1,4 +1,5 @@
 import * as React from "react";
+import { AuthenticatedAvatar } from "@/components/common/authenticated-avatar";
 import {
   BookOpen,
   Check,
@@ -298,14 +299,14 @@ function RequesterAvatarStack({ request }: { request: MediaRequestRecord }) {
   return (
     <span className="inline-flex -space-x-2 align-middle">
       {avatarRequesters.map((requester) => (
-        <img
-          key={requester.userId}
-          src={requester.avatarUrl ?? ""}
-          alt=""
-          title={requester.username}
-          className="h-6 w-6 rounded-full border border-background bg-muted object-cover ring-1 ring-border"
-          loading="lazy"
-        />
+        <span key={requester.userId} title={requester.username}>
+          <AuthenticatedAvatar
+            avatarUrl={requester.avatarUrl}
+            label={requester.username}
+            imageClassName="h-6 w-6 rounded-full border border-background bg-muted object-cover ring-1 ring-border"
+            fallbackClassName="flex h-6 w-6 items-center justify-center rounded-full border border-background bg-muted text-[10px] text-muted-foreground ring-1 ring-border"
+          />
+        </span>
       ))}
     </span>
   );
@@ -2008,7 +2009,11 @@ export function RequestsView({
               }
               onChange={(keys) =>
                 setApprovalProfileChoice((choice) =>
-                  updatedApprovalProfileChoice(choice, approvalRequest.id, keys),
+                  updatedApprovalProfileChoice(
+                    choice,
+                    approvalRequest.id,
+                    keys,
+                  ),
                 )
               }
               disabled={actionRequestId !== null}
