@@ -44,6 +44,7 @@ use tracing::{info, warn};
 use super::{DiskClock, Offloaded, SystemClock, offload, read, reusable, write};
 use crate::AppUseCase;
 use crate::helpers::FilesystemSpace;
+pub use scryer_disk::capacity::CapacityCaveat;
 pub(crate) use scryer_disk::capacity::CapacityProbeReading;
 
 /// How often each library root is sampled. A root's free space moves when an
@@ -319,6 +320,7 @@ impl StorageCapacity {
             .map(|space| CapacityProbeReading {
                 space,
                 filesystem_id: None,
+                caveat: None,
             })
             .ok_or_else(|| ProbeFailure {
                 kind: io::ErrorKind::Other,
@@ -478,6 +480,13 @@ impl StorageCapacity {
                 .ok()
                 .filter(|space| capacity_values(*space).is_some()),
         }
+    }
+
+    /// Why `path`'s figures may be another disk's, as its newest sample read
+    /// it, from the cache alone. `None` when there is no such reason, and
+    /// when no sample of the path has read the filesystem.
+    pub fn caveat(&self, path: &str) -> Option<CapacityCaveat> {
+        self.sample(&key_of(Path::new(path)))?.outcome.ok()?.caveat
     }
 
     /// The newest current figure for the volume holding `path`, from the cache
@@ -823,6 +832,7 @@ mod tests {
                 CapacityProbeReading {
                     space,
                     filesystem_id,
+                    caveat: None,
                 },
             );
         }
@@ -1060,10 +1070,35 @@ mod tests {
         assert_eq!(capacity.disk_calls(), 2, "readers keep the reuse window");
     }
 
+    #[tokio::test]
+    async fn a_path_keeps_the_caveat_its_newest_sample_read() {
+        let clock = ManualClock::at(at(0));
+        let (capacity, disk) = owner(&clock);
+        let root = "/srv/fixture-media";
+        assert_eq!(capacity.caveat(root), None, "no sample yet");
+        disk.then(
+            root,
+            Ok(CapacityProbeReading {
+                caveat: Some(CapacityCaveat::DockerDesktopFileShare),
+                ..reading(40, 100, None)
+            }),
+        );
+        capacity
+            .refresh(PathBuf::from(root), STORAGE_CAPACITY_SAMPLE_TIMEOUT)
+            .await
+            .unwrap();
+        assert_eq!(
+            capacity.caveat(root),
+            Some(CapacityCaveat::DockerDesktopFileShare)
+        );
+        assert_eq!(capacity.caveat("/srv/fixture-other"), None);
+    }
+
     fn reading(available: u64, total: u64, id: Option<u64>) -> CapacityProbeReading {
         CapacityProbeReading {
             space: space(available, total),
             filesystem_id: id,
+            caveat: None,
         }
     }
 

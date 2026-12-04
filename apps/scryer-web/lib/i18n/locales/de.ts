@@ -4783,6 +4783,8 @@ const de: LocaleDictionary = {
   "dashboard.rootCount": "{{count}} Stammordner",
   "dashboard.rootCountOne": "1 Stammordner",
   "dashboard.storageFree": "{{size}} frei",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop meldet für diesen Ordner das Hauptlaufwerk des Mac. Der tatsächlich freie Speicher kann abweichen.",
   "dashboard.storageUnavailable": "Belegung nicht verfügbar",
   "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "{{size}} in dieser Bibliothek",

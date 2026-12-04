@@ -488,7 +488,7 @@ pub use contracts::{
     TitleHistoryOccurred, TitleHistoryPage, UnconfirmedDownloadSubmission, UnmarkedMediaIssue,
     WantedSearchOutcome, indexer_search_eligibility,
 };
-pub use disk::capacity::{sampled_available_bytes, start_storage_capacity_sampler};
+pub use disk::capacity::{CapacityCaveat, sampled_available_bytes, start_storage_capacity_sampler};
 pub use domain_events::DomainEventActor;
 pub use download_client_path_mappings::{
     DownloadClientRemotePathMapping, apply_remote_path_mappings_to_completed_download,

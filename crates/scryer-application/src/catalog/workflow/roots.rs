@@ -535,12 +535,18 @@ impl AppUseCase {
                 let space = capacity
                     .current_or_refresh(&path, STORAGE_ROOT_STAT_TIMEOUT)
                     .await;
-                (normalized, space)
+                // Read from the sample that call left: no further disk call.
+                let caveat = capacity.caveat(&path);
+                (normalized, space, caveat)
             });
         }
         let mut usage_by_path: HashMap<String, Option<(i64, i64)>> = HashMap::new();
+        let mut caveat_by_path = HashMap::new();
         while let Some(joined) = stats.join_next().await {
-            if let Ok((normalized, space)) = joined {
+            if let Ok((normalized, space, caveat)) = joined {
+                if let Some(caveat) = caveat {
+                    caveat_by_path.insert(normalized.clone(), caveat);
+                }
                 usage_by_path.insert(normalized, space.and_then(library_root_filesystem_usage));
             }
         }
@@ -556,6 +562,7 @@ impl AppUseCase {
                     facet: root.facet,
                     used_bytes: usage.map(|(used, _)| used),
                     total_bytes: usage.map(|(_, total)| total),
+                    capacity_caveat: caveat_by_path.get(&root.normalized_path).copied(),
                 }
             })
             .collect())

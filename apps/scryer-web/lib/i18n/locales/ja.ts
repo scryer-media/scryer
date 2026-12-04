@@ -4767,6 +4767,8 @@ const ja: LocaleDictionary = {
   "dashboard.rootCount": "ルート {{count}} 件",
   "dashboard.rootCountOne": "ルート 1 件",
   "dashboard.storageFree": "空き {{size}}",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop はこのフォルダーについて Mac のメインディスクの値を報告します。実際の空き容量は異なる場合があります。",
   "dashboard.storageUnavailable": "使用量を取得できません",
   "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "このライブラリで {{size}}",

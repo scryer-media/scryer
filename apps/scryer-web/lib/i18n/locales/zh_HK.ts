@@ -1600,6 +1600,8 @@ const zh_HK: LocaleDictionary = {
   "dashboard.rootCount": "{{count}} 個根目錄",
   "dashboard.rootCountOne": "1 個根目錄",
   "dashboard.storageFree": "剩餘 {{size}}",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop 對此資料夾回報的是 Mac 主磁碟的數據，實際可用空間可能不同。",
   "dashboard.storageUnavailable": "無法獲取使用量",
   "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "此媒體庫佔 {{size}}",

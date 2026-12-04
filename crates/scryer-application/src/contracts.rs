@@ -1914,6 +1914,9 @@ pub struct StorageRootUsage {
     pub facet: MediaFacet,
     pub used_bytes: Option<i64>,
     pub total_bytes: Option<i64>,
+    /// Why the figures may be another disk's, when the root lies on a share
+    /// known to answer that way.
+    pub capacity_caveat: Option<crate::CapacityCaveat>,
 }
 
 /// A release to block for a title.

@@ -4781,6 +4781,8 @@ const fr: LocaleDictionary = {
   "dashboard.rootCount": "{{count}} racines",
   "dashboard.rootCountOne": "1 racine",
   "dashboard.storageFree": "{{size}} libres",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop indique le disque principal du Mac pour ce dossier. L'espace libre réel peut être différent.",
   "dashboard.storageUnavailable": "Utilisation indisponible",
   "dashboard.storageUsage": "{{used}}/{{total}} Tio",
   "dashboard.storageLibrarySize": "{{size}} dans cette bibliothèque",

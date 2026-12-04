@@ -62,6 +62,7 @@ import type {
   DashboardPluginUpdate,
   DashboardRequest,
   DashboardStorageRoot,
+  StorageCapacityCaveat,
   DownloadQueueItem,
   Facet,
 } from "@/lib/types";
@@ -1722,6 +1723,11 @@ function StorageLibrarySize({
   );
 }
 
+/** The sentence shown for each reason a root's figures may be another disk's. */
+const STORAGE_CAVEAT_KEYS: Record<StorageCapacityCaveat, string> = {
+  DOCKER_DESKTOP_FILE_SHARE: "dashboard.storageCaveatDockerDesktop",
+};
+
 function StorageRootTile({
   libraryName,
   libraryRootCount,
@@ -1755,6 +1761,10 @@ function StorageRootTile({
       ? formatStorageSize(Math.max(0, root.totalBytes - root.usedBytes))
       : null;
   const Icon = facetById(root.facet)?.icon;
+  const caveatKey = root.capacityCaveat
+    ? STORAGE_CAVEAT_KEYS[root.capacityCaveat]
+    : undefined;
+  const caveat = caveatKey ? t(caveatKey) : null;
 
   return (
     <div className="flex min-w-0 flex-[1_1_196px] items-center gap-2 rounded-lg border border-border px-2 py-1.5">
@@ -1767,6 +1777,21 @@ function StorageRootTile({
           >
             {root.path}
           </span>
+          {caveat ? (
+            <span
+              className="shrink-0"
+              role="img"
+              aria-label={caveat}
+              title={caveat}
+              data-testid="storage-capacity-caveat"
+            >
+              <TriangleAlert
+                className="h-3 w-3"
+                style={{ color: "var(--scry-warning-text)" }}
+                aria-hidden="true"
+              />
+            </span>
+          ) : null}
           {tagTone && tagKey ? (
             <Badge tone={tagTone} className="shrink-0 px-1 py-0 text-[9px]">
               {t(tagKey)}

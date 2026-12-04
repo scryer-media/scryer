@@ -35147,6 +35147,18 @@ enum StereoSamplingValue {
 }
 
 """
+A known reason a root folder's usage figures are those of another disk.
+"""
+enum StorageCapacityCaveatValue {
+	"""
+	The folder is shared from a Mac by Docker Desktop, whose VirtioFS file
+	sharing reports the Mac's main disk for every shared folder, whatever
+	disk the folder is on.
+	"""
+	DOCKER_DESKTOP_FILE_SHARE
+}
+
+"""
 Filesystem usage of the volume backing one library root folder.
 """
 type StorageRootUsagePayload {
@@ -35174,6 +35186,11 @@ type StorageRootUsagePayload {
 	Total bytes on the backing filesystem; null when it cannot be inspected.
 	"""
 	totalBytes: Long
+	"""
+	Why the usage figures may be those of another disk; null when no such
+	reason is known.
+	"""
+	capacityCaveat: StorageCapacityCaveatValue
 	"""
 	Bytes of the tracked media files of the library that owns this root
 	folder, across all of its root folders: the managed bytes its catalog

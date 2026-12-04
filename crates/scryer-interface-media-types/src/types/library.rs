@@ -554,6 +554,16 @@ pub struct DashboardActivityStatsPayload {
     pub previous: ActivityWindowCountsPayload,
 }
 
+/// A known reason a root folder's usage figures are those of another disk.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum StorageCapacityCaveatValue {
+    /// The folder is shared from a Mac by Docker Desktop, whose VirtioFS file
+    /// sharing reports the Mac's main disk for every shared folder, whatever
+    /// disk the folder is on.
+    DockerDesktopFileShare,
+}
+
 #[derive(SimpleObject, Clone)]
 /// Filesystem usage of the volume backing one library root folder.
 pub struct StorageRootUsagePayload {
@@ -569,6 +579,9 @@ pub struct StorageRootUsagePayload {
     pub used_bytes: Option<Long>,
     /// Total bytes on the backing filesystem; null when it cannot be inspected.
     pub total_bytes: Option<Long>,
+    /// Why the usage figures may be those of another disk; null when no such
+    /// reason is known.
+    pub capacity_caveat: Option<StorageCapacityCaveatValue>,
     /// Bytes of the tracked media files of the library that owns this root
     /// folder, across all of its root folders: the managed bytes its catalog
     /// reports. Read from the catalog, not the filesystem, and only when

@@ -1822,7 +1822,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     assert_eq!(
         public_types.len(),
-        1166,
+        1167,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1889,7 +1889,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // filters add SavedFilterScopeValue: ENUM 231->241. Discover adds its value
     // and text field enums: 241->243. Wanted item types and calendar entry
     // kinds: 243->245. Discover's number field enum: 245->246.
-    assert_eq!(kind_count("ENUM"), 248);
+    // The storage capacity caveat adds StorageCapacityCaveatValue: ENUM
+    // 248->249, public types 1166->1167.
+    assert_eq!(kind_count("ENUM"), 249);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
