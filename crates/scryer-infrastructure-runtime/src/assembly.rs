@@ -41,7 +41,8 @@ use crate::{
     LifecycleRuleSetStore, ListStore, LocationOperationStore, MediaFileStore, MediaRequestStore,
     MediaServerConnectionStore, MediaServerSignalStore, MetadataGatewayClient, MigrationMode,
     NotificationStore, OAuthStore, PendingReleaseStore, PluginStore, PostProcessingScriptStore,
-    ProxyConfigStore, QualityProfileStore, ReleaseStore, RequestRuleDecisionStore,
+    ProxyConfigStore, QualityProfileStore, ReferenceBundleStore, ReleaseStore,
+    RequestRuleDecisionStore,
     RequestRuleSetStore, RuleSetStore, SeedingProfileStore, SettingsStore, ShowStore,
     SmgEnrollmentConfig, SqliteLogicalBackupExporter, SqliteServices, SubtitleDownloadStore,
     SubtitleProviderConfigStore, TitleImageStore, TitleMergeStore, TitleStore, TotpStore,
@@ -1788,6 +1789,9 @@ impl DatastoreAssembly {
                 .with_media_server_signal_source(Arc::new(HttpMediaServerSignalSource::new()))
                 .with_media_server_signal_store(self.media_server_signal_store())
                 .with_list_store(self.list_store())
+                .with_reference_bundle_repository(Arc::new(ReferenceBundleStore::new(
+                    self.datastore(),
+                )))
                 .with_webauthn_store(webauthn)
                 .with_totp_store(totp)
                 .with_media_files(media_file_store.clone())
@@ -1924,6 +1928,9 @@ impl DatastoreAssembly {
                 .with_media_server_signal_source(Arc::new(HttpMediaServerSignalSource::new()))
                 .with_media_server_signal_store(self.media_server_signal_store())
                 .with_list_store(self.list_store())
+                .with_reference_bundle_repository(Arc::new(ReferenceBundleStore::new(
+                    self.datastore(),
+                )))
                 .with_webauthn_store(webauthn)
                 .with_totp_store(totp)
                 .with_media_files(media_file_store.clone())

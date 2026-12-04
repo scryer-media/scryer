@@ -156,6 +156,13 @@ impl AppServicesBuilder {
         library.title_merges,
         Arc<dyn crate::location::merge::engine::TitleMergeRepository>
     );
+    // Optional: without a store no bundle is ever applied, and readers see no
+    // scene numbering and no known release groups.
+    app_services_builder_setter!(
+        with_reference_bundle_repository,
+        library.reference_bundle,
+        Arc<dyn crate::reference_bundle::ReferenceBundleRepository>
+    );
     app_services_builder_runtime_feature_setter!(
         with_plugin_http_trust_runtime,
         config.plugin_http_trust_runtime,

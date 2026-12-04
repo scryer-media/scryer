@@ -134,6 +134,7 @@ mod oauth;
 pub mod overlays;
 pub mod persisted_records;
 pub mod plugin_failure;
+pub mod reference_bundle;
 pub use plugin_failure::{PluginFailure, PluginFailureReason, plugin_codes};
 mod plugins;
 mod polling_worker;

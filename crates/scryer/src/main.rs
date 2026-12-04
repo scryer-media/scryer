@@ -2531,6 +2531,18 @@ async fn bootstrap_application(
             }
         }
     });
+    restore_workers.spawn_worker({
+        // Scene numbering and known release groups: one check after start,
+        // then about once a day.
+        let app = app_use_case.clone();
+        let shutdown = restore_workers.shutdown_workers.child_token();
+        async move {
+            tokio::select! {
+                () = scryer_application::reference_bundle::run_reference_bundle_refresh(&app) => {}
+                () = shutdown.cancelled() => {}
+            }
+        }
+    });
     app_use_case.wake_title_image_loops();
 
     if let Err(error) = app_use_case

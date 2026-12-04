@@ -134,6 +134,7 @@ pub(crate) use scryer_infrastructure_library::media::{
     },
     lifecycle_claims::LifecycleClaimStore,
     lists::ListStore,
+    reference_bundle::ReferenceBundleStore,
     requests::MediaRequestStore,
     search::media_file_store::MediaFileStore,
     servers::MediaServerConnectionStore,
