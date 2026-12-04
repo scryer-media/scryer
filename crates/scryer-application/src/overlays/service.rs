@@ -5,7 +5,7 @@ use std::time::Instant;
 
 use chrono::{DateTime, Utc};
 use futures_util::StreamExt;
-use scryer_domain::{AppPermission, Id, MediaServerProvider, User};
+use scryer_domain::{AppPermission, Id, MediaFacet, MediaServerProvider, User};
 
 use super::fields::{
     OverlayCountdown, OverlayFields, OverlaySampleValues, countdown_version, input_hash,
@@ -1027,7 +1027,12 @@ impl AppPosterOverlayServices {
         for library in repository.list_library_configs().await? {
             if library.enabled {
                 repository
-                    .set_library_config(&library.library_id, false, library.template_id.as_deref())
+                    .set_library_config(
+                        &library.library_id,
+                        false,
+                        library.episodes_enabled,
+                        library.template_id.as_deref(),
+                    )
                     .await?;
             }
         }
@@ -1284,6 +1289,12 @@ pub fn overlay_title_for_proxy_source(source: &ImageProxySourceRecord) -> Option
     .filter(|title_id| !title_id.is_empty())
 }
 
+/// Whether a library of this facet can switch episode overlays on: only
+/// facets with episodes can.
+pub fn episode_overlays_offered(facet: &MediaFacet) -> bool {
+    matches!(facet, MediaFacet::Series | MediaFacet::Anime)
+}
+
 /// A library-wide pass as the settings page shows it.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct PosterOverlayPassProgress {
@@ -1534,22 +1545,44 @@ impl AppUseCase {
         Ok(())
     }
 
+    /// Set a library's poster switch and template, and its episode switch
+    /// when `episodes_enabled` is given (`None` keeps it). Episode overlays
+    /// are offered only for series and anime libraries, and cannot be
+    /// switched on while the instance has the library's facet turned off.
+    /// Switching either off only clears the flag.
     pub async fn set_poster_overlay_library(
         &self,
         actor: &User,
         library_id: &str,
         enabled: bool,
+        episodes_enabled: Option<bool>,
         template_id: Option<&str>,
     ) -> AppResult<()> {
         self.require_app_permission(actor, AppPermission::ManageCatalogSettings)
             .await?;
         let overlays = self.require_poster_overlays()?;
         let libraries = overlays.repository.list_library_configs().await?;
-        if !libraries
+        let Some(library) = libraries
             .iter()
-            .any(|library| library.library_id == library_id)
-        {
+            .find(|library| library.library_id == library_id)
+        else {
             return Err(AppError::NotFound(format!("library {library_id}")));
+        };
+        let episodes_enabled = episodes_enabled.unwrap_or(library.episodes_enabled);
+        if episodes_enabled && !library.episodes_enabled {
+            let facet = MediaFacet::parse(&library.facet)
+                .filter(episode_overlays_offered)
+                .ok_or_else(|| {
+                    AppError::validation_refused(
+                        reasons::EPISODE_OVERLAYS_FACET_UNSUPPORTED,
+                        format!(
+                            "episode overlays are offered only for series and anime libraries, not {}",
+                            library.library_name
+                        ),
+                    )
+                })?;
+            self.ensure_facet_enabled(&facet, "episode overlays")
+                .await?;
         }
         if let Some(template_id) = template_id
             && overlays
@@ -1564,7 +1597,7 @@ impl AppUseCase {
         }
         overlays
             .repository
-            .set_library_config(library_id, enabled, template_id)
+            .set_library_config(library_id, enabled, episodes_enabled, template_id)
             .await?;
         overlays.refresh_enabled_flag().await?;
         overlays.request_pass();

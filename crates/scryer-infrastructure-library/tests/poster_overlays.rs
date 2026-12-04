@@ -236,7 +236,10 @@ async fn render_then_rebuild_only_when_inputs_change(
     assert_eq!(fetch.fetches(), 0);
 
     // First render.
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
     let first = rendered_hash(overlays.process_title(TITLE).await);
     let served = overlays
         .image(TITLE, "w250")
@@ -477,7 +480,10 @@ async fn a_deletion_date_badges_the_poster_until_it_goes_away() {
         store.clone(),
         Arc::new(OverlayEngine::new(dir.path(), fetch.clone()).unwrap()),
     );
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
     let titles = vec![TITLE.to_string(), "title-2".into(), "title-3".into()];
     let dates = Arc::new(ScriptedDates::default());
     // Noon in the local zone, so three days on is three calendar days on.
@@ -617,7 +623,10 @@ async fn renders_from_the_title_poster_url_when_the_image_cache_is_empty(
         store.clone(),
         Arc::new(OverlayEngine::new(data_dir, fetch.clone()).unwrap()),
     );
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
 
     // A second cut beside the primary file: its edition comes only from the
     // `{edition-...}` tag in its name.
@@ -941,7 +950,10 @@ async fn a_refused_format_steps_to_the_next_and_is_remembered() {
         .with_plex(Arc::new(FakeConnections { mapped: true }), plex)
     };
     let overlays = services_for(plex.clone());
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
     set_push(&store, &overlays, PLEX_CONNECTION, true).await;
 
     // Lossless WebP is refused, so the same pass sends PNG once.
@@ -1206,7 +1218,10 @@ async fn pushes_to_plex_only_on_change_and_respects_posters_changed_there(
         Arc::new(OverlayEngine::new(data_dir, fetch.clone()).unwrap()),
     )
     .with_plex(Arc::new(FakeConnections { mapped: true }), plex.clone());
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
 
     // Push off: rendering never touches Plex.
     rendered_hash(overlays.process_title(TITLE).await);
@@ -1322,7 +1337,7 @@ async fn pushes_to_plex_only_on_change_and_respects_posters_changed_there(
     plex.select(chosen.clone());
     overlays.reconcile(&[]).await.unwrap();
     store
-        .set_library_config(LIBRARY, false, None)
+        .set_library_config(LIBRARY, false, false, None)
         .await
         .unwrap();
     overlays.reconcile(&[]).await.unwrap();
@@ -1569,7 +1584,10 @@ async fn each_version_of_a_movie_gets_its_own_poster_in_plex(
         Arc::new(OverlayEngine::new(data_dir, fetch.clone()).unwrap()),
     )
     .with_plex(Arc::new(FakeConnections { mapped: false }), plex.clone());
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
     set_push(&store, &overlays, PLEX_CONNECTION, true).await;
 
     // Each version gets a poster of its own, built from its own file.
@@ -1728,7 +1746,10 @@ async fn a_version_without_an_edition_gets_its_own_poster(
         Arc::new(OverlayEngine::new(data_dir, fetch.clone()).unwrap()),
     )
     .with_plex(Arc::new(FakeConnections { mapped: false }), plex.clone());
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
     set_push(&store, &overlays, PLEX_CONNECTION, true).await;
 
     let summary = overlays.reconcile(&[]).await.unwrap();
@@ -2086,7 +2107,10 @@ async fn pushes_to_jellyfin_only_on_change(
         }),
         server.clone(),
     );
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
 
     // Push off: rendering never touches the server.
     rendered_hash(overlays.process_title(TITLE).await);
@@ -2244,7 +2268,10 @@ async fn pushes_to_silo_only_on_change_and_respects_posters_changed_there(
     )
     .with_plex(connections.clone(), Arc::new(FakePlex::default()))
     .with_jellyfin(connections, silo.clone());
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
     let silo_record = || push_records(&store, SILO_CONNECTION);
 
     // Push off: rendering never touches Silo.
@@ -2451,7 +2478,10 @@ async fn plex_kept_fixture() -> (KeptFixture, Arc<FakePlex>) {
         Arc::new(OverlayEngine::new(dir.path(), fetch).unwrap()),
     )
     .with_plex(Arc::new(FakeConnections { mapped: true }), plex.clone());
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
     set_push(&store, &overlays, PLEX_CONNECTION, true).await;
     (
         KeptFixture {
@@ -2491,7 +2521,10 @@ async fn jellyfin_kept_fixture() -> (KeptFixture, Arc<FakeJellyfin>) {
         }),
         server.clone(),
     );
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
     set_push(&store, &overlays, JELLYFIN_CONNECTION, true).await;
     (
         KeptFixture {
@@ -2701,7 +2734,10 @@ async fn a_render_failing_the_same_way_is_written_once() {
         store.clone(),
         Arc::new(OverlayEngine::new(dir.path(), fetch.clone()).unwrap()),
     );
-    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    store
+        .set_library_config(LIBRARY, true, false, None)
+        .await
+        .unwrap();
     let error = || async { store.get_state(TITLE).await.unwrap().unwrap().last_error };
     let failed = || async {
         matches!(
@@ -3275,7 +3311,7 @@ async fn overlays_off_shows_the_countdown_alone_until_the_date_goes() {
 
     let (f, server) = jellyfin_kept_fixture().await;
     f.store
-        .set_library_config(LIBRARY, false, None)
+        .set_library_config(LIBRARY, false, false, None)
         .await
         .unwrap();
     let poster_path = || {
@@ -3386,7 +3422,7 @@ async fn overlays_off_shows_the_countdown_alone_until_the_date_goes() {
 async fn overlays_off_without_dates_does_nothing() {
     let (f, server) = jellyfin_kept_fixture().await;
     f.store
-        .set_library_config(LIBRARY, false, None)
+        .set_library_config(LIBRARY, false, false, None)
         .await
         .unwrap();
     let dates = Arc::new(ScriptedDates::default());
@@ -3459,7 +3495,7 @@ async fn turning_the_date_switch_off_restores_overlays_off_libraries_only() {
         Arc::new(OverlayEngine::new(dir.path(), fetch).unwrap()),
     );
     store
-        .set_library_config("library-2", true, None)
+        .set_library_config("library-2", true, false, None)
         .await
         .unwrap();
     let now = local_noon();
@@ -3649,6 +3685,37 @@ async fn a_day_rollover_changes_the_pushed_copy_and_nothing_scryer_serves() {
     assert_eq!(std::fs::read(&output).unwrap(), served);
     for (title, before) in titles.iter().zip(before) {
         assert_eq!(stored_state(&f, title).await, before, "{title}");
+    }
+}
+
+#[tokio::test]
+async fn the_episode_switch_starts_off_and_is_stored_apart_from_the_poster_switch() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    seed(&services.datastore()).await;
+    let store = PosterOverlayStore::new(services.datastore());
+    let library = |configs: Vec<scryer_application::overlays::PosterOverlayLibraryConfig>| {
+        configs
+            .into_iter()
+            .find(|config| config.library_id == LIBRARY)
+            .expect("library is listed")
+    };
+
+    let initial = library(store.list_library_configs().await.unwrap());
+    assert!(!initial.enabled && !initial.episodes_enabled);
+
+    for (enabled, episodes_enabled) in [(false, true), (true, true), (true, false)] {
+        store
+            .set_library_config(LIBRARY, enabled, episodes_enabled, None)
+            .await
+            .unwrap();
+        let stored = library(store.list_library_configs().await.unwrap());
+        assert_eq!(
+            (stored.enabled, stored.episodes_enabled),
+            (enabled, episodes_enabled)
+        );
     }
 }
 

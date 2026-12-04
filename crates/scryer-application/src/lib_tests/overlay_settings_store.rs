@@ -1,6 +1,7 @@
-//! A poster overlay service whose store holds only the settings and the push
-//! switches, for tests that read whether posters show lifecycle deletion
-//! dates and whether anything is pushed to.
+//! A poster overlay service whose store holds only the settings, the push
+//! switches and the library switches, for tests that read whether posters
+//! show lifecycle deletion dates, whether anything is pushed to, and which
+//! library switches can be set.
 
 use std::sync::Mutex;
 
@@ -15,6 +16,7 @@ pub(crate) struct SettingsOnlyOverlayStore {
     pub(crate) settings_reads: std::sync::atomic::AtomicUsize,
     pub(crate) push_connections: Mutex<Vec<PosterPushConnection>>,
     pub(crate) push_connection_reads: std::sync::atomic::AtomicUsize,
+    pub(crate) libraries: Mutex<Vec<PosterOverlayLibraryConfig>>,
 }
 
 /// Overlay services over `store`, with an engine that is never called.
@@ -188,16 +190,25 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
     }
 
     async fn list_library_configs(&self) -> AppResult<Vec<PosterOverlayLibraryConfig>> {
-        unimplemented!("only settings are stored")
+        Ok(self.libraries.lock().expect("libraries").clone())
     }
 
     async fn set_library_config(
         &self,
         library_id: &str,
         enabled: bool,
+        episodes_enabled: bool,
         template_id: Option<&str>,
     ) -> AppResult<()> {
-        unimplemented!("only settings are stored")
+        let mut libraries = self.libraries.lock().expect("libraries");
+        let library = libraries
+            .iter_mut()
+            .find(|library| library.library_id == library_id)
+            .expect("only listed libraries are switched");
+        library.enabled = enabled;
+        library.episodes_enabled = episodes_enabled;
+        library.template_id = template_id.map(str::to_string);
+        Ok(())
     }
 
     async fn list_templates(&self) -> AppResult<Vec<PosterOverlayTemplate>> {

@@ -70,7 +70,7 @@ pub use service::{
     AppPosterOverlayServices, OverlayPass, OverviewTemplates, PosterOverlayImage,
     PosterOverlayImageRead, PosterOverlayOutcome, PosterOverlayOverview,
     PosterOverlayOverviewParts, PosterOverlayPassProgress, PosterOverlayPassSummary,
-    PosterOverlayPreview, PosterOverlayPreviewChoice, PosterPushTarget,
+    PosterOverlayPreview, PosterOverlayPreviewChoice, PosterPushTarget, episode_overlays_offered,
     overlay_title_for_proxy_source,
 };
 pub use silo::{silo_content_ids, silo_season_content_id};

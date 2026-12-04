@@ -24600,8 +24600,9 @@ type MutationRoot {
 		policy: ListPolicy!
 	): MemberListPolicyPayload!
 	"""
-	Turn overlays on or off for a library and choose its template.
-	Enabling starts a render pass; disabling serves originals at once.
+	Turn poster and episode overlays on or off for a library and choose
+	its template. Enabling starts a render pass; disabling serves
+	originals at once.
 	"""
 	setPosterOverlayLibrary(
 		"""
@@ -26884,6 +26885,15 @@ type PosterOverlayLibrary {
 	Whether posters in this library carry overlays.
 	"""
 	enabled: Boolean!
+	"""
+	Whether every episode with a file carries an overlay of its own.
+	"""
+	episodesEnabled: Boolean!
+	"""
+	Whether the library can switch episode overlays on: true for series
+	and anime libraries.
+	"""
+	episodesOffered: Boolean!
 	"""
 	Null when the library uses the built-in template.
 	"""
@@ -34632,6 +34642,12 @@ input SetPosterOverlayLibraryInput {
 	Whether posters in the library carry overlays.
 	"""
 	enabled: Boolean!
+	"""
+	Whether every episode with a file carries an overlay of its own.
+	Omitted keeps the current value. Only series and anime libraries can
+	switch it on (`OVERLAY_EPISODE_FACET_UNSUPPORTED` otherwise).
+	"""
+	episodesEnabled: Boolean
 	"""
 	Null selects the built-in template.
 	"""

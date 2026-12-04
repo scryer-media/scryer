@@ -11,9 +11,9 @@ use scryer_application::overlays::{
     PlexCollectionListStatus, PosterCountdownStyle, PosterOverlayLibraryConfig,
     PosterOverlayOverview, PosterOverlayPassProgress, PosterOverlayPreviewChoice,
     PosterOverlaySettings, PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushTarget,
-    TEMPLATE_FIELDS, TEMPLATE_SPEC_VERSION,
+    TEMPLATE_FIELDS, TEMPLATE_SPEC_VERSION, episode_overlays_offered,
 };
-use scryer_domain::MediaServerProvider;
+use scryer_domain::{MediaFacet, MediaServerProvider};
 
 use super::MediaServerProviderValue;
 
@@ -110,6 +110,11 @@ pub struct PosterOverlayLibraryPayload {
     pub facet: String,
     /// Whether posters in this library carry overlays.
     pub enabled: bool,
+    /// Whether every episode with a file carries an overlay of its own.
+    pub episodes_enabled: bool,
+    /// Whether the library can switch episode overlays on: true for series
+    /// and anime libraries.
+    pub episodes_offered: bool,
     /// Null when the library uses the built-in template.
     pub template_id: Option<ID>,
 }
@@ -118,9 +123,12 @@ impl From<PosterOverlayLibraryConfig> for PosterOverlayLibraryPayload {
     fn from(value: PosterOverlayLibraryConfig) -> Self {
         Self {
             library_id: ID(value.library_id),
+            episodes_offered: MediaFacet::parse(&value.facet)
+                .is_some_and(|facet| episode_overlays_offered(&facet)),
             library_name: value.library_name,
             facet: value.facet,
             enabled: value.enabled,
+            episodes_enabled: value.episodes_enabled,
             template_id: value.template_id.map(ID),
         }
     }
@@ -457,6 +465,10 @@ pub struct SetPosterOverlayLibraryInput {
     pub library_id: ID,
     /// Whether posters in the library carry overlays.
     pub enabled: bool,
+    /// Whether every episode with a file carries an overlay of its own.
+    /// Omitted keeps the current value. Only series and anime libraries can
+    /// switch it on (`OVERLAY_EPISODE_FACET_UNSUPPORTED` otherwise).
+    pub episodes_enabled: Option<bool>,
     /// Null selects the built-in template.
     pub template_id: Option<ID>,
 }

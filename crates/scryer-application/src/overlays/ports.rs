@@ -99,6 +99,9 @@ pub struct PosterOverlayLibraryConfig {
     pub library_name: String,
     pub facet: String,
     pub enabled: bool,
+    /// Every episode with a file carries an overlay of its own. Only series
+    /// and anime libraries take it.
+    pub episodes_enabled: bool,
     /// `None` selects the built-in template.
     pub template_id: Option<String>,
 }
@@ -445,6 +448,7 @@ pub trait PosterOverlayRepository: Send + Sync {
         &self,
         library_id: &str,
         enabled: bool,
+        episodes_enabled: bool,
         template_id: Option<&str>,
     ) -> AppResult<()>;
 

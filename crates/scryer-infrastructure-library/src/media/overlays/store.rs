@@ -293,7 +293,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
     async fn list_library_configs(&self) -> AppResult<Vec<PosterOverlayLibraryConfig>> {
         let rows = SqlRuntime::fetch_all(
             self.read(),
-            "SELECT l.id, l.name, l.facet, pol.enabled, pol.template_id
+            "SELECT l.id, l.name, l.facet, pol.enabled, pol.episodes_enabled, pol.template_id
                FROM libraries l
                LEFT JOIN poster_overlay_libraries pol ON pol.library_id = l.id
               ORDER BY l.facet, l.name, l.id",
@@ -307,6 +307,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     library_name: row.text("name")?,
                     facet: row.text("facet")?,
                     enabled: row.opt_bool("enabled")?.unwrap_or(false),
+                    episodes_enabled: row.opt_bool("episodes_enabled")?.unwrap_or(false),
                     template_id: row.opt_text("template_id")?,
                 })
             })
@@ -317,20 +318,24 @@ impl PosterOverlayRepository for PosterOverlayStore {
         &self,
         library_id: &str,
         enabled: bool,
+        episodes_enabled: bool,
         template_id: Option<&str>,
     ) -> AppResult<()> {
         SqlRuntime::execute_write(
             &self.datastore,
             "set_poster_overlay_library",
-            "INSERT INTO poster_overlay_libraries (library_id, enabled, template_id, updated_at)
-             VALUES ({}, {}, {}, {})
+            "INSERT INTO poster_overlay_libraries
+                (library_id, enabled, episodes_enabled, template_id, updated_at)
+             VALUES ({}, {}, {}, {}, {})
              ON CONFLICT (library_id) DO UPDATE SET
                 enabled = excluded.enabled,
+                episodes_enabled = excluded.episodes_enabled,
                 template_id = excluded.template_id,
                 updated_at = excluded.updated_at",
             vec![
                 SqlArg::Text(library_id.to_string()),
                 SqlArg::Bool(enabled),
+                SqlArg::Bool(episodes_enabled),
                 SqlArg::OptText(template_id.map(str::to_string)),
                 SqlArg::Timestamp(Utc::now()),
             ],
