@@ -1172,6 +1172,17 @@ impl AppUseCase {
     }
 
     pub(crate) async fn run_scheduled_housekeeping(&self) -> AppResult<HousekeepingReport> {
+        self.run_scheduled_housekeeping_until(None).await
+    }
+
+    /// Housekeeping that stops early when `stop` is cancelled. It stops only
+    /// between whole steps, and between files of the orphan sweep, so every
+    /// step it began has finished the way it would have without a cancel.
+    pub(crate) async fn run_scheduled_housekeeping_until(
+        &self,
+        stop: Option<&tokio_util::sync::CancellationToken>,
+    ) -> AppResult<HousekeepingReport> {
+        let checkpoint = || housekeeping_checkpoint(stop);
         info!("starting housekeeping");
         let orphaned_media_files = {
             let _same_path_upgrade_guard = self
@@ -1223,6 +1234,9 @@ impl AppUseCase {
                 .collect::<std::collections::VecDeque<_>>();
             let mut root_checks = OrphanSweepRootChecks::new();
             while !unprobed.is_empty() {
+                if stop.is_some_and(|stop| stop.is_cancelled()) {
+                    break;
+                }
                 // The probes are blocking filesystem calls, so they run off the
                 // runtime. Each blocking pass stops at the first orphan it
                 // finds, so every row is still removed straight after its own
@@ -1261,6 +1275,7 @@ impl AppUseCase {
             }
             orphaned_media_files
         };
+        checkpoint()?;
 
         let general_settings = self.general_settings().await?;
         let history_retention_days = general_settings.history_retention_days as i64;
@@ -1307,6 +1322,7 @@ impl AppUseCase {
             )
             .await?;
 
+        checkpoint()?;
         let preflight_traces_purged = self.purge_preflight_request_rule_traces().await;
         let superseded_traces_purged = self.purge_superseded_request_rule_traces().await;
         let staged_request_metadata_purged =
@@ -1406,6 +1422,7 @@ impl AppUseCase {
             + stale_held_action_runs
             + stale_list_sync_runs;
 
+        checkpoint()?;
         // 3. Stale staged NZB artifacts (> 1 hour old)
         let now = self.runtime.environment.now();
         let staged_nzb_artifacts_pruned = self
@@ -1415,6 +1432,7 @@ impl AppUseCase {
             .prune_staged_nzbs_older_than(now - chrono::Duration::hours(1))
             .await?;
 
+        checkpoint()?;
         // 4. Purge expired recycle bin entries, and the entries of deleted
         // titles (per media root)
         let recycled_purged = self
@@ -1439,6 +1457,7 @@ impl AppUseCase {
             }
         }
 
+        checkpoint()?;
         // 6. Discovery history retention.
         let discovery_pruned_runs = match self
             .services
@@ -1461,6 +1480,7 @@ impl AppUseCase {
             }
         };
 
+        checkpoint()?;
         // 7. Archive workspaces: downloads no longer tracked settle, settled
         // downloads' workspaces go, and so do orphaned and stale ones.
         let workspaces =
@@ -1500,6 +1520,7 @@ impl AppUseCase {
             }
         }
 
+        checkpoint()?;
         self.services
             .workflow
             .housekeeping
@@ -4427,4 +4448,15 @@ mod tests {
             "normal raw roots should still allow file destinations under the root"
         );
     }
+}
+
+/// Refuse to go on once housekeeping's run was cancelled.
+fn housekeeping_checkpoint(stop: Option<&tokio_util::sync::CancellationToken>) -> AppResult<()> {
+    if stop.is_some_and(|stop| stop.is_cancelled()) {
+        return Err(AppError::validation_refused(
+            crate::error_reasons::jobs::RUN_CANCELLED,
+            "housekeeping was cancelled",
+        ));
+    }
+    Ok(())
 }

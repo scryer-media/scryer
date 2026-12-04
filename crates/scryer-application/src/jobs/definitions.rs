@@ -351,6 +351,23 @@ pub(crate) struct JobRunControlEntry {
 }
 
 impl JobRunControlEntry {
+    /// Controls of a run that honours a cancel through its token alone.
+    pub(crate) fn cancellable(
+        owner_user_id: Option<String>,
+        token: tokio_util::sync::CancellationToken,
+    ) -> Self {
+        Self {
+            owner_user_id,
+            token,
+            cancel_requested: Arc::default(),
+            controls: JobRunControls {
+                cancellable: true,
+                pausable: false,
+            },
+            hooks: None,
+        }
+    }
+
     pub(crate) fn is_cancel_requested(&self) -> bool {
         self.cancel_requested
             .load(std::sync::atomic::Ordering::Acquire)
@@ -1211,6 +1228,17 @@ impl JobRunTracker {
     pub(crate) async fn register_controls(&self, run_id: &str, entry: JobRunControlEntry) {
         let mut state = self.state.lock().await;
         state.controls.insert(run_id.to_string(), entry);
+    }
+
+    /// Enter a run's controls unless the run already has them. Returns
+    /// whether they were entered.
+    pub(crate) async fn reserve_controls(&self, run_id: &str, entry: JobRunControlEntry) -> bool {
+        let mut state = self.state.lock().await;
+        if state.controls.contains_key(run_id) {
+            return false;
+        }
+        state.controls.insert(run_id.to_string(), entry);
+        true
     }
 
     /// Forget a run's controls without ending it in the tracker.

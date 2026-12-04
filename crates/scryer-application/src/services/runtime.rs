@@ -1078,10 +1078,6 @@ pub struct AppRuntimeAcquisitionState {
     /// under `wanted_projection_build_lock`.
     pub(crate) cutoff_unmet_items_cache: Arc<tokio::sync::RwLock<Option<CachedCutoffUnmetItems>>>,
     pub(crate) download_client_category_admission: DownloadClientCategorySnapshotStore,
-    /// Cancellation tokens for in-flight interactive acquisition-search jobs
-    ///, keyed by job-run id — mirrors the library-scan cancel map.
-    pub acquisition_search_cancellation_tokens:
-        Arc<Mutex<HashMap<String, tokio_util::sync::CancellationToken>>>,
     /// In-memory registry of interactive release-search jobs (hotfix 0.17.1),
     /// keyed by job id. Ephemeral by design — see
     /// `catalog::interactive_release_search` for the eviction rules.
@@ -2664,7 +2660,6 @@ impl AppRuntimeState {
                 wanted_projection_build_lock: Arc::new(tokio::sync::Mutex::new(())),
                 cutoff_unmet_items_cache: Arc::new(tokio::sync::RwLock::new(None)),
                 download_client_category_admission: DownloadClientCategorySnapshotStore::default(),
-                acquisition_search_cancellation_tokens: Arc::new(Mutex::new(HashMap::new())),
                 interactive_release_searches: Arc::new(Mutex::new(HashMap::new())),
                 raw_search_budget: Arc::default(),
                 landed_bar_memo: Arc::default(),

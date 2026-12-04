@@ -1689,7 +1689,11 @@ impl AppUseCase {
                     "library scan session is not cancelable",
                 )
             })?;
-        token.cancel();
+        // A scan a job run started shares the run's token; cancel through the
+        // run so it shows as cancelling. Other scans have only the token.
+        if !self.request_job_run_cancel(session_id).await? {
+            token.cancel();
+        }
 
         Ok(CancelLibraryScanResult {
             session_id: session_id.to_string(),

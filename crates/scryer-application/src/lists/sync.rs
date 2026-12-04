@@ -140,10 +140,14 @@ pub fn log_list_sync_report(report: &ListSyncReport) {
 /// leaves the due set; one whose outcome could not be saved stays due and is
 /// tried once per run only. Each read asks for that many more rows, so lists
 /// stuck at the front of the due set never hide the ones behind them.
+///
+/// Once `stop` is cancelled the pass ends before the next list, and reports
+/// the lists it got through.
 pub async fn sync_due_subscriptions(
     context: &ListSyncContext<'_>,
     now: DateTime<Utc>,
     job_run_id: Option<String>,
+    stop: Option<&tokio_util::sync::CancellationToken>,
 ) -> AppResult<ListSyncReport> {
     let mut report = ListSyncReport::default();
     let mut tried = HashSet::new();
@@ -160,6 +164,9 @@ pub async fn sync_due_subscriptions(
             return Ok(report);
         }
         for subscription in due {
+            if stop.is_some_and(|stop| stop.is_cancelled()) {
+                return Ok(report);
+            }
             tried.insert(subscription.id.clone());
             sync_one_due(context, &subscription, now, job_run_id.clone(), &mut report).await;
         }

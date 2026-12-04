@@ -2042,7 +2042,9 @@ impl AppUseCase {
                 Ok(outcome)
             }
             JobKey::Housekeeping => {
-                let report = self.run_scheduled_housekeeping().await?;
+                let report = self
+                    .run_scheduled_housekeeping_until(Some(cancellation))
+                    .await?;
                 Ok(JobExecutionOutcome::new(
                     Some(format!(
                         "Removed {} orphaned media files and {} stale release decisions",
@@ -2204,7 +2206,9 @@ impl AppUseCase {
                 }
             }
             JobKey::ListSync => {
-                let report = self.run_list_sync_job(Some(run_id.to_string())).await?;
+                let report = self
+                    .run_list_sync_job_until(Some(run_id.to_string()), Some(cancellation))
+                    .await?;
                 crate::lists::sync::log_list_sync_report(&report);
                 let summary_json = serde_json::to_string(&report).ok();
                 let summary_text = crate::lists::list_sync_summary(&report);
@@ -4256,6 +4260,8 @@ fn job_honours_cancel(job_key: JobKey) -> bool {
     matches!(
         job_key,
         JobKey::CustomJob
+            | JobKey::Housekeeping
+            | JobKey::ListSync
             | JobKey::LibraryScanMovies
             | JobKey::LibraryScanSeries
             | JobKey::LibraryScanAnime

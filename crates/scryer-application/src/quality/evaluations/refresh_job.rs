@@ -1,6 +1,9 @@
 use super::*;
-use crate::{DomainEventActor, JobKey, JobRun, JobRunRecord, JobRunStatus, JobTriggerSource};
-use scryer_domain::{DomainEventPayload, Id, JobRunCompletedEventData, JobRunStartedEventData};
+use crate::{
+    DomainEventActor, JobKey, JobRun, JobRunRecord, JobRunRegistration, JobRunStatus,
+    JobTriggerSource,
+};
+use scryer_domain::{DomainEventPayload, JobRunCompletedEventData};
 use std::collections::BTreeSet;
 
 impl AppUseCase {
@@ -100,50 +103,30 @@ impl AppUseCase {
                 "score refresh queue is full",
             ));
         }
-        let now = self.runtime.environment.now();
-        let run = JobRunRecord {
-            activity: Default::default(),
-            id: Id::new().0,
-            job_key: JobKey::MediaFileRescore,
-            operation_type: format!(
-                "media_file_rescore:{}:{}",
-                libraries.into_iter().collect::<Vec<_>>().join(","),
-                selection.ids().len()
-            ),
-            status: JobRunStatus::Running,
-            trigger_source: JobTriggerSource::Manual,
-            actor_user_id: Some(actor.id.clone()),
-            progress_json: Some(serde_json::json!({"phase":"queued", "completed":0}).to_string()),
-            summary_json: None,
-            summary_text: None,
-            error_text: None,
-            started_at: now,
-            completed_at: None,
-            created_at: now,
-            updated_at: now,
-        };
-        let run = self.services.events.job_runs.create_job_run(&run).await?;
-        let token = tokio_util::sync::CancellationToken::new();
-        active.insert(run.id.clone(), (actor.id.clone(), token.clone()));
+        let handle = self
+            .register_job_run(
+                JobRunRegistration::new(
+                    JobKey::MediaFileRescore,
+                    JobTriggerSource::Manual,
+                    DomainEventActor::from(actor),
+                )
+                .operation_type(format!(
+                    "media_file_rescore:{}:{}",
+                    libraries.into_iter().collect::<Vec<_>>().join(","),
+                    selection.ids().len()
+                ))
+                .owner(Some(actor.id.clone()))
+                .progress_json(Some(
+                    serde_json::json!({"phase":"queued", "completed":0}).to_string(),
+                ))
+                .cancellable(),
+            )
+            .await?;
+        let token = handle.cancellation();
+        active.insert(handle.id().to_string(), (actor.id.clone(), token.clone()));
         drop(active);
-        let public_run = JobRun::from_record(&run, None);
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(public_run.clone())
-            .await;
-        let _ = self
-            .append_domain_event(crate::domain_events::new_job_run_domain_event(
-                DomainEventActor::from(actor),
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().into(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().into(),
-                }),
-            ))
-            .await;
+        let run = handle.record().clone();
+        let public_run = self.registered_run_payload(&handle).await;
         let app = self.clone();
         let actor = actor.clone();
         self.restore_coordinator().spawn_task(async move {
@@ -166,6 +149,8 @@ impl AppUseCase {
                     .upsert_active_run(JobRun::from_record(&failed, None))
                     .await;
             }
+            // The refresh stored its own end above.
+            handle.release();
             app.runtime
                 .jobs
                 .score_refresh
@@ -177,18 +162,25 @@ impl AppUseCase {
         Ok(public_run)
     }
 
+    /// Cancel a score refresh. Only the user who started it may cancel it
+    /// here; `cancelJobRun` also lets a system settings manager do it.
     pub async fn cancel_file_score_refresh(&self, actor: &User, run_id: &str) -> AppResult<bool> {
-        let active = self.runtime.jobs.score_refresh.cancellations.lock().await;
-        let Some((owner, token)) = active.get(run_id) else {
-            return Ok(false);
+        let token = {
+            let active = self.runtime.jobs.score_refresh.cancellations.lock().await;
+            let Some((owner, token)) = active.get(run_id) else {
+                return Ok(false);
+            };
+            if owner != &actor.id {
+                return Err(AppError::unauthorized_reason(
+                    crate::error_reasons::quality::SCORE_REFRESH_BELONGS_ANOTHER_USER,
+                    "score refresh belongs to another user",
+                ));
+            }
+            token.clone()
         };
-        if owner != &actor.id {
-            return Err(AppError::unauthorized_reason(
-                crate::error_reasons::quality::SCORE_REFRESH_BELONGS_ANOTHER_USER,
-                "score refresh belongs to another user",
-            ));
+        if !self.request_job_run_cancel(run_id).await? {
+            token.cancel();
         }
-        token.cancel();
         Ok(true)
     }
 
