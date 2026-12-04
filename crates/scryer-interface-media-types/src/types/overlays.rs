@@ -8,10 +8,10 @@ use scryer_application::overlays::reasons;
 use scryer_application::overlays::{
     CHANNEL_LAYOUTS, ItemArtworkKind, ItemBadgeCounts, LogoChoice, OverlayAudio, OverlayHdr,
     OverlayResolution, OverlaySampleValues, OverlaySeriesStatus, OverlaySource, OverlayVideoCodec,
-    PlexCollectionListStatus, PosterOverlayLibraryConfig, PosterOverlayOverview,
-    PosterOverlayPassProgress, PosterOverlayPreviewChoice, PosterOverlaySettings,
-    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushTarget, TEMPLATE_FIELDS,
-    TEMPLATE_SPEC_VERSION,
+    PlexCollectionListStatus, PosterCountdownStyle, PosterOverlayLibraryConfig,
+    PosterOverlayOverview, PosterOverlayPassProgress, PosterOverlayPreviewChoice,
+    PosterOverlaySettings, PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushTarget,
+    TEMPLATE_FIELDS, TEMPLATE_SPEC_VERSION,
 };
 use scryer_domain::MediaServerProvider;
 
@@ -30,8 +30,60 @@ pub struct PosterOverlaySettingsPayload {
     pub show_deletion_dates: bool,
     /// The custom template drawn as the "leaving in N days" countdown, on
     /// posters in Scryer and on the ones pushed to media servers. Null draws
-    /// the built-in countdown.
+    /// `countdownStyle`.
     pub countdown_template_id: Option<ID>,
+    /// The built-in countdown drawn when no custom template is chosen.
+    pub countdown_style: PosterCountdownStyleValue,
+}
+
+/// A built-in "leaving in N days" countdown.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(name = "PosterCountdownStyle", rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum PosterCountdownStyleValue {
+    /// A ribbon across the top-right corner. The default.
+    CornerRibbon,
+    /// A ribbon across the top-left corner.
+    CornerRibbonLeft,
+    /// A flag flush to the right edge, below the top badges.
+    Flag,
+    /// A bookmark hanging from the top edge, on the right.
+    Bookmark,
+    /// A rounded badge, top right, below the top badges.
+    Badge,
+}
+
+impl From<PosterCountdownStyle> for PosterCountdownStyleValue {
+    fn from(value: PosterCountdownStyle) -> Self {
+        match value {
+            PosterCountdownStyle::CornerRibbon => Self::CornerRibbon,
+            PosterCountdownStyle::CornerRibbonLeft => Self::CornerRibbonLeft,
+            PosterCountdownStyle::Flag => Self::Flag,
+            PosterCountdownStyle::Bookmark => Self::Bookmark,
+            PosterCountdownStyle::Badge => Self::Badge,
+        }
+    }
+}
+
+impl From<PosterCountdownStyleValue> for PosterCountdownStyle {
+    fn from(value: PosterCountdownStyleValue) -> Self {
+        match value {
+            PosterCountdownStyleValue::CornerRibbon => Self::CornerRibbon,
+            PosterCountdownStyleValue::CornerRibbonLeft => Self::CornerRibbonLeft,
+            PosterCountdownStyleValue::Flag => Self::Flag,
+            PosterCountdownStyleValue::Bookmark => Self::Bookmark,
+            PosterCountdownStyleValue::Badge => Self::Badge,
+        }
+    }
+}
+
+/// A built-in countdown style and its SVG.
+#[derive(SimpleObject, Clone)]
+#[graphql(name = "PosterCountdownStyleOption")]
+pub struct PosterCountdownStyleOptionPayload {
+    /// The style.
+    pub style: PosterCountdownStyleValue,
+    /// Its SVG, a starting point for a countdown template of one's own.
+    pub svg: String,
 }
 
 impl From<PosterOverlaySettings> for PosterOverlaySettingsPayload {
@@ -41,6 +93,7 @@ impl From<PosterOverlaySettings> for PosterOverlaySettingsPayload {
                 .unwrap_or(i64::MAX),
             show_deletion_dates: value.show_deletion_dates,
             countdown_template_id: value.countdown_template_id.map(ID),
+            countdown_style: value.countdown_style.into(),
         }
     }
 }
@@ -271,9 +324,9 @@ pub struct PosterOverlayOverviewPayload {
     pub counts: PosterOverlayCountsPayload,
     /// The built-in template, a working example of the format.
     pub builtin_template: String,
-    /// The built-in "leaving in N days" countdown, a starting point for a
-    /// countdown template of one's own.
-    pub builtin_countdown_template: String,
+    /// Every built-in "leaving in N days" countdown style, the default
+    /// first.
+    pub countdown_styles: Vec<PosterCountdownStyleOptionPayload>,
     /// Highest `data-scryer-version` this server accepts.
     pub template_spec_version: i32,
     /// Every field a template may reference.
@@ -364,7 +417,14 @@ impl From<PosterOverlayOverview> for PosterOverlayOverviewPayload {
             templates: value.templates.into_iter().map(Into::into).collect(),
             counts: value.counts.into(),
             builtin_template: value.builtin_template.to_string(),
-            builtin_countdown_template: value.builtin_countdown_template.to_string(),
+            countdown_styles: value
+                .countdown_styles
+                .into_iter()
+                .map(|(style, svg)| PosterCountdownStyleOptionPayload {
+                    style: style.into(),
+                    svg: svg.to_string(),
+                })
+                .collect(),
             template_spec_version: i32::try_from(TEMPLATE_SPEC_VERSION).unwrap_or(i32::MAX),
             template_fields: TEMPLATE_FIELDS
                 .iter()
@@ -411,9 +471,12 @@ pub struct UpdatePosterOverlaySettingsInput {
     /// delete show a "leaving in N days" badge. Omitted keeps the current
     /// value.
     pub show_deletion_dates: Option<bool>,
-    /// The custom template drawn as the countdown. Null draws the built-in
-    /// countdown; omitted keeps the current choice.
+    /// The custom template drawn as the countdown. Null draws
+    /// `countdownStyle`; omitted keeps the current choice.
     pub countdown_template_id: MaybeUndefined<ID>,
+    /// The built-in countdown drawn when no custom template is chosen.
+    /// Omitted keeps the current style.
+    pub countdown_style: Option<PosterCountdownStyleValue>,
 }
 
 /// A custom template to create or replace.

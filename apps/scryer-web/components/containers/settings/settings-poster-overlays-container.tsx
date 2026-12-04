@@ -145,13 +145,17 @@ export function SettingsPosterOverlaysContainer({
     });
   }, [overview?.builtinTemplate]);
 
+  // A new countdown template starts from the style chosen now, and starting
+  // again goes back to it.
+  const chosenStyle = overview?.settings.countdownStyle;
+  const countdownStyles = overview?.countdownStyles;
   const startCountdownTemplate = React.useCallback(() => {
-    setTemplateDraft({
-      id: "",
-      name: "",
-      svg: overview?.builtinCountdownTemplate ?? "",
-    });
-  }, [overview?.builtinCountdownTemplate]);
+    const svg =
+      countdownStyles?.find((option) => option.style === chosenStyle)?.svg ??
+      countdownStyles?.[0]?.svg ??
+      "";
+    setTemplateDraft({ id: "", name: "", svg, startSvg: svg });
+  }, [chosenStyle, countdownStyles]);
 
   // The list carries no SVGs; the one opened is read when it is opened.
   const { loadTemplate } = overlays;
@@ -223,9 +227,7 @@ export function SettingsPosterOverlaysContainer({
         setTemplateDraft={setTemplateDraft}
         onStartTemplate={startTemplate}
         onStartCountdownTemplate={startCountdownTemplate}
-        onSetCountdownTemplate={(templateId) =>
-          void overlays.setCountdownTemplate(templateId)
-        }
+        onSetCountdown={(choice) => void overlays.setCountdown(choice)}
         onEditTemplate={editTemplate}
         onRequestDeleteTemplate={setPendingDeleteId}
         onSaveTemplate={(event) => void saveTemplate(event)}

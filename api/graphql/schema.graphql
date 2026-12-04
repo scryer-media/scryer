@@ -24607,7 +24607,8 @@ type MutationRoot {
 	): Boolean!
 	"""
 	Change the safety-net reconcile interval, whether lifecycle deletion
-	dates show on posters, and the template drawn as the countdown.
+	dates show on posters, and the template or built-in style drawn as
+	the countdown.
 	"""
 	updatePosterOverlaySettings(
 		"""
@@ -26754,6 +26755,46 @@ type PostProcessingScriptRunPayload {
 }
 
 """
+A built-in "leaving in N days" countdown.
+"""
+enum PosterCountdownStyle {
+	"""
+	A ribbon across the top-right corner. The default.
+	"""
+	CORNER_RIBBON
+	"""
+	A ribbon across the top-left corner.
+	"""
+	CORNER_RIBBON_LEFT
+	"""
+	A flag flush to the right edge, below the top badges.
+	"""
+	FLAG
+	"""
+	A bookmark hanging from the top edge, on the right.
+	"""
+	BOOKMARK
+	"""
+	A rounded badge, top right, below the top badges.
+	"""
+	BADGE
+}
+
+"""
+A built-in countdown style and its SVG.
+"""
+type PosterCountdownStyleOption {
+	"""
+	The style.
+	"""
+	style: PosterCountdownStyle!
+	"""
+	Its SVG, a starting point for a countdown template of one's own.
+	"""
+	svg: String!
+}
+
+"""
 Countdown badge totals of one kind on one media-server connection.
 """
 type PosterItemBadgeCounts {
@@ -26870,10 +26911,10 @@ type PosterOverlayOverview {
 	"""
 	builtinTemplate: String!
 	"""
-	The built-in "leaving in N days" countdown, a starting point for a
-	countdown template of one's own.
+	Every built-in "leaving in N days" countdown style, the default
+	first.
 	"""
-	builtinCountdownTemplate: String!
+	countdownStyles: [PosterCountdownStyleOption!]!
 	"""
 	Highest `data-scryer-version` this server accepts.
 	"""
@@ -26989,9 +27030,13 @@ type PosterOverlaySettings {
 	"""
 	The custom template drawn as the "leaving in N days" countdown, on
 	posters in Scryer and on the ones pushed to media servers. Null draws
-	the built-in countdown.
+	`countdownStyle`.
 	"""
 	countdownTemplateId: ID
+	"""
+	The built-in countdown drawn when no custom template is chosen.
+	"""
+	countdownStyle: PosterCountdownStyle!
 }
 
 """
@@ -40501,10 +40546,15 @@ input UpdatePosterOverlaySettingsInput {
 	"""
 	showDeletionDates: Boolean
 	"""
-	The custom template drawn as the countdown. Null draws the built-in
-	countdown; omitted keeps the current choice.
+	The custom template drawn as the countdown. Null draws
+	`countdownStyle`; omitted keeps the current choice.
 	"""
 	countdownTemplateId: ID
+	"""
+	The built-in countdown drawn when no custom template is chosen.
+	Omitted keeps the current style.
+	"""
+	countdownStyle: PosterCountdownStyle
 }
 
 """

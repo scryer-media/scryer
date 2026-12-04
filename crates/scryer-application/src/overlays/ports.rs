@@ -22,8 +22,10 @@ pub struct PosterOverlaySettings {
     /// when it will. Off by default.
     pub show_deletion_dates: bool,
     /// The template drawn as the deletion countdown; `None` draws the
-    /// built-in one.
+    /// built-in `countdown_style`.
     pub countdown_template_id: Option<String>,
+    /// The built-in countdown drawn when no template is chosen.
+    pub countdown_style: PosterCountdownStyle,
 }
 
 impl Default for PosterOverlaySettings {
@@ -32,7 +34,52 @@ impl Default for PosterOverlaySettings {
             reconcile_interval_seconds: DEFAULT_OVERLAY_RECONCILE_INTERVAL_SECONDS,
             show_deletion_dates: false,
             countdown_template_id: None,
+            countdown_style: PosterCountdownStyle::default(),
         }
+    }
+}
+
+/// The built-in "leaving in N days" countdowns an administrator can pick.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum PosterCountdownStyle {
+    /// A ribbon across the top-right corner.
+    #[default]
+    CornerRibbon,
+    /// A ribbon across the top-left corner.
+    CornerRibbonLeft,
+    /// A flag flush to the right edge, below the top badges.
+    Flag,
+    /// A bookmark hanging from the top edge, on the right.
+    Bookmark,
+    /// A rounded badge, top right, below the top badges.
+    Badge,
+}
+
+impl PosterCountdownStyle {
+    /// Every style, the default first.
+    pub const ALL: [Self; 5] = [
+        Self::CornerRibbon,
+        Self::CornerRibbonLeft,
+        Self::Flag,
+        Self::Bookmark,
+        Self::Badge,
+    ];
+
+    /// The stored form.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::CornerRibbon => "corner_ribbon",
+            Self::CornerRibbonLeft => "corner_ribbon_left",
+            Self::Flag => "flag",
+            Self::Bookmark => "bookmark",
+            Self::Badge => "badge",
+        }
+    }
+
+    /// The style a stored value names; `None` for one this build does not
+    /// know.
+    pub fn parse(value: &str) -> Option<Self> {
+        Self::ALL.into_iter().find(|style| style.as_str() == value)
     }
 }
 
@@ -1249,8 +1296,8 @@ pub trait PosterOverlayEngine: Send + Sync {
     }
     fn validate_template(&self, svg: &str) -> AppResult<()>;
     fn builtin_template(&self) -> &'static str;
-    /// The built-in deletion countdown on its own.
-    fn builtin_countdown_template(&self) -> &'static str;
+    /// A built-in deletion countdown on its own.
+    fn countdown_style_template(&self, style: PosterCountdownStyle) -> &'static str;
     /// The deletion countdown drawn on its own over the pushed poster of a
     /// title whose library has overlays off, over a template that draws no
     /// lifecycle field, and on season badges: the template the overlay

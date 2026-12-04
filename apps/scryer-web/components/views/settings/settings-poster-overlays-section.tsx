@@ -30,6 +30,8 @@ import {
 } from "@/components/ui/table";
 import { useTranslate } from "@/lib/context/translate-context";
 import type {
+  PosterCountdownChoice,
+  PosterCountdownStyle,
   PosterOverlayOverview,
   PosterOverlayPreviewFacet,
   PosterOverlayPreviewState,
@@ -42,6 +44,17 @@ import { selectorId } from "@/lib/utils/dom-ids";
 
 /** Radix Select forbids an empty value, so the built-in template needs a token. */
 export const BUILTIN_TEMPLATE_VALUE = "__builtin__";
+
+/** Built-in countdown styles share the select with custom templates. */
+const COUNTDOWN_STYLE_PREFIX = "__style__:";
+
+const COUNTDOWN_STYLE_KEYS: Record<PosterCountdownStyle, string> = {
+  CORNER_RIBBON: "settings.posterOverlays.countdownStyle.cornerRibbon",
+  CORNER_RIBBON_LEFT: "settings.posterOverlays.countdownStyle.cornerRibbonLeft",
+  FLAG: "settings.posterOverlays.countdownStyle.flag",
+  BOOKMARK: "settings.posterOverlays.countdownStyle.bookmark",
+  BADGE: "settings.posterOverlays.countdownStyle.badge",
+};
 
 const PANEL_CLASS =
   "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
@@ -78,7 +91,7 @@ type SettingsPosterOverlaysSectionProps = {
   setTemplateDraft: React.Dispatch<React.SetStateAction<PosterOverlayTemplateDraft | null>>;
   onStartTemplate: () => void;
   onStartCountdownTemplate: () => void;
-  onSetCountdownTemplate: (templateId: string | null) => void;
+  onSetCountdown: (choice: PosterCountdownChoice) => void;
   onEditTemplate: (templateId: string) => void;
   onRequestDeleteTemplate: (templateId: string) => void;
   onSaveTemplate: (event: React.FormEvent<HTMLFormElement>) => void;
@@ -114,7 +127,7 @@ export function SettingsPosterOverlaysSection({
   setTemplateDraft,
   onStartTemplate,
   onStartCountdownTemplate,
-  onSetCountdownTemplate,
+  onSetCountdown,
   onEditTemplate,
   onRequestDeleteTemplate,
   onSaveTemplate,
@@ -384,10 +397,19 @@ export function SettingsPosterOverlaysSection({
             {t("settings.posterOverlays.countdownTemplate")}
           </Label>
           <Select
-            value={overview.settings.countdownTemplateId ?? BUILTIN_TEMPLATE_VALUE}
+            value={
+              overview.settings.countdownTemplateId ??
+              `${COUNTDOWN_STYLE_PREFIX}${overview.settings.countdownStyle}`
+            }
             disabled={disabled}
             onValueChange={(value) =>
-              onSetCountdownTemplate(value === BUILTIN_TEMPLATE_VALUE ? null : value)
+              onSetCountdown(
+                value.startsWith(COUNTDOWN_STYLE_PREFIX)
+                  ? {
+                      style: value.slice(COUNTDOWN_STYLE_PREFIX.length) as PosterCountdownStyle,
+                    }
+                  : { templateId: value },
+              )
             }
           >
             <SelectTrigger
@@ -397,9 +419,11 @@ export function SettingsPosterOverlaysSection({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value={BUILTIN_TEMPLATE_VALUE}>
-                {t("settings.posterOverlays.builtinCountdown")}
-              </SelectItem>
+              {overview.countdownStyles.map(({ style }) => (
+                <SelectItem key={style} value={`${COUNTDOWN_STYLE_PREFIX}${style}`}>
+                  {t(COUNTDOWN_STYLE_KEYS[style])}
+                </SelectItem>
+              ))}
               {templates.map((template) => (
                 <SelectItem key={template.id} value={template.id}>
                   {template.name}

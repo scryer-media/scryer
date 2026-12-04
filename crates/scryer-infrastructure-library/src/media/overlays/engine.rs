@@ -42,14 +42,17 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use scryer_application::overlays::{
     CollectionPosterRequest, ItemArtworkKind, ItemBadgeRenderRequest, OverlayCountdown,
-    OverlayFields, PosterOverlayEngine, PosterOverlayLayerImage, PosterOverlayPreviewRequest,
-    PosterOverlayRenderRequest, PosterOverlayRendered, PosterOverlayVariant, PushComposeRequest,
-    PushComposeSource, PushImageFormat, PushPixels, PushShape,
+    OverlayFields, PosterCountdownStyle, PosterOverlayEngine, PosterOverlayLayerImage,
+    PosterOverlayPreviewRequest, PosterOverlayRenderRequest, PosterOverlayRendered,
+    PosterOverlayVariant, PushComposeRequest, PushComposeSource, PushImageFormat, PushPixels,
+    PushShape,
 };
 use scryer_application::{AppError, AppResult};
 
 use super::render::{
-    self, BUILTIN_TEMPLATE, COUNTDOWN_TEMPLATE, OverlayRenderer, normalize_collection_logo,
+    self, BUILTIN_TEMPLATE, COUNTDOWN_BADGE_TEMPLATE, COUNTDOWN_BOOKMARK_TEMPLATE,
+    COUNTDOWN_CORNER_LEFT_TEMPLATE, COUNTDOWN_FLAG_TEMPLATE, COUNTDOWN_TEMPLATE, OverlayRenderer,
+    normalize_collection_logo,
 };
 use crate::media::images::processor::HttpTitleImageProcessor;
 
@@ -632,8 +635,14 @@ impl PosterOverlayEngine for OverlayEngine {
         BUILTIN_TEMPLATE
     }
 
-    fn builtin_countdown_template(&self) -> &'static str {
-        COUNTDOWN_TEMPLATE
+    fn countdown_style_template(&self, style: PosterCountdownStyle) -> &'static str {
+        match style {
+            PosterCountdownStyle::CornerRibbon => COUNTDOWN_TEMPLATE,
+            PosterCountdownStyle::CornerRibbonLeft => COUNTDOWN_CORNER_LEFT_TEMPLATE,
+            PosterCountdownStyle::Flag => COUNTDOWN_FLAG_TEMPLATE,
+            PosterCountdownStyle::Bookmark => COUNTDOWN_BOOKMARK_TEMPLATE,
+            PosterCountdownStyle::Badge => COUNTDOWN_BADGE_TEMPLATE,
+        }
     }
 
     fn countdown_template(&self) -> Arc<str> {

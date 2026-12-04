@@ -10,10 +10,10 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::overlays::{
     ItemArtworkKind, ItemArtworkState, ItemBadgeCounts, OverlayMediaFacts, PlexCollectionList,
-    PlexCollectionMember, PlexCollectionTitle, PosterOverlayInputs, PosterOverlayLibraryConfig,
-    PosterOverlayPreviewPoster, PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState,
-    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushConnection,
-    PosterPushConnectionCounts, PosterPushState, PushImageFormat,
+    PlexCollectionMember, PlexCollectionTitle, PosterCountdownStyle, PosterOverlayInputs,
+    PosterOverlayLibraryConfig, PosterOverlayPreviewPoster, PosterOverlayRepository,
+    PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate,
+    PosterPushConnection, PosterPushConnectionCounts, PosterPushState, PushImageFormat,
 };
 use scryer_application::{AppResult, TitleImageKind};
 
@@ -238,7 +238,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
     async fn get_settings(&self) -> AppResult<PosterOverlaySettings> {
         let row = SqlRuntime::fetch_optional(
             self.read(),
-            "SELECT reconcile_interval_seconds, show_deletion_dates, countdown_template_id
+            "SELECT reconcile_interval_seconds, show_deletion_dates, countdown_template_id,
+                    countdown_style
                FROM poster_overlay_settings WHERE id = {}",
             &[SqlArg::Text(SETTINGS_ID.into())],
         )
@@ -254,6 +255,11 @@ impl PosterOverlayRepository for PosterOverlayStore {
             },
             show_deletion_dates: row.bool("show_deletion_dates")?,
             countdown_template_id: row.opt_text("countdown_template_id")?,
+            countdown_style: row
+                .opt_text("countdown_style")?
+                .as_deref()
+                .and_then(PosterCountdownStyle::parse)
+                .unwrap_or_default(),
         })
     }
 
@@ -263,18 +269,20 @@ impl PosterOverlayRepository for PosterOverlayStore {
             "save_poster_overlay_settings",
             "INSERT INTO poster_overlay_settings
                 (id, reconcile_interval_seconds, show_deletion_dates, countdown_template_id,
-                 updated_at)
-             VALUES ({}, {}, {}, {}, {})
+                 countdown_style, updated_at)
+             VALUES ({}, {}, {}, {}, {}, {})
              ON CONFLICT (id) DO UPDATE SET
                 reconcile_interval_seconds = excluded.reconcile_interval_seconds,
                 show_deletion_dates = excluded.show_deletion_dates,
                 countdown_template_id = excluded.countdown_template_id,
+                countdown_style = excluded.countdown_style,
                 updated_at = excluded.updated_at",
             vec![
                 SqlArg::Text(SETTINGS_ID.into()),
                 SqlArg::I64(i64::try_from(settings.reconcile_interval_seconds).unwrap_or(i64::MAX)),
                 SqlArg::Bool(settings.show_deletion_dates),
                 SqlArg::OptText(settings.countdown_template_id.clone()),
+                SqlArg::Text(settings.countdown_style.as_str().into()),
                 SqlArg::Timestamp(Utc::now()),
             ],
         )
