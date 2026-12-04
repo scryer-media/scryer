@@ -327,6 +327,9 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
       <div
         key={file.id}
         id={selectorId(fileRowIdPrefix, file.id)}
+        data-ui="media-file-row"
+        data-media-file-id={file.id}
+        data-quality-profile-key={file.qualityProfile?.key ?? ""}
         className={cn(
           "text-sm",
           selectedTitlePresentation
@@ -620,6 +623,13 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
                     "quality-profile",
                     group.key || "main",
                   )}
+                  data-ui="media-files-quality-profile-group"
+                  data-quality-profile-key={group.key}
+                  data-quality-profile-main={String(group.key === "")}
+                  data-quality-profile-wanted={String(
+                    Boolean(qualityProfileWantedKeys?.has(group.key)),
+                  )}
+                  data-quality-profile-file-count={group.files.length}
                   className={cn(
                     selectedTitlePresentation ? "space-y-4" : "space-y-2",
                   )}

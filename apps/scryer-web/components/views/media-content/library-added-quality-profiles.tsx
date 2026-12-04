@@ -172,6 +172,7 @@ export function LibraryAddedQualityProfiles({
     <div
       className="space-y-3"
       id={selectorId("library-quality-profiles", libraryId)}
+      data-library-id={libraryId}
     >
       {rows.length === 0 ? (
         <p className="text-xs text-[var(--scry-muted3)]">

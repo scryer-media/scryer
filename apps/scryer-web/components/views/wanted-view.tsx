@@ -247,6 +247,20 @@ function wantedItemSubtitle(item: WantedItem, t: Translate): string {
   return profile ? `${subtitle} · ${profile}` : subtitle;
 }
 
+/** Stable values a wanted row carries for automation; nothing here is shown. */
+function wantedItemDataAttributes(item: WantedItem) {
+  return {
+    "data-wanted-title-id": item.titleId,
+    "data-wanted-status": item.status,
+    "data-wanted-quality-profile-key": item.qualityProfile?.key ?? "",
+    "data-wanted-quality-profile-main": String(
+      item.qualityProfile?.isMain ?? true,
+    ),
+    "data-wanted-latest-decision":
+      item.latestReleaseDecision?.decisionCode ?? "",
+  };
+}
+
 function statusBadge(status: WantedStatus, t: Translate) {
   const colors: Record<WantedStatus, string> = {
     WANTED: "bg-[var(--scry-info-bg-strong)] text-[var(--scry-info-text)]",
@@ -770,6 +784,9 @@ function WantedItemsCard({
               {items.map((item) => (
                 <div
                   key={item.id}
+                  data-ui="wanted-item-card"
+                  data-wanted-item-id={item.id}
+                  {...wantedItemDataAttributes(item)}
                   className="rounded-[14px] border border-[var(--scry-border2)] bg-[var(--scry-surfC)] p-3 shadow-[0_12px_28px_rgba(2,6,23,0.10)]"
                 >
                   <div className="flex items-start justify-between gap-3">
@@ -1060,6 +1077,7 @@ function WantedItemsCard({
                       data-ui="wanted-item-row"
                       data-wanted-item-id={item.id}
                       data-wanted-title={item.titleName ?? item.titleId}
+                      {...wantedItemDataAttributes(item)}
                       className="group"
                     >
                       <TableCell className="text-center">

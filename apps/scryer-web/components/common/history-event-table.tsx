@@ -604,6 +604,13 @@ export function HistoryEventTable({
                     event.id,
                   )}
                   data-ui="settings-table-row"
+                  data-history-event-type={event.eventType}
+                  data-history-source-title={event.sourceTitle ?? undefined}
+                  data-history-quality-profile-key={
+                    event.qualityProfile === undefined
+                      ? undefined
+                      : (event.qualityProfile?.key ?? "")
+                  }
                   data-focused={event.id === focusEventId || undefined}
                   className="data-[focused]:bg-[rgba(var(--scry-accent-rgb),0.12)] @max-[64rem]/history:relative @max-[64rem]/history:grid @max-[64rem]/history:grid-cols-2 @max-[64rem]/history:gap-3 @max-[64rem]/history:p-3 @max-[64rem]/history:[&>td]:min-w-0 @max-[64rem]/history:[&>td]:p-0 @max-[64rem]/history:[&>td]:text-left @max-[64rem]/history:[&>td]:[overflow-wrap:anywhere]"
                 >
