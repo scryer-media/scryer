@@ -1,5 +1,6 @@
 -- Reference data fetched from the metadata gateway as one bundle: scene
--- numbering per TVDB series and the known release-group list. Every table is
+-- numbering per TVDB series, the known release-group list and the names that
+-- mean one season of a series. Every table is
 -- replaced whole when a bundle with a new hash arrives, so none of them grows
 -- beyond one bundle; an unchanged hash writes nothing.
 
@@ -47,4 +48,12 @@ CREATE TABLE known_release_groups (
     names BIGINT NOT NULL,
     word_risk DOUBLE PRECISION,
     joint BOOLEAN NOT NULL
+);
+
+-- Names that mean one TVDB season of a series, such as a sequel's own title.
+CREATE TABLE season_names (
+    tvdb_id BIGINT NOT NULL,
+    name TEXT NOT NULL,
+    season INTEGER NOT NULL,
+    PRIMARY KEY (tvdb_id, name)
 );

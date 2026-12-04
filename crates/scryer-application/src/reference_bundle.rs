@@ -1,5 +1,5 @@
-//! The reference bundle: scene numbering per TVDB series and the known
-//! release-group list, fetched from the metadata gateway as one file and
+//! The reference bundle: scene numbering per TVDB series, the known
+//! release-group list and the names that mean one season of a series, fetched from the metadata gateway as one file and
 //! normalised into the database.
 //!
 //! The gateway names each bundle by the BLAKE3 hash of its unpacked document. Scryer
@@ -188,6 +188,21 @@ pub struct SceneNumberingShow {
     pub ranges: Vec<SceneRange>,
 }
 
+/// A name that means one TVDB season of a series, such as a sequel's own
+/// title.
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct SeasonName {
+    pub name: String,
+    pub season: i32,
+}
+
+#[derive(Clone, Debug, PartialEq, Eq, Deserialize)]
+pub struct SeasonNameShow {
+    pub tvdb_id: i64,
+    #[serde(default)]
+    pub names: Vec<SeasonName>,
+}
+
 #[derive(Clone, Debug, PartialEq, Deserialize)]
 pub struct ReferenceBundle {
     pub format: i64,
@@ -195,6 +210,8 @@ pub struct ReferenceBundle {
     pub scene_numbering: Vec<SceneNumberingShow>,
     #[serde(default)]
     pub release_groups: Vec<KnownReleaseGroup>,
+    #[serde(default)]
+    pub season_names: Vec<SeasonNameShow>,
 }
 
 /// Reads and checks a bundle document. Anything out of shape refuses the whole
@@ -217,7 +234,10 @@ pub fn parse_reference_bundle(json: &[u8]) -> AppResult<ReferenceBundle> {
     let bundle: ReferenceBundle =
         serde_json::from_slice(json).map_err(|error| invalid(&error.to_string()))?;
 
-    if bundle.scene_numbering.len() > MAX_SHOWS || bundle.release_groups.len() > MAX_GROUPS {
+    if bundle.scene_numbering.len() > MAX_SHOWS
+        || bundle.release_groups.len() > MAX_GROUPS
+        || bundle.season_names.len() > MAX_SHOWS
+    {
         return Err(invalid("too many entries"));
     }
     let mut shows = HashSet::with_capacity(bundle.scene_numbering.len());
@@ -264,6 +284,25 @@ pub fn parse_reference_bundle(json: &[u8]) -> AppResult<ReferenceBundle> {
             return Err(invalid("a release group is out of shape"));
         }
     }
+    let mut season_shows = HashSet::with_capacity(bundle.season_names.len());
+    for show in &bundle.season_names {
+        if show.tvdb_id <= 0 || !season_shows.insert(show.tvdb_id) {
+            return Err(invalid("a season-name series id is missing or repeated"));
+        }
+        if show.names.len() > MAX_ROWS_PER_SHOW {
+            return Err(invalid("a series has too many rows"));
+        }
+        let mut names = HashSet::with_capacity(show.names.len());
+        for name in &show.names {
+            if name.name.trim().is_empty()
+                || name.name.len() > MAX_TEXT_BYTES
+                || name.season < 1
+                || !names.insert(name.name.as_str())
+            {
+                return Err(invalid("a season name is out of shape"));
+            }
+        }
+    }
     Ok(bundle)
 }
 
@@ -286,6 +325,9 @@ pub trait ReferenceBundleRepository: Send + Sync {
 
     /// Scene numbering of one series, when the bundle carries it.
     async fn scene_numbering(&self, tvdb_id: i64) -> AppResult<Option<SceneNumberingShow>>;
+
+    /// The names that mean one season of a series, ordered by season and name.
+    async fn season_names(&self, tvdb_id: i64) -> AppResult<Vec<SeasonName>>;
 }
 
 /// The store of an assembly without one: nothing applied, nothing kept.
@@ -311,6 +353,10 @@ impl ReferenceBundleRepository for NullReferenceBundleRepository {
 
     async fn scene_numbering(&self, _tvdb_id: i64) -> AppResult<Option<SceneNumberingShow>> {
         Ok(None)
+    }
+
+    async fn season_names(&self, _tvdb_id: i64) -> AppResult<Vec<SeasonName>> {
+        Ok(Vec::new())
     }
 }
 
@@ -384,6 +430,15 @@ impl AppUseCase {
             .library
             .reference_bundle
             .scene_numbering(tvdb_id)
+            .await
+    }
+
+    /// The names that mean one season of a TVDB series, as last applied.
+    pub async fn season_names(&self, tvdb_id: i64) -> AppResult<Vec<SeasonName>> {
+        self.services
+            .library
+            .reference_bundle
+            .season_names(tvdb_id)
             .await
     }
 }

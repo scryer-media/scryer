@@ -1,5 +1,5 @@
-//! Storage for the reference bundle: scene numbering per TVDB series and the
-//! known release-group list.
+//! Storage for the reference bundle: scene numbering per TVDB series, the
+//! known release-group list and the names that mean one season of a series.
 //!
 //! The tables hold exactly one bundle. A new bundle replaces all of them in one
 //! transaction; nothing is written while the gateway keeps serving the same one.
@@ -10,7 +10,7 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::reference_bundle::{
     AppliedReferenceBundle, KnownReleaseGroup, ReferenceBundle, ReferenceBundleRepository,
-    ReleaseGroupPlace, ReleaseGroupTier, SceneName, SceneNumberingShow, SceneRange,
+    ReleaseGroupPlace, ReleaseGroupTier, SceneName, SceneNumberingShow, SceneRange, SeasonName,
 };
 use scryer_application::{AppError, AppResult};
 
@@ -27,11 +27,12 @@ impl ReferenceBundleStore {
     }
 }
 
-const REFERENCE_TABLES: [&str; 4] = [
+const REFERENCE_TABLES: [&str; 5] = [
     "scene_numbering_ranges",
     "scene_numbering_names",
     "scene_numbering_shows",
     "known_release_groups",
+    "season_names",
 ];
 
 #[async_trait]
@@ -100,8 +101,21 @@ impl ReferenceBundleRepository for ReferenceBundleStore {
                 ]
             })
             .collect::<Vec<_>>();
+        let season_names = bundle
+            .season_names
+            .iter()
+            .flat_map(|show| {
+                show.names.iter().map(|name| {
+                    vec![
+                        SqlArg::I64(show.tvdb_id),
+                        SqlArg::Text(name.name.clone()),
+                        SqlArg::I32(name.season),
+                    ]
+                })
+            })
+            .collect::<Vec<_>>();
         // The transaction body may run more than once, so it clones from these.
-        let rows = Arc::new((shows, ranges, names, groups));
+        let rows = Arc::new((shows, ranges, names, groups, season_names));
         let state = vec![
             SqlArg::Text(blake3.to_string()),
             SqlArg::I64(bundle.format),
@@ -116,7 +130,7 @@ impl ReferenceBundleRepository for ReferenceBundleStore {
                     SqlRuntime::execute(SqlExec::Tx(tx), &format!("DELETE FROM {table}"), &[])
                         .await?;
                 }
-                let (shows, ranges, names, groups) = &*rows;
+                let (shows, ranges, names, groups, season_names) = &*rows;
                 SqlRuntime::execute_batch_insert(
                     tx,
                     "INSERT INTO scene_numbering_shows (tvdb_id, follows_tvdb)",
@@ -148,6 +162,14 @@ impl ReferenceBundleRepository for ReferenceBundleStore {
                         word_risk, joint)",
                     7,
                     groups.clone(),
+                    "",
+                )
+                .await?;
+                SqlRuntime::execute_batch_insert(
+                    tx,
+                    "INSERT INTO season_names (tvdb_id, name, season)",
+                    3,
+                    season_names.clone(),
                     "",
                 )
                 .await?;
@@ -229,6 +251,23 @@ impl ReferenceBundleRepository for ReferenceBundleStore {
             names,
             ranges,
         }))
+    }
+
+    async fn season_names(&self, tvdb_id: i64) -> AppResult<Vec<SeasonName>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT name, season FROM season_names WHERE tvdb_id = {} ORDER BY season, name",
+            &[SqlArg::I64(tvdb_id)],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(SeasonName {
+                name: row.text("name")?,
+                season: row.i32("season")?,
+            })
+        })
+        .collect()
     }
 }
 

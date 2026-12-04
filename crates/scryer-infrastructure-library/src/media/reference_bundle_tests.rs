@@ -19,6 +19,10 @@ const FIRST: &str = r#"{
   "release_groups": [
     {"key": "word", "display": "Word", "tier": "scene", "place": "lead", "names": 7, "word_risk": 0.5, "joint": true},
     {"key": "fixturegrp", "display": "FixtureGRP", "tier": "labelled", "place": "after_last_dash", "names": 40}
+  ],
+  "season_names": [
+    {"tvdb_id": 900001, "names": [{"name": "Fixture Show Second Act", "season": 2}, {"name": "Fixture Show", "season": 1}]},
+    {"tvdb_id": 900002, "names": [{"name": "Fixture Show", "season": 3}]}
   ]
 }"#;
 
@@ -69,6 +73,7 @@ async fn a_fresh_database_holds_no_bundle() {
     assert_eq!(store.applied_reference_bundle().await.unwrap(), None);
     assert!(store.known_release_groups().await.unwrap().is_empty());
     assert_eq!(store.scene_numbering(900001).await.unwrap(), None);
+    assert!(store.season_names(900001).await.unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -113,6 +118,18 @@ async fn an_applied_bundle_reads_back_as_it_was_written() {
         (40, None, false)
     );
     assert_eq!((groups[1].word_risk, groups[1].joint), (Some(0.5), true));
+
+    // Season names come back per series, by season then name.
+    let seasons = store.season_names(900001).await.unwrap();
+    assert_eq!(
+        seasons
+            .iter()
+            .map(|name| (name.name.as_str(), name.season))
+            .collect::<Vec<_>>(),
+        [("Fixture Show", 1), ("Fixture Show Second Act", 2)]
+    );
+    assert_eq!(store.season_names(900002).await.unwrap()[0].season, 3);
+    assert!(store.season_names(900009).await.unwrap().is_empty());
 }
 
 #[tokio::test]
@@ -143,6 +160,7 @@ async fn a_newer_bundle_replaces_every_row_of_the_old_one() {
     assert_eq!(count(&datastore, "scene_numbering_ranges").await, 1);
     assert_eq!(count(&datastore, "scene_numbering_names").await, 0);
     assert_eq!(count(&datastore, "known_release_groups").await, 1);
+    assert_eq!(count(&datastore, "season_names").await, 0);
     assert_eq!(store.scene_numbering(900001).await.unwrap(), None);
     assert_eq!(
         store.scene_numbering(900003).await.unwrap().unwrap().ranges,
@@ -169,6 +187,7 @@ async fn an_empty_bundle_clears_the_tables() {
         "scene_numbering_ranges",
         "scene_numbering_names",
         "known_release_groups",
+        "season_names",
     ] {
         assert_eq!(count(&datastore, table).await, 0, "{table}");
     }

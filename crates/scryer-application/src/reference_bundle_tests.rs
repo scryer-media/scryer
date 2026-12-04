@@ -20,6 +20,9 @@ const BUNDLE: &str = r#"{
   "release_groups": [
     {"key": "fixturegrp", "display": "FixtureGRP", "tier": "labelled", "place": "after_last_dash", "names": 40},
     {"key": "word", "display": "Word", "tier": "scene", "place": "lead", "names": 7, "word_risk": 0.5, "joint": true}
+  ],
+  "season_names": [
+    {"tvdb_id": 900001, "names": [{"name": "Fixture Show", "season": 1}, {"name": "Fixture Show Second Act", "season": 2}]}
   ]
 }"#;
 
@@ -53,6 +56,35 @@ fn a_bundle_reads_into_shows_ranges_names_and_groups() {
     assert_eq!((group.word_risk, group.joint), (None, false));
     let risky = &bundle.release_groups[1];
     assert_eq!((risky.word_risk, risky.joint), (Some(0.5), true));
+
+    assert_eq!(bundle.season_names.len(), 1);
+    assert_eq!(bundle.season_names[0].tvdb_id, 900001);
+    assert_eq!(
+        bundle.season_names[0].names[1],
+        SeasonName {
+            name: "Fixture Show Second Act".to_string(),
+            season: 2,
+        }
+    );
+}
+
+#[test]
+fn season_names_out_of_shape_refuse_the_bundle() {
+    for section in [
+        r#"[{"tvdb_id": 0, "names": []}]"#,
+        r#"[{"tvdb_id": 5, "names": []}, {"tvdb_id": 5, "names": []}]"#,
+        r#"[{"tvdb_id": 5, "names": [{"name": " ", "season": 2}]}]"#,
+        r#"[{"tvdb_id": 5, "names": [{"name": "Fixture", "season": 0}]}]"#,
+        r#"[{"tvdb_id": 5, "names": [{"name": "Fixture", "season": 1}, {"name": "Fixture", "season": 2}]}]"#,
+    ] {
+        let json = format!(r#"{{"format": 1, "season_names": {section}}}"#);
+        assert!(
+            parse_reference_bundle(json.as_bytes()).is_err(),
+            "{section}"
+        );
+    }
+    let absent = parse_reference_bundle(br#"{"format": 1}"#).expect("bundle");
+    assert!(absent.season_names.is_empty());
 }
 
 #[test]
@@ -174,6 +206,10 @@ impl ReferenceBundleRepository for MemoryStore {
 
     async fn scene_numbering(&self, _tvdb_id: i64) -> AppResult<Option<SceneNumberingShow>> {
         Ok(None)
+    }
+
+    async fn season_names(&self, _tvdb_id: i64) -> AppResult<Vec<SeasonName>> {
+        Ok(Vec::new())
     }
 }
 
