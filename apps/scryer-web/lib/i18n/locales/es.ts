@@ -5623,6 +5623,7 @@ const es: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "Usa heredar para volver al perfil global predeterminado para esta categoría de contenido.",
   "settings.qualityProfileInheritLabel": "Heredar del global",
+  "settings.qualityProfileInheritNamed": "Heredar del global ({{name}})",
   "settings.qualityProfileCatalogInvalid":
     "El catálogo de perfiles de calidad no es JSON válido.",
   "settings.qualityProfileUnknown":
@@ -6898,6 +6899,7 @@ const es: LocaleDictionary = {
   "title.catalogFilters.retry": "Reintentar las opciones de filtro",
   "title.defaultRootFolder": "Predeterminada ({{path}})",
   "title.inheritDefault": "Heredar predeterminado",
+  "title.inheritQualityProfile": "Heredar ({{name}})",
   "title.monitoredSection": "{{facet}} monitorizados",
   "title.searchReleasesAction": "Buscar lanzamientos",
   "title.queueLatest": "Descargar último",

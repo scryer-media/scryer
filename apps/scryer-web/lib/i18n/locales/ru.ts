@@ -939,6 +939,7 @@ const ru: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "Используйте наследование, чтобы применять глобальный профиль по умолчанию для этой категории контента.",
   "settings.qualityProfileInheritLabel": "Наследовать глобальный профиль",
+  "settings.qualityProfileInheritNamed": "Наследовать глобальный профиль ({{name}})",
   "settings.qualityProfileCatalogInvalid":
     "Каталог профилей качества содержит некорректный JSON.",
   "settings.qualityProfileUnknown":
@@ -1807,6 +1808,7 @@ const ru: LocaleDictionary = {
   "title.catalogFilters.retry": "Повторить загрузку параметров фильтра",
   "title.defaultRootFolder": "По умолчанию ({{path}})",
   "title.inheritDefault": "Наследовать значение по умолчанию",
+  "title.inheritQualityProfile": "Наследовать ({{name}})",
   "title.monitoredSection": "Отслеживаемые материалы: {{facet}}",
   "title.searchReleasesAction": "Искать релизы",
   "title.queueLatest": "Добавить последний релиз в очередь",

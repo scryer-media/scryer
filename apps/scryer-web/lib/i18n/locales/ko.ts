@@ -5486,6 +5486,7 @@ const ko: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "이 콘텐츠 카테고리의 글로벌 기본값으로 되돌리려면 상속을 사용하세요.",
   "settings.qualityProfileInheritLabel": "글로벌에서 상속",
+  "settings.qualityProfileInheritNamed": "글로벌에서 상속 ({{name}})",
   "settings.qualityProfileCatalogInvalid":
     "품질 프로필 카탈로그가 유효한 JSON이 아닙니다.",
   "settings.qualityProfileUnknown": '알 수 없는 품질 프로필 ID "{{id}}".',
@@ -6676,6 +6677,7 @@ const ko: LocaleDictionary = {
   "title.catalogFilters.retry": "필터 옵션 다시 시도",
   "title.defaultRootFolder": "기본값 ({{path}})",
   "title.inheritDefault": "기본값 상속",
+  "title.inheritQualityProfile": "상속 ({{name}})",
   "title.monitoredSection": "모니터링 중인 {{facet}}",
   "title.searchReleasesAction": "릴리스 검색",
   "title.queueLatest": "최신 대기열",

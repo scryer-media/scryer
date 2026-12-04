@@ -2275,6 +2275,7 @@ const zh_HK: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "使用繼承以回退到此內容類別的全局預設值。",
   "settings.qualityProfileInheritLabel": "從全局繼承",
+  "settings.qualityProfileInheritNamed": "從全局繼承（{{name}}）",
   "settings.qualityProfileCatalogInvalid": "質素配置目錄不是有效的 JSON。",
   "settings.qualityProfileUnknown": "未知的質素配置檔案 ID“{{id}}”。",
   "settings.qualitySettingsSaved": "質素設定已儲存。",
@@ -3373,6 +3374,7 @@ const zh_HK: LocaleDictionary = {
   "title.catalogFilters.retry": "重試篩選選項",
   "title.defaultRootFolder": "預設（{{path}}）",
   "title.inheritDefault": "繼承預設",
+  "title.inheritQualityProfile": "繼承（{{name}}）",
   "title.monitoredSection": "監控中的 {{facet}}",
   "title.searchReleasesAction": "搜尋發行",
   "title.queueLatest": "加入最新隊列",
