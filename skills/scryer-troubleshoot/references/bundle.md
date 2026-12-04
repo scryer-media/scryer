@@ -124,7 +124,7 @@ Counts and tallies only; names as pseudonyms such as `indexer-1(newznab)` or
 | `settings.acquisition` | enabled, poll_interval_seconds, walk_interval_seconds, walk_intensity, long_tail_backfill_max_scopes_per_cycle, long_tail_reconverge_days; internal, evidence only: never suggest changing them, route an abnormal value to `scryer-report-bug` |
 | `settings.recycle_bin` | enabled, custom_path_configured, retention_days, effective_paths, has_validation_error |
 | `network_configuration` | public_url_configured, trusted_proxies_configured, trusted_proxy_count |
-| `filesystems` | roots[{root, role, exists, filesystem_type, total_bytes, available_bytes, device_group}], same_filesystem_pairs |
+| `filesystems` | roots[{root, role, exists, filesystem_type, total_bytes, available_bytes, capacity_caveat, device_group}], same_filesystem_pairs |
 
 `process.open_files`: open-file limits and how many files Scryer has open.
 `hard_limit` null = unlimited. `startup_raise`: `raised` (from

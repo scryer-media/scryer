@@ -3,10 +3,10 @@ use async_graphql::ID;
 use chrono::{DateTime, Utc};
 use scryer_application::stored_paths::stored_path_to_path_buf;
 use scryer_application::{
-    ActivityEvent, ActivityWindowCounts, AppUseCase, BackupInfo, CatalogDiscoveryGroup,
-    CatalogDiscoveryGroupKind, CatalogDiscoveryQuery, CatalogDiscoveryResult,
-    CatalogDiscoverySurface, DashboardActivityStats, DeletePreview, DiscoveryBrowseLabel,
-    DiscoveryBrowseLabelFamily, DiscoveryConditions, DiscoveryFacetRecord,
+    ActivityEvent, ActivityWindowCounts, AppUseCase, BackupInfo, CapacityCaveat,
+    CatalogDiscoveryGroup, CatalogDiscoveryGroupKind, CatalogDiscoveryQuery,
+    CatalogDiscoveryResult, CatalogDiscoverySurface, DashboardActivityStats, DeletePreview,
+    DiscoveryBrowseLabel, DiscoveryBrowseLabelFamily, DiscoveryConditions, DiscoveryFacetRecord,
     DiscoveryHomeFilterOptions, DiscoveryHomeFilters, DiscoveryHomeQuery, DiscoveryHomeResult,
     DiscoveryItemDetailQuery, DiscoveryItemRecord, DiscoveryItemsQuery, DiscoveryItemsResult,
     DiscoveryNumberCondition, DiscoveryNumberField, DiscoverySectionItemsQuery,

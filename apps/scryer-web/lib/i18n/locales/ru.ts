@@ -11258,6 +11258,8 @@ const ru: LocaleDictionary = {
   "dashboard.rootCount": "Корневые папки: {{count}}",
   "dashboard.rootCountOne": "1 корневая папка",
   "dashboard.storageFree": "Свободно: {{size}}",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop сообщает для этой папки данные основного диска Mac. Реальное свободное место может отличаться.",
   "dashboard.storageUnavailable": "Данные об использовании недоступны",
   "dashboard.storageUsage": "{{used}}/{{total}} ТиБ",
   "dashboard.storageLibrarySize": "{{size}} в этой библиотеке",

@@ -18,6 +18,8 @@ struct RootFacts {
     filesystem_type: Option<String>,
     total_bytes: Option<u64>,
     available_bytes: Option<u64>,
+    /// Why the two figures may be another disk's, when such a reason is known.
+    capacity_caveat: Option<&'static str>,
     /// The root's volume, where the platform names one.
     volume: Option<String>,
 }
@@ -293,6 +295,7 @@ impl AppUseCase {
                     "filesystem_type": facts.filesystem_type,
                     "total_bytes": facts.total_bytes,
                     "available_bytes": facts.available_bytes,
+                    "capacity_caveat": facts.capacity_caveat,
                     "device_group": facts.volume.as_deref().and_then(|volume| groups.get(volume).copied()),
                 })
             })
@@ -315,14 +318,20 @@ fn probe_root(path: &str) -> RootFacts {
     let Ok(mark) = crate::disk::Disk::process().fingerprint_followed_blocking(path) else {
         return RootFacts::default();
     };
-    let space = crate::disk::capacity::StorageCapacity::process()
-        .refresh_blocking(path)
-        .ok();
+    let capacity = crate::disk::capacity::StorageCapacity::process();
+    let space = capacity.refresh_blocking(path).ok();
+    // Read from the sample that call left: no further disk call.
+    let capacity_caveat = capacity
+        .caveat(&path.to_string_lossy())
+        .map(|caveat| match caveat {
+            crate::CapacityCaveat::DockerDesktopFileShare => "docker_desktop_file_share",
+        });
     RootFacts {
         exists: true,
         filesystem_type: filesystem_type(path),
         total_bytes: space.as_ref().map(|space| space.total_bytes),
         available_bytes: space.as_ref().map(|space| space.available_bytes),
+        capacity_caveat,
         // A plain read names no volume on Windows, and such a root is in no
         // group.
         volume: mark.names_volume().then(|| mark.volume().to_stored()),

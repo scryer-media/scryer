@@ -4673,6 +4673,8 @@ const nl: LocaleDictionary = {
   "dashboard.rootCount": "{{count}} rootmappen",
   "dashboard.rootCountOne": "1 rootmap",
   "dashboard.storageFree": "{{size}} vrij",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop meldt voor deze map de hoofdschijf van de Mac. De werkelijke vrije ruimte kan afwijken.",
   "dashboard.storageUnavailable": "Gebruik niet beschikbaar",
   "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "{{size}} in deze bibliotheek",

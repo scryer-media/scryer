@@ -4690,6 +4690,8 @@ const ko: LocaleDictionary = {
   "dashboard.rootCount": "루트 {{count}}개",
   "dashboard.rootCountOne": "루트 1개",
   "dashboard.storageFree": "{{size}} 사용 가능",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop은 이 폴더에 대해 Mac의 기본 디스크 값을 보고합니다. 실제 여유 공간은 다를 수 있습니다.",
   "dashboard.storageUnavailable": "사용량을 확인할 수 없음",
   "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "이 라이브러리에 {{size}}",

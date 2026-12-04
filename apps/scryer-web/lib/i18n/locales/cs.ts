@@ -1914,6 +1914,8 @@ const cs: LocaleDictionary = {
   "dashboard.rootCount": "Kořenových složek: {{count}}",
   "dashboard.rootCountOne": "1 kořenová složka",
   "dashboard.storageFree": "volno {{size}}",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop u této složky hlásí hlavní disk Macu. Skutečné volné místo se může lišit.",
   "dashboard.storageUnavailable": "Využití nedostupné",
   "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "{{size}} v této knihovně",

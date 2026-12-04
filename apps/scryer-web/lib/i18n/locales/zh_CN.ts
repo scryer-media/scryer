@@ -4538,6 +4538,8 @@ const zh_CN: LocaleDictionary = {
   "dashboard.rootCount": "{{count}} 个根目录",
   "dashboard.rootCountOne": "1 个根目录",
   "dashboard.storageFree": "剩余 {{size}}",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop 对此文件夹报告的是 Mac 主磁盘的数据，实际可用空间可能不同。",
   "dashboard.storageUnavailable": "无法获取使用量",
   "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "此媒体库占 {{size}}",

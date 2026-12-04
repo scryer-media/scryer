@@ -528,6 +528,11 @@ pub fn from_storage_root_usage(usage: StorageRootUsage) -> StorageRootUsagePaylo
         facet: MediaFacetValue::from_domain(usage.facet),
         used_bytes: usage.used_bytes.map(Long::from),
         total_bytes: usage.total_bytes.map(Long::from),
+        capacity_caveat: usage.capacity_caveat.map(|caveat| match caveat {
+            CapacityCaveat::DockerDesktopFileShare => {
+                StorageCapacityCaveatValue::DockerDesktopFileShare
+            }
+        }),
         library_bytes: None,
     }
 }
