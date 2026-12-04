@@ -81,6 +81,9 @@ mod lists;
 
 #[path = "client_list_accounts.rs"]
 mod list_accounts;
+
+#[path = "client_reference_bundle.rs"]
+mod reference_bundle;
 pub use list_accounts::HttpListAccountAuthGateway;
 
 /// SHA-256 of a GraphQL query document, for Automatic Persisted Queries.
@@ -7788,6 +7791,13 @@ impl MetadataGateway for MetadataGatewayClient {
         }
         self.resolve_alias_title_refs(refs, kind, create_missing)
             .await
+    }
+
+    async fn reference_bundle(
+        &self,
+        known_blake3: Option<&str>,
+    ) -> AppResult<scryer_application::reference_bundle::ReferenceBundleFetch> {
+        self.fetch_reference_bundle(known_blake3).await
     }
 
     async fn canonical_tag_vocabulary(

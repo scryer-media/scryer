@@ -492,6 +492,32 @@ pub const BACKUP_TABLE_CATALOG: &[BackupTableCatalogEntry] = &[
         table: "canonical_tag_vocabulary_cache",
         classification: BackupTableClassification::ResetOnRestore,
     },
+    // The gateway's reference bundle. A restore clears it together with the
+    // hash it was applied from, so the next check fetches it again.
+    BackupTableCatalogEntry {
+        table: "reference_bundle_state",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "scene_numbering_shows",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "scene_numbering_ranges",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "scene_numbering_names",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "known_release_groups",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
+    BackupTableCatalogEntry {
+        table: "season_names",
+        classification: BackupTableClassification::ResetOnRestore,
+    },
     BackupTableCatalogEntry {
         table: "discovery_presentation_selection",
         classification: BackupTableClassification::ResetOnRestore,

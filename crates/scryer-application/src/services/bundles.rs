@@ -77,6 +77,8 @@ pub struct AppLibraryServices {
     /// preview time to plan the merge (FR-066/FR-071) and again at the title
     /// checkpoint to run it (FR-063–FR-067).
     pub(crate) title_merges: Arc<dyn crate::location::merge::engine::TitleMergeRepository>,
+    /// Scene numbering and known release groups fetched from the gateway.
+    pub(crate) reference_bundle: Arc<dyn crate::reference_bundle::ReferenceBundleRepository>,
 }
 
 #[derive(Clone)]
@@ -399,6 +401,7 @@ impl AppServices {
                 ),
                 location_operations: Arc::new(null_repositories::NullLocationOperationRepository),
                 title_merges: Arc::new(null_repositories::NullTitleMergeRepository),
+                reference_bundle: Arc::new(crate::reference_bundle::NullReferenceBundleRepository),
             },
             integrations: AppIntegrationServices {
                 indexer_configs,
