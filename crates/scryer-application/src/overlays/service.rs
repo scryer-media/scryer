@@ -16,12 +16,12 @@ use super::item_badges::{ItemBadgePassCounts, ItemBadges};
 use super::pass_memo::in_pass;
 use super::plex::PlexPush;
 use super::ports::{
-    MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS, PageDeletionDates, PosterOverlayDeletionDates,
-    PosterOverlayEngine, PosterOverlayInputs, PosterOverlayJellyfinClient,
-    PosterOverlayLibraryConfig, PosterOverlayPlexClient, PosterOverlayPreviewPoster,
-    PosterOverlayPreviewRequest, PosterOverlayRenderRequest, PosterOverlayRepository,
-    PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate,
-    PosterOverlayVariant, PosterPushConnectionCounts, PushPixels,
+    MIN_OVERLAY_RECONCILE_INTERVAL_SECONDS, PageDeletionDates, PosterCountdownStyle,
+    PosterOverlayDeletionDates, PosterOverlayEngine, PosterOverlayInputs,
+    PosterOverlayJellyfinClient, PosterOverlayLibraryConfig, PosterOverlayPlexClient,
+    PosterOverlayPreviewPoster, PosterOverlayPreviewRequest, PosterOverlayRenderRequest,
+    PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts,
+    PosterOverlayTemplate, PosterOverlayVariant, PosterPushConnectionCounts, PushPixels,
 };
 use super::push::{JellyfinPush, PosterPushCounts, PushTitle};
 use super::reasons;
@@ -1201,7 +1201,8 @@ pub struct PosterOverlayOverview {
     pub templates: Vec<PosterOverlayTemplate>,
     pub counts: PosterOverlayStatusCounts,
     pub builtin_template: &'static str,
-    pub builtin_countdown_template: &'static str,
+    /// Every built-in countdown style with its SVG, the default first.
+    pub countdown_styles: Vec<(PosterCountdownStyle, &'static str)>,
     pub pass: PosterOverlayPassProgress,
 }
 
@@ -1413,7 +1414,10 @@ impl AppUseCase {
                 false => PosterOverlayStatusCounts::default(),
             },
             builtin_template: overlays.engine.builtin_template(),
-            builtin_countdown_template: overlays.engine.builtin_countdown_template(),
+            countdown_styles: PosterCountdownStyle::ALL
+                .into_iter()
+                .map(|style| (style, overlays.engine.countdown_style_template(style)))
+                .collect(),
             pass: overlays.pass_progress(),
         })
     }
@@ -1568,16 +1572,18 @@ impl AppUseCase {
     }
 
     /// Update the reconcile interval, whether posters show lifecycle
-    /// deletion dates, and the template drawn as the countdown (`None`
-    /// keeps each of the last two; `Some(None)` draws the built-in
-    /// countdown). Turning dates on or off announces it once, so badges
-    /// appear or come off without waiting for a pass.
+    /// deletion dates, the template drawn as the countdown and the built-in
+    /// style drawn when there is none (`None` keeps each of the last three;
+    /// `Some(None)` draws the built-in style). Turning dates on or off
+    /// announces it once, so badges appear or come off without waiting for
+    /// a pass.
     pub async fn update_poster_overlay_settings(
         &self,
         actor: &User,
         reconcile_interval_seconds: u64,
         show_deletion_dates: Option<bool>,
         countdown_template_id: Option<Option<String>>,
+        countdown_style: Option<PosterCountdownStyle>,
     ) -> AppResult<PosterOverlaySettings> {
         self.require_app_permission(actor, AppPermission::ManageCatalogSettings)
             .await?;
@@ -1610,6 +1616,7 @@ impl AppUseCase {
             reconcile_interval_seconds,
             show_deletion_dates: show_deletion_dates.unwrap_or(shown_before),
             countdown_template_id,
+            countdown_style: countdown_style.unwrap_or(before.countdown_style),
         };
         overlays.repository.save_settings(&settings).await?;
         overlays.sync_countdown_template().await?;

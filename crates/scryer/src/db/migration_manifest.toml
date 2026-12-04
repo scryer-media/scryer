@@ -4849,3 +4849,20 @@ kind = "sql"
 file = "postgres/migrations/0388_poster_overlay_countdown_template.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 389
+description = "poster overlay countdown style"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0389_poster_overlay_countdown_style.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0389_poster_overlay_countdown_style.sql"
+engine = "postgres"
+scope = "all"

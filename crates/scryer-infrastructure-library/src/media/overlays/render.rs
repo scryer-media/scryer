@@ -37,9 +37,19 @@ type RgbaView<'a> = ImageBuffer<Rgba<u8>, &'a [u8]>;
 static EMBEDDED_FONT: &[u8] = include_bytes!("../../../assets/overlays/Inter-Bold.ttf");
 pub const EMBEDDED_FONT_FAMILY: &str = "Inter";
 pub static BUILTIN_TEMPLATE: &str = include_str!("../../../assets/overlays/default.svg");
-/// The built-in lifecycle countdown, drawn over templates that do not place
-/// one unless the overlay settings choose another template for it.
+/// The default lifecycle countdown, a ribbon across the top-right corner,
+/// drawn over templates that do not place one unless the overlay settings
+/// choose another style or template for it.
 pub static COUNTDOWN_TEMPLATE: &str = include_str!("../../../assets/overlays/countdown.svg");
+/// The other built-in countdown styles.
+pub static COUNTDOWN_CORNER_LEFT_TEMPLATE: &str =
+    include_str!("../../../assets/overlays/countdown-corner-left.svg");
+pub static COUNTDOWN_FLAG_TEMPLATE: &str =
+    include_str!("../../../assets/overlays/countdown-flag.svg");
+pub static COUNTDOWN_BOOKMARK_TEMPLATE: &str =
+    include_str!("../../../assets/overlays/countdown-bookmark.svg");
+pub static COUNTDOWN_BADGE_TEMPLATE: &str =
+    include_str!("../../../assets/overlays/countdown-badge.svg");
 /// The countdown for 16:9 episode title cards.
 pub static COUNTDOWN_LANDSCAPE_TEMPLATE: &str =
     include_str!("../../../assets/overlays/countdown-landscape.svg");

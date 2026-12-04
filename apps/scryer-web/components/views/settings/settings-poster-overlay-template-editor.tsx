@@ -278,7 +278,9 @@ export function SettingsPosterOverlayTemplateEditor({
                 disabled={busy}
                 onClick={() =>
                   setDraft((current) =>
-                    current ? { ...current, svg: overview.builtinTemplate } : current,
+                    current
+                      ? { ...current, svg: current.startSvg ?? overview.builtinTemplate }
+                      : current,
                   )
                 }
               >

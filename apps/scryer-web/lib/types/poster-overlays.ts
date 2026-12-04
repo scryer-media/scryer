@@ -2,8 +2,29 @@ export type PosterOverlaySettings = {
   reconcileIntervalSeconds: number;
   /** Titles a lifecycle rule is about to delete show a "leaving in N days" badge. */
   showDeletionDates: boolean;
-  /** The custom template drawn as that badge; `null` draws the built-in one. */
+  /** The custom template drawn as that badge; `null` draws `countdownStyle`. */
   countdownTemplateId: string | null;
+  /** The built-in countdown drawn when no custom template is chosen. */
+  countdownStyle: PosterCountdownStyle;
+};
+
+/** The built-in "leaving in N days" countdowns, as the server names them. */
+export type PosterCountdownStyle =
+  | "CORNER_RIBBON"
+  | "CORNER_RIBBON_LEFT"
+  | "FLAG"
+  | "BOOKMARK"
+  | "BADGE";
+
+/** What draws the countdown: a custom template, or a built-in style. */
+export type PosterCountdownChoice =
+  | { templateId: string }
+  | { style: PosterCountdownStyle };
+
+/** A built-in countdown style and its SVG. */
+export type PosterCountdownStyleOption = {
+  style: PosterCountdownStyle;
+  svg: string;
 };
 
 /** A media-server connection posters can be pushed to, with its switch and totals. */
@@ -72,8 +93,8 @@ export type PosterOverlayOverview = {
   counts: PosterOverlayCounts;
   pass: PosterOverlayPass;
   builtinTemplate: string;
-  /** The built-in countdown's SVG, for starting a countdown template from. */
-  builtinCountdownTemplate: string;
+  /** Every built-in countdown style, the default first, with its SVG. */
+  countdownStyles: PosterCountdownStyleOption[];
   templateSpecVersion: number;
   templateFields: string[];
   sampleOptions: PosterOverlaySampleOptions;
@@ -131,6 +152,8 @@ export type PosterOverlayTemplateDraft = {
   id: string;
   name: string;
   svg: string;
+  /** What "start again" restores; the built-in poster template when unset. */
+  startSvg?: string;
 };
 
 export type PosterOverlayTemplateValidation = {

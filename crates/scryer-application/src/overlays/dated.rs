@@ -64,7 +64,7 @@ pub(crate) type DatedPosterCache = Arc<Mutex<DatedPosters>>;
 
 impl AppPosterOverlayServices {
     /// Load the countdown template the settings choose into the engine, or
-    /// the built-in one when they choose none or it is gone.
+    /// their built-in style when they choose none or it is gone.
     pub async fn sync_countdown_template(&self) -> AppResult<()> {
         let settings = self.repository.get_settings().await?;
         let svg = match settings.countdown_template_id.as_deref() {
@@ -75,7 +75,11 @@ impl AppPosterOverlayServices {
                 .map(|template| template.svg),
             None => None,
         };
-        self.engine.set_countdown_template(svg.as_deref());
+        let svg = svg.as_deref().unwrap_or_else(|| {
+            self.engine
+                .countdown_style_template(settings.countdown_style)
+        });
+        self.engine.set_countdown_template(Some(svg));
         Ok(())
     }
 

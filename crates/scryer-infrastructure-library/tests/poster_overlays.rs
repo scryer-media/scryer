@@ -15,11 +15,11 @@ use image::{ImageFormat, Rgb, RgbImage};
 use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
     AppPosterOverlayServices, ItemArtwork, ItemArtworkRead, OverlayPass, PlexMaintenanceWindow,
-    PlexMovieVersion, PlexPosterItem, PlexPosterUpload, PosterOverlayDeletionDates,
-    PosterOverlayImageRead, PosterOverlayJellyfinClient, PosterOverlayOutcome,
-    PosterOverlayPlexClient, PosterOverlayRepository, PosterPushState, PushImageFormat,
-    change_key_countdown, countdown_version, image_content_type, overlay_title_for_proxy_source,
-    reasons,
+    PlexMovieVersion, PlexPosterItem, PlexPosterUpload, PosterCountdownStyle,
+    PosterOverlayDeletionDates, PosterOverlayImageRead, PosterOverlayJellyfinClient,
+    PosterOverlayOutcome, PosterOverlayPlexClient, PosterOverlayRepository, PosterPushState,
+    PushImageFormat, change_key_countdown, countdown_version, image_content_type,
+    overlay_title_for_proxy_source, reasons,
 };
 use scryer_application::{
     AppError, AppResult, ImageProxyKind, ImageProxyRegistration, ImageProxyRepository,
@@ -3665,16 +3665,38 @@ async fn the_deletion_date_setting_starts_off_and_is_kept() {
         !initial.show_deletion_dates,
         "off until an operator turns it on"
     );
+    assert_eq!(
+        initial.countdown_style,
+        PosterCountdownStyle::CornerRibbon,
+        "the corner ribbon until an operator picks another"
+    );
 
     let wanted = scryer_application::overlays::PosterOverlaySettings {
         reconcile_interval_seconds: 7_200,
         show_deletion_dates: true,
         countdown_template_id: None,
+        countdown_style: PosterCountdownStyle::Flag,
     };
     store.save_settings(&wanted).await.expect("save settings");
     let stored = store.get_settings().await.expect("read settings");
-    assert_eq!(stored.reconcile_interval_seconds, 7_200);
-    assert!(stored.show_deletion_dates);
+    assert_eq!(stored, wanted);
+
+    // Every style is stored and read back as itself.
+    for style in PosterCountdownStyle::ALL {
+        let settings = scryer_application::overlays::PosterOverlaySettings {
+            countdown_style: style,
+            ..wanted.clone()
+        };
+        store.save_settings(&settings).await.expect("save settings");
+        assert_eq!(
+            store
+                .get_settings()
+                .await
+                .expect("read settings")
+                .countdown_style,
+            style
+        );
+    }
 }
 
 #[tokio::test]
@@ -3696,20 +3718,17 @@ async fn a_deleted_countdown_template_leaves_the_built_in_one() {
     store.save_template(&template).await.expect("save template");
     let chosen = scryer_application::overlays::PosterOverlaySettings {
         countdown_template_id: Some(template.id.clone()),
+        countdown_style: PosterCountdownStyle::Bookmark,
         ..Default::default()
     };
     store.save_settings(&chosen).await.expect("save settings");
     assert_eq!(store.get_settings().await.expect("read settings"), chosen);
 
     assert!(store.delete_template(&template.id).await.expect("delete"));
-    assert_eq!(
-        store
-            .get_settings()
-            .await
-            .expect("read settings")
-            .countdown_template_id,
-        None
-    );
+    let after = store.get_settings().await.expect("read settings");
+    assert_eq!(after.countdown_template_id, None);
+    // The style picked before the template comes back.
+    assert_eq!(after.countdown_style, PosterCountdownStyle::Bookmark);
 }
 
 /// Libraries with overlays on and off, titles of two facets in each, push

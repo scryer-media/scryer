@@ -22,6 +22,7 @@ import {
   validatePosterOverlayTemplateQuery,
 } from "@/lib/graphql/queries";
 import type {
+  PosterCountdownChoice,
   PosterOverlayCounts,
   PosterOverlayOverview,
   PosterOverlayPass,
@@ -236,21 +237,28 @@ export function usePosterOverlays() {
     [reconcileIntervalSeconds, run],
   );
 
-  /** The countdown template, saved as soon as it is chosen; `null` is the built-in one. */
-  const setCountdownTemplate = React.useCallback(
-    async (countdownTemplateId: string | null) => {
+  /**
+   * The countdown, saved as soon as it is chosen: a custom template, or a
+   * built-in style and no template.
+   */
+  const setCountdown = React.useCallback(
+    async (choice: PosterCountdownChoice) => {
       if (reconcileIntervalSeconds === undefined) {
         return false;
       }
+      const chosen =
+        "templateId" in choice
+          ? { countdownTemplateId: choice.templateId }
+          : { countdownTemplateId: null, countdownStyle: choice.style };
       const saved = await run(
         updatePosterOverlaySettingsMutation,
-        { input: { reconcileIntervalSeconds, countdownTemplateId } },
+        { input: { reconcileIntervalSeconds, ...chosen } },
         "settings.posterOverlays.saveError",
         (data, current) => ({
           ...current,
           settings: {
             ...current.settings,
-            countdownTemplateId,
+            ...chosen,
             ...(data.updatePosterOverlaySettings as Partial<PosterOverlaySettings>),
           },
         }),
@@ -402,7 +410,7 @@ export function usePosterOverlays() {
     setLibrary,
     saveSettings,
     setShowDeletionDates,
-    setCountdownTemplate,
+    setCountdown,
     saveTemplate,
     deleteTemplate,
     rebuild,

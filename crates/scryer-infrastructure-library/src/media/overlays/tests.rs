@@ -6,7 +6,7 @@ use async_trait::async_trait;
 use image::{ImageFormat, Rgb, RgbImage};
 use scryer_application::AppResult;
 use scryer_application::overlays::{
-    MAX_PUSH_BYTES, OverlayFields, OverlayMediaFacts, PosterOverlayEngine,
+    MAX_PUSH_BYTES, OverlayFields, OverlayMediaFacts, PosterCountdownStyle, PosterOverlayEngine,
     PosterOverlayRenderRequest, PosterOverlayVariant, PushComposeRequest, PushComposeSource,
     PushImageFormat, PushShape, reasons,
 };
@@ -427,11 +427,17 @@ fn the_default_countdown_draws_over_a_template_that_places_none() {
     let dated = renderer
         .compose(&original, BUILTIN_TEMPLATE, &countdown_values("3"))
         .unwrap();
-    // The band spans the poster's width in its lower third.
-    let (x, y) = (20, 1050 * 750 / 1500);
-    assert_ne!(dated.get_pixel(x, y), undated.get_pixel(x, y), "band drawn");
-    // Away from the band the poster is as before.
-    assert_eq!(dated.get_pixel(x, 300), undated.get_pixel(x, 300));
+    // The ribbon crosses the top-right corner.
+    let (x, y) = (880 * 500 / 1000, 200 * 750 / 1500);
+    assert_ne!(
+        dated.get_pixel(x, y),
+        undated.get_pixel(x, y),
+        "ribbon drawn"
+    );
+    // Away from the ribbon the poster is as before.
+    for (x, y) in [(20, 20), (20, 525), (250, 300), (480, 700)] {
+        assert_eq!(dated.get_pixel(x, y), undated.get_pixel(x, y), "at {x},{y}");
+    }
 
     // A template that shows the countdown its own way gets no second one.
     let own = template(
@@ -1712,4 +1718,61 @@ fn a_format_logo_is_drawn_where_its_label_was() {
     // Centred on x 500, where the label was anchored.
     let centre = f64::from(left + right) / 2.0 * 1000.0 / f64::from(width);
     assert!((centre - 500.0).abs() < 15.0, "centred: {centre}");
+}
+
+#[test]
+fn every_countdown_style_draws_each_day_and_the_side_ones_keep_the_top_badges() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    let original = poster(ImageFormat::Png, 500, 750);
+    let renderer = OverlayRenderer::new();
+    let undated = renderer
+        .compose(&original, BUILTIN_TEMPLATE, &sample_fields())
+        .unwrap();
+    assert_eq!(
+        engine.countdown_style_template(PosterCountdownStyle::default()),
+        COUNTDOWN_TEMPLATE
+    );
+    let mut drawn = std::collections::HashSet::new();
+    for style in PosterCountdownStyle::ALL {
+        let svg = engine.countdown_style_template(style);
+        assert!(drawn.insert(svg), "{style:?} has a template of its own");
+        template::validate(svg).unwrap_or_else(|error| panic!("{style:?}: {error}"));
+        assert!(template::uses_lifecycle_fields(svg), "{style:?}");
+        renderer.set_countdown_template(Some(svg));
+        let mut days_drawn = Vec::new();
+        for days in ["0", "1", "3", "30", "365"] {
+            let dated = renderer
+                .compose(&original, BUILTIN_TEMPLATE, &countdown_values(days))
+                .unwrap();
+            assert!(dated != undated, "{style:?} draws {days} days");
+            // The lower half, where the built-in template's edition and
+            // audio badges sit, is never covered.
+            for y in (375..750).step_by(5) {
+                for x in (0..500).step_by(5) {
+                    assert_eq!(dated.get_pixel(x, y), undated.get_pixel(x, y), "{style:?}");
+                }
+            }
+            // The flag and the badge sit below the top badge row.
+            if matches!(
+                style,
+                PosterCountdownStyle::Flag | PosterCountdownStyle::Badge
+            ) {
+                for y in (0..85).step_by(3) {
+                    for x in (0..500).step_by(3) {
+                        assert_eq!(
+                            dated.get_pixel(x, y),
+                            undated.get_pixel(x, y),
+                            "{style:?} at {x},{y}"
+                        );
+                    }
+                }
+            }
+            days_drawn.push(dated);
+        }
+        assert!(
+            days_drawn.windows(2).all(|pair| pair[0] != pair[1]),
+            "{style:?} shows each day differently"
+        );
+    }
 }
