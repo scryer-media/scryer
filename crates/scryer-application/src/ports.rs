@@ -9269,6 +9269,43 @@ pub trait JobRunRepository: Send + Sync {
 
     async fn update_job_run(&self, run: &JobRunRecord) -> AppResult<JobRunRecord>;
 
+    /// Set the status of a run that has not ended, as a cancel, pause or
+    /// resume does. Returns false, writing nothing, when the run has ended or
+    /// does not exist.
+    async fn update_job_run_control_status(
+        &self,
+        run_id: &str,
+        status: JobRunStatus,
+    ) -> AppResult<bool> {
+        let Some(mut run) = self.get_job_run(run_id).await? else {
+            return Ok(false);
+        };
+        if run.status.is_terminal() {
+            return Ok(false);
+        }
+        run.status = status;
+        self.update_job_run(&run).await?;
+        Ok(true)
+    }
+
+    /// Store a run's typed progress, leaving everything else as it is. Does
+    /// nothing once the run has ended.
+    async fn update_job_run_progress(
+        &self,
+        run_id: &str,
+        progress: &crate::JobRunProgress,
+    ) -> AppResult<()> {
+        let Some(mut run) = self.get_job_run(run_id).await? else {
+            return Ok(());
+        };
+        if run.status.is_terminal() {
+            return Ok(());
+        }
+        run.activity.progress = progress.clone();
+        self.update_job_run(&run).await?;
+        Ok(())
+    }
+
     async fn get_job_run(&self, run_id: &str) -> AppResult<Option<JobRunRecord>>;
 
     async fn list_job_runs(

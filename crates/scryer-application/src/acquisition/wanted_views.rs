@@ -1263,6 +1263,7 @@ fn acquisition_search_state_for_status(status: JobRunStatus, cancelled: bool) ->
         JobRunStatus::Completed => "completed",
         JobRunStatus::Failed => "failed",
         JobRunStatus::Warning => "completed",
+        JobRunStatus::Cancelled => "cancelled",
         _ => "running",
     }
 }
@@ -1482,6 +1483,7 @@ impl AppUseCase {
 
         let now = chrono::Utc::now();
         let mut run = JobRunRecord {
+            activity: Default::default(),
             id: Id::new().0,
             job_key: JobKey::AcquisitionSearch,
             operation_type: format!(
@@ -1737,6 +1739,7 @@ impl AppUseCase {
 
         let now = chrono::Utc::now();
         let run = JobRunRecord {
+            activity: Default::default(),
             id: job_run_id,
             job_key: JobKey::AcquisitionSearch,
             operation_type: format!(

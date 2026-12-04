@@ -1878,6 +1878,7 @@ impl AppUseCase {
             .events
             .job_runs
             .create_job_run(&JobRunRecord {
+                activity: Default::default(),
                 id: Id::new().0,
                 job_key,
                 operation_type: operation_type.unwrap_or_else(|| job_key.as_str().to_string()),

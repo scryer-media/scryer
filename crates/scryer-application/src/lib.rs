@@ -663,7 +663,8 @@ pub use indexer_requests::{
     IndexerRequestTally, newznab_call_label,
 };
 pub use jobs::definitions::{
-    JobCategory, JobDefinition, JobKey, JobRun, JobRunRecord, JobRunStatus, JobRunTracker,
+    JobCategory, JobDefinition, JobKey, JobProgressUnit, JobRun, JobRunActivity, JobRunControls,
+    JobRunProgress, JobRunRecord, JobRunStatus, JobRunSubject, JobRunTracker, JobRunsOn,
     JobScheduleInfo, JobScheduleKind, JobSection, JobTriggerSource,
     LIFECYCLE_PLAYBACK_WATCH_INTERVAL_SECONDS, LIFECYCLE_RULE_EVALUATION_INTERVAL_SECONDS,
     LibraryProbeSignature,

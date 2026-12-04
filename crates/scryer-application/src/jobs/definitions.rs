@@ -104,6 +104,10 @@ pub enum JobTriggerSource {
     ScheduledInterval,
     ScheduledDaily,
     SystemInternal,
+    /// Started by a rule; the run's `trigger_ref_id` names the rule.
+    Rule,
+    /// Started by a quality profile; the run's `trigger_ref_id` names it.
+    QualityProfile,
 }
 
 impl JobTriggerSource {
@@ -114,6 +118,8 @@ impl JobTriggerSource {
             Self::ScheduledInterval => "scheduled_interval",
             Self::ScheduledDaily => "scheduled_daily",
             Self::SystemInternal => "system_internal",
+            Self::Rule => "rule",
+            Self::QualityProfile => "quality_profile",
         }
     }
 
@@ -124,6 +130,8 @@ impl JobTriggerSource {
             "scheduled_interval" => Some(Self::ScheduledInterval),
             "scheduled_daily" => Some(Self::ScheduledDaily),
             "system_internal" => Some(Self::SystemInternal),
+            "rule" => Some(Self::Rule),
+            "quality_profile" => Some(Self::QualityProfile),
             _ => None,
         }
     }
@@ -137,6 +145,12 @@ pub enum JobRunStatus {
     Completed,
     Warning,
     Failed,
+    /// Stopped by its pause hook; resumes where it left off.
+    Paused,
+    /// Cancel was asked for; the job stops at its next safe point.
+    Cancelling,
+    /// Ended because it was cancelled.
+    Cancelled,
 }
 
 impl JobRunStatus {
@@ -148,6 +162,9 @@ impl JobRunStatus {
             Self::Completed => "completed",
             Self::Warning => "warning",
             Self::Failed => "failed",
+            Self::Paused => "paused",
+            Self::Cancelling => "cancelling",
+            Self::Cancelled => "cancelled",
         }
     }
 
@@ -159,13 +176,142 @@ impl JobRunStatus {
             "completed" => Some(Self::Completed),
             "warning" => Some(Self::Warning),
             "failed" => Some(Self::Failed),
+            "paused" => Some(Self::Paused),
+            "cancelling" => Some(Self::Cancelling),
+            "cancelled" => Some(Self::Cancelled),
             _ => None,
         }
     }
 
     pub fn is_terminal(self) -> bool {
-        matches!(self, Self::Completed | Self::Warning | Self::Failed)
+        matches!(
+            self,
+            Self::Completed | Self::Warning | Self::Failed | Self::Cancelled
+        )
     }
+
+    /// States set by a control (cancel or pause) rather than by the job. A
+    /// job's own progress write does not move a run out of them; only the
+    /// control that set them, or the run ending, does.
+    pub fn is_control_held(self) -> bool {
+        matches!(self, Self::Paused | Self::Cancelling)
+    }
+
+    /// Every status a run can be in before it ends.
+    pub const ACTIVE: [Self; 5] = [
+        Self::Queued,
+        Self::Discovering,
+        Self::Running,
+        Self::Paused,
+        Self::Cancelling,
+    ];
+}
+
+/// Where a job run executes.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum JobRunsOn {
+    /// In the Scryer process itself.
+    #[default]
+    Scryer,
+    /// On the named worker.
+    Worker(String),
+}
+
+impl JobRunsOn {
+    /// The worker name, or `None` for Scryer itself; the stored form.
+    pub fn worker(&self) -> Option<&str> {
+        match self {
+            Self::Scryer => None,
+            Self::Worker(name) => Some(name.as_str()),
+        }
+    }
+
+    pub fn from_worker(worker: Option<String>) -> Self {
+        worker.map_or(Self::Scryer, Self::Worker)
+    }
+}
+
+/// What a run's `done` and `total` count.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum JobProgressUnit {
+    Items,
+    Files,
+    Titles,
+    Bytes,
+    Frames,
+}
+
+impl JobProgressUnit {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Items => "items",
+            Self::Files => "files",
+            Self::Titles => "titles",
+            Self::Bytes => "bytes",
+            Self::Frames => "frames",
+        }
+    }
+
+    pub fn parse(value: &str) -> Option<Self> {
+        match value {
+            "items" => Some(Self::Items),
+            "files" => Some(Self::Files),
+            "titles" => Some(Self::Titles),
+            "bytes" => Some(Self::Bytes),
+            "frames" => Some(Self::Frames),
+            _ => None,
+        }
+    }
+}
+
+/// Progress every run can report in the same shape, so a client can draw it
+/// without knowing the job. A job's own detail stays in `progress_json`.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct JobRunProgress {
+    pub done: Option<i64>,
+    pub total: Option<i64>,
+    pub unit: Option<JobProgressUnit>,
+    /// Units per second.
+    pub rate: Option<f64>,
+    pub estimated_finish_at: Option<DateTime<Utc>>,
+    /// A stable code for the step the run is on, such as `DISCOVERING`.
+    pub phase: Option<String>,
+}
+
+impl JobRunProgress {
+    pub fn is_empty(&self) -> bool {
+        self == &Self::default()
+    }
+}
+
+/// What a run acts on, in the subject columns runs already have.
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct JobRunSubject {
+    pub title_id: Option<String>,
+    pub collection_id: Option<String>,
+    pub episode_id: Option<String>,
+    pub release_id: Option<String>,
+    pub media_file_id: Option<String>,
+}
+
+/// The common fields of a run beyond its job, status and times.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+pub struct JobRunActivity {
+    /// The rule or quality profile behind a `Rule` or `QualityProfile`
+    /// trigger.
+    pub trigger_ref_id: Option<String>,
+    pub runs_on: JobRunsOn,
+    pub subject: JobRunSubject,
+    pub progress: JobRunProgress,
+    /// Reason code of how the run ended, when the outcome has one.
+    pub outcome_reason: Option<String>,
+}
+
+/// Which controls a run honours. Held in memory for active runs only.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct JobRunControls {
+    pub cancellable: bool,
+    pub pausable: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
@@ -728,6 +874,8 @@ pub struct JobRunRecord {
     pub completed_at: Option<DateTime<Utc>>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
+    #[serde(default)]
+    pub activity: JobRunActivity,
 }
 
 #[derive(Clone, Debug)]
@@ -752,6 +900,9 @@ pub struct JobRun {
     pub error_text: Option<String>,
     pub progress_json: Option<String>,
     pub library_scan_progress: Option<LibraryScanSession>,
+    pub activity: JobRunActivity,
+    /// Controls the run honours; set by the tracker from its registration.
+    pub controls: JobRunControls,
 }
 
 impl JobRun {
@@ -804,6 +955,8 @@ impl JobRun {
                 record.progress_json.clone()
             },
             library_scan_progress,
+            activity: record.activity.clone(),
+            controls: JobRunControls::default(),
         }
     }
 }
@@ -1246,6 +1399,8 @@ mod tests {
         let tracker = JobRunTracker::new();
         let now = Utc::now();
         let run = JobRun {
+            activity: Default::default(),
+            controls: Default::default(),
             id: "run-1".to_string(),
             operation_type: "background_library_refresh_series".to_string(),
             actor_user_id: None,
@@ -1313,6 +1468,8 @@ mod tests {
     fn list_sync_run(id: &str, status: JobRunStatus) -> JobRun {
         let now = Utc::now();
         JobRun {
+            activity: Default::default(),
+            controls: Default::default(),
             id: id.to_string(),
             operation_type: JobKey::ListSync.as_str().to_string(),
             actor_user_id: None,

@@ -48,6 +48,8 @@ fn custom_job_trigger_label(trigger_source: JobTriggerSource) -> &'static str {
         JobTriggerSource::ScheduledInterval
         | JobTriggerSource::ScheduledDaily
         | JobTriggerSource::SystemInternal => "schedule",
+        JobTriggerSource::Rule => "rule",
+        JobTriggerSource::QualityProfile => "quality_profile",
     }
 }
 

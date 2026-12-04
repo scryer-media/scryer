@@ -11,6 +11,7 @@ const RUN_ID: &str = "list-sync-ending";
 fn running_list_sync() -> JobRunRecord {
     let now = chrono::Utc::now();
     JobRunRecord {
+        activity: Default::default(),
         id: RUN_ID.to_string(),
         job_key: JobKey::ListSync,
         operation_type: JobKey::ListSync.as_str().to_string(),

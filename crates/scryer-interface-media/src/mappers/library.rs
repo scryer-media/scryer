@@ -720,6 +720,27 @@ pub fn from_job_run(run: JobRun) -> JobRunPayload {
         error_text: run.error_text,
         progress_json: run.progress_json.map(json_string_to_value),
         library_scan_progress: run.library_scan_progress.map(from_library_scan_session),
+        trigger_ref_id: run.activity.trigger_ref_id.map(Into::into),
+        runs_on: JobRunsOnPayload {
+            worker: run.activity.runs_on.worker().map(str::to_owned),
+        },
+        progress: JobRunProgressPayload {
+            done: run.activity.progress.done.map(Long),
+            total: run.activity.progress.total.map(Long),
+            unit: run
+                .activity
+                .progress
+                .unit
+                .map(JobProgressUnitValue::from_application),
+            rate: run.activity.progress.rate,
+            estimated_finish_at: run.activity.progress.estimated_finish_at,
+            phase: run.activity.progress.phase,
+        },
+        outcome_reason: run.activity.outcome_reason,
+        controls: JobRunControlsPayload {
+            cancellable: run.controls.cancellable && !run.status.is_terminal(),
+            pausable: run.controls.pausable && !run.status.is_terminal(),
+        },
     }
 }
 

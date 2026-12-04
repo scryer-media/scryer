@@ -102,6 +102,7 @@ impl AppUseCase {
         }
         let now = self.runtime.environment.now();
         let run = JobRunRecord {
+            activity: Default::default(),
             id: Id::new().0,
             job_key: JobKey::MediaFileRescore,
             operation_type: format!(

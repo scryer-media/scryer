@@ -67,6 +67,7 @@ impl AppUseCase {
     {
         let now = Utc::now();
         let mut run = JobRunRecord {
+            activity: Default::default(),
             id: Id::new().0,
             job_key: JobKey::ReleaseGrab,
             operation_type: format!("release_grab:{kind}"),

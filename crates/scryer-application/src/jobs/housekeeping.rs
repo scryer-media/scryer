@@ -1877,6 +1877,7 @@ impl AppUseCase {
 
         let now = chrono::Utc::now();
         let mut run = JobRunRecord {
+            activity: Default::default(),
             id: Id::new().0,
             job_key: JobKey::RecycleBinRestore,
             operation_type: format!("recycle_bin_restore:{library_id}:{entry_id}"),
@@ -2300,6 +2301,7 @@ impl AppUseCase {
     ) -> AppResult<(JobRunRecord, JobRun, DomainEventActor)> {
         let now = chrono::Utc::now();
         let mut run = JobRunRecord {
+            activity: Default::default(),
             id: Id::new().0,
             job_key,
             operation_type,

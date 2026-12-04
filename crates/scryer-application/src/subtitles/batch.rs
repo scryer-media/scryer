@@ -157,6 +157,7 @@ impl AppUseCase {
             })?;
         let now = Utc::now();
         let run = JobRunRecord {
+            activity: Default::default(),
             id: Id::new().0,
             job_key: JobKey::SubtitleSearch,
             operation_type: format!("episode_subtitle_search:{}:{}", title.library_id, title.id),

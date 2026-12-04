@@ -19,6 +19,7 @@ fn test_job_run_record(
 ) -> JobRunRecord {
     let completed_at = status.is_terminal().then_some(started_at);
     JobRunRecord {
+        activity: Default::default(),
         id: id.to_string(),
         job_key,
         operation_type: format!("{}:test", job_key.as_str()),
@@ -916,4 +917,190 @@ async fn migration_registers_job_run_listing_indexes() {
     .await
     .expect("load domain event title index definition");
     assert!(title_index_definition.contains("title_id IS NOT NULL"));
+}
+
+#[tokio::test]
+async fn job_run_activity_fields_round_trip_and_active_states_stay_active() {
+    let (services, _db) = temp_services("workflow_operation_activity_round_trip").await;
+    let store = workflow_operation_store(&services);
+    let now = Utc::now();
+    let finish_at = now + chrono::Duration::seconds(90);
+
+    let mut run = test_job_run_record(
+        "activity-run",
+        JobKey::CustomJob,
+        JobRunStatus::Running,
+        now,
+        now,
+        None,
+    );
+    run.trigger_source = JobTriggerSource::Rule;
+    run.activity = scryer_application::JobRunActivity {
+        trigger_ref_id: Some("rule-fixture".to_string()),
+        runs_on: scryer_application::JobRunsOn::Worker("worker-fixture".to_string()),
+        subject: scryer_application::JobRunSubject::default(),
+        progress: scryer_application::JobRunProgress {
+            done: Some(3),
+            total: Some(10),
+            unit: Some(scryer_application::JobProgressUnit::Files),
+            rate: Some(1.5),
+            estimated_finish_at: Some(finish_at),
+            phase: Some("COPYING".to_string()),
+        },
+        outcome_reason: None,
+    };
+    let created = store.create_job_run(&run).await.expect("create run");
+    assert_eq!(created.trigger_source, JobTriggerSource::Rule);
+    assert_eq!(
+        created.activity.trigger_ref_id.as_deref(),
+        Some("rule-fixture")
+    );
+    assert_eq!(
+        created.activity.runs_on,
+        scryer_application::JobRunsOn::Worker("worker-fixture".to_string())
+    );
+    assert_eq!(created.activity.progress.done, Some(3));
+    assert_eq!(created.activity.progress.total, Some(10));
+    assert_eq!(
+        created.activity.progress.unit,
+        Some(scryer_application::JobProgressUnit::Files)
+    );
+    assert_eq!(created.activity.progress.rate, Some(1.5));
+    assert_eq!(
+        created
+            .activity
+            .progress
+            .estimated_finish_at
+            .map(|value| value.timestamp()),
+        Some(finish_at.timestamp())
+    );
+    assert_eq!(created.activity.progress.phase.as_deref(), Some("COPYING"));
+
+    // A write without typed progress keeps the stored progress.
+    let mut plain = created.clone();
+    plain.activity.progress = Default::default();
+    plain.progress_json = Some("{\"step\":1}".to_string());
+    let updated = store.update_job_run(&plain).await.expect("plain update");
+    assert_eq!(updated.activity.progress.done, Some(3));
+
+    // A narrow progress write replaces the typed progress only.
+    store
+        .update_job_run_progress(
+            &created.id,
+            &scryer_application::JobRunProgress {
+                done: Some(7),
+                total: Some(10),
+                ..Default::default()
+            },
+        )
+        .await
+        .expect("progress update");
+    let reread = store
+        .get_job_run(&created.id)
+        .await
+        .expect("reread")
+        .expect("run present");
+    assert_eq!(reread.activity.progress.done, Some(7));
+    assert_eq!(reread.activity.progress.unit, None);
+    assert_eq!(reread.progress_json.as_deref(), Some("{\"step\":1}"));
+
+    // Cancelling holds against the job's own running write, and stays active.
+    assert!(
+        store
+            .update_job_run_control_status(&created.id, JobRunStatus::Cancelling)
+            .await
+            .expect("cancelling")
+    );
+    let mut running_write = reread.clone();
+    running_write.status = JobRunStatus::Running;
+    let held = store
+        .update_job_run(&running_write)
+        .await
+        .expect("running write");
+    assert_eq!(held.status, JobRunStatus::Cancelling);
+    let active = store.list_active_job_runs().await.expect("list active");
+    assert!(active.iter().any(|active| active.id == created.id));
+
+    // The run's end still lands, with its outcome reason.
+    let mut ended = held.clone();
+    ended.status = JobRunStatus::Cancelled;
+    ended.completed_at = Some(Utc::now());
+    ended.activity.outcome_reason = Some("JOB_RUN_CANCELLED".to_string());
+    let ended = store.update_job_run(&ended).await.expect("end run");
+    assert_eq!(ended.status, JobRunStatus::Cancelled);
+    assert_eq!(
+        ended.activity.outcome_reason.as_deref(),
+        Some("JOB_RUN_CANCELLED")
+    );
+    assert!(
+        !store
+            .update_job_run_control_status(&created.id, JobRunStatus::Paused)
+            .await
+            .expect("control write after end"),
+        "an ended run takes no control status"
+    );
+    assert!(
+        store
+            .list_active_job_runs()
+            .await
+            .expect("list active")
+            .is_empty()
+    );
+}
+
+#[tokio::test]
+async fn reconcile_interrupted_job_runs_fails_paused_and_cancelling_rows() {
+    let (services, _db) = temp_services("workflow_operation_reconcile_control_held").await;
+    let store = workflow_operation_store(&services);
+    let now = Utc::now();
+    let mut ids = Vec::new();
+    for (name, status) in [
+        ("paused-fixture", JobRunStatus::Paused),
+        ("cancelling-fixture", JobRunStatus::Cancelling),
+    ] {
+        ids.push(
+            store
+                .create_job_run(&test_job_run_record(
+                    name,
+                    JobKey::Housekeeping,
+                    status,
+                    now,
+                    now,
+                    None,
+                ))
+                .await
+                .expect("create run")
+                .id,
+        );
+    }
+    assert_eq!(
+        store
+            .reconcile_interrupted_job_runs(&[])
+            .await
+            .expect("reconcile"),
+        2
+    );
+    for id in ids {
+        let run = store
+            .get_job_run(&id)
+            .await
+            .expect("load")
+            .expect("present");
+        assert_eq!(run.status, JobRunStatus::Failed);
+    }
+}
+
+#[tokio::test]
+async fn active_job_run_index_covers_paused_and_cancelling() {
+    let services = SqliteServices::new("sqlite::memory:")
+        .await
+        .expect("in-memory db should initialize");
+    let definition: String =
+        sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?")
+            .bind("idx_workflow_operations_active_job_started")
+            .fetch_one(&services.pool)
+            .await
+            .expect("load active index definition");
+    assert!(definition.contains("'paused'"));
+    assert!(definition.contains("'cancelling'"));
 }

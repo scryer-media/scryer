@@ -333,7 +333,7 @@ async fn a_restart_keeps_the_rule_import_report_and_marks_unsaved_items_interrup
                 {"key": "customformat:2", "sourceName": "Synthetic pending", "state": "PENDING", "facts": []}
             ]
         });
-        let run = JobRunRecord {
+        let run = JobRunRecord { activity: Default::default(),
             id: Id::new().0,
             job_key: JobKey::ExternalRuleImport,
             operation_type: "external_rule_import".into(),

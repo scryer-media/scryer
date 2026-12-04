@@ -1,4 +1,4 @@
-use super::{LibraryScanSummaryPayload, MediaFacetValue};
+use super::{LibraryScanSummaryPayload, Long, MediaFacetValue};
 use async_graphql::{Enum, ID, Json, SimpleObject};
 use chrono::{DateTime, Utc};
 
@@ -139,6 +139,10 @@ pub enum JobTriggerSourceValue {
     ScheduledDaily,
     /// Started internally by the system.
     SystemInternal,
+    /// Started by a rule; `triggerRefId` names the rule.
+    Rule,
+    /// Started by a quality profile; `triggerRefId` names the profile.
+    QualityProfile,
 }
 
 /// Lifecycle state of a job run.
@@ -157,6 +161,63 @@ pub enum JobRunStatusValue {
     Warning,
     /// Run failed.
     Failed,
+    /// Run is paused and can be resumed.
+    Paused,
+    /// Cancel was asked for; the run stops at its next safe point.
+    Cancelling,
+    /// Run ended because it was cancelled.
+    Cancelled,
+}
+
+/// What a run's progress counts.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum JobProgressUnitValue {
+    /// Generic work items.
+    Items,
+    /// Files.
+    Files,
+    /// Titles.
+    Titles,
+    /// Bytes.
+    Bytes,
+    /// Video frames.
+    Frames,
+}
+
+/// Progress every run reports in the same shape. Each field is null when the
+/// run does not report it.
+#[derive(SimpleObject, Clone)]
+pub struct JobRunProgressPayload {
+    /// Units done so far.
+    pub done: Option<Long>,
+    /// Units in all, when known.
+    pub total: Option<Long>,
+    /// What `done` and `total` count.
+    pub unit: Option<JobProgressUnitValue>,
+    /// Units per second.
+    pub rate: Option<f64>,
+    /// UTC time the run is expected to finish.
+    pub estimated_finish_at: Option<DateTime<Utc>>,
+    /// Stable code for the step the run is on.
+    pub phase: Option<String>,
+}
+
+/// Where a run executes.
+#[derive(SimpleObject, Clone)]
+pub struct JobRunsOnPayload {
+    /// Name of the worker the run executes on, or null when it runs in Scryer
+    /// itself.
+    pub worker: Option<String>,
+}
+
+/// Controls a run honours, so a client offers only what will work.
+#[derive(SimpleObject, Clone)]
+pub struct JobRunControlsPayload {
+    /// Whether `cancelJobRun` can stop the run.
+    pub cancellable: bool,
+    /// Whether `pauseJobRun` and `resumeJobRun` apply to the run.
+    pub pausable: bool,
 }
 
 /// Mode used by a library scan.
@@ -314,4 +375,14 @@ pub struct JobRunPayload {
     pub progress_json: Option<Json<serde_json::Value>>,
     /// Library-scan progress, or null for jobs without scan progress.
     pub library_scan_progress: Option<LibraryScanProgressPayload>,
+    /// ID of the rule or quality profile that started the run, or null.
+    pub trigger_ref_id: Option<ID>,
+    /// Where the run executes.
+    pub runs_on: JobRunsOnPayload,
+    /// Typed progress common to every run.
+    pub progress: JobRunProgressPayload,
+    /// Reason code of how the run ended, or null when the outcome has none.
+    pub outcome_reason: Option<String>,
+    /// Controls the run honours. Both are false once the run has ended.
+    pub controls: JobRunControlsPayload,
 }

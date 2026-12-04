@@ -11482,6 +11482,46 @@ enum JobKeyValue {
 }
 
 """
+What a run's progress counts.
+"""
+enum JobProgressUnitValue {
+	"""
+	Generic work items.
+	"""
+	ITEMS
+	"""
+	Files.
+	"""
+	FILES
+	"""
+	Titles.
+	"""
+	TITLES
+	"""
+	Bytes.
+	"""
+	BYTES
+	"""
+	Video frames.
+	"""
+	FRAMES
+}
+
+"""
+Controls a run honours, so a client offers only what will work.
+"""
+type JobRunControlsPayload {
+	"""
+	Whether `cancelJobRun` can stop the run.
+	"""
+	cancellable: Boolean!
+	"""
+	Whether `pauseJobRun` and `resumeJobRun` apply to the run.
+	"""
+	pausable: Boolean!
+}
+
+"""
 Current status and progress of one job run.
 """
 type JobRunPayload {
@@ -11546,6 +11586,57 @@ type JobRunPayload {
 	Library-scan progress, or null for jobs without scan progress.
 	"""
 	libraryScanProgress: LibraryScanProgressPayload
+	"""
+	ID of the rule or quality profile that started the run, or null.
+	"""
+	triggerRefId: ID
+	"""
+	Where the run executes.
+	"""
+	runsOn: JobRunsOnPayload!
+	"""
+	Typed progress common to every run.
+	"""
+	progress: JobRunProgressPayload!
+	"""
+	Reason code of how the run ended, or null when the outcome has none.
+	"""
+	outcomeReason: String
+	"""
+	Controls the run honours. Both are false once the run has ended.
+	"""
+	controls: JobRunControlsPayload!
+}
+
+"""
+Progress every run reports in the same shape. Each field is null when the
+run does not report it.
+"""
+type JobRunProgressPayload {
+	"""
+	Units done so far.
+	"""
+	done: Long
+	"""
+	Units in all, when known.
+	"""
+	total: Long
+	"""
+	What `done` and `total` count.
+	"""
+	unit: JobProgressUnitValue
+	"""
+	Units per second.
+	"""
+	rate: Float
+	"""
+	UTC time the run is expected to finish.
+	"""
+	estimatedFinishAt: DateTime
+	"""
+	Stable code for the step the run is on.
+	"""
+	phase: String
 }
 
 """
@@ -11576,6 +11667,29 @@ enum JobRunStatusValue {
 	Run failed.
 	"""
 	FAILED
+	"""
+	Run is paused and can be resumed.
+	"""
+	PAUSED
+	"""
+	Cancel was asked for; the run stops at its next safe point.
+	"""
+	CANCELLING
+	"""
+	Run ended because it was cancelled.
+	"""
+	CANCELLED
+}
+
+"""
+Where a run executes.
+"""
+type JobRunsOnPayload {
+	"""
+	Name of the worker the run executes on, or null when it runs in Scryer
+	itself.
+	"""
+	worker: String
 }
 
 """
@@ -11684,6 +11798,14 @@ enum JobTriggerSourceValue {
 	Started internally by the system.
 	"""
 	SYSTEM_INTERNAL
+	"""
+	Started by a rule; `triggerRefId` names the rule.
+	"""
+	RULE
+	"""
+	Started by a quality profile; `triggerRefId` names the profile.
+	"""
+	QUALITY_PROFILE
 }
 
 """

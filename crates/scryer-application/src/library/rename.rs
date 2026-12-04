@@ -8224,6 +8224,7 @@ impl AppUseCase {
             .collect::<Vec<_>>();
         let now = chrono::Utc::now();
         let mut run = crate::JobRunRecord {
+            activity: Default::default(),
             id: scryer_domain::Id::new().0,
             job_key: crate::JobKey::TitleRename,
             operation_type: format!("title_rename:{}", accepted_title_ids.len()),

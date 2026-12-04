@@ -3,8 +3,8 @@ use super::*;
 use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::{
-    AppError, AppResult, JobKey, JobRunRecord, JobRunRepository, LifecycleSearchJobRunCreation,
-    WorkflowOperationInfo, WorkflowOperationRepository,
+    AppError, AppResult, JobKey, JobRunProgress, JobRunRecord, JobRunRepository, JobRunStatus,
+    LifecycleSearchJobRunCreation, WorkflowOperationInfo, WorkflowOperationRepository,
 };
 use scryer_domain::{LifecycleActionJobReceipt, LifecycleActionJobReceiptState};
 
@@ -58,6 +58,7 @@ impl WorkflowOperationRepository for WorkflowOperationStore {
                 error_text: None,
                 started_at,
                 completed_at,
+                activity: Default::default(),
             },
         )
         .await?;
@@ -108,6 +109,7 @@ impl JobRunRepository for WorkflowOperationStore {
                     completed_at: SqlArg::OptTimestamp(None),
                     created_at: SqlArg::Timestamp(run.created_at),
                     updated_at: SqlArg::Timestamp(run.updated_at),
+                    activity: run.activity.clone(),
                 }).await?;
                 Ok((run, true))
             })
@@ -163,6 +165,7 @@ impl JobRunRepository for WorkflowOperationStore {
                 error_text: run.error_text.clone(),
                 started_at: Some(run.started_at.to_rfc3339()),
                 completed_at: run.completed_at.map(|value| value.to_rfc3339()),
+                activity: run.activity.clone(),
             },
         )
         .await?;
@@ -261,6 +264,7 @@ impl JobRunRepository for WorkflowOperationStore {
                             completed_at: SqlArg::OptTimestamp(run.completed_at),
                             created_at: SqlArg::Timestamp(run.created_at),
                             updated_at: SqlArg::Timestamp(run.updated_at),
+                            activity: run.activity.clone(),
                         },
                     )
                     .await?;
@@ -289,6 +293,10 @@ impl JobRunRepository for WorkflowOperationStore {
         let summary_text = run.summary_text.clone();
         let error_text = run.error_text.clone();
         let completed_at = run.completed_at.map(|value| value.to_rfc3339());
+        let outcome_reason = run.activity.outcome_reason.clone();
+        // A write without typed progress leaves the stored progress alone, so
+        // a job's own write never clears what its handle recorded.
+        let progress = (!run.activity.progress.is_empty()).then(|| run.activity.progress.clone());
         let record = SqlRuntime::run_in_transaction(
             &self.datastore,
             "update_job_workflow_operation",
@@ -300,33 +308,46 @@ impl JobRunRepository for WorkflowOperationStore {
                 let summary_text = summary_text.clone();
                 let error_text = error_text.clone();
                 let completed_at = completed_at.clone();
+                let outcome_reason = outcome_reason.clone();
+                let progress = progress.clone();
                 Box::pin(async move {
                     let now = Utc::now();
                     let progress_arg = json_arg_for_tx(tx, progress_json.as_deref())?;
                     let summary_arg = json_arg_for_tx(tx, summary_json.as_deref())?;
-                    SqlRuntime::execute(
-                        SqlExec::Tx(tx),
+                    // A paused or cancelling run stays so until its control or
+                    // its end moves it; a job's own progress write does not.
+                    let mut sql = String::from(
                         "UPDATE workflow_operations
-                         SET status = {},
+                         SET status = CASE
+                                 WHEN status IN ('paused', 'cancelling')
+                                  AND {} IN ('queued', 'discovering', 'running')
+                                 THEN status ELSE {} END,
                              progress_json = {},
                              summary_json = {},
                              summary_text = {},
                              error_text = {},
                              completed_at = {},
-                             updated_at = {}
-                         WHERE id = {}",
-                        &[
-                            SqlArg::Text(status),
-                            progress_arg,
-                            summary_arg,
-                            SqlArg::OptText(summary_text),
-                            SqlArg::OptText(error_text),
-                            opt_timestamp_arg(completed_at.as_deref()),
-                            SqlArg::Timestamp(now),
-                            SqlArg::Text(id.clone()),
-                        ],
-                    )
-                    .await?;
+                             outcome_reason = {},
+                             updated_at = {}",
+                    );
+                    let mut args = vec![
+                        SqlArg::Text(status.clone()),
+                        SqlArg::Text(status),
+                        progress_arg,
+                        summary_arg,
+                        SqlArg::OptText(summary_text),
+                        SqlArg::OptText(error_text),
+                        opt_timestamp_arg(completed_at.as_deref()),
+                        SqlArg::OptText(outcome_reason),
+                        SqlArg::Timestamp(now),
+                    ];
+                    if let Some(progress) = progress {
+                        sql.push_str(PROGRESS_SET_SQL);
+                        args.extend(progress_args(progress));
+                    }
+                    sql.push_str(" WHERE id = {}");
+                    args.push(SqlArg::Text(id.clone()));
+                    SqlRuntime::execute(SqlExec::Tx(tx), &sql, &args).await?;
                     fetch_optional_workflow_operation(SqlExec::Tx(tx), &id)
                         .await?
                         .ok_or_else(|| {
@@ -514,13 +535,61 @@ impl JobRunRepository for WorkflowOperationStore {
             .collect()
     }
 
+    async fn update_job_run_control_status(
+        &self,
+        run_id: &str,
+        status: JobRunStatus,
+    ) -> AppResult<bool> {
+        let rows = SqlRuntime::execute_write(
+            &self.datastore,
+            "update_job_run_control_status",
+            &format!(
+                "UPDATE workflow_operations SET status = {{}}, updated_at = {{}}
+                 WHERE id = {{}} AND status IN ({})",
+                active_job_run_status_list()
+            ),
+            vec![
+                SqlArg::Text(status.as_str().to_owned()),
+                SqlArg::Timestamp(Utc::now()),
+                SqlArg::Text(run_id.to_owned()),
+            ],
+        )
+        .await?;
+        Ok(rows > 0)
+    }
+
+    async fn update_job_run_progress(
+        &self,
+        run_id: &str,
+        progress: &JobRunProgress,
+    ) -> AppResult<()> {
+        let mut args = vec![SqlArg::Timestamp(Utc::now())];
+        args.extend(progress_args(progress.clone()));
+        args.push(SqlArg::Text(run_id.to_owned()));
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "update_job_run_progress",
+            &format!(
+                "UPDATE workflow_operations SET updated_at = {{}}{PROGRESS_SET_SQL}
+                 WHERE id = {{}} AND status IN ({})",
+                active_job_run_status_list()
+            ),
+            args,
+        )
+        .await?;
+        Ok(())
+    }
+
     async fn list_active_job_runs(&self) -> AppResult<Vec<JobRunRecord>> {
         SqlRuntime::fetch_all(
             self.datastore.read_exec(),
-            "SELECT * FROM workflow_operations
-             WHERE job_key IS NOT NULL
-               AND status IN ('queued', 'running', 'discovering')
-             ORDER BY started_at ASC",
+            &format!(
+                "SELECT * FROM workflow_operations
+                 WHERE job_key IS NOT NULL
+                   AND status IN ({})
+                 ORDER BY started_at ASC",
+                active_job_run_status_list()
+            ),
             &[],
         )
         .await?
@@ -532,6 +601,26 @@ impl JobRunRepository for WorkflowOperationStore {
     async fn reconcile_interrupted_job_runs(&self, excluded_run_ids: &[String]) -> AppResult<u64> {
         reconcile_interrupted_job_runs(&self.datastore, excluded_run_ids).await
     }
+}
+
+/// The typed progress columns, as a `SET` continuation.
+const PROGRESS_SET_SQL: &str = ",
+                             progress_done = {},
+                             progress_total = {},
+                             progress_unit = {},
+                             progress_rate = {},
+                             progress_estimated_finish_at = {},
+                             progress_phase = {}";
+
+fn progress_args(progress: JobRunProgress) -> Vec<SqlArg> {
+    vec![
+        SqlArg::OptI64(progress.done),
+        SqlArg::OptI64(progress.total),
+        SqlArg::OptText(progress.unit.map(|unit| unit.as_str().to_owned())),
+        SqlArg::OptF64(progress.rate),
+        SqlArg::OptTimestamp(progress.estimated_finish_at),
+        SqlArg::OptText(progress.phase),
+    ]
 }
 
 fn lifecycle_search_receipt_args(receipt: &LifecycleActionJobReceipt) -> Vec<SqlArg> {

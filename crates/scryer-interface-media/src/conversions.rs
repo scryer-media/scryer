@@ -493,6 +493,8 @@ impl FromApplication<AppJobTriggerSource> for JobTriggerSourceValue {
             AppJobTriggerSource::ScheduledInterval => Self::ScheduledInterval,
             AppJobTriggerSource::ScheduledDaily => Self::ScheduledDaily,
             AppJobTriggerSource::SystemInternal => Self::SystemInternal,
+            AppJobTriggerSource::Rule => Self::Rule,
+            AppJobTriggerSource::QualityProfile => Self::QualityProfile,
         }
     }
 }
@@ -506,6 +508,22 @@ impl FromApplication<AppJobRunStatus> for JobRunStatusValue {
             AppJobRunStatus::Completed => Self::Completed,
             AppJobRunStatus::Warning => Self::Warning,
             AppJobRunStatus::Failed => Self::Failed,
+            AppJobRunStatus::Paused => Self::Paused,
+            AppJobRunStatus::Cancelling => Self::Cancelling,
+            AppJobRunStatus::Cancelled => Self::Cancelled,
+        }
+    }
+}
+
+impl FromApplication<scryer_application::JobProgressUnit> for JobProgressUnitValue {
+    fn from_application(value: scryer_application::JobProgressUnit) -> Self {
+        use scryer_application::JobProgressUnit as Unit;
+        match value {
+            Unit::Items => Self::Items,
+            Unit::Files => Self::Files,
+            Unit::Titles => Self::Titles,
+            Unit::Bytes => Self::Bytes,
+            Unit::Frames => Self::Frames,
         }
     }
 }

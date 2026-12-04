@@ -187,6 +187,7 @@ impl AppUseCase {
 
         let now = chrono::Utc::now();
         let mut run = JobRunRecord {
+            activity: Default::default(),
             id: Id::new().0,
             job_key: JobKey::ApplicationUpgrade,
             operation_type: format!(
@@ -1533,6 +1534,7 @@ mod tests {
     fn test_run(request: &ApplicationUpgradeJobRequest) -> JobRunRecord {
         let now = chrono::Utc::now();
         JobRunRecord {
+            activity: Default::default(),
             id: Id::new().0,
             job_key: JobKey::ApplicationUpgrade,
             operation_type: format!(

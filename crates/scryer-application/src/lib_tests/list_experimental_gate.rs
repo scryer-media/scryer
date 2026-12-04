@@ -171,6 +171,7 @@ async fn a_list_followed_while_a_sync_is_running_is_synced_when_that_sync_ends()
     // was followed, so it will not reach that list.
     let now = chrono::Utc::now();
     let running = JobRunRecord {
+        activity: Default::default(),
         id: "list-sync-in-progress".to_string(),
         job_key: JobKey::ListSync,
         operation_type: JobKey::ListSync.as_str().to_string(),

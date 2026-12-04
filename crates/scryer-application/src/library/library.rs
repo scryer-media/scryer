@@ -1212,6 +1212,7 @@ impl AppUseCase {
 
         let now = chrono::Utc::now();
         let mut run = JobRunRecord {
+            activity: Default::default(),
             id: Id::new().0,
             job_key: JobKey::LibraryDeletion,
             operation_type: format!("library_deletion:{}", library.id),

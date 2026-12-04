@@ -606,6 +606,7 @@ impl AppUseCase {
         }
         let now = chrono::Utc::now();
         let mut run = JobRunRecord {
+            activity: Default::default(),
             id: Id::new().0,
             job_key: JobKey::TitleDeletion,
             operation_type: format!("title_deletion:{}", accepted_title_ids.len()),
@@ -1690,6 +1691,7 @@ impl AppUseCase {
 
         let now = chrono::Utc::now();
         let mut run = JobRunRecord {
+            activity: Default::default(),
             id: Id::new().0,
             job_key: JobKey::MediaFileDeletion,
             operation_type: format!("media_file_deletion:{library_id}:{file_id}"),
@@ -2260,6 +2262,7 @@ impl AppUseCase {
         let total = accepted_file_ids.len();
         let now = chrono::Utc::now();
         let mut run = JobRunRecord {
+            activity: Default::default(),
             id: Id::new().0,
             job_key: JobKey::MediaFileDeletion,
             operation_type: format!("media_file_deletion:{library_id}:episodes:{total}"),
@@ -2585,7 +2588,12 @@ impl AppUseCase {
         let mut unmonitored_collection_ids = Vec::new();
         for collection_id in drained_collection_ids {
             match self
-                .set_collection_monitored(actor, &collection_id, false, scryer_domain::EpisodeSkipPolicy::NONE)
+                .set_collection_monitored(
+                    actor,
+                    &collection_id,
+                    false,
+                    scryer_domain::EpisodeSkipPolicy::NONE,
+                )
                 .await
             {
                 Ok(_) => unmonitored_collection_ids.push(collection_id),

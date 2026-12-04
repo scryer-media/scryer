@@ -1508,6 +1508,7 @@ impl AppUseCase {
     ) -> AppResult<crate::JobRunRecord> {
         let now = chrono::Utc::now();
         let mut run = crate::JobRunRecord {
+            activity: Default::default(),
             id: scryer_domain::Id::new().0,
             job_key: crate::JobKey::LocationOperation,
             operation_type,
