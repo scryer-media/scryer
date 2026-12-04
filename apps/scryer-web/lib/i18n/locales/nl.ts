@@ -1370,9 +1370,9 @@ const nl: LocaleDictionary = {
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
     "De SSH-privésleutel kon niet worden gelezen.",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "SSH-tunnels accepteren geen wachtwoorden; gebruik een Ed25519-privésleutel.",
+    "SSH-tunnels accepteren geen wachtwoorden; gebruik een Ed25519- of ML-DSA-privésleutel.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "SSH-tunnels vereisen een Ed25519-privésleutel.",
+    "SSH-tunnels vereisen een Ed25519- of ML-DSA-privésleutel.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "SSH-tunnels vereisen een gebruikersnaam.",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -5135,10 +5135,10 @@ const nl: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "(uitgeschakeld)",
   "settings.proxyClearPassword": "Opgeslagen wachtwoord wissen",
   "settings.proxyTunnelAuthHelp":
-    "SSH vereist een gebruikersnaam en een Ed25519-privésleutel. Authenticatie met een wachtwoord wordt niet ondersteund.",
+    "SSH vereist een gebruikersnaam en een Ed25519- of ML-DSA-privésleutel. Authenticatie met een wachtwoord wordt niet ondersteund.",
   "settings.proxyPrivateKey": "Privésleutel",
   "settings.proxyPrivateKeyHelp":
-    "alleen Ed25519-privésleutels worden ondersteund; maak er een met `ssh-keygen -t ed25519` en plak de OpenSSH-privésleutel",
+    "Ed25519- en ML-DSA-privésleutels (ssh-mldsa44-ed25519) worden ondersteund; maak er een met `ssh-keygen -t mldsa44-ed25519` (OpenSSH 10.6 of nieuwer) of `ssh-keygen -t ed25519` en plak de OpenSSH-privésleutel",
   "settings.proxyPrivateKeyStored": "Privésleutel ingesteld",
   "settings.proxyPrivateKeyUnchanged":
     "Er is een privésleutel opgeslagen. Plak een nieuwe om hem te vervangen.",
@@ -5156,7 +5156,7 @@ const nl: LocaleDictionary = {
   "settings.proxyValidationTunnelUsername":
     "Een tunnel heeft een gebruikersnaam nodig.",
   "settings.proxyValidationTunnelAuth":
-    "Een SSH-tunnel heeft een Ed25519-privésleutel nodig.",
+    "Een SSH-tunnel heeft een Ed25519- of ML-DSA-privésleutel nodig.",
   "settings.downloadClientProxyHelp":
     "Elk soort proxy kan worden toegewezen. Een challenge-oplosser heeft geen effect op een native client, omdat de aanvragen daarvan niet door een plugin-guest worden gedaan.",
   "status.proxyCreated": "Proxy gemaakt.",

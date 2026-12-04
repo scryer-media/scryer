@@ -1380,9 +1380,9 @@ const fr: LocaleDictionary = {
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
     "La clé privée SSH n'a pas pu être lue.",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "Les tunnels SSH n'acceptent pas de mot de passe ; utilisez une clé privée Ed25519.",
+    "Les tunnels SSH n'acceptent pas de mot de passe ; utilisez une clé privée Ed25519 ou ML-DSA.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "Les tunnels SSH nécessitent une clé privée Ed25519.",
+    "Les tunnels SSH nécessitent une clé privée Ed25519 ou ML-DSA.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "Les tunnels SSH nécessitent un nom d'utilisateur.",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -5199,10 +5199,10 @@ const fr: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "(désactivé)",
   "settings.proxyClearPassword": "Effacer le mot de passe enregistré",
   "settings.proxyTunnelAuthHelp":
-    "SSH nécessite un nom d’utilisateur et une clé privée Ed25519. L’authentification par mot de passe n’est pas prise en charge.",
+    "SSH nécessite un nom d’utilisateur et une clé privée Ed25519 ou ML-DSA. L’authentification par mot de passe n’est pas prise en charge.",
   "settings.proxyPrivateKey": "Clé privée",
   "settings.proxyPrivateKeyHelp":
-    "seules les clés privées Ed25519 sont prises en charge ; générez-en une avec `ssh-keygen -t ed25519` et collez ici la clé privée OpenSSH",
+    "les clés privées Ed25519 et ML-DSA (ssh-mldsa44-ed25519) sont prises en charge ; générez-en une avec `ssh-keygen -t mldsa44-ed25519` (OpenSSH 10.6 ou plus récent) ou `ssh-keygen -t ed25519` et collez ici la clé privée OpenSSH",
   "settings.proxyPrivateKeyStored": "Clé privée définie",
   "settings.proxyPrivateKeyUnchanged":
     "Une clé privée est enregistrée. Collez-en une nouvelle pour la remplacer.",
@@ -5220,7 +5220,7 @@ const fr: LocaleDictionary = {
   "settings.proxyValidationTunnelUsername":
     "Un tunnel nécessite un nom d'utilisateur.",
   "settings.proxyValidationTunnelAuth":
-    "Un tunnel SSH nécessite une clé privée Ed25519.",
+    "Un tunnel SSH nécessite une clé privée Ed25519 ou ML-DSA.",
   "settings.downloadClientProxyHelp":
     "N'importe quel type de proxy peut être affecté. Un solveur de défis n'a aucun effet sur un client natif, dont les requêtes ne sont pas émises par un plugin.",
   "status.proxyCreated": "Proxy créé.",

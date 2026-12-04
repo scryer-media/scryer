@@ -1384,9 +1384,9 @@ const pt_BR: LocaleDictionary = {
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
     "Não foi possível ler a chave privada SSH.",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "Túneis SSH não aceitam senhas; use uma chave privada Ed25519.",
+    "Túneis SSH não aceitam senhas; use uma chave privada Ed25519 ou ML-DSA.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "Túneis SSH exigem uma chave privada Ed25519.",
+    "Túneis SSH exigem uma chave privada Ed25519 ou ML-DSA.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "Túneis SSH exigem um usuário.",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -5183,10 +5183,10 @@ const pt_BR: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "(desativado)",
   "settings.proxyClearPassword": "Limpar a senha armazenada",
   "settings.proxyTunnelAuthHelp":
-    "SSH exige um nome de usuário e uma chave privada Ed25519. A autenticação por senha não é aceita.",
+    "SSH exige um nome de usuário e uma chave privada Ed25519 ou ML-DSA. A autenticação por senha não é aceita.",
   "settings.proxyPrivateKey": "Chave privada",
   "settings.proxyPrivateKeyHelp":
-    "somente chaves privadas Ed25519 são aceitas; gere uma com `ssh-keygen -t ed25519` e cole aqui a chave privada do OpenSSH",
+    "chaves privadas Ed25519 e ML-DSA (ssh-mldsa44-ed25519) são aceitas; gere uma com `ssh-keygen -t mldsa44-ed25519` (OpenSSH 10.6 ou mais recente) ou `ssh-keygen -t ed25519` e cole aqui a chave privada do OpenSSH",
   "settings.proxyPrivateKeyStored": "Chave privada definida",
   "settings.proxyPrivateKeyUnchanged":
     "Há uma chave privada armazenada. Cole outra para substituí-la.",
@@ -5204,7 +5204,7 @@ const pt_BR: LocaleDictionary = {
   "settings.proxyValidationTunnelUsername":
     "Um túnel precisa de um nome de usuário.",
   "settings.proxyValidationTunnelAuth":
-    "Um túnel SSH exige uma chave privada Ed25519.",
+    "Um túnel SSH exige uma chave privada Ed25519 ou ML-DSA.",
   "settings.downloadClientProxyHelp":
     "Qualquer tipo de proxy pode ser atribuído. Um solver de desafios não afeta um cliente nativo, cujas requisições não partem de um plugin.",
   "status.proxyCreated": "Proxy criado.",

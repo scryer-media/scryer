@@ -1956,10 +1956,10 @@ const zh_TW: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "（已停用）",
   "settings.proxyClearPassword": "清除已儲存的密碼",
   "settings.proxyTunnelAuthHelp":
-    "SSH 需要使用者名稱和 Ed25519 私鑰，不支援密碼認證。",
+    "SSH 需要使用者名稱和 Ed25519 或 ML-DSA 私鑰，不支援密碼認證。",
   "settings.proxyPrivateKey": "私鑰",
   "settings.proxyPrivateKeyHelp":
-    "僅支援 Ed25519 私鑰；請使用 `ssh-keygen -t ed25519` 生成，並貼上 OpenSSH 格式的私鑰。",
+    "支援 Ed25519 和 ML-DSA (ssh-mldsa44-ed25519) 私鑰；請使用 `ssh-keygen -t mldsa44-ed25519`（OpenSSH 10.6 或更新版本）或 `ssh-keygen -t ed25519` 生成，並貼上 OpenSSH 格式的私鑰。",
   "settings.proxyPrivateKeyStored": "已設定私鑰",
   "settings.proxyPrivateKeyUnchanged": "已儲存私鑰。貼上新的私鑰即可替換。",
   "settings.proxyClearPrivateKey": "清除已儲存的私鑰",
@@ -1973,7 +1973,7 @@ const zh_TW: LocaleDictionary = {
   "settings.proxyHostKeyResetDescription":
     "忘記已固定的主機金鑰。下次連線會直接信任並固定伺服器提供的金鑰，因此只有在確認伺服器金鑰確實更換時才執行。",
   "settings.proxyValidationTunnelUsername": "隧道需要使用者名稱。",
-  "settings.proxyValidationTunnelAuth": "SSH 隧道需要 Ed25519 私鑰。",
+  "settings.proxyValidationTunnelAuth": "SSH 隧道需要 Ed25519 或 ML-DSA 私鑰。",
   "settings.downloadClientProxyHelp":
     "可以分配任意型別的代理。原生使用者端的請求並非由外掛發出，因此挑戰求解器對其無效。",
   "status.proxyCreated": "已建立代理。",
@@ -10520,9 +10520,9 @@ const zh_TW: LocaleDictionary = {
     "SOCKS5 Proxy 基礎 URL 必須使用 socks5 或 socks5h。",
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID": "無法讀取 SSH 私密金鑰。",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "SSH 通道不接受密碼；請使用 Ed25519 私密金鑰。",
+    "SSH 通道不接受密碼；請使用 Ed25519 或 ML-DSA 私密金鑰。",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "SSH 通道需要 Ed25519 私密金鑰。",
+    "SSH 通道需要 Ed25519 或 ML-DSA 私密金鑰。",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "SSH 通道需要使用者名稱。",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
