@@ -1910,6 +1910,21 @@ impl EpisodePayload {
 
 #[ComplexObject]
 impl TitleMediaFilePayload {
+    /// Whether the file is an encode produced from another file. An encode is
+    /// ranked on the upgrade ladder by its source.
+    async fn transcoded(&self) -> bool {
+        self.source.is_some()
+    }
+
+    /// The file this one was produced from, or null when it was not produced
+    /// from another file. Read with the file's row; selecting it costs no
+    /// further reads.
+    async fn source(&self) -> Option<crate::types::MediaFileSourcePayload> {
+        self.source
+            .as_deref()
+            .map(crate::mappers::from_media_file_source)
+    }
+
     /// The title's quality profile this file is kept under.
     async fn quality_profile(
         &self,

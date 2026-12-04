@@ -1125,6 +1125,41 @@ pub fn from_title_media_file(file: scryer_application::TitleMediaFile) -> TitleM
             .release_listing_json
             .as_deref()
             .and_then(release_listing_payload),
+        source: file.source,
+    }
+}
+
+pub fn from_media_file_source(
+    source: &scryer_application::MediaFileSourceFacts,
+) -> crate::types::MediaFileSourcePayload {
+    use crate::types::MediaFileSourceKindValue;
+    use scryer_application::MediaFileSourceKind;
+    let analysis = source.analysis.as_ref();
+    crate::types::MediaFileSourcePayload {
+        kind: match source.kind {
+            MediaFileSourceKind::Transcode => MediaFileSourceKindValue::Transcode,
+            MediaFileSourceKind::ExternalEncode => MediaFileSourceKindValue::ExternalEncode,
+        },
+        file_path: source.file_path.clone(),
+        size_bytes: Long::from(source.size_bytes),
+        quality_label: source.quality_label.clone(),
+        resolution: source.resolution.clone(),
+        scene_name: source.scene_name.clone(),
+        release_group: source.release_group.clone(),
+        source_type: source.source_type.clone(),
+        video_codec_parsed: source.video_codec_parsed.map(|codec| codec.to_string()),
+        audio_codec_parsed: source.audio_codec_parsed.clone(),
+        edition: source.edition.clone(),
+        grabbed_release_title: source.grabbed_release_title.clone(),
+        indexer_source: source.indexer_source.clone(),
+        release_hash: source.release_hash.clone(),
+        acquisition_score: source.acquisition_score,
+        video_codec: analysis
+            .and_then(|analysis| analysis.video_codec)
+            .map(|codec| codec.to_string()),
+        video_width: analysis.and_then(|analysis| analysis.video_width),
+        video_height: analysis.and_then(|analysis| analysis.video_height),
+        duration_seconds: analysis.and_then(|analysis| analysis.duration_seconds),
     }
 }
 

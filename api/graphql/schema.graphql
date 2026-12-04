@@ -18748,6 +18748,103 @@ enum MediaFacetValue {
 }
 
 """
+How a media file came to be produced from another file.
+"""
+enum MediaFileSourceKindValue {
+	"""
+	An encode Scryer ran from a transcode profile.
+	"""
+	TRANSCODE
+	"""
+	A file a library scan found replaced in place by an encode Scryer did not run.
+	"""
+	EXTERNAL_ENCODE
+}
+
+"""
+The file a media file was produced from, as its row held it when the encode
+was recorded. The upgrade ladder judges the encode by these facts.
+"""
+type MediaFileSourcePayload {
+	"""
+	How the file was produced from this source.
+	"""
+	kind: MediaFileSourceKindValue!
+	"""
+	Where the source file lived.
+	"""
+	filePath: String!
+	"""
+	Source file size in bytes.
+	"""
+	sizeBytes: Long!
+	"""
+	Human-readable quality label of the source, or null when unknown.
+	"""
+	qualityLabel: String
+	"""
+	Parsed resolution label of the source, or null when unavailable.
+	"""
+	resolution: String
+	"""
+	Parsed scene or release name of the source, or null when unavailable.
+	"""
+	sceneName: String
+	"""
+	Parsed release group of the source, or null when unavailable.
+	"""
+	releaseGroup: String
+	"""
+	Parsed source type, such as a disc or web source, or null when unavailable.
+	"""
+	sourceType: String
+	"""
+	Parsed video codec label of the source, or null when unavailable.
+	"""
+	videoCodecParsed: String
+	"""
+	Parsed audio codec label of the source, or null when unavailable.
+	"""
+	audioCodecParsed: String
+	"""
+	Parsed edition label of the source, or null when unavailable.
+	"""
+	edition: String
+	"""
+	Release title that was grabbed for the source, or null when not recorded.
+	"""
+	grabbedReleaseTitle: String
+	"""
+	Indexer or provider that supplied the source's release, or null when unknown.
+	"""
+	indexerSource: String
+	"""
+	Release identity hash of the source, or null when unavailable.
+	"""
+	releaseHash: String
+	"""
+	Acquisition score of the source, or null when not scored.
+	"""
+	acquisitionScore: Int
+	"""
+	Video codec the source's analysis reported, or null when it had no analysis.
+	"""
+	videoCodec: String
+	"""
+	Source video width in pixels, or null when it had no analysis.
+	"""
+	videoWidth: Int
+	"""
+	Source video height in pixels, or null when it had no analysis.
+	"""
+	videoHeight: Int
+	"""
+	Source duration in seconds, or null when it had no analysis.
+	"""
+	durationSeconds: Int
+}
+
+"""
 Independent HDR capabilities; combinations are preserved and null means unknown.
 """
 type MediaHdrCapabilitiesPayload {
@@ -37740,6 +37837,17 @@ type TitleMediaFilePayload {
 	the file was not grabbed by Scryer or the stored snapshot is unreadable.
 	"""
 	releaseListing: ReleaseListingPayload
+	"""
+	Whether the file is an encode produced from another file. An encode is
+	ranked on the upgrade ladder by its source.
+	"""
+	transcoded: Boolean!
+	"""
+	The file this one was produced from, or null when it was not produced
+	from another file. Read with the file's row; selecting it costs no
+	further reads.
+	"""
+	source: MediaFileSourcePayload
 	"""
 	The title's quality profile this file is kept under.
 	"""
