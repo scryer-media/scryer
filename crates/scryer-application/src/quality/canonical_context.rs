@@ -1502,13 +1502,14 @@ fn incumbent_facts(
     let scored = context.with_rule_batch(|rules| {
         crate::canonical_scoring::score_media_file_in_batch(file, episode_ids, &view, rules)
     });
+    let ladder = file.ladder_view();
     let tier_index = crate::quality_profile::quality_tier_index(
         &context.profile().criteria,
         scored
             .parsed_quality
             .as_deref()
-            .or(file.resolution.as_deref())
-            .or(file.quality_label.as_deref()),
+            .or(ladder.resolution.as_deref())
+            .or(ladder.quality_label.as_deref()),
     );
     IncumbentFacts {
         score: scored.total,

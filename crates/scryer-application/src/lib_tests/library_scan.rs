@@ -15040,6 +15040,79 @@ async fn a_repeat_refresh_leaves_an_unchanged_refused_boundary_row_alone() {
     );
 }
 
+/// An encode keeps the standing of the file it was made from: the bar a
+/// candidate must beat, its tier and its revision are the source's, while a
+/// file without a source is judged by its own facts as before.
+#[tokio::test]
+async fn an_encode_is_ranked_by_the_file_it_was_made_from() {
+    let harness = bootstrap_media_request_app();
+    let title = make_due_hydration_title("encode-movie", MediaFacet::Movie, 9502);
+    harness.titles.store.lock().await.push(title.clone());
+    let profile = test_quality_profile("4k");
+    let context = harness
+        .app
+        .resolve_canonical_scoring_context(&title, &profile)
+        .await;
+    let basis = crate::quality_profile::CoverageSizeBasis::default();
+
+    let file_named = |release: &str, size_bytes: i64, width: i32, height: i32| {
+        let parsed = crate::release_parser::parse_release_metadata(release);
+        TitleMediaFile {
+            id: "encode-movie-file".into(),
+            title_id: title.id.clone(),
+            file_path: "/data/Movies/Quill Harbor (2024)/Quill Harbor (2024).mkv".into(),
+            size_bytes,
+            role: crate::MediaFileRole::Primary,
+            scan_status: "scanned".into(),
+            created_at: "2026-01-01T00:00:00Z".into(),
+            scene_name: Some(release.to_string()),
+            quality_label: parsed.quality.clone(),
+            resolution: parsed.quality.clone(),
+            release_group: parsed.release_group.clone(),
+            video_codec: parsed.video_codec,
+            video_width: Some(width),
+            video_height: Some(height),
+            duration_seconds: Some(7_200),
+            ..Default::default()
+        }
+    };
+    let source = file_named(
+        "Quill.Harbor.2024.2160p.BluRay.REMUX.H.265-SOURCE",
+        60_000_000_000,
+        3840,
+        2160,
+    );
+    let bare_encode = file_named(
+        "Quill.Harbor.2024.720p.WEB-DL.AV1-ENCODE",
+        2_000_000_000,
+        1280,
+        720,
+    );
+    let encode = TitleMediaFile {
+        source: Some(Box::new(crate::MediaFileSourceFacts::of(
+            &source,
+            crate::MediaFileSourceKind::ExternalEncode,
+        ))),
+        ..bare_encode.clone()
+    };
+
+    let source_bar = harness.app.incumbent_bar(&source, &context, basis);
+    let encode_bar = harness.app.incumbent_bar(&encode, &context, basis);
+    let bare_bar = harness.app.incumbent_bar(&bare_encode, &context, basis);
+    assert_eq!(encode_bar.score, source_bar.score);
+    assert_eq!(encode_bar.tier_index, source_bar.tier_index);
+    assert_eq!(encode_bar.revision, source_bar.revision);
+    assert_ne!(
+        (bare_bar.score, bare_bar.tier_index),
+        (source_bar.score, source_bar.tier_index),
+        "without its source the encode is judged by what it is now"
+    );
+    assert_eq!(
+        crate::canonical_scoring::score_media_file(&encode, &context.view(basis, false)).total,
+        crate::canonical_scoring::score_media_file(&source, &context.view(basis, false)).total,
+    );
+}
+
 /// A scan ranks an added quality profile's files under that profile and its
 /// key, so a rule reading `input.profile.main` scores a file exactly as the
 /// import that landed it did; main's files score as they always have.

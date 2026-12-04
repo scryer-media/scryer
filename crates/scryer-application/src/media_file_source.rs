@@ -5,6 +5,8 @@
 //! is recorded once, when the encode is first seen, and a file encoded again
 //! keeps the original source.
 
+use std::borrow::Cow;
+
 use chrono::{DateTime, Utc};
 
 use crate::location::model::PersistedContentHashes;
@@ -178,6 +180,68 @@ impl MediaFileSource {
     }
 }
 
+impl TitleMediaFile {
+    /// The file as the upgrade ladder judges it: its source's size, analysed
+    /// facts and release identity when it was produced from another file,
+    /// otherwise the file itself.
+    pub(crate) fn ladder_view(&self) -> Cow<'_, TitleMediaFile> {
+        let Some(source) = self.source.as_deref() else {
+            return Cow::Borrowed(self);
+        };
+        let mut view = self.clone();
+        view.source = None;
+        view.file_path.clone_from(&source.file_path);
+        view.size_bytes = source.size_bytes;
+        view.announced_size_bytes = source.announced_size_bytes;
+        view.scan_status.clone_from(&source.scan_status);
+        let analysis = source.analysis.clone().unwrap_or_default();
+        view.analysis_details = analysis.details;
+        view.video_codec = analysis.video_codec;
+        view.video_width = analysis.video_width;
+        view.video_height = analysis.video_height;
+        view.video_bitrate_kbps = analysis.video_bitrate_kbps;
+        view.video_bit_depth = analysis.video_bit_depth;
+        view.video_hdr_format = analysis.video_hdr_format;
+        view.dovi_profile = analysis.dovi_profile;
+        view.dovi_bl_compat_id = analysis.dovi_bl_compat_id;
+        view.video_frame_rate = analysis.video_frame_rate;
+        view.video_profile = analysis.video_profile;
+        view.audio_codec = analysis.audio_codec;
+        view.audio_profile = analysis.audio_profile;
+        view.audio_channels = analysis.audio_channels;
+        view.audio_bitrate_kbps = analysis.audio_bitrate_kbps;
+        view.audio_languages = analysis.audio_languages;
+        view.audio_streams = analysis.audio_streams;
+        view.subtitle_languages = analysis.subtitle_languages;
+        view.subtitle_codecs = analysis.subtitle_codecs;
+        view.subtitle_streams = analysis.subtitle_streams;
+        view.has_multiaudio = analysis.has_multiaudio;
+        view.duration_seconds = analysis.duration_seconds;
+        view.num_chapters = analysis.num_chapters;
+        view.container_format = analysis.container_format;
+        view.quality_label.clone_from(&source.quality_label);
+        view.resolution.clone_from(&source.resolution);
+        view.scene_name.clone_from(&source.scene_name);
+        view.release_group.clone_from(&source.release_group);
+        view.source_type.clone_from(&source.source_type);
+        view.video_codec_parsed = source.video_codec_parsed;
+        view.audio_codec_parsed
+            .clone_from(&source.audio_codec_parsed);
+        view.audio_channels_parsed
+            .clone_from(&source.audio_channels_parsed);
+        view.edition.clone_from(&source.edition);
+        view.grabbed_release_title
+            .clone_from(&source.grabbed_release_title);
+        view.indexer_source.clone_from(&source.indexer_source);
+        view.release_hash.clone_from(&source.release_hash);
+        view.release_listing_json
+            .clone_from(&source.release_listing_json);
+        view.arr_file_evidence.clone_from(&source.arr_file_evidence);
+        view.acquisition_score = source.acquisition_score;
+        Cow::Owned(view)
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -228,5 +292,33 @@ mod tests {
                 .and_then(|analysis| analysis.video_codec),
             Some(VideoCodec::H264)
         );
+    }
+
+    #[test]
+    fn the_ladder_view_is_the_source_and_a_file_without_one_is_itself() {
+        let plain = scanned(8_000, VideoCodec::H264, 6_000);
+        assert!(matches!(plain.ladder_view(), Cow::Borrowed(_)));
+
+        let original = TitleMediaFile {
+            quality_label: Some("1080p".into()),
+            release_group: Some("SYNTH".into()),
+            announced_size_bytes: Some(31_000),
+            ..scanned(30_000, VideoCodec::H264, 6_000)
+        };
+        let encode = TitleMediaFile {
+            source: Some(Box::new(MediaFileSourceFacts::of(
+                &original,
+                MediaFileSourceKind::ExternalEncode,
+            ))),
+            ..scanned(8_000, VideoCodec::Av1, 6_000)
+        };
+        let view = encode.ladder_view();
+        assert_eq!(view.size_bytes, 30_000);
+        assert_eq!(view.announced_size_bytes, Some(31_000));
+        assert_eq!(view.video_codec, Some(VideoCodec::H264));
+        assert_eq!(view.quality_label.as_deref(), Some("1080p"));
+        assert_eq!(view.release_group.as_deref(), Some("SYNTH"));
+        assert_eq!(view.id, encode.id);
+        assert!(view.source.is_none());
     }
 }

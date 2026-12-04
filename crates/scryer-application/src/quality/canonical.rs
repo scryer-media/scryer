@@ -1119,7 +1119,7 @@ pub(crate) fn local_media_analysis(file: &crate::TitleMediaFile) -> MediaFileAna
 pub(crate) fn announced_parse_from_media_file(
     file: &crate::TitleMediaFile,
 ) -> ParsedReleaseMetadata {
-    parse_stored_release(file, None)
+    parse_stored_release(&file.ladder_view(), None)
 }
 
 fn parse_stored_release(
@@ -1396,6 +1396,9 @@ pub(crate) fn size_basis_bytes(landed: i64, announced: Option<i64>) -> i64 {
 /// instant, so the bar never moves with the clock. A row without a snapshot
 /// scores with every listing fact unknown, exactly as before.
 pub(crate) fn evidence_from_media_file(file: &crate::TitleMediaFile) -> ReleaseEvidence {
+    // An encode is judged by the file it was made from.
+    let file = file.ladder_view();
+    let file = file.as_ref();
     let analyzed = analyzed_facts_from_media_file(file);
     ReleaseEvidence::announced(
         parse_stored_release(file, Some(&analyzed.analysis)),
