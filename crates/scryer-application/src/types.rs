@@ -978,7 +978,13 @@ pub struct MediaFileCutoffSummary {
 }
 
 impl From<&TitleMediaFile> for MediaFileCutoffSummary {
+    /// A file produced from another carries its source's quality, as the
+    /// store's cutoff read does.
     fn from(file: &TitleMediaFile) -> Self {
+        let (quality_label, resolution) = match file.source.as_deref() {
+            Some(source) => (&source.quality_label, &source.resolution),
+            None => (&file.quality_label, &file.resolution),
+        };
         Self {
             id: file.id.clone(),
             file_path: file.file_path.clone(),
@@ -987,8 +993,8 @@ impl From<&TitleMediaFile> for MediaFileCutoffSummary {
             grabbed_release_title: file.grabbed_release_title.clone(),
             episode_id: file.episode_id.clone(),
             series_movie_link_ids: file.series_movie_link_ids.clone(),
-            quality_label: file.quality_label.clone(),
-            resolution: file.resolution.clone(),
+            quality_label: quality_label.clone(),
+            resolution: resolution.clone(),
             created_at: file.created_at.clone(),
             profile_slot: file.profile_slot.clone(),
         }

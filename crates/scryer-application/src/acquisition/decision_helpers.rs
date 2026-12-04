@@ -189,11 +189,16 @@ impl<T: CutoffFile> CutoffFile for &T {
 
 impl CutoffFile for TitleMediaFile {
     fn cutoff_facts(&self) -> CutoffFileFacts<'_> {
+        // A file produced from another meets or misses its cutoff by its source.
+        let (quality_label, resolution) = match self.source.as_deref() {
+            Some(source) => (&source.quality_label, &source.resolution),
+            None => (&self.quality_label, &self.resolution),
+        };
         CutoffFileFacts {
             episode_id: self.episode_id.as_deref(),
             series_movie_link_ids: &self.series_movie_link_ids,
-            quality_label: self.quality_label.as_deref(),
-            resolution: self.resolution.as_deref(),
+            quality_label: quality_label.as_deref(),
+            resolution: resolution.as_deref(),
             created_at: &self.created_at,
             primary: self.role.is_primary(),
             profile_slot: &self.profile_slot,
@@ -572,6 +577,48 @@ mod tests {
             movie_release_dates: None,
             folder_path: None,
         }
+    }
+
+    #[test]
+    fn a_file_with_a_source_meets_its_cutoff_by_the_source() {
+        use crate::{MediaFileSourceFacts, MediaFileSourceKind, TitleMediaFile};
+
+        let plain = TitleMediaFile {
+            id: "file-1".into(),
+            quality_label: Some("720p".into()),
+            resolution: Some("720p".into()),
+            ..TitleMediaFile::default()
+        };
+        let facts = plain.cutoff_facts();
+        assert_eq!(
+            (facts.quality_label, facts.resolution),
+            (Some("720p"), Some("720p"))
+        );
+
+        let original = TitleMediaFile {
+            quality_label: Some("2160p".into()),
+            resolution: Some("2160p".into()),
+            ..TitleMediaFile::default()
+        };
+        let encode = TitleMediaFile {
+            source: Some(Box::new(MediaFileSourceFacts::of(
+                &original,
+                MediaFileSourceKind::Transcode,
+            ))),
+            ..plain
+        };
+        let facts = encode.cutoff_facts();
+        assert_eq!(
+            (facts.quality_label, facts.resolution),
+            (Some("2160p"), Some("2160p"))
+        );
+        // The compact row the store reads judges it the same way.
+        let summary = crate::MediaFileCutoffSummary::from(&encode);
+        let row = summary.cutoff_facts();
+        assert_eq!(
+            (row.quality_label, row.resolution),
+            (Some("2160p"), Some("2160p"))
+        );
     }
 
     #[test]

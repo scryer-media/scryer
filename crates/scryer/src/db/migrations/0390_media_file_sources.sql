@@ -19,6 +19,9 @@ CREATE TABLE media_file_sources (
     -- zstd-compressed, as media_file_analyses stores it; NULL when the source
     -- had no published analysis.
     analysis BLOB,
+    -- The analysed picture size, beside the blob so ranking queries read it.
+    video_width INTEGER,
+    video_height INTEGER,
     -- Its content hashes, when it had them.
     full_blake3 TEXT,
     move_crc TEXT,

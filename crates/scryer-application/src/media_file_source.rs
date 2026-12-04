@@ -433,4 +433,33 @@ mod tests {
         assert_eq!(view.id, encode.id);
         assert!(view.source.is_none());
     }
+
+    #[test]
+    fn a_cutoff_summary_carries_the_source_and_a_file_without_one_itself() {
+        let plain = TitleMediaFile {
+            quality_label: Some("720p".into()),
+            resolution: Some("720p".into()),
+            ..scanned(8_000, VideoCodec::Av1, 6_000)
+        };
+        let summary = crate::MediaFileCutoffSummary::from(&plain);
+        assert_eq!(summary.quality_label.as_deref(), Some("720p"));
+        assert_eq!(summary.resolution.as_deref(), Some("720p"));
+
+        let original = TitleMediaFile {
+            quality_label: Some("2160p".into()),
+            resolution: Some("2160p".into()),
+            ..scanned(30_000, VideoCodec::H265, 6_000)
+        };
+        let encode = TitleMediaFile {
+            source: Some(Box::new(MediaFileSourceFacts::of(
+                &original,
+                MediaFileSourceKind::Transcode,
+            ))),
+            ..plain
+        };
+        let summary = crate::MediaFileCutoffSummary::from(&encode);
+        assert_eq!(summary.quality_label.as_deref(), Some("2160p"));
+        assert_eq!(summary.resolution.as_deref(), Some("2160p"));
+        assert_eq!(summary.id, encode.id);
+    }
 }
