@@ -1259,21 +1259,32 @@ impl JobRunTracker {
     }
 
     /// Move an active run to a status set by its controls (paused,
-    /// cancelling, or back to running), and announce it. Returns the run, or
-    /// `None` when it is not active here.
+    /// cancelling, or back to running), and announce it. Once a cancel was
+    /// asked for, nothing but `Cancelling` is written: the check and the write
+    /// are one step under the tracker lock. Returns the run's status
+    /// afterwards, or `None` when it is not active here.
     pub(crate) async fn set_control_status(
         &self,
         run_id: &str,
         status: JobRunStatus,
-    ) -> Option<JobRun> {
+    ) -> Option<JobRunStatus> {
         let run = {
             let mut state = self.state.lock().await;
+            let cancel_requested = state
+                .controls
+                .get(run_id)
+                .is_some_and(JobRunControlEntry::is_cancel_requested);
             let run = state.active_runs.get_mut(run_id)?;
+            let held_by_cancel = status != JobRunStatus::Cancelling
+                && (cancel_requested || run.status == JobRunStatus::Cancelling);
+            if held_by_cancel {
+                return Some(run.status);
+            }
             run.status = status;
             run.clone()
         };
         let _ = self.broadcast.send(run.clone());
-        Some(run)
+        Some(run.status)
     }
 
     /// Replace an active run's typed progress and announce it. Pushes are

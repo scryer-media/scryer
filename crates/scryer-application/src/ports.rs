@@ -9271,7 +9271,8 @@ pub trait JobRunRepository: Send + Sync {
 
     /// Set the status of a run that has not ended, as a cancel, pause or
     /// resume does. Returns false, writing nothing, when the run has ended or
-    /// does not exist.
+    /// does not exist. A cancelling run stays cancelling: only `Cancelling`
+    /// is written over it.
     async fn update_job_run_control_status(
         &self,
         run_id: &str,
@@ -9280,7 +9281,9 @@ pub trait JobRunRepository: Send + Sync {
         let Some(mut run) = self.get_job_run(run_id).await? else {
             return Ok(false);
         };
-        if run.status.is_terminal() {
+        if run.status.is_terminal()
+            || (run.status == JobRunStatus::Cancelling && status != JobRunStatus::Cancelling)
+        {
             return Ok(false);
         }
         run.status = status;

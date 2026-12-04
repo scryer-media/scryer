@@ -580,6 +580,49 @@ async fn housekeeping_prunes_stale_terminal_job_runs_and_preserves_each_job_late
 }
 
 #[tokio::test]
+async fn housekeeping_prunes_cancelled_runs_like_warnings_and_failures() {
+    let (services, _db) = temp_services("workflow_operation_cancelled_retention").await;
+    let now = Utc::now();
+    let days_ago = |days| now - chrono::Duration::days(days);
+    for (id, job_key, status, started_at) in [
+        // Older than the warning and failure window: pruned.
+        ("cancelled-old", "job-cancel", "cancelled", days_ago(31)),
+        // Inside it: kept.
+        ("cancelled-recent", "job-cancel", "cancelled", days_ago(10)),
+        // The newest terminal run of its job, cancelled: kept whatever its age.
+        ("cancelled-only", "job-cancel-only", "cancelled", days_ago(100)),
+        // Still active: never pruned.
+        ("paused-old", "job-active", "paused", days_ago(100)),
+        ("cancelling-old", "job-active", "cancelling", days_ago(100)),
+    ] {
+        seed_workflow_operation(&services, id, Some(job_key), status, started_at).await;
+    }
+
+    let deleted = housekeeping_store(&services)
+        .delete_stale_workflow_operations(7, 30)
+        .await
+        .expect("prune stale workflow operations");
+    assert_eq!(deleted, 1);
+
+    let remaining =
+        sqlx::query_scalar::<_, String>("SELECT id FROM workflow_operations ORDER BY id ASC")
+            .fetch_all(&services.pool)
+            .await
+            .expect("list retained workflow operations")
+            .into_iter()
+            .collect::<HashSet<_>>();
+    assert_eq!(
+        remaining,
+        HashSet::from([
+            "cancelled-recent".to_string(),
+            "cancelled-only".to_string(),
+            "paused-old".to_string(),
+            "cancelling-old".to_string(),
+        ])
+    );
+}
+
+#[tokio::test]
 async fn housekeeping_keeps_the_latest_run_of_each_custom_job() {
     let (services, _db) = temp_services("workflow_operation_custom_job_retention").await;
     let now = Utc::now();

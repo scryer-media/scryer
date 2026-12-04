@@ -215,3 +215,200 @@ async fn a_pausable_run_pauses_resumes_and_cancels_from_paused() {
         .await
         .unwrap();
 }
+
+/// Hooks whose pause or resume lets a cancel of the same run in while it
+/// runs, the way a cancel from another request can.
+struct CancelDuringHook {
+    app: std::sync::OnceLock<AppUseCase>,
+    run_id: &'static str,
+    cancel_during: &'static str,
+    calls: StdMutex<Vec<&'static str>>,
+}
+
+impl CancelDuringHook {
+    fn new(run_id: &'static str, cancel_during: &'static str) -> Self {
+        Self {
+            app: std::sync::OnceLock::new(),
+            run_id,
+            cancel_during,
+            calls: StdMutex::default(),
+        }
+    }
+
+    async fn record(&self, call: &'static str) {
+        self.calls.lock().unwrap().push(call);
+        if call == self.cancel_during {
+            let app = self.app.get().expect("the app is set before controls run");
+            assert!(app.request_job_run_cancel(self.run_id).await.unwrap());
+        }
+    }
+
+    fn calls(&self) -> Vec<&'static str> {
+        self.calls.lock().unwrap().clone()
+    }
+}
+
+#[async_trait::async_trait]
+impl JobRunControlHooks for CancelDuringHook {
+    async fn cancel(&self) -> AppResult<()> {
+        self.calls.lock().unwrap().push("cancel");
+        Ok(())
+    }
+
+    async fn pause(&self) -> AppResult<()> {
+        self.record("pause").await;
+        Ok(())
+    }
+
+    async fn resume(&self) -> AppResult<()> {
+        self.record("resume").await;
+        Ok(())
+    }
+}
+
+async fn assert_cancelling(app: &AppUseCase, job_runs: &RecordingJobRunRepo, run_id: &str) {
+    assert_eq!(
+        app.runtime
+            .jobs
+            .job_run_tracker
+            .active_run(run_id)
+            .await
+            .unwrap()
+            .status,
+        JobRunStatus::Cancelling
+    );
+    assert_eq!(
+        job_runs.get_job_run(run_id).await.unwrap().unwrap().status,
+        JobRunStatus::Cancelling
+    );
+}
+
+#[tokio::test]
+async fn a_cancel_during_a_pause_holds_and_the_work_runs_on_to_reach_it() {
+    let (app, job_runs) = app_with_recorded_runs();
+    let owner = owner();
+    let hooks = Arc::new(CancelDuringHook::new("control-race-pause", "pause"));
+    hooks.app.set(app.clone()).ok();
+    let handle = app
+        .register_job_run(registration("control-race-pause", &owner).pause_hooks(hooks.clone()))
+        .await
+        .unwrap();
+
+    assert_eq!(
+        reason_of(app.pause_job_run(&owner, "control-race-pause").await),
+        Some(reasons::RUN_CANCEL_REQUESTED)
+    );
+
+    assert_cancelling(&app, &job_runs, "control-race-pause").await;
+    assert!(handle.cancellation().is_cancelled());
+    assert_eq!(hooks.calls(), vec!["pause", "cancel", "resume"]);
+    handle
+        .finish(JobRunOutcome::Cancelled {
+            summary_text: None,
+            summary_json: None,
+        })
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_cancel_during_a_resume_holds() {
+    let (app, job_runs) = app_with_recorded_runs();
+    let owner = owner();
+    let hooks = Arc::new(CancelDuringHook::new("control-race-resume", "resume"));
+    hooks.app.set(app.clone()).ok();
+    let handle = app
+        .register_job_run(registration("control-race-resume", &owner).pause_hooks(hooks.clone()))
+        .await
+        .unwrap();
+    app.pause_job_run(&owner, "control-race-resume")
+        .await
+        .unwrap();
+
+    assert_eq!(
+        reason_of(app.resume_job_run(&owner, "control-race-resume").await),
+        Some(reasons::RUN_CANCEL_REQUESTED)
+    );
+
+    assert_cancelling(&app, &job_runs, "control-race-resume").await;
+    handle
+        .finish(JobRunOutcome::Cancelled {
+            summary_text: None,
+            summary_json: None,
+        })
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn no_control_status_replaces_cancelling() {
+    let (app, job_runs) = app_with_recorded_runs();
+    let owner = owner();
+    let handle = app
+        .register_job_run(registration("control-held-cancel", &owner).cancellable())
+        .await
+        .unwrap();
+    app.cancel_job_run(&owner, "control-held-cancel")
+        .await
+        .unwrap();
+
+    let tracker = &app.runtime.jobs.job_run_tracker;
+    for status in [JobRunStatus::Paused, JobRunStatus::Running] {
+        assert_eq!(
+            tracker
+                .set_control_status("control-held-cancel", status)
+                .await,
+            Some(JobRunStatus::Cancelling)
+        );
+        assert!(
+            !job_runs
+                .update_job_run_control_status("control-held-cancel", status)
+                .await
+                .unwrap()
+        );
+    }
+    assert_cancelling(&app, &job_runs, "control-held-cancel").await;
+    handle
+        .finish(JobRunOutcome::Cancelled {
+            summary_text: None,
+            summary_json: None,
+        })
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_cancelled_housekeeping_run_keeps_the_report_of_what_it_finished() {
+    let (app, job_runs) = app_with_recorded_runs();
+    let owner = owner();
+    let handle = app
+        .register_job_run(registration("control-housekeeping-partial", &owner).cancellable())
+        .await
+        .unwrap();
+    app.cancel_job_run(&owner, "control-housekeeping-partial")
+        .await
+        .unwrap();
+
+    crate::test_wait::within_deadline(
+        "the cancelled housekeeping run to end",
+        app.run_job_run_with_auto_backup_outcome(handle, None),
+    )
+    .await
+    .unwrap();
+
+    let stored = job_runs
+        .get_job_run("control-housekeeping-partial")
+        .await
+        .unwrap()
+        .unwrap();
+    assert_eq!(stored.status, JobRunStatus::Cancelled);
+    let summary: serde_json::Value = serde_json::from_str(
+        stored
+            .summary_json
+            .as_deref()
+            .expect("the stopped pass keeps its report"),
+    )
+    .unwrap();
+    assert_eq!(summary["orphaned_media_files"], 0);
+    assert_eq!(summary["stale_history_records"], 0);
+}

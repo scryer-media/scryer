@@ -1816,7 +1816,7 @@ impl AppUseCase {
             .map(|_| ())
     }
 
-    async fn run_job_run_with_auto_backup_outcome(
+    pub(crate) async fn run_job_run_with_auto_backup_outcome(
         &self,
         handle: JobRunHandle,
         actor: Option<User>,

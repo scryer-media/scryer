@@ -27,17 +27,20 @@ impl AppUseCase {
         let run = self.current_job_run(run_id).await?;
         match run.status {
             JobRunStatus::Paused => return Ok(run),
-            JobRunStatus::Cancelling => {
-                return Err(AppError::validation_refused(
-                    reasons::RUN_CANCEL_REQUESTED,
-                    "a cancel was already asked for this run",
-                ));
-            }
+            JobRunStatus::Cancelling => return Err(cancel_requested_refusal()),
             _ => {}
         }
         hooks.pause().await?;
-        self.set_job_run_control_status(run_id, JobRunStatus::Paused)
-            .await;
+        if self
+            .set_job_run_control_status(run_id, JobRunStatus::Paused)
+            .await
+            != JobRunStatus::Paused
+        {
+            // A cancel came in meanwhile and holds. The work has to run on to
+            // reach it.
+            hooks.resume().await?;
+            return Err(cancel_requested_refusal());
+        }
         self.current_job_run(run_id).await
     }
 
@@ -48,12 +51,7 @@ impl AppUseCase {
         let run = self.current_job_run(run_id).await?;
         match run.status {
             JobRunStatus::Paused => {}
-            JobRunStatus::Cancelling => {
-                return Err(AppError::validation_refused(
-                    reasons::RUN_CANCEL_REQUESTED,
-                    "a cancel was already asked for this run",
-                ));
-            }
+            JobRunStatus::Cancelling => return Err(cancel_requested_refusal()),
             _ => {
                 return Err(AppError::validation_refused(
                     reasons::RUN_NOT_PAUSED,
@@ -62,8 +60,13 @@ impl AppUseCase {
             }
         }
         hooks.resume().await?;
-        self.set_job_run_control_status(run_id, JobRunStatus::Running)
-            .await;
+        if self
+            .set_job_run_control_status(run_id, JobRunStatus::Running)
+            .await
+            != JobRunStatus::Running
+        {
+            return Err(cancel_requested_refusal());
+        }
         self.current_job_run(run_id).await
     }
 
@@ -133,14 +136,18 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// Move a run to a control status in the tracker and the store. The
-    /// store write is skipped once the run has ended.
-    async fn set_job_run_control_status(&self, run_id: &str, status: JobRunStatus) {
-        self.runtime
+    /// Move a run to a control status in the tracker and the store, and
+    /// return the status it holds afterwards. A cancel asked for holds
+    /// `Cancelling` over pause and resume, in the tracker and the store
+    /// alike. The store write is skipped once the run has ended.
+    async fn set_job_run_control_status(&self, run_id: &str, status: JobRunStatus) -> JobRunStatus {
+        let status = self
+            .runtime
             .jobs
             .job_run_tracker
             .set_control_status(run_id, status)
-            .await;
+            .await
+            .unwrap_or(status);
         if let Err(error) = self
             .services
             .events
@@ -150,6 +157,7 @@ impl AppUseCase {
         {
             tracing::warn!(run_id, status = status.as_str(), error = %error, "could not store a job run's control status");
         }
+        status
     }
 
     /// The controls of an active run the actor may control.
@@ -202,6 +210,13 @@ impl AppUseCase {
             })?;
         Ok(JobRun::from_record(&record, None))
     }
+}
+
+fn cancel_requested_refusal() -> AppError {
+    AppError::validation_refused(
+        reasons::RUN_CANCEL_REQUESTED,
+        "a cancel was already asked for this run",
+    )
 }
 
 fn pause_hooks(entry: &JobRunControlEntry) -> AppResult<std::sync::Arc<dyn JobRunControlHooks>> {

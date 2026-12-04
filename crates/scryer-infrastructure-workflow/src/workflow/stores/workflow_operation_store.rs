@@ -540,12 +540,18 @@ impl JobRunRepository for WorkflowOperationStore {
         run_id: &str,
         status: JobRunStatus,
     ) -> AppResult<bool> {
+        // Once a run is cancelling, no other control status replaces it.
+        let keep_cancelling = if status == JobRunStatus::Cancelling {
+            ""
+        } else {
+            " AND status <> 'cancelling'"
+        };
         let rows = SqlRuntime::execute_write(
             &self.datastore,
             "update_job_run_control_status",
             &format!(
                 "UPDATE workflow_operations SET status = {{}}, updated_at = {{}}
-                 WHERE id = {{}} AND status IN ({})",
+                 WHERE id = {{}} AND status IN ({}){keep_cancelling}",
                 active_job_run_status_list()
             ),
             vec![

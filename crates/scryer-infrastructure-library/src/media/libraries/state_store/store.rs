@@ -2225,7 +2225,7 @@ impl HousekeepingRepository for HousekeepingStore {
                AND job_key IS NOT NULL
                 AND (
                     (status = 'completed' AND started_at <= {})
-                    OR (status IN ('warning', 'failed') AND started_at <= {})
+                    OR (status IN ('warning', 'failed', 'cancelled') AND started_at <= {})
                 )
                 AND id NOT IN (
                     SELECT id
@@ -2241,7 +2241,7 @@ impl HousekeepingRepository for HousekeepingStore {
                                    ) AS retention_rank
                               FROM workflow_operations
                              WHERE job_key IS NOT NULL
-                               AND status IN ('completed', 'warning', 'failed')
+                               AND status IN ('completed', 'warning', 'failed', 'cancelled')
                       ) terminal_workflow_operations
                      WHERE retention_rank = 1
                 )",
