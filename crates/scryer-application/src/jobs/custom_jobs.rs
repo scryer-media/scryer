@@ -293,22 +293,6 @@ impl AppUseCase {
             );
             return Ok(None);
         }
-        let run = self
-            .create_job_run_record(
-                JobKey::CustomJob,
-                trigger_source,
-                actor.map(|actor| actor.id.clone()),
-                Some(operation_type),
-            )
-            .await?;
-        let run_payload = JobRun::from_record(&run, None);
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(run_payload.clone())
-            .await;
-        drop(start_guard);
-
         let (principal, event_actor, log_actor) = match actor {
             Some(actor) => (
                 JobExecutionPrincipal::User(actor.clone()),
@@ -321,25 +305,29 @@ impl AppUseCase {
                 User::system_execution_actor(),
             ),
         };
-        let _ = self
-            .append_domain_event(new_job_run_domain_event(
-                event_actor.clone(),
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().to_string(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().to_string(),
-                }),
-            ))
-            .await;
+        // A child of the script shutdown token, so stopping Scryer still
+        // stops the script while a cancel stops only this run.
+        let handle = self
+            .register_job_run(
+                generic_job_registration(
+                    JobKey::CustomJob,
+                    trigger_source,
+                    actor.map(|actor| actor.id.clone()),
+                    Some(operation_type),
+                    event_actor,
+                )
+                .cancellation(self.runtime.jobs.script_shutdown.child_token()),
+            )
+            .await?;
+        drop(start_guard);
+        let run_payload = self.registered_run_payload(&handle).await;
 
-        let log_span = job_log_span(&run, &log_actor);
+        let log_span = job_log_span(handle.record(), &log_actor);
         let app = self.clone();
         let script_id = script_id.to_string();
         tokio::spawn(
             async move {
-                if let Err(error) = app.run_job_run(run, principal, event_actor).await {
+                if let Err(error) = app.run_job_run(handle, principal).await {
                     warn!(script_id = %script_id, error = %error, "scheduled script run failed");
                 }
             }
@@ -353,6 +341,7 @@ impl AppUseCase {
     pub(super) async fn execute_custom_job(
         &self,
         run: &JobRunRecord,
+        cancellation: &tokio_util::sync::CancellationToken,
     ) -> AppResult<JobExecutionOutcome> {
         let script_id =
             custom_job_id_from_operation_type(&run.operation_type).ok_or_else(|| {
@@ -418,7 +407,9 @@ impl AppUseCase {
         let script_run_id = Id::new().0;
         match script.execution_mode {
             ExecutionMode::Blocking => {
-                let execution = self.run_script_until_shutdown(invocation).await;
+                let execution = self
+                    .run_script_until_cancelled(invocation, cancellation)
+                    .await;
                 let outcome = execution.outcome.clone();
                 let record =
                     script_run_record(&script, true, &env_json, script_run_id.clone(), execution);
@@ -659,9 +650,21 @@ impl AppUseCase {
         &self,
         invocation: ScriptInvocation,
     ) -> ScriptExecution {
-        let jobs = &self.runtime.jobs;
-        jobs.script_runs
-            .track_future(run_script_cancellable(invocation, &jobs.script_shutdown))
+        let shutdown = self.runtime.jobs.script_shutdown.clone();
+        self.run_script_until_cancelled(invocation, &shutdown).await
+    }
+
+    /// Run a script until it ends or `cancel` fires. Pass the script
+    /// shutdown token or a child of it, so stopping Scryer stops the script.
+    pub(crate) async fn run_script_until_cancelled(
+        &self,
+        invocation: ScriptInvocation,
+        cancel: &tokio_util::sync::CancellationToken,
+    ) -> ScriptExecution {
+        self.runtime
+            .jobs
+            .script_runs
+            .track_future(run_script_cancellable(invocation, cancel))
             .await
     }
 

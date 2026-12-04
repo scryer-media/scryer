@@ -5535,6 +5535,22 @@ pub mod jobs {
         "JOB_EMPTYING_RECYCLE_BIN_ALREADY_RUNNING";
     /// The requested background task failed.
     pub const TASK_FAILED: &str = "JOB_TASK_FAILED";
+    /// The run is not active in this process.
+    pub const RUN_NOT_ACTIVE: &str = "JOB_RUN_NOT_ACTIVE";
+    /// The run does not honour a cancel.
+    pub const RUN_NOT_CANCELLABLE: &str = "JOB_RUN_NOT_CANCELLABLE";
+    /// The run does not honour pause and resume.
+    pub const RUN_NOT_PAUSABLE: &str = "JOB_RUN_NOT_PAUSABLE";
+    /// Resume was asked for a run that is not paused.
+    pub const RUN_NOT_PAUSED: &str = "JOB_RUN_NOT_PAUSED";
+    /// A cancel was already asked for, so the run cannot be paused or resumed.
+    pub const RUN_CANCEL_REQUESTED: &str = "JOB_RUN_CANCEL_REQUESTED";
+    /// Only the run's owner or a system-settings manager may control it.
+    pub const RUN_CONTROL_DENIED: &str = "JOB_RUN_CONTROL_DENIED";
+    /// The run's work ended without reporting an outcome.
+    pub const RUN_ABANDONED: &str = "JOB_RUN_ABANDONED";
+    /// The run stopped because a cancel was asked for.
+    pub const RUN_CANCELLED: &str = "JOB_RUN_CANCELLED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         SCRIPT_NOT_SCHEDULED_SCRIPT,
@@ -5582,6 +5598,14 @@ pub mod jobs {
         RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION,
         EMPTYING_RECYCLE_BIN_ALREADY_RUNNING,
         TASK_FAILED,
+        RUN_NOT_ACTIVE,
+        RUN_NOT_CANCELLABLE,
+        RUN_NOT_PAUSABLE,
+        RUN_NOT_PAUSED,
+        RUN_CANCEL_REQUESTED,
+        RUN_CONTROL_DENIED,
+        RUN_ABANDONED,
+        RUN_CANCELLED,
     ];
 }
 

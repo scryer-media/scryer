@@ -314,6 +314,49 @@ pub struct JobRunControls {
     pub pausable: bool,
 }
 
+/// A run's own work for pause, resume and the side of cancel that a token
+/// cannot carry (a durable flag, a remote worker). Registered with the run.
+#[async_trait::async_trait]
+pub trait JobRunControlHooks: Send + Sync {
+    /// Called once a cancel is accepted, after the run's token is cancelled.
+    async fn cancel(&self) -> crate::AppResult<()> {
+        Ok(())
+    }
+    /// Stop the work at its next safe point without ending the run.
+    async fn pause(&self) -> crate::AppResult<()> {
+        Err(crate::AppError::validation_refused(
+            crate::error_reasons::jobs::RUN_NOT_PAUSABLE,
+            "this run cannot be paused",
+        ))
+    }
+    /// Continue work stopped by [`Self::pause`].
+    async fn resume(&self) -> crate::AppResult<()> {
+        Err(crate::AppError::validation_refused(
+            crate::error_reasons::jobs::RUN_NOT_PAUSABLE,
+            "this run cannot be paused",
+        ))
+    }
+}
+
+/// What the tracker holds for a registered run while it is active.
+#[derive(Clone)]
+pub(crate) struct JobRunControlEntry {
+    pub(crate) owner_user_id: Option<String>,
+    pub(crate) token: tokio_util::sync::CancellationToken,
+    /// Set when a cancel was asked for through the run's controls, as
+    /// opposed to its token being cancelled by a shutdown it inherits.
+    pub(crate) cancel_requested: Arc<std::sync::atomic::AtomicBool>,
+    pub(crate) controls: JobRunControls,
+    pub(crate) hooks: Option<Arc<dyn JobRunControlHooks>>,
+}
+
+impl JobRunControlEntry {
+    pub(crate) fn is_cancel_requested(&self) -> bool {
+        self.cancel_requested
+            .load(std::sync::atomic::Ordering::Acquire)
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
 pub enum JobKey {
     LibraryScanMovies,
@@ -980,6 +1023,8 @@ struct JobRunTrackerState {
     /// One more run asked for while a run of the job was active, with the
     /// user who asked. Taken when the last active run of that job ends.
     rerun_requests: HashMap<JobKey, scryer_domain::User>,
+    /// Controls of each registered run, dropped when the run ends.
+    controls: HashMap<String, JobRunControlEntry>,
 }
 
 #[derive(Clone)]
@@ -1119,10 +1164,14 @@ impl JobRunTracker {
     /// active run of its job, also take that job's pending rerun request, in
     /// the same step, so a request made while the run was active is never
     /// left behind.
-    pub async fn upsert_active_run_taking_rerun(&self, run: JobRun) -> Option<scryer_domain::User> {
+    pub async fn upsert_active_run_taking_rerun(
+        &self,
+        mut run: JobRun,
+    ) -> Option<scryer_domain::User> {
         let rerun = {
             let mut state = self.state.lock().await;
             if run.status.is_terminal() {
+                state.controls.remove(&run.id);
                 state.active_runs.remove(&run.id);
                 let still_active = state
                     .active_runs
@@ -1134,12 +1183,84 @@ impl JobRunTracker {
                     state.rerun_requests.remove(&run.job_key)
                 }
             } else {
+                run.controls = state
+                    .controls
+                    .get(&run.id)
+                    .map(|entry| entry.controls)
+                    .unwrap_or_default();
+                if let Some(existing) = state.active_runs.get(&run.id) {
+                    // A pause or a cancel request holds until a control
+                    // changes it or the run ends; the work's own updates
+                    // still say "running".
+                    if existing.status.is_control_held() && !run.status.is_control_held() {
+                        run.status = existing.status;
+                    }
+                    if run.activity.progress.is_empty() {
+                        run.activity.progress = existing.activity.progress.clone();
+                    }
+                }
                 state.active_runs.insert(run.id.clone(), run.clone());
                 None
             }
         };
         let _ = self.broadcast.send(run);
         rerun
+    }
+
+    /// Hold the controls of a run that is about to become active.
+    pub(crate) async fn register_controls(&self, run_id: &str, entry: JobRunControlEntry) {
+        let mut state = self.state.lock().await;
+        state.controls.insert(run_id.to_string(), entry);
+    }
+
+    /// Forget a run's controls without ending it in the tracker.
+    pub(crate) async fn release_controls(&self, run_id: &str) {
+        let mut state = self.state.lock().await;
+        state.controls.remove(run_id);
+    }
+
+    pub(crate) async fn control_entry(&self, run_id: &str) -> Option<JobRunControlEntry> {
+        let state = self.state.lock().await;
+        state.controls.get(run_id).cloned()
+    }
+
+    /// The active run with this id, from memory.
+    pub async fn active_run(&self, run_id: &str) -> Option<JobRun> {
+        let state = self.state.lock().await;
+        state.active_runs.get(run_id).cloned()
+    }
+
+    /// Move an active run to a status set by its controls (paused,
+    /// cancelling, or back to running), and announce it. Returns the run, or
+    /// `None` when it is not active here.
+    pub(crate) async fn set_control_status(
+        &self,
+        run_id: &str,
+        status: JobRunStatus,
+    ) -> Option<JobRun> {
+        let run = {
+            let mut state = self.state.lock().await;
+            let run = state.active_runs.get_mut(run_id)?;
+            run.status = status;
+            run.clone()
+        };
+        let _ = self.broadcast.send(run.clone());
+        Some(run)
+    }
+
+    /// Replace an active run's typed progress and announce it. Pushes are
+    /// coalesced for subscribers like library-scan progress.
+    pub(crate) async fn set_progress(&self, run_id: &str, progress: JobRunProgress) -> bool {
+        let run = {
+            let mut state = self.state.lock().await;
+            let Some(run) = state.active_runs.get_mut(run_id) else {
+                return false;
+            };
+            run.activity.progress = progress;
+            run.clone()
+        };
+        let _ = self.broadcast.send(run);
+        true
     }
 
     /// Ask for one more run of `job_key` once the active one ends. Returns
@@ -1165,6 +1286,7 @@ impl JobRunTracker {
                 return;
             };
             run.library_scan_progress = Some(session.clone());
+            let held = run.status.is_control_held().then_some(run.status);
             run.status = match session.status {
                 LibraryScanStatus::Discovering => JobRunStatus::Discovering,
                 LibraryScanStatus::Running => JobRunStatus::Running,
@@ -1175,6 +1297,8 @@ impl JobRunTracker {
             };
             if run.status.is_terminal() {
                 run.completed_at = Some(session.updated_at);
+            } else if let Some(held) = held {
+                run.status = held;
             }
             run.clone()
         };
@@ -1222,7 +1346,7 @@ impl JobRunTracker {
 }
 
 fn should_coalesce_job_run_event(run: &JobRun) -> bool {
-    run.library_scan_progress.is_some()
+    (run.library_scan_progress.is_some() || !run.activity.progress.is_empty())
         && matches!(
             run.status,
             JobRunStatus::Discovering | JobRunStatus::Running

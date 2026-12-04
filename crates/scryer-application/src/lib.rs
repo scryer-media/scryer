@@ -663,12 +663,13 @@ pub use indexer_requests::{
     IndexerRequestTally, newznab_call_label,
 };
 pub use jobs::definitions::{
-    JobCategory, JobDefinition, JobKey, JobProgressUnit, JobRun, JobRunActivity, JobRunControls,
-    JobRunProgress, JobRunRecord, JobRunStatus, JobRunSubject, JobRunTracker, JobRunsOn,
-    JobScheduleInfo, JobScheduleKind, JobSection, JobTriggerSource,
+    JobCategory, JobDefinition, JobKey, JobProgressUnit, JobRun, JobRunActivity,
+    JobRunControlHooks, JobRunControls, JobRunProgress, JobRunRecord, JobRunStatus, JobRunSubject,
+    JobRunTracker, JobRunsOn, JobScheduleInfo, JobScheduleKind, JobSection, JobTriggerSource,
     LIFECYCLE_PLAYBACK_WATCH_INTERVAL_SECONDS, LIFECYCLE_RULE_EVALUATION_INTERVAL_SECONDS,
     LibraryProbeSignature,
 };
+pub use jobs::handle::{AttachedControls, JobRunHandle, JobRunOutcome, JobRunRegistration};
 pub use library::user_delete::{
     DeleteEpisodeFilePreviewResult, DeleteEpisodeFilesPreview, DeletePreview, DeleteTitlesPreview,
     PolicyDeleteAuthorization,

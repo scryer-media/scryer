@@ -1,6 +1,7 @@
 pub(crate) use crate::*;
 
 pub(crate) mod definitions;
+pub(crate) mod handle;
 pub(crate) mod housekeeping;
 mod recycle_history;
 #[path = "jobs.rs"]

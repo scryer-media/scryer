@@ -13,7 +13,6 @@ use chrono::{DateTime, Utc};
 use scryer_domain::{
     DomainEvent, DomainEventFilter, DomainEventPayload, DomainEventType,
     JobNextRunUpdatedEventData, JobRunCompletedEventData, JobRunFailedEventData,
-    JobRunStartedEventData,
 };
 use scryer_logging::{ActorContext, LogContext, ResourceContext, WorkflowContext, context_span};
 use serde_json::json;
@@ -1310,43 +1309,26 @@ impl AppUseCase {
         }
         self.ensure_job_can_start(job_key, None).await?;
 
-        let run = self
-            .create_job_run_record(
+        let handle = self
+            .register_job_run(generic_job_registration(
                 job_key,
                 JobTriggerSource::Manual,
                 Some(actor.id.clone()),
                 None,
-            )
+                DomainEventActor::from(actor),
+            ))
             .await?;
-        let run_payload = JobRun::from_record(&run, None);
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(run_payload.clone())
-            .await;
-        let event_actor = DomainEventActor::from(actor);
         drop(artwork_start);
         drop(hash_start);
-        let _ = self
-            .append_domain_event(new_job_run_domain_event(
-                event_actor.clone(),
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().to_string(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().to_string(),
-                }),
-            ))
-            .await;
+        let run_payload = self.registered_run_payload(&handle).await;
 
-        let log_span = job_log_span(&run, actor);
+        let log_span = job_log_span(handle.record(), actor);
         let app = self.clone();
         let actor = actor.clone();
         self.restore_coordinator().spawn_task(
             async move {
                 if let Err(error) = app
-                    .run_job_run(run, JobExecutionPrincipal::User(actor), event_actor)
+                    .run_job_run(handle, JobExecutionPrincipal::User(actor))
                     .await
                 {
                     warn!(job_key = job_key.as_str(), error = %error, "manual job trigger failed");
@@ -1524,37 +1506,22 @@ impl AppUseCase {
         }
 
         self.ensure_job_can_start(job_key, None).await?;
-        let run = self
-            .create_job_run_record(job_key, trigger_source, None, None)
+        let handle = self
+            .register_job_run(generic_job_registration(
+                job_key,
+                trigger_source,
+                None,
+                None,
+                DomainEventActor::system(),
+            ))
             .await?;
-        let run_payload = JobRun::from_record(&run, None);
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(run_payload)
-            .await;
         drop(artwork_start);
         drop(hash_start);
-        let _ = self
-            .append_domain_event(new_job_run_domain_event(
-                None,
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().to_string(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().to_string(),
-                }),
-            ))
-            .await;
         let system_actor = User::system_execution_actor();
-        self.run_job_run(
-            run.clone(),
-            JobExecutionPrincipal::System,
-            DomainEventActor::system(),
-        )
-        .instrument(job_log_span(&run, &system_actor))
-        .await
+        let log_span = job_log_span(handle.record(), &system_actor);
+        self.run_job_run(handle, JobExecutionPrincipal::System)
+            .instrument(log_span)
+            .await
     }
 
     pub async fn run_scheduled_auto_backup_job_now(
@@ -1563,30 +1530,19 @@ impl AppUseCase {
     ) -> AppResult<crate::security::backup::AutoBackupRunOutcome> {
         let job_key = JobKey::AutoBackup;
         self.ensure_job_can_start(job_key, None).await?;
-        let run = self
-            .create_job_run_record(job_key, trigger_source, None, None)
-            .await?;
-        let run_payload = JobRun::from_record(&run, None);
-        self.runtime
-            .jobs
-            .job_run_tracker
-            .upsert_active_run(run_payload)
-            .await;
-        let _ = self
-            .append_domain_event(new_job_run_domain_event(
+        let handle = self
+            .register_job_run(generic_job_registration(
+                job_key,
+                trigger_source,
                 None,
-                run.id.clone(),
-                DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                    run_id: run.id.clone(),
-                    job_key: run.job_key.as_str().to_string(),
-                    operation_type: run.operation_type.clone(),
-                    trigger_source: run.trigger_source.as_str().to_string(),
-                }),
+                None,
+                DomainEventActor::system(),
             ))
-            .await;
+            .await?;
         let system_actor = User::system_execution_actor();
-        self.run_job_run_with_auto_backup_outcome(run.clone(), None, DomainEventActor::system())
-            .instrument(job_log_span(&run, &system_actor))
+        let log_span = job_log_span(handle.record(), &system_actor);
+        self.run_job_run_with_auto_backup_outcome(handle, None)
+            .instrument(log_span)
             .await?
             .ok_or_else(|| {
                 AppError::Repository("auto backup job did not return an outcome".to_string())
@@ -1635,39 +1591,18 @@ impl AppUseCase {
                 continue;
             }
 
-            let run = self
-                .create_job_run_record(
+            let handle = self
+                .register_job_run(generic_job_registration(
                     job_key,
                     trigger_source,
                     None,
                     Some(library_job_operation_type(job_key, &library.id)),
-                )
-                .await?;
-            let run_payload = JobRun::from_record(&run, None);
-            self.runtime
-                .jobs
-                .job_run_tracker
-                .upsert_active_run(run_payload)
-                .await;
-            let _ = self
-                .append_domain_event(new_job_run_domain_event(
-                    None,
-                    run.id.clone(),
-                    DomainEventPayload::JobRunStarted(JobRunStartedEventData {
-                        run_id: run.id.clone(),
-                        job_key: run.job_key.as_str().to_string(),
-                        operation_type: run.operation_type.clone(),
-                        trigger_source: run.trigger_source.as_str().to_string(),
-                    }),
+                    DomainEventActor::system(),
                 ))
-                .await;
+                .await?;
 
             if let Err(error) = self
-                .run_job_run(
-                    run,
-                    JobExecutionPrincipal::System,
-                    DomainEventActor::system(),
-                )
+                .run_job_run(handle, JobExecutionPrincipal::System)
                 .await
                 && first_error.is_none()
             {
@@ -1860,76 +1795,88 @@ impl AppUseCase {
         Ok(())
     }
 
-    async fn create_job_run_record(
-        &self,
-        job_key: JobKey,
-        trigger_source: JobTriggerSource,
-        actor_user_id: Option<String>,
-        operation_type: Option<String>,
-    ) -> AppResult<JobRunRecord> {
-        let now = Utc::now();
-        let initial_status = if job_key.uses_library_scan_progress() {
-            JobRunStatus::Discovering
-        } else {
-            JobRunStatus::Running
-        };
-
-        self.services
-            .events
-            .job_runs
-            .create_job_run(&JobRunRecord {
-                activity: Default::default(),
-                id: Id::new().0,
-                job_key,
-                operation_type: operation_type.unwrap_or_else(|| job_key.as_str().to_string()),
-                status: initial_status,
-                trigger_source,
-                actor_user_id,
-                progress_json: Some(json!({ "status": initial_status.as_str() }).to_string()),
-                summary_json: None,
-                summary_text: None,
-                error_text: None,
-                started_at: now,
-                completed_at: None,
-                created_at: now,
-                updated_at: now,
-            })
+    /// The run a registration just started, as the tracker holds it (with
+    /// its controls).
+    pub(crate) async fn registered_run_payload(&self, handle: &JobRunHandle) -> JobRun {
+        self.runtime
+            .jobs
+            .job_run_tracker
+            .active_run(handle.id())
             .await
+            .unwrap_or_else(|| JobRun::from_record(handle.record(), None))
     }
 
     async fn run_job_run(
         &self,
-        run: JobRunRecord,
+        handle: JobRunHandle,
         actor: JobExecutionPrincipal,
-        event_actor: DomainEventActor,
     ) -> AppResult<()> {
-        self.run_job_run_with_auto_backup_outcome(run, Some(actor.into_actor()), event_actor)
+        self.run_job_run_with_auto_backup_outcome(handle, Some(actor.into_actor()))
             .await
             .map(|_| ())
     }
 
     async fn run_job_run_with_auto_backup_outcome(
         &self,
-        run: JobRunRecord,
+        handle: JobRunHandle,
         actor: Option<User>,
-        event_actor: DomainEventActor,
     ) -> AppResult<Option<crate::security::backup::AutoBackupRunOutcome>> {
-        match self.execute_job_body(&run, actor).await {
+        let run = handle.record().clone();
+        let token = handle.cancellation();
+        let library_scan = is_library_scan_job(run.job_key);
+        if library_scan {
+            // The scan session takes this run's token as its own, so a cancel
+            // through either surface stops the same scan.
+            self.runtime
+                .library
+                .library_scan_cancellation_tokens
+                .lock()
+                .await
+                .insert(run.id.clone(), token.clone());
+        }
+        let result = self.execute_job_body(&run, actor, &token).await;
+        if library_scan {
+            self.clear_library_scan_cancellation_token(&run.id).await;
+        }
+        // A cancelled library scan keeps ending as a warning, the way its
+        // scan session reports it.
+        let cancelled = handle.is_cancel_requested() && !library_scan;
+        match result {
+            Ok(outcome) if cancelled => {
+                handle
+                    .finish(JobRunOutcome::Cancelled {
+                        summary_text: outcome.summary_text,
+                        summary_json: outcome.summary_json,
+                    })
+                    .await?;
+                Ok(outcome.auto_backup_outcome)
+            }
             Ok(outcome) => {
                 let auto_backup_outcome = outcome.auto_backup_outcome.clone();
-                self.finish_job_run(
-                    run,
-                    event_actor,
-                    outcome.summary_text,
-                    outcome.summary_json,
-                    outcome.library_scan_progress,
-                    outcome.status_override,
-                )
-                .await?;
+                handle
+                    .finish(JobRunOutcome::Finished {
+                        summary_text: outcome.summary_text,
+                        summary_json: outcome.summary_json,
+                        library_scan_progress: outcome.library_scan_progress,
+                        status: outcome.status_override,
+                    })
+                    .await?;
                 Ok(auto_backup_outcome)
             }
+            Err(_) if cancelled => {
+                handle
+                    .finish(JobRunOutcome::Cancelled {
+                        summary_text: None,
+                        summary_json: None,
+                    })
+                    .await?;
+                Ok(None)
+            }
             Err(error) => {
-                self.fail_job_run(run, event_actor, error.to_string())
+                handle
+                    .finish(JobRunOutcome::Failed {
+                        error_text: error.to_string(),
+                    })
                     .await?;
                 Err(error)
             }
@@ -1971,12 +1918,13 @@ impl AppUseCase {
         &self,
         run: &JobRunRecord,
         actor: Option<User>,
+        cancellation: &tokio_util::sync::CancellationToken,
     ) -> AppResult<JobExecutionOutcome> {
         let job_key = run.job_key;
         let run_id = run.id.as_str();
         let actor = actor.unwrap_or_else(User::system_execution_actor);
         match job_key {
-            JobKey::CustomJob => self.execute_custom_job(run).await,
+            JobKey::CustomJob => self.execute_custom_job(run, cancellation).await,
             JobKey::LibraryScanMovies | JobKey::LibraryScanSeries | JobKey::LibraryScanAnime => {
                 if let Some(outcome) = self.scheduled_library_job_skip(run).await? {
                     return Ok(outcome);
@@ -4281,6 +4229,37 @@ impl AppUseCase {
         }
         write_error.map_or(Ok(()), Err)
     }
+}
+
+/// The registration every generically run job starts with. Jobs whose body
+/// stops on its token are declared cancellable.
+pub(crate) fn generic_job_registration(
+    job_key: JobKey,
+    trigger_source: JobTriggerSource,
+    actor_user_id: Option<String>,
+    operation_type: Option<String>,
+    event_actor: DomainEventActor,
+) -> JobRunRegistration {
+    let mut registration =
+        JobRunRegistration::new(job_key, trigger_source, event_actor).owner(actor_user_id);
+    if let Some(operation_type) = operation_type {
+        registration = registration.operation_type(operation_type);
+    }
+    if job_honours_cancel(job_key) {
+        registration = registration.cancellable();
+    }
+    registration
+}
+
+/// Jobs whose body stops when its run's token is cancelled.
+fn job_honours_cancel(job_key: JobKey) -> bool {
+    matches!(
+        job_key,
+        JobKey::CustomJob
+            | JobKey::LibraryScanMovies
+            | JobKey::LibraryScanSeries
+            | JobKey::LibraryScanAnime
+    )
 }
 
 /// Job runs whose terminal status the job run store refused, labelled by job
