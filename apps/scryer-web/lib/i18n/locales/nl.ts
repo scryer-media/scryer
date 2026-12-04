@@ -5490,6 +5490,7 @@ const nl: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "Gebruik overerven om terug te vallen op de globale standaard voor deze inhoudscategorie.",
   "settings.qualityProfileInheritLabel": "Overerven van globaal",
+  "settings.qualityProfileInheritNamed": "Overerven van globaal ({{name}})",
   "settings.qualityProfileCatalogInvalid":
     "Kwaliteitsprofielcatalogus is geen geldige JSON.",
   "settings.qualityProfileUnknown": 'Onbekend kwaliteitsprofiel-id "{{id}}".',
@@ -6770,6 +6771,7 @@ const nl: LocaleDictionary = {
   "title.catalogFilters.retry": "Filteropties opnieuw proberen",
   "title.defaultRootFolder": "Standaard ({{path}})",
   "title.inheritDefault": "Standaard overnemen",
+  "title.inheritQualityProfile": "Overnemen ({{name}})",
   "title.monitoredSection": "Gemonitorde {{facet}}",
   "title.searchReleasesAction": "Releases zoeken",
   "title.queueLatest": "Nieuwste in wachtrij",

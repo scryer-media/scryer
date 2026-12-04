@@ -3277,6 +3277,14 @@ export const qualityProfileOptionsQuery = `query QualityProfileOptions {
 // A title's settings panel reads these separately: the media settings need
 // settings access that someone who only manages titles does not have, and that
 // must not cost them the quality profile choices.
+/** The profile each library's titles use when they have none of their own. */
+export const titleSettingsLibraryQualityProfilesQuery = `query TitleSettingsLibraryQualityProfiles($facet: MediaFacetValue) {
+  libraries(facet: $facet, permission: MANAGE_TITLES) {
+    id
+    qualityProfileId
+  }
+}`;
+
 export const titleSettingsQualityProfilesQuery = `query TitleSettingsQualityProfiles {
   qualityProfileSettings {
     profiles {

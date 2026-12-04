@@ -5592,6 +5592,7 @@ const ja: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "このコンテンツカテゴリのグローバルデフォルトに戻すには継承を使用してください。",
   "settings.qualityProfileInheritLabel": "グローバルから継承",
+  "settings.qualityProfileInheritNamed": "グローバルから継承（{{name}}）",
   "settings.qualityProfileCatalogInvalid":
     "品質プロファイルカタログが有効なJSONではありません。",
   "settings.qualityProfileUnknown": "不明な品質プロファイル ID「{{id}}」。",
@@ -6814,6 +6815,7 @@ const ja: LocaleDictionary = {
   "title.catalogFilters.retry": "フィルターオプションを再試行",
   "title.defaultRootFolder": "デフォルト（{{path}}）",
   "title.inheritDefault": "デフォルトを継承",
+  "title.inheritQualityProfile": "継承（{{name}}）",
   "title.monitoredSection": "モニタリング中の{{facet}}",
   "title.searchReleasesAction": "リリースを検索",
   "title.queueLatest": "最新をキューに追加",

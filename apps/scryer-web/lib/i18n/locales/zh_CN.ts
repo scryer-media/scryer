@@ -5283,6 +5283,7 @@ const zh_CN: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "使用继承以回退到此内容类别的全局默认值。",
   "settings.qualityProfileInheritLabel": "从全局继承",
+  "settings.qualityProfileInheritNamed": "从全局继承（{{name}}）",
   "settings.qualityProfileCatalogInvalid": "质量配置目录不是有效的 JSON。",
   "settings.qualityProfileUnknown": "未知的质量配置文件 ID“{{id}}”。",
   "settings.qualitySettingsSaved": "质量设置已保存。",
@@ -6398,6 +6399,7 @@ const zh_CN: LocaleDictionary = {
   "title.catalogFilters.retry": "重试筛选选项",
   "title.defaultRootFolder": "默认（{{path}}）",
   "title.inheritDefault": "继承默认",
+  "title.inheritQualityProfile": "继承（{{name}}）",
   "title.monitoredSection": "监控中的 {{facet}}",
   "title.searchReleasesAction": "搜索发布",
   "title.queueLatest": "加入最新队列",

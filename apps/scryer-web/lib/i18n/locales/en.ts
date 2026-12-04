@@ -5696,6 +5696,7 @@ const en: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "Use inherit to fall back to the global default for this content category.",
   "settings.qualityProfileInheritLabel": "Inherit from global",
+  "settings.qualityProfileInheritNamed": "Inherit from global ({{name}})",
   "settings.qualityProfileCatalogInvalid":
     "Quality profile catalog is not valid JSON.",
   "settings.qualityProfileUnknown": 'Unknown quality profile id "{{id}}".',
@@ -6899,7 +6900,8 @@ const en: LocaleDictionary = {
   "title.catalogFilters.loadError": "Filter options could not be refreshed.",
   "title.catalogFilters.retry": "Retry filter options",
   "title.defaultRootFolder": "Default ({{path}})",
-  "title.inheritDefault": "Inherit Default",
+  "title.inheritDefault": "Inherit default",
+  "title.inheritQualityProfile": "Inherit ({{name}})",
   "title.monitoredSection": "Monitored {{facet}}",
   "title.searchReleasesAction": "Search Releases",
   "title.queueLatest": "Queue Latest",

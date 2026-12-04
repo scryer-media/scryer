@@ -5618,6 +5618,7 @@ const de: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "Verwende 'Vererben', um auf den globalen Standard für diese Inhaltskategorie zurückzufallen.",
   "settings.qualityProfileInheritLabel": "Von global erben",
+  "settings.qualityProfileInheritNamed": "Von global erben ({{name}})",
   "settings.qualityProfileCatalogInvalid":
     "Qualitätsprofil-Katalog ist kein gültiges JSON.",
   "settings.qualityProfileUnknown": 'Unbekannte Qualitätsprofil-ID "{{id}}".',
@@ -6863,6 +6864,7 @@ const de: LocaleDictionary = {
   "title.catalogFilters.retry": "Filteroptionen erneut laden",
   "title.defaultRootFolder": "Standard ({{path}})",
   "title.inheritDefault": "Standard erben",
+  "title.inheritQualityProfile": "Erben ({{name}})",
   "title.monitoredSection": "{{facet}} überwacht",
   "title.searchReleasesAction": "Releases suchen",
   "title.queueLatest": "Neuestes abrufen",

@@ -2658,6 +2658,7 @@ const cs: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "Zvolte dědit pro návrat ke globálnímu výchozímu nastavení této kategorie obsahu.",
   "settings.qualityProfileInheritLabel": "Zdědit z globálního nastavení",
+  "settings.qualityProfileInheritNamed": "Zdědit z globálního nastavení ({{name}})",
   "settings.qualityProfileCatalogInvalid":
     "Katalog profilů kvality není platný JSON.",
   "settings.qualityProfileUnknown": "Neznámé ID profilu kvality „{{id}}“.",
@@ -3869,6 +3870,7 @@ const cs: LocaleDictionary = {
   "title.catalogFilters.retry": "Zkusit znovu načíst možnosti filtru",
   "title.defaultRootFolder": "Výchozí ({{path}})",
   "title.inheritDefault": "Zdědit výchozí",
+  "title.inheritQualityProfile": "Zdědit ({{name}})",
   "title.monitoredSection": "Sledované: {{facet}}",
   "title.searchReleasesAction": "Hledat vydání",
   "title.queueLatest": "Zařadit nejnovější do fronty",

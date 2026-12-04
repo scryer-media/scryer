@@ -315,6 +315,13 @@ function ProfileListEditor({
     () => Array.from(optionByValue.keys()),
     [optionByValue],
   );
+  // Lists keep the curated order of `choices`; values outside it go last.
+  const byChoiceOrder = React.useMemo(() => {
+    const rank = new Map(allChoiceValues.map((value, index) => [value, index]));
+    return (left: ProfileListChoice, right: ProfileListChoice) =>
+      (rank.get(left.value) ?? rank.size) - (rank.get(right.value) ?? rank.size) ||
+      left.label.localeCompare(right.label);
+  }, [allChoiceValues]);
   const sortedAllowedValues = React.useMemo(
     () =>
       dedupeOrdered(allowed)
@@ -342,8 +349,8 @@ function ProfileListEditor({
         value,
         label: optionByValue.get(value) ?? value,
       }))
-      .sort((left, right) => sortProfileListChoiceByNumericDesc(left, right));
-  }, [allChoiceValues, sortedAllowedValues, deniedSet, optionByValue]);
+      .sort(byChoiceOrder);
+  }, [allChoiceValues, sortedAllowedValues, deniedSet, optionByValue, byChoiceOrder]);
   const sortedDenied = React.useMemo(
     () =>
       sortedDeniedValues
@@ -351,8 +358,8 @@ function ProfileListEditor({
           value,
           label: optionByValue.get(value) ?? value,
         }))
-        .sort((left, right) => sortProfileListChoiceByNumericDesc(left, right)),
-    [sortedDeniedValues, optionByValue],
+        .sort(byChoiceOrder),
+    [sortedDeniedValues, optionByValue, byChoiceOrder],
   );
 
   return (
@@ -480,28 +487,6 @@ function dedupeOrdered(values: string[]): string[] {
     result.push(normalized);
   });
   return result;
-}
-
-function sortStringByNumericDesc(left: string, right: string): number {
-  const leftNumeric = Number.parseFloat(left.replace(/[^0-9.]/g, ""));
-  const rightNumeric = Number.parseFloat(right.replace(/[^0-9.]/g, ""));
-  if (!Number.isNaN(leftNumeric) && !Number.isNaN(rightNumeric)) {
-    if (leftNumeric === rightNumeric) {
-      return right.localeCompare(left);
-    }
-    return rightNumeric - leftNumeric;
-  }
-  return right.localeCompare(left);
-}
-
-function sortProfileListChoiceByNumericDesc(
-  left: ProfileListChoice,
-  right: ProfileListChoice,
-): number {
-  return (
-    sortStringByNumericDesc(left.label, right.label) ||
-    left.value.localeCompare(right.value)
-  );
 }
 
 export function SettingsQualityProfilesSection({
@@ -699,6 +684,14 @@ export function SettingsQualityProfilesSection({
     [],
   );
 
+  const globalQualityProfileName = qualityProfiles.find(
+    (profile) => profile.id === globalQualityProfileId,
+  )?.name;
+
+  // A missing name is shown under the name field, which is scrolled to,
+  // rather than at the foot of a long form.
+  const [nameMissing, setNameMissing] = React.useState(false);
+  const nameInputRef = React.useRef<HTMLInputElement>(null);
   const handleStartCreateProfile = React.useCallback(() => {
     if (isEditorOpen && isProfileDraftDirty) {
       setPendingEditorAction({ type: "create" });
@@ -708,6 +701,7 @@ export function SettingsQualityProfilesSection({
     setEditorMode("create");
     setIsEditorOpen(true);
     setAwaitingBaselineSync(true);
+    setNameMissing(false);
   }, [isEditorOpen, isProfileDraftDirty, startNewQualityProfileDraft]);
 
   const handleEditProfile = React.useCallback(
@@ -720,11 +714,18 @@ export function SettingsQualityProfilesSection({
       setEditorMode("edit");
       setIsEditorOpen(true);
       setAwaitingBaselineSync(true);
+      setNameMissing(false);
     },
     [isEditorOpen, isProfileDraftDirty, loadQualityProfileById],
   );
 
   const handleSaveQualityProfile = React.useCallback(async () => {
+    if (!qualityProfileDraft.name.trim()) {
+      setNameMissing(true);
+      nameInputRef.current?.scrollIntoView({ block: "center" });
+      nameInputRef.current?.focus({ preventScroll: true });
+      return;
+    }
     const saved = await updateQualityProfilesGlobal();
     if (saved) {
       setQualityProfileDraftBaseline(
@@ -754,11 +755,13 @@ export function SettingsQualityProfilesSection({
       setEditorMode("create");
       setIsEditorOpen(true);
       setAwaitingBaselineSync(true);
+      setNameMissing(false);
     } else if (pendingEditorAction.type === "edit") {
       loadQualityProfileById(pendingEditorAction.profileId);
       setEditorMode("edit");
       setIsEditorOpen(true);
       setAwaitingBaselineSync(true);
+      setNameMissing(false);
     } else {
       setIsEditorOpen(false);
       setEditorMode("create");
@@ -1014,13 +1017,28 @@ export function SettingsQualityProfilesSection({
                       {t("qualityProfile.profileNameLabel")}
                     </Label>
                     <Input
+                      ref={nameInputRef}
                       id="settings-quality-profile-name"
                       value={qualityProfileDraft.name}
-                      onChange={(event) =>
-                        updateQualityProfileDraft({ name: event.target.value })
+                      aria-invalid={nameMissing || undefined}
+                      aria-describedby={
+                        nameMissing ? "settings-quality-profile-name-error" : undefined
                       }
+                      onChange={(event) => {
+                        setNameMissing(false);
+                        updateQualityProfileDraft({ name: event.target.value });
+                      }}
                     />
                   </label>
+                  {nameMissing ? (
+                    <p
+                      id="settings-quality-profile-name-error"
+                      role="alert"
+                      className="mt-2 text-xs text-[var(--scry-danger-text)]"
+                    >
+                      {t("settings.qualityProfileNameRequired")}
+                    </p>
+                  ) : null}
                 </div>
 
                 <details className={QUALITY_EDITOR_SECTION_CLASS} open>
@@ -2021,7 +2039,7 @@ export function SettingsQualityProfilesSection({
               </h3>
               <div className="hidden gap-2 sm:grid sm:grid-cols-2">
                 <span className={`text-xs ${QUALITY_MUTED_TEXT_CLASS}`}>
-                  {t("qualityProfile.editProfile")}
+                  {t("settings.libraryQualityProfileLabel")}
                 </span>
                 <span className={`text-xs ${QUALITY_MUTED_TEXT_CLASS}`}>
                   {t("qualityProfile.scoringPersona")}
@@ -2065,7 +2083,11 @@ export function SettingsQualityProfilesSection({
                           {[
                             {
                               value: qualityProfileInheritValue,
-                              label: t("settings.qualityProfileInheritLabel"),
+                              label: globalQualityProfileName
+                                ? t("settings.qualityProfileInheritNamed", {
+                                    name: globalQualityProfileName,
+                                  })
+                                : t("settings.qualityProfileInheritLabel"),
                             },
                             ...toProfileOptions(qualityProfiles),
                           ].map((opt) => (

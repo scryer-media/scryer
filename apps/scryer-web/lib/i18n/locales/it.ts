@@ -5601,6 +5601,7 @@ const it: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "Usa eredita per tornare al predefinito globale per questa categoria di contenuti.",
   "settings.qualityProfileInheritLabel": "Eredita dal globale",
+  "settings.qualityProfileInheritNamed": "Eredita dal globale ({{name}})",
   "settings.qualityProfileCatalogInvalid":
     "Il catalogo profili qualità non è un JSON valido.",
   "settings.qualityProfileUnknown": 'ID profilo qualità sconosciuto "{{id}}".',
@@ -6863,6 +6864,7 @@ const it: LocaleDictionary = {
   "title.catalogFilters.retry": "Riprova a caricare le opzioni dei filtri",
   "title.defaultRootFolder": "Predefinita ({{path}})",
   "title.inheritDefault": "Eredita predefinito",
+  "title.inheritQualityProfile": "Eredita ({{name}})",
   "title.monitoredSection": "{{facet}} monitorati",
   "title.searchReleasesAction": "Cerca release",
   "title.queueLatest": "Accoda ultimo",
