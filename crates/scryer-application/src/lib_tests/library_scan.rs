@@ -2207,6 +2207,7 @@ impl MediaAnalyzer for FixedMediaAnalyzer {
 /// with the analyzer reporting `rescanned`, and returns the row afterwards.
 async fn rescan_resized_movie_file(
     name: &str,
+    seeded_size_bytes: i64,
     seeded: MediaFileAnalysis,
     rescanned: MediaFileAnalysis,
 ) -> TitleMediaFile {
@@ -2233,7 +2234,7 @@ async fn rescan_resized_movie_file(
         .insert_media_file(&InsertMediaFileInput {
             title_id: title.id.clone(),
             file_path: movie_path.to_string_lossy().to_string(),
-            size_bytes: 4_000,
+            size_bytes: seeded_size_bytes,
             role: MediaFileRole::Primary,
             source_signature_scheme: Some(current_media_source_signature_scheme().to_string()),
             source_signature_value: Some("before-encode".to_string()),
@@ -2278,6 +2279,7 @@ async fn a_file_reencoded_in_place_keeps_the_row_it_replaced_as_its_source() {
 
     let encoded = rescan_resized_movie_file(
         "Encoded In Place",
+        4_000,
         with_codec(VideoCodec::H264, 5_400),
         with_codec(VideoCodec::H265, 5_401),
     )
@@ -2306,6 +2308,7 @@ async fn a_file_reencoded_in_place_keeps_the_row_it_replaced_as_its_source() {
     // A different cut of the film is a replacement, not an encode.
     let replaced = rescan_resized_movie_file(
         "Replaced In Place",
+        4_000,
         with_codec(VideoCodec::H264, 5_400),
         with_codec(VideoCodec::H265, 7_200),
     )
@@ -2315,11 +2318,79 @@ async fn a_file_reencoded_in_place_keeps_the_row_it_replaced_as_its_source() {
     // Same codec at a new size is a replacement too.
     let same_codec = rescan_resized_movie_file(
         "Same Codec In Place",
+        4_000,
         with_codec(VideoCodec::H264, 5_400),
         with_codec(VideoCodec::H264, 5_400),
     )
     .await;
     assert!(same_codec.source.is_none());
+}
+
+#[tokio::test]
+async fn a_better_replacement_in_place_is_judged_as_itself() {
+    let picture = |codec, width, height, bitrate| MediaFileAnalysis {
+        video_codec: Some(codec),
+        video_width: Some(width),
+        video_height: Some(height),
+        video_bitrate_kbps: bitrate,
+        duration_seconds: Some(5_400),
+        ..test_valid_media_analysis()
+    };
+
+    // A smaller re-encode at a lower bitrate is an encode.
+    let smaller = rescan_resized_movie_file(
+        "Smaller Encode",
+        4_000,
+        picture(VideoCodec::H264, 1920, 1080, Some(8_000)),
+        picture(VideoCodec::H265, 1920, 1080, Some(3_000)),
+    )
+    .await;
+    assert_eq!(
+        smaller.source.as_deref().map(|source| source.size_bytes),
+        Some(4_000)
+    );
+
+    // A larger picture is a different release.
+    let sharper = rescan_resized_movie_file(
+        "Sharper Release",
+        4_000,
+        picture(VideoCodec::H264, 1920, 1080, Some(8_000)),
+        picture(VideoCodec::H265, 3840, 2160, Some(6_000)),
+    )
+    .await;
+    assert!(sharper.source.is_none());
+
+    // A higher video bitrate is a different release.
+    let richer = rescan_resized_movie_file(
+        "Richer Release",
+        4_000,
+        picture(VideoCodec::H264, 1920, 1080, Some(8_000)),
+        picture(VideoCodec::H265, 1920, 1080, Some(12_000)),
+    )
+    .await;
+    assert!(richer.source.is_none());
+
+    // With a bitrate unknown, a file that grew is a different release. The
+    // file on disk is 19 bytes, larger than the 10 the row held.
+    let grown = rescan_resized_movie_file(
+        "Grown Release",
+        10,
+        picture(VideoCodec::H264, 1920, 1080, None),
+        picture(VideoCodec::H265, 1920, 1080, Some(3_000)),
+    )
+    .await;
+    assert_eq!(grown.size_bytes, 19);
+    assert!(grown.source.is_none());
+
+    // With a bitrate unknown, a file that shrank is still an encode.
+    let shrunk = rescan_resized_movie_file(
+        "Shrunk Encode",
+        4_000,
+        picture(VideoCodec::H264, 1920, 1080, None),
+        picture(VideoCodec::H265, 1920, 1080, None),
+    )
+    .await;
+    assert!(shrunk.source.is_some());
 }
 
 /// Asserts the movie still has no Primary file: the missing search keys on a

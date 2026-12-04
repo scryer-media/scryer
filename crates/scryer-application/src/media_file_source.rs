@@ -189,13 +189,25 @@ fn durations_match(before: i32, after: i32) -> bool {
 
 /// Whether a library scan that re-analysed a known file at the same path
 /// found an encode of the file the row described: the size and the video
-/// codec changed while the duration still matches. Every fact must be
-/// measured on both sides; a missing one is no evidence.
+/// codec changed while the duration still matches, and the new file is no
+/// better than the old. Codec and duration must be measured on both sides; a
+/// missing one is no evidence.
+///
+/// A replacement with a larger picture or a higher video bitrate is a
+/// different release, judged as itself. When either bitrate is unknown, a
+/// file that grew is taken as a different release.
 pub(crate) fn is_external_encode(
     before: &TitleMediaFile,
     new_size_bytes: i64,
     after: &MediaFileAnalysis,
 ) -> bool {
+    let larger = |old: Option<i32>, new: Option<i32>| matches!((old, new), (Some(old), Some(new)) if new > old);
+    let no_better_picture = !larger(before.video_width, after.video_width)
+        && !larger(before.video_height, after.video_height);
+    let no_higher_bitrate = match (before.video_bitrate_kbps, after.video_bitrate_kbps) {
+        (Some(old), Some(new)) => new <= old,
+        _ => new_size_bytes < before.size_bytes,
+    };
     before.has_published_local_analysis()
         && before.size_bytes != new_size_bytes
         && matches!(
@@ -206,6 +218,8 @@ pub(crate) fn is_external_encode(
             (before.duration_seconds, after.duration_seconds),
             (Some(old), Some(new)) if old > 0 && durations_match(old, new)
         )
+        && no_better_picture
+        && no_higher_bitrate
 }
 
 impl TitleMediaFile {
@@ -315,6 +329,12 @@ mod tests {
             &before,
             3_000,
             &analysis(Some(VideoCodec::H264), Some(6_000))
+        ));
+        // A file that grew, with no bitrate to compare, is a different release.
+        assert!(!is_external_encode(
+            &before,
+            9_000,
+            &analysis(Some(VideoCodec::Av1), Some(6_000))
         ));
         // Same size: nothing was replaced.
         assert!(!is_external_encode(
