@@ -398,9 +398,9 @@ const cs: LocaleDictionary = {
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
     "Soukromý klíč SSH se nepodařilo přečíst.",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "Tunely SSH nepřijímají hesla; použijte soukromý klíč Ed25519.",
+    "Tunely SSH nepřijímají hesla; použijte soukromý klíč Ed25519 nebo ML-DSA.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "Tunely SSH vyžadují soukromý klíč Ed25519.",
+    "Tunely SSH vyžadují soukromý klíč Ed25519 nebo ML-DSA.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "Tunely SSH vyžadují uživatelské jméno.",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -2305,10 +2305,10 @@ const cs: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "(vypnuto)",
   "settings.proxyClearPassword": "Vymazat uložené heslo",
   "settings.proxyTunnelAuthHelp":
-    "SSH vyžaduje uživatelské jméno a soukromý klíč Ed25519. Ověření heslem není podporováno.",
+    "SSH vyžaduje uživatelské jméno a soukromý klíč Ed25519 nebo ML-DSA. Ověření heslem není podporováno.",
   "settings.proxyPrivateKey": "Soukromý klíč",
   "settings.proxyPrivateKeyHelp":
-    "podporovány jsou pouze soukromé klíče Ed25519; vygenerujte jeden příkazem `ssh-keygen -t ed25519` a vložte soukromý klíč ve formátu OpenSSH",
+    "podporovány jsou soukromé klíče Ed25519 a ML-DSA (ssh-mldsa44-ed25519); vygenerujte jeden příkazem `ssh-keygen -t mldsa44-ed25519` (OpenSSH 10.6 nebo novější) nebo `ssh-keygen -t ed25519` a vložte soukromý klíč ve formátu OpenSSH",
   "settings.proxyPrivateKeyStored": "Soukromý klíč nastaven",
   "settings.proxyPrivateKeyUnchanged":
     "Soukromý klíč je uložen. Vložte nový, chcete-li jej nahradit.",
@@ -2326,7 +2326,7 @@ const cs: LocaleDictionary = {
   "settings.proxyValidationTunnelUsername":
     "Tunel potřebuje uživatelské jméno.",
   "settings.proxyValidationTunnelAuth":
-    "SSH tunel potřebuje soukromý klíč Ed25519.",
+    "SSH tunel potřebuje soukromý klíč Ed25519 nebo ML-DSA.",
   "settings.downloadClientProxyHelp":
     "Lze přiřadit libovolný druh proxy. Solver výzev nemá vliv na nativního klienta, jehož požadavky nevytváří plugin guest.",
   "status.proxyCreated": "Proxy vytvořena.",
