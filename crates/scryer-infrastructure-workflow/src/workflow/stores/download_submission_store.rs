@@ -2981,6 +2981,7 @@ fn seed_goals_from_row(row: &SqlRow) -> AppResult<Option<PersistedSeedGoals>> {
 
 #[cfg(test)]
 mod seed_goal_tests {
+    use std::assert_matches;
     use std::sync::Arc;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
@@ -3023,6 +3024,7 @@ mod seed_goal_tests {
                  download_id TEXT,
                  purpose TEXT NOT NULL DEFAULT 'standard',
                  series_movie_link_id TEXT,
+                 profile_slot TEXT NOT NULL DEFAULT '',
                  actor_kind TEXT,
                  actor_user_id TEXT,
                  actor_display_name TEXT
@@ -3211,6 +3213,7 @@ mod seed_goal_tests {
             scope: SubmissionScope::Title,
             purpose: DownloadSubmissionPurpose::Standard,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -3340,10 +3343,10 @@ mod seed_goal_tests {
     #[tokio::test]
     async fn password_retry_retains_payload_and_fences_uncertain_dispatch_across_restart() {
         let (store, claim) = password_retry_fixture(Some(DOWNLOAD_PASSWORD_REQUIRED_REASON)).await;
-        assert!(matches!(
+        assert_matches!(
             store.claim_cleanup(&claim.download_id).await.unwrap(),
             DownloadCleanupClaim::Deferred
-        ));
+        );
         assert!(store.due_cleanup(1).await.unwrap().is_empty());
         assert_eq!(
             store
@@ -3352,10 +3355,10 @@ mod seed_goal_tests {
                 .unwrap(),
             DownloadPasswordRetryClaimOutcome::Claimed
         );
-        assert!(matches!(
+        assert_matches!(
             store.claim_cleanup(&claim.download_id).await.unwrap(),
             DownloadCleanupClaim::Deferred
-        ));
+        );
         store
             .finish_password_retry(&claim, &DownloadClientRetryOutcome::Uncertain)
             .await
@@ -3379,10 +3382,10 @@ mod seed_goal_tests {
                 .collect::<Vec<_>>(),
             [" synthetic retry 密碼 "]
         );
-        assert!(matches!(
+        assert_matches!(
             recovered.claim_cleanup(&claim.download_id).await.unwrap(),
             DownloadCleanupClaim::Deferred
-        ));
+        );
         assert!(
             recovered
                 .record_identity_tracked_state_for_download(
@@ -3451,10 +3454,10 @@ mod seed_goal_tests {
                 .collect::<Vec<_>>(),
             ["synthetic-second", "synthetic-first"]
         );
-        assert!(matches!(
+        assert_matches!(
             expired.claim_cleanup(&claim.download_id).await.unwrap(),
             DownloadCleanupClaim::Deferred
-        ));
+        );
         // The superseded attempt no longer owns the job.
         assert!(
             expired
@@ -3539,10 +3542,10 @@ mod seed_goal_tests {
                 .unwrap(),
             DownloadPasswordRetryClaimOutcome::Claimed
         );
-        assert!(matches!(
+        assert_matches!(
             store.claim_cleanup(&claim.download_id).await.unwrap(),
             DownloadCleanupClaim::Deferred
-        ));
+        );
     }
 
     #[tokio::test]
@@ -3587,10 +3590,10 @@ mod seed_goal_tests {
                 .unwrap(),
             DownloadPasswordRetryClaimOutcome::Claimed
         );
-        assert!(matches!(
+        assert_matches!(
             store.claim_cleanup(&claim.download_id).await.unwrap(),
             DownloadCleanupClaim::Deferred
-        ));
+        );
     }
 
     #[tokio::test]
@@ -3741,10 +3744,10 @@ mod seed_goal_tests {
                 .unwrap(),
             None
         );
-        assert!(matches!(
+        assert_matches!(
             store.claim_cleanup(&claim.download_id).await.unwrap(),
             DownloadCleanupClaim::Deferred
-        ));
+        );
         assert_eq!(
             store
                 .claim_password_retry(&claim, "must-not-run-twice")
@@ -3798,10 +3801,10 @@ mod seed_goal_tests {
                 .unwrap(),
             DownloadPasswordRetryClaimOutcome::Busy
         );
-        assert!(matches!(
+        assert_matches!(
             store.claim_cleanup(&claim.download_id).await.unwrap(),
             DownloadCleanupClaim::Deferred
-        ));
+        );
     }
 
     #[tokio::test]
@@ -3869,10 +3872,10 @@ mod seed_goal_tests {
             .unwrap()
             .unwrap();
         assert!(confirmed.confirmed);
-        assert!(matches!(
+        assert_matches!(
             recovered.claim_cleanup(&claim.download_id).await.unwrap(),
             DownloadCleanupClaim::Deferred
-        ));
+        );
         assert!(
             !recovered
                 .confirm_password_retry_observation(&pending, DownloadQueueState::Completed)
@@ -4643,6 +4646,7 @@ mod seed_goal_tests {
             request_signature: Some("ambiguous-signature".to_string()),
             purpose: DownloadSubmissionPurpose::Standard,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -5678,6 +5682,7 @@ mod seed_goal_tests {
             scope: SubmissionScope::Orphan,
             purpose: DownloadSubmissionPurpose::Standard,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -5900,6 +5905,7 @@ mod seed_goal_tests {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         };
@@ -6780,10 +6786,10 @@ mod seed_goal_tests {
             .finish_download_cleanup(&id, "cleanup_abandoned", true, 0, 0, Some("unattributed"))
             .await
             .unwrap();
-        assert!(matches!(
+        assert_matches!(
             store.claim_download_cleanup(&id).await.unwrap(),
             DownloadCleanupClaim::Settled { .. }
-        ));
+        );
         store
             .set_download_cleanup_attribution(&id, "chosen-title", "movie")
             .await
@@ -6885,9 +6891,9 @@ mod seed_goal_tests {
                 .await
                 .unwrap();
             let reopened = DownloadSubmissionStore::new(store.datastore.clone());
-            assert!(
-                matches!(reopened.claim_download_cleanup(&id).await.unwrap(),
-                DownloadCleanupClaim::Settled { outcome: saved } if saved == outcome)
+            assert_matches!(
+                reopened.claim_download_cleanup(&id).await.unwrap(),
+                DownloadCleanupClaim::Settled { outcome: saved } if saved == outcome
             );
             assert!(
                 reopened
@@ -7008,10 +7014,10 @@ mod seed_goal_tests {
             panic!("cleanup must be claimed");
         };
         assert_eq!(first.attempts, 1);
-        assert!(matches!(
+        assert_matches!(
             store.claim_download_cleanup(&id).await.unwrap(),
             DownloadCleanupClaim::Deferred
-        ));
+        );
         store
             .checkpoint_download_cleanup_payload(&id, r#"{"payload_removed":true}"#)
             .await
@@ -7400,7 +7406,7 @@ mod seed_goal_tests {
             )
             .await
             .unwrap();
-            if index % 3 != 0 {
+            if !index.is_multiple_of(3) {
                 let native = match index % 5 {
                     0 => "NULL".to_string(),
                     1 => "''".to_string(),
@@ -7440,7 +7446,7 @@ mod seed_goal_tests {
                 .await
                 .unwrap();
             }
-            if index % 5 == 0 {
+            if index.is_multiple_of(5) {
                 SqlRuntime::execute_write(
                     &store.datastore,
                     "seed_equivalence_fixture",
@@ -7811,10 +7817,10 @@ mod seed_goal_tests {
                 .take(2)
                 .any(|record| record.download_id == rare_id)
         );
-        assert!(matches!(
+        assert_matches!(
             store.claim_download_cleanup(&rare_id).await.unwrap(),
             DownloadCleanupClaim::Claimed(_)
-        ));
+        );
         SqlRuntime::execute_write(
             &store.datastore,
             "expire_cleanup_fixture_lease",

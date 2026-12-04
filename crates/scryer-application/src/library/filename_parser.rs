@@ -579,8 +579,7 @@ fn build_library_query_evidence(
     let root = library_root.map(Path::to_path_buf);
     let stem = path
         .file_stem()
-        .map(|stem| stem.to_string_lossy().into_owned())
-        .unwrap_or_default();
+        .map_or_default(|stem| stem.to_string_lossy().into_owned());
     let file_walk = library_title_walk(stem.as_str());
     let parsed = allow_release_fallback
         .then(|| normalize_release_title_signal(crate::parse_release_metadata(stem.as_str())));
@@ -589,14 +588,13 @@ fn build_library_query_evidence(
     let parsed_queries = parsed
         .as_ref()
         .filter(|_| parsed_has_usable_title_signal)
-        .map(|parsed| {
+        .map_or_default(|parsed| {
             if parsed.normalized_title_variants.is_empty() {
                 vec![parsed.normalized_title.clone()]
             } else {
                 parsed.normalized_title_variants.clone()
             }
-        })
-        .unwrap_or_default();
+        });
 
     let mut queries = Vec::new();
     let mut seen_normalized = HashSet::new();
@@ -1792,6 +1790,7 @@ mod tests {
     use super::*;
     use chrono::Utc;
     use scryer_domain::{EpisodeType, ExternalId};
+    use std::assert_matches;
 
     /// The allocation-free check replaces this padded-string expression. Keep
     /// it in the test as the reference oracle so any semantic drift is caught.
@@ -2451,13 +2450,11 @@ mod tests {
         let parse = scan_re_zero(&episodes, &bridge, "[Group] Re:ZERO - 51.mkv");
 
         assert!(target_ids(&parse).is_empty());
-        assert!(
-            matches!(
-                parse.target,
-                LibraryFilenameTarget::Unmatched {
-                    reason: "episode_lookup_failed"
-                }
-            ),
+        assert_matches!(
+            parse.target,
+            LibraryFilenameTarget::Unmatched {
+                reason: "episode_lookup_failed"
+            },
             "unexpected target: {:?}",
             parse.target
         );
@@ -2533,6 +2530,7 @@ mod tests {
             resolved.title.as_deref(),
             None,
             None,
+            "",
         );
         let imported_name = imported
             .file_name()
@@ -2564,6 +2562,7 @@ mod tests {
             "Specials",
             template,
             &crate::library_rename::RenameMissingMetadataPolicy::default(),
+            &Default::default(),
             &mut planning,
         );
         assert_eq!(items.len(), 1);
@@ -3796,6 +3795,7 @@ mod tests {
             "Specials",
             LAYOUT_TEMPLATE,
             &crate::library_rename::RenameMissingMetadataPolicy::default(),
+            &Default::default(),
             &mut planning,
         )
     }
@@ -3901,6 +3901,7 @@ mod tests {
             None,
             None,
             placement.season_name,
+            "",
         );
         assert_eq!(
             imported,

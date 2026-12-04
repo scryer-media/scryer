@@ -88,7 +88,8 @@ async fn import_series_download(
     let full_folder_path = effective_title_folder_path(&media_root, title, &folder_template, None);
     ensure_import_title_folder_available(app, title, &full_folder_path).await?;
 
-    let quality_profile = resolve_import_quality_profile(app, title).await?;
+    let quality_profile =
+        resolve_import_quality_profile(app, title, release_evidence.profile_slot()).await?;
 
     let nfo_enabled = app
         .resolve_nfo_write_on_import(Some(&title.library_id), &title.facet)
@@ -373,6 +374,7 @@ async fn import_series_download(
                 size_bytes: imported_size_bytes,
                 upgrade: imported_upgrade,
                 file_placements: imported_placements,
+                profile_slot: release_evidence.profile_slot().clone(),
             }),
         ))
         .await?;
@@ -1011,15 +1013,26 @@ async fn episode_ids_for_collection(
         }
     }
 }
-async fn cleanup_superseded_episode_incumbents(
+pub(crate) async fn cleanup_superseded_episode_incumbents(
     app: &AppUseCase,
     title: &scryer_domain::Title,
     superseded: &[crate::EpisodeScopedMediaFile],
     replacement_file_id: &str,
     replacement_path: &Path,
+    replacement_profile_slot: &scryer_domain::ProfileSlot,
 ) {
     let depth = app.resolve_verification_depth().await;
     for incumbent in superseded {
+        // A file another quality profile keeps is never this upgrade's to
+        // recycle, whatever admission handed in.
+        if incumbent.media_file.profile_slot != *replacement_profile_slot {
+            tracing::warn!(
+                file_id = %incumbent.media_file.id,
+                replacement_file_id,
+                "superseded episode incumbent is kept for another quality profile; leaving it in place"
+            );
+            continue;
+        }
         let mut recycle_result = None;
         let old_path =
             crate::stored_paths::stored_path_to_path_buf(&incumbent.media_file.file_path);
@@ -1126,6 +1139,7 @@ async fn cleanup_superseded_episode_incumbents(
                     file_id: Some(incumbent.media_file.id.clone()),
                     reason: scryer_domain::MediaFileDeletedReason::UpgradeCleanup,
                     episode_ids: incumbent.episode_ids.clone(),
+                    profile_slot: incumbent.media_file.profile_slot.clone(),
                 }),
             ))
             .await
@@ -2052,6 +2066,7 @@ async fn import_single_episode_file(
         None,
         placed_files,
         bad_files,
+        release_evidence.profile_slot(),
     )
     .await?;
 
@@ -2168,6 +2183,7 @@ async fn import_single_episode_file(
                     app,
                     &title.id,
                     &target_episode_ids,
+                    release_evidence.profile_slot(),
                     release_title.as_deref(),
                 )
                 .await;
@@ -2471,9 +2487,12 @@ pub(crate) fn episode_import_dest_path(
     episode_title: Option<&str>,
     quality_override: Option<&str>,
     season_name: Option<&str>,
+    // The `quality_profile` token's value for the quality profile the file is
+    // imported for.
+    quality_profile_token: &str,
 ) -> PathBuf {
     let rendered = if rename_enabled {
-        let tokens = episode_import_rename_tokens(
+        let mut tokens = episode_import_rename_tokens(
             title,
             parsed,
             analysis,
@@ -2484,6 +2503,10 @@ pub(crate) fn episode_import_dest_path(
             episode_title,
             quality_override,
             season_name,
+        );
+        tokens.insert(
+            crate::library::rename::QUALITY_PROFILE_RENAME_TOKEN.to_string(),
+            quality_profile_token.to_string(),
         );
         render_rename_template(rename_template, &tokens)
     } else {

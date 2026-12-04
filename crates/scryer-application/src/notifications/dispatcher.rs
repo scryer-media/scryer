@@ -1259,6 +1259,7 @@ fn base_notification_payload(
         manual_interaction: None,
         media_request: None,
         title_move: None,
+        quality_profile_name: None,
     }
 }
 
@@ -1278,6 +1279,11 @@ fn title_payload_from_context(title: &TitleContextSnapshot) -> NotificationTitle
         aliases: Vec::new(),
         original_language: None,
         original_country: None,
+        release_date: None,
+        runtime_minutes: None,
+        studio: None,
+        network: None,
+        content_status: None,
         external_ids: NotificationExternalIdsPayload {
             tmdb_id: title.external_ids.tmdb_id.clone(),
             imdb_id: title.external_ids.imdb_id.clone(),
@@ -1436,8 +1442,77 @@ async fn enrich_notification(
         resolve_notification_media_files(app, event, notification.payload.file.as_ref()).await;
     enrich_episode_media_file_associations(app, event, &mut notification.payload).await;
     enrich_release_from_media_files(&mut notification.payload);
+    notification.payload.quality_profile_name =
+        resolve_notification_quality_profile_name(app, event).await;
 
     notification
+}
+
+/// The payload a channel receives for `event`, built and enriched as a
+/// dispatch builds it.
+#[cfg(test)]
+pub(crate) async fn enriched_notification_payload(
+    app: &AppUseCase,
+    event: &DomainEvent,
+) -> Option<NotificationPayload> {
+    let notification = build_notification(event)?;
+    Some(enrich_notification(app, event, notification).await.payload)
+}
+
+/// The quality profile key of an event about one release or one file's
+/// import, upgrade or deletion.
+fn notification_profile_slot(event: &DomainEvent) -> Option<&scryer_domain::ProfileSlot> {
+    match &event.payload {
+        DomainEventPayload::ReleaseGrabbed(data) => Some(&data.profile_slot),
+        DomainEventPayload::ImportCompleted(data) => Some(&data.profile_slot),
+        DomainEventPayload::MediaFileUpgraded(data) => Some(&data.profile_slot),
+        DomainEventPayload::MediaFileDeleted(data) => Some(&data.profile_slot),
+        _ => None,
+    }
+}
+
+/// The name of the added quality profile the event belongs to: the title's
+/// own choice for the key, else the profile its library adds there. A main
+/// quality profile event reads nothing and carries no name; an added one
+/// reads the title's quality profiles and the catalog once.
+async fn resolve_notification_quality_profile_name(
+    app: &AppUseCase,
+    event: &DomainEvent,
+) -> Option<String> {
+    let profile_slot = notification_profile_slot(event).filter(|slot| !slot.is_main())?;
+    let title_id = notification_scope_title_id(event)?;
+    let mut rows = match app
+        .services
+        .library
+        .quality_profile_slots
+        .title_profile_slot_rows(&[title_id.to_string()])
+        .await
+    {
+        Ok(rows) => rows,
+        Err(error) => {
+            warn!(title_id, error = %error, "failed to load notification quality profiles");
+            return None;
+        }
+    };
+    let rows = rows.remove(title_id)?;
+    let profile_id = rows
+        .title_choices
+        .iter()
+        .find(|choice| &choice.profile_slot == profile_slot)
+        .and_then(|choice| choice.quality_profile_id.clone())
+        .or_else(|| {
+            rows.library_slots
+                .iter()
+                .find(|slot| &slot.profile_slot == profile_slot)
+                .map(|slot| slot.quality_profile_id.clone())
+        })?;
+    match app.quality_profile_by_catalog_id(&profile_id).await {
+        Ok(profile) => Some(profile.name),
+        Err(error) => {
+            warn!(title_id, error = %error, "failed to name notification quality profile");
+            None
+        }
+    }
 }
 
 /// A builder that knows more than the event type — a post-processing result, say — may set severity
@@ -1829,8 +1904,29 @@ fn title_payload_from_title(title: &Title) -> NotificationTitlePayload {
         aliases: title_aliases(title),
         original_language: title.language.clone(),
         original_country: title.country.clone(),
+        release_date: notification_release_date(title),
+        runtime_minutes: title.runtime_minutes,
+        studio: title.studio.clone(),
+        network: title.network.clone(),
+        content_status: title.content_status.clone(),
         external_ids: external_ids_payload_from_title(title),
     }
+}
+
+/// The date a media server shows as the title's premiere, matching the NFO
+/// writer: a movie prefers its digital release over the first-aired date, a
+/// series uses its first-aired date.
+fn notification_release_date(title: &Title) -> Option<String> {
+    fn present(value: Option<&str>) -> Option<&str> {
+        value.map(str::trim).filter(|value| !value.is_empty())
+    }
+    let digital = match title.facet {
+        scryer_domain::MediaFacet::Movie => present(title.digital_release_date.as_deref()),
+        _ => None,
+    };
+    digital
+        .or_else(|| present(title.first_aired.as_deref()))
+        .map(str::to_string)
 }
 
 fn title_aliases(title: &Title) -> Vec<String> {
@@ -2203,6 +2299,47 @@ mod tests {
             payload.background_url.as_deref(),
             Some("https://artworks.thetvdb.com/banners/example-fanart.jpg")
         );
+    }
+
+    #[test]
+    fn title_payload_carries_media_server_metadata_fields() {
+        let mut title = artwork_title(None, None, None, None);
+        title.first_aired = Some("2024-04-01".to_string());
+        title.digital_release_date = Some("2024-04-02".to_string());
+        title.runtime_minutes = Some(24);
+        title.studio = Some("Studio".to_string());
+        title.network = Some("Network".to_string());
+        title.content_status = Some("Continuing".to_string());
+
+        let payload = title_payload_from_title(&title);
+        // A series premieres on its first-aired date.
+        assert_eq!(payload.release_date.as_deref(), Some("2024-04-01"));
+        assert_eq!(payload.runtime_minutes, Some(24));
+        assert_eq!(payload.studio.as_deref(), Some("Studio"));
+        assert_eq!(payload.network.as_deref(), Some("Network"));
+        assert_eq!(payload.content_status.as_deref(), Some("Continuing"));
+
+        // A movie prefers its digital release.
+        title.facet = MediaFacet::Movie;
+        assert_eq!(
+            title_payload_from_title(&title).release_date.as_deref(),
+            Some("2024-04-02")
+        );
+
+        // No digital release: fall back to first-aired; blank dates are absent.
+        title.digital_release_date = Some("  ".to_string());
+        assert_eq!(
+            title_payload_from_title(&title).release_date.as_deref(),
+            Some("2024-04-01")
+        );
+        title.first_aired = None;
+        assert_eq!(title_payload_from_title(&title).release_date, None);
+
+        // Snapshot-only events carry no extra metadata.
+        let snapshot = title_payload_from_context(&title_context("Example", MediaFacet::Series));
+        assert_eq!(snapshot.release_date, None);
+        assert_eq!(snapshot.runtime_minutes, None);
+        assert_eq!(snapshot.studio, None);
     }
 
     #[test]
@@ -2594,6 +2731,7 @@ mod tests {
                     download_id: Some("grab-1".to_string()),
                     episode_ids: vec!["episode-1".to_string()],
                     release_facts: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             },
             DomainEvent {
@@ -2656,6 +2794,7 @@ mod tests {
                     size_bytes: Some(3_221_225_472),
                     upgrade: false,
                     file_placements: Vec::new(),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             },
             DomainEvent {
@@ -2714,6 +2853,7 @@ mod tests {
                     size_bytes: Some(8_589_934_592),
                     import_id: None,
                     source_ref: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             },
             DomainEvent {
@@ -2767,6 +2907,7 @@ mod tests {
                     file_id: Some("file-old".to_string()),
                     reason: MediaFileDeletedReason::UpgradeCleanup,
                     episode_ids: Vec::new(),
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 }),
             },
             DomainEvent {
@@ -4247,6 +4388,7 @@ mod file_delete_subscription_tests {
                 file_id: Some("file-fixture".to_string()),
                 reason,
                 episode_ids: Vec::new(),
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         }
     }

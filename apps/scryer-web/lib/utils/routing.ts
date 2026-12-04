@@ -41,6 +41,9 @@ export const SETTINGS_SECTION_PATH: Record<SettingsSection, string> = {
   notifications: "notifications",
   "post-processing": "post-processing",
   subtitles: "subtitles",
+  posterOverlays: "overlays",
+  posterOverlayCollections: "overlay-collections",
+  posterOverlaySync: "overlay-sync",
 };
 
 const AUTOMATION_SETTINGS_SECTION_PATH: Partial<
@@ -410,6 +413,7 @@ export const CONTENT_SECTION_PATH: Record<ContentSettingsSection, string> = {
 
 export const WANTED_SECTION_PATH: Record<WantedSection, string> = {
   wanted: "items",
+  waiting: "waiting",
   cutoff: "cutoff-unmet",
   pending: "pending",
 };
@@ -419,6 +423,22 @@ export const ACTIVITY_SECTION_PATH: Record<ActivitySection, string> = {
   import: "import",
   history: "history",
 };
+
+/** Query parameters that open one history row: its title and its event. */
+export const HISTORY_ROW_TITLE_PARAM = "title";
+export const HISTORY_ROW_EVENT_PARAM = "event";
+
+/**
+ * The activity history page filtered to one title with one row opened, as a
+ * notification about that event links to it.
+ */
+export function activityHistoryRowPath(titleId: string, eventId: string) {
+  const params = new URLSearchParams({
+    [HISTORY_ROW_TITLE_PARAM]: titleId,
+    [HISTORY_ROW_EVENT_PARAM]: eventId,
+  });
+  return `/activity/${ACTIVITY_SECTION_PATH.history}?${params.toString()}`;
+}
 
 export const LOGS_SECTION_PATH: Record<LogsSection, string> = {
   logs: "logs",
@@ -537,6 +557,33 @@ export function buildOverviewDetailPath(
   return `/${view}/${encodeURIComponent(normalizedLibrarySlug)}/${encodeURIComponent(normalizedTitleSlug)}`;
 }
 
+/**
+ * The link that opens a title's page: its slug route when the library slug is
+ * known, otherwise the facet page with the title's id.
+ */
+export function overviewTitlePath(
+  view: ViewId,
+  target: {
+    id: string;
+    slug?: string | null;
+    librarySlug?: string | null;
+  },
+  episodeId?: string | null,
+) {
+  const slug = target.slug?.trim() || null;
+  const librarySlug = target.librarySlug?.trim() || null;
+  const path = buildOverviewDetailPath(view, librarySlug, slug);
+  const params = new URLSearchParams();
+  if (!(slug && librarySlug)) {
+    params.set("id", target.id.trim());
+  }
+  if (episodeId) {
+    params.set("episodeId", episodeId);
+  }
+  const query = params.toString();
+  return query ? `${path}?${query}` : path;
+}
+
 export function isLocaleSupported(code: string): code is LocaleCode {
   return AVAILABLE_LANGUAGES.some((language) => language.code === code);
 }
@@ -624,6 +671,10 @@ const LOCAL_SETTINGS_BY_SEGMENT: Record<string, SettingsSection> = {
   "title-tags": "titleTags",
   titletags: "titleTags",
   plugins: "plugins",
+  overlays: "posterOverlays",
+  "poster-overlays": "posterOverlays",
+  "overlay-collections": "posterOverlayCollections",
+  "overlay-sync": "posterOverlaySync",
   scripts: "scripts",
 };
 const SYSTEM_SETTINGS_BY_SEGMENT: Record<string, SettingsSection> = {
@@ -635,6 +686,7 @@ const WANTED_SECTION_BY_SEGMENT: Record<string, WantedSection> = {
   items: "wanted",
   "wanted-items": "wanted",
   wanted: "wanted",
+  waiting: "waiting",
   "cutoff-unmet": "cutoff",
   cutoff: "cutoff",
   pending: "pending",

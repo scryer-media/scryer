@@ -466,6 +466,11 @@ pub fn from_library(
                 title_count: root_title_counts
                     .get(&root.id)
                     .map_or(0, |count| i32::try_from(*count).unwrap_or(i32::MAX)),
+                available_bytes: scryer_application::sampled_available_bytes(
+                    &root.path,
+                    Utc::now(),
+                )
+                .map(Long::from),
                 id: root.id.into(),
                 path: root.path,
                 is_default: root.is_default,
@@ -517,13 +522,20 @@ pub fn from_dashboard_activity_stats(
 
 pub fn from_storage_root_usage(usage: StorageRootUsage) -> StorageRootUsagePayload {
     StorageRootUsagePayload {
+        root_id: usage.root_id,
         path: usage.path,
         library_id: usage.library_id.into(),
         library_name: usage.library_name,
         facet: MediaFacetValue::from_domain(usage.facet),
         used_bytes: usage.used_bytes.map(Long::from),
         total_bytes: usage.total_bytes.map(Long::from),
+        capacity_caveat: usage.capacity_caveat.map(|caveat| match caveat {
+            CapacityCaveat::DockerDesktopFileShare => {
+                StorageCapacityCaveatValue::DockerDesktopFileShare
+            }
+        }),
         library_bytes: None,
+        root_bytes: None,
     }
 }
 
@@ -1033,6 +1045,7 @@ pub fn from_reassign_episode_file_result(
 
 pub fn from_title_media_file(file: scryer_application::TitleMediaFile) -> TitleMediaFilePayload {
     TitleMediaFilePayload {
+        profile_slot: file.profile_slot,
         analysis: file.analysis_details.into(),
         analysis_attempt: file.analysis_attempt.map(Into::into),
         id: file.id.into(),

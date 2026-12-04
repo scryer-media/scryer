@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 #[cfg(windows)]
 fn current_media_source_signature_scheme() -> &'static str {
@@ -238,20 +239,18 @@ impl MetadataGateway for NestedDiscoveryGateway {
                     query.tvdb_id.as_deref() == Some(id.to_string().as_str())
                         || query.query.eq_ignore_ascii_case(name)
                 });
-                let items = result
-                    .map(|(id, name)| {
-                        vec![MetadataSearchItem {
-                            tvdb_id: id.to_string(),
-                            name: (*name).into(),
-                            year: Some(2024),
-                            auto_match_safe: true,
-                            auto_match_signals: vec!["identity".into()],
-                            smg_id: None,
-                            primary_source: None,
-                            external_ids: vec![],
-                        }]
-                    })
-                    .unwrap_or_default();
+                let items = result.map_or_default(|(id, name)| {
+                    vec![MetadataSearchItem {
+                        tvdb_id: id.to_string(),
+                        name: (*name).into(),
+                        year: Some(2024),
+                        auto_match_safe: true,
+                        auto_match_signals: vec!["identity".into()],
+                        smg_id: None,
+                        primary_source: None,
+                        external_ids: vec![],
+                    }]
+                });
                 (query, items)
             })
             .collect())
@@ -978,18 +977,7 @@ impl MediaAnalyzer for BlockingMediaAnalyzer {
     async fn analyze_file(&self, _path: std::path::PathBuf) -> AppResult<MediaAnalysisOutcome> {
         self.analyze_calls.fetch_add(1, Ordering::SeqCst);
         let active = self.active_calls.fetch_add(1, Ordering::SeqCst) + 1;
-        let mut observed = self.max_active_calls.load(Ordering::SeqCst);
-        while active > observed {
-            match self.max_active_calls.compare_exchange(
-                observed,
-                active,
-                Ordering::SeqCst,
-                Ordering::SeqCst,
-            ) {
-                Ok(_) => break,
-                Err(current) => observed = current,
-            }
-        }
+        self.max_active_calls.fetch_max(active, Ordering::SeqCst);
         self.analyze_started.notify_waiters();
         loop {
             let notified = self.release_analysis.notified();
@@ -2465,6 +2453,7 @@ async fn movie_wanted_status_after_scanning(names: &[&str]) -> AcquisitionScopeS
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: now.clone(),
             updated_at: now,
         })
@@ -3454,6 +3443,7 @@ async fn track_series_movie_episode_wanted_row(
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: now.clone(),
             updated_at: now,
         })
@@ -8214,8 +8204,8 @@ async fn cancel_library_scan_rejects_additive_sessions() {
         .cancel_library_scan(&user, session_id)
         .await
         .expect_err("additive scan should not be cancelable");
-    assert!(
-        matches!(error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("only full library scans")),
+    assert_matches!(
+        error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("only full library scans"),
         "unexpected cancel error: {error:?}"
     );
 
@@ -9296,11 +9286,11 @@ async fn recover_reserved_admin_access_creates_recovery_admin() {
         app.validate_password("new recovery password", password_hash)
             .expect("validate recovery admin password")
     );
-    assert!(matches!(
+    assert_matches!(
         app.authenticate_credentials("recovery-admin", "new recovery password")
             .await,
         Err(AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. })
-    ));
+    );
     app.set_recovery_admin_login_enabled(true);
     assert_eq!(
         app.authenticate_credentials("recovery-admin", "new recovery password")
@@ -9494,8 +9484,8 @@ async fn update_default_library_rejects_empty_roots_without_persisting_them() {
         .update_library(&user, &movie_library_id, None, Some(Vec::new()), None)
         .await
         .expect_err("empty default roots should be rejected");
-    assert!(
-        matches!(error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("libraries require at least one root folder")),
+    assert_matches!(
+        error, AppError::Validation(ref message) | AppError::ValidationRefused { ref message, .. } | AppError::ValidationRefusedWithCount { ref message, .. } if message.contains("libraries require at least one root folder"),
         "unexpected error: {error:?}"
     );
 
@@ -9860,8 +9850,7 @@ fn pending_import_title_request(
         monitored: true,
         tags: vec!["should-be-cleared".to_string()],
         external_ids: tvdb_id
-            .map(|value| vec![ExternalId::new("tvdb".to_string(), value.to_string())])
-            .unwrap_or_default(),
+            .map_or_default(|value| vec![ExternalId::new("tvdb".to_string(), value.to_string())]),
         root_folder_id: Some("should-be-cleared".to_string()),
         min_availability: Some("should-be-cleared".to_string()),
         poster_url: None,
@@ -10198,10 +10187,10 @@ async fn resolve_pending_import_creates_unmonitored_movie_title_and_keeps_item_b
         "released"
     );
     assert!(result.library_scan.is_none());
-    assert!(matches!(
+    assert_matches!(
         result.metadata_hydration_state,
         AddTitleHydrationState::Pending
-    ));
+    );
     assert!(unmatched_items.items().await.is_empty());
 }
 
@@ -13054,7 +13043,7 @@ async fn a_file_bound_by_hand_without_an_original_path_keeps_its_episodes_throug
         )
         .await
         .expect("bind by hand");
-    assert!(matches!(bind, crate::EpisodeLinkReplacement::Replaced));
+    assert_matches!(bind, crate::EpisodeLinkReplacement::Replaced);
     let row = fixture.tracked_row().await;
     assert!(row.original_file_path.is_none());
     assert!(row.series_movie_link_ids.is_empty());
@@ -13651,13 +13640,11 @@ async fn movie_library_scan_roles_after_primary_leaves(
     } else {
         title_dir.join("Lantern.Vale.2026.720p.WEB-DL.mkv")
     };
-    let additional_paths = (0..additional_count)
-        .map(|index| {
-            let path = title_dir.join(format!("Lantern.Vale.2026.1080p.WEB-DL.cut{index}.mkv"));
-            std::fs::write(&path, vec![index as u8; 256]).expect("write additional movie file");
-            path
-        })
-        .collect::<Vec<_>>();
+    let additional_paths = Vec::from_fn(additional_count, |index| {
+        let path = title_dir.join(format!("Lantern.Vale.2026.1080p.WEB-DL.cut{index}.mkv"));
+        std::fs::write(&path, vec![index as u8; 256]).expect("write additional movie file");
+        path
+    });
 
     let (app, user, _) = bootstrap_movie_scan_app(
         tempdir.path(),
@@ -13775,15 +13762,13 @@ async fn series_library_scan_roles_after_primary_vanishes_for(
     let title_dir = tempdir.path().join("Lantern Vale (2026)");
     std::fs::create_dir(&title_dir).expect("create series folder");
     let primary_path = title_dir.join("Lantern Vale - 1x01 - Pilot WEBDL-720p.mkv");
-    let additional_paths = (0..additional_count)
-        .map(|index| {
-            let path = title_dir.join(format!(
-                "Lantern Vale - 1x01 - Pilot cut{index} WEBDL-1080p.mkv"
-            ));
-            std::fs::write(&path, vec![index as u8; 256]).expect("write additional episode");
-            path
-        })
-        .collect::<Vec<_>>();
+    let additional_paths = Vec::from_fn(additional_count, |index| {
+        let path = title_dir.join(format!(
+            "Lantern Vale - 1x01 - Pilot cut{index} WEBDL-1080p.mkv"
+        ));
+        std::fs::write(&path, vec![index as u8; 256]).expect("write additional episode");
+        path
+    });
     let other_episode_path = title_dir.join("Lantern Vale - 1x02 - Second WEBDL-1080p.mkv");
     std::fs::write(&other_episode_path, b"second episode").expect("write other episode");
 
@@ -15052,5 +15037,121 @@ async fn a_repeat_refresh_leaves_an_unchanged_refused_boundary_row_alone() {
     assert_eq!(
         second, first,
         "an unchanged refused boundary must not be rewritten"
+    );
+}
+
+/// A scan ranks an added quality profile's files under that profile and its
+/// key, so a rule reading `input.profile.main` scores a file exactly as the
+/// import that landed it did; main's files score as they always have.
+#[tokio::test]
+async fn a_scan_ranks_an_added_profiles_files_as_their_import_judged_them() {
+    use crate::null_repositories::InMemoryQualityProfileSlotRepository;
+    use crate::ports::QualityProfileSlotRepository;
+
+    let mut harness = bootstrap_media_request_app();
+    let slots = Arc::new(InMemoryQualityProfileSlotRepository::default());
+    harness.app = harness
+        .app
+        .with_test_overrides(|builder| builder.with_quality_profile_slot_store(slots.clone()));
+    let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Movie);
+    let added =
+        scryer_domain::ProfileSlot::parse_added("q00000000000000b1").expect("generated form");
+    slots
+        .upsert_library_profile_slot(&scryer_domain::LibraryProfileSlot {
+            library_id: library_id.clone(),
+            profile_slot: added.clone(),
+            quality_profile_id: "4k".to_string(),
+            position: 1,
+            placement: scryer_domain::ProfileSlotPlacement::SameFolder,
+        })
+        .await
+        .expect("the library adds the 4K profile");
+    let title = make_due_hydration_title("scan-movie", MediaFacet::Movie, 9501);
+    harness.titles.store.lock().await.push(title.clone());
+    slots.place_title(&title.id, &library_id);
+    *harness
+        .app
+        .services
+        .customization
+        .user_rules
+        .write()
+        .unwrap() = scryer_rules::UserRulesEngine::build(&[scryer_rules::UserPolicy {
+        id: "added_bonus".to_string(),
+        name: "added_bonus".to_string(),
+        rego_source: scryer_rules::rewrite_package_declaration(
+            "import rego.v1\nscore_entry[\"added\"] := 250 if { not input.profile.main }\n",
+            "added_bonus",
+        ),
+        origin: scryer_rules::PolicyOrigin::User,
+        applied_facets: vec!["movie".to_string()],
+    }])
+    .expect("rule builds");
+
+    let release = "Quill.Harbor.2024.2160p.WEB-DL.H.265-MARKED";
+    let parsed = crate::release_parser::parse_release_metadata(release);
+    let file_under = |profile_slot: &scryer_domain::ProfileSlot| TitleMediaFile {
+        id: "scan-movie-file".into(),
+        title_id: title.id.clone(),
+        file_path: "/data/Movies/Quill Harbor (2024)/Quill Harbor (2024).mkv".into(),
+        size_bytes: 20_000_000_000,
+        role: crate::MediaFileRole::Primary,
+        scan_status: "imported".into(),
+        created_at: "2026-01-01T00:00:00Z".into(),
+        scene_name: Some(release.to_string()),
+        quality_label: parsed.quality.clone(),
+        resolution: parsed.quality.clone(),
+        release_group: parsed.release_group.clone(),
+        profile_slot: profile_slot.clone(),
+        ..Default::default()
+    };
+    let basis = crate::quality_profile::CoverageSizeBasis::default();
+
+    // Import judges an added profile's file under that profile and its key.
+    let added_profile = harness
+        .app
+        .resolve_quality_profile_for_title_in_slot(&title, Some("movie"), &added)
+        .await
+        .expect("the title has the 4K profile");
+    let imported = harness
+        .app
+        .resolve_canonical_scoring_context(&title, &added_profile)
+        .await
+        .for_profile_slot(added.clone());
+    let scanned =
+        crate::library::workflow::movie_role_scoring_context(&harness.app, &title, &added).await;
+    let file = file_under(&added);
+    assert!(!scanned.view(basis, false).profile_main);
+    assert_eq!(scanned.profile().id, added_profile.id);
+    assert_eq!(
+        harness.app.incumbent_bar(&file, &scanned, basis).score,
+        harness.app.incumbent_bar(&file, &imported, basis).score,
+        "scan and import score the added profile's file alike"
+    );
+    let as_main = harness
+        .app
+        .resolve_canonical_scoring_context(&title, &added_profile)
+        .await;
+    assert_eq!(
+        harness.app.incumbent_bar(&file, &scanned, basis).score,
+        harness.app.incumbent_bar(&file, &as_main, basis).score + 250,
+        "the rule's added-profile bonus applies"
+    );
+
+    // A main file is ranked as before: main's key, no bonus.
+    let main = scryer_domain::ProfileSlot::main();
+    let scanned_main =
+        crate::library::workflow::movie_role_scoring_context(&harness.app, &title, &main).await;
+    assert!(scanned_main.view(basis, false).profile_main);
+    let main_file = file_under(&main);
+    let unkeyed = harness
+        .app
+        .resolve_canonical_scoring_context(&title, scanned_main.profile())
+        .await;
+    assert_eq!(
+        harness
+            .app
+            .incumbent_bar(&main_file, &scanned_main, basis)
+            .score,
+        harness.app.incumbent_bar(&main_file, &unkeyed, basis).score
     );
 }

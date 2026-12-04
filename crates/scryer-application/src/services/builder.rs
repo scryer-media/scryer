@@ -414,6 +414,11 @@ impl AppServicesBuilder {
         Arc<dyn LibraryRenamer>
     );
     app_services_builder_setter!(
+        with_quality_profile_slot_store,
+        library.quality_profile_slots,
+        Arc<dyn crate::ports::QualityProfileSlotRepository>
+    );
+    app_services_builder_setter!(
         with_media_analyzer,
         library.media_analyzer,
         Arc<dyn MediaAnalyzer>
@@ -730,6 +735,15 @@ impl AppServicesBuilder {
             vocabulary: self.services.lists.vocabulary.clone(),
             chart_catalog: self.services.lists.chart_catalog.clone(),
         };
+        self
+    }
+    /// Not a required service: an assembly without an overlay store and
+    /// engine serves stored posters unchanged.
+    pub fn with_poster_overlays(
+        mut self,
+        value: Option<crate::overlays::AppPosterOverlayServices>,
+    ) -> Self {
+        self.services.poster_overlays = value;
         self
     }
     /// The installed list-provider plugins. Without one, every provider-origin

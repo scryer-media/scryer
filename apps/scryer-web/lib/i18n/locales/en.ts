@@ -2831,6 +2831,10 @@ const en: LocaleDictionary = {
     "Sign in with Plex before selecting a Plex server.",
   "error.reason.MEDIA_SERVER_SIGN_PLEX_TEST_CONNECTION":
     "Sign in with Plex to test this connection.",
+  "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
+    "The Silo API address must be an HTTP or HTTPS URL without credentials, query or fragment.",
+  "error.reason.MEDIA_SERVER_SILO_NOT_DETECTED":
+    "The Silo API address did not answer as Silo.",
   "error.reason.MEDIA_SOURCE_CHANGED_DURING_INSPECTION":
     "Media source changed during inspection.",
   "error.reason.MEDIA_SOURCE_SELECTION_CHANGED_DURING_INSPECTION":
@@ -4964,11 +4968,14 @@ const en: LocaleDictionary = {
   "dashboard.rootCount": "{{count}} roots",
   "dashboard.rootCountOne": "1 root",
   "dashboard.storageFree": "{{size}} free",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop reports the Mac's main disk for this folder. Its real free space may differ.",
   "dashboard.storageUnavailable": "Usage unavailable",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "{{size}} in this library",
-  "dashboard.storageLibraryUsageHint":
-    "This library holds {{library}} TB; {{used}} TB of the volume is in use",
+  "dashboard.storageRootSize": "{{size}} here",
+  "dashboard.storageRingHint":
+    "This folder holds {{folder}}% of the disk. The disk is {{disk}}% full.",
   "dashboard.tagLow": "LOW",
   "dashboard.tagCrit": "CRIT",
   "dashboard.queueCount": "{{count}} active",
@@ -5078,7 +5085,6 @@ const en: LocaleDictionary = {
     "Discovery feeds will appear here once the sync has data.",
   "discovery.clearAll": "Clear all",
   "discovery.releaseYear": "Release Year",
-  "discovery.minimumRating": "Minimum Rating",
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "New to Streaming",
   "discovery.section.newOnPhysical": "New on Blu-ray",
@@ -5691,6 +5697,7 @@ const en: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "Use inherit to fall back to the global default for this content category.",
   "settings.qualityProfileInheritLabel": "Inherit from global",
+  "settings.qualityProfileInheritNamed": "Inherit from global ({{name}})",
   "settings.qualityProfileCatalogInvalid":
     "Quality profile catalog is not valid JSON.",
   "settings.qualityProfileUnknown": 'Unknown quality profile id "{{id}}".',
@@ -5996,6 +6003,10 @@ const en: LocaleDictionary = {
     "Subscribes this connection under Notifications to: {{events}}. You can change or remove it there.",
   "settings.mediaServerRefreshPluginMissing":
     "Library refresh after imports needs this server's notification plugin, which is not installed. To install it, open",
+  "settings.mediaServerSiloApiUrl": "Silo API address",
+  "settings.mediaServerSiloApiUrlHelp":
+    "For a Jellyfin connection served by Silo: Silo's own API address, which Scryer uses for what Jellyfin's API cannot do, such as pushing poster overlays. Leave empty for Jellyfin.",
+  "settings.mediaServerSiloDetected": "Silo detected",
   "settings.mediaServerPathMappings": "Path Mappings",
   "settings.mediaServerPathMappingsHelp":
     "Each rule is saved as server path => Scryer path.",
@@ -6258,6 +6269,8 @@ const en: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Video codec (e.g. x265)",
   "settings.renameTokenAudioCodec": "Audio codec (e.g. DTS)",
   "settings.renameTokenAudioChannels": "Audio channels (e.g. 5.1)",
+  "settings.renameTokenAudioLanguages": "Audio track languages (e.g. JPN+ENG)",
+  "settings.renameTokenVideoBitDepth": "Video bit depth (e.g. 10)",
   "settings.renameTokenSeason": "Season number",
   "settings.renameTokenSeasonOrder": "Season order (narrative position)",
   "settings.renameTokenSeasonName": "Season name under Community numbering",
@@ -6524,6 +6537,9 @@ const en: LocaleDictionary = {
   "settings.languageChangeConfirm": "Change Language",
   "settings.metadataRehydrationStarted":
     "Metadata rehydration started. Titles will update in the background.",
+  "settings.metadataLanguageMismatch":
+    "Titles and descriptions are fetched in {{current}}.",
+  "settings.metadataLanguageApply": "Use {{language}} for metadata",
 
   "theme.label": "Theme",
   "theme.light": "Light",
@@ -6612,6 +6628,7 @@ const en: LocaleDictionary = {
   "search.monitorType.futureEpisodes": "Future episodes",
   "search.monitorType.missingAndFutureEpisodes": "Missing + future episodes",
   "search.monitorType.allEpisodes": "All episodes",
+  "search.monitorType.firstSeason": "First season",
   "search.monitorType.pilot": "Pilot episode",
   "search.monitorType.allSeasonPilots": "First episode of every season",
   "search.monitorType.none": "None",
@@ -6646,6 +6663,7 @@ const en: LocaleDictionary = {
   "toast.releaseGrabbed": "Release grabbed",
   "toast.titleImported": "Title imported",
   "toast.viewInCatalog": "View in catalog",
+  "toast.viewInActivity": "View in activity",
 
   "label.back": "Back",
   "label.close": "Close",
@@ -6884,7 +6902,8 @@ const en: LocaleDictionary = {
   "title.catalogFilters.loadError": "Filter options could not be refreshed.",
   "title.catalogFilters.retry": "Retry filter options",
   "title.defaultRootFolder": "Default ({{path}})",
-  "title.inheritDefault": "Inherit Default",
+  "title.inheritDefault": "Inherit default",
+  "title.inheritQualityProfile": "Inherit ({{name}})",
   "title.monitoredSection": "Monitored {{facet}}",
   "title.searchReleasesAction": "Search Releases",
   "title.queueLatest": "Queue Latest",
@@ -7076,6 +7095,10 @@ const en: LocaleDictionary = {
   "nzb.total": "Total",
 
   "media.posterAlt": "{{name}} poster",
+  "media.posterCountdown.leavingToday": "Leaving today",
+  "media.posterCountdown.leavingTomorrow": "Leaving tomorrow",
+  "media.posterCountdown.leavingInDays": "Leaving in {{count}} days",
+  "media.posterCountdown.leavingInDays.one": "Leaving in {{count}} day",
 
   "activity.filterBarLabel": "Download activity filter",
   "activity.import": "Import",
@@ -7491,6 +7514,8 @@ const en: LocaleDictionary = {
   "settings.rulePackAuthor": "Author",
   "settings.rulePackInstall": "Install",
   "settings.rulePackInstalling": "Installing…",
+  "settings.rulePackTagFilter": "Tag filter",
+  "settings.rulePackTagFilterAll": "All titles",
   "settings.ruleLibraryCommunityEmpty":
     "No community rule packs available. Refresh the plugin registry to check for new packs.",
   "settings.arrImportAction": "Import from Arr",
@@ -7806,6 +7831,8 @@ const en: LocaleDictionary = {
   "settings.refSectionProfile": "— Active quality profile config",
   "settings.refProfileId": "Profile unique identifier",
   "settings.refProfileName": "Profile display name",
+  "settings.refProfileMain":
+    "Whether this is the title's main quality profile; false for an added quality profile",
   "settings.refProfileQualityTiers": "Ordered list of acceptable quality tiers",
   "settings.refProfileArchivalQuality":
     "Highest quality tier considered archival",
@@ -7980,6 +8007,222 @@ const en: LocaleDictionary = {
     "Rules must define a score_entry rule that returns a map of string keys (score codes) to integer values (point deltas). Positive values boost the release, negative values penalize it, and scryer.block_score() contributes a recoverable -10000 penalty. Eligibility is decided after all contributions; mandatory profile requirements remain blocking. File-based rules naturally no-op pre-download because input.file is null until post-download evaluation.",
 
   "settings.subtitles": "Subtitles",
+  "settings.posterOverlays.title": "Poster overlays",
+  "settings.posterOverlays.navTemplates": "Library templates",
+  "settings.posterOverlays.navCollections": "Lists & collections",
+  "settings.posterOverlays.navSync": "Sync settings",
+  "settings.posterOverlays.collectionsDescription":
+    "Posters for the lists shown in Plex as collections. Choose which lists become collections, and their order, from the Lists page.",
+  "settings.posterOverlays.description":
+    "Quality badges (resolution, HDR, audio, edition) drawn over posters from each title's own media files. Originals are kept, and posters rebuild automatically after imports and upgrades.",
+  "settings.posterOverlays.loadError":
+    "Poster overlay settings could not be loaded.",
+  "settings.posterOverlays.saveError": "The change could not be saved.",
+  "settings.posterOverlays.revertError": "Posters could not be reverted.",
+  "settings.posterOverlays.validateError": "The template could not be checked.",
+  "settings.posterOverlays.statusTitle": "Status",
+  "settings.posterOverlays.counts":
+    "{{rendered}} of {{total}} posters in enabled libraries carry overlays.",
+  "settings.posterOverlays.failedCount": "{{count}} failed to render.",
+  "settings.posterOverlays.noArtworkCount":
+    "{{count}} have no poster artwork to draw on yet; they render once metadata provides a poster.",
+  "settings.posterOverlays.rebuild": "Rebuild now",
+  "settings.posterOverlays.rebuildQueued":
+    "Overlay rebuild started. Unchanged posters are skipped.",
+  "settings.posterOverlays.passRunning":
+    "Rebuilding: {{processed}} of {{total}} titles checked, {{rendered}} re-rendered.",
+  "settings.posterOverlays.passQueued": "Rebuild queued.",
+  "settings.posterOverlays.pushTitle": "Media servers",
+  "settings.posterOverlays.pushHelp":
+    "Uploads each overlaid poster to the item its title is matched to on the server. Plex posters are locked, and Plex is left alone during its scheduled maintenance hours. A Jellyfin connection detected as Silo is pushed to through Silo's own API. A poster you change on the server afterwards is left alone. Turning a server off puts back each poster without its overlay.",
+  "settings.posterOverlays.pushFor": "Push posters to {{server}}",
+  "settings.posterOverlays.pushOn": "Posters will be pushed to {{server}}.",
+  "settings.posterOverlays.pushOff":
+    "Posters without their overlay will be put back in {{server}}.",
+  "settings.posterOverlays.pushCounts": "{{count}} current",
+  "settings.posterOverlays.pushChangedCount":
+    "{{count}} changed there and left alone",
+  "settings.posterOverlays.pushFailedCount": "{{count}} failed",
+  "settings.posterOverlays.pushItemSeasons": "Season posters:",
+  "settings.posterOverlays.pushItemEpisodes": "Episode title cards:",
+  "settings.posterOverlays.pushItemBadged": "{{count}} with a countdown",
+  "settings.posterOverlays.pushItemUnsupported":
+    "{{count}} not supported by the server",
+  "settings.posterOverlays.pushItemSkipped": "{{count}} skipped",
+  "settings.posterOverlays.pushUnavailable":
+    "Not reachable: the connection is off or has no credential.",
+  "settings.posterOverlays.pushSilo": "Silo",
+  "settings.posterOverlays.pushNoServers":
+    "No media server connections yet. Add one under Media Servers.",
+  "settings.posterOverlays.pushLoadError": "Could not load media servers.",
+  "settings.posterOverlays.refusal.unavailable":
+    "Poster overlays are not available on this server.",
+  "settings.posterOverlays.refusal.reconcileIntervalTooShort":
+    "The full check must be at least 15 minutes apart.",
+  "settings.posterOverlays.refusal.templateNameEmpty":
+    "Give the template a name.",
+  "settings.posterOverlays.refusal.previewFacetUnknown":
+    "Preview posters come from movie, series or anime libraries.",
+  "settings.posterOverlays.refusal.pushProviderUnsupported":
+    "Posters cannot be pushed to this kind of server.",
+  "settings.posterOverlays.refusal.pushFormatUnsupported":
+    "The server does not take posters in this image format.",
+  "settings.posterOverlays.refusal.pushImageTooLarge":
+    "The poster stayed too large to push after downscaling.",
+  "settings.posterOverlays.refusal.plexCollectionsUnavailable":
+    "Plex collections are not available on this server.",
+  "settings.posterOverlays.refusal.collectionListNotPublic":
+    "Only public lists can be shown in Plex as collections.",
+  "settings.posterOverlays.refusal.collectionNotShown":
+    "Show this list in Plex as a collection first.",
+  "settings.posterOverlays.refusal.collectionProviderNotShown":
+    "None of this provider's lists are shown in Plex.",
+  "settings.posterOverlays.refusal.collectionColourInvalid":
+    "Use a colour written as #rrggbb.",
+  "settings.posterOverlays.refusal.collectionTextTooLong":
+    "The label may be at most 60 characters.",
+  "settings.posterOverlays.refusal.collectionLogoTooLarge":
+    "The logo may be at most 2 MB.",
+  "settings.posterOverlays.refusal.collectionLogoUnsupported":
+    "Logos may be PNG, JPEG or WebP images.",
+  "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
+    "The logo must come from the provider, an upload, or be left off.",
+  "settings.posterOverlays.revertAll": "Revert all to originals",
+  "settings.posterOverlays.revertConfirmTitle": "Revert every poster?",
+  "settings.posterOverlays.revertConfirm":
+    "Overlays are turned off in every library and every poster is served from its original again. Rendered overlays are removed; originals are kept.",
+  "settings.posterOverlays.reverted":
+    "{{count}} posters reverted to their originals.",
+  "settings.posterOverlays.librariesTitle": "Libraries",
+  "settings.posterOverlays.library": "Library",
+  "settings.posterOverlays.template": "Template",
+  "settings.posterOverlays.enabled": "Enabled",
+  "settings.posterOverlays.enableFor": "Poster overlays for {{library}}",
+  "settings.posterOverlays.builtinTemplate": "Built-in",
+  "settings.posterOverlays.countdownTitle": "Deletion countdown",
+  "settings.posterOverlays.countdownTemplate": "Countdown template",
+  "settings.posterOverlays.countdownTemplateHelp": "Draws the badge that says when a title leaves, on dated posters in Scryer and on media servers. Episode title cards keep the built-in one-line badge.",
+  "settings.posterOverlays.countdownStyle.cornerRibbon": "Corner ribbon, top right",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "Corner ribbon, top left",
+  "settings.posterOverlays.countdownStyle.flag": "Flag",
+  "settings.posterOverlays.countdownStyle.bookmark": "Bookmark",
+  "settings.posterOverlays.countdownStyle.badge": "Badge",
+  "settings.posterOverlays.newCountdownTemplate": "New countdown template",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown": "That countdown template no longer exists. Choose another.",
+  "settings.posterOverlays.renderingTitle": "Rendering",
+  "settings.posterOverlays.reconcileHours": "Safety-net check (hours)",
+  "settings.posterOverlays.reconcileHelp":
+    "How often every poster is rechecked for missed changes and new artwork. Checks run only overnight, between 3 and 9 AM.",
+  "settings.posterOverlays.settingsSaved": "Overlay settings saved.",
+  "settings.posterOverlays.settingsInvalid":
+    "Enter a number for both settings.",
+  "settings.posterOverlays.templatesTitle": "Templates",
+  "settings.posterOverlays.newTemplate": "New template",
+  "settings.posterOverlays.noTemplates":
+    "No custom templates. Libraries use the built-in template.",
+  "settings.posterOverlays.templateName": "Name",
+  "settings.posterOverlays.templateNameRequired": "Give the template a name.",
+  "settings.posterOverlays.templateSvg": "SVG",
+  "settings.posterOverlays.templateHelp":
+    "Template format version {{version}}. Fields: {{fields}}.",
+  "settings.posterOverlays.validate": "Check template",
+  "settings.posterOverlays.addBadge": "Add badge",
+  "settings.posterOverlays.badges": "Badges",
+  "settings.posterOverlays.noBadges": "No badges yet. Add one above.",
+  "settings.posterOverlays.removeBadge": "Remove badge",
+  "settings.posterOverlays.badgeKindResolution": "Resolution",
+  "settings.posterOverlays.badgeKindHdr": "HDR",
+  "settings.posterOverlays.badgeKindAudio": "Audio",
+  "settings.posterOverlays.badgeKindEdition": "Edition",
+  "settings.posterOverlays.badgeKindStatus": "Series status",
+  "settings.posterOverlays.badgeKindRatings": "Ratings",
+  "settings.posterOverlays.ratingSources": "Sources",
+  "settings.posterOverlays.ratingSourcesNone": "Choose sources",
+  "settings.posterOverlays.ratingsHelp":
+    "Each source gets a tile with its logo and score. Tiles for sources a title has no score from are left out and the rest close up. The preview shows the preview title's scores.",
+  "settings.posterOverlays.ratingLayout": "Logo",
+  "settings.posterOverlays.ratingLayoutAbove": "Above the score",
+  "settings.posterOverlays.ratingLayoutBeside": "Beside the score",
+  "settings.posterOverlays.stackDirection": "Stack",
+  "settings.posterOverlays.stackDown": "Downwards",
+  "settings.posterOverlays.stackUp": "Upwards",
+  "settings.posterOverlays.stackRight": "To the right",
+  "settings.posterOverlays.stackLeft": "To the left",
+  "settings.posterOverlays.stackGap": "Gap",
+  "settings.posterOverlays.textFit": "Text fit",
+  "settings.posterOverlays.textFitOff": "Fixed size",
+  "settings.posterOverlays.textFitShrink": "Shrink to fit",
+  "settings.posterOverlays.textFitWrap": "Wrap, up to {{lines}} lines",
+  "settings.posterOverlays.formatLogos": "Show format logos",
+  "settings.posterOverlays.formatLogosHelp":
+    "Draws Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD and IMAX as their logos, sized to the text. Other values stay as text.",
+  "settings.posterOverlays.badgeKindCodec": "Video codec",
+  "settings.posterOverlays.badgeKindSource": "Source",
+  "settings.posterOverlays.badgeKindCountdown": "Deletion countdown",
+  "settings.posterOverlays.countdownToday": "Leaving today",
+  "settings.posterOverlays.countdownTomorrow": "Leaving tomorrow",
+  "settings.posterOverlays.countdownInDays": "Leaving in {{count}} days",
+  "settings.posterOverlays.previewOn": "Preview on a poster from",
+  "settings.posterOverlays.previewOnMovies": "Movies",
+  "settings.posterOverlays.previewOnSeries": "Series",
+  "settings.posterOverlays.previewOnAnime": "Anime",
+  "settings.posterOverlays.previewShuffle": "Shuffle",
+  "settings.posterOverlays.previewLibraryPosterTitle":
+    "Shown on {{title}} from your library.",
+  "settings.posterOverlays.previewCatalogPosterTitle":
+    "Shown over the small library poster of {{title}}; the real render uses the full-size poster.",
+  "settings.posterOverlays.badgeKindCustom": "Text",
+  "settings.posterOverlays.badgeText": "Text",
+  "settings.posterOverlays.badgeTextHelp":
+    "Fixed text and field placeholders, for example {{example}}.",
+  "settings.posterOverlays.showWhen": "Show when",
+  "settings.posterOverlays.hideWhen": "Hide when",
+  "settings.posterOverlays.conditionHelp":
+    "The badge shows for the values ticked under Show when, except those ticked under Hide when. Hide wins.",
+  "settings.posterOverlays.conditionTextOnly":
+    "These conditions use syntax the dropdowns cannot show, so they are edited as text: a field (it has a value), field=a|b, or field!=a|b, with ; between clauses.",
+  "settings.posterOverlays.conditionField": "Show for",
+  "settings.posterOverlays.conditionFieldNone": "Always (no condition)",
+  "settings.posterOverlays.conditionAll": "All",
+  "settings.posterOverlays.conditionNever": "Never",
+  "settings.posterOverlays.editionValuesHelp":
+    "Edition names, separated by commas, for example Director's Cut, Extended. Leave Show when empty to show for every edition. Hide wins.",
+  "settings.posterOverlays.positionX": "X",
+  "settings.posterOverlays.positionY": "Y",
+  "settings.posterOverlays.width": "Width",
+  "settings.posterOverlays.height": "Height",
+  "settings.posterOverlays.fontSize": "Font size",
+  "settings.posterOverlays.letterSpacing": "Letter spacing",
+  "settings.posterOverlays.cornerRadius": "Corner radius",
+  "settings.posterOverlays.backgroundOpacity": "Background opacity (%)",
+  "settings.posterOverlays.textColor": "Text color",
+  "settings.posterOverlays.backgroundColor": "Background color",
+  "settings.posterOverlays.textAlign": "Text alignment",
+  "settings.posterOverlays.alignLeft": "Left",
+  "settings.posterOverlays.alignCenter": "Center",
+  "settings.posterOverlays.alignRight": "Right",
+  "settings.posterOverlays.coordinatesHelp":
+    "Positions and sizes are on a {{width}} x {{height}} grid that scales to each poster. Drag a badge on the preview to move it.",
+  "settings.posterOverlays.editAsSvg": "Edit as SVG",
+  "settings.posterOverlays.unsupportedTemplate":
+    "This template uses SVG the visual editor cannot show, so it can only be edited as SVG below.",
+  "settings.posterOverlays.resetToBuiltin":
+    "Start again from the built-in template",
+  "settings.posterOverlays.preview": "Preview",
+  "settings.posterOverlays.previewRendering": "Rendering preview",
+  "settings.posterOverlays.previewLibraryPoster":
+    "Shown on a poster from your library.",
+  "settings.posterOverlays.previewPlaceholder":
+    "Shown on a placeholder: no rendered poster from this kind of library yet.",
+  "settings.posterOverlays.previewError": "The preview could not be rendered.",
+  "settings.posterOverlays.sampleTitle": "Preview values",
+  "settings.posterOverlays.sampleChannels": "Channels",
+  "settings.posterOverlays.sampleNone": "None",
+  "settings.posterOverlays.sampleEditionDefault": "Director's Cut",
+  "settings.posterOverlays.templateValid": "The template is valid.",
+  "settings.posterOverlays.deleteTemplateTitle": "Delete template?",
+  "settings.posterOverlays.deleteTemplateConfirm":
+    'Libraries using "{{name}}" switch to the built-in template and their posters are rebuilt.',
   "settings.subtitlesDescription":
     "Configure subtitle languages, matching thresholds, sync behavior, and provider connections.",
   "settings.existingSubtitleProviders": "Configured subtitle providers",
@@ -9176,6 +9419,9 @@ const en: LocaleDictionary = {
   "wanted.scoreBreakdown": "Scoring breakdown",
   "wanted.tabWanted": "Wanted Items",
   "wanted.tabCutoff": "Cutoff Unmet",
+  "wanted.tabWaiting": "Waiting",
+  "waiting.title": "Waiting for Availability",
+  "waiting.noItems": "No monitored movies are waiting to become available.",
 
   "cutoff.title": "Upgrades",
   "cutoff.searchAll": "Search All",
@@ -10335,6 +10581,16 @@ const en: LocaleDictionary = {
   "settings.refLifecycleLibraryId":
     "Identifier of the library holding the subject",
   "settings.refLifecycleLibraryName": "Display name of that library",
+  "settings.refLifecycleSectionQualityProfile":
+    "— The quality profile this evaluation is for",
+  "settings.refLifecycleQualityProfileId":
+    "ID of the quality profile, when known",
+  "settings.refLifecycleQualityProfileName":
+    "Name of the quality profile, when known",
+  "settings.refLifecycleQualityProfileMain":
+    "Whether it is the title's main quality profile",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" decides title-wide actions over every file; "quality_profile" decides file, search, quality profile and subtitle actions for this profile\'s files only',
   "settings.refLifecycleSectionSeason": "Season (season heads only)",
   "settings.refLifecycleSeasonId": "ID of the season being decided.",
   "settings.refLifecycleSeasonFacts":
@@ -11079,7 +11335,7 @@ const en: LocaleDictionary = {
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr: First Season Rolling",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "For shows added with only season 1 monitored. Each later season is monitored once anyone watching is two episodes from the end of the season before it, which also searches for it. This happens within about 15 minutes of that episode starting. A season that is already fully monitored, or that someone has already finished, is left alone. Holds whenever the watch picture is incomplete. Nothing is deleted.",
+    "For shows added with the First season monitor type. Each later season is monitored once anyone watching is two episodes from the end of the season before it, which also searches for it. This happens within about 15 minutes of that episode starting. A season that is already fully monitored, or that someone has already finished, is left alone. Holds whenever the watch picture is incomplete. Nothing is deleted.",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr: All Season Pilot Rolling",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
@@ -12285,6 +12541,12 @@ const en: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "No tags are defined yet. An administrator defines them in Settings > Tags.",
   "title.bulkAddTags": "Add tags",
+  "title.bulkAddedQualityProfiles":
+    "Added quality profiles",
+  "title.bulkQualityProfileSkipped":
+    "{{count}} titles left unchanged: {{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "The change does not apply to them.",
   "title.bulkRemoveTags": "Remove tags",
   "title.catalogFilters.themes": "Themes",
   "title.catalogFilters.selectThemes": "Select themes...",
@@ -12588,6 +12850,64 @@ const en: LocaleDictionary = {
   "lists.preview.nothingToAdd": "Nothing new to add right now.",
   "lists.detail.coverage": "Coverage",
   "lists.detail.settings": "Settings",
+  "lists.plexCollection.heading": "Plex collection",
+  "lists.plexCollection.toggle": "Show this list in Plex as a collection",
+  "lists.plexCollection.help":
+    "The collection is named after the list. Titles join it while they are on the list and leave it when they drop off. Collections you made in Plex are never changed.",
+  "lists.plexCollection.status":
+    "{{pushed}} Plex items are in the collection, from {{titles}} titles on the list.",
+  "lists.plexCollection.failed":
+    "{{count}} items could not be updated: {{error}}",
+  "lists.plexCollection.syncNow": "Sync Plex collections now",
+  "lists.plexCollection.syncQueued": "Plex collection sync started.",
+  "lists.plexCollection.saveFailed":
+    "Could not change the Plex collection setting.",
+  "lists.plexCollection.syncFailed": "Could not start a Plex collection sync.",
+  "lists.plexCollection.sortTitle": "Sorts in Plex as {{sortTitle}}",
+  "lists.plexCollection.order": "Collection order",
+  "lists.plexCollection.orderTitle": "Plex collection order",
+  "lists.plexCollection.orderHelp":
+    "Each provider has a block of numbers, from !1000_ to !9000_, and its lists sort inside it. Moving a list keeps it in its provider's block; moving a provider moves its whole block. Changes made in Plex are replaced the next time the order changes here.",
+  "lists.plexCollection.orderEmpty":
+    "No lists are shown in Plex as collections yet.",
+  "lists.plexCollection.moveUp": "Move up",
+  "lists.plexCollection.moveDown": "Move down",
+  "lists.plexCollection.moveFailed": "Could not change the collection order.",
+  "settings.collectionPosters.title": "Collection posters",
+  "settings.collectionPosters.list": "List",
+  "settings.collectionPosters.poster": "Poster",
+  "settings.collectionPosters.on": "On",
+  "settings.collectionPosters.off": "Off",
+  "settings.collectionPosters.help":
+    "Posters Scryer draws for the lists shown in Plex as collections: the provider's logo on a colour of your choice, with the list's name or a shorter label. Scryer uploads a poster again only when you change its design here; a poster changed in Plex is left alone until then.",
+  "settings.collectionPosters.empty":
+    "No lists are shown in Plex as collections yet. Switch one on from its list on the Lists page.",
+  "settings.collectionPosters.enabled": "Draw this collection's poster",
+  "settings.collectionPosters.background": "Background",
+  "settings.collectionPosters.label": "Label",
+  "settings.collectionPosters.labelHelp":
+    "Leave empty to show the list's name.",
+  "settings.collectionPosters.logoSource": "Logo",
+  "settings.collectionPosters.logoSource.provider": "Provider's logo",
+  "settings.collectionPosters.logoSource.custom": "My image",
+  "settings.collectionPosters.logoSource.none": "None",
+  "settings.collectionPosters.logoUpload": "Upload image",
+  "settings.collectionPosters.logoReplace": "Replace image",
+  "settings.collectionPosters.logoHelp":
+    "PNG, JPEG or WebP up to 2 MB, scaled to fit above the label. A transparent background looks best.",
+  "settings.collectionPosters.logoMissing":
+    "No image uploaded yet: PNG, JPEG or WebP up to 2 MB. Until then no logo is drawn.",
+  "settings.collectionPosters.logoTooLarge": "That image is over 2 MB.",
+  "settings.collectionPosters.logoUploaded":
+    "Image uploaded; save the poster to use it.",
+  "settings.collectionPosters.logoUploadFailed": "Could not upload the image.",
+  "settings.collectionPosters.noLogo": "Scryer has no logo for this provider.",
+  "settings.collectionPosters.resetColour": "Provider colour",
+  "settings.collectionPosters.save": "Save poster",
+  "settings.collectionPosters.saved":
+    "Poster saved; it reaches Plex on the next collection sync.",
+  "settings.collectionPosters.saveFailed": "Could not save the poster.",
+  "settings.collectionPosters.previewAlt": "Poster preview for {{name}}",
   "lists.detail.interval": "Schedule",
   "lists.detail.nextSync": "Next sync",
   "lists.detail.noCap": "No limit",
@@ -13046,6 +13366,10 @@ const en: LocaleDictionary = {
     "Held: the root folder this move names is not a root of the title's library.",
   "settings.lifecycleExecutionReason.moveRefused":
     "Held: the move was refused or its plan went stale. The files stay where they are and the move retries.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "Not acted on: the quality profile this was decided for is no longer one of the title's. It was removed or switched off.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "A season's or an episode's files cannot be deleted for an added quality profile. Only the whole title's files of that profile can be.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "The move plan changed before it could start. It is planned again on the next pass.",
   "settings.lifecycleExecutionCause.blockedItems":
@@ -13068,6 +13392,10 @@ const en: LocaleDictionary = {
     "No quality profile has this name, so the rule cannot apply it.",
   "error.ruleQualityProfileAmbiguous":
     "More than one quality profile has this name. Rename one so the rule names a single profile.",
+  "error.ruleAddedQualityProfileUnknown":
+    "No library this rule applies to adds a quality profile with this name, so the rule cannot switch it off.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "A library this rule applies to adds more than one quality profile with this name. Rename one so the rule names a single profile.",
   "error.ruleMonitorUnsupported":
     "No library this rule applies to accepts this monitor type.",
   "error.ruleAudioLanguageUnknown": "Scryer does not know this audio language.",
@@ -13780,6 +14108,7 @@ const en: LocaleDictionary = {
   "ruleOutput.request.set_required_audio_languages": "Required audio languages",
   "ruleOutput.request.set_preferred_audio_languages":
     "Preferred audio languages",
+  "ruleOutput.request.disable_quality_profiles": "Switch off quality profiles",
   "ruleOutput.request.add_tags": "Add tags",
   "ruleOutput.request.notify": "Notify",
   "ruleOutput.request.mark_bad": "Mark file bad",
@@ -13920,6 +14249,336 @@ const en: LocaleDictionary = {
     "The other title or its file no longer exists.",
   "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
     "The shared film file could not be handled because of an unexpected error.",
+  "settings.posterOverlays.showDeletionDates": "Show lifecycle deletion dates",
+  "settings.posterOverlays.showDeletionDatesHelp":
+    'Titles, seasons and episodes that a lifecycle rule is about to delete show a "leaving in N days" badge on media servers with poster push on, and in Scryer. It does not need a library\'s overlays turned on.',
+  "filterBuilder.matchAria": "How rating conditions combine",
+  "filterBuilder.matchAll": "All",
+  "filterBuilder.matchAny": "Any",
+  "filterBuilder.exclude": "Exclude",
+  "filterBuilder.not": "Not",
+  "filterBuilder.search": "Search...",
+  "filterBuilder.any": "Any",
+  "filterBuilder.excludeAria": "Exclude {{label}}",
+  "filterBuilder.nothingExcluded": "Nothing excluded",
+  "filterBuilder.chipInclude": "Click to include",
+  "filterBuilder.chipIncluded": "Included; click to exclude",
+  "filterBuilder.chipExcluded": "Excluded; click to clear",
+  "filterBuilder.legendInclude": "Include",
+  "filterBuilder.legendExclude": "Exclude",
+  "filterBuilder.legendCycle": "Click a chip again to switch",
+  "filterBuilder.removeCondition": "Remove condition",
+  "filterBuilder.atLeast": "at least",
+  "filterBuilder.atMost": "at most",
+  "filterBuilder.exactly": "exactly",
+  "filterBuilder.between": "between",
+  "filterBuilder.inNext": "in the next",
+  "filterBuilder.inLast": "in the last",
+  "filterBuilder.notInNext": "not in the next",
+  "filterBuilder.notInLast": "not in the last",
+  "filterBuilder.before": "before",
+  "filterBuilder.after": "after",
+  "filterBuilder.contains": "contains",
+  "filterBuilder.doesNotContain": "does not contain",
+  "filterBuilder.startsWith": "starts with",
+  "filterBuilder.doesNotStartWith": "does not start with",
+  "filterBuilder.endsWith": "ends with",
+  "filterBuilder.doesNotEndWith": "does not end with",
+  "filterBuilder.is": "is",
+  "filterBuilder.isNot": "is not",
+  "filterBuilder.operatorAria": "Comparison",
+  "filterBuilder.fieldAria": "Field",
+  "filterBuilder.value": "Value",
+  "filterBuilder.maximum": "Upper bound",
+  "filterBuilder.to": "to",
+  "filterBuilder.and": "and",
+  "filterBuilder.days": "days",
+  "filterBuilder.dayCount": "Number of days",
+  "filterBuilder.date": "Date",
+  "filterBuilder.endDate": "End date",
+  "filterBuilder.minimumVotes": "Add minimum votes",
+  "filterBuilder.minimumVotesAria": "Minimum votes",
+  "filterBuilder.votesSuffix": "votes or more",
+  "filterBuilder.removeMinimumVotes": "Remove minimum votes",
+  "filterBuilder.unitMinutes": "min",
+  "filterBuilder.yes": "Yes",
+  "filterBuilder.no": "No",
+  "title.catalogFilters.sectionRatings": "Ratings",
+  "title.catalogFilters.ratingSource": "Rating source",
+  "title.catalogFilters.addRating": "Add rating",
+  "title.catalogFilters.hideUnrated": "Hide titles without these ratings",
+  "title.catalogFilters.legacyMinimumRating": "Minimum rating {{value}}",
+  "title.catalogFilters.sectionAbout": "About",
+  "title.catalogFilters.originalLanguage": "Original language",
+  "title.catalogFilters.country": "Country",
+  "title.catalogFilters.studio": "Studio",
+  "title.catalogFilters.network": "Network",
+  "title.catalogFilters.ageRating": "Certification",
+  "title.catalogFilters.sectionDates": "Dates",
+  "title.catalogFilters.addDate": "Add date",
+  "title.catalogFilters.dateRelease": "Release",
+  "title.catalogFilters.dateDigitalRelease": "Digital release",
+  "title.catalogFilters.dateFirstAired": "First aired",
+  "title.catalogFilters.dateEpisodeAired": "Episode aired",
+  "title.catalogFilters.dateAdded": "Added",
+  "title.catalogFilters.sectionFiles": "Files",
+  "title.catalogFilters.resolution": "Resolution",
+  "title.catalogFilters.hdrFormat": "HDR format",
+  "title.catalogFilters.audioCodec": "Audio codec",
+  "title.catalogFilters.sectionLibrary": "In my library",
+  "title.catalogFilters.qualityProfile": "Quality profile",
+  "title.catalogFilters.minimumAvailability": "Minimum availability",
+  "title.catalogFilters.seasonsMonitored": "Seasons monitored",
+  "title.catalogFilters.episodesMonitored": "Episodes monitored",
+  "title.catalogFilters.monitoredAll": "All",
+  "title.catalogFilters.monitoredSome": "Some",
+  "title.catalogFilters.monitoredNone": "None",
+  "title.catalogFilters.hasMissingSeason": "Missing a season",
+  "title.catalogFilters.releaseGroup": "Release group",
+  "title.catalogFilters.sectionNumbers": "Sizes and counts",
+  "title.catalogFilters.addNumber": "Add size or count",
+  "title.catalogFilters.sizeOnDisk": "Size on disk",
+  "title.catalogFilters.averageEpisodeSize": "Average episode size",
+  "title.catalogFilters.seasonCount": "Number of seasons",
+  "title.catalogFilters.episodeProgress": "Episodes on disk",
+  "title.catalogFilters.runtime": "Runtime",
+  "title.catalogFilters.sectionText": "Text",
+  "title.catalogFilters.addText": "Add text",
+  "title.catalogFilters.textTitle": "Title",
+  "title.catalogFilters.textPath": "Path",
+  "title.catalogFilters.textFileName": "File name",
+  "savedFilters.mine": "My saved filters",
+  "savedFilters.manage": "Manage",
+  "savedFilters.loadFailed": "Saved filters could not be loaded.",
+  "savedFilters.none": "No saved filter",
+  "savedFilters.defaultMarker": "Default",
+  "savedFilters.save": "Save filter",
+  "savedFilters.saveTitle": "Save these filters",
+  "savedFilters.saveHint":
+    "Only you can see your saved filters, on any device you sign in from.",
+  "savedFilters.namePlaceholder": "Filter name",
+  "savedFilters.openWithThis": "Open this catalog with these filters",
+  "savedFilters.keepView": "Keep the current view and sort",
+  "savedFilters.unsaved": "These filters have unsaved changes.",
+  "savedFilters.update": "Update",
+  "savedFilters.saveAsNew": "Save as new",
+  "savedFilters.revert": "Revert",
+  "savedFilters.saveFailed": "The filter could not be saved.",
+  "savedFilters.title": "Saved filters",
+  "savedFilters.description":
+    "Filters you saved on any page. Each one works on every page that can use its conditions. Only you can see them.",
+  "savedFilters.restoreLast":
+    "When a catalog has no default filter, reopen it with the filters and sort I used last",
+  "savedFilters.restoreFailed": "The setting could not be saved.",
+  "savedFilters.conditionCount": "Conditions: {{count}}",
+  "savedFilters.noConditions": "No conditions",
+  "savedFilters.keepsView": "Keeps view and sort",
+  "savedFilters.rename": "Rename",
+  "savedFilters.renameAria": "Saved filter name",
+  "savedFilters.confirmDelete": "Delete filter",
+  "savedFilters.defaultFailed": "The default filter could not be changed.",
+  "savedFilters.deleteFailed": "The filter could not be deleted.",
+  "savedFilters.empty":
+    "You have no saved filters yet. Save one from the filter panel on any page.",
+  "error.reason.INTERFACE_FILTER_CONDITIONS_TOO_MANY":
+    "This filter has more conditions or values than one filter allows.",
+  "error.reason.INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG":
+    "A filter value is too long.",
+  "error.reason.INTERFACE_FILTER_RATING_SOURCE_UNKNOWN":
+    "Choose a rating source from the list.",
+  "error.reason.INTERFACE_FILTER_CONDITION_RANGE_INVALID":
+    "Check the numbers in this filter: each needs a value, none can be negative, and a range must run from low to high.",
+  "error.reason.INTERFACE_FILTER_DATE_INVALID":
+    "Check the dates in this filter: each needs a valid date or number of days, and a range must run from earlier to later.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_REQUIRED":
+    "Enter a name for the saved filter.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TOO_LONG":
+    "The saved filter name is too long.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TAKEN":
+    "You already have a saved filter with this name here.",
+  "error.reason.SETTINGS_SAVED_FILTER_LIMIT_REACHED":
+    "You have reached the most saved filters allowed here. Delete one to save another.",
+  "error.reason.SETTINGS_SAVED_FILTER_NOT_FOUND":
+    "That saved filter no longer exists.",
+  "error.reason.SETTINGS_SAVED_FILTER_TOO_LARGE":
+    "This filter is too large to save.",
+  "error.reason.SETTINGS_SAVED_FILTER_INVALID":
+    "This filter could not be saved because its contents are not valid.",
+  "filterBuilder.listIncomplete":
+    "This list is incomplete: only the first 2,000 values are shown.",
+  "title.catalogFilters.unknownProfile": "Unknown profile",
+  "savedFilters.unreadable":
+    "Saved by a newer version of Scryer; it can't be applied here.",
+  "discovery.originalTitle": "Original title",
+  "savedFilters.openDiscoverWithThis": "Open Discover with these filters",
+  "pageFilters.button": "Filters",
+  "pageFilters.clearAll": "Clear all",
+  "pageFilters.sectionItem": "Item",
+  "pageFilters.itemType": "Item type",
+  "pageFilters.itemMovie": "Movie",
+  "pageFilters.itemEpisode": "Episode",
+  "pageFilters.itemSpecial": "Special",
+  "pageFilters.sectionEntry": "Entry",
+  "pageFilters.entryKind": "Entry type",
+  "pageFilters.kindSeriesPremiere": "Series premiere",
+  "pageFilters.kindSeasonPremiere": "Season premiere",
+  "pageFilters.kindSeasonFinale": "Season finale",
+  "pageFilters.kindSpecial": "Special",
+  "pageFilters.episodeTitle": "Episode title",
+  "pageFilters.sectionEvent": "Event",
+  "pageFilters.startedBy": "Started by",
+  "pageFilters.actorUser": "User",
+  "pageFilters.actorAnonymous": "Anonymous",
+  "pageFilters.actorSystem": "System",
+  "pageFilters.eventTime": "Event time",
+  "pageFilters.addEventTime": "Add event time",
+  "savedFilters.openPageWithThis": "Open this page with these filters",
+  "savedFilters.notApplicable":
+    "This filter covers only media types you cannot see here.",
+  "error.reason.INTERFACE_FILTER_BLANK": "Filter entries cannot be blank.",
+  "title.catalogFilters.minimumAge": "Minimum age",
+  "title.catalogFilters.certificationLevel": "Certification level",
+  "unit.years": "years",
+  "filterBuilder.choose": "Choose",
+  "savedFilters.skippedHere": "Conditions that don't apply here: {{count}}",
+  "savedFilters.savedOn": "Saved on {{page}}",
+  "savedFilters.defaultFor": "Default on:",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "This title does not have that quality profile, or it is switched off for this title.",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "The file's destination is already kept for another quality profile of this title, so this download waits for manual import.",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "The library file this would replace is kept for another quality profile of this title, so it was left in place.",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "That belongs to another quality profile of this title. Reload the page and try again.",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "That wanted item belongs to another title. Reload the page and try again.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "Cannot remove this quality profile because a library adds it beside its main quality profile, or a title keeps files under it.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "This search cannot choose a quality profile. Use interactive search instead.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "The rename template puts {quality_profile}, or the optional group holding it, directly after a dot. Put a space or a dash before it instead.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "This library adds quality profiles, so its rename template must include {quality_profile}. Add the token to the template, then save again.",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "These files are kept for different quality profiles of the title, so one primary file cannot be chosen among them.",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "The merge would bring files kept for a quality profile that the destination title's library does not add. Add that quality profile to the destination library first.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "Another file on disk already has the name this file would take under that quality profile.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "The file changed while it was being moved, so nothing was moved. Try again.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "This title does not have that quality profile, or it is switched off for this title.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "Renaming the file failed. The file was left as it was.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "No name could be planned for the file under that quality profile. Check the library's rename template.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "The file is already kept for that quality profile.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "That quality profile keeps its files in another root folder, and moving files there is not supported yet.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "This file is shared with a linked film of another title, so it cannot move to another quality profile.",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "This library already adds that quality profile.",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "That quality profile could not be found. Reload the page and try again.",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND":
+    "The library could not be found.",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED":
+    "The main quality profile cannot be changed here.",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "The replacement file is kept for a different quality profile than the file it would replace.",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "That is already the library's main quality profile. Choose a different one.",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "Each quality profile's files sit in the title's folder, so the rename template must include {quality_profile} to give them their own names. Add the token to the template, then try again.",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "Keeping a quality profile's files under another root folder is not available yet.",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "The title could not be found.",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "The title's library does not add this quality profile.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "The title uses another quality profile in place of this one.",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "Too many titles are selected to change at once. Select fewer titles and try again.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "That quality profile is not added to this title's library. Reload the page and try again.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":
+    "That quality profile no longer exists.",
+  "qualityProfiles.addedFallback": "Additional quality profile",
+  "qualityProfiles.mainFallback": "Main quality profile",
+  "qualityProfiles.wanted": "Wanted",
+  "qualityProfiles.noFileYet": "No file yet.",
+  "qualityProfiles.moveAction": "Move to another quality profile",
+  "qualityProfiles.import.asDownloaded": "As downloaded",
+  "qualityProfiles.import.fileLabel": "Quality profile for {{file}}",
+  "qualityProfiles.library.addLabel": "Add a quality profile",
+  "qualityProfiles.library.empty":
+    "No additional quality profiles. Titles keep files for the main quality profile only.",
+  "qualityProfiles.library.heading": "Additional quality profiles",
+  "qualityProfiles.library.help":
+    "Titles in this library also keep a file for each quality profile added here, next to the main one in the title's folder. The rename template must include {quality_profile}.",
+  "qualityProfiles.library.loadFailed":
+    "Could not load the additional quality profiles.",
+  "qualityProfiles.library.profileLabel": "Quality profile",
+  "qualityProfiles.library.remove": "Remove {{name}}",
+  "qualityProfiles.library.removeDescription":
+    "Titles stop searching for {{name}}. Its wanted items and pending releases are cancelled, and a download still in progress for it waits for manual import. Files already kept for it stay on disk; nothing is deleted. If you add it again later, those files are not reassigned to it.",
+  "qualityProfiles.library.removeTitle": "Remove this quality profile?",
+  "qualityProfiles.library.saveFailed":
+    "Could not save the additional quality profiles.",
+  "qualityProfiles.merge.blockedHeading":
+    "These files are kept for a quality profile that the destination title's library does not add:",
+  "qualityProfiles.merge.planItemBlocked":
+    "Kept for a quality profile that the destination title's library does not add.",
+  "qualityProfiles.merge.unnamedFile": "Unnamed file",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "That quality profile already had a primary file, so this one is kept as additional.",
+  "qualityProfiles.move.confirm": "Move",
+  "qualityProfiles.move.description":
+    "Choose which quality profile {{file}} is kept for. The file is renamed to match.",
+  "qualityProfiles.move.destination": "Quality profile",
+  "qualityProfiles.move.done": "{{file}} is now kept for {{name}}.",
+  "qualityProfiles.move.failed": "Could not move the file.",
+  "qualityProfiles.move.leftPrimary": "{{name}} has no primary file now.",
+  "qualityProfiles.move.nothingDeleted":
+    "Nothing is deleted. Only this file's quality profile and name change.",
+  "qualityProfiles.move.title": "Move to another quality profile",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "This title does not have the quality profile {{name}}, or it is switched off for this title.",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "This title does not have the quality profile {{name}}, or it is switched off for this title.",
+  "qualityProfiles.search.label": "Quality profile to search for",
+  "qualityProfiles.title.heading": "Quality profiles",
+  "qualityProfiles.title.help":
+    "Choose which added quality profiles this title keeps files for. The main quality profile always applies.",
+  "qualityProfiles.title.keepFiles": "Keep files for {{name}}",
+  "qualityProfiles.title.offConfirm": "Stop keeping files",
+  "qualityProfiles.title.offDescription":
+    "This title stops searching for {{name}}. The title's wanted items and pending releases for it are cancelled, and a download still in progress for it waits for manual import. Files already kept for it stay on disk; nothing is deleted.",
+  "qualityProfiles.title.offTitle": "Stop keeping files for {{name}}?",
+  "qualityProfiles.title.ownChoice": "Set for this title",
+  "qualityProfiles.title.saveFailed":
+    "Could not save the quality profile choice.",
+  "qualityProfiles.title.useLibrary": "Use library setting",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "The names of this title's quality profiles could not be read, so its files keep their current names.",
+  "settings.renameFunctionQualityProfileTitle": "Quality profile",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile} is the name of the added quality profile a file is kept for, and empty for the main one, so the group drops out of main file names. Libraries with additional quality profiles need this token.",
+  "settings.renameTokenQualityProfile":
+    "Quality profile (additional profiles only)",
+  "wanted.decision.heldForOtherProfile": "Held for another quality profile",
+  "notifications.title": "Notifications",
+  "notifications.titleWithCount": "Notifications ({{count}})",
+  "notifications.empty": "Nothing here yet",
+  "notifications.emptyHint": "Dismissed messages and tasks sent to the background appear here.",
+  "notifications.background": "Running in background",
+  "notifications.recent": "Recent",
+  "notifications.clearAll": "Clear all",
 };
 
 export default en;

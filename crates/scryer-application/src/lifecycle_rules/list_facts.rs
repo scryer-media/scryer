@@ -1011,8 +1011,7 @@ fn apply_favorite_facts(
     for row in rows
         .by_title
         .get(title_id)
-        .map(Vec::as_slice)
-        .unwrap_or_default()
+        .map_or_default(Vec::as_slice)
         .iter()
         .filter(|row| favorite_covers_subject(input, row))
     {
@@ -1185,22 +1184,18 @@ fn apply_metadata_facts(input: &mut LifecycleInput, loaded: &MetadataLoad, title
         .and_then(|summary| summary.rating)
         .filter(|rating| rating.is_finite())
         .map_or_else(Observation::absent, Observation::known);
-    facts.ratings = Observation::known(
+    facts.ratings = Observation::known(summary.map_or_default(|summary| {
         summary
-            .map(|summary| {
-                summary
-                    .external_ratings
-                    .iter()
-                    .map(|rating| LifecycleRatingDoc {
-                        source: rating.source.clone(),
-                        value: rating.value.filter(|value| value.is_finite()),
-                        normalized: rating.normalized,
-                        votes: rating.votes.map(i64::from),
-                    })
-                    .collect()
+            .external_ratings
+            .iter()
+            .map(|rating| LifecycleRatingDoc {
+                source: rating.source.clone(),
+                value: rating.value.filter(|value| value.is_finite()),
+                normalized: rating.normalized,
+                votes: rating.votes.map(i64::from),
             })
-            .unwrap_or_default(),
-    );
+            .collect()
+    }));
 }
 
 /// The stored content ratings, read the way request rules read the gateway's.

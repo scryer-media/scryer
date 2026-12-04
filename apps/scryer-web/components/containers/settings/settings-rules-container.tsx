@@ -529,7 +529,11 @@ export function SettingsRulesContainer({
   const updateTrackedRulePackSettings = useCallback(
     async (
       pack: TrackedRulePackRecord,
-      changes: Partial<Pick<TrackedRulePackRecord, "autoUpdate" | "members">>,
+      changes: Partial<
+        Pick<TrackedRulePackRecord, "autoUpdate" | "members">
+      > & {
+        tagFilters?: { templateId: string; tags: string[] }[];
+      },
       ruleSetId?: string | null,
     ) => {
       const members = changes.members ?? pack.members;
@@ -549,6 +553,7 @@ export function SettingsRulesContainer({
             ),
             autoUpdate: changes.autoUpdate ?? pack.autoUpdate,
             expectedRevision: pack.revision,
+            tagFilters: changes.tagFilters ?? [],
           })
           .toPromise();
         if (error) throw error;
@@ -671,6 +676,22 @@ export function SettingsRulesContainer({
       }
     },
     [client, refreshRuleSets, refreshTrackedRulePacks, setGlobalStatus, t],
+  );
+
+  const setTrackedRulePackMemberTagFilter = useCallback(
+    async (
+      pack: TrackedRulePackRecord,
+      member: TrackedRulePackMember,
+      tags: string[],
+    ) => {
+      if (member.removed || !member.ruleSetId) return false;
+      return updateTrackedRulePackSettings(
+        pack,
+        { tagFilters: [{ templateId: member.templateId, tags }] },
+        member.ruleSetId,
+      );
+    },
+    [updateTrackedRulePackSettings],
   );
 
   const toggleTrackedRulePackMember = useCallback(
@@ -968,6 +989,7 @@ export function SettingsRulesContainer({
             }
             onUninstall={uninstallTrackedRulePack}
             onToggleMember={toggleTrackedRulePackMember}
+            onSetMemberTagFilter={setTrackedRulePackMemberTagFilter}
             onCopyMember={(member) => {
               // The editor lives on the Rules pane, so the copy opens there.
               navigate(buildRulesPath("scoring", "rules"));

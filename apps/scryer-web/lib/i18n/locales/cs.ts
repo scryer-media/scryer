@@ -1914,11 +1914,14 @@ const cs: LocaleDictionary = {
   "dashboard.rootCount": "Kořenových složek: {{count}}",
   "dashboard.rootCountOne": "1 kořenová složka",
   "dashboard.storageFree": "volno {{size}}",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop u této složky hlásí hlavní disk Macu. Skutečné volné místo se může lišit.",
   "dashboard.storageUnavailable": "Využití nedostupné",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "{{size}} v této knihovně",
-  "dashboard.storageLibraryUsageHint":
-    "Knihovna zabírá {{library}} TB; na svazku je obsazeno {{used}} TB",
+  "dashboard.storageRootSize": "zde {{size}}",
+  "dashboard.storageRingHint":
+    "Tato složka zabírá {{folder}} % disku. Disk je zaplněn z {{disk}} %.",
   "dashboard.tagLow": "NÍZKÉ",
   "dashboard.tagCrit": "KRIT",
   "dashboard.queueCount": "Aktivních: {{count}}",
@@ -2028,7 +2031,6 @@ const cs: LocaleDictionary = {
     "Kanály objevování se zobrazí, jakmile budou mít data ze synchronizace.",
   "discovery.clearAll": "Vymazat vše",
   "discovery.releaseYear": "Rok vydání",
-  "discovery.minimumRating": "Minimální hodnocení",
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nově ve streamingu",
   "discovery.section.newOnPhysical": "Nově na Blu-ray",
@@ -2657,6 +2659,7 @@ const cs: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "Zvolte dědit pro návrat ke globálnímu výchozímu nastavení této kategorie obsahu.",
   "settings.qualityProfileInheritLabel": "Zdědit z globálního nastavení",
+  "settings.qualityProfileInheritNamed": "Zdědit z globálního nastavení ({{name}})",
   "settings.qualityProfileCatalogInvalid":
     "Katalog profilů kvality není platný JSON.",
   "settings.qualityProfileUnknown": "Neznámé ID profilu kvality „{{id}}“.",
@@ -3233,6 +3236,8 @@ const cs: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Video kodek (např. x265)",
   "settings.renameTokenAudioCodec": "Zvukový kodek (např. DTS)",
   "settings.renameTokenAudioChannels": "Zvukové kanály (např. 5.1)",
+  "settings.renameTokenAudioLanguages": "Jazyky zvukových stop (např. JPN+ENG)",
+  "settings.renameTokenVideoBitDepth": "Bitová hloubka videa (např. 10)",
   "settings.renameTokenSeason": "Číslo řady",
   "settings.renameTokenSeasonOrder": "Pořadí řady (narativní pozice)",
   "settings.renameTokenSeasonName": "Název řady podle komunitního číslování",
@@ -3504,6 +3509,9 @@ const cs: LocaleDictionary = {
   "settings.languageChangeConfirm": "Změnit jazyk",
   "settings.metadataRehydrationStarted":
     "Obnovení metadat zahájeno. Tituly se budou aktualizovat na pozadí.",
+  "settings.metadataLanguageMismatch":
+    "Názvy a popisy se stahují v jazyce: {{current}}.",
+  "settings.metadataLanguageApply": "Použít pro metadata: {{language}}",
   "theme.label": "Motiv",
   "theme.light": "Světlý",
   "theme.dark": "Tmavý",
@@ -3588,6 +3596,7 @@ const cs: LocaleDictionary = {
   "search.monitorType.futureEpisodes": "Budoucí epizody",
   "search.monitorType.missingAndFutureEpisodes": "Chybějící a budoucí epizody",
   "search.monitorType.allEpisodes": "Všechny epizody",
+  "search.monitorType.firstSeason": "První řada",
   "search.monitorType.pilot": "Pilotní epizoda",
   "search.monitorType.allSeasonPilots": "První epizoda každé řady",
   "search.monitorType.none": "Žádné",
@@ -3621,6 +3630,7 @@ const cs: LocaleDictionary = {
   "toast.releaseGrabbed": "Vydání zařazeno ke stažení",
   "toast.titleImported": "Titul importován",
   "toast.viewInCatalog": "Zobrazit v katalogu",
+  "toast.viewInActivity": "Zobrazit v aktivitě",
   "label.back": "Zpět",
   "label.close": "Zavřít",
   "label.copy": "Kopírovat",
@@ -3862,6 +3872,7 @@ const cs: LocaleDictionary = {
   "title.catalogFilters.retry": "Zkusit znovu načíst možnosti filtru",
   "title.defaultRootFolder": "Výchozí ({{path}})",
   "title.inheritDefault": "Zdědit výchozí",
+  "title.inheritQualityProfile": "Zdědit ({{name}})",
   "title.monitoredSection": "Sledované: {{facet}}",
   "title.searchReleasesAction": "Hledat vydání",
   "title.queueLatest": "Zařadit nejnovější do fronty",
@@ -4316,6 +4327,13 @@ const cs: LocaleDictionary = {
   "nzb.scoringLog": "Protokol hodnocení",
   "nzb.total": "Celkem",
   "media.posterAlt": "Plakát k {{name}}",
+  "media.posterCountdown.leavingToday": "Odchází dnes",
+  "media.posterCountdown.leavingTomorrow": "Odchází zítra",
+  "media.posterCountdown.leavingInDays": "Odchází za {{count}} dní",
+  "media.posterCountdown.leavingInDays.one": "Odchází za {{count}} den",
+  "media.posterCountdown.leavingInDays.few": "Odchází za {{count}} dny",
+  "media.posterCountdown.leavingInDays.many": "Odchází za {{count}} dne",
+  "media.posterCountdown.leavingInDays.other": "Odchází za {{count}} dní",
   "activity.filterBarLabel": "Filtr aktivity stahování",
   "activity.import": "Import",
   "activity.activity": "Aktivita",
@@ -4727,6 +4745,8 @@ const cs: LocaleDictionary = {
   "settings.rulePackAuthor": "Autor",
   "settings.rulePackInstall": "Instalovat",
   "settings.rulePackInstalling": "Instalace…",
+  "settings.rulePackTagFilter": "Filtr podle štítků",
+  "settings.rulePackTagFilterAll": "Všechny tituly",
   "settings.ruleLibraryCommunityEmpty":
     "Nejsou dostupné žádné komunitní balíčky pravidel. Obnovte registr pluginů a zkontrolujte nové balíčky.",
   "settings.arrImportAction": "Importovat z Arr",
@@ -5041,6 +5061,8 @@ const cs: LocaleDictionary = {
   "settings.refSectionProfile": "— Konfigurace aktivního profilu kvality",
   "settings.refProfileId": "Unikátní identifikátor profilu",
   "settings.refProfileName": "Zobrazovaný název profilu",
+  "settings.refProfileMain":
+    "Zda jde o hlavní profil kvality titulu; false u přidaného profilu kvality",
   "settings.refProfileQualityTiers":
     "Seřazený seznam přijatelných úrovní kvality",
   "settings.refProfileArchivalQuality":
@@ -6595,6 +6617,9 @@ const cs: LocaleDictionary = {
   "wanted.scoreBreakdown": "Rozpis hodnocení",
   "wanted.tabWanted": "Požadované položky",
   "wanted.tabCutoff": "Nesplněný cutoff",
+  "wanted.tabWaiting": "Čeká na dostupnost",
+  "waiting.title": "Čeká na dostupnost",
+  "waiting.noItems": "Žádné sledované filmy nečekají na dostupnost.",
   "cutoff.title": "Upgrady",
   "cutoff.searchAll": "Hledat vše",
   "cutoff.searchProgress": "Hledání {{current}} z {{total}}…",
@@ -7669,6 +7694,15 @@ const cs: LocaleDictionary = {
   "settings.refLifecycleSectionLibrary": "— Knihovna, ve které subjekt žije",
   "settings.refLifecycleLibraryId": "Identifikátor knihovny obsahující subjekt",
   "settings.refLifecycleLibraryName": "Zobrazovaný název této knihovny",
+  "settings.refLifecycleSectionQualityProfile":
+    "— Profil kvality, pro který je toto vyhodnocení",
+  "settings.refLifecycleQualityProfileId": "ID profilu kvality, pokud je známé",
+  "settings.refLifecycleQualityProfileName":
+    "Název profilu kvality, pokud je známý",
+  "settings.refLifecycleQualityProfileMain":
+    "Zda jde o hlavní profil kvality titulu",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" rozhoduje o akcích pro celý titul nad všemi soubory; "quality_profile" rozhoduje o akcích se soubory, hledání, profilem kvality a titulky jen pro soubory tohoto profilu',
   "settings.refLifecycleSectionSeason": "Řada (jen akce pro řadu)",
   "settings.refLifecycleSeasonId": "ID posuzované řady.",
   "settings.refLifecycleSeasonFacts":
@@ -8404,7 +8438,7 @@ const cs: LocaleDictionary = {
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr: First Season Rolling",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "Pro seriály přidané jen se sledovanou 1. řadou. Každá další řada se začne sledovat, jakmile je kterýkoli divák dvě epizody před koncem předchozí řady, čímž se také vyhledá. Stane se to přibližně do 15 minut od spuštění této epizody. Řada, která už je celá sledovaná nebo kterou už někdo dokončil, zůstane beze změny. Pozastaví se, kdykoli je obraz sledování neúplný. Nic se nemaže.",
+    "Pro seriály přidané s typem sledování První řada. Každá další řada se začne sledovat, jakmile je kterýkoli divák dvě epizody před koncem předchozí řady, čímž se také vyhledá. Stane se to přibližně do 15 minut od spuštění této epizody. Řada, která už je celá sledovaná nebo kterou už někdo dokončil, zůstane beze změny. Pozastaví se, kdykoli je obraz sledování neúplný. Nic se nemaže.",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr: All Season Pilot Rolling",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
@@ -9984,6 +10018,12 @@ const cs: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Zatím nejsou definovány žádné štítky. Definuje je administrátor v Nastavení > Štítky.",
   "title.bulkAddTags": "Přidat štítky",
+  "title.bulkAddedQualityProfiles":
+    "Přidané profily kvality",
+  "title.bulkQualityProfileSkipped":
+    "Titulů ponechaných beze změny: {{count}}. {{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "Změna se na ně nevztahuje.",
   "title.bulkRemoveTags": "Odebrat štítky",
   "title.catalogFilters.themes": "Témata",
   "title.catalogFilters.selectThemes": "Vybrat témata...",
@@ -13297,6 +13337,10 @@ const cs: LocaleDictionary = {
     "Pozdrženo: kořenová složka, kterou tento přesun uvádí, nepatří do knihovny titulu.",
   "settings.lifecycleExecutionReason.moveRefused":
     "Pozdrženo: přesun byl odmítnut nebo jeho plán zastaral. Soubory zůstávají na místě a přesun se zopakuje.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "Neprovedeno: profil kvality, pro který bylo rozhodnuto, už k titulu nepatří. Byl odebrán nebo vypnut.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "Soubory série nebo epizody nelze smazat pro přidaný profil kvality. Smazat lze jen soubory celého titulu v tomto profilu.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "Plán přesunu se změnil dřív, než mohl začít. Při dalším průchodu se naplánuje znovu.",
   "settings.lifecycleExecutionCause.blockedItems":
@@ -13319,6 +13363,10 @@ const cs: LocaleDictionary = {
     "Žádný profil kvality nemá tento název, takže ho pravidlo nemůže použít.",
   "error.ruleQualityProfileAmbiguous":
     "Tento název má více profilů kvality. Jeden přejmenujte, aby pravidlo určovalo jediný profil.",
+  "error.ruleAddedQualityProfileUnknown":
+    "Žádná knihovna, na kterou se pravidlo vztahuje, nepřidává profil kvality s tímto názvem, takže ho pravidlo nemůže vypnout.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "Knihovna, na kterou se pravidlo vztahuje, přidává více než jeden profil kvality s tímto názvem. Jeden přejmenujte, aby pravidlo jmenovalo jediný profil.",
   "error.ruleMonitorUnsupported":
     "Žádná knihovna, na kterou se pravidlo vztahuje, tento typ sledování nepřijímá.",
   "error.ruleAudioLanguageUnknown": "Scryer tento jazyk zvuku nezná.",
@@ -13737,6 +13785,7 @@ const cs: LocaleDictionary = {
   "ruleOutput.request.set_required_audio_languages": "Požadované jazyky zvuku",
   "ruleOutput.request.set_preferred_audio_languages":
     "Preferované jazyky zvuku",
+  "ruleOutput.request.disable_quality_profiles": "Vypnout profily kvality",
   "ruleOutput.request.add_tags": "Přidat štítky",
   "ruleOutput.request.notify": "Oznámit",
   "ruleOutput.request.notify.placeholder": "Text oznámení",
@@ -13892,6 +13941,620 @@ const cs: LocaleDictionary = {
     "Mazání nahlášeného souboru není na této platformě podporováno. Místo toho ho označte jako vadný.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Tato položka je soubor označený pro svůj titul jako vadný. Potvrďte jeho obnovení a zrušení označení.",
+  "settings.posterOverlays.pushItemSeasons": "Plakáty řad:",
+  "settings.posterOverlays.pushItemEpisodes": "Titulní karty epizod:",
+  "settings.posterOverlays.pushItemBadged": "{{count}} s odpočtem",
+  "settings.posterOverlays.pushItemUnsupported": "{{count}} server nepodporuje",
+  "settings.posterOverlays.pushItemSkipped": "{{count}} přeskočeno",
+  "settings.posterOverlays.showDeletionDates":
+    "Zobrazit data smazání podle životního cyklu",
+  "settings.posterOverlays.showDeletionDatesHelp":
+    "Tituly, série a epizody, které pravidlo životního cyklu brzy smaže, zobrazí odznak „odchází za N dní“ na mediálních serverech se zapnutým odesíláním plakátů a ve Scryeru. Překryvy knihovny k tomu nemusí být zapnuté.",
+  "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
+    "Adresa API Silo musí být URL s HTTP nebo HTTPS bez přihlašovacích údajů, dotazu a fragmentu.",
+  "error.reason.MEDIA_SERVER_SILO_NOT_DETECTED":
+    "Adresa API Silo neodpověděla jako Silo.",
+  "settings.mediaServerSiloApiUrl": "Adresa API Silo",
+  "settings.mediaServerSiloApiUrlHelp":
+    "Pro připojení k Jellyfinu obsluhované přes Silo: vlastní adresa API Silo, kterou Scryer používá pro to, co API Jellyfinu neumí, například odesílání překryvů plakátů. Pro Jellyfin ponechte prázdné.",
+  "settings.mediaServerSiloDetected": "Silo rozpoznáno",
+  "settings.posterOverlays.title": "Překryvy plakátů",
+  "settings.posterOverlays.navTemplates": "Šablony knihoven",
+  "settings.posterOverlays.navCollections": "Seznamy a kolekce",
+  "settings.posterOverlays.navSync": "Synchronizace",
+  "settings.posterOverlays.collectionsDescription":
+    "Plakáty pro seznamy zobrazené v Plexu jako kolekce. Které seznamy se stanou kolekcemi a v jakém pořadí, zvolíte na stránce Seznamy.",
+  "settings.posterOverlays.description":
+    "Odznaky kvality (rozlišení, HDR, zvuk, edice) kreslené na plakáty podle vlastních mediálních souborů každého titulu. Originály se uchovávají a plakáty se po importech a upgradech automaticky znovu sestaví.",
+  "settings.posterOverlays.loadError":
+    "Nastavení překryvů plakátů se nepodařilo načíst.",
+  "settings.posterOverlays.saveError": "Změnu se nepodařilo uložit.",
+  "settings.posterOverlays.revertError": "Plakáty se nepodařilo vrátit.",
+  "settings.posterOverlays.validateError":
+    "Šablonu se nepodařilo zkontrolovat.",
+  "settings.posterOverlays.statusTitle": "Stav",
+  "settings.posterOverlays.counts":
+    "Překryvy má {{rendered}} z {{total}} plakátů v zapnutých knihovnách.",
+  "settings.posterOverlays.failedCount": "Nepodařilo se vykreslit: {{count}}.",
+  "settings.posterOverlays.noArtworkCount":
+    "Zatím bez obrázku plakátu, na který lze kreslit: {{count}}; vykreslí se, jakmile metadata poskytnou plakát.",
+  "settings.posterOverlays.rebuild": "Sestavit znovu",
+  "settings.posterOverlays.rebuildQueued":
+    "Opětovné sestavení překryvů spuštěno. Nezměněné plakáty se přeskakují.",
+  "settings.posterOverlays.passRunning":
+    "Sestavování: zkontrolováno {{processed}} z {{total}} titulů, znovu vykresleno {{rendered}}.",
+  "settings.posterOverlays.passQueued": "Opětovné sestavení je ve frontě.",
+  "settings.posterOverlays.pushTitle": "Mediální servery",
+  "settings.posterOverlays.pushHelp":
+    "Nahraje každý plakát s překryvem k položce, ke které je jeho titul na serveru přiřazen. Plakáty v Plexu se zamknou a během plánované údržby Plexu se na Plex nesahá. Připojení k Jellyfinu rozpoznané jako Silo dostává plakáty přes vlastní API Silo. Plakát, který potom na serveru změníte, zůstane beze změny. Vypnutí serveru mu vrátí plakáty bez překryvu.",
+  "settings.posterOverlays.pushFor": "Odesílat plakáty do {{server}}",
+  "settings.posterOverlays.pushOn": "Plakáty se budou odesílat do {{server}}.",
+  "settings.posterOverlays.pushOff":
+    "Do {{server}} se vrátí plakáty bez překryvu.",
+  "settings.posterOverlays.pushCounts": "Aktuální: {{count}}",
+  "settings.posterOverlays.pushChangedCount":
+    "Změněno tam a ponecháno: {{count}}",
+  "settings.posterOverlays.pushFailedCount": "Selhalo: {{count}}",
+  "settings.posterOverlays.pushUnavailable":
+    "Nedostupné: připojení je vypnuté nebo nemá přihlašovací údaje.",
+  "settings.posterOverlays.pushSilo": "Silo",
+  "settings.posterOverlays.pushNoServers":
+    "Zatím žádná připojení k mediálním serverům. Přidejte je v části Mediální servery.",
+  "settings.posterOverlays.pushLoadError":
+    "Mediální servery se nepodařilo načíst.",
+  "settings.posterOverlays.refusal.unavailable":
+    "Překryvy plakátů nejsou na tomto serveru k dispozici.",
+  "settings.posterOverlays.refusal.reconcileIntervalTooShort":
+    "Mezi dvěma úplnými kontrolami musí být alespoň 15 minut.",
+  "settings.posterOverlays.refusal.templateNameEmpty": "Pojmenujte šablonu.",
+  "settings.posterOverlays.refusal.previewFacetUnknown":
+    "Plakáty pro náhled pocházejí z knihoven filmů, seriálů nebo anime.",
+  "settings.posterOverlays.refusal.pushProviderUnsupported":
+    "Na tento druh serveru nelze plakáty odesílat.",
+  "settings.posterOverlays.refusal.pushFormatUnsupported":
+    "Server nepřijímá plakáty v tomto formátu obrázku.",
+  "settings.posterOverlays.refusal.pushImageTooLarge":
+    "Plakát byl i po zmenšení příliš velký na odeslání.",
+  "settings.posterOverlays.refusal.plexCollectionsUnavailable":
+    "Kolekce Plexu nejsou na tomto serveru k dispozici.",
+  "settings.posterOverlays.refusal.collectionListNotPublic":
+    "Jako kolekce v Plexu lze zobrazit jen veřejné seznamy.",
+  "settings.posterOverlays.refusal.collectionNotShown":
+    "Nejprve zobrazte tento seznam v Plexu jako kolekci.",
+  "settings.posterOverlays.refusal.collectionProviderNotShown":
+    "Žádný seznam tohoto poskytovatele se v Plexu nezobrazuje.",
+  "settings.posterOverlays.refusal.collectionColourInvalid":
+    "Zadejte barvu ve tvaru #rrggbb.",
+  "settings.posterOverlays.refusal.collectionTextTooLong":
+    "Popisek může mít nejvýše 60 znaků.",
+  "settings.posterOverlays.refusal.collectionLogoTooLarge":
+    "Logo může mít nejvýše 2 MB.",
+  "settings.posterOverlays.refusal.collectionLogoUnsupported":
+    "Loga mohou být obrázky PNG, JPEG nebo WebP.",
+  "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
+    "Logo musí pocházet od poskytovatele nebo z nahraného souboru, případně být vynecháno.",
+  "settings.posterOverlays.revertAll": "Vrátit vše na originály",
+  "settings.posterOverlays.revertConfirmTitle": "Vrátit všechny plakáty?",
+  "settings.posterOverlays.revertConfirm":
+    "Překryvy se vypnou ve všech knihovnách a každý plakát se znovu poskytuje ze svého originálu. Vykreslené překryvy se odstraní; originály zůstanou zachovány.",
+  "settings.posterOverlays.reverted":
+    "Plakáty vrácené na originály: {{count}}.",
+  "settings.posterOverlays.librariesTitle": "Knihovny",
+  "settings.posterOverlays.library": "Knihovna",
+  "settings.posterOverlays.template": "Šablona",
+  "settings.posterOverlays.enabled": "Zapnuto",
+  "settings.posterOverlays.enableFor": "Překryvy plakátů pro {{library}}",
+  "settings.posterOverlays.builtinTemplate": "Vestavěná",
+  "settings.posterOverlays.countdownTitle": "Odpočet smazání",
+  "settings.posterOverlays.countdownTemplate": "Šablona odpočtu",
+  "settings.posterOverlays.countdownTemplateHelp": "Kreslí odznak s tím, kdy titul odchází, na plakáty ve Scryeru i na mediálních serverech. Karty epizod si ponechávají vestavěný jednořádkový odznak.",
+  "settings.posterOverlays.countdownStyle.cornerRibbon": "Rohová stuha vpravo nahoře",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "Rohová stuha vlevo nahoře",
+  "settings.posterOverlays.countdownStyle.flag": "Vlajka",
+  "settings.posterOverlays.countdownStyle.bookmark": "Záložka",
+  "settings.posterOverlays.countdownStyle.badge": "Štítek",
+  "settings.posterOverlays.newCountdownTemplate": "Nová šablona odpočtu",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown": "Tato šablona odpočtu už neexistuje. Vyberte jinou.",
+  "settings.posterOverlays.renderingTitle": "Vykreslování",
+  "settings.posterOverlays.reconcileHours": "Pojistná kontrola (hodiny)",
+  "settings.posterOverlays.reconcileHelp":
+    "Jak často se každý plakát znovu kontroluje kvůli zmeškaným změnám a novým obrázkům. Kontroly probíhají jen v noci, mezi 3. a 9. hodinou ranní.",
+  "settings.posterOverlays.settingsSaved": "Nastavení překryvů uloženo.",
+  "settings.posterOverlays.settingsInvalid": "Zadejte číslo do obou nastavení.",
+  "settings.posterOverlays.templatesTitle": "Šablony",
+  "settings.posterOverlays.newTemplate": "Nová šablona",
+  "settings.posterOverlays.noTemplates":
+    "Žádné vlastní šablony. Knihovny používají vestavěnou šablonu.",
+  "settings.posterOverlays.templateName": "Název",
+  "settings.posterOverlays.templateNameRequired": "Pojmenujte šablonu.",
+  "settings.posterOverlays.templateSvg": "SVG",
+  "settings.posterOverlays.templateHelp":
+    "Formát šablony verze {{version}}. Pole: {{fields}}.",
+  "settings.posterOverlays.validate": "Zkontrolovat šablonu",
+  "settings.posterOverlays.addBadge": "Přidat odznak",
+  "settings.posterOverlays.badges": "Odznaky",
+  "settings.posterOverlays.noBadges":
+    "Zatím žádné odznaky. Přidejte nějaký výše.",
+  "settings.posterOverlays.removeBadge": "Odebrat odznak",
+  "settings.posterOverlays.badgeKindResolution": "Rozlišení",
+  "settings.posterOverlays.badgeKindHdr": "HDR",
+  "settings.posterOverlays.badgeKindAudio": "Zvuk",
+  "settings.posterOverlays.badgeKindEdition": "Edice",
+  "settings.posterOverlays.badgeKindStatus": "Stav seriálu",
+  "settings.posterOverlays.badgeKindRatings": "Hodnocení",
+  "settings.posterOverlays.ratingSources": "Zdroje",
+  "settings.posterOverlays.ratingSourcesNone": "Vyberte zdroje",
+  "settings.posterOverlays.ratingsHelp":
+    "Každý zdroj dostane dlaždici se svým logem a skóre. Dlaždice zdrojů, od kterých titul nemá skóre, se vynechají a ostatní se přisunou. Náhled ukazuje skóre titulu z náhledu.",
+  "settings.posterOverlays.ratingLayout": "Logo",
+  "settings.posterOverlays.ratingLayoutAbove": "Nad skóre",
+  "settings.posterOverlays.ratingLayoutBeside": "Vedle skóre",
+  "settings.posterOverlays.stackDirection": "Řazení",
+  "settings.posterOverlays.stackDown": "Dolů",
+  "settings.posterOverlays.stackUp": "Nahoru",
+  "settings.posterOverlays.stackRight": "Doprava",
+  "settings.posterOverlays.stackLeft": "Doleva",
+  "settings.posterOverlays.stackGap": "Mezera",
+  "settings.posterOverlays.textFit": "Přizpůsobení textu",
+  "settings.posterOverlays.textFitOff": "Pevná velikost",
+  "settings.posterOverlays.textFitShrink": "Zmenšit, aby se vešel",
+  "settings.posterOverlays.textFitWrap": "Zalomit, nejvýše řádků: {{lines}}",
+  "settings.posterOverlays.formatLogos": "Zobrazit loga formátů",
+  "settings.posterOverlays.formatLogosHelp":
+    "Kreslí Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD a IMAX jako jejich loga ve velikosti textu. Ostatní hodnoty zůstávají textem.",
+  "settings.posterOverlays.badgeKindCodec": "Video kodek",
+  "settings.posterOverlays.badgeKindSource": "Zdroj",
+  "settings.posterOverlays.badgeKindCountdown": "Odpočet do smazání",
+  "settings.posterOverlays.countdownToday": "Odchází dnes",
+  "settings.posterOverlays.countdownTomorrow": "Odchází zítra",
+  "settings.posterOverlays.countdownInDays": "Odchází za {{count}} dní",
+  "settings.posterOverlays.previewOn": "Náhled na plakátu z",
+  "settings.posterOverlays.previewOnMovies": "Filmy",
+  "settings.posterOverlays.previewOnSeries": "Seriály",
+  "settings.posterOverlays.previewOnAnime": "Anime",
+  "settings.posterOverlays.previewShuffle": "Zamíchat",
+  "settings.posterOverlays.previewLibraryPosterTitle":
+    "Zobrazeno na titulu {{title}} z vaší knihovny.",
+  "settings.posterOverlays.previewCatalogPosterTitle":
+    "Zobrazeno přes malý plakát titulu {{title}} z knihovny; skutečné vykreslení použije plakát v plné velikosti.",
+  "settings.posterOverlays.badgeKindCustom": "Text",
+  "settings.posterOverlays.badgeText": "Text",
+  "settings.posterOverlays.badgeTextHelp":
+    "Pevný text a zástupné symboly polí, například {{example}}.",
+  "settings.posterOverlays.showWhen": "Zobrazit, když",
+  "settings.posterOverlays.hideWhen": "Skrýt, když",
+  "settings.posterOverlays.conditionHelp":
+    "Odznak se zobrazí pro hodnoty zaškrtnuté v Zobrazit, když, kromě těch zaškrtnutých v Skrýt, když. Skrytí má přednost.",
+  "settings.posterOverlays.conditionTextOnly":
+    "Tyto podmínky používají syntaxi, kterou rozbalovací seznamy neumějí zobrazit, proto se upravují jako text: pole (má hodnotu), pole=a|b nebo pole!=a|b, s ; mezi klauzulemi.",
+  "settings.posterOverlays.conditionField": "Zobrazit pro",
+  "settings.posterOverlays.conditionFieldNone": "Vždy (bez podmínky)",
+  "settings.posterOverlays.conditionAll": "Vše",
+  "settings.posterOverlays.conditionNever": "Nikdy",
+  "settings.posterOverlays.editionValuesHelp":
+    "Názvy edic oddělené čárkami, například Director's Cut, Extended. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každou edici. Skrytí má přednost.",
+  "settings.posterOverlays.positionX": "X",
+  "settings.posterOverlays.positionY": "Y",
+  "settings.posterOverlays.width": "Šířka",
+  "settings.posterOverlays.height": "Výška",
+  "settings.posterOverlays.fontSize": "Velikost písma",
+  "settings.posterOverlays.letterSpacing": "Prostrkání písmen",
+  "settings.posterOverlays.cornerRadius": "Zaoblení rohů",
+  "settings.posterOverlays.backgroundOpacity": "Krytí pozadí (%)",
+  "settings.posterOverlays.textColor": "Barva textu",
+  "settings.posterOverlays.backgroundColor": "Barva pozadí",
+  "settings.posterOverlays.textAlign": "Zarovnání textu",
+  "settings.posterOverlays.alignLeft": "Vlevo",
+  "settings.posterOverlays.alignCenter": "Na střed",
+  "settings.posterOverlays.alignRight": "Vpravo",
+  "settings.posterOverlays.coordinatesHelp":
+    "Polohy a velikosti jsou na mřížce {{width}} x {{height}}, která se přizpůsobí každému plakátu. Přetažením odznaku v náhledu ho přesunete.",
+  "settings.posterOverlays.editAsSvg": "Upravit jako SVG",
+  "settings.posterOverlays.unsupportedTemplate":
+    "Tato šablona používá SVG, které vizuální editor neumí zobrazit, takže ji lze upravit jen jako SVG níže.",
+  "settings.posterOverlays.resetToBuiltin": "Začít znovu od vestavěné šablony",
+  "settings.posterOverlays.preview": "Náhled",
+  "settings.posterOverlays.previewRendering": "Vykreslování náhledu",
+  "settings.posterOverlays.previewLibraryPoster":
+    "Zobrazeno na plakátu z vaší knihovny.",
+  "settings.posterOverlays.previewPlaceholder":
+    "Zobrazeno na zástupném obrázku: z tohoto druhu knihovny zatím není žádný vykreslený plakát.",
+  "settings.posterOverlays.previewError": "Náhled se nepodařilo vykreslit.",
+  "settings.posterOverlays.sampleTitle": "Hodnoty náhledu",
+  "settings.posterOverlays.sampleChannels": "Kanály",
+  "settings.posterOverlays.sampleNone": "Žádné",
+  "settings.posterOverlays.sampleEditionDefault": "Režisérská verze",
+  "settings.posterOverlays.templateValid": "Šablona je platná.",
+  "settings.posterOverlays.deleteTemplateTitle": "Smazat šablonu?",
+  "settings.posterOverlays.deleteTemplateConfirm":
+    "Knihovny používající „{{name}}“ přejdou na vestavěnou šablonu a jejich plakáty se znovu sestaví.",
+  "lists.plexCollection.heading": "Kolekce v Plexu",
+  "lists.plexCollection.toggle": "Zobrazit tento seznam v Plexu jako kolekci",
+  "lists.plexCollection.help":
+    "Kolekce dostane název seznamu. Tituly do ní patří, dokud jsou na seznamu, a vypadnou z ní, když ze seznamu zmizí. Kolekce, které jste vytvořili v Plexu, se nikdy nemění.",
+  "lists.plexCollection.status":
+    "Položky Plexu v kolekci: {{pushed}}, z titulů na seznamu: {{titles}}.",
+  "lists.plexCollection.failed":
+    "Položky, které se nepodařilo aktualizovat: {{count}}. {{error}}",
+  "lists.plexCollection.syncNow": "Synchronizovat kolekce v Plexu",
+  "lists.plexCollection.syncQueued": "Synchronizace kolekcí v Plexu spuštěna.",
+  "lists.plexCollection.saveFailed":
+    "Nastavení kolekce v Plexu se nepodařilo změnit.",
+  "lists.plexCollection.syncFailed":
+    "Synchronizaci kolekcí v Plexu se nepodařilo spustit.",
+  "lists.plexCollection.sortTitle": "V Plexu se řadí jako {{sortTitle}}",
+  "lists.plexCollection.order": "Pořadí kolekcí",
+  "lists.plexCollection.orderTitle": "Pořadí kolekcí v Plexu",
+  "lists.plexCollection.orderHelp":
+    "Každý poskytovatel má blok čísel od !1000_ do !9000_ a jeho seznamy se řadí uvnitř něj. Přesunutý seznam zůstává v bloku svého poskytovatele; přesunutím poskytovatele se přesune celý jeho blok. Změny provedené v Plexu se nahradí, až se zde pořadí příště změní.",
+  "lists.plexCollection.orderEmpty":
+    "Zatím se v Plexu nezobrazuje žádný seznam jako kolekce.",
+  "lists.plexCollection.moveUp": "Posunout nahoru",
+  "lists.plexCollection.moveDown": "Posunout dolů",
+  "lists.plexCollection.moveFailed": "Pořadí kolekcí se nepodařilo změnit.",
+  "settings.collectionPosters.title": "Plakáty kolekcí",
+  "settings.collectionPosters.list": "Seznam",
+  "settings.collectionPosters.poster": "Plakát",
+  "settings.collectionPosters.on": "Zapnuto",
+  "settings.collectionPosters.off": "Vypnuto",
+  "settings.collectionPosters.help":
+    "Plakáty, které Scryer kreslí pro seznamy zobrazené v Plexu jako kolekce: logo poskytovatele na barvě podle vašeho výběru, s názvem seznamu nebo kratším popiskem. Scryer plakát znovu nahraje, jen když zde změníte jeho vzhled; plakát změněný v Plexu do té doby zůstane beze změny.",
+  "settings.collectionPosters.empty":
+    "Zatím se v Plexu nezobrazuje žádný seznam jako kolekce. Zapněte některý u jeho seznamu na stránce Seznamy.",
+  "settings.collectionPosters.enabled": "Kreslit plakát této kolekce",
+  "settings.collectionPosters.background": "Pozadí",
+  "settings.collectionPosters.label": "Popisek",
+  "settings.collectionPosters.labelHelp":
+    "Ponechte prázdné, aby se zobrazil název seznamu.",
+  "settings.collectionPosters.logoSource": "Logo",
+  "settings.collectionPosters.logoSource.provider": "Logo poskytovatele",
+  "settings.collectionPosters.logoSource.custom": "Můj obrázek",
+  "settings.collectionPosters.logoSource.none": "Žádné",
+  "settings.collectionPosters.logoUpload": "Nahrát obrázek",
+  "settings.collectionPosters.logoReplace": "Nahradit obrázek",
+  "settings.collectionPosters.logoHelp":
+    "PNG, JPEG nebo WebP do 2 MB, zmenšené tak, aby se vešlo nad popisek. Nejlépe vypadá průhledné pozadí.",
+  "settings.collectionPosters.logoMissing":
+    "Zatím není nahraný žádný obrázek: PNG, JPEG nebo WebP do 2 MB. Do té doby se žádné logo nekreslí.",
+  "settings.collectionPosters.logoTooLarge": "Tento obrázek je větší než 2 MB.",
+  "settings.collectionPosters.logoUploaded":
+    "Obrázek nahrán; uložte plakát, aby se použil.",
+  "settings.collectionPosters.logoUploadFailed":
+    "Obrázek se nepodařilo nahrát.",
+  "settings.collectionPosters.noLogo":
+    "Scryer pro tohoto poskytovatele nemá logo.",
+  "settings.collectionPosters.resetColour": "Barva poskytovatele",
+  "settings.collectionPosters.save": "Uložit plakát",
+  "settings.collectionPosters.saved":
+    "Plakát uložen; do Plexu se dostane při příští synchronizaci kolekcí.",
+  "settings.collectionPosters.saveFailed": "Plakát se nepodařilo uložit.",
+  "settings.collectionPosters.previewAlt": "Náhled plakátu pro {{name}}",
+  "filterBuilder.matchAria": "Jak se kombinují podmínky hodnocení",
+  "filterBuilder.matchAll": "Všechny",
+  "filterBuilder.matchAny": "Kterákoli",
+  "filterBuilder.exclude": "Vyloučit",
+  "filterBuilder.not": "Ne",
+  "filterBuilder.search": "Hledat...",
+  "filterBuilder.any": "Libovolné",
+  "filterBuilder.excludeAria": "Vyloučit: {{label}}",
+  "filterBuilder.nothingExcluded": "Nic není vyloučeno",
+  "filterBuilder.chipInclude": "Kliknutím zahrnout",
+  "filterBuilder.chipIncluded": "Zahrnuto; kliknutím vyloučit",
+  "filterBuilder.chipExcluded": "Vyloučeno; kliknutím zrušit",
+  "filterBuilder.legendInclude": "Zahrnout",
+  "filterBuilder.legendExclude": "Vyloučit",
+  "filterBuilder.legendCycle": "Dalším kliknutím přepnete",
+  "filterBuilder.removeCondition": "Odebrat podmínku",
+  "filterBuilder.atLeast": "nejméně",
+  "filterBuilder.atMost": "nejvýše",
+  "filterBuilder.exactly": "přesně",
+  "filterBuilder.between": "mezi",
+  "filterBuilder.inNext": "v příštích",
+  "filterBuilder.inLast": "v posledních",
+  "filterBuilder.notInNext": "ne v příštích",
+  "filterBuilder.notInLast": "ne v posledních",
+  "filterBuilder.before": "před",
+  "filterBuilder.after": "po",
+  "filterBuilder.contains": "obsahuje",
+  "filterBuilder.doesNotContain": "neobsahuje",
+  "filterBuilder.startsWith": "začíná na",
+  "filterBuilder.doesNotStartWith": "nezačíná na",
+  "filterBuilder.endsWith": "končí na",
+  "filterBuilder.doesNotEndWith": "nekončí na",
+  "filterBuilder.is": "je",
+  "filterBuilder.isNot": "není",
+  "filterBuilder.operatorAria": "Porovnání",
+  "filterBuilder.fieldAria": "Pole",
+  "filterBuilder.value": "Hodnota",
+  "filterBuilder.maximum": "Horní mez",
+  "filterBuilder.to": "až",
+  "filterBuilder.and": "a",
+  "filterBuilder.days": "dní",
+  "filterBuilder.dayCount": "Počet dní",
+  "filterBuilder.date": "Datum",
+  "filterBuilder.endDate": "Koncové datum",
+  "filterBuilder.minimumVotes": "Přidat minimum hlasů",
+  "filterBuilder.minimumVotesAria": "Minimum hlasů",
+  "filterBuilder.votesSuffix": "a více hlasů",
+  "filterBuilder.removeMinimumVotes": "Odebrat minimum hlasů",
+  "filterBuilder.unitMinutes": "min",
+  "filterBuilder.yes": "Ano",
+  "filterBuilder.no": "Ne",
+  "title.catalogFilters.sectionRatings": "Hodnocení",
+  "title.catalogFilters.ratingSource": "Zdroj hodnocení",
+  "title.catalogFilters.addRating": "Přidat hodnocení",
+  "title.catalogFilters.hideUnrated": "Skrýt tituly bez těchto hodnocení",
+  "title.catalogFilters.legacyMinimumRating": "Minimální hodnocení {{value}}",
+  "title.catalogFilters.sectionAbout": "O titulu",
+  "title.catalogFilters.originalLanguage": "Původní jazyk",
+  "title.catalogFilters.country": "Země",
+  "title.catalogFilters.studio": "Studio",
+  "title.catalogFilters.network": "Televizní stanice",
+  "title.catalogFilters.ageRating": "Klasifikace",
+  "title.catalogFilters.sectionDates": "Data",
+  "title.catalogFilters.addDate": "Přidat datum",
+  "title.catalogFilters.dateRelease": "Vydání",
+  "title.catalogFilters.dateDigitalRelease": "Digitální vydání",
+  "title.catalogFilters.dateFirstAired": "První vysílání",
+  "title.catalogFilters.dateEpisodeAired": "Odvysílaná epizoda",
+  "title.catalogFilters.dateAdded": "Přidáno",
+  "title.catalogFilters.sectionFiles": "Soubory",
+  "title.catalogFilters.resolution": "Rozlišení",
+  "title.catalogFilters.hdrFormat": "Formát HDR",
+  "title.catalogFilters.audioCodec": "Zvukový kodek",
+  "title.catalogFilters.sectionLibrary": "V mé knihovně",
+  "title.catalogFilters.qualityProfile": "Profil kvality",
+  "title.catalogFilters.minimumAvailability": "Minimální dostupnost",
+  "title.catalogFilters.seasonsMonitored": "Sledované řady",
+  "title.catalogFilters.episodesMonitored": "Sledované epizody",
+  "title.catalogFilters.monitoredAll": "Všechny",
+  "title.catalogFilters.monitoredSome": "Některé",
+  "title.catalogFilters.monitoredNone": "Žádné",
+  "title.catalogFilters.hasMissingSeason": "Chybí řada",
+  "title.catalogFilters.releaseGroup": "Release skupina",
+  "title.catalogFilters.sectionNumbers": "Velikosti a počty",
+  "title.catalogFilters.addNumber": "Přidat velikost nebo počet",
+  "title.catalogFilters.sizeOnDisk": "Velikost na disku",
+  "title.catalogFilters.averageEpisodeSize": "Průměrná velikost epizody",
+  "title.catalogFilters.seasonCount": "Počet řad",
+  "title.catalogFilters.episodeProgress": "Epizody na disku",
+  "title.catalogFilters.runtime": "Délka",
+  "title.catalogFilters.sectionText": "Text",
+  "title.catalogFilters.addText": "Přidat text",
+  "title.catalogFilters.textTitle": "Název",
+  "title.catalogFilters.textPath": "Cesta",
+  "title.catalogFilters.textFileName": "Název souboru",
+  "savedFilters.mine": "Moje uložené filtry",
+  "savedFilters.manage": "Spravovat",
+  "savedFilters.loadFailed": "Uložené filtry se nepodařilo načíst.",
+  "savedFilters.none": "Bez uloženého filtru",
+  "savedFilters.defaultMarker": "Výchozí",
+  "savedFilters.save": "Uložit filtr",
+  "savedFilters.saveTitle": "Uložit tyto filtry",
+  "savedFilters.saveHint":
+    "Uložené filtry vidíte jen vy, na každém zařízení, kde se přihlásíte.",
+  "savedFilters.namePlaceholder": "Název filtru",
+  "savedFilters.openWithThis": "Otevírat tento katalog s těmito filtry",
+  "savedFilters.keepView": "Zachovat aktuální zobrazení a řazení",
+  "savedFilters.unsaved": "Tyto filtry mají neuložené změny.",
+  "savedFilters.update": "Aktualizovat",
+  "savedFilters.saveAsNew": "Uložit jako nový",
+  "savedFilters.revert": "Vrátit",
+  "savedFilters.saveFailed": "Filtr se nepodařilo uložit.",
+  "savedFilters.title": "Uložené filtry",
+  "savedFilters.description":
+    "Filtry uložené na libovolné stránce. Každý funguje na všech stránkách, které umí použít jeho podmínky. Vidíte je jen vy.",
+  "savedFilters.restoreLast":
+    "Pokud katalog nemá výchozí filtr, otevřít ho s naposledy použitými filtry a řazením",
+  "savedFilters.restoreFailed": "Nastavení se nepodařilo uložit.",
+  "savedFilters.conditionCount": "Podmínky: {{count}}",
+  "savedFilters.noConditions": "Žádné podmínky",
+  "savedFilters.keepsView": "Zachovává zobrazení a řazení",
+  "savedFilters.rename": "Přejmenovat",
+  "savedFilters.renameAria": "Název uloženého filtru",
+  "savedFilters.confirmDelete": "Smazat filtr",
+  "savedFilters.defaultFailed": "Výchozí filtr se nepodařilo změnit.",
+  "savedFilters.deleteFailed": "Filtr se nepodařilo smazat.",
+  "savedFilters.empty":
+    "Zatím nemáte žádné uložené filtry. Uložte je z panelu filtrů na libovolné stránce.",
+  "error.reason.INTERFACE_FILTER_CONDITIONS_TOO_MANY":
+    "Tento filtr má více podmínek nebo hodnot, než jeden filtr dovoluje.",
+  "error.reason.INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG":
+    "Hodnota filtru je příliš dlouhá.",
+  "error.reason.INTERFACE_FILTER_RATING_SOURCE_UNKNOWN":
+    "Vyberte zdroj hodnocení ze seznamu.",
+  "error.reason.INTERFACE_FILTER_CONDITION_RANGE_INVALID":
+    "Zkontrolujte čísla ve filtru: každé musí mít hodnotu, žádné nesmí být záporné a rozsah musí vést od nižší k vyšší hodnotě.",
+  "error.reason.INTERFACE_FILTER_DATE_INVALID":
+    "Zkontrolujte data ve filtru: každé musí mít platné datum nebo počet dní a rozsah musí vést od dřívějšího k pozdějšímu.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_REQUIRED":
+    "Zadejte název uloženého filtru.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TOO_LONG":
+    "Název uloženého filtru je příliš dlouhý.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TAKEN":
+    "Uložený filtr s tímto názvem tu už máte.",
+  "error.reason.SETTINGS_SAVED_FILTER_LIMIT_REACHED":
+    "Dosáhli jste maximálního počtu uložených filtrů. Pro uložení dalšího jeden smažte.",
+  "error.reason.SETTINGS_SAVED_FILTER_NOT_FOUND":
+    "Tento uložený filtr už neexistuje.",
+  "error.reason.SETTINGS_SAVED_FILTER_TOO_LARGE":
+    "Tento filtr je příliš velký na uložení.",
+  "error.reason.SETTINGS_SAVED_FILTER_INVALID":
+    "Tento filtr nelze uložit, protože jeho obsah není platný.",
+  "filterBuilder.listIncomplete":
+    "Tento seznam je neúplný: zobrazuje se jen prvních 2 000 hodnot.",
+  "title.catalogFilters.unknownProfile": "Neznámý profil",
+  "savedFilters.unreadable":
+    "Uloženo novější verzí Scryeru; zde jej nelze použít.",
+  "discovery.originalTitle": "Původní název",
+  "savedFilters.openDiscoverWithThis": "Otevírat Objevování s těmito filtry",
+  "pageFilters.button": "Filtry",
+  "pageFilters.clearAll": "Vymazat vše",
+  "pageFilters.sectionItem": "Položka",
+  "pageFilters.itemType": "Typ položky",
+  "pageFilters.itemMovie": "Film",
+  "pageFilters.itemEpisode": "Epizoda",
+  "pageFilters.itemSpecial": "Speciál",
+  "pageFilters.sectionEntry": "Záznam",
+  "pageFilters.entryKind": "Typ záznamu",
+  "pageFilters.kindSeriesPremiere": "Premiéra seriálu",
+  "pageFilters.kindSeasonPremiere": "Premiéra řady",
+  "pageFilters.kindSeasonFinale": "Finále řady",
+  "pageFilters.kindSpecial": "Speciál",
+  "pageFilters.episodeTitle": "Název epizody",
+  "pageFilters.sectionEvent": "Událost",
+  "pageFilters.startedBy": "Spustil",
+  "pageFilters.actorUser": "Uživatel",
+  "pageFilters.actorAnonymous": "Anonymní",
+  "pageFilters.actorSystem": "Systém",
+  "pageFilters.eventTime": "Čas události",
+  "pageFilters.addEventTime": "Přidat čas události",
+  "savedFilters.openPageWithThis": "Otevírat tuto stránku s těmito filtry",
+  "savedFilters.notApplicable":
+    "Tento filtr zahrnuje jen typy médií, které zde nevidíte.",
+  "error.reason.INTERFACE_FILTER_BLANK": "Položky filtru nesmí být prázdné.",
+  "title.catalogFilters.minimumAge": "Minimální věk",
+  "title.catalogFilters.certificationLevel": "Stupeň klasifikace",
+  "unit.years": "let",
+  "filterBuilder.choose": "Vyberte",
+  "savedFilters.skippedHere": "Podmínky, které zde neplatí: {{count}}",
+  "savedFilters.savedOn": "Uloženo na stránce {{page}}",
+  "savedFilters.defaultFor": "Výchozí na:",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "Tento titul tento profil kvality nemá, nebo je pro tento titul vypnutý.",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "Cíl souboru je už uložen pro jiný profil kvality tohoto titulu, takže toto stahování čeká na ruční import.",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "Soubor v knihovně, který by se nahradil, je uložen pro jiný profil kvality tohoto titulu, takže zůstal na místě.",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "To patří k jinému profilu kvality tohoto titulu. Načtěte stránku znovu a zkuste to znovu.",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "Tato požadovaná položka patří k jinému titulu. Načtěte stránku znovu a zkuste to znovu.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "Tento profil kvality nelze odebrat, protože ho knihovna přidává vedle svého hlavního profilu kvality nebo pro něj titul uchovává soubory.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "Toto vyhledávání nemůže zvolit profil kvality. Použijte místo toho interaktivní vyhledávání.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "Šablona přejmenování umisťuje {quality_profile} nebo volitelnou skupinu, která ho obsahuje, hned za tečku. Vložte před něj místo toho mezeru nebo pomlčku.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "Tato knihovna přidává profily kvality, takže její šablona přejmenování musí obsahovat {quality_profile}. Přidejte token do šablony a pak znovu uložte.",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "Tyto soubory patří k různým profilům kvality titulu, takže mezi nimi nelze zvolit jeden primární soubor.",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "Sloučení by přeneslo soubory uložené pro profil kvality, který knihovna cílového titulu nepřidává. Nejprve tento profil kvality přidejte do cílové knihovny.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "Jiný soubor na disku už má název, který by tento soubor u tohoto profilu kvality dostal.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "Soubor se během přesunu změnil, takže nebylo nic přesunuto. Zkuste to znovu.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "Tento titul tento profil kvality nemá, nebo je pro tento titul vypnutý.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "Přejmenování souboru selhalo. Soubor zůstal beze změny.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "Pro soubor u tohoto profilu kvality nelze naplánovat název. Zkontrolujte šablonu přejmenování knihovny.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "Soubor už patří k tomuto profilu kvality.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "Tento profil kvality ukládá soubory do jiné kořenové složky a přesun souborů tam zatím není podporován.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "Tento soubor sdílí propojený film jiného titulu, takže ho nelze přesunout do jiného profilu kvality.",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "Tato knihovna už tento profil kvality přidává.",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "Tento profil kvality nebyl nalezen. Obnovte stránku a zkuste to znovu.",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND": "Knihovnu nelze najít.",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED":
+    "Hlavní profil kvality zde nelze změnit.",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "Náhradní soubor patří k jinému profilu kvality než soubor, který by nahradil.",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "To už je hlavní profil kvality knihovny. Zvolte jiný.",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "Soubory všech profilů kvality jsou ve složce titulu, takže šablona přejmenování musí obsahovat {quality_profile}, aby měly vlastní názvy. Přidejte token do šablony a zkuste to znovu.",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "Ukládání souborů profilu kvality do jiné kořenové složky zatím není k dispozici.",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "Titul nebyl nalezen.",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "Knihovna titulu tento profil kvality nepřidává.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "Titul místo tohoto profilu kvality používá jiný.",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "Najednou je vybráno příliš mnoho titulů. Vyberte méně titulů a zkuste to znovu.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "Tento profil kvality není přidán do knihovny tohoto titulu. Obnovte stránku a zkuste to znovu.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":
+    "Tento profil kvality už neexistuje.",
+  "qualityProfiles.addedFallback": "Doplňkový profil kvality",
+  "qualityProfiles.mainFallback": "Hlavní profil kvality",
+  "qualityProfiles.wanted": "Požadováno",
+  "qualityProfiles.noFileYet": "Zatím žádný soubor.",
+  "qualityProfiles.moveAction": "Přesunout do jiného profilu kvality",
+  "qualityProfiles.import.asDownloaded": "Podle stažení",
+  "qualityProfiles.import.fileLabel": "Profil kvality pro {{file}}",
+  "qualityProfiles.library.addLabel": "Přidat profil kvality",
+  "qualityProfiles.library.empty":
+    "Žádné doplňkové profily kvality. Tituly uchovávají soubory jen pro hlavní profil kvality.",
+  "qualityProfiles.library.heading": "Doplňkové profily kvality",
+  "qualityProfiles.library.help":
+    "Tituly v této knihovně uchovávají také soubor pro každý zde přidaný profil kvality, vedle hlavního ve složce titulu. Šablona přejmenování musí obsahovat {quality_profile}.",
+  "qualityProfiles.library.loadFailed":
+    "Doplňkové profily kvality se nepodařilo načíst.",
+  "qualityProfiles.library.profileLabel": "Profil kvality",
+  "qualityProfiles.library.remove": "Odebrat {{name}}",
+  "qualityProfiles.library.removeDescription":
+    "Tituly přestanou hledat {{name}}. Jeho požadované položky a čekající vydání se zruší a stahování, které pro něj ještě probíhá, počká na ruční import. Soubory, které už pro něj jsou uložené, zůstanou na disku; nic se nesmaže. Pokud ho později přidáte znovu, tyto soubory se k němu znovu nepřiřadí.",
+  "qualityProfiles.library.removeTitle": "Odebrat tento profil kvality?",
+  "qualityProfiles.library.saveFailed":
+    "Doplňkové profily kvality se nepodařilo uložit.",
+  "qualityProfiles.merge.blockedHeading":
+    "Tyto soubory patří k profilu kvality, který knihovna cílového titulu nepřidává:",
+  "qualityProfiles.merge.planItemBlocked":
+    "Patří k profilu kvality, který knihovna cílového titulu nepřidává.",
+  "qualityProfiles.merge.unnamedFile": "Soubor bez názvu",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "Tento profil kvality už měl primární soubor, takže tento soubor je uložen jako doplňkový.",
+  "qualityProfiles.move.confirm": "Přesunout",
+  "qualityProfiles.move.description":
+    "Zvolte, ke kterému profilu kvality soubor {{file}} patří. Soubor se podle toho přejmenuje.",
+  "qualityProfiles.move.destination": "Profil kvality",
+  "qualityProfiles.move.done": "Soubor {{file}} nyní patří k profilu {{name}}.",
+  "qualityProfiles.move.failed": "Soubor se nepodařilo přesunout.",
+  "qualityProfiles.move.leftPrimary": "{{name}} teď nemá primární soubor.",
+  "qualityProfiles.move.nothingDeleted":
+    "Nic se nesmaže. Změní se jen profil kvality a název tohoto souboru.",
+  "qualityProfiles.move.title": "Přesunout do jiného profilu kvality",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "Tento titul nemá profil kvality {{name}}, nebo je pro tento titul vypnutý.",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "Tento titul nemá profil kvality {{name}}, nebo je pro tento titul vypnutý.",
+  "qualityProfiles.search.label": "Profil kvality pro hledání",
+  "qualityProfiles.title.heading": "Profily kvality",
+  "qualityProfiles.title.help":
+    "Zvolte, pro které přidané profily kvality tento titul uchovává soubory. Hlavní profil kvality platí vždy.",
+  "qualityProfiles.title.keepFiles": "Uchovávat soubory pro {{name}}",
+  "qualityProfiles.title.offConfirm": "Přestat uchovávat",
+  "qualityProfiles.title.offDescription":
+    "Tento titul přestane hledat {{name}}. Jeho požadované položky a čekající vydání pro tento titul se zruší a stahování, které pro něj ještě probíhá, počká na ruční import. Soubory, které už pro něj jsou uložené, zůstanou na disku; nic se nesmaže.",
+  "qualityProfiles.title.offTitle": "Přestat uchovávat soubory pro {{name}}?",
+  "qualityProfiles.title.ownChoice": "Nastaveno pro tento titul",
+  "qualityProfiles.title.saveFailed":
+    "Volbu profilu kvality se nepodařilo uložit.",
+  "qualityProfiles.title.useLibrary": "Použít nastavení knihovny",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "Názvy profilů kvality tohoto titulu nelze načíst, takže jeho soubory si ponechají současné názvy.",
+  "settings.renameFunctionQualityProfileTitle": "Profil kvality",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile} je název přidaného profilu kvality, ke kterému soubor patří, a u hlavního je prázdný, takže skupina z názvů hlavních souborů vypadne. Knihovny s doplňkovými profily kvality tento token potřebují.",
+  "settings.renameTokenQualityProfile":
+    "Profil kvality (jen doplňkové profily)",
+  "wanted.decision.heldForOtherProfile": "Drženo pro jiný profil kvality",
+  "notifications.title": "Oznámení",
+  "notifications.titleWithCount": "Oznámení ({{count}})",
+  "notifications.empty": "Zatím tu nic není",
+  "notifications.emptyHint": "Zavřené zprávy a úlohy přesunuté na pozadí se zobrazí zde.",
+  "notifications.background": "Běží na pozadí",
+  "notifications.recent": "Nedávné",
+  "notifications.clearAll": "Vymazat vše",
 };
 
 export default cs;

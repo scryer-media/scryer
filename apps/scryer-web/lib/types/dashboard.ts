@@ -50,6 +50,8 @@ export type DashboardDownloadClient = {
   lastSeenAt: string | null;
 };
 
+export type StorageCapacityCaveat = "DOCKER_DESKTOP_FILE_SHARE";
+
 export type DashboardStorageRoot = {
   path: string;
   libraryId: string;
@@ -58,8 +60,12 @@ export type DashboardStorageRoot = {
   /** Null when the filesystem could not be inspected; never treat as zero. */
   usedBytes: number | null;
   totalBytes: number | null;
+  /** Why the two figures may be another disk's; null when none is known. */
+  capacityCaveat: StorageCapacityCaveat | null;
   /** The owning library's own size across all its roots, from the catalog. */
   libraryBytes: number | null;
+  /** The size of the owning library's files in this root, from the catalog. */
+  rootBytes: number | null;
 };
 
 export type DashboardOverview = {

@@ -11,6 +11,11 @@ pub mod publish_time;
 pub mod title_naming;
 pub mod title_normalization;
 pub use lists::*;
+mod profile_slot;
+pub use profile_slot::{
+    EffectiveProfileSlot, LibraryProfileSlot, LifecycleEvaluationKey, ProfileSlot,
+    ProfileSlotPlacement, TitleProfileSlotOverride, effective_profile_slots,
+};
 mod season_numbering;
 pub use season_numbering::season_ordinal_from_title;
 mod title_sort;
@@ -259,6 +264,9 @@ pub const MONITOR_TYPE_PILOT: &str = "pilot";
 
 /// Monitor type tag value that monitors the first episode of every season.
 pub const MONITOR_TYPE_ALL_SEASON_PILOTS: &str = "allseasonpilots";
+
+/// Monitor type tag value that monitors every episode of season 1 only.
+pub const MONITOR_TYPE_FIRST_SEASON: &str = "firstseason";
 
 /// External-id sources consulted, in order, when deriving a stable key for a
 /// selected series movie.
@@ -1573,14 +1581,13 @@ pub fn plan_community_layout(
     let mut numbered: Vec<(&AnimeCommunitySeason, i32, String)> = Vec::new();
     let entries: Vec<(&AnimeCommunitySeason, String)> = bridge
         .filter(|bridge| !bridge.source.is_tvdb_alternate_order())
-        .map(|bridge| {
+        .map_or_default(|bridge| {
             bridge
                 .seasons
                 .iter()
                 .filter_map(|entry| entry.layout_entry_key().map(|key| (entry, key)))
                 .collect()
-        })
-        .unwrap_or_default();
+        });
     // Exact keys first, so a looser id match never takes another entry's row.
     let mut matched: Vec<Option<usize>> = entries
         .iter()
@@ -3757,15 +3764,13 @@ pub fn is_disc_image(path: &std::path::Path) -> bool {
 pub fn is_subtitle_file(path: &std::path::Path) -> bool {
     path.extension()
         .and_then(|ext| ext.to_str())
-        .map(|ext| SUBTITLE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
-        .unwrap_or(false)
+        .map_or_default(|ext| SUBTITLE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
 }
 
 pub fn is_image_file(path: &std::path::Path) -> bool {
     path.extension()
         .and_then(|ext| ext.to_str())
-        .map(|ext| IMAGE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
-        .unwrap_or(false)
+        .map_or_default(|ext| IMAGE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
 }
 
 /// Extensions of files a media download has no business delivering: programs,
@@ -3862,8 +3867,7 @@ pub fn is_rar_volume(path: &std::path::Path) -> bool {
 pub fn is_archive_file(path: &std::path::Path) -> bool {
     path.extension()
         .and_then(|ext| ext.to_str())
-        .map(|ext| ARCHIVE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
-        .unwrap_or(false)
+        .map_or_default(|ext| ARCHIVE_EXTENSIONS.contains(&ext.to_ascii_lowercase().as_str()))
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize)]
@@ -5353,6 +5357,7 @@ pub enum DomainEventType {
     ListSyncFinished,
     ListSubscriptionChanged,
     LifecycleRuleNotified,
+    LifecycleDeletionDatesChanged,
 }
 
 impl DomainEventType {
@@ -5429,6 +5434,7 @@ impl DomainEventType {
             Self::ListSyncFinished => "list_sync_finished",
             Self::ListSubscriptionChanged => "list_subscription_changed",
             Self::LifecycleRuleNotified => "lifecycle_rule_notified",
+            Self::LifecycleDeletionDatesChanged => "lifecycle_deletion_dates_changed",
         }
     }
 
@@ -5505,6 +5511,7 @@ impl DomainEventType {
             "list_sync_finished" => Some(Self::ListSyncFinished),
             "list_subscription_changed" => Some(Self::ListSubscriptionChanged),
             "lifecycle_rule_notified" => Some(Self::LifecycleRuleNotified),
+            "lifecycle_deletion_dates_changed" => Some(Self::LifecycleDeletionDatesChanged),
             _ => None,
         }
     }
@@ -5670,6 +5677,19 @@ pub struct LifecycleRuleNotifiedEventData {
     pub message: String,
 }
 
+/// The dates lifecycle rules will delete subjects on may have moved, for
+/// posters that show them. Written once per unit of work that changed them,
+/// never by a pass that changed nothing.
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct LifecycleDeletionDatesChangedEventData {
+    /// The library `title_ids` belong to. `None` when a rule's own settings
+    /// changed, which can move the date of any title it tracks.
+    pub library_id: Option<String>,
+    /// The titles whose dates may have moved, each once, in a stable order.
+    /// Empty when `library_id` is `None`.
+    pub title_ids: Vec<String>,
+}
+
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
 pub struct TitleMovedEventData {
     pub title: TitleContextSnapshot,
@@ -5767,6 +5787,11 @@ pub struct ReleaseGrabbedEventData {
     /// carried none.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub release_facts: Option<GrabbedReleaseFacts>,
+    /// The quality profile the grab belongs to. Absent for the main quality
+    /// profile, so a main-profile payload is stored exactly as before and an
+    /// older event reads back as main.
+    #[serde(default, skip_serializing_if = "ProfileSlot::is_main")]
+    pub profile_slot: ProfileSlot,
 }
 
 /// Immutable scoring evidence captured by the selection that led to a grab.
@@ -5928,6 +5953,11 @@ pub struct ImportCompletedEventData {
     /// before placements were recorded.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub file_placements: Vec<ImportFilePlacement>,
+    /// The quality profile the import filed its files under. Absent for the
+    /// main quality profile, so a main-profile payload is stored exactly as
+    /// before and an older event reads back as main.
+    #[serde(default, skip_serializing_if = "ProfileSlot::is_main")]
+    pub profile_slot: ProfileSlot,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -5961,6 +5991,11 @@ pub struct ImportRejectedEventData {
 pub struct MediaFileImportedEventData {
     pub title: TitleContextSnapshot,
     pub media_updates: Vec<MediaPathUpdate>,
+    /// The quality profile the imported file belongs to. Absent for the main quality
+    /// profile, so a main-profile payload is stored exactly as before and an
+    /// older event reads back as main.
+    #[serde(default, skip_serializing_if = "ProfileSlot::is_main")]
+    pub profile_slot: ProfileSlot,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -6068,6 +6103,11 @@ pub struct MediaFileDeletedEventData {
     pub reason: MediaFileDeletedReason,
     #[serde(default)]
     pub episode_ids: Vec<String>,
+    /// The quality profile the deleted file belongs to. Absent for the main quality
+    /// profile, so a main-profile payload is stored exactly as before and an
+    /// older event reads back as main.
+    #[serde(default, skip_serializing_if = "ProfileSlot::is_main")]
+    pub profile_slot: ProfileSlot,
 }
 
 /// A media file came back out of the recycle bin. `media_updates` carries the
@@ -6114,6 +6154,11 @@ pub struct MediaFileUpgradedEventData {
     /// `source_ref` of its `ImportCompleted` event.
     #[serde(default)]
     pub source_ref: Option<String>,
+    /// The quality profile the upgrade belongs to. Absent for the main quality
+    /// profile, so a main-profile payload is stored exactly as before and an
+    /// older event reads back as main.
+    #[serde(default, skip_serializing_if = "ProfileSlot::is_main")]
+    pub profile_slot: ProfileSlot,
 }
 
 #[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
@@ -6576,6 +6621,7 @@ pub enum DomainEventPayload {
     ListSyncFinished(ListSyncFinishedEventData),
     ListSubscriptionChanged(ListSubscriptionChangedEventData),
     LifecycleRuleNotified(LifecycleRuleNotifiedEventData),
+    LifecycleDeletionDatesChanged(LifecycleDeletionDatesChangedEventData),
 }
 
 impl DomainEventPayload {
@@ -6654,6 +6700,9 @@ impl DomainEventPayload {
             Self::ListSyncFinished(_) => DomainEventType::ListSyncFinished,
             Self::ListSubscriptionChanged(_) => DomainEventType::ListSubscriptionChanged,
             Self::LifecycleRuleNotified(_) => DomainEventType::LifecycleRuleNotified,
+            Self::LifecycleDeletionDatesChanged(_) => {
+                DomainEventType::LifecycleDeletionDatesChanged
+            }
         }
     }
 }
@@ -7339,6 +7388,12 @@ pub struct LifecycleCandidate {
     pub subject_kind: String,
     /// Title, collection, or episode ID, according to `subject_kind`.
     pub subject_id: String,
+    /// Which evaluation of the title this candidate belongs to, as
+    /// [`LifecycleEvaluationKey::as_stored`] writes it. Empty for the main
+    /// quality profile, which is also the only evaluation of a title with no
+    /// added quality profile.
+    #[serde(default)]
+    pub profile_slot: String,
     /// Increments per (rule, subject kind, subject ID) for each fresh candidate, so
     /// a cancel-then-rematch is distinguishable from a continuing membership.
     pub match_generation: i64,
@@ -7516,6 +7571,9 @@ pub struct LifecycleActionRun {
     pub title_id: String,
     pub subject_kind: String,
     pub subject_id: String,
+    /// The candidate's evaluation key, copied from it.
+    #[serde(default)]
+    pub profile_slot: String,
     /// Catalog wire name of the action, as stored on the candidate.
     pub action_kind: String,
     pub match_generation: i64,
@@ -7841,6 +7899,9 @@ pub struct LifecycleSequenceTerminalMembership {
     pub title_id: String,
     pub subject_kind: String,
     pub subject_id: String,
+    /// The candidate's evaluation key, copied from it.
+    #[serde(default)]
+    pub profile_slot: String,
     pub match_generation: i64,
     pub sequence_content_hash: String,
     pub outcome: LifecycleSequenceTerminalOutcome,
@@ -8250,6 +8311,14 @@ pub struct MediaServerConnection {
     pub api_key: Option<String>,
     pub emby_server_id: Option<String>,
     pub emby_connect_enabled: bool,
+    /// A Jellyfin connection whose server is Silo: the address of Silo's
+    /// native API, which the Jellyfin-compatible address does not lead to.
+    #[serde(default)]
+    pub silo_api_url: Option<String>,
+    /// The server identity Silo reported at `silo_api_url` when the
+    /// connection was last saved or tested; `None` when it was not detected.
+    #[serde(default)]
+    pub silo_server_id: Option<String>,
     pub path_mappings: Vec<MediaServerPathMapping>,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
@@ -8274,6 +8343,8 @@ impl std::fmt::Debug for MediaServerConnection {
             .field("api_key", &self.api_key.as_ref().map(|_| "[REDACTED]"))
             .field("emby_server_id", &self.emby_server_id)
             .field("emby_connect_enabled", &self.emby_connect_enabled)
+            .field("silo_api_url", &self.silo_api_url)
+            .field("silo_server_id", &self.silo_server_id)
             .field("path_mappings", &self.path_mappings)
             .field("created_at", &self.created_at)
             .field("updated_at", &self.updated_at)
@@ -8282,6 +8353,14 @@ impl std::fmt::Debug for MediaServerConnection {
 }
 
 impl MediaServerConnection {
+    /// Whether this Jellyfin connection's server was detected as Silo, so
+    /// Silo's native API serves the calls Jellyfin's cannot.
+    pub fn is_silo(&self) -> bool {
+        self.provider == MediaServerProvider::Jellyfin
+            && self.silo_server_id.is_some()
+            && self.silo_api_url.is_some()
+    }
+
     pub fn api_key_present(&self) -> bool {
         self.api_key
             .as_deref()
@@ -8294,6 +8373,9 @@ impl MediaServerConnection {
 pub enum MediaServerPlaybackEntityKind {
     Title,
     Episode,
+    /// A season, keyed by its collection id. Seasons have no playback link
+    /// or signal of their own; the row only names the provider's item.
+    Season,
 }
 
 impl MediaServerPlaybackEntityKind {
@@ -8301,6 +8383,7 @@ impl MediaServerPlaybackEntityKind {
         match self {
             Self::Title => "title",
             Self::Episode => "episode",
+            Self::Season => "season",
         }
     }
 
@@ -8308,6 +8391,7 @@ impl MediaServerPlaybackEntityKind {
         match value {
             "title" => Some(Self::Title),
             "episode" => Some(Self::Episode),
+            "season" => Some(Self::Season),
             _ => None,
         }
     }
@@ -9021,8 +9105,7 @@ impl IndexerProviderCapabilities {
     pub fn id_types_for_facet(&self, facet: &str) -> &[String] {
         self.supported_ids
             .get(facet)
-            .map(|v| v.as_slice())
-            .unwrap_or(&[])
+            .map_or_default(|v| v.as_slice())
     }
 }
 
@@ -9229,7 +9312,7 @@ impl FieldCondition {
     /// Values are trimmed and an absent value is treated as empty, so a field
     /// that was never filled in reads the same as one cleared by hand.
     pub fn holds(&self, referenced_value: Option<&str>) -> bool {
-        let value = referenced_value.map(str::trim).unwrap_or("");
+        let value = referenced_value.map_or_default(str::trim);
         match self.op {
             ConditionOp::Eq => self.values.first().is_some_and(|first| first == value),
             ConditionOp::Ne => !self.values.first().is_some_and(|first| first == value),
@@ -10005,6 +10088,7 @@ mod tests {
             size_bytes: None,
             upgrade: true,
             file_placements: Vec::new(),
+            profile_slot: ProfileSlot::main(),
         };
         let mut legacy = serde_json::to_value(&data).expect("event data should serialize");
         legacy
@@ -10023,6 +10107,88 @@ mod tests {
                 ..data
             }
         );
+    }
+
+    /// Main-profile grab, import, upgrade and delete payloads are stored
+    /// without a quality profile key, exactly as before; an added profile's
+    /// key round-trips; a payload without the key reads as main.
+    #[test]
+    fn file_event_payloads_carry_an_added_quality_profile_only() {
+        let added = ProfileSlot::parse_added("q00000000000000c1").expect("generated form");
+        let payloads = |profile_slot: ProfileSlot| {
+            vec![
+                DomainEventPayload::ReleaseGrabbed(ReleaseGrabbedEventData {
+                    title: synthetic_title_context(),
+                    source_title: Some("Synthetic.Movie.2001.1080p".into()),
+                    source_hint: None,
+                    source_provider: None,
+                    download_id: None,
+                    episode_ids: Vec::new(),
+                    release_facts: None,
+                    profile_slot: profile_slot.clone(),
+                }),
+                DomainEventPayload::MediaFileUpgraded(MediaFileUpgradedEventData {
+                    title: synthetic_title_context(),
+                    media_updates: Vec::new(),
+                    episode_ids: Vec::new(),
+                    previous_file_id: Some("file-1".into()),
+                    current_file_id: Some("file-2".into()),
+                    old_score: None,
+                    new_score: None,
+                    size_bytes: None,
+                    import_id: None,
+                    source_ref: None,
+                    profile_slot: profile_slot.clone(),
+                }),
+                DomainEventPayload::MediaFileDeleted(MediaFileDeletedEventData {
+                    title: synthetic_title_context(),
+                    media_updates: Vec::new(),
+                    file_id: Some("file-1".into()),
+                    reason: MediaFileDeletedReason::Deleted,
+                    episode_ids: Vec::new(),
+                    profile_slot: profile_slot.clone(),
+                }),
+                DomainEventPayload::MediaFileImported(MediaFileImportedEventData {
+                    title: synthetic_title_context(),
+                    media_updates: Vec::new(),
+                    profile_slot: profile_slot.clone(),
+                }),
+                DomainEventPayload::ImportCompleted(ImportCompletedEventData {
+                    title: synthetic_title_context(),
+                    media_updates: Vec::new(),
+                    imported_count: 1,
+                    import_id: None,
+                    source_system: None,
+                    source_ref: None,
+                    source_title: None,
+                    source_path: None,
+                    dest_path: None,
+                    quality: None,
+                    episode_ids: Vec::new(),
+                    size_bytes: None,
+                    upgrade: false,
+                    file_placements: Vec::new(),
+                    profile_slot,
+                }),
+            ]
+        };
+        for payload in payloads(ProfileSlot::main()) {
+            let stored = serde_json::to_string(&payload).expect("payload serializes");
+            assert!(!stored.contains("profile_slot"), "{stored}");
+            let parsed: DomainEventPayload = serde_json::from_str(&stored).expect("payload parses");
+            assert_eq!(parsed, payload);
+        }
+        for payload in payloads(added) {
+            let stored = serde_json::to_value(&payload).expect("payload serializes");
+            assert_eq!(
+                stored["data"]["profile_slot"],
+                serde_json::json!("q00000000000000c1"),
+                "{stored}"
+            );
+            let parsed: DomainEventPayload =
+                serde_json::from_value(stored).expect("payload parses");
+            assert_eq!(parsed, payload);
+        }
     }
 
     #[test]
@@ -10051,6 +10217,7 @@ mod tests {
             size_bytes: None,
             upgrade: false,
             file_placements: vec![placement],
+            profile_slot: ProfileSlot::main(),
         };
         let stored = serde_json::to_value(&data).expect("event data should serialize");
         assert_eq!(

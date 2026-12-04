@@ -2,6 +2,7 @@
 //! per-indexer health fields and grab-time candidate tokens (spec 0002).
 
 use super::*;
+use std::assert_matches;
 
 use crate::catalog::interactive_release_search::InteractiveReleaseSearchState;
 use crate::{
@@ -1453,13 +1454,11 @@ async fn exactly_one_subject_is_required() {
             .start_interactive_release_search(&user, request)
             .await
             .expect_err(label);
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. },
             "{label} should be a validation error, got {error:?}"
         );
     }
@@ -1480,11 +1479,9 @@ async fn a_query_subject_search_requires_manage_system_settings() {
         .start_interactive_release_search(&viewer, query_request("q"))
         .await
         .expect_err("permission gate");
-    assert!(
-        matches!(
-            error,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "{error:?}"
     );
 }
@@ -1621,13 +1618,11 @@ async fn a_season_only_token_binds_a_series_season_and_is_refused_for_a_movie() 
         )
         .await
         .expect_err("season-only token for a movie");
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
 }
@@ -1706,6 +1701,28 @@ async fn a_token_is_issued_for_a_release_still_held_by_the_search() {
     assert!(issued.candidate_token.is_some(), "{issued:?}");
     assert!(issued.queue_scope.is_some(), "{issued:?}");
 
+    // The search was scored for the main quality profile; a token for any
+    // other profile of the title is refused.
+    let other_profile =
+        scryer_domain::ProfileSlot::parse_added("q00000000000000a1").expect("generated form");
+    let error = app
+        .issue_interactive_release_candidate_token_for_profile(
+            &operator,
+            &start.id,
+            &download_url,
+            &title.id,
+            None,
+            None,
+            &other_profile,
+        )
+        .await
+        .expect_err("a token for another quality profile is refused");
+    assert_eq!(
+        error.validation_reason(),
+        Some(crate::error_reasons::profile_slots::KEY_MISMATCH),
+        "{error:?}"
+    );
+
     struct RoutedClient {
         inner: Arc<dyn DownloadClient>,
         requests: Arc<Mutex<Vec<DownloadClientAddRequest>>>,
@@ -1761,12 +1778,12 @@ async fn a_token_is_issued_for_a_release_still_held_by_the_search() {
         )
         .await
         .expect_err("stale selection must be rejected before submission");
-    assert!(matches!(
+    assert_matches!(
         denied,
         AppError::Validation(_)
             | AppError::ValidationRefused { .. }
             | AppError::ValidationRefusedWithCount { .. }
-    ));
+    );
     assert!(requests.lock().await.is_empty());
     let conflicting = app
         .queue_indexer_search_assignment(
@@ -1784,12 +1801,12 @@ async fn a_token_is_issued_for_a_release_still_held_by_the_search() {
         )
         .await
         .expect_err("additional imports must not replace primary files");
-    assert!(matches!(
+    assert_matches!(
         conflicting,
         AppError::Validation(_)
             | AppError::ValidationRefused { .. }
             | AppError::ValidationRefusedWithCount { .. }
-    ));
+    );
     assert!(requests.lock().await.is_empty());
     let outcome = app
         .queue_indexer_search_assignment(
@@ -1807,7 +1824,7 @@ async fn a_token_is_issued_for_a_release_still_held_by_the_search() {
         )
         .await
         .expect("assigned grab");
-    assert!(matches!(outcome, QueueDownloadOutcome::Queued(_)));
+    assert_matches!(outcome, QueueDownloadOutcome::Queued(_));
     let handed = requests.lock().await;
     assert_eq!(handed.len(), 1);
     assert_eq!(handed[0].title.id, title.id);
@@ -1837,11 +1854,9 @@ async fn a_token_is_issued_for_a_release_still_held_by_the_search() {
         )
         .await
         .expect_err("unknown release");
-    assert!(
-        matches!(
-            missing,
-            AppError::NotFound(_) | AppError::NotFoundReason { .. }
-        ),
+    assert_matches!(
+        missing,
+        AppError::NotFound(_) | AppError::NotFoundReason { .. },
         "{missing:?}"
     );
 }
@@ -1896,7 +1911,7 @@ async fn an_unlinked_grab_records_an_orphan_scoped_submission_and_history() {
         )
         .await
         .expect_err("client acceptance survives a catalog outage");
-    assert!(matches!(error, AppError::DownloadSubmitAmbiguous(_)));
+    assert_matches!(error, AppError::DownloadSubmitAmbiguous(_));
     *submissions.record_submission_error.lock().await = None;
     let outcome = app
         .queue_unlinked_release_with_category(
@@ -2432,11 +2447,9 @@ async fn an_unlinked_grab_refuses_unknown_releases_unusable_clients_and_unprivil
         )
         .await
         .expect_err("unknown release");
-    assert!(
-        matches!(
-            missing,
-            AppError::NotFound(_) | AppError::NotFoundReason { .. }
-        ),
+    assert_matches!(
+        missing,
+        AppError::NotFound(_) | AppError::NotFoundReason { .. },
         "{missing:?}"
     );
 
@@ -2445,13 +2458,11 @@ async fn an_unlinked_grab_refuses_unknown_releases_unusable_clients_and_unprivil
             .queue_unlinked_release(&user, &start.id, &download_url, client_id)
             .await
             .expect_err(label);
-        assert!(
-            matches!(
-                error,
-                AppError::Validation(_)
-                    | AppError::ValidationRefused { .. }
-                    | AppError::ValidationRefusedWithCount { .. }
-            ),
+        assert_matches!(
+            error,
+            AppError::Validation(_)
+                | AppError::ValidationRefused { .. }
+                | AppError::ValidationRefusedWithCount { .. },
             "{label} client should be a validation error, got {error:?}"
         );
     }
@@ -2461,11 +2472,9 @@ async fn an_unlinked_grab_refuses_unknown_releases_unusable_clients_and_unprivil
         .queue_unlinked_release(&viewer, &start.id, &download_url, &enabled.id)
         .await
         .expect_err("permission gate");
-    assert!(
-        matches!(
-            denied,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        denied,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "{denied:?}"
     );
 }
@@ -2577,11 +2586,9 @@ async fn an_assigned_grab_needs_only_title_management() {
         .indexer_grab_clients(&manager, &start.id, &download_url, None)
         .await
         .expect_err("title-less grab clients need ManageSystemSettings");
-    assert!(
-        matches!(
-            denied,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        denied,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "{denied:?}"
     );
 
@@ -2605,7 +2612,7 @@ async fn an_assigned_grab_needs_only_title_management() {
         )
         .await
         .expect("an assigned grab needs only ManageTitles");
-    assert!(matches!(outcome, QueueDownloadOutcome::Queued(_)));
+    assert_matches!(outcome, QueueDownloadOutcome::Queued(_));
     assert_eq!(requests.lock().await.len(), 1);
     let grabbed = scope_states
         .get_acquisition_scope_state_for_title(&title.id, None)
@@ -2830,13 +2837,11 @@ async fn browser_downloads_count_against_the_indexer_even_when_a_later_member_fa
         .download_interactive_search_artifacts(&user, &targets(&search_id, &urls))
         .await
         .expect_err("the second fetch fails the batch");
-    assert!(
-        matches!(
-            error,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        error,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{error:?}"
     );
 
@@ -2878,8 +2883,8 @@ async fn browser_download_rejects_an_oversized_aggregate_without_grab_history() 
         .download_interactive_search_artifacts(&user, &targets(&search_id, &urls))
         .await
         .expect_err("aggregate payload is bounded");
-    assert!(
-        matches!(error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("64 MiB"))
+    assert_matches!(
+        error, AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message.contains("64 MiB")
     );
     assert!(grabbed_release_titles(&app).await.is_empty());
 }
@@ -3022,13 +3027,11 @@ async fn browser_downloads_refuse_empty_oversized_and_unprivileged_requests() {
         .download_interactive_search_artifacts(&user, &[])
         .await
         .expect_err("nothing selected");
-    assert!(
-        matches!(
-            empty,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        empty,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{empty:?}"
     );
 
@@ -3037,13 +3040,11 @@ async fn browser_downloads_refuse_empty_oversized_and_unprivileged_requests() {
         .download_interactive_search_artifacts(&user, &targets(&search_id, &too_many))
         .await
         .expect_err("over the per-request cap");
-    assert!(
-        matches!(
-            oversized,
-            AppError::Validation(_)
-                | AppError::ValidationRefused { .. }
-                | AppError::ValidationRefusedWithCount { .. }
-        ),
+    assert_matches!(
+        oversized,
+        AppError::Validation(_)
+            | AppError::ValidationRefused { .. }
+            | AppError::ValidationRefusedWithCount { .. },
         "{oversized:?}"
     );
 
@@ -3052,11 +3053,9 @@ async fn browser_downloads_refuse_empty_oversized_and_unprivileged_requests() {
         .download_interactive_search_artifacts(&viewer, &targets(&search_id, &urls[..1]))
         .await
         .expect_err("permission gate");
-    assert!(
-        matches!(
-            denied,
-            AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. }
-        ),
+    assert_matches!(
+        denied,
+        AppError::Unauthorized(_) | AppError::UnauthorizedReason { .. },
         "{denied:?}"
     );
 }

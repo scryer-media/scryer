@@ -260,7 +260,7 @@ impl AppUseCase {
         facet: Option<MediaFacet>,
         requested_library_ids: Option<Vec<String>>,
         query: Option<String>,
-        filter: crate::TitleCatalogFilter,
+        mut filter: crate::TitleCatalogFilter,
         mut sort: crate::TitleCatalogSort,
         limit: usize,
         offset: usize,
@@ -272,15 +272,14 @@ impl AppUseCase {
             .await?;
         let requested_library_ids = requested_library_ids
             .as_ref()
-            .map(|requested| {
+            .map_or_default(|requested| {
                 requested
                     .iter()
                     .map(|library_id| library_id.trim())
                     .filter(|library_id| !library_id.is_empty())
                     .map(str::to_owned)
                     .collect::<HashSet<_>>()
-            })
-            .unwrap_or_default();
+            });
         if !requested_library_ids.is_empty() {
             library_ids.retain(|library_id| requested_library_ids.contains(library_id));
         }
@@ -291,6 +290,8 @@ impl AppUseCase {
         {
             sort.episodes_aired_through = Some(self.runtime.environment.now().date_naive());
         }
+        self.prepare_title_catalog_filter(&mut filter, &library_ids)
+            .await?;
         self.services
             .catalog
             .titles
@@ -308,6 +309,30 @@ impl AppUseCase {
             .await
     }
 
+    /// Fills in what a catalog filter's conditions need from the application
+    /// before a store reads them: the clock's date for relative conditions,
+    /// and each scope's effective quality profile for a profile condition.
+    pub(crate) async fn prepare_title_catalog_filter(
+        &self,
+        filter: &mut crate::TitleCatalogFilter,
+        library_ids: &[String],
+    ) -> AppResult<()> {
+        filter
+            .conditions
+            .stamp_today(self.runtime.environment.now());
+        if filter.conditions.quality_profile_ids.is_none()
+            && filter
+                .conditions
+                .values
+                .iter()
+                .any(|condition| condition.field == crate::TitleCatalogValueField::QualityProfile)
+        {
+            filter.conditions.quality_profile_ids =
+                Some(self.title_catalog_profile_ids(library_ids).await?);
+        }
+        Ok(())
+    }
+
     pub async fn title_catalog_filter_options(
         &self,
         actor: &User,
@@ -320,15 +345,14 @@ impl AppUseCase {
             .await?;
         let requested_library_ids = requested_library_ids
             .as_ref()
-            .map(|requested| {
+            .map_or_default(|requested| {
                 requested
                     .iter()
                     .map(|library_id| library_id.trim())
                     .filter(|library_id| !library_id.is_empty())
                     .map(str::to_owned)
                     .collect::<HashSet<_>>()
-            })
-            .unwrap_or_default();
+            });
         if !requested_library_ids.is_empty() {
             library_ids.retain(|library_id| requested_library_ids.contains(library_id));
         }
@@ -337,6 +361,130 @@ impl AppUseCase {
             .catalog
             .titles
             .title_catalog_filter_options(facet, &library_ids, &root_folder_ids)
+            .await
+    }
+
+    /// The libraries whose titles a filter's option lists read: those the
+    /// actor may view in scope, narrowed to `requested_library_ids` when any
+    /// are named, each with its facet. A facet the instance has turned off
+    /// offers no options; the setting is read once per request.
+    async fn title_catalog_option_libraries(
+        &self,
+        actor: &User,
+        facet: Option<MediaFacet>,
+        requested_library_ids: Option<Vec<String>>,
+    ) -> AppResult<Vec<(String, Option<MediaFacet>)>> {
+        let permissions = self.library_permission_context(actor, facet.clone()).await?;
+        let disabled_facets = self.disabled_facets().await?;
+        let requested_library_ids = requested_library_ids
+            .as_ref()
+            .map_or_default(|requested| {
+                requested
+                    .iter()
+                    .map(|library_id| library_id.trim())
+                    .filter(|library_id| !library_id.is_empty())
+                    .map(str::to_owned)
+                    .collect::<HashSet<_>>()
+            });
+        let facet_by_library_id = permissions
+            .libraries
+            .iter()
+            .map(|library| (library.id.as_str(), library.facet.clone()))
+            .collect::<HashMap<_, _>>();
+        let library_facet = |library_id: &str| {
+            facet_by_library_id.get(library_id).cloned().or_else(|| {
+                [MediaFacet::Movie, MediaFacet::Series, MediaFacet::Anime]
+                    .into_iter()
+                    .find(|facet| {
+                        scryer_domain::default_library_id_for_facet(facet) == library_id
+                    })
+            })
+        };
+        Ok(permissions
+            .library_ids(scryer_domain::LibraryPermission::View)
+            .into_iter()
+            .filter(|library_id| {
+                requested_library_ids.is_empty() || requested_library_ids.contains(library_id)
+            })
+            .map(|library_id| {
+                let facet = library_facet(&library_id);
+                (library_id, facet)
+            })
+            .filter(|(_, facet)| {
+                facet
+                    .as_ref()
+                    .is_none_or(|facet| !disabled_facets.contains(facet))
+            })
+            .collect())
+    }
+
+    /// The distinct stored values of `field` across the titles the actor may
+    /// view in scope, for a filter picker.
+    pub async fn title_catalog_value_options(
+        &self,
+        actor: &User,
+        facet: Option<MediaFacet>,
+        requested_library_ids: Option<Vec<String>>,
+        root_folder_ids: Vec<String>,
+        field: crate::TitleCatalogValueField,
+    ) -> AppResult<Vec<String>> {
+        if field == crate::TitleCatalogValueField::QualityProfile {
+            // Profiles are listed with their names by
+            // `title_catalog_quality_profile_options`.
+            return Ok(Vec::new());
+        }
+        let library_ids = self
+            .title_catalog_option_libraries(actor, facet.clone(), requested_library_ids)
+            .await?
+            .into_iter()
+            .map(|(library_id, _)| library_id)
+            .collect::<Vec<_>>();
+        self.services
+            .catalog
+            .titles
+            .title_catalog_value_options(facet, &library_ids, &root_folder_ids, field)
+            .await
+    }
+
+    /// The quality profiles the titles the actor may view in scope can
+    /// resolve to, as `(id, name)` sorted by name: the choices of the
+    /// catalog's quality profile filter. Needs only view access to a library,
+    /// unlike the quality profile settings. A facet's default profile is a
+    /// choice only when a library of that facet is in scope.
+    pub async fn title_catalog_quality_profile_options(
+        &self,
+        actor: &User,
+        facet: Option<MediaFacet>,
+        requested_library_ids: Option<Vec<String>>,
+    ) -> AppResult<Vec<(String, String)>> {
+        let libraries = self
+            .title_catalog_option_libraries(actor, facet.clone(), requested_library_ids)
+            .await?;
+        if libraries.is_empty() {
+            return Ok(Vec::new());
+        }
+        let mut facets = Vec::new();
+        for library_facet in libraries.iter().filter_map(|(_, facet)| facet.clone()) {
+            if !facets.contains(&library_facet) {
+                facets.push(library_facet);
+            }
+        }
+        let library_ids = libraries
+            .into_iter()
+            .map(|(library_id, _)| library_id)
+            .collect::<Vec<_>>();
+        let override_ids = self
+            .services
+            .catalog
+            .titles
+            .title_catalog_value_options(
+                facet,
+                &library_ids,
+                &[],
+                crate::TitleCatalogValueField::QualityProfile,
+            )
+            .await?;
+        self.title_catalog_profile_choices(&library_ids, &facets, &override_ids)
             .await
     }
 
@@ -352,15 +500,14 @@ impl AppUseCase {
             .await?;
         let requested_library_ids = requested_library_ids
             .as_ref()
-            .map(|requested| {
+            .map_or_default(|requested| {
                 requested
                     .iter()
                     .map(|library_id| library_id.trim())
                     .filter(|library_id| !library_id.is_empty())
                     .map(str::to_owned)
                     .collect::<HashSet<_>>()
-            })
-            .unwrap_or_default();
+            });
         if !requested_library_ids.is_empty() {
             library_ids.retain(|library_id| requested_library_ids.contains(library_id));
         }
@@ -384,15 +531,14 @@ impl AppUseCase {
             .await?;
         let requested_library_ids = requested_library_ids
             .as_ref()
-            .map(|requested| {
+            .map_or_default(|requested| {
                 requested
                     .iter()
                     .map(|library_id| library_id.trim())
                     .filter(|library_id| !library_id.is_empty())
                     .map(str::to_owned)
                     .collect::<HashSet<_>>()
-            })
-            .unwrap_or_default();
+            });
         if !requested_library_ids.is_empty() {
             library_ids.retain(|library_id| requested_library_ids.contains(library_id));
         }
@@ -462,15 +608,14 @@ impl AppUseCase {
             .await?;
         let requested_library_ids = requested_library_ids
             .as_ref()
-            .map(|requested| {
+            .map_or_default(|requested| {
                 requested
                     .iter()
                     .map(|library_id| library_id.trim())
                     .filter(|library_id| !library_id.is_empty())
                     .map(str::to_owned)
                     .collect::<HashSet<_>>()
-            })
-            .unwrap_or_default();
+            });
         if !requested_library_ids.is_empty() {
             library_ids.retain(|library_id| requested_library_ids.contains(library_id));
         }
@@ -651,16 +796,21 @@ impl AppUseCase {
         library_filter: Option<Vec<String>>,
         title_id: Option<&str>,
     ) -> AppResult<Vec<CutoffUnmetItem>> {
-        self.compute_cutoff_unmet_items_for_search(facet, library_filter, title_id, true)
+        self.compute_cutoff_unmet_items_for_search(facet, library_filter, title_id, true, true)
             .await
     }
 
+    /// Scopes whose primary file sits below its quality profile's cutoff.
+    /// With `include_added_profiles`, each added quality profile's files are
+    /// measured against that profile's cutoff too; without it only the main
+    /// profile's are, and nothing more is read.
     pub(crate) async fn compute_cutoff_unmet_items_for_search(
         &self,
         facet: Option<MediaFacet>,
         library_filter: Option<Vec<String>>,
         title_id: Option<&str>,
         respect_title_monitoring: bool,
+        include_added_profiles: bool,
     ) -> AppResult<Vec<CutoffUnmetItem>> {
         let mut libraries = self.services.catalog.libraries.list(facet.clone()).await?;
         if let Some(filter) = library_filter {
@@ -702,27 +852,81 @@ impl AppUseCase {
             .list_cutoff_unmet_quality_summaries(&title_ids)
             .await?;
 
+        // A profile without a quality-tier gate ignores the tier cutoff; its
+        // titles are nominated by the format-score cutoff sweep instead.
+        fn tier_cutoff(profile: &QualityProfile) -> Option<(Vec<String>, String)> {
+            if !profile.criteria.allow_upgrades || !profile.criteria.tier_cutoff_applies() {
+                return None;
+            }
+            let normalized_cutoff_tier = profile.criteria.search_cutoff_tier()?;
+            Some((profile.criteria.quality_tiers.clone(), normalized_cutoff_tier))
+        }
+
         let mut title_map = HashMap::new();
         let mut cutoff_profile_map = HashMap::new();
+        let main = scryer_domain::ProfileSlot::main();
         for (title, profile) in monitored_titles {
-            // A profile without a quality-tier gate ignores the tier cutoff;
-            // its titles are nominated by the format-score cutoff sweep instead.
-            if !profile.criteria.allow_upgrades || !profile.criteria.tier_cutoff_applies() {
-                continue;
+            if let Some(cutoff) = tier_cutoff(&profile) {
+                cutoff_profile_map.insert((title.id.clone(), main.clone()), cutoff);
             }
-
-            let Some(normalized_cutoff_tier) = profile.criteria.search_cutoff_tier() else {
-                continue;
-            };
-
-            cutoff_profile_map.insert(
-                title.id.clone(),
-                (
-                    profile.criteria.quality_tiers.clone(),
-                    normalized_cutoff_tier,
-                ),
-            );
             title_map.insert(title.id.clone(), title);
+        }
+        // Each added quality profile's files are measured against that
+        // profile's own cutoff. One batched read of the titles' profiles, and
+        // one of the profile catalog, only when an added profile holds files.
+        let mut added_title_ids = quality_summaries
+            .iter()
+            .filter(|summary| {
+                include_added_profiles
+                    && !summary.profile_slot.is_main()
+                    && title_map.contains_key(summary.title_id.as_str())
+            })
+            .map(|summary| summary.title_id.clone())
+            .collect::<Vec<_>>();
+        added_title_ids.sort();
+        added_title_ids.dedup();
+        // A failed read of the titles' profiles leaves the added profiles
+        // out of this pass; main's items stand.
+        let slots_by_title = if added_title_ids.is_empty() {
+            HashMap::new()
+        } else {
+            match self
+                .services
+                .library
+                .quality_profile_slots
+                .effective_profile_slots_for_titles(&added_title_ids)
+                .await
+            {
+                Ok(slots_by_title) => slots_by_title,
+                Err(error) => {
+                    tracing::warn!(
+                        error = %error,
+                        "added quality profiles could not be read; their files are left out of this cutoff pass"
+                    );
+                    HashMap::new()
+                }
+            }
+        };
+        if !slots_by_title.is_empty() {
+            let catalog = self.load_quality_profiles().await?;
+            for (title_id, slots) in slots_by_title {
+                for slot in slots {
+                    let scryer_domain::EffectiveProfileSlot::Added {
+                        profile_slot,
+                        quality_profile_id,
+                        ..
+                    } = slot
+                    else {
+                        continue;
+                    };
+                    if let Some(cutoff) =
+                        crate::settings::runtime::quality_profile_by_id(&catalog, &quality_profile_id)?
+                            .and_then(tier_cutoff)
+                    {
+                        cutoff_profile_map.insert((title_id.clone(), profile_slot), cutoff);
+                    }
+                }
+            }
         }
 
         let mut items = Vec::new();
@@ -731,7 +935,7 @@ impl AppUseCase {
                 continue;
             };
             let Some((quality_tiers, normalized_cutoff_tier)) =
-                cutoff_profile_map.get(summary.title_id.as_str())
+                cutoff_profile_map.get(&(summary.title_id.clone(), summary.profile_slot.clone()))
             else {
                 continue;
             };
@@ -779,6 +983,7 @@ impl AppUseCase {
                 digital_release_date: title.digital_release_date.clone(),
                 metadata_fetched: title.metadata_fetched_at.is_some(),
                 movie_release_dates: title.movie_release_dates.clone(),
+                profile_slot: summary.profile_slot,
             });
         }
 
@@ -841,14 +1046,13 @@ impl AppUseCase {
             .collect::<HashSet<_>>();
         let requested_library_ids = requested_library_ids
             .as_ref()
-            .map(|requested| {
+            .map_or_default(|requested| {
                 requested
                     .iter()
                     .map(|library_id| library_id.trim())
                     .filter(|library_id| !library_id.is_empty())
                     .collect::<HashSet<_>>()
-            })
-            .unwrap_or_default();
+            });
         if !requested_library_ids.is_empty() {
             library_ids.retain(|library_id| requested_library_ids.contains(library_id.as_str()));
         }
@@ -1188,6 +1392,7 @@ impl AppUseCase {
         &self,
         title: &Title,
         scope: &SubmissionScope,
+        profile_slot: &scryer_domain::ProfileSlot,
     ) -> AppResult<Vec<SubmissionScopeConflict>> {
         let submissions = self
             .services
@@ -1206,14 +1411,21 @@ impl AppUseCase {
             .list_snapshot_outcome_excluding_client_types(100, &[])
             .await?;
 
-        self.find_blocking_download_submissions_from_snapshot(title, scope, &submissions, &snapshot)
-            .await
+        self.find_blocking_download_submissions_from_snapshot(
+            title,
+            scope,
+            profile_slot,
+            &submissions,
+            &snapshot,
+        )
+        .await
     }
 
     pub(crate) async fn find_blocking_download_submissions_from_snapshot(
         &self,
         title: &Title,
         scope: &SubmissionScope,
+        profile_slot: &scryer_domain::ProfileSlot,
         submissions: &[DownloadSubmission],
         snapshot: &DownloadClientSnapshotOutcome,
     ) -> AppResult<Vec<SubmissionScopeConflict>> {
@@ -1231,6 +1443,7 @@ impl AppUseCase {
         Self::find_blocking_download_submissions_in_state(
             title,
             scope,
+            profile_slot,
             submissions,
             snapshot,
             &episodes,
@@ -1245,9 +1458,15 @@ impl AppUseCase {
     /// simply gone (Sonarr's `QueueSpecification` reads only the live queue).
     /// Only while a client is blocked is its silence uninformative, and only
     /// then does an overlapping row hold the scope.
+    ///
+    /// Only downloads for `profile_slot`, the quality profile the new grab is
+    /// for, block or are replaced by it: each profile of a title keeps its own
+    /// copy, and a second copy of the same release is stopped by the
+    /// other-profile hold, not here.
     pub(crate) fn find_blocking_download_submissions_in_state(
         title: &Title,
         scope: &SubmissionScope,
+        profile_slot: &scryer_domain::ProfileSlot,
         submissions: &[DownloadSubmission],
         snapshot: &DownloadClientSnapshotOutcome,
         episodes: &[scryer_domain::Episode],
@@ -1260,7 +1479,9 @@ impl AppUseCase {
 
         let mut conflicts = Vec::new();
         for submission in submissions {
-            if !submission_scopes_overlap(&title.id, &submission.scope, scope, episodes) {
+            if submission.profile_slot != *profile_slot
+                || !submission_scopes_overlap(&title.id, &submission.scope, scope, episodes)
+            {
                 continue;
             }
 
@@ -1276,6 +1497,7 @@ impl AppUseCase {
                     scope: submission.scope.clone(),
                     state: Some(DownloadQueueState::Queued),
                     replaceable: false,
+                    profile_slot: submission.profile_slot.clone(),
                 });
                 continue;
             }
@@ -1318,6 +1540,7 @@ impl AppUseCase {
                 scope: submission.scope.clone(),
                 state: Some(queue_item.state),
                 replaceable: queue_state_is_replaceable(queue_item.state),
+                profile_slot: submission.profile_slot.clone(),
             });
         }
 
@@ -1398,6 +1621,7 @@ impl AppUseCase {
         self.reset_wanted_items_for_submission_scope(
             &conflict.title_id,
             &conflict.scope,
+            &conflict.profile_slot,
             queued_in_place,
         )
         .await

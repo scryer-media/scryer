@@ -4767,11 +4767,14 @@ const ja: LocaleDictionary = {
   "dashboard.rootCount": "ルート {{count}} 件",
   "dashboard.rootCountOne": "ルート 1 件",
   "dashboard.storageFree": "空き {{size}}",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop はこのフォルダーについて Mac のメインディスクの値を報告します。実際の空き容量は異なる場合があります。",
   "dashboard.storageUnavailable": "使用量を取得できません",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "このライブラリで {{size}}",
-  "dashboard.storageLibraryUsageHint":
-    "このライブラリは {{library}} TB を使用しています。ボリューム全体では {{used}} TB が使用中です",
+  "dashboard.storageRootSize": "ここに {{size}}",
+  "dashboard.storageRingHint":
+    "このフォルダーはディスクの {{folder}}% を占めています。ディスクの使用率は {{disk}}% です。",
   "dashboard.tagLow": "残少",
   "dashboard.tagCrit": "危険",
   "dashboard.queueCount": "{{count}} 件実行中",
@@ -4883,7 +4886,6 @@ const ja: LocaleDictionary = {
     "同期でデータが取得されると、ここにディスカバリーのフィードが表示されます。",
   "discovery.clearAll": "すべてクリア",
   "discovery.releaseYear": "公開年",
-  "discovery.minimumRating": "最低評価",
   "discovery.studio": "スタジオ",
   "discovery.section.newOnStreaming": "配信開始",
   "discovery.section.newOnPhysical": "Blu-ray 新作",
@@ -5591,6 +5593,7 @@ const ja: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "このコンテンツカテゴリのグローバルデフォルトに戻すには継承を使用してください。",
   "settings.qualityProfileInheritLabel": "グローバルから継承",
+  "settings.qualityProfileInheritNamed": "グローバルから継承（{{name}}）",
   "settings.qualityProfileCatalogInvalid":
     "品質プロファイルカタログが有効なJSONではありません。",
   "settings.qualityProfileUnknown": "不明な品質プロファイル ID「{{id}}」。",
@@ -6162,6 +6165,8 @@ const ja: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "映像コーデック（例: x265）",
   "settings.renameTokenAudioCodec": "音声コーデック（例: DTS）",
   "settings.renameTokenAudioChannels": "音声チャンネル（例: 5.1）",
+  "settings.renameTokenAudioLanguages": "音声トラックの言語（例: JPN+ENG）",
+  "settings.renameTokenVideoBitDepth": "映像のビット深度（例: 10）",
   "settings.renameTokenSeason": "シーズン番号",
   "settings.renameTokenSeasonOrder": "シーズン順序（物語上の位置）",
   "settings.renameTokenSeasonName": "コミュニティ番号でのシーズン名",
@@ -6445,6 +6450,9 @@ const ja: LocaleDictionary = {
   "settings.languageChangeConfirm": "言語を変更する",
   "settings.metadataRehydrationStarted":
     "メタデータのリハイドレーションが開始されました。タイトルはバックグラウンドで更新されます。",
+  "settings.metadataLanguageMismatch":
+    "タイトルと説明は次の言語で取得されています: {{current}}",
+  "settings.metadataLanguageApply": "メタデータに{{language}}を使用",
   "theme.label": "テーマ",
   "theme.light": "ライト",
   "theme.dark": "ダーク",
@@ -6530,6 +6538,7 @@ const ja: LocaleDictionary = {
   "search.monitorType.futureEpisodes": "今後のエピソード",
   "search.monitorType.missingAndFutureEpisodes": "未取得 + 今後のエピソード",
   "search.monitorType.allEpisodes": "すべてのエピソード",
+  "search.monitorType.firstSeason": "シーズン 1",
   "search.monitorType.pilot": "パイロットエピソード",
   "search.monitorType.allSeasonPilots": "各シーズンの第 1 話",
   "search.monitorType.none": "なし",
@@ -6563,6 +6572,7 @@ const ja: LocaleDictionary = {
   "toast.releaseGrabbed": "リリースを取得しました",
   "toast.titleImported": "タイトルをインポートしました",
   "toast.viewInCatalog": "カタログで表示",
+  "toast.viewInActivity": "アクティビティで表示",
 
   "label.back": "戻る",
   "label.close": "閉じる",
@@ -6807,6 +6817,7 @@ const ja: LocaleDictionary = {
   "title.catalogFilters.retry": "フィルターオプションを再試行",
   "title.defaultRootFolder": "デフォルト（{{path}}）",
   "title.inheritDefault": "デフォルトを継承",
+  "title.inheritQualityProfile": "継承（{{name}}）",
   "title.monitoredSection": "モニタリング中の{{facet}}",
   "title.searchReleasesAction": "リリースを検索",
   "title.queueLatest": "最新をキューに追加",
@@ -7470,6 +7481,10 @@ const ja: LocaleDictionary = {
   "activity.filterBarLabel": "ダウンロードアクティビティのフィルター",
   "activity.import": "インポート",
   "activity.activity": "アクティビティ",
+  "media.posterCountdown.leavingToday": "今日削除予定",
+  "media.posterCountdown.leavingTomorrow": "明日削除予定",
+  "media.posterCountdown.leavingInDays": "{{count}}日後に削除予定",
+  "media.posterCountdown.leavingInDays.one": "{{count}}日後に削除予定",
   "activity.history": "履歴",
   "activity.importFilter.pending": "保留中",
   "activity.importFilter.blocked": "ブロック中",
@@ -7882,6 +7897,8 @@ const ja: LocaleDictionary = {
   "settings.rulePackAuthor": "作成者",
   "settings.rulePackInstall": "インストール",
   "settings.rulePackInstalling": "インストールしています…",
+  "settings.rulePackTagFilter": "タグフィルター",
+  "settings.rulePackTagFilterAll": "すべてのタイトル",
   "settings.ruleLibraryCommunityEmpty":
     "利用可能なコミュニティ ルール パックはありません。プラグイン レジストリを更新して、新しいパックを確認します。",
   "settings.arrImportAction": "Arr からインポート",
@@ -8201,6 +8218,8 @@ const ja: LocaleDictionary = {
   "settings.refSectionProfile": "— 有効な品質プロファイルの設定",
   "settings.refProfileId": "プロファイルの一意の識別子",
   "settings.refProfileName": "プロファイルの表示名",
+  "settings.refProfileMain":
+    "タイトルのメイン品質プロファイルかどうか。追加された品質プロファイルでは false",
   "settings.refProfileQualityTiers": "許容する品質の階層の順序付きリスト",
   "settings.refProfileArchivalQuality":
     "アーカイブ品質とみなす最高の品質の階層",
@@ -9468,6 +9487,9 @@ const ja: LocaleDictionary = {
   "wanted.scoreBreakdown": "スコアの内訳",
   "wanted.tabWanted": "ウォンテッド項目",
   "wanted.tabCutoff": "カットオフ未達",
+  "wanted.tabWaiting": "公開待ち",
+  "waiting.title": "公開待ち",
+  "waiting.noItems": "公開を待っている監視中の映画はありません。",
   "cutoff.title": "アップグレード",
   "cutoff.searchAll": "すべて検索",
   "cutoff.searchProgress": "{{total}}件中{{current}}件を検索中…",
@@ -10546,6 +10568,16 @@ const ja: LocaleDictionary = {
   "settings.refLifecycleSectionLibrary": "— 対象が属するライブラリ",
   "settings.refLifecycleLibraryId": "対象を保持しているライブラリの識別子",
   "settings.refLifecycleLibraryName": "そのライブラリの表示名",
+  "settings.refLifecycleSectionQualityProfile":
+    "— この評価の対象となる品質プロファイル",
+  "settings.refLifecycleQualityProfileId":
+    "品質プロファイルの ID（判明している場合）",
+  "settings.refLifecycleQualityProfileName":
+    "品質プロファイルの名前（判明している場合）",
+  "settings.refLifecycleQualityProfileMain":
+    "タイトルのメイン品質プロファイルかどうか",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" はすべてのファイルを対象にタイトル全体のアクションを決定し、"quality_profile" はこのプロファイルのファイルだけを対象にファイル、検索、品質プロファイル、字幕のアクションを決定します',
   "settings.refLifecycleSectionSeason": "シーズン（シーズンのヘッドのみ）",
   "settings.refLifecycleSeasonId": "判定中のシーズンの ID。",
   "settings.refLifecycleSeasonFacts":
@@ -11813,6 +11845,12 @@ const ja: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "タグはまだ定義されていません。管理者が設定 > タグで定義します。",
   "title.bulkAddTags": "タグを追加",
+  "title.bulkAddedQualityProfiles":
+    "追加の品質プロファイル",
+  "title.bulkQualityProfileSkipped":
+    "{{count}} 件のタイトルは変更されませんでした: {{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "この変更はそれらには適用されません。",
   "title.bulkRemoveTags": "タグを外す",
   "title.catalogFilters.themes": "テーマ",
   "title.catalogFilters.selectThemes": "テーマを選択...",
@@ -12855,7 +12893,7 @@ const ja: LocaleDictionary = {
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr: First Season Rolling",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "シーズン 1 のみをモニタリングして追加された番組向けです。以降の各シーズンは、視聴者の誰かが前のシーズンの最後から 2 話の位置に達するとモニタリングされ、あわせて検索も行います。これはそのエピソードの開始から約 15 分以内に行われます。すでに完全にモニタリングされているシーズンや、誰かがすでに見終えたシーズンはそのまま残ります。視聴状況が不完全な場合は保留になります。何も削除されません。",
+    "モニタリングの種類「シーズン 1」で追加された番組向けです。以降の各シーズンは、視聴者の誰かが前のシーズンの最後から 2 話の位置に達するとモニタリングされ、あわせて検索も行います。これはそのエピソードの開始から約 15 分以内に行われます。すでに完全にモニタリングされているシーズンや、誰かがすでに見終えたシーズンはそのまま残ります。視聴状況が不完全な場合は保留になります。何も削除されません。",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr: All Season Pilot Rolling",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
@@ -13170,6 +13208,10 @@ const ja: LocaleDictionary = {
     "保留: この移動が指定するルートフォルダーは、タイトルのライブラリのルートではありません。",
   "settings.lifecycleExecutionReason.moveRefused":
     "保留: 移動が拒否されたか、計画が古くなりました。ファイルはそのまま残り、移動は再試行されます。",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "未処理: 判断の対象だった品質プロファイルは、もうこのタイトルのものではありません。削除されたか、オフにされました。",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "追加の品質プロファイルでは、シーズンやエピソードのファイルを削除できません。削除できるのは、そのプロファイルのタイトル全体のファイルだけです。",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "移動の計画が開始前に変わりました。次回の処理で再度計画されます。",
   "settings.lifecycleExecutionCause.blockedItems":
@@ -13192,6 +13234,10 @@ const ja: LocaleDictionary = {
     "この名前の品質プロファイルがないため、ルールで適用できません。",
   "error.ruleQualityProfileAmbiguous":
     "この名前の品質プロファイルが複数あります。ルールが 1 つのプロファイルを指定するように、いずれかの名前を変更してください。",
+  "error.ruleAddedQualityProfileUnknown":
+    "このルールが適用されるライブラリには、この名前の品質プロファイルを追加しているものがないため、ルールはそれをオフにできません。",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "このルールが適用されるライブラリに、この名前の品質プロファイルが複数追加されています。ルールが1つのプロファイルを指すように、いずれかの名前を変更してください。",
   "error.ruleMonitorUnsupported":
     "このルールが適用されるライブラリで、このモニタリングの種類を受け付けるものはありません。",
   "error.ruleAudioLanguageUnknown": "Scryer はこの音声言語を認識していません。",
@@ -13984,6 +14030,7 @@ const ja: LocaleDictionary = {
     "シーズン番号（カンマ区切り）",
   "ruleOutput.request.set_required_audio_languages": "必須の音声言語",
   "ruleOutput.request.set_preferred_audio_languages": "優先する音声言語",
+  "ruleOutput.request.disable_quality_profiles": "品質プロファイルをオフにする",
   "ruleOutput.request.add_tags": "タグを追加",
   "ruleOutput.request.notify": "通知",
   "ruleOutput.request.mark_bad": "ファイルを不良としてマーク",
@@ -14078,6 +14125,630 @@ const ja: LocaleDictionary = {
     "このプラットフォームでは報告されたファイルの削除はサポートされていません。代わりに不良としてマークしてください。",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "この項目はタイトルの不良ファイルとしてマークされています。復元してマークを解除するには確認してください。",
+  "settings.posterOverlays.pushItemSeasons": "シーズンのポスター:",
+  "settings.posterOverlays.pushItemEpisodes": "エピソードのタイトルカード:",
+  "settings.posterOverlays.pushItemBadged": "カウントダウン付き: {{count}}",
+  "settings.posterOverlays.pushItemUnsupported": "サーバー非対応: {{count}}",
+  "settings.posterOverlays.pushItemSkipped": "スキップ: {{count}}",
+  "settings.posterOverlays.showDeletionDates": "ライフサイクルの削除日を表示",
+  "settings.posterOverlays.showDeletionDatesHelp":
+    "ライフサイクルルールがまもなく削除する作品・シーズン・エピソードに、ポスター送信がオンのメディアサーバーと Scryer で「残り N 日」バッジを表示します。ライブラリのオーバーレイをオンにする必要はありません。",
+  "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
+    "Silo API のアドレスは、認証情報・クエリ・フラグメントを含まない HTTP または HTTPS の URL にしてください。",
+  "error.reason.MEDIA_SERVER_SILO_NOT_DETECTED":
+    "Silo API のアドレスが Silo として応答しませんでした。",
+  "settings.mediaServerSiloApiUrl": "Silo API のアドレス",
+  "settings.mediaServerSiloApiUrlHelp":
+    "Silo 経由で提供される Jellyfin 接続用: Silo 独自の API アドレスです。ポスターオーバーレイの送信など、Jellyfin の API でできない処理に Scryer が使います。Jellyfin の場合は空欄のままにしてください。",
+  "settings.mediaServerSiloDetected": "Silo を検出しました",
+  "settings.posterOverlays.title": "ポスターオーバーレイ",
+  "settings.posterOverlays.navTemplates": "ライブラリのテンプレート",
+  "settings.posterOverlays.navCollections": "リストとコレクション",
+  "settings.posterOverlays.navSync": "同期",
+  "settings.posterOverlays.collectionsDescription":
+    "Plex でコレクションとして表示されるリストのポスターです。どのリストをコレクションにするか、またその順序は、リストページで選びます。",
+  "settings.posterOverlays.description":
+    "各タイトル自身のメディアファイルをもとに、ポスターに品質バッジ（解像度、HDR、音声、エディション）を描画します。元の画像は保持され、インポートやアップグレードの後にポスターは自動で再構築されます。",
+  "settings.posterOverlays.loadError":
+    "ポスターオーバーレイの設定を読み込めませんでした。",
+  "settings.posterOverlays.saveError": "変更を保存できませんでした。",
+  "settings.posterOverlays.revertError": "ポスターを元に戻せませんでした。",
+  "settings.posterOverlays.validateError":
+    "テンプレートを確認できませんでした。",
+  "settings.posterOverlays.statusTitle": "状態",
+  "settings.posterOverlays.counts":
+    "有効なライブラリのポスター {{total}} 件のうち {{rendered}} 件にオーバーレイがあります。",
+  "settings.posterOverlays.failedCount": "{{count}} 件は描画できませんでした。",
+  "settings.posterOverlays.noArtworkCount":
+    "{{count}} 件には描画先のポスター画像がまだありません。メタデータからポスターが提供されると描画されます。",
+  "settings.posterOverlays.rebuild": "今すぐ再構築",
+  "settings.posterOverlays.rebuildQueued":
+    "オーバーレイの再構築を開始しました。変更のないポスターはスキップされます。",
+  "settings.posterOverlays.passRunning":
+    "再構築中: {{total}} 件中 {{processed}} 件のタイトルを確認、{{rendered}} 件を再描画しました。",
+  "settings.posterOverlays.passQueued": "再構築を待機中です。",
+  "settings.posterOverlays.pushTitle": "メディアサーバー",
+  "settings.posterOverlays.pushHelp":
+    "オーバーレイ付きの各ポスターを、そのタイトルが照合されているサーバー上のアイテムにアップロードします。Plex のポスターはロックされ、Plex の定期メンテナンス時間中は Plex に触れません。Silo として検出された Jellyfin 接続には、Silo 独自の API でポスターを送信します。その後サーバー側で変更したポスターには手を加えません。サーバーをオフにすると、オーバーレイなしの各ポスターがそのサーバーに戻されます。",
+  "settings.posterOverlays.pushFor": "{{server}} にポスターを送信",
+  "settings.posterOverlays.pushOn": "ポスターは {{server}} に送信されます。",
+  "settings.posterOverlays.pushOff":
+    "オーバーレイなしのポスターが {{server}} に戻されます。",
+  "settings.posterOverlays.pushCounts": "最新: {{count}} 件",
+  "settings.posterOverlays.pushChangedCount":
+    "サーバー側で変更済みのためそのまま: {{count}} 件",
+  "settings.posterOverlays.pushFailedCount": "失敗: {{count}} 件",
+  "settings.posterOverlays.pushUnavailable":
+    "接続できません: 接続がオフになっているか、認証情報がありません。",
+  "settings.posterOverlays.pushSilo": "Silo",
+  "settings.posterOverlays.pushNoServers":
+    "メディアサーバーへの接続はまだありません。メディアサーバーで追加してください。",
+  "settings.posterOverlays.pushLoadError":
+    "メディアサーバーを読み込めませんでした。",
+  "settings.posterOverlays.refusal.unavailable":
+    "このサーバーではポスターオーバーレイを利用できません。",
+  "settings.posterOverlays.refusal.reconcileIntervalTooShort":
+    "完全な確認の間隔は 15 分以上にしてください。",
+  "settings.posterOverlays.refusal.templateNameEmpty":
+    "テンプレートに名前を付けてください。",
+  "settings.posterOverlays.refusal.previewFacetUnknown":
+    "プレビュー用のポスターは映画、シリーズ、アニメのライブラリから取得されます。",
+  "settings.posterOverlays.refusal.pushProviderUnsupported":
+    "この種類のサーバーにはポスターを送信できません。",
+  "settings.posterOverlays.refusal.pushFormatUnsupported":
+    "サーバーはこの画像形式のポスターを受け付けません。",
+  "settings.posterOverlays.refusal.pushImageTooLarge":
+    "縮小してもポスターが大きすぎて送信できませんでした。",
+  "settings.posterOverlays.refusal.plexCollectionsUnavailable":
+    "このサーバーでは Plex コレクションを利用できません。",
+  "settings.posterOverlays.refusal.collectionListNotPublic":
+    "Plex でコレクションとして表示できるのは公開リストだけです。",
+  "settings.posterOverlays.refusal.collectionNotShown":
+    "まずこのリストを Plex でコレクションとして表示してください。",
+  "settings.posterOverlays.refusal.collectionProviderNotShown":
+    "このプロバイダーのリストは Plex に表示されていません。",
+  "settings.posterOverlays.refusal.collectionColourInvalid":
+    "色は #rrggbb の形式で指定してください。",
+  "settings.posterOverlays.refusal.collectionTextTooLong":
+    "ラベルは 60 文字以内にしてください。",
+  "settings.posterOverlays.refusal.collectionLogoTooLarge":
+    "ロゴは 2 MB 以内にしてください。",
+  "settings.posterOverlays.refusal.collectionLogoUnsupported":
+    "ロゴには PNG、JPEG、WebP の画像を使えます。",
+  "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
+    "ロゴはプロバイダーのものかアップロードしたものを使うか、ロゴなしにしてください。",
+  "settings.posterOverlays.revertAll": "すべて元に戻す",
+  "settings.posterOverlays.revertConfirmTitle":
+    "すべてのポスターを元に戻しますか？",
+  "settings.posterOverlays.revertConfirm":
+    "すべてのライブラリでオーバーレイがオフになり、各ポスターは再び元の画像から提供されます。描画済みのオーバーレイは削除され、元の画像は保持されます。",
+  "settings.posterOverlays.reverted":
+    "{{count}} 件のポスターを元に戻しました。",
+  "settings.posterOverlays.librariesTitle": "ライブラリ",
+  "settings.posterOverlays.library": "ライブラリ",
+  "settings.posterOverlays.template": "テンプレート",
+  "settings.posterOverlays.enabled": "有効",
+  "settings.posterOverlays.enableFor": "{{library}} のポスターオーバーレイ",
+  "settings.posterOverlays.builtinTemplate": "組み込み",
+  "settings.posterOverlays.countdownTitle": "削除カウントダウン",
+  "settings.posterOverlays.countdownTemplate": "カウントダウンのテンプレート",
+  "settings.posterOverlays.countdownTemplateHelp": "作品が削除される時期を示すバッジを、Scryer とメディアサーバーのポスターに描画します。エピソードのタイトルカードは組み込みの 1 行バッジのままです。",
+  "settings.posterOverlays.countdownStyle.cornerRibbon": "右上のコーナーリボン",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "左上のコーナーリボン",
+  "settings.posterOverlays.countdownStyle.flag": "フラッグ",
+  "settings.posterOverlays.countdownStyle.bookmark": "しおり",
+  "settings.posterOverlays.countdownStyle.badge": "バッジ",
+  "settings.posterOverlays.newCountdownTemplate": "新しいカウントダウンテンプレート",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown": "そのカウントダウンテンプレートはもう存在しません。別のものを選んでください。",
+  "settings.posterOverlays.renderingTitle": "描画",
+  "settings.posterOverlays.reconcileHours": "定期確認（時間）",
+  "settings.posterOverlays.reconcileHelp":
+    "見落とした変更や新しい画像がないか、各ポスターを再確認する間隔です。確認は夜間の午前3時から9時の間にのみ行われます。",
+  "settings.posterOverlays.settingsSaved": "オーバーレイの設定を保存しました。",
+  "settings.posterOverlays.settingsInvalid":
+    "両方の設定に数値を入力してください。",
+  "settings.posterOverlays.templatesTitle": "テンプレート",
+  "settings.posterOverlays.newTemplate": "新しいテンプレート",
+  "settings.posterOverlays.noTemplates":
+    "カスタムテンプレートはありません。ライブラリは組み込みテンプレートを使います。",
+  "settings.posterOverlays.templateName": "名前",
+  "settings.posterOverlays.templateNameRequired":
+    "テンプレートに名前を付けてください。",
+  "settings.posterOverlays.templateSvg": "SVG",
+  "settings.posterOverlays.templateHelp":
+    "テンプレート形式バージョン {{version}}。フィールド: {{fields}}。",
+  "settings.posterOverlays.validate": "テンプレートを確認",
+  "settings.posterOverlays.addBadge": "バッジを追加",
+  "settings.posterOverlays.badges": "バッジ",
+  "settings.posterOverlays.noBadges":
+    "バッジはまだありません。上で追加してください。",
+  "settings.posterOverlays.removeBadge": "バッジを削除",
+  "settings.posterOverlays.badgeKindResolution": "解像度",
+  "settings.posterOverlays.badgeKindHdr": "HDR",
+  "settings.posterOverlays.badgeKindAudio": "音声",
+  "settings.posterOverlays.badgeKindEdition": "エディション",
+  "settings.posterOverlays.badgeKindStatus": "シリーズの状態",
+  "settings.posterOverlays.badgeKindRatings": "評価",
+  "settings.posterOverlays.ratingSources": "ソース",
+  "settings.posterOverlays.ratingSourcesNone": "ソースを選択",
+  "settings.posterOverlays.ratingsHelp":
+    "各ソースには、ロゴとスコアを載せたタイルが 1 つずつ割り当てられます。タイトルにスコアがないソースのタイルは省かれ、残りが詰めて表示されます。プレビューにはプレビュー用タイトルのスコアが表示されます。",
+  "settings.posterOverlays.ratingLayout": "ロゴ",
+  "settings.posterOverlays.ratingLayoutAbove": "スコアの上",
+  "settings.posterOverlays.ratingLayoutBeside": "スコアの横",
+  "settings.posterOverlays.stackDirection": "並べる方向",
+  "settings.posterOverlays.stackDown": "下へ",
+  "settings.posterOverlays.stackUp": "上へ",
+  "settings.posterOverlays.stackRight": "右へ",
+  "settings.posterOverlays.stackLeft": "左へ",
+  "settings.posterOverlays.stackGap": "間隔",
+  "settings.posterOverlays.textFit": "テキストの収め方",
+  "settings.posterOverlays.textFitOff": "固定サイズ",
+  "settings.posterOverlays.textFitShrink": "縮小して収める",
+  "settings.posterOverlays.textFitWrap": "最大 {{lines}} 行で折り返す",
+  "settings.posterOverlays.formatLogos": "フォーマットのロゴを表示",
+  "settings.posterOverlays.formatLogosHelp":
+    "Dolby Vision、HDR10+、HDR、Dolby Atmos、TrueHD、Digital Plus、DTS-HD、IMAX をテキストと同じ大きさのロゴで描画します。その他の値はテキストのままです。",
+  "settings.posterOverlays.badgeKindCodec": "映像コーデック",
+  "settings.posterOverlays.badgeKindSource": "ソース",
+  "settings.posterOverlays.badgeKindCountdown": "削除までのカウントダウン",
+  "settings.posterOverlays.countdownToday": "本日削除",
+  "settings.posterOverlays.countdownTomorrow": "明日削除",
+  "settings.posterOverlays.countdownInDays": "{{count}}日後に削除",
+  "settings.posterOverlays.previewOn": "プレビューに使うポスター",
+  "settings.posterOverlays.previewOnMovies": "映画",
+  "settings.posterOverlays.previewOnSeries": "シリーズ",
+  "settings.posterOverlays.previewOnAnime": "アニメ",
+  "settings.posterOverlays.previewShuffle": "シャッフル",
+  "settings.posterOverlays.previewLibraryPosterTitle":
+    "ライブラリの {{title}} に表示しています。",
+  "settings.posterOverlays.previewCatalogPosterTitle":
+    "ライブラリの {{title}} の小さいポスターに重ねて表示しています。実際の描画では原寸のポスターを使います。",
+  "settings.posterOverlays.badgeKindCustom": "テキスト",
+  "settings.posterOverlays.badgeText": "テキスト",
+  "settings.posterOverlays.badgeTextHelp":
+    "固定テキストとフィールドのプレースホルダー。例: {{example}}。",
+  "settings.posterOverlays.showWhen": "表示する条件",
+  "settings.posterOverlays.hideWhen": "非表示にする条件",
+  "settings.posterOverlays.conditionHelp":
+    "バッジは「表示する条件」でチェックした値のうち、「非表示にする条件」でチェックしたもの以外で表示されます。非表示が優先されます。",
+  "settings.posterOverlays.conditionTextOnly":
+    "これらの条件にはドロップダウンで表示できない構文が使われているため、テキストとして編集します: フィールド（値がある）、フィールド=a|b、フィールド!=a|b。句の間は ; で区切ります。",
+  "settings.posterOverlays.conditionField": "表示する対象",
+  "settings.posterOverlays.conditionFieldNone": "常に表示（条件なし）",
+  "settings.posterOverlays.conditionAll": "すべて",
+  "settings.posterOverlays.conditionNever": "表示しない",
+  "settings.posterOverlays.editionValuesHelp":
+    "エディション名をカンマ区切りで入力します（例: Director's Cut, Extended）。すべてのエディションで表示するには「表示する条件」を空欄にします。非表示が優先されます。",
+  "settings.posterOverlays.positionX": "X",
+  "settings.posterOverlays.positionY": "Y",
+  "settings.posterOverlays.width": "幅",
+  "settings.posterOverlays.height": "高さ",
+  "settings.posterOverlays.fontSize": "フォントサイズ",
+  "settings.posterOverlays.letterSpacing": "文字間隔",
+  "settings.posterOverlays.cornerRadius": "角の丸み",
+  "settings.posterOverlays.backgroundOpacity": "背景の不透明度（%）",
+  "settings.posterOverlays.textColor": "文字の色",
+  "settings.posterOverlays.backgroundColor": "背景色",
+  "settings.posterOverlays.textAlign": "文字の配置",
+  "settings.posterOverlays.alignLeft": "左",
+  "settings.posterOverlays.alignCenter": "中央",
+  "settings.posterOverlays.alignRight": "右",
+  "settings.posterOverlays.coordinatesHelp":
+    "位置とサイズは各ポスターに合わせて拡大縮小される {{width}} x {{height}} のグリッド上の値です。プレビュー上でバッジをドラッグすると移動できます。",
+  "settings.posterOverlays.editAsSvg": "SVG として編集",
+  "settings.posterOverlays.unsupportedTemplate":
+    "このテンプレートはビジュアルエディターで表示できない SVG を使っているため、下で SVG として編集するしかありません。",
+  "settings.posterOverlays.resetToBuiltin": "組み込みテンプレートからやり直す",
+  "settings.posterOverlays.preview": "プレビュー",
+  "settings.posterOverlays.previewRendering": "プレビューを描画中",
+  "settings.posterOverlays.previewLibraryPoster":
+    "ライブラリのポスターに表示しています。",
+  "settings.posterOverlays.previewPlaceholder":
+    "仮の画像に表示しています: この種類のライブラリには描画済みのポスターがまだありません。",
+  "settings.posterOverlays.previewError": "プレビューを描画できませんでした。",
+  "settings.posterOverlays.sampleTitle": "プレビュー用の値",
+  "settings.posterOverlays.sampleChannels": "チャンネル",
+  "settings.posterOverlays.sampleNone": "なし",
+  "settings.posterOverlays.sampleEditionDefault": "ディレクターズカット",
+  "settings.posterOverlays.templateValid": "テンプレートは有効です。",
+  "settings.posterOverlays.deleteTemplateTitle": "テンプレートを削除しますか？",
+  "settings.posterOverlays.deleteTemplateConfirm":
+    "「{{name}}」を使っているライブラリは組み込みテンプレートに切り替わり、ポスターが再構築されます。",
+  "lists.plexCollection.heading": "Plex コレクション",
+  "lists.plexCollection.toggle": "このリストを Plex でコレクションとして表示",
+  "lists.plexCollection.help":
+    "コレクションの名前はリスト名になります。タイトルはリストにある間はコレクションに入り、リストから外れると除かれます。Plex で自分で作ったコレクションは変更されません。",
+  "lists.plexCollection.status":
+    "リストの {{titles}} 件のタイトルから、{{pushed}} 件の Plex アイテムがコレクションに入っています。",
+  "lists.plexCollection.failed":
+    "{{count}} 件のアイテムを更新できませんでした: {{error}}",
+  "lists.plexCollection.syncNow": "Plex コレクションを今すぐ同期",
+  "lists.plexCollection.syncQueued": "Plex コレクションの同期を開始しました。",
+  "lists.plexCollection.saveFailed":
+    "Plex コレクションの設定を変更できませんでした。",
+  "lists.plexCollection.syncFailed":
+    "Plex コレクションの同期を開始できませんでした。",
+  "lists.plexCollection.sortTitle":
+    "Plex では {{sortTitle}} として並べ替えられます",
+  "lists.plexCollection.order": "コレクションの順序",
+  "lists.plexCollection.orderTitle": "Plex コレクションの順序",
+  "lists.plexCollection.orderHelp":
+    "各プロバイダーには !1000_ から !9000_ までの番号ブロックがあり、そのリストはブロック内で並べ替えられます。リストを移動してもプロバイダーのブロック内にとどまり、プロバイダーを移動するとブロック全体が移動します。Plex で行った変更は、次にここで順序を変えたときに置き換えられます。",
+  "lists.plexCollection.orderEmpty":
+    "Plex でコレクションとして表示されているリストはまだありません。",
+  "lists.plexCollection.moveUp": "上へ移動",
+  "lists.plexCollection.moveDown": "下へ移動",
+  "lists.plexCollection.moveFailed":
+    "コレクションの順序を変更できませんでした。",
+  "settings.collectionPosters.title": "コレクションのポスター",
+  "settings.collectionPosters.list": "リスト",
+  "settings.collectionPosters.poster": "ポスター",
+  "settings.collectionPosters.on": "オン",
+  "settings.collectionPosters.off": "オフ",
+  "settings.collectionPosters.help":
+    "Plex でコレクションとして表示されるリスト用に Scryer が描画するポスターです。選んだ色の上にプロバイダーのロゴを置き、リスト名か短いラベルを添えます。Scryer がポスターを再アップロードするのは、ここでデザインを変更したときだけです。Plex で変更したポスターはそれまでそのままです。",
+  "settings.collectionPosters.empty":
+    "Plex でコレクションとして表示されているリストはまだありません。リストページの各リストからオンにしてください。",
+  "settings.collectionPosters.enabled": "このコレクションのポスターを描画",
+  "settings.collectionPosters.background": "背景",
+  "settings.collectionPosters.label": "ラベル",
+  "settings.collectionPosters.labelHelp":
+    "空欄にするとリスト名が表示されます。",
+  "settings.collectionPosters.logoSource": "ロゴ",
+  "settings.collectionPosters.logoSource.provider": "プロバイダーのロゴ",
+  "settings.collectionPosters.logoSource.custom": "自分の画像",
+  "settings.collectionPosters.logoSource.none": "なし",
+  "settings.collectionPosters.logoUpload": "画像をアップロード",
+  "settings.collectionPosters.logoReplace": "画像を差し替え",
+  "settings.collectionPosters.logoHelp":
+    "2 MB までの PNG、JPEG、WebP。ラベルの上に収まるよう縮小されます。背景が透明だときれいに仕上がります。",
+  "settings.collectionPosters.logoMissing":
+    "画像はまだアップロードされていません（2 MB までの PNG、JPEG、WebP）。それまでロゴは描画されません。",
+  "settings.collectionPosters.logoTooLarge": "その画像は 2 MB を超えています。",
+  "settings.collectionPosters.logoUploaded":
+    "画像をアップロードしました。使うにはポスターを保存してください。",
+  "settings.collectionPosters.logoUploadFailed":
+    "画像をアップロードできませんでした。",
+  "settings.collectionPosters.noLogo":
+    "Scryer にはこのプロバイダーのロゴがありません。",
+  "settings.collectionPosters.resetColour": "プロバイダーの色",
+  "settings.collectionPosters.save": "ポスターを保存",
+  "settings.collectionPosters.saved":
+    "ポスターを保存しました。次のコレクション同期で Plex に反映されます。",
+  "settings.collectionPosters.saveFailed": "ポスターを保存できませんでした。",
+  "settings.collectionPosters.previewAlt": "{{name}} のポスターのプレビュー",
+  "filterBuilder.matchAria": "評価条件の組み合わせ方",
+  "filterBuilder.matchAll": "すべて",
+  "filterBuilder.matchAny": "いずれか",
+  "filterBuilder.exclude": "除外",
+  "filterBuilder.not": "除外",
+  "filterBuilder.search": "検索...",
+  "filterBuilder.any": "指定なし",
+  "filterBuilder.excludeAria": "{{label}} を除外",
+  "filterBuilder.nothingExcluded": "除外なし",
+  "filterBuilder.chipInclude": "クリックで含める",
+  "filterBuilder.chipIncluded": "含めています。クリックで除外",
+  "filterBuilder.chipExcluded": "除外しています。クリックで解除",
+  "filterBuilder.legendInclude": "含める",
+  "filterBuilder.legendExclude": "除外",
+  "filterBuilder.legendCycle": "もう一度クリックで切り替え",
+  "filterBuilder.removeCondition": "条件を削除",
+  "filterBuilder.atLeast": "以上",
+  "filterBuilder.atMost": "以下",
+  "filterBuilder.exactly": "ちょうど",
+  "filterBuilder.between": "範囲",
+  "filterBuilder.inNext": "今後",
+  "filterBuilder.inLast": "過去",
+  "filterBuilder.notInNext": "今後以外",
+  "filterBuilder.notInLast": "過去以外",
+  "filterBuilder.before": "より前",
+  "filterBuilder.after": "より後",
+  "filterBuilder.contains": "を含む",
+  "filterBuilder.doesNotContain": "を含まない",
+  "filterBuilder.startsWith": "で始まる",
+  "filterBuilder.doesNotStartWith": "で始まらない",
+  "filterBuilder.endsWith": "で終わる",
+  "filterBuilder.doesNotEndWith": "で終わらない",
+  "filterBuilder.is": "が一致",
+  "filterBuilder.isNot": "が一致しない",
+  "filterBuilder.operatorAria": "比較方法",
+  "filterBuilder.fieldAria": "項目",
+  "filterBuilder.value": "値",
+  "filterBuilder.maximum": "上限",
+  "filterBuilder.to": "〜",
+  "filterBuilder.and": "から",
+  "filterBuilder.days": "日",
+  "filterBuilder.dayCount": "日数",
+  "filterBuilder.date": "日付",
+  "filterBuilder.endDate": "終了日",
+  "filterBuilder.minimumVotes": "最低投票数を追加",
+  "filterBuilder.minimumVotesAria": "最低投票数",
+  "filterBuilder.votesSuffix": "票以上",
+  "filterBuilder.removeMinimumVotes": "最低投票数を削除",
+  "filterBuilder.unitMinutes": "分",
+  "filterBuilder.yes": "はい",
+  "filterBuilder.no": "いいえ",
+  "title.catalogFilters.sectionRatings": "評価",
+  "title.catalogFilters.ratingSource": "評価の提供元",
+  "title.catalogFilters.addRating": "評価を追加",
+  "title.catalogFilters.hideUnrated": "これらの評価がないタイトルを非表示",
+  "title.catalogFilters.legacyMinimumRating": "最低評価 {{value}}",
+  "title.catalogFilters.sectionAbout": "作品情報",
+  "title.catalogFilters.originalLanguage": "原語",
+  "title.catalogFilters.country": "国",
+  "title.catalogFilters.studio": "スタジオ",
+  "title.catalogFilters.network": "放送局",
+  "title.catalogFilters.ageRating": "レーティング",
+  "title.catalogFilters.sectionDates": "日付",
+  "title.catalogFilters.addDate": "日付を追加",
+  "title.catalogFilters.dateRelease": "公開日",
+  "title.catalogFilters.dateDigitalRelease": "デジタル配信日",
+  "title.catalogFilters.dateFirstAired": "初回放送",
+  "title.catalogFilters.dateEpisodeAired": "エピソード放送日",
+  "title.catalogFilters.dateAdded": "追加日",
+  "title.catalogFilters.sectionFiles": "ファイル",
+  "title.catalogFilters.resolution": "解像度",
+  "title.catalogFilters.hdrFormat": "HDR 形式",
+  "title.catalogFilters.audioCodec": "音声コーデック",
+  "title.catalogFilters.sectionLibrary": "マイライブラリ",
+  "title.catalogFilters.qualityProfile": "品質プロファイル",
+  "title.catalogFilters.minimumAvailability": "最低公開状況",
+  "title.catalogFilters.seasonsMonitored": "監視中のシーズン",
+  "title.catalogFilters.episodesMonitored": "監視中のエピソード",
+  "title.catalogFilters.monitoredAll": "すべて",
+  "title.catalogFilters.monitoredSome": "一部",
+  "title.catalogFilters.monitoredNone": "なし",
+  "title.catalogFilters.hasMissingSeason": "欠落シーズンあり",
+  "title.catalogFilters.releaseGroup": "リリースグループ",
+  "title.catalogFilters.sectionNumbers": "サイズと数",
+  "title.catalogFilters.addNumber": "サイズまたは数を追加",
+  "title.catalogFilters.sizeOnDisk": "ディスク上のサイズ",
+  "title.catalogFilters.averageEpisodeSize": "エピソードの平均サイズ",
+  "title.catalogFilters.seasonCount": "シーズン数",
+  "title.catalogFilters.episodeProgress": "ディスク上のエピソード",
+  "title.catalogFilters.runtime": "上映時間",
+  "title.catalogFilters.sectionText": "テキスト",
+  "title.catalogFilters.addText": "テキストを追加",
+  "title.catalogFilters.textTitle": "タイトル",
+  "title.catalogFilters.textPath": "パス",
+  "title.catalogFilters.textFileName": "ファイル名",
+  "savedFilters.mine": "保存したフィルター",
+  "savedFilters.manage": "管理",
+  "savedFilters.loadFailed": "保存したフィルターを読み込めませんでした。",
+  "savedFilters.none": "保存したフィルターなし",
+  "savedFilters.defaultMarker": "既定",
+  "savedFilters.save": "フィルターを保存",
+  "savedFilters.saveTitle": "このフィルターを保存",
+  "savedFilters.saveHint":
+    "保存したフィルターはあなただけに表示され、サインインしたどのデバイスでも使えます。",
+  "savedFilters.namePlaceholder": "フィルター名",
+  "savedFilters.openWithThis": "このカタログをこのフィルターで開く",
+  "savedFilters.keepView": "現在の表示と並び順を保持",
+  "savedFilters.unsaved": "このフィルターには未保存の変更があります。",
+  "savedFilters.update": "更新",
+  "savedFilters.saveAsNew": "新規として保存",
+  "savedFilters.revert": "元に戻す",
+  "savedFilters.saveFailed": "フィルターを保存できませんでした。",
+  "savedFilters.title": "保存したフィルター",
+  "savedFilters.description":
+    "どのページからでも保存したフィルターです。条件を使えるすべてのページで機能します。あなただけに表示されます。",
+  "savedFilters.restoreLast":
+    "既定のフィルターがないカタログは、前回使ったフィルターと並び順で開く",
+  "savedFilters.restoreFailed": "設定を保存できませんでした。",
+  "savedFilters.conditionCount": "条件: {{count}}",
+  "savedFilters.noConditions": "条件なし",
+  "savedFilters.keepsView": "表示と並び順を保持",
+  "savedFilters.rename": "名前を変更",
+  "savedFilters.renameAria": "保存したフィルターの名前",
+  "savedFilters.confirmDelete": "フィルターを削除",
+  "savedFilters.defaultFailed": "既定のフィルターを変更できませんでした。",
+  "savedFilters.deleteFailed": "フィルターを削除できませんでした。",
+  "savedFilters.empty":
+    "保存したフィルターはまだありません。各ページのフィルターパネルから保存できます。",
+  "error.reason.INTERFACE_FILTER_CONDITIONS_TOO_MANY":
+    "このフィルターの条件または値が、1 つのフィルターで使える数を超えています。",
+  "error.reason.INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG":
+    "フィルターの値が長すぎます。",
+  "error.reason.INTERFACE_FILTER_RATING_SOURCE_UNKNOWN":
+    "一覧から評価の提供元を選んでください。",
+  "error.reason.INTERFACE_FILTER_CONDITION_RANGE_INVALID":
+    "このフィルターの数値を確認してください。各値の入力が必要で、負の値は使えず、範囲は小さい値から大きい値の順にする必要があります。",
+  "error.reason.INTERFACE_FILTER_DATE_INVALID":
+    "このフィルターの日付を確認してください。各項目に有効な日付または日数が必要で、範囲は古い日付から新しい日付の順にする必要があります。",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_REQUIRED":
+    "保存するフィルターの名前を入力してください。",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TOO_LONG":
+    "保存するフィルターの名前が長すぎます。",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TAKEN":
+    "ここには同じ名前の保存済みフィルターがすでにあります。",
+  "error.reason.SETTINGS_SAVED_FILTER_LIMIT_REACHED":
+    "ここで保存できるフィルターの上限に達しました。別のフィルターを保存するには 1 つ削除してください。",
+  "error.reason.SETTINGS_SAVED_FILTER_NOT_FOUND":
+    "その保存済みフィルターはもう存在しません。",
+  "error.reason.SETTINGS_SAVED_FILTER_TOO_LARGE":
+    "このフィルターは大きすぎて保存できません。",
+  "error.reason.SETTINGS_SAVED_FILTER_INVALID":
+    "内容が無効なため、このフィルターを保存できませんでした。",
+  "filterBuilder.listIncomplete":
+    "このリストは不完全です。最初の 2,000 件の値のみ表示されています。",
+  "title.catalogFilters.unknownProfile": "不明なプロファイル",
+  "savedFilters.unreadable":
+    "新しいバージョンの Scryer で保存されたため、ここでは適用できません。",
+  "discovery.originalTitle": "原題",
+  "savedFilters.openDiscoverWithThis": "ディスカバリーをこのフィルターで開く",
+  "pageFilters.button": "フィルター",
+  "pageFilters.clearAll": "すべてクリア",
+  "pageFilters.sectionItem": "項目",
+  "pageFilters.itemType": "項目の種類",
+  "pageFilters.itemMovie": "映画",
+  "pageFilters.itemEpisode": "エピソード",
+  "pageFilters.itemSpecial": "特別編",
+  "pageFilters.sectionEntry": "エントリー",
+  "pageFilters.entryKind": "エントリーの種類",
+  "pageFilters.kindSeriesPremiere": "シリーズ初回",
+  "pageFilters.kindSeasonPremiere": "シーズン初回",
+  "pageFilters.kindSeasonFinale": "シーズン最終回",
+  "pageFilters.kindSpecial": "特別編",
+  "pageFilters.episodeTitle": "エピソードタイトル",
+  "pageFilters.sectionEvent": "イベント",
+  "pageFilters.startedBy": "実行者",
+  "pageFilters.actorUser": "ユーザー",
+  "pageFilters.actorAnonymous": "匿名",
+  "pageFilters.actorSystem": "システム",
+  "pageFilters.eventTime": "イベント日時",
+  "pageFilters.addEventTime": "イベント日時を追加",
+  "savedFilters.openPageWithThis": "このページをこのフィルターで開く",
+  "savedFilters.notApplicable":
+    "このフィルターは、ここで表示できないメディアの種類だけを対象にしています。",
+  "error.reason.INTERFACE_FILTER_BLANK":
+    "フィルター項目を空にすることはできません。",
+  "title.catalogFilters.minimumAge": "対象年齢",
+  "title.catalogFilters.certificationLevel": "レーティング段階",
+  "unit.years": "歳",
+  "filterBuilder.choose": "選択",
+  "savedFilters.skippedHere": "ここでは適用されない条件: {{count}}",
+  "savedFilters.savedOn": "{{page}} で保存",
+  "savedFilters.defaultFor": "既定にするページ:",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "このタイトルにはその品質プロファイルがないか、このタイトルではオフになっています。",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "ファイルの保存先はすでにこのタイトルの別の品質プロファイル用に保持されているため、このダウンロードは手動インポートを待ちます。",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "置き換え対象のライブラリファイルはこのタイトルの別の品質プロファイル用に保持されているため、そのまま残されました。",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "これはこのタイトルの別の品質プロファイルのものです。ページを再読み込みして、もう一度お試しください。",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "このウォンテッド項目は別のタイトルのものです。ページを再読み込みして、もう一度お試しください。",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "ライブラリがメインの品質プロファイルに加えてこの品質プロファイルを追加しているか、タイトルがこれのファイルを保持しているため、削除できません。",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "この検索では品質プロファイルを選べません。代わりにインタラクティブ検索を使ってください。",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "リネームテンプレートで {quality_profile}、またはそれを含む省略可能なグループがドットの直後に置かれています。代わりに前にスペースかダッシュを入れてください。",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "このライブラリは品質プロファイルを追加しているため、リネームテンプレートに {quality_profile} が必要です。テンプレートにトークンを追加してから、もう一度保存してください。",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "これらのファイルはタイトルの異なる品質プロファイルに属しているため、その中からプライマリファイルを1つ選ぶことはできません。",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "この統合では、移動先タイトルのライブラリが追加していない品質プロファイルのファイルが持ち込まれます。先にその品質プロファイルを移動先のライブラリに追加してください。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "その品質プロファイルでこのファイルが付くはずの名前は、ディスク上の別のファイルがすでに使っています。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "移動中にファイルが変更されたため、何も移動されませんでした。もう一度お試しください。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "このタイトルにはその品質プロファイルがないか、このタイトルではオフになっています。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "ファイルの名前変更に失敗しました。ファイルは元のままです。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "その品質プロファイルでのファイル名を決められませんでした。ライブラリのリネームテンプレートを確認してください。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "このファイルはすでにその品質プロファイルに属しています。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "その品質プロファイルは別のルートフォルダにファイルを置くため、そこへのファイル移動はまだサポートされていません。",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "このファイルは別のタイトルのリンクされた映画と共有されているため、別の品質プロファイルに移動できません。",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "このライブラリはすでにその品質プロファイルを追加しています。",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "その品質プロファイルが見つかりませんでした。ページを再読み込みしてもう一度お試しください。",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND":
+    "ライブラリが見つかりませんでした。",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED":
+    "メインの品質プロファイルはここでは変更できません。",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "置き換え用のファイルは、置き換え対象のファイルとは別の品質プロファイルに属しています。",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "それはすでにライブラリのメインの品質プロファイルです。別のものを選んでください。",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "各品質プロファイルのファイルはタイトルのフォルダに置かれるため、それぞれに固有の名前を付けるにはリネームテンプレートに {quality_profile} が必要です。テンプレートにトークンを追加してから、もう一度お試しください。",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "品質プロファイルのファイルを別のルートフォルダに置く機能はまだ利用できません。",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND":
+    "タイトルが見つかりませんでした。",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "このタイトルのライブラリはこの品質プロファイルを追加していません。",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "このタイトルはこの品質プロファイルの代わりに別の品質プロファイルを使用しています。",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "一度に変更するには選択したタイトルが多すぎます。タイトルを減らしてもう一度お試しください。",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "その品質プロファイルはこのタイトルのライブラリに追加されていません。ページを再読み込みしてもう一度お試しください。",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":
+    "その品質プロファイルはもう存在しません。",
+  "qualityProfiles.addedFallback": "追加の品質プロファイル",
+  "qualityProfiles.mainFallback": "メインの品質プロファイル",
+  "qualityProfiles.wanted": "未取得",
+  "qualityProfiles.noFileYet": "まだファイルはありません。",
+  "qualityProfiles.moveAction": "別の品質プロファイルに移動",
+  "qualityProfiles.import.asDownloaded": "ダウンロード時のまま",
+  "qualityProfiles.import.fileLabel": "{{file}} の品質プロファイル",
+  "qualityProfiles.library.addLabel": "品質プロファイルを追加",
+  "qualityProfiles.library.empty":
+    "追加の品質プロファイルはありません。タイトルはメインの品質プロファイルのファイルだけを保持します。",
+  "qualityProfiles.library.heading": "追加の品質プロファイル",
+  "qualityProfiles.library.help":
+    "このライブラリのタイトルは、ここで追加した品質プロファイルごとにもファイルを1つ保持し、タイトルのフォルダでメインのファイルの隣に置きます。リネームテンプレートに {quality_profile} が必要です。",
+  "qualityProfiles.library.loadFailed":
+    "追加の品質プロファイルを読み込めませんでした。",
+  "qualityProfiles.library.profileLabel": "品質プロファイル",
+  "qualityProfiles.library.remove": "{{name}} を削除",
+  "qualityProfiles.library.removeDescription":
+    "タイトルは {{name}} の検索をやめます。そのウォンテッド項目と保留中のリリースは破棄され、まだ進行中のダウンロードは手動インポートを待ちます。すでに保持しているファイルはディスクに残り、何も削除されません。後で再び追加しても、それらのファイルは再び割り当てられません。",
+  "qualityProfiles.library.removeTitle": "この品質プロファイルを外しますか？",
+  "qualityProfiles.library.saveFailed":
+    "追加の品質プロファイルを保存できませんでした。",
+  "qualityProfiles.merge.blockedHeading":
+    "これらのファイルは、移動先タイトルのライブラリが追加していない品質プロファイルに属しています:",
+  "qualityProfiles.merge.planItemBlocked":
+    "移動先タイトルのライブラリが追加していない品質プロファイルに属しています。",
+  "qualityProfiles.merge.unnamedFile": "名前のないファイル",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "その品質プロファイルにはすでにプライマリファイルがあったため、このファイルは追加として保持されます。",
+  "qualityProfiles.move.confirm": "移動",
+  "qualityProfiles.move.description":
+    "{{file}} が属する品質プロファイルを選んでください。ファイル名はそれに合わせて変更されます。",
+  "qualityProfiles.move.destination": "品質プロファイル",
+  "qualityProfiles.move.done":
+    "{{file}} は {{name}} に属するようになりました。",
+  "qualityProfiles.move.failed": "ファイルを移動できませんでした。",
+  "qualityProfiles.move.leftPrimary":
+    "{{name}} には現在プライマリファイルがありません。",
+  "qualityProfiles.move.nothingDeleted":
+    "何も削除されません。変わるのはこのファイルの品質プロファイルと名前だけです。",
+  "qualityProfiles.move.title": "別の品質プロファイルに移動",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "このタイトルには品質プロファイル {{name}} がないか、このタイトルではオフになっています。",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "このタイトルには品質プロファイル {{name}} がないか、このタイトルではオフになっています。",
+  "qualityProfiles.search.label": "検索する品質プロファイル",
+  "qualityProfiles.title.heading": "品質プロファイル",
+  "qualityProfiles.title.help":
+    "このタイトルがファイルを保持する追加の品質プロファイルを選んでください。メインの品質プロファイルは常に適用されます。",
+  "qualityProfiles.title.keepFiles": "{{name}} のファイルを保持",
+  "qualityProfiles.title.offConfirm": "保持をやめる",
+  "qualityProfiles.title.offDescription":
+    "このタイトルは {{name}} の検索をやめます。このタイトルのそのウォンテッド項目と保留中のリリースは破棄され、まだ進行中のダウンロードは手動インポートを待ちます。すでに保持しているファイルはディスクに残り、何も削除されません。",
+  "qualityProfiles.title.offTitle": "{{name}} のファイル保持をやめますか？",
+  "qualityProfiles.title.ownChoice": "このタイトルで設定済み",
+  "qualityProfiles.title.saveFailed":
+    "品質プロファイルの選択を保存できませんでした。",
+  "qualityProfiles.title.useLibrary": "ライブラリの設定を使用",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "このタイトルの品質プロファイル名を読み取れなかったため、ファイルは現在の名前のままです。",
+  "settings.renameFunctionQualityProfileTitle": "品質プロファイル",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile} はファイルが属する追加の品質プロファイルの名前で、メインでは空になるため、メインのファイル名からはグループが消えます。追加の品質プロファイルがあるライブラリにはこのトークンが必要です。",
+  "settings.renameTokenQualityProfile":
+    "品質プロファイル（追加プロファイルのみ）",
+  "wanted.decision.heldForOtherProfile": "別の品質プロファイルのために保留中",
+  "notifications.title": "通知",
+  "notifications.titleWithCount": "通知 ({{count}})",
+  "notifications.empty": "まだ何もありません",
+  "notifications.emptyHint": "閉じたメッセージとバックグラウンドに移したタスクがここに表示されます。",
+  "notifications.background": "バックグラウンドで実行中",
+  "notifications.recent": "最近",
+  "notifications.clearAll": "すべてクリア",
 };
 
 export default ja;

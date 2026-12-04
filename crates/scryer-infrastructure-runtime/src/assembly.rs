@@ -57,7 +57,8 @@ pub enum DatastoreEngine {
 
 #[cfg(feature = "image-processing")]
 fn title_image_processor() -> Arc<dyn TitleImageProcessor> {
-    Arc::new(HttpTitleImageProcessor::new())
+    // The shared processor, so poster overlays render on the same pool.
+    Arc::new(HttpTitleImageProcessor::shared())
 }
 
 #[cfg(not(feature = "image-processing"))]
@@ -1637,6 +1638,19 @@ impl DatastoreAssembly {
         }
     }
 
+    fn quality_profile_slot_repository(
+        &self,
+    ) -> Arc<dyn scryer_application::QualityProfileSlotRepository> {
+        match &self.stores {
+            DatastoreStores::Sqlite { db, .. } => {
+                Arc::new(crate::QualityProfileSlotStore::new(db.datastore()))
+            }
+            DatastoreStores::Postgres { db, .. } => {
+                Arc::new(crate::QualityProfileSlotStore::new(db.datastore()))
+            }
+        }
+    }
+
     fn scope_indexer_coverage_repository(&self) -> Arc<dyn ScopeIndexerCoverageRepository> {
         match &self.stores {
             DatastoreStores::Sqlite { db, .. } => {
@@ -1779,6 +1793,7 @@ impl DatastoreAssembly {
                 .with_media_files(media_file_store.clone())
                 .with_acquisition_scope_states(wanted_store.clone())
                 .with_scope_indexer_coverage_store(self.scope_indexer_coverage_repository())
+                .with_quality_profile_slot_store(self.quality_profile_slot_repository())
                 .with_pending_releases(pending_release_store.clone())
                 .with_blocklist_repo(blocklist_store.clone())
                 .with_library_probe_signatures(library_probe_store.clone())
@@ -1914,6 +1929,7 @@ impl DatastoreAssembly {
                 .with_media_files(media_file_store.clone())
                 .with_acquisition_scope_states(wanted_store.clone())
                 .with_scope_indexer_coverage_store(self.scope_indexer_coverage_repository())
+                .with_quality_profile_slot_store(self.quality_profile_slot_repository())
                 .with_pending_releases(pending_release_store.clone())
                 .with_blocklist_repo(blocklist_store.clone())
                 .with_library_probe_signatures(library_probe_store.clone())
@@ -2071,9 +2087,7 @@ pub async fn restore_backup_bundle_to_datastore_path(
 }
 
 pub fn datastore_file_path(database_url: &str) -> PathBuf {
-    let raw = database_url
-        .strip_prefix("sqlite://")
-        .unwrap_or(database_url);
+    let raw = database_url.trim_prefix("sqlite://");
     let raw = raw.split('?').next().unwrap_or(raw);
     PathBuf::from(raw)
 }

@@ -1299,19 +1299,13 @@ fn a_name_the_day_count_helper_calls_cannot_be_redefined() {
 
 #[test]
 fn more_tags_than_a_decision_may_carry_are_refused_by_the_scan() {
-    let tags = (0..17)
-        .map(|index| format!("\"tag{index}\""))
-        .collect::<Vec<_>>()
-        .join(", ");
+    let tags = Vec::from_fn(17, |index| format!("\"tag{index}\"")).join(", ");
     assert_eq!(
         first_scan_error(&format!("add_tags := [{tags}]\n")),
         (diagnostic_codes::RULE_ACTION_VALUE_INVALID, 3, 13)
     );
 
-    let sixteen = (0..16)
-        .map(|index| format!("\"tag{index}\""))
-        .collect::<Vec<_>>()
-        .join(", ");
+    let sixteen = Vec::from_fn(16, |index| format!("\"tag{index}\"")).join(", ");
     let scan = scan_lifecycle_action_heads(
         &source(&format!("remove_tags := [{sixteen}]\n")),
         "fixture_rule",
@@ -1648,4 +1642,69 @@ fn storage_roots_are_read_entry_by_entry() {
     unknown.facts.storage_roots = Observation::unknown("storage_not_sampled");
     let held = evaluate_against(body, unknown);
     assert_eq!(held.records[0].decision.outcome, LifecycleOutcome::Unknown);
+}
+
+#[test]
+fn quality_profile_and_whole_title_actions_split_every_head_once() {
+    let all = LifecycleActions {
+        unmonitor: true,
+        delete_files: true,
+        delete_title: true,
+        search: true,
+        set_quality_profile: Some("profile-two".to_string()),
+        add_tags: vec!["kept".to_string()],
+        remove_tags: vec!["stale".to_string()],
+        monitor: true,
+        fetch_subtitles: true,
+        move_to_library: Some("library-two".to_string()),
+        move_to_root: Some("/media/root-two".to_string()),
+        notify: Some("moved".to_string()),
+    };
+    let mut per_profile = all.clone();
+    per_profile.retain_per_quality_profile();
+    let mut whole_title = all.clone();
+    whole_title.retain_whole_title();
+    assert!(
+        per_profile
+            .heads()
+            .iter()
+            .all(|head| head.acts_per_quality_profile())
+    );
+    assert!(
+        whole_title
+            .heads()
+            .iter()
+            .all(|head| !head.acts_per_quality_profile())
+    );
+    assert_eq!(
+        per_profile.heads().len() + whole_title.heads().len(),
+        all.heads().len()
+    );
+    assert_eq!(
+        per_profile.heads(),
+        vec![
+            LifecycleActionHead::DeleteFiles,
+            LifecycleActionHead::Search,
+            LifecycleActionHead::SetQualityProfile,
+            LifecycleActionHead::FetchSubtitles,
+        ]
+    );
+}
+
+#[test]
+fn quality_profile_document_serializes_after_the_library() {
+    let input = synthetic_lifecycle_input();
+    let document = serde_json::to_value(&input).unwrap();
+    assert_eq!(
+        document["quality_profile"],
+        serde_json::json!({
+            "id": "profile-1",
+            "name": "Standard",
+            "main": true,
+            "evaluation": "title",
+        })
+    );
+    let body = "notify := \"kept\" if {\n  input.quality_profile.main\n  input.quality_profile.evaluation == \"title\"\n}\n";
+    let validated = validate(&source(body));
+    assert!(validated.valid, "{:?}", validated.errors);
 }

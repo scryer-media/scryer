@@ -141,6 +141,10 @@ pub struct LinkedFilmOtherTitlePreview {
     /// not visible, when it holds more than one film file, or when the
     /// preview failed.
     pub preview_fingerprint: Option<String>,
+    /// The film file a both-names delete removes from this title, named
+    /// with its fingerprint when confirming. Absent when not visible or when
+    /// it holds more than one film file.
+    pub file_id: Option<String>,
 }
 
 /// One media file targeted by a batch episode-file delete, with the requested
@@ -515,6 +519,7 @@ impl AppUseCase {
                         file_count: None,
                         size_bytes: None,
                         preview_fingerprint: None,
+                        file_id: None,
                     });
                     continue;
                 }
@@ -524,6 +529,10 @@ impl AppUseCase {
                     series_movie_link_id.as_deref(),
                 )
                 .await?;
+                let file_id = match files.as_slice() {
+                    [file] => Some(file.id.clone()),
+                    _ => None,
+                };
                 let (file_count, size_bytes, preview_fingerprint) = match files.as_slice() {
                     // No film file on that side: nothing of it goes.
                     [] => continue,
@@ -562,6 +571,7 @@ impl AppUseCase {
                     file_count,
                     size_bytes,
                     preview_fingerprint,
+                    file_id,
                 });
             }
         }

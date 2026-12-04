@@ -188,7 +188,8 @@ pub fn udf(files: &[(&str, Vec<u8>)], metadata: bool) -> Vec<u8> {
     for (path, block) in &directories {
         let mut children = Vec::new();
         for (child, child_block) in &directories {
-            if !child.is_empty() && child.rsplit_once('/').map_or("", |(parent, _)| parent) == path
+            if !child.is_empty()
+                && child.rsplit_once('/').map_or_default(|(parent, _)| parent) == path
             {
                 children.extend(identifier(
                     child.rsplit('/').next().unwrap(),
@@ -201,7 +202,7 @@ pub fn udf(files: &[(&str, Vec<u8>)], metadata: bool) -> Vec<u8> {
             }
         }
         for (child, child_block, _, _) in &allocations {
-            if child.rsplit_once('/').map_or("", |(parent, _)| parent) == path {
+            if child.rsplit_once('/').map_or_default(|(parent, _)| parent) == path {
                 children.extend(identifier(
                     child.rsplit('/').next().unwrap(),
                     *child_block,

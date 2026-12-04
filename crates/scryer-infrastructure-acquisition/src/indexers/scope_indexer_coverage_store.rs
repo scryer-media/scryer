@@ -5,7 +5,7 @@ use scryer_application::{AppResult, ScopeCoverageRow, ScopeIndexerCoverageReposi
 use crate::queries::sql_runtime::{SqlArg, SqlRuntime, StoreDatastore};
 
 fn placeholders(count: usize) -> String {
-    (0..count).map(|_| "{}").collect::<Vec<_>>().join(", ")
+    Vec::from_fn(count, |_| "{}").join(", ")
 }
 
 /// Convergence ledger store (SQLite + Postgres via the shared runtime).

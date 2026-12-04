@@ -4783,11 +4783,14 @@ const es: LocaleDictionary = {
   "dashboard.rootCount": "{{count}} raíces",
   "dashboard.rootCountOne": "1 raíz",
   "dashboard.storageFree": "{{size}} libres",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop informa del disco principal del Mac para esta carpeta. El espacio libre real puede ser distinto.",
   "dashboard.storageUnavailable": "Uso no disponible",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "{{size}} en esta biblioteca",
-  "dashboard.storageLibraryUsageHint":
-    "Esta biblioteca ocupa {{library}} TB; hay {{used}} TB del volumen en uso",
+  "dashboard.storageRootSize": "{{size}} aquí",
+  "dashboard.storageRingHint":
+    "Esta carpeta ocupa el {{folder}} % del disco. El disco está lleno al {{disk}} %.",
   "dashboard.tagLow": "BAJO",
   "dashboard.tagCrit": "CRÍT",
   "dashboard.queueCount": "{{count}} activos",
@@ -4899,7 +4902,6 @@ const es: LocaleDictionary = {
     "Los feeds de descubrimiento aparecerán aquí cuando la sincronización tenga datos.",
   "discovery.clearAll": "Borrar todo",
   "discovery.releaseYear": "Año de estreno",
-  "discovery.minimumRating": "Valoración mínima",
   "discovery.studio": "Estudio",
   "discovery.section.newOnStreaming": "Nuevo en streaming",
   "discovery.section.newOnPhysical": "Nuevo en Blu-ray",
@@ -5624,6 +5626,7 @@ const es: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "Usa heredar para volver al perfil global predeterminado para esta categoría de contenido.",
   "settings.qualityProfileInheritLabel": "Heredar del global",
+  "settings.qualityProfileInheritNamed": "Heredar del global ({{name}})",
   "settings.qualityProfileCatalogInvalid":
     "El catálogo de perfiles de calidad no es JSON válido.",
   "settings.qualityProfileUnknown":
@@ -6213,6 +6216,9 @@ const es: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Códec de video (ej. x265)",
   "settings.renameTokenAudioCodec": "Códec de audio (ej. DTS)",
   "settings.renameTokenAudioChannels": "Canales de audio (ej. 5.1)",
+  "settings.renameTokenAudioLanguages":
+    "Idiomas de las pistas de audio (ej. JPN+ENG)",
+  "settings.renameTokenVideoBitDepth": "Profundidad de bits del vídeo (ej. 10)",
   "settings.renameTokenSeason": "Número de temporada",
   "settings.renameTokenSeasonOrder": "Orden de temporada (posición narrativa)",
   "settings.renameTokenSeasonName":
@@ -6525,6 +6531,9 @@ const es: LocaleDictionary = {
   "settings.languageChangeConfirm": "Cambiar idioma",
   "settings.metadataRehydrationStarted":
     "Se inició la rehidratación de metadatos. Los títulos se actualizarán en segundo plano.",
+  "settings.metadataLanguageMismatch":
+    "Los títulos y las descripciones se obtienen en este idioma: {{current}}.",
+  "settings.metadataLanguageApply": "Usar {{language}} para los metadatos",
   "theme.label": "Tema",
   "theme.light": "Claro",
   "theme.dark": "Oscuro",
@@ -6612,6 +6621,7 @@ const es: LocaleDictionary = {
   "search.monitorType.missingAndFutureEpisodes":
     "Episodios faltantes + futuros",
   "search.monitorType.allEpisodes": "Todos los episodios",
+  "search.monitorType.firstSeason": "Primera temporada",
   "search.monitorType.pilot": "Episodio piloto",
   "search.monitorType.allSeasonPilots": "Primer episodio de cada temporada",
   "search.monitorType.none": "Ninguno",
@@ -6646,6 +6656,7 @@ const es: LocaleDictionary = {
   "toast.releaseGrabbed": "Lanzamiento capturado",
   "toast.titleImported": "Título importado",
   "toast.viewInCatalog": "Ver en el catálogo",
+  "toast.viewInActivity": "Ver en la actividad",
 
   "label.back": "Atrás",
   "label.close": "Cerrar",
@@ -6892,6 +6903,7 @@ const es: LocaleDictionary = {
   "title.catalogFilters.retry": "Reintentar las opciones de filtro",
   "title.defaultRootFolder": "Predeterminada ({{path}})",
   "title.inheritDefault": "Heredar predeterminado",
+  "title.inheritQualityProfile": "Heredar ({{name}})",
   "title.monitoredSection": "{{facet}} monitorizados",
   "title.searchReleasesAction": "Buscar lanzamientos",
   "title.queueLatest": "Descargar último",
@@ -7553,6 +7565,10 @@ const es: LocaleDictionary = {
   "activity.filterBarLabel": "Filtro de actividad de descargas",
   "activity.import": "Importación",
   "activity.activity": "Actividad",
+  "media.posterCountdown.leavingToday": "Se va hoy",
+  "media.posterCountdown.leavingTomorrow": "Se va mañana",
+  "media.posterCountdown.leavingInDays": "Se va en {{count}} días",
+  "media.posterCountdown.leavingInDays.one": "Se va en {{count}} día",
   "activity.history": "Historial",
   "activity.importFilter.pending": "Pendientes",
   "activity.importFilter.blocked": "Bloqueadas",
@@ -7979,6 +7995,8 @@ const es: LocaleDictionary = {
   "settings.rulePackAuthor": "Autor",
   "settings.rulePackInstall": "Instalar",
   "settings.rulePackInstalling": "Instalando…",
+  "settings.rulePackTagFilter": "Filtro de etiquetas",
+  "settings.rulePackTagFilterAll": "Todos los títulos",
   "settings.ruleLibraryCommunityEmpty":
     "No hay paquetes de reglas comunitarias disponibles. Actualice el registro de complementos para buscar nuevos paquetes.",
   "settings.arrImportAction": "Importar desde Arr",
@@ -8303,6 +8321,8 @@ const es: LocaleDictionary = {
   "settings.refSectionProfile": "— Configuración del perfil de calidad activo",
   "settings.refProfileId": "Identificador único del perfil",
   "settings.refProfileName": "Nombre visible del perfil",
+  "settings.refProfileMain":
+    "Si este es el perfil de calidad principal del título; false para un perfil de calidad añadido",
   "settings.refProfileQualityTiers":
     "Lista ordenada de niveles de calidad aceptables",
   "settings.refProfileArchivalQuality":
@@ -9597,6 +9617,10 @@ const es: LocaleDictionary = {
   "wanted.scoreBreakdown": "Desglose de la puntuación",
   "wanted.tabWanted": "Elementos buscados",
   "wanted.tabCutoff": "Límite no alcanzado",
+  "wanted.tabWaiting": "En espera de disponibilidad",
+  "waiting.title": "En espera de disponibilidad",
+  "waiting.noItems":
+    "Ninguna película monitorizada está esperando su disponibilidad.",
   "cutoff.title": "Mejoras",
   "cutoff.searchAll": "Buscar todos",
   "cutoff.searchProgress": "Buscando {{current}} de {{total}}…",
@@ -10711,6 +10735,16 @@ const es: LocaleDictionary = {
   "settings.refLifecycleLibraryId":
     "Identificador de la biblioteca que contiene el sujeto",
   "settings.refLifecycleLibraryName": "Nombre visible de esa biblioteca",
+  "settings.refLifecycleSectionQualityProfile":
+    "— El perfil de calidad al que corresponde esta evaluación",
+  "settings.refLifecycleQualityProfileId":
+    "ID del perfil de calidad, si se conoce",
+  "settings.refLifecycleQualityProfileName":
+    "Nombre del perfil de calidad, si se conoce",
+  "settings.refLifecycleQualityProfileMain":
+    "Si es el perfil de calidad principal del título",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" decide las acciones de todo el título sobre todos los archivos; "quality_profile" decide las acciones de archivos, búsqueda, perfil de calidad y subtítulos solo para los archivos de este perfil',
   "settings.refLifecycleSectionSeason":
     "Temporada (solo cabeceras de temporada)",
   "settings.refLifecycleSeasonId": "ID de la temporada que se está decidiendo.",
@@ -12022,6 +12056,12 @@ const es: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Aún no hay etiquetas definidas. Un administrador las define en Ajustes > Etiquetas.",
   "title.bulkAddTags": "Añadir etiquetas",
+  "title.bulkAddedQualityProfiles":
+    "Perfiles de calidad añadidos",
+  "title.bulkQualityProfileSkipped":
+    "{{count}} títulos sin cambios: {{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "El cambio no se aplica a ellos.",
   "title.bulkRemoveTags": "Quitar etiquetas",
   "title.catalogFilters.themes": "Temas",
   "title.catalogFilters.selectThemes": "Seleccionar temas...",
@@ -13087,7 +13127,7 @@ const es: LocaleDictionary = {
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr: First Season Rolling",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "Para series añadidas con solo la temporada 1 monitorizada. Cada temporada posterior se monitoriza cuando cualquier espectador está a dos episodios del final de la temporada anterior, lo que también la busca. Esto ocurre en unos 15 minutos desde que empieza ese episodio. Una temporada que ya esté totalmente monitorizada, o que alguien ya haya terminado, no se toca. Queda retenido siempre que la imagen de lo visto esté incompleta. No se elimina nada.",
+    "Para series añadidas con el tipo de monitorización Primera temporada. Cada temporada posterior se monitoriza cuando cualquier espectador está a dos episodios del final de la temporada anterior, lo que también la busca. Esto ocurre en unos 15 minutos desde que empieza ese episodio. Una temporada que ya esté totalmente monitorizada, o que alguien ya haya terminado, no se toca. Queda retenido siempre que la imagen de lo visto esté incompleta. No se elimina nada.",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr: All Season Pilot Rolling",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
@@ -13403,6 +13443,10 @@ const es: LocaleDictionary = {
     "Retenido: la carpeta raíz que indica este movimiento no es una raíz de la biblioteca del título.",
   "settings.lifecycleExecutionReason.moveRefused":
     "Retenido: el movimiento se rechazó o su plan quedó desactualizado. Los archivos se quedan donde están y el movimiento se reintenta.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "Sin acción: el perfil de calidad para el que se decidió ya no es del título. Se quitó o se desactivó.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "Los archivos de una temporada o un episodio no se pueden eliminar para un perfil de calidad añadido. Solo se pueden eliminar los archivos de todo el título en ese perfil.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "El plan de movimiento cambió antes de poder empezar. Se vuelve a planificar en la próxima pasada.",
   "settings.lifecycleExecutionCause.blockedItems":
@@ -13425,6 +13469,10 @@ const es: LocaleDictionary = {
     "Ningún perfil de calidad tiene este nombre, así que la regla no puede aplicarlo.",
   "error.ruleQualityProfileAmbiguous":
     "Más de un perfil de calidad tiene este nombre. Renombra uno para que la regla indique un único perfil.",
+  "error.ruleAddedQualityProfileUnknown":
+    "Ninguna biblioteca a la que se aplica esta regla añade un perfil de calidad con este nombre, así que la regla no puede desactivarlo.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "Una biblioteca a la que se aplica esta regla añade más de un perfil de calidad con este nombre. Cambia el nombre de uno para que la regla nombre un solo perfil.",
   "error.ruleMonitorUnsupported":
     "Ninguna biblioteca a la que se aplica esta regla acepta este tipo de monitorización.",
   "error.ruleAudioLanguageUnknown": "Scryer no conoce este idioma de audio.",
@@ -14239,6 +14287,8 @@ const es: LocaleDictionary = {
     "Idiomas de audio obligatorios",
   "ruleOutput.request.set_preferred_audio_languages":
     "Idiomas de audio preferidos",
+  "ruleOutput.request.disable_quality_profiles":
+    "Desactivar perfiles de calidad",
   "ruleOutput.request.add_tags": "Añadir etiquetas",
   "ruleOutput.request.notify": "Notificar",
   "ruleOutput.request.mark_bad": "Marcar archivo como defectuoso",
@@ -14333,6 +14383,631 @@ const es: LocaleDictionary = {
     "Eliminar un archivo reportado no es compatible con esta plataforma. Márcalo como defectuoso en su lugar.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Este elemento es un archivo marcado como defectuoso para su título. Confirma para restaurarlo y quitarle la marca.",
+  "settings.posterOverlays.pushItemSeasons": "Pósteres de temporada:",
+  "settings.posterOverlays.pushItemEpisodes": "Imágenes de episodio:",
+  "settings.posterOverlays.pushItemBadged": "{{count}} con cuenta atrás",
+  "settings.posterOverlays.pushItemUnsupported":
+    "{{count}} no admitidos por el servidor",
+  "settings.posterOverlays.pushItemSkipped": "{{count}} omitidos",
+  "settings.posterOverlays.showDeletionDates":
+    "Mostrar fechas de eliminación del ciclo de vida",
+  "settings.posterOverlays.showDeletionDatesHelp":
+    "Los títulos, temporadas y episodios que una regla de ciclo de vida va a eliminar muestran una insignia «se va en N días» en los servidores multimedia con el envío de pósteres activado y en Scryer. No hace falta activar las superposiciones de la biblioteca.",
+  "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
+    "La dirección de la API de Silo debe ser una URL HTTP o HTTPS sin credenciales, consulta ni fragmento.",
+  "error.reason.MEDIA_SERVER_SILO_NOT_DETECTED":
+    "La dirección de la API de Silo no respondió como Silo.",
+  "settings.mediaServerSiloApiUrl": "Dirección de la API de Silo",
+  "settings.mediaServerSiloApiUrlHelp":
+    "Para una conexión de Jellyfin servida por Silo: la dirección de la API propia de Silo, que Scryer usa para lo que la API de Jellyfin no permite, como enviar superposiciones de pósteres. Déjala vacía para Jellyfin.",
+  "settings.mediaServerSiloDetected": "Silo detectado",
+  "settings.posterOverlays.title": "Superposiciones de pósteres",
+  "settings.posterOverlays.navTemplates": "Plantillas de biblioteca",
+  "settings.posterOverlays.navCollections": "Listas y colecciones",
+  "settings.posterOverlays.navSync": "Sincronización",
+  "settings.posterOverlays.collectionsDescription":
+    "Pósteres de las listas que se muestran en Plex como colecciones. Elige en la página Listas qué listas se convierten en colecciones y en qué orden.",
+  "settings.posterOverlays.description":
+    "Insignias de calidad (resolución, HDR, audio, edición) dibujadas sobre los pósteres a partir de los propios archivos multimedia de cada título. Los originales se conservan y los pósteres se regeneran automáticamente tras las importaciones y mejoras.",
+  "settings.posterOverlays.loadError":
+    "No se pudieron cargar los ajustes de superposiciones de pósteres.",
+  "settings.posterOverlays.saveError": "No se pudo guardar el cambio.",
+  "settings.posterOverlays.revertError":
+    "No se pudieron restaurar los pósteres.",
+  "settings.posterOverlays.validateError": "No se pudo comprobar la plantilla.",
+  "settings.posterOverlays.statusTitle": "Estado",
+  "settings.posterOverlays.counts":
+    "{{rendered}} de {{total}} pósteres de las bibliotecas habilitadas llevan superposiciones.",
+  "settings.posterOverlays.failedCount": "{{count}} no se pudieron dibujar.",
+  "settings.posterOverlays.noArtworkCount":
+    "{{count}} aún no tienen imagen de póster sobre la que dibujar; se dibujarán cuando los metadatos aporten un póster.",
+  "settings.posterOverlays.rebuild": "Regenerar ahora",
+  "settings.posterOverlays.rebuildQueued":
+    "Regeneración de superposiciones iniciada. Los pósteres sin cambios se omiten.",
+  "settings.posterOverlays.passRunning":
+    "Regenerando: {{processed}} de {{total}} títulos comprobados, {{rendered}} redibujados.",
+  "settings.posterOverlays.passQueued": "Regeneración en cola.",
+  "settings.posterOverlays.pushTitle": "Servidores multimedia",
+  "settings.posterOverlays.pushHelp":
+    "Envía cada póster con superposición al elemento con el que su título está emparejado en el servidor. Los pósteres de Plex se bloquean, y Plex no se toca durante sus horas de mantenimiento programado. Una conexión de Jellyfin detectada como Silo recibe los pósteres mediante la API propia de Silo. Un póster que cambies después en el servidor no se toca. Al desactivar un servidor se le devuelve cada póster sin superposición.",
+  "settings.posterOverlays.pushFor": "Enviar pósteres a {{server}}",
+  "settings.posterOverlays.pushOn": "Los pósteres se enviarán a {{server}}.",
+  "settings.posterOverlays.pushOff":
+    "Los pósteres sin superposición se devolverán a {{server}}.",
+  "settings.posterOverlays.pushCounts": "{{count}} al día",
+  "settings.posterOverlays.pushChangedCount":
+    "{{count}} cambiados allí y sin tocar",
+  "settings.posterOverlays.pushFailedCount": "{{count}} con error",
+  "settings.posterOverlays.pushUnavailable":
+    "No accesible: la conexión está desactivada o no tiene credenciales.",
+  "settings.posterOverlays.pushSilo": "Silo",
+  "settings.posterOverlays.pushNoServers":
+    "Aún no hay conexiones a servidores multimedia. Añade una en Servidores multimedia.",
+  "settings.posterOverlays.pushLoadError":
+    "No se pudieron cargar los servidores multimedia.",
+  "settings.posterOverlays.refusal.unavailable":
+    "Las superposiciones de pósteres no están disponibles en este servidor.",
+  "settings.posterOverlays.refusal.reconcileIntervalTooShort":
+    "Entre dos comprobaciones completas debe haber al menos 15 minutos.",
+  "settings.posterOverlays.refusal.templateNameEmpty":
+    "Ponle un nombre a la plantilla.",
+  "settings.posterOverlays.refusal.previewFacetUnknown":
+    "Los pósteres de vista previa proceden de bibliotecas de películas, series o anime.",
+  "settings.posterOverlays.refusal.pushProviderUnsupported":
+    "No se pueden enviar pósteres a este tipo de servidor.",
+  "settings.posterOverlays.refusal.pushFormatUnsupported":
+    "El servidor no acepta pósteres en este formato de imagen.",
+  "settings.posterOverlays.refusal.pushImageTooLarge":
+    "El póster siguió siendo demasiado grande para enviarlo tras reducirlo.",
+  "settings.posterOverlays.refusal.plexCollectionsUnavailable":
+    "Las colecciones de Plex no están disponibles en este servidor.",
+  "settings.posterOverlays.refusal.collectionListNotPublic":
+    "Solo las listas públicas pueden mostrarse en Plex como colecciones.",
+  "settings.posterOverlays.refusal.collectionNotShown":
+    "Primero muestra esta lista en Plex como colección.",
+  "settings.posterOverlays.refusal.collectionProviderNotShown":
+    "Ninguna lista de este proveedor se muestra en Plex.",
+  "settings.posterOverlays.refusal.collectionColourInvalid":
+    "Usa un color escrito como #rrggbb.",
+  "settings.posterOverlays.refusal.collectionTextTooLong":
+    "La etiqueta puede tener como máximo 60 caracteres.",
+  "settings.posterOverlays.refusal.collectionLogoTooLarge":
+    "El logotipo puede ocupar como máximo 2 MB.",
+  "settings.posterOverlays.refusal.collectionLogoUnsupported":
+    "Los logotipos pueden ser imágenes PNG, JPEG o WebP.",
+  "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
+    "El logotipo debe venir del proveedor o de una subida, o quedar sin logotipo.",
+  "settings.posterOverlays.revertAll": "Restaurar todo a los originales",
+  "settings.posterOverlays.revertConfirmTitle":
+    "¿Restaurar todos los pósteres?",
+  "settings.posterOverlays.revertConfirm":
+    "Las superposiciones se desactivan en todas las bibliotecas y cada póster vuelve a servirse desde su original. Las superposiciones dibujadas se eliminan; los originales se conservan.",
+  "settings.posterOverlays.reverted":
+    "{{count}} pósteres restaurados a sus originales.",
+  "settings.posterOverlays.librariesTitle": "Bibliotecas",
+  "settings.posterOverlays.library": "Biblioteca",
+  "settings.posterOverlays.template": "Plantilla",
+  "settings.posterOverlays.enabled": "Habilitado",
+  "settings.posterOverlays.enableFor":
+    "Superposiciones de pósteres para {{library}}",
+  "settings.posterOverlays.builtinTemplate": "Integrada",
+  "settings.posterOverlays.countdownTitle": "Cuenta atrás de eliminación",
+  "settings.posterOverlays.countdownTemplate": "Plantilla de cuenta atrás",
+  "settings.posterOverlays.countdownTemplateHelp": "Dibuja la insignia que indica cuándo se va un título, en los pósteres de Scryer y en los servidores multimedia. Las tarjetas de episodio mantienen la insignia integrada de una línea.",
+  "settings.posterOverlays.countdownStyle.cornerRibbon": "Cinta de esquina, arriba a la derecha",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "Cinta de esquina, arriba a la izquierda",
+  "settings.posterOverlays.countdownStyle.flag": "Banderín",
+  "settings.posterOverlays.countdownStyle.bookmark": "Marcapáginas",
+  "settings.posterOverlays.countdownStyle.badge": "Insignia",
+  "settings.posterOverlays.newCountdownTemplate": "Nueva plantilla de cuenta atrás",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown": "Esa plantilla de cuenta atrás ya no existe. Elige otra.",
+  "settings.posterOverlays.renderingTitle": "Dibujo",
+  "settings.posterOverlays.reconcileHours": "Comprobación de seguridad (horas)",
+  "settings.posterOverlays.reconcileHelp":
+    "Con qué frecuencia se vuelve a comprobar cada póster en busca de cambios perdidos e imágenes nuevas. Las comprobaciones solo se hacen de noche, entre las 3 y las 9 de la mañana.",
+  "settings.posterOverlays.settingsSaved":
+    "Ajustes de superposiciones guardados.",
+  "settings.posterOverlays.settingsInvalid":
+    "Introduce un número en ambos ajustes.",
+  "settings.posterOverlays.templatesTitle": "Plantillas",
+  "settings.posterOverlays.newTemplate": "Nueva plantilla",
+  "settings.posterOverlays.noTemplates":
+    "No hay plantillas personalizadas. Las bibliotecas usan la plantilla integrada.",
+  "settings.posterOverlays.templateName": "Nombre",
+  "settings.posterOverlays.templateNameRequired":
+    "Ponle un nombre a la plantilla.",
+  "settings.posterOverlays.templateSvg": "SVG",
+  "settings.posterOverlays.templateHelp":
+    "Formato de plantilla versión {{version}}. Campos: {{fields}}.",
+  "settings.posterOverlays.validate": "Comprobar plantilla",
+  "settings.posterOverlays.addBadge": "Añadir insignia",
+  "settings.posterOverlays.badges": "Insignias",
+  "settings.posterOverlays.noBadges": "Aún no hay insignias. Añade una arriba.",
+  "settings.posterOverlays.removeBadge": "Quitar insignia",
+  "settings.posterOverlays.badgeKindResolution": "Resolución",
+  "settings.posterOverlays.badgeKindHdr": "HDR",
+  "settings.posterOverlays.badgeKindAudio": "Sonido",
+  "settings.posterOverlays.badgeKindEdition": "Edición",
+  "settings.posterOverlays.badgeKindStatus": "Estado de la serie",
+  "settings.posterOverlays.badgeKindRatings": "Valoraciones",
+  "settings.posterOverlays.ratingSources": "Fuentes",
+  "settings.posterOverlays.ratingSourcesNone": "Elegir fuentes",
+  "settings.posterOverlays.ratingsHelp":
+    "Cada fuente tiene un recuadro con su logotipo y su puntuación. Los recuadros de fuentes de las que un título no tiene puntuación se omiten y el resto se junta. La vista previa muestra las puntuaciones del título de vista previa.",
+  "settings.posterOverlays.ratingLayout": "Logotipo",
+  "settings.posterOverlays.ratingLayoutAbove": "Encima de la puntuación",
+  "settings.posterOverlays.ratingLayoutBeside": "Junto a la puntuación",
+  "settings.posterOverlays.stackDirection": "Apilar",
+  "settings.posterOverlays.stackDown": "Hacia abajo",
+  "settings.posterOverlays.stackUp": "Hacia arriba",
+  "settings.posterOverlays.stackRight": "Hacia la derecha",
+  "settings.posterOverlays.stackLeft": "Hacia la izquierda",
+  "settings.posterOverlays.stackGap": "Separación",
+  "settings.posterOverlays.textFit": "Ajuste del texto",
+  "settings.posterOverlays.textFitOff": "Tamaño fijo",
+  "settings.posterOverlays.textFitShrink": "Reducir para que quepa",
+  "settings.posterOverlays.textFitWrap": "Ajustar en hasta {{lines}} líneas",
+  "settings.posterOverlays.formatLogos": "Mostrar logotipos de formato",
+  "settings.posterOverlays.formatLogosHelp":
+    "Dibuja Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD e IMAX como sus logotipos, al tamaño del texto. Los demás valores quedan como texto.",
+  "settings.posterOverlays.badgeKindCodec": "Códec de vídeo",
+  "settings.posterOverlays.badgeKindSource": "Origen",
+  "settings.posterOverlays.badgeKindCountdown": "Cuenta atrás de eliminación",
+  "settings.posterOverlays.countdownToday": "Se va hoy",
+  "settings.posterOverlays.countdownTomorrow": "Se va mañana",
+  "settings.posterOverlays.countdownInDays": "Se va en {{count}} días",
+  "settings.posterOverlays.previewOn": "Vista previa en un póster de",
+  "settings.posterOverlays.previewOnMovies": "Películas",
+  "settings.posterOverlays.previewOnSeries": "Series",
+  "settings.posterOverlays.previewOnAnime": "Anime",
+  "settings.posterOverlays.previewShuffle": "Aleatorio",
+  "settings.posterOverlays.previewLibraryPosterTitle":
+    "Mostrado sobre {{title}} de tu biblioteca.",
+  "settings.posterOverlays.previewCatalogPosterTitle":
+    "Mostrado sobre el póster pequeño de {{title}} de la biblioteca; el renderizado real usa el póster a tamaño completo.",
+  "settings.posterOverlays.badgeKindCustom": "Texto",
+  "settings.posterOverlays.badgeText": "Texto",
+  "settings.posterOverlays.badgeTextHelp":
+    "Texto fijo y marcadores de campo, por ejemplo {{example}}.",
+  "settings.posterOverlays.showWhen": "Mostrar cuando",
+  "settings.posterOverlays.hideWhen": "Ocultar cuando",
+  "settings.posterOverlays.conditionHelp":
+    "La insignia se muestra para los valores marcados en Mostrar cuando, salvo los marcados en Ocultar cuando. Ocultar tiene prioridad.",
+  "settings.posterOverlays.conditionTextOnly":
+    "Estas condiciones usan una sintaxis que los desplegables no pueden mostrar, así que se editan como texto: un campo (tiene valor), campo=a|b o campo!=a|b, con ; entre cláusulas.",
+  "settings.posterOverlays.conditionField": "Mostrar para",
+  "settings.posterOverlays.conditionFieldNone": "Siempre (sin condición)",
+  "settings.posterOverlays.conditionAll": "Todos",
+  "settings.posterOverlays.conditionNever": "Nunca",
+  "settings.posterOverlays.editionValuesHelp":
+    "Nombres de edición separados por comas, por ejemplo Director's Cut, Extended. Deja Mostrar cuando vacío para mostrarla en todas las ediciones. Ocultar tiene prioridad.",
+  "settings.posterOverlays.positionX": "X",
+  "settings.posterOverlays.positionY": "Y",
+  "settings.posterOverlays.width": "Ancho",
+  "settings.posterOverlays.height": "Alto",
+  "settings.posterOverlays.fontSize": "Tamaño de fuente",
+  "settings.posterOverlays.letterSpacing": "Espaciado entre letras",
+  "settings.posterOverlays.cornerRadius": "Radio de las esquinas",
+  "settings.posterOverlays.backgroundOpacity": "Opacidad del fondo (%)",
+  "settings.posterOverlays.textColor": "Color del texto",
+  "settings.posterOverlays.backgroundColor": "Color de fondo",
+  "settings.posterOverlays.textAlign": "Alineación del texto",
+  "settings.posterOverlays.alignLeft": "Izquierda",
+  "settings.posterOverlays.alignCenter": "Centro",
+  "settings.posterOverlays.alignRight": "Derecha",
+  "settings.posterOverlays.coordinatesHelp":
+    "Las posiciones y tamaños están en una cuadrícula de {{width}} x {{height}} que se adapta a cada póster. Arrastra una insignia en la vista previa para moverla.",
+  "settings.posterOverlays.editAsSvg": "Editar como SVG",
+  "settings.posterOverlays.unsupportedTemplate":
+    "Esta plantilla usa SVG que el editor visual no puede mostrar, así que solo se puede editar como SVG abajo.",
+  "settings.posterOverlays.resetToBuiltin":
+    "Empezar de nuevo desde la plantilla integrada",
+  "settings.posterOverlays.preview": "Vista previa",
+  "settings.posterOverlays.previewRendering": "Dibujando vista previa",
+  "settings.posterOverlays.previewLibraryPoster":
+    "Mostrado sobre un póster de tu biblioteca.",
+  "settings.posterOverlays.previewPlaceholder":
+    "Mostrado sobre un marcador de posición: aún no hay ningún póster dibujado de este tipo de biblioteca.",
+  "settings.posterOverlays.previewError": "No se pudo dibujar la vista previa.",
+  "settings.posterOverlays.sampleTitle": "Valores de vista previa",
+  "settings.posterOverlays.sampleChannels": "Canales",
+  "settings.posterOverlays.sampleNone": "Ninguno",
+  "settings.posterOverlays.sampleEditionDefault": "Montaje del director",
+  "settings.posterOverlays.templateValid": "La plantilla es válida.",
+  "settings.posterOverlays.deleteTemplateTitle": "¿Eliminar la plantilla?",
+  "settings.posterOverlays.deleteTemplateConfirm":
+    "Las bibliotecas que usan «{{name}}» pasan a la plantilla integrada y sus pósteres se regeneran.",
+  "lists.plexCollection.heading": "Colección de Plex",
+  "lists.plexCollection.toggle": "Mostrar esta lista en Plex como colección",
+  "lists.plexCollection.help":
+    "La colección lleva el nombre de la lista. Los títulos entran mientras están en la lista y salen cuando dejan de estarlo. Las colecciones que creaste en Plex nunca se modifican.",
+  "lists.plexCollection.status":
+    "{{pushed}} elementos de Plex están en la colección, de {{titles}} títulos de la lista.",
+  "lists.plexCollection.failed":
+    "No se pudieron actualizar {{count}} elementos: {{error}}",
+  "lists.plexCollection.syncNow": "Sincronizar ahora las colecciones de Plex",
+  "lists.plexCollection.syncQueued":
+    "Sincronización de colecciones de Plex iniciada.",
+  "lists.plexCollection.saveFailed":
+    "No se pudo cambiar el ajuste de la colección de Plex.",
+  "lists.plexCollection.syncFailed":
+    "No se pudo iniciar una sincronización de colecciones de Plex.",
+  "lists.plexCollection.sortTitle": "Se ordena en Plex como {{sortTitle}}",
+  "lists.plexCollection.order": "Orden de las colecciones",
+  "lists.plexCollection.orderTitle": "Orden de las colecciones de Plex",
+  "lists.plexCollection.orderHelp":
+    "Cada proveedor tiene un bloque de números, de !1000_ a !9000_, y sus listas se ordenan dentro de él. Mover una lista la mantiene en el bloque de su proveedor; mover un proveedor mueve todo su bloque. Los cambios hechos en Plex se sustituyen la próxima vez que el orden cambie aquí.",
+  "lists.plexCollection.orderEmpty":
+    "Aún no se muestra ninguna lista en Plex como colección.",
+  "lists.plexCollection.moveUp": "Subir",
+  "lists.plexCollection.moveDown": "Bajar",
+  "lists.plexCollection.moveFailed":
+    "No se pudo cambiar el orden de las colecciones.",
+  "settings.collectionPosters.title": "Pósteres de colección",
+  "settings.collectionPosters.list": "Lista",
+  "settings.collectionPosters.poster": "Póster",
+  "settings.collectionPosters.on": "Activado",
+  "settings.collectionPosters.off": "Desactivado",
+  "settings.collectionPosters.help":
+    "Pósteres que Scryer dibuja para las listas que se muestran en Plex como colecciones: el logotipo del proveedor sobre el color que elijas, con el nombre de la lista o una etiqueta más corta. Scryer vuelve a subir un póster solo cuando cambias su diseño aquí; un póster cambiado en Plex no se toca hasta entonces.",
+  "settings.collectionPosters.empty":
+    "Aún no se muestra ninguna lista en Plex como colección. Activa una desde su lista en la página Listas.",
+  "settings.collectionPosters.enabled": "Dibujar el póster de esta colección",
+  "settings.collectionPosters.background": "Fondo",
+  "settings.collectionPosters.label": "Etiqueta",
+  "settings.collectionPosters.labelHelp":
+    "Déjala vacía para mostrar el nombre de la lista.",
+  "settings.collectionPosters.logoSource": "Logotipo",
+  "settings.collectionPosters.logoSource.provider": "Logotipo del proveedor",
+  "settings.collectionPosters.logoSource.custom": "Mi imagen",
+  "settings.collectionPosters.logoSource.none": "Ninguno",
+  "settings.collectionPosters.logoUpload": "Subir imagen",
+  "settings.collectionPosters.logoReplace": "Sustituir imagen",
+  "settings.collectionPosters.logoHelp":
+    "PNG, JPEG o WebP de hasta 2 MB, escalada para caber encima de la etiqueta. Un fondo transparente queda mejor.",
+  "settings.collectionPosters.logoMissing":
+    "Aún no se ha subido ninguna imagen: PNG, JPEG o WebP de hasta 2 MB. Hasta entonces no se dibuja ningún logotipo.",
+  "settings.collectionPosters.logoTooLarge": "Esa imagen ocupa más de 2 MB.",
+  "settings.collectionPosters.logoUploaded":
+    "Imagen subida; guarda el póster para usarla.",
+  "settings.collectionPosters.logoUploadFailed": "No se pudo subir la imagen.",
+  "settings.collectionPosters.noLogo":
+    "Scryer no tiene logotipo para este proveedor.",
+  "settings.collectionPosters.resetColour": "Color del proveedor",
+  "settings.collectionPosters.save": "Guardar póster",
+  "settings.collectionPosters.saved":
+    "Póster guardado; llegará a Plex en la próxima sincronización de colecciones.",
+  "settings.collectionPosters.saveFailed": "No se pudo guardar el póster.",
+  "settings.collectionPosters.previewAlt":
+    "Vista previa del póster de {{name}}",
+  "filterBuilder.matchAria": "Cómo se combinan las condiciones de valoración",
+  "filterBuilder.matchAll": "Todas",
+  "filterBuilder.matchAny": "Cualquiera",
+  "filterBuilder.exclude": "Excluir",
+  "filterBuilder.not": "No",
+  "filterBuilder.search": "Buscar...",
+  "filterBuilder.any": "Cualquiera",
+  "filterBuilder.excludeAria": "Excluir {{label}}",
+  "filterBuilder.nothingExcluded": "Nada excluido",
+  "filterBuilder.chipInclude": "Haz clic para incluir",
+  "filterBuilder.chipIncluded": "Incluido; haz clic para excluir",
+  "filterBuilder.chipExcluded": "Excluido; haz clic para quitar",
+  "filterBuilder.legendInclude": "Incluir",
+  "filterBuilder.legendExclude": "Excluir",
+  "filterBuilder.legendCycle": "Vuelve a hacer clic para cambiar",
+  "filterBuilder.removeCondition": "Quitar condición",
+  "filterBuilder.atLeast": "al menos",
+  "filterBuilder.atMost": "como máximo",
+  "filterBuilder.exactly": "exactamente",
+  "filterBuilder.between": "entre",
+  "filterBuilder.inNext": "en los próximos",
+  "filterBuilder.inLast": "en los últimos",
+  "filterBuilder.notInNext": "no en los próximos",
+  "filterBuilder.notInLast": "no en los últimos",
+  "filterBuilder.before": "antes de",
+  "filterBuilder.after": "después de",
+  "filterBuilder.contains": "contiene",
+  "filterBuilder.doesNotContain": "no contiene",
+  "filterBuilder.startsWith": "empieza por",
+  "filterBuilder.doesNotStartWith": "no empieza por",
+  "filterBuilder.endsWith": "termina en",
+  "filterBuilder.doesNotEndWith": "no termina en",
+  "filterBuilder.is": "es",
+  "filterBuilder.isNot": "no es",
+  "filterBuilder.operatorAria": "Comparación",
+  "filterBuilder.fieldAria": "Campo",
+  "filterBuilder.value": "Valor",
+  "filterBuilder.maximum": "Límite superior",
+  "filterBuilder.to": "a",
+  "filterBuilder.and": "y",
+  "filterBuilder.days": "días",
+  "filterBuilder.dayCount": "Número de días",
+  "filterBuilder.date": "Fecha",
+  "filterBuilder.endDate": "Fecha final",
+  "filterBuilder.minimumVotes": "Añadir mínimo de votos",
+  "filterBuilder.minimumVotesAria": "Mínimo de votos",
+  "filterBuilder.votesSuffix": "votos o más",
+  "filterBuilder.removeMinimumVotes": "Quitar mínimo de votos",
+  "filterBuilder.unitMinutes": "min",
+  "filterBuilder.yes": "Sí",
+  "filterBuilder.no": "No",
+  "title.catalogFilters.sectionRatings": "Valoraciones",
+  "title.catalogFilters.ratingSource": "Fuente de valoración",
+  "title.catalogFilters.addRating": "Añadir valoración",
+  "title.catalogFilters.hideUnrated": "Ocultar títulos sin estas valoraciones",
+  "title.catalogFilters.legacyMinimumRating": "Valoración mínima {{value}}",
+  "title.catalogFilters.sectionAbout": "Información",
+  "title.catalogFilters.originalLanguage": "Idioma original",
+  "title.catalogFilters.country": "País",
+  "title.catalogFilters.studio": "Estudio",
+  "title.catalogFilters.network": "Cadena",
+  "title.catalogFilters.ageRating": "Clasificación",
+  "title.catalogFilters.sectionDates": "Fechas",
+  "title.catalogFilters.addDate": "Añadir fecha",
+  "title.catalogFilters.dateRelease": "Estreno",
+  "title.catalogFilters.dateDigitalRelease": "Estreno digital",
+  "title.catalogFilters.dateFirstAired": "Primera emisión",
+  "title.catalogFilters.dateEpisodeAired": "Episodio emitido",
+  "title.catalogFilters.dateAdded": "Añadido",
+  "title.catalogFilters.sectionFiles": "Archivos",
+  "title.catalogFilters.resolution": "Resolución",
+  "title.catalogFilters.hdrFormat": "Formato HDR",
+  "title.catalogFilters.audioCodec": "Códec de audio",
+  "title.catalogFilters.sectionLibrary": "En mi biblioteca",
+  "title.catalogFilters.qualityProfile": "Perfil de calidad",
+  "title.catalogFilters.minimumAvailability": "Disponibilidad mínima",
+  "title.catalogFilters.seasonsMonitored": "Temporadas monitorizadas",
+  "title.catalogFilters.episodesMonitored": "Episodios monitorizados",
+  "title.catalogFilters.monitoredAll": "Todas",
+  "title.catalogFilters.monitoredSome": "Algunas",
+  "title.catalogFilters.monitoredNone": "Ninguna",
+  "title.catalogFilters.hasMissingSeason": "Falta una temporada",
+  "title.catalogFilters.releaseGroup": "Grupo de lanzamiento",
+  "title.catalogFilters.sectionNumbers": "Tamaños y recuentos",
+  "title.catalogFilters.addNumber": "Añadir tamaño o recuento",
+  "title.catalogFilters.sizeOnDisk": "Tamaño en disco",
+  "title.catalogFilters.averageEpisodeSize": "Tamaño medio por episodio",
+  "title.catalogFilters.seasonCount": "Número de temporadas",
+  "title.catalogFilters.episodeProgress": "Episodios en disco",
+  "title.catalogFilters.runtime": "Duración",
+  "title.catalogFilters.sectionText": "Texto",
+  "title.catalogFilters.addText": "Añadir texto",
+  "title.catalogFilters.textTitle": "Título",
+  "title.catalogFilters.textPath": "Ruta",
+  "title.catalogFilters.textFileName": "Nombre de archivo",
+  "savedFilters.mine": "Mis filtros guardados",
+  "savedFilters.manage": "Gestionar",
+  "savedFilters.loadFailed": "No se pudieron cargar los filtros guardados.",
+  "savedFilters.none": "Sin filtro guardado",
+  "savedFilters.defaultMarker": "Predeterminado",
+  "savedFilters.save": "Guardar filtro",
+  "savedFilters.saveTitle": "Guardar estos filtros",
+  "savedFilters.saveHint":
+    "Solo tú ves tus filtros guardados, en cualquier dispositivo donde inicies sesión.",
+  "savedFilters.namePlaceholder": "Nombre del filtro",
+  "savedFilters.openWithThis": "Abrir este catálogo con estos filtros",
+  "savedFilters.keepView": "Conservar la vista y el orden actuales",
+  "savedFilters.unsaved": "Estos filtros tienen cambios sin guardar.",
+  "savedFilters.update": "Actualizar",
+  "savedFilters.saveAsNew": "Guardar como nuevo",
+  "savedFilters.revert": "Revertir",
+  "savedFilters.saveFailed": "No se pudo guardar el filtro.",
+  "savedFilters.title": "Filtros guardados",
+  "savedFilters.description":
+    "Filtros que guardaste en cualquier página. Cada uno funciona en todas las páginas que pueden usar sus condiciones. Solo tú puedes verlos.",
+  "savedFilters.restoreLast":
+    "Si un catálogo no tiene filtro predeterminado, abrirlo con los últimos filtros y orden que usé",
+  "savedFilters.restoreFailed": "No se pudo guardar el ajuste.",
+  "savedFilters.conditionCount": "Condiciones: {{count}}",
+  "savedFilters.noConditions": "Sin condiciones",
+  "savedFilters.keepsView": "Conserva vista y orden",
+  "savedFilters.rename": "Renombrar",
+  "savedFilters.renameAria": "Nombre del filtro guardado",
+  "savedFilters.confirmDelete": "Eliminar filtro",
+  "savedFilters.defaultFailed": "No se pudo cambiar el filtro predeterminado.",
+  "savedFilters.deleteFailed": "No se pudo eliminar el filtro.",
+  "savedFilters.empty":
+    "Aún no tienes filtros guardados. Guarda uno desde el panel de filtros de cualquier página.",
+  "error.reason.INTERFACE_FILTER_CONDITIONS_TOO_MANY":
+    "Este filtro tiene más condiciones o valores de los que admite un filtro.",
+  "error.reason.INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG":
+    "Un valor del filtro es demasiado largo.",
+  "error.reason.INTERFACE_FILTER_RATING_SOURCE_UNKNOWN":
+    "Elige una fuente de valoración de la lista.",
+  "error.reason.INTERFACE_FILTER_CONDITION_RANGE_INVALID":
+    "Revisa los números de este filtro: cada uno necesita un valor, ninguno puede ser negativo y un rango debe ir de menor a mayor.",
+  "error.reason.INTERFACE_FILTER_DATE_INVALID":
+    "Revisa las fechas de este filtro: cada una necesita una fecha o un número de días válidos, y un rango debe ir de antes a después.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_REQUIRED":
+    "Introduce un nombre para el filtro guardado.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TOO_LONG":
+    "El nombre del filtro guardado es demasiado largo.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TAKEN":
+    "Ya tienes aquí un filtro guardado con este nombre.",
+  "error.reason.SETTINGS_SAVED_FILTER_LIMIT_REACHED":
+    "Has alcanzado el máximo de filtros guardados aquí. Elimina uno para guardar otro.",
+  "error.reason.SETTINGS_SAVED_FILTER_NOT_FOUND":
+    "Ese filtro guardado ya no existe.",
+  "error.reason.SETTINGS_SAVED_FILTER_TOO_LARGE":
+    "Este filtro es demasiado grande para guardarlo.",
+  "error.reason.SETTINGS_SAVED_FILTER_INVALID":
+    "No se pudo guardar este filtro porque su contenido no es válido.",
+  "filterBuilder.listIncomplete":
+    "Esta lista está incompleta: solo se muestran los primeros 2000 valores.",
+  "title.catalogFilters.unknownProfile": "Perfil desconocido",
+  "savedFilters.unreadable":
+    "Guardado con una versión más reciente de Scryer; no se puede aplicar aquí.",
+  "discovery.originalTitle": "Título original",
+  "savedFilters.openDiscoverWithThis": "Abrir Descubrir con estos filtros",
+  "pageFilters.button": "Filtros",
+  "pageFilters.clearAll": "Borrar todo",
+  "pageFilters.sectionItem": "Elemento",
+  "pageFilters.itemType": "Tipo de elemento",
+  "pageFilters.itemMovie": "Película",
+  "pageFilters.itemEpisode": "Episodio",
+  "pageFilters.itemSpecial": "Especial",
+  "pageFilters.sectionEntry": "Entrada",
+  "pageFilters.entryKind": "Tipo de entrada",
+  "pageFilters.kindSeriesPremiere": "Estreno de la serie",
+  "pageFilters.kindSeasonPremiere": "Estreno de temporada",
+  "pageFilters.kindSeasonFinale": "Final de temporada",
+  "pageFilters.kindSpecial": "Especial",
+  "pageFilters.episodeTitle": "Título del episodio",
+  "pageFilters.sectionEvent": "Evento",
+  "pageFilters.startedBy": "Iniciado por",
+  "pageFilters.actorUser": "Usuario",
+  "pageFilters.actorAnonymous": "Anónimo",
+  "pageFilters.actorSystem": "Sistema",
+  "pageFilters.eventTime": "Hora del evento",
+  "pageFilters.addEventTime": "Añadir hora del evento",
+  "savedFilters.openPageWithThis": "Abrir esta página con estos filtros",
+  "savedFilters.notApplicable":
+    "Este filtro solo abarca tipos de contenido que aquí no puedes ver.",
+  "error.reason.INTERFACE_FILTER_BLANK":
+    "Las entradas del filtro no pueden estar en blanco.",
+  "title.catalogFilters.minimumAge": "Edad mínima",
+  "title.catalogFilters.certificationLevel": "Nivel de clasificación",
+  "unit.years": "años",
+  "filterBuilder.choose": "Elegir",
+  "savedFilters.skippedHere": "Condiciones que no se aplican aquí: {{count}}",
+  "savedFilters.savedOn": "Guardado en {{page}}",
+  "savedFilters.defaultFor": "Predeterminado en:",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "Este título no tiene ese perfil de calidad, o está desactivado para este título.",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "El destino del archivo ya se guarda para otro perfil de calidad de este título, así que esta descarga espera una importación manual.",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "El archivo de la biblioteca que se reemplazaría se guarda para otro perfil de calidad de este título, así que se dejó donde estaba.",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "Eso pertenece a otro perfil de calidad de este título. Recarga la página e inténtalo de nuevo.",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "Ese elemento buscado pertenece a otro título. Recarga la página e inténtalo de nuevo.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "No se puede eliminar este perfil de calidad porque una biblioteca lo añade junto a su perfil de calidad principal o un título guarda archivos para él.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "Esta búsqueda no puede elegir un perfil de calidad. Usa la búsqueda interactiva en su lugar.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "La plantilla de renombrado pone {quality_profile}, o el grupo opcional que lo contiene, justo después de un punto. Pon un espacio o un guion delante en su lugar.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "Esta biblioteca añade perfiles de calidad, así que su plantilla de renombrado debe incluir {quality_profile}. Añade el token a la plantilla y vuelve a guardar.",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "Estos archivos pertenecen a distintos perfiles de calidad del título, así que no se puede elegir un archivo principal entre ellos.",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "La fusión traería archivos de un perfil de calidad que la biblioteca del título de destino no añade. Añade primero ese perfil de calidad a la biblioteca de destino.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "Otro archivo en el disco ya tiene el nombre que este archivo tomaría con ese perfil de calidad.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "El archivo cambió mientras se movía, así que no se movió nada. Inténtalo de nuevo.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "Este título no tiene ese perfil de calidad, o está desactivado para este título.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "No se pudo renombrar el archivo. El archivo quedó como estaba.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "No se pudo planificar un nombre para el archivo con ese perfil de calidad. Revisa la plantilla de renombrado de la biblioteca.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "El archivo ya pertenece a ese perfil de calidad.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "Ese perfil de calidad guarda sus archivos en otra carpeta raíz, y mover archivos allí aún no se admite.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "Este archivo se comparte con una película vinculada de otro título, así que no puede moverse a otro perfil de calidad.",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "Esta biblioteca ya añade ese perfil de calidad.",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "No se encontró ese perfil de calidad. Recarga la página e inténtalo de nuevo.",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND":
+    "No se encontró la biblioteca.",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED":
+    "El perfil de calidad principal no se puede cambiar aquí.",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "El archivo de reemplazo pertenece a un perfil de calidad distinto del archivo que reemplazaría.",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "Ese ya es el perfil de calidad principal de la biblioteca. Elige otro.",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "Los archivos de cada perfil de calidad están en la carpeta del título, así que la plantilla de renombrado debe incluir {quality_profile} para darles nombres propios. Añade el token a la plantilla e inténtalo de nuevo.",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "Guardar los archivos de un perfil de calidad en otra carpeta raíz aún no está disponible.",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "No se encontró el título.",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "La biblioteca del título no añade este perfil de calidad.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "El título usa otro perfil de calidad en lugar de este.",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "Hay demasiados títulos seleccionados para cambiarlos a la vez. Selecciona menos títulos e inténtalo de nuevo.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "Ese perfil de calidad no está añadido a la biblioteca de este título. Recarga la página e inténtalo de nuevo.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":
+    "Ese perfil de calidad ya no existe.",
+  "qualityProfiles.addedFallback": "Perfil de calidad adicional",
+  "qualityProfiles.mainFallback": "Perfil de calidad principal",
+  "qualityProfiles.wanted": "Pendiente",
+  "qualityProfiles.noFileYet": "Aún no hay archivo.",
+  "qualityProfiles.moveAction": "Mover a otro perfil de calidad",
+  "qualityProfiles.import.asDownloaded": "Según la descarga",
+  "qualityProfiles.import.fileLabel": "Perfil de calidad para {{file}}",
+  "qualityProfiles.library.addLabel": "Añadir un perfil de calidad",
+  "qualityProfiles.library.empty":
+    "No hay perfiles de calidad adicionales. Los títulos guardan archivos solo para el perfil de calidad principal.",
+  "qualityProfiles.library.heading": "Perfiles de calidad adicionales",
+  "qualityProfiles.library.help":
+    "Los títulos de esta biblioteca también guardan un archivo para cada perfil de calidad añadido aquí, junto al principal en la carpeta del título. La plantilla de renombrado debe incluir {quality_profile}.",
+  "qualityProfiles.library.loadFailed":
+    "No se pudieron cargar los perfiles de calidad adicionales.",
+  "qualityProfiles.library.profileLabel": "Perfil de calidad",
+  "qualityProfiles.library.remove": "Quitar {{name}}",
+  "qualityProfiles.library.removeDescription":
+    "Los títulos dejan de buscar {{name}}. Sus elementos buscados y lanzamientos pendientes se descartan, y una descarga aún en curso para él espera una importación manual. Los archivos ya guardados para él se quedan en el disco; no se elimina nada. Si lo vuelves a añadir más adelante, esos archivos no se le vuelven a asignar.",
+  "qualityProfiles.library.removeTitle": "¿Quitar este perfil de calidad?",
+  "qualityProfiles.library.saveFailed":
+    "No se pudieron guardar los perfiles de calidad adicionales.",
+  "qualityProfiles.merge.blockedHeading":
+    "Estos archivos pertenecen a un perfil de calidad que la biblioteca del título de destino no añade:",
+  "qualityProfiles.merge.planItemBlocked":
+    "Pertenece a un perfil de calidad que la biblioteca del título de destino no añade.",
+  "qualityProfiles.merge.unnamedFile": "Archivo sin nombre",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "Ese perfil de calidad ya tenía un archivo principal, así que este se guarda como adicional.",
+  "qualityProfiles.move.confirm": "Mover",
+  "qualityProfiles.move.description":
+    "Elige a qué perfil de calidad pertenece {{file}}. El archivo se renombra para que coincida.",
+  "qualityProfiles.move.destination": "Perfil de calidad",
+  "qualityProfiles.move.done": "{{file}} ahora pertenece a {{name}}.",
+  "qualityProfiles.move.failed": "No se pudo mover el archivo.",
+  "qualityProfiles.move.leftPrimary": "{{name}} ya no tiene archivo principal.",
+  "qualityProfiles.move.nothingDeleted":
+    "No se elimina nada. Solo cambian el perfil de calidad y el nombre de este archivo.",
+  "qualityProfiles.move.title": "Mover a otro perfil de calidad",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "Este título no tiene el perfil de calidad {{name}}, o está desactivado para este título.",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "Este título no tiene el perfil de calidad {{name}}, o está desactivado para este título.",
+  "qualityProfiles.search.label": "Perfil de calidad que buscar",
+  "qualityProfiles.title.heading": "Perfiles de calidad",
+  "qualityProfiles.title.help":
+    "Elige para qué perfiles de calidad añadidos guarda archivos este título. El perfil de calidad principal se aplica siempre.",
+  "qualityProfiles.title.keepFiles": "Guardar archivos para {{name}}",
+  "qualityProfiles.title.offConfirm": "Dejar de guardar",
+  "qualityProfiles.title.offDescription":
+    "Este título deja de buscar {{name}}. Sus elementos buscados y lanzamientos pendientes para él se descartan, y una descarga aún en curso para él espera una importación manual. Los archivos ya guardados para él se quedan en el disco; no se elimina nada.",
+  "qualityProfiles.title.offTitle": "¿Dejar de guardar archivos para {{name}}?",
+  "qualityProfiles.title.ownChoice": "Definido para este título",
+  "qualityProfiles.title.saveFailed":
+    "No se pudo guardar la elección de perfil de calidad.",
+  "qualityProfiles.title.useLibrary": "Usar el ajuste de la biblioteca",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "No se pudieron leer los nombres de los perfiles de calidad de este título, así que sus archivos conservan sus nombres actuales.",
+  "settings.renameFunctionQualityProfileTitle": "Perfil de calidad",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile} es el nombre del perfil de calidad añadido al que pertenece un archivo, y está vacío para el principal, así que el grupo desaparece de los nombres de los archivos principales. Las bibliotecas con perfiles de calidad adicionales necesitan este token.",
+  "settings.renameTokenQualityProfile":
+    "Perfil de calidad (solo perfiles adicionales)",
+  "wanted.decision.heldForOtherProfile": "Retenido para otro perfil de calidad",
+  "notifications.title": "Notificaciones",
+  "notifications.titleWithCount": "Notificaciones ({{count}})",
+  "notifications.empty": "Aún no hay nada",
+  "notifications.emptyHint": "Aquí aparecen los mensajes descartados y las tareas enviadas a segundo plano.",
+  "notifications.background": "En segundo plano",
+  "notifications.recent": "Recientes",
+  "notifications.clearAll": "Borrar todo",
 };
 
 export default es;

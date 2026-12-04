@@ -117,6 +117,8 @@ use scan_title_files::{
 };
 use scan_title_finalize::finalize_movie_scan_file;
 pub(crate) use scan_title_finalize::{ScannedEpisodeCompletions, finalize_title_scan_file};
+#[cfg(test)]
+pub(crate) use scan_title_scan::movie_role_scoring_context;
 pub(crate) use scan_title_scan::{LibraryRootState, library_root_state};
 use scan_title_scan::{LibraryScanMediaAnalysisPolicy, LibraryScanMediaAnalysisPool};
 
@@ -200,7 +202,7 @@ enum LibraryScanTitleWorkScope {
 
 impl LibraryScanTitleWorkScope {
     fn discovered_file_count(&self) -> usize {
-        self.discovered_files().map(Vec::len).unwrap_or_default()
+        self.discovered_files().map_or_default(Vec::len)
     }
 
     fn discovered_files(&self) -> Option<&Vec<LibraryFile>> {
@@ -1306,8 +1308,7 @@ impl AppUseCase {
                     .as_deref()
                     .and_then(|json| serde_json::from_str::<serde_json::Value>(json).ok())
                     .and_then(|value| value["processed"].as_u64())
-                    .map(|value| value as usize)
-                    .unwrap_or(0)
+                    .map_or_default(|value| value as usize)
             },
         })
         .ok();

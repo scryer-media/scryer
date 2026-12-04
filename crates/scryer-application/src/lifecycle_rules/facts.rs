@@ -23,8 +23,9 @@ use scryer_domain::{
 };
 use scryer_rules::lifecycle::{
     LIFECYCLE_INPUT_SCHEMA_VERSION, LifecycleFactsDoc, LifecycleFileDoc, LifecycleInput,
-    LifecycleLibraryDoc, LifecycleSeasonProgressDoc, LifecycleSeriesMovieDoc, LifecycleSubjectDoc,
-    LifecycleSubjectKind, LifecycleWatchProgressDoc, LifecycleWatcherDoc, Observation,
+    LifecycleLibraryDoc, LifecycleQualityProfileDoc, LifecycleSeasonProgressDoc,
+    LifecycleSeriesMovieDoc, LifecycleSubjectDoc, LifecycleSubjectKind, LifecycleWatchProgressDoc,
+    LifecycleWatcherDoc, Observation,
 };
 
 use crate::ports::AudiencePlay;
@@ -694,6 +695,12 @@ pub fn build_title_input(
             id: library.id.clone(),
             name: library.name.clone(),
         },
+        // The evaluation that knows the title's quality profiles names the
+        // one it is for; until then it is the main profile the title names.
+        quality_profile: LifecycleQualityProfileDoc::main(
+            title_quality_profile_id(&title.tags),
+            None,
+        ),
         facts: build_facts(
             evaluation_time,
             title,
@@ -1108,13 +1115,16 @@ pub(super) fn user_title_tags(tags: &[String]) -> Vec<String> {
 /// title carries no such tag, which is a confirmed "no profile assigned"
 /// rather than a lookup Scryer failed to perform.
 pub(super) fn quality_profile_observation(tags: &[String]) -> Observation<String> {
+    title_quality_profile_id(tags).map_or_else(Observation::absent, Observation::known)
+}
+
+/// The quality profile a title names in its tags, if any.
+pub(crate) fn title_quality_profile_id(tags: &[String]) -> Option<String> {
     tags.iter()
         .find_map(|tag| tag.strip_prefix(QUALITY_PROFILE_TAG_PREFIX))
         .map(str::trim)
         .filter(|profile_id| !profile_id.is_empty())
-        .map_or_else(Observation::absent, |profile_id| {
-            Observation::known(profile_id.to_string())
-        })
+        .map(str::to_string)
 }
 
 /// Who added the title, as an id and as a name.
@@ -2132,9 +2142,9 @@ struct UserProgress<'a> {
 impl UserProgress<'_> {
     /// Played episodes of `season` that have aired.
     fn watched_aired_in(&self, season: i64, aired: &HashSet<&str>) -> i64 {
-        self.watched.get(&season).map_or(0, |ids| {
-            ids.iter().filter(|id| aired.contains(*id)).count() as i64
-        })
+        self.watched
+            .get(&season)
+            .map_or_default(|ids| ids.iter().filter(|id| aired.contains(*id)).count() as i64)
     }
 
     fn furthest_in(&self, season: i64, places: &HashMap<&str, EpisodePlace>) -> Option<i64> {
@@ -2430,6 +2440,7 @@ fn watch_progress_observations(
 #[cfg(test)]
 pub(crate) mod tests {
     use super::*;
+    use std::assert_matches;
 
     /// The people context for a scoped watch test that reads no names.
     fn people_without_names(requester_user_ids: Option<&[String]>) -> LifecycleTitlePeople<'_> {
@@ -3534,11 +3545,9 @@ pub(crate) mod tests {
                 audience: None,
             },
         );
-        assert!(
-            matches!(
-                observed.watched_by_user_ids,
-                Observation::Known { ref value, .. } if value.is_empty()
-            ),
+        assert_matches!(
+            observed.watched_by_user_ids,
+            Observation::Known { ref value, .. } if value.is_empty(),
             "a disabled connection's row is not evidence for this run: {:?}",
             observed.watched_by_user_ids
         );
@@ -3563,24 +3572,21 @@ pub(crate) mod tests {
                 audience: None,
             },
         );
-        assert!(
-            matches!(
-                observed.watched_by_user_ids,
-                Observation::Known { ref value, .. } if value.is_empty()
-            ),
+        assert_matches!(
+            observed.watched_by_user_ids,
+            Observation::Known { ref value, .. } if value.is_empty(),
             "alice has not watched the second episode: {:?}",
             observed.watched_by_user_ids
         );
-        assert!(
-            matches!(
-                observed.watched_by_all_requesters,
-                Observation::Known { value: false, .. }
-            ),
+        assert_matches!(
+            observed.watched_by_all_requesters,
+            Observation::Known { value: false, .. },
             "{:?}",
             observed.watched_by_all_requesters
         );
-        assert!(
-            matches!(observed.last_watched_at, Observation::Known { .. }),
+        assert_matches!(
+            observed.last_watched_at,
+            Observation::Known { .. },
             "the first episode's play still dates the season: {:?}",
             observed.last_watched_at
         );
@@ -3597,20 +3603,16 @@ pub(crate) mod tests {
                 audience: None,
             },
         );
-        assert!(
-            matches!(
-                observed.watched_by_user_ids,
-                Observation::Known { ref value, .. } if value.is_empty()
-            ),
+        assert_matches!(
+            observed.watched_by_user_ids,
+            Observation::Known { ref value, .. } if value.is_empty(),
             "{:?}",
             observed.watched_by_user_ids
         );
-        assert!(
-            matches!(
-                observed.last_watched_at,
-                Observation::Absent { ref reason, .. }
-                    if reason.as_deref() == Some(unknown_reason::NEVER_WATCHED)
-            ),
+        assert_matches!(
+            observed.last_watched_at,
+            Observation::Absent { ref reason, .. }
+                if reason.as_deref() == Some(unknown_reason::NEVER_WATCHED),
             "an episode nobody played was never watched: {:?}",
             observed.last_watched_at
         );
@@ -3640,14 +3642,14 @@ pub(crate) mod tests {
                 audience: None,
             },
         );
-        assert!(matches!(
+        assert_matches!(
             incomplete.watched_by_user_ids,
             Observation::Known { value, .. } if value.is_empty()
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             incomplete.watched_by_all_requesters,
             Observation::Known { value: false, .. }
-        ));
+        );
 
         signals.push(episode_signal(1, Some("alice"), true));
         let complete = scoped_watch_observations(
@@ -3660,14 +3662,14 @@ pub(crate) mod tests {
                 audience: None,
             },
         );
-        assert!(matches!(
+        assert_matches!(
             complete.watched_by_user_ids,
             Observation::Known { value, .. } if value == vec!["alice"]
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             complete.watched_by_all_requesters,
             Observation::Known { value: true, .. }
-        ));
+        );
 
         let mut show = faceted_title(Some("alice"), MediaFacet::Series);
         show.created_at = instant("2020-01-01T00:00:00Z");
@@ -3689,22 +3691,22 @@ pub(crate) mod tests {
             LifecycleTitleClaims::none(),
             &[],
         );
-        assert!(matches!(
+        assert_matches!(
             input.facts.episode_count,
             Observation::Known { value: 3, .. }
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             input.facts.episode_file_count,
             Observation::Known { value: 0, .. }
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             input.facts.watched_by_all_requesters,
             Observation::Known { value: true, .. }
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             input.facts.added_at,
             Observation::Known { value, .. } if value == "2020-01-01T00:00:00+00:00"
-        ));
+        );
     }
 
     #[test]
@@ -3723,11 +3725,11 @@ pub(crate) mod tests {
                 audience: None,
             },
         );
-        assert!(matches!(
+        assert_matches!(
             facts.watched_by_user_ids,
             Observation::Unknown { reason, .. }
                 if reason == unknown_reason::EPISODE_AIR_DATE_UNRESOLVED
-        ));
+        );
     }
 
     #[test]
@@ -3749,13 +3751,13 @@ pub(crate) mod tests {
                 audience: None,
             },
         );
-        assert!(
-            matches!(facts.watched_by_user_ids, Observation::Known { value, .. } if value.is_empty())
+        assert_matches!(
+            facts.watched_by_user_ids, Observation::Known { value, .. } if value.is_empty()
         );
-        assert!(matches!(
+        assert_matches!(
             facts.watched_by_any_requester,
             Observation::Known { value: false, .. }
-        ));
+        );
         signals.push(episode_signal(1, Some("alice"), true));
         let facts = scoped_watch_observations(
             Utc::now(),
@@ -3767,13 +3769,13 @@ pub(crate) mod tests {
                 audience: None,
             },
         );
-        assert!(
-            matches!(facts.watched_by_user_ids, Observation::Known { value, .. } if value == vec!["alice"])
+        assert_matches!(
+            facts.watched_by_user_ids, Observation::Known { value, .. } if value == vec!["alice"]
         );
-        assert!(matches!(
+        assert_matches!(
             facts.watched_by_all_requesters,
             Observation::Known { value: true, .. }
-        ));
+        );
     }
 
     #[test]
@@ -3792,10 +3794,10 @@ pub(crate) mod tests {
                 audience: None,
             },
         );
-        assert!(matches!(
+        assert_matches!(
             no_rows.watched_by_user_ids,
             Observation::Known { ref value, .. } if value.is_empty()
-        ));
+        );
         let signals = vec![episode_signal(0, Some("alice"), false)];
         let confirmed = scoped_watch_observations(
             Utc::now(),
@@ -3807,8 +3809,8 @@ pub(crate) mod tests {
                 audience: None,
             },
         );
-        assert!(
-            matches!(confirmed.watched_by_user_ids, Observation::Known { value, .. } if value.is_empty())
+        assert_matches!(
+            confirmed.watched_by_user_ids, Observation::Known { value, .. } if value.is_empty()
         );
         subject.episodes[0].air_date = None;
         let unknown = scoped_watch_observations(
@@ -3821,10 +3823,7 @@ pub(crate) mod tests {
                 audience: None,
             },
         );
-        assert!(matches!(
-            unknown.watched_by_user_ids,
-            Observation::Unknown { .. }
-        ));
+        assert_matches!(unknown.watched_by_user_ids, Observation::Unknown { .. });
         subject.episodes.clear();
         let empty = scoped_watch_observations(
             Utc::now(),
@@ -3836,10 +3835,10 @@ pub(crate) mod tests {
                 audience: None,
             },
         );
-        assert!(matches!(
+        assert_matches!(
             empty.watched_by_all_requesters,
             Observation::Known { value: false, .. }
-        ));
+        );
     }
 
     #[test]
@@ -3858,10 +3857,7 @@ pub(crate) mod tests {
                 audience: None,
             },
         );
-        assert!(matches!(
-            unknown.watched_by_user_ids,
-            Observation::Unknown { .. }
-        ));
+        assert_matches!(unknown.watched_by_user_ids, Observation::Unknown { .. });
         let stale = LifecycleWatchContext::default();
         let signals = vec![episode_signal(0, Some("alice"), true)];
         let unknown = scoped_watch_observations(
@@ -3874,10 +3870,7 @@ pub(crate) mod tests {
                 audience: None,
             },
         );
-        assert!(matches!(
-            unknown.watched_by_user_ids,
-            Observation::Unknown { .. }
-        ));
+        assert_matches!(unknown.watched_by_user_ids, Observation::Unknown { .. });
         let known = scoped_watch_observations(
             Utc::now(),
             &subject,
@@ -3888,8 +3881,8 @@ pub(crate) mod tests {
                 audience: None,
             },
         );
-        assert!(
-            matches!(known.watched_by_user_ids, Observation::Known { value, .. } if value == vec!["alice"])
+        assert_matches!(
+            known.watched_by_user_ids, Observation::Known { value, .. } if value == vec!["alice"]
         );
     }
 
@@ -4086,14 +4079,14 @@ pub(crate) mod tests {
                 audience: Some(&[aired_play, unaired_play.clone()]),
             },
         );
-        assert!(matches!(
+        assert_matches!(
             observed.watched_by_anyone,
             Observation::Known { value: true, .. }
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             observed.last_watched_by_anyone_at,
             Observation::Known { ref value, .. } if value == "2024-02-01T00:00:00+00:00"
-        ));
+        );
 
         let only_unaired = scoped_watch_observations(
             Utc::now(),
@@ -4105,10 +4098,10 @@ pub(crate) mod tests {
                 audience: Some(&[unaired_play]),
             },
         );
-        assert!(matches!(
+        assert_matches!(
             only_unaired.watched_by_anyone,
             Observation::Known { value: false, .. }
-        ));
+        );
     }
 
     #[test]
@@ -4501,10 +4494,10 @@ pub(crate) mod tests {
                 audience: None,
             },
         );
-        assert!(matches!(
+        assert_matches!(
             observed.watched_by_usernames,
             Observation::Known { ref value, .. } if value == &vec!["sample-alpha".to_string()]
-        ));
+        );
         let Observation::Known { value: users, .. } = observed.watched_by_users else {
             panic!("watched_by_users is known: {:?}", observed.watched_by_users);
         };
@@ -4528,10 +4521,10 @@ pub(crate) mod tests {
                 audience: None,
             },
         );
-        assert!(matches!(
+        assert_matches!(
             missing_name.watched_by_users,
             Observation::Unknown { ref reason, .. } if reason == unknown_reason::USER_NOT_FOUND
-        ));
+        );
     }
 
     /// A show's plays grouped once give every season and episode the facts a
@@ -5706,8 +5699,7 @@ pub(crate) mod tests {
 
         // A play Scryer cannot attribute to anyone.
         let mut anonymous = signals.clone();
-        anonymous.push(play("alice", "s1e9", 9));
-        anonymous.last_mut().expect("row").scryer_user_id = None;
+        anonymous.push_mut(play("alice", "s1e9", 9)).scryer_user_id = None;
         let doc = progress_doc(
             &title,
             &fresh_context(&["alice"]),

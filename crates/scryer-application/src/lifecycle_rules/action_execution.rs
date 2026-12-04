@@ -47,6 +47,7 @@ use crate::lifecycle_rules::facts::{
     LifecycleLibraryRef, LifecycleTitleClaims, LifecycleTitlePeople, LifecycleTitleWatch,
     build_subject_input, build_subject_input_with_completed_retention_episodes,
 };
+use crate::lifecycle_rules::poster_dates::LifecycleDeletionDateChanges;
 use crate::lifecycle_rules::safety::LifecycleActivityCheck;
 use crate::lifecycle_rules::sequence_execution::SequenceCandidateExecutionContext;
 use crate::lifecycle_rules::sequence_history::lifecycle_sequence_history_steps;
@@ -336,6 +337,9 @@ pub mod execution_reason {
     /// The move's plan was refused, or it went stale between the preview and
     /// the start. The files stay where they are and the step retries.
     pub const MOVE_REFUSED: &str = "move_refused";
+    /// The quality profile the candidate was decided for is no longer one of
+    /// the title's: it was removed or switched off since.
+    pub const QUALITY_PROFILE_GONE: &str = "quality_profile_gone";
 
     /// Every code above.
     pub const ALL: &[&str] = &[
@@ -375,6 +379,7 @@ pub mod execution_reason {
         ACTIONS_CHANGED_AT_EXECUTION,
         ACTION_NOT_DECLARED,
         MONITORING_CONFLICT,
+        QUALITY_PROFILE_GONE,
     ];
 
     #[cfg(test)]
@@ -399,7 +404,7 @@ pub mod execution_reason {
                     "{reason} has a stray underscore"
                 );
             }
-            assert_eq!(ALL.len(), 36);
+            assert_eq!(ALL.len(), 37);
         }
     }
 }
@@ -606,18 +611,29 @@ impl LifecycleRuleSourceReads {
     }
 }
 
+/// The quality profiles as evaluations describe them, read once per
+/// execution pass on the first safety check that needs them.
+pub(super) type LifecycleQualityProfilesOnce =
+    std::sync::Arc<tokio::sync::OnceCell<super::profile_evaluations::LifecycleQualityProfiles>>;
+
 /// What every safety check for one candidate shares: the rule's source
-/// reads, and the configured roots, read on the first check that needs them.
+/// reads, the configured roots, read on the first check that needs them,
+/// and the pass's quality profiles.
 pub(super) struct LifecycleRecheckShared {
     pub(super) source_reads: LifecycleRuleSourceReads,
     pub(super) storage_roots: super::storage::LifecycleStorageRootsOnce,
+    pub(super) quality_profiles: LifecycleQualityProfilesOnce,
 }
 
 impl LifecycleRecheckShared {
-    pub(super) fn new(source_reads: LifecycleRuleSourceReads) -> Self {
+    pub(super) fn new(
+        source_reads: LifecycleRuleSourceReads,
+        quality_profiles: LifecycleQualityProfilesOnce,
+    ) -> Self {
         Self {
             source_reads,
             storage_roots: super::storage::LifecycleStorageRootsOnce::new(),
+            quality_profiles,
         }
     }
 }
@@ -747,6 +763,9 @@ impl AppUseCase {
         if schedule_changed {
             self.reload_lifecycle_rule_schedule().await;
         }
+        // Only an enabled rule with its deletion armed shows dates.
+        self.announce_lifecycle_rule_deletion_dates_changed(actor)
+            .await;
         Ok(detail)
     }
 
@@ -1205,6 +1224,7 @@ impl AppUseCase {
             }
             eligible_rules.push((detail, action, high_risk));
         }
+        let quality_profiles = LifecycleQualityProfilesOnce::default();
 
         // A candidate an earlier pass held waits for its rule's next
         // evaluation: when each eligible rule's latest one began, read once
@@ -1304,8 +1324,11 @@ impl AppUseCase {
             // rule, only once something is due, and only when another
             // eligible rule declares the opposite.
             let mut monitoring_acts: Option<Option<MonitoringActsByTitle>> = None;
+            // Announced once the rule's walk ends, however it ends.
+            let mut date_changes = LifecycleDeletionDateChanges::default();
+            let mut walk_error = None;
             'walk: loop {
-                let due = self
+                let due = match self
                     .services
                     .customization
                     .lifecycle_evaluation
@@ -1319,7 +1342,14 @@ impl AppUseCase {
                         cursor.as_ref(),
                         LIFECYCLE_DUE_CANDIDATE_PAGE_SIZE,
                     )
-                    .await?;
+                    .await
+                {
+                    Ok(due) => due,
+                    Err(error) => {
+                        walk_error = Some(error);
+                        break;
+                    }
+                };
                 let Some(last) = due.last() else {
                     break;
                 };
@@ -1354,6 +1384,9 @@ impl AppUseCase {
                     }
                     report.candidates_considered += 1;
                     let candidate_title_id = candidate.title_id.clone();
+                    let candidate_library_id = candidate.library_id.clone();
+                    // Cleared by the branches that leave the row as it was.
+                    let mut wrote = true;
                     let mut sequence_budget = Some({
                         LifecycleSequencePassBudget::new(
                             usize::MAX,
@@ -1385,6 +1418,7 @@ impl AppUseCase {
                                 && candidate.state_reason == code
                             {
                                 // Already held for it; nothing is written.
+                                wrote = false;
                                 Ok(CandidateOutcome::Held)
                             } else {
                                 self.hold_unbuilt_lifecycle_candidate(&candidate, code)
@@ -1392,7 +1426,8 @@ impl AppUseCase {
                             }
                         }
                         Ok(sequence) => {
-                            let recheck_shared = LifecycleRecheckShared::new(source_reads);
+                            let recheck_shared =
+                                LifecycleRecheckShared::new(source_reads, quality_profiles.clone());
                             let budget = sequence_budget
                                 .as_mut()
                                 .expect("sequence actions always have a step budget");
@@ -1412,6 +1447,7 @@ impl AppUseCase {
                                 .await
                             {
                                 // Already held for it; nothing is written.
+                                wrote = false;
                                 Ok(CandidateOutcome::Held)
                             } else {
                                 self.execute_one_lifecycle_sequence_candidate(
@@ -1434,6 +1470,7 @@ impl AppUseCase {
                                 && candidate.state_reason == reason =>
                         {
                             // Already held for it; nothing is written.
+                            wrote = false;
                             Ok(CandidateOutcome::Held)
                         }
                         Err(reason) => {
@@ -1448,6 +1485,11 @@ impl AppUseCase {
                         if let Some(budget) = sequence_budget.as_mut() {
                             budget.record_failed_dispatch();
                         }
+                    }
+                    // A lost lease means another writer moved the row, and
+                    // that writer says so itself.
+                    if wrote && !matches!(outcome, Ok(CandidateOutcome::LeaseLost)) {
+                        date_changes.record(&candidate_library_id, &candidate_title_id);
                     }
                     if let Some(budget) = sequence_budget.as_ref() {
                         // A title counts once however many of its steps ran,
@@ -1478,6 +1520,11 @@ impl AppUseCase {
                 if last_page {
                     break;
                 }
+            }
+            self.announce_lifecycle_deletion_date_changes(&detail, date_changes)
+                .await;
+            if let Some(error) = walk_error {
+                return Err(error);
             }
         }
 
@@ -1820,6 +1867,59 @@ impl AppUseCase {
                 Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
             }
         }
+        // The candidate is re-evaluated as the same evaluation it was decided
+        // in, rebuilt as the title stands now: the title's only one, the
+        // whole title's over every file, or one quality profile's over that
+        // profile's files alone.
+        let quality_profiles = match recheck_shared
+            .quality_profiles
+            .get_or_try_init(|| self.lifecycle_quality_profiles())
+            .await
+        {
+            Ok(names) => names,
+            Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+        };
+        let evaluation = match self
+            .lifecycle_title_evaluation_now(&title, &candidate.profile_slot, quality_profiles)
+            .await
+        {
+            Ok(Some(evaluation)) => evaluation,
+            // The title no longer has that evaluation. The one exception is
+            // an added quality profile this candidate's own sequence switched
+            // off: the steps after the switch still act for that profile.
+            Ok(None) => {
+                let own_steps = match self
+                    .services
+                    .customization
+                    .lifecycle_evaluation
+                    .list_action_steps(
+                        &candidate.id,
+                        candidate.match_generation,
+                        candidate.revision_number,
+                    )
+                    .await
+                {
+                    Ok(steps) => steps,
+                    Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+                };
+                match self
+                    .lifecycle_switched_off_profile_evaluation(
+                        candidate,
+                        &title,
+                        &own_steps,
+                        quality_profiles,
+                    )
+                    .await
+                {
+                    Ok(Some(evaluation)) => evaluation,
+                    Ok(None) => {
+                        return SafetyDecision::Cancel(execution_reason::QUALITY_PROFILE_GONE);
+                    }
+                    Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+                }
+            }
+            Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+        };
         let action_subject = match candidate.subject_kind.as_str() {
             "title" if title.facet == scryer_domain::MediaFacet::Movie => ActionSubjectKind::Movie,
             "title" => ActionSubjectKind::Show,
@@ -1884,10 +1984,13 @@ impl AppUseCase {
                 id: title.library_id.clone(),
                 name: String::new(),
             });
-        let files = files_by_title
-            .get(&title.id)
-            .map(Vec::as_slice)
-            .unwrap_or_default();
+        let evaluation_files = evaluation.files_of(
+            files_by_title
+                .get(&title.id)
+                .map(Vec::as_slice)
+                .unwrap_or_default(),
+        );
+        let files = evaluation_files.as_ref();
         // The same series-movie load the evaluator does, so the re-evaluation
         // at execution time reads the identical fact document.
         let series_movies_by_title = match self
@@ -1944,13 +2047,25 @@ impl AppUseCase {
         };
         // A season or episode is evaluated beside its title's own facts. Both
         // come from one fresh inventory read now, rather than one each.
-        let (subject, title_subject) = match self
-            .lifecycle_resolve_subject_with_title(
+        // A quality profile's candidate is also judged as the whole-title
+        // evaluation of the title judges the same subject now, over every
+        // file of the title, from the same inventory read.
+        let judges_whole_title = evaluation.heads
+            == super::profile_evaluations::LifecycleEvaluationHeads::QualityProfile;
+        let (subject, title_subject, whole_subjects) = match self
+            .lifecycle_resolve_subject_with_whole_title(
                 &candidate.subject_kind,
                 &candidate.subject_id,
                 &title,
                 files,
                 presence == RecheckFilePresence::Probe,
+                evaluation.files.as_ref(),
+                judges_whole_title.then(|| {
+                    files_by_title
+                        .get(&title.id)
+                        .map(Vec::as_slice)
+                        .unwrap_or_default()
+                }),
             )
             .await
         {
@@ -2061,14 +2176,19 @@ impl AppUseCase {
                 &title.id,
                 people,
             );
-            self.populate_lifecycle_storage_roots(
-                &mut input.facts,
-                files,
-                storage_roots,
-                &mut capacities,
-                super::storage::LifecycleStorageRead::RefreshUncached,
-            )
-            .await;
+            // A rule names every fact it reads, so one that never names the
+            // storage facts cannot see them: their disk reads are skipped.
+            if source_reads.storage {
+                self.populate_lifecycle_storage_roots(
+                    &mut input.facts,
+                    files,
+                    storage_roots,
+                    &mut capacities,
+                    super::storage::LifecycleStorageRead::RefreshUncached,
+                )
+                .await;
+            }
+            input.quality_profile = evaluation.quality_profile.clone();
         }
         // A season or episode whose decided heads include one that conflicts
         // with a title head the rule declares is checked against what the
@@ -2128,6 +2248,7 @@ impl AppUseCase {
                 .restore_sequence_own_effects(
                     candidate,
                     &title,
+                    quality_profiles,
                     sequence,
                     &completed_steps,
                     deletion_checkpoint.as_ref(),
@@ -2140,12 +2261,199 @@ impl AppUseCase {
                 return SafetyDecision::Hold(reason);
             }
         }
+        // The whole title is judged as it was before a delete one of its
+        // quality profiles already began, as the evaluator judges it: the
+        // subject's other live candidates are read in one statement.
+        if evaluation.heads == super::profile_evaluations::LifecycleEvaluationHeads::WholeTitle
+            && detail.declared_actions.destructive
+        {
+            let siblings: Vec<LifecycleCandidate> = match self
+                .services
+                .customization
+                .lifecycle_evaluation
+                .list_active_subject_candidates(
+                    &candidate.rule_set_id,
+                    &candidate.subject_kind,
+                    std::slice::from_ref(&candidate.subject_id),
+                )
+                .await
+            {
+                Ok(found) => found
+                    .into_iter()
+                    .filter(|sibling| {
+                        sibling.id != candidate.id
+                            && sibling.profile_slot != candidate.profile_slot
+                            && sibling.revision_number == candidate.revision_number
+                    })
+                    .collect(),
+                Err(_) => return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION),
+            };
+            if !siblings.is_empty() {
+                let mut reads = StartedDeleteReads::default();
+                self.lifecycle_read_ahead_started_delete_steps(siblings.clone(), &mut reads)
+                    .await;
+                for sibling in &siblings {
+                    match self
+                        .lifecycle_sibling_started_delete(sibling, &mut reads)
+                        .await
+                    {
+                        Ok(Some(started)) => {
+                            if let Some(checkpoint) = started.checkpoint.as_ref() {
+                                checkpoint.restore_completed_targets_absent_from(
+                                    &mut input,
+                                    &subject.files,
+                                );
+                            }
+                            if let Err(reason) = self
+                                .restore_sequence_own_effects(
+                                    sibling,
+                                    &title,
+                                    quality_profiles,
+                                    &started.sequence,
+                                    &started.steps,
+                                    None,
+                                    &mut input,
+                                    SequenceOwnEffects::MonitoringAndFiles,
+                                    OwnMonitoringEvidence::Catalog,
+                                )
+                                .await
+                            {
+                                return SafetyDecision::Hold(reason);
+                            }
+                        }
+                        Ok(None) => {}
+                        Err(_) => {
+                            return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION);
+                        }
+                    }
+                }
+            }
+        }
+        // The whole title's view of the subject: the same facts over every
+        // file of the title, judged with the main quality profile. What this
+        // candidate's own completed steps changed is put back as it was on
+        // the candidate's own input; only the files differ.
+        let whole_inputs = match whole_subjects {
+            None => None,
+            Some((whole_subject, whole_title_subject)) => {
+                let whole_title_subject = match whole_title_subject {
+                    None => None,
+                    Some(Ok(title_subject)) => Some(title_subject),
+                    Some(Err(_)) => {
+                        return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION);
+                    }
+                };
+                let whole_profile = super::profile_evaluations::whole_title_evaluation(
+                    quality_profiles.main_id_of(&title).as_deref(),
+                    quality_profiles,
+                )
+                .quality_profile;
+                let mut whole_subject_input = build_subject_input_with_completed_retention_episodes(
+                    recheck_time,
+                    &title,
+                    &library,
+                    &whole_subject,
+                    people,
+                    watch,
+                    claims,
+                    series_movies,
+                    completed_retention_episode_ids.as_ref(),
+                );
+                let mut whole_title_input = whole_title_subject.as_ref().map(|title_subject| {
+                    build_subject_input(
+                        recheck_time,
+                        &title,
+                        &library,
+                        title_subject,
+                        people,
+                        watch,
+                        claims,
+                        series_movies,
+                    )
+                });
+                for (whole, files) in [
+                    (
+                        Some(&mut whole_subject_input),
+                        whole_subject.files.as_slice(),
+                    ),
+                    (
+                        whole_title_input.as_mut(),
+                        whole_title_subject
+                            .as_ref()
+                            .map(|title_subject| title_subject.files.as_slice())
+                            .unwrap_or_default(),
+                    ),
+                ] {
+                    let Some(whole) = whole else { continue };
+                    super::list_facts::apply_list_facts(whole, &lists_by_title, &title.id);
+                    super::list_facts::apply_watchlist_and_metadata_facts(
+                        whole,
+                        &lists_by_title,
+                        &title.id,
+                        people,
+                    );
+                    if source_reads.storage {
+                        self.populate_lifecycle_storage_roots(
+                            &mut whole.facts,
+                            files,
+                            storage_roots,
+                            &mut capacities,
+                            super::storage::LifecycleStorageRead::RefreshUncached,
+                        )
+                        .await;
+                    }
+                    whole.quality_profile = whole_profile.clone();
+                }
+                // Only a season or episode the title's own decision can
+                // conflict with is judged beside the whole title's.
+                let whole_title_only = whole_title_input
+                    .as_ref()
+                    .filter(|_| cross_level_title_input.is_some())
+                    .cloned();
+                let mut whole_input = match whole_title_input {
+                    Some(title_input) => super::facts::nest_subject_input(
+                        title_input,
+                        whole_subject_input,
+                        &whole_subject,
+                    ),
+                    None => whole_subject_input,
+                };
+                // The files this candidate's own delete already removed are
+                // counted back in, as they are on its own input.
+                if let Some(checkpoint) = deletion_checkpoint.as_ref() {
+                    checkpoint.restore_completed_targets_absent_from(
+                        &mut whole_input,
+                        &whole_subject.files,
+                    );
+                }
+                whole_input.subject_facts_mut().monitored = input.subject_facts().monitored.clone();
+                whole_input.subject_facts_mut().monitored_episode_count =
+                    input.subject_facts().monitored_episode_count.clone();
+                whole_input.facts.tags = input.facts.tags.clone();
+                whole_input.library = input.library.clone();
+                if candidate.profile_slot
+                    == scryer_domain::LifecycleEvaluationKey::main().as_stored()
+                {
+                    whole_input.quality_profile.id = input.quality_profile.id.clone();
+                    whole_input.quality_profile.name = input.quality_profile.name.clone();
+                }
+                Some((whole_input, whole_title_only))
+            }
+        };
+        // Judged as the evaluator judges it: only the actions this evaluation
+        // owns, and a match left with none is no match.
         let decision = evaluator.evaluate(&input).ok().and_then(|result| {
-            result
-                .records
-                .into_iter()
-                .next()
-                .map(|record| record.decision)
+            result.records.into_iter().next().map(|record| {
+                let mut decision = record.decision;
+                evaluation.retain_heads(&mut decision.actions);
+                if decision.outcome == LifecycleOutcome::Match
+                    && evaluation.heads != super::profile_evaluations::LifecycleEvaluationHeads::All
+                    && decision.actions.is_empty()
+                {
+                    decision.outcome = LifecycleOutcome::NoMatch;
+                }
+                decision
+            })
         });
         let outcome = decision.as_ref().map(|decision| decision.outcome);
         match outcome {
@@ -2175,14 +2483,69 @@ impl AppUseCase {
                         scryer_rules::lifecycle::LifecycleSubjectKind::Title,
                     )
                 {
-                    let title_decision = evaluator.evaluate(&title_input).ok().and_then(|result| {
-                        result
-                            .records
-                            .into_iter()
-                            .next()
-                            .map(|record| record.decision)
-                    });
+                    // Every head the rule decides for the title pairs, as
+                    // on a main-only title, whichever evaluation runs it.
+                    let title_decision = evaluator
+                        .evaluate(&title_input)
+                        .ok()
+                        .and_then(|result| result.records.into_iter().next())
+                        .map(|record| record.decision);
                     if let Some(title_decision) = title_decision
+                        && title_decision.outcome == LifecycleOutcome::Match
+                        && super::cross_level::first_conflict(
+                            &super::cross_level::heads_at_level(&decision.actions, level),
+                            &super::cross_level::heads_at_level(
+                                &title_decision.actions,
+                                scryer_rules::lifecycle::LifecycleSubjectKind::Title,
+                            ),
+                        )
+                        .is_some()
+                    {
+                        return SafetyDecision::Hold(execution_reason::ACTIONS_CONFLICT);
+                    }
+                }
+                // A quality profile's candidate holds when the whole-title
+                // evaluation of the subject is unknown now, decides
+                // conflicting actions, or decides an action that conflicts
+                // with this candidate's, as the single decision of a title
+                // with one quality profile would hold.
+                if let (Some((whole_input, whole_title_input)), Some(decision)) =
+                    (whole_inputs.as_ref(), decision.as_ref())
+                {
+                    let Some(level) = super::evaluation::subject_level(&candidate.subject_kind)
+                    else {
+                        return SafetyDecision::Hold(execution_reason::RULE_NOT_ELIGIBLE);
+                    };
+                    let whole = evaluator
+                        .evaluate(whole_input)
+                        .ok()
+                        .and_then(|result| result.records.into_iter().next())
+                        .map(|record| record.decision);
+                    let Some(whole) = whole else {
+                        return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION);
+                    };
+                    match whole.outcome {
+                        LifecycleOutcome::Unknown => {
+                            return SafetyDecision::Hold(execution_reason::UNKNOWN_AT_EXECUTION);
+                        }
+                        LifecycleOutcome::Match
+                            if whole.actions.conflict().is_some()
+                                || super::cross_level::first_conflict(
+                                    &super::cross_level::heads_at_level(&decision.actions, level),
+                                    &super::cross_level::heads_at_level(&whole.actions, level),
+                                )
+                                .is_some() =>
+                        {
+                            return SafetyDecision::Hold(execution_reason::ACTIONS_CONFLICT);
+                        }
+                        _ => {}
+                    }
+                    if let Some(whole_title_input) = whole_title_input.as_ref()
+                        && let Some(title_decision) = evaluator
+                            .evaluate(whole_title_input)
+                            .ok()
+                            .and_then(|result| result.records.into_iter().next())
+                            .map(|record| record.decision)
                         && title_decision.outcome == LifecycleOutcome::Match
                         && super::cross_level::first_conflict(
                             &super::cross_level::heads_at_level(&decision.actions, level),
@@ -2397,6 +2760,7 @@ impl AppUseCase {
         &self,
         candidate: &LifecycleCandidate,
         title: &Title,
+        quality_profiles: &super::profile_evaluations::LifecycleQualityProfiles,
         sequence: &LifecycleActionSequence,
         completed_steps: &[LifecycleActionStepRun],
         deletion_checkpoint: Option<&super::scoped_deletion::ScopedDeletionCheckpoint>,
@@ -2602,6 +2966,42 @@ impl AppUseCase {
                         .as_ref()
                         .and_then(|value| value.get("quality_profile_id"))
                         .and_then(serde_json::Value::as_str);
+                    let previous = before
+                        .as_ref()
+                        .and_then(|value| value.get("quality_profile_id"))
+                        .and_then(serde_json::Value::as_str);
+                    // The quality profile the evaluation judges with is put
+                    // back the same way, while it is still the one the step
+                    // set: an added profile's own, or the main one's.
+                    let evaluation_matches_target = target.is_some_and(|target| {
+                        input.quality_profile.id.as_deref().is_some_and(|current| {
+                            crate::settings::runtime::quality_profile_ids_equal(current, target)
+                        })
+                    });
+                    if profile_changed && evaluation_matches_target {
+                        // An added profile's step recorded that profile's
+                        // previous quality profile; a main step recorded the
+                        // title's own, which main resolves from as before.
+                        let restored = if super::scoped_deletion::candidate_added_profile(candidate)
+                            .is_some()
+                        {
+                            previous.map(str::to_string)
+                        } else {
+                            quality_profiles.main_id(
+                                previous,
+                                &title.library_id,
+                                title.facet.as_str(),
+                            )
+                        };
+                        input.quality_profile.name =
+                            restored.as_deref().and_then(|id| quality_profiles.name(id));
+                        input.quality_profile.id = restored;
+                    }
+                    // An added profile's change leaves the main profile, and
+                    // so the title's own quality profile fact, as it was.
+                    if super::scoped_deletion::candidate_added_profile(candidate).is_some() {
+                        continue;
+                    }
                     let current_matches_target = target.is_some_and(|target| {
                         matches!(
                             &input.facts.quality_profile_id,
@@ -2680,6 +3080,10 @@ const STARTED_DELETE_STEP_READ_PAGE: usize = 100;
 pub(crate) struct StartedDeleteReads {
     quality_profile_ids: Option<HashMap<String, String>>,
     steps: HashMap<String, (LifecycleCandidate, Vec<LifecycleActionStepRun>)>,
+    /// Started deletes already worked out for another evaluation of the
+    /// same title, each beside the candidate row it was worked out for, so
+    /// the candidate's own reconcile does not read them again.
+    resolved: HashMap<String, (LifecycleCandidate, Option<StartedSequenceDelete>)>,
 }
 
 #[cfg(test)]
@@ -2814,19 +3218,19 @@ impl AppUseCase {
 
     /// The sequence a candidate's started delete would belong to, with its
     /// DeleteFiles and Unmonitor step ids. `None` for a candidate that is
-    /// observing or executing, whose decided actions delete no files, or
-    /// whose sequence cannot be built. Reads the quality profile ids the
-    /// first time the pass meets a candidate that needs them.
+    /// observing, executing unless `executing` allows it, whose decided
+    /// actions delete no files, or whose sequence cannot be built. Reads the
+    /// quality profile ids the first time the pass meets a candidate that
+    /// needs them.
     async fn lifecycle_started_delete_plan(
         &self,
         candidate: &LifecycleCandidate,
         reads: &mut StartedDeleteReads,
+        executing: bool,
     ) -> AppResult<Option<StartedDeletePlan>> {
         if candidate.action_kind != ACTION_SEQUENCE_KIND
-            || matches!(
-                candidate.state,
-                LifecycleCandidateState::Observing | LifecycleCandidateState::Executing
-            )
+            || candidate.state == LifecycleCandidateState::Observing
+            || (!executing && candidate.state == LifecycleCandidateState::Executing)
         {
             return Ok(None);
         }
@@ -2879,9 +3283,16 @@ impl AppUseCase {
         reads: &mut StartedDeleteReads,
     ) {
         reads.steps.clear();
+        reads.resolved.clear();
         let mut wanted = Vec::new();
         for candidate in candidates {
-            if let Ok(Some(_)) = self.lifecycle_started_delete_plan(&candidate, reads).await {
+            // A leased candidate's rows are read too: its own reconcile
+            // leaves it alone, but the whole title's evaluation of its title
+            // reads what its delete already did.
+            if let Ok(Some(_)) = self
+                .lifecycle_started_delete_plan(&candidate, reads, true)
+                .await
+            {
                 wanted.push(candidate);
             }
         }
@@ -2940,11 +3351,57 @@ impl AppUseCase {
         candidate: &LifecycleCandidate,
         reads: &mut StartedDeleteReads,
     ) -> AppResult<Option<StartedSequenceDelete>> {
+        if let Some((read_with, started)) = reads.resolved.remove(&candidate.id)
+            && read_with == *candidate
+            && candidate.state != LifecycleCandidateState::Executing
+        {
+            return Ok(started);
+        }
+        self.lifecycle_read_started_sequence_delete(candidate, reads, false)
+            .await
+    }
+
+    /// The delete another evaluation of the same subject already began, for
+    /// the whole-title evaluation to judge the title as it was before it. A
+    /// leased candidate counts: its delete may be between two steps. What is
+    /// worked out is kept for the candidate's own reconcile later in the
+    /// pass.
+    pub(crate) async fn lifecycle_sibling_started_delete<'r>(
+        &self,
+        candidate: &LifecycleCandidate,
+        reads: &'r mut StartedDeleteReads,
+    ) -> AppResult<Option<&'r StartedSequenceDelete>> {
+        let current = reads
+            .resolved
+            .get(&candidate.id)
+            .is_some_and(|(read_with, _)| read_with == candidate);
+        if !current {
+            let started = self
+                .lifecycle_read_started_sequence_delete(candidate, reads, true)
+                .await?;
+            reads
+                .resolved
+                .insert(candidate.id.clone(), (candidate.clone(), started));
+        }
+        Ok(reads
+            .resolved
+            .get(&candidate.id)
+            .and_then(|(_, started)| started.as_ref()))
+    }
+
+    async fn lifecycle_read_started_sequence_delete(
+        &self,
+        candidate: &LifecycleCandidate,
+        reads: &mut StartedDeleteReads,
+        executing: bool,
+    ) -> AppResult<Option<StartedSequenceDelete>> {
         let Some(StartedDeletePlan {
             sequence,
             delete_step_id,
             unmonitor_step_id,
-        }) = self.lifecycle_started_delete_plan(candidate, reads).await?
+        }) = self
+            .lifecycle_started_delete_plan(candidate, reads, executing)
+            .await?
         else {
             return Ok(None);
         };
@@ -3143,6 +3600,7 @@ mod monitoring_conflict_lookup_tests {
             facet: "movie".to_string(),
             subject_kind: "title".to_string(),
             subject_id: title_id.to_string(),
+            profile_slot: String::new(),
             match_generation: 1,
             state: LifecycleCandidateState::Due,
             state_reason: "due".to_string(),

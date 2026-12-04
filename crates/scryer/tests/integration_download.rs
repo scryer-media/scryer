@@ -4,6 +4,7 @@
 
 mod common;
 
+use std::assert_matches;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 
@@ -1368,7 +1369,7 @@ async fn nzbget_submit_download_deletes_self_staged_nzb_on_failure() {
         .await
         .expect_err("submit should fail");
 
-    assert!(matches!(error, AppError::DownloadSubmitUnavailable(_)));
+    assert_matches!(error, AppError::DownloadSubmitUnavailable(_));
     assert_eq!(staged_nzb_store.count_staged_artifacts().await.unwrap(), 0);
 }
 
@@ -2240,10 +2241,7 @@ async fn sabnzbd_list_queue_item_has_correct_fields() {
 
     let second = &items[1];
     assert_eq!(second.download_client_item_id, "SABnzbd_nzo_xyz789");
-    assert!(matches!(
-        second.state,
-        scryer_domain::DownloadQueueState::Queued
-    ));
+    assert_matches!(second.state, scryer_domain::DownloadQueueState::Queued);
 }
 
 // ---------------------------------------------------------------------------
@@ -2350,20 +2348,17 @@ async fn sabnzbd_list_history_maps_statuses() {
         .iter()
         .find(|i| i.title_name.contains("Completed"))
         .unwrap();
-    assert!(matches!(
+    assert_matches!(
         completed.state,
         scryer_domain::DownloadQueueState::Completed
-    ));
+    );
     assert_eq!(completed.progress_percent, 100);
 
     let failed = items
         .iter()
         .find(|i| i.title_name.contains("Failed"))
         .unwrap();
-    assert!(matches!(
-        failed.state,
-        scryer_domain::DownloadQueueState::Failed
-    ));
+    assert_matches!(failed.state, scryer_domain::DownloadQueueState::Failed);
     assert!(failed.attention_required);
 }
 
@@ -2607,8 +2602,9 @@ async fn sabnzbd_submit_download_deletes_self_staged_nzb_on_failure() {
         .await
         .expect_err("submit should fail");
 
-    assert!(
-        matches!(error, AppError::DownloadSubmitAmbiguous(_)),
+    assert_matches!(
+        error,
+        AppError::DownloadSubmitAmbiguous(_),
         "expected ambiguous submit error, got {error:?}"
     );
     // The addfile POST must not have been re-sent to the alternate path.
@@ -2896,8 +2892,9 @@ async fn sabnzbd_submit_download_rejects_definitive_status_false() {
         .await
         .expect_err("a definitive rejection should fail the submit");
 
-    assert!(
-        matches!(error, AppError::DownloadSubmitRejected(_)),
+    assert_matches!(
+        error,
+        AppError::DownloadSubmitRejected(_),
         "expected a rejected submit error, got {error:?}"
     );
     assert!(
@@ -3349,6 +3346,6 @@ async fn weaver_submit_download_unaccepted_response_maps_to_submit_unavailable()
         .await
         .expect_err("submit should fail");
 
-    assert!(matches!(error, AppError::DownloadSubmitUnavailable(_)));
+    assert_matches!(error, AppError::DownloadSubmitUnavailable(_));
     assert_eq!(staged_nzb_store.count_staged_artifacts().await.unwrap(), 1);
 }

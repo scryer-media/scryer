@@ -41,6 +41,21 @@ import {
   emptyBulkTitleTagsDraft,
   hasBulkTitleTagsChanges,
 } from "@/lib/utils/title-tags";
+import { useClient } from "urql";
+import { bulkAddedQualityProfilesQuery } from "@/lib/graphql/queries";
+import { useSessionUser } from "@/lib/hooks/use-auth";
+import {
+  canManageCatalogSettingsPages,
+  hasLibraryPermission,
+  LIBRARY_PERMISSIONS,
+} from "@/lib/utils/permissions";
+import {
+  mergeBulkAddedQualityProfiles,
+  qualityProfileDisplayName,
+  type BulkAddedQualityProfileOption,
+  type BulkAddedQualityProfileRow,
+  type BulkQualityProfileSwitch,
+} from "@/lib/types/title-quality-profiles";
 
 const UNCHANGED_VALUE = UNCHANGED_TITLE_EDIT_VALUE;
 const INHERIT_VALUE = INHERIT_TITLE_EDIT_VALUE;
@@ -57,13 +72,80 @@ type BulkTitleEditDialogProps = {
   /**
    * Applies the staged edits. Option changes go out as the per-title batch they
    * always did; the tag delta goes out as one `updateTitleTags` call carrying
-   * every selected id, and is empty whenever both tag pickers are.
+   * every selected id, and is empty whenever both tag pickers are. Each
+   * added quality profile switch goes out as one call carrying every
+   * selected id.
    */
   onSubmit: (
     changes: TitleOptionUpdates,
     tagChanges: TitleTagsDelta,
+    qualityProfileSwitches: BulkQualityProfileSwitch[],
   ) => Promise<void> | void;
 };
+
+type BulkAddedQualityProfilesResult = {
+  libraryAddedQualityProfiles?: BulkAddedQualityProfileRow[] | null;
+};
+
+/**
+ * The added quality profiles of the selection's libraries the user may
+ * manage, loaded once per library while the dialog is open. A library the
+ * user cannot manage, or whose read fails, offers none.
+ */
+function useBulkAddedQualityProfiles(
+  open: boolean,
+  selectedTitles: TitleRecord[],
+): BulkAddedQualityProfileOption[] {
+  const client = useClient();
+  const user = useSessionUser();
+  const [options, setOptions] = React.useState<
+    BulkAddedQualityProfileOption[]
+  >([]);
+  const libraryIdsKey = React.useMemo(
+    () =>
+      [...new Set(selectedTitles.map((title) => title.libraryId))]
+        .filter(
+          (libraryId) =>
+            canManageCatalogSettingsPages(user) ||
+            hasLibraryPermission(
+              user,
+              libraryId,
+              LIBRARY_PERMISSIONS.manageLibrary,
+            ),
+        )
+        .sort()
+        .join("\n"),
+    [selectedTitles, user],
+  );
+
+  React.useEffect(() => {
+    setOptions([]);
+    if (!open || libraryIdsKey === "") return;
+    let current = true;
+    void Promise.all(
+      libraryIdsKey.split("\n").map((libraryId) =>
+        client
+          .query<BulkAddedQualityProfilesResult>(
+            bulkAddedQualityProfilesQuery,
+            { libraryId },
+            { requestPolicy: "network-only" },
+          )
+          .toPromise()
+          .then(({ data, error }) => ({
+            libraryId,
+            rows: error ? [] : (data?.libraryAddedQualityProfiles ?? []),
+          })),
+      ),
+    ).then((perLibrary) => {
+      if (current) setOptions(mergeBulkAddedQualityProfiles(perLibrary));
+    });
+    return () => {
+      current = false;
+    };
+  }, [client, libraryIdsKey, open]);
+
+  return options;
+}
 
 function initialDraftState(): TitleEditDraft {
   return initialTitleEditDraft();
@@ -88,12 +170,39 @@ export function BulkTitleEditDialog({
   // page, and the vocabulary is only ever needed once someone opens it.
   const { definitions: tagDefinitions, loading: tagDefinitionsLoading } =
     useTitleTagDefinitions({ enabled: open });
+  const addedQualityProfiles = useBulkAddedQualityProfiles(
+    open,
+    selectedTitles,
+  );
+  // Each added quality profile's staged switch, by quality profile id; an
+  // absent entry leaves it unchanged.
+  const [qualityProfileDraft, setQualityProfileDraft] = React.useState<
+    Record<string, string>
+  >({});
 
   const isMovieView = view === "movies";
   const isAnimeView = view === "anime";
+  const qualityProfileSwitches = React.useMemo<
+    BulkQualityProfileSwitch[]
+  >(
+    () =>
+      addedQualityProfiles.flatMap((profile) => {
+        const value = qualityProfileDraft[profile.qualityProfileId];
+        if (value !== ENABLED_VALUE && value !== DISABLED_VALUE) return [];
+        return [
+          {
+            qualityProfileId: profile.qualityProfileId,
+            enabled: value === ENABLED_VALUE,
+            libraryIds: profile.libraryIds,
+          },
+        ];
+      }),
+    [addedQualityProfiles, qualityProfileDraft],
+  );
   const hasPendingChange =
     hasTitleEditChanges(draft, initialDraft) ||
-    hasBulkTitleTagsChanges(tagDraft);
+    hasBulkTitleTagsChanges(tagDraft) ||
+    qualityProfileSwitches.length > 0;
 
   React.useEffect(() => {
     if (!open) {
@@ -101,6 +210,7 @@ export function BulkTitleEditDialog({
     }
     setDraft(initialDraft);
     setTagDraft(emptyBulkTitleTagsDraft());
+    setQualityProfileDraft({});
   }, [initialDraft, open]);
 
   const monitorOptions = React.useMemo(
@@ -128,6 +238,10 @@ export function BulkTitleEditDialog({
             {
               value: "ALL_EPISODES",
               label: t("search.monitorType.allEpisodes"),
+            },
+            {
+              value: "FIRST_SEASON",
+              label: t("search.monitorType.firstSeason"),
             },
             {
               value: "PILOT",
@@ -159,8 +273,17 @@ export function BulkTitleEditDialog({
     if (!hasPendingChange || busy) {
       return;
     }
-    void Promise.resolve(onSubmit(buildChanges(), buildTagChanges()));
-  }, [buildChanges, buildTagChanges, busy, hasPendingChange, onSubmit]);
+    void Promise.resolve(
+      onSubmit(buildChanges(), buildTagChanges(), qualityProfileSwitches),
+    );
+  }, [
+    buildChanges,
+    buildTagChanges,
+    busy,
+    hasPendingChange,
+    onSubmit,
+    qualityProfileSwitches,
+  ]);
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -438,6 +561,56 @@ export function BulkTitleEditDialog({
               emptyValueText={t("label.unchanged")}
             />
           </EditableField>
+
+          {addedQualityProfiles.length > 0 ? (
+            <div className="md:col-span-2">
+              <EditableField label={t("title.bulkAddedQualityProfiles")}>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {addedQualityProfiles.map((profile) => (
+                    <div
+                      key={profile.qualityProfileId}
+                      className="flex items-center justify-between gap-3"
+                    >
+                      <span className="min-w-0 truncate text-sm">
+                        {qualityProfileDisplayName(
+                          { ...profile, isMain: false },
+                          t,
+                        )}
+                      </span>
+                      <Select
+                        value={
+                          qualityProfileDraft[profile.qualityProfileId] ??
+                          UNCHANGED_VALUE
+                        }
+                        onValueChange={(value) =>
+                          setQualityProfileDraft((previous) => ({
+                            ...previous,
+                            [profile.qualityProfileId]: value,
+                          }))
+                        }
+                        disabled={busy}
+                      >
+                        <SelectTrigger className="h-9 w-40 shrink-0">
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={UNCHANGED_VALUE}>
+                            {t("label.unchanged")}
+                          </SelectItem>
+                          <SelectItem value={ENABLED_VALUE}>
+                            {t("label.enabled")}
+                          </SelectItem>
+                          <SelectItem value={DISABLED_VALUE}>
+                            {t("label.disabled")}
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  ))}
+                </div>
+              </EditableField>
+            </div>
+          ) : null}
         </div>
 
         <DialogFooter>

@@ -1325,6 +1325,33 @@ pub(super) fn bootstrap_with_acquisition_tracking_and_indexer_and_repos(
     Arc<MockReleaseAttemptRepo>,
     AcquisitionBootstrapRepos,
 ) {
+    bootstrap_acquisition_tracking_with_profiles(
+        download_client,
+        download_submissions,
+        pending_releases,
+        acquisition_scope_states,
+        indexer_client,
+        Arc::new(StoredSettingsRepo::default()),
+        Arc::new(MockQualityProfileRepo),
+    )
+}
+
+/// [`bootstrap_with_acquisition_tracking_and_indexer_and_repos`] with the
+/// settings and quality profile catalog a test supplies.
+pub(super) fn bootstrap_acquisition_tracking_with_profiles(
+    download_client: Arc<StubDownloadClient>,
+    download_submissions: Arc<TrackingDownloadSubmissionRepo>,
+    pending_releases: Arc<TrackingPendingReleaseRepo>,
+    acquisition_scope_states: Arc<TrackingAcquisitionScopeStateRepo>,
+    indexer_client: Arc<dyn IndexerClient>,
+    settings: Arc<StoredSettingsRepo>,
+    quality_profiles: Arc<dyn QualityProfileRepository>,
+) -> (
+    AppUseCase,
+    User,
+    Arc<MockReleaseAttemptRepo>,
+    AcquisitionBootstrapRepos,
+) {
     let titles = Arc::new(MockTitleRepo::default());
     let shows = Arc::new(MockShowRepo {
         titles: Some(titles.clone()),
@@ -1361,8 +1388,6 @@ pub(super) fn bootstrap_with_acquisition_tracking_and_indexer_and_repos(
             proxy_config_id: None,
         });
     let release_attempts = Arc::new(MockReleaseAttemptRepo::default());
-    let settings = Arc::new(StoredSettingsRepo::default());
-    let quality_profiles = Arc::new(MockQualityProfileRepo);
     // The background acquisition cursor derives targets from library state.
     // With mock catalog stores, bridge the derivation to the seeded wanted rows
     // so `run_background_acquisition_cycle_once` reaches each seeded monitored
@@ -2328,6 +2353,7 @@ pub(super) fn pending_movie_release(
         last_decision_code: None,
         release_age_unknown: false,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     }
 }
 
@@ -2381,6 +2407,7 @@ pub(super) async fn seed_movie_wanted_for_acquisition(
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         })
@@ -2494,6 +2521,7 @@ pub(super) async fn seed_anime_season_wanted_for_acquisition(
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: Utc::now().to_rfc3339(),
                 updated_at: Utc::now().to_rfc3339(),
             })

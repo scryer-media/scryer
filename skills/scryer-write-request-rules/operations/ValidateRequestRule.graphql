@@ -1,0 +1,20 @@
+# Compile and check a request rule source against a library scope without saving it. Read-only.
+# Variables: {"input": {"regoSource": "...", "libraryIds": ["<library id>"]}}
+mutation ValidateRequestRule($input: ValidateRequestRuleInput!) {
+  validateRequestRule(input: $input) {
+    valid
+    diagnostics {
+      code
+      message
+      line
+      column
+    }
+    warnings {
+      code
+      line
+    }
+    declaredActions {
+      heads
+    }
+  }
+}

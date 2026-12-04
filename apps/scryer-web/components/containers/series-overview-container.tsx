@@ -3,6 +3,11 @@ import { useScoreRefreshUpdates } from "@/components/common/refresh-scores-butto
 import { useSearchParams } from "react-router";
 import { useJobRunToasts } from "@/components/root/job-run-provider";
 import { useAutomaticSearch } from "@/lib/hooks/use-automatic-search";
+import { useQualityProfileSearchChoice } from "@/components/common/quality-profile-search-picker";
+import type {
+  QualityProfileAssignment,
+  TitleQualityProfile,
+} from "@/lib/types/title-quality-profiles";
 import { parseSearchSeason } from "@/lib/utils/automatic-search";
 import { facetById } from "@/lib/facets/registry";
 import {
@@ -29,6 +34,7 @@ import {
 } from "@/lib/graphql/mutations";
 import type { Release } from "@/lib/types";
 import type { CatalogDiscoveryItem } from "@/lib/types/discovery";
+import type { PosterCountdown } from "@/lib/utils/poster-countdown";
 import type { TitleRatings } from "@/components/views/title-ratings-strip";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
 import { grabErrorMessage } from "@/lib/utils/http-release-error-message";
@@ -125,6 +131,10 @@ import { useTitleReleaseBlocklistClear } from "@/lib/hooks/use-title-release-blo
 import { useTitleRename } from "@/lib/hooks/use-title-rename";
 import { useTitleSearchAction } from "@/lib/hooks/use-title-search-action";
 import { useTrackedJobRuns } from "@/lib/hooks/use-tracked-job-runs";
+import {
+  type ShownPosterCountdown,
+  usePosterCountdownRefresh,
+} from "@/lib/hooks/use-poster-countdown-refresh";
 import { reportAutomaticSearchFailure } from "@/lib/utils/auto-search-outcome";
 
 export type TitleDetail = {
@@ -142,6 +152,8 @@ export type TitleDetail = {
   overview: string | null;
   posterUrl: string | null;
   posterSourceUrl: string | null;
+  /** When lifecycle rules will delete the title, for its poster's countdown. */
+  posterCountdown?: PosterCountdown | null;
   backgroundUrl: string | null;
   sortTitle: string | null;
   slug: string | null;
@@ -166,6 +178,7 @@ export type TitleDetail = {
   effectivePreferredAudioLanguages?: string[];
   inheritsPreferredAudioLanguages?: boolean;
   qualityProfileId?: string | null;
+  qualityProfiles?: TitleQualityProfile[] | null;
   qualityTier?: string | null;
   rootFolderId?: string;
   rootFolderPath?: string;
@@ -291,6 +304,8 @@ export type CollectionEpisode = {
   layoutEpisodeNumber?: number | null;
   layoutSeasonName?: string | null;
   imageUrl?: string | null;
+  /** When lifecycle rules will delete the episode, for its title card's countdown. */
+  posterCountdown?: PosterCountdown | null;
   monitored: boolean;
   playbackLinks?: import("@/components/common/watch-in-media-server-menu").MediaServerPlaybackLink[];
   mediaAvailability: {
@@ -338,6 +353,7 @@ export type EpisodeMediaFile = {
     language: string | null;
     bitrateKbps: number | null;
   }[];
+  qualityProfile?: QualityProfileAssignment | null;
   subtitleLanguages: string[];
   subtitleCodecs: string[];
   subtitleStreams: {
@@ -508,6 +524,34 @@ export const SeriesOverviewContainer = React.memo(
     const [episodeDetailsLoading, setEpisodeDetailsLoading] = React.useState<
       Record<string, boolean>
     >({});
+    // The poster and the title cards of opened episodes keep their
+    // countdowns current.
+    const posterCountdownSubjects = React.useMemo(() => {
+      if (!title) {
+        return [];
+      }
+      const subjects: ShownPosterCountdown[] = [
+        {
+          subject: "title",
+          titleId: title.id,
+          countdown: title.posterCountdown,
+        },
+      ];
+      for (const episodes of Object.values(episodesByCollection)) {
+        for (const episode of episodes) {
+          if (episodeDetailsLoaded.has(episode.id)) {
+            subjects.push({
+              subject: "episode",
+              titleId: episode.titleId,
+              episodeId: episode.id,
+              countdown: episode.posterCountdown,
+            });
+          }
+        }
+      }
+      return subjects;
+    }, [episodeDetailsLoaded, episodesByCollection, title]);
+    usePosterCountdownRefresh(posterCountdownSubjects);
     const [subtitleDownloads, setSubtitleDownloads] = React.useState<
       ExternalSubtitleRecord[]
     >([]);
@@ -568,10 +612,16 @@ export const SeriesOverviewContainer = React.memo(
       libraryId: title?.libraryId ?? null,
       hasDownloadClients,
     });
+    const searchQualityProfile = useQualityProfileSearchChoice(
+      title?.id,
+      title?.qualityProfiles,
+    );
+    const searchQualityProfileKey = searchQualityProfile.qualityProfileKey;
     const searchAction = useTitleSearchAction({
       titleId: title?.id ?? null,
       titleName: title?.name ?? "",
       hasDownloadClients,
+      qualityProfileKey: searchQualityProfileKey,
     });
 
     const titleDeletePreviewVariables = React.useMemo(
@@ -1121,6 +1171,9 @@ export const SeriesOverviewContainer = React.memo(
                           episodeDetail?.overview ?? episode.overview ?? null,
                         imageUrl:
                           episodeDetail?.imageUrl ?? episode.imageUrl ?? null,
+                        posterCountdown: episodeDetail
+                          ? (episodeDetail.posterCountdown ?? null)
+                          : (episode.posterCountdown ?? null),
                         playbackLinks:
                           episodeDetail?.playbackLinks ??
                           episode.playbackLinks ??
@@ -2095,7 +2148,11 @@ export const SeriesOverviewContainer = React.memo(
           [collection.id]: true,
         }));
         try {
-          await startAutomaticSearch(title.id, seasonNum);
+          await startAutomaticSearch(
+            title.id,
+            seasonNum,
+            searchQualityProfileKey,
+          );
         } catch (error: unknown) {
           setGlobalStatus(
             userFacingGraphQlErrorMessage(error, t("status.apiError"), t),
@@ -2108,7 +2165,13 @@ export const SeriesOverviewContainer = React.memo(
           }));
         }
       },
-      [startAutomaticSearch, setGlobalStatus, t, title],
+      [
+        startAutomaticSearch,
+        searchQualityProfileKey,
+        setGlobalStatus,
+        t,
+        title,
+      ],
     );
 
     // An interactive search of the whole season. Its releases carry candidate
@@ -2143,10 +2206,11 @@ export const SeriesOverviewContainer = React.memo(
 
         runIterativeReleaseSearch(
           client,
-          titleReleaseSearchInput(title.id, {
-            kind: "season",
-            season: String(seasonNum),
-          }),
+          titleReleaseSearchInput(
+            title.id,
+            { kind: "season", season: String(seasonNum) },
+            searchQualityProfileKey,
+          ),
           {
             signal: abortController.signal,
             onError: () => {
@@ -2191,7 +2255,7 @@ export const SeriesOverviewContainer = React.memo(
             }
           });
       },
-      [client, setGlobalStatus, t, title],
+      [client, searchQualityProfileKey, setGlobalStatus, t, title],
     );
 
     const handleQueueFromSeasonSearch = React.useCallback(
@@ -2291,7 +2355,14 @@ export const SeriesOverviewContainer = React.memo(
 
     const manualImportTitle = React.useMemo(
       () =>
-        title ? { id: title.id, name: title.name, facet: title.facet } : null,
+        title
+          ? {
+              id: title.id,
+              name: title.name,
+              facet: title.facet,
+              qualityProfiles: title.qualityProfiles,
+            }
+          : null,
       [title],
     );
     const manualImport = useManualImportLauncher({
@@ -2306,6 +2377,8 @@ export const SeriesOverviewContainer = React.memo(
       <>
         <SeriesOverviewView
           canManageTitle={canManageTitle}
+          searchQualityProfilePicker={searchQualityProfile.picker}
+          searchQualityProfileKey={searchQualityProfileKey}
           fullBleedHero={fullBleedHero}
           heroLeadingAction={heroLeadingAction}
           loading={loading}

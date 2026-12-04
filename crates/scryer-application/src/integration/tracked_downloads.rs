@@ -1883,6 +1883,7 @@ impl TrackedDownloadService {
                     scope: SubmissionScope::Orphan,
                     // Adopted from the client, so there is no indexer listing.
                     release_listing_json: None,
+                    profile_slot: scryer_domain::ProfileSlot::main(),
                 })
                 .await
             {
@@ -3518,6 +3519,7 @@ mod tests {
         CompletedDownload, DomainEvent, DomainEventFilter, DownloadQueueState, Id, ImportRecord,
         ImportStatus, ImportType, MediaFacet, NewDomainEvent, Title, TitleHistoryEventType,
     };
+    use std::assert_matches;
     use std::sync::Arc;
     use tokio::sync::Mutex;
 
@@ -3649,8 +3651,7 @@ mod tests {
             source_identity
                 .client_id
                 .as_deref()
-                .map(str::trim)
-                .unwrap_or_default(),
+                .map_or_default(str::trim),
             client_type.to_ascii_lowercase(),
             download_id
         ))
@@ -4352,6 +4353,7 @@ mod tests {
             title_scope: Option<crate::TitleHistoryTitleScope<'_>>,
             _include_titleless: bool,
             download_id: Option<&str>,
+            _conditions: &crate::TitleHistoryConditions,
             limit: usize,
             offset: usize,
         ) -> AppResult<Vec<DomainEvent>> {
@@ -4360,6 +4362,9 @@ mod tests {
                 crate::TitleHistoryTitleScope::Titles(title_ids) => title_ids,
                 crate::TitleHistoryTitleScope::Libraries(_) => {
                     unimplemented!("these tests never read history by library")
+                }
+                crate::TitleHistoryTitleScope::Matching(_) => {
+                    unimplemented!("these tests never read history by catalog filter")
                 }
             });
             let events = self.events.lock().await;
@@ -5695,6 +5700,7 @@ mod tests {
             request_signature: Some("canonical-observed-request".to_string()),
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let app = build_app(
             Arc::new(TestDownloadSubmissionRepo {
@@ -5739,6 +5745,7 @@ mod tests {
             request_signature: Some("canonical-failure-request".to_string()),
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let download_submissions = Arc::new(TestDownloadSubmissionRepo {
             canonical_submission: Some(canonical_submission),
@@ -5778,6 +5785,7 @@ mod tests {
                 request_signature: Some("legacy-failure-request".to_string()),
                 scope: crate::SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
             ..Default::default()
         });
@@ -5813,6 +5821,7 @@ mod tests {
             request_signature: Some("canonical-failure-request".to_string()),
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let legacy_submission = crate::DownloadSubmission {
             download_id: DownloadId::new(),
@@ -5832,6 +5841,7 @@ mod tests {
             request_signature: Some("legacy-failure-request".to_string()),
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let download_submissions = TestDownloadSubmissionRepo {
             submission: Some(legacy_submission.clone()),
@@ -5874,6 +5884,7 @@ mod tests {
                 request_signature: None,
                 scope: crate::SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
             canonical_submission: None,
             submission_identity: Some(crate::DownloadSubmissionIdentity {
@@ -5974,6 +5985,7 @@ mod tests {
             request_signature: None,
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let deleted_download_id = DownloadId::new();
         let regrab_download_id = DownloadId::new();
@@ -6046,6 +6058,7 @@ mod tests {
             request_signature: None,
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let imported_download_id = DownloadId::new();
         let regrab_download_id = DownloadId::new();
@@ -6388,6 +6401,7 @@ mod tests {
             request_signature: None,
             scope: crate::SubmissionScope::Orphan,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let managed = crate::DownloadSubmission {
             download_id: scryer_domain::download_identity::DownloadId::new(),
@@ -6407,6 +6421,7 @@ mod tests {
             request_signature: None,
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         };
         let download_submissions = Arc::new(TestDownloadSubmissionRepo {
             submission: Some(orphan),
@@ -6481,10 +6496,10 @@ mod tests {
         tracker.track(&app, item.clone()).await;
         let tracked = tracker.find(&tracked_id).expect("tracked download");
         assert!(tracked.title_id.is_none());
-        assert!(matches!(
+        assert_matches!(
             tracked.match_type,
             TitleMatchType::Unmatched | TitleMatchType::IdOnly | TitleMatchType::TitleParse
-        ));
+        );
 
         let tracked = tracker.find_mut(&tracked_id).expect("tracked download mut");
         tracked.state = TrackedDownloadState::ImportBlocked;
@@ -6508,6 +6523,7 @@ mod tests {
             request_signature: None,
             scope: crate::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         });
         *mutable_submission_identity.lock().await = Some(crate::DownloadSubmissionIdentity {
             download_id: Some(download_id.to_string()),
@@ -6618,6 +6634,7 @@ mod tests {
                 request_signature: None,
                 scope: crate::SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
             canonical_submission: None,
             submission_identity: Some(crate::DownloadSubmissionIdentity {
@@ -9510,6 +9527,7 @@ mod tests {
                 request_signature: None,
                 scope: crate::SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
             ..Default::default()
         });

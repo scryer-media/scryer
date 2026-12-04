@@ -200,7 +200,7 @@ fn sonarr_episode(series_id: i64, scene_name: Option<&str>) -> ArrEpisode {
 
 #[tokio::test]
 async fn sonarr_applies_reported_proper_revision_only_outside_anime() {
-    tokio::time::timeout(Duration::from_secs(60), async {
+    tokio::time::timeout(Duration::from_mins(1), async {
         let server = source_server("Sonarr", "4.0.15", "v3").await;
         let client =
             ExternalArrClient::for_sonarr_v4(server.uri(), "synthetic-key".into()).expect("client");
@@ -249,7 +249,7 @@ fn sonarr_named_v2_overrides_inferred_proper_for_non_anime() {
 
 #[tokio::test]
 async fn sonarr_retries_overflowing_import_and_grab_history_by_owner() {
-    tokio::time::timeout(Duration::from_secs(60), async {
+    tokio::time::timeout(Duration::from_mins(1), async {
         let server = source_server("Sonarr", "4.0.15", "v3").await;
         Mock::given(method("GET"))
             .and(path("/api/v3/history"))
@@ -320,7 +320,7 @@ fn overflow_history_fixture(request: &Request) -> ResponseTemplate {
 
 #[tokio::test]
 async fn sonarr_history_request_failure_does_not_retry_each_owner() {
-    tokio::time::timeout(Duration::from_secs(60), async {
+    tokio::time::timeout(Duration::from_mins(1), async {
         for failing_event in ["3", "1"] {
             let server = source_server("Sonarr", "4.0.15", "v3").await;
             if failing_event == "1" {
@@ -373,7 +373,7 @@ async fn sonarr_history_request_failure_does_not_retry_each_owner() {
 
 #[tokio::test]
 async fn radarr_batches_missing_files_and_reads_only_linked_paged_history() {
-    tokio::time::timeout(Duration::from_secs(60), async {
+    tokio::time::timeout(Duration::from_mins(1), async {
         let server = source_server("Radarr", "6.0.4.10291", "v3").await;
         Mock::given(method("GET")).and(path("/api/v3/movie"))
             .respond_with(ResponseTemplate::new(200).set_body_json(json!([
@@ -465,7 +465,7 @@ async fn radarr_batches_missing_files_and_reads_only_linked_paged_history() {
 
 #[tokio::test]
 async fn sonarr_v3_and_v5_preserve_partial_file_data_and_skip_pack_grabs() {
-    tokio::time::timeout(Duration::from_secs(60), async {
+    tokio::time::timeout(Duration::from_mins(1), async {
         for (prefix, flag, version) in [
             ("v3", "includeEpisodeFile", "4.0.15"),
             ("v5", "includeSubresources", "5.0.0"),

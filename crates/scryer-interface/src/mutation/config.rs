@@ -386,21 +386,18 @@ impl ConfigMutations {
                     seed_time_minutes: input.seed_time_minutes,
                     season_pack_mode: input
                         .season_pack_mode
-                        .map(season_pack_seed_mode_from_value)
-                        .unwrap_or_default(),
+                        .map_or_default(season_pack_seed_mode_from_value),
                     season_pack_ratio: input.season_pack_ratio,
                     season_pack_seed_time_minutes: input.season_pack_seed_time_minutes,
                     honor_tracker_minimums: input.honor_tracker_minimums.unwrap_or(true),
                     goal_met_action: input
                         .goal_met_action
-                        .map(seed_goal_met_action_from_value)
-                        .unwrap_or_default(),
+                        .map_or_default(seed_goal_met_action_from_value),
                     never_remove: input.never_remove.unwrap_or(false),
                     minimum_seeders: input.minimum_seeders,
                     post_import_tracking: input
                         .post_import_tracking
-                        .map(post_import_tracking_from_value)
-                        .unwrap_or_default(),
+                        .map_or_default(post_import_tracking_from_value),
                 },
             )
             .await
@@ -1096,6 +1093,7 @@ impl ConfigMutations {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[tokio::test]
     async fn enrich_download_client_config_json_leaves_sab_config_unchanged() {
@@ -1266,8 +1264,8 @@ mod tests {
         )
         .expect_err("missing client should fail");
 
-        assert!(
-            matches!(error, AppError::NotFoundReason { message, reason } if message == "download client missing" && reason == scryer_interface_core::refusal::INTERFACE_DOWNLOAD_CLIENT_NOT_FOUND)
+        assert_matches!(
+            error, AppError::NotFoundReason { message, reason } if message == "download client missing" && reason == scryer_interface_core::refusal::INTERFACE_DOWNLOAD_CLIENT_NOT_FOUND
         );
     }
 
@@ -1282,8 +1280,8 @@ mod tests {
         )
         .expect_err("mismatched client should fail");
 
-        assert!(
-            matches!(error, AppError::ValidationRefused { message, .. } if message.contains("uses provider type 'sabnzbd', not 'qbittorrent'"))
+        assert_matches!(
+            error, AppError::ValidationRefused { message, .. } if message.contains("uses provider type 'sabnzbd', not 'qbittorrent'")
         );
     }
 }

@@ -75,16 +75,12 @@ impl RuleSetTestListingInput {
     /// The snapshot a never-grabbed candidate with these facts would be
     /// scored with at `now`.
     fn snapshot(&self, now: DateTime<Utc>) -> ReleaseListingSnapshot {
-        let extra: HashMap<String, Value> = self
-            .extra
-            .as_ref()
-            .map(|extra| {
-                extra
-                    .iter()
-                    .map(|(key, value)| (key.clone(), value.clone()))
-                    .collect()
-            })
-            .unwrap_or_default();
+        let extra: HashMap<String, Value> = self.extra.as_ref().map_or_default(|extra| {
+            extra
+                .iter()
+                .map(|(key, value)| (key.clone(), value.clone()))
+                .collect()
+        });
         ReleaseListingSnapshot {
             protocol: self.protocol,
             grab_scoring: None,
@@ -476,9 +472,7 @@ impl AppUseCase {
             let inherited_source = edit_source
                 .as_ref()
                 .or_else(|| tracked_copy.then_some(copy_source.as_ref()).flatten());
-            let draft_phase = inherited_source
-                .map(|source| source.evaluation_phase)
-                .unwrap_or_default();
+            let draft_phase = inherited_source.map_or_default(|source| source.evaluation_phase);
             let draft_exclusive_group =
                 inherited_source.and_then(|source| source.exclusive_group.clone());
             let draft_tags = inherited_source.and_then(|source| source.managed_tag_filter.clone());
@@ -487,8 +481,7 @@ impl AppUseCase {
                 .integrations
                 .plugin_provider
                 .available()
-                .map(|provider| provider.scoring_policies())
-                .unwrap_or_default();
+                .map_or_default(|provider| provider.scoring_policies());
             let (draft, draft_id, saved_rule_test) = match saved_rule {
                 Some(rule) => (
                     RuleSetTestDraft {
@@ -524,7 +517,15 @@ impl AppUseCase {
             )
         };
 
-        let profile = self.resolve_quality_profile_for_title(&title).await?;
+        // A stored file is judged under the quality profile it is kept for;
+        // a release, and a main file, under the title's main one.
+        let profile_slot = stored_file
+            .as_ref()
+            .map(|(file, _)| file.profile_slot.clone())
+            .unwrap_or_else(scryer_domain::ProfileSlot::main);
+        let profile = self
+            .resolve_quality_profile_for_kept_file(&title, &profile_slot)
+            .await?;
         let episodes = self
             .services
             .catalog
@@ -539,7 +540,8 @@ impl AppUseCase {
             .await?;
         let context = self
             .resolve_canonical_scoring_context_without_rules(&title, &profile)
-            .await;
+            .await
+            .for_profile_slot(profile_slot);
         let compute_title = title.clone();
         let compute_episode = episode.clone();
         let compute_draft = draft.clone();

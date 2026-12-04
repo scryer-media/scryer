@@ -61,6 +61,9 @@ pub struct AppLibraryServices {
     pub(crate) library_scanner: Arc<dyn LibraryScanner>,
     pub(crate) library_renamer: Arc<dyn LibraryRenamer>,
     pub(crate) media_files: Arc<dyn MediaFileRepository>,
+    /// The quality profiles libraries add to their titles, and titles' own
+    /// choices for them.
+    pub(crate) quality_profile_slots: Arc<dyn crate::ports::QualityProfileSlotRepository>,
     pub(crate) media_analyzer: Arc<dyn MediaAnalyzer>,
     pub(crate) title_images: Arc<dyn TitleImageRepository>,
     pub(crate) image_proxy: Arc<dyn ImageProxyRepository>,
@@ -299,6 +302,7 @@ pub struct AppServices {
     pub(crate) customization: AppCustomizationServices,
     pub(crate) notifications: AppNotificationServices,
     pub(crate) lists: AppListServices,
+    pub(crate) poster_overlays: Option<crate::overlays::AppPosterOverlayServices>,
 }
 
 impl AppServices {
@@ -381,6 +385,9 @@ impl AppServices {
                 library_scanner: Arc::new(crate::library_scan::NullLibraryScanner),
                 library_renamer: Arc::new(crate::library_rename::NullLibraryRenamer),
                 media_files: Arc::new(NullMediaFileRepository),
+                quality_profile_slots: Arc::new(
+                    null_repositories::NullQualityProfileSlotRepository,
+                ),
                 media_analyzer: Arc::new(NativeMediaAnalyzer),
                 title_images: Arc::new(NullTitleImageRepository),
                 image_proxy: Arc::new(null_repositories::NullImageProxyRepository),
@@ -504,6 +511,7 @@ impl AppServices {
             },
             notifications: AppNotificationServices::Disabled,
             lists: AppListServices::disabled(),
+            poster_overlays: None,
         }
     }
 }

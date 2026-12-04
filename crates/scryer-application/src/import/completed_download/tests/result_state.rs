@@ -782,7 +782,7 @@ async fn verified_import_mark_stops_after_bounded_permanent_failures() {
         tokio::task::yield_now().await;
         assert_eq!(marker.call_count(), expected_calls);
     }
-    tokio::time::advance(std::time::Duration::from_secs(600)).await;
+    tokio::time::advance(std::time::Duration::from_mins(10)).await;
     tokio::task::yield_now().await;
     assert_eq!(marker.call_count(), 5);
 }
@@ -1900,6 +1900,7 @@ mod released_hold {
                 episode_ids: episode_ids.iter().map(|id| id.to_string()).collect(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 

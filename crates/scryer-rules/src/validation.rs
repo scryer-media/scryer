@@ -268,7 +268,7 @@ impl ValidationResult {
 pub(crate) fn character_position(source: &str, byte_offset: usize) -> Option<(usize, usize)> {
     let before = source.get(..byte_offset)?;
     let line = before.matches('\n').count() + 1;
-    let line_start = before.rfind('\n').map_or(0, |index| index + 1);
+    let line_start = before.rfind('\n').map_or_default(|index| index + 1);
     Some((line, before[line_start..].chars().count() + 1))
 }
 
@@ -2186,6 +2186,7 @@ fn synthetic_test_input() -> UserRuleInput {
         profile: ProfileDoc {
             id: "test".to_string(),
             name: "Test".to_string(),
+            main: true,
             quality_tiers: vec!["2160P".to_string(), "1080P".to_string(), "720P".to_string()],
             archival_quality: Some("2160P".to_string()),
             allow_unknown_quality: false,

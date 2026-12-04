@@ -2,7 +2,7 @@ import { useTranslate } from "@/lib/context/translate-context";
 import * as React from "react";
 import { Copy, Pencil, Plus, Trash2 } from "lucide-react";
 import { useClient } from "urql";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/sonner";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { Button } from "@/components/ui/button";
 import { CheckboxField } from "@/components/ui/checkbox";

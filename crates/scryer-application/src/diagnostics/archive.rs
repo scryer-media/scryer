@@ -31,7 +31,7 @@ fn sanitization_passes() -> Vec<&'static str> {
         "urls",
         "emails",
         match PATH_POLICY {
-            PathPolicy::KeepFileName => "paths_keep_file_name",
+            PathPolicy::KeepFileKind => "paths_keep_file_kind",
             PathPolicy::RedactAll => "paths_redact_all",
         },
         "known_values",
@@ -270,7 +270,7 @@ fn manifest(
             "best_effort": true,
             "passes": sanitization_passes(),
             "path_policy": match PATH_POLICY {
-                PathPolicy::KeepFileName => "keep_file_name",
+                PathPolicy::KeepFileKind => "keep_file_kind",
                 PathPolicy::RedactAll => "redact_all",
             },
             "known_values": sanitizer.known_value_count(),

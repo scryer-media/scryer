@@ -1317,6 +1317,47 @@ async fn graphql_typed_general_settings_defaults() {
 }
 
 #[tokio::test]
+async fn graphql_typed_general_settings_reports_metadata_language() {
+    let ctx = TestContext::new().await;
+    seed_typed_settings_definitions(&ctx).await;
+    let query = r#"
+        query GeneralSettings {
+          generalSettings {
+            metadataLanguage
+          }
+        }
+    "#;
+
+    let defaults = gql(&ctx, query, json!({})).await;
+    assert_no_errors(&defaults);
+    assert_eq!(
+        defaults["data"]["generalSettings"]["metadataLanguage"],
+        "eng"
+    );
+
+    let rehydrate = gql(
+        &ctx,
+        r#"
+        mutation RehydrateAllMetadata($input: RehydrateAllMetadataInput!) {
+          rehydrateAllMetadata(input: $input) {
+            language
+          }
+        }
+        "#,
+        json!({ "input": { "language": "rus" } }),
+    )
+    .await;
+    assert_no_errors(&rehydrate);
+
+    let changed = gql(&ctx, query, json!({})).await;
+    assert_no_errors(&changed);
+    assert_eq!(
+        changed["data"]["generalSettings"]["metadataLanguage"],
+        "rus"
+    );
+}
+
+#[tokio::test]
 async fn graphql_typed_general_settings_srrdb_filename_recovery_round_trips() {
     let ctx = TestContext::new().await;
     seed_typed_settings_definitions(&ctx).await;

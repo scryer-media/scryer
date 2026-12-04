@@ -93,6 +93,10 @@ struct SequenceStepIntent {
 struct SequenceSearchRequest {
     wanted_kind: String,
     title_id: String,
+    /// The added quality profile the search is for. Absent for the main
+    /// quality profile, so its request reads exactly as it always has.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    profile_slot: Option<String>,
 }
 
 /// Borrowed inputs shared by every operation in one claimed sequence step.
@@ -1293,6 +1297,15 @@ impl AppUseCase {
                     include_descendants,
                 },
             ) => {
+                // An added quality profile's delete switches that profile off
+                // for the title in place of unmonitoring it.
+                if let Some(profile) = super::scoped_deletion::candidate_added_profile(candidate) {
+                    return self
+                        .switch_off_lifecycle_quality_profile(
+                            candidate, step, run, title, input, &profile,
+                        )
+                        .await;
+                }
                 let before_monitored = match &input.subject_facts().monitored {
                     scryer_rules::lifecycle::Observation::Known { value, .. } => Some(*value),
                     scryer_rules::lifecycle::Observation::Unknown { .. }
@@ -1409,6 +1422,16 @@ impl AppUseCase {
                         crate::error_reasons::lifecycle::QUALITY_PROFILE_NOT_FOUND,
                         format!("target quality profile '{target}' does not exist"),
                     ));
+                }
+                // An added quality profile changes through the title's own
+                // choice for it, under the same key, so its files stay
+                // attached to it. The main profile stays as it is.
+                if let Some(profile) = super::scoped_deletion::candidate_added_profile(candidate) {
+                    return self
+                        .change_lifecycle_added_quality_profile(
+                            candidate, step, run, title, &profile, target,
+                        )
+                        .await;
                 }
                 let current = title.tags.iter().find_map(|tag| {
                     tag.strip_prefix(super::facts::QUALITY_PROFILE_TAG_PREFIX)
@@ -1777,6 +1800,196 @@ impl AppUseCase {
         }
     }
 
+    /// The step before an added quality profile's files are deleted: the
+    /// title stops keeping that profile, through the title's own choice for
+    /// it, so nothing acquires it for the title again. Its other quality
+    /// profiles and its monitoring stay as they are. The files themselves are
+    /// deleted only by the following step, after it confirms the profile is
+    /// still switched off.
+    ///
+    /// Only the whole title's files of a profile are deleted this way: a
+    /// season or episode is refused before anything changes.
+    async fn switch_off_lifecycle_quality_profile(
+        &self,
+        candidate: &LifecycleCandidate,
+        step: &LifecycleActionStep,
+        run: &mut LifecycleActionStepRun,
+        title: &Title,
+        input: &scryer_rules::lifecycle::LifecycleInput,
+        profile: &scryer_domain::ProfileSlot,
+    ) -> AppResult<SequenceStepResult> {
+        if candidate.subject_kind != "title"
+            || candidate.subject_id != candidate.title_id
+            || title.id != candidate.title_id
+        {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::lifecycle::QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED,
+                "files of an added quality profile are deleted only for the whole title",
+            ));
+        }
+        // The quality profile the evaluation judged the files with, kept so
+        // the steps after this one are judged on the same profile.
+        let Some(quality_profile_id) = input
+            .quality_profile
+            .id
+            .clone()
+            .filter(|_| !input.quality_profile.main)
+        else {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::lifecycle::QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED,
+                "the added quality profile to switch off is not known",
+            ));
+        };
+        let prior_choice = self
+            .services
+            .library
+            .quality_profile_slots
+            .list_title_profile_slot_overrides(&title.id)
+            .await?
+            .into_iter()
+            .find(|choice| choice.profile_slot == *profile);
+        let already_satisfied = self
+            .lifecycle_added_profile_switched_off(title, profile)
+            .await?;
+        let before_monitored = match &input.subject_facts().monitored {
+            scryer_rules::lifecycle::Observation::Known { value, .. } => Some(*value),
+            scryer_rules::lifecycle::Observation::Unknown { .. }
+            | scryer_rules::lifecycle::Observation::Absent { .. } => None,
+        };
+        run.provenance_json = sequence_step_provenance(
+            candidate,
+            step,
+            serde_json::json!({
+                "monitoring_changed": false,
+                "profile_switched_off": true,
+                "profile_changed": !already_satisfied,
+                "expected_postcondition": "quality_profile_switched_off",
+            }),
+        );
+        run.before_state_json = serde_json::json!({
+            "schema_version": 1,
+            "facts_monitored": before_monitored,
+            "monitoring_changed": false,
+            "profile_slot": profile.as_str(),
+            "quality_profile_id": quality_profile_id,
+            "prior_choice": prior_choice.as_ref().map(|choice| serde_json::json!({
+                "enabled": choice.enabled,
+                "quality_profile_id": choice.quality_profile_id,
+            })),
+        })
+        .to_string();
+        self.checkpoint_sequence_step(run).await?;
+        if already_satisfied {
+            return Ok(SequenceStepResult::Finished(
+                LifecycleActionStepState::AlreadySatisfied,
+            ));
+        }
+        // The title's own quality profile choice for the key, if it has one,
+        // is kept; only whether the title keeps the profile changes.
+        self.set_title_profile_slot_override(
+            &scryer_domain::User::system_execution_actor(),
+            &title.id,
+            crate::TitleProfileSlotOverrideInput {
+                profile_slot: profile.as_str().to_string(),
+                enabled: false,
+                quality_profile_id: prior_choice.and_then(|choice| choice.quality_profile_id),
+            },
+        )
+        .await?;
+        if !self
+            .lifecycle_added_profile_switched_off(title, profile)
+            .await?
+        {
+            return Err(AppError::Repository(
+                "lifecycle quality profile switch-off was not confirmed".to_string(),
+            ));
+        }
+        Ok(SequenceStepResult::Finished(
+            LifecycleActionStepState::Succeeded,
+        ))
+    }
+
+    /// Change the quality profile behind one of the title's added quality
+    /// profiles through the title's own choice for it. The key stays, so the
+    /// files kept under it stay attached. A quality profile the title already
+    /// keeps, as its main profile or under another key, is refused.
+    async fn change_lifecycle_added_quality_profile(
+        &self,
+        candidate: &LifecycleCandidate,
+        step: &LifecycleActionStep,
+        run: &mut LifecycleActionStepRun,
+        title: &Title,
+        profile: &scryer_domain::ProfileSlot,
+        target: &str,
+    ) -> AppResult<SequenceStepResult> {
+        let Some(current) = self
+            .lifecycle_added_profile_is_effective(&title.id, profile)
+            .await?
+        else {
+            return Ok(SequenceStepResult::Canceled(
+                execution_reason::QUALITY_PROFILE_GONE,
+            ));
+        };
+        let prior_choice = self
+            .services
+            .library
+            .quality_profile_slots
+            .list_title_profile_slot_overrides(&title.id)
+            .await?
+            .into_iter()
+            .find(|choice| choice.profile_slot == *profile);
+        run.before_state_json = serde_json::json!({
+            "schema_version": 1,
+            "profile_slot": profile.as_str(),
+            "quality_profile_id": current,
+            "prior_choice": prior_choice.as_ref().map(|choice| serde_json::json!({
+                "enabled": choice.enabled,
+                "quality_profile_id": choice.quality_profile_id,
+            })),
+            "title_tags": title.tags,
+        })
+        .to_string();
+        if crate::settings::runtime::quality_profile_ids_equal(&current, target) {
+            run.provenance_json = sequence_step_provenance(
+                candidate,
+                step,
+                serde_json::json!({
+                    "profile_changed": false,
+                    "profile_slot": profile.as_str(),
+                    "quality_profile_id": target,
+                }),
+            );
+            self.checkpoint_sequence_step(run).await?;
+            return Ok(SequenceStepResult::Finished(
+                LifecycleActionStepState::AlreadySatisfied,
+            ));
+        }
+        run.provenance_json = sequence_step_provenance(
+            candidate,
+            step,
+            serde_json::json!({
+                "profile_changed": true,
+                "profile_slot": profile.as_str(),
+                "quality_profile_id": target,
+                "expected_postcondition": "quality_profile_changed",
+            }),
+        );
+        self.checkpoint_sequence_step(run).await?;
+        self.set_title_profile_slot_override(
+            &scryer_domain::User::system_execution_actor(),
+            &title.id,
+            crate::TitleProfileSlotOverrideInput {
+                profile_slot: profile.as_str().to_string(),
+                enabled: true,
+                quality_profile_id: Some(target.to_string()),
+            },
+        )
+        .await?;
+        Ok(SequenceStepResult::Finished(
+            LifecycleActionStepState::Succeeded,
+        ))
+    }
+
     async fn sequence_step_postcondition_holds(
         &self,
         candidate: &LifecycleCandidate,
@@ -1814,6 +2027,22 @@ impl AppUseCase {
                         tags.iter()
                             .filter_map(serde_json::Value::as_str)
                             .all(|tag| !title.tags.iter().any(|current| current == tag))
+                    }))
+            }
+            (
+                LifecycleActionStepKind::ChangeQualityProfile,
+                LifecycleActionStepParameters::ChangeQualityProfile {
+                    target_quality_profile_id,
+                },
+            ) if let Some(profile) = super::scoped_deletion::candidate_added_profile(candidate) => {
+                Ok(self
+                    .lifecycle_added_profile_is_effective(&title.id, &profile)
+                    .await?
+                    .is_some_and(|current| {
+                        crate::settings::runtime::quality_profile_ids_equal(
+                            &current,
+                            target_quality_profile_id,
+                        )
                     }))
             }
             (
@@ -1906,16 +2135,22 @@ impl AppUseCase {
                 "lifecycle Search step intent does not match its sequence".to_string(),
             ));
         }
+        // A search acts for the quality profile its evaluation was for: the
+        // main one, or one added profile.
+        let profile = super::scoped_deletion::candidate_deletion_profile(candidate)?;
+        let added_profile = (!profile.is_main()).then(|| profile.as_str().to_string());
         let request_intent = match intent.search_request.clone() {
             Some(request) => request,
             None => {
-                let has_file = !self
+                // Missing or an upgrade, judged from that profile's files.
+                let has_file = self
                     .services
                     .library
                     .media_files
                     .list_media_files_for_title(&candidate.title_id)
                     .await?
-                    .is_empty();
+                    .iter()
+                    .any(|file| file.profile_slot == profile);
                 let request = SequenceSearchRequest {
                     wanted_kind: if has_file {
                         WantedKind::CutoffUpgrade.as_str().to_string()
@@ -1923,6 +2158,7 @@ impl AppUseCase {
                         WantedKind::Missing.as_str().to_string()
                     },
                     title_id: candidate.title_id.clone(),
+                    profile_slot: added_profile.clone(),
                 };
                 intent.search_request = Some(request.clone());
                 run.intent_json = serde_json::to_string(&intent)
@@ -1936,6 +2172,11 @@ impl AppUseCase {
         if request_intent.title_id != candidate.title_id {
             return Err(AppError::Repository(
                 "lifecycle Search request targets a different title".to_string(),
+            ));
+        }
+        if request_intent.profile_slot != added_profile {
+            return Err(AppError::Repository(
+                "lifecycle Search request targets a different quality profile".to_string(),
             ));
         }
         let request_hash = blake3::hash(
@@ -2044,6 +2285,14 @@ impl AppUseCase {
             }),
         );
         self.checkpoint_sequence_step(run).await?;
+        // A search named no quality profile searches every one the title
+        // keeps. The main profile is named only once some library adds a
+        // profile; until then the title keeps no other.
+        let search_profile = if profile.is_main() && self.added_profile_keys().await?.is_empty() {
+            None
+        } else {
+            Some(profile.clone())
+        };
         let request = AcquisitionSearchRequest {
             automatic: false,
             wanted_kind,
@@ -2052,6 +2301,7 @@ impl AppUseCase {
             title_id: Some(candidate.title_id.clone()),
             season_number: None,
             wanted_item_id: None,
+            profile_slot: search_profile,
         };
         let receipt = match self
             .start_lifecycle_acquisition_search_job(
@@ -2467,6 +2717,7 @@ impl AppUseCase {
                 title_id: candidate.title_id.clone(),
                 subject_kind: candidate.subject_kind.clone(),
                 subject_id: candidate.subject_id.clone(),
+                profile_slot: candidate.profile_slot.clone(),
                 action_kind: candidate.action_kind.clone(),
                 match_generation: candidate.match_generation,
                 idempotency_key: format!(
@@ -2980,6 +3231,7 @@ fn sequence_terminal_membership(
         title_id: candidate.title_id.clone(),
         subject_kind: candidate.subject_kind.clone(),
         subject_id: candidate.subject_id.clone(),
+        profile_slot: candidate.profile_slot.clone(),
         match_generation: candidate.match_generation,
         sequence_content_hash: sequence
             .content_hash()

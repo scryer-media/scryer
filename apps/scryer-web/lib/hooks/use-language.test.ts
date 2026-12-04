@@ -328,7 +328,7 @@ function openTab(options: {
         },
       }),
     },
-    sonner: { toast: { error: (message: string) => toasts.push(message) } },
+    "@/components/ui/sonner": { toast: { error: (message: string) => toasts.push(message) } },
   };
   const { useLanguage: renderLanguage } = load(
     path.join(webRoot, "lib/hooks/use-language.ts"),

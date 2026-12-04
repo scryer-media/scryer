@@ -1,6 +1,8 @@
 //! Derived wanted/upgrades views. The Missing and Upgrades tabs
 //! read the SAME derived target set the convergence cursor rotates over
-//! (`derive_missing_targets` / `compute_cutoff_unmet_items`), joined to the
+//! (`derive_missing_targets_for_search` / `compute_cutoff_unmet_items`), and
+//! the Waiting tab the movies held behind their availability gate
+//! (`derive_held_movies`), each joined to the
 //! activity-driven state row when one exists and enriched with the per-scope
 //! convergence progress the UI shows instead of a search cadence. Convergence is
 //! derived for a whole page in ONE coverage round-trip (#12): resolve each scope's
@@ -21,8 +23,9 @@ use scryer_domain::{
 };
 
 use super::*;
+use crate::TitleCatalogFilter;
 use crate::acquisition::convergence::convergence_scope_key;
-use crate::acquisition::targets::AcquisitionTarget;
+use crate::acquisition::targets::{AcquisitionTarget, HeldMovie};
 use crate::contracts::{QueueDownloadOutcome, SubmissionConflictPolicy, SubmissionScope};
 use crate::ports::LifecycleSearchJobRunCreation;
 
@@ -48,6 +51,57 @@ pub struct WantedViewConvergence {
     pub indexers_routed: i32,
 }
 
+/// What the Wanted page can be narrowed to beyond its kind, facet, libraries
+/// and title search. A read-side view only: the wanted walk and searches
+/// never read it.
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct WantedViewFilter {
+    /// Conditions on each item's title, the ones the catalog takes.
+    pub title: TitleCatalogFilter,
+    /// Item types to keep, any-of. Empty keeps every type.
+    pub item_types: Vec<WantedItemType>,
+    /// Item types to drop.
+    pub exclude_item_types: Vec<WantedItemType>,
+}
+
+impl WantedViewFilter {
+    fn keeps_item_type(&self, item_type: WantedItemType) -> bool {
+        (self.item_types.is_empty() || self.item_types.contains(&item_type))
+            && !self.exclude_item_types.contains(&item_type)
+    }
+}
+
+/// What a wanted item is.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+pub enum WantedItemType {
+    /// A movie, including a movie that belongs to a series.
+    Movie,
+    /// An episode of a numbered season.
+    Episode,
+    /// An episode of season 0.
+    Special,
+}
+
+impl WantedItemType {
+    fn of(view: &WantedScopeView) -> Self {
+        Self::classify(&view.media_type, view.season_number.as_deref())
+    }
+
+    /// An episode whose season is stored as 0 is a special; one whose
+    /// season is missing or unreadable counts as an episode.
+    fn classify(media_type: &str, season_number: Option<&str>) -> Self {
+        if media_type != "episode" {
+            return Self::Movie;
+        }
+        let season = season_number.and_then(|season| season.trim().parse::<i64>().ok());
+        if season == Some(0) {
+            Self::Special
+        } else {
+            Self::Episode
+        }
+    }
+}
+
 /// One derived wanted/upgrades row: the target coordinates, the
 /// joined activity-state row (when one exists), title/library enrichment, the
 /// recency lane, and the batched convergence progress. `id`-identity is decided by
@@ -63,6 +117,8 @@ pub struct WantedScopeView {
     pub episode_id: Option<String>,
     pub collection_id: Option<String>,
     pub series_movie_link_id: Option<String>,
+    /// The quality profile the scope belongs to.
+    pub profile_slot: scryer_domain::ProfileSlot,
     pub season_number: Option<String>,
     pub episode_number: Option<String>,
     pub title_name: Option<String>,
@@ -85,6 +141,10 @@ pub struct WantedScopeView {
     /// Number of saved fallback candidates keyed to this scope.
     pub standby_count: i64,
     pub convergence: WantedViewConvergence,
+    /// Why automatic search is waiting on this movie, when it is: the
+    /// availability gate has not opened. Set on every row of the Waiting view
+    /// and `None` on every scope search acts on: a held movie is not a target.
+    pub availability_hold: Option<crate::types::MovieAvailabilityProjection>,
 }
 
 /// Resolved `(fingerprint, facet, routed indexers)` for one title — identical
@@ -98,7 +158,10 @@ struct TitleConvergenceContext {
 
 fn wanted_projection_time_bucket(kind: WantedKind, now: chrono::DateTime<Utc>) -> Option<i64> {
     match kind {
-        WantedKind::Missing => Some(now.timestamp().div_euclid(60)),
+        // Both sides of the availability gate move with the clock.
+        WantedKind::Missing | WantedKind::AwaitingAvailability => {
+            Some(now.timestamp().div_euclid(60))
+        }
         WantedKind::CutoffUpgrade => None,
     }
 }
@@ -121,6 +184,10 @@ mod wanted_projection_time_bucket_tests {
             Some(2)
         );
         assert_eq!(
+            wanted_projection_time_bucket(WantedKind::AwaitingAvailability, after),
+            Some(2)
+        );
+        assert_eq!(
             wanted_projection_time_bucket(WantedKind::CutoffUpgrade, after),
             None
         );
@@ -131,7 +198,9 @@ impl AppUseCase {
     /// One page of the derived Missing/Upgrades view. Mirrors the
     /// cutoff-unmet authorization: results are limited to the actor's authorized
     /// libraries. `MISSING` derives from the same fileless-scope query the cursor
-    /// uses; `CUTOFF_UPGRADE` reuses the cutoff-unmet compute. Both join the state
+    /// uses; `CUTOFF_UPGRADE` reuses the cutoff-unmet compute;
+    /// `AWAITING_AVAILABILITY` lists the movies held behind their availability
+    /// gate, from the same query but only when asked for. All join the state
     /// row (excluding paused/grabbed-active scopes), enrich title/library names,
     /// sort deterministically, then slice — the convergence progress for the sliced
     /// page is derived in one batched coverage round-trip.
@@ -146,6 +215,7 @@ impl AppUseCase {
         facet: Option<MediaFacet>,
         library_ids: Vec<String>,
         title_search: Option<String>,
+        mut filter: WantedViewFilter,
         limit: i64,
         offset: i64,
     ) -> AppResult<(Vec<WantedScopeView>, i64)> {
@@ -190,7 +260,23 @@ impl AppUseCase {
                         .is_some_and(|name| name.to_ascii_lowercase().contains(needle))
                 })
             })
+            .filter(|view| filter.keeps_item_type(WantedItemType::of(view)))
             .collect::<Vec<_>>();
+        let filtered = if filter.title == TitleCatalogFilter::default() {
+            filtered
+        } else {
+            let mut library_ids = authorized_ids.iter().cloned().collect::<Vec<_>>();
+            library_ids.sort_unstable();
+            self.prepare_title_catalog_filter(&mut filter.title, &library_ids)
+                .await?;
+            let matching = self
+                .wanted_titles_matching(facet, &library_ids, &filtered, filter.title)
+                .await?;
+            filtered
+                .into_iter()
+                .filter(|view| matching.contains(&view.title_id))
+                .collect()
+        };
 
         let total = filtered.len() as i64;
         let offset = offset.max(0) as usize;
@@ -207,6 +293,42 @@ impl AppUseCase {
         self.attach_page_convergence(&mut page).await?;
 
         Ok((page, total))
+    }
+
+    /// The titles among `views` that pass the catalog conditions in `filter`.
+    /// The store splits the candidates across statements by its bind limit.
+    async fn wanted_titles_matching(
+        &self,
+        facet: Option<MediaFacet>,
+        library_ids: &[String],
+        views: &[&WantedScopeView],
+        filter: TitleCatalogFilter,
+    ) -> AppResult<HashSet<String>> {
+        let mut candidates = views
+            .iter()
+            .map(|view| view.title_id.clone())
+            .collect::<Vec<_>>();
+        candidates.sort_unstable();
+        candidates.dedup();
+        // No candidates would read as no id narrowing at all.
+        if candidates.is_empty() {
+            return Ok(HashSet::new());
+        }
+        Ok(self
+            .services
+            .catalog
+            .titles
+            .list_title_ids_matching_catalog_filter(
+                facet,
+                library_ids,
+                TitleCatalogFilter {
+                    title_ids: candidates,
+                    ..filter
+                },
+            )
+            .await?
+            .into_iter()
+            .collect())
     }
 
     async fn current_wanted_projection(
@@ -267,10 +389,16 @@ impl AppUseCase {
             let started_at = Instant::now();
             let mut rows = match kind {
                 WantedKind::Missing => self
-                    .derive_missing_targets(&now)
+                    .derive_missing_targets_for_search(&now, None, true)
                     .await?
                     .into_iter()
                     .map(missing_target_to_view)
+                    .collect::<Vec<_>>(),
+                WantedKind::AwaitingAvailability => self
+                    .derive_held_movies(&now)
+                    .await?
+                    .into_iter()
+                    .map(held_movie_to_view)
                     .collect::<Vec<_>>(),
                 WantedKind::CutoffUpgrade => self
                     .cutoff_unmet_items_under_build_lock()
@@ -435,8 +563,9 @@ impl AppUseCase {
                 item.series_movie_link_id,
                 None,
             );
+            // Keyed the way the projection keys each quality profile's view.
             if let Some(scope_key) = convergence_scope_key(&scope, &item.title_id) {
-                excluded.insert(scope_key);
+                excluded.insert(item.profile_slot.scope_key(&scope_key));
             }
         }
         Ok(excluded)
@@ -513,7 +642,9 @@ impl AppUseCase {
                 state.series_movie_link_id.clone(),
                 None,
             );
-            let Some(scope_key) = convergence_scope_key(&scope, &state.title_id) else {
+            let Some(scope_key) = convergence_scope_key(&scope, &state.title_id)
+                .map(|base| state.profile_slot.scope_key(&base))
+            else {
                 continue;
             };
             if wanted_scope_keys.contains(scope_key.as_str()) {
@@ -582,6 +713,7 @@ impl AppUseCase {
                 episode_id: view.episode_id.clone(),
                 collection_id: view.collection_id.clone(),
                 series_movie_link_id: view.series_movie_link_id.clone(),
+                profile_slot: view.profile_slot.clone(),
             })
             .collect();
         let bars = self.landed_bars_for_scopes(&scopes).await;
@@ -600,8 +732,10 @@ impl AppUseCase {
         if page.is_empty() {
             return Ok(());
         }
+        // A held movie is not searched, so it has no coverage to derive.
         let scopes: Vec<(String, String)> = page
             .iter()
+            .filter(|view| view.availability_hold.is_none())
             .map(|view| (view.title_id.clone(), view.scope_key.clone()))
             .collect();
         let by_scope = self.page_convergence_by_scope_key(&scopes).await;
@@ -689,15 +823,12 @@ impl AppUseCase {
                 continue;
             };
             let routed = &context.routed_indexer_ids;
-            let covered: HashSet<&str> = coverage_by_scope
-                .get(scope_key)
-                .map(|rows| {
-                    rows.iter()
-                        .filter(|row| row.fingerprint == context.fingerprint)
-                        .map(|row| row.indexer_id.as_str())
-                        .collect()
-                })
-                .unwrap_or_default();
+            let covered: HashSet<&str> = coverage_by_scope.get(scope_key).map_or_default(|rows| {
+                rows.iter()
+                    .filter(|row| row.fingerprint == context.fingerprint)
+                    .map(|row| row.indexer_id.as_str())
+                    .collect()
+            });
             let covered_count = routed
                 .iter()
                 .filter(|id| covered.contains(id.as_str()))
@@ -802,6 +933,7 @@ fn missing_target_to_view(target: AcquisitionTarget) -> WantedScopeView {
         episode_id: target.episode_id,
         collection_id: target.collection_id,
         series_movie_link_id: target.series_movie_link_id,
+        profile_slot: target.profile_slot,
         season_number: target.season_number,
         episode_number: target.episode_number,
         title_name: None,
@@ -813,6 +945,35 @@ fn missing_target_to_view(target: AcquisitionTarget) -> WantedScopeView {
         landed_bar: None,
         standby_count: 0,
         convergence: pending_convergence(),
+        availability_hold: None,
+    }
+}
+
+/// A movie held behind its availability gate as a view row. It is cold, and
+/// its convergence stays at the placeholder: nothing searches it.
+fn held_movie_to_view(movie: HeldMovie) -> WantedScopeView {
+    WantedScopeView {
+        scope_key: movie.scope_key,
+        title_id: movie.title_id,
+        library_id: movie.library_id,
+        facet: movie.facet,
+        media_type: "movie".to_string(),
+        episode_id: None,
+        collection_id: None,
+        series_movie_link_id: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
+        season_number: None,
+        episode_number: None,
+        title_name: None,
+        title_slug: None,
+        library_name: None,
+        library_slug: None,
+        is_hot: false,
+        state: None,
+        landed_bar: None,
+        standby_count: 0,
+        convergence: pending_convergence(),
+        availability_hold: Some(movie.availability),
     }
 }
 
@@ -821,7 +982,9 @@ fn missing_target_to_view(target: AcquisitionTarget) -> WantedScopeView {
 fn cutoff_item_to_view(item: CutoffUnmetItem) -> Option<WantedScopeView> {
     let scope =
         SubmissionScope::from_persisted(&item.title_id, item.episode_id.clone(), None, None, None);
-    let scope_key = convergence_scope_key(&scope, &item.title_id)?;
+    let scope_key = item
+        .profile_slot
+        .scope_key(&convergence_scope_key(&scope, &item.title_id)?);
     let media_type = if item.episode_id.is_some() {
         "episode"
     } else {
@@ -836,6 +999,7 @@ fn cutoff_item_to_view(item: CutoffUnmetItem) -> Option<WantedScopeView> {
         episode_id: item.episode_id,
         collection_id: None,
         series_movie_link_id: None,
+        profile_slot: item.profile_slot,
         season_number: item.season_number,
         episode_number: item.episode_number,
         title_name: Some(item.title_name),
@@ -847,6 +1011,7 @@ fn cutoff_item_to_view(item: CutoffUnmetItem) -> Option<WantedScopeView> {
         landed_bar: None,
         standby_count: 0,
         convergence: pending_convergence(),
+        availability_hold: None,
     })
 }
 
@@ -884,9 +1049,21 @@ pub(crate) struct AcquisitionSearchScope {
     /// The convergence scope key this row resolved to, so a plan that runs the
     /// staged walk can restrict the walk to exactly the scopes the request
     /// narrowed to.
-    scope_key: String,
+    pub(crate) scope_key: String,
+    /// The quality profile the scope is searched and grabbed for.
+    pub(crate) profile_slot: scryer_domain::ProfileSlot,
     /// Human label for the progress `currentTitle` field.
     label: String,
+}
+
+/// A wanted identifier resolved to its title, scope and quality profile.
+struct ResolvedScopeIdentifier {
+    title_id: String,
+    scope: SubmissionScope,
+    profile_slot: scryer_domain::ProfileSlot,
+    /// Whether the identifier itself names its quality profile, rather than
+    /// falling to the main one for want of a suffix.
+    names_profile: bool,
 }
 
 /// What an acquisition-search job will actually run.
@@ -949,6 +1126,9 @@ pub struct AcquisitionSearchRequest {
     pub title_id: Option<String>,
     pub season_number: Option<i32>,
     pub wanted_item_id: Option<String>,
+    /// The quality profile an automatic search acts for; `None` is the main
+    /// quality profile.
+    pub profile_slot: Option<scryer_domain::ProfileSlot>,
 }
 
 /// `Missing` is the default target set for the interactive search request — matching the `wantedItems` query default. Defined here because that's
@@ -1578,8 +1758,8 @@ impl AppUseCase {
                 current_title: None,
             })
             .ok(),
-            summary_json: Some(
-                serde_json::json!({
+            summary_json: Some({
+                let mut summary = serde_json::json!({
                     "schema_version": 1,
                     "system_actor": actor.is_system_execution_actor(),
                     "maintenance_action_request": {
@@ -1591,9 +1771,17 @@ impl AppUseCase {
                         "season_number": request.season_number,
                         "wanted_item_id": request.wanted_item_id,
                     }
-                })
-                .to_string(),
-            ),
+                });
+                if let Some(profile_slot) = request
+                    .profile_slot
+                    .as_ref()
+                    .filter(|profile_slot| !profile_slot.is_main())
+                {
+                    summary["maintenance_action_request"]["profile_slot"] =
+                        serde_json::Value::String(profile_slot.as_str().to_string());
+                }
+                summary.to_string()
+            }),
             summary_text: None,
             error_text: None,
             started_at: now,
@@ -1715,6 +1903,8 @@ impl AppUseCase {
                         title_id: Option<String>,
                         season_number: Option<i32>,
                         wanted_item_id: Option<String>,
+                        #[serde(default)]
+                        profile_slot: Option<String>,
                     }
                     let summary: serde_json::Value =
                         serde_json::from_str(persisted.summary_json.as_deref().unwrap_or(""))
@@ -1746,6 +1936,11 @@ impl AppUseCase {
                         title_id: saved.title_id,
                         season_number: saved.season_number,
                         wanted_item_id: saved.wanted_item_id,
+                        profile_slot: saved
+                            .profile_slot
+                            .as_deref()
+                            .map(crate::library::profile_slots::parse_quality_profile_key)
+                            .transpose()?,
                     };
                     // A lifecycle sequence dispatches its Search step as the
                     // synthetic system actor, which has no persisted user row.
@@ -1960,7 +2155,7 @@ impl AppUseCase {
             return Ok(self
                 .resolve_scope_identifier(identifier)
                 .await?
-                .map(|(title_id, _)| title_id));
+                .map(|(title_id, _, _)| title_id));
         }
         Ok(None)
     }
@@ -2026,6 +2221,12 @@ impl AppUseCase {
                     ));
                 }
             }
+            // No quality profile named searches every one the title keeps
+            // files for; a named one limits the search to it.
+            if let Some(profile_slot) = request.profile_slot.as_ref() {
+                self.ensure_title_profile_slot_exists(&title, profile_slot)
+                    .await?;
+            }
             let targets = self
                 .derive_acquisition_candidates_for_search(
                     &chrono::Utc::now(),
@@ -2037,6 +2238,12 @@ impl AppUseCase {
             let mut skipped = 0;
             let scopes: Vec<_> = targets
                 .into_iter()
+                .filter(|target| {
+                    request
+                        .profile_slot
+                        .as_ref()
+                        .is_none_or(|profile_slot| &target.profile_slot == profile_slot)
+                })
                 .filter(|target| {
                     request.season_number.is_none_or(|season| {
                         target
@@ -2065,6 +2272,7 @@ impl AppUseCase {
                         None,
                     ),
                     scope_key: target.scope_key,
+                    profile_slot: target.profile_slot,
                 })
                 .collect();
             if scopes.is_empty() && skipped > 0 {
@@ -2081,8 +2289,13 @@ impl AppUseCase {
             .map(str::trim)
             .filter(|value| !value.is_empty())
         {
-            let (title_id, scope) = self
-                .resolve_scope_identifier(identifier)
+            let ResolvedScopeIdentifier {
+                title_id,
+                scope,
+                mut profile_slot,
+                names_profile,
+            } = self
+                .resolve_scope_identifier_naming_profile(identifier)
                 .await?
                 .ok_or_else(|| {
                     AppError::not_found_reason(
@@ -2090,12 +2303,58 @@ impl AppUseCase {
                         format!("no acquisition scope for '{identifier}'"),
                     )
                 })?;
+            // The request was authorized for the title it names, so the
+            // wanted item has to be that title's.
+            if request
+                .title_id
+                .as_deref()
+                .map(str::trim)
+                .is_some_and(|requested| !requested.is_empty() && requested != title_id)
+            {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::acquisition::WANTED_ITEM_OTHER_TITLE,
+                    "That wanted item belongs to another title.",
+                ));
+            }
+            // A scope named without its quality profile searches for the one
+            // the request names; a scope that names its own keeps it, and a
+            // request naming any other is refused.
+            if let Some(requested) = request
+                .profile_slot
+                .as_ref()
+                .filter(|requested| **requested != profile_slot)
+            {
+                if names_profile {
+                    return Err(AppError::validation_refused(
+                        crate::error_reasons::profile_slots::KEY_MISMATCH,
+                        "That wanted item belongs to another quality profile of this title.",
+                    ));
+                }
+                let title = self
+                    .services
+                    .catalog
+                    .titles
+                    .get_by_id(&title_id)
+                    .await?
+                    .ok_or_else(|| {
+                        AppError::not_found_reason(
+                            crate::error_reasons::acquisition::TITLE_NO_LONGER_EXISTS_NOT_FOUND,
+                            "This title no longer exists.",
+                        )
+                    })?;
+                self.ensure_title_profile_slot_exists(&title, requested)
+                    .await?;
+                profile_slot = requested.clone();
+            }
             let label = self.acquisition_scope_label(&title_id, &scope).await;
-            let scope_key = convergence_scope_key(&scope, &title_id).unwrap_or_default();
+            let scope_key = convergence_scope_key(&scope, &title_id)
+                .map(|base| profile_slot.scope_key(&base))
+                .unwrap_or_default();
             return Ok(vec![AcquisitionSearchScope {
                 title_id,
                 scope,
                 scope_key,
+                profile_slot,
                 label,
             }]);
         }
@@ -2134,6 +2393,9 @@ impl AppUseCase {
         let excluded_scope_keys = self.non_wanted_state_scope_keys().await?;
         let scopes = current
             .iter()
+            // A movie held behind its availability gate is listed in the
+            // Waiting view, never searched by a bulk search over it.
+            .filter(|view| view.availability_hold.is_none())
             .filter(|view| !excluded_scope_keys.contains(&view.scope_key))
             .filter(|view| authorized_ids.contains(&view.library_id))
             .filter(|view| {
@@ -2162,6 +2424,7 @@ impl AppUseCase {
                     title_id: view.title_id.clone(),
                     scope,
                     scope_key: view.scope_key.clone(),
+                    profile_slot: scryer_domain::ProfileSlot::split_scope_key(&view.scope_key).1,
                 })
             })
             .collect();
@@ -2169,12 +2432,26 @@ impl AppUseCase {
     }
 
     /// Resolve a wanted identifier — a state-row id, else a convergence scope key —
-    /// into `(title_id, SubmissionScope)`. Scope-key prefixes are parsed directly;
-    /// an `episode:` key loads the episode to recover its title.
+    /// into `(title_id, SubmissionScope, quality profile)`. Scope-key prefixes are
+    /// parsed directly, after an added profile's `#key` suffix is split off; an
+    /// `episode:` key loads the episode to recover its title.
     pub(crate) async fn resolve_scope_identifier(
         &self,
         identifier: &str,
-    ) -> AppResult<Option<(String, SubmissionScope)>> {
+    ) -> AppResult<Option<(String, SubmissionScope, scryer_domain::ProfileSlot)>> {
+        Ok(self
+            .resolve_scope_identifier_naming_profile(identifier)
+            .await?
+            .map(|resolved| (resolved.title_id, resolved.scope, resolved.profile_slot)))
+    }
+
+    /// [`Self::resolve_scope_identifier`], also saying whether the identifier
+    /// itself names its quality profile: a state row always does, as does a
+    /// scope key with an added profile's suffix. A bare scope key names none.
+    async fn resolve_scope_identifier_naming_profile(
+        &self,
+        identifier: &str,
+    ) -> AppResult<Option<ResolvedScopeIdentifier>> {
         let identifier = identifier.trim();
         if identifier.is_empty() {
             return Ok(None);
@@ -2195,10 +2472,31 @@ impl AppUseCase {
                 item.series_movie_link_id.clone(),
                 None,
             );
-            return Ok(Some((item.title_id, scope)));
+            return Ok(Some(ResolvedScopeIdentifier {
+                title_id: item.title_id,
+                scope,
+                profile_slot: item.profile_slot,
+                names_profile: true,
+            }));
         }
 
-        // Otherwise a convergence scope key.
+        // Otherwise a convergence scope key, under the profile its suffix names.
+        let (identifier, profile_slot) = scryer_domain::ProfileSlot::split_scope_key(identifier);
+        let resolved = self.resolve_base_scope_key(identifier).await?;
+        Ok(resolved.map(|(title_id, scope)| ResolvedScopeIdentifier {
+            title_id,
+            scope,
+            names_profile: !profile_slot.is_main(),
+            profile_slot,
+        }))
+    }
+
+    /// A convergence scope key without a profile suffix, as
+    /// `(title_id, SubmissionScope)`.
+    async fn resolve_base_scope_key(
+        &self,
+        identifier: &str,
+    ) -> AppResult<Option<(String, SubmissionScope)>> {
         if let Some(episode_id) = identifier.strip_prefix("episode:") {
             let Some(episode) = self
                 .services
@@ -2275,7 +2573,9 @@ impl AppUseCase {
             return Ok(Some(item));
         }
 
-        let Some((title_id, scope)) = self.resolve_scope_identifier(identifier).await? else {
+        let Some((title_id, scope, profile_slot)) =
+            self.resolve_scope_identifier(identifier).await?
+        else {
             return Ok(None);
         };
         // Already a row for this scope? (e.g. an episode key whose row exists.)
@@ -2290,11 +2590,12 @@ impl AppUseCase {
             _ => (None, None, None),
         };
         if let Some(existing) = self
-            .find_wanted_state_for_scope(
+            .find_wanted_state_for_scope_in_slot(
                 &title_id,
                 episode_id.as_deref(),
                 collection_id.as_deref(),
                 series_movie_link_id.as_deref(),
+                &profile_slot,
             )
             .await?
         {
@@ -2304,6 +2605,9 @@ impl AppUseCase {
         let Some(title) = self.services.catalog.titles.get_by_id(&title_id).await? else {
             return Ok(None);
         };
+        // A row is created only under a profile the title still keeps.
+        self.ensure_title_profile_slot_exists(&title, &profile_slot)
+            .await?;
         let (media_type, season_number) = match &scope {
             SubmissionScope::Episode { episode_id } => {
                 let episode = self
@@ -2318,7 +2622,7 @@ impl AppUseCase {
             SubmissionScope::Collection { .. } => ("episode", None),
             _ => ("movie", None),
         };
-        let view = self.new_wanted_state_view(
+        let mut view = self.new_wanted_state_view(
             &title,
             media_type,
             episode_id,
@@ -2326,6 +2630,7 @@ impl AppUseCase {
             series_movie_link_id,
             season_number,
         );
+        view.profile_slot = profile_slot;
         let row_id = self
             .services
             .workflow
@@ -2423,11 +2728,12 @@ impl AppUseCase {
             // coverage via the search hook. A search that finds nothing grabbable is
             // a completed search, not a failure.
             match self
-                .queue_best_release(
+                .queue_best_release_in_slot(
                     &actor,
                     &scope.title_id,
                     scope.scope.clone(),
                     SubmissionConflictPolicy::Skip,
+                    &scope.profile_slot,
                 )
                 .await
             {
@@ -2758,16 +3064,10 @@ impl AppUseCase {
         AcquisitionSearchJobView {
             id: run.id.clone(),
             state,
-            total: progress.as_ref().map(|p| p.total as i32).unwrap_or(0),
-            processed: progress.as_ref().map(|p| p.processed as i32).unwrap_or(0),
-            grabbed_count: progress
-                .as_ref()
-                .map(|p| p.grabbed_count as i32)
-                .unwrap_or(0),
-            failed_count: progress
-                .as_ref()
-                .map(|p| p.failed_count as i32)
-                .unwrap_or(0),
+            total: progress.as_ref().map_or_default(|p| p.total as i32),
+            processed: progress.as_ref().map_or_default(|p| p.processed as i32),
+            grabbed_count: progress.as_ref().map_or_default(|p| p.grabbed_count as i32),
+            failed_count: progress.as_ref().map_or_default(|p| p.failed_count as i32),
             current_title: progress.and_then(|p| p.current_title),
             started_at: run.started_at.to_rfc3339(),
             finished_at: run.completed_at.map(|at| at.to_rfc3339()),
@@ -2844,4 +3144,46 @@ fn sort_wanted_views(rows: &mut [WantedScopeView]) {
             })
             .then_with(|| left.scope_key.cmp(&right.scope_key))
     });
+}
+
+#[cfg(test)]
+mod wanted_item_type_tests {
+    use super::{WantedItemType, WantedViewFilter};
+
+    #[test]
+    fn item_type_reads_media_type_and_stored_season() {
+        use WantedItemType::*;
+        for (media_type, season, expected) in [
+            ("movie", None, Movie),
+            ("movie", Some("0"), Movie),
+            ("episode", Some("0"), Special),
+            ("episode", Some(" 0 "), Special),
+            ("episode", Some("00"), Special),
+            ("episode", Some("1"), Episode),
+            ("episode", None, Episode),
+            ("episode", Some("x"), Episode),
+        ] {
+            assert_eq!(
+                WantedItemType::classify(media_type, season),
+                expected,
+                "{media_type} {season:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn item_types_include_then_exclude() {
+        use WantedItemType::*;
+        let filter = |item_types: Vec<WantedItemType>, exclude_item_types| WantedViewFilter {
+            item_types,
+            exclude_item_types,
+            ..WantedViewFilter::default()
+        };
+        assert!(filter(vec![], vec![]).keeps_item_type(Special));
+        assert!(filter(vec![Episode], vec![]).keeps_item_type(Episode));
+        assert!(!filter(vec![Episode], vec![]).keeps_item_type(Special));
+        assert!(!filter(vec![], vec![Special]).keeps_item_type(Special));
+        assert!(filter(vec![], vec![Special]).keeps_item_type(Movie));
+        assert!(!filter(vec![Episode], vec![Episode]).keeps_item_type(Episode));
+    }
 }

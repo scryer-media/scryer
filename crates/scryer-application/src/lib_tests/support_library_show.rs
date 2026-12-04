@@ -1180,6 +1180,7 @@ impl ShowRepository for MockShowRepo {
         _start_date: &str,
         _end_date: &str,
         _library_ids: &[String],
+        _filter: &crate::CalendarFilter,
     ) -> AppResult<Vec<CalendarEpisode>> {
         Ok(vec![])
     }

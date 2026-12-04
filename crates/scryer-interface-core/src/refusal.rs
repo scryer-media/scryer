@@ -13,6 +13,21 @@ pub const INTERFACE_CATALOG_RATING_INVALID: &str = "INTERFACE_CATALOG_RATING_INV
 pub const INTERFACE_CATALOG_TAG_FILTER_INVALID: &str = "INTERFACE_CATALOG_TAG_FILTER_INVALID";
 /// The minimum year cannot exceed the maximum year.
 pub const INTERFACE_CATALOG_YEARS_INVALID: &str = "INTERFACE_CATALOG_YEARS_INVALID";
+/// A filter holds more conditions or values than one filter may.
+pub const INTERFACE_FILTER_CONDITIONS_TOO_MANY: &str = "INTERFACE_FILTER_CONDITIONS_TOO_MANY";
+/// A filter value is longer than one filter value may be.
+pub const INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG: &str =
+    "INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG";
+/// A rating condition names a source Scryer does not know.
+pub const INTERFACE_FILTER_RATING_SOURCE_UNKNOWN: &str = "INTERFACE_FILTER_RATING_SOURCE_UNKNOWN";
+/// A number or rating condition has a missing, negative or inverted bound.
+pub const INTERFACE_FILTER_CONDITION_RANGE_INVALID: &str =
+    "INTERFACE_FILTER_CONDITION_RANGE_INVALID";
+/// A date condition has a missing or unreadable date, an inverted range, or a
+/// day count out of range.
+pub const INTERFACE_FILTER_DATE_INVALID: &str = "INTERFACE_FILTER_DATE_INVALID";
+/// Filter entries cannot be blank, on a page other than a catalog or Discover.
+pub const INTERFACE_FILTER_BLANK: &str = "INTERFACE_FILTER_BLANK";
 /// Enter a configuration key.
 pub const INTERFACE_CONFIG_KEY_REQUIRED: &str = "INTERFACE_CONFIG_KEY_REQUIRED";
 /// Enter a valid finite number.
@@ -161,6 +176,9 @@ pub const INTERFACE_RELEASE_SEARCH_EPISODE_INCOMPLETE: &str =
 /// A series movie search cannot include a season or episode.
 pub const INTERFACE_RELEASE_SEARCH_MOVIE_SCOPE_INVALID: &str =
     "INTERFACE_RELEASE_SEARCH_MOVIE_SCOPE_INVALID";
+/// A search for an added quality profile runs through the interactive release search, not the one-shot search.
+pub const INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED: &str =
+    "INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED";
 /// A free-text query runs through the interactive release search, not the one-shot search.
 pub const INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED: &str =
     "INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED";
@@ -361,6 +379,12 @@ pub const ALL: &[&str] = &[
     INTERFACE_CATALOG_RATING_INVALID,
     INTERFACE_CATALOG_TAG_FILTER_INVALID,
     INTERFACE_CATALOG_YEARS_INVALID,
+    INTERFACE_FILTER_CONDITIONS_TOO_MANY,
+    INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG,
+    INTERFACE_FILTER_RATING_SOURCE_UNKNOWN,
+    INTERFACE_FILTER_CONDITION_RANGE_INVALID,
+    INTERFACE_FILTER_DATE_INVALID,
+    INTERFACE_FILTER_BLANK,
     INTERFACE_CONFIG_KEY_REQUIRED,
     INTERFACE_CONFIG_NUMBER_INVALID,
     INTERFACE_CONFIG_VALUE_AMBIGUOUS,
@@ -428,6 +452,7 @@ pub const ALL: &[&str] = &[
     INTERFACE_RELEASE_EXTRA_INVALID,
     INTERFACE_RELEASE_SEARCH_EPISODE_INCOMPLETE,
     INTERFACE_RELEASE_SEARCH_MOVIE_SCOPE_INVALID,
+    INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED,
     INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED,
     INTERFACE_RELEASE_SEARCH_TITLE_REQUIRED,
     INTERFACE_REQUEST_LEASE_CONFLICT,

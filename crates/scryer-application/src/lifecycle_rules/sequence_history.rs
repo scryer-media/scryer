@@ -236,6 +236,7 @@ impl AppUseCase {
             title_id: candidate.title_id.clone(),
             subject_kind: candidate.subject_kind.clone(),
             subject_id: candidate.subject_id.clone(),
+            profile_slot: candidate.profile_slot.clone(),
             action_kind: ACTION_SEQUENCE_KIND.to_string(),
             match_generation: candidate.match_generation,
             idempotency_key: format!(

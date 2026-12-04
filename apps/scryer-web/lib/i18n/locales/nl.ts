@@ -4673,11 +4673,14 @@ const nl: LocaleDictionary = {
   "dashboard.rootCount": "{{count}} rootmappen",
   "dashboard.rootCountOne": "1 rootmap",
   "dashboard.storageFree": "{{size}} vrij",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop meldt voor deze map de hoofdschijf van de Mac. De werkelijke vrije ruimte kan afwijken.",
   "dashboard.storageUnavailable": "Gebruik niet beschikbaar",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "{{size}} in deze bibliotheek",
-  "dashboard.storageLibraryUsageHint":
-    "Deze bibliotheek beslaat {{library}} TB; {{used}} TB van het volume is in gebruik",
+  "dashboard.storageRootSize": "{{size}} hier",
+  "dashboard.storageRingHint":
+    "Deze map beslaat {{folder}}% van de schijf. De schijf is voor {{disk}}% vol.",
   "dashboard.tagLow": "LAAG",
   "dashboard.tagCrit": "KRITIEK",
   "dashboard.queueCount": "{{count}} actief",
@@ -4791,7 +4794,6 @@ const nl: LocaleDictionary = {
     "Ontdekkingsfeeds verschijnen hier zodra de sync data heeft.",
   "discovery.clearAll": "Alles wissen",
   "discovery.releaseYear": "Uitgavejaar",
-  "discovery.minimumRating": "Minimale score",
   "discovery.studio": "Studio",
   "discovery.section.newOnStreaming": "Nieuw op streaming",
   "discovery.section.newOnPhysical": "Nieuw op Blu-ray",
@@ -5489,6 +5491,7 @@ const nl: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "Gebruik overerven om terug te vallen op de globale standaard voor deze inhoudscategorie.",
   "settings.qualityProfileInheritLabel": "Overerven van globaal",
+  "settings.qualityProfileInheritNamed": "Overerven van globaal ({{name}})",
   "settings.qualityProfileCatalogInvalid":
     "Kwaliteitsprofielcatalogus is geen geldige JSON.",
   "settings.qualityProfileUnknown": 'Onbekend kwaliteitsprofiel-id "{{id}}".',
@@ -6063,6 +6066,8 @@ const nl: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Video-codec (bijv. x265)",
   "settings.renameTokenAudioCodec": "Audio-codec (bijv. DTS)",
   "settings.renameTokenAudioChannels": "Audiokanalen (bijv. 5.1)",
+  "settings.renameTokenAudioLanguages": "Talen van audiosporen (bijv. JPN+ENG)",
+  "settings.renameTokenVideoBitDepth": "Bitdiepte van video (bijv. 10)",
   "settings.renameTokenSeason": "Seizoennummer",
   "settings.renameTokenSeasonOrder": "Seizoensvolgorde (verhaalpositie)",
   "settings.renameTokenSeasonName": "Seizoensnaam bij communitynummering",
@@ -6271,6 +6276,9 @@ const nl: LocaleDictionary = {
   "settings.languageChangeConfirm": "Taal wijzigen",
   "settings.metadataRehydrationStarted":
     "Metadata-herladen gestart. Titels worden op de achtergrond bijgewerkt.",
+  "settings.metadataLanguageMismatch":
+    "Titels en beschrijvingen worden in deze taal opgehaald: {{current}}.",
+  "settings.metadataLanguageApply": "{{language}} gebruiken voor metadata",
   "theme.label": "Thema",
 
   "theme.light": "Licht",
@@ -6360,6 +6368,7 @@ const nl: LocaleDictionary = {
   "search.monitorType.missingAndFutureEpisodes":
     "Ontbrekend + toekomstige afleveringen",
   "search.monitorType.allEpisodes": "Alle afleveringen",
+  "search.monitorType.firstSeason": "Eerste seizoen",
   "search.monitorType.pilot": "Pilotaflevering",
   "search.monitorType.allSeasonPilots": "Eerste aflevering van elk seizoen",
   "search.monitorType.none": "Geen",
@@ -6395,6 +6404,7 @@ const nl: LocaleDictionary = {
   "toast.releaseGrabbed": "Release opgehaald",
   "toast.titleImported": "Titel geïmporteerd",
   "toast.viewInCatalog": "Bekijken in catalogus",
+  "toast.viewInActivity": "Bekijken in activiteit",
 
   "label.back": "Terug",
   "label.close": "Sluiten",
@@ -6763,6 +6773,7 @@ const nl: LocaleDictionary = {
   "title.catalogFilters.retry": "Filteropties opnieuw proberen",
   "title.defaultRootFolder": "Standaard ({{path}})",
   "title.inheritDefault": "Standaard overnemen",
+  "title.inheritQualityProfile": "Overnemen ({{name}})",
   "title.monitoredSection": "Gemonitorde {{facet}}",
   "title.searchReleasesAction": "Releases zoeken",
   "title.queueLatest": "Nieuwste in wachtrij",
@@ -7408,6 +7419,10 @@ const nl: LocaleDictionary = {
   "nzb.total": "Totaal",
 
   "media.posterAlt": "Poster van {{name}}",
+  "media.posterCountdown.leavingToday": "Verdwijnt vandaag",
+  "media.posterCountdown.leavingTomorrow": "Verdwijnt morgen",
+  "media.posterCountdown.leavingInDays": "Verdwijnt over {{count}} dagen",
+  "media.posterCountdown.leavingInDays.one": "Verdwijnt over {{count}} dag",
 
   "activity.filterBarLabel": "Filter downloadactiviteit",
   "activity.import": "Import",
@@ -7830,6 +7845,8 @@ const nl: LocaleDictionary = {
   "settings.rulePackAuthor": "Auteur",
   "settings.rulePackInstall": "Installeren",
   "settings.rulePackInstalling": "Installeren…",
+  "settings.rulePackTagFilter": "Tagfilter",
+  "settings.rulePackTagFilterAll": "Alle titels",
   "settings.ruleLibraryCommunityEmpty":
     "Geen community-regelpakketten beschikbaar. Ververs de plugin registry om te controleren op nieuwe packs.",
   "settings.arrImportAction": "Importeren uit Arr",
@@ -8153,6 +8170,8 @@ const nl: LocaleDictionary = {
   "settings.refSectionProfile": "— Actieve kwaliteitsprofielconfiguratie",
   "settings.refProfileId": "Unieke profielidentifier",
   "settings.refProfileName": "Weergavenaam profiel",
+  "settings.refProfileMain":
+    "Of dit het hoofdkwaliteitsprofiel van de titel is; false bij een toegevoegd kwaliteitsprofiel",
   "settings.refProfileQualityTiers":
     "Geordende lijst van acceptabele kwaliteitsniveaus",
   "settings.refProfileArchivalQuality":
@@ -9546,6 +9565,9 @@ const nl: LocaleDictionary = {
   "wanted.scoreBreakdown": "Score-overzicht",
   "wanted.tabWanted": "Gewenste items",
   "wanted.tabCutoff": "Cutoff niet bereikt",
+  "wanted.tabWaiting": "Wacht op beschikbaarheid",
+  "waiting.title": "Wacht op beschikbaarheid",
+  "waiting.noItems": "Er wachten geen gemonitorde films op beschikbaarheid.",
 
   "cutoff.title": "Upgrades",
   "cutoff.searchAll": "Alles doorzoeken",
@@ -10678,6 +10700,16 @@ const nl: LocaleDictionary = {
     "— De bibliotheek waarin het onderwerp staat",
   "settings.refLifecycleLibraryId": "Id van de bibliotheek met het onderwerp",
   "settings.refLifecycleLibraryName": "Weergavenaam van die bibliotheek",
+  "settings.refLifecycleSectionQualityProfile":
+    "— Het kwaliteitsprofiel waarvoor deze evaluatie geldt",
+  "settings.refLifecycleQualityProfileId":
+    "ID van het kwaliteitsprofiel, indien bekend",
+  "settings.refLifecycleQualityProfileName":
+    "Naam van het kwaliteitsprofiel, indien bekend",
+  "settings.refLifecycleQualityProfileMain":
+    "Of dit het hoofdkwaliteitsprofiel van de titel is",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" beslist over acties voor de hele titel over alle bestanden; "quality_profile" beslist over bestands-, zoek-, kwaliteitsprofiel- en ondertitelacties voor alleen de bestanden van dit profiel',
   "settings.refLifecycleSectionSeason": "Seizoen (alleen seizoens-heads)",
   "settings.refLifecycleSeasonId": "ID van het seizoen waarover wordt beslist.",
   "settings.refLifecycleSeasonFacts":
@@ -11808,7 +11840,7 @@ const nl: LocaleDictionary = {
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr: First Season Rolling",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "Voor series die zijn toegevoegd met alleen seizoen 1 gemonitord. Elk later seizoen wordt gemonitord zodra een kijker twee afleveringen van het einde van het voorgaande seizoen is, waarmee er ook naar wordt gezocht. Dit gebeurt binnen ongeveer 15 minuten nadat die aflevering start. Een seizoen dat al volledig wordt gemonitord, of dat iemand al heeft uitgekeken, blijft ongemoeid. Wordt aangehouden zolang het kijkbeeld onvolledig is. Er wordt niets verwijderd.",
+    "Voor series die zijn toegevoegd met het monitortype Eerste seizoen. Elk later seizoen wordt gemonitord zodra een kijker twee afleveringen van het einde van het voorgaande seizoen is, waarmee er ook naar wordt gezocht. Dit gebeurt binnen ongeveer 15 minuten nadat die aflevering start. Een seizoen dat al volledig wordt gemonitord, of dat iemand al heeft uitgekeken, blijft ongemoeid. Wordt aangehouden zolang het kijkbeeld onvolledig is. Er wordt niets verwijderd.",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr: All Season Pilot Rolling",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
@@ -12940,6 +12972,12 @@ const nl: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Er zijn nog geen tags gedefinieerd. Een beheerder definieert ze in Instellingen > Tags.",
   "title.bulkAddTags": "Tags toevoegen",
+  "title.bulkAddedQualityProfiles":
+    "Toegevoegde kwaliteitsprofielen",
+  "title.bulkQualityProfileSkipped":
+    "{{count}} titels ongewijzigd: {{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "De wijziging is niet op hen van toepassing.",
   "title.bulkRemoveTags": "Tags verwijderen",
   "title.catalogFilters.themes": "Thema's",
   "title.catalogFilters.selectThemes": "Thema's selecteren...",
@@ -13235,6 +13273,10 @@ const nl: LocaleDictionary = {
     "Aangehouden: de hoofdmap die deze verplaatsing noemt, is geen hoofdmap van de bibliotheek van de titel.",
   "settings.lifecycleExecutionReason.moveRefused":
     "Aangehouden: de verplaatsing is geweigerd of het plan is verouderd. De bestanden blijven waar ze zijn en de verplaatsing wordt opnieuw geprobeerd.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "Niet uitgevoerd: het kwaliteitsprofiel waarvoor dit werd besloten hoort niet meer bij de titel. Het is verwijderd of uitgeschakeld.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "De bestanden van een seizoen of aflevering kunnen niet worden verwijderd voor een toegevoegd kwaliteitsprofiel. Alleen de bestanden van de hele titel in dat profiel kunnen worden verwijderd.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "Het verplaatsingsplan is gewijzigd voordat het kon starten. Bij de volgende ronde wordt opnieuw gepland.",
   "settings.lifecycleExecutionCause.blockedItems":
@@ -13257,6 +13299,10 @@ const nl: LocaleDictionary = {
     "Er is geen kwaliteitsprofiel met deze naam, dus de regel kan het niet toepassen.",
   "error.ruleQualityProfileAmbiguous":
     "Meer dan één kwaliteitsprofiel heeft deze naam. Hernoem er een zodat de regel één profiel noemt.",
+  "error.ruleAddedQualityProfileUnknown":
+    "Geen bibliotheek waarop deze regel van toepassing is voegt een kwaliteitsprofiel met deze naam toe, dus de regel kan het niet uitschakelen.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "Een bibliotheek waarop deze regel van toepassing is voegt meer dan één kwaliteitsprofiel met deze naam toe. Hernoem er een zodat de regel één profiel noemt.",
   "error.ruleMonitorUnsupported":
     "Geen enkele bibliotheek waarop deze regel van toepassing is, accepteert dit monitortype.",
   "error.ruleAudioLanguageUnknown": "Scryer kent deze audiotaal niet.",
@@ -14027,6 +14073,8 @@ const nl: LocaleDictionary = {
     "Seizoensnummers, gescheiden door komma's",
   "ruleOutput.request.set_required_audio_languages": "Vereiste audiotalen",
   "ruleOutput.request.set_preferred_audio_languages": "Voorkeursaudiotalen",
+  "ruleOutput.request.disable_quality_profiles":
+    "Kwaliteitsprofielen uitschakelen",
   "ruleOutput.request.add_tags": "Tags toevoegen",
   "ruleOutput.request.notify": "Melden",
   "ruleOutput.request.mark_bad": "Bestand als slecht markeren",
@@ -14188,6 +14236,641 @@ const nl: LocaleDictionary = {
     "Een gemeld bestand verwijderen wordt op dit platform niet ondersteund. Markeer het in plaats daarvan als slecht.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Dit item is een bestand dat als slecht is gemarkeerd voor de titel. Bevestig om het te herstellen en de markering op te heffen.",
+  "settings.posterOverlays.pushItemSeasons": "Seizoensposters:",
+  "settings.posterOverlays.pushItemEpisodes": "Afleveringsafbeeldingen:",
+  "settings.posterOverlays.pushItemBadged": "{{count}} met aftelling",
+  "settings.posterOverlays.pushItemUnsupported":
+    "{{count}} niet ondersteund door de server",
+  "settings.posterOverlays.pushItemSkipped": "{{count}} overgeslagen",
+  "settings.posterOverlays.showDeletionDates":
+    "Verwijderdatums uit de levenscyclus tonen",
+  "settings.posterOverlays.showDeletionDatesHelp":
+    "Titels, seizoenen en afleveringen die een levenscyclusregel binnenkort verwijdert, tonen een badge ‘vertrekt over N dagen’ op mediaservers waar het doorsturen van posters aan staat, en in Scryer. De overlays van de bibliotheek hoeven daarvoor niet aan te staan.",
+  "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
+    "Het Silo-API-adres moet een HTTP- of HTTPS-URL zijn zonder inloggegevens, query of fragment.",
+  "error.reason.MEDIA_SERVER_SILO_NOT_DETECTED":
+    "Het Silo-API-adres antwoordde niet als Silo.",
+  "settings.mediaServerSiloApiUrl": "Silo-API-adres",
+  "settings.mediaServerSiloApiUrlHelp":
+    "Voor een Jellyfin-verbinding die via Silo wordt geleverd: het eigen API-adres van Silo, dat Scryer gebruikt voor wat de API van Jellyfin niet kan, zoals het doorsturen van posteroverlays. Laat leeg voor Jellyfin.",
+  "settings.mediaServerSiloDetected": "Silo gedetecteerd",
+  "settings.posterOverlays.title": "Posteroverlays",
+  "settings.posterOverlays.navTemplates": "Bibliotheektemplates",
+  "settings.posterOverlays.navCollections": "Lijsten en collecties",
+  "settings.posterOverlays.navSync": "Synchronisatie",
+  "settings.posterOverlays.collectionsDescription":
+    "Posters voor de lijsten die in Plex als collecties worden getoond. Kies op de pagina Lijsten welke lijsten collecties worden, en in welke volgorde.",
+  "settings.posterOverlays.description":
+    "Kwaliteitsbadges (resolutie, HDR, audio, editie) die op posters worden getekend op basis van de eigen mediabestanden van elke titel. Originelen blijven bewaard, en posters worden na imports en upgrades automatisch opnieuw opgebouwd.",
+  "settings.posterOverlays.loadError":
+    "De instellingen voor posteroverlays konden niet worden geladen.",
+  "settings.posterOverlays.saveError":
+    "De wijziging kon niet worden opgeslagen.",
+  "settings.posterOverlays.revertError":
+    "De posters konden niet worden teruggezet.",
+  "settings.posterOverlays.validateError":
+    "De template kon niet worden gecontroleerd.",
+  "settings.posterOverlays.statusTitle": "Status",
+  "settings.posterOverlays.counts":
+    "{{rendered}} van {{total}} posters in ingeschakelde bibliotheken hebben overlays.",
+  "settings.posterOverlays.failedCount":
+    "{{count}} konden niet worden getekend.",
+  "settings.posterOverlays.noArtworkCount":
+    "{{count}} hebben nog geen posterafbeelding om op te tekenen; ze worden getekend zodra de metadata een poster levert.",
+  "settings.posterOverlays.rebuild": "Nu opnieuw opbouwen",
+  "settings.posterOverlays.rebuildQueued":
+    "Opnieuw opbouwen van overlays gestart. Ongewijzigde posters worden overgeslagen.",
+  "settings.posterOverlays.passRunning":
+    "Opnieuw opbouwen: {{processed}} van {{total}} titels gecontroleerd, {{rendered}} opnieuw getekend.",
+  "settings.posterOverlays.passQueued":
+    "Opnieuw opbouwen staat in de wachtrij.",
+  "settings.posterOverlays.pushTitle": "Mediaservers",
+  "settings.posterOverlays.pushHelp":
+    "Stuurt elke poster met overlay door naar het item waaraan de titel op de server is gekoppeld. Plex-posters worden vergrendeld, en Plex wordt met rust gelaten tijdens de geplande onderhoudsuren. Een Jellyfin-verbinding die als Silo is herkend, krijgt de posters via de eigen API van Silo. Een poster die je daarna op de server wijzigt, blijft ongemoeid. Als je een server uitzet, krijgt die elke poster zonder overlay terug.",
+  "settings.posterOverlays.pushFor": "Posters doorsturen naar {{server}}",
+  "settings.posterOverlays.pushOn":
+    "Posters worden doorgestuurd naar {{server}}.",
+  "settings.posterOverlays.pushOff":
+    "De posters zonder overlay worden teruggezet in {{server}}.",
+  "settings.posterOverlays.pushCounts": "{{count}} actueel",
+  "settings.posterOverlays.pushChangedCount":
+    "{{count}} daar gewijzigd en ongemoeid gelaten",
+  "settings.posterOverlays.pushFailedCount": "{{count}} mislukt",
+  "settings.posterOverlays.pushUnavailable":
+    "Niet bereikbaar: de verbinding staat uit of heeft geen inloggegevens.",
+  "settings.posterOverlays.pushSilo": "Silo",
+  "settings.posterOverlays.pushNoServers":
+    "Nog geen verbindingen met mediaservers. Voeg er een toe onder Mediaservers.",
+  "settings.posterOverlays.pushLoadError":
+    "De mediaservers konden niet worden geladen.",
+  "settings.posterOverlays.refusal.unavailable":
+    "Posteroverlays zijn niet beschikbaar op deze server.",
+  "settings.posterOverlays.refusal.reconcileIntervalTooShort":
+    "Tussen twee volledige controles moet minstens 15 minuten zitten.",
+  "settings.posterOverlays.refusal.templateNameEmpty":
+    "Geef de template een naam.",
+  "settings.posterOverlays.refusal.previewFacetUnknown":
+    "Voorbeeldposters komen uit film-, serie- of animebibliotheken.",
+  "settings.posterOverlays.refusal.pushProviderUnsupported":
+    "Naar dit soort server kunnen geen posters worden doorgestuurd.",
+  "settings.posterOverlays.refusal.pushFormatUnsupported":
+    "De server accepteert geen posters in dit afbeeldingsformaat.",
+  "settings.posterOverlays.refusal.pushImageTooLarge":
+    "De poster bleef na verkleinen te groot om door te sturen.",
+  "settings.posterOverlays.refusal.plexCollectionsUnavailable":
+    "Plex-collecties zijn niet beschikbaar op deze server.",
+  "settings.posterOverlays.refusal.collectionListNotPublic":
+    "Alleen openbare lijsten kunnen in Plex als collectie worden getoond.",
+  "settings.posterOverlays.refusal.collectionNotShown":
+    "Toon deze lijst eerst in Plex als collectie.",
+  "settings.posterOverlays.refusal.collectionProviderNotShown":
+    "Geen enkele lijst van deze provider wordt in Plex getoond.",
+  "settings.posterOverlays.refusal.collectionColourInvalid":
+    "Gebruik een kleur in de vorm #rrggbb.",
+  "settings.posterOverlays.refusal.collectionTextTooLong":
+    "Het label mag hoogstens 60 tekens lang zijn.",
+  "settings.posterOverlays.refusal.collectionLogoTooLarge":
+    "Het logo mag hoogstens 2 MB groot zijn.",
+  "settings.posterOverlays.refusal.collectionLogoUnsupported":
+    "Logo’s kunnen PNG-, JPEG- of WebP-afbeeldingen zijn.",
+  "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
+    "Het logo moet van de provider of uit een upload komen, of worden weggelaten.",
+  "settings.posterOverlays.revertAll": "Alles terugzetten naar originelen",
+  "settings.posterOverlays.revertConfirmTitle": "Alle posters terugzetten?",
+  "settings.posterOverlays.revertConfirm":
+    "Overlays worden in elke bibliotheek uitgezet en elke poster wordt weer vanuit het origineel geleverd. Getekende overlays worden verwijderd; originelen blijven bewaard.",
+  "settings.posterOverlays.reverted":
+    "{{count}} posters teruggezet naar hun originelen.",
+  "settings.posterOverlays.librariesTitle": "Bibliotheken",
+  "settings.posterOverlays.library": "Bibliotheek",
+  "settings.posterOverlays.template": "Template",
+  "settings.posterOverlays.enabled": "Ingeschakeld",
+  "settings.posterOverlays.enableFor": "Posteroverlays voor {{library}}",
+  "settings.posterOverlays.builtinTemplate": "Ingebouwd",
+  "settings.posterOverlays.countdownTitle": "Verwijderaftelling",
+  "settings.posterOverlays.countdownTemplate": "Aftel-template",
+  "settings.posterOverlays.countdownTemplateHelp": "Tekent de badge die aangeeft wanneer een titel verdwijnt, op posters in Scryer en op mediaservers. Afleveringskaarten houden de ingebouwde badge van één regel.",
+  "settings.posterOverlays.countdownStyle.cornerRibbon": "Hoeklint rechtsboven",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "Hoeklint linksboven",
+  "settings.posterOverlays.countdownStyle.flag": "Vlag",
+  "settings.posterOverlays.countdownStyle.bookmark": "Bladwijzer",
+  "settings.posterOverlays.countdownStyle.badge": "Badge",
+  "settings.posterOverlays.newCountdownTemplate": "Nieuwe aftel-template",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown": "Die aftel-template bestaat niet meer. Kies een andere.",
+  "settings.posterOverlays.renderingTitle": "Weergave",
+  "settings.posterOverlays.reconcileHours": "Vangnetcontrole (uren)",
+  "settings.posterOverlays.reconcileHelp":
+    "Hoe vaak elke poster opnieuw wordt gecontroleerd op gemiste wijzigingen en nieuwe afbeeldingen. Controles draaien alleen 's nachts, tussen 3 en 9 uur.",
+  "settings.posterOverlays.settingsSaved": "Overlay-instellingen opgeslagen.",
+  "settings.posterOverlays.settingsInvalid":
+    "Vul voor beide instellingen een getal in.",
+  "settings.posterOverlays.templatesTitle": "Templates",
+  "settings.posterOverlays.newTemplate": "Nieuwe template",
+  "settings.posterOverlays.noTemplates":
+    "Geen eigen templates. Bibliotheken gebruiken de ingebouwde template.",
+  "settings.posterOverlays.templateName": "Naam",
+  "settings.posterOverlays.templateNameRequired": "Geef de template een naam.",
+  "settings.posterOverlays.templateSvg": "SVG",
+  "settings.posterOverlays.templateHelp":
+    "Templateformaat versie {{version}}. Velden: {{fields}}.",
+  "settings.posterOverlays.validate": "Template controleren",
+  "settings.posterOverlays.addBadge": "Badge toevoegen",
+  "settings.posterOverlays.badges": "Badges",
+  "settings.posterOverlays.noBadges":
+    "Nog geen badges. Voeg er hierboven een toe.",
+  "settings.posterOverlays.removeBadge": "Badge verwijderen",
+  "settings.posterOverlays.badgeKindResolution": "Resolutie",
+  "settings.posterOverlays.badgeKindHdr": "HDR",
+  "settings.posterOverlays.badgeKindAudio": "Geluid",
+  "settings.posterOverlays.badgeKindEdition": "Editie",
+  "settings.posterOverlays.badgeKindStatus": "Seriestatus",
+  "settings.posterOverlays.badgeKindRatings": "Beoordelingen",
+  "settings.posterOverlays.ratingSources": "Bronnen",
+  "settings.posterOverlays.ratingSourcesNone": "Bronnen kiezen",
+  "settings.posterOverlays.ratingsHelp":
+    "Elke bron krijgt een tegel met zijn logo en score. Tegels voor bronnen waarvan een titel geen score heeft, vallen weg en de rest schuift aan. Het voorbeeld toont de scores van de voorbeeldtitel.",
+  "settings.posterOverlays.ratingLayout": "Logo",
+  "settings.posterOverlays.ratingLayoutAbove": "Boven de score",
+  "settings.posterOverlays.ratingLayoutBeside": "Naast de score",
+  "settings.posterOverlays.stackDirection": "Stapelen",
+  "settings.posterOverlays.stackDown": "Naar beneden",
+  "settings.posterOverlays.stackUp": "Naar boven",
+  "settings.posterOverlays.stackRight": "Naar rechts",
+  "settings.posterOverlays.stackLeft": "Naar links",
+  "settings.posterOverlays.stackGap": "Tussenruimte",
+  "settings.posterOverlays.textFit": "Tekstpassing",
+  "settings.posterOverlays.textFitOff": "Vaste grootte",
+  "settings.posterOverlays.textFitShrink": "Verkleinen tot het past",
+  "settings.posterOverlays.textFitWrap": "Afbreken, tot {{lines}} regels",
+  "settings.posterOverlays.formatLogos": "Formaatlogo’s tonen",
+  "settings.posterOverlays.formatLogosHelp":
+    "Tekent Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD en IMAX als hun logo’s, op tekstgrootte. Andere waarden blijven tekst.",
+  "settings.posterOverlays.badgeKindCodec": "Videocodec",
+  "settings.posterOverlays.badgeKindSource": "Bron",
+  "settings.posterOverlays.badgeKindCountdown": "Aftelling tot verwijdering",
+  "settings.posterOverlays.countdownToday": "Vertrekt vandaag",
+  "settings.posterOverlays.countdownTomorrow": "Vertrekt morgen",
+  "settings.posterOverlays.countdownInDays": "Vertrekt over {{count}} dagen",
+  "settings.posterOverlays.previewOn": "Voorbeeld op een poster uit",
+  "settings.posterOverlays.previewOnMovies": "Films",
+  "settings.posterOverlays.previewOnSeries": "Series",
+  "settings.posterOverlays.previewOnAnime": "Anime",
+  "settings.posterOverlays.previewShuffle": "Willekeurig",
+  "settings.posterOverlays.previewLibraryPosterTitle":
+    "Getoond op {{title}} uit je bibliotheek.",
+  "settings.posterOverlays.previewCatalogPosterTitle":
+    "Getoond over de kleine bibliotheekposter van {{title}}; de echte weergave gebruikt de poster op volle grootte.",
+  "settings.posterOverlays.badgeKindCustom": "Tekst",
+  "settings.posterOverlays.badgeText": "Tekst",
+  "settings.posterOverlays.badgeTextHelp":
+    "Vaste tekst en veldplaatshouders, bijvoorbeeld {{example}}.",
+  "settings.posterOverlays.showWhen": "Tonen als",
+  "settings.posterOverlays.hideWhen": "Verbergen als",
+  "settings.posterOverlays.conditionHelp":
+    "De badge verschijnt voor de waarden die onder Tonen als zijn aangevinkt, behalve die onder Verbergen als. Verbergen gaat voor.",
+  "settings.posterOverlays.conditionTextOnly":
+    "Deze voorwaarden gebruiken syntaxis die de keuzelijsten niet kunnen tonen, dus ze worden als tekst bewerkt: een veld (het heeft een waarde), veld=a|b of veld!=a|b, met ; tussen de clausules.",
+  "settings.posterOverlays.conditionField": "Tonen voor",
+  "settings.posterOverlays.conditionFieldNone": "Altijd (geen voorwaarde)",
+  "settings.posterOverlays.conditionAll": "Alle",
+  "settings.posterOverlays.conditionNever": "Nooit",
+  "settings.posterOverlays.editionValuesHelp":
+    "Editienamen, gescheiden door komma’s, bijvoorbeeld Director's Cut, Extended. Laat Tonen als leeg om voor elke editie te tonen. Verbergen gaat voor.",
+  "settings.posterOverlays.positionX": "X",
+  "settings.posterOverlays.positionY": "Y",
+  "settings.posterOverlays.width": "Breedte",
+  "settings.posterOverlays.height": "Hoogte",
+  "settings.posterOverlays.fontSize": "Lettergrootte",
+  "settings.posterOverlays.letterSpacing": "Letterafstand",
+  "settings.posterOverlays.cornerRadius": "Hoekradius",
+  "settings.posterOverlays.backgroundOpacity": "Dekking van de achtergrond (%)",
+  "settings.posterOverlays.textColor": "Tekstkleur",
+  "settings.posterOverlays.backgroundColor": "Achtergrondkleur",
+  "settings.posterOverlays.textAlign": "Tekstuitlijning",
+  "settings.posterOverlays.alignLeft": "Links",
+  "settings.posterOverlays.alignCenter": "Midden",
+  "settings.posterOverlays.alignRight": "Rechts",
+  "settings.posterOverlays.coordinatesHelp":
+    "Posities en groottes liggen op een raster van {{width}} x {{height}} dat met elke poster meeschaalt. Sleep een badge in het voorbeeld om hem te verplaatsen.",
+  "settings.posterOverlays.editAsSvg": "Bewerken als SVG",
+  "settings.posterOverlays.unsupportedTemplate":
+    "Deze template gebruikt SVG die de visuele editor niet kan tonen, dus hij kan alleen hieronder als SVG worden bewerkt.",
+  "settings.posterOverlays.resetToBuiltin":
+    "Opnieuw beginnen vanaf de ingebouwde template",
+  "settings.posterOverlays.preview": "Voorbeeld",
+  "settings.posterOverlays.previewRendering": "Voorbeeld wordt getekend",
+  "settings.posterOverlays.previewLibraryPoster":
+    "Getoond op een poster uit je bibliotheek.",
+  "settings.posterOverlays.previewPlaceholder":
+    "Getoond op een plaatshouder: nog geen getekende poster uit dit soort bibliotheek.",
+  "settings.posterOverlays.previewError":
+    "Het voorbeeld kon niet worden getekend.",
+  "settings.posterOverlays.sampleTitle": "Voorbeeldwaarden",
+  "settings.posterOverlays.sampleChannels": "Kanalen",
+  "settings.posterOverlays.sampleNone": "Geen",
+  "settings.posterOverlays.sampleEditionDefault": "Regisseursversie",
+  "settings.posterOverlays.templateValid": "De template is geldig.",
+  "settings.posterOverlays.deleteTemplateTitle": "Template verwijderen?",
+  "settings.posterOverlays.deleteTemplateConfirm":
+    "Bibliotheken die ‘{{name}}’ gebruiken, schakelen over op de ingebouwde template en hun posters worden opnieuw opgebouwd.",
+  "lists.plexCollection.heading": "Plex-collectie",
+  "lists.plexCollection.toggle": "Deze lijst in Plex als collectie tonen",
+  "lists.plexCollection.help":
+    "De collectie krijgt de naam van de lijst. Titels komen erin zolang ze op de lijst staan en gaan eruit wanneer ze eraf vallen. Collecties die je zelf in Plex hebt gemaakt, worden nooit gewijzigd.",
+  "lists.plexCollection.status":
+    "{{pushed}} Plex-items zitten in de collectie, van {{titles}} titels op de lijst.",
+  "lists.plexCollection.failed":
+    "{{count}} items konden niet worden bijgewerkt: {{error}}",
+  "lists.plexCollection.syncNow": "Plex-collecties nu synchroniseren",
+  "lists.plexCollection.syncQueued":
+    "Synchronisatie van Plex-collecties gestart.",
+  "lists.plexCollection.saveFailed":
+    "De instelling voor de Plex-collectie kon niet worden gewijzigd.",
+  "lists.plexCollection.syncFailed":
+    "De synchronisatie van Plex-collecties kon niet worden gestart.",
+  "lists.plexCollection.sortTitle":
+    "Wordt in Plex gesorteerd als {{sortTitle}}",
+  "lists.plexCollection.order": "Volgorde van collecties",
+  "lists.plexCollection.orderTitle": "Volgorde van Plex-collecties",
+  "lists.plexCollection.orderHelp":
+    "Elke provider heeft een blok nummers, van !1000_ tot !9000_, en zijn lijsten worden daarbinnen gesorteerd. Een verplaatste lijst blijft in het blok van zijn provider; een verplaatste provider verplaatst zijn hele blok. Wijzigingen in Plex worden vervangen zodra de volgorde hier weer verandert.",
+  "lists.plexCollection.orderEmpty":
+    "Er worden nog geen lijsten in Plex als collectie getoond.",
+  "lists.plexCollection.moveUp": "Omhoog",
+  "lists.plexCollection.moveDown": "Omlaag",
+  "lists.plexCollection.moveFailed":
+    "De volgorde van de collecties kon niet worden gewijzigd.",
+  "settings.collectionPosters.title": "Collectieposters",
+  "settings.collectionPosters.list": "Lijst",
+  "settings.collectionPosters.poster": "Poster",
+  "settings.collectionPosters.on": "Aan",
+  "settings.collectionPosters.off": "Uit",
+  "settings.collectionPosters.help":
+    "Posters die Scryer tekent voor de lijsten die in Plex als collecties worden getoond: het logo van de provider op een kleur naar keuze, met de naam van de lijst of een korter label. Scryer uploadt een poster alleen opnieuw als je hier het ontwerp wijzigt; een in Plex gewijzigde poster blijft tot dan ongemoeid.",
+  "settings.collectionPosters.empty":
+    "Er worden nog geen lijsten in Plex als collectie getoond. Zet er een aan vanuit de lijst zelf op de pagina Lijsten.",
+  "settings.collectionPosters.enabled": "Poster van deze collectie tekenen",
+  "settings.collectionPosters.background": "Achtergrond",
+  "settings.collectionPosters.label": "Label",
+  "settings.collectionPosters.labelHelp":
+    "Laat leeg om de naam van de lijst te tonen.",
+  "settings.collectionPosters.logoSource": "Logo",
+  "settings.collectionPosters.logoSource.provider": "Logo van de provider",
+  "settings.collectionPosters.logoSource.custom": "Mijn afbeelding",
+  "settings.collectionPosters.logoSource.none": "Geen",
+  "settings.collectionPosters.logoUpload": "Afbeelding uploaden",
+  "settings.collectionPosters.logoReplace": "Afbeelding vervangen",
+  "settings.collectionPosters.logoHelp":
+    "PNG, JPEG of WebP tot 2 MB, geschaald zodat het boven het label past. Een transparante achtergrond ziet er het best uit.",
+  "settings.collectionPosters.logoMissing":
+    "Nog geen afbeelding geüpload: PNG, JPEG of WebP tot 2 MB. Tot dan wordt er geen logo getekend.",
+  "settings.collectionPosters.logoTooLarge":
+    "Die afbeelding is groter dan 2 MB.",
+  "settings.collectionPosters.logoUploaded":
+    "Afbeelding geüpload; sla de poster op om haar te gebruiken.",
+  "settings.collectionPosters.logoUploadFailed":
+    "De afbeelding kon niet worden geüpload.",
+  "settings.collectionPosters.noLogo":
+    "Scryer heeft geen logo voor deze provider.",
+  "settings.collectionPosters.resetColour": "Kleur van de provider",
+  "settings.collectionPosters.save": "Poster opslaan",
+  "settings.collectionPosters.saved":
+    "Poster opgeslagen; hij komt bij de volgende collectiesynchronisatie in Plex.",
+  "settings.collectionPosters.saveFailed":
+    "De poster kon niet worden opgeslagen.",
+  "settings.collectionPosters.previewAlt": "Postervoorbeeld voor {{name}}",
+  "filterBuilder.matchAria": "Hoe beoordelingsvoorwaarden worden gecombineerd",
+  "filterBuilder.matchAll": "Alle",
+  "filterBuilder.matchAny": "Een of meer",
+  "filterBuilder.exclude": "Uitsluiten",
+  "filterBuilder.not": "Niet",
+  "filterBuilder.search": "Zoeken...",
+  "filterBuilder.any": "Alle",
+  "filterBuilder.excludeAria": "{{label}} uitsluiten",
+  "filterBuilder.nothingExcluded": "Niets uitgesloten",
+  "filterBuilder.chipInclude": "Klik om op te nemen",
+  "filterBuilder.chipIncluded": "Opgenomen; klik om uit te sluiten",
+  "filterBuilder.chipExcluded": "Uitgesloten; klik om te wissen",
+  "filterBuilder.legendInclude": "Opnemen",
+  "filterBuilder.legendExclude": "Uitsluiten",
+  "filterBuilder.legendCycle": "Klik opnieuw om te wisselen",
+  "filterBuilder.removeCondition": "Voorwaarde verwijderen",
+  "filterBuilder.atLeast": "minstens",
+  "filterBuilder.atMost": "hoogstens",
+  "filterBuilder.exactly": "precies",
+  "filterBuilder.between": "tussen",
+  "filterBuilder.inNext": "in de komende",
+  "filterBuilder.inLast": "in de afgelopen",
+  "filterBuilder.notInNext": "niet in de komende",
+  "filterBuilder.notInLast": "niet in de afgelopen",
+  "filterBuilder.before": "vóór",
+  "filterBuilder.after": "na",
+  "filterBuilder.contains": "bevat",
+  "filterBuilder.doesNotContain": "bevat niet",
+  "filterBuilder.startsWith": "begint met",
+  "filterBuilder.doesNotStartWith": "begint niet met",
+  "filterBuilder.endsWith": "eindigt op",
+  "filterBuilder.doesNotEndWith": "eindigt niet op",
+  "filterBuilder.is": "is",
+  "filterBuilder.isNot": "is niet",
+  "filterBuilder.operatorAria": "Vergelijking",
+  "filterBuilder.fieldAria": "Veld",
+  "filterBuilder.value": "Waarde",
+  "filterBuilder.maximum": "Bovengrens",
+  "filterBuilder.to": "tot",
+  "filterBuilder.and": "en",
+  "filterBuilder.days": "dagen",
+  "filterBuilder.dayCount": "Aantal dagen",
+  "filterBuilder.date": "Datum",
+  "filterBuilder.endDate": "Einddatum",
+  "filterBuilder.minimumVotes": "Minimum aantal stemmen toevoegen",
+  "filterBuilder.minimumVotesAria": "Minimum aantal stemmen",
+  "filterBuilder.votesSuffix": "stemmen of meer",
+  "filterBuilder.removeMinimumVotes": "Minimum aantal stemmen verwijderen",
+  "filterBuilder.unitMinutes": "min",
+  "filterBuilder.yes": "Ja",
+  "filterBuilder.no": "Nee",
+  "title.catalogFilters.sectionRatings": "Beoordelingen",
+  "title.catalogFilters.ratingSource": "Bron van beoordeling",
+  "title.catalogFilters.addRating": "Beoordeling toevoegen",
+  "title.catalogFilters.hideUnrated":
+    "Titels zonder deze beoordelingen verbergen",
+  "title.catalogFilters.legacyMinimumRating": "Minimale beoordeling {{value}}",
+  "title.catalogFilters.sectionAbout": "Over de titel",
+  "title.catalogFilters.originalLanguage": "Oorspronkelijke taal",
+  "title.catalogFilters.country": "Land",
+  "title.catalogFilters.studio": "Studio",
+  "title.catalogFilters.network": "Zender",
+  "title.catalogFilters.ageRating": "Classificatie",
+  "title.catalogFilters.sectionDates": "Datums",
+  "title.catalogFilters.addDate": "Datum toevoegen",
+  "title.catalogFilters.dateRelease": "Uitgave",
+  "title.catalogFilters.dateDigitalRelease": "Digitale uitgave",
+  "title.catalogFilters.dateFirstAired": "Eerste uitzending",
+  "title.catalogFilters.dateEpisodeAired": "Aflevering uitgezonden",
+  "title.catalogFilters.dateAdded": "Toegevoegd",
+  "title.catalogFilters.sectionFiles": "Bestanden",
+  "title.catalogFilters.resolution": "Resolutie",
+  "title.catalogFilters.hdrFormat": "HDR-formaat",
+  "title.catalogFilters.audioCodec": "Audiocodec",
+  "title.catalogFilters.sectionLibrary": "In mijn bibliotheek",
+  "title.catalogFilters.qualityProfile": "Kwaliteitsprofiel",
+  "title.catalogFilters.minimumAvailability": "Minimale beschikbaarheid",
+  "title.catalogFilters.seasonsMonitored": "Bewaakte seizoenen",
+  "title.catalogFilters.episodesMonitored": "Bewaakte afleveringen",
+  "title.catalogFilters.monitoredAll": "Alle",
+  "title.catalogFilters.monitoredSome": "Sommige",
+  "title.catalogFilters.monitoredNone": "Geen",
+  "title.catalogFilters.hasMissingSeason": "Seizoen ontbreekt",
+  "title.catalogFilters.releaseGroup": "Releasegroep",
+  "title.catalogFilters.sectionNumbers": "Groottes en aantallen",
+  "title.catalogFilters.addNumber": "Grootte of aantal toevoegen",
+  "title.catalogFilters.sizeOnDisk": "Grootte op schijf",
+  "title.catalogFilters.averageEpisodeSize": "Gemiddelde afleveringsgrootte",
+  "title.catalogFilters.seasonCount": "Aantal seizoenen",
+  "title.catalogFilters.episodeProgress": "Afleveringen op schijf",
+  "title.catalogFilters.runtime": "Speelduur",
+  "title.catalogFilters.sectionText": "Tekst",
+  "title.catalogFilters.addText": "Tekst toevoegen",
+  "title.catalogFilters.textTitle": "Titel",
+  "title.catalogFilters.textPath": "Pad",
+  "title.catalogFilters.textFileName": "Bestandsnaam",
+  "savedFilters.mine": "Mijn opgeslagen filters",
+  "savedFilters.manage": "Beheren",
+  "savedFilters.loadFailed": "Opgeslagen filters konden niet worden geladen.",
+  "savedFilters.none": "Geen opgeslagen filter",
+  "savedFilters.defaultMarker": "Standaard",
+  "savedFilters.save": "Filter opslaan",
+  "savedFilters.saveTitle": "Deze filters opslaan",
+  "savedFilters.saveHint":
+    "Alleen jij ziet je opgeslagen filters, op elk apparaat waarop je inlogt.",
+  "savedFilters.namePlaceholder": "Filternaam",
+  "savedFilters.openWithThis": "Deze catalogus met deze filters openen",
+  "savedFilters.keepView": "Huidige weergave en sortering behouden",
+  "savedFilters.unsaved": "Deze filters hebben niet-opgeslagen wijzigingen.",
+  "savedFilters.update": "Bijwerken",
+  "savedFilters.saveAsNew": "Opslaan als nieuw",
+  "savedFilters.revert": "Terugzetten",
+  "savedFilters.saveFailed": "Het filter kon niet worden opgeslagen.",
+  "savedFilters.title": "Opgeslagen filters",
+  "savedFilters.description":
+    "Filters die je op een willekeurige pagina hebt opgeslagen. Elk filter werkt op elke pagina die de voorwaarden kan gebruiken. Alleen jij ziet ze.",
+  "savedFilters.restoreLast":
+    "Als een catalogus geen standaardfilter heeft, deze openen met de laatst gebruikte filters en sortering",
+  "savedFilters.restoreFailed": "De instelling kon niet worden opgeslagen.",
+  "savedFilters.conditionCount": "Voorwaarden: {{count}}",
+  "savedFilters.noConditions": "Geen voorwaarden",
+  "savedFilters.keepsView": "Behoudt weergave en sortering",
+  "savedFilters.rename": "Naam wijzigen",
+  "savedFilters.renameAria": "Naam van opgeslagen filter",
+  "savedFilters.confirmDelete": "Filter verwijderen",
+  "savedFilters.defaultFailed":
+    "Het standaardfilter kon niet worden gewijzigd.",
+  "savedFilters.deleteFailed": "Het filter kon niet worden verwijderd.",
+  "savedFilters.empty":
+    "Je hebt nog geen opgeslagen filters. Sla er een op vanuit het filterpaneel van een willekeurige pagina.",
+  "error.reason.INTERFACE_FILTER_CONDITIONS_TOO_MANY":
+    "Dit filter heeft meer voorwaarden of waarden dan één filter toestaat.",
+  "error.reason.INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG":
+    "Een filterwaarde is te lang.",
+  "error.reason.INTERFACE_FILTER_RATING_SOURCE_UNKNOWN":
+    "Kies een beoordelingsbron uit de lijst.",
+  "error.reason.INTERFACE_FILTER_CONDITION_RANGE_INVALID":
+    "Controleer de getallen in dit filter: elk heeft een waarde nodig, geen mag negatief zijn en een bereik moet van laag naar hoog lopen.",
+  "error.reason.INTERFACE_FILTER_DATE_INVALID":
+    "Controleer de datums in dit filter: elk heeft een geldige datum of een aantal dagen nodig en een bereik moet van vroeger naar later lopen.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_REQUIRED":
+    "Voer een naam in voor het opgeslagen filter.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TOO_LONG":
+    "De naam van het opgeslagen filter is te lang.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TAKEN":
+    "Je hebt hier al een opgeslagen filter met deze naam.",
+  "error.reason.SETTINGS_SAVED_FILTER_LIMIT_REACHED":
+    "Je hebt hier het maximale aantal opgeslagen filters bereikt. Verwijder er een om een ander op te slaan.",
+  "error.reason.SETTINGS_SAVED_FILTER_NOT_FOUND":
+    "Dat opgeslagen filter bestaat niet meer.",
+  "error.reason.SETTINGS_SAVED_FILTER_TOO_LARGE":
+    "Dit filter is te groot om op te slaan.",
+  "error.reason.SETTINGS_SAVED_FILTER_INVALID":
+    "Dit filter kon niet worden opgeslagen omdat de inhoud ongeldig is.",
+  "filterBuilder.listIncomplete":
+    "Deze lijst is onvolledig: alleen de eerste 2.000 waarden worden getoond.",
+  "title.catalogFilters.unknownProfile": "Onbekend profiel",
+  "savedFilters.unreadable":
+    "Opgeslagen door een nieuwere versie van Scryer; kan hier niet worden toegepast.",
+  "discovery.originalTitle": "Originele titel",
+  "savedFilters.openDiscoverWithThis": "Ontdekken met deze filters openen",
+  "pageFilters.button": "Filters",
+  "pageFilters.clearAll": "Alles wissen",
+  "pageFilters.sectionItem": "Item",
+  "pageFilters.itemType": "Itemtype",
+  "pageFilters.itemMovie": "Film",
+  "pageFilters.itemEpisode": "Aflevering",
+  "pageFilters.itemSpecial": "Special",
+  "pageFilters.sectionEntry": "Vermelding",
+  "pageFilters.entryKind": "Soort vermelding",
+  "pageFilters.kindSeriesPremiere": "Seriepremière",
+  "pageFilters.kindSeasonPremiere": "Seizoenspremière",
+  "pageFilters.kindSeasonFinale": "Seizoensfinale",
+  "pageFilters.kindSpecial": "Special",
+  "pageFilters.episodeTitle": "Afleveringstitel",
+  "pageFilters.sectionEvent": "Gebeurtenis",
+  "pageFilters.startedBy": "Gestart door",
+  "pageFilters.actorUser": "Gebruiker",
+  "pageFilters.actorAnonymous": "Anoniem",
+  "pageFilters.actorSystem": "Systeem",
+  "pageFilters.eventTime": "Tijdstip van gebeurtenis",
+  "pageFilters.addEventTime": "Tijdstip van gebeurtenis toevoegen",
+  "savedFilters.openPageWithThis": "Deze pagina met deze filters openen",
+  "savedFilters.notApplicable":
+    "Dit filter omvat alleen mediatypen die je hier niet ziet.",
+  "error.reason.INTERFACE_FILTER_BLANK": "Filteritems mogen niet leeg zijn.",
+  "title.catalogFilters.minimumAge": "Minimumleeftijd",
+  "title.catalogFilters.certificationLevel": "Classificatieniveau",
+  "unit.years": "jaar",
+  "filterBuilder.choose": "Kiezen",
+  "savedFilters.skippedHere": "Voorwaarden die hier niet gelden: {{count}}",
+  "savedFilters.savedOn": "Opgeslagen op {{page}}",
+  "savedFilters.defaultFor": "Standaard op:",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "Deze titel heeft dat kwaliteitsprofiel niet, of het staat uit voor deze titel.",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "De bestemming van het bestand wordt al bewaard voor een ander kwaliteitsprofiel van deze titel, dus deze download wacht op een handmatige import.",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "Het bibliotheekbestand dat vervangen zou worden, wordt bewaard voor een ander kwaliteitsprofiel van deze titel en is daarom op zijn plaats gelaten.",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "Dat hoort bij een ander kwaliteitsprofiel van deze titel. Laad de pagina opnieuw en probeer het nog eens.",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "Dat gezochte item hoort bij een andere titel. Laad de pagina opnieuw en probeer het nog eens.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "Dit kwaliteitsprofiel kan niet worden verwijderd, omdat een bibliotheek het naast haar hoofdkwaliteitsprofiel toevoegt of een titel er bestanden voor bewaart.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "Deze zoekopdracht kan geen kwaliteitsprofiel kiezen. Gebruik in plaats daarvan interactief zoeken.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "De template voor hernoemen zet {quality_profile}, of de optionele groep die het bevat, direct na een punt. Zet er in plaats daarvan een spatie of streepje voor.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "Deze bibliotheek voegt kwaliteitsprofielen toe, dus de template voor hernoemen moet {quality_profile} bevatten. Voeg het token toe aan de template en sla opnieuw op.",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "Deze bestanden horen bij verschillende kwaliteitsprofielen van de titel, dus er kan geen primair bestand uit worden gekozen.",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "Het samenvoegen zou bestanden meebrengen van een kwaliteitsprofiel dat de bibliotheek van de doeltitel niet toevoegt. Voeg dat kwaliteitsprofiel eerst toe aan de doelbibliotheek.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "Een ander bestand op de schijf heeft al de naam die dit bestand onder dat kwaliteitsprofiel zou krijgen.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "Het bestand veranderde tijdens het verplaatsen, dus er is niets verplaatst. Probeer het opnieuw.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "Deze titel heeft dat kwaliteitsprofiel niet, of het staat uit voor deze titel.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "Het hernoemen van het bestand is mislukt. Het bestand is gebleven zoals het was.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "Er kon geen naam voor het bestand onder dat kwaliteitsprofiel worden gepland. Controleer de template voor hernoemen van de bibliotheek.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "Het bestand hoort al bij dat kwaliteitsprofiel.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "Dat kwaliteitsprofiel bewaart zijn bestanden in een andere rootmap, en bestanden daarheen verplaatsen wordt nog niet ondersteund.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "Dit bestand wordt gedeeld met een gekoppelde film van een andere titel, dus het kan niet naar een ander kwaliteitsprofiel.",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "Deze bibliotheek voegt dat kwaliteitsprofiel al toe.",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "Dat kwaliteitsprofiel is niet gevonden. Laad de pagina opnieuw en probeer het nog eens.",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND":
+    "De bibliotheek kon niet worden gevonden.",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED":
+    "Het hoofdkwaliteitsprofiel kan hier niet worden gewijzigd.",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "Het vervangende bestand hoort bij een ander kwaliteitsprofiel dan het bestand dat het zou vervangen.",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "Dat is al het hoofdkwaliteitsprofiel van de bibliotheek. Kies een ander.",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "De bestanden van elk kwaliteitsprofiel staan in de map van de titel, dus de template voor hernoemen moet {quality_profile} bevatten om ze eigen namen te geven. Voeg het token toe aan de template en probeer het opnieuw.",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "Bestanden van een kwaliteitsprofiel in een andere rootmap bewaren is nog niet beschikbaar.",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND":
+    "De titel kon niet worden gevonden.",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "De bibliotheek van de titel voegt dit kwaliteitsprofiel niet toe.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "De titel gebruikt een ander kwaliteitsprofiel in plaats van dit.",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "Er zijn te veel titels geselecteerd om in één keer te wijzigen. Selecteer minder titels en probeer het nog eens.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "Dat kwaliteitsprofiel is niet toegevoegd aan de bibliotheek van deze titel. Laad de pagina opnieuw en probeer het nog eens.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":
+    "Dat kwaliteitsprofiel bestaat niet meer.",
+  "qualityProfiles.addedFallback": "Extra kwaliteitsprofiel",
+  "qualityProfiles.mainFallback": "Hoofdkwaliteitsprofiel",
+  "qualityProfiles.wanted": "Gezocht",
+  "qualityProfiles.noFileYet": "Nog geen bestand.",
+  "qualityProfiles.moveAction": "Naar ander kwaliteitsprofiel verplaatsen",
+  "qualityProfiles.import.asDownloaded": "Zoals gedownload",
+  "qualityProfiles.import.fileLabel": "Kwaliteitsprofiel voor {{file}}",
+  "qualityProfiles.library.addLabel": "Kwaliteitsprofiel toevoegen",
+  "qualityProfiles.library.empty":
+    "Geen extra kwaliteitsprofielen. Titels bewaren alleen bestanden voor het hoofdkwaliteitsprofiel.",
+  "qualityProfiles.library.heading": "Extra kwaliteitsprofielen",
+  "qualityProfiles.library.help":
+    "Titels in deze bibliotheek bewaren ook een bestand voor elk hier toegevoegd kwaliteitsprofiel, naast het hoofdbestand in de map van de titel. De template voor hernoemen moet {quality_profile} bevatten.",
+  "qualityProfiles.library.loadFailed":
+    "Kan de extra kwaliteitsprofielen niet laden.",
+  "qualityProfiles.library.profileLabel": "Kwaliteitsprofiel",
+  "qualityProfiles.library.remove": "{{name}} verwijderen",
+  "qualityProfiles.library.removeDescription":
+    "Titels zoeken niet meer naar {{name}}. De gezochte items en releases in afwachting ervoor vervallen, en een download die er nog voor loopt, wacht op een handmatige import. Bestanden die er al voor bewaard zijn, blijven op de schijf; er wordt niets verwijderd. Voeg je het later opnieuw toe, dan worden die bestanden er niet opnieuw aan gekoppeld.",
+  "qualityProfiles.library.removeTitle": "Dit kwaliteitsprofiel verwijderen?",
+  "qualityProfiles.library.saveFailed":
+    "Kan de extra kwaliteitsprofielen niet opslaan.",
+  "qualityProfiles.merge.blockedHeading":
+    "Deze bestanden horen bij een kwaliteitsprofiel dat de bibliotheek van de doeltitel niet toevoegt:",
+  "qualityProfiles.merge.planItemBlocked":
+    "Hoort bij een kwaliteitsprofiel dat de bibliotheek van de doeltitel niet toevoegt.",
+  "qualityProfiles.merge.unnamedFile": "Naamloos bestand",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "Dat kwaliteitsprofiel had al een primair bestand, dus dit bestand wordt als extra bewaard.",
+  "qualityProfiles.move.confirm": "Verplaatsen",
+  "qualityProfiles.move.description":
+    "Kies bij welk kwaliteitsprofiel {{file}} hoort. Het bestand wordt daarop hernoemd.",
+  "qualityProfiles.move.destination": "Kwaliteitsprofiel",
+  "qualityProfiles.move.done": "{{file}} hoort nu bij {{name}}.",
+  "qualityProfiles.move.failed": "Kan het bestand niet verplaatsen.",
+  "qualityProfiles.move.leftPrimary": "{{name}} heeft nu geen primair bestand.",
+  "qualityProfiles.move.nothingDeleted":
+    "Er wordt niets verwijderd. Alleen het kwaliteitsprofiel en de naam van dit bestand veranderen.",
+  "qualityProfiles.move.title": "Naar ander kwaliteitsprofiel verplaatsen",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "Deze titel heeft het kwaliteitsprofiel {{name}} niet, of het staat uit voor deze titel.",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "Deze titel heeft het kwaliteitsprofiel {{name}} niet, of het staat uit voor deze titel.",
+  "qualityProfiles.search.label": "Te zoeken kwaliteitsprofiel",
+  "qualityProfiles.title.heading": "Kwaliteitsprofielen",
+  "qualityProfiles.title.help":
+    "Kies voor welke toegevoegde kwaliteitsprofielen deze titel bestanden bewaart. Het hoofdkwaliteitsprofiel geldt altijd.",
+  "qualityProfiles.title.keepFiles": "Bestanden bewaren voor {{name}}",
+  "qualityProfiles.title.offConfirm": "Niet meer bewaren",
+  "qualityProfiles.title.offDescription":
+    "Deze titel zoekt niet meer naar {{name}}. De gezochte items en releases in afwachting van deze titel ervoor vervallen, en een download die er nog voor loopt, wacht op een handmatige import. Bestanden die er al voor bewaard zijn, blijven op de schijf; er wordt niets verwijderd.",
+  "qualityProfiles.title.offTitle":
+    "Geen bestanden meer bewaren voor {{name}}?",
+  "qualityProfiles.title.ownChoice": "Ingesteld voor deze titel",
+  "qualityProfiles.title.saveFailed":
+    "Kan de keuze van het kwaliteitsprofiel niet opslaan.",
+  "qualityProfiles.title.useLibrary": "Instelling van de bibliotheek gebruiken",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "De namen van de kwaliteitsprofielen van deze titel konden niet worden gelezen, dus de bestanden houden hun huidige namen.",
+  "settings.renameFunctionQualityProfileTitle": "Kwaliteitsprofiel",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile} is de naam van het toegevoegde kwaliteitsprofiel waar een bestand bij hoort, en leeg voor het hoofdprofiel, zodat de groep uit de namen van hoofdbestanden wegvalt. Bibliotheken met extra kwaliteitsprofielen hebben dit token nodig.",
+  "settings.renameTokenQualityProfile":
+    "Kwaliteitsprofiel (alleen extra profielen)",
+  "wanted.decision.heldForOtherProfile":
+    "Vastgehouden voor een ander kwaliteitsprofiel",
+  "notifications.title": "Meldingen",
+  "notifications.titleWithCount": "Meldingen ({{count}})",
+  "notifications.empty": "Nog niets",
+  "notifications.emptyHint": "Gesloten meldingen en taken die naar de achtergrond zijn verplaatst, verschijnen hier.",
+  "notifications.background": "Draait op de achtergrond",
+  "notifications.recent": "Recent",
+  "notifications.clearAll": "Alles wissen",
 };
 
 export default nl;

@@ -406,6 +406,7 @@ mod tests {
                 download_id: None,
                 episode_ids: Vec::new(),
                 release_facts: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             }),
         };
         redact_new_domain_event(&mut event);

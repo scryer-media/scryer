@@ -14,11 +14,14 @@ export function useTitleSearchAction({
   titleId,
   titleName,
   hasDownloadClients,
+  qualityProfileKey,
 }: {
   titleId: string | null;
   titleName: string;
   /** `null` while that is still being checked; the search is then allowed. */
   hasDownloadClients: boolean | null;
+  /** Key of the title's quality profile to search for; omitted for the main one. */
+  qualityProfileKey?: string;
 }): {
   searching: boolean;
   search: () => Promise<void>;
@@ -45,7 +48,11 @@ export function useTitleSearchAction({
     const requestedTitleId = titleId;
     setPendingTitleId(requestedTitleId);
     try {
-      await startAutomaticSearch(requestedTitleId);
+      await startAutomaticSearch(
+        requestedTitleId,
+        undefined,
+        qualityProfileKey,
+      );
     } catch (error: unknown) {
       reportAutomaticSearchFailure(setGlobalStatus, t, error, titleName);
     } finally {
@@ -55,6 +62,7 @@ export function useTitleSearchAction({
     }
   }, [
     hasDownloadClients,
+    qualityProfileKey,
     setGlobalStatus,
     startAutomaticSearch,
     t,

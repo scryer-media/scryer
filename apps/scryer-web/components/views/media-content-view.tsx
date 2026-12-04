@@ -64,6 +64,9 @@ import {
   type MediaFileOnDisk,
 } from "@/components/common/media-files-on-disk-panel";
 import { TitleFilesOnDiskRail } from "@/components/common/title-files-on-disk-rail";
+import { useQualityProfileMove } from "@/components/common/media-file-quality-profile-move";
+import { TitleQualityProfilesControl } from "@/components/common/title-quality-profiles-control";
+import { useQualityProfileSearchChoice } from "@/components/common/quality-profile-search-picker";
 import { MovieOverviewDownloadList } from "@/components/common/download-queue-overview";
 import { TitleHistoryModal } from "@/components/common/title-history-modal";
 import { WatchInMediaServerMenu } from "@/components/common/watch-in-media-server-menu";
@@ -115,7 +118,10 @@ import type {
   CatalogDiscoveryItem,
   TitleCatalogFilterOptionsRecord,
 } from "@/lib/types";
-import type { TitleCatalogAdvancedFilters } from "@/lib/utils/title-catalog-query";
+import {
+  titleCatalogAdvancedFiltersActive,
+  type TitleCatalogAdvancedFilters,
+} from "@/lib/utils/title-catalog-query";
 import type {
   InteractiveSearchIndexerProgress,
   InteractiveSearchProgress,
@@ -133,6 +139,7 @@ import { FacetSettingsSection } from "./media-content/facet-settings-section";
 import { AddTitleForm } from "./media-content/add-title-form";
 import { PosterGrid } from "./media-content/poster-grid";
 import { CatalogFiltersPanel } from "./media-content/catalog-filters-panel";
+import type { CatalogSavedFiltersBinding } from "./media-content/catalog-saved-filters-bar";
 import { TitleTable } from "./media-content/title-table";
 import { CompactTitleTable } from "./media-content/compact-title-table";
 import {
@@ -176,6 +183,7 @@ import type {
   ScoringPersonaId,
 } from "@/lib/types/quality-profiles";
 import { buildViewPath } from "@/lib/utils/routing";
+import { formatByteCount } from "@/lib/utils/byte-size";
 import {
   selectedOverviewEscapeClosesOverview,
   selectedSeriesSidePanelTitleId,
@@ -195,6 +203,7 @@ import { releaseSupportsAdditionalFileQueue } from "@/lib/utils/release-queue-sc
 import type { LocalPathStyle } from "@/lib/utils/local-path-style";
 import type { ContentViewMode } from "./media-content/content-view-mode";
 import { catalogViewModeOptions } from "@/lib/utils/catalog-view-preferences";
+import { posterCountdownKey } from "@/lib/utils/poster-countdown-refresh";
 import {
   INITIAL_GRAPH_PAGING_STATE,
   graphPagingStep,
@@ -331,11 +340,12 @@ function mediaTitleLabel(view: ViewId, t: Translate): string {
 }
 
 function managedStorageSummary(rawBytes: number): string {
-  const gigabytes = rawBytes / (1024 * 1024 * 1024);
-  if (gigabytes >= 2000) {
-    return `${(gigabytes / 1024).toFixed(2)} TB`;
-  }
-  return `${gigabytes.toFixed(2)} GB`;
+  const unit = rawBytes >= 2000 * 1024 ** 3 ? "TiB" : "GiB";
+  return formatByteCount(rawBytes, {
+    fractionDigits: 2,
+    minUnit: unit,
+    maxUnit: unit,
+  });
 }
 
 function useMinViewportWidth(query: string) {
@@ -766,11 +776,13 @@ function TitleContextReleaseSearchPanel({
   disabled = false,
   runRequestId = 0,
   onLoadingChange,
+  qualityProfileKey,
 }: {
   title: TitleRecord;
   onInteractiveSearch: (
     title: TitleRecord,
     onUpdate?: (snapshot: InteractiveSearchProgress) => void,
+    qualityProfileKey?: string,
   ) => Promise<Release[]> | Release[];
   onQueueFromInteractive: (
     title: TitleRecord,
@@ -783,6 +795,8 @@ function TitleContextReleaseSearchPanel({
   disabled?: boolean;
   runRequestId?: number;
   onLoadingChange?: (loading: boolean) => void;
+  /** Key of the title's quality profile to search for; omitted for the main one. */
+  qualityProfileKey?: string;
 }) {
   const t = useTranslate();
   const requestIdRef = React.useRef(0);
@@ -872,7 +886,9 @@ function TitleContextReleaseSearchPanel({
       setIndexerProgress(snapshot.indexers);
     };
 
-    void Promise.resolve(onInteractiveSearch(title, onUpdate))
+    void Promise.resolve(
+      onInteractiveSearch(title, onUpdate, qualityProfileKey),
+    )
       .then((nextResults) => {
         if (requestIdRef.current !== requestId) {
           return;
@@ -891,7 +907,7 @@ function TitleContextReleaseSearchPanel({
           setLoading(false);
         }
       });
-  }, [disabled, loading, onInteractiveSearch, title]);
+  }, [disabled, loading, onInteractiveSearch, qualityProfileKey, title]);
 
   React.useEffect(() => {
     if (runRequestId <= 0 || lastRunRequestIdRef.current === runRequestId) {
@@ -1031,6 +1047,7 @@ function TitleContextPanel({
   onRetryFilterOptions,
   onAdvancedFiltersChange,
   onClearAdvancedFilters,
+  savedFilters,
   view,
   blocklistEntries,
   onBlocklistChanged,
@@ -1082,6 +1099,7 @@ function TitleContextPanel({
     updates: Partial<TitleCatalogAdvancedFilters>,
   ) => void;
   onClearAdvancedFilters: () => void;
+  savedFilters: CatalogSavedFiltersBinding;
   view: ViewId;
   blocklistEntries: TitleReleaseBlocklistEntry[];
   /** Reloads the blocklist of the title with this id. */
@@ -1109,6 +1127,7 @@ function TitleContextPanel({
   onInteractiveSearch: (
     title: TitleRecord,
     onUpdate?: (snapshot: InteractiveSearchProgress) => void,
+    qualityProfileKey?: string,
   ) => Promise<Release[]> | Release[];
   onQueueFromInteractive: (
     title: TitleRecord,
@@ -1160,10 +1179,15 @@ function TitleContextPanel({
     hasDownloadClients,
   });
   const refreshDownloadFeedback = downloadFeedback.refresh;
+  const searchQualityProfile = useQualityProfileSearchChoice(
+    title?.id,
+    title?.qualityProfiles,
+  );
   const searchAction = useTitleSearchAction({
     titleId,
     titleName: title?.name ?? "",
     hasDownloadClients,
+    qualityProfileKey: searchQualityProfile.qualityProfileKey,
   });
   const rename = useTitleRename({
     title,
@@ -1197,13 +1221,33 @@ function TitleContextPanel({
   });
   const manualImportTitle = React.useMemo(
     () =>
-      title ? { id: title.id, name: title.name, facet: title.facet } : null,
+      title
+        ? {
+            id: title.id,
+            name: title.name,
+            facet: title.facet,
+            qualityProfiles: title.qualityProfiles,
+          }
+        : null,
     [title],
   );
   const manualImport = useManualImportLauncher({
     title: manualImportTitle,
     onImportQueued: reloadTitleAndDownloads,
   });
+  const qualityProfileMove = useQualityProfileMove({
+    qualityProfiles: title?.qualityProfiles,
+    onMoved: reloadTitleAndDownloads,
+  });
+  const qualityProfileWantedKeys = React.useMemo(
+    () =>
+      new Set(
+        (title?.wantedItems?.items ?? [])
+          .filter((item) => item.status === "WANTED")
+          .map((item) => item.qualityProfile?.key ?? ""),
+      ),
+    [title?.wantedItems],
+  );
   const panelClassName = cn(
     "min-h-0 w-full min-w-0 flex-col overflow-visible min-[1024px]:overflow-hidden rounded-[16px] border border-[var(--scry-border2)] bg-[var(--scry-surfD)]",
     className,
@@ -1323,6 +1367,7 @@ function TitleContextPanel({
           searchValue={titleFilterValue}
           onSearchValueChange={onTitleFilterValueChange}
           onClear={onClearAdvancedFilters}
+          savedFilters={savedFilters}
           quickFilters={quickFilters}
           quickFilterCounts={quickFilterCounts}
           quickFilterView={quickFilterView}
@@ -1430,6 +1475,8 @@ function TitleContextPanel({
             >
               <TitlePosterSlot
                 src={posterUrl}
+                countdown={title.posterCountdown}
+                countdownKey={posterCountdownKey("title", title.id)}
                 metadataFetchedAt={title.metadataFetchedAt}
                 createdAt={title.createdAt}
                 alt={t("media.posterAlt", { name: title.name })}
@@ -1593,6 +1640,7 @@ function TitleContextPanel({
           </TitleWorkspaceHero>
         </div>
 
+        {canManageThisTitle ? searchQualityProfile.picker : null}
         {canManageThisTitle ? (
           <TitleOverviewActions
             key={title.id}
@@ -1667,6 +1715,7 @@ function TitleContextPanel({
                 disabled={bulkActionBusy}
                 runRequestId={releaseSearchRequestId}
                 onLoadingChange={setReleaseSearchLoading}
+                qualityProfileKey={searchQualityProfile.qualityProfileKey}
               />
             )}
           </div>
@@ -1712,6 +1761,12 @@ function TitleContextPanel({
               />
             }
           >
+            <TitleQualityProfilesControl
+              titleId={title.id}
+              libraryId={title.libraryId ?? null}
+              qualityProfiles={title.qualityProfiles}
+              onChanged={reloadTitleAndDownloads}
+            />
             <MediaFilesOnDiskPanel
               emptyMessage={t("title.noFilesTracked")}
               emptyHint={t("title.noFilesTrackedHint")}
@@ -1742,6 +1797,25 @@ function TitleContextPanel({
                   : undefined
               }
               primaryFileUpdatingId={primaryMediaFileUpdatingId}
+              qualityProfiles={title.qualityProfiles}
+              qualityProfileWantedKeys={qualityProfileWantedKeys}
+              onMoveFileToQualityProfile={
+                canManageThisTitle
+                  ? (fileId) => {
+                      const file = titleMediaFiles.find(
+                        (candidate) => candidate.id === fileId,
+                      );
+                      if (file) {
+                        qualityProfileMove.openMove({
+                          fileId: file.id,
+                          filePath: file.filePath,
+                          qualityProfile: file.qualityProfile,
+                        });
+                      }
+                    }
+                  : undefined
+              }
+              moveQualityProfileIdPrefix={`title-context-file-move-quality-profile-${title.id}`}
               showPrimaryRoleBadge
               fileRowIdPrefix={`title-context-file-row-${title.id}`}
               filePathIdPrefix={`title-context-file-path-${title.id}`}
@@ -1753,6 +1827,7 @@ function TitleContextPanel({
               presentation="selected-title"
             />
           </TitleFilesOnDiskRail>
+          {qualityProfileMove.moveDialog}
 
           <TitleContextMoreLikeThisStrip
             items={moreLikeThisItems}
@@ -2040,6 +2115,7 @@ export function MediaContentView({
       updates: Partial<TitleCatalogAdvancedFilters>,
     ) => void;
     clearAdvancedTitleFilters: () => void;
+    catalogSavedFilters: CatalogSavedFiltersBinding;
     toggleTitleQuickMonitoringFilter: (
       filter: "monitored" | "unmonitored",
     ) => void;
@@ -2053,6 +2129,7 @@ export function MediaContentView({
     runInteractiveSearchForTitle: (
       title: TitleRecord,
       onUpdate?: (snapshot: InteractiveSearchProgress) => void,
+      qualityProfileKey?: string,
     ) => Promise<Release[]> | Release[];
     queueExistingFromRelease: (
       title: TitleRecord,
@@ -2324,6 +2401,7 @@ export function MediaContentView({
     retryTitleCatalogFilterOptions,
     updateAdvancedTitleFilters,
     clearAdvancedTitleFilters,
+    catalogSavedFilters,
     toggleTitleQuickMonitoringFilter,
     toggleTitleQuickStatusFilter,
     clearTitleQuickFilters,
@@ -2829,7 +2907,9 @@ export function MediaContentView({
   const showTitleBulkSelectionBar =
     multiSelectActive &&
     !contextPanelAvailable &&
-    (collectionViewMode === "compact" || collectionViewMode === "poster-table");
+    (collectionViewMode === "compact" ||
+      collectionViewMode === "poster-table" ||
+      collectionViewMode === "poster");
 
   // The graph draws the whole filtered catalog, so it keeps paging until every
   // title of the listing in view is loaded and builds once paging is over.
@@ -3988,6 +4068,7 @@ export function MediaContentView({
                                     handleTitleFilterValueChange
                                   }
                                   onClear={clearAdvancedTitleFilters}
+                                  savedFilters={catalogSavedFilters}
                                   quickFilters={titleQuickFilters}
                                   quickFilterCounts={titleQuickFilterCounts}
                                   quickFilterView={view}
@@ -4134,6 +4215,10 @@ export function MediaContentView({
                       scanLibraryNotice={libraryScanNotice}
                       scrollContainer={!selectedTitleLayoutActive}
                       activeDownloadTitleIds={activeDownloadTitleIds}
+                      selectedTitleIds={selectedTitleIds}
+                      onToggleSelected={toggleTitleSelection}
+                      selectionMode={multiSelectActive}
+                      bulkActionBusy={bulkActionBusy}
                     />
                   );
                 } else if (collectionViewMode === "graph") {
@@ -4159,10 +4244,8 @@ export function MediaContentView({
                         titlesComplete={graphTitlesAreComplete}
                         allowOverviewPreview={
                           !hasActiveTitleDisplayFilters &&
-                          !Object.values(advancedTitleFilters).some((value) =>
-                            Array.isArray(value)
-                              ? value.length > 0
-                              : value !== null && value !== false,
+                          !titleCatalogAdvancedFiltersActive(
+                            advancedTitleFilters,
                           )
                         }
                         totalTitles={catalogTotalTitleCount}
@@ -4471,6 +4554,7 @@ export function MediaContentView({
                     onRetryFilterOptions={retryTitleCatalogFilterOptions}
                     onAdvancedFiltersChange={updateAdvancedTitleFilters}
                     onClearAdvancedFilters={clearAdvancedTitleFilters}
+                    savedFilters={catalogSavedFilters}
                     view={view}
                     blocklistEntries={selectedOverviewBlocklistEntries}
                     onBlocklistChanged={reloadSelectedOverviewBlocklist}

@@ -384,8 +384,16 @@ pub mod library {
     pub const SCAN_FOLDER_BOUNDARY_INVALID: &str = "LIBRARY_SCAN_FOLDER_BOUNDARY_INVALID";
     /// The requested default monitoring choice is not supported for the library's facet.
     pub const DEFAULT_MONITOR_TYPE_INVALID: &str = "LIBRARY_DEFAULT_MONITOR_TYPE_INVALID";
+    /// The library keeps an added quality profile's files beside the main profile's, so its file name template must use the quality profile token.
+    pub const TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED: &str =
+        "LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED";
+    /// The file name template puts the quality profile token, or the optional group holding it, directly after a dot.
+    pub const TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT: &str =
+        "LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED,
+        TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT,
         SCAN_ALREADY_RUNNING,
         ROOT_DUPLICATED,
         ROOT_ALREADY_ASSIGNED,
@@ -1762,6 +1770,9 @@ pub mod rules {
     /// Duplicate rule pack priority template ID.
     pub const PACK_PRIORITY_TEMPLATE_ID_DUPLICATED: &str =
         "RULE_PACK_PRIORITY_TEMPLATE_ID_DUPLICATED";
+    /// Duplicate rule pack tag filter template ID.
+    pub const PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED: &str =
+        "RULE_PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED";
     /// Rule pack settings reference an unknown or removed template.
     pub const PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE: &str =
         "RULE_PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE";
@@ -1852,6 +1863,7 @@ pub mod rules {
         TRACKED_RULE_PACK_NOT_FOUND,
         PACK_TEMPLATE_ID_DUPLICATED,
         PACK_PRIORITY_TEMPLATE_ID_DUPLICATED,
+        PACK_TAG_FILTER_TEMPLATE_ID_DUPLICATED,
         PACK_SETTINGS_REFERENCE_UNKNOWN_REMOVED_TEMPLATE,
         TRACKED_RULE_REQUIRED,
         SET_NOT_TRACKED_RULE_PACK,
@@ -2086,6 +2098,14 @@ pub mod lifecycle {
     /// A request to act now named no rule. Rules act only through their own
     /// fires, so acting now needs the rule to act for.
     pub const ACTION_RUN_RULE_REQUIRED: &str = "LIFECYCLE_ACTION_RUN_RULE_REQUIRED";
+    /// A season's or an episode's files were to be deleted for an added
+    /// quality profile. Only the whole title's files of an added profile can
+    /// be deleted, which switches that profile off for the title.
+    pub const QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED: &str =
+        "LIFECYCLE_QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED";
+    /// An evaluation of the whole title reached a file deletion. Files are
+    /// deleted only per quality profile.
+    pub const WHOLE_TITLE_FILE_DELETE_REFUSED: &str = "LIFECYCLE_WHOLE_TITLE_FILE_DELETE_REFUSED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         ARM_COUNT_MISMATCH,
@@ -2134,6 +2154,8 @@ pub mod lifecycle {
         RULE_MAX_TITLES_PER_RUN_REQUIRED,
         RULE_MAX_TITLES_PER_RUN_INVALID,
         ACTION_RUN_RULE_REQUIRED,
+        QUALITY_PROFILE_PARTIAL_DELETE_UNSUPPORTED,
+        WHOLE_TITLE_FILE_DELETE_REFUSED,
     ];
 
     /// The deleting action heads that make a rule's per-run maximum required.
@@ -2245,6 +2267,9 @@ pub mod acquisition {
     /// The download client is still finishing an earlier operation that holds this entry, such as its own delete.
     pub const DOWNLOAD_CLIENT_DELETE_IN_PROGRESS: &str =
         "ACQUISITION_DOWNLOAD_CLIENT_DELETE_IN_PROGRESS";
+    /// A search named both a title and a wanted item, and the wanted item
+    /// belongs to another title.
+    pub const WANTED_ITEM_OTHER_TITLE: &str = "ACQUISITION_WANTED_ITEM_OTHER_TITLE";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         SEARCH_RUNNING,
@@ -2291,6 +2316,7 @@ pub mod acquisition {
         SCOPE_NOT_FOUND,
         PAUSED_WHILE_SEARCH_WAITING,
         DOWNLOAD_CLIENT_DELETE_IN_PROGRESS,
+        WANTED_ITEM_OTHER_TITLE,
     ];
 }
 
@@ -2629,8 +2655,12 @@ pub mod location {
         "LOCATION_RECOVERY_DESTINATION_CONTENT_MISMATCH";
     /// Title changed during recovery; original mappings preserved.
     pub const RECOVERY_TITLE_CHANGED: &str = "LOCATION_RECOVERY_TITLE_CHANGED";
+    /// The merge would move files kept for a quality profile the destination title's library does not add.
+    pub const MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION: &str =
+        "LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION,
         STALE_PLAN,
         MERGE_UNAVAILABLE,
         VERIFICATION_MISMATCH,
@@ -3710,6 +3740,10 @@ pub mod download_client_config {
 pub mod settings {
     /// Catalog view columns must match the saved device class and facet.
     pub const CATALOG_VIEW_COLUMNS_INVALID: &str = "SETTINGS_CATALOG_VIEW_COLUMNS_INVALID";
+    /// A catalog sort key is not one the catalog can sort by.
+    pub const CATALOG_SORT_KEY_UNSUPPORTED: &str = "SETTINGS_CATALOG_SORT_KEY_UNSUPPORTED";
+    /// A catalog sort was saved for a device class and facet with no saved layout; a view mode creates one.
+    pub const CATALOG_VIEW_MODE_REQUIRED: &str = "SETTINGS_CATALOG_VIEW_MODE_REQUIRED";
     /// A dashboard layout's column count is outside the supported range.
     pub const DASHBOARD_LAYOUT_COLUMNS_OUT_OF_RANGE: &str =
         "SETTINGS_DASHBOARD_LAYOUT_COLUMNS_OUT_OF_RANGE";
@@ -3910,6 +3944,16 @@ pub mod settings {
     /// Cannot remove this quality profile because pending media requests use it.
     pub const CANNOT_REMOVE_QUALITY_PROFILE_PENDING_MEDIA_REQUEST_S_REFERENCE: &str =
         "SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_PENDING_MEDIA_REQUEST_S_REFERENCE";
+    /// Cannot remove this quality profile because a library adds it beside
+    /// its main one, or a title fills an added quality profile with it.
+    pub const CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES: &str =
+        "SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES";
+    /// Fact on an added-profile reference refusal: the quality profile that
+    /// is still in use.
+    pub const ADDED_PROFILE_REFERENCE_QUALITY_PROFILE_ID_FACT: &str = "qualityProfileId";
+    /// Fact on an added-profile reference refusal: the library that adds the
+    /// quality profile; absent when a title's own choice holds it.
+    pub const ADDED_PROFILE_REFERENCE_LIBRARY_ID_FACT: &str = "libraryId";
     /// Profile_id is required when inherit_global is false.
     pub const PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE: &str =
         "SETTINGS_PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE";
@@ -3986,8 +4030,29 @@ pub mod settings {
     /// [`AUDIO_LANGUAGE_UNKNOWN`] refusal, and on the list route refusal that
     /// relays it.
     pub const AUDIO_LANGUAGE_FACT: &str = "audioLanguage";
+    /// A saved filter was submitted with a blank name.
+    pub const SAVED_FILTER_NAME_REQUIRED: &str = "SETTINGS_SAVED_FILTER_NAME_REQUIRED";
+    /// A saved filter name is longer than the allowed length.
+    pub const SAVED_FILTER_NAME_TOO_LONG: &str = "SETTINGS_SAVED_FILTER_NAME_TOO_LONG";
+    /// The user already has a saved filter with this name in the same scope.
+    pub const SAVED_FILTER_NAME_TAKEN: &str = "SETTINGS_SAVED_FILTER_NAME_TAKEN";
+    /// The user already holds the maximum number of saved filters in this scope.
+    pub const SAVED_FILTER_LIMIT_REACHED: &str = "SETTINGS_SAVED_FILTER_LIMIT_REACHED";
+    /// No saved filter with this id belongs to the user.
+    pub const SAVED_FILTER_NOT_FOUND: &str = "SETTINGS_SAVED_FILTER_NOT_FOUND";
+    /// The saved filter's conditions or view are larger than allowed.
+    pub const SAVED_FILTER_TOO_LARGE: &str = "SETTINGS_SAVED_FILTER_TOO_LARGE";
+    /// The saved filter's conditions or view are not a JSON object.
+    pub const SAVED_FILTER_INVALID: &str = "SETTINGS_SAVED_FILTER_INVALID";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        SAVED_FILTER_NAME_REQUIRED,
+        SAVED_FILTER_NAME_TOO_LONG,
+        SAVED_FILTER_NAME_TAKEN,
+        SAVED_FILTER_LIMIT_REACHED,
+        SAVED_FILTER_NOT_FOUND,
+        SAVED_FILTER_TOO_LARGE,
+        SAVED_FILTER_INVALID,
         DELAY_PROFILE_CATALOG_INVALID,
         TRUSTED_PROXY_POLICY_INVALID,
         LOCAL_TRUST_HOST_INVALID,
@@ -3995,6 +4060,8 @@ pub mod settings {
         LOCAL_TRUST_PROXY_LIST_EMPTY,
         AUDIO_LANGUAGE_UNKNOWN,
         CATALOG_VIEW_COLUMNS_INVALID,
+        CATALOG_SORT_KEY_UNSUPPORTED,
+        CATALOG_VIEW_MODE_REQUIRED,
         DASHBOARD_LAYOUT_COLUMNS_OUT_OF_RANGE,
         DASHBOARD_LAYOUT_TOO_MANY_ITEMS,
         DASHBOARD_PANEL_ID_INVALID,
@@ -4071,6 +4138,7 @@ pub mod settings {
         CANNOT_REMOVE_QUALITY_PROFILE_LIBRARY_ALLOWS_REQUESTS,
         CANNOT_REMOVE_QUALITY_PROFILE_TITLE_S_REFERENCE,
         CANNOT_REMOVE_QUALITY_PROFILE_PENDING_MEDIA_REQUEST_S_REFERENCE,
+        CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES,
         PROFILE_ID_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE,
         PERSONA_REQUIRED_WHEN_INHERIT_GLOBAL_FALSE,
         PROFILE_ID_REQUIRED,
@@ -4288,6 +4356,11 @@ pub mod media_servers {
     pub const EXTERNAL_URL_QUERY_OR_FRAGMENT: &str = "MEDIA_SERVER_EXTERNAL_URL_QUERY_OR_FRAGMENT";
     /// Media server path mappings must have unique source paths.
     pub const PATH_MAPPINGS_INVALID: &str = "MEDIA_SERVER_PATH_MAPPINGS_INVALID";
+    /// The Silo API address is not an HTTP or HTTPS URL without credentials,
+    /// query or fragment.
+    pub const SILO_API_URL_INVALID: &str = "MEDIA_SERVER_SILO_API_URL_INVALID";
+    /// The Silo API address did not answer as Silo's native v2 API.
+    pub const SILO_NOT_DETECTED: &str = "MEDIA_SERVER_SILO_NOT_DETECTED";
     /// Plex did not return any accessible servers for that account.
     pub const PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT: &str =
         "MEDIA_SERVER_PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT";
@@ -4407,6 +4480,8 @@ pub mod media_servers {
         EXTERNAL_URL_CREDENTIALS_FORBIDDEN,
         EXTERNAL_URL_QUERY_OR_FRAGMENT,
         PATH_MAPPINGS_INVALID,
+        SILO_API_URL_INVALID,
+        SILO_NOT_DETECTED,
         PLEX_DID_NOT_RETURN_ANY_ACCESSIBLE_SERVERS_ACCOUNT,
         SELECTED_PLEX_SERVER_NOT_RETURNED_PLEX_DISCOVERY,
         SELECT_PLEX_SERVER_BEFORE_SAVING_CONNECTION,
@@ -5613,7 +5688,11 @@ pub mod admission {
     /// an automatic grab is never submitted beside a download the client is
     /// still working, so it is refused before it is parked or sent.
     pub const QUEUED_ITEM_BLOCKS_UPGRADE: &str = "ADMISSION_QUEUED_ITEM_BLOCKS_UPGRADE";
-    pub const ALL: &[&str] = &[QUEUED_ITEM_BLOCKS_UPGRADE];
+    /// The candidate is the very release the title already holds, downloads
+    /// or keeps waiting for another of its quality profiles, so it is not
+    /// fetched a second time.
+    pub const HELD_FOR_OTHER_PROFILE: &str = "ADMISSION_HELD_FOR_OTHER_PROFILE";
+    pub const ALL: &[&str] = &[QUEUED_ITEM_BLOCKS_UPGRADE, HELD_FOR_OTHER_PROFILE];
 }
 
 /// What the archive workspace health check reports. Each result carries its
@@ -6123,8 +6202,17 @@ pub mod import {
     /// A manual-import verdict request named more files, or more episodes for one file, than one request may carry.
     pub const MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE: &str =
         "IMPORT_MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE";
+    /// The library file an upgrade would replace is kept for another quality profile of the title, so it was left in place.
+    pub const INCUMBENT_OTHER_QUALITY_PROFILE: &str = "IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE";
+    /// The import's destination path is already catalogued for another quality profile of the title.
+    pub const DESTINATION_OTHER_QUALITY_PROFILE: &str = "IMPORT_DESTINATION_OTHER_QUALITY_PROFILE";
+    /// The import names a quality profile the title does not have, or no longer has, so it is held for manual import.
+    pub const QUALITY_PROFILE_NOT_ON_TITLE: &str = "IMPORT_QUALITY_PROFILE_NOT_ON_TITLE";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
+        INCUMBENT_OTHER_QUALITY_PROFILE,
+        DESTINATION_OTHER_QUALITY_PROFILE,
+        QUALITY_PROFILE_NOT_ON_TITLE,
         MANUAL_IMPORT_VERDICT_REQUEST_TOO_LARGE,
         INCUMBENT_IDENTITY_UNDECIDED,
         RETRY_LIMIT_REACHED,
@@ -6309,9 +6397,11 @@ pub mod import {
 
     /// The path where a failed copy was kept.
     pub const KEPT_PATH_FACT: &str = "keptPath";
+    /// The quality profile key a refusal is about; empty for the main profile.
+    pub const PROFILE_SLOT_FACT: &str = "profileSlot";
 
     /// Every refusal fact key this area publishes.
-    pub const ALL_FACTS: &[&str] = &[KEPT_PATH_FACT];
+    pub const ALL_FACTS: &[&str] = &[KEPT_PATH_FACT, PROFILE_SLOT_FACT];
 
     #[cfg(test)]
     mod tests {
@@ -6924,6 +7014,83 @@ mod tests {
                     "{code}"
                 );
                 assert!(!code.ends_with('_') && !code.contains("__"), "{code}");
+            }
+        }
+    }
+}
+
+/// Why a library's added quality profile, or a title's choice for one, was
+/// refused.
+pub mod profile_slots {
+    /// The added quality profile is the library's main quality profile.
+    pub const SAME_AS_MAIN_PROFILE: &str = "PROFILE_SLOTS_SAME_AS_MAIN_PROFILE";
+    /// The library already adds this quality profile under another key.
+    pub const DUPLICATE_PROFILE: &str = "PROFILE_SLOTS_DUPLICATE_PROFILE";
+    /// No quality profile has the given id.
+    pub const UNKNOWN_PROFILE: &str = "PROFILE_SLOTS_UNKNOWN_PROFILE";
+    /// Files under a second root folder are not available yet.
+    pub const SECOND_ROOT_UNAVAILABLE: &str = "PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE";
+    /// The key is not one an added quality profile was given.
+    pub const INVALID_KEY: &str = "PROFILE_SLOTS_INVALID_KEY";
+    /// The library does not add a quality profile under this key.
+    pub const UNKNOWN_KEY: &str = "PROFILE_SLOTS_UNKNOWN_KEY";
+    /// The library was not found.
+    pub const LIBRARY_NOT_FOUND: &str = "PROFILE_SLOTS_LIBRARY_NOT_FOUND";
+    /// The title was not found.
+    pub const TITLE_NOT_FOUND: &str = "PROFILE_SLOTS_TITLE_NOT_FOUND";
+    /// The main quality profile's key was given where only an added
+    /// quality profile's key is stored.
+    pub const MAIN_KEY_NOT_ADDED: &str = "PROFILE_SLOTS_MAIN_KEY_NOT_ADDED";
+    /// An upgrade's replacement file is kept for another quality profile
+    /// than the file it would replace.
+    pub const REPLACEMENT_OTHER_PROFILE: &str = "PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE";
+    /// The facet's file name template cannot tell an added quality profile's
+    /// files from the main profile's in the same folder.
+    pub const SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE: &str =
+        "PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE";
+    /// The request names another quality profile than the one the wanted
+    /// item or search result it acts on belongs to.
+    pub const KEY_MISMATCH: &str = "PROFILE_SLOTS_KEY_MISMATCH";
+    /// The title's library does not add the quality profile a bulk change
+    /// switches on or off.
+    pub const NOT_ADDED_BY_LIBRARY: &str = "PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY";
+    /// The title chose another quality profile for the key under which its
+    /// library adds the quality profile a bulk change switches on or off.
+    pub const TITLE_CHOSE_OTHER_PROFILE: &str = "PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE";
+    /// A bulk change names more titles than one request may change.
+    pub const BULK_TOO_MANY_TITLES: &str = "PROFILE_SLOTS_BULK_TOO_MANY_TITLES";
+    /// Every reason owned by added quality profiles.
+    pub const ALL: &[&str] = &[
+        NOT_ADDED_BY_LIBRARY,
+        TITLE_CHOSE_OTHER_PROFILE,
+        BULK_TOO_MANY_TITLES,
+        KEY_MISMATCH,
+        SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE,
+        SAME_AS_MAIN_PROFILE,
+        DUPLICATE_PROFILE,
+        UNKNOWN_PROFILE,
+        SECOND_ROOT_UNAVAILABLE,
+        INVALID_KEY,
+        UNKNOWN_KEY,
+        LIBRARY_NOT_FOUND,
+        TITLE_NOT_FOUND,
+        MAIN_KEY_NOT_ADDED,
+        REPLACEMENT_OTHER_PROFILE,
+    ];
+
+    #[cfg(test)]
+    mod tests {
+        #[test]
+        fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
+            let mut unique = std::collections::HashSet::new();
+            for reason in super::ALL {
+                assert!(reason.starts_with("PROFILE_SLOTS_"));
+                assert!(
+                    reason
+                        .bytes()
+                        .all(|byte| byte.is_ascii_uppercase() || byte == b'_')
+                );
+                assert!(unique.insert(reason));
             }
         }
     }

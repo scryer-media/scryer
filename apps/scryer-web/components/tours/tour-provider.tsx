@@ -1,7 +1,7 @@
 import * as React from "react";
 import { useLocation, useNavigate } from "react-router";
 import { useClient } from "urql";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/sonner";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiSettings } from "@/lib/context/ui-settings-context";
 import { recordMyUiToursMutation } from "@/lib/graphql/mutations";

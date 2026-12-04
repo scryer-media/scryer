@@ -45,7 +45,10 @@ codes are ISO 639-3 (`eng`, `jpn`, `fra`).
 
 ## input.profile: the quality profile in force
 
-`id`, `name`, `quality_tiers[]`, `archival_quality?`, `allow_unknown_quality`,
+`id`, `name`, `main` (`true` for the title's main quality profile, `false`
+when the release, or a file kept for it, is judged for one of the library's
+added quality profiles),
+`quality_tiers[]`, `archival_quality?`, `allow_unknown_quality`,
 `source_allowlist[]`, `source_blocklist[]`, `video_codec_allowlist[]`,
 `video_codec_blocklist[]`, `audio_codec_allowlist[]`, `audio_codec_blocklist[]`,
 `atmos_preferred`, `dolby_vision_allowed`, `detected_hdr_allowed`,

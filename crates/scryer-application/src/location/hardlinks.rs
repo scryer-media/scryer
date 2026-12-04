@@ -390,9 +390,8 @@ mod tests {
 
     #[test]
     fn sample_paths_are_capped_but_counts_are_complete() {
-        let facts: Vec<HardlinkFact> = (0..12)
-            .map(|index| fact(&format!("/media/{index}.mkv"), 2, 10))
-            .collect();
+        let facts: Vec<HardlinkFact> =
+            Vec::from_fn(12, |index| fact(&format!("/media/{index}.mkv"), 2, 10));
         let warnings = hardlink_warnings(&facts, Some(false), false);
         assert_eq!(warnings[0].file_count(), 12);
         match &warnings[0] {

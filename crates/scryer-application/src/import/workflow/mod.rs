@@ -94,6 +94,11 @@ fn should_persist_import_transfer_heartbeat(last_emit: Option<Instant>) -> bool 
 pub(crate) struct ImportDestinationOwnership {
     episode_ids: Vec<String>,
     series_movie_link_ids: Vec<String>,
+    /// The quality profile of the title the placed file is kept for. Every
+    /// import catalog write goes through
+    /// [`CoordinatedImportFileResult::insert_or_reuse_media_file`], which
+    /// files the row under this key.
+    profile_slot: scryer_domain::ProfileSlot,
 }
 
 impl ImportDestinationOwnership {
@@ -101,6 +106,7 @@ impl ImportDestinationOwnership {
         Self {
             episode_ids: Vec::new(),
             series_movie_link_ids: Vec::new(),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -108,6 +114,7 @@ impl ImportDestinationOwnership {
         Self {
             episode_ids: episode_ids.to_vec(),
             series_movie_link_ids: Vec::new(),
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -118,6 +125,7 @@ impl ImportDestinationOwnership {
         Self {
             episode_ids: linked_episode_id.map(str::to_string).into_iter().collect(),
             series_movie_link_ids: vec![series_movie_link_id.to_string()],
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 
@@ -130,7 +138,14 @@ impl ImportDestinationOwnership {
         Self {
             episode_ids,
             series_movie_link_ids: existing_file.series_movie_link_ids.clone(),
+            profile_slot: existing_file.profile_slot.clone(),
         }
+    }
+
+    /// The same ownership for one quality profile of the title.
+    pub(crate) fn in_profile_slot(mut self, profile_slot: &scryer_domain::ProfileSlot) -> Self {
+        self.profile_slot = profile_slot.clone();
+        self
     }
 
     fn associations(&self) -> crate::MediaFileAssociations {
@@ -266,8 +281,8 @@ pub(crate) async fn import_file_with_record_progress(
     });
 
     let execution_context = crate::ImportFileExecutionContext::new(
-        completed.map_or("", |item| item.client_id.as_str()),
-        completed.map_or("", |item| item.client_type.as_str()),
+        completed.map_or_default(|item| item.client_id.as_str()),
+        completed.map_or_default(|item| item.client_type.as_str()),
     )
     .with_active_import_stream(active_stream.clone())
     .with_archive_workspace_source(crate::archive_extractor::is_archive_workspace_output(
@@ -685,7 +700,8 @@ impl CoordinatedImportFileResult {
             self.result.destination_disposition,
             scryer_domain::ImportDestinationDisposition::Created
         );
-        let (input, hashes) = self.with_landed_facts(input);
+        let (mut input, hashes) = self.with_landed_facts(input);
+        input.profile_slot = self.ownership.profile_slot.clone();
         let claimed = app
             .services
             .library

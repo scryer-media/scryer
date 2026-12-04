@@ -1,0 +1,23 @@
+# The recorded rule decision for one media request. Read-only.
+# Variables: {"requestId": "<request id>"}
+query RequestRuleDecision($requestId: ID!) {
+  requestRuleDecision(requestId: $requestId) {
+    effectiveOutcome
+    policyOutcome
+    fallbackReason
+    votes {
+      ruleSetName
+      vote
+      held
+      reasonCodes
+      error
+    }
+    shaping {
+      qualityProfile { value ruleSetName }
+      leaseDays { value ruleSetName }
+      disabledQualityProfiles { value ruleSetName }
+      conflicts
+      invalid
+    }
+  }
+}

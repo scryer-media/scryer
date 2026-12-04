@@ -28,6 +28,7 @@ pub fn map_updater_error(error: application_updater::Error) -> AppError {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     #[test]
     fn host_errors_round_trip_through_the_shared_core_unchanged() {
@@ -44,17 +45,17 @@ mod tests {
 
     #[test]
     fn core_errors_map_onto_the_same_application_variants() {
-        assert!(matches!(
+        assert_matches!(
             map_updater_error(application_updater::Error::Validation("v".to_string())),
             AppError::Validation(message) | AppError::ValidationRefused { message, .. } | AppError::ValidationRefusedWithCount { message, .. } if message == "v"
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             map_updater_error(application_updater::Error::Repository("r".to_string())),
             AppError::Repository(message) | AppError::RepositoryFailure { message, .. } | AppError::RepositoryFailed { message, .. } if message == "r"
-        ));
-        assert!(matches!(
+        );
+        assert_matches!(
             map_updater_error(application_updater::Error::NotFound("n".to_string())),
             AppError::NotFound(message) | AppError::NotFoundReason { message, .. } if message == "n"
-        ));
+        );
     }
 }

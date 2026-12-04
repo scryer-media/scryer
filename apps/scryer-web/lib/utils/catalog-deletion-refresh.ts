@@ -21,7 +21,7 @@ export function catalogDeletionRefresh(
 ): ReactiveRefreshRegistration {
   return {
     aliasKey: `catalog-deletion:${facet}`,
-    predicate: allOf(forEventTypes("title_deleted"), forFacet(facet)),
+    predicate: allOf(forEventTypes("TITLE_DELETED"), forFacet(facet)),
     run: (events) => {
       if (events === null) {
         handlers.unknown();

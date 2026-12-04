@@ -17,6 +17,7 @@ import {
   FolderPlus,
   HardDrive,
   Import as ImportIcon,
+  Layers,
   Pencil,
   Plus,
   RefreshCw,
@@ -38,6 +39,7 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { LibraryFullHashBackfillToggle } from "@/components/views/media-content/library-full-hash-backfill-toggle";
+import { LibraryAddedQualityProfiles } from "@/components/views/media-content/library-added-quality-profiles";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -2058,6 +2060,24 @@ export const MediaLibrarySettingsPanel = React.memo(
                   </p>
                 </div>
               </LibrarySettingsSection>
+
+              {mode === "existing" && activeLibrary ? (
+                <LibrarySettingsSection
+                  icon={Layers}
+                  title={t("qualityProfiles.library.heading")}
+                  description={t("qualityProfiles.library.help")}
+                >
+                  <LibraryAddedQualityProfiles
+                    key={activeLibrary.id}
+                    libraryId={activeLibrary.id}
+                    mainQualityProfileId={
+                      savedSettings?.qualityProfileId ?? null
+                    }
+                    qualityProfiles={qualityProfiles}
+                    disabled={settingsBusy}
+                  />
+                </LibrarySettingsSection>
+              ) : null}
 
               {isMovieFacet ? (
                 <LibrarySettingsSection

@@ -8,6 +8,8 @@
 use std::io;
 use std::path::Path;
 
+mod host_share;
+
 /// A refreshing read answers from a figure taken this recently instead of
 /// calling the disk again, so a burst of callers costs at most one call per
 /// path per second. A guard reading a figure this old is no weaker than two
@@ -39,6 +41,18 @@ pub struct CapacityProbeReading {
     /// one and it is not zero. Roots whose last calls agree on it and on the
     /// total are sampled with one call.
     pub filesystem_id: Option<u64>,
+    /// Why the figures may not be those of the disk the path lies on, read
+    /// from the mount table alone, when there is such a reason.
+    pub caveat: Option<CapacityCaveat>,
+}
+
+/// A known reason a path's capacity figures are another disk's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CapacityCaveat {
+    /// The path is a folder Docker Desktop shares from a Mac. Its VirtioFS
+    /// file sharing answers every such folder with the Mac's main disk,
+    /// whatever disk the folder lies on.
+    DockerDesktopFileShare,
 }
 
 #[cfg(unix)]
@@ -92,6 +106,7 @@ pub fn probe(path: &Path) -> io::Result<CapacityProbeReading> {
             available_bytes: buf.f_bavail.saturating_mul(bsize),
         },
         filesystem_id: nonzero((u64::from(fsid[0] as u32) << 32) | u64::from(fsid[1] as u32)),
+        caveat: host_share::caveat(path),
     })
 }
 
@@ -122,6 +137,7 @@ pub fn probe(path: &Path) -> io::Result<CapacityProbeReading> {
             available_bytes: widen(buf.f_bavail).saturating_mul(frsize),
         },
         filesystem_id: nonzero(fsid),
+        caveat: host_share::caveat(path),
     })
 }
 
@@ -159,6 +175,7 @@ pub fn probe(path: &Path) -> io::Result<CapacityProbeReading> {
             available_bytes: available,
         },
         filesystem_id: None,
+        caveat: host_share::caveat(path),
     })
 }
 

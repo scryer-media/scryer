@@ -282,6 +282,7 @@ fn episode_scope_view(
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.clone(),
         updated_at: now,
     }
@@ -444,6 +445,7 @@ async fn list_wanted_items_filters_on_latest_decision_code() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.to_rfc3339(),
         updated_at: now.to_rfc3339(),
     };
@@ -580,6 +582,7 @@ async fn repeated_identical_release_decisions_update_in_place() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.to_rfc3339(),
         updated_at: now.to_rfc3339(),
     };
@@ -701,6 +704,7 @@ async fn release_decision_explanations_are_compressed_and_hydrated_across_read_p
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.to_rfc3339(),
         updated_at: now.to_rfc3339(),
     };
@@ -1014,6 +1018,7 @@ pub(super) async fn assert_catalog_search(
                 landed_bar: None,
                 latest_release_decision: None,
                 mismatch_recovery_eligible: false,
+                profile_slot: scryer_domain::ProfileSlot::main(),
                 created_at: "2026-01-01T00:00:00Z".into(),
                 updated_at: if id == "catalog-search-a" {
                     "2026-01-02T00:00:00Z"
@@ -1288,6 +1293,7 @@ async fn list_wanted_items_filters_with_fuzzy_title_search() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.to_rfc3339(),
         updated_at: now.to_rfc3339(),
     };
@@ -1776,12 +1782,12 @@ async fn scope_coordinates_by_status_match_the_full_state_read() {
         // a title has one of those.
         .bind(if n % 3 == 2 {
             format!("title-whole-{n}")
-        } else if n % 5 == 0 {
+        } else if n.is_multiple_of(5) {
             "title-not-in-catalog".to_string()
         } else {
             "title-emberfall".to_string()
         })
-        .bind((n % 3 == 0).then(|| format!("episode-{n}")))
+        .bind(n.is_multiple_of(3).then(|| format!("episode-{n}")))
         .bind((n % 3 == 1).then(|| format!("collection-{n}")))
         .bind((n % 7 == 2).then(|| format!("link-{n}")))
         .bind(statuses[n % statuses.len()])

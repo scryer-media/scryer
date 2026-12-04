@@ -43,6 +43,8 @@ const CATALOG_TABLE_COLUMNS: &[&str] = &[
 ];
 const COMPACT_TABLE_FIXED_COLUMNS: &[&str] = &["select", "name"];
 const POSTER_TABLE_FIXED_COLUMNS: &[&str] = &["poster", "name"];
+/// Sort keys the catalog offers besides its columns.
+const CATALOG_SORT_ONLY_KEYS: &[&str] = &["name"];
 
 /// Longest interface language code accepted, e.g. `zh-HK` or `pt-BR`.
 const MAX_LANGUAGE_CODE_LEN: usize = 16;
@@ -104,6 +106,9 @@ impl AppUseCase {
                 ));
             }
             validate_table_columns(columns)?;
+        }
+        if let Some(sort) = update.sort.as_ref() {
+            validate_catalog_sort_key(&sort.key)?;
         }
         let settings = self
             .services
@@ -448,9 +453,43 @@ fn validate_table_column(column: &UiTableColumnSetting) -> AppResult<()> {
     Ok(())
 }
 
+fn validate_catalog_sort_key(key: &str) -> AppResult<()> {
+    if CATALOG_SORT_ONLY_KEYS.contains(&key)
+        || (CATALOG_TABLE_COLUMNS.contains(&key) && key != "actions")
+    {
+        return Ok(());
+    }
+    Err(AppError::validation_refused(
+        crate::error_reasons::settings::CATALOG_SORT_KEY_UNSUPPORTED,
+        format!("unsupported catalog sort key {key:?}"),
+    ))
+}
+
 fn without_unknown_table_columns(mut settings: UiSettings) -> UiSettings {
     settings.table_columns.retain(is_known_table_column);
     settings
+}
+
+#[cfg(test)]
+mod catalog_sort_key_tests {
+    use super::validate_catalog_sort_key;
+    use crate::error_reasons::settings;
+
+    #[test]
+    fn catalog_sort_keys_are_the_title_name_and_the_sortable_columns() {
+        for key in ["name", "size", "added", "ratingImdb"] {
+            assert!(validate_catalog_sort_key(key).is_ok(), "{key}");
+        }
+        for key in ["actions", "select", "poster", "NAME", "", "popularity "] {
+            assert_eq!(
+                validate_catalog_sort_key(key)
+                    .expect_err(key)
+                    .validation_reason(),
+                Some(settings::CATALOG_SORT_KEY_UNSUPPORTED),
+                "{key}"
+            );
+        }
+    }
 }
 
 #[cfg(test)]
@@ -515,6 +554,7 @@ mod hidden_facet_tests {
             hide_sponsor_button: false,
             discovery_grid_hide_owned: true,
             discovery_grid_hide_requested: false,
+            restore_last_catalog_filters: true,
             density: defaults.density,
             sidebar_mode: defaults.sidebar_mode,
             default_landing_view: defaults.default_landing_view,

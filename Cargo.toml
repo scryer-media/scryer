@@ -115,6 +115,65 @@ split-debuginfo = "off"
 [profile.dev.package.scryer-release-parser]
 opt-level = 1
 
+# Poster images and overlays: AVIF encoding, decoding, resizing and SVG
+# rendering take minutes per poster unoptimized.
+[profile.dev.package.rav1e]
+opt-level = 3
+
+[profile.dev.package.ravif]
+opt-level = 3
+
+[profile.dev.package.image]
+opt-level = 3
+
+[profile.dev.package.image-webp]
+opt-level = 3
+
+[profile.dev.package.png]
+opt-level = 3
+
+[profile.dev.package.fdeflate]
+opt-level = 3
+
+[profile.dev.package.zune-jpeg]
+opt-level = 3
+
+[profile.dev.package.fast_image_resize]
+opt-level = 3
+
+[profile.dev.package.resvg]
+opt-level = 3
+
+[profile.dev.package.usvg]
+opt-level = 3
+
+[profile.dev.package.tiny-skia]
+opt-level = 3
+
+[profile.dev.package.tiny-skia-path]
+opt-level = 3
+
+[profile.dev.package.kurbo]
+opt-level = 3
+
+[profile.dev.package.fontdb]
+opt-level = 3
+
+[profile.dev.package.harfrust]
+opt-level = 3
+
+[profile.dev.package.skrifa]
+opt-level = 3
+
+[profile.dev.package.read-fonts]
+opt-level = 3
+
+[profile.dev.package.miniz_oxide]
+opt-level = 3
+
+[profile.dev.package.simd-adler32]
+opt-level = 3
+
 [profile.test]
 debug = 0
 split-debuginfo = "off"
@@ -325,18 +384,6 @@ opt-level = 3
 opt-level = 3
 
 [profile.rc.package.zstd-sys]
-opt-level = 3
-
-[profile.dev.package.image]
-opt-level = 3
-
-[profile.dev.package.ravif]
-opt-level = 3
-
-[profile.dev.package.rav1e]
-opt-level = 3
-
-[profile.dev.package.fast_image_resize]
 opt-level = 3
 
 # argon2's default parameters (19 MiB, two passes) cost ~200ms per hash when

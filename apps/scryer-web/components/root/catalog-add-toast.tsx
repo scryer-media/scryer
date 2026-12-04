@@ -1,8 +1,10 @@
-import { ArrowUpRight, CircleCheck, X } from "lucide-react";
+import { ArrowUpRight, CircleCheck, History, X } from "lucide-react";
+import type { ReactNode } from "react";
 
 import { toast } from "@/components/ui/sonner";
 import { TitlePosterSlot } from "@/components/title-poster-slot";
 import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import { selectPosterVariantUrl } from "@/lib/utils/poster-images";
 
 export type CatalogAddToastContent = {
@@ -14,6 +16,8 @@ export type CatalogAddToastContent = {
   headline: string;
   /** Optional second line, e.g. "Automatic search queued." */
   note?: string | null;
+  /** Release name, shown in full; it wraps rather than truncates. */
+  releaseName?: string | null;
   /** Poster placeholder copy when the metadata result has no artwork. */
   posterEmptyLabel: string;
   viewLabel: string;
@@ -23,6 +27,16 @@ export type CatalogAddToastContent = {
    * artwork and copy only.
    */
   onView?: () => void;
+  /** Label for `onViewActivity`. */
+  viewActivityLabel?: string;
+  /** Opens the activity row this toast reports. */
+  onViewActivity?: () => void;
+  /**
+   * Where `onView` and `onViewActivity` lead, kept with the notification so
+   * the flyout and the user's other devices can follow them later.
+   */
+  titlePath?: string | null;
+  activityPath?: string | null;
 };
 
 const CATALOG_ADD_TOAST_DURATION_MS = 10_000;
@@ -33,23 +47,48 @@ const CATALOG_ADD_TOAST_DURATION_MS = 10_000;
 const CATALOG_ADD_TOAST_CLASS_NAME =
   "min-[601px]:!w-full !border-0 !bg-transparent !p-0 !shadow-none";
 
-function CatalogAddToastCard({
+export type TitleToastCardProps = Omit<
+  CatalogAddToastContent,
+  "titlePath" | "activityPath"
+> & {
+  onDismiss: () => void;
+  /** Extra line under the copy, such as when the notification arrived. */
+  meta?: ReactNode;
+  /** Drops the drop shadow where the card sits in a list, not over the page. */
+  flat?: boolean;
+};
+
+/**
+ * The poster card a catalog toast shows, and the flyout lists once it closes.
+ * Its buttons only act; the caller decides whether acting also dismisses.
+ */
+export function TitleToastCard({
   titleName,
   year,
   posterUrl,
   headline,
   note,
+  releaseName,
   posterEmptyLabel,
   viewLabel,
   dismissLabel,
   onView,
+  viewActivityLabel,
+  onViewActivity,
   onDismiss,
-}: CatalogAddToastContent & { onDismiss: () => void }) {
+  meta,
+  flat = false,
+}: TitleToastCardProps) {
   // Same variant the search results render, so the poster is already cached.
   const posterSrc = selectPosterVariantUrl(posterUrl, "w250");
 
   return (
-    <div className="flex w-full items-stretch gap-3 overflow-hidden rounded-[12px] border !border-[var(--scry-success-border)] bg-[var(--background)] shadow-[0_18px_48px_rgba(0,0,0,0.34)]">
+    <div
+      className={cn(
+        "flex w-full items-stretch gap-3 overflow-hidden rounded-[12px] border !border-[var(--scry-success-border)] bg-[var(--background)]",
+        flat ? null : "shadow-[0_18px_48px_rgba(0,0,0,0.34)]",
+      )}
+    >
       <div className="relative w-[68px] flex-none overflow-hidden bg-muted">
         <TitlePosterSlot
           src={posterSrc}
@@ -83,11 +122,17 @@ function CatalogAddToastCard({
                 </span>
               ) : null}
             </p>
+            {releaseName ? (
+              <p className="mt-1 font-mono text-[11px] leading-snug text-[var(--scry-body)] [overflow-wrap:anywhere]">
+                {releaseName}
+              </p>
+            ) : null}
             {note ? (
               <p className="truncate text-xs text-[var(--scry-muted2)]">
                 {note}
               </p>
             ) : null}
+            {meta}
           </div>
           <Button
             type="button"
@@ -100,19 +145,21 @@ function CatalogAddToastCard({
             <X aria-hidden="true" />
           </Button>
         </div>
-        {onView ? (
-          <Button
-            variant="primary"
-            size="sm"
-            className="self-start"
-            onClick={() => {
-              onDismiss();
-              onView();
-            }}
-          >
-            {viewLabel}
-            <ArrowUpRight aria-hidden="true" />
-          </Button>
+        {onView || onViewActivity ? (
+          <div className="flex flex-wrap items-center gap-2">
+            {onView ? (
+              <Button variant="primary" size="sm" onClick={onView}>
+                {viewLabel}
+                <ArrowUpRight aria-hidden="true" />
+              </Button>
+            ) : null}
+            {onViewActivity && viewActivityLabel ? (
+              <Button variant="secondary" size="sm" onClick={onViewActivity}>
+                <History aria-hidden="true" />
+                {viewActivityLabel}
+              </Button>
+            ) : null}
+          </div>
         ) : null}
       </div>
     </div>
@@ -124,17 +171,45 @@ function CatalogAddToastCard({
  * so the user can jump to the new title without the add flow having to steal
  * the page from them.
  */
-export function showCatalogAddToast(content: CatalogAddToastContent) {
+export function showCatalogAddToast({
+  titlePath,
+  activityPath,
+  ...content
+}: CatalogAddToastContent) {
   toast.custom(
-    (toastId) => (
-      <CatalogAddToastCard
-        {...content}
-        onDismiss={() => toast.dismiss(toastId)}
-      />
-    ),
+    (toastId) => {
+      const dismissThen = (action?: () => void) =>
+        action
+          ? () => {
+              toast.dismiss(toastId);
+              action();
+            }
+          : undefined;
+      return (
+        <TitleToastCard
+          {...content}
+          onView={dismissThen(content.onView)}
+          onViewActivity={dismissThen(content.onViewActivity)}
+          onDismiss={() => toast.dismiss(toastId)}
+        />
+      );
+    },
     {
       className: CATALOG_ADD_TOAST_CLASS_NAME,
       duration: CATALOG_ADD_TOAST_DURATION_MS,
+      history: {
+        tone: "success",
+        title: content.headline,
+        description: content.note ?? undefined,
+        card: {
+          name: content.titleName,
+          year: content.year ?? undefined,
+          posterUrl: content.posterUrl ?? undefined,
+          releaseName: content.releaseName ?? undefined,
+          titlePath: titlePath ?? undefined,
+          activityPath: activityPath ?? undefined,
+        },
+      },
     },
   );
 }

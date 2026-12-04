@@ -95,9 +95,8 @@ export function TitleSettingsPanel({
     title.movieAvailability,
   ]);
 
-  const { qualityProfiles, defaultRootFolder } = useTitleSettingsOptions(
-    title.facet,
-  );
+  const { qualityProfiles, defaultRootFolder, inheritedQualityProfileId } =
+    useTitleSettingsOptions(title.facet, title.libraryId);
   const library = React.useMemo(
     () => libraries.find((entry) => entry.id === title.libraryId) ?? null,
     [libraries, title.libraryId],
@@ -153,6 +152,7 @@ export function TitleSettingsPanel({
       <TitleOptionsSettingsGrid
         title={{ ...title, movieAvailability }}
         qualityProfiles={qualityProfiles}
+        inheritedQualityProfileId={inheritedQualityProfileId}
         defaultRootFolder={defaultRootFolder}
         rootFolders={rootFolders}
         onUpdateTitleOptions={onUpdateTitleOptions}

@@ -422,7 +422,6 @@ const ru: LocaleDictionary = {
     "После синхронизации здесь появятся рекомендации.",
   "discovery.clearAll": "Очистить всё",
   "discovery.releaseYear": "Год выпуска",
-  "discovery.minimumRating": "Минимальный рейтинг",
   "discovery.studio": "Студия",
   "discovery.section.newOnStreaming": "Новинки стриминговых сервисов",
   "discovery.section.newOnPhysical": "Новинки на Blu-ray",
@@ -940,6 +939,7 @@ const ru: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "Используйте наследование, чтобы применять глобальный профиль по умолчанию для этой категории контента.",
   "settings.qualityProfileInheritLabel": "Наследовать глобальный профиль",
+  "settings.qualityProfileInheritNamed": "Наследовать глобальный профиль ({{name}})",
   "settings.qualityProfileCatalogInvalid":
     "Каталог профилей качества содержит некорректный JSON.",
   "settings.qualityProfileUnknown":
@@ -1295,6 +1295,10 @@ const ru: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "Видеокодек (например, x265)",
   "settings.renameTokenAudioCodec": "Аудиокодек (например, DTS)",
   "settings.renameTokenAudioChannels": "Аудиоканалы (например, 5.1)",
+  "settings.renameTokenAudioLanguages":
+    "Языки звуковых дорожек (например, JPN+ENG)",
+  "settings.renameTokenVideoBitDepth":
+    "Глубина цвета видео в битах (например, 10)",
   "settings.renameTokenSeason": "Номер сезона",
   "settings.renameTokenSeasonOrder": "Порядок сезона (позиция в сюжете)",
   "settings.renameTokenSeasonName": "Название сезона при нумерации сообщества",
@@ -1492,6 +1496,9 @@ const ru: LocaleDictionary = {
   "settings.languageChangeConfirm": "Изменить язык",
   "settings.metadataRehydrationStarted":
     "Обновление метаданных запущено. Материалы будут обновляться в фоновом режиме.",
+  "settings.metadataLanguageMismatch":
+    "Названия и описания загружаются на языке: {{current}}.",
+  "settings.metadataLanguageApply": "Использовать {{language}} для метаданных",
   "theme.light": "Светлая",
   "theme.dark": "Тёмная",
   "theme.system": "Системная",
@@ -1577,6 +1584,7 @@ const ru: LocaleDictionary = {
   "search.monitorType.missingAndFutureEpisodes":
     "Отсутствующие и будущие эпизоды",
   "search.monitorType.allEpisodes": "Все эпизоды",
+  "search.monitorType.firstSeason": "Первый сезон",
   "search.monitorType.pilot": "Пилотный эпизод",
   "search.monitorType.allSeasonPilots": "Первый эпизод каждого сезона",
   "search.monitorType.none": "Нет",
@@ -1801,6 +1809,7 @@ const ru: LocaleDictionary = {
   "title.catalogFilters.retry": "Повторить загрузку параметров фильтра",
   "title.defaultRootFolder": "По умолчанию ({{path}})",
   "title.inheritDefault": "Наследовать значение по умолчанию",
+  "title.inheritQualityProfile": "Наследовать ({{name}})",
   "title.monitoredSection": "Отслеживаемые материалы: {{facet}}",
   "title.searchReleasesAction": "Искать релизы",
   "title.queueLatest": "Добавить последний релиз в очередь",
@@ -1988,6 +1997,12 @@ const ru: LocaleDictionary = {
   "nzb.scoringLog": "Журнал оценки",
   "nzb.total": "Итого",
   "media.posterAlt": "Постер: {{name}}",
+  "media.posterCountdown.leavingToday": "Удаление сегодня",
+  "media.posterCountdown.leavingTomorrow": "Удаление завтра",
+  "media.posterCountdown.leavingInDays": "Удаление через {{count}} дней",
+  "media.posterCountdown.leavingInDays.one": "Удаление через {{count}} день",
+  "media.posterCountdown.leavingInDays.few": "Удаление через {{count}} дня",
+  "media.posterCountdown.leavingInDays.many": "Удаление через {{count}} дней",
   "activity.filterBarLabel": "Фильтр активности загрузок",
   "activity.import": "Импорт",
   "activity.activity": "Активность",
@@ -2362,6 +2377,8 @@ const ru: LocaleDictionary = {
   "settings.rulePackAuthor": "Автор",
   "settings.rulePackInstall": "Установить",
   "settings.rulePackInstalling": "Установка…",
+  "settings.rulePackTagFilter": "Фильтр по тегам",
+  "settings.rulePackTagFilterAll": "Все тайтлы",
   "settings.ruleLibraryCommunityEmpty":
     "Пакеты правил сообщества отсутствуют. Обновите реестр плагинов, чтобы проверить наличие новых пакетов.",
   "settings.refTitle": "Справочник входного контекста",
@@ -2454,6 +2471,8 @@ const ru: LocaleDictionary = {
   "settings.refSectionProfile": "— Конфигурация активного профиля качества",
   "settings.refProfileId": "Уникальный идентификатор профиля",
   "settings.refProfileName": "Отображаемое имя профиля",
+  "settings.refProfileMain":
+    "Является ли это основным профилем качества тайтла; false для добавленного профиля качества",
   "settings.refProfileQualityTiers":
     "Упорядоченный список допустимых уровней качества",
   "settings.refProfileArchivalQuality":
@@ -3564,6 +3583,9 @@ const ru: LocaleDictionary = {
   "wanted.scoreBreakdown": "Подробности оценки",
   "wanted.tabWanted": "Разыскиваемые элементы",
   "wanted.tabCutoff": "Порог качества не достигнут",
+  "wanted.tabWaiting": "Ожидают доступности",
+  "waiting.title": "Ожидают доступности",
+  "waiting.noItems": "Нет отслеживаемых фильмов, ожидающих доступности.",
   "cutoff.title": "Обновления",
   "cutoff.searchAll": "Искать всё",
   "cutoff.searchProgress": "Поиск {{current}} из {{total}}…",
@@ -4438,6 +4460,15 @@ const ru: LocaleDictionary = {
   "settings.refLifecycleLibraryId":
     "Идентификатор библиотеки, содержащей субъект",
   "settings.refLifecycleLibraryName": "Отображаемое имя этой библиотеки",
+  "settings.refLifecycleSectionQualityProfile":
+    "— Профиль качества, для которого выполняется эта оценка",
+  "settings.refLifecycleQualityProfileId": "ID профиля качества, если известен",
+  "settings.refLifecycleQualityProfileName":
+    "Название профиля качества, если известно",
+  "settings.refLifecycleQualityProfileMain":
+    "Является ли он основным профилем качества тайтла",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title" решает действия для всего тайтла по всем файлам; "quality_profile" решает действия с файлами, поиском, профилем качества и субтитрами только для файлов этого профиля',
   "settings.refLifecycleSectionSeason": "Сезон (только действия для сезона)",
   "settings.refLifecycleSeasonId": "ID рассматриваемого сезона.",
   "settings.refLifecycleSeasonFacts":
@@ -5101,7 +5132,7 @@ const ru: LocaleDictionary = {
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr: First Season Rolling",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "Для сериалов, добавленных только с мониторингом 1-го сезона. Каждый следующий сезон добавляется, когда кто-либо из зрителей находится в двух сериях от конца предыдущего сезона; это же запускает поиск. Это происходит примерно в течение 15 минут после начала этой серии. Сезон, который уже полностью отслеживается или который кто-то уже досмотрел, не трогается. Удерживается, пока картина просмотров неполная. Ничего не удаляется.",
+    "Для сериалов, добавленных с типом мониторинга «Первый сезон». Каждый следующий сезон добавляется, когда кто-либо из зрителей находится в двух сериях от конца предыдущего сезона; это же запускает поиск. Это происходит примерно в течение 15 минут после начала этой серии. Сезон, который уже полностью отслеживается или который кто-то уже досмотрел, не трогается. Удерживается, пока картина просмотров неполная. Ничего не удаляется.",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr: All Season Pilot Rolling",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
@@ -6137,6 +6168,12 @@ const ru: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Теги ещё не определены. Их задаёт администратор в «Настройки › Теги».",
   "title.bulkAddTags": "Добавить теги",
+  "title.bulkAddedQualityProfiles":
+    "Добавленные профили качества",
+  "title.bulkQualityProfileSkipped":
+    "Тайтлов без изменений: {{count}}. {{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "Изменение к ним не относится.",
   "title.bulkRemoveTags": "Убрать теги",
   "title.catalogFilters.themes": "Темы",
   "title.catalogFilters.selectThemes": "Выберите темы...",
@@ -6657,6 +6694,10 @@ const ru: LocaleDictionary = {
     "Отложено: корневая папка, указанная для перемещения, не принадлежит библиотеке тайтла.",
   "settings.lifecycleExecutionReason.moveRefused":
     "Отложено: перемещение отклонено или его план устарел. Файлы остаются на месте, перемещение будет повторено.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "Не выполнено: профиль качества, для которого принято решение, больше не относится к тайтлу. Он удалён или выключен.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "Файлы сезона или эпизода нельзя удалить для добавленного профиля качества. Удалить можно только файлы всего тайтла в этом профиле.",
   "error.ruleActionRequired":
     "Определите хотя бы одно действие, например unmonitor, delete_files или add_tags, чтобы правило могло что-то делать.",
   "error.ruleActionHeadFunction":
@@ -6673,6 +6714,10 @@ const ru: LocaleDictionary = {
     "Профиля качества с таким именем нет, поэтому правило не может его применить.",
   "error.ruleQualityProfileAmbiguous":
     "Это имя носят несколько профилей качества. Переименуйте один, чтобы правило указывало на единственный профиль.",
+  "error.ruleAddedQualityProfileUnknown":
+    "Ни одна библиотека, к которой применяется это правило, не добавляет профиль качества с таким именем, поэтому правило не может его отключить.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "Библиотека, к которой применяется это правило, добавляет несколько профилей качества с таким именем. Переименуйте один, чтобы правило называло единственный профиль.",
   "error.ruleMonitorUnsupported":
     "Ни одна библиотека, к которой относится правило, не принимает этот тип отслеживания.",
   "error.ruleAudioLanguageUnknown": "Scryer не знает этот язык аудио.",
@@ -11216,11 +11261,14 @@ const ru: LocaleDictionary = {
   "dashboard.rootCount": "Корневые папки: {{count}}",
   "dashboard.rootCountOne": "1 корневая папка",
   "dashboard.storageFree": "Свободно: {{size}}",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop сообщает для этой папки данные основного диска Mac. Реальное свободное место может отличаться.",
   "dashboard.storageUnavailable": "Данные об использовании недоступны",
-  "dashboard.storageUsage": "{{used}}/{{total}} ТБ",
+  "dashboard.storageUsage": "{{used}}/{{total}} ТиБ",
   "dashboard.storageLibrarySize": "{{size}} в этой библиотеке",
-  "dashboard.storageLibraryUsageHint":
-    "Библиотека занимает {{library}} ТБ; на томе занято {{used}} ТБ",
+  "dashboard.storageRootSize": "здесь {{size}}",
+  "dashboard.storageRingHint":
+    "Эта папка занимает {{folder}} % диска. Диск заполнен на {{disk}} %.",
   "dashboard.tagLow": "МАЛО",
   "dashboard.tagCrit": "КРИТ",
   "dashboard.queueCount": "Активны: {{count}}",
@@ -11653,6 +11701,7 @@ const ru: LocaleDictionary = {
   "toast.releaseGrabbed": "Релиз добавлен в загрузку",
   "toast.titleImported": "Тайтл импортирован",
   "toast.viewInCatalog": "Открыть в каталоге",
+  "toast.viewInActivity": "Открыть в активности",
   "title.renameAction": "Переименовать",
   "title.moveAction": "Переместить",
   "title.topBilledCast": "В главных ролях",
@@ -14078,6 +14127,7 @@ const ru: LocaleDictionary = {
   "ruleOutput.request.set_required_audio_languages": "Обязательные языки аудио",
   "ruleOutput.request.set_preferred_audio_languages":
     "Предпочитаемые языки аудио",
+  "ruleOutput.request.disable_quality_profiles": "Отключить профили качества",
   "ruleOutput.request.add_tags": "Добавить теги",
   "ruleOutput.request.notify": "Уведомить",
   "ruleOutput.request.mark_bad": "Пометить файл плохим",
@@ -14218,6 +14268,630 @@ const ru: LocaleDictionary = {
     "Другой тайтл или его файл больше не существует.",
   "error.reason.FILM_LINK_UNEXPECTED_FAILURE":
     "Общий файл фильма не удалось обработать из-за непредвиденной ошибки.",
+  "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
+    "Адрес API Silo должен быть URL-адресом HTTP или HTTPS без учётных данных, параметров запроса и фрагмента.",
+  "error.reason.MEDIA_SERVER_SILO_NOT_DETECTED":
+    "По адресу API Silo ответил не Silo.",
+  "settings.mediaServerSiloApiUrl": "Адрес API Silo",
+  "settings.mediaServerSiloApiUrlHelp":
+    "Для подключения Jellyfin, которое обслуживает Silo: собственный адрес API Silo, через который Scryer делает то, что не умеет API Jellyfin, например отправляет постеры с наложениями. Для Jellyfin оставьте пустым.",
+  "settings.mediaServerSiloDetected": "Обнаружен Silo",
+  "settings.posterOverlays.title": "Наложения на постеры",
+  "settings.posterOverlays.navTemplates": "Шаблоны библиотек",
+  "settings.posterOverlays.navCollections": "Списки и коллекции",
+  "settings.posterOverlays.navSync": "Настройки синхронизации",
+  "settings.posterOverlays.collectionsDescription":
+    "Постеры для списков, которые показываются в Plex как коллекции. Какие списки становятся коллекциями и в каком порядке, выбирается на странице «Списки».",
+  "settings.posterOverlays.description":
+    "Значки качества (разрешение, HDR, звук, издание) поверх постеров, по собственным медиафайлам каждого тайтла. Оригиналы сохраняются, а постеры перестраиваются автоматически после импорта и улучшений.",
+  "settings.posterOverlays.loadError":
+    "Не удалось загрузить настройки наложений на постеры.",
+  "settings.posterOverlays.saveError": "Не удалось сохранить изменение.",
+  "settings.posterOverlays.revertError": "Не удалось вернуть постеры.",
+  "settings.posterOverlays.validateError": "Не удалось проверить шаблон.",
+  "settings.posterOverlays.statusTitle": "Состояние",
+  "settings.posterOverlays.counts":
+    "Наложения есть на {{rendered}} из {{total}} постеров во включённых библиотеках.",
+  "settings.posterOverlays.failedCount": "Не удалось отрисовать: {{count}}.",
+  "settings.posterOverlays.noArtworkCount":
+    "Без постера, на котором можно рисовать: {{count}}; они отрисуются, когда метаданные дадут постер.",
+  "settings.posterOverlays.rebuild": "Перестроить сейчас",
+  "settings.posterOverlays.rebuildQueued":
+    "Перестроение наложений запущено. Неизменённые постеры пропускаются.",
+  "settings.posterOverlays.passRunning":
+    "Перестроение: проверено {{processed}} из {{total}} тайтлов, перерисовано {{rendered}}.",
+  "settings.posterOverlays.passQueued": "Перестроение поставлено в очередь.",
+  "settings.posterOverlays.pushTitle": "Медиасерверы",
+  "settings.posterOverlays.pushHelp":
+    "Каждый постер с наложением загружается в элемент, с которым сопоставлен его тайтл на сервере. Постеры в Plex блокируются, и во время запланированного обслуживания Plex не трогается. В подключение Jellyfin, определённое как Silo, постеры отправляются через собственный API Silo. Постер, который вы потом измените на сервере, остаётся как есть. При отключении сервера на нём восстанавливается каждый постер без наложения.",
+  "settings.posterOverlays.pushFor": "Отправлять постеры в {{server}}",
+  "settings.posterOverlays.pushOn": "Постеры будут отправляться в {{server}}.",
+  "settings.posterOverlays.pushOff":
+    "В {{server}} будут восстановлены постеры без наложения.",
+  "settings.posterOverlays.pushCounts": "Актуальных: {{count}}",
+  "settings.posterOverlays.pushChangedCount":
+    "Изменено на сервере и оставлено как есть: {{count}}",
+  "settings.posterOverlays.pushFailedCount": "С ошибкой: {{count}}",
+  "settings.posterOverlays.pushItemSeasons": "Постеры сезонов:",
+  "settings.posterOverlays.pushItemEpisodes": "Обложки эпизодов:",
+  "settings.posterOverlays.pushItemBadged": "с отсчётом: {{count}}",
+  "settings.posterOverlays.pushItemUnsupported":
+    "не поддерживается сервером: {{count}}",
+  "settings.posterOverlays.pushItemSkipped": "пропущено: {{count}}",
+  "settings.posterOverlays.pushUnavailable":
+    "Недоступно: подключение выключено или у него нет учётных данных.",
+  "settings.posterOverlays.pushSilo": "Silo",
+  "settings.posterOverlays.pushNoServers":
+    "Подключений к медиасерверам пока нет. Добавьте их в разделе «Медиасерверы».",
+  "settings.posterOverlays.pushLoadError": "Не удалось загрузить медиасерверы.",
+  "settings.posterOverlays.refusal.unavailable":
+    "Наложения на постеры недоступны на этом сервере.",
+  "settings.posterOverlays.refusal.reconcileIntervalTooShort":
+    "Полная проверка должна выполняться не чаще раза в 15 минут.",
+  "settings.posterOverlays.refusal.templateNameEmpty":
+    "Дайте шаблону название.",
+  "settings.posterOverlays.refusal.previewFacetUnknown":
+    "Постеры для предпросмотра берутся из библиотек фильмов, сериалов или аниме.",
+  "settings.posterOverlays.refusal.pushProviderUnsupported":
+    "На сервер такого типа нельзя отправлять постеры.",
+  "settings.posterOverlays.refusal.pushFormatUnsupported":
+    "Сервер не принимает постеры в этом формате изображения.",
+  "settings.posterOverlays.refusal.pushImageTooLarge":
+    "Постер остался слишком большим для отправки даже после уменьшения.",
+  "settings.posterOverlays.refusal.plexCollectionsUnavailable":
+    "Коллекции Plex недоступны на этом сервере.",
+  "settings.posterOverlays.refusal.collectionListNotPublic":
+    "Показывать в Plex как коллекции можно только публичные списки.",
+  "settings.posterOverlays.refusal.collectionNotShown":
+    "Сначала включите показ этого списка в Plex как коллекции.",
+  "settings.posterOverlays.refusal.collectionProviderNotShown":
+    "Ни один список этого поставщика не показывается в Plex.",
+  "settings.posterOverlays.refusal.collectionColourInvalid":
+    "Укажите цвет в виде #rrggbb.",
+  "settings.posterOverlays.refusal.collectionTextTooLong":
+    "Подпись может содержать не более 60 символов.",
+  "settings.posterOverlays.refusal.collectionLogoTooLarge":
+    "Логотип может весить не более 2 МБ.",
+  "settings.posterOverlays.refusal.collectionLogoUnsupported":
+    "Логотип может быть изображением PNG, JPEG или WebP.",
+  "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
+    "Логотип должен быть от поставщика, загруженным или отсутствовать.",
+  "settings.posterOverlays.revertAll": "Вернуть все оригиналы",
+  "settings.posterOverlays.revertConfirmTitle": "Вернуть все постеры?",
+  "settings.posterOverlays.revertConfirm":
+    "Наложения выключаются во всех библиотеках, и все постеры снова отдаются из оригиналов. Отрисованные наложения удаляются; оригиналы сохраняются.",
+  "settings.posterOverlays.reverted":
+    "Возвращено к оригиналам постеров: {{count}}.",
+  "settings.posterOverlays.librariesTitle": "Библиотеки",
+  "settings.posterOverlays.library": "Библиотека",
+  "settings.posterOverlays.template": "Шаблон",
+  "settings.posterOverlays.enabled": "Включено",
+  "settings.posterOverlays.enableFor": "Наложения на постеры для {{library}}",
+  "settings.posterOverlays.builtinTemplate": "Встроенный",
+  "settings.posterOverlays.countdownTitle": "Обратный отсчёт до удаления",
+  "settings.posterOverlays.countdownTemplate": "Шаблон обратного отсчёта",
+  "settings.posterOverlays.countdownTemplateHelp": "Рисует значок, показывающий, когда тайтл будет удалён, на постерах в Scryer и на медиасерверах. Карточки эпизодов сохраняют встроенный однострочный значок.",
+  "settings.posterOverlays.countdownStyle.cornerRibbon": "Угловая лента справа вверху",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "Угловая лента слева вверху",
+  "settings.posterOverlays.countdownStyle.flag": "Флажок",
+  "settings.posterOverlays.countdownStyle.bookmark": "Закладка",
+  "settings.posterOverlays.countdownStyle.badge": "Значок",
+  "settings.posterOverlays.newCountdownTemplate": "Новый шаблон обратного отсчёта",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown": "Этого шаблона обратного отсчёта больше нет. Выберите другой.",
+  "settings.posterOverlays.renderingTitle": "Отрисовка",
+  "settings.posterOverlays.reconcileHours": "Контрольная проверка (часы)",
+  "settings.posterOverlays.reconcileHelp":
+    "Как часто все постеры перепроверяются на пропущенные изменения и новые изображения. Проверки идут только ночью, с 3 до 9 часов утра.",
+  "settings.posterOverlays.settingsSaved": "Настройки наложений сохранены.",
+  "settings.posterOverlays.settingsInvalid":
+    "Введите число для обеих настроек.",
+  "settings.posterOverlays.templatesTitle": "Шаблоны",
+  "settings.posterOverlays.newTemplate": "Новый шаблон",
+  "settings.posterOverlays.noTemplates":
+    "Своих шаблонов нет. Библиотеки используют встроенный шаблон.",
+  "settings.posterOverlays.templateName": "Название",
+  "settings.posterOverlays.templateNameRequired": "Дайте шаблону название.",
+  "settings.posterOverlays.templateSvg": "SVG",
+  "settings.posterOverlays.templateHelp":
+    "Версия формата шаблона {{version}}. Поля: {{fields}}.",
+  "settings.posterOverlays.validate": "Проверить шаблон",
+  "settings.posterOverlays.addBadge": "Добавить значок",
+  "settings.posterOverlays.badges": "Значки",
+  "settings.posterOverlays.noBadges": "Значков пока нет. Добавьте значок выше.",
+  "settings.posterOverlays.removeBadge": "Удалить значок",
+  "settings.posterOverlays.badgeKindResolution": "Разрешение",
+  "settings.posterOverlays.badgeKindHdr": "HDR",
+  "settings.posterOverlays.badgeKindAudio": "Звук",
+  "settings.posterOverlays.badgeKindEdition": "Издание",
+  "settings.posterOverlays.badgeKindStatus": "Статус сериала",
+  "settings.posterOverlays.badgeKindRatings": "Рейтинги",
+  "settings.posterOverlays.ratingSources": "Источники",
+  "settings.posterOverlays.ratingSourcesNone": "Выберите источники",
+  "settings.posterOverlays.ratingsHelp":
+    "Для каждого источника рисуется плитка с его логотипом и оценкой. Плитки источников, от которых у тайтла нет оценки, пропускаются, а остальные сдвигаются. В предпросмотре показаны оценки тайтла для предпросмотра.",
+  "settings.posterOverlays.ratingLayout": "Логотип",
+  "settings.posterOverlays.ratingLayoutAbove": "Над оценкой",
+  "settings.posterOverlays.ratingLayoutBeside": "Рядом с оценкой",
+  "settings.posterOverlays.stackDirection": "Укладка",
+  "settings.posterOverlays.stackDown": "Вниз",
+  "settings.posterOverlays.stackUp": "Вверх",
+  "settings.posterOverlays.stackRight": "Вправо",
+  "settings.posterOverlays.stackLeft": "Влево",
+  "settings.posterOverlays.stackGap": "Промежуток",
+  "settings.posterOverlays.textFit": "Подгонка текста",
+  "settings.posterOverlays.textFitOff": "Фиксированный размер",
+  "settings.posterOverlays.textFitShrink": "Уменьшать по размеру",
+  "settings.posterOverlays.textFitWrap": "Переносить, до {{lines}} строк",
+  "settings.posterOverlays.formatLogos": "Показывать логотипы форматов",
+  "settings.posterOverlays.formatLogosHelp":
+    "Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD и IMAX рисуются логотипами по размеру текста. Остальные значения остаются текстом.",
+  "settings.posterOverlays.badgeKindCodec": "Видеокодек",
+  "settings.posterOverlays.badgeKindSource": "Источник",
+  "settings.posterOverlays.badgeKindCountdown": "Отсчёт до удаления",
+  "settings.posterOverlays.countdownToday": "Удаление сегодня",
+  "settings.posterOverlays.countdownTomorrow": "Удаление завтра",
+  "settings.posterOverlays.countdownInDays": "Удаление через {{count}} дней",
+  "settings.posterOverlays.countdownInDays.one":
+    "Удаление через {{count}} день",
+  "settings.posterOverlays.countdownInDays.few": "Удаление через {{count}} дня",
+  "settings.posterOverlays.countdownInDays.many":
+    "Удаление через {{count}} дней",
+  "settings.posterOverlays.previewOn": "Предпросмотр на постере из",
+  "settings.posterOverlays.previewOnMovies": "Фильмы",
+  "settings.posterOverlays.previewOnSeries": "Сериалы",
+  "settings.posterOverlays.previewOnAnime": "Аниме",
+  "settings.posterOverlays.previewShuffle": "Другой",
+  "settings.posterOverlays.previewLibraryPosterTitle":
+    "Показано на постере {{title}} из вашей библиотеки.",
+  "settings.posterOverlays.previewCatalogPosterTitle":
+    "Показано поверх маленького постера {{title}} из библиотеки; при настоящей отрисовке используется постер в полном размере.",
+  "settings.posterOverlays.badgeKindCustom": "Текст",
+  "settings.posterOverlays.badgeText": "Текст",
+  "settings.posterOverlays.badgeTextHelp":
+    "Постоянный текст и подстановки полей, например {{example}}.",
+  "settings.posterOverlays.showWhen": "Показывать, когда",
+  "settings.posterOverlays.hideWhen": "Скрывать, когда",
+  "settings.posterOverlays.conditionHelp":
+    "Значок показывается для значений, отмеченных в «Показывать, когда», кроме отмеченных в «Скрывать, когда». Скрытие важнее.",
+  "settings.posterOverlays.conditionTextOnly":
+    "Эти условия используют синтаксис, который не показать в списках, поэтому они правятся как текст: поле (у него есть значение), поле=a|b или поле!=a|b, с ; между частями.",
+  "settings.posterOverlays.conditionField": "Показывать для",
+  "settings.posterOverlays.conditionFieldNone": "Всегда (без условия)",
+  "settings.posterOverlays.conditionAll": "Все",
+  "settings.posterOverlays.conditionNever": "Никогда",
+  "settings.posterOverlays.editionValuesHelp":
+    "Названия изданий через запятую, например Director's Cut, Extended. Оставьте «Показывать, когда» пустым, чтобы показывать для любого издания. Скрытие важнее.",
+  "settings.posterOverlays.positionX": "X",
+  "settings.posterOverlays.positionY": "Y",
+  "settings.posterOverlays.width": "Ширина",
+  "settings.posterOverlays.height": "Высота",
+  "settings.posterOverlays.fontSize": "Размер шрифта",
+  "settings.posterOverlays.letterSpacing": "Межбуквенный интервал",
+  "settings.posterOverlays.cornerRadius": "Радиус скругления",
+  "settings.posterOverlays.backgroundOpacity": "Непрозрачность фона (%)",
+  "settings.posterOverlays.textColor": "Цвет текста",
+  "settings.posterOverlays.backgroundColor": "Цвет фона",
+  "settings.posterOverlays.textAlign": "Выравнивание текста",
+  "settings.posterOverlays.alignLeft": "По левому краю",
+  "settings.posterOverlays.alignCenter": "По центру",
+  "settings.posterOverlays.alignRight": "По правому краю",
+  "settings.posterOverlays.coordinatesHelp":
+    "Положения и размеры задаются на сетке {{width}} x {{height}}, которая масштабируется под каждый постер. Перетащите значок в предпросмотре, чтобы переместить его.",
+  "settings.posterOverlays.editAsSvg": "Править как SVG",
+  "settings.posterOverlays.unsupportedTemplate":
+    "В этом шаблоне есть SVG, который визуальный редактор не может показать, поэтому его можно править только как SVG ниже.",
+  "settings.posterOverlays.resetToBuiltin":
+    "Начать заново со встроенного шаблона",
+  "settings.posterOverlays.preview": "Предпросмотр",
+  "settings.posterOverlays.previewRendering": "Отрисовка предпросмотра",
+  "settings.posterOverlays.previewLibraryPoster":
+    "Показано на постере из вашей библиотеки.",
+  "settings.posterOverlays.previewPlaceholder":
+    "Показано на заглушке: из библиотек такого типа ещё нет отрисованных постеров.",
+  "settings.posterOverlays.previewError": "Не удалось отрисовать предпросмотр.",
+  "settings.posterOverlays.sampleTitle": "Значения для предпросмотра",
+  "settings.posterOverlays.sampleChannels": "Каналы",
+  "settings.posterOverlays.sampleNone": "Нет",
+  "settings.posterOverlays.sampleEditionDefault": "Director's Cut",
+  "settings.posterOverlays.templateValid": "Шаблон корректен.",
+  "settings.posterOverlays.deleteTemplateTitle": "Удалить шаблон?",
+  "settings.posterOverlays.deleteTemplateConfirm":
+    "Библиотеки с шаблоном «{{name}}» переходят на встроенный шаблон, и их постеры перестраиваются.",
+  "lists.plexCollection.heading": "Коллекция Plex",
+  "lists.plexCollection.toggle": "Показывать этот список в Plex как коллекцию",
+  "lists.plexCollection.help":
+    "Коллекция называется по списку. Тайтлы входят в неё, пока они в списке, и выходят, когда выпадают из него. Коллекции, созданные вами в Plex, никогда не меняются.",
+  "lists.plexCollection.status":
+    "В коллекции элементов Plex: {{pushed}}, из {{titles}} тайтлов списка.",
+  "lists.plexCollection.failed":
+    "Не удалось обновить элементов: {{count}}: {{error}}",
+  "lists.plexCollection.syncNow": "Синхронизировать коллекции Plex сейчас",
+  "lists.plexCollection.syncQueued": "Синхронизация коллекций Plex запущена.",
+  "lists.plexCollection.saveFailed":
+    "Не удалось изменить настройку коллекции Plex.",
+  "lists.plexCollection.syncFailed":
+    "Не удалось запустить синхронизацию коллекций Plex.",
+  "lists.plexCollection.sortTitle": "Сортируется в Plex как {{sortTitle}}",
+  "lists.plexCollection.order": "Порядок коллекций",
+  "lists.plexCollection.orderTitle": "Порядок коллекций Plex",
+  "lists.plexCollection.orderHelp":
+    "У каждого поставщика свой блок номеров, от !1000_ до !9000_, и его списки сортируются внутри него. Перемещённый список остаётся в блоке своего поставщика; перемещение поставщика сдвигает весь его блок. Изменения, сделанные в Plex, заменяются при следующем изменении порядка здесь.",
+  "lists.plexCollection.orderEmpty":
+    "Ни один список пока не показывается в Plex как коллекция.",
+  "lists.plexCollection.moveUp": "Переместить выше",
+  "lists.plexCollection.moveDown": "Переместить ниже",
+  "lists.plexCollection.moveFailed": "Не удалось изменить порядок коллекций.",
+  "settings.collectionPosters.title": "Постеры коллекций",
+  "settings.collectionPosters.list": "Список",
+  "settings.collectionPosters.poster": "Постер",
+  "settings.collectionPosters.on": "Вкл.",
+  "settings.collectionPosters.off": "Выкл.",
+  "settings.collectionPosters.help":
+    "Постеры, которые Scryer рисует для списков, показываемых в Plex как коллекции: логотип поставщика на выбранном вами цвете, с названием списка или более короткой подписью. Scryer загружает постер заново, только когда вы меняете его оформление здесь; постер, изменённый в Plex, до тех пор остаётся как есть.",
+  "settings.collectionPosters.empty":
+    "Ни один список пока не показывается в Plex как коллекция. Включите показ на странице списка в разделе «Списки».",
+  "settings.collectionPosters.enabled": "Рисовать постер этой коллекции",
+  "settings.collectionPosters.background": "Фон",
+  "settings.collectionPosters.label": "Подпись",
+  "settings.collectionPosters.labelHelp":
+    "Оставьте пустым, чтобы показывать название списка.",
+  "settings.collectionPosters.logoSource": "Логотип",
+  "settings.collectionPosters.logoSource.provider": "Логотип поставщика",
+  "settings.collectionPosters.logoSource.custom": "Моё изображение",
+  "settings.collectionPosters.logoSource.none": "Нет",
+  "settings.collectionPosters.logoUpload": "Загрузить изображение",
+  "settings.collectionPosters.logoReplace": "Заменить изображение",
+  "settings.collectionPosters.logoHelp":
+    "PNG, JPEG или WebP до 2 МБ, масштабируется над подписью. Лучше всего выглядит прозрачный фон.",
+  "settings.collectionPosters.logoMissing":
+    "Изображение ещё не загружено: PNG, JPEG или WebP до 2 МБ. До тех пор логотип не рисуется.",
+  "settings.collectionPosters.logoTooLarge": "Это изображение больше 2 МБ.",
+  "settings.collectionPosters.logoUploaded":
+    "Изображение загружено; сохраните постер, чтобы использовать его.",
+  "settings.collectionPosters.logoUploadFailed":
+    "Не удалось загрузить изображение.",
+  "settings.collectionPosters.noLogo":
+    "У Scryer нет логотипа этого поставщика.",
+  "settings.collectionPosters.resetColour": "Цвет поставщика",
+  "settings.collectionPosters.save": "Сохранить постер",
+  "settings.collectionPosters.saved":
+    "Постер сохранён; он попадёт в Plex при следующей синхронизации коллекций.",
+  "settings.collectionPosters.saveFailed": "Не удалось сохранить постер.",
+  "settings.collectionPosters.previewAlt": "Предпросмотр постера для {{name}}",
+  "settings.posterOverlays.showDeletionDates":
+    "Показывать даты удаления по жизненному циклу",
+  "settings.posterOverlays.showDeletionDatesHelp":
+    "Тайтлы, сезоны и эпизоды, которые правило жизненного цикла скоро удалит, получают значок «уйдёт через N дней» на медиасерверах с включённой отправкой постеров и в Scryer. Включать наложения библиотеки для этого не нужно.",
+  "filterBuilder.matchAria": "Как объединяются условия рейтинга",
+  "filterBuilder.matchAll": "Все",
+  "filterBuilder.matchAny": "Любое",
+  "filterBuilder.exclude": "Исключить",
+  "filterBuilder.not": "Кроме",
+  "filterBuilder.search": "Поиск...",
+  "filterBuilder.any": "Любые",
+  "filterBuilder.excludeAria": "Исключить: {{label}}",
+  "filterBuilder.nothingExcluded": "Ничего не исключено",
+  "filterBuilder.chipInclude": "Нажмите, чтобы включить",
+  "filterBuilder.chipIncluded": "Включено; нажмите, чтобы исключить",
+  "filterBuilder.chipExcluded": "Исключено; нажмите, чтобы сбросить",
+  "filterBuilder.legendInclude": "Включить",
+  "filterBuilder.legendExclude": "Исключить",
+  "filterBuilder.legendCycle": "Нажмите ещё раз для переключения",
+  "filterBuilder.removeCondition": "Удалить условие",
+  "filterBuilder.atLeast": "не менее",
+  "filterBuilder.atMost": "не более",
+  "filterBuilder.exactly": "ровно",
+  "filterBuilder.between": "между",
+  "filterBuilder.inNext": "в ближайшие",
+  "filterBuilder.inLast": "за последние",
+  "filterBuilder.notInNext": "не в ближайшие",
+  "filterBuilder.notInLast": "не за последние",
+  "filterBuilder.before": "до",
+  "filterBuilder.after": "после",
+  "filterBuilder.contains": "содержит",
+  "filterBuilder.doesNotContain": "не содержит",
+  "filterBuilder.startsWith": "начинается с",
+  "filterBuilder.doesNotStartWith": "не начинается с",
+  "filterBuilder.endsWith": "заканчивается на",
+  "filterBuilder.doesNotEndWith": "не заканчивается на",
+  "filterBuilder.is": "равно",
+  "filterBuilder.isNot": "не равно",
+  "filterBuilder.operatorAria": "Сравнение",
+  "filterBuilder.fieldAria": "Поле",
+  "filterBuilder.value": "Значение",
+  "filterBuilder.maximum": "Верхняя граница",
+  "filterBuilder.to": "до",
+  "filterBuilder.and": "и",
+  "filterBuilder.days": "дн.",
+  "filterBuilder.dayCount": "Количество дней",
+  "filterBuilder.date": "Дата",
+  "filterBuilder.endDate": "Дата окончания",
+  "filterBuilder.minimumVotes": "Добавить минимум голосов",
+  "filterBuilder.minimumVotesAria": "Минимум голосов",
+  "filterBuilder.votesSuffix": "голосов и более",
+  "filterBuilder.removeMinimumVotes": "Убрать минимум голосов",
+  "filterBuilder.unitMinutes": "мин",
+  "filterBuilder.yes": "Да",
+  "filterBuilder.no": "Нет",
+  "title.catalogFilters.sectionRatings": "Рейтинги",
+  "title.catalogFilters.ratingSource": "Источник рейтинга",
+  "title.catalogFilters.addRating": "Добавить рейтинг",
+  "title.catalogFilters.hideUnrated": "Скрыть тайтлы без этих рейтингов",
+  "title.catalogFilters.legacyMinimumRating": "Минимальный рейтинг {{value}}",
+  "title.catalogFilters.sectionAbout": "О тайтле",
+  "title.catalogFilters.originalLanguage": "Язык оригинала",
+  "title.catalogFilters.country": "Страна",
+  "title.catalogFilters.studio": "Студия",
+  "title.catalogFilters.network": "Телеканал",
+  "title.catalogFilters.ageRating": "Рейтинг",
+  "title.catalogFilters.sectionDates": "Даты",
+  "title.catalogFilters.addDate": "Добавить дату",
+  "title.catalogFilters.dateRelease": "Выход",
+  "title.catalogFilters.dateDigitalRelease": "Цифровой выход",
+  "title.catalogFilters.dateFirstAired": "Первый показ",
+  "title.catalogFilters.dateEpisodeAired": "Показ эпизода",
+  "title.catalogFilters.dateAdded": "Добавлено",
+  "title.catalogFilters.sectionFiles": "Файлы",
+  "title.catalogFilters.resolution": "Разрешение",
+  "title.catalogFilters.hdrFormat": "Формат HDR",
+  "title.catalogFilters.audioCodec": "Аудиокодек",
+  "title.catalogFilters.sectionLibrary": "В моей библиотеке",
+  "title.catalogFilters.qualityProfile": "Профиль качества",
+  "title.catalogFilters.minimumAvailability": "Минимальная доступность",
+  "title.catalogFilters.seasonsMonitored": "Отслеживаемые сезоны",
+  "title.catalogFilters.episodesMonitored": "Отслеживаемые эпизоды",
+  "title.catalogFilters.monitoredAll": "Все",
+  "title.catalogFilters.monitoredSome": "Некоторые",
+  "title.catalogFilters.monitoredNone": "Никакие",
+  "title.catalogFilters.hasMissingSeason": "Не хватает сезона",
+  "title.catalogFilters.releaseGroup": "Релиз-группа",
+  "title.catalogFilters.sectionNumbers": "Размеры и количество",
+  "title.catalogFilters.addNumber": "Добавить размер или количество",
+  "title.catalogFilters.sizeOnDisk": "Размер на диске",
+  "title.catalogFilters.averageEpisodeSize": "Средний размер эпизода",
+  "title.catalogFilters.seasonCount": "Количество сезонов",
+  "title.catalogFilters.episodeProgress": "Эпизоды на диске",
+  "title.catalogFilters.runtime": "Продолжительность",
+  "title.catalogFilters.sectionText": "Текст",
+  "title.catalogFilters.addText": "Добавить текст",
+  "title.catalogFilters.textTitle": "Название",
+  "title.catalogFilters.textPath": "Путь",
+  "title.catalogFilters.textFileName": "Имя файла",
+  "savedFilters.mine": "Мои сохранённые фильтры",
+  "savedFilters.manage": "Управлять",
+  "savedFilters.loadFailed": "Не удалось загрузить сохранённые фильтры.",
+  "savedFilters.none": "Без сохранённого фильтра",
+  "savedFilters.defaultMarker": "По умолчанию",
+  "savedFilters.save": "Сохранить фильтр",
+  "savedFilters.saveTitle": "Сохранить эти фильтры",
+  "savedFilters.saveHint":
+    "Сохранённые фильтры видите только вы — на любом устройстве, где вы вошли в систему.",
+  "savedFilters.namePlaceholder": "Название фильтра",
+  "savedFilters.openWithThis": "Открывать этот каталог с этими фильтрами",
+  "savedFilters.keepView": "Сохранить текущий вид и сортировку",
+  "savedFilters.unsaved": "В этих фильтрах есть несохранённые изменения.",
+  "savedFilters.update": "Обновить",
+  "savedFilters.saveAsNew": "Сохранить как новый",
+  "savedFilters.revert": "Вернуть",
+  "savedFilters.saveFailed": "Не удалось сохранить фильтр.",
+  "savedFilters.title": "Сохранённые фильтры",
+  "savedFilters.description":
+    "Фильтры, сохранённые на любой странице. Каждый работает на всех страницах, где применимы его условия. Их видите только вы.",
+  "savedFilters.restoreLast":
+    "Если у каталога нет фильтра по умолчанию, открывать его с последними фильтрами и сортировкой",
+  "savedFilters.restoreFailed": "Не удалось сохранить настройку.",
+  "savedFilters.conditionCount": "Условий: {{count}}",
+  "savedFilters.noConditions": "Нет условий",
+  "savedFilters.keepsView": "Сохраняет вид и сортировку",
+  "savedFilters.rename": "Переименовать",
+  "savedFilters.renameAria": "Название сохранённого фильтра",
+  "savedFilters.confirmDelete": "Удалить фильтр",
+  "savedFilters.defaultFailed": "Не удалось изменить фильтр по умолчанию.",
+  "savedFilters.deleteFailed": "Не удалось удалить фильтр.",
+  "savedFilters.empty":
+    "У вас пока нет сохранённых фильтров. Сохраните фильтр на панели фильтров любой страницы.",
+  "error.reason.INTERFACE_FILTER_CONDITIONS_TOO_MANY":
+    "В этом фильтре больше условий или значений, чем допускается.",
+  "error.reason.INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG":
+    "Значение фильтра слишком длинное.",
+  "error.reason.INTERFACE_FILTER_RATING_SOURCE_UNKNOWN":
+    "Выберите источник рейтинга из списка.",
+  "error.reason.INTERFACE_FILTER_CONDITION_RANGE_INVALID":
+    "Проверьте числа в фильтре: у каждого должно быть значение, отрицательные недопустимы, а диапазон должен идти от меньшего к большему.",
+  "error.reason.INTERFACE_FILTER_DATE_INVALID":
+    "Проверьте даты в фильтре: у каждой должна быть корректная дата или число дней, а диапазон должен идти от более ранней даты к более поздней.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_REQUIRED":
+    "Введите название сохранённого фильтра.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TOO_LONG":
+    "Название сохранённого фильтра слишком длинное.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TAKEN":
+    "Здесь уже есть сохранённый фильтр с таким названием.",
+  "error.reason.SETTINGS_SAVED_FILTER_LIMIT_REACHED":
+    "Достигнуто максимальное число сохранённых фильтров. Удалите один, чтобы сохранить другой.",
+  "error.reason.SETTINGS_SAVED_FILTER_NOT_FOUND":
+    "Этот сохранённый фильтр больше не существует.",
+  "error.reason.SETTINGS_SAVED_FILTER_TOO_LARGE":
+    "Этот фильтр слишком большой для сохранения.",
+  "error.reason.SETTINGS_SAVED_FILTER_INVALID":
+    "Не удалось сохранить фильтр: его содержимое некорректно.",
+  "filterBuilder.listIncomplete":
+    "Список неполный: показаны только первые 2000 значений.",
+  "title.catalogFilters.unknownProfile": "Неизвестный профиль",
+  "savedFilters.unreadable":
+    "Сохранено более новой версией Scryer; здесь применить нельзя.",
+  "discovery.originalTitle": "Оригинальное название",
+  "savedFilters.openDiscoverWithThis": "Открывать обзор с этими фильтрами",
+  "pageFilters.button": "Фильтры",
+  "pageFilters.clearAll": "Очистить всё",
+  "pageFilters.sectionItem": "Элемент",
+  "pageFilters.itemType": "Тип элемента",
+  "pageFilters.itemMovie": "Фильм",
+  "pageFilters.itemEpisode": "Эпизод",
+  "pageFilters.itemSpecial": "Спецвыпуск",
+  "pageFilters.sectionEntry": "Запись",
+  "pageFilters.entryKind": "Тип записи",
+  "pageFilters.kindSeriesPremiere": "Премьера сериала",
+  "pageFilters.kindSeasonPremiere": "Премьера сезона",
+  "pageFilters.kindSeasonFinale": "Финал сезона",
+  "pageFilters.kindSpecial": "Спецвыпуск",
+  "pageFilters.episodeTitle": "Название эпизода",
+  "pageFilters.sectionEvent": "Событие",
+  "pageFilters.startedBy": "Инициатор",
+  "pageFilters.actorUser": "Пользователь",
+  "pageFilters.actorAnonymous": "Аноним",
+  "pageFilters.actorSystem": "Система",
+  "pageFilters.eventTime": "Время события",
+  "pageFilters.addEventTime": "Добавить время события",
+  "savedFilters.openPageWithThis": "Открывать эту страницу с этими фильтрами",
+  "savedFilters.notApplicable":
+    "Этот фильтр охватывает только типы медиа, которые здесь вам не видны.",
+  "error.reason.INTERFACE_FILTER_BLANK":
+    "Элементы фильтра не могут быть пустыми.",
+  "title.catalogFilters.minimumAge": "Минимальный возраст",
+  "title.catalogFilters.certificationLevel": "Уровень рейтинга",
+  "unit.years": "лет",
+  "filterBuilder.choose": "Выбрать",
+  "savedFilters.skippedHere":
+    "Условия, которые здесь не применяются: {{count}}",
+  "savedFilters.savedOn": "Сохранено на странице «{{page}}»",
+  "savedFilters.defaultFor": "По умолчанию на:",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "У этого тайтла нет такого профиля качества, или он отключён для этого тайтла.",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "Место назначения файла уже занято файлом другого профиля качества этого тайтла, поэтому эта загрузка ждёт ручного импорта.",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "Файл библиотеки, который был бы заменён, хранится для другого профиля качества этого тайтла, поэтому он оставлен на месте.",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "Это относится к другому профилю качества этого тайтла. Перезагрузите страницу и попробуйте снова.",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "Этот разыскиваемый элемент относится к другому тайтлу. Перезагрузите страницу и попробуйте снова.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "Нельзя удалить этот профиль качества: библиотека добавляет его к своему основному профилю качества или тайтл хранит для него файлы.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "Этот поиск не может выбрать профиль качества. Используйте интерактивный поиск.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "Шаблон переименования ставит {quality_profile} или содержащую его необязательную группу сразу после точки. Поставьте перед ним пробел или дефис.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "Эта библиотека добавляет профили качества, поэтому её шаблон переименования должен содержать {quality_profile}. Добавьте токен в шаблон и сохраните снова.",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "Эти файлы относятся к разным профилям качества тайтла, поэтому среди них нельзя выбрать один основной файл.",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "Объединение перенесло бы файлы профиля качества, который библиотека целевого тайтла не добавляет. Сначала добавьте этот профиль качества в целевую библиотеку.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "Другой файл на диске уже носит имя, которое этот файл получил бы в этом профиле качества.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "Файл изменился во время перемещения, поэтому ничего не перемещено. Попробуйте снова.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "У этого тайтла нет такого профиля качества, или он отключён для этого тайтла.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "Не удалось переименовать файл. Файл остался без изменений.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "Не удалось подобрать имя для файла в этом профиле качества. Проверьте шаблон переименования библиотеки.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "Файл уже относится к этому профилю качества.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "Этот профиль качества хранит файлы в другой корневой папке, а перемещение файлов туда пока не поддерживается.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "Этот файл общий со связанным фильмом другого тайтла, поэтому его нельзя перенести в другой профиль качества.",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "Эта библиотека уже добавляет этот профиль качества.",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "Этот профиль качества не найден. Обновите страницу и попробуйте снова.",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND":
+    "Не удалось найти библиотеку.",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED":
+    "Основной профиль качества здесь изменить нельзя.",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "Файл замены относится к другому профилю качества, чем файл, который он заменил бы.",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "Это уже основной профиль качества библиотеки. Выберите другой.",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "Файлы всех профилей качества лежат в папке тайтла, поэтому шаблон переименования должен содержать {quality_profile}, чтобы у них были собственные имена. Добавьте токен в шаблон и попробуйте снова.",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "Хранение файлов профиля качества в другой корневой папке пока недоступно.",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "Не удалось найти тайтл.",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "Библиотека тайтла не добавляет этот профиль качества.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "Тайтл использует другой профиль качества вместо этого.",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "Выбрано слишком много тайтлов, чтобы изменить их за раз. Выберите меньше тайтлов и попробуйте снова.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "Этот профиль качества не добавлен в библиотеку этого тайтла. Обновите страницу и попробуйте снова.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":
+    "Этот профиль качества больше не существует.",
+  "qualityProfiles.addedFallback": "Дополнительный профиль качества",
+  "qualityProfiles.mainFallback": "Основной профиль качества",
+  "qualityProfiles.wanted": "Требуется",
+  "qualityProfiles.noFileYet": "Файла пока нет.",
+  "qualityProfiles.moveAction": "Перенести в другой профиль качества",
+  "qualityProfiles.import.asDownloaded": "Как при загрузке",
+  "qualityProfiles.import.fileLabel": "Профиль качества для {{file}}",
+  "qualityProfiles.library.addLabel": "Добавить профиль качества",
+  "qualityProfiles.library.empty":
+    "Дополнительных профилей качества нет. Тайтлы хранят файлы только для основного профиля качества.",
+  "qualityProfiles.library.heading": "Дополнительные профили качества",
+  "qualityProfiles.library.help":
+    "Тайтлы этой библиотеки также хранят по файлу для каждого добавленного здесь профиля качества, рядом с основным в папке тайтла. Шаблон переименования должен содержать {quality_profile}.",
+  "qualityProfiles.library.loadFailed":
+    "Не удалось загрузить дополнительные профили качества.",
+  "qualityProfiles.library.profileLabel": "Профиль качества",
+  "qualityProfiles.library.remove": "Убрать {{name}}",
+  "qualityProfiles.library.removeDescription":
+    "Тайтлы перестанут искать {{name}}. Его разыскиваемые элементы и ожидающие релизы отменяются, а ещё идущая для него загрузка ждёт ручного импорта. Уже сохранённые для него файлы остаются на диске; ничего не удаляется. Если позже добавить его снова, эти файлы не будут снова к нему привязаны.",
+  "qualityProfiles.library.removeTitle": "Убрать этот профиль качества?",
+  "qualityProfiles.library.saveFailed":
+    "Не удалось сохранить дополнительные профили качества.",
+  "qualityProfiles.merge.blockedHeading":
+    "Эти файлы относятся к профилю качества, который библиотека целевого тайтла не добавляет:",
+  "qualityProfiles.merge.planItemBlocked":
+    "Относится к профилю качества, который библиотека целевого тайтла не добавляет.",
+  "qualityProfiles.merge.unnamedFile": "Файл без имени",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "У этого профиля качества уже был основной файл, поэтому этот файл сохранён как дополнительный.",
+  "qualityProfiles.move.confirm": "Перенести",
+  "qualityProfiles.move.description":
+    "Выберите, к какому профилю качества относится {{file}}. Файл будет переименован соответственно.",
+  "qualityProfiles.move.destination": "Профиль качества",
+  "qualityProfiles.move.done": "{{file}} теперь относится к {{name}}.",
+  "qualityProfiles.move.failed": "Не удалось перенести файл.",
+  "qualityProfiles.move.leftPrimary": "У {{name}} теперь нет основного файла.",
+  "qualityProfiles.move.nothingDeleted":
+    "Ничего не удаляется. Меняются только профиль качества и имя этого файла.",
+  "qualityProfiles.move.title": "Перенести в другой профиль качества",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "У этого тайтла нет профиля качества {{name}}, или он отключён для этого тайтла.",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "У этого тайтла нет профиля качества {{name}}, или он отключён для этого тайтла.",
+  "qualityProfiles.search.label": "Профиль качества для поиска",
+  "qualityProfiles.title.heading": "Профили качества",
+  "qualityProfiles.title.help":
+    "Выберите, для каких добавленных профилей качества этот тайтл хранит файлы. Основной профиль качества действует всегда.",
+  "qualityProfiles.title.keepFiles": "Хранить файлы для {{name}}",
+  "qualityProfiles.title.offConfirm": "Перестать хранить",
+  "qualityProfiles.title.offDescription":
+    "Этот тайтл перестанет искать {{name}}. Его разыскиваемые элементы и ожидающие релизы для этого профиля отменяются, а ещё идущая для него загрузка ждёт ручного импорта. Уже сохранённые для него файлы остаются на диске; ничего не удаляется.",
+  "qualityProfiles.title.offTitle": "Перестать хранить файлы для {{name}}?",
+  "qualityProfiles.title.ownChoice": "Задано для этого тайтла",
+  "qualityProfiles.title.saveFailed":
+    "Не удалось сохранить выбор профиля качества.",
+  "qualityProfiles.title.useLibrary": "Использовать настройку библиотеки",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "Не удалось прочитать названия профилей качества этого тайтла, поэтому его файлы сохраняют текущие имена.",
+  "settings.renameFunctionQualityProfileTitle": "Профиль качества",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile} — это название добавленного профиля качества, к которому относится файл; для основного оно пустое, поэтому группа выпадает из имён основных файлов. Библиотекам с дополнительными профилями качества нужен этот токен.",
+  "settings.renameTokenQualityProfile":
+    "Профиль качества (только дополнительные профили)",
+  "wanted.decision.heldForOtherProfile":
+    "Удерживается для другого профиля качества",
+  "notifications.title": "Уведомления",
+  "notifications.titleWithCount": "Уведомления ({{count}})",
+  "notifications.empty": "Пока ничего нет",
+  "notifications.emptyHint": "Здесь появляются закрытые сообщения и задачи, переведённые в фоновый режим.",
+  "notifications.background": "Выполняется в фоновом режиме",
+  "notifications.recent": "Недавние",
+  "notifications.clearAll": "Очистить всё",
 };
 
 export default ru;

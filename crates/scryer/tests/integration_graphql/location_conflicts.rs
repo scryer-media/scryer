@@ -4,6 +4,7 @@ use scryer_application::location::conflicts::{
     refusal,
 };
 use scryer_application::{LibraryScanUnmatchedItemRepository, UpdateRecycleBinSettings};
+use std::assert_matches;
 
 struct ConflictFixture {
     ctx: TestContext,
@@ -144,7 +145,7 @@ impl ConflictFixture {
         use scryer_infrastructure_workflow::workflow::stores::workflow_operation_store::WorkflowOperationStore;
         let store = WorkflowOperationStore::new(self.ctx.db.datastore());
         let mut changes = self.ctx.app.subscribe_location_transfers();
-        tokio::time::timeout(std::time::Duration::from_secs(120), async {
+        tokio::time::timeout(std::time::Duration::from_mins(2), async {
             loop {
                 let persisted = store.get_job_run(id).await.unwrap().unwrap();
                 if persisted.status != JobRunStatus::Running {
@@ -1595,11 +1596,9 @@ async fn conflict_keep_one_identical_collision_always_retains_the_resolved_prima
 async fn retry_cleanup(fixture: &ConflictFixture, operation_id: &str) {
     use scryer_application::location::model::LocationOperationState;
     let state = retry_cleanup_state(fixture, operation_id).await;
-    assert!(
-        matches!(
-            state,
-            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-        ),
+    assert_matches!(
+        state,
+        LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
         "{state:?}"
     );
 }
@@ -1656,7 +1655,7 @@ async fn retry_cleanup_state(
         panic!("cleanup must remain resumable: {decision:?}");
     };
     let outcome = tokio::time::timeout(
-        std::time::Duration::from_secs(120),
+        std::time::Duration::from_mins(2),
         fixture.ctx.app.run_root_move(operation_id, &plan),
     )
     .await
@@ -1855,6 +1854,94 @@ async fn conflict_keep_one_refuses_a_stacked_multi_part_title() {
             .junk
             .join("Emberfall.2024.2160p.BluRay.cd2.mkv")
             .exists()
+    );
+}
+
+#[tokio::test]
+async fn conflict_spanning_two_quality_profiles_is_refused_without_changing_a_row() {
+    let fixture = ConflictFixture::new().await;
+    let added = scryer_domain::ProfileSlot::new_added();
+    let added_path = fixture.junk.join("Emberfall.2024.2160p.BluRay.mkv");
+    fixture
+        .ctx
+        .media_files
+        .insert_media_file(&InsertMediaFileInput {
+            title_id: fixture.title.id.clone(),
+            file_path: added_path.to_string_lossy().into_owned(),
+            size_bytes: 19,
+            role: MediaFileRole::Primary,
+            profile_slot: added.clone(),
+            quality_label: Some("2160p".into()),
+            ..Default::default()
+        })
+        .await
+        .unwrap();
+    let rows = |files: Vec<scryer_application::TitleMediaFile>| {
+        let mut rows = files
+            .into_iter()
+            .map(|file| (file.id, file.file_path, file.role, file.profile_slot))
+            .collect::<Vec<_>>();
+        rows.sort_by(|left, right| left.0.cmp(&right.0));
+        rows
+    };
+    let before = rows(
+        fixture
+            .ctx
+            .media_files
+            .list_media_files_for_title(&fixture.title.id)
+            .await
+            .unwrap(),
+    );
+
+    for (policy, leftovers) in [
+        (ConflictPolicy::KeepOne, ConflictLeftovers::MediaOnly),
+        (ConflictPolicy::AdoptAll, ConflictLeftovers::PreserveAll),
+    ] {
+        let request = fixture.request(policy, leftovers);
+        let preview = fixture
+            .ctx
+            .app
+            .preview_pending_import_conflicts(&fixture.actor, request.clone())
+            .await
+            .unwrap();
+        assert_eq!(
+            preview.rows[0].error_reason.as_deref(),
+            Some(refusal::SPANS_QUALITY_PROFILES),
+            "{preview:?}"
+        );
+        assert_eq!(preview.actionable_count, 0);
+        assert!(
+            fixture
+                .ctx
+                .app
+                .resolve_pending_import_conflicts(
+                    &fixture.actor,
+                    ResolveConflictRequest {
+                        request,
+                        plan_fingerprint: preview.plan_fingerprint,
+                        confirm_permanent_delete: true,
+                    },
+                )
+                .await
+                .is_err()
+        );
+    }
+
+    assert_eq!(
+        rows(
+            fixture
+                .ctx
+                .media_files
+                .list_media_files_for_title(&fixture.title.id)
+                .await
+                .unwrap()
+        ),
+        before
+    );
+    assert_eq!(std::fs::read(&added_path).unwrap(), b"best movie contents");
+    assert_eq!(
+        std::fs::read(fixture.named.join("Emberfall.2024.720p.WEB-DL.mkv")).unwrap(),
+        b"inferior movie"
     );
 }
 
@@ -2210,7 +2297,7 @@ async fn conflict_private_journal_never_enters_generic_job_history_or_live_proje
             .progress_json
             .is_none()
     );
-    let live = tokio::time::timeout(std::time::Duration::from_secs(60), events.recv())
+    let live = tokio::time::timeout(std::time::Duration::from_mins(1), events.recv())
         .await
         .unwrap()
         .unwrap();
@@ -2219,7 +2306,7 @@ async fn conflict_private_journal_never_enters_generic_job_history_or_live_proje
     tracker
         .upsert_active_run(JobRun::from_record(&record, None))
         .await;
-    let completed = tokio::time::timeout(std::time::Duration::from_secs(60), events.recv())
+    let completed = tokio::time::timeout(std::time::Duration::from_mins(1), events.recv())
         .await
         .unwrap()
         .unwrap();
@@ -2368,17 +2455,15 @@ async fn conflict_retry_resumes_a_keep_one_that_failed_part_way() {
         panic!("a failed conflict resolution must stay resumable: {decision:?}");
     };
     let outcome = tokio::time::timeout(
-        std::time::Duration::from_secs(120),
+        std::time::Duration::from_mins(2),
         fixture.ctx.app.run_root_move(&operation_id, &plan),
     )
     .await
     .unwrap()
     .unwrap();
-    assert!(
-        matches!(
-            outcome.state,
-            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-        ),
+    assert_matches!(
+        outcome.state,
+        LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
         "{outcome:?}"
     );
     let files = fixture
@@ -2585,11 +2670,9 @@ async fn a_completed_operation_keeps_its_plan_and_its_per_title_file_page() {
         .await
         .unwrap()
         .expect("the operation row stays");
-    assert!(
-        matches!(
-            operation.state,
-            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-        ),
+    assert_matches!(
+        operation.state,
+        LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
         "{operation:?}"
     );
     assert!(operation.source_library_id.is_some());
@@ -2605,8 +2688,9 @@ async fn a_completed_operation_keeps_its_plan_and_its_per_title_file_page() {
         .await
         .expect("a completed operation authorizes");
     let decision = app.resume_location_operation(&operation_id).await.unwrap();
-    assert!(
-        matches!(decision, LocationResumeDecision::NotResumable(_)),
+    assert_matches!(
+        decision,
+        LocationResumeDecision::NotResumable(_),
         "{decision:?}"
     );
 

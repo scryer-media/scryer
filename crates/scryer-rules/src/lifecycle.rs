@@ -91,6 +91,8 @@ pub struct LifecycleInput {
     pub evaluation_time: DateTime<Utc>,
     pub subject: LifecycleSubjectDoc,
     pub library: LifecycleLibraryDoc,
+    /// The quality profile this evaluation is for.
+    pub quality_profile: LifecycleQualityProfileDoc,
     /// The title's own facts, at every level.
     pub facts: LifecycleFactsDoc,
     /// The season under evaluation, present only while a season is.
@@ -103,11 +105,12 @@ impl Serialize for LifecycleInput {
     fn serialize<S: Serializer>(&self, serializer: S) -> Result<S::Ok, S::Error> {
         let namespaces =
             serialize_fact_namespaces(&self.facts).map_err(serde::ser::Error::custom)?;
-        let mut state = serializer.serialize_struct("LifecycleInput", 8)?;
+        let mut state = serializer.serialize_struct("LifecycleInput", 9)?;
         state.serialize_field("schema_version", &self.schema_version)?;
         state.serialize_field("evaluation_time", &self.evaluation_time)?;
         state.serialize_field("subject", &self.subject)?;
         state.serialize_field("library", &self.library)?;
+        state.serialize_field("quality_profile", &self.quality_profile)?;
         state.serialize_field("facts", &namespaces.facts)?;
         state.serialize_field("observations", &namespaces.observations)?;
         if let Some(season) = &self.season {
@@ -211,6 +214,50 @@ pub struct LifecycleSubjectDoc {
 pub struct LifecycleLibraryDoc {
     pub id: String,
     pub name: String,
+}
+
+/// What an evaluation of a title covers.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum LifecycleEvaluationKind {
+    /// The whole title, every file of every quality profile. Title-wide
+    /// actions (deleting the title, moving it, tags, monitoring, notices)
+    /// are decided here.
+    Title,
+    /// One quality profile's files. Per-profile actions (deleting files,
+    /// searching, changing the quality profile, fetching subtitles) are
+    /// decided here.
+    QualityProfile,
+}
+
+/// The quality profile an evaluation is for, as `input.quality_profile`.
+///
+/// A title with one quality profile has a single evaluation of kind
+/// `title` that describes that profile and decides every action. A title
+/// with more than one has a `title` evaluation, which describes its main
+/// profile, and one `quality_profile` evaluation per profile.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct LifecycleQualityProfileDoc {
+    /// The profile's id. `None` when the title names no profile Scryer can
+    /// resolve.
+    pub id: Option<String>,
+    /// The profile's name, when known.
+    pub name: Option<String>,
+    /// Whether this is the title's main quality profile.
+    pub main: bool,
+    pub evaluation: LifecycleEvaluationKind,
+}
+
+impl LifecycleQualityProfileDoc {
+    /// The main profile of a title with a single evaluation.
+    pub fn main(id: Option<String>, name: Option<String>) -> Self {
+        Self {
+            id,
+            name,
+            main: true,
+            evaluation: LifecycleEvaluationKind::Title,
+        }
+    }
 }
 
 /// The fact snapshot, and the single source of truth for both input
@@ -1227,6 +1274,10 @@ pub fn synthetic_title_input() -> LifecycleInput {
             id: "library-1".to_string(),
             name: "Movies".to_string(),
         },
+        quality_profile: LifecycleQualityProfileDoc::main(
+            Some("profile-1".to_string()),
+            Some("Standard".to_string()),
+        ),
         facts: LifecycleFactsDoc {
             monitored: Observation::known(true),
             tags: Observation::known(vec!["keep".to_string()]),
@@ -1391,6 +1442,7 @@ mod tests {
     use super::*;
     use core::num::NonZeroU32;
     use core::time::Duration;
+    use std::assert_matches;
 
     fn policy(id: &str, body: &str) -> LifecyclePolicy {
         LifecyclePolicy {
@@ -1801,10 +1853,7 @@ mod tests {
 
     #[test]
     fn oversized_reason_list_is_rejected() {
-        let entries = (0..MAX_REASON_CODES + 1)
-            .map(|i| format!("\"reason_{i}\""))
-            .collect::<Vec<_>>()
-            .join(", ");
+        let entries = Vec::from_fn(MAX_REASON_CODES + 1, |i| format!("\"reason_{i}\"")).join(", ");
         let result = evaluate(&[policy(
             "too_many_reasons",
             &format!("unmonitor := true\n\nreasons := [{entries}]\n"),
@@ -1915,7 +1964,7 @@ mod tests {
             .evaluator()
             .evaluate(&synthetic_lifecycle_input())
             .expect_err("input should exceed the bound");
-        assert!(matches!(err, RulesError::InputTooLarge { .. }), "{err:?}");
+        assert_matches!(err, RulesError::InputTooLarge { .. }, "{err:?}");
     }
 
     #[test]

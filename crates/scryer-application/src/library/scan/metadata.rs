@@ -1276,8 +1276,7 @@ pub(crate) async fn prepare_movie_candidate_evidence(
             display_name: entry
                 .path
                 .file_stem()
-                .map(|stem| stem.to_string_lossy().into_owned())
-                .unwrap_or_default()
+                .map_or_default(|stem| stem.to_string_lossy().into_owned())
                 .trim()
                 .to_string(),
             nfo_path: None,
@@ -1814,6 +1813,7 @@ mod tests {
         MultiMetadataSearchResult, RichMetadataSearchItem,
     };
     use async_trait::async_trait;
+    use std::assert_matches;
     use std::path::{Path, PathBuf};
     use std::sync::{Arc, Mutex};
     use std::time::Duration;
@@ -3688,8 +3688,8 @@ mod tests {
             gateway.search_call_count(METADATA_TYPE_MOVIE, "Glass Harbor"),
             1
         );
-        assert!(
-            matches!(error, AppError::Repository(message) | AppError::RepositoryFailure { message, .. } | AppError::RepositoryFailed { message, .. } if message == "rate limited")
+        assert_matches!(
+            error, AppError::Repository(message) | AppError::RepositoryFailure { message, .. } | AppError::RepositoryFailed { message, .. } if message == "rate limited"
         );
     }
 
@@ -4149,8 +4149,7 @@ mod tests {
             path: path_to_stored_string(movie_path),
             display_name: movie_path
                 .file_stem()
-                .map(|stem| stem.to_string_lossy().into_owned())
-                .unwrap_or_default(),
+                .map_or_default(|stem| stem.to_string_lossy().into_owned()),
             nfo_path: None,
             size_bytes: None,
             source_signature_scheme: None,

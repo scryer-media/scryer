@@ -184,6 +184,7 @@ fn grabbed_payload(title_name: &str) -> DomainEventPayload {
         download_id: Some("dashboard-download-1".to_string()),
         episode_ids: vec![],
         release_facts: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     })
 }
 
@@ -207,6 +208,7 @@ fn upgraded_payload(title_name: &str) -> DomainEventPayload {
         size_bytes: Some(UPGRADED_SIZE_BYTES),
         import_id: None,
         source_ref: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     })
 }
 
@@ -229,6 +231,7 @@ fn imported_payload(title_name: &str) -> DomainEventPayload {
         size_bytes: Some(IMPORTED_SIZE_BYTES),
         upgrade: false,
         file_placements: Vec::new(),
+        profile_slot: scryer_domain::ProfileSlot::main(),
     })
 }
 
@@ -719,6 +722,27 @@ async fn graphql_storage_roots_report_each_library_size_from_its_catalog() {
     let empty_rows = storage_root_rows_for_path(&body, &empty_path);
     assert_eq!(empty_rows.len(), 1, "{body}");
     assert_eq!(empty_rows[0]["libraryBytes"], json!(0));
+
+    // A root's own size is the bytes of the titles that live in it. Asked
+    // for alone or beside the library's size, a library's one root holds the
+    // library's whole size.
+    for selection in ["rootBytes", "rootBytes libraryBytes"] {
+        let body = gql(
+            &ctx,
+            &format!("query {{ storageRoots {{ path libraryId {selection} }} }}"),
+            json!({}),
+        )
+        .await;
+        assert_no_errors(&body);
+        let sized_rows = storage_root_rows_for_path(&body, &sized_path);
+        assert_eq!(sized_rows[0]["rootBytes"], json!(4_000), "{body}");
+        let empty_rows = storage_root_rows_for_path(&body, &empty_path);
+        assert_eq!(empty_rows[0]["rootBytes"], json!(0), "{body}");
+        if selection.contains("libraryBytes") {
+            assert_eq!(sized_rows[0]["libraryBytes"], json!(4_000), "{body}");
+            assert_eq!(empty_rows[0]["libraryBytes"], json!(0), "{body}");
+        }
+    }
 }
 
 // ---------------------------------------------------------------------------

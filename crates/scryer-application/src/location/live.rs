@@ -281,7 +281,7 @@ impl TransferHub {
         let mut state = self.state.lock().unwrap_or_else(|e| e.into_inner());
         let op = state.operations.entry(operation.to_owned()).or_default();
         let key = (title.to_owned(), path.to_owned());
-        let completed = op.files.get_mut(&key).map_or(0, |file| {
+        let completed = op.files.get_mut(&key).map_or_default(|file| {
             file.done = true;
             file.copied.saturating_add(file.verified)
         });

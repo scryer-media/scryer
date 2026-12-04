@@ -1257,7 +1257,7 @@ fn expected_aggregate_order(
                     None => -1.0,
                 };
                 let expected =
-                    |f: &AggregateFixture| f.episodes.map_or(0, |(_, expected)| expected);
+                    |f: &AggregateFixture| f.episodes.map_or_default(|(_, expected)| expected);
                 directed(ratio(a).partial_cmp(&ratio(b)).unwrap())
                     .then_with(|| directed(expected(a).cmp(&expected(b))))
             }
@@ -1552,6 +1552,31 @@ async fn assert_catalog_aggregate_sorts(datastore: StoreDatastore) {
         )
     };
     assert_eq!(chunked, grouped);
+
+    // The same read split by the root folder each title records adds up to
+    // each library's own size, in one statement and past the bind limit.
+    let summed_by_root = |rows: Vec<scryer_application::LibraryRootManagedBytes>| {
+        let mut totals = std::collections::HashMap::new();
+        for row in rows {
+            *totals.entry(row.library_id).or_insert(0_i64) += row.managed_bytes;
+        }
+        totals
+    };
+    let by_root = summed_by_root(
+        TitleRepository::list_library_root_managed_bytes(&store, &libraries)
+            .await
+            .unwrap(),
+    );
+    assert_eq!(by_root, grouped);
+    let by_root_chunked = {
+        let _limit = crate::media::id_list_statements::lower_max_binds_for_tests(2);
+        summed_by_root(
+            TitleRepository::list_library_root_managed_bytes(&store, &libraries)
+                .await
+                .unwrap(),
+        )
+    };
+    assert_eq!(by_root_chunked, grouped);
 }
 
 /// The Episodes sort counts an episode as on disk, and as expected, under

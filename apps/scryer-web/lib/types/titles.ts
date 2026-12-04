@@ -6,6 +6,7 @@ import type {
   RequestRuleDecisionRecord,
 } from "./request-rule-sets";
 import type { ImportMode } from "./settings";
+import type { PosterCountdown } from "../utils/poster-countdown";
 
 export type { CanonicalMediaTag };
 
@@ -119,6 +120,10 @@ export type TitleMediaFileRecord = {
   sizeBytes?: number | null;
   qualityLabel?: string | null;
   scanStatus?: string | null;
+  /** The title's quality profile this file is kept under. */
+  qualityProfile?:
+    | import("@/lib/types/title-quality-profiles").QualityProfileAssignment
+    | null;
   createdAt?: string | null;
   videoCodec?: string | null;
   videoWidth?: number | null;
@@ -263,6 +268,8 @@ export type TitleRecord = {
   contentStatus?: string | null;
   posterUrl?: string | null;
   posterSourceUrl?: string | null;
+  /** When lifecycle rules will delete the title, for its poster's countdown. */
+  posterCountdown?: PosterCountdown | null;
   backgroundUrl?: string | null;
   backgroundSourceUrl?: string | null;
   runtimeMinutes?: number | null;
@@ -293,6 +300,19 @@ export type TitleRecord = {
   minAvailability?: string | null;
   movieAvailability?: MovieAvailabilityRecord | null;
   qualityProfileId?: string | null;
+  /** The main quality profile first, then each one the library adds. */
+  qualityProfiles?:
+    import("@/lib/types/title-quality-profiles").TitleQualityProfile[] | null;
+  /** The title's wanted scopes, each for one of its quality profiles. */
+  wantedItems?: {
+    items: {
+      id: string;
+      status: string;
+      qualityProfile?:
+        | import("@/lib/types/title-quality-profiles").QualityProfileAssignment
+        | null;
+    }[];
+  } | null;
   rootFolderId?: string;
   rootFolderPath?: string | null;
   /** Whether renaming is turned on for this title's media type. */
@@ -316,6 +336,8 @@ export type RootFolderOption = {
   id?: string;
   path: string;
   isDefault: boolean;
+  /** Bytes free on the root's volume when the source query selects it. */
+  availableBytes?: number | string | null;
 };
 
 export type TitleCatalogTagFilterOption = {
@@ -336,6 +358,11 @@ export type LibraryRootRecord = {
   isDefault: boolean;
   /** Titles currently under this root; read only where a query selects it. */
   titleCount?: number;
+  /**
+   * Bytes free on the root's volume, read only where a query selects it;
+   * null when the server has no current sample.
+   */
+  availableBytes?: number | string | null;
 };
 
 export type LibraryRecord = {

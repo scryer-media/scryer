@@ -1,4 +1,7 @@
-use super::{ActorKindValue, Long, MediaFacetValue, ReleaseDecidingStepValue};
+use super::{
+    ActorKindValue, Long, MediaFacetValue, QualityProfileAssignmentPayload,
+    ReleaseDecidingStepValue, TitleCatalogDateOperatorValue,
+};
 use async_graphql::{ComplexObject, Enum, ID, InputObject, Json, SimpleObject};
 use chrono::{DateTime, Utc};
 use scryer_domain::TitleHistoryEventType;
@@ -196,6 +199,14 @@ pub struct TitleHistoryEventPayload {
     /// How each imported file was placed, as the event recorded it.
     #[graphql(skip)]
     pub file_placements: Vec<scryer_domain::ImportFilePlacement>,
+    /// The quality profile of the title the event belongs to, when that is an
+    /// added quality profile. Null for the main quality profile, for events
+    /// with no title, and for a title no longer visible to the caller.
+    pub quality_profile: Option<QualityProfileAssignmentPayload>,
+    /// The quality profile key the event recorded; main for events recorded
+    /// before keys were. Named into `quality_profile` when that is selected.
+    #[graphql(skip)]
+    pub profile_slot: scryer_domain::ProfileSlot,
     /// Additional event data as JSON, or null when absent.
     pub data_json: Option<Json<serde_json::Value>>,
     /// Time the event occurred in UTC.
@@ -414,8 +425,31 @@ pub struct TitleHistoryFilterInput {
     pub collection_id: Option<ID>,
     /// Whether equivalent events should be grouped.
     pub group_by_event: Option<bool>,
+    /// When the event happened, or null for any time.
+    pub event_time: Option<TitleHistoryEventTimeInput>,
+    /// Who started the event: kept when any matches. A record with no recorded actor counts as `SYSTEM`.
+    pub actor_kinds: Option<Vec<ActorKindValue>>,
+    /// Who started the event: dropped when any matches.
+    pub exclude_actor_kinds: Option<Vec<ActorKindValue>>,
     /// Maximum number of events to return.
     pub limit: Option<i32>,
     /// Number of matching events to skip.
     pub offset: Option<i32>,
+}
+
+#[derive(InputObject, Clone)]
+/// When a history event happened. Days are whole days on the viewer's clock,
+/// set by `utcOffsetMinutes`, or UTC days without it.
+pub struct TitleHistoryEventTimeInput {
+    /// How days are picked.
+    pub operator: TitleCatalogDateOperatorValue,
+    /// Day count for the relative operators.
+    pub days: Option<i32>,
+    /// A `YYYY-MM-DD` day for `BEFORE`, `AFTER` and `BETWEEN`.
+    pub date: Option<String>,
+    /// The last `YYYY-MM-DD` day for `BETWEEN`.
+    pub end_date: Option<String>,
+    /// Minutes the viewer's clock is ahead of UTC, so today and each day
+    /// start at the viewer's midnight. Less than a day either way.
+    pub utc_offset_minutes: Option<i32>,
 }

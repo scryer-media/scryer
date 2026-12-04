@@ -1,0 +1,7 @@
+# The two instance-wide lifecycle switches. Read-only. Variables: none.
+query LifecycleGates {
+  lifecycleInstanceGates {
+    enabled
+    actionsPaused
+  }
+}

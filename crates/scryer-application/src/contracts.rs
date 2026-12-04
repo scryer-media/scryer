@@ -232,6 +232,9 @@ pub struct DownloadSubmission {
     pub request_signature: Option<String>,
     pub purpose: DownloadSubmissionPurpose,
     pub scope: SubmissionScope,
+    /// The quality profile the release was grabbed for; the main one unless
+    /// the grab searched an added quality profile.
+    pub profile_slot: ProfileSlot,
 }
 
 /// A grab intent no client job has bound yet, with the moment it was
@@ -948,6 +951,8 @@ pub struct SubmissionScopeConflict {
     pub scope: SubmissionScope,
     pub state: Option<DownloadQueueState>,
     pub replaceable: bool,
+    /// The quality profile the conflicting download was made for.
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -1100,6 +1105,8 @@ pub struct AcquisitionScopeCoordinates {
     pub episode_id: Option<String>,
     pub collection_id: Option<String>,
     pub series_movie_link_id: Option<String>,
+    /// The quality profile the row is kept under.
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 /// The acquisition state rows of one title in one status, counted.
@@ -1480,6 +1487,9 @@ pub struct InsertMediaFileInput {
     /// (`canonical_scoring::persisted_announced_size_bytes`); `None` otherwise.
     pub announced_size_bytes: Option<i64>,
     pub role: MediaFileRole,
+    /// The quality profile the file is filed under; the main one by default.
+    /// An existing row at the same path keeps the profile it already has.
+    pub profile_slot: ProfileSlot,
     pub source_signature_scheme: Option<String>,
     pub source_signature_value: Option<String>,
     pub quality_label: Option<String>,
@@ -1595,6 +1605,8 @@ pub struct FileEpisodeLinkRecord {
     pub file_id: String,
     pub episode_id: String,
     pub role: MediaFileRole,
+    /// Always the linked file's own quality profile.
+    pub profile_slot: ProfileSlot,
     pub is_filler: bool,
 }
 
@@ -1683,6 +1695,83 @@ pub enum EpisodeLinkReplacement {
     Skipped,
 }
 
+/// An operator's request to keep one media file under another quality
+/// profile of its title.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MediaFileProfileMoveRequest {
+    pub file_id: String,
+    pub title_id: String,
+    /// The quality profile the caller read the file under. A file kept under
+    /// another one by now is not moved.
+    pub from_profile_slot: ProfileSlot,
+    pub to_profile_slot: ProfileSlot,
+}
+
+/// What a move to another quality profile changed, in enough detail to undo
+/// it. Only the moved file's own rows change: no other file is promoted or
+/// demoted.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct MediaFileProfileMove {
+    pub file_id: String,
+    pub from_profile_slot: ProfileSlot,
+    pub to_profile_slot: ProfileSlot,
+    /// The file's own role before the move.
+    pub previous_role: MediaFileRole,
+    /// The file's own role now. A file that serves episodes keeps its own
+    /// role; its episode links carry the role that counts.
+    pub role: MediaFileRole,
+    /// The file's episode links before the move.
+    pub previous_links: Vec<FileEpisodeLinkRecord>,
+    /// The file's episode links now, under the new quality profile.
+    pub links: Vec<FileEpisodeLinkRecord>,
+    /// The series movies the file serves; their links carry no quality
+    /// profile and are left as they are.
+    pub series_movie_link_ids: Vec<String>,
+}
+
+impl MediaFileProfileMove {
+    /// Whether the file serves as a primary file under the quality profile it
+    /// left.
+    pub fn was_primary(&self) -> bool {
+        if self.previous_links.is_empty() {
+            self.previous_role.is_primary()
+        } else {
+            self.previous_links
+                .iter()
+                .any(|link| link.role.is_primary())
+        }
+    }
+
+    /// Whether the file serves as a primary file under its new quality
+    /// profile.
+    pub fn is_primary(&self) -> bool {
+        if self.links.is_empty() {
+            self.role.is_primary()
+        } else {
+            self.links.iter().any(|link| link.role.is_primary())
+        }
+    }
+}
+
+/// What undoing a move to another quality profile put back.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct MediaFileProfileRestore {
+    /// The file, or one of its episode links, came back additional rather
+    /// than primary: the quality profile it left gained a primary file for
+    /// that scope while it was away.
+    pub returned_as_additional: bool,
+}
+
+/// What a request to move one file to another quality profile did. Every
+/// variant but `Moved` wrote nothing.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MediaFileProfileMoveOutcome {
+    Moved(MediaFileProfileMove),
+    /// The file is gone, belongs to another title, or is no longer kept under
+    /// the quality profile the caller read it under.
+    Stale,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct TitleHistoryFilter {
     pub event_types: Option<Vec<TitleHistoryEventType>>,
@@ -1692,9 +1781,101 @@ pub struct TitleHistoryFilter {
     pub download_id: Option<String>,
     pub episode_id: Option<String>,
     pub collection_id: Option<String>,
+    /// Keep events whose time falls in this day range, counted in the
+    /// viewer's days from the application clock; `None` keeps every time.
+    pub occurred: Option<TitleHistoryOccurred>,
+    /// Who started the event, any-of. Empty keeps every actor kind.
+    pub actor_kinds: Vec<scryer_domain::DomainEventActorKind>,
+    /// Actor kinds to drop.
+    pub exclude_actor_kinds: Vec<scryer_domain::DomainEventActorKind>,
+    /// Conditions on each event's title, the ones the catalog takes. Any
+    /// condition keeps only events of a catalog title that passes it.
+    pub title: crate::TitleCatalogFilter,
     pub group_by_event: bool,
     pub limit: usize,
     pub offset: usize,
+}
+
+/// A day range on a history event's time.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TitleHistoryOccurred {
+    pub range: TitleCatalogDateRange,
+    /// Keep the events outside the range instead.
+    pub negate: bool,
+    /// Minutes the viewer's clock is ahead of UTC. Days, today included,
+    /// start at the viewer's midnight; 0 counts UTC days.
+    pub utc_offset_minutes: i32,
+}
+
+/// The history conditions a store applies, with relative days already
+/// resolved to instants. A read-side view only: nothing recorded or retained
+/// changes with it.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TitleHistoryConditions {
+    /// First instant kept, inclusive.
+    pub occurred_from: Option<DateTime<Utc>>,
+    /// First instant past the range, exclusive.
+    pub occurred_until: Option<DateTime<Utc>>,
+    /// Keep the events outside `occurred_from..occurred_until` instead.
+    pub occurred_negate: bool,
+    pub actor_kinds: Vec<scryer_domain::DomainEventActorKind>,
+    pub exclude_actor_kinds: Vec<scryer_domain::DomainEventActorKind>,
+}
+
+impl TitleHistoryConditions {
+    /// The store conditions of `filter`, with its day range read in the
+    /// viewer's days as of `now`.
+    pub fn from_filter(filter: &TitleHistoryFilter, now: DateTime<Utc>) -> Self {
+        let mut conditions = Self {
+            actor_kinds: filter.actor_kinds.clone(),
+            exclude_actor_kinds: filter.exclude_actor_kinds.clone(),
+            ..Self::default()
+        };
+        if let Some(occurred) = &filter.occurred {
+            // An offset past a day is not a clock; it reads as UTC.
+            let offset =
+                chrono::FixedOffset::east_opt(occurred.utc_offset_minutes.saturating_mul(60))
+                    .unwrap_or(chrono::FixedOffset::east_opt(0).expect("UTC is an offset"));
+            let today = now.with_timezone(&offset).date_naive();
+            let (first, last) = occurred.range.bounds(today);
+            let start_of = |day: chrono::NaiveDate| {
+                day.and_time(chrono::NaiveTime::MIN)
+                    .and_local_timezone(offset)
+                    .single()
+                    .map(|start| start.with_timezone(&Utc))
+            };
+            conditions.occurred_from = first.and_then(start_of);
+            conditions.occurred_until = last.and_then(|day| day.succ_opt()).and_then(start_of);
+            conditions.occurred_negate = occurred.negate;
+        }
+        conditions
+    }
+
+    /// Whether an event at `occurred_at` by `actor_kind` passes. A record
+    /// whose time cannot be read passes no time range and every negated one.
+    pub fn matches(
+        &self,
+        occurred_at: &str,
+        actor_kind: Option<scryer_domain::DomainEventActorKind>,
+    ) -> bool {
+        let actor_kind = actor_kind.unwrap_or(scryer_domain::DomainEventActorKind::System);
+        if !self.actor_kinds.is_empty() && !self.actor_kinds.contains(&actor_kind) {
+            return false;
+        }
+        if self.exclude_actor_kinds.contains(&actor_kind) {
+            return false;
+        }
+        if self.occurred_from.is_none() && self.occurred_until.is_none() {
+            return true;
+        }
+        let inside = DateTime::parse_from_rfc3339(occurred_at)
+            .map(|at| at.with_timezone(&Utc))
+            .is_ok_and(|at| {
+                self.occurred_from.is_none_or(|from| at >= from)
+                    && self.occurred_until.is_none_or(|until| at < until)
+            });
+        inside != self.occurred_negate
+    }
 }
 
 /// One page of title history. It carries no count of the matching records:
@@ -1727,12 +1908,17 @@ pub struct DashboardActivityStats {
 /// backing it. Usage is `None` when the filesystem could not be inspected.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct StorageRootUsage {
+    /// The root folder's own id, which titles record as their root.
+    pub root_id: String,
     pub path: String,
     pub library_id: String,
     pub library_name: String,
     pub facet: MediaFacet,
     pub used_bytes: Option<i64>,
     pub total_bytes: Option<i64>,
+    /// Why the figures may be another disk's, when the root lies on a share
+    /// known to answer that way.
+    pub capacity_caveat: Option<crate::CapacityCaveat>,
 }
 
 /// A release to block for a title.
@@ -1967,8 +2153,7 @@ impl DownloadClientAddRequest {
         let mut candidates = self
             .staged_nzb
             .as_ref()
-            .map(|staged| staged.password_candidates.clone())
-            .unwrap_or_default();
+            .map_or_default(|staged| staged.password_candidates.clone());
         if let Some(ResolvedDownloadArtifact::Nzb {
             password_candidates,
             ..
@@ -2240,6 +2425,7 @@ mod tests {
             request_signature: None,
             purpose: super::DownloadSubmissionPurpose::Standard,
             scope: super::SubmissionScope::Orphan,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         }
     }
 

@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
-import { toast } from "sonner";
+import { toast } from "@/components/ui/sonner";
 import {
   ERROR_REASON_KEYS,
   hasGraphQlErrorReason,

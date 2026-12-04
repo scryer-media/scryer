@@ -1568,6 +1568,93 @@ async fn graphql_movie_rejects_season_folder_options_and_ignores_legacy_tags() {
     );
 }
 
+async fn monitor_policy_series(ctx: &TestContext, name: &str) -> (Title, Vec<Episode>) {
+    let title = create_catalog_title(ctx, name, MediaFacet::Series, vec![], vec![], true).await;
+    let season = ctx
+        .shows
+        .create_collection(Collection {
+            id: Id::new().0,
+            title_id: title.id.clone(),
+            collection_type: scryer_domain::CollectionType::Season,
+            collection_index: "1".to_string(),
+            label: Some("Season 1".to_string()),
+            ordered_path: None,
+            narrative_order: None,
+            first_episode_number: Some("1".to_string()),
+            last_episode_number: Some("2".to_string()),
+            monitored: true,
+            created_at: chrono::Utc::now(),
+        })
+        .await
+        .expect("create season collection");
+    let mut episodes = Vec::new();
+    for number in ["1", "2"] {
+        episodes.push(
+            create_series_scan_episode(
+                ctx,
+                &title,
+                &season,
+                "1",
+                number,
+                &format!("S01E0{number}"),
+            )
+            .await,
+        );
+    }
+    (title, episodes)
+}
+
+async fn episode_monitored(ctx: &TestContext, episode_id: &str) -> bool {
+    ctx.shows
+        .get_episode_by_id(episode_id)
+        .await
+        .expect("load episode")
+        .expect("episode exists")
+        .monitored
+}
+
+async fn update_title_options(ctx: &TestContext, title_id: &str, options: serde_json::Value) {
+    let body = gql(
+        ctx,
+        r#"mutation($input: UpdateTitleInput!) { updateTitle(input: $input) { id } }"#,
+        json!({ "input": { "titleId": title_id, "options": options } }),
+    )
+    .await;
+    assert_no_errors(&body);
+}
+
+#[tokio::test]
+async fn graphql_update_title_monitor_type_applies_to_existing_episodes() {
+    let ctx = TestContext::new().await;
+    let (first, first_episodes) = monitor_policy_series(&ctx, "Monitor Policy A").await;
+    let (second, second_episodes) = monitor_policy_series(&ctx, "Monitor Policy B").await;
+    let all_episodes = first_episodes.iter().chain(&second_episodes);
+
+    for title in [&first, &second] {
+        update_title_options(&ctx, &title.id, json!({ "monitorType": "NONE" })).await;
+    }
+    for episode in all_episodes.clone() {
+        assert!(!episode_monitored(&ctx, &episode.id).await);
+    }
+
+    for title in [&first, &second] {
+        update_title_options(&ctx, &title.id, json!({ "monitorType": "ALL_EPISODES" })).await;
+    }
+    for episode in all_episodes {
+        assert!(episode_monitored(&ctx, &episode.id).await);
+    }
+
+    ctx.shows
+        .set_episodes_monitored(std::slice::from_ref(&first_episodes[1].id), false)
+        .await
+        .expect("unmonitor one episode");
+    update_title_options(&ctx, &first.id, json!({ "monitorSpecials": true })).await;
+    assert!(
+        !episode_monitored(&ctx, &first_episodes[1].id).await,
+        "an edit that leaves the monitor type alone keeps per-episode choices"
+    );
+}
+
 #[tokio::test]
 async fn graphql_add_title_root_folder_id_validates_library_and_infers_library() {
     let ctx = TestContext::new().await;
@@ -3032,8 +3119,7 @@ async fn graphql_movie_entity_ratings_and_credits_are_read_from_local_storage() 
         .as_str()
         .expect("movie credit portrait proxy URL");
     let token = image_url
-        .strip_prefix("/images/media/")
-        .and_then(|value| value.strip_suffix("/w185"))
+        .strip_circumfix("/images/media/", "/w185")
         .expect("movie credit portraits should use the local media route");
     assert!(!image_url.contains("images.example.com"));
 
@@ -4778,6 +4864,7 @@ async fn graphql_wanted_items_reports_standby_count_for_the_scope_anchor() {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: now.to_rfc3339(),
             updated_at: now.to_rfc3339(),
         })
@@ -4820,6 +4907,7 @@ async fn graphql_wanted_items_reports_standby_count_for_the_scope_anchor() {
                 last_decision_code: None,
                 release_age_unknown: false,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
             .await
             .expect("seed standby release");
@@ -4892,6 +4980,7 @@ async fn graphql_delete_title_cleans_title_workflow_state() {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: "2026-03-12T00:00:00Z".to_string(),
             updated_at: "2026-03-12T00:00:00Z".to_string(),
         })
@@ -4931,6 +5020,7 @@ async fn graphql_delete_title_cleans_title_workflow_state() {
         last_decision_code: None,
         release_age_unknown: false,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     })
     .await
     .expect("seed pending release");
@@ -4954,6 +5044,7 @@ async fn graphql_delete_title_cleans_title_workflow_state() {
             purpose: scryer_application::DownloadSubmissionPurpose::Standard,
             scope: scryer_application::SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("seed download submission");

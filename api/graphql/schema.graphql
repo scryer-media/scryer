@@ -350,6 +350,11 @@ type ActivityEventPayload {
 	"""
 	episodeIds: [ID!]!
 	"""
+	Name of the release the activity is about, such as a grabbed or failed
+	download, or null when it is not about one release.
+	"""
+	releaseName: String
+	"""
 	Human-readable activity message.
 	"""
 	message: String!
@@ -963,6 +968,18 @@ input ApproveMediaRequestInput {
 	inherits, and a value replaces the request's.
 	"""
 	preferredAudioLanguages: [String!]
+	"""
+	Keys of the request library's added quality profiles to switch off
+	for the title the approval creates. Omitted or null applies what the
+	request's rules chose; a list, empty included, replaces it and needs
+	Manage Library on the request's library or the catalog settings
+	permission. The main quality profile cannot be switched off: a key the
+	library does not add is refused with `PROFILE_SLOTS_UNKNOWN_KEY`, and
+	an empty or malformed key with `PROFILE_SLOTS_INVALID_KEY`. A title
+	already in the library keeps its own choices, and its keys are not
+	checked.
+	"""
+	disabledQualityProfileKeys: [String!]
 }
 
 """
@@ -1580,6 +1597,64 @@ type BoolConfigValuePayload {
 }
 
 """
+What switching an added quality profile for many titles did.
+"""
+type BulkQualityProfileSwitchPayload {
+	"""
+	Titles whose choice changed.
+	"""
+	changed: Int!
+	"""
+	Titles that already had the quality profile switched as asked.
+	"""
+	unchanged: Int!
+	"""
+	Titles left alone, counted by reason.
+	"""
+	skipped: [BulkQualityProfileSwitchSkipPayload!]!
+}
+
+"""
+Titles a bulk change left alone for one reason.
+"""
+type BulkQualityProfileSwitchSkipPayload {
+	"""
+	Stable reason code, such as PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY when a
+	title's library does not add the quality profile, or
+	PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE when the title chose another
+	quality profile for that key.
+	"""
+	reason: String!
+	"""
+	How many titles were left alone for this reason.
+	"""
+	count: Int!
+}
+
+"""
+What kind of episode a calendar entry is, from its stored season and episode numbers.
+"""
+enum CalendarEntryKindValue {
+	"""
+	Season 1, episode 1.
+	"""
+	SERIES_PREMIERE
+	"""
+	Episode 1 of a numbered season.
+	"""
+	SEASON_PREMIERE
+	"""
+	The last stored episode of a numbered season, once a later season
+	has an episode or the title has ended.
+	"""
+	SEASON_FINALE
+	"""
+	An episode of season 0.
+	"""
+	SPECIAL
+}
+
+"""
 Calendar episode with title, library, monitoring, and air-date context.
 """
 type CalendarEpisodePayload {
@@ -1660,6 +1735,42 @@ type CalendarEpisodePayload {
 	Provider-native playback links available to the current user.
 	"""
 	playbackLinks: [MediaServerPlaybackLinkPayload!]!
+}
+
+"""
+Optional predicates for narrowing the calendar. They change what the calendar shows, never the calendar feed.
+"""
+input CalendarFilterInput {
+	"""
+	Conditions on each entry's title, the ones the catalog takes. `titleIds` and `rootFolderIds` are accepted as on the catalog.
+	"""
+	titleFilter: TitleCatalogFilterInput
+	"""
+	Keep entries of any of these kinds; null or empty keeps every kind. Movies have no kind, so any kind here leaves them out.
+	"""
+	kinds: [CalendarEntryKindValue!]
+	"""
+	Drop entries of any of these kinds.
+	"""
+	excludeKinds: [CalendarEntryKindValue!]
+	"""
+	Conditions on an episode's own title, ANDed. A movie has no episode title, so it passes only the negated operators.
+	"""
+	episodeTitle: [CalendarTextConditionInput!]
+}
+
+"""
+A text match on an episode's own title. Matching ignores case.
+"""
+input CalendarTextConditionInput {
+	"""
+	How the episode title compares with `value`.
+	"""
+	operator: TitleCatalogTextOperatorValue!
+	"""
+	The text compared.
+	"""
+	value: String!
 }
 
 """
@@ -2189,6 +2300,14 @@ type CollectionPayload {
 	"""
 	createdAt: DateTime!
 	"""
+	When a lifecycle rule will first delete something in this season, for
+	the countdown drawn over its poster: the same date its pushed season
+	badge shows. Null when nothing in it is dated, while lifecycle is off,
+	or while deletion dates are not shown on posters. Read together with
+	the request's other countdowns.
+	"""
+	posterCountdown: TitlePosterCountdownPayload
+	"""
 	Aggregated live media-file size for this collection.
 	"""
 	sizeBytes: Long
@@ -2665,6 +2784,10 @@ input CreateMediaServerConnectionInput {
 	"""
 	embyConnectEnabled: Boolean
 	"""
+	Native API address of a Silo server behind a Jellyfin connection.
+	"""
+	siloApiUrl: String
+	"""
 	Emby Connect account name used to authenticate the connection.
 	"""
 	embyConnectUsernameOrEmail: String
@@ -3015,6 +3138,34 @@ input CreateRuleSetInput {
 }
 
 """
+A filter to save for the authenticated user.
+"""
+input CreateSavedFilterInput {
+	"""
+	The page the filter is saved on.
+	"""
+	scope: SavedFilterScopeValue!
+	"""
+	Name, 1 to 120 characters after trimming; unique per scope, ignoring case.
+	"""
+	name: String!
+	"""
+	The catalog filter, a JSON object of at most 64 KiB when serialized.
+	"""
+	conditions: JSON!
+	"""
+	The sort and layout to restore with the filter, a JSON object of at most
+	8 KiB when serialized. Omitted or null keeps the catalog's view.
+	"""
+	view: JSON
+	"""
+	Whether the page it is saved on opens with this filter; replaces that
+	page's previous default. Omitted means false.
+	"""
+	isDefault: Boolean
+}
+
+"""
 Goals and removal behavior for a new seeding profile.
 """
 input CreateSeedingProfileInput {
@@ -3190,6 +3341,11 @@ type CutoffUnmetItemPayload {
 	Number of indexers selected by routing.
 	"""
 	indexersRouted: Int!
+	"""
+	Quality profile whose cutoff the target falls short of, or null when
+	the title is no longer visible to the caller.
+	"""
+	qualityProfile: QualityProfileAssignmentPayload
 }
 
 """
@@ -4499,6 +4655,10 @@ input DiscoveryHomeFilterOptionsInput {
 	Include unresolved items in option generation; defaults to false when omitted.
 	"""
 	includeUnresolved: Boolean
+	"""
+	Facets to list options for; omitted or empty lists every facet the caller can discover.
+	"""
+	contentTypes: [MediaFacetValue!]
 }
 
 """
@@ -4551,6 +4711,38 @@ input DiscoveryHomeFiltersInput {
 	Inclusive rating floor on a finite 0 through 10 scale.
 	"""
 	minimumRating: Float
+	"""
+	Drop titles having any of these canonical genre tag keys.
+	"""
+	excludeGenreTagKeys: [String!]
+	"""
+	Drop titles having any of these canonical theme tag keys.
+	"""
+	excludeThemeTagKeys: [String!]
+	"""
+	Rating conditions, each on one source's own scale. Combined with `ratingsMatch`.
+	"""
+	ratings: [TitleCatalogRatingConditionInput!]
+	"""
+	Whether a title must pass every rating condition or any one; null means ALL.
+	"""
+	ratingsMatch: TitleCatalogMatchValue
+	"""
+	Under ALL, let a title a condition's source has not rated pass that condition. Under ANY, keep a title none of the sources rates. Null or false keeps neither.
+	"""
+	ratingsIncludeUnrated: Boolean
+	"""
+	Include and exclude lists over stored values such as language, country or age rating. Conditions are ANDed.
+	"""
+	values: [DiscoveryValueConditionInput!]
+	"""
+	Text conditions, ANDed. Matching ignores case.
+	"""
+	texts: [DiscoveryTextConditionInput!]
+	"""
+	Number conditions on the content ratings, ANDed. A title without the number fails its condition.
+	"""
+	numbers: [DiscoveryNumberConditionInput!]
 }
 
 """
@@ -5092,6 +5284,42 @@ type DiscoveryNeighborsPayload {
 }
 
 """
+One number condition.
+"""
+input DiscoveryNumberConditionInput {
+	"""
+	The number compared.
+	"""
+	field: DiscoveryNumberFieldValue!
+	"""
+	How it is compared.
+	"""
+	operator: TitleCatalogNumberOperatorValue!
+	"""
+	The bound: years for an age, a level for a certification.
+	"""
+	value: Float!
+	"""
+	Upper bound for `BETWEEN`.
+	"""
+	maximum: Float
+}
+
+"""
+A number discovery can compare, read from the title's content ratings.
+"""
+enum DiscoveryNumberFieldValue {
+	"""
+	The minimum age the content ratings imply: the US rating's, else the first one that gives an age.
+	"""
+	MINIMUM_AGE
+	"""
+	The US certification's level: 0 for G, TV-Y, TV-Y7 and TV-G; 1 for PG and TV-PG; 2 for PG-13 and TV-14; 3 for R; 4 for NC-17 and TV-MA.
+	"""
+	CERTIFICATION_LEVEL
+}
+
+"""
 A discovery section containing a title, origin surface, count, and items.
 """
 type DiscoverySectionPayload {
@@ -5227,6 +5455,74 @@ type DiscoverySyncStatusPayload {
 	Number of discovery context changes not yet incorporated into a completed snapshot.
 	"""
 	pendingContextChangeCount: Long!
+}
+
+"""
+One text condition. A missing text reads as empty.
+"""
+input DiscoveryTextConditionInput {
+	"""
+	The text compared.
+	"""
+	field: DiscoveryTextFieldValue!
+	"""
+	How it is compared.
+	"""
+	operator: TitleCatalogTextOperatorValue!
+	"""
+	The value compared against.
+	"""
+	value: String!
+}
+
+"""
+A stored text discovery can match.
+"""
+enum DiscoveryTextFieldValue {
+	"""
+	The title as shown.
+	"""
+	TITLE
+	"""
+	The title in its original language.
+	"""
+	ORIGINAL_TITLE
+}
+
+"""
+Any-of and none-of lists over one stored value. Matching ignores case. A title without the value fails the include list and passes the exclude list.
+"""
+input DiscoveryValueConditionInput {
+	"""
+	The value compared.
+	"""
+	field: DiscoveryValueFieldValue!
+	"""
+	Keep titles holding any of these; null or empty keeps every title.
+	"""
+	include: [String!]
+	"""
+	Drop titles holding any of these.
+	"""
+	exclude: [String!]
+}
+
+"""
+A stored value discovery can include or exclude titles by.
+"""
+enum DiscoveryValueFieldValue {
+	"""
+	The title's original language code, such as `ja`.
+	"""
+	ORIGINAL_LANGUAGE
+	"""
+	The title's country of origin, such as `JP`.
+	"""
+	COUNTRY
+	"""
+	A US certification, such as `PG-13` or `TV-MA`.
+	"""
+	AGE_RATING
 }
 
 """
@@ -5603,6 +5899,11 @@ enum DomainEventTypeValue {
 	A lifecycle rule applied its actions and sent its own message.
 	"""
 	LIFECYCLE_RULE_NOTIFIED
+	"""
+	The dates lifecycle rules will delete titles, seasons or episodes on
+	may have moved, for posters that show them.
+	"""
+	LIFECYCLE_DELETION_DATES_CHANGED
 }
 
 """
@@ -6926,6 +7227,14 @@ type EpisodePayload {
 	Time when the episode record was created, in UTC.
 	"""
 	createdAt: DateTime!
+	"""
+	When a lifecycle rule will delete this episode, for the countdown drawn
+	over its title card: the same date its pushed episode badge shows.
+	Null when it is not dated, while lifecycle is off, or while deletion
+	dates are not shown on posters. Read together with the request's other
+	countdowns.
+	"""
+	posterCountdown: TitlePosterCountdownPayload
 	"""
 	Aggregated live media-file size for this episode.
 	"""
@@ -8734,6 +9043,10 @@ type GeneralSettingsPayload {
 	Additional trusted plugin HTTP certificates.
 	"""
 	pluginHttpTrustedCertificates: [PluginHttpTrustedCertificatePayload!]!
+	"""
+	Instance-wide metadata language (ISO 639-3) that discovery and title metadata are fetched in. Change it with `rehydrateAllMetadata`.
+	"""
+	metadataLanguage: String!
 }
 
 """
@@ -10899,6 +11212,12 @@ input IssueInteractiveReleaseCandidateTokenInput {
 	Optional episode label or number for an episode target; requires `season`.
 	"""
 	episode: String
+	"""
+	Key of the title's quality profile the release is grabbed for; omitted
+	or empty grabs it for the main quality profile. Pass the key the
+	search was run for.
+	"""
+	qualityProfileKey: String
 }
 
 """
@@ -11678,6 +11997,34 @@ enum LibraryPermissionValue {
 }
 
 """
+A quality profile a library adds to every title it holds, beside each
+title's main quality profile.
+"""
+type LibraryQualityProfilePayload {
+	"""
+	Opaque key of this added quality profile. Files, searches and imports
+	name it to address this profile.
+	"""
+	key: String!
+	"""
+	The quality profile titles keep files under.
+	"""
+	qualityProfileId: ID!
+	"""
+	Name of the quality profile, or null when it no longer exists.
+	"""
+	qualityProfileName: String
+	"""
+	Where the profile's files are kept.
+	"""
+	placement: QualityProfilePlacementValue!
+	"""
+	Order among the library's added quality profiles, lowest first.
+	"""
+	position: Int!
+}
+
+"""
 Library root-folder identity, path, and default marker.
 """
 type LibraryRootPayload {
@@ -11697,6 +12044,10 @@ type LibraryRootPayload {
 	Titles in this library whose root is this root; removing the root takes them out of the catalog.
 	"""
 	titleCount: Int!
+	"""
+	Bytes free on the root's volume, from the newest storage sample; null when no current sample exists.
+	"""
+	availableBytes: Long
 }
 
 """
@@ -13685,6 +14036,10 @@ type LinkedFilmOtherTitlePreviewPayload {
 	Film file preview fingerprint to send back in `linkedFilmOthers` for `BOTH_NAMES`, or null when the other film file cannot be removed.
 	"""
 	previewFingerprint: String
+	"""
+	The other title's film file, the id to send back with `previewFingerprint` in `linkedFilmOthers` for `BOTH_NAMES`; or null when hidden or when it holds more than one film file.
+	"""
+	fileId: ID
 }
 
 """
@@ -15861,6 +16216,34 @@ type LocationMergePreviewPayload {
 	rows retire with it.
 	"""
 	sourceRecordsDropped: Long!
+	"""
+	Files of the merging title kept for an added quality profile the
+	surviving title does not have. Each one blocks the merge.
+	"""
+	qualityProfileBlocks: [LocationMergeQualityProfileBlockPayload!]!
+}
+
+"""
+A file of the merging title kept for an added quality profile the
+surviving title does not have.
+"""
+type LocationMergeQualityProfileBlockPayload {
+	"""
+	The blocking media file.
+	"""
+	fileId: ID!
+	"""
+	The file's name on disk, or null when the catalog could not name it.
+	"""
+	fileName: String
+	"""
+	Key of the merging title's quality profile the file is kept for.
+	"""
+	qualityProfileKey: String!
+	"""
+	Stable reason code: `LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION`.
+	"""
+	reasonCode: String!
 }
 
 """
@@ -17635,6 +18018,12 @@ input ManualImportCandidateMappingInput {
 	Explicit playback title and episode mappings for one intact ISO image.
 	"""
 	discSelection: MediaDiscSelectionInput
+	"""
+	Key of the title's quality profile the file is imported for; omitted
+	keeps the download's own: the profile it was grabbed for, or the main
+	one.
+	"""
+	qualityProfileKey: String
 }
 
 """
@@ -17791,6 +18180,11 @@ input ManualImportVerdictRequestInput {
 	Episode IDs the candidate is mapped to; IDs outside the selection's title are ignored.
 	"""
 	episodeIds: [ID!]!
+	"""
+	Key of the title's quality profile the candidate would be imported
+	for; omitted keeps the download's own.
+	"""
+	qualityProfileKey: String
 }
 
 """
@@ -19649,6 +20043,15 @@ type MediaServerConnectionPayload {
 	"""
 	embyConnectEnabled: Boolean!
 	"""
+	Native API address of a Silo server behind a Jellyfin connection.
+	"""
+	siloApiUrl: String
+	"""
+	Whether the server answered as Silo at that address when the
+	connection was last saved or tested.
+	"""
+	siloDetected: Boolean!
+	"""
 	Configured external-to-local path mappings.
 	"""
 	pathMappings: [MediaServerPathMappingPayload!]!
@@ -20810,9 +21213,55 @@ enum MonitorTypeValue {
 	"""
 	ALL_SEASON_PILOTS
 	"""
+	Monitor every episode of season 1 only.
+	"""
+	FIRST_SEASON
+	"""
 	Explicitly select no episodes; exposed as `NONE` in GraphQL.
 	"""
 	NONE
+}
+
+"""
+Move a file to another of its title's quality profiles.
+"""
+input MoveMediaFileToQualityProfileInput {
+	"""
+	File to move.
+	"""
+	mediaFileId: ID!
+	"""
+	Key of the quality profile to move it to; empty for the main one.
+	"""
+	qualityProfileKey: String!
+}
+
+"""
+A file moved to another of its title's quality profiles.
+"""
+type MoveMediaFileToQualityProfilePayload {
+	"""
+	The file as stored now: its quality profile, role and path.
+	"""
+	file: TitleMediaFilePayload!
+	"""
+	Where the file was before the move.
+	"""
+	previousPath: String!
+	"""
+	Key of the quality profile the file left; empty for the main one.
+	"""
+	previousQualityProfileKey: String!
+	"""
+	Whether the file is a primary file under its new quality profile. It
+	arrives as an additional file where that profile already has one.
+	"""
+	arrivedAsPrimary: Boolean!
+	"""
+	Whether the file was a primary file under the quality profile it left,
+	which then wants a file again.
+	"""
+	leftPrimary: Boolean!
 }
 
 """
@@ -21551,7 +22000,7 @@ type MutationRoot {
 	"""
 	setMyUiSettings(
 		"""
-		Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, hidden_facets, language or table_columns keeps its current value.
+		Complete UI settings to save; omitted or null date_time_format, discovery_grid_hide_owned, discovery_grid_hide_requested, hidden_facets, language, restore_last_catalog_filters or table_columns keeps its current value.
 		"""
 		input: SetMyUiSettingsInput!
 	): UiSettingsPayload!
@@ -21591,6 +22040,42 @@ type MutationRoot {
 		"""
 		breakpoint: UiDashboardBreakpoint
 	): UiSettingsPayload!
+	"""
+	Saves a named filter for the authenticated user.
+	"""
+	createMySavedFilter(
+		"""
+		Filter to save.
+		"""
+		input: CreateSavedFilterInput!
+	): SavedFilterPayload!
+	"""
+	Renames one of the authenticated user's saved filters or replaces its conditions or view.
+	"""
+	updateMySavedFilter(
+		"""
+		Changes to apply; omitted fields keep their saved values.
+		"""
+		input: UpdateSavedFilterInput!
+	): SavedFilterPayload!
+	"""
+	Deletes one of the authenticated user's saved filters.
+	"""
+	deleteMySavedFilter(
+		"""
+		Identifier of the saved filter.
+		"""
+		id: ID!
+	): Boolean!
+	"""
+	Chooses the saved filter a page opens with, or clears it, and returns every saved filter. The filter may be one saved on any page.
+	"""
+	setMyDefaultSavedFilter(
+		"""
+		Scope and saved filter; a null id clears the default.
+		"""
+		input: SetDefaultSavedFilterInput!
+	): [SavedFilterPayload!]!
 	"""
 	Saves subtitle preferences after checking the catalog-settings permission.
 	"""
@@ -22959,7 +23444,11 @@ type MutationRoot {
 		"""
 		Current pack revision required for this mutation.
 		"""
-		expectedRevision: Long!
+		expectedRevision: Long!,
+		"""
+		Tag filter for each template whose filter changes; templates left out keep theirs.
+		"""
+		tagFilters: [TrackedRulePackTagFilterInput!]
 	): TrackedRulePackPayload!
 	"""
 	Copy one tracked rule to an editable custom rule and disable the source binding.
@@ -24110,6 +24599,250 @@ type MutationRoot {
 		"""
 		policy: ListPolicy!
 	): MemberListPolicyPayload!
+	"""
+	Turn overlays on or off for a library and choose its template.
+	Enabling starts a render pass; disabling serves originals at once.
+	"""
+	setPosterOverlayLibrary(
+		"""
+		The library, whether overlays are on, and its template.
+		"""
+		input: SetPosterOverlayLibraryInput!
+	): Boolean!
+	"""
+	Change the safety-net reconcile interval, whether lifecycle deletion
+	dates show on posters, and the template or built-in style drawn as
+	the countdown.
+	"""
+	updatePosterOverlaySettings(
+		"""
+		The complete new settings.
+		"""
+		input: UpdatePosterOverlaySettingsInput!
+	): PosterOverlaySettings!
+	"""
+	Turn poster push on or off for one Plex, Jellyfin or Emby connection.
+	Turning it on starts a pass; turning it off puts back the server's
+	own posters on a later pass. Requires catalog settings management.
+	"""
+	setPosterPushConnection(
+		"""
+		The media-server connection.
+		"""
+		connectionId: ID!,
+		"""
+		Whether rendered posters are pushed to it.
+		"""
+		enabled: Boolean!
+	): Boolean!
+	"""
+	Create a template, or replace one when `id` is given. Posters using
+	it are rebuilt.
+	"""
+	savePosterOverlayTemplate(
+		"""
+		The template to create or replace.
+		"""
+		input: SavePosterOverlayTemplateInput!
+	): PosterOverlayTemplate!
+	"""
+	Delete a template. Libraries using it fall back to the built-in one.
+	"""
+	deletePosterOverlayTemplate(
+		"""
+		The template to delete.
+		"""
+		id: ID!
+	): Boolean!
+	"""
+	Start a pass over every enabled library. Posters whose inputs are
+	unchanged are skipped.
+	"""
+	rebuildPosterOverlays: Boolean!
+	"""
+	Disable overlays in every library and serve every original poster
+	again. Returns how many posters were reverted.
+	"""
+	revertAllPosterOverlays: Int!
+	"""
+	Mirror a public list into Plex as a collection named after it, or
+	stop. Stopping takes the list's items back out of the collection.
+	Requires list management permission.
+	"""
+	setPlexCollectionList(
+		"""
+		The public list.
+		"""
+		subscriptionId: ID!,
+		"""
+		Whether the list is mirrored into Plex.
+		"""
+		enabled: Boolean!
+	): Boolean!
+	"""
+	Move a mirrored list one place up or down inside its provider's block
+	of Plex sort numbers. Requires list management permission.
+	"""
+	movePlexCollectionList(
+		"""
+		The mirrored public list.
+		"""
+		subscriptionId: ID!,
+		"""
+		Up towards the provider's first number, else down.
+		"""
+		up: Boolean!
+	): Boolean!
+	"""
+	Move a provider's whole block of collections one block up or down,
+	trading places with the provider there. Requires list management
+	permission.
+	"""
+	movePlexCollectionProvider(
+		"""
+		The list provider, such as `imdb`.
+		"""
+		provider: String!,
+		"""
+		Up towards `!1000_`, else down.
+		"""
+		up: Boolean!
+	): Boolean!
+	"""
+	Choose a mirrored list's collection poster, then sync it to Plex.
+	Requires list management permission.
+	"""
+	setPlexCollectionPoster(
+		"""
+		The poster design.
+		"""
+		input: PlexCollectionPosterInput!
+	): Boolean!
+	"""
+	Upload a PNG, JPEG or WebP image (at most 2 MB) as a mirrored list's
+	collection poster logo, replacing any earlier one, then sync. Choose
+	it with `logoSource: "custom"`. Requires list management permission.
+	"""
+	uploadPlexCollectionLogo(
+		"""
+		The mirrored public list.
+		"""
+		subscriptionId: ID!,
+		"""
+		The image, base64-encoded.
+		"""
+		imageBase64: String!
+	): Boolean!
+	"""
+	Sync every mirrored list into its Plex collection now. Requires list
+	management permission.
+	"""
+	syncPlexCollections: Boolean!
+	"""
+	Add a quality profile to every title of a library, or change an added
+	one, and return the library's added quality profiles.
+	"""
+	setLibraryAddedQualityProfile(
+		"""
+		Library, optional key of the profile to change, and the quality profile.
+		"""
+		input: SetLibraryAddedQualityProfileInput!
+	): [LibraryQualityProfilePayload!]!
+	"""
+	Remove an added quality profile from a library and return the
+	library's remaining added quality profiles. Its files stay on disk and
+	in the catalog; titles stop searching and importing for it.
+	"""
+	removeLibraryAddedQualityProfile(
+		"""
+		Library the quality profile was added to.
+		"""
+		libraryId: ID!,
+		"""
+		Key of the added quality profile.
+		"""
+		key: String!
+	): [LibraryQualityProfilePayload!]!
+	"""
+	Set a title's own choice for one of its added quality profiles: switch
+	it off or on, or fill it with another quality profile. Returns the
+	title's quality profiles.
+	"""
+	setTitleQualityProfileChoice(
+		"""
+		Title, key of the added quality profile, and the choice.
+		"""
+		input: SetTitleQualityProfileChoiceInput!
+	): [TitleQualityProfilePayload!]!
+	"""
+	Switch an added quality profile on or off for many titles in one
+	request. Titles whose library does not add the quality profile, or
+	that a single title's change would refuse, are left alone and counted
+	by reason. Switching off keeps the files; titles stop searching and
+	importing for that profile.
+	"""
+	setTitlesAddedQualityProfileEnabled(
+		"""
+		Titles, the added quality profile, and whether it is on.
+		"""
+		input: SetTitlesAddedQualityProfileEnabledInput!
+	): BulkQualityProfileSwitchPayload!
+	"""
+	Drop a title's own choice for an added quality profile, so the
+	library's stands again. Returns the title's quality profiles.
+	"""
+	clearTitleQualityProfileChoice(
+		"""
+		Title the choice applies to.
+		"""
+		titleId: ID!,
+		"""
+		Key of the added quality profile.
+		"""
+		key: String!
+	): [TitleQualityProfilePayload!]!
+	"""
+	Move a file to another of its title's quality profiles. The file is
+	renamed for that profile when the naming template asks for it; nothing
+	is deleted.
+	"""
+	moveMediaFileToQualityProfile(
+		"""
+		File and the key of the quality profile to move it to.
+		"""
+		input: MoveMediaFileToQualityProfileInput!
+	): MoveMediaFileToQualityProfilePayload!
+	"""
+	Add a toast that left the screen to the signed-in user's history. The newest 100 are kept until the server restarts.
+	"""
+	recordToast(
+		"""
+		The toast to record.
+		"""
+		input: RecordToastInput!
+	): ToastHistory!
+	"""
+	Mark the named entries of the signed-in user's toast history as seen.
+	"""
+	markToastsSeen(
+		"""
+		Keys of the entries the user has seen; keys no longer listed are ignored.
+		"""
+		keys: [String!]!
+	): ToastHistory!
+	"""
+	Remove one entry from the signed-in user's toast history.
+	"""
+	removeToast(
+		"""
+		Key of the entry to remove.
+		"""
+		key: String!
+	): ToastHistory!
+	"""
+	Remove every entry from the signed-in user's toast history.
+	"""
+	clearToastHistory: ToastHistory!
 }
 
 """
@@ -25155,6 +25888,11 @@ type PendingReleasePayload {
 	"""
 	status: PendingReleaseStatusValue!
 	"""
+	The title's quality profile the release is held for: that of the
+	wanted scope it waits on.
+	"""
+	qualityProfile: QualityProfileAssignmentPayload!
+	"""
 	Title associated with this pending release, or null when it is no longer available to the caller.
 	"""
 	title: TitlePayload
@@ -25246,6 +25984,134 @@ type PendingReleasesPayload {
 	Number of matching pending releases across all pages.
 	"""
 	totalCount: Int!
+}
+
+"""
+A public list and its Plex collection, which carries the list's name.
+"""
+type PlexCollectionList {
+	"""
+	The list subscription.
+	"""
+	subscriptionId: ID!
+	"""
+	The list's name, used as the collection's name in Plex.
+	"""
+	name: String!
+	"""
+	Whether the list is mirrored into Plex.
+	"""
+	enabled: Boolean!
+	"""
+	Titles on the list that are in the library.
+	"""
+	titles: Int!
+	"""
+	Plex items currently in the collection.
+	"""
+	pushedItems: Int!
+	"""
+	Plex items whose last collection change failed.
+	"""
+	failedItems: Int!
+	"""
+	One of those failures, if any.
+	"""
+	lastError: String
+	"""
+	The list's provider, whose block of sort numbers it sits in.
+	"""
+	provider: String!
+	"""
+	The provider's block: 1 sorts as `!1000_`, 9 as `!9000_`.
+	"""
+	slot: Int
+	"""
+	Place inside the provider's block, from 0, while mirrored.
+	"""
+	position: Int
+	"""
+	The sort title Plex sorts the collection by, while mirrored.
+	"""
+	sortTitle: String
+	"""
+	Whether Scryer draws the collection's poster.
+	"""
+	posterEnabled: Boolean!
+	"""
+	The poster's colour as `#rrggbb`: the chosen one, else the provider's.
+	"""
+	posterBackground: String!
+	"""
+	The poster's shortened label; null shows the list's name.
+	"""
+	posterText: String
+	"""
+	Whether the provider's logo is drawn.
+	"""
+	posterLogo: Boolean!
+	"""
+	Whether Scryer has a logo for the provider.
+	"""
+	posterLogoAvailable: Boolean!
+	"""
+	Which logo is drawn: `provider`, `custom` (the uploaded image) or
+	`none`.
+	"""
+	posterLogoSource: String!
+	"""
+	Whether an image has been uploaded for the list.
+	"""
+	posterCustomLogo: Boolean!
+}
+
+"""
+A collection poster design. `enabled` is ignored by the preview.
+"""
+input PlexCollectionPosterInput {
+	"""
+	The mirrored public list.
+	"""
+	subscriptionId: ID!
+	"""
+	Whether Scryer draws the collection's poster.
+	"""
+	enabled: Boolean!
+	"""
+	`#rrggbb`; null or empty uses the provider's colour.
+	"""
+	background: String
+	"""
+	A shorter label; null or empty shows the list's name.
+	"""
+	text: String
+	"""
+	Whether the provider's logo is drawn; ignored when `logoSource` is
+	given.
+	"""
+	showLogo: Boolean!
+	"""
+	`provider`, `custom` (the uploaded image) or `none`.
+	"""
+	logoSource: String
+}
+
+"""
+A collection poster drawn for the editor.
+"""
+type PlexCollectionPosterPreview {
+	"""
+	`data:image/jpeg;base64,...`; null when the design was rejected.
+	"""
+	image: String
+	"""
+	Why the design was rejected; null on success.
+	"""
+	error: String
+	"""
+	The rejection's reason code, when it has one.
+	"""
+	errorReason: String
 }
 
 """
@@ -25893,6 +26759,433 @@ type PostProcessingScriptRunPayload {
 }
 
 """
+A built-in "leaving in N days" countdown.
+"""
+enum PosterCountdownStyle {
+	"""
+	A ribbon across the top-right corner. The default.
+	"""
+	CORNER_RIBBON
+	"""
+	A ribbon across the top-left corner.
+	"""
+	CORNER_RIBBON_LEFT
+	"""
+	A flag flush to the right edge, below the top badges.
+	"""
+	FLAG
+	"""
+	A bookmark hanging from the top edge, on the right.
+	"""
+	BOOKMARK
+	"""
+	A rounded badge, top right, below the top badges.
+	"""
+	BADGE
+}
+
+"""
+A built-in countdown style and its SVG.
+"""
+type PosterCountdownStyleOption {
+	"""
+	The style.
+	"""
+	style: PosterCountdownStyle!
+	"""
+	Its SVG, a starting point for a countdown template of one's own.
+	"""
+	svg: String!
+}
+
+"""
+Countdown badge totals of one kind on one media-server connection.
+"""
+type PosterItemBadgeCounts {
+	"""
+	Season posters or episode title cards.
+	"""
+	kind: PosterItemKind!
+	"""
+	Items showing a countdown badge Scryer uploaded.
+	"""
+	badged: Int!
+	"""
+	Items the server takes no image for, such as Silo episodes.
+	"""
+	unsupported: Int!
+	"""
+	Items with no image to draw on, or one too large to put back.
+	"""
+	skipped: Int!
+	"""
+	Items whose image was changed on the server and left alone.
+	"""
+	changed: Int!
+	"""
+	Items whose last badge or restore failed.
+	"""
+	failed: Int!
+}
+
+"""
+The kind of media-server image a countdown badge is drawn on.
+"""
+enum PosterItemKind {
+	"""
+	A season poster.
+	"""
+	SEASON
+	"""
+	An episode title card.
+	"""
+	EPISODE
+}
+
+"""
+Progress across overlay-enabled libraries.
+"""
+type PosterOverlayCounts {
+	"""
+	Titles in libraries with overlays enabled.
+	"""
+	enabledTitles: Int!
+	"""
+	Of those, titles with a rendered poster.
+	"""
+	rendered: Int!
+	"""
+	Of those, titles whose last render failed.
+	"""
+	failed: Int!
+	"""
+	Of those, titles with no poster artwork to draw on yet.
+	"""
+	noArtwork: Int!
+}
+
+"""
+Whether a library's posters carry overlays, and with which template.
+"""
+type PosterOverlayLibrary {
+	"""
+	The library's identifier.
+	"""
+	libraryId: ID!
+	"""
+	The library's display name.
+	"""
+	libraryName: String!
+	"""
+	The library's media facet: `movie`, `series` or `anime`.
+	"""
+	facet: String!
+	"""
+	Whether posters in this library carry overlays.
+	"""
+	enabled: Boolean!
+	"""
+	Null when the library uses the built-in template.
+	"""
+	templateId: ID
+}
+
+"""
+Everything the poster overlay settings page shows.
+"""
+type PosterOverlayOverview {
+	"""
+	Render settings shared by every library.
+	"""
+	settings: PosterOverlaySettings!
+	"""
+	Overlay enablement and template for every library.
+	"""
+	libraries: [PosterOverlayLibrary!]!
+	"""
+	Custom templates, by name.
+	"""
+	templates: [PosterOverlayTemplate!]!
+	"""
+	Render progress across enabled libraries.
+	"""
+	counts: PosterOverlayCounts!
+	"""
+	The built-in template, a working example of the format.
+	"""
+	builtinTemplate: String!
+	"""
+	Every built-in "leaving in N days" countdown style, the default
+	first.
+	"""
+	countdownStyles: [PosterCountdownStyleOption!]!
+	"""
+	Highest `data-scryer-version` this server accepts.
+	"""
+	templateSpecVersion: Int!
+	"""
+	Every field a template may reference.
+	"""
+	templateFields: [String!]!
+	"""
+	Values the template preview can be set to.
+	"""
+	sampleOptions: PosterOverlaySampleOptions!
+	"""
+	The library-wide pass in progress or queued.
+	"""
+	pass: PosterOverlayPass!
+}
+
+"""
+A library-wide overlay pass, such as a requested rebuild.
+"""
+type PosterOverlayPass {
+	"""
+	A pass was requested and has not started yet.
+	"""
+	queued: Boolean!
+	"""
+	A pass is running now.
+	"""
+	running: Boolean!
+	"""
+	Titles the running pass covers.
+	"""
+	total: Int!
+	"""
+	Of those, titles checked so far.
+	"""
+	processed: Int!
+	"""
+	Of those, titles re-rendered so far; unchanged titles are skipped.
+	"""
+	rendered: Int!
+	"""
+	Of those, titles whose render failed.
+	"""
+	failed: Int!
+}
+
+"""
+One value of a badge field: the token conditions match and the label
+placeholders show.
+"""
+type PosterOverlaySampleOption {
+	"""
+	The value conditions such as `data-scryer-if="hdr=dv"` match.
+	"""
+	token: String!
+	"""
+	The text the matching `_label` placeholder shows.
+	"""
+	label: String!
+}
+
+"""
+Every value each badge field can take, best first.
+"""
+type PosterOverlaySampleOptions {
+	"""
+	Values of `resolution` and `resolution_label`.
+	"""
+	resolutions: [PosterOverlaySampleOption!]!
+	"""
+	Values of `hdr` and `hdr_label`.
+	"""
+	hdr: [PosterOverlaySampleOption!]!
+	"""
+	Values of `audio_codec` and `audio_label`.
+	"""
+	audio: [PosterOverlaySampleOption!]!
+	"""
+	Common values of `audio_channels`.
+	"""
+	audioChannels: [String!]!
+	"""
+	Values of `series_status` and `series_status_label`.
+	"""
+	seriesStatus: [PosterOverlaySampleOption!]!
+	"""
+	Values of `video_codec` and `video_codec_label`.
+	"""
+	videoCodec: [PosterOverlaySampleOption!]!
+	"""
+	Values of `source` and `source_label`.
+	"""
+	source: [PosterOverlaySampleOption!]!
+}
+
+"""
+Render settings shared by every library.
+"""
+type PosterOverlaySettings {
+	"""
+	Seconds between safety-net passes that pick up missed changes and new
+	upstream artwork.
+	"""
+	reconcileIntervalSeconds: Int!
+	"""
+	Titles, seasons and episodes a lifecycle rule is about to delete show
+	a "leaving in N days" badge, in Scryer and on media servers with
+	poster push on, whether or not a library has overlays turned on.
+	"""
+	showDeletionDates: Boolean!
+	"""
+	The custom template drawn as the "leaving in N days" countdown, on
+	posters in Scryer and on the ones pushed to media servers. Null draws
+	`countdownStyle`.
+	"""
+	countdownTemplateId: ID
+	"""
+	The built-in countdown drawn when no custom template is chosen.
+	"""
+	countdownStyle: PosterCountdownStyle!
+}
+
+"""
+A custom overlay template: an SVG document with `{{field}}` placeholders
+and `data-scryer-*` conditions, checked by `validatePosterOverlayTemplate`.
+"""
+type PosterOverlayTemplate {
+	"""
+	The template's identifier.
+	"""
+	id: ID!
+	"""
+	The template's display name.
+	"""
+	name: String!
+	"""
+	The template SVG.
+	"""
+	svg: String!
+	"""
+	blake3 of the SVG; posters rebuild when it changes.
+	"""
+	contentHash: String!
+	"""
+	When the template was created.
+	"""
+	createdAt: DateTime!
+	"""
+	When the template was last changed.
+	"""
+	updatedAt: DateTime!
+}
+
+"""
+A rendered template preview, or why it could not be rendered.
+"""
+type PosterOverlayTemplatePreview {
+	"""
+	`data:image/jpeg;base64,...`, the template drawn on a poster; or,
+	when `backgroundUrl` is set, `data:image/png;base64,...`, the template
+	alone on a transparent background. Null when the template or sample
+	was rejected.
+	"""
+	image: String
+	"""
+	The title poster to show under `image`, at the same size, when the
+	library has no stored original to draw on. Null when `image` is the
+	whole preview.
+	"""
+	backgroundUrl: String
+	"""
+	True when drawn on a poster from the library rather than a neutral
+	placeholder.
+	"""
+	libraryPoster: Boolean!
+	"""
+	The title whose poster the preview is drawn on; pass it back as
+	`posterTitleId` to keep the same poster while editing.
+	"""
+	posterTitleId: ID
+	"""
+	That title's name.
+	"""
+	posterTitleName: String
+	"""
+	Why the template or sample was rejected; null on success.
+	"""
+	error: String
+	"""
+	The rejection's reason code, such as `OVERLAY_PREVIEW_FACET_UNKNOWN`;
+	null on success.
+	"""
+	errorReason: String
+}
+
+"""
+Result of checking a template without saving it.
+"""
+type PosterOverlayTemplateValidation {
+	"""
+	Whether the template can be saved.
+	"""
+	valid: Boolean!
+	"""
+	Why the template was rejected; null when valid.
+	"""
+	error: String
+	"""
+	The rejection's reason code, such as `OVERLAY_TEMPLATE_INVALID`;
+	null when valid.
+	"""
+	errorReason: String
+}
+
+"""
+A media-server connection rendered posters can be pushed to.
+"""
+type PosterPushTarget {
+	"""
+	The media-server connection.
+	"""
+	connectionId: ID!
+	"""
+	The connection's display name.
+	"""
+	displayName: String!
+	"""
+	The connection's server type.
+	"""
+	provider: MediaServerProviderValue!
+	"""
+	A Jellyfin connection detected as Silo; posters go through Silo's own
+	API.
+	"""
+	silo: Boolean!
+	"""
+	Whether rendered posters are pushed to this connection.
+	"""
+	enabled: Boolean!
+	"""
+	Whether Scryer can reach the connection now: it is enabled and holds
+	a credential, and a Plex connection has a server selected.
+	"""
+	available: Boolean!
+	"""
+	Items whose current overlay is their poster on the server.
+	"""
+	pushed: Int!
+	"""
+	Items whose poster was changed on the server after a push and left
+	alone.
+	"""
+	changed: Int!
+	"""
+	Items whose last push or restore failed.
+	"""
+	failed: Int!
+	"""
+	Countdown badges on season posters and episode title cards, one
+	entry per kind that has any.
+	"""
+	itemBadges: [PosterItemBadgeCounts!]!
+}
+
+"""
 Backup filename to prepare for download.
 """
 input PrepareBackupDownloadInput {
@@ -25962,6 +27255,64 @@ input PreviewLifecycleRuleInput {
 	and is clamped to the preview cap.
 	"""
 	limit: Int
+}
+
+"""
+A draft template and the sample values to preview it with. Empty or
+absent values leave that field unset, as for a title without the data.
+"""
+input PreviewPosterOverlayTemplateInput {
+	"""
+	The draft template SVG.
+	"""
+	svg: String!
+	"""
+	A resolution token from `sampleOptions.resolutions`.
+	"""
+	resolution: String
+	"""
+	An HDR token from `sampleOptions.hdr`.
+	"""
+	hdr: String
+	"""
+	An audio token from `sampleOptions.audio`.
+	"""
+	audio: String
+	"""
+	A layout from `sampleOptions.audioChannels`.
+	"""
+	audioChannels: String
+	"""
+	Free text, as an edition would appear on a release.
+	"""
+	edition: String
+	"""
+	A status token from `sampleOptions.seriesStatus`.
+	"""
+	seriesStatus: String
+	"""
+	A codec token from `sampleOptions.videoCodec`.
+	"""
+	videoCodec: String
+	"""
+	A source token from `sampleOptions.source`.
+	"""
+	source: String
+	"""
+	Days until a lifecycle rule deletes the title, from 0 (today) up to
+	9999. No countdown when null.
+	"""
+	lifecycleDaysLeft: Int
+	"""
+	Draw on a poster from this kind of library: `movie`, `series` or
+	`anime`. Any library when null.
+	"""
+	posterFacet: String
+	"""
+	Keep drawing on this title's poster (from a previous preview's
+	`posterTitleId`); a random one is picked when null.
+	"""
+	posterTitleId: ID
 }
 
 """
@@ -26428,6 +27779,36 @@ enum QualityDecisionGateValue {
 }
 
 """
+The quality profile a file, wanted item or decision belongs to.
+"""
+type QualityProfileAssignmentPayload {
+	"""
+	Opaque key of the quality profile on its title; empty for the main
+	quality profile.
+	"""
+	key: String!
+	"""
+	Whether this is the title's main quality profile.
+	"""
+	isMain: Boolean!
+	"""
+	The quality profile behind the key. Null for the main quality profile
+	of a title whose library adds none, and for a key the title no longer
+	has.
+	"""
+	qualityProfileId: ID
+	"""
+	Name of the quality profile, under the same conditions as its id.
+	"""
+	qualityProfileName: String
+	"""
+	Whether the title has more than one quality profile, so the profile is
+	worth showing.
+	"""
+	titleHasMultipleQualityProfiles: Boolean!
+}
+
+"""
 Quality constraints and scoring rules for release selection.
 """
 input QualityProfileCriteriaInput {
@@ -26723,6 +28104,20 @@ type QualityProfilePayload {
 }
 
 """
+Where an added quality profile keeps its files.
+"""
+enum QualityProfilePlacementValue {
+	"""
+	In the title's own folder, beside the main quality profile's files.
+	"""
+	SAME_FOLDER
+	"""
+	Under a second root folder. Not available yet; adding one is refused.
+	"""
+	SECOND_ROOT
+}
+
+"""
 Quality profile selection for a content scope.
 """
 input QualityProfileSelectionInput {
@@ -26852,6 +28247,51 @@ type QueryRoot {
 		rootFolderIds: [ID!]
 	): TitleCatalogFilterOptionsPayload!
 	"""
+	Return the distinct stored values of one catalog value field in scope, for a filter picker, sorted and capped at 2000. Quality profiles are listed with their names by `titleCatalogQualityProfileOptions`; this field returns none for them.
+	"""
+	titleCatalogValueOptions(
+		"""
+		The value field to list.
+		"""
+		field: TitleCatalogValueFieldValue!,
+		"""
+		Restrict values to one media facet; omitted includes all facets visible to the caller.
+		"""
+		facet: MediaFacetValue,
+		"""
+		Restrict values to these library IDs; omitted or empty uses all libraries visible to the caller.
+		"""
+		libraryIds: [ID!],
+		"""
+		Restrict values to these root-folder IDs; omitted or empty uses all roots.
+		"""
+		rootFolderIds: [ID!]
+	): [String!]!
+	"""
+	List the quality profiles the titles in scope can resolve to (title choice, library, facet or global default), sorted by name, for the catalog quality profile filter. Needs only view access to a library.
+	"""
+	titleCatalogQualityProfileOptions(
+		"""
+		Restrict profiles to one media facet; omitted includes all facets visible to the caller.
+		"""
+		facet: MediaFacetValue,
+		"""
+		Restrict profiles to these library IDs; omitted or empty uses all libraries visible to the caller.
+		"""
+		libraryIds: [ID!]
+	): [TitleCatalogQualityProfileOptionPayload!]!
+	"""
+	The quality profiles a library adds to every title it holds, beside
+	each title's main quality profile. Requires permission to manage the
+	library.
+	"""
+	libraryAddedQualityProfiles(
+		"""
+		Library whose added quality profiles are listed.
+		"""
+		libraryId: ID!
+	): [LibraryQualityProfilePayload!]!
+	"""
 	List libraries visible to the caller that grant at least the requested permission; root folders are empty unless the caller has management access to the library.
 	"""
 	libraries(
@@ -26865,7 +28305,7 @@ type QueryRoot {
 		permission: LibraryPermissionValue
 	): [LibraryPayload!]!
 	"""
-	List root folders of libraries the caller has management access to, with the disk usage of each backing filesystem and, when selected, each owning library's own size; refuses callers with no such library.
+	List root folders of libraries the caller has management access to, with the disk usage of each backing filesystem and, when selected, each owning library's own size and its size in each root folder; refuses callers with no such library.
 	"""
 	storageRoots: [StorageRootUsagePayload!]!
 	"""
@@ -27314,8 +28754,9 @@ type QueryRoot {
 	): WantedItemPayload
 	"""
 	Search indexers for a title, series movie link, or episode and return at most 200 results.
-	A free-text `query` is refused with `INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED`;
-	run it with `startInteractiveReleaseSearch` instead.
+	A free-text `query` is refused with `INTERFACE_RELEASE_SEARCH_QUERY_UNSUPPORTED`,
+	and a `qualityProfileKey` with `INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED`;
+	run either with `startInteractiveReleaseSearch` instead.
 	"""
 	searchReleases(
 		"""
@@ -27365,7 +28806,11 @@ type QueryRoot {
 		"""
 		Event, title, library, text, grouping, and pagination filters.
 		"""
-		filter: TitleHistoryFilterInput!
+		filter: TitleHistoryFilterInput!,
+		"""
+		Conditions on each event's title, the ones the catalog takes; null keeps every event. Any condition drops events with no catalog title.
+		"""
+		titleFilter: TitleCatalogFilterInput
 	): TitleHistoryPagePayload!
 	"""
 	List blocklisted releases for one title; the limit defaults to 100 and values below 1 become 1.
@@ -27626,6 +29071,19 @@ type QueryRoot {
 		input: DiscoveryHomeFilterOptionsInput
 	): DiscoveryHomeFilterOptionsPayload!
 	"""
+	Return the distinct stored values of one discovery value field over the titles the caller's discovery shows, for a filter picker, sorted and capped at 2000.
+	"""
+	discoveryValueOptions(
+		"""
+		The value field to list.
+		"""
+		field: DiscoveryValueFieldValue!,
+		"""
+		Public, personalized and unresolved scope; omitted uses defaults.
+		"""
+		input: DiscoveryHomeFilterOptionsInput
+	): [String!]!
+	"""
 	List discovery items using optional filters, sorting, and pagination.
 	"""
 	discoveryItems(
@@ -27838,6 +29296,15 @@ type QueryRoot {
 	Returns the current UI settings for the authenticated actor.
 	"""
 	myUiSettings: UiSettingsPayload!
+	"""
+	Returns the authenticated user's saved filters, ordered by name. Every saved filter applies on every page that filters titles.
+	"""
+	mySavedFilters(
+		"""
+		Only the filters saved on this page; omitted returns every saved filter.
+		"""
+		scope: SavedFilterScopeValue
+	): [SavedFilterPayload!]!
 	"""
 	Returns saved security settings together with effective and environment-overridden login state.
 	"""
@@ -28172,7 +29639,7 @@ type QueryRoot {
 	"""
 	me: UserPayload
 	"""
-	Return Missing or Cutoff Upgrade targets with activity state and per-scope convergence progress.
+	Return Missing or Cutoff Upgrade targets with activity state and per-scope convergence progress, or the movies awaiting availability.
 	"""
 	wantedItems(
 		"""
@@ -28191,6 +29658,18 @@ type QueryRoot {
 		Title search text, when supplied.
 		"""
 		titleSearch: String,
+		"""
+		Conditions on each item's title, the ones the catalog takes; null keeps every item. Narrows the list only, never what is searched.
+		"""
+		titleFilter: TitleCatalogFilterInput,
+		"""
+		Keep items of any of these types; null or empty keeps every type.
+		"""
+		itemTypes: [WantedItemTypeValue!],
+		"""
+		Drop items of any of these types.
+		"""
+		excludeItemTypes: [WantedItemTypeValue!],
 		"""
 		Number of targets to return; defaults to 50.
 		"""
@@ -28657,7 +30136,11 @@ type QueryRoot {
 		"""
 		Optional library IDs; omitted, null, or an empty list includes all accessible libraries.
 		"""
-		libraryIds: [ID!]
+		libraryIds: [ID!],
+		"""
+		Optional conditions narrowing what the calendar shows; null shows every entry. The calendar feed is not affected.
+		"""
+		filter: CalendarFilterInput
 	): [CalendarEpisodePayload!]!
 	"""
 	List notification channels visible to the caller, including provider configuration metadata.
@@ -28915,6 +30398,67 @@ type QueryRoot {
 	management permission.
 	"""
 	listMemberPolicies: [MemberListPolicyPayload!]!
+	"""
+	Overlay settings, libraries, templates and progress. Only the parts
+	selected are read. Requires catalog or library settings access.
+	"""
+	posterOverlays: PosterOverlayOverview!
+	"""
+	One custom template with its SVG, for editing; null when there is no
+	such template. Requires catalog or library settings access.
+	"""
+	posterOverlayTemplate(
+		"""
+		The template.
+		"""
+		id: ID!
+	): PosterOverlayTemplate
+	"""
+	The library-wide overlay pass in progress or queued. Cheap enough to
+	poll while a rebuild runs. Requires catalog or library settings
+	access.
+	"""
+	posterOverlayPass: PosterOverlayPass!
+	"""
+	Media-server connections rendered posters can be pushed to, each with
+	its push switch and counts. Requires catalog or library settings
+	access.
+	"""
+	posterPushTargets: [PosterPushTarget!]!
+	"""
+	Public lists and whether each is mirrored into Plex as a collection.
+	Requires list management permission.
+	"""
+	plexCollectionLists: [PlexCollectionList!]!
+	"""
+	Draw a collection poster design without saving or pushing it.
+	Requires list management permission.
+	"""
+	previewPlexCollectionPoster(
+		"""
+		The design to draw.
+		"""
+		input: PlexCollectionPosterInput!
+	): PlexCollectionPosterPreview!
+	"""
+	Check a template against the format without saving it.
+	"""
+	validatePosterOverlayTemplate(
+		"""
+		The template SVG to check.
+		"""
+		svg: String!
+	): PosterOverlayTemplateValidation!
+	"""
+	Render a draft template with sample values for the editor. Nothing
+	is saved. Requires catalog settings management.
+	"""
+	previewPosterOverlayTemplate(
+		"""
+		The draft template and the sample values to show.
+		"""
+		input: PreviewPosterOverlayTemplateInput!
+	): PosterOverlayTemplatePreview!
 }
 
 """
@@ -29280,6 +30824,32 @@ input RecordMyUiToursInput {
 }
 
 """
+A toast notification to add to the signed-in user's history.
+"""
+input RecordToastInput {
+	"""
+	The client's key for the toast. Recording the same key again replaces its entry; keys longer than 256 characters are cut.
+	"""
+	key: String!
+	"""
+	The toast's kind, which sets its icon.
+	"""
+	tone: ToastTone!
+	"""
+	The toast's headline. A blank title is not recorded; titles longer than 4096 characters are cut.
+	"""
+	title: String!
+	"""
+	The toast's second line; longer than 4096 characters is cut.
+	"""
+	description: String
+	"""
+	The title the toast was about, when it showed one.
+	"""
+	card: ToastTitleCardInput
+}
+
+"""
 One recycle-bin entry a location change could not move.
 """
 type RecycleBinRelocationFailurePayload {
@@ -29370,7 +30940,8 @@ type RecycleRestorePreviewItemPayload {
 	"""
 	Path the file is restored to. It differs from `originalPath` only for
 	an episode file of a title laid out by community seasons, which returns
-	to its layout season's folder.
+	to its layout season's folder, named for its layout numbers when they
+	differ from its episodes' official ones.
 	"""
 	destinationPath: String!
 	"""
@@ -29708,6 +31279,12 @@ type ReleaseDecisionPayload {
 	"""
 	createdAt: DateTime!
 	"""
+	The title's quality profile the release was judged for: that of the
+	wanted scope it was judged for. Null when that scope is no longer
+	available to the caller.
+	"""
+	qualityProfile: QualityProfileAssignmentPayload
+	"""
 	Title associated with this release decision, or null when it is no longer available to the caller.
 	"""
 	title: TitlePayload
@@ -29944,6 +31521,11 @@ enum RequestActionHead {
 	"""
 	SET_PREFERRED_AUDIO_LANGUAGES
 	"""
+	Switch these added quality profiles off for the title an approval
+	creates.
+	"""
+	DISABLE_QUALITY_PROFILES
+	"""
 	Stamp these tags on the title an approval creates.
 	"""
 	ADD_TAGS
@@ -30014,6 +31596,10 @@ type RequestDeclaredActions {
 	Audio language codes `set_preferred_audio_languages` can set.
 	"""
 	preferredAudioLanguages: [String!]!
+	"""
+	Added quality profile names `disable_quality_profiles` can switch off.
+	"""
+	disabledQualityProfiles: [String!]!
 	"""
 	Tags `add_tags` can stamp.
 	"""
@@ -30598,6 +32184,11 @@ type RequestShaping {
 	Preferred audio language codes, in order.
 	"""
 	preferredAudioLanguages: RequestShapedTextList
+	"""
+	Names of the library's added quality profiles to switch off for the
+	title. The main quality profile is never among them.
+	"""
+	disabledQualityProfiles: RequestShapedTextList
 	"""
 	Texts the rules added to the submission notification, in evaluation
 	order. Always empty on the requester's own surfaces.
@@ -31784,6 +33375,24 @@ type SaveExternalImportSetupSecretDraftPayload {
 }
 
 """
+A custom template to create or replace.
+"""
+input SavePosterOverlayTemplateInput {
+	"""
+	Null creates a new template.
+	"""
+	id: ID
+	"""
+	The template's display name.
+	"""
+	name: String!
+	"""
+	The template SVG; it must pass validation.
+	"""
+	svg: String!
+}
+
+"""
 Complete quality-profile and scoring-persona settings replacement.
 """
 input SaveQualityProfileSettingsInput {
@@ -31811,6 +33420,79 @@ input SaveQualityProfileSettingsInput {
 	Whether existing stored profiles and selections are replaced.
 	"""
 	replaceExisting: Boolean!
+}
+
+"""
+A named filter the authenticated user saved. Private to that user.
+"""
+type SavedFilterPayload {
+	"""
+	Identifier of the saved filter.
+	"""
+	id: ID!
+	"""
+	The page the filter was saved on. It applies on every page.
+	"""
+	scope: SavedFilterScopeValue!
+	"""
+	Name the user gave the filter; unique per scope, ignoring case.
+	"""
+	name: String!
+	"""
+	The filter as the web client saved it, a JSON object.
+	"""
+	conditions: JSON!
+	"""
+	The sort and layout saved with the filter, a JSON object, or null when
+	the filter keeps the catalog's current view.
+	"""
+	view: JSON
+	"""
+	The pages that open with this filter. Each page has at most one default.
+	"""
+	defaultFor: [SavedFilterScopeValue!]!
+	"""
+	When the filter was saved.
+	"""
+	createdAt: DateTime!
+	"""
+	When the filter last changed.
+	"""
+	updatedAt: DateTime!
+}
+
+"""
+A page that filters titles. Saved filters apply on all of them.
+"""
+enum SavedFilterScopeValue {
+	"""
+	The movies catalog.
+	"""
+	MOVIES
+	"""
+	The series catalog.
+	"""
+	SERIES
+	"""
+	The anime catalog.
+	"""
+	ANIME
+	"""
+	The Discover page.
+	"""
+	DISCOVER
+	"""
+	The Wanted page.
+	"""
+	WANTED
+	"""
+	The Calendar.
+	"""
+	CALENDAR
+	"""
+	The History page.
+	"""
+	HISTORY
 }
 
 """
@@ -32226,6 +33908,13 @@ input SearchReleasesInput {
 	Optional newznab categories a `query` search sends as given; none when omitted.
 	"""
 	categories: [String!]
+	"""
+	Key of the title's quality profile to judge releases for; omitted or
+	empty judges them for the main quality profile. Interactive title
+	searches only: `searchReleases` refuses it with
+	`INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED`.
+	"""
+	qualityProfileKey: String
 }
 
 """
@@ -32663,6 +34352,20 @@ type SetCollectionMonitoredPayload {
 }
 
 """
+Chooses the saved filter a page opens with.
+"""
+input SetDefaultSavedFilterInput {
+	"""
+	The page the default applies to.
+	"""
+	scope: SavedFilterScopeValue!
+	"""
+	Saved filter to open with, saved on any page; null clears the page's default.
+	"""
+	id: ID
+}
+
+"""
 Global default seeding profile assignment.
 """
 input SetDefaultSeedingProfileInput {
@@ -32729,6 +34432,33 @@ input SetIndexerSeedingProfileInput {
 }
 
 """
+Add a quality profile to a library's titles, or change an added one.
+"""
+input SetLibraryAddedQualityProfileInput {
+	"""
+	Library whose titles get the quality profile.
+	"""
+	libraryId: ID!
+	"""
+	Key of the added quality profile to change; omit to add a new one.
+	"""
+	key: String
+	"""
+	The quality profile titles keep files under.
+	"""
+	qualityProfileId: ID!
+	"""
+	Order among the library's added quality profiles; omit to keep the
+	current order, or to add after the others.
+	"""
+	position: Int
+	"""
+	Where the profile's files are kept; defaults to the title's own folder.
+	"""
+	placement: QualityProfilePlacementValue
+}
+
+"""
 Turns the background full-hash job on or off for one library.
 """
 input SetLibraryFullHashBackfillInput {
@@ -32789,6 +34519,10 @@ input SetMyCatalogViewInput {
 	Optional complete column list for this device class and facet; null preserves the saved columns.
 	"""
 	columns: [UiCatalogColumnInput!]
+	"""
+	Optional sort; null preserves the saved sort. A sort alone updates a saved layout; include a view mode to create one.
+	"""
+	sort: UiCatalogSortInput
 }
 
 """
@@ -32856,6 +34590,11 @@ input SetMyUiSettingsInput {
 	"""
 	discoveryGridHideRequested: Boolean
 	"""
+	Whether a catalog with no default saved filter reopens with the filters
+	and sort last used; omitted or null preserves the saved value.
+	"""
+	restoreLastCatalogFilters: Boolean
+	"""
 	Selected density.
 	"""
 	density: UiDensityValue!
@@ -32879,6 +34618,24 @@ input SetMyUiSettingsInput {
 	Optional complete table-column setting list; null preserves the saved columns and an empty list clears them.
 	"""
 	tableColumns: [UiTableColumnSettingInput!]
+}
+
+"""
+Overlay enablement and template for one library.
+"""
+input SetPosterOverlayLibraryInput {
+	"""
+	The library to change.
+	"""
+	libraryId: ID!
+	"""
+	Whether posters in the library carry overlays.
+	"""
+	enabled: Boolean!
+	"""
+	Null selects the built-in template.
+	"""
+	templateId: ID
 }
 
 """
@@ -32924,6 +34681,29 @@ input SetTitleMonitoredInput {
 }
 
 """
+A title's own choice for one of its added quality profiles.
+"""
+input SetTitleQualityProfileChoiceInput {
+	"""
+	Title the choice applies to.
+	"""
+	titleId: ID!
+	"""
+	Key of the added quality profile.
+	"""
+	key: String!
+	"""
+	Whether the title keeps files under this quality profile.
+	"""
+	enabled: Boolean!
+	"""
+	Quality profile the title uses in place of the library's; omit to keep
+	the library's.
+	"""
+	qualityProfileId: ID
+}
+
+"""
 Sets a title-level required-audio-language override.
 """
 input SetTitleRequiredAudioInput {
@@ -32963,6 +34743,27 @@ type SetTitleRequiredAudioPayload {
 	Whether the stored value changed.
 	"""
 	updated: Boolean!
+}
+
+"""
+Switch one added quality profile on or off for many titles at once.
+"""
+input SetTitlesAddedQualityProfileEnabledInput {
+	"""
+	Titles to change; at most 100000. Titles may belong to different
+	libraries.
+	"""
+	titleIds: [ID!]!
+	"""
+	The quality profile the titles' libraries add. Each title is changed
+	under the key that holds it for that title; a title that chose another
+	quality profile for that key is left alone.
+	"""
+	qualityProfileId: ID!
+	"""
+	Whether the titles keep files under this quality profile.
+	"""
+	enabled: Boolean!
 }
 
 """
@@ -33395,6 +35196,18 @@ enum StereoSamplingValue {
 }
 
 """
+A known reason a root folder's usage figures are those of another disk.
+"""
+enum StorageCapacityCaveatValue {
+	"""
+	The folder is shared from a Mac by Docker Desktop, whose VirtioFS file
+	sharing reports the Mac's main disk for every shared folder, whatever
+	disk the folder is on.
+	"""
+	DOCKER_DESKTOP_FILE_SHARE
+}
+
+"""
 Filesystem usage of the volume backing one library root folder.
 """
 type StorageRootUsagePayload {
@@ -33423,12 +35236,24 @@ type StorageRootUsagePayload {
 	"""
 	totalBytes: Long
 	"""
+	Why the usage figures may be those of another disk; null when no such
+	reason is known.
+	"""
+	capacityCaveat: StorageCapacityCaveatValue
+	"""
 	Bytes of the tracked media files of the library that owns this root
 	folder, across all of its root folders: the managed bytes its catalog
 	reports. Read from the catalog, not the filesystem, and only when
 	selected.
 	"""
 	libraryBytes: Long
+	"""
+	Bytes of the tracked media files of the owning library's titles that
+	live in this root folder: this folder's part of `usedBytes`. A library
+	with one root folder reports its whole `libraryBytes` here. Read from
+	the catalog, not the filesystem, and only when selected.
+	"""
+	rootBytes: Long
 }
 
 """
@@ -33716,6 +35541,11 @@ type SubscriptionRoot {
 	libraryScanState: LibraryScanProgressPayload!
 	jobRunEvents: JobRunPayload!
 	serviceLogLines: String!
+	"""
+	The signed-in user's recent toast notifications: the current list at once, then the
+	whole list again whenever it changes in any browser or device.
+	"""
+	toastHistory: ToastHistory!
 	importHistoryChanged: Boolean!
 	mediaRequestsChanged: MediaRequestChangedPayload!
 	indexersChanged: Boolean!
@@ -34391,6 +36221,92 @@ enum TitleCatalogContentStatusValue {
 }
 
 """
+One date condition.
+"""
+input TitleCatalogDateConditionInput {
+	"""
+	The date compared.
+	"""
+	kind: TitleCatalogDateKindValue!
+	"""
+	How days are picked.
+	"""
+	operator: TitleCatalogDateOperatorValue!
+	"""
+	Day count for the relative operators.
+	"""
+	days: Int
+	"""
+	A `YYYY-MM-DD` day for `BEFORE`, `AFTER` and `BETWEEN`.
+	"""
+	date: String
+	"""
+	The last `YYYY-MM-DD` day for `BETWEEN`.
+	"""
+	endDate: String
+}
+
+"""
+A stored date a catalog can filter on.
+"""
+enum TitleCatalogDateKindValue {
+	"""
+	Any stored release date: first aired, digital, and the movie release date lists.
+	"""
+	RELEASE
+	"""
+	The digital release date.
+	"""
+	DIGITAL_RELEASE
+	"""
+	The first air date.
+	"""
+	FIRST_AIRED
+	"""
+	Any episode's air date.
+	"""
+	EPISODE_AIRED
+	"""
+	When the title was added to the library.
+	"""
+	ADDED
+}
+
+"""
+How a date condition picks days. Relative operators count whole days from today.
+"""
+enum TitleCatalogDateOperatorValue {
+	"""
+	From today through `days` days from now.
+	"""
+	IN_NEXT
+	"""
+	From `days` days ago through today.
+	"""
+	IN_LAST
+	"""
+	No date from today through `days` days from now.
+	"""
+	NOT_IN_NEXT
+	"""
+	No date from `days` days ago through today.
+	"""
+	NOT_IN_LAST
+	"""
+	Before `date`.
+	"""
+	BEFORE
+	"""
+	After `date`.
+	"""
+	AFTER
+	"""
+	From `date` through `endDate`.
+	"""
+	BETWEEN
+}
+
+"""
 Counts for common title catalog filter facets.
 """
 type TitleCatalogFilterCountsPayload {
@@ -34484,6 +36400,69 @@ input TitleCatalogFilterInput {
 	Restrict results to these title IDs; null or empty keeps every title. Lets a client refresh a few titles under its other filters without reloading the whole list.
 	"""
 	titleIds: [ID!]
+	"""
+	Drop titles having any of these canonical genre tag keys.
+	"""
+	excludeGenreTagKeys: [String!]
+	"""
+	Drop titles having any of these canonical theme tag keys.
+	"""
+	excludeThemeTagKeys: [String!]
+	"""
+	Drop titles carrying any of these user-defined tag labels, normalized like `tags`.
+	"""
+	excludeTags: [String!]
+	"""
+	Drop titles in any of these content statuses.
+	"""
+	excludeContentStatuses: [TitleCatalogContentStatusValue!]
+	"""
+	Rating conditions, each on one source's own scale. Combined with `ratingsMatch`.
+	"""
+	ratings: [TitleCatalogRatingConditionInput!]
+	"""
+	Whether a title must pass every rating condition or any one; null means ALL.
+	"""
+	ratingsMatch: TitleCatalogMatchValue
+	"""
+	Let a title that a condition's source has not rated pass that condition; null or false fails it.
+	"""
+	ratingsIncludeUnrated: Boolean
+	"""
+	Include and exclude lists over stored values such as language, country or release group. Conditions are ANDed.
+	"""
+	values: [TitleCatalogValueConditionInput!]
+	"""
+	Date conditions, ANDed.
+	"""
+	dates: [TitleCatalogDateConditionInput!]
+	"""
+	The viewer's clock offset from UTC in minutes, east positive, less
+	than a day either way. Relative date conditions count from the
+	viewer's today, and the added date is judged by the viewer's days.
+	Null reads UTC.
+	"""
+	utcOffsetMinutes: Int
+	"""
+	Text conditions, ANDed. Matching ignores case.
+	"""
+	texts: [TitleCatalogTextConditionInput!]
+	"""
+	Size and count conditions, ANDed.
+	"""
+	numbers: [TitleCatalogNumberConditionInput!]
+	"""
+	Keep series whose numbered seasons are monitored to any of these extents.
+	"""
+	seasonsMonitored: [TitleCatalogMonitoredShareValue!]
+	"""
+	Keep series whose episodes are monitored to any of these extents.
+	"""
+	episodesMonitored: [TitleCatalogMonitoredShareValue!]
+	"""
+	Keep series with a monitored, numbered season that holds no episode file when true, and the rest when false; null keeps both.
+	"""
+	hasMissingSeason: Boolean
 }
 
 """
@@ -34506,6 +36485,116 @@ type TitleCatalogFilterOptionsPayload {
 	Highest observed release year, or null when no title has a year.
 	"""
 	maximumYear: Int
+}
+
+"""
+How several conditions of one group combine.
+"""
+enum TitleCatalogMatchValue {
+	"""
+	Every condition must pass.
+	"""
+	ALL
+	"""
+	One passing condition is enough.
+	"""
+	ANY
+}
+
+"""
+How much of a series is monitored.
+"""
+enum TitleCatalogMonitoredShareValue {
+	"""
+	Every one is monitored.
+	"""
+	ALL
+	"""
+	Some are monitored and some are not.
+	"""
+	SOME
+	"""
+	None is monitored.
+	"""
+	NONE
+}
+
+"""
+One size or count condition.
+"""
+input TitleCatalogNumberConditionInput {
+	"""
+	The number compared.
+	"""
+	field: TitleCatalogNumberFieldValue!
+	"""
+	How it is compared.
+	"""
+	operator: TitleCatalogNumberOperatorValue!
+	"""
+	The bound: bytes for sizes, minutes for runtime, a percentage for progress, years for an age, a level for a certification.
+	"""
+	value: Float!
+	"""
+	Upper bound for `BETWEEN`.
+	"""
+	maximum: Float
+}
+
+"""
+A size or count a catalog can compare.
+"""
+enum TitleCatalogNumberFieldValue {
+	"""
+	Bytes of the title's live primary files.
+	"""
+	SIZE_ON_DISK
+	"""
+	Runtime in minutes.
+	"""
+	RUNTIME
+	"""
+	Numbered seasons, specials left out.
+	"""
+	SEASON_COUNT
+	"""
+	Episodes on disk over episodes expected, as a percentage.
+	"""
+	EPISODE_PROGRESS
+	"""
+	Bytes of live primary episode files per episode they cover.
+	"""
+	AVERAGE_EPISODE_SIZE
+	"""
+	The minimum age the content ratings imply: the US rating's, else the first one that gives an age.
+	"""
+	MINIMUM_AGE
+	"""
+	The US certification's level: 0 for G, TV-Y, TV-Y7 and TV-G; 1 for PG and TV-PG; 2 for PG-13 and TV-14; 3 for R; 4 for NC-17 and TV-MA.
+	"""
+	CERTIFICATION_LEVEL
+}
+
+"""
+A numeric comparison. Bounds are inclusive.
+"""
+enum TitleCatalogNumberOperatorValue {
+	"""
+	The value is at least `value`.
+	"""
+	AT_LEAST
+	"""
+	The value is at most `value`.
+	"""
+	AT_MOST
+	"""
+	The value equals `value`.
+	"""
+	EXACTLY
+	"""
+	The value lies between `value` and `maximum`.
+	"""
+	BETWEEN
 }
 
 """
@@ -34550,6 +36639,46 @@ enum TitleCatalogPresenceValue {
 	Everything monitored is on disk.
 	"""
 	COMPLETE
+}
+
+"""
+A quality profile a catalog title in scope can resolve to.
+"""
+type TitleCatalogQualityProfileOptionPayload {
+	"""
+	Quality profile ID, the value the catalog quality profile filter takes.
+	"""
+	id: ID!
+	"""
+	Quality profile display name.
+	"""
+	name: String!
+}
+
+"""
+One rating source compared on its own scale.
+"""
+input TitleCatalogRatingConditionInput {
+	"""
+	Rating source, such as `imdb`, `tomatoes`, `audience`, `metacritic`, `mcuser`, `letterboxd`, `tmdb`, `tvdb`, `trakt`, `mal`, `anilist`, `anidb` or `mdblist`.
+	"""
+	source: String!
+	"""
+	How the rating compares with `value`. `EXACTLY` is not accepted for ratings.
+	"""
+	operator: TitleCatalogNumberOperatorValue!
+	"""
+	The bound on the source's own scale, such as 7.5 on IMDb's 10 or 90 on Rotten Tomatoes' 100.
+	"""
+	value: Float!
+	"""
+	Upper bound for `BETWEEN`, on the same scale.
+	"""
+	maximum: Float
+	"""
+	Least number of votes the rating must carry; null imposes none.
+	"""
+	minimumVotes: Int
 }
 
 """
@@ -34690,6 +36819,152 @@ enum TitleCatalogSortKeyValue {
 	Sort by MDBList rating.
 	"""
 	RATING_MDBLIST
+}
+
+"""
+One text condition. A file field matches when any live primary file matches; its negations keep titles where no file matches.
+"""
+input TitleCatalogTextConditionInput {
+	"""
+	The text compared.
+	"""
+	field: TitleCatalogTextFieldValue!
+	"""
+	How it is compared.
+	"""
+	operator: TitleCatalogTextOperatorValue!
+	"""
+	The value compared against.
+	"""
+	value: String!
+}
+
+"""
+A stored text a catalog can match.
+"""
+enum TitleCatalogTextFieldValue {
+	"""
+	The title's name.
+	"""
+	TITLE
+	"""
+	The title's folder path.
+	"""
+	PATH
+	"""
+	The release group of any live primary file.
+	"""
+	RELEASE_GROUP
+	"""
+	The file name of any live primary file.
+	"""
+	FILE_NAME
+}
+
+"""
+How a text condition compares. Matching ignores case.
+"""
+enum TitleCatalogTextOperatorValue {
+	"""
+	The text contains the value.
+	"""
+	CONTAINS
+	"""
+	The text does not contain the value.
+	"""
+	DOES_NOT_CONTAIN
+	"""
+	The text starts with the value.
+	"""
+	STARTS_WITH
+	"""
+	The text does not start with the value.
+	"""
+	DOES_NOT_START_WITH
+	"""
+	The text ends with the value.
+	"""
+	ENDS_WITH
+	"""
+	The text does not end with the value.
+	"""
+	DOES_NOT_END_WITH
+	"""
+	The text equals the value.
+	"""
+	IS
+	"""
+	The text does not equal the value.
+	"""
+	IS_NOT
+}
+
+"""
+Any-of and none-of lists over one stored value. Matching ignores case.
+"""
+input TitleCatalogValueConditionInput {
+	"""
+	The value compared.
+	"""
+	field: TitleCatalogValueFieldValue!
+	"""
+	Keep titles holding any of these; null or empty keeps every title.
+	"""
+	include: [String!]
+	"""
+	Drop titles holding any of these.
+	"""
+	exclude: [String!]
+}
+
+"""
+A stored value a catalog can include or exclude titles by.
+"""
+enum TitleCatalogValueFieldValue {
+	"""
+	The title's original language code, such as `jpn`.
+	"""
+	ORIGINAL_LANGUAGE
+	"""
+	The title's country of origin.
+	"""
+	COUNTRY
+	"""
+	The movie's studio.
+	"""
+	STUDIO
+	"""
+	The series' network.
+	"""
+	NETWORK
+	"""
+	A US certification, such as `PG-13` or `TV-MA`.
+	"""
+	AGE_RATING
+	"""
+	The movie's minimum availability: `announced`, `in_cinemas` or `released`.
+	"""
+	MINIMUM_AVAILABILITY
+	"""
+	The effective quality profile ID.
+	"""
+	QUALITY_PROFILE
+	"""
+	The release group of any live primary file.
+	"""
+	RELEASE_GROUP
+	"""
+	The resolution of any live primary file, such as `2160P`.
+	"""
+	RESOLUTION
+	"""
+	The HDR format of any live primary file; `SDR` matches a file with none.
+	"""
+	HDR_FORMAT
+	"""
+	The audio codec of any live primary file.
+	"""
+	AUDIO_CODEC
 }
 
 """
@@ -34964,6 +37239,12 @@ type TitleHistoryEventPayload {
 	"""
 	destPath: String
 	"""
+	The quality profile of the title the event belongs to, when that is an
+	added quality profile. Null for the main quality profile, for events
+	with no title, and for a title no longer visible to the caller.
+	"""
+	qualityProfile: QualityProfileAssignmentPayload
+	"""
 	Additional event data as JSON, or null when absent.
 	"""
 	dataJson: JSON
@@ -34980,6 +37261,34 @@ type TitleHistoryEventPayload {
 	event types and for imports recorded before placements were.
 	"""
 	filePlacements: [ImportFilePlacementPayload!]
+}
+
+"""
+When a history event happened. Days are whole days on the viewer's clock,
+set by `utcOffsetMinutes`, or UTC days without it.
+"""
+input TitleHistoryEventTimeInput {
+	"""
+	How days are picked.
+	"""
+	operator: TitleCatalogDateOperatorValue!
+	"""
+	Day count for the relative operators.
+	"""
+	days: Int
+	"""
+	A `YYYY-MM-DD` day for `BEFORE`, `AFTER` and `BETWEEN`.
+	"""
+	date: String
+	"""
+	The last `YYYY-MM-DD` day for `BETWEEN`.
+	"""
+	endDate: String
+	"""
+	Minutes the viewer's clock is ahead of UTC, so today and each day
+	start at the viewer's midnight. Less than a day either way.
+	"""
+	utcOffsetMinutes: Int
 }
 
 """
@@ -35120,6 +37429,18 @@ input TitleHistoryFilterInput {
 	Whether equivalent events should be grouped.
 	"""
 	groupByEvent: Boolean
+	"""
+	When the event happened, or null for any time.
+	"""
+	eventTime: TitleHistoryEventTimeInput
+	"""
+	Who started the event: kept when any matches. A record with no recorded actor counts as `SYSTEM`.
+	"""
+	actorKinds: [ActorKindValue!]
+	"""
+	Who started the event: dropped when any matches.
+	"""
+	excludeActorKinds: [ActorKindValue!]
 	"""
 	Maximum number of events to return.
 	"""
@@ -35420,6 +37741,10 @@ type TitleMediaFilePayload {
 	"""
 	releaseListing: ReleaseListingPayload
 	"""
+	The title's quality profile this file is kept under.
+	"""
+	qualityProfile: QualityProfileAssignmentPayload!
+	"""
 	Read saved evidence and its freshness; reading never runs the scorer.
 	"""
 	currentScoreEvaluation: FileScoreEvaluationPayload
@@ -35692,6 +38017,11 @@ type TitlePayload {
 	"""
 	libraryLayoutApplied: Boolean!
 	"""
+	The title's quality profiles: the main one first, then each quality
+	profile its library adds, including those the title switched off.
+	"""
+	qualityProfiles: [TitleQualityProfilePayload!]!
+	"""
 	Effective movie availability for the instance's configured market and delay.
 	"""
 	movieAvailability: MovieAvailabilityPayload
@@ -35750,6 +38080,13 @@ type TitlePayload {
 	Primary movie media audio codec.
 	"""
 	mediaAudioCodec: String
+	"""
+	When a lifecycle rule will delete this title, for the countdown drawn
+	over its poster. Null when no rule deletes it, while lifecycle is off,
+	or while deletion dates are not shown on posters. Titles of one
+	request are read together.
+	"""
+	posterCountdown: TitlePosterCountdownPayload
 	"""
 	Name of the title's library when it is visible to the caller, otherwise null.
 	"""
@@ -35942,6 +38279,86 @@ type TitlePayload {
 }
 
 """
+When a lifecycle rule will delete a title, season or episode, for the
+countdown drawn over its poster or title card. Days count by the server's
+local calendar, as on the posters pushed to media servers.
+"""
+type TitlePosterCountdownPayload {
+	"""
+	The deletion date in the server's local calendar, `YYYY-MM-DD`.
+	"""
+	dueDate: String!
+	"""
+	Whole days from the server's local today to the deletion date when
+	the response was made: 0 is today, 1 is tomorrow.
+	"""
+	daysLeft: Int!
+	"""
+	The server's next local midnight, RFC 3339, when `daysLeft` drops by
+	one, down to 0. Local days are not all 24 hours long, so ask again
+	after it for the following one.
+	"""
+	rolloverAt: String!
+}
+
+"""
+Where a title's quality profile comes from.
+"""
+enum TitleQualityProfileOriginValue {
+	"""
+	The title's main quality profile.
+	"""
+	MAIN
+	"""
+	An added quality profile as the title's library defines it.
+	"""
+	LIBRARY
+	"""
+	An added quality profile the title fills with a quality profile of its
+	own choosing.
+	"""
+	TITLE
+}
+
+"""
+One quality profile a title keeps files under.
+"""
+type TitleQualityProfilePayload {
+	"""
+	Opaque key of this quality profile on the title; empty for the main
+	quality profile.
+	"""
+	key: String!
+	"""
+	Whether this is the title's main quality profile.
+	"""
+	isMain: Boolean!
+	"""
+	The quality profile behind the key. Null for the main quality profile
+	of a title whose library adds none, and when it cannot be resolved.
+	"""
+	qualityProfileId: ID
+	"""
+	Name of the quality profile, under the same conditions as its id.
+	"""
+	qualityProfileName: String
+	"""
+	Where the quality profile comes from.
+	"""
+	origin: TitleQualityProfileOriginValue!
+	"""
+	Whether the title keeps files under this quality profile now. False
+	when the title switched it off, or when another of its quality
+	profiles already uses the same profile.
+	"""
+	enabled: Boolean!
+	"""
+	Whether the title has its own choice for this added quality profile.
+	"""
+	hasTitleChoice: Boolean!
+}
+
+"""
 Combined title rating and the sources that contributed it.
 """
 type TitleRatingPayload {
@@ -36103,6 +38520,140 @@ type TitleTagRewriteCountsPayload {
 	Request rule sets whose current rule source emits the old label; rule sources are never rewritten, so those rules stop applying the tag.
 	"""
 	requestRuleSets: Int!
+}
+
+"""
+The signed-in user's recent toast notifications, kept in server memory until restart.
+"""
+type ToastHistory {
+	"""
+	Newest first, at most 100.
+	"""
+	entries: [ToastHistoryEntry!]!
+	"""
+	Entries the user has not seen yet.
+	"""
+	unseenCount: Int!
+}
+
+"""
+One toast notification that left the screen.
+"""
+type ToastHistoryEntry {
+	"""
+	The client's key for the toast. Recording the same key again replaces this entry.
+	"""
+	key: String!
+	"""
+	The toast's kind, which sets its icon.
+	"""
+	tone: ToastTone!
+	"""
+	The toast's headline.
+	"""
+	title: String!
+	"""
+	The toast's second line, when it had one.
+	"""
+	description: String
+	"""
+	The title the toast was about, when it showed one.
+	"""
+	card: ToastTitleCard
+	"""
+	When the server recorded the toast.
+	"""
+	dismissedAt: DateTime!
+	"""
+	Whether the user has seen the entry in the notification list.
+	"""
+	seen: Boolean!
+}
+
+"""
+The catalog title a toast notification was about, shown as its poster card.
+"""
+type ToastTitleCard {
+	"""
+	The title's name.
+	"""
+	name: String!
+	"""
+	The title's year.
+	"""
+	year: Int
+	"""
+	The title's poster.
+	"""
+	posterUrl: String
+	"""
+	The release the toast reported, in full.
+	"""
+	releaseName: String
+	"""
+	The app path of the title's page.
+	"""
+	titlePath: String
+	"""
+	The app path of the activity row the toast reported.
+	"""
+	activityPath: String
+}
+
+"""
+The catalog title a toast notification was about.
+"""
+input ToastTitleCardInput {
+	"""
+	The title's name. A card without a name is not kept.
+	"""
+	name: String!
+	"""
+	The title's year.
+	"""
+	year: Int
+	"""
+	The title's poster: an http(s) address or an app path. Anything else is dropped.
+	"""
+	posterUrl: String
+	"""
+	The release the toast reported, in full.
+	"""
+	releaseName: String
+	"""
+	The app path of the title's page, starting with `/`. Anything else is dropped.
+	"""
+	titlePath: String
+	"""
+	The app path of the activity row the toast reported, starting with `/`. Anything else is dropped.
+	"""
+	activityPath: String
+}
+
+"""
+The kind of a toast notification, which sets its icon.
+"""
+enum ToastTone {
+	"""
+	Something finished as asked.
+	"""
+	SUCCESS
+	"""
+	Something failed.
+	"""
+	ERROR
+	"""
+	Something needs attention.
+	"""
+	WARNING
+	"""
+	Information only.
+	"""
+	INFO
+	"""
+	A plain message with no kind.
+	"""
+	NEUTRAL
 }
 
 """
@@ -36346,6 +38897,16 @@ type TrackedRulePackMemberPayload {
 	Local facet scope; empty when the retained rule no longer exists.
 	"""
 	appliedFacets: [String!]!
+	"""
+	Tags the rule is narrowed to, or null when it applies wherever its
+	facts match or the retained rule no longer exists.
+	"""
+	managedTagFilter: [String!]
+	"""
+	Whether the rule's source reads a tag filter. A filter set on a rule
+	that does not is kept but has no effect.
+	"""
+	tagFilterSupported: Boolean!
 }
 
 """
@@ -36447,6 +39008,21 @@ input TrackedRulePackPriorityInput {
 }
 
 """
+Tag filter to retain for one tracked source template.
+"""
+input TrackedRulePackTagFilterInput {
+	"""
+	Stable template ID from the source pack.
+	"""
+	templateId: String!
+	"""
+	Tags the rule is narrowed to. An empty list clears the filter so the
+	rule applies wherever its facts match.
+	"""
+	tags: [String!]!
+}
+
+"""
 Pasted Sonarr or Radarr custom-format JSON and the scores to apply.
 """
 input TranslateArrCustomFormatsInput {
@@ -36497,6 +39073,13 @@ input TriggerAcquisitionSearchInput {
 	Optional wanted-scope identity for searching exactly one scope.
 	"""
 	wantedItemId: ID
+	"""
+	Key of the title's quality profile an automatic search, or a search
+	of one `wantedItemId`, acts for; omitted or empty acts for the main
+	quality profile. A wanted item that already names another quality
+	profile is refused with `PROFILE_SLOTS_UNKNOWN_KEY`.
+	"""
+	qualityProfileKey: String
 }
 
 """
@@ -36533,6 +39116,34 @@ input UiCatalogColumnInput {
 	Whether the column should be visible.
 	"""
 	visible: Boolean!
+}
+
+"""
+The order a catalog is listed in, saved with setMyCatalogView.
+"""
+input UiCatalogSortInput {
+	"""
+	Stable identifier of the title sort, as the web names it.
+	"""
+	key: String!
+	"""
+	Direction of the sort.
+	"""
+	direction: SortDirectionValue!
+}
+
+"""
+The order a catalog is listed in.
+"""
+type UiCatalogSortPayload {
+	"""
+	Stable identifier of the title sort, as the web names it.
+	"""
+	key: String!
+	"""
+	Direction of the sort.
+	"""
+	direction: SortDirectionValue!
 }
 
 """
@@ -36573,6 +39184,10 @@ type UiCatalogViewSettingPayload {
 	Saved view mode.
 	"""
 	viewMode: UiCatalogViewModeValue!
+	"""
+	Saved sort; null when none was saved.
+	"""
+	sort: UiCatalogSortPayload
 }
 
 """
@@ -36866,6 +39481,11 @@ type UiSettingsPayload {
 	Whether discovery section grids leave out titles with a pending request.
 	"""
 	discoveryGridHideRequested: Boolean!
+	"""
+	Whether a catalog with no default saved filter reopens with the filters
+	and sort last used.
+	"""
+	restoreLastCatalogFilters: Boolean!
 	"""
 	Selected density.
 	"""
@@ -37621,6 +40241,10 @@ input UpdateMediaServerConnectionInput {
 	"""
 	embyConnectEnabled: Boolean
 	"""
+	Replacement Silo API address; omission preserves it and an empty value clears it.
+	"""
+	siloApiUrl: String
+	"""
 	Replacement Emby Connect username or email; omission preserves it.
 	"""
 	embyConnectUsernameOrEmail: String
@@ -37919,6 +40543,32 @@ input UpdatePostProcessingScriptInput {
 }
 
 """
+New render settings, shared by every library.
+"""
+input UpdatePosterOverlaySettingsInput {
+	"""
+	Seconds between safety-net passes.
+	"""
+	reconcileIntervalSeconds: Int!
+	"""
+	Whether titles, seasons and episodes a lifecycle rule is about to
+	delete show a "leaving in N days" badge. Omitted keeps the current
+	value.
+	"""
+	showDeletionDates: Boolean
+	"""
+	The custom template drawn as the countdown. Null draws
+	`countdownStyle`; omitted keeps the current choice.
+	"""
+	countdownTemplateId: ID
+	"""
+	The built-in countdown drawn when no custom template is chosen.
+	Omitted keeps the current style.
+	"""
+	countdownStyle: PosterCountdownStyle
+}
+
+"""
 Patch for a proxy configuration.
 """
 input UpdateProxyConfigInput {
@@ -38104,6 +40754,28 @@ input UpdateRuleSetInput {
 	to clear it, or pass a document to replace it.
 	"""
 	builderModel: JSON
+}
+
+"""
+Changes to one of the authenticated user's saved filters.
+"""
+input UpdateSavedFilterInput {
+	"""
+	Identifier of the saved filter.
+	"""
+	id: ID!
+	"""
+	New name; omitted or null keeps the current name.
+	"""
+	name: String
+	"""
+	New catalog filter; omitted or null keeps the current conditions.
+	"""
+	conditions: JSON
+	"""
+	New view; omitted keeps it, null stops restoring a view.
+	"""
+	view: JSON
 }
 
 """
@@ -38766,6 +41438,18 @@ type WantedItemPayload {
 	"""
 	updatedAt: DateTime!
 	"""
+	Why automatic search is waiting on this movie, when it is: the
+	availability state, effective date and reason. Null for an episode, a
+	series movie, a movie that is available, and a relation-field row.
+	Set on every row of the AWAITING_AVAILABILITY view; automatic search skips a held movie while it waits.
+	"""
+	movieAvailability: MovieAvailabilityPayload
+	"""
+	The title's quality profile this scope is wanted for. Search, pause
+	and resume of this item act for this profile.
+	"""
+	qualityProfile: QualityProfileAssignmentPayload!
+	"""
 	Title targeted by this wanted scope, or null when it is no longer available to the caller.
 	"""
 	title: TitlePayload
@@ -38806,6 +41490,24 @@ type WantedItemPayload {
 }
 
 """
+What a wanted item is.
+"""
+enum WantedItemTypeValue {
+	"""
+	A movie, including a movie that belongs to a series.
+	"""
+	MOVIE
+	"""
+	An episode of a numbered season.
+	"""
+	EPISODE
+	"""
+	An episode of season 0.
+	"""
+	SPECIAL
+}
+
+"""
 A complete or partial page of wanted acquisition scopes.
 """
 type WantedItemsListPayload {
@@ -38834,7 +41536,7 @@ type WantedItemsPagePayload {
 }
 
 """
-Derived acquisition-target set represented by a wanted view.
+Derived set represented by a wanted view: acquisition targets, or the movies search waits on.
 """
 enum WantedKindValue {
 	"""
@@ -38845,6 +41547,11 @@ enum WantedKindValue {
 	Scope has a file below the effective profile cutoff.
 	"""
 	CUTOFF_UPGRADE
+	"""
+	Monitored movie with no file whose availability gate has not opened.
+	It is not searched until it becomes Missing.
+	"""
+	AWAITING_AVAILABILITY
 }
 
 """

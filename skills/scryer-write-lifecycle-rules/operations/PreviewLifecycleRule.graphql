@@ -1,0 +1,31 @@
+# Run a lifecycle rule (draft or saved) against chosen titles; saves and acts on nothing. Read-only.
+# Variables: {"input": {"regoSource": "..." | "ruleSetId": "<id>", "libraryIds": ["<id>"],
+#   "graceDays": 30, "titleIds": ["<id>"] | "libraryId": "<id>", "limit": 20}}
+mutation PreviewLifecycleRule($input: PreviewLifecycleRuleInput!) {
+  previewLifecycleRule(input: $input) {
+    titles {
+      titleId
+      titleName
+      subjectKind
+      subjectId
+      subjectLabel
+      outcome
+      excluded
+      dueAt
+      dueAtIsEstimate
+      fileCount
+      totalSizeBytes
+      reasonCodes
+      errorCode
+      actions {
+        heads
+        qualityProfile
+        addTags
+        removeTags
+        library
+        root
+        notification
+      }
+    }
+  }
+}

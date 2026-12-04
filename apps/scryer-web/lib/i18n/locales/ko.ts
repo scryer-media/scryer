@@ -4690,11 +4690,14 @@ const ko: LocaleDictionary = {
   "dashboard.rootCount": "루트 {{count}}개",
   "dashboard.rootCountOne": "루트 1개",
   "dashboard.storageFree": "{{size}} 사용 가능",
+  "dashboard.storageCaveatDockerDesktop":
+    "Docker Desktop은 이 폴더에 대해 Mac의 기본 디스크 값을 보고합니다. 실제 여유 공간은 다를 수 있습니다.",
   "dashboard.storageUnavailable": "사용량을 확인할 수 없음",
-  "dashboard.storageUsage": "{{used}}/{{total}} TB",
+  "dashboard.storageUsage": "{{used}}/{{total}} TiB",
   "dashboard.storageLibrarySize": "이 라이브러리에 {{size}}",
-  "dashboard.storageLibraryUsageHint":
-    "이 라이브러리는 {{library}}TB를 차지하며, 볼륨에서 {{used}}TB가 사용 중입니다",
+  "dashboard.storageRootSize": "여기에 {{size}}",
+  "dashboard.storageRingHint":
+    "이 폴더는 디스크의 {{folder}}%를 차지합니다. 디스크는 {{disk}}% 찼습니다.",
   "dashboard.tagLow": "부족",
   "dashboard.tagCrit": "위험",
   "dashboard.queueCount": "{{count}}개 활성",
@@ -4803,7 +4806,6 @@ const ko: LocaleDictionary = {
     "동기화에 데이터가 생기면 추천 피드가 여기에 표시됩니다.",
   "discovery.clearAll": "모두 지우기",
   "discovery.releaseYear": "공개 연도",
-  "discovery.minimumRating": "최소 평점",
   "discovery.studio": "스튜디오",
   "discovery.section.newOnStreaming": "스트리밍 신작",
   "discovery.section.newOnPhysical": "블루레이 신작",
@@ -5487,6 +5489,7 @@ const ko: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "이 콘텐츠 카테고리의 글로벌 기본값으로 되돌리려면 상속을 사용하세요.",
   "settings.qualityProfileInheritLabel": "글로벌에서 상속",
+  "settings.qualityProfileInheritNamed": "글로벌에서 상속 ({{name}})",
   "settings.qualityProfileCatalogInvalid":
     "품질 프로필 카탈로그가 유효한 JSON이 아닙니다.",
   "settings.qualityProfileUnknown": '알 수 없는 품질 프로필 ID "{{id}}".',
@@ -6037,6 +6040,8 @@ const ko: LocaleDictionary = {
   "settings.renameTokenVideoCodec": "비디오 코덱 (예: x265)",
   "settings.renameTokenAudioCodec": "오디오 코덱 (예: DTS)",
   "settings.renameTokenAudioChannels": "오디오 채널 (예: 5.1)",
+  "settings.renameTokenAudioLanguages": "오디오 트랙 언어 (예: JPN+ENG)",
+  "settings.renameTokenVideoBitDepth": "비디오 비트 심도 (예: 10)",
   "settings.renameTokenSeason": "시즌 번호",
   "settings.renameTokenSeasonOrder": "시즌 순서 (서사 위치)",
   "settings.renameTokenSeasonName": "커뮤니티 번호 지정의 시즌 이름",
@@ -6314,6 +6319,9 @@ const ko: LocaleDictionary = {
   "settings.languageChangeConfirm": "언어 변경",
   "settings.metadataRehydrationStarted":
     "메타데이터 복원이 시작되었습니다. 제목은 백그라운드에서 업데이트됩니다.",
+  "settings.metadataLanguageMismatch":
+    "제목과 설명을 다음 언어로 가져옵니다: {{current}}",
+  "settings.metadataLanguageApply": "메타데이터에 {{language}} 사용",
   "theme.label": "테마",
   "theme.light": "라이트",
   "theme.dark": "다크",
@@ -6398,6 +6406,7 @@ const ko: LocaleDictionary = {
   "search.monitorType.futureEpisodes": "향후 에피소드",
   "search.monitorType.missingAndFutureEpisodes": "누락 + 향후 에피소드",
   "search.monitorType.allEpisodes": "모든 에피소드",
+  "search.monitorType.firstSeason": "첫 번째 시즌",
   "search.monitorType.pilot": "파일럿 에피소드",
   "search.monitorType.allSeasonPilots": "모든 시즌의 첫 에피소드",
   "search.monitorType.none": "없음",
@@ -6429,6 +6438,7 @@ const ko: LocaleDictionary = {
   "toast.releaseGrabbed": "릴리스를 받았습니다",
   "toast.titleImported": "타이틀을 가져왔습니다",
   "toast.viewInCatalog": "카탈로그에서 보기",
+  "toast.viewInActivity": "활동에서 보기",
 
   "label.back": "뒤로",
   "label.close": "닫기",
@@ -6671,6 +6681,7 @@ const ko: LocaleDictionary = {
   "title.catalogFilters.retry": "필터 옵션 다시 시도",
   "title.defaultRootFolder": "기본값 ({{path}})",
   "title.inheritDefault": "기본값 상속",
+  "title.inheritQualityProfile": "상속 ({{name}})",
   "title.monitoredSection": "모니터링 중인 {{facet}}",
   "title.searchReleasesAction": "릴리스 검색",
   "title.queueLatest": "최신 대기열",
@@ -7318,6 +7329,10 @@ const ko: LocaleDictionary = {
   "activity.filterBarLabel": "다운로드 활동 필터",
   "activity.import": "가져오기",
   "activity.activity": "활동",
+  "media.posterCountdown.leavingToday": "오늘 삭제 예정",
+  "media.posterCountdown.leavingTomorrow": "내일 삭제 예정",
+  "media.posterCountdown.leavingInDays": "{{count}}일 후 삭제 예정",
+  "media.posterCountdown.leavingInDays.one": "{{count}}일 후 삭제 예정",
   "activity.history": "기록",
   "activity.importFilter.pending": "대기 중",
   "activity.importFilter.blocked": "차단됨",
@@ -7722,6 +7737,8 @@ const ko: LocaleDictionary = {
   "settings.rulePackAuthor": "작성자",
   "settings.rulePackInstall": "설치",
   "settings.rulePackInstalling": "설치하는 중…",
+  "settings.rulePackTagFilter": "태그 필터",
+  "settings.rulePackTagFilterAll": "모든 타이틀",
   "settings.ruleLibraryCommunityEmpty":
     "사용 가능한 커뮤니티 규칙 팩이 없습니다. 새 팩이 있는지 확인하려면 플러그인 레지스트리를 새로 고치세요.",
   "settings.arrImportAction": "Arr에서 가져오기",
@@ -8028,6 +8045,8 @@ const ko: LocaleDictionary = {
   "settings.refSectionProfile": "— 활성 품질 프로필 구성",
   "settings.refProfileId": "프로필 고유 식별자",
   "settings.refProfileName": "프로필 표시 이름",
+  "settings.refProfileMain":
+    "타이틀의 기본 품질 프로필인지 여부. 추가된 품질 프로필이면 false",
   "settings.refProfileQualityTiers": "허용되는 품질 티어 목록(순서 있음)",
   "settings.refProfileArchivalQuality": "보관용으로 간주하는 최고 품질 티어",
   "settings.refProfileAllowUnknown": "인식되지 않은 품질의 허용 여부",
@@ -9240,6 +9259,9 @@ const ko: LocaleDictionary = {
   "wanted.scoreBreakdown": "점수 세부 내역",
   "wanted.tabWanted": "찾는 항목",
   "wanted.tabCutoff": "컷오프 미충족",
+  "wanted.tabWaiting": "공개 대기",
+  "waiting.title": "공개 대기",
+  "waiting.noItems": "공개를 기다리는 모니터링 중인 영화가 없습니다.",
   "cutoff.title": "업그레이드",
   "cutoff.searchAll": "전체 검색",
   "cutoff.searchProgress": "{{total}}개 중 {{current}}개 검색 중…",
@@ -10289,6 +10311,13 @@ const ko: LocaleDictionary = {
   "settings.refLifecycleSectionLibrary": "— 대상이 있는 라이브러리",
   "settings.refLifecycleLibraryId": "대상을 보유한 라이브러리의 식별자",
   "settings.refLifecycleLibraryName": "해당 라이브러리의 표시 이름",
+  "settings.refLifecycleSectionQualityProfile": "— 이 평가의 대상 품질 프로필",
+  "settings.refLifecycleQualityProfileId": "품질 프로필 ID(알려진 경우)",
+  "settings.refLifecycleQualityProfileName": "품질 프로필 이름(알려진 경우)",
+  "settings.refLifecycleQualityProfileMain":
+    "타이틀의 기본 품질 프로필인지 여부",
+  "settings.refLifecycleQualityProfileEvaluation":
+    '"title"은 모든 파일을 기준으로 타이틀 전체 작업을 결정하고, "quality_profile"은 이 프로필의 파일만 대상으로 파일, 검색, 품질 프로필, 자막 작업을 결정합니다',
   "settings.refLifecycleSectionSeason": "시즌(시즌 헤드 전용)",
   "settings.refLifecycleSeasonId": "판단 중인 시즌의 ID입니다.",
   "settings.refLifecycleSeasonFacts":
@@ -11516,6 +11545,12 @@ const ko: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "아직 정의된 태그가 없습니다. 관리자가 설정 > 태그에서 정의합니다.",
   "title.bulkAddTags": "태그 추가",
+  "title.bulkAddedQualityProfiles":
+    "추가 품질 프로필",
+  "title.bulkQualityProfileSkipped":
+    "타이틀 {{count}}개는 변경되지 않았습니다: {{reason}}",
+  "title.bulkQualityProfileSkippedOther":
+    "이 변경은 해당 타이틀에 적용되지 않습니다.",
   "title.bulkRemoveTags": "태그 제거",
   "title.catalogFilters.themes": "테마",
   "title.catalogFilters.selectThemes": "테마 선택...",
@@ -12535,7 +12570,7 @@ const ko: LocaleDictionary = {
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingTitle":
     "Pulsarr: First Season Rolling",
   "settings.lifecycleTemplatePulsarrFirstSeasonRollingDescription":
-    "시즌 1만 모니터링하도록 추가한 쇼용입니다. 이후 각 시즌은 시청자 누구든 이전 시즌의 끝에서 두 에피소드 전에 도달하면 모니터링하며, 이때 검색도 함께 실행됩니다. 해당 에피소드가 시작된 후 약 15분 이내에 이루어집니다. 이미 전부 모니터링 중이거나 누군가 이미 다 본 시즌은 그대로 둡니다. 시청 정보가 불완전하면 보류합니다. 아무것도 삭제하지 않습니다.",
+    "첫 번째 시즌 모니터링 유형으로 추가한 쇼용입니다. 이후 각 시즌은 시청자 누구든 이전 시즌의 끝에서 두 에피소드 전에 도달하면 모니터링하며, 이때 검색도 함께 실행됩니다. 해당 에피소드가 시작된 후 약 15분 이내에 이루어집니다. 이미 전부 모니터링 중이거나 누군가 이미 다 본 시즌은 그대로 둡니다. 시청 정보가 불완전하면 보류합니다. 아무것도 삭제하지 않습니다.",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingTitle":
     "Pulsarr: All Season Pilot Rolling",
   "settings.lifecycleTemplatePulsarrAllSeasonPilotRollingDescription":
@@ -12840,6 +12875,10 @@ const ko: LocaleDictionary = {
     "보류됨: 이 이동이 지정한 루트 폴더는 타이틀 라이브러리의 루트가 아닙니다.",
   "settings.lifecycleExecutionReason.moveRefused":
     "보류됨: 이동이 거부되었거나 계획이 오래되었습니다. 파일은 그대로 있으며 이동을 재시도합니다.",
+  "settings.lifecycleExecutionReason.qualityProfileGone":
+    "작업 안 함: 결정 대상이던 품질 프로필이 더 이상 이 타이틀의 것이 아닙니다. 제거되었거나 꺼졌습니다.",
+  "settings.lifecycleExecutionCause.qualityProfilePartialDeleteUnsupported":
+    "추가 품질 프로필에서는 시즌이나 에피소드의 파일을 삭제할 수 없습니다. 해당 프로필의 타이틀 전체 파일만 삭제할 수 있습니다.",
   "settings.lifecycleExecutionCause.staleMovePlan":
     "이동 계획이 시작 전에 바뀌었습니다. 다음 패스에서 다시 계획합니다.",
   "settings.lifecycleExecutionCause.blockedItems":
@@ -12862,6 +12901,10 @@ const ko: LocaleDictionary = {
     "이 이름의 품질 프로필이 없어 규칙이 적용할 수 없습니다.",
   "error.ruleQualityProfileAmbiguous":
     "이 이름의 품질 프로필이 둘 이상입니다. 규칙이 하나의 프로필을 지정하도록 하나의 이름을 바꾸세요.",
+  "error.ruleAddedQualityProfileUnknown":
+    "이 규칙이 적용되는 라이브러리 중 이 이름의 품질 프로필을 추가한 곳이 없어 규칙이 이를 끌 수 없습니다.",
+  "error.ruleAddedQualityProfileAmbiguous":
+    "이 규칙이 적용되는 라이브러리에 이 이름의 품질 프로필이 둘 이상 추가되어 있습니다. 규칙이 하나의 프로필을 가리키도록 하나의 이름을 바꾸세요.",
   "error.ruleMonitorUnsupported":
     "이 규칙이 적용되는 라이브러리 중 이 모니터링 유형을 받는 라이브러리가 없습니다.",
   "error.ruleAudioLanguageUnknown": "Scryer가 알지 못하는 오디오 언어입니다.",
@@ -13639,6 +13682,7 @@ const ko: LocaleDictionary = {
     "쉼표로 구분한 시즌 번호",
   "ruleOutput.request.set_required_audio_languages": "필수 오디오 언어",
   "ruleOutput.request.set_preferred_audio_languages": "선호 오디오 언어",
+  "ruleOutput.request.disable_quality_profiles": "품질 프로필 끄기",
   "ruleOutput.request.add_tags": "태그 추가",
   "ruleOutput.request.notify": "알림",
   "ruleOutput.request.mark_bad": "파일 불량 표시",
@@ -13733,6 +13777,615 @@ const ko: LocaleDictionary = {
     "이 플랫폼에서는 신고된 파일을 삭제할 수 없습니다. 대신 불량으로 표시하세요.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "이 항목은 해당 타이틀의 불량 파일로 표시된 파일입니다. 복원하고 표시를 해제하려면 확인하세요.",
+  "settings.posterOverlays.pushItemSeasons": "시즌 포스터:",
+  "settings.posterOverlays.pushItemEpisodes": "에피소드 타이틀 카드:",
+  "settings.posterOverlays.pushItemBadged": "카운트다운 표시: {{count}}",
+  "settings.posterOverlays.pushItemUnsupported":
+    "서버에서 지원하지 않음: {{count}}",
+  "settings.posterOverlays.pushItemSkipped": "건너뜀: {{count}}",
+  "settings.posterOverlays.showDeletionDates": "라이프사이클 삭제 날짜 표시",
+  "settings.posterOverlays.showDeletionDatesHelp":
+    "라이프사이클 규칙이 곧 삭제할 작품, 시즌, 에피소드에 포스터 전송이 켜진 미디어 서버와 Scryer에서 'N일 후 삭제' 배지를 표시합니다. 라이브러리의 오버레이를 켤 필요는 없습니다.",
+  "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
+    "Silo API 주소는 자격 증명, 쿼리, 프래그먼트가 없는 HTTP 또는 HTTPS URL이어야 합니다.",
+  "error.reason.MEDIA_SERVER_SILO_NOT_DETECTED":
+    "Silo API 주소가 Silo로 응답하지 않았습니다.",
+  "settings.mediaServerSiloApiUrl": "Silo API 주소",
+  "settings.mediaServerSiloApiUrlHelp":
+    "Silo를 통해 제공되는 Jellyfin 연결용: Silo 자체 API 주소로, 포스터 오버레이 전송처럼 Jellyfin API로 할 수 없는 작업에 Scryer가 사용합니다. Jellyfin이면 비워 두세요.",
+  "settings.mediaServerSiloDetected": "Silo 감지됨",
+  "settings.posterOverlays.title": "포스터 오버레이",
+  "settings.posterOverlays.navTemplates": "라이브러리 템플릿",
+  "settings.posterOverlays.navCollections": "목록 및 컬렉션",
+  "settings.posterOverlays.navSync": "동기화",
+  "settings.posterOverlays.collectionsDescription":
+    "Plex에서 컬렉션으로 표시되는 목록의 포스터입니다. 어떤 목록을 컬렉션으로 만들지와 그 순서는 목록 페이지에서 선택합니다.",
+  "settings.posterOverlays.description":
+    "각 타이틀의 미디어 파일을 바탕으로 포스터에 품질 배지(해상도, HDR, 오디오, 에디션)를 그립니다. 원본은 보존되며, 가져오기와 업그레이드 후 포스터가 자동으로 다시 만들어집니다.",
+  "settings.posterOverlays.loadError":
+    "포스터 오버레이 설정을 불러올 수 없습니다.",
+  "settings.posterOverlays.saveError": "변경 사항을 저장할 수 없습니다.",
+  "settings.posterOverlays.revertError": "포스터를 되돌릴 수 없습니다.",
+  "settings.posterOverlays.validateError": "템플릿을 확인할 수 없습니다.",
+  "settings.posterOverlays.statusTitle": "상태",
+  "settings.posterOverlays.counts":
+    "활성화된 라이브러리의 포스터 {{total}}개 중 {{rendered}}개에 오버레이가 있습니다.",
+  "settings.posterOverlays.failedCount": "{{count}}개를 그리지 못했습니다.",
+  "settings.posterOverlays.noArtworkCount":
+    "{{count}}개는 아직 그릴 포스터 이미지가 없습니다. 메타데이터에서 포스터를 받으면 그려집니다.",
+  "settings.posterOverlays.rebuild": "지금 다시 만들기",
+  "settings.posterOverlays.rebuildQueued":
+    "오버레이 다시 만들기를 시작했습니다. 변경되지 않은 포스터는 건너뜁니다.",
+  "settings.posterOverlays.passRunning":
+    "다시 만드는 중: 타이틀 {{total}}개 중 {{processed}}개 확인, {{rendered}}개 다시 그림.",
+  "settings.posterOverlays.passQueued": "다시 만들기가 대기열에 있습니다.",
+  "settings.posterOverlays.pushTitle": "미디어 서버",
+  "settings.posterOverlays.pushHelp":
+    "오버레이가 적용된 각 포스터를 서버에서 해당 타이틀과 매칭된 항목에 업로드합니다. Plex 포스터는 잠기며, Plex의 예약된 유지 관리 시간에는 Plex를 건드리지 않습니다. Silo로 감지된 Jellyfin 연결은 Silo 자체 API로 포스터를 받습니다. 이후 서버에서 직접 바꾼 포스터는 그대로 둡니다. 서버를 끄면 오버레이가 없는 각 포스터가 그 서버로 돌아갑니다.",
+  "settings.posterOverlays.pushFor": "{{server}}에 포스터 전송",
+  "settings.posterOverlays.pushOn": "포스터가 {{server}}에 전송됩니다.",
+  "settings.posterOverlays.pushOff":
+    "오버레이가 없는 포스터가 {{server}}에 복원됩니다.",
+  "settings.posterOverlays.pushCounts": "최신: {{count}}개",
+  "settings.posterOverlays.pushChangedCount":
+    "서버에서 변경되어 그대로 둠: {{count}}개",
+  "settings.posterOverlays.pushFailedCount": "실패: {{count}}개",
+  "settings.posterOverlays.pushUnavailable":
+    "연결할 수 없음: 연결이 꺼져 있거나 자격 증명이 없습니다.",
+  "settings.posterOverlays.pushSilo": "Silo",
+  "settings.posterOverlays.pushNoServers":
+    "아직 미디어 서버 연결이 없습니다. 미디어 서버에서 추가하세요.",
+  "settings.posterOverlays.pushLoadError": "미디어 서버를 불러올 수 없습니다.",
+  "settings.posterOverlays.refusal.unavailable":
+    "이 서버에서는 포스터 오버레이를 사용할 수 없습니다.",
+  "settings.posterOverlays.refusal.reconcileIntervalTooShort":
+    "전체 확인 사이의 간격은 15분 이상이어야 합니다.",
+  "settings.posterOverlays.refusal.templateNameEmpty":
+    "템플릿 이름을 입력하세요.",
+  "settings.posterOverlays.refusal.previewFacetUnknown":
+    "미리 보기 포스터는 영화, 시리즈 또는 애니메이션 라이브러리에서 가져옵니다.",
+  "settings.posterOverlays.refusal.pushProviderUnsupported":
+    "이 종류의 서버에는 포스터를 전송할 수 없습니다.",
+  "settings.posterOverlays.refusal.pushFormatUnsupported":
+    "서버가 이 이미지 형식의 포스터를 받지 않습니다.",
+  "settings.posterOverlays.refusal.pushImageTooLarge":
+    "포스터를 줄인 뒤에도 너무 커서 전송할 수 없습니다.",
+  "settings.posterOverlays.refusal.plexCollectionsUnavailable":
+    "이 서버에서는 Plex 컬렉션을 사용할 수 없습니다.",
+  "settings.posterOverlays.refusal.collectionListNotPublic":
+    "공개 목록만 Plex에서 컬렉션으로 표시할 수 있습니다.",
+  "settings.posterOverlays.refusal.collectionNotShown":
+    "먼저 이 목록을 Plex에서 컬렉션으로 표시하세요.",
+  "settings.posterOverlays.refusal.collectionProviderNotShown":
+    "이 제공자의 목록 중 Plex에 표시되는 것이 없습니다.",
+  "settings.posterOverlays.refusal.collectionColourInvalid":
+    "색상은 #rrggbb 형식으로 입력하세요.",
+  "settings.posterOverlays.refusal.collectionTextTooLong":
+    "라벨은 최대 60자까지 입력할 수 있습니다.",
+  "settings.posterOverlays.refusal.collectionLogoTooLarge":
+    "로고는 최대 2 MB까지 가능합니다.",
+  "settings.posterOverlays.refusal.collectionLogoUnsupported":
+    "로고는 PNG, JPEG 또는 WebP 이미지여야 합니다.",
+  "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
+    "로고는 제공자 로고나 업로드한 이미지를 쓰거나, 로고 없이 두어야 합니다.",
+  "settings.posterOverlays.revertAll": "모두 원본으로 되돌리기",
+  "settings.posterOverlays.revertConfirmTitle": "모든 포스터를 되돌릴까요?",
+  "settings.posterOverlays.revertConfirm":
+    "모든 라이브러리에서 오버레이가 꺼지고 각 포스터는 다시 원본에서 제공됩니다. 그려진 오버레이는 삭제되며 원본은 보존됩니다.",
+  "settings.posterOverlays.reverted":
+    "포스터 {{count}}개를 원본으로 되돌렸습니다.",
+  "settings.posterOverlays.librariesTitle": "라이브러리",
+  "settings.posterOverlays.library": "라이브러리",
+  "settings.posterOverlays.template": "템플릿",
+  "settings.posterOverlays.enabled": "사용",
+  "settings.posterOverlays.enableFor": "{{library}}의 포스터 오버레이",
+  "settings.posterOverlays.builtinTemplate": "기본 제공",
+  "settings.posterOverlays.countdownTitle": "삭제 카운트다운",
+  "settings.posterOverlays.countdownTemplate": "카운트다운 템플릿",
+  "settings.posterOverlays.countdownTemplateHelp": "타이틀이 삭제되는 시점을 알리는 배지를 Scryer와 미디어 서버의 포스터에 그립니다. 에피소드 타이틀 카드는 기본 제공 한 줄 배지를 유지합니다.",
+  "settings.posterOverlays.countdownStyle.cornerRibbon": "오른쪽 위 모서리 리본",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "왼쪽 위 모서리 리본",
+  "settings.posterOverlays.countdownStyle.flag": "깃발",
+  "settings.posterOverlays.countdownStyle.bookmark": "책갈피",
+  "settings.posterOverlays.countdownStyle.badge": "배지",
+  "settings.posterOverlays.newCountdownTemplate": "새 카운트다운 템플릿",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown": "해당 카운트다운 템플릿이 더 이상 없습니다. 다른 템플릿을 선택하세요.",
+  "settings.posterOverlays.renderingTitle": "그리기",
+  "settings.posterOverlays.reconcileHours": "안전 확인 주기(시간)",
+  "settings.posterOverlays.reconcileHelp":
+    "놓친 변경 사항과 새 이미지가 있는지 각 포스터를 다시 확인하는 주기입니다. 확인은 밤사이 오전 3시부터 9시 사이에만 실행됩니다.",
+  "settings.posterOverlays.settingsSaved": "오버레이 설정을 저장했습니다.",
+  "settings.posterOverlays.settingsInvalid":
+    "두 설정 모두에 숫자를 입력하세요.",
+  "settings.posterOverlays.templatesTitle": "템플릿",
+  "settings.posterOverlays.newTemplate": "새 템플릿",
+  "settings.posterOverlays.noTemplates":
+    "사용자 지정 템플릿이 없습니다. 라이브러리는 기본 제공 템플릿을 사용합니다.",
+  "settings.posterOverlays.templateName": "이름",
+  "settings.posterOverlays.templateNameRequired": "템플릿 이름을 입력하세요.",
+  "settings.posterOverlays.templateSvg": "SVG",
+  "settings.posterOverlays.templateHelp":
+    "템플릿 형식 버전 {{version}}. 필드: {{fields}}.",
+  "settings.posterOverlays.validate": "템플릿 확인",
+  "settings.posterOverlays.addBadge": "배지 추가",
+  "settings.posterOverlays.badges": "배지",
+  "settings.posterOverlays.noBadges":
+    "아직 배지가 없습니다. 위에서 추가하세요.",
+  "settings.posterOverlays.removeBadge": "배지 제거",
+  "settings.posterOverlays.badgeKindResolution": "해상도",
+  "settings.posterOverlays.badgeKindHdr": "HDR",
+  "settings.posterOverlays.badgeKindAudio": "음향",
+  "settings.posterOverlays.badgeKindEdition": "에디션",
+  "settings.posterOverlays.badgeKindStatus": "시리즈 상태",
+  "settings.posterOverlays.badgeKindRatings": "평점",
+  "settings.posterOverlays.ratingSources": "출처",
+  "settings.posterOverlays.ratingSourcesNone": "출처 선택",
+  "settings.posterOverlays.ratingsHelp":
+    "각 출처는 로고와 점수가 담긴 타일 하나를 받습니다. 타이틀에 점수가 없는 출처의 타일은 빠지고 나머지가 당겨집니다. 미리 보기에는 미리 보기 타이틀의 점수가 표시됩니다.",
+  "settings.posterOverlays.ratingLayout": "로고",
+  "settings.posterOverlays.ratingLayoutAbove": "점수 위",
+  "settings.posterOverlays.ratingLayoutBeside": "점수 옆",
+  "settings.posterOverlays.stackDirection": "쌓는 방향",
+  "settings.posterOverlays.stackDown": "아래로",
+  "settings.posterOverlays.stackUp": "위로",
+  "settings.posterOverlays.stackRight": "오른쪽으로",
+  "settings.posterOverlays.stackLeft": "왼쪽으로",
+  "settings.posterOverlays.stackGap": "간격",
+  "settings.posterOverlays.textFit": "텍스트 맞춤",
+  "settings.posterOverlays.textFitOff": "고정 크기",
+  "settings.posterOverlays.textFitShrink": "맞도록 축소",
+  "settings.posterOverlays.textFitWrap": "최대 {{lines}}줄로 줄바꿈",
+  "settings.posterOverlays.formatLogos": "형식 로고 표시",
+  "settings.posterOverlays.formatLogosHelp":
+    "Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD, IMAX를 텍스트 크기의 로고로 그립니다. 다른 값은 텍스트로 남습니다.",
+  "settings.posterOverlays.badgeKindCodec": "비디오 코덱",
+  "settings.posterOverlays.badgeKindSource": "소스",
+  "settings.posterOverlays.badgeKindCountdown": "삭제 카운트다운",
+  "settings.posterOverlays.countdownToday": "오늘 삭제",
+  "settings.posterOverlays.countdownTomorrow": "내일 삭제",
+  "settings.posterOverlays.countdownInDays": "{{count}}일 후 삭제",
+  "settings.posterOverlays.previewOn": "미리 볼 포스터",
+  "settings.posterOverlays.previewOnMovies": "영화",
+  "settings.posterOverlays.previewOnSeries": "시리즈",
+  "settings.posterOverlays.previewOnAnime": "애니메이션",
+  "settings.posterOverlays.previewShuffle": "무작위",
+  "settings.posterOverlays.previewLibraryPosterTitle":
+    "라이브러리의 {{title}}에 표시됨.",
+  "settings.posterOverlays.previewCatalogPosterTitle":
+    "라이브러리의 {{title}} 작은 포스터 위에 표시합니다. 실제 렌더링은 원본 크기 포스터를 사용합니다.",
+  "settings.posterOverlays.badgeKindCustom": "텍스트",
+  "settings.posterOverlays.badgeText": "텍스트",
+  "settings.posterOverlays.badgeTextHelp":
+    "고정 텍스트와 필드 자리 표시자. 예: {{example}}.",
+  "settings.posterOverlays.showWhen": "표시 조건",
+  "settings.posterOverlays.hideWhen": "숨김 조건",
+  "settings.posterOverlays.conditionHelp":
+    "배지는 표시 조건에서 선택한 값 중 숨김 조건에서 선택한 값을 제외하고 표시됩니다. 숨김이 우선합니다.",
+  "settings.posterOverlays.conditionTextOnly":
+    "이 조건은 드롭다운으로 표시할 수 없는 구문을 사용하므로 텍스트로 편집합니다: 필드(값이 있음), 필드=a|b 또는 필드!=a|b, 절 사이에는 ;를 씁니다.",
+  "settings.posterOverlays.conditionField": "표시 대상",
+  "settings.posterOverlays.conditionFieldNone": "항상(조건 없음)",
+  "settings.posterOverlays.conditionAll": "모두",
+  "settings.posterOverlays.conditionNever": "표시 안 함",
+  "settings.posterOverlays.editionValuesHelp":
+    "쉼표로 구분한 에디션 이름입니다(예: Director's Cut, Extended). 모든 에디션에 표시하려면 표시 조건을 비워 두세요. 숨김이 우선합니다.",
+  "settings.posterOverlays.positionX": "X",
+  "settings.posterOverlays.positionY": "Y",
+  "settings.posterOverlays.width": "너비",
+  "settings.posterOverlays.height": "높이",
+  "settings.posterOverlays.fontSize": "글꼴 크기",
+  "settings.posterOverlays.letterSpacing": "자간",
+  "settings.posterOverlays.cornerRadius": "모서리 반경",
+  "settings.posterOverlays.backgroundOpacity": "배경 불투명도(%)",
+  "settings.posterOverlays.textColor": "텍스트 색상",
+  "settings.posterOverlays.backgroundColor": "배경 색상",
+  "settings.posterOverlays.textAlign": "텍스트 정렬",
+  "settings.posterOverlays.alignLeft": "왼쪽",
+  "settings.posterOverlays.alignCenter": "가운데",
+  "settings.posterOverlays.alignRight": "오른쪽",
+  "settings.posterOverlays.coordinatesHelp":
+    "위치와 크기는 각 포스터에 맞게 크기가 조정되는 {{width}} x {{height}} 격자 기준입니다. 미리 보기에서 배지를 끌어 옮길 수 있습니다.",
+  "settings.posterOverlays.editAsSvg": "SVG로 편집",
+  "settings.posterOverlays.unsupportedTemplate":
+    "이 템플릿은 시각적 편집기가 표시할 수 없는 SVG를 사용하므로 아래에서 SVG로만 편집할 수 있습니다.",
+  "settings.posterOverlays.resetToBuiltin": "기본 제공 템플릿에서 다시 시작",
+  "settings.posterOverlays.preview": "미리 보기",
+  "settings.posterOverlays.previewRendering": "미리 보기 그리는 중",
+  "settings.posterOverlays.previewLibraryPoster":
+    "라이브러리의 포스터에 표시됨.",
+  "settings.posterOverlays.previewPlaceholder":
+    "임시 이미지에 표시됨: 이 종류의 라이브러리에는 아직 그려진 포스터가 없습니다.",
+  "settings.posterOverlays.previewError": "미리 보기를 그릴 수 없습니다.",
+  "settings.posterOverlays.sampleTitle": "미리 보기 값",
+  "settings.posterOverlays.sampleChannels": "채널",
+  "settings.posterOverlays.sampleNone": "없음",
+  "settings.posterOverlays.sampleEditionDefault": "감독판",
+  "settings.posterOverlays.templateValid": "템플릿이 유효합니다.",
+  "settings.posterOverlays.deleteTemplateTitle": "템플릿을 삭제할까요?",
+  "settings.posterOverlays.deleteTemplateConfirm":
+    '"{{name}}"을(를) 사용하는 라이브러리는 기본 제공 템플릿으로 전환되고 포스터가 다시 만들어집니다.',
+  "lists.plexCollection.heading": "Plex 컬렉션",
+  "lists.plexCollection.toggle": "이 목록을 Plex에서 컬렉션으로 표시",
+  "lists.plexCollection.help":
+    "컬렉션 이름은 목록 이름을 따릅니다. 타이틀은 목록에 있는 동안 컬렉션에 들어가고 목록에서 빠지면 제외됩니다. Plex에서 직접 만든 컬렉션은 변경되지 않습니다.",
+  "lists.plexCollection.status":
+    "목록의 타이틀 {{titles}}개에서 Plex 항목 {{pushed}}개가 컬렉션에 있습니다.",
+  "lists.plexCollection.failed":
+    "항목 {{count}}개를 업데이트할 수 없습니다: {{error}}",
+  "lists.plexCollection.syncNow": "지금 Plex 컬렉션 동기화",
+  "lists.plexCollection.syncQueued": "Plex 컬렉션 동기화를 시작했습니다.",
+  "lists.plexCollection.saveFailed": "Plex 컬렉션 설정을 변경할 수 없습니다.",
+  "lists.plexCollection.syncFailed": "Plex 컬렉션 동기화를 시작할 수 없습니다.",
+  "lists.plexCollection.sortTitle": "Plex에서 {{sortTitle}}(으)로 정렬됨",
+  "lists.plexCollection.order": "컬렉션 순서",
+  "lists.plexCollection.orderTitle": "Plex 컬렉션 순서",
+  "lists.plexCollection.orderHelp":
+    "각 제공자는 !1000_부터 !9000_까지의 번호 블록을 가지며, 그 목록들은 블록 안에서 정렬됩니다. 목록을 옮겨도 제공자의 블록 안에 머물고, 제공자를 옮기면 블록 전체가 옮겨집니다. Plex에서 바꾼 내용은 다음에 여기서 순서를 바꿀 때 대체됩니다.",
+  "lists.plexCollection.orderEmpty":
+    "아직 Plex에서 컬렉션으로 표시되는 목록이 없습니다.",
+  "lists.plexCollection.moveUp": "위로 이동",
+  "lists.plexCollection.moveDown": "아래로 이동",
+  "lists.plexCollection.moveFailed": "컬렉션 순서를 변경할 수 없습니다.",
+  "settings.collectionPosters.title": "컬렉션 포스터",
+  "settings.collectionPosters.list": "목록",
+  "settings.collectionPosters.poster": "포스터",
+  "settings.collectionPosters.on": "켜짐",
+  "settings.collectionPosters.off": "꺼짐",
+  "settings.collectionPosters.help":
+    "Plex에서 컬렉션으로 표시되는 목록을 위해 Scryer가 그리는 포스터입니다. 원하는 색상 위에 제공자 로고를 놓고 목록 이름이나 더 짧은 라벨을 넣습니다. Scryer는 여기서 디자인을 바꿀 때만 포스터를 다시 업로드하며, Plex에서 바꾼 포스터는 그때까지 그대로 둡니다.",
+  "settings.collectionPosters.empty":
+    "아직 Plex에서 컬렉션으로 표시되는 목록이 없습니다. 목록 페이지의 해당 목록에서 켜세요.",
+  "settings.collectionPosters.enabled": "이 컬렉션의 포스터 그리기",
+  "settings.collectionPosters.background": "배경",
+  "settings.collectionPosters.label": "라벨",
+  "settings.collectionPosters.labelHelp": "비워 두면 목록 이름이 표시됩니다.",
+  "settings.collectionPosters.logoSource": "로고",
+  "settings.collectionPosters.logoSource.provider": "제공자 로고",
+  "settings.collectionPosters.logoSource.custom": "내 이미지",
+  "settings.collectionPosters.logoSource.none": "없음",
+  "settings.collectionPosters.logoUpload": "이미지 업로드",
+  "settings.collectionPosters.logoReplace": "이미지 교체",
+  "settings.collectionPosters.logoHelp":
+    "최대 2 MB의 PNG, JPEG 또는 WebP로, 라벨 위에 맞게 크기가 조정됩니다. 투명한 배경이 가장 보기 좋습니다.",
+  "settings.collectionPosters.logoMissing":
+    "아직 업로드한 이미지가 없습니다(최대 2 MB의 PNG, JPEG 또는 WebP). 그때까지 로고는 그려지지 않습니다.",
+  "settings.collectionPosters.logoTooLarge": "이 이미지는 2 MB를 넘습니다.",
+  "settings.collectionPosters.logoUploaded":
+    "이미지를 업로드했습니다. 사용하려면 포스터를 저장하세요.",
+  "settings.collectionPosters.logoUploadFailed":
+    "이미지를 업로드할 수 없습니다.",
+  "settings.collectionPosters.noLogo": "Scryer에 이 제공자의 로고가 없습니다.",
+  "settings.collectionPosters.resetColour": "제공자 색상",
+  "settings.collectionPosters.save": "포스터 저장",
+  "settings.collectionPosters.saved":
+    "포스터를 저장했습니다. 다음 컬렉션 동기화 때 Plex에 반영됩니다.",
+  "settings.collectionPosters.saveFailed": "포스터를 저장할 수 없습니다.",
+  "settings.collectionPosters.previewAlt": "{{name}}의 포스터 미리 보기",
+  "filterBuilder.matchAria": "평점 조건 결합 방식",
+  "filterBuilder.matchAll": "모두",
+  "filterBuilder.matchAny": "하나라도",
+  "filterBuilder.exclude": "제외",
+  "filterBuilder.not": "제외",
+  "filterBuilder.search": "검색...",
+  "filterBuilder.any": "전체",
+  "filterBuilder.excludeAria": "{{label}} 제외",
+  "filterBuilder.nothingExcluded": "제외 항목 없음",
+  "filterBuilder.chipInclude": "클릭하여 포함",
+  "filterBuilder.chipIncluded": "포함됨. 클릭하여 제외",
+  "filterBuilder.chipExcluded": "제외됨. 클릭하여 해제",
+  "filterBuilder.legendInclude": "포함",
+  "filterBuilder.legendExclude": "제외",
+  "filterBuilder.legendCycle": "다시 클릭하면 전환",
+  "filterBuilder.removeCondition": "조건 삭제",
+  "filterBuilder.atLeast": "이상",
+  "filterBuilder.atMost": "이하",
+  "filterBuilder.exactly": "정확히",
+  "filterBuilder.between": "범위",
+  "filterBuilder.inNext": "앞으로",
+  "filterBuilder.inLast": "지난",
+  "filterBuilder.notInNext": "앞으로 아님",
+  "filterBuilder.notInLast": "지난 기간 아님",
+  "filterBuilder.before": "이전",
+  "filterBuilder.after": "이후",
+  "filterBuilder.contains": "포함",
+  "filterBuilder.doesNotContain": "포함하지 않음",
+  "filterBuilder.startsWith": "다음으로 시작",
+  "filterBuilder.doesNotStartWith": "다음으로 시작하지 않음",
+  "filterBuilder.endsWith": "다음으로 끝남",
+  "filterBuilder.doesNotEndWith": "다음으로 끝나지 않음",
+  "filterBuilder.is": "일치",
+  "filterBuilder.isNot": "일치하지 않음",
+  "filterBuilder.operatorAria": "비교 방식",
+  "filterBuilder.fieldAria": "필드",
+  "filterBuilder.value": "값",
+  "filterBuilder.maximum": "상한",
+  "filterBuilder.to": "~",
+  "filterBuilder.and": "및",
+  "filterBuilder.days": "일",
+  "filterBuilder.dayCount": "일수",
+  "filterBuilder.date": "날짜",
+  "filterBuilder.endDate": "종료 날짜",
+  "filterBuilder.minimumVotes": "최소 투표 수 추가",
+  "filterBuilder.minimumVotesAria": "최소 투표 수",
+  "filterBuilder.votesSuffix": "표 이상",
+  "filterBuilder.removeMinimumVotes": "최소 투표 수 삭제",
+  "filterBuilder.unitMinutes": "분",
+  "filterBuilder.yes": "예",
+  "filterBuilder.no": "아니요",
+  "title.catalogFilters.sectionRatings": "평점",
+  "title.catalogFilters.ratingSource": "평점 출처",
+  "title.catalogFilters.addRating": "평점 추가",
+  "title.catalogFilters.hideUnrated": "이 평점이 없는 타이틀 숨기기",
+  "title.catalogFilters.legacyMinimumRating": "최소 평점 {{value}}",
+  "title.catalogFilters.sectionAbout": "작품 정보",
+  "title.catalogFilters.originalLanguage": "원어",
+  "title.catalogFilters.country": "국가",
+  "title.catalogFilters.studio": "스튜디오",
+  "title.catalogFilters.network": "방송사",
+  "title.catalogFilters.ageRating": "등급",
+  "title.catalogFilters.sectionDates": "날짜",
+  "title.catalogFilters.addDate": "날짜 추가",
+  "title.catalogFilters.dateRelease": "공개일",
+  "title.catalogFilters.dateDigitalRelease": "디지털 공개일",
+  "title.catalogFilters.dateFirstAired": "첫 방송",
+  "title.catalogFilters.dateEpisodeAired": "에피소드 방송일",
+  "title.catalogFilters.dateAdded": "추가일",
+  "title.catalogFilters.sectionFiles": "파일",
+  "title.catalogFilters.resolution": "해상도",
+  "title.catalogFilters.hdrFormat": "HDR 형식",
+  "title.catalogFilters.audioCodec": "오디오 코덱",
+  "title.catalogFilters.sectionLibrary": "내 라이브러리",
+  "title.catalogFilters.qualityProfile": "품질 프로필",
+  "title.catalogFilters.minimumAvailability": "최소 공개 상태",
+  "title.catalogFilters.seasonsMonitored": "모니터링 중인 시즌",
+  "title.catalogFilters.episodesMonitored": "모니터링 중인 에피소드",
+  "title.catalogFilters.monitoredAll": "모두",
+  "title.catalogFilters.monitoredSome": "일부",
+  "title.catalogFilters.monitoredNone": "없음",
+  "title.catalogFilters.hasMissingSeason": "누락된 시즌 있음",
+  "title.catalogFilters.releaseGroup": "릴리스 그룹",
+  "title.catalogFilters.sectionNumbers": "크기 및 개수",
+  "title.catalogFilters.addNumber": "크기 또는 개수 추가",
+  "title.catalogFilters.sizeOnDisk": "디스크 사용량",
+  "title.catalogFilters.averageEpisodeSize": "평균 에피소드 크기",
+  "title.catalogFilters.seasonCount": "시즌 수",
+  "title.catalogFilters.episodeProgress": "디스크에 있는 에피소드",
+  "title.catalogFilters.runtime": "상영 시간",
+  "title.catalogFilters.sectionText": "텍스트",
+  "title.catalogFilters.addText": "텍스트 추가",
+  "title.catalogFilters.textTitle": "제목",
+  "title.catalogFilters.textPath": "경로",
+  "title.catalogFilters.textFileName": "파일 이름",
+  "savedFilters.mine": "저장한 필터",
+  "savedFilters.manage": "관리",
+  "savedFilters.loadFailed": "저장한 필터를 불러올 수 없습니다.",
+  "savedFilters.none": "저장한 필터 없음",
+  "savedFilters.defaultMarker": "기본값",
+  "savedFilters.save": "필터 저장",
+  "savedFilters.saveTitle": "이 필터 저장",
+  "savedFilters.saveHint":
+    "저장한 필터는 나만 볼 수 있으며, 로그인한 모든 기기에서 사용할 수 있습니다.",
+  "savedFilters.namePlaceholder": "필터 이름",
+  "savedFilters.openWithThis": "이 카탈로그를 이 필터로 열기",
+  "savedFilters.keepView": "현재 보기와 정렬 유지",
+  "savedFilters.unsaved": "이 필터에 저장하지 않은 변경 사항이 있습니다.",
+  "savedFilters.update": "업데이트",
+  "savedFilters.saveAsNew": "새로 저장",
+  "savedFilters.revert": "되돌리기",
+  "savedFilters.saveFailed": "필터를 저장할 수 없습니다.",
+  "savedFilters.title": "저장한 필터",
+  "savedFilters.description":
+    "어느 페이지에서든 저장한 필터입니다. 조건을 사용할 수 있는 모든 페이지에서 작동합니다. 나만 볼 수 있습니다.",
+  "savedFilters.restoreLast":
+    "기본 필터가 없는 카탈로그는 마지막으로 사용한 필터와 정렬로 열기",
+  "savedFilters.restoreFailed": "설정을 저장할 수 없습니다.",
+  "savedFilters.conditionCount": "조건: {{count}}",
+  "savedFilters.noConditions": "조건 없음",
+  "savedFilters.keepsView": "보기와 정렬 유지",
+  "savedFilters.rename": "이름 바꾸기",
+  "savedFilters.renameAria": "저장한 필터 이름",
+  "savedFilters.confirmDelete": "필터 삭제",
+  "savedFilters.defaultFailed": "기본 필터를 변경할 수 없습니다.",
+  "savedFilters.deleteFailed": "필터를 삭제할 수 없습니다.",
+  "savedFilters.empty":
+    "아직 저장한 필터가 없습니다. 아무 페이지의 필터 패널에서 저장하세요.",
+  "error.reason.INTERFACE_FILTER_CONDITIONS_TOO_MANY":
+    "이 필터의 조건 또는 값이 하나의 필터에 허용된 수를 넘습니다.",
+  "error.reason.INTERFACE_FILTER_CONDITION_VALUE_TOO_LONG":
+    "필터 값이 너무 깁니다.",
+  "error.reason.INTERFACE_FILTER_RATING_SOURCE_UNKNOWN":
+    "목록에서 평점 출처를 선택하세요.",
+  "error.reason.INTERFACE_FILTER_CONDITION_RANGE_INVALID":
+    "이 필터의 숫자를 확인하세요. 각 항목에 값이 있어야 하고, 음수는 사용할 수 없으며, 범위는 작은 값에서 큰 값 순이어야 합니다.",
+  "error.reason.INTERFACE_FILTER_DATE_INVALID":
+    "이 필터의 날짜를 확인하세요. 각 항목에 올바른 날짜 또는 일수가 있어야 하고, 범위는 이전 날짜에서 이후 날짜 순이어야 합니다.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_REQUIRED":
+    "저장할 필터의 이름을 입력하세요.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TOO_LONG":
+    "저장할 필터 이름이 너무 깁니다.",
+  "error.reason.SETTINGS_SAVED_FILTER_NAME_TAKEN":
+    "여기에 같은 이름의 저장한 필터가 이미 있습니다.",
+  "error.reason.SETTINGS_SAVED_FILTER_LIMIT_REACHED":
+    "여기에 저장할 수 있는 필터 수의 한도에 도달했습니다. 새로 저장하려면 하나를 삭제하세요.",
+  "error.reason.SETTINGS_SAVED_FILTER_NOT_FOUND":
+    "해당 저장한 필터가 더 이상 없습니다.",
+  "error.reason.SETTINGS_SAVED_FILTER_TOO_LARGE":
+    "이 필터는 너무 커서 저장할 수 없습니다.",
+  "error.reason.SETTINGS_SAVED_FILTER_INVALID":
+    "내용이 올바르지 않아 이 필터를 저장할 수 없습니다.",
+  "filterBuilder.listIncomplete":
+    "이 목록은 불완전합니다. 처음 2,000개의 값만 표시됩니다.",
+  "title.catalogFilters.unknownProfile": "알 수 없는 프로필",
+  "savedFilters.unreadable":
+    "최신 버전의 Scryer에서 저장되어 여기서는 적용할 수 없습니다.",
+  "discovery.originalTitle": "원제",
+  "savedFilters.openDiscoverWithThis": "추천을 이 필터로 열기",
+  "pageFilters.button": "필터",
+  "pageFilters.clearAll": "모두 지우기",
+  "pageFilters.sectionItem": "항목",
+  "pageFilters.itemType": "항목 유형",
+  "pageFilters.itemMovie": "영화",
+  "pageFilters.itemEpisode": "에피소드",
+  "pageFilters.itemSpecial": "특별편",
+  "pageFilters.sectionEntry": "일정",
+  "pageFilters.entryKind": "일정 유형",
+  "pageFilters.kindSeriesPremiere": "시리즈 첫 방송",
+  "pageFilters.kindSeasonPremiere": "시즌 첫 방송",
+  "pageFilters.kindSeasonFinale": "시즌 마지막 회",
+  "pageFilters.kindSpecial": "특별편",
+  "pageFilters.episodeTitle": "에피소드 제목",
+  "pageFilters.sectionEvent": "이벤트",
+  "pageFilters.startedBy": "시작한 주체",
+  "pageFilters.actorUser": "사용자",
+  "pageFilters.actorAnonymous": "익명",
+  "pageFilters.actorSystem": "시스템",
+  "pageFilters.eventTime": "이벤트 시간",
+  "pageFilters.addEventTime": "이벤트 시간 추가",
+  "savedFilters.openPageWithThis": "이 페이지를 이 필터로 열기",
+  "savedFilters.notApplicable":
+    "이 필터는 여기에서 볼 수 없는 미디어 유형만 다룹니다.",
+  "error.reason.INTERFACE_FILTER_BLANK": "필터 항목은 비워 둘 수 없습니다.",
+  "title.catalogFilters.minimumAge": "최소 연령",
+  "title.catalogFilters.certificationLevel": "등급 단계",
+  "unit.years": "세",
+  "filterBuilder.choose": "선택",
+  "savedFilters.skippedHere": "여기에 적용되지 않는 조건: {{count}}",
+  "savedFilters.savedOn": "{{page}}에서 저장됨",
+  "savedFilters.defaultFor": "기본값으로 쓰는 곳:",
+  "error.reason.IMPORT_QUALITY_PROFILE_NOT_ON_TITLE":
+    "이 타이틀에는 해당 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
+  "error.reason.IMPORT_DESTINATION_OTHER_QUALITY_PROFILE":
+    "파일의 대상 위치가 이미 이 타이틀의 다른 품질 프로필용으로 보관되어 있어, 이 다운로드는 수동 가져오기를 기다립니다.",
+  "error.reason.IMPORT_INCUMBENT_OTHER_QUALITY_PROFILE":
+    "교체될 라이브러리 파일이 이 타이틀의 다른 품질 프로필용으로 보관되어 있어 그대로 두었습니다.",
+  "error.reason.PROFILE_SLOTS_KEY_MISMATCH":
+    "이 항목은 이 타이틀의 다른 품질 프로필에 속합니다. 페이지를 새로 고친 후 다시 시도하세요.",
+  "error.reason.ACQUISITION_WANTED_ITEM_OTHER_TITLE":
+    "이 찾는 항목은 다른 타이틀에 속합니다. 페이지를 새로 고친 후 다시 시도하세요.",
+  "error.reason.SETTINGS_CANNOT_REMOVE_QUALITY_PROFILE_ADDED_PROFILE_REFERENCES":
+    "라이브러리가 기본 품질 프로필 외에 이 품질 프로필을 추가했거나 타이틀이 이 프로필의 파일을 보관하고 있어 제거할 수 없습니다.",
+  "error.reason.INTERFACE_RELEASE_SEARCH_QUALITY_PROFILE_UNSUPPORTED":
+    "이 검색에서는 품질 프로필을 선택할 수 없습니다. 대신 수동 검색을 사용하세요.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_AFTER_DOT":
+    "이름 변경 템플릿에서 {quality_profile} 또는 이를 포함한 선택적 그룹이 점 바로 뒤에 있습니다. 대신 앞에 공백이나 대시를 넣으세요.",
+  "error.reason.LIBRARY_TEMPLATE_QUALITY_PROFILE_TOKEN_REQUIRED":
+    "이 라이브러리는 품질 프로필을 추가하므로 이름 변경 템플릿에 {quality_profile}이(가) 있어야 합니다. 템플릿에 토큰을 추가한 뒤 다시 저장하세요.",
+  "error.reason.LOCATION_CONFLICT_SPANS_QUALITY_PROFILES":
+    "이 파일들은 타이틀의 서로 다른 품질 프로필에 속하므로, 그중에서 기본 파일 하나를 고를 수 없습니다.",
+  "error.reason.LOCATION_MERGE_QUALITY_PROFILE_NOT_ON_DESTINATION":
+    "병합하면 대상 타이틀의 라이브러리가 추가하지 않은 품질 프로필의 파일이 들어옵니다. 먼저 해당 품질 프로필을 대상 라이브러리에 추가하세요.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_DESTINATION_OCCUPIED":
+    "해당 품질 프로필에서 이 파일이 갖게 될 이름을 디스크의 다른 파일이 이미 사용하고 있습니다.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_FILE_CHANGED":
+    "이동 중에 파일이 바뀌어 아무것도 이동하지 않았습니다. 다시 시도하세요.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_PROFILE_NOT_ON_TITLE":
+    "이 타이틀에는 해당 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_FAILED":
+    "파일 이름을 바꾸지 못했습니다. 파일은 그대로 남아 있습니다.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_RENAME_REFUSED":
+    "해당 품질 프로필에서 파일 이름을 정할 수 없었습니다. 라이브러리의 이름 변경 템플릿을 확인하세요.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SAME_PROFILE":
+    "이 파일은 이미 해당 품질 프로필에 속합니다.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SECOND_ROOT_UNSUPPORTED":
+    "해당 품질 프로필은 다른 루트 폴더에 파일을 두며, 그곳으로 파일을 옮기는 기능은 아직 지원되지 않습니다.",
+  "error.reason.MEDIA_FILE_PROFILE_MOVE_SHARED_FILM_FILE":
+    "이 파일은 다른 타이틀의 연결된 영화와 공유되므로 다른 품질 프로필로 옮길 수 없습니다.",
+  "error.reason.PROFILE_SLOTS_DUPLICATE_PROFILE":
+    "이 라이브러리는 이미 해당 품질 프로필을 추가했습니다.",
+  "error.reason.PROFILE_SLOTS_INVALID_KEY":
+    "해당 품질 프로필을 찾을 수 없습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
+  "error.reason.PROFILE_SLOTS_LIBRARY_NOT_FOUND":
+    "라이브러리를 찾을 수 없습니다.",
+  "error.reason.PROFILE_SLOTS_MAIN_KEY_NOT_ADDED":
+    "기본 품질 프로필은 여기서 바꿀 수 없습니다.",
+  "error.reason.PROFILE_SLOTS_REPLACEMENT_OTHER_PROFILE":
+    "교체 파일이 교체될 파일과 다른 품질 프로필에 속합니다.",
+  "error.reason.PROFILE_SLOTS_SAME_AS_MAIN_PROFILE":
+    "이미 라이브러리의 기본 품질 프로필입니다. 다른 프로필을 선택하세요.",
+  "error.reason.PROFILE_SLOTS_SAME_FOLDER_TEMPLATE_LACKS_QUALITY_PROFILE":
+    "각 품질 프로필의 파일은 타이틀 폴더에 있으므로, 각자의 이름을 갖도록 이름 변경 템플릿에 {quality_profile}이(가) 있어야 합니다. 템플릿에 토큰을 추가한 뒤 다시 시도하세요.",
+  "error.reason.PROFILE_SLOTS_SECOND_ROOT_UNAVAILABLE":
+    "품질 프로필의 파일을 다른 루트 폴더에 두는 기능은 아직 사용할 수 없습니다.",
+  "error.reason.PROFILE_SLOTS_TITLE_NOT_FOUND": "타이틀을 찾을 수 없습니다.",
+  "error.reason.PROFILE_SLOTS_NOT_ADDED_BY_LIBRARY":
+    "이 타이틀의 라이브러리는 이 품질 프로필을 추가하지 않습니다.",
+  "error.reason.PROFILE_SLOTS_TITLE_CHOSE_OTHER_PROFILE":
+    "이 타이틀은 이 품질 프로필 대신 다른 품질 프로필을 사용합니다.",
+  "error.reason.PROFILE_SLOTS_BULK_TOO_MANY_TITLES":
+    "한 번에 변경하기에는 선택한 타이틀이 너무 많습니다. 타이틀을 줄인 뒤 다시 시도하세요.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_KEY":
+    "해당 품질 프로필은 이 타이틀의 라이브러리에 추가되어 있지 않습니다. 페이지를 새로 고친 뒤 다시 시도하세요.",
+  "error.reason.PROFILE_SLOTS_UNKNOWN_PROFILE":
+    "해당 품질 프로필은 더 이상 존재하지 않습니다.",
+  "qualityProfiles.addedFallback": "추가 품질 프로필",
+  "qualityProfiles.mainFallback": "기본 품질 프로필",
+  "qualityProfiles.wanted": "대기 중",
+  "qualityProfiles.noFileYet": "아직 파일이 없습니다.",
+  "qualityProfiles.moveAction": "다른 품질 프로필로 이동",
+  "qualityProfiles.import.asDownloaded": "다운로드 그대로",
+  "qualityProfiles.import.fileLabel": "{{file}}의 품질 프로필",
+  "qualityProfiles.library.addLabel": "품질 프로필 추가",
+  "qualityProfiles.library.empty":
+    "추가 품질 프로필이 없습니다. 타이틀은 기본 품질 프로필의 파일만 보관합니다.",
+  "qualityProfiles.library.heading": "추가 품질 프로필",
+  "qualityProfiles.library.help":
+    "이 라이브러리의 타이틀은 여기에 추가한 품질 프로필마다 파일을 하나씩 더 보관하며, 타이틀 폴더에서 기본 파일 옆에 둡니다. 이름 변경 템플릿에 {quality_profile}이(가) 있어야 합니다.",
+  "qualityProfiles.library.loadFailed":
+    "추가 품질 프로필을 불러오지 못했습니다.",
+  "qualityProfiles.library.profileLabel": "품질 프로필",
+  "qualityProfiles.library.remove": "{{name}} 제거",
+  "qualityProfiles.library.removeDescription":
+    "타이틀이 {{name}} 검색을 멈춥니다. 해당 찾는 항목과 대기 중인 릴리스는 취소되고, 아직 진행 중인 다운로드는 수동 가져오기를 기다립니다. 이미 보관 중인 파일은 디스크에 남으며, 아무것도 삭제되지 않습니다. 나중에 다시 추가해도 그 파일은 다시 연결되지 않습니다.",
+  "qualityProfiles.library.removeTitle": "이 품질 프로필을 제거할까요?",
+  "qualityProfiles.library.saveFailed":
+    "추가 품질 프로필을 저장하지 못했습니다.",
+  "qualityProfiles.merge.blockedHeading":
+    "이 파일들은 대상 타이틀의 라이브러리가 추가하지 않은 품질 프로필에 속합니다:",
+  "qualityProfiles.merge.planItemBlocked":
+    "대상 타이틀의 라이브러리가 추가하지 않은 품질 프로필에 속합니다.",
+  "qualityProfiles.merge.unnamedFile": "이름 없는 파일",
+  "qualityProfiles.move.arrivedAsAdditional":
+    "해당 품질 프로필에 이미 기본 파일이 있어 이 파일은 추가 파일로 보관됩니다.",
+  "qualityProfiles.move.confirm": "이동",
+  "qualityProfiles.move.description":
+    "{{file}}이(가) 속할 품질 프로필을 선택하세요. 파일 이름이 그에 맞게 바뀝니다.",
+  "qualityProfiles.move.destination": "품질 프로필",
+  "qualityProfiles.move.done": "{{file}}이(가) 이제 {{name}}에 속합니다.",
+  "qualityProfiles.move.failed": "파일을 이동하지 못했습니다.",
+  "qualityProfiles.move.leftPrimary": "{{name}}에 이제 기본 파일이 없습니다.",
+  "qualityProfiles.move.nothingDeleted":
+    "아무것도 삭제되지 않습니다. 이 파일의 품질 프로필과 이름만 바뀝니다.",
+  "qualityProfiles.move.title": "다른 품질 프로필로 이동",
+  "qualityProfiles.refusal.importNotOnTitleNamed":
+    "이 타이틀에는 {{name}} 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
+  "qualityProfiles.refusal.moveNotOnTitleNamed":
+    "이 타이틀에는 {{name}} 품질 프로필이 없거나, 이 타이틀에서 꺼져 있습니다.",
+  "qualityProfiles.search.label": "검색할 품질 프로필",
+  "qualityProfiles.title.heading": "품질 프로필",
+  "qualityProfiles.title.help":
+    "이 타이틀이 파일을 보관할 추가 품질 프로필을 선택하세요. 기본 품질 프로필은 항상 적용됩니다.",
+  "qualityProfiles.title.keepFiles": "{{name}} 파일 보관",
+  "qualityProfiles.title.offConfirm": "보관 중지",
+  "qualityProfiles.title.offDescription":
+    "이 타이틀이 {{name}} 검색을 멈춥니다. 이 타이틀의 해당 찾는 항목과 대기 중인 릴리스는 취소되고, 아직 진행 중인 다운로드는 수동 가져오기를 기다립니다. 이미 보관 중인 파일은 디스크에 남으며, 아무것도 삭제되지 않습니다.",
+  "qualityProfiles.title.offTitle": "{{name}} 파일 보관을 중지할까요?",
+  "qualityProfiles.title.ownChoice": "이 타이틀에 설정됨",
+  "qualityProfiles.title.saveFailed": "품질 프로필 선택을 저장하지 못했습니다.",
+  "qualityProfiles.title.useLibrary": "라이브러리 설정 사용",
+  "rename.blocked.qualityProfileNamesUnavailable":
+    "이 타이틀의 품질 프로필 이름을 읽을 수 없어 파일 이름을 그대로 유지합니다.",
+  "settings.renameFunctionQualityProfileTitle": "품질 프로필",
+  "settings.renameQualityProfileGroupDescription":
+    "{quality_profile}은(는) 파일이 속한 추가 품질 프로필의 이름이며 기본 프로필에서는 비어 있으므로, 기본 파일 이름에서는 그룹이 빠집니다. 추가 품질 프로필이 있는 라이브러리에는 이 토큰이 필요합니다.",
+  "settings.renameTokenQualityProfile": "품질 프로필 (추가 프로필만)",
+  "wanted.decision.heldForOtherProfile": "다른 품질 프로필을 위해 보류됨",
+  "notifications.title": "알림",
+  "notifications.titleWithCount": "알림 ({{count}})",
+  "notifications.empty": "아직 아무것도 없습니다",
+  "notifications.emptyHint": "닫은 메시지와 백그라운드로 보낸 작업이 여기에 표시됩니다.",
+  "notifications.background": "백그라운드에서 실행 중",
+  "notifications.recent": "최근",
+  "notifications.clearAll": "모두 지우기",
 };
 
 export default ko;

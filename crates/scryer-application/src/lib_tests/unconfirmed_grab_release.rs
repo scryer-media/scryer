@@ -75,6 +75,7 @@ async fn unconfirmed_grab_fixture(seed_wanted: bool) -> UnconfirmedGrabFixture {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: Utc::now().to_rfc3339(),
             updated_at: Utc::now().to_rfc3339(),
         };
@@ -124,6 +125,7 @@ impl UnconfirmedGrabFixture {
                 request_signature: None,
                 scope: SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
             .await
             .expect("record the grab intent");

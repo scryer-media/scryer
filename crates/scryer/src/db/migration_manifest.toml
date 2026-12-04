@@ -4645,3 +4645,224 @@ kind = "sql"
 file = "postgres/migrations/0376_media_files_title_size_covering_index.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 377
+description = "no-op, kept for contiguous versions"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0377_lifecycle_poster_deletion_date.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0377_lifecycle_poster_deletion_date.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 378
+description = "poster overlays and plex list collections"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0378_poster_overlays.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0378_poster_overlays.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 379
+description = "media server season items"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0379_media_server_playback_season_items.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0379_media_server_playback_season_items.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 380
+description = "poster overlay item state"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0380_poster_overlay_item_state.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0380_poster_overlay_item_state.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 381
+description = "UI catalog view sort"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0381_ui_catalog_view_sort.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0381_ui_catalog_view_sort.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 382
+description = "user saved filters"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0382_user_saved_filters.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0382_user_saved_filters.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 383
+description = "user saved filter defaults"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0383_user_saved_filter_defaults.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0383_user_saved_filter_defaults.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 384
+description = "quality profile slots"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0384_quality_profile_slots.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0384_quality_profile_slots.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 385
+description = "title quality profile slot profile index"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0385_title_quality_profile_slot_profile_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0385_title_quality_profile_slot_profile_index.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 386
+description = "lifecycle quality profile evaluations"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0386_lifecycle_quality_profile_evaluations.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0386_lifecycle_quality_profile_evaluations.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 387
+description = "media request rule switched off profiles"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0387_media_request_rule_switched_off_profiles.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0387_media_request_rule_switched_off_profiles.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 388
+description = "poster overlay countdown template"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0388_poster_overlay_countdown_template.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0388_poster_overlay_countdown_template.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 389
+description = "poster overlay countdown style"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0389_poster_overlay_countdown_style.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0389_poster_overlay_countdown_style.sql"
+engine = "postgres"
+scope = "all"

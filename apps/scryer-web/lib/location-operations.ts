@@ -251,6 +251,16 @@ export type LocationMergeBlockedRecord = {
 };
 
 /**
+ * A file of the merging title kept for an added quality profile the surviving
+ * title does not have; it stops the merge.
+ */
+export type LocationMergeQualityProfileBlock = {
+  fileId: string;
+  fileName: string | null;
+  reasonCode: string;
+};
+
+/**
  * What merging one title into an existing destination title does (FR-071).
  *
  * The destination wins everything except the merging title's media file
@@ -274,6 +284,7 @@ export type LocationMergePreview = {
   roleChanges?: LocationMergeRoleChange[] | null;
   historyRowsCarried?: LongValue | null;
   sourceRecordsDropped?: LongValue | null;
+  qualityProfileBlocks?: LocationMergeQualityProfileBlock[] | null;
 };
 
 export type LocationOperationPreview = {
@@ -961,6 +972,8 @@ export type MergeSummaryPresentation = {
   statement: MergeStatement;
   blocked: boolean;
   blockedRecords: LocationMergeBlockedRecord[];
+  /** Files kept for a quality profile the surviving title does not have. */
+  qualityProfileBlocks: LocationMergeQualityProfileBlock[];
   /** Media file records the surviving title takes over. */
   mediaFilesRepointed: number;
   roleChanges: MergeRoleChangeLine[];
@@ -997,6 +1010,7 @@ export function mergeSummaryPresentation(
   }
   const roleChanges = mergeRoleChangeLines(merge);
   const blockedRecords = [...(merge?.blockedRecords ?? [])];
+  const qualityProfileBlocks = [...(merge?.qualityProfileBlocks ?? [])];
   const mediaFilesRepointed = toCount(merge?.mediaFilesRepointed);
   const historyRowsCarried = toCount(merge?.historyRowsCarried);
   const sourceRecordsDropped = toCount(merge?.sourceRecordsDropped);
@@ -1004,6 +1018,7 @@ export function mergeSummaryPresentation(
     statement,
     blocked: merge?.blocked ?? false,
     blockedRecords,
+    qualityProfileBlocks,
     mediaFilesRepointed,
     roleChanges,
     roleChangeGroups: mergeRoleChangeGroups(roleChanges),
@@ -1013,6 +1028,7 @@ export function mergeSummaryPresentation(
     empty:
       roleChanges.length === 0 &&
       blockedRecords.length === 0 &&
+      qualityProfileBlocks.length === 0 &&
       mediaFilesRepointed === 0 &&
       historyRowsCarried === 0 &&
       sourceRecordsDropped === 0,

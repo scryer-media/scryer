@@ -727,9 +727,7 @@ mod download_queue_snapshot_cache_tests {
     async fn cache_handles_zero_to_three_thousand_items() {
         for count in [0, 100, 1_000, 3_000] {
             let cache = DownloadQueueSnapshotCache::default();
-            cache
-                .stage_success((0..count).map(item).collect::<Vec<_>>())
-                .await;
+            cache.stage_success(Vec::from_fn(count, item)).await;
             cache.commit_pending().await;
             let snapshot = cache.snapshot().await;
             assert_eq!(snapshot.items.len(), count);
@@ -807,12 +805,10 @@ mod download_queue_snapshot_cache_tests {
     #[tokio::test]
     async fn failed_refresh_retains_last_successful_snapshot_and_marks_it_stale() {
         let cache = DownloadQueueSnapshotCache::default();
-        cache.stage_success((0..100).map(item).collect()).await;
+        cache.stage_success(Vec::from_fn(100, item)).await;
         cache.commit_pending().await;
         cache.mark_refresh_failed("client unavailable").await;
-        cache
-            .stage_partial_success((0..50).map(item).collect())
-            .await;
+        cache.stage_partial_success(Vec::from_fn(50, item)).await;
         cache.commit_pending().await;
 
         let snapshot = cache.snapshot().await;
@@ -829,7 +825,7 @@ mod download_queue_snapshot_cache_tests {
     #[tokio::test]
     async fn identical_polls_and_failures_do_not_advance_revision_but_recovery_does() {
         let cache = DownloadQueueSnapshotCache::default();
-        let items = (0..100).map(item).collect::<Vec<_>>();
+        let items = Vec::from_fn(100, item);
         cache.stage_success(items.clone()).await;
         cache.commit_pending().await;
         assert_eq!(cache.snapshot().await.revision, 1);
@@ -1105,6 +1101,9 @@ pub struct AppRuntimeAcquisitionState {
     /// The background walk's target set, kept between walks and patched on
     /// change. See [`crate::acquisition::target_cache`].
     pub(crate) target_cache: Arc<crate::acquisition::target_cache::AcquisitionTargetCache>,
+    /// The added quality profile keys libraries hold, read once and kept
+    /// until a library's added profiles change.
+    pub(crate) added_profile_keys: Arc<crate::acquisition::targets::AddedProfileKeysCache>,
     /// The intensity the latest background walk runs at, after auto-quiet,
     /// as [`crate::acquisition::walk_intensity::AcquisitionWalkIntensity::to_index`].
     /// Only background searches read it; one walk runs at a time.
@@ -2670,6 +2669,7 @@ impl AppRuntimeState {
                 raw_search_budget: Arc::default(),
                 landed_bar_memo: Arc::default(),
                 target_cache: Arc::default(),
+                added_profile_keys: Arc::default(),
                 walk_intensity: Arc::new(std::sync::atomic::AtomicU8::new(
                     crate::acquisition::walk_intensity::AcquisitionWalkIntensity::default()
                         .to_index(),

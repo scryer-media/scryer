@@ -91,6 +91,8 @@ export type InlineTitleSettingsTitle = {
 type Props = {
   title: InlineTitleSettingsTitle;
   qualityProfiles: { id: string; name: string }[];
+  /** The profile the title uses when it has none of its own, when known. */
+  inheritedQualityProfileId?: string | null;
   defaultRootFolder: string;
   rootFolders: LibraryRootRecord[];
   onUpdateTitleOptions: (options: TitleOptionUpdates) => Promise<void>;
@@ -173,6 +175,7 @@ function MoveTitleButton({ id, onOpen }: { id: string; onOpen: () => void }) {
 export function TitleOptionsSettingsGrid({
   title,
   qualityProfiles,
+  inheritedQualityProfileId,
   defaultRootFolder,
   rootFolders,
   onUpdateTitleOptions,
@@ -399,8 +402,15 @@ export function TitleOptionsSettingsGrid({
   const currentRootFolderLabel = currentRoot?.isDefault
     ? t("title.defaultRootFolder", { path: currentRootPath })
     : currentRootPath;
+  const inheritedQualityProfileName = inheritedQualityProfileId
+    ? qualityProfiles.find((profile) => profile.id === inheritedQualityProfileId)
+        ?.name
+    : undefined;
   const effectiveQualityProfile =
-    qualityProfiles.find((profile) => profile.id === currentProfileId)?.name ??
+    (currentProfileId === INHERIT_VALUE
+      ? inheritedQualityProfileName
+      : qualityProfiles.find((profile) => profile.id === currentProfileId)
+          ?.name) ??
     title.qualityTier ??
     "—";
   const effectiveAudioLanguages =
@@ -436,7 +446,7 @@ export function TitleOptionsSettingsGrid({
 
   return (
     <div className="overflow-x-auto rounded-xl border border-border bg-card">
-      <table className="w-full min-w-[760px] table-fixed border-collapse align-middle">
+      <table className="w-full min-w-[560px] table-fixed border-collapse align-middle">
         <colgroup>
           <col className="w-[24%]" />
           <col className="w-[38%]" />
@@ -507,7 +517,11 @@ export function TitleOptionsSettingsGrid({
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value={INHERIT_VALUE}>
-                  {t("title.inheritDefault")}
+                  {inheritedQualityProfileName
+                    ? t("title.inheritQualityProfile", {
+                        name: inheritedQualityProfileName,
+                      })
+                    : t("title.inheritDefault")}
                 </SelectItem>
                 {qualityProfiles.map((profile) => (
                   <SelectItem key={profile.id} value={profile.id}>

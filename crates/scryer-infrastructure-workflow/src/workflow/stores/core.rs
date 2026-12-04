@@ -6,7 +6,8 @@ use scryer_application::{
     DownloadSubmission, DownloadSubmissionActorSnapshot, DownloadSubmissionIdentity,
     ExternalImportMonitorSnapshotChunk, ExternalImportMonitorSnapshotEntryKind, ImportArtifact,
     JobKey, JobRunRecord, JobRunStatus, JobTriggerSource, PendingReleaseStatus, SubmissionScope,
-    SuccessfulGrabCommit, TitleHistoryTitleScope, WorkflowOperationInfo,
+    SuccessfulGrabCommit, TitleHistoryConditions, TitleHistoryTitleScope, TitleSqlPredicate,
+    WorkflowOperationInfo,
 };
 use scryer_domain::download_identity::DownloadId;
 use scryer_domain::{
@@ -22,7 +23,7 @@ use serde_json::Value as JsonValue;
 use sqlx::{Row, types::Json};
 
 use crate::queries::sql_runtime::{
-    SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, repo_err,
+    SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, TitleSqlCondition, repo_err,
 };
 use crate::types::WorkflowOperationRecord;
 
@@ -42,7 +43,7 @@ const APPEND_DOMAIN_EVENT_INSERT_SQL: &str = "INSERT INTO domain_events (
             media_file_delete_reason, download_id, import_skip_reason,
             media_request_id
          ) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {})";
-pub const DOWNLOAD_SUBMISSION_COLUMNS: &str = "id, title_id, facet, download_client_id, download_client_type, download_client_item_id, source_hint, source_provider_id, source_provider_name, source_kind, source_title, info_hash, release_size_bytes, release_listing_json, request_signature, purpose, episode_id, collection_id, series_movie_link_id";
+pub const DOWNLOAD_SUBMISSION_COLUMNS: &str = "id, title_id, facet, download_client_id, download_client_type, download_client_item_id, source_hint, source_provider_id, source_provider_name, source_kind, source_title, info_hash, release_size_bytes, release_listing_json, request_signature, purpose, episode_id, collection_id, series_movie_link_id, profile_slot";
 pub const IMPORT_COLUMNS: &str = "id, source_client_id, source_system, source_ref, import_type, status, payload_json, result_json, download_id, import_transfer_phase, import_transfer_bytes, import_transfer_total_bytes, import_transfer_started_at, import_transfer_updated_at, started_at, finished_at, created_at, updated_at";
 pub const DOWNLOAD_QUEUE_COMMAND_COLUMNS: &str = "id, action, canonical_download_id, client_id, client_type, download_client_item_id, is_history, status, error_text, requested_by_user_id, started_at, finished_at, created_at, updated_at";
 
@@ -393,9 +394,9 @@ const DOWNLOAD_SUBMISSION_INSERT_COLUMNS: &str = "id, title_id, facet, download_
     download_client_type, download_client_item_id, source_hint, source_provider_id,
     source_provider_name, source_kind, source_title, info_hash, release_size_bytes,
     release_listing_json, request_signature, purpose, episode_id, collection_id,
-    series_movie_link_id";
+    series_movie_link_id, profile_slot";
 const DOWNLOAD_SUBMISSION_INSERT_VALUES: &str =
-    "{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}";
+    "{}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}";
 
 /// The binds for [`DOWNLOAD_SUBMISSION_INSERT_COLUMNS`]: the client item and
 /// the scope (episode, collection, series-movie link) come from the caller.
@@ -429,6 +430,7 @@ fn download_submission_insert_args(
         SqlArg::OptText(episode_id.map(str::to_string)),
         SqlArg::OptText(collection_id.map(str::to_string)),
         SqlArg::OptText(series_movie_link_id.map(str::to_string)),
+        SqlArg::Text(submission.profile_slot.as_str().to_string()),
     ]
 }
 
@@ -1465,11 +1467,12 @@ pub fn build_domain_event_list_sql(filter: &DomainEventFilter) -> (String, Vec<S
 const NOT_RULE_REJECTION_SQL: &str = "(import_skip_reason IS NULL OR import_skip_reason <> {})";
 
 pub fn build_title_history_filter_sql(
-    _datastore: &StoreDatastore,
+    datastore: &StoreDatastore,
     event_types: Option<&[TitleHistoryEventType]>,
     title_scope: Option<TitleHistoryTitleScope<'_>>,
     include_titleless: bool,
     download_id: Option<&str>,
+    conditions: &TitleHistoryConditions,
 ) -> (String, Vec<SqlArg>) {
     // No `title_id IS NOT NULL` here. A row with no `title_id` is not a
     // malformed row, it is an event with no catalog title behind it: FR-026
@@ -1504,8 +1507,13 @@ pub fn build_title_history_filter_sql(
             clauses.push(format!("({})", parts.join(" OR ")));
         }
     }
-    let (scope_clauses, scope_args) =
-        title_history_scope_clauses(title_scope, include_titleless, download_id);
+    let (scope_clauses, scope_args) = title_history_scope_clauses(
+        title_scope,
+        include_titleless,
+        download_id,
+        conditions,
+        matches!(datastore, StoreDatastore::Postgres { .. }),
+    );
     clauses.extend(scope_clauses);
     args.extend(scope_args);
     // Every `event_types` arm pushes a clause, so this is never empty today;
@@ -1712,12 +1720,19 @@ fn title_history_event_type_parts(
     out
 }
 
-/// The title-scope and download clauses of a title-history read, with their
-/// binds in placeholder order.
+/// The title-scope, download and condition clauses of a title-history read,
+/// with their binds in placeholder order. The conditions are tests on the
+/// rows the event-type and title indexes walk.
+/// Title ids past this many are bound as one JSON array, so a scope of any
+/// size stays inside the bind limits.
+const TITLE_HISTORY_INLINE_TITLE_IDS: usize = 500;
+
 fn title_history_scope_clauses(
     title_scope: Option<TitleHistoryTitleScope<'_>>,
     include_titleless: bool,
     download_id: Option<&str>,
+    conditions: &TitleHistoryConditions,
+    postgres: bool,
 ) -> (Vec<String>, Vec<SqlArg>) {
     let mut clauses: Vec<String> = Vec::new();
     let mut args = Vec::new();
@@ -1737,9 +1752,27 @@ fn title_history_scope_clauses(
                 args.push(SqlArg::Text(title_id.clone()));
                 "title_id = {}".to_string()
             }
-            TitleHistoryTitleScope::Titles(title_ids) => {
+            TitleHistoryTitleScope::Titles(title_ids)
+                if title_ids.len() <= TITLE_HISTORY_INLINE_TITLE_IDS =>
+            {
                 args.extend(title_ids.iter().cloned().map(SqlArg::Text));
                 format!("title_id IN ({})", placeholders(title_ids.len()))
+            }
+            TitleHistoryTitleScope::Titles(title_ids) => {
+                args.push(SqlArg::Json(serde_json::Value::Array(
+                    title_ids
+                        .iter()
+                        .cloned()
+                        .map(serde_json::Value::String)
+                        .collect(),
+                )));
+                if postgres {
+                    "title_id IN (SELECT scope_title.value \
+                     FROM jsonb_array_elements_text(CAST({} AS JSONB)) AS scope_title(value))"
+                        .to_string()
+                } else {
+                    "title_id IN (SELECT value FROM json_each({}))".to_string()
+                }
             }
             // The library's titles are resolved in the statement: the binds
             // stay one per library however large the catalog is.
@@ -1750,6 +1783,18 @@ fn title_history_scope_clauses(
                     placeholders(library_ids.len())
                 )
             }
+            // The title store's catalog predicate, tested in the statement:
+            // the matching titles are never listed or bound.
+            TitleHistoryTitleScope::Matching(predicate) => match title_condition(predicate) {
+                Some(condition) => {
+                    args.extend(condition.args.iter().cloned());
+                    format!(
+                        "title_id IN (SELECT titles.id FROM titles WHERE {})",
+                        condition.sql
+                    )
+                }
+                None => "1 = 0".to_string(),
+            },
         };
         if include_titleless {
             clauses.push(format!("({scope} OR title_id IS NULL)"));
@@ -1761,8 +1806,63 @@ fn title_history_scope_clauses(
         clauses.push("download_id = {}".to_string());
         args.push(SqlArg::Text(download_id.to_string()));
     }
+    let mut range = Vec::new();
+    if let Some(from) = conditions.occurred_from {
+        range.push("occurred_at >= {}");
+        args.push(SqlArg::Timestamp(from));
+    }
+    if let Some(until) = conditions.occurred_until {
+        range.push("occurred_at < {}");
+        args.push(SqlArg::Timestamp(until));
+    }
+    if !range.is_empty() {
+        let range = range.join(" AND ");
+        clauses.push(if conditions.occurred_negate {
+            format!("NOT ({range})")
+        } else {
+            format!("({range})")
+        });
+    }
+    if !conditions.actor_kinds.is_empty() {
+        clauses.push(format!(
+            "actor_kind IN ({})",
+            placeholders(conditions.actor_kinds.len())
+        ));
+        args.extend(
+            conditions
+                .actor_kinds
+                .iter()
+                .map(|kind| SqlArg::Text(kind.as_str().to_string())),
+        );
+    }
+    if !conditions.exclude_actor_kinds.is_empty() {
+        clauses.push(format!(
+            "actor_kind NOT IN ({})",
+            placeholders(conditions.exclude_actor_kinds.len())
+        ));
+        args.extend(
+            conditions
+                .exclude_actor_kinds
+                .iter()
+                .map(|kind| SqlArg::Text(kind.as_str().to_string())),
+        );
+    }
     (clauses, args)
 }
+
+/// The condition a title store compiled, or `None` for a predicate from a
+/// store of another kind, which matches nothing rather than everything.
+fn title_condition(predicate: &TitleSqlPredicate) -> Option<&TitleSqlCondition> {
+    let condition = predicate.downcast_ref::<TitleSqlCondition>();
+    debug_assert!(
+        condition.is_some(),
+        "a title predicate reached the SQL history read from another store"
+    );
+    condition
+}
+
+/// Name of the shared set of matching titles in a merged page read.
+const MERGED_PAGE_MATCHING_TITLES: &str = "history_matching_titles";
 
 /// The title-history page read as one bounded newest-first walk per history
 /// type, merged, for the pages where that returns the same rows as
@@ -1783,6 +1883,7 @@ pub fn build_title_history_merged_page_sql(
     title_scope: Option<TitleHistoryTitleScope<'_>>,
     include_titleless: bool,
     download_id: Option<&str>,
+    conditions: &TitleHistoryConditions,
     page_size: usize,
     offset: usize,
 ) -> Option<(String, Vec<SqlArg>)> {
@@ -1819,10 +1920,37 @@ pub fn build_title_history_merged_page_sql(
     }
     let branch_limit = i64::try_from(offset.saturating_add(page_size)).unwrap_or(i64::MAX);
     let mut args = Vec::new();
+    // A catalog predicate is tested once for the whole read: its matching
+    // titles are a set every branch shares, not a subquery per branch.
+    let mut with_sql = String::new();
+    let mut matching_scope = None;
+    let mut branch_scope = title_scope;
+    if let Some(TitleHistoryTitleScope::Matching(predicate)) = title_scope {
+        let scope = match title_condition(predicate) {
+            Some(condition) => {
+                with_sql = format!(
+                    "WITH {MERGED_PAGE_MATCHING_TITLES} AS (SELECT titles.id FROM titles WHERE {}) ",
+                    condition.sql
+                );
+                args.extend(condition.args.iter().cloned());
+                format!("title_id IN (SELECT id FROM {MERGED_PAGE_MATCHING_TITLES})")
+            }
+            None => "1 = 0".to_string(),
+        };
+        matching_scope = Some(if include_titleless {
+            format!("({scope} OR title_id IS NULL)")
+        } else {
+            scope
+        });
+        branch_scope = None;
+    }
     let mut branches = Vec::with_capacity(parts.len());
     for (index, (part, part_args)) in parts.into_iter().enumerate() {
-        let (scope_clauses, scope_args) =
-            title_history_scope_clauses(title_scope, include_titleless, None);
+        let (mut scope_clauses, scope_args) =
+            // A title list never reaches this read, so the id-list form does
+            // not matter here.
+            title_history_scope_clauses(branch_scope, include_titleless, None, conditions, false);
+        scope_clauses.extend(matching_scope.clone());
         let mut predicate = part;
         for clause in scope_clauses {
             predicate.push_str(" AND ");
@@ -1839,7 +1967,7 @@ pub fn build_title_history_merged_page_sql(
     args.push(SqlArg::I64(offset as i64));
     Some((
         format!(
-            "SELECT * FROM ({}) AS history_page ORDER BY sequence DESC LIMIT {{}} OFFSET {{}}",
+            "{with_sql}SELECT * FROM ({}) AS history_page ORDER BY sequence DESC LIMIT {{}} OFFSET {{}}",
             branches.join(" UNION ALL ")
         ),
         args,
@@ -2189,8 +2317,11 @@ pub fn download_submission_from_row(row: &SqlRow) -> AppResult<DownloadSubmissio
         purpose: row
             .opt_text("purpose")?
             .as_deref()
-            .map(scryer_application::DownloadSubmissionPurpose::from_label)
-            .unwrap_or_default(),
+            .map_or_default(scryer_application::DownloadSubmissionPurpose::from_label),
+        // Rows read through a column list without the key are main's.
+        profile_slot: opt_text_lenient(row, "profile_slot")?
+            .map(scryer_domain::ProfileSlot::from_stored)
+            .unwrap_or_else(scryer_domain::ProfileSlot::main),
     })
 }
 

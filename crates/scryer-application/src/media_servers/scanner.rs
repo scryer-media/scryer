@@ -1,4 +1,4 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashMap, HashSet};
 use std::time::Duration;
 
 use chrono::Utc;
@@ -11,13 +11,13 @@ use tokio::time::Instant;
 use super::*;
 use crate::{MediaServerCatalogItem, MediaServerCatalogItemKind};
 
-const PLAYBACK_RECONCILIATION_INTERVAL: Duration = Duration::from_secs(24 * 60 * 60);
+const PLAYBACK_RECONCILIATION_INTERVAL: Duration = Duration::from_hours(24);
 const PLAYBACK_EVENT_SUBSCRIBER: &str = "media-server-playback-refresh";
 const PLAYBACK_EVENT_BATCH_LIMIT: usize = 100;
 const PLAYBACK_INCREMENTAL_DELAYS: [Duration; 3] = [
-    Duration::from_secs(2 * 60),
-    Duration::from_secs(5 * 60),
-    Duration::from_secs(20 * 60),
+    Duration::from_mins(2),
+    Duration::from_mins(5),
+    Duration::from_mins(20),
 ];
 /// A library scan broadcasts hundreds of thousands of domain events. Each one
 /// used to wake this loop into a `media_server_connections.list` plus an
@@ -445,7 +445,7 @@ impl AppUseCase {
         Ok(count)
     }
 
-    async fn refresh_media_server_playback_mappings_incremental_for_connection(
+    pub(crate) async fn refresh_media_server_playback_mappings_incremental_for_connection(
         &self,
         connection: &MediaServerConnection,
         entities: &[PlaybackEntityKey],
@@ -515,6 +515,7 @@ impl AppUseCase {
             else {
                 continue;
             };
+            let mut seasons = SeasonItems::default();
             for episode in self
                 .services
                 .catalog
@@ -527,6 +528,7 @@ impl AppUseCase {
                 else {
                     continue;
                 };
+                seasons.record(&episode, provider_episode);
                 mappings.push(playback_item(
                     connection,
                     MediaServerPlaybackEntityKind::Episode,
@@ -535,6 +537,7 @@ impl AppUseCase {
                     now,
                 ));
             }
+            seasons.push_into(&mut mappings, connection, now);
         }
         Ok(mappings)
     }
@@ -611,12 +614,14 @@ impl AppUseCase {
             let Some(series_provider_item_id) = series_provider_item_id else {
                 continue;
             };
+            let mut seasons = SeasonItems::default();
             for episode in episode_by_title.remove(&title.id).unwrap_or_default() {
                 let Some(provider_episode) =
                     unique_episode_match(&episode, &series_provider_item_id, catalog)
                 else {
                     continue;
                 };
+                seasons.record(&episode, provider_episode);
                 mappings.push(playback_item(
                     connection,
                     MediaServerPlaybackEntityKind::Episode,
@@ -625,8 +630,61 @@ impl AppUseCase {
                     now,
                 ));
             }
+            seasons.push_into(&mut mappings, connection, now);
         }
         Ok(mappings)
+    }
+}
+
+/// The provider season items named by one title's matched episodes, keyed by
+/// the episodes' season collection id.
+#[derive(Default)]
+struct SeasonItems(BTreeMap<String, BTreeSet<String>>);
+
+impl SeasonItems {
+    fn record(
+        &mut self,
+        episode: &scryer_domain::Episode,
+        provider_episode: &MediaServerCatalogItem,
+    ) {
+        let (Some(collection_id), Some(season_item_id)) = (
+            episode
+                .collection_id
+                .as_deref()
+                .filter(|id| !id.trim().is_empty()),
+            provider_episode.season_provider_item_id.as_deref(),
+        ) else {
+            return;
+        };
+        self.0
+            .entry(collection_id.to_string())
+            .or_default()
+            .insert(season_item_id.to_string());
+    }
+
+    /// A season gets a row only when its matched episodes name exactly one
+    /// provider season; episodes split across provider seasons give none.
+    fn push_into(
+        self,
+        mappings: &mut Vec<MediaServerPlaybackItem>,
+        connection: &MediaServerConnection,
+        now: chrono::DateTime<Utc>,
+    ) {
+        for (collection_id, season_item_ids) in self.0 {
+            if season_item_ids.len() != 1 {
+                continue;
+            }
+            let Some(season_item_id) = season_item_ids.into_iter().next() else {
+                continue;
+            };
+            mappings.push(playback_item(
+                connection,
+                MediaServerPlaybackEntityKind::Season,
+                collection_id,
+                season_item_id,
+                now,
+            ));
+        }
     }
 }
 
@@ -790,6 +848,7 @@ mod tests {
                 .map(|(source, value)| ExternalId::new(*source, *value))
                 .collect(),
             series_provider_item_id: None,
+            season_provider_item_id: None,
             season_number: None,
             episode_number: None,
             episode_number_end: None,
@@ -824,7 +883,7 @@ mod tests {
         // The loop clears the deadline once the poll has drained the stream.
         poll_due_at = None;
 
-        let later = now + Duration::from_secs(60);
+        let later = now + Duration::from_mins(1);
         schedule_event_poll(&mut poll_due_at, later);
         assert_eq!(
             poll_due_at,

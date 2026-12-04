@@ -5,13 +5,14 @@ use chrono::{DateTime, Utc};
 use scryer_application::{
     AppError, AppResult, CatalogOwnedExternalIdRecord, CatalogOwnedProbe, CatalogOwnedTitleRecord,
     CreateTitleOutcome, MAX_USER_TAGS_PER_TITLE, MetadataFieldUpdate, PendingImportStatus,
-    PendingTitleHydration, SortDirection, TitleArtworkUrlUpdate, TitleCatalogContentStatus,
-    TitleCatalogFilter, TitleCatalogFilterCounts, TitleCatalogFilterOptions, TitleCatalogPresence,
-    TitleCatalogProfileNames, TitleCatalogResult, TitleCatalogSort, TitleCatalogSortKey,
-    TitleCatalogTagFilterOption, TitleCredit, TitleDeletePreviewInfo, TitleExternalIdLookup,
+    PendingTitleHydration, SortDirection, TITLE_CATALOG_VALUE_OPTION_LIMIT, TitleArtworkUrlUpdate,
+    TitleCatalogContentStatus, TitleCatalogFilter, TitleCatalogFilterCounts,
+    TitleCatalogFilterOptions, TitleCatalogMatch, TitleCatalogPresence, TitleCatalogProfileNames,
+    TitleCatalogResult, TitleCatalogSort, TitleCatalogSortKey, TitleCatalogTagFilterOption,
+    TitleCatalogValueField, TitleCredit, TitleDeletePreviewInfo, TitleExternalIdLookup,
     TitleExternalIdLookupMatch, TitleFolderWrite, TitleListProjection, TitleMetadataUpdate,
-    TitleOptionsPatch, TitleRatingSummary, TitleRepository, TitleTagDefinitionSummary,
-    TitleTagMembershipCounts, is_reserved_title_tag,
+    TitleOptionsPatch, TitleRatingSummary, TitleRepository, TitleSqlPredicate,
+    TitleTagDefinitionSummary, TitleTagMembershipCounts, is_reserved_title_tag,
     persisted_records::{
         PersistedTitleDecodeOptions, PersistedTitleReadMode, finalize_persisted_title,
     },
@@ -43,7 +44,9 @@ use crate::media::title_credits::{load_title_credits, replace_title_credits_tx};
 use crate::media::titles::owned_probe;
 use crate::queries::{
     common::parse_utc_datetime,
-    sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, repo_err},
+    sql_runtime::{
+        SqlArg, SqlExec, SqlRow, SqlRuntime, SqlTx, StoreDatastore, TitleSqlCondition, repo_err,
+    },
     title::TITLE_COLUMNS,
     title_search::{
         build_title_search_plan, delete_title_search_projection_tx, normalize_title_search_text,
@@ -238,10 +241,17 @@ impl Drop for TitleFolderWriteScope {
     }
 }
 
-#[derive(Clone, Copy)]
-enum TitleCatalogSqlDialect {
+/// The SQL dialect a catalog or discovery condition is written for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TitleCatalogSqlDialect {
     Sqlite,
     Postgres,
+}
+
+impl TitleCatalogSqlDialect {
+    pub fn for_datastore(datastore: &StoreDatastore) -> Self {
+        title_catalog_dialect_for_datastore(datastore)
+    }
 }
 
 #[derive(Clone)]
@@ -1393,6 +1403,27 @@ impl TitleRepository for TitleStore {
         .await
     }
 
+    async fn set_library_layout_applied_for_titles(&self, title_ids: &[String]) -> AppResult<()> {
+        if title_ids.is_empty() {
+            return Ok(());
+        }
+        let title_ids = title_ids.to_vec();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "set_library_layout_applied_for_titles",
+            move |tx| {
+                let title_ids = title_ids.clone();
+                Box::pin(async move {
+                    for title_id in &title_ids {
+                        set_library_layout_applied_tx(tx, title_id, true).await?;
+                    }
+                    Ok(())
+                })
+            },
+        )
+        .await
+    }
+
     async fn list_without_external_ids(
         &self,
         facet: Option<MediaFacet>,
@@ -1656,6 +1687,103 @@ impl TitleRepository for TitleStore {
         catalog_owned_title_records_from_rows(rows)
     }
 
+    /// One statement over the catalog's own filter predicate, reading only the
+    /// id: the same indexes serve it as serve the catalog page.
+    async fn list_title_ids_matching_catalog_filter(
+        &self,
+        facet: Option<MediaFacet>,
+        library_ids: &[String],
+        filter: TitleCatalogFilter,
+    ) -> AppResult<Vec<String>> {
+        if library_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let dialect = title_catalog_dialect_for_datastore(&self.datastore);
+        if filter.title_ids.is_empty() {
+            let (where_sql, args) =
+                build_title_catalog_where_sql(facet, library_ids, None, &filter, dialect);
+            let sql = format!("SELECT titles.id FROM titles WHERE {where_sql}");
+            return SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+                .await?
+                .iter()
+                .map(|row| row.text("id"))
+                .collect();
+        }
+        // The candidate ids share each statement with the filter's own binds,
+        // so a chunk holds what the engine's limit leaves after those.
+        let (_, other_args) = build_title_catalog_where_sql(
+            facet.clone(),
+            library_ids,
+            None,
+            &TitleCatalogFilter {
+                title_ids: Vec::new(),
+                ..filter.clone()
+            },
+            dialect,
+        );
+        let limit = max_binds(&self.datastore.read_exec());
+        let room = limit.saturating_sub(other_args.len()).max(1);
+        let (candidates, per_statement) =
+            id_list_statements(&filter.title_ids, 1, other_args.len(), limit, room);
+        let mut matching = Vec::new();
+        for chunk in candidates.chunks(per_statement) {
+            let chunk_filter = TitleCatalogFilter {
+                title_ids: chunk.to_vec(),
+                ..filter.clone()
+            };
+            let (where_sql, args) = build_title_catalog_where_sql(
+                facet.clone(),
+                library_ids,
+                None,
+                &chunk_filter,
+                dialect,
+            );
+            let sql = format!("SELECT titles.id FROM titles WHERE {where_sql}");
+            for row in SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args).await? {
+                matching.push(row.text("id")?);
+            }
+        }
+        Ok(matching)
+    }
+
+    /// Two ids at most are read here. With two the reader runs the catalog
+    /// predicate inside its own statement, so the matches are never listed.
+    async fn title_catalog_match(
+        &self,
+        library_ids: &[String],
+        filter: TitleCatalogFilter,
+    ) -> AppResult<TitleCatalogMatch> {
+        if library_ids.is_empty() {
+            return Ok(TitleCatalogMatch::Ids(Vec::new()));
+        }
+        if !filter.title_ids.is_empty() {
+            // Chosen titles are bound as ids, which the id read splits to
+            // stay inside the bind limit; the list is already the scope.
+            return Ok(TitleCatalogMatch::Ids(
+                self.list_title_ids_matching_catalog_filter(None, library_ids, filter)
+                    .await?,
+            ));
+        }
+        let dialect = title_catalog_dialect_for_datastore(&self.datastore);
+        let (where_sql, args) =
+            build_title_catalog_where_sql(None, library_ids, None, &filter, dialect);
+        let probe = format!("SELECT titles.id FROM titles WHERE {where_sql} LIMIT 2");
+        let first = SqlRuntime::fetch_all(self.datastore.read_exec(), &probe, &args)
+            .await?
+            .iter()
+            .map(|row| row.text("id"))
+            .collect::<AppResult<Vec<_>>>()?;
+        if first.len() < 2 {
+            return Ok(TitleCatalogMatch::Ids(first));
+        }
+        Ok(TitleCatalogMatch::Predicate(TitleSqlPredicate::new(
+            TitleSqlCondition {
+                sql: where_sql,
+                args,
+            },
+        )))
+    }
+
     /// Served by `idx_titles_library_name` (`library_id, lower(name), id`),
     /// which covers the filter, the order and the id.
     async fn list_title_ids_for_libraries(
@@ -1848,6 +1976,29 @@ impl TitleRepository for TitleStore {
         Ok(totals)
     }
 
+    async fn list_library_root_managed_bytes(
+        &self,
+        library_ids: &[String],
+    ) -> AppResult<Vec<scryer_application::LibraryRootManagedBytes>> {
+        if library_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        // A library's titles all sit in the one statement that binds its id,
+        // so a chunk never splits a library's roots.
+        let (library_ids, per_statement) = id_list_statements(
+            library_ids,
+            1,
+            0,
+            max_binds(&self.datastore.read_exec()),
+            TITLE_ID_LIST_BIND_CHUNK,
+        );
+        let mut totals = Vec::new();
+        for chunk in library_ids.chunks(per_statement) {
+            totals.extend(fetch_library_root_managed_bytes(&self.datastore, chunk).await?);
+        }
+        Ok(totals)
+    }
+
     async fn title_catalog_filter_options(
         &self,
         facet: Option<MediaFacet>,
@@ -1856,6 +2007,28 @@ impl TitleRepository for TitleStore {
     ) -> AppResult<TitleCatalogFilterOptions> {
         fetch_title_catalog_filter_options(&self.datastore, facet, library_ids, root_folder_ids)
             .await
+    }
+
+    async fn title_catalog_value_options(
+        &self,
+        facet: Option<MediaFacet>,
+        library_ids: &[String],
+        root_folder_ids: &[String],
+        field: TitleCatalogValueField,
+    ) -> AppResult<Vec<String>> {
+        if library_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (scope_sql, scope_args) =
+            build_title_catalog_options_scope_sql(facet, library_ids, root_folder_ids);
+        let sql = catalog_conditions::value_options_sql(
+            field,
+            title_catalog_dialect_for_datastore(&self.datastore),
+            &scope_sql,
+            TITLE_CATALOG_VALUE_OPTION_LIMIT,
+        );
+        let rows = SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &scope_args).await?;
+        rows.iter().map(|row| row.text("value")).collect()
     }
 
     async fn list_by_external_ids(&self, source: &str, values: &[String]) -> AppResult<Vec<Title>> {
@@ -4209,6 +4382,25 @@ impl TitleRepository for TitleStore {
                     ],
                 )
                 .await?;
+                // A title's choices for added quality profiles name its
+                // library's keys; the ones the destination library does not
+                // add would otherwise wait to revive under a later key of the
+                // same name. Configuration rows only: files and acquisition
+                // state are left as they are.
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM title_quality_profile_slots
+                      WHERE title_id = {}
+                        AND profile_slot NOT IN (
+                            SELECT ls.profile_slot FROM library_quality_profile_slots ls
+                             WHERE ls.library_id = {}
+                        )",
+                    &[
+                        SqlArg::Text(id.clone()),
+                        SqlArg::Text(title.library_id.clone()),
+                    ],
+                )
+                .await?;
                 Ok(())
             })
         })
@@ -5421,6 +5613,57 @@ fn library_managed_bytes_sql(
     (sql, args)
 }
 
+/// Each library's managed bytes per root folder its titles record, in one
+/// grouped statement over the scope and media-size subquery of
+/// [`fetch_library_managed_bytes`], so a library's rows add up to its total.
+async fn fetch_library_root_managed_bytes(
+    datastore: &StoreDatastore,
+    library_ids: &[String],
+) -> AppResult<Vec<scryer_application::LibraryRootManagedBytes>> {
+    let (sql, args) =
+        library_root_managed_bytes_sql(title_catalog_dialect_for_datastore(datastore), library_ids);
+    SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args)
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(scryer_application::LibraryRootManagedBytes {
+                library_id: row.text("library_id")?,
+                root_folder_id: row
+                    .opt_text("root_folder_id")?
+                    .filter(|id| !id.trim().is_empty()),
+                managed_bytes: row.i64("managed_bytes")?.max(0),
+            })
+        })
+        .collect()
+}
+
+/// The statement [`fetch_library_root_managed_bytes`] runs: that of
+/// [`library_managed_bytes_sql`], grouped by the title's root folder as well.
+/// The root folder is read from the title rows the scope already visits.
+fn library_root_managed_bytes_sql(
+    dialect: TitleCatalogSqlDialect,
+    library_ids: &[String],
+) -> (String, Vec<SqlArg>) {
+    let (scope_sql, args) = build_title_catalog_where_sql(
+        None,
+        library_ids,
+        None,
+        &TitleCatalogFilter::default(),
+        dialect,
+    );
+    let media_size_sql =
+        title_catalog_media_size_subquery_scoped(dialect, TITLE_CATALOG_SCOPED_MEDIA_FILE_JOIN);
+    let sql = format!(
+        "WITH scoped_titles AS (SELECT id, library_id, root_folder_id FROM titles WHERE {scope_sql}) \
+         SELECT scoped_titles.library_id, scoped_titles.root_folder_id, \
+                CAST(COALESCE(SUM(catalog_media_size.total_size_bytes), 0) AS BIGINT) AS managed_bytes \
+           FROM ({media_size_sql}) catalog_media_size \
+           JOIN scoped_titles ON scoped_titles.id = catalog_media_size.title_id \
+          GROUP BY scoped_titles.library_id, scoped_titles.root_folder_id"
+    );
+    (sql, args)
+}
+
 async fn fetch_title_catalog_managed_bytes(
     datastore: &StoreDatastore,
     facet: Option<MediaFacet>,
@@ -5981,17 +6224,38 @@ fn build_title_catalog_where_sql(
     filter: &TitleCatalogFilter,
     dialect: TitleCatalogSqlDialect,
 ) -> (String, Vec<SqlArg>) {
+    build_title_catalog_where_sql_scoped(Some(library_ids), facet, query, filter, dialect)
+}
+
+/// The catalog predicate on `titles` for a caller that has already scoped
+/// the title to its libraries, such as a join from another table.
+pub(crate) fn build_title_catalog_condition_sql(
+    filter: &TitleCatalogFilter,
+    dialect: TitleCatalogSqlDialect,
+) -> (String, Vec<SqlArg>) {
+    build_title_catalog_where_sql_scoped(None, None, None, filter, dialect)
+}
+
+fn build_title_catalog_where_sql_scoped(
+    library_ids: Option<&[String]>,
+    facet: Option<MediaFacet>,
+    query: Option<&crate::queries::title_search::ResolvedTitleSearch>,
+    filter: &TitleCatalogFilter,
+    dialect: TitleCatalogSqlDialect,
+) -> (String, Vec<SqlArg>) {
     let mut clauses = Vec::<String>::new();
     let mut args = Vec::new();
 
-    if library_ids.is_empty() {
-        clauses.push("1 = 0".to_string());
-    } else {
-        let placeholders = std::iter::repeat_n("{}", library_ids.len())
-            .collect::<Vec<_>>()
-            .join(", ");
-        clauses.push(format!("library_id IN ({placeholders})"));
-        args.extend(library_ids.iter().cloned().map(SqlArg::Text));
+    match library_ids {
+        None => {}
+        Some([]) => clauses.push("1 = 0".to_string()),
+        Some(library_ids) => {
+            let placeholders = std::iter::repeat_n("{}", library_ids.len())
+                .collect::<Vec<_>>()
+                .join(", ");
+            clauses.push(format!("library_id IN ({placeholders})"));
+            args.extend(library_ids.iter().cloned().map(SqlArg::Text));
+        }
     }
 
     if let Some(facet) = facet {
@@ -6109,6 +6373,16 @@ fn build_title_catalog_where_sql(
         clauses.push(clause);
     }
 
+    catalog_conditions::push_condition_clauses(
+        &filter.conditions,
+        dialect,
+        &mut clauses,
+        &mut args,
+    );
+
+    if clauses.is_empty() {
+        clauses.push("1 = 1".to_string());
+    }
     (clauses.join(" AND "), args)
 }
 
@@ -6515,7 +6789,9 @@ fn nullable_text_missing_direction(direction: SortDirection) -> &'static str {
     }
 }
 
-fn title_catalog_dialect_for_datastore(datastore: &StoreDatastore) -> TitleCatalogSqlDialect {
+pub(crate) fn title_catalog_dialect_for_datastore(
+    datastore: &StoreDatastore,
+) -> TitleCatalogSqlDialect {
     match datastore {
         StoreDatastore::Sqlite { .. } => TitleCatalogSqlDialect::Sqlite,
         StoreDatastore::Postgres { .. } => TitleCatalogSqlDialect::Postgres,
@@ -6766,7 +7042,9 @@ fn title_catalog_media_quality_rank_expression(alias: &str) -> String {
 
 /// The quality rank of the file the catalog shows as a title's quality: its
 /// lowest-quality primary file, or its best additional file when it has no
-/// primary. Keep the file choice in step with `list_title_quality_summaries`.
+/// primary, among the main quality profile's files. An added quality profile's
+/// files never set the title's quality. Keep the file choice in step with
+/// `list_title_quality_summaries`.
 ///
 /// `scope_join` narrows the files read to whole titles; every window partition is
 /// one title, so a title it keeps ranks exactly as it would unscoped.
@@ -6790,6 +7068,7 @@ fn title_catalog_media_quality_subquery_scoped(
                   FROM media_files mf
                   {scope_join}
                  WHERE {}
+                   AND mf.profile_slot = ''
                    AND mf.role IN ('primary', 'additional')
                    AND mf.scan_status <> 'review_required'
                    AND (
@@ -6804,7 +7083,9 @@ fn title_catalog_media_quality_subquery_scoped(
     )
 }
 
-/// The file a movie's media columns describe: its largest live primary file.
+/// The file a movie's media columns describe: its largest live primary file
+/// of the main quality profile. An added quality profile's file, however large,
+/// never takes over the columns.
 ///
 /// `scope_join` narrows the files read to whole titles; every window partition is
 /// one title, so a title it keeps picks the same file it would unscoped.
@@ -6835,6 +7116,7 @@ fn title_catalog_movie_media_subquery_scoped(
                   JOIN titles t ON t.id = mf.title_id
                  WHERE t.facet = 'movie'
                    AND {}
+                   AND mf.profile_slot = ''
                    AND mf.role = 'primary'
            ) ranked
           WHERE media_row = 1",
@@ -8341,6 +8623,9 @@ async fn delete_indexer_search_learning_for_title_tx(
 }
 
 #[cfg(test)]
+mod catalog_condition_tests;
+pub mod catalog_conditions;
+#[cfg(test)]
 mod catalog_presence_tests;
 #[cfg(test)]
 mod external_id_presence_tests;
@@ -8366,6 +8651,7 @@ mod owned_probe_tests;
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::assert_matches;
 
     use scryer_domain::CanonicalMediaTag;
     use sqlx::sqlite::SqlitePoolOptions;
@@ -9311,9 +9597,7 @@ mod tests {
     #[tokio::test]
     async fn split_tag_read_merges_across_id_chunks_and_bind_limits() {
         let (datastore, pool) = metadata_tag_store(&[("title", "title_id")]).await;
-        let owners = (0..950)
-            .map(|index| format!("emberfall-{index:04}"))
-            .collect::<Vec<_>>();
+        let owners = Vec::from_fn(950, |index| format!("emberfall-{index:04}"));
         let mut tx = pool.begin().await.unwrap();
         for (index, owner) in owners.iter().enumerate() {
             let alternate = (index % 2) as i64;
@@ -9366,7 +9650,7 @@ mod tests {
             .unwrap();
         assert_eq!(loaded.len(), owners.len());
         for (index, owner) in owners.iter().enumerate() {
-            let ashgrove = if index % 2 == 0 {
+            let ashgrove = if index.is_multiple_of(2) {
                 expected_tag("ashgrove", "genre", "Ashgrove", &["tmdb", "tvdb"], &[])
             } else {
                 expected_tag("ashgrove", "genre", "Ashgrove", &["tvdb", "tmdb"], &[])
@@ -9374,7 +9658,7 @@ mod tests {
             let key = format!("key-{index}");
             let cinderwake =
                 expected_tag("cinderwake", "genre", "Cinderwake", &[], &[key.as_str()]);
-            let expected = if index % 2 == 0 {
+            let expected = if index.is_multiple_of(2) {
                 vec![cinderwake, ashgrove]
             } else {
                 vec![ashgrove, cinderwake]
@@ -9894,10 +10178,10 @@ mod tests {
         let error = TitleRepository::delete(&store, "missing-title")
             .await
             .expect_err("missing title should report not found");
-        assert!(matches!(
+        assert_matches!(
             error,
             AppError::NotFound(_) | AppError::NotFoundReason { .. }
-        ));
+        );
         assert_eq!(learning_count(&pool, "missing-title").await, 1);
     }
 
@@ -10099,9 +10383,7 @@ mod tests {
         .unwrap();
 
         // More ids than one statement binds, with shows on both sides of the cut.
-        let mut ids: Vec<String> = (0..2_100)
-            .map(|index| format!("fixture-title-{index}"))
-            .collect();
+        let mut ids: Vec<String> = Vec::from_fn(2_100, |index| format!("fixture-title-{index}"));
         ids.insert(0, "show-ember".to_string());
         ids.push("show-ash".to_string());
         ids.push("show-cinder".to_string());
@@ -10470,10 +10752,10 @@ mod tests {
         .await
         .expect("kindless lookup should succeed")
         .expect("kindless lookup should match one of the two titles");
-        assert!(matches!(
+        assert_matches!(
             matched.id.as_str(),
             "golden-age-movie" | "same-number-series"
-        ));
+        );
     }
 
     #[tokio::test]
@@ -10954,8 +11236,8 @@ mod tests {
             let where_sql = &sql[sql.find(" WHERE ").expect("scoped")..];
             assert!(!where_sql.contains("monitored = {}"), "{sql}");
             assert!(!where_sql.contains("content_status"), "{sql}");
-            assert!(matches!(args.first(), Some(SqlArg::Bool(true))));
-            assert!(matches!(args.last(), Some(SqlArg::I32(2000))));
+            assert_matches!(args.first(), Some(SqlArg::Bool(true)));
+            assert_matches!(args.last(), Some(SqlArg::I32(2000)));
         }
     }
 
@@ -11132,9 +11414,7 @@ mod tests {
         assert_eq!(reserved, vec!["scryer:monitor-type:all".to_string()]);
 
         // Reserved entries do not count against the per-title ceiling.
-        let mut full = (0..MAX_USER_TAGS_PER_TITLE)
-            .map(|index| format!("tag {index}"))
-            .collect::<Vec<_>>();
+        let mut full = Vec::from_fn(MAX_USER_TAGS_PER_TITLE, |index| format!("tag {index}"));
         full.push("scryer:monitor-type:all".to_string());
         assert!(apply_user_tag_patch(&mut full, &[], &[]).is_ok());
         let error = apply_user_tag_patch(&mut full, &["one too many".to_string()], &[])

@@ -3,6 +3,7 @@ use scryer_application::LocationOperationRepository;
 use scryer_application::location::model::LocationOperationState;
 use scryer_application::location::title_folder_recovery::RECOVERY_VERSION;
 use scryer_infrastructure_library::media::libraries::location_operation_store::LocationOperationStore;
+use std::assert_matches;
 
 async fn configure_recovery_recycle_path(ctx: &TestContext, path: &std::path::Path) {
     ctx.settings_store
@@ -36,7 +37,7 @@ async fn await_recovery(
 ) -> scryer_application::location::model::LocationOperation {
     let store = LocationOperationStore::new(ctx.db.datastore());
     let id = format!("{RECOVERY_VERSION}:{title_id}");
-    tokio::time::timeout(std::time::Duration::from_secs(60), async {
+    tokio::time::timeout(std::time::Duration::from_mins(1), async {
         loop {
             if let Some(operation) = store.get_location_operation(&id).await.unwrap()
                 && matches!(
@@ -178,11 +179,9 @@ async fn title_folder_recovery_preserves_seventeen_originals_and_catalog_identit
     );
     ctx.app.enroll_title_folder_recovery().await.unwrap();
     let operation = await_recovery(&ctx, &title.id).await;
-    assert!(
-        matches!(
-            operation.state,
-            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-        ),
+    assert_matches!(
+        operation.state,
+        LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
         "{operation:?}"
     );
     ctx.app
@@ -385,7 +384,7 @@ async fn title_folder_recovery_rolls_back_all_paths_and_resumes_verified_copies(
         .await
         .unwrap();
     // Wait for the runner guard as well as its durable terminal checkpoint.
-    let plan = tokio::time::timeout(std::time::Duration::from_secs(60), async {
+    let plan = tokio::time::timeout(std::time::Duration::from_mins(1), async {
         loop {
             match ctx.app.resume_title_folder_recovery(&operation).await {
                 Ok(plan) => break plan,
@@ -401,11 +400,9 @@ async fn title_folder_recovery_rolls_back_all_paths_and_resumes_verified_copies(
     ctx.app
         .spawn_title_folder_recovery(operation.id.clone(), plan);
     let resumed = await_recovery(&ctx, &title.id).await;
-    assert!(
-        matches!(
-            resumed.state,
-            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-        ),
+    assert_matches!(
+        resumed.state,
+        LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
         "{resumed:?}"
     );
     assert!(store.recovery_committed(&operation.id).await.unwrap());
@@ -461,11 +458,9 @@ async fn title_folder_recovery_adopts_unique_external_id_folders_without_recreat
         seed_unchecked_title_folder_path(&ctx, &title.id, &ancestor).await;
         ctx.app.enroll_title_folder_recovery().await.unwrap();
         let operation = await_recovery(&ctx, &title.id).await;
-        assert!(
-            matches!(
-                operation.state,
-                LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-            ),
+        assert_matches!(
+            operation.state,
+            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
             "{spelling}: {operation:?}"
         );
         let repaired = ctx.titles.get_by_id(&title.id).await.unwrap().unwrap();
@@ -658,11 +653,9 @@ async fn title_folder_recovery_uses_tracked_folder_in_another_root_of_the_same_l
         .unwrap();
     ctx.app.enroll_title_folder_recovery().await.unwrap();
     let operation = await_recovery(&ctx, &title.id).await;
-    assert!(
-        matches!(
-            operation.state,
-            LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings
-        ),
+    assert_matches!(
+        operation.state,
+        LocationOperationState::Completed | LocationOperationState::CompletedWithWarnings,
         "{operation:?}"
     );
     let repaired = ctx.titles.get_by_id(&title.id).await.unwrap().unwrap();

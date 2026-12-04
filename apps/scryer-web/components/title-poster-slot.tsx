@@ -2,8 +2,22 @@ import * as React from "react";
 import type { ComponentProps } from "react";
 
 import { ArtworkFallback } from "@/components/artwork-fallback";
+import type { Translate } from "@/components/root/types";
 import { TitlePoster } from "@/components/title-poster";
+import { useTranslate } from "@/lib/context/translate-context";
 import type { ArtworkFallbackTone } from "@/lib/utils/artwork-fallback";
+import {
+  nextPosterCountdownRollover,
+  type PosterCountdown,
+  posterCountdownClock,
+  posterCountdownDaysLeft,
+  shownPosterCountdown,
+  watchPosterCountdownRollover,
+} from "@/lib/utils/poster-countdown";
+import {
+  refreshedPosterCountdown,
+  subscribeRefreshedPosterCountdowns,
+} from "@/lib/utils/poster-countdown-refresh";
 
 const HYDRATION_POSTER_GRACE_MS = 5 * 60 * 1000;
 
@@ -17,7 +31,129 @@ type TitlePosterSlotProps = Omit<ComponentProps<"img">, "src"> & {
   fallbackSubtitle?: string | number | null;
   fallbackTone?: ArtworkFallbackTone | null;
   fallbackShowText?: boolean;
+  /**
+   * The title's lifecycle deletion countdown. When set, the poster is the
+   * dated copy a media server is sent, countdown and all.
+   */
+  countdown?: PosterCountdown | null;
+  /**
+   * The title's key among countdowns read again since the page loaded (see
+   * `usePosterCountdownRefresh`). A countdown read again replaces
+   * `countdown`, and can date a title the page loaded undated.
+   */
+  countdownKey?: string;
 };
+
+// Read out for the countdown the poster image itself shows.
+const COUNTDOWN_KEYS = {
+  today: "media.posterCountdown.leavingToday",
+  tomorrow: "media.posterCountdown.leavingTomorrow",
+  inDays: "media.posterCountdown.leavingInDays",
+} as const;
+
+/** The countdown in words, for those who cannot see the image. */
+export function posterCountdownText(t: Translate, days: number): string {
+  return days === 0
+    ? t(COUNTDOWN_KEYS.today)
+    : days === 1
+      ? t(COUNTDOWN_KEYS.tomorrow)
+      : t(COUNTDOWN_KEYS.inDays, { count: days });
+}
+
+/**
+ * The image route's dated poster: the copy a media server is sent, drawn by
+ * the overlay renderer. The day count in the URL makes a new day a new image.
+ */
+export function datedPosterUrl(
+  src: string,
+  countdown: PosterCountdown,
+  days: number,
+): string {
+  const separator = src.includes("?") ? "&" : "?";
+  return `${src}${separator}countdown=${encodeURIComponent(
+    `${countdown.dueDate}.${days}`,
+  )}`;
+}
+
+/**
+ * The countdown badge a media server is sent with an image of `width` x
+ * `height`, alone on a transparent image of the same shape, to lay over it.
+ */
+export function countdownLayerUrl(
+  shape: "portrait" | "landscape",
+  countdown: PosterCountdown,
+  days: number,
+  width: number,
+  height: number,
+): string {
+  const query = new URLSearchParams({
+    due: countdown.dueDate,
+    days: String(days),
+    w: String(Math.max(1, Math.round(width))),
+    h: String(Math.max(1, Math.round(height))),
+  });
+  return `/images/countdowns/${shape}?${query.toString()}`;
+}
+
+/** Days left on `countdown` now, moving on at the server's midnight. */
+export function usePosterCountdownDaysLeft(
+  countdown: PosterCountdown | null,
+): number | null {
+  const clockMs = React.useSyncExternalStore(
+    React.useCallback(
+      (listener: () => void) => {
+        if (!countdown) {
+          return () => {};
+        }
+        const deadline = nextPosterCountdownRollover(
+          countdown,
+          posterCountdownClock(),
+        );
+        return deadline === null
+          ? () => {}
+          : watchPosterCountdownRollover(deadline, listener);
+      },
+      [countdown],
+    ),
+    posterCountdownClock,
+    posterCountdownClock,
+  );
+  return countdown ? posterCountdownDaysLeft(countdown, clockMs) : null;
+}
+
+const noRefreshedCountdowns = () => () => {};
+
+/**
+ * The countdown to show: `fromPage`, or the one read again for `key` since
+ * the page loaded.
+ */
+export function useShownPosterCountdown(
+  key: string | undefined,
+  fromPage: PosterCountdown | null | undefined,
+): PosterCountdown | null {
+  const getRefreshed = React.useCallback(
+    () => (key === undefined ? undefined : refreshedPosterCountdown(key)),
+    [key],
+  );
+  const refreshed = React.useSyncExternalStore(
+    key === undefined
+      ? noRefreshedCountdowns
+      : subscribeRefreshedPosterCountdowns,
+    getRefreshed,
+    getRefreshed,
+  );
+  return shownPosterCountdown(fromPage, refreshed);
+}
+
+/** The countdown for screen readers; the image draws it for everyone else. */
+export function PosterCountdownNote({ days }: { days: number }) {
+  const t = useTranslate();
+  return (
+    <span className="sr-only" role="note" data-poster-countdown-days={days}>
+      {posterCountdownText(t, days)}
+    </span>
+  );
+}
 
 function useHydrationPosterGrace(
   hasPoster: boolean,
@@ -91,12 +227,20 @@ export function TitlePosterSlot({
   placeholderClassName,
   alt,
   onError,
+  countdown: countdownFromPage,
+  countdownKey,
   ...props
 }: TitlePosterSlotProps) {
+  const countdown = useShownPosterCountdown(countdownKey, countdownFromPage);
+  const days = usePosterCountdownDaysLeft(countdown);
+  const shownSrc =
+    src && countdown && days !== null
+      ? datedPosterUrl(src, countdown, days)
+      : src;
   const hasPoster = Boolean(src);
   const posterRenderKey = React.useMemo(
-    () => [src ?? "", metadataFetchedAt ?? ""].join("|"),
-    [metadataFetchedAt, src],
+    () => [shownSrc ?? "", metadataFetchedAt ?? ""].join("|"),
+    [metadataFetchedAt, shownSrc],
   );
   const [posterFailed, setPosterFailed] = React.useState(false);
   const showHydrationSpinner = useHydrationPosterGrace(
@@ -109,32 +253,40 @@ export function TitlePosterSlot({
     setPosterFailed(false);
   }, [posterRenderKey]);
 
+  const note = days === null ? null : <PosterCountdownNote days={days} />;
+
   if (hasPoster && !posterFailed) {
     return (
-      <TitlePoster
-        key={posterRenderKey}
-        src={src}
-        alt={alt}
-        className={className}
-        onError={(event) => {
-          setPosterFailed(true);
-          onError?.(event);
-        }}
-        {...props}
-      />
+      <>
+        <TitlePoster
+          key={posterRenderKey}
+          src={shownSrc}
+          alt={alt}
+          className={className}
+          onError={(event) => {
+            setPosterFailed(true);
+            onError?.(event);
+          }}
+          {...props}
+        />
+        {note}
+      </>
     );
   }
 
   return (
-    <ArtworkFallback
-      className={placeholderClassName ?? className}
-      ariaLabel={alt}
-      emptyLabel={emptyLabel}
-      showSpinner={fallbackShowText && showHydrationSpinner}
-      title={fallbackTitle}
-      subtitle={fallbackSubtitle}
-      tone={fallbackTone}
-      showText={fallbackShowText}
-    />
+    <>
+      <ArtworkFallback
+        className={placeholderClassName ?? className}
+        ariaLabel={alt}
+        emptyLabel={emptyLabel}
+        showSpinner={fallbackShowText && showHydrationSpinner}
+        title={fallbackTitle}
+        subtitle={fallbackSubtitle}
+        tone={fallbackTone}
+        showText={fallbackShowText}
+      />
+      {note}
+    </>
   );
 }

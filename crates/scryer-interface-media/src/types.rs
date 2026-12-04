@@ -26,6 +26,23 @@ pub struct SwitchLibraryNumberingPayload {
     pub rename: Option<MediaRenameApplyPayload>,
 }
 
+/// A file moved to another of its title's quality profiles.
+#[derive(SimpleObject, Clone)]
+pub struct MoveMediaFileToQualityProfilePayload {
+    /// The file as stored now: its quality profile, role and path.
+    pub file: TitleMediaFilePayload,
+    /// Where the file was before the move.
+    pub previous_path: String,
+    /// Key of the quality profile the file left; empty for the main one.
+    pub previous_quality_profile_key: String,
+    /// Whether the file is a primary file under its new quality profile. It
+    /// arrives as an additional file where that profile already has one.
+    pub arrived_as_primary: bool,
+    /// Whether the file was a primary file under the quality profile it left,
+    /// which then wants a file again.
+    pub left_primary: bool,
+}
+
 /// Current-rule evaluation, separate from the score recorded on acquisition.
 #[derive(SimpleObject, Clone)]
 pub struct FileScoreEvaluationPayload {
@@ -261,6 +278,22 @@ pub struct TitleAliasPayload {
 }
 
 #[derive(SimpleObject, Clone)]
+/// When a lifecycle rule will delete a title, season or episode, for the
+/// countdown drawn over its poster or title card. Days count by the server's
+/// local calendar, as on the posters pushed to media servers.
+pub struct TitlePosterCountdownPayload {
+    /// The deletion date in the server's local calendar, `YYYY-MM-DD`.
+    pub due_date: String,
+    /// Whole days from the server's local today to the deletion date when
+    /// the response was made: 0 is today, 1 is tomorrow.
+    pub days_left: i32,
+    /// The server's next local midnight, RFC 3339, when `daysLeft` drops by
+    /// one, down to 0. Local days are not all 24 hours long, so ask again
+    /// after it for the following one.
+    pub rollover_at: String,
+}
+
+#[derive(SimpleObject, Clone)]
 /// Effective movie release-date availability under this instance's policy.
 pub struct MovieAvailabilityPayload {
     /// `available`, `waiting`, or `unknown`.
@@ -454,6 +487,228 @@ pub struct TitleCatalogFilterInput {
     pub needs_attention: Option<bool>,
     /// Restrict results to these title IDs; null or empty keeps every title. Lets a client refresh a few titles under its other filters without reloading the whole list.
     pub title_ids: Option<Vec<ID>>,
+    /// Drop titles having any of these canonical genre tag keys.
+    pub exclude_genre_tag_keys: Option<Vec<String>>,
+    /// Drop titles having any of these canonical theme tag keys.
+    pub exclude_theme_tag_keys: Option<Vec<String>>,
+    /// Drop titles carrying any of these user-defined tag labels, normalized like `tags`.
+    pub exclude_tags: Option<Vec<String>>,
+    /// Drop titles in any of these content statuses.
+    pub exclude_content_statuses: Option<Vec<TitleCatalogContentStatusValue>>,
+    /// Rating conditions, each on one source's own scale. Combined with `ratingsMatch`.
+    pub ratings: Option<Vec<TitleCatalogRatingConditionInput>>,
+    /// Whether a title must pass every rating condition or any one; null means ALL.
+    pub ratings_match: Option<TitleCatalogMatchValue>,
+    /// Let a title that a condition's source has not rated pass that condition; null or false fails it.
+    pub ratings_include_unrated: Option<bool>,
+    /// Include and exclude lists over stored values such as language, country or release group. Conditions are ANDed.
+    pub values: Option<Vec<TitleCatalogValueConditionInput>>,
+    /// Date conditions, ANDed.
+    pub dates: Option<Vec<TitleCatalogDateConditionInput>>,
+    /// The viewer's clock offset from UTC in minutes, east positive, less
+    /// than a day either way. Relative date conditions count from the
+    /// viewer's today, and the added date is judged by the viewer's days.
+    /// Null reads UTC.
+    pub utc_offset_minutes: Option<i32>,
+    /// Text conditions, ANDed. Matching ignores case.
+    pub texts: Option<Vec<TitleCatalogTextConditionInput>>,
+    /// Size and count conditions, ANDed.
+    pub numbers: Option<Vec<TitleCatalogNumberConditionInput>>,
+    /// Keep series whose numbered seasons are monitored to any of these extents.
+    pub seasons_monitored: Option<Vec<TitleCatalogMonitoredShareValue>>,
+    /// Keep series whose episodes are monitored to any of these extents.
+    pub episodes_monitored: Option<Vec<TitleCatalogMonitoredShareValue>>,
+    /// Keep series with a monitored, numbered season that holds no episode file when true, and the rest when false; null keeps both.
+    pub has_missing_season: Option<bool>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// What kind of episode a calendar entry is, from its stored season and episode numbers.
+pub enum CalendarEntryKindValue {
+    /// Season 1, episode 1.
+    SeriesPremiere,
+    /// Episode 1 of a numbered season.
+    SeasonPremiere,
+    /// The last stored episode of a numbered season, once a later season
+    /// has an episode or the title has ended.
+    SeasonFinale,
+    /// An episode of season 0.
+    Special,
+}
+
+#[derive(InputObject, Clone)]
+/// A text match on an episode's own title. Matching ignores case.
+pub struct CalendarTextConditionInput {
+    /// How the episode title compares with `value`.
+    pub operator: TitleCatalogTextOperatorValue,
+    /// The text compared.
+    pub value: String,
+}
+
+#[derive(InputObject, Clone, Default)]
+/// Optional predicates for narrowing the calendar. They change what the calendar shows, never the calendar feed.
+pub struct CalendarFilterInput {
+    /// Conditions on each entry's title, the ones the catalog takes. `titleIds` and `rootFolderIds` are accepted as on the catalog.
+    pub title_filter: Option<TitleCatalogFilterInput>,
+    /// Keep entries of any of these kinds; null or empty keeps every kind. Movies have no kind, so any kind here leaves them out.
+    pub kinds: Option<Vec<CalendarEntryKindValue>>,
+    /// Drop entries of any of these kinds.
+    pub exclude_kinds: Option<Vec<CalendarEntryKindValue>>,
+    /// Conditions on an episode's own title, ANDed. A movie has no episode title, so it passes only the negated operators.
+    pub episode_title: Option<Vec<CalendarTextConditionInput>>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// What a wanted item is.
+pub enum WantedItemTypeValue {
+    /// A movie, including a movie that belongs to a series.
+    Movie,
+    /// An episode of a numbered season.
+    Episode,
+    /// An episode of season 0.
+    Special,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// A stored value a catalog can include or exclude titles by.
+pub enum TitleCatalogValueFieldValue {
+    /// The title's original language code, such as `jpn`.
+    OriginalLanguage,
+    /// The title's country of origin.
+    Country,
+    /// The movie's studio.
+    Studio,
+    /// The series' network.
+    Network,
+    /// A US certification, such as `PG-13` or `TV-MA`.
+    AgeRating,
+    /// The movie's minimum availability: `announced`, `in_cinemas` or `released`.
+    MinimumAvailability,
+    /// The effective quality profile ID.
+    QualityProfile,
+    /// The release group of any live primary file.
+    ReleaseGroup,
+    /// The resolution of any live primary file, such as `2160P`.
+    Resolution,
+    /// The HDR format of any live primary file; `SDR` matches a file with none.
+    HdrFormat,
+    /// The audio codec of any live primary file.
+    AudioCodec,
+}
+
+#[derive(InputObject, Clone)]
+/// Any-of and none-of lists over one stored value. Matching ignores case.
+pub struct TitleCatalogValueConditionInput {
+    /// The value compared.
+    pub field: TitleCatalogValueFieldValue,
+    /// Keep titles holding any of these; null or empty keeps every title.
+    pub include: Option<Vec<String>>,
+    /// Drop titles holding any of these.
+    pub exclude: Option<Vec<String>>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// A stored date a catalog can filter on.
+pub enum TitleCatalogDateKindValue {
+    /// Any stored release date: first aired, digital, and the movie release date lists.
+    Release,
+    /// The digital release date.
+    DigitalRelease,
+    /// The first air date.
+    FirstAired,
+    /// Any episode's air date.
+    EpisodeAired,
+    /// When the title was added to the library.
+    Added,
+}
+
+#[derive(InputObject, Clone)]
+/// One date condition.
+pub struct TitleCatalogDateConditionInput {
+    /// The date compared.
+    pub kind: TitleCatalogDateKindValue,
+    /// How days are picked.
+    pub operator: TitleCatalogDateOperatorValue,
+    /// Day count for the relative operators.
+    pub days: Option<i32>,
+    /// A `YYYY-MM-DD` day for `BEFORE`, `AFTER` and `BETWEEN`.
+    pub date: Option<String>,
+    /// The last `YYYY-MM-DD` day for `BETWEEN`.
+    pub end_date: Option<String>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// A stored text a catalog can match.
+pub enum TitleCatalogTextFieldValue {
+    /// The title's name.
+    Title,
+    /// The title's folder path.
+    Path,
+    /// The release group of any live primary file.
+    ReleaseGroup,
+    /// The file name of any live primary file.
+    FileName,
+}
+
+#[derive(InputObject, Clone)]
+/// One text condition. A file field matches when any live primary file matches; its negations keep titles where no file matches.
+pub struct TitleCatalogTextConditionInput {
+    /// The text compared.
+    pub field: TitleCatalogTextFieldValue,
+    /// How it is compared.
+    pub operator: TitleCatalogTextOperatorValue,
+    /// The value compared against.
+    pub value: String,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// A size or count a catalog can compare.
+pub enum TitleCatalogNumberFieldValue {
+    /// Bytes of the title's live primary files.
+    SizeOnDisk,
+    /// Runtime in minutes.
+    Runtime,
+    /// Numbered seasons, specials left out.
+    SeasonCount,
+    /// Episodes on disk over episodes expected, as a percentage.
+    EpisodeProgress,
+    /// Bytes of live primary episode files per episode they cover.
+    AverageEpisodeSize,
+    /// The minimum age the content ratings imply: the US rating's, else the first one that gives an age.
+    MinimumAge,
+    /// The US certification's level: 0 for G, TV-Y, TV-Y7 and TV-G; 1 for PG and TV-PG; 2 for PG-13 and TV-14; 3 for R; 4 for NC-17 and TV-MA.
+    CertificationLevel,
+}
+
+#[derive(InputObject, Clone)]
+/// One size or count condition.
+pub struct TitleCatalogNumberConditionInput {
+    /// The number compared.
+    pub field: TitleCatalogNumberFieldValue,
+    /// How it is compared.
+    pub operator: TitleCatalogNumberOperatorValue,
+    /// The bound: bytes for sizes, minutes for runtime, a percentage for progress, years for an age, a level for a certification.
+    pub value: f64,
+    /// Upper bound for `BETWEEN`.
+    pub maximum: Option<f64>,
+}
+
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+/// How much of a series is monitored.
+pub enum TitleCatalogMonitoredShareValue {
+    /// Every one is monitored.
+    All,
+    /// Some are monitored and some are not.
+    Some,
+    /// None is monitored.
+    None,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -467,6 +722,15 @@ pub struct TitleCatalogFilterOptionsPayload {
     pub minimum_year: Option<i32>,
     /// Highest observed release year, or null when no title has a year.
     pub maximum_year: Option<i32>,
+}
+
+#[derive(SimpleObject, Clone)]
+/// A quality profile a catalog title in scope can resolve to.
+pub struct TitleCatalogQualityProfileOptionPayload {
+    /// Quality profile ID, the value the catalog quality profile filter takes.
+    pub id: ID,
+    /// Quality profile display name.
+    pub name: String,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -715,6 +979,8 @@ pub struct EpisodePayload {
 #[graphql(complex)]
 /// A title media file with raw scan data and parsed acquisition metadata.
 pub struct TitleMediaFilePayload {
+    #[graphql(skip)]
+    pub profile_slot: scryer_domain::ProfileSlot,
     /// Versioned analysis retained from the last successful inspection.
     pub analysis: scryer_interface_media_types::MediaAnalysisDetailsPayload,
     /// Latest probe attempt, including failures that did not replace successful metadata.
@@ -1392,6 +1658,8 @@ pub struct ManualImportSelectionPayload {
 #[graphql(complex)]
 /// Acquisition target for a title scope, including missing and upgrade states.
 pub struct WantedItemPayload {
+    #[graphql(skip)]
+    pub profile_slot: scryer_domain::ProfileSlot,
     /// Stable identifier for this scope, or an addressable key such as `episode:<id>`, `title:<id>`, or `series_movie:<id>`.
     pub id: ID,
     /// Identifier of the title targeted for acquisition.
@@ -1461,6 +1729,11 @@ pub struct WantedItemPayload {
     pub created_at: DateTime<Utc>,
     /// Update time in UTC, using a fallback timestamp for synthesized scopes.
     pub updated_at: DateTime<Utc>,
+    /// Why automatic search is waiting on this movie, when it is: the
+    /// availability state, effective date and reason. Null for an episode, a
+    /// series movie, a movie that is available, and a relation-field row.
+    /// Set on every row of the AWAITING_AVAILABILITY view; automatic search skips a held movie while it waits.
+    pub movie_availability: Option<MovieAvailabilityPayload>,
 }
 
 #[derive(SimpleObject, Clone)]
@@ -1587,6 +1860,9 @@ pub struct PendingReleasePayload {
     pub role: PendingReleaseRoleValue,
     /// Lifecycle state of the pending release.
     pub status: PendingReleaseStatusValue,
+    /// The title's quality profile the release is held for.
+    #[graphql(skip)]
+    pub profile_slot: scryer_domain::ProfileSlot,
 }
 
 #[derive(InputObject, Clone)]
@@ -1609,4 +1885,186 @@ pub struct PendingReleasesPayload {
     pub has_more: bool,
     /// Number of matching pending releases across all pages.
     pub total_count: i32,
+}
+
+/// The kind of a toast notification, which sets its icon.
+#[derive(Enum, Copy, Clone, Debug, PartialEq, Eq)]
+#[graphql(name = "ToastTone")]
+pub enum ToastToneValue {
+    /// Something finished as asked.
+    Success,
+    /// Something failed.
+    Error,
+    /// Something needs attention.
+    Warning,
+    /// Information only.
+    Info,
+    /// A plain message with no kind.
+    Neutral,
+}
+
+impl From<ToastToneValue> for scryer_interface_core::toast_history::ToastTone {
+    fn from(value: ToastToneValue) -> Self {
+        match value {
+            ToastToneValue::Success => Self::Success,
+            ToastToneValue::Error => Self::Error,
+            ToastToneValue::Warning => Self::Warning,
+            ToastToneValue::Info => Self::Info,
+            ToastToneValue::Neutral => Self::Neutral,
+        }
+    }
+}
+
+impl From<scryer_interface_core::toast_history::ToastTone> for ToastToneValue {
+    fn from(value: scryer_interface_core::toast_history::ToastTone) -> Self {
+        use scryer_interface_core::toast_history::ToastTone;
+        match value {
+            ToastTone::Success => Self::Success,
+            ToastTone::Error => Self::Error,
+            ToastTone::Warning => Self::Warning,
+            ToastTone::Info => Self::Info,
+            ToastTone::Neutral => Self::Neutral,
+        }
+    }
+}
+
+/// The catalog title a toast notification was about, shown as its poster card.
+#[derive(SimpleObject, Clone, Debug)]
+#[graphql(name = "ToastTitleCard")]
+pub struct ToastTitleCardPayload {
+    /// The title's name.
+    pub name: String,
+    /// The title's year.
+    pub year: Option<i32>,
+    /// The title's poster.
+    pub poster_url: Option<String>,
+    /// The release the toast reported, in full.
+    pub release_name: Option<String>,
+    /// The app path of the title's page.
+    pub title_path: Option<String>,
+    /// The app path of the activity row the toast reported.
+    pub activity_path: Option<String>,
+}
+
+impl From<scryer_interface_core::toast_history::ToastTitleCard> for ToastTitleCardPayload {
+    fn from(card: scryer_interface_core::toast_history::ToastTitleCard) -> Self {
+        Self {
+            name: card.name,
+            year: card.year,
+            poster_url: card.poster_url,
+            release_name: card.release_name,
+            title_path: card.title_path,
+            activity_path: card.activity_path,
+        }
+    }
+}
+
+/// The catalog title a toast notification was about.
+#[derive(InputObject, Clone, Debug)]
+#[graphql(name = "ToastTitleCardInput")]
+pub struct ToastTitleCardInput {
+    /// The title's name. A card without a name is not kept.
+    pub name: String,
+    /// The title's year.
+    pub year: Option<i32>,
+    /// The title's poster: an http(s) address or an app path. Anything else is dropped.
+    pub poster_url: Option<String>,
+    /// The release the toast reported, in full.
+    pub release_name: Option<String>,
+    /// The app path of the title's page, starting with `/`. Anything else is dropped.
+    pub title_path: Option<String>,
+    /// The app path of the activity row the toast reported, starting with `/`. Anything else is dropped.
+    pub activity_path: Option<String>,
+}
+
+impl From<ToastTitleCardInput> for scryer_interface_core::toast_history::ToastTitleCard {
+    fn from(card: ToastTitleCardInput) -> Self {
+        Self {
+            name: card.name,
+            year: card.year,
+            poster_url: card.poster_url,
+            release_name: card.release_name,
+            title_path: card.title_path,
+            activity_path: card.activity_path,
+        }
+    }
+}
+
+/// One toast notification that left the screen.
+#[derive(SimpleObject, Clone, Debug)]
+#[graphql(name = "ToastHistoryEntry")]
+pub struct ToastHistoryEntryPayload {
+    /// The client's key for the toast. Recording the same key again replaces this entry.
+    pub key: String,
+    /// The toast's kind, which sets its icon.
+    pub tone: ToastToneValue,
+    /// The toast's headline.
+    pub title: String,
+    /// The toast's second line, when it had one.
+    pub description: Option<String>,
+    /// The title the toast was about, when it showed one.
+    pub card: Option<ToastTitleCardPayload>,
+    /// When the server recorded the toast.
+    pub dismissed_at: DateTime<Utc>,
+    /// Whether the user has seen the entry in the notification list.
+    pub seen: bool,
+}
+
+/// The signed-in user's recent toast notifications, kept in server memory until restart.
+#[derive(SimpleObject, Clone, Debug)]
+#[graphql(name = "ToastHistory")]
+pub struct ToastHistoryPayload {
+    /// Newest first, at most 100.
+    pub entries: Vec<ToastHistoryEntryPayload>,
+    /// Entries the user has not seen yet.
+    pub unseen_count: i32,
+}
+
+impl From<scryer_interface_core::toast_history::ToastHistory> for ToastHistoryPayload {
+    fn from(history: scryer_interface_core::toast_history::ToastHistory) -> Self {
+        Self {
+            unseen_count: i32::try_from(history.unseen_count).unwrap_or(i32::MAX),
+            entries: history
+                .entries
+                .into_iter()
+                .map(|entry| ToastHistoryEntryPayload {
+                    key: entry.key,
+                    tone: entry.tone.into(),
+                    title: entry.title,
+                    description: entry.description,
+                    card: entry.card.map(Into::into),
+                    dismissed_at: DateTime::<Utc>::from(entry.dismissed_at),
+                    seen: entry.seen,
+                })
+                .collect(),
+        }
+    }
+}
+
+/// A toast notification to add to the signed-in user's history.
+#[derive(InputObject, Clone, Debug)]
+#[graphql(name = "RecordToastInput")]
+pub struct RecordToastInput {
+    /// The client's key for the toast. Recording the same key again replaces its entry; keys longer than 256 characters are cut.
+    pub key: String,
+    /// The toast's kind, which sets its icon.
+    pub tone: ToastToneValue,
+    /// The toast's headline. A blank title is not recorded; titles longer than 4096 characters are cut.
+    pub title: String,
+    /// The toast's second line; longer than 4096 characters is cut.
+    pub description: Option<String>,
+    /// The title the toast was about, when it showed one.
+    pub card: Option<ToastTitleCardInput>,
+}
+
+impl From<RecordToastInput> for scryer_interface_core::toast_history::RecordToastInput {
+    fn from(input: RecordToastInput) -> Self {
+        Self {
+            key: input.key,
+            tone: input.tone.into(),
+            title: input.title,
+            description: input.description,
+            card: input.card.map(Into::into),
+        }
+    }
 }

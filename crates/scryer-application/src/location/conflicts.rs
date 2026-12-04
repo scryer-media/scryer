@@ -64,6 +64,9 @@ pub mod refusal {
     /// The title's media is split across parts, so keeping one file would
     /// dispose of the others.
     pub const MULTI_PART_MEDIA: &str = "LOCATION_CONFLICT_MULTI_PART_MEDIA";
+    /// The conflicting files are kept for more than one quality profile of
+    /// the title, so electing one Primary among them would cross profiles.
+    pub const SPANS_QUALITY_PROFILES: &str = "LOCATION_CONFLICT_SPANS_QUALITY_PROFILES";
     pub const ALL: &[&str] = &[
         SELECTION_INVALID,
         NOT_FOUND,
@@ -82,6 +85,7 @@ pub mod refusal {
         RECYCLE_UNAVAILABLE,
         FOLDER_HOLDS_OTHER_WORKS,
         MULTI_PART_MEDIA,
+        SPANS_QUALITY_PROFILES,
     ];
 }
 
@@ -469,6 +473,28 @@ fn stacked_part_number(stem: &str) -> Option<u32> {
         }
     }
     None
+}
+
+/// Whether the conflict's media is kept for more than one quality profile of
+/// the title. Media the catalog does not track yet would be adopted under the
+/// main quality profile.
+fn spans_quality_profiles(files: &[ConflictFile], tracked: &[TitleMediaFile]) -> bool {
+    let tracked_slots = tracked
+        .iter()
+        .map(|media| (media.id.as_str(), &media.profile_slot))
+        .collect::<BTreeMap<_, _>>();
+    let main = scryer_domain::ProfileSlot::main();
+    let profile_slots = files
+        .iter()
+        .filter(|file| file.media)
+        .map(|file| {
+            file.media_file_id
+                .as_deref()
+                .and_then(|id| tracked_slots.get(id).copied())
+                .unwrap_or(&main)
+        })
+        .collect::<BTreeSet<_>>();
+    profile_slots.len() > 1
 }
 
 /// Whether the media is split across parts: a part folder holding video, or
@@ -870,6 +896,12 @@ impl AppUseCase {
                 "This title's media is split into parts, so keeping one file would dispose of the others; its files were preserved",
             ));
         }
+        if spans_quality_profiles(&files, &tracked) {
+            return Err(refused(
+                refusal::SPANS_QUALITY_PROFILES,
+                "These files are kept for more than one quality profile of the title; its files were preserved",
+            ));
+        }
         let profile = self
             .resolve_quality_profile(crate::catalog::release_search::QualityProfileLookup {
                 title_tags: &title.tags,
@@ -1261,7 +1293,7 @@ fn relative_name(folder: &str, path: &str) -> String {
 fn join_relative_name(folder: &str, name: &str) -> AppResult<String> {
     let relative = stored_path_to_path_buf(name);
     if !crate::stored_paths::stored_path_is_native(name)
-        || relative.as_os_str().is_empty()
+        || relative.is_empty()
         || !relative
             .components()
             .all(|part| matches!(part, std::path::Component::Normal(_)))
@@ -1579,6 +1611,55 @@ mod folder_name_rank_tests {
         assert!(!holds_multi_part_media(
             &[media("/library/CD1/Emberfall.mkv")],
             &[path_to_stored_string("/library/CD1")]
+        ));
+    }
+
+    #[test]
+    fn conflict_media_spans_quality_profiles_only_across_two_keys() {
+        let added = scryer_domain::ProfileSlot::new_added();
+        let tracked = |id: &str, profile_slot: &scryer_domain::ProfileSlot| TitleMediaFile {
+            id: id.into(),
+            profile_slot: profile_slot.clone(),
+            ..TitleMediaFile::default()
+        };
+        let tracked_media = |path: &str, id: &str| ConflictFile {
+            media_file_id: Some(id.into()),
+            ..media(path)
+        };
+        let main_file = tracked("file-main", &scryer_domain::ProfileSlot::main());
+        let added_file = tracked("file-added", &added);
+        let companion = ConflictFile {
+            media: false,
+            ..media("/library/B/Emberfall.en.srt")
+        };
+
+        // One quality profile, whether tracked or about to be adopted.
+        assert!(!spans_quality_profiles(
+            &[
+                tracked_media("/library/A/Emberfall.mkv", "file-main"),
+                media("/library/B/Emberfall.mkv"),
+                companion.clone(),
+            ],
+            std::slice::from_ref(&main_file),
+        ));
+        assert!(!spans_quality_profiles(
+            &[tracked_media("/library/A/Emberfall.mkv", "file-added")],
+            std::slice::from_ref(&added_file),
+        ));
+        // A tracked added file beside main media, tracked or untracked.
+        assert!(spans_quality_profiles(
+            &[
+                tracked_media("/library/A/Emberfall.mkv", "file-main"),
+                tracked_media("/library/B/Emberfall.2160p.mkv", "file-added"),
+            ],
+            &[main_file.clone(), added_file.clone()],
+        ));
+        assert!(spans_quality_profiles(
+            &[
+                tracked_media("/library/A/Emberfall.2160p.mkv", "file-added"),
+                media("/library/B/Emberfall.mkv"),
+            ],
+            std::slice::from_ref(&added_file),
         ));
     }
 
@@ -2050,7 +2131,7 @@ impl AppUseCase {
                                 plan.execution
                                     .conflict
                                     .as_ref()
-                                    .map_or(0, |conflict| conflict.files.len())
+                                    .map_or_default(|conflict| conflict.files.len())
                             })
                             .sum::<usize>()
                             > MAX_FILES
@@ -2621,6 +2702,18 @@ impl AppUseCase {
             return Err(refused(
                 refusal::OWNERSHIP_CHANGED,
                 "The title gained media outside the confirmed plan",
+            ));
+        }
+        let tracked = self
+            .services
+            .library
+            .media_files
+            .list_media_files_for_title(&title.id)
+            .await?;
+        if spans_quality_profiles(&conflict.files, &tracked) {
+            return Err(refused(
+                refusal::SPANS_QUALITY_PROFILES,
+                "These files are kept for more than one quality profile of the title; its files were preserved",
             ));
         }
         for file in &conflict.files {

@@ -15,6 +15,10 @@ import {
 } from "@/lib/graphql/mutations";
 import type { DownloadQueueItem } from "@/lib/types/download-queue";
 import {
+  hasAddedQualityProfiles,
+  type TitleQualityProfile,
+} from "@/lib/types/title-quality-profiles";
+import {
   type DirectMovieManualImportCandidate,
   allowsManualImport,
   directMovieManualImportMappings,
@@ -33,6 +37,7 @@ type DialogTarget = {
   titleId: string;
   titleName: string;
   facet: string | null;
+  qualityProfiles: readonly TitleQualityProfile[] | null;
 };
 
 export type ManualImportLauncher = {
@@ -56,7 +61,13 @@ export function useManualImportLauncher({
   onImportRetried,
 }: {
   /** The title being viewed, when the download belongs to it. */
-  title?: { id: string; name: string; facet: string } | null;
+  title?: {
+    id: string;
+    name: string;
+    facet: string;
+    /** A title with added quality profiles maps each file in the dialog. */
+    qualityProfiles?: readonly TitleQualityProfile[] | null;
+  } | null;
   /** Refreshes the page once an import is queued. */
   onImportQueued: (item: DownloadQueueItem) => Promise<void> | void;
   /** Refreshes a finished local retry without marking it pending. */
@@ -138,8 +149,12 @@ export function useManualImportLauncher({
         titleId,
         titleName: title?.name ?? item.titleName,
         facet: title?.facet ?? item.facet,
+        qualityProfiles: title?.qualityProfiles ?? null,
       };
-      if (manualImportNeedsMapping(target.facet)) {
+      if (
+        manualImportNeedsMapping(target.facet) ||
+        hasAddedQualityProfiles(target.qualityProfiles)
+      ) {
         setDialogTarget(target);
         return;
       }
@@ -196,6 +211,7 @@ export function useManualImportLauncher({
       title?.facet,
       title?.id,
       title?.name,
+      title?.qualityProfiles,
     ],
   );
 
@@ -213,6 +229,7 @@ export function useManualImportLauncher({
       clientId={dialogTarget.item.clientId}
       clientType={dialogTarget.item.clientType}
       downloadClientItemId={dialogTarget.item.downloadClientItemId}
+      qualityProfiles={dialogTarget.qualityProfiles}
       onImportQueued={() => notifyImportQueued(dialogTarget.item)}
     />
   ) : null;

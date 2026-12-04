@@ -8,6 +8,7 @@ import {
   catalogDiscoveryScope,
 } from "@/lib/utils/discovery-in-flight";
 import { useCatalogFilterState } from "@/lib/hooks/use-catalog-filter-state";
+import { useCatalogSavedFilters } from "@/lib/hooks/use-catalog-saved-filters";
 import { createCatalogPageRequestGate } from "@/lib/utils/catalog-page-request";
 import { loadCatalogBulk } from "@/lib/utils/catalog-bulk-load";
 import { useAutomaticSearch } from "@/lib/hooks/use-automatic-search";
@@ -32,7 +33,12 @@ import {
   updateLibraryMutation,
   updateRuleSetMutation,
   updateTitleTagsMutation,
+  setTitlesAddedQualityProfileEnabledMutation,
 } from "@/lib/graphql/mutations";
+import {
+  bulkQualityProfileSwitchTitleIds,
+  type BulkQualityProfileSwitch,
+} from "@/lib/types/title-quality-profiles";
 import {
   browsePathQuery,
   deleteTitlePreviewQuery,
@@ -83,6 +89,10 @@ import {
 import type { InteractiveSearchProgress } from "@/lib/graphql/release-search";
 import { useClient } from "urql";
 import { useGrab } from "@/lib/hooks/use-grab";
+import {
+  type ShownPosterCountdown,
+  usePosterCountdownRefresh,
+} from "@/lib/hooks/use-poster-countdown-refresh";
 import type {
   ContentSettingsSection,
   OverviewTitleTarget,
@@ -221,7 +231,7 @@ import {
   exclusionInputFromTitle,
   type AddListExclusionInput,
 } from "@/lib/utils/lists";
-import { toast } from "sonner";
+import { toast } from "@/components/ui/sonner";
 import { BulkTitleEditDialog } from "@/components/views/media-content/bulk-title-edit-dialog";
 import { MoveTitlesDialog } from "@/components/dialogs/move-titles-dialog";
 import {
@@ -500,6 +510,31 @@ function withFailureDetail(message: string, detail: string | null): string {
   return detail ? `${message} ${detail}` : message;
 }
 
+type BulkQualityProfileSwitchResult = {
+  setTitlesAddedQualityProfileEnabled?: {
+    changed: number;
+    skipped: { reason: string; count: number }[];
+  } | null;
+};
+
+/**
+ * The titles each added quality profile switch left alone, summed by reason
+ * and read from the reason code, or null when none were.
+ */
+function bulkQualityProfileSkippedDetail(
+  skipped: ReadonlyMap<string, number>,
+  t: (key: string, values?: Record<string, string | number>) => string,
+): string | null {
+  const lines = [...skipped].map(([reason, count]) => {
+    const key = ERROR_REASON_KEYS[reason];
+    return t("title.bulkQualityProfileSkipped", {
+      count,
+      reason: key ? t(key) : t("title.bulkQualityProfileSkippedOther"),
+    });
+  });
+  return lines.length > 0 ? lines.join(" ") : null;
+}
+
 function libraryRootsInput(roots: RootFolderOption[]) {
   return roots
     .map((root) => ({
@@ -731,6 +766,8 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     setTitleFilter,
     debouncedTitleFilter,
     clearFilters: clearAdvancedTitleFilters,
+    filterState: catalogFilterState,
+    replaceFilters: replaceCatalogFilters,
   } = useCatalogFilterState(activeFacet);
   const [
     titleCatalogFilterOptionsByFacet,
@@ -766,7 +803,16 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
         updates.themeTagKeys !== undefined ||
         updates.userTagLabels !== undefined ||
         updates.presences !== undefined ||
-        updates.needsAttention !== undefined
+        updates.needsAttention !== undefined ||
+        updates.excludeGenreTagKeys !== undefined ||
+        updates.excludeThemeTagKeys !== undefined ||
+        updates.excludeUserTagLabels !== undefined ||
+        updates.values !== undefined ||
+        updates.ratingsMatch !== undefined ||
+        updates.ratingsIncludeUnrated !== undefined ||
+        updates.seasonsMonitored !== undefined ||
+        updates.episodesMonitored !== undefined ||
+        updates.hasMissingSeason !== undefined
       ) {
         markCatalogTiming("filter-intent");
         reloadCatalogForAdvancedFiltersRef.current?.(nextFilters);
@@ -973,7 +1019,19 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     setViewMode,
     visibleColumns: visibleTitleTableColumns,
     setColumnVisible: setTitleTableColumnVisible,
+    sort: savedTitleCatalogSort,
+    setSort: setTitleCatalogSort,
   } = useCatalogViewPreferences(view, t);
+  const catalogSavedFilters = useCatalogSavedFilters({
+    facet: activeFacet,
+    enabled: shouldLoadCatalogTitles,
+    filterState: catalogFilterState,
+    replaceFilters: replaceCatalogFilters,
+    sort: savedTitleCatalogSort,
+    setSort: setTitleCatalogSort,
+    viewMode: effectiveViewMode,
+    setViewMode,
+  });
   const [selectedTitleIds, setSelectedTitleIds] = React.useState<Set<string>>(
     () => new Set(),
   );
@@ -1005,8 +1063,8 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     selectedOverviewExternalSubtitleState.titleId === selectedOverviewTitleId
       ? selectedOverviewExternalSubtitleState.entries
       : [];
-  const [titleCatalogSort, setTitleCatalogSort] =
-    React.useState<TitleCatalogSortState>(defaultTitleCatalogSortState);
+  const titleCatalogSort: TitleCatalogSortState =
+    savedTitleCatalogSort ?? defaultTitleCatalogSortState;
   const effectiveTitleCatalogSort = React.useMemo<TitleCatalogSortState>(() => {
     if (effectiveViewMode === "graph") {
       return defaultTitleCatalogSortState;
@@ -1039,6 +1097,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
               sort: effectiveTitleCatalogSort,
             }),
             includeSettings: effectiveViewMode !== "poster",
+            posterCountdown: true,
           },
     [
       activeFacet,
@@ -1313,7 +1372,11 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     catalogSurfaceAllowsDependentRequests;
   // The sidebar waits for the viewer and library scope only, never for the
   // title grid, so both requests run side by side.
+  // The opening default may change the libraries in view, so the sidebar and
+  // the title grid both wait until it is decided.
+  const catalogFiltersSettled = catalogSavedFilters.settled;
   React.useEffect(() => {
+    if (!catalogFiltersSettled) return;
     if (librariesLoading || librariesFacet !== activeFacet) return;
     const gate = catalogDiscoveryGate.current;
     void refreshCatalogDiscovery();
@@ -1323,6 +1386,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
   }, [
     activeFacet,
     authorizationSignature,
+    catalogFiltersSettled,
     librariesFacet,
     librariesLoading,
     refreshCatalogDiscovery,
@@ -3248,6 +3312,31 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     selectedOverviewTitleId,
     titleContextSourceTitles,
   ]);
+  // Posters of the catalog and of the selected title keep their countdowns
+  // current. The graph draws no posters.
+  const posterCountdownSubjects = React.useMemo(() => {
+    const subjects: ShownPosterCountdown[] = visibleTitles.map((title) => ({
+      subject: "title",
+      titleId: title.id,
+      countdown: title.posterCountdown,
+    }));
+    if (
+      selectedOverviewTitleRecord &&
+      !visibleTitles.some(
+        (title) => title.id === selectedOverviewTitleRecord.id,
+      )
+    ) {
+      subjects.push({
+        subject: "title",
+        titleId: selectedOverviewTitleRecord.id,
+        countdown: selectedOverviewTitleRecord.posterCountdown,
+      });
+    }
+    return subjects;
+  }, [selectedOverviewTitleRecord, visibleTitles]);
+  usePosterCountdownRefresh(posterCountdownSubjects, {
+    pause: effectiveViewMode === "graph",
+  });
   const selectedPanelHydrationTitleId = selectedOverviewUsesMovieSidePanelRecord
     ? (selectedOverviewTitleRecord?.id ?? null)
     : null;
@@ -3705,6 +3794,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     async (
       title: TitleRecord,
       onUpdate?: (snapshot: InteractiveSearchProgress) => void,
+      qualityProfileKey?: string,
     ) => {
       interactiveSearchAbortRef.current?.abort();
       const abortController = new AbortController();
@@ -3713,7 +3803,10 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
       try {
         const results = await runIterativeReleaseSearch(
           client,
-          { titleId: title.id },
+          {
+            titleId: title.id,
+            ...(qualityProfileKey ? { qualityProfileKey } : {}),
+          },
           {
             signal: abortController.signal,
             onUpdate,
@@ -3927,21 +4020,19 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
 
   const updateTitleCatalogSort = React.useCallback(
     (nextKey: TitleTableSortKey) => {
-      setTitleCatalogSort((current) => {
-        if (current.key === nextKey) {
-          return {
-            key: nextKey,
-            direction: current.direction === "asc" ? "desc" : "asc",
-          };
-        }
-
-        return {
-          key: nextKey,
-          direction: defaultSortDirectionForTitleKey(nextKey),
-        };
-      });
+      setTitleCatalogSort(
+        titleCatalogSort.key === nextKey
+          ? {
+              key: nextKey,
+              direction: titleCatalogSort.direction === "asc" ? "desc" : "asc",
+            }
+          : {
+              key: nextKey,
+              direction: defaultSortDirectionForTitleKey(nextKey),
+            },
+      );
     },
-    [],
+    [setTitleCatalogSort, titleCatalogSort],
   );
 
   const selectAllRequestSeqRef = React.useRef(0);
@@ -4174,6 +4265,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     async (
       changes: TitleOptionUpdates,
       tagChanges: TitleTagsDelta = EMPTY_TITLE_TAGS_DELTA,
+      qualityProfileSwitches: BulkQualityProfileSwitch[] = [],
     ) => {
       const targets = [...editDialogTitles];
       if (targets.length === 0 || bulkActionBusy) {
@@ -4181,7 +4273,11 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
       }
       const hasOptionChanges = Object.keys(changes).length > 0;
       const hasTagChanges = !isEmptyTitleTagsDelta(tagChanges);
-      if (!hasOptionChanges && !hasTagChanges) {
+      if (
+        !hasOptionChanges &&
+        !hasTagChanges &&
+        qualityProfileSwitches.length === 0
+      ) {
         return;
       }
 
@@ -4212,13 +4308,63 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           }
         }
 
+        // Each added quality profile switch is one call for the selected
+        // titles in the libraries that add it; titles it does not apply to
+        // come back counted by reason.
+        const qualityProfileSkipped = new Map<string, number>();
+        for (const qualityProfileSwitch of qualityProfileSwitches) {
+          const titleIds = bulkQualityProfileSwitchTitleIds(
+            targets,
+            qualityProfileSwitch.libraryIds,
+          );
+          if (titleIds.length === 0) {
+            continue;
+          }
+          const switchResult = await client
+            .mutation<BulkQualityProfileSwitchResult>(
+              setTitlesAddedQualityProfileEnabledMutation,
+              {
+                input: {
+                  titleIds,
+                  qualityProfileId: qualityProfileSwitch.qualityProfileId,
+                  enabled: qualityProfileSwitch.enabled,
+                },
+              },
+            )
+            .toPromise();
+          if (switchResult.error) {
+            setGlobalStatus(
+              withFailureDetail(
+                t("status.bulkTitleUpdateFailed"),
+                batchFailureDetail(switchResult.error, t),
+              ),
+              { level: "ERROR" },
+            );
+            return;
+          }
+          for (const skip of switchResult.data
+            ?.setTitlesAddedQualityProfileEnabled?.skipped ?? []) {
+            qualityProfileSkipped.set(
+              skip.reason,
+              (qualityProfileSkipped.get(skip.reason) ?? 0) + skip.count,
+            );
+          }
+        }
+        const qualityProfileSkippedDetail = bulkQualityProfileSkippedDetail(
+          qualityProfileSkipped,
+          t,
+        );
+
         if (!hasOptionChanges) {
           await refetchCatalogTitlesById(targets.map((title) => title.id));
           setSelectedTitleIds(new Set());
           setBulkEditDialogOpen(false);
           setGlobalStatus(
-            t("status.bulkTitleUpdateSuccess", { count: targets.length }),
-            { level: "SUCCESS" },
+            withFailureDetail(
+              t("status.bulkTitleUpdateSuccess", { count: targets.length }),
+              qualityProfileSkippedDetail,
+            ),
+            { level: qualityProfileSkippedDetail ? "WARNING" : "SUCCESS" },
           );
           return;
         }
@@ -4281,8 +4427,11 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
         }
 
         setGlobalStatus(
-          t("status.bulkTitleUpdateSuccess", { count: succeededIds.length }),
-          { level: "SUCCESS" },
+          withFailureDetail(
+            t("status.bulkTitleUpdateSuccess", { count: succeededIds.length }),
+            qualityProfileSkippedDetail,
+          ),
+          { level: qualityProfileSkippedDetail ? "WARNING" : "SUCCESS" },
         );
       } catch (error) {
         setGlobalStatus(
@@ -5213,6 +5362,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     const isRoutingSection = contentSettingsSection === "routing";
 
     if (shouldLoadCatalogTitles) {
+      if (!catalogFiltersSettled) return;
       if (catalogSurfaceState.phase === "resolving") {
         if (catalogBootstrapInFlightKeyRef.current === catalogBootstrapKey) {
           return;
@@ -5428,6 +5578,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
     activeFacet,
     activeQualityScopeId,
     catalogBootstrapKey,
+    catalogFiltersSettled,
     catalogSurfaceState.phase,
     canManageConfig,
     canManageLibrarySettings,
@@ -5604,6 +5755,7 @@ export const MediaContentContainer = React.memo(function MediaContentContainer({
           retryTitleCatalogFilterOptions: refreshTitleCatalogFilterOptions,
           updateAdvancedTitleFilters,
           clearAdvancedTitleFilters,
+          catalogSavedFilters,
           toggleTitleQuickMonitoringFilter,
           toggleTitleQuickStatusFilter,
           clearTitleQuickFilters,

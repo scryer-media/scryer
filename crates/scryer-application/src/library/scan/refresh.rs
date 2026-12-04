@@ -32,8 +32,7 @@ fn movie_refresh_entry_to_library_file(entry: &MovieTopLevelEntry) -> LibraryFil
         display_name: entry
             .path
             .file_stem()
-            .map(|value| value.to_string_lossy().into_owned())
-            .unwrap_or_default(),
+            .map_or_default(|value| value.to_string_lossy().into_owned()),
         nfo_path: matching_movie_nfo_path(&entry.path),
         size_bytes: None,
         source_signature_scheme: None,

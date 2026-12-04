@@ -1,4 +1,5 @@
 use super::*;
+use std::assert_matches;
 
 struct GrabAdmissionProbe {
     attempts: std::sync::atomic::AtomicUsize,
@@ -300,10 +301,7 @@ async fn location_locked_title_cannot_download_or_upgrade_and_does_not_blocklist
             )
             .await
             .unwrap_err();
-        assert!(
-            matches!(error, AppError::LocationOperationBusy(_)),
-            "{error}"
-        );
+        assert_matches!(error, AppError::LocationOperationBusy(_), "{error}");
     }
     assert!(client.submitted_title_ids.lock().await.is_empty());
     assert!(client.deleted_items.lock().await.is_empty());
@@ -803,7 +801,16 @@ async fn add_title_and_queue_download_records_accepted_torrent_hash_fingerprint(
     let identities = download_submissions.identities.lock().await;
     assert_eq!(identities.len(), 1);
     let identity = identities.values().next().expect("submission identity");
-    assert_eq!(identity.download_id.as_deref(), Some(info_hash));
+    // The stub reports as a client that echoes the grab's download id, so
+    // that id, not the hash, is what the import will find the grab by.
+    assert!(
+        identity
+            .download_id
+            .as_deref()
+            .is_some_and(|id| id.starts_with("scryer-download:")),
+        "{:?}",
+        identity.download_id
+    );
     drop(identities);
     // The indexer gave no hash, so the submission keeps the one the client
     // accepted: terminal cleanup proves the client entry against it.
@@ -1190,8 +1197,8 @@ async fn concurrent_different_releases_for_one_scope_leave_the_second_as_a_confl
         .await
         .expect("second task")
         .expect("second queue");
-    assert!(matches!(first, QueueDownloadOutcome::Queued(_)));
-    assert!(matches!(second, QueueDownloadOutcome::Conflict(_)));
+    assert_matches!(first, QueueDownloadOutcome::Queued(_));
+    assert_matches!(second, QueueDownloadOutcome::Conflict(_));
     assert_eq!(
         download_client.submitted_release_titles.lock().await.len(),
         1
@@ -1243,7 +1250,7 @@ async fn a_settled_download_stops_conflicting_new_submissions_for_its_scope() {
         )
         .await
         .expect("first queue");
-    assert!(matches!(first, QueueDownloadOutcome::Queued(_)));
+    assert_matches!(first, QueueDownloadOutcome::Queued(_));
 
     // Inside the cache window the accepted set still blocks the scope: the
     // guard reports a synthetic queued, non-replaceable conflict.
@@ -1297,8 +1304,9 @@ async fn a_settled_download_stops_conflicting_new_submissions_for_its_scope() {
         )
         .await
         .expect("upgrade queue");
-    assert!(
-        matches!(upgraded, QueueDownloadOutcome::Queued(_)),
+    assert_matches!(
+        upgraded,
+        QueueDownloadOutcome::Queued(_),
         "a settled download must not block an upgrade for its scope"
     );
     assert_eq!(
@@ -1356,7 +1364,7 @@ async fn a_deleted_download_stops_conflicting_new_submissions_for_its_scope() {
         )
         .await
         .expect("first queue");
-    assert!(matches!(queued, QueueDownloadOutcome::Queued(_)));
+    assert_matches!(queued, QueueDownloadOutcome::Queued(_));
 
     // Inside the cache window the accepted set still blocks the scope.
     let blocked = app
@@ -1423,8 +1431,9 @@ async fn a_deleted_download_stops_conflicting_new_submissions_for_its_scope() {
         )
         .await
         .expect("regrab queue");
-    assert!(
-        matches!(regrabbed, QueueDownloadOutcome::Queued(_)),
+    assert_matches!(
+        regrabbed,
+        QueueDownloadOutcome::Queued(_),
         "a deleted download must not block the replacement grab for its scope"
     );
     assert_eq!(
@@ -1477,7 +1486,7 @@ async fn an_operator_delete_stops_conflicting_new_submissions_for_its_scope() {
         )
         .await
         .expect("first queue");
-    assert!(matches!(first, QueueDownloadOutcome::Queued(_)));
+    assert_matches!(first, QueueDownloadOutcome::Queued(_));
 
     // The control: an accepted submission that nothing has ended still holds
     // its scope for the rest of the cache window.
@@ -1539,8 +1548,9 @@ async fn an_operator_delete_stops_conflicting_new_submissions_for_its_scope() {
         )
         .await
         .expect("reacquire queue");
-    assert!(
-        matches!(reacquired, QueueDownloadOutcome::Queued(_)),
+    assert_matches!(
+        reacquired,
+        QueueDownloadOutcome::Queued(_),
         "a deleted download must not block the reacquire that follows it"
     );
 }
@@ -2355,6 +2365,7 @@ async fn queue_existing_title_download_adopts_same_title_client_identity() {
             purpose: crate::DownloadSubmissionPurpose::Standard,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record client-created seed binding");
@@ -2379,7 +2390,7 @@ async fn queue_existing_title_download_adopts_same_title_client_identity() {
         )
         .await
         .expect_err("a cold-cache total outage must remain a retryable deferral");
-    assert!(matches!(error, AppError::DownloadSubmitUnavailable(_)));
+    assert_matches!(error, AppError::DownloadSubmitUnavailable(_));
     assert!(
         download_client
             .submitted_release_titles
@@ -2468,6 +2479,7 @@ async fn queue_existing_title_download_adopts_a_foreign_observation_stub_identit
         purpose: crate::DownloadSubmissionPurpose::Standard,
         scope: SubmissionScope::Orphan,
         release_listing_json: None,
+        profile_slot: scryer_domain::ProfileSlot::main(),
     };
     assert!(stub.is_observation_stub());
     download_submissions
@@ -2567,6 +2579,7 @@ async fn queue_existing_title_download_rejects_cross_title_client_identity() {
             purpose: crate::DownloadSubmissionPurpose::Standard,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record canonical owner submission");
@@ -2586,7 +2599,7 @@ async fn queue_existing_title_download_rejects_cross_title_client_identity() {
         .await
         .expect_err("cross-title canonical adoption must be rejected");
 
-    assert!(matches!(error, AppError::DownloadSubmitRejected(_)));
+    assert_matches!(error, AppError::DownloadSubmitRejected(_));
     let submissions = download_submissions.store.lock().await;
     assert_eq!(submissions.len(), 1);
     assert_eq!(submissions[0].download_id, existing_download_id);
@@ -2713,6 +2726,7 @@ async fn queue_existing_title_download_blocks_a_durable_unbound_submission() {
             request_signature: Some("first-signature".to_string()),
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record ambiguous submission");
@@ -2797,6 +2811,7 @@ async fn queue_existing_title_download_conflicts_for_state(state: DownloadQueueS
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");
@@ -2913,6 +2928,7 @@ async fn queue_existing_title_download_additional_file_ignores_standard_blocker(
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record standard submission");
@@ -3029,6 +3045,7 @@ async fn queue_existing_title_download_additional_file_supports_series_movie_sco
             request_signature: None,
             scope: scope.clone(),
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record standard submission");
@@ -3424,6 +3441,7 @@ async fn queue_existing_title_download_replace_early_deletes_old_submission() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");
@@ -3512,6 +3530,7 @@ async fn queue_existing_title_download_replace_early_deletes_all_blockers() {
                 request_signature: None,
                 scope: SubmissionScope::Title,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
             .await
             .expect("record submission");
@@ -3589,6 +3608,7 @@ async fn commit_successful_grab_marks_covered_wanted_set_and_supersedes_pending_
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.clone(),
         updated_at: now.clone(),
     };
@@ -3666,6 +3686,7 @@ async fn commit_successful_grab_marks_covered_wanted_set_and_supersedes_pending_
                 last_decision_code: None,
                 release_age_unknown: false,
                 release_listing_json: None,
+                profile_slot: scryer_domain::ProfileSlot::main(),
             })
             .await
             .expect("seed pending release");
@@ -3771,6 +3792,7 @@ async fn trigger_title_wanted_search_conflicts_before_seeding_movie_wanted_item(
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");
@@ -3887,6 +3909,7 @@ async fn trigger_title_wanted_search_skips_conflicted_first_seed_episode_items()
                 episode_id: episode.id.clone(),
             },
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record submission");
@@ -4721,6 +4744,7 @@ async fn series_movie_wanted_subject_uses_parent_owner_when_title_facet_is_missi
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.clone(),
         updated_at: now,
     };
@@ -4963,6 +4987,7 @@ async fn convergence_test_title_and_subject(
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.clone(),
         updated_at: now,
     };
@@ -4994,8 +5019,7 @@ async fn scope_is_converged(
         &c.routed_indexer_ids,
     )
     .await
-    .map(|u| u.is_empty())
-    .unwrap_or(false)
+    .map_or_default(|u| u.is_empty())
 }
 
 #[tokio::test]
@@ -5521,6 +5545,7 @@ async fn coverage_reopen_policies_preserve_the_required_indexers() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -5635,6 +5660,7 @@ async fn background_acquisition_requeries_only_the_pruned_indexer() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -5887,6 +5913,7 @@ async fn covered_background_walk_reads_no_persona_or_acquisition_thresholds() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -6200,7 +6227,7 @@ async fn background_acquisition_within_budget_walks_the_whole_batch() {
     let (app, indexer_client) = covered_movies_ahead_of_an_open_movie_in_batches_of(3, 3).await;
 
     let outcome = app
-        .run_background_acquisition_cycle_with_budget_once(std::time::Duration::from_secs(3600))
+        .run_background_acquisition_cycle_with_budget_once(std::time::Duration::from_hours(1))
         .await;
 
     assert_eq!(outcome.titles_walked, 4);
@@ -6358,6 +6385,7 @@ async fn a_failed_grab_walks_the_saved_search_results_without_querying_an_indexe
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -6382,6 +6410,7 @@ async fn a_failed_grab_walks_the_saved_search_results_without_querying_an_indexe
     assert_eq!(covered_before.len(), 2, "fixture: both indexers covered");
 
     let saved = |suffix: &str, score: i32| PendingRelease {
+        profile_slot: scryer_domain::ProfileSlot::main(),
         http_release: None,
         id: Id::new().0,
         wanted_item_id: wanted.id.clone(),
@@ -6439,6 +6468,7 @@ async fn a_failed_grab_walks_the_saved_search_results_without_querying_an_indexe
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record first grab");
@@ -6685,6 +6715,7 @@ async fn a_grab_saves_every_remaining_eligible_search_result() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: Utc::now().to_rfc3339(),
         updated_at: Utc::now().to_rfc3339(),
     };
@@ -7343,6 +7374,7 @@ async fn wanted_item_subject_evidence_carries_the_anime_bridge_cour_names() {
         landed_bar: None,
         latest_release_decision: None,
         mismatch_recovery_eligible: false,
+        profile_slot: scryer_domain::ProfileSlot::main(),
         created_at: now.clone(),
         updated_at: now,
     };
@@ -7418,6 +7450,7 @@ async fn a_submission_the_client_no_longer_lists_does_not_block_a_new_grab() {
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record prior submission");
@@ -7508,6 +7541,7 @@ async fn a_submission_on_a_blocked_client_fails_closed_until_the_client_returns(
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record prior submission");
@@ -7588,6 +7622,7 @@ async fn a_failed_queue_row_is_replaced_without_asking_for_snapshot_authority() 
             request_signature: None,
             scope: SubmissionScope::Title,
             release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
         })
         .await
         .expect("record prior submission");
@@ -7784,7 +7819,7 @@ async fn manual_queue_accepts_a_movie_the_availability_gate_blocks_for_automatio
         )
         .await
         .expect("a manual queue is never gated by movie availability");
-    assert!(matches!(outcome, QueueDownloadOutcome::Queued(_)));
+    assert_matches!(outcome, QueueDownloadOutcome::Queued(_));
     assert_eq!(fixture.submissions.store.lock().await.len(), 1);
 }
 
@@ -7827,7 +7862,7 @@ async fn a_token_grab_persists_the_offered_listing_anchored_at_the_grab() {
                 .await
         }
         .expect("token grab");
-        assert!(matches!(outcome, QueueDownloadOutcome::Queued(_)));
+        assert_matches!(outcome, QueueDownloadOutcome::Queued(_));
 
         let expected =
             crate::quality::release_listing::ReleaseListingSnapshot::capture_from_search_result(
@@ -7867,7 +7902,7 @@ async fn a_token_grab_whose_listing_ticket_is_gone_persists_no_listing() {
         )
         .await
         .expect("a lost ticket never fails the grab");
-    assert!(matches!(outcome, QueueDownloadOutcome::Queued(_)));
+    assert_matches!(outcome, QueueDownloadOutcome::Queued(_));
     assert_eq!(persisted_listing(&fixture).await, None);
 }
 
@@ -8018,7 +8053,7 @@ async fn a_token_whose_listing_ticket_fails_its_binding_persists_no_listing() {
         )
         .await
         .expect("a mismatched ticket never fails the grab");
-    assert!(matches!(outcome, QueueDownloadOutcome::Queued(_)));
+    assert_matches!(outcome, QueueDownloadOutcome::Queued(_));
     assert_eq!(persisted_listing(&fixture).await, None);
 }
 
@@ -8143,6 +8178,7 @@ impl AnidbSelectionFixture {
             landed_bar: None,
             latest_release_decision: None,
             mismatch_recovery_eligible: false,
+            profile_slot: scryer_domain::ProfileSlot::main(),
             created_at: now.clone(),
             updated_at: now,
         }

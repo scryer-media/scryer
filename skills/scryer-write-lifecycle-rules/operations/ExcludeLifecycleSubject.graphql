@@ -1,0 +1,11 @@
+# Exclude a title, season or episode from one rule (or every rule). Side effect: confirm first.
+# Variables: {"input": {"titleId": "<id>", "subjectKind": "TITLE", "subjectId": null,
+#   "ruleSetId": "<id>", "reason": "..."}}
+mutation ExcludeLifecycleSubject($input: ExcludeLifecycleSubjectInput!) {
+  excludeLifecycleSubject(input: $input) {
+    id
+    titleName
+    subjectLabel
+    ruleSetId
+  }
+}

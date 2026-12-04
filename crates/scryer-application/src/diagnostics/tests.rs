@@ -1,6 +1,7 @@
 //! Sanitizer unit tests and the end-to-end canary test. Every fixture value
 //! is synthetic.
 
+use std::assert_matches;
 use std::io::Read;
 
 use chrono::{TimeZone, Utc};
@@ -129,11 +130,11 @@ fn emails_and_bare_hosts_are_replaced() {
 }
 
 #[test]
-fn paths_lose_their_directories_but_keep_file_names() {
+fn paths_lose_their_directories_and_file_names_keep_their_kind() {
     let s = patterns();
     assert_eq!(
         s.text("importing /srv/media/incoming/Synthetic.Release.2020.1080p.mkv done"),
-        "importing <path>/Synthetic.Release.2020.1080p.mkv done"
+        "importing <path>/<name-1>.mkv done"
     );
     assert_eq!(
         s.text("scanning /srv/media/movies"),
@@ -141,15 +142,15 @@ fn paths_lose_their_directories_but_keep_file_names() {
     );
     assert_eq!(
         s.text(r"moved C:\Users\someone\Downloads\Synthetic.Release.mkv"),
-        "moved <path>/Synthetic.Release.mkv"
+        "moved <path>/<name-2>.mkv"
     );
     assert_eq!(
         s.text(r"share \\nas-box\media\Synthetic.Release.mkv"),
-        "share <path>/Synthetic.Release.mkv"
+        "share <path>/<name-2>.mkv"
     );
     assert_eq!(
         s.text("path=/srv/My Media/Synthetic.Release.mkv size=10"),
-        "path=<path>/Synthetic.Release.mkv size=10"
+        "path=<path>/<name-2>.mkv size=10"
     );
     assert_eq!(
         s.text("/remote/downloads => /local/downloads"),
@@ -166,6 +167,42 @@ fn paths_lose_their_directories_but_keep_file_names() {
 }
 
 #[test]
+fn title_release_and_file_names_share_stand_ins_that_keep_their_kind() {
+    let s = patterns();
+    let line = json!({
+        "fields": {
+            "message": "import: starting import from completed download",
+            "title": "Synthetic Show: The Series (2012)",
+            "release_title": "Synthetic.Show.S01E02.1080p.WEB-DL-GRP",
+            "standby_release": "Synthetic.Show.S01E02.1080p.WEB-DL-GRP",
+            "client_title_name": "[Group] Synthetic Show - 02 [rule-tag]",
+            "source": "/downloads/complete/Synthetic.Show.S01E02.1080p.WEB-DL-GRP/Synthetic.Show.S01E02.1080p.WEB-DL-GRP.mkv",
+            "original": "/media/tv/Synthetic Show/Don't Look/Synthetic.Show.S01E02.1080p.WEB-DL-GRP.part01.rar",
+            "file": "/downloads/x/Synthetic.Show.S01E02.1080p.WEB-DL-GRP.mkv.vol003+04.par2",
+            "title_id": "48736afe-e168-415e-873d-e895b8dc6ec8",
+        },
+    })
+    .to_string();
+    let rendered = s.log_line(&line);
+    let out: Value = serde_json::from_str(&rendered).expect("json");
+    let fields = &out["fields"];
+    assert_eq!(fields["title"], "<name-1>");
+    assert_eq!(fields["release_title"], "<name-2>");
+    assert_eq!(fields["standby_release"], "<name-2>");
+    assert_eq!(fields["client_title_name"], "<name-3>");
+    assert_eq!(fields["source"], "<path>/<name-2>.mkv");
+    assert_eq!(fields["original"], "<path>/<name-2>.part01.rar");
+    assert_eq!(fields["file"], "<path>/<name-2>.mkv.vol003+04.par2");
+    assert_eq!(fields["title_id"], "48736afe-e168-415e-873d-e895b8dc6ec8");
+    assert!(!rendered.contains("Synthetic"), "{rendered}");
+    assert!(!rendered.contains("Look"), "{rendered}");
+
+    // In prose, an apostrophe inside a word does not end the path.
+    let text = s.text("moved /media/tv/Synthetic Show/Don't Look/Season 1/Synthetic.Show.S01E02.1080p.WEB-DL-GRP.mkv to '/recycle/x.nfo'");
+    assert_eq!(text, "moved <path>/<name-2>.mkv to '<path>/<name-4>.nfo'");
+}
+
+#[test]
 fn known_roots_keep_their_pseudonym() {
     let mut known = KnownValues::new();
     let root = known.entity("root", None, "root-a");
@@ -173,7 +210,7 @@ fn known_roots_keep_their_pseudonym() {
     let s = known.into_sanitizer();
     assert_eq!(
         s.text("imported /srv/synthetic-media/movies/Feature (2020)/Feature.2020.mkv"),
-        "imported <root-1>/<…>/Feature.2020.mkv"
+        "imported <root-1>/<…>/<name-1>.mkv"
     );
     assert_eq!(
         s.text("root /srv/synthetic-media/movies is full"),
@@ -227,8 +264,19 @@ fn field_names_decide_their_values() {
     assert_eq!(classify_field("display_name"), FieldClass::User);
     assert_eq!(classify_field("indexer_name"), FieldClass::EntityName);
     assert_eq!(classify_field("search_text"), FieldClass::EntityName);
-    assert_eq!(classify_field("file_name"), FieldClass::Plain);
-    assert_eq!(classify_field("release_name"), FieldClass::Plain);
+    for key in [
+        "file_name",
+        "release_name",
+        "release",
+        "title",
+        "release_title",
+        "source_title",
+        "standby_release",
+        "client_title_name",
+    ] {
+        assert_eq!(classify_field(key), FieldClass::MediaName, "{key}");
+    }
+    assert_eq!(classify_field("title_id"), FieldClass::Plain);
     assert_eq!(classify_field("root_path"), FieldClass::Path);
     assert_eq!(classify_field("decision_code"), FieldClass::Plain);
     for key in [
@@ -291,7 +339,7 @@ fn structured_log_lines_are_sanitized_by_field_and_value() {
     );
     assert_eq!(out["fields"]["indexer_name"], "<name>");
     assert_eq!(out["fields"]["api_key"], "<redacted>");
-    assert_eq!(out["fields"]["release_name"], "Synthetic.Release.2020.mkv");
+    assert_eq!(out["fields"]["release_name"], "<name-1>.mkv");
     assert_eq!(out["fields"]["attempt"], 3);
     assert_eq!(out["context"]["request"]["client_ip"], "<ip>");
     assert_eq!(out["context"]["request"]["operation_name"], "Titles");
@@ -348,7 +396,7 @@ fn config_json_harvests_secrets_hosts_users_and_mapping_paths() {
     );
     assert_eq!(
         s.text("moving /local/seeds/Synthetic.Release.mkv"),
-        "moving <download-client-1(qbittorrent)-path>/Synthetic.Release.mkv"
+        "moving <download-client-1(qbittorrent)-path>/<name-1>.mkv"
     );
 }
 
@@ -738,6 +786,9 @@ scryer_smg_enrolled{instance=\"5ca1ab1e-0000-4000-8000-00000000c0de\"} 1\n";
     assert_eq!(summary["download_clients"]["with_remote_path_mappings"], 1);
     assert!(summary["libraries"]["by_facet"]["movie"].as_u64() >= Some(1));
     assert!(summary["libraries"]["root_folders"].as_u64() >= Some(1));
+    assert!(summary["libraries"]["by_added_quality_profile_count"].is_object());
+    assert!(summary["titles"]["with_added_quality_profile_switched_off"].is_u64());
+    assert!(summary["titles"]["active_lifecycle_candidates"]["added_quality_profile"].is_u64());
     assert!(summary["quality_profiles"]["profiles"][0]["criteria"].is_object());
     assert_eq!(
         summary["quality_profiles"]["profiles"][0]["pseudonym"],
@@ -753,19 +804,15 @@ scryer_smg_enrolled{instance=\"5ca1ab1e-0000-4000-8000-00000000c0de\"} 1\n";
     );
     assert!(buffer.contains("<ip>"), "{buffer}");
     assert!(buffer.contains("(movie)>"), "{buffer}");
-    assert!(
-        buffer.contains(">/<…>/Synthetic.Feature.2020.1080p.mkv for <library-"),
-        "{buffer}"
-    );
-    assert!(
-        buffer.contains("<path>/Synthetic.Feature.2020.1080p.mkv"),
-        "{buffer}"
-    );
+    assert!(buffer.contains(">/<…>/<name-"), "{buffer}");
+    assert!(buffer.contains(".mkv for <library-"), "{buffer}");
+    assert!(!buffer.contains("Synthetic.Feature"), "{buffer}");
     assert!(buffer.contains("\"ratio\":\"1.50\""), "{buffer}");
     assert!(buffer.contains("\"version\":\"0.22.3\""), "{buffer}");
     let file = member("logs/file.log");
     assert!(file.contains("<download-client-1(sabnzbd)>"), "{file}");
-    assert!(file.contains("Synthetic.Feature.2020.1080p.mkv"), "{file}");
+    assert!(file.contains(".mkv"), "{file}");
+    assert!(!file.contains("Synthetic.Feature"), "{file}");
     let metrics = member("metrics.prom");
     assert!(
         metrics.contains("indexer=\"<indexer-2(torznab)>\""),
@@ -785,7 +832,7 @@ scryer_smg_enrolled{instance=\"5ca1ab1e-0000-4000-8000-00000000c0de\"} 1\n";
         manifest["format_version"],
         DIAGNOSTICS_BUNDLE_FORMAT_VERSION
     );
-    assert_eq!(manifest["sanitization"]["path_policy"], "keep_file_name");
+    assert_eq!(manifest["sanitization"]["path_policy"], "keep_file_kind");
     assert!(
         manifest["omissions"]
             .as_array()
@@ -854,28 +901,26 @@ async fn bundle_requires_the_system_settings_permission() {
         .build_diagnostics_bundle(&viewer, host)
         .await
         .expect_err("refused");
-    assert!(matches!(
+    assert_matches!(
         error,
         crate::AppError::Unauthorized(_) | crate::AppError::UnauthorizedReason { .. }
-    ));
+    );
 }
 
 #[test]
 fn oversized_logs_are_trimmed_oldest_first_and_recorded() {
     // Random-looking lines defeat compression so the cap is reached.
     let mut state = 0x2545_F491_4F6C_DD1D_u64;
-    let lines = (0..120_000)
-        .map(|index| {
-            let mut text = format!("{index:08} ");
-            for _ in 0..12 {
-                state ^= state << 13;
-                state ^= state >> 7;
-                state ^= state << 17;
-                text.push_str(&format!("{state:016x}"));
-            }
-            text
-        })
-        .collect::<Vec<_>>();
+    let lines = Vec::from_fn(120_000, |index| {
+        let mut text = format!("{index:08} ");
+        for _ in 0..12 {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            text.push_str(&format!("{state:016x}"));
+        }
+        text
+    });
     let inputs = archive::ArchiveInputs {
         version: "0.22.3".to_string(),
         generated_at: Utc.with_ymd_and_hms(2026, 11, 10, 19, 0, 0).unwrap(),
@@ -968,9 +1013,7 @@ fn budget_search(max_scanned: usize, before: Option<LogCursor>) -> LogSearch {
 }
 
 fn fixture_lines(prefix: &str, count: usize) -> Vec<String> {
-    (0..count)
-        .map(|index| format!("{prefix} line {index}"))
-        .collect()
+    Vec::from_fn(count, |index| format!("{prefix} line {index}"))
 }
 
 #[test]

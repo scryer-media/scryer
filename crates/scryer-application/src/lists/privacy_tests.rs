@@ -4,6 +4,7 @@ use scryer_domain::{
 
 use super::*;
 use crate::lists::test_support::{PROVIDER, at, subscription};
+use std::assert_matches;
 
 fn member(id: &str) -> User {
     User {
@@ -50,10 +51,10 @@ fn a_personal_list_is_visible_to_its_owner_only_and_admins_get_not_found() {
     // `member` is built from a full administrator: holding every grant does
     // not open another member's personal list.
     let admin = member("admin-one");
-    assert!(matches!(
+    assert_matches!(
         ensure_subscription_visible(&admin, &list),
         Err(AppError::NotFound(_) | AppError::NotFoundReason { .. })
-    ));
+    );
     assert!(visible_subscriptions(&admin, vec![list.clone()]).is_empty());
     assert_eq!(
         visible_subscriptions(&member("owner-one"), vec![list]).len(),
@@ -72,10 +73,10 @@ fn a_public_list_is_visible_to_everyone() {
 #[test]
 fn another_members_account_is_not_found() {
     let foreign = account("owner-two", PROVIDER, UserListAccountStatus::Active);
-    assert!(matches!(
+    assert_matches!(
         ensure_account_owner(&member("owner-one"), &foreign),
         Err(AppError::NotFound(_) | AppError::NotFoundReason { .. })
-    ));
+    );
 }
 
 #[test]

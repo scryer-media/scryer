@@ -352,8 +352,7 @@ pub(crate) fn resolved_track_languages(stream: &crate::AudioStreamDetail) -> Vec
     stream
         .name
         .as_deref()
-        .map(resolve_audio_languages_from_track_title)
-        .unwrap_or_default()
+        .map_or_default(resolve_audio_languages_from_track_title)
 }
 
 /// The language inferred for an audio track whose container carries no language

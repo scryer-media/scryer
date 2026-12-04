@@ -7,6 +7,7 @@ import {
   Captions,
   File as FileIcon,
   HardDrive,
+  Layers,
   ListOrdered,
   Star,
   Trash2,
@@ -48,6 +49,13 @@ import {
 } from "@/lib/utils/media-format-pills";
 import { cn } from "@/lib/utils";
 import { LoadingMark } from "@/components/common/loading-mark";
+import {
+  groupFilesByQualityProfile,
+  hasAddedQualityProfiles,
+  qualityProfileDisplayName,
+  type QualityProfileAssignment,
+  type TitleQualityProfile,
+} from "@/lib/types/title-quality-profiles";
 
 export type MediaFileOnDisk = MediaInfoFile & {
   id: string;
@@ -55,6 +63,8 @@ export type MediaFileOnDisk = MediaInfoFile & {
   sizeBytes: number | null | undefined;
   role?: string | null;
   createdAt?: string | null;
+  /** The title's quality profile the file is kept under. */
+  qualityProfile?: QualityProfileAssignment | null;
 };
 
 function compactMediaValue(value: string | null | undefined): string | null {
@@ -102,6 +112,15 @@ type MediaFilesOnDiskPanelProps<TFile extends MediaFileOnDisk> = {
   primaryFileUpdatingId?: string | null;
   /** Opens the episode picker that moves a file to other episodes. */
   onAssignFileToEpisode?: (fileId: string) => void;
+  /**
+   * The title's quality profiles, when the caller has them: every profile the
+   * title keeps files under gets a group, even before it has a file.
+   */
+  qualityProfiles?: readonly TitleQualityProfile[] | null;
+  /** Keys of the quality profiles the title still wants a file for. */
+  qualityProfileWantedKeys?: ReadonlySet<string>;
+  /** Opens the dialog that moves a file to another quality profile. */
+  onMoveFileToQualityProfile?: (fileId: string) => void;
   showPrimaryRoleBadge?: boolean;
   showSubtitleSearch?: boolean;
   presentation?: "default" | "selected-title";
@@ -112,6 +131,7 @@ type MediaFilesOnDiskPanelProps<TFile extends MediaFileOnDisk> = {
   deleteFileIdPrefix?: string;
   makePrimaryFileIdPrefix?: string;
   assignFileIdPrefix?: string;
+  moveQualityProfileIdPrefix?: string;
   discTitleIdPrefix?: string;
   mediaInfoIdPrefix?: string;
 };
@@ -130,6 +150,9 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
   onMakePrimaryFile,
   primaryFileUpdatingId,
   onAssignFileToEpisode,
+  qualityProfiles,
+  qualityProfileWantedKeys,
+  onMoveFileToQualityProfile,
   showPrimaryRoleBadge = false,
   showSubtitleSearch = Boolean(onRefreshSubtitles),
   presentation = "default",
@@ -140,6 +163,7 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
   deleteFileIdPrefix = "media-file-delete",
   makePrimaryFileIdPrefix = "media-file-make-primary",
   assignFileIdPrefix = "media-file-assign-episode",
+  moveQualityProfileIdPrefix = "media-file-move-quality-profile",
   discTitleIdPrefix = "media-file-disc-title",
   mediaInfoIdPrefix = "media-file-info",
 }: MediaFilesOnDiskPanelProps<TFile>) {
@@ -195,6 +219,390 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
     [mediaFiles],
   );
 
+  // A title that keeps files under more than its main quality profile shows
+  // them per profile, main first; any other title looks as it always has.
+  const qualityProfileGroups = React.useMemo(
+    () =>
+      orderedMediaFiles.some(
+        (file) => file.qualityProfile?.titleHasMultipleQualityProfiles,
+      ) || hasAddedQualityProfiles(qualityProfiles)
+        ? groupFilesByQualityProfile(orderedMediaFiles, qualityProfiles)
+        : null,
+    [orderedMediaFiles, qualityProfiles],
+  );
+  // Files are numbered across every quality profile group, so two files of
+  // different groups never share a number.
+  const groupNumberOffsets = React.useMemo(() => {
+    let offset = 0;
+    return (qualityProfileGroups ?? []).map((group) => {
+      const start = offset;
+      offset += group.files.length;
+      return start;
+    });
+  }, [qualityProfileGroups]);
+  // `fileIndex` is the file's place in its group; `ordinal` its place among
+  // all of the title's files.
+  const renderFile = (entry: TFile, fileIndex: number, ordinal: number) => {
+    const reportLabel =
+      mediaFileBaseName(entry.filePath) ??
+      t("mediaFile.numberedVersion", { number: ordinal + 1 });
+    const file = canViewPaths ? entry : { ...entry, filePath: reportLabel };
+    const reportAction = canReport ? (
+      <IconButton
+        label={t("mediaFile.markBad")}
+        aria-label={t("mediaFile.markBadFile", { file: reportLabel })}
+        onClick={() => setReportedFile({ id: file.id, label: reportLabel })}
+      >
+        <Ban className="h-4 w-4" />
+      </IconButton>
+    ) : null;
+    const downloads = subtitleDownloadsByMediaFile[file.id] ?? [];
+    const role = file.role?.toLowerCase() ?? "";
+    const isAdditionalFile = role === "additional";
+    const isPrimaryFile = role === "primary";
+    const isPromotingFile = primaryFileUpdatingId === file.id;
+    const isDeletingFile = deletingFileIds?.has(file.id) ?? false;
+    const canMoveQualityProfile =
+      Boolean(onMoveFileToQualityProfile) && qualityProfileGroups !== null;
+    const discAnalysis =
+      file.analysis &&
+      hasDiscInventory(file.analysis.disc, file.analysisAttempt)
+        ? file.analysis
+        : null;
+    const fileDate = formatMediaFileDate(file.createdAt, dateTimeFormat);
+    const PathIcon = selectedTitlePresentation ? FileIcon : HardDrive;
+    const unknownLabel = t("label.unknown");
+    const selectedTitleAudio = selectedTitleAudioLabel(file);
+    const formatPill = (label: string) => ({
+      className: "bg-[var(--scry-chip)] text-[var(--scry-muted2)]",
+      label,
+    });
+    const selectedTitleBadges = [
+      {
+        className:
+          "bg-[var(--scry-facet-series-bg)] text-[var(--scry-facet-series-text)]",
+        label: selectedTitleResolutionLabel(file) ?? unknownLabel,
+      },
+      {
+        className:
+          "bg-[var(--scry-facet-movie-bg)] text-[var(--scry-facet-movie-text)]",
+        label: selectedTitleCodecLabel(file) ?? unknownLabel,
+      },
+      ...hdrFormatPills(file).map(formatPill),
+      ...(file.analysis?.is3D ? [formatPill("3D")] : []),
+      {
+        className:
+          "bg-[var(--scry-facet-anime-bg)] text-[var(--scry-facet-anime-text)]",
+        label: selectedTitleAudio ?? unknownLabel,
+      },
+      // The parsed release label can already say "TrueHD Atmos".
+      ...audioFormatPills(file)
+        .filter(
+          (pill) =>
+            !selectedTitleAudio?.toLowerCase().includes(pill.toLowerCase()),
+        )
+        .map(formatPill),
+    ];
+    const selectedTitleAudioStreams = audioStreamsForFile(file);
+    const selectedTitleSubtitleStreams =
+      file.subtitleStreams.length > 0
+        ? file.subtitleStreams
+        : Array.from(
+            {
+              length: Math.max(
+                file.subtitleLanguages.length,
+                file.subtitleCodecs.length,
+              ),
+            },
+            (_, index) => ({
+              language: file.subtitleLanguages[index] ?? null,
+              codec: file.subtitleCodecs[index] ?? null,
+              name: null,
+              forced: false,
+              default: false,
+            }),
+          );
+
+    return (
+      <div
+        key={file.id}
+        id={selectorId(fileRowIdPrefix, file.id)}
+        data-ui="media-file-row"
+        data-media-file-id={file.id}
+        data-quality-profile-key={file.qualityProfile?.key ?? ""}
+        className={cn(
+          "text-sm",
+          selectedTitlePresentation
+            ? fileIndex === 0
+              ? "bg-transparent"
+              : "border-t border-[var(--scry-line3)] pt-4"
+            : "rounded-lg bg-card/55 px-4 py-4",
+        )}
+      >
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_auto]">
+          <div className="min-w-0 space-y-3">
+            {/* The path wraps, so the icon sits beside its first line. */}
+            <div className="flex items-start gap-2.5">
+              <PathIcon
+                className={cn(
+                  "shrink-0",
+                  selectedTitlePresentation
+                    ? "mt-[3px] h-3.5 w-3.5 text-[var(--scry-faint)]"
+                    : "mt-0.5 h-3.5 w-3.5 text-muted-foreground/60",
+                )}
+              />
+              <p
+                id={
+                  filePathIdPrefix
+                    ? selectorId(filePathIdPrefix, file.id)
+                    : undefined
+                }
+                title={file.filePath || reportLabel}
+                className={cn(
+                  "min-w-0 leading-5",
+                  selectedTitlePresentation
+                    ? "break-all font-[family-name:var(--font-code)] text-[12px] text-[var(--scry-text2)]"
+                    : "break-all font-[family-name:var(--font-code)] text-sm text-muted-foreground",
+                )}
+              >
+                {file.filePath || reportLabel}
+              </p>
+            </div>
+            <div
+              className={cn(
+                "flex flex-wrap items-center gap-2",
+                selectedTitlePresentation
+                  ? "text-[11px] text-[var(--scry-faint)]"
+                  : "text-xs text-muted-foreground/60",
+              )}
+            >
+              {showPrimaryRoleBadge && isPrimaryFile ? (
+                <span
+                  id={selectorId(
+                    roleIdPrefix ?? fileRowIdPrefix,
+                    "primary",
+                    file.id,
+                  )}
+                  className={cn(
+                    selectedTitlePresentation
+                      ? "rounded-[6px] bg-[var(--scry-success-bg)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--scry-success-text)]"
+                      : "rounded-full border border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] px-1.5 py-0.5 text-[var(--scry-success-text)]",
+                  )}
+                >
+                  {t("mediaFile.primary")}
+                </span>
+              ) : null}
+              {isAdditionalFile ? (
+                <span
+                  id={selectorId(
+                    roleIdPrefix ?? fileRowIdPrefix,
+                    "additional",
+                    file.id,
+                  )}
+                  className={cn(
+                    selectedTitlePresentation
+                      ? "rounded-[6px] bg-[var(--scry-info-bg)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--scry-info-text)]"
+                      : "rounded-full border border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] px-1.5 py-0.5 text-[var(--scry-info-text)]",
+                  )}
+                >
+                  {t("mediaFile.additional")}
+                </span>
+              ) : null}
+              {fileDate ? <span>{fileDate}</span> : null}
+              {file.releaseGroup?.trim() ? (
+                <span
+                  id={selectorId(fileRowIdPrefix, "release-group", file.id)}
+                  title={t("mediaInfo.releaseGroup")}
+                  className={cn(
+                    selectedTitlePresentation
+                      ? "rounded-[6px] bg-[var(--scry-soft)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--scry-text2)]"
+                      : "rounded-full border border-[var(--scry-border2)] bg-[var(--scry-soft)] px-1.5 py-0.5 text-[var(--scry-text2)]",
+                  )}
+                >
+                  {file.releaseGroup.trim()}
+                </span>
+              ) : null}
+            </div>
+            <FileScoreSummary
+              idPrefix={selectorId(fileRowIdPrefix, "score", file.id)}
+              evaluation={file.currentScoreEvaluation}
+              acquisitionScore={file.acquisitionScore}
+              scoringLog={file.scoringLog}
+            />
+            {selectedTitlePresentation ? (
+              <div className="flex flex-wrap gap-1.5">
+                {selectedTitleBadges.map((badge, badgeIndex) => (
+                  <span
+                    key={`${badge.label}-${badgeIndex}`}
+                    className={cn(
+                      "rounded-[6px] px-[9px] py-[3px] text-[10.5px] font-semibold",
+                      badge.className,
+                    )}
+                  >
+                    {badge.label}
+                  </span>
+                ))}
+                {selectedTitleAudioStreams.length > 0 ? (
+                  <AudioTracksPopover
+                    streams={selectedTitleAudioStreams}
+                    presentation="selected-title"
+                  />
+                ) : null}
+                {selectedTitleSubtitleStreams.length > 0 ? (
+                  <SubtitleTracksPopover
+                    streams={selectedTitleSubtitleStreams}
+                    presentation="selected-title"
+                  />
+                ) : (
+                  <span className="inline-flex items-center rounded-[6px] bg-[var(--scry-chip)] px-[9px] py-[3px] text-[10.5px] font-semibold text-[var(--scry-muted2)]">
+                    {t("uiText.noSubs")}
+                  </span>
+                )}
+                <MediaInfoButton
+                  id={selectorId(mediaInfoIdPrefix, file.id)}
+                  file={file}
+                  presentation="selected-title"
+                />
+              </div>
+            ) : (
+              <div className="flex flex-wrap items-center gap-1">
+                <MediaInfoBadges file={file} />
+                <MediaInfoButton
+                  id={selectorId(mediaInfoIdPrefix, file.id)}
+                  file={file}
+                />
+              </div>
+            )}
+            <ExternalSubtitleSection
+              downloads={downloads}
+              libraryId={libraryId}
+              onChanged={onRefreshSubtitles}
+            />
+          </div>
+          <div
+            className={cn(
+              "flex shrink-0 flex-col items-start gap-3 lg:items-end lg:self-start",
+              selectedTitlePresentation ? "lg:pl-4" : "lg:pl-6",
+            )}
+          >
+            <div className="w-full text-right">
+              <div
+                className={cn(
+                  "font-semibold tracking-tight",
+                  selectedTitlePresentation
+                    ? "text-[23px] text-white"
+                    : "text-3xl text-foreground sm:text-4xl",
+                )}
+                style={{
+                  fontFamily:
+                    "var(--font-space-grotesk), var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif",
+                }}
+              >
+                {formatMediaFileSize(file.sizeBytes)}
+              </div>
+            </div>
+            {canSearchSubtitles ||
+            canRefreshScores ||
+            onMakePrimaryFile ||
+            onAssignFileToEpisode ||
+            canMoveQualityProfile ||
+            onDeleteFile ||
+            reportAction ||
+            discAnalysis ? (
+              <div className="flex w-full flex-wrap items-center justify-end gap-1.5">
+                {canSearchSubtitles ? (
+                  <IconButton
+                    id={selectorId(subtitleSearchIdPrefix, file.id)}
+                    label={t("subtitle.search")}
+                    tone="search"
+                    onClick={() =>
+                      setSubtitleSearchTarget({
+                        mediaFileId: file.id,
+                        filePath: file.filePath,
+                      })
+                    }
+                  >
+                    <Captions className="h-4 w-4" />
+                  </IconButton>
+                ) : null}
+                {canRefreshScores ? (
+                  <RefreshScoresButton
+                    single
+                    appearance="icon"
+                    id={selectorId(fileRowIdPrefix, "refresh-score", file.id)}
+                    selection={{ fileIds: [file.id] }}
+                  />
+                ) : null}
+                {isAdditionalFile && onMakePrimaryFile ? (
+                  <IconButton
+                    id={selectorId(makePrimaryFileIdPrefix, file.id)}
+                    label={t("mediaFile.makePrimary")}
+                    disabled={isPromotingFile}
+                    onClick={() => {
+                      void onMakePrimaryFile(file.id);
+                    }}
+                  >
+                    {isPromotingFile ? (
+                      <LoadingMark className="h-4 w-4" />
+                    ) : (
+                      <Star className="h-4 w-4" />
+                    )}
+                  </IconButton>
+                ) : null}
+                {onAssignFileToEpisode ? (
+                  <IconButton
+                    id={selectorId(assignFileIdPrefix, file.id)}
+                    label={t("episodeAssign.action")}
+                    onClick={() => onAssignFileToEpisode(file.id)}
+                  >
+                    <ListOrdered className="h-4 w-4" />
+                  </IconButton>
+                ) : null}
+                {canMoveQualityProfile ? (
+                  <IconButton
+                    id={selectorId(moveQualityProfileIdPrefix, file.id)}
+                    label={t("qualityProfiles.moveAction")}
+                    onClick={() => onMoveFileToQualityProfile?.(file.id)}
+                  >
+                    <Layers className="h-4 w-4" />
+                  </IconButton>
+                ) : null}
+                {discAnalysis ? (
+                  <DiscTitleButton
+                    id={selectorId(discTitleIdPrefix, file.id)}
+                    file={{
+                      id: file.id,
+                      filePath: file.filePath,
+                      analysis: discAnalysis,
+                      analysisAttempt: file.analysisAttempt,
+                      videoBitrateKbps: file.videoBitrateKbps,
+                    }}
+                  />
+                ) : null}
+                {reportAction}
+                {onDeleteFile ? (
+                  <IconButton
+                    id={selectorId(deleteFileIdPrefix, file.id)}
+                    label={t("mediaFile.delete")}
+                    tone="delete"
+                    disabled={isDeletingFile}
+                    onClick={() => onDeleteFile(file.id)}
+                  >
+                    {isDeletingFile ? (
+                      <LoadingMark className="h-4 w-4" />
+                    ) : (
+                      <Trash2 className="h-4 w-4" />
+                    )}
+                  </IconButton>
+                ) : null}
+              </div>
+            ) : null}
+          </div>
+        </div>
+      </div>
+    );
+  };
+
   return (
     <div>
       {title ? (
@@ -206,368 +614,54 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
         <div
           className={cn(selectedTitlePresentation ? "space-y-4" : "space-y-2")}
         >
-          {orderedMediaFiles.map((entry, fileIndex) => {
-            const reportLabel =
-              mediaFileBaseName(entry.filePath) ??
-              t("mediaFile.numberedVersion", { number: fileIndex + 1 });
-            const file = canViewPaths
-              ? entry
-              : { ...entry, filePath: reportLabel };
-            const reportAction = canReport ? (
-              <IconButton
-                label={t("mediaFile.markBad")}
-                aria-label={t("mediaFile.markBadFile", { file: reportLabel })}
-                onClick={() =>
-                  setReportedFile({ id: file.id, label: reportLabel })
-                }
-              >
-                <Ban className="h-4 w-4" />
-              </IconButton>
-            ) : null;
-            const downloads = subtitleDownloadsByMediaFile[file.id] ?? [];
-            const role = file.role?.toLowerCase() ?? "";
-            const isAdditionalFile = role === "additional";
-            const isPrimaryFile = role === "primary";
-            const isPromotingFile = primaryFileUpdatingId === file.id;
-            const isDeletingFile = deletingFileIds?.has(file.id) ?? false;
-            const discAnalysis =
-              file.analysis &&
-              hasDiscInventory(file.analysis.disc, file.analysisAttempt)
-                ? file.analysis
-                : null;
-            const fileDate = formatMediaFileDate(
-              file.createdAt,
-              dateTimeFormat,
-            );
-            const PathIcon = selectedTitlePresentation ? FileIcon : HardDrive;
-            const unknownLabel = t("label.unknown");
-            const selectedTitleAudio = selectedTitleAudioLabel(file);
-            const formatPill = (label: string) => ({
-              className: "bg-[var(--scry-chip)] text-[var(--scry-muted2)]",
-              label,
-            });
-            const selectedTitleBadges = [
-              {
-                className:
-                  "bg-[var(--scry-facet-series-bg)] text-[var(--scry-facet-series-text)]",
-                label: selectedTitleResolutionLabel(file) ?? unknownLabel,
-              },
-              {
-                className:
-                  "bg-[var(--scry-facet-movie-bg)] text-[var(--scry-facet-movie-text)]",
-                label: selectedTitleCodecLabel(file) ?? unknownLabel,
-              },
-              ...hdrFormatPills(file).map(formatPill),
-              ...(file.analysis?.is3D ? [formatPill("3D")] : []),
-              {
-                className:
-                  "bg-[var(--scry-facet-anime-bg)] text-[var(--scry-facet-anime-text)]",
-                label: selectedTitleAudio ?? unknownLabel,
-              },
-              // The parsed release label can already say "TrueHD Atmos".
-              ...audioFormatPills(file)
-                .filter(
-                  (pill) =>
-                    !selectedTitleAudio
-                      ?.toLowerCase()
-                      .includes(pill.toLowerCase()),
-                )
-                .map(formatPill),
-            ];
-            const selectedTitleAudioStreams = audioStreamsForFile(file);
-            const selectedTitleSubtitleStreams =
-              file.subtitleStreams.length > 0
-                ? file.subtitleStreams
-                : Array.from(
-                    {
-                      length: Math.max(
-                        file.subtitleLanguages.length,
-                        file.subtitleCodecs.length,
-                      ),
-                    },
-                    (_, index) => ({
-                      language: file.subtitleLanguages[index] ?? null,
-                      codec: file.subtitleCodecs[index] ?? null,
-                      name: null,
-                      forced: false,
-                      default: false,
-                    }),
-                  );
-
-            return (
-              <div
-                key={file.id}
-                id={selectorId(fileRowIdPrefix, file.id)}
-                className={cn(
-                  "text-sm",
-                  selectedTitlePresentation
-                    ? fileIndex === 0
-                      ? "bg-transparent"
-                      : "border-t border-[var(--scry-line3)] pt-4"
-                    : "rounded-lg bg-card/55 px-4 py-4",
-                )}
-              >
-                <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_auto]">
-                  <div className="min-w-0 space-y-3">
-                    {/* The path wraps, so the icon sits beside its first line. */}
-                    <div className="flex items-start gap-2.5">
-                      <PathIcon
-                        className={cn(
-                          "shrink-0",
-                          selectedTitlePresentation
-                            ? "mt-[3px] h-3.5 w-3.5 text-[var(--scry-faint)]"
-                            : "mt-0.5 h-3.5 w-3.5 text-muted-foreground/60",
-                        )}
-                      />
-                      <p
-                        id={
-                          filePathIdPrefix
-                            ? selectorId(filePathIdPrefix, file.id)
-                            : undefined
-                        }
-                        title={file.filePath || reportLabel}
-                        className={cn(
-                          "min-w-0 leading-5",
-                          selectedTitlePresentation
-                            ? "break-all font-[family-name:var(--font-code)] text-[12px] text-[var(--scry-text2)]"
-                            : "break-all font-[family-name:var(--font-code)] text-sm text-muted-foreground",
-                        )}
-                      >
-                        {file.filePath || reportLabel}
-                      </p>
-                    </div>
-                    <div
-                      className={cn(
-                        "flex flex-wrap items-center gap-2",
-                        selectedTitlePresentation
-                          ? "text-[11px] text-[var(--scry-faint)]"
-                          : "text-xs text-muted-foreground/60",
-                      )}
-                    >
-                      {showPrimaryRoleBadge && isPrimaryFile ? (
-                        <span
-                          id={selectorId(
-                            roleIdPrefix ?? fileRowIdPrefix,
-                            "primary",
-                            file.id,
-                          )}
-                          className={cn(
-                            selectedTitlePresentation
-                              ? "rounded-[6px] bg-[var(--scry-success-bg)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--scry-success-text)]"
-                              : "rounded-full border border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] px-1.5 py-0.5 text-[var(--scry-success-text)]",
-                          )}
-                        >
-                          {t("mediaFile.primary")}
-                        </span>
-                      ) : null}
-                      {isAdditionalFile ? (
-                        <span
-                          id={selectorId(
-                            roleIdPrefix ?? fileRowIdPrefix,
-                            "additional",
-                            file.id,
-                          )}
-                          className={cn(
-                            selectedTitlePresentation
-                              ? "rounded-[6px] bg-[var(--scry-info-bg)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--scry-info-text)]"
-                              : "rounded-full border border-[var(--scry-info-border)] bg-[var(--scry-info-bg)] px-1.5 py-0.5 text-[var(--scry-info-text)]",
-                          )}
-                        >
-                          {t("mediaFile.additional")}
-                        </span>
-                      ) : null}
-                      {fileDate ? <span>{fileDate}</span> : null}
-                      {file.releaseGroup?.trim() ? (
-                        <span
-                          id={selectorId(
-                            fileRowIdPrefix,
-                            "release-group",
-                            file.id,
-                          )}
-                          title={t("mediaInfo.releaseGroup")}
-                          className={cn(
-                            selectedTitlePresentation
-                              ? "rounded-[6px] bg-[var(--scry-soft)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--scry-text2)]"
-                              : "rounded-full border border-[var(--scry-border2)] bg-[var(--scry-soft)] px-1.5 py-0.5 text-[var(--scry-text2)]",
-                          )}
-                        >
-                          {file.releaseGroup.trim()}
-                        </span>
-                      ) : null}
-                    </div>
-                    <FileScoreSummary
-                      idPrefix={selectorId(fileRowIdPrefix, "score", file.id)}
-                      evaluation={file.currentScoreEvaluation}
-                      acquisitionScore={file.acquisitionScore}
-                      scoringLog={file.scoringLog}
-                    />
-                    {selectedTitlePresentation ? (
-                      <div className="flex flex-wrap gap-1.5">
-                        {selectedTitleBadges.map((badge, badgeIndex) => (
-                          <span
-                            key={`${badge.label}-${badgeIndex}`}
-                            className={cn(
-                              "rounded-[6px] px-[9px] py-[3px] text-[10.5px] font-semibold",
-                              badge.className,
-                            )}
-                          >
-                            {badge.label}
-                          </span>
-                        ))}
-                        {selectedTitleAudioStreams.length > 0 ? (
-                          <AudioTracksPopover
-                            streams={selectedTitleAudioStreams}
-                            presentation="selected-title"
-                          />
-                        ) : null}
-                        {selectedTitleSubtitleStreams.length > 0 ? (
-                          <SubtitleTracksPopover
-                            streams={selectedTitleSubtitleStreams}
-                            presentation="selected-title"
-                          />
-                        ) : (
-                          <span className="inline-flex items-center rounded-[6px] bg-[var(--scry-chip)] px-[9px] py-[3px] text-[10.5px] font-semibold text-[var(--scry-muted2)]">
-                            {t("uiText.noSubs")}
-                          </span>
-                        )}
-                        <MediaInfoButton
-                          id={selectorId(mediaInfoIdPrefix, file.id)}
-                          file={file}
-                          presentation="selected-title"
-                        />
-                      </div>
-                    ) : (
-                      <div className="flex flex-wrap items-center gap-1">
-                        <MediaInfoBadges file={file} />
-                        <MediaInfoButton
-                          id={selectorId(mediaInfoIdPrefix, file.id)}
-                          file={file}
-                        />
-                      </div>
-                    )}
-                    <ExternalSubtitleSection
-                      downloads={downloads}
-                      libraryId={libraryId}
-                      onChanged={onRefreshSubtitles}
-                    />
-                  </div>
-                  <div
-                    className={cn(
-                      "flex shrink-0 flex-col items-start gap-3 lg:items-end lg:self-start",
-                      selectedTitlePresentation ? "lg:pl-4" : "lg:pl-6",
-                    )}
-                  >
-                    <div className="w-full text-right">
-                      <div
-                        className={cn(
-                          "font-semibold tracking-tight",
-                          selectedTitlePresentation
-                            ? "text-[23px] text-white"
-                            : "text-3xl text-foreground sm:text-4xl",
-                        )}
-                        style={{
-                          fontFamily:
-                            "var(--font-space-grotesk), var(--font-inter), ui-sans-serif, system-ui, -apple-system, sans-serif",
-                        }}
-                      >
-                        {formatMediaFileSize(file.sizeBytes)}
-                      </div>
-                    </div>
-                    {canSearchSubtitles ||
-                    canRefreshScores ||
-                    onMakePrimaryFile ||
-                    onAssignFileToEpisode ||
-                    onDeleteFile ||
-                    reportAction ||
-                    discAnalysis ? (
-                      <div className="flex w-full flex-wrap items-center justify-end gap-1.5">
-                        {canSearchSubtitles ? (
-                          <IconButton
-                            id={selectorId(subtitleSearchIdPrefix, file.id)}
-                            label={t("subtitle.search")}
-                            tone="search"
-                            onClick={() =>
-                              setSubtitleSearchTarget({
-                                mediaFileId: file.id,
-                                filePath: file.filePath,
-                              })
-                            }
-                          >
-                            <Captions className="h-4 w-4" />
-                          </IconButton>
-                        ) : null}
-                        {canRefreshScores ? (
-                          <RefreshScoresButton
-                            single
-                            appearance="icon"
-                            id={selectorId(
-                              fileRowIdPrefix,
-                              "refresh-score",
-                              file.id,
-                            )}
-                            selection={{ fileIds: [file.id] }}
-                          />
-                        ) : null}
-                        {isAdditionalFile && onMakePrimaryFile ? (
-                          <IconButton
-                            id={selectorId(makePrimaryFileIdPrefix, file.id)}
-                            label={t("mediaFile.makePrimary")}
-                            disabled={isPromotingFile}
-                            onClick={() => {
-                              void onMakePrimaryFile(file.id);
-                            }}
-                          >
-                            {isPromotingFile ? (
-                              <LoadingMark className="h-4 w-4" />
-                            ) : (
-                              <Star className="h-4 w-4" />
-                            )}
-                          </IconButton>
-                        ) : null}
-                        {onAssignFileToEpisode ? (
-                          <IconButton
-                            id={selectorId(assignFileIdPrefix, file.id)}
-                            label={t("episodeAssign.action")}
-                            onClick={() => onAssignFileToEpisode(file.id)}
-                          >
-                            <ListOrdered className="h-4 w-4" />
-                          </IconButton>
-                        ) : null}
-                        {discAnalysis ? (
-                          <DiscTitleButton
-                            id={selectorId(discTitleIdPrefix, file.id)}
-                            file={{
-                              id: file.id,
-                              filePath: file.filePath,
-                              analysis: discAnalysis,
-                              analysisAttempt: file.analysisAttempt,
-                              videoBitrateKbps: file.videoBitrateKbps,
-                            }}
-                          />
-                        ) : null}
-                        {reportAction}
-                        {onDeleteFile ? (
-                          <IconButton
-                            id={selectorId(deleteFileIdPrefix, file.id)}
-                            label={t("mediaFile.delete")}
-                            tone="delete"
-                            disabled={isDeletingFile}
-                            onClick={() => onDeleteFile(file.id)}
-                          >
-                            {isDeletingFile ? (
-                              <LoadingMark className="h-4 w-4" />
-                            ) : (
-                              <Trash2 className="h-4 w-4" />
-                            )}
-                          </IconButton>
-                        ) : null}
-                      </div>
+          {qualityProfileGroups
+            ? qualityProfileGroups.map((group, groupIndex) => (
+                <section
+                  key={group.key || "main"}
+                  id={selectorId(
+                    fileRowIdPrefix,
+                    "quality-profile",
+                    group.key || "main",
+                  )}
+                  data-ui="media-files-quality-profile-group"
+                  data-quality-profile-key={group.key}
+                  data-quality-profile-main={String(group.key === "")}
+                  data-quality-profile-wanted={String(
+                    Boolean(qualityProfileWantedKeys?.has(group.key)),
+                  )}
+                  data-quality-profile-file-count={group.files.length}
+                  className={cn(
+                    selectedTitlePresentation ? "space-y-4" : "space-y-2",
+                  )}
+                >
+                  <div className="flex flex-wrap items-center gap-2">
+                    <h3 className="text-xs font-semibold uppercase tracking-[0.08em] text-muted-foreground">
+                      {qualityProfileDisplayName(group.profile, t)}
+                    </h3>
+                    {qualityProfileWantedKeys?.has(group.key) ? (
+                      <span className="rounded-[6px] bg-[var(--scry-warning-bg)] px-2 py-0.5 text-[10.5px] font-bold text-[var(--scry-warning-text)]">
+                        {t("qualityProfiles.wanted")}
+                      </span>
                     ) : null}
                   </div>
-                </div>
-              </div>
-            );
-          })}
+                  {group.files.length > 0 ? (
+                    group.files.map((file, index) =>
+                      renderFile(
+                        file,
+                        index,
+                        (groupNumberOffsets[groupIndex] ?? 0) + index,
+                      ),
+                    )
+                  ) : (
+                    <p className="text-sm italic text-muted-foreground/60">
+                      {t("qualityProfiles.noFileYet")}
+                    </p>
+                  )}
+                </section>
+              ))
+            : orderedMediaFiles.map((entry, fileIndex) =>
+                renderFile(entry, fileIndex, fileIndex),
+              )}
         </div>
       ) : (
         <div className="space-y-3">
