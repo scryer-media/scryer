@@ -1,3 +1,4 @@
+import { publicAssetUrl } from "@/lib/runtime-config";
 import type { SyntheticEvent } from "react";
 
 import { IconButton } from "@/components/ui/icon-button";
@@ -19,9 +20,9 @@ export type MediaServerPlaybackLink = {
 };
 
 const providerIconSrc: Record<MediaServerPlaybackLink["provider"], string> = {
-  JELLYFIN: "/auth-providers/jellyfin.svg",
-  PLEX: "/auth-providers/plex.svg",
-  EMBY: "/auth-providers/emby.svg",
+  JELLYFIN: publicAssetUrl("/auth-providers/jellyfin.svg"),
+  PLEX: publicAssetUrl("/auth-providers/plex.svg"),
+  EMBY: publicAssetUrl("/auth-providers/emby.svg"),
 };
 
 const providerLabel: Record<MediaServerPlaybackLink["provider"], string> = {

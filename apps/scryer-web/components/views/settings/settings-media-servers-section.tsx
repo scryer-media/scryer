@@ -1,3 +1,4 @@
+import { publicAssetUrl } from "@/lib/runtime-config";
 import * as React from "react";
 import { Link } from "react-router";
 import {
@@ -137,7 +138,7 @@ function MediaServerProviderLogo({
 }) {
   return (
     <img
-      src={`/auth-providers/${provider.toLowerCase()}.svg`}
+      src={publicAssetUrl(`/auth-providers/${provider.toLowerCase()}.svg`)}
       alt=""
       aria-hidden="true"
       className="h-5 w-5 shrink-0 object-contain"

@@ -1,3 +1,4 @@
+import { publicAssetUrl } from "@/lib/runtime-config";
 import {
   createContext,
   useCallback,
@@ -18,7 +19,7 @@ import {
   setupIntroPhaseForTarget,
 } from "@/lib/utils/setup-intro-phase";
 
-const LOGO_SRC = `${import.meta.env.BASE_URL}scryer-logo.svg`;
+const LOGO_SRC = publicAssetUrl("scryer-logo.svg");
 
 /**
  * How long the logo takes to appear and settle in the middle of the screen
