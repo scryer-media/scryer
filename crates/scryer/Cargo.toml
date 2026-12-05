@@ -33,6 +33,7 @@ scryer-infrastructure-notifications = { path = "../scryer-infrastructure-notific
 scryer-infrastructure-runtime = { path = "../scryer-infrastructure-runtime" }
 scryer-infrastructure-sql = { path = "../scryer-infrastructure-sql" }
 scryer-infrastructure-workflow = { path = "../scryer-infrastructure-workflow" }
+scryer-interface-transcode-link = { path = "../scryer-interface-transcode-link" }
 scryer-logging = { path = "../scryer-logging" }
 scryer-outbound-http = { path = "../scryer-outbound-http" }
 scryer-plugins = { path = "../scryer-plugins" }

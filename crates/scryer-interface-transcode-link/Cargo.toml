@@ -1,0 +1,18 @@
+[package]
+name = "scryer-interface-transcode-link"
+version = "0.23.3"
+edition.workspace = true
+
+[dependencies]
+async-trait = { workspace = true }
+base64 = { workspace = true }
+blake3 = { workspace = true }
+bytes = "1"
+chrono = { workspace = true }
+h2 = "0.4"
+http = "1"
+scryer-application = { path = "../scryer-application" }
+# The worker link, not yet released: a path to its development tree.
+scryer-transcode-link = { path = "../../../../../scryer-transcode/crates/link" }
+tokio = { workspace = true }
+tracing = { workspace = true }

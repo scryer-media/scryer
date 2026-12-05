@@ -1,0 +1,124 @@
+//! The link's wire types as the worker use cases take them.
+
+use scryer_application::transcoding::worker_logs::{
+    WorkerLogBatch, WorkerLogLevel, WorkerLogOrigin, WorkerLogRecord,
+};
+use scryer_application::transcoding::workers::check_in::{
+    ScratchWriteTest, WorkerArch, WorkerDistribution, WorkerFfmpeg, WorkerRuntime,
+};
+use scryer_application::transcoding::workers::{
+    FfmpegRelease, FfmpegSource, WorkerCheckIn, WorkerLiveStatus,
+};
+use scryer_transcode_link::checkin::{self, CheckIn, ProbeKind, RuntimeKind, Status};
+use scryer_transcode_link::log::{Admitted, Level, Source};
+use scryer_transcode_link::version::{Arch, Distribution};
+
+/// A check-in as the worker record keeps it.
+pub fn check_in(value: &CheckIn) -> WorkerCheckIn {
+    let live = live_status(&value.status);
+    WorkerCheckIn {
+        runtime: match value.runtime.kind {
+            RuntimeKind::Container => WorkerRuntime::Container,
+            RuntimeKind::Native => WorkerRuntime::Native,
+            RuntimeKind::Unknown => WorkerRuntime::Unknown,
+        },
+        distribution: match value.distribution {
+            Distribution::Container => WorkerDistribution::Container,
+            Distribution::Standalone => WorkerDistribution::Standalone,
+            Distribution::Unknown => WorkerDistribution::Unknown,
+        },
+        os_name: value.system.os_name.clone(),
+        os_version: value.system.os_version.clone(),
+        arch: match value.system.arch {
+            Arch::X86_64 => WorkerArch::X86_64,
+            Arch::Aarch64 => WorkerArch::Aarch64,
+            Arch::Unknown => WorkerArch::Unknown,
+        },
+        cpu_model: value.system.cpu_model.clone(),
+        cpu_threads: Some(value.system.cpu_threads).filter(|threads| *threads > 0),
+        memory_total_bytes: value.system.memory_total_bytes,
+        scratch_total_bytes: live.scratch_total_bytes,
+        scratch_free_bytes: live.scratch_free_bytes,
+        scratch_write_test: live.scratch_write_test,
+        scratch_below_floor: live.scratch_below_floor,
+        ffmpeg: WorkerFfmpeg {
+            found: value.ffmpeg.found,
+            version: value.ffmpeg.version.clone(),
+            release: value.ffmpeg.release.map(|release| FfmpegRelease {
+                major: release.major,
+                minor: release.minor,
+            }),
+            source: match value.ffmpeg.source {
+                checkin::FfmpegSource::Bundled => FfmpegSource::Bundled,
+                checkin::FfmpegSource::Operator => FfmpegSource::Operator,
+                checkin::FfmpegSource::Path => FfmpegSource::Path,
+                checkin::FfmpegSource::Jellyfin => FfmpegSource::Jellyfin,
+                checkin::FfmpegSource::Unknown => FfmpegSource::Unknown,
+            },
+            encoders: value.ffmpeg.encoders.clone(),
+        },
+        hardware_encoders_passed: value
+            .hardware
+            .probes
+            .iter()
+            .filter(|probe| probe.kind == ProbeKind::Encode && probe.passed())
+            .map(|probe| probe.name.clone())
+            .collect(),
+        hardware_only: value.hardware_only,
+        health_problems: live.health_problems,
+    }
+}
+
+/// The changing facts a heartbeat or check-in carries.
+pub fn live_status(status: &Status) -> WorkerLiveStatus {
+    WorkerLiveStatus {
+        scratch_total_bytes: status.scratch.total_bytes,
+        scratch_free_bytes: status.scratch.free_bytes,
+        scratch_below_floor: status.scratch.below_floor,
+        scratch_write_test: match status.scratch.write_test {
+            None => ScratchWriteTest::NotRun,
+            Some(test) if test.failure.is_some() => ScratchWriteTest::Failed,
+            Some(_) => ScratchWriteTest::Passed,
+        },
+        health_problems: status
+            .health
+            .iter()
+            .map(|problem| problem.code.code().to_string())
+            .collect(),
+    }
+}
+
+/// An admitted log batch as Scryer's worker log intake takes it.
+pub fn log_batch(admitted: Admitted) -> WorkerLogBatch {
+    WorkerLogBatch {
+        records: admitted
+            .records
+            .into_iter()
+            .map(|received| {
+                let record = received.record;
+                WorkerLogRecord {
+                    time_ms: record.time_ms,
+                    level: match record.level {
+                        Level::Error => WorkerLogLevel::Error,
+                        Level::Warn => WorkerLogLevel::Warn,
+                        Level::Info => WorkerLogLevel::Info,
+                        Level::Debug => WorkerLogLevel::Debug,
+                        Level::Trace => WorkerLogLevel::Trace,
+                        Level::Unknown => WorkerLogLevel::Unknown,
+                    },
+                    source: match record.source {
+                        Source::Worker => WorkerLogOrigin::Worker,
+                        Source::Ffmpeg => WorkerLogOrigin::Ffmpeg,
+                        Source::Unknown => WorkerLogOrigin::Unknown,
+                    },
+                    target: record.target,
+                    message: record.message,
+                    job: record.job,
+                    run: record.run,
+                    fields: record.fields,
+                }
+            })
+            .collect(),
+        dropped: admitted.dropped,
+    }
+}

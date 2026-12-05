@@ -151,6 +151,9 @@ pub struct TestContext {
     _title_index_dir: tempfile::TempDir,
     pub staged_nzb_store: Arc<FileSystemStagedNzbStore>,
     pub staged_nzb_dir: tempfile::TempDir,
+    /// The worker link the app's worker use cases hold; not listening until
+    /// a test starts it.
+    pub transcode_link: Arc<scryer_interface_transcode_link::TranscodeLink>,
 }
 
 #[derive(Clone)]
@@ -1260,6 +1263,8 @@ impl TestContext {
             WorkflowOperationStore::new(datastore.clone())
                 .with_encryption_key(db.encryption_key_state()),
         );
+        // Wired as production wires it; only tests that start it listen.
+        let transcode_link = Arc::new(scryer_interface_transcode_link::TranscodeLink::new());
         let services = AppServices::builder(
             titles,
             shows,
@@ -1301,6 +1306,13 @@ impl TestContext {
                 datastore.clone(),
             ),
         ))
+        .with_transcode_workers(Arc::new(
+            scryer_infrastructure_configuration::settings::transcode_worker_store::TranscodeWorkerStore::new(
+                datastore.clone(),
+            )
+            .with_encryption_key(db.encryption_key_state()),
+        ))
+        .with_transcode_worker_connections(transcode_link.clone())
         .with_external_account_store(Arc::new(user_store.clone()))
         .with_user_ui_settings_store(ui_settings)
         .with_external_identity_verifier(external_identity_verifier)
@@ -1422,6 +1434,7 @@ impl TestContext {
             _title_index_dir: title_index_dir,
             staged_nzb_store,
             staged_nzb_dir,
+            transcode_link,
         }
     }
 

@@ -224,6 +224,41 @@ fn compiled_binary_lane() -> scryer_runtime_info::BinaryLane {
         .expect("SCRYER_COMPILED_BUILD_LANE must be emitted by build.rs")
 }
 
+/// Listen for transcode workers when the link is configured. A setting or
+/// bind failure is logged and leaves the link off; Scryer runs without it.
+async fn start_transcode_link(
+    link: &Arc<scryer_interface_transcode_link::TranscodeLink>,
+    app_use_case: &AppUseCase,
+    restore: &Arc<scryer_application::RestoreCoordinator>,
+) {
+    let config = match scryer_interface_transcode_link::LinkConfig::from_env() {
+        Ok(Some(config)) => config,
+        Ok(None) => return,
+        Err(error) => {
+            tracing::warn!(
+                variable = error.variable(),
+                %error,
+                "the transcode worker link is off: its setting is invalid"
+            );
+            return;
+        }
+    };
+    let serving = match link.start(app_use_case.clone(), &config).await {
+        Ok(serving) => serving,
+        Err(error) => {
+            tracing::warn!(%error, "the transcode worker link is off");
+            return;
+        }
+    };
+    let shutdown = restore.shutdown_workers.child_token();
+    restore.spawn_worker(async move {
+        tokio::select! {
+            _ = shutdown.cancelled() => {}
+            _ = serving => {}
+        }
+    });
+}
+
 fn spawn_plugin_catalog_refresh_task(app_use_case: AppUseCase) {
     let restore = app_use_case.restore_coordinator().clone();
     restore.spawn_worker(async move {
@@ -1848,8 +1883,13 @@ async fn bootstrap_application(
                 uuid::Uuid::new_v4().to_string()
             }
         };
+    // The port transcode workers dial: built before the services, which end
+    // a revoked worker's connections through it, and started once the use
+    // cases exist.
+    let transcode_link = Arc::new(scryer_interface_transcode_link::TranscodeLink::new());
     let services = datastore
         .app_services_builder(indexer_client, download_client)
+        .with_transcode_worker_connections(transcode_link.clone())
         .with_runtime_environment(
             compiled_binary_lane(),
             data_dir.clone(),
@@ -2045,6 +2085,7 @@ async fn bootstrap_application(
             }
         });
     }
+    start_transcode_link(&transcode_link, &app_use_case, &restore_workers).await;
     {
         let runtime = image_proxy_runtime.clone();
         let maintenance_app = app_use_case.clone();
