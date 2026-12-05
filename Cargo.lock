@@ -3806,6 +3806,8 @@ dependencies = [
 [[package]]
 name = "mediaprobe"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e020d3c0ed027cee5c3df7911db52db41bc5155800328ac012fbbe92f04e2968"
 dependencies = [
  "isolang",
  "mp4parse",
@@ -3819,8 +3821,7 @@ dependencies = [
 [[package]]
 name = "mediaprobe"
 version = "0.1.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e020d3c0ed027cee5c3df7911db52db41bc5155800328ac012fbbe92f04e2968"
+source = "git+https://github.com/scryer-media/mediaprobe.git?rev=4ab058992b553e398c1de227c764af941320ec2a#4ab058992b553e398c1de227c764af941320ec2a"
 dependencies = [
  "isolang",
  "mp4parse",
@@ -6524,7 +6525,7 @@ dependencies = [
  "blake3",
  "crc-turbo",
  "flate2",
- "mediaprobe 0.1.0",
+ "mediaprobe 0.1.0 (git+https://github.com/scryer-media/mediaprobe.git?rev=4ab058992b553e398c1de227c764af941320ec2a)",
 ]
 
 [[package]]
