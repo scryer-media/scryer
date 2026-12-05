@@ -57,7 +57,7 @@ pub use ports::{
     PosterOverlayRenderRequest, PosterOverlayRendered, PosterOverlayRepository,
     PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate,
     PosterOverlayVariant, PosterPushConnection, PosterPushConnectionCounts, PosterPushState,
-    PushComposeRequest, PushComposeSource, PushPixels,
+    PushComposeRequest, PushComposeSource, PushPixels, StoredOriginal,
 };
 pub use push::PosterPushCounts;
 pub use push_format::{

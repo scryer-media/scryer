@@ -19,7 +19,7 @@ pub use engine::{
 pub use render::{
     BUILTIN_TEMPLATE, COLLECTION_POSTER_HEIGHT, COLLECTION_POSTER_WIDTH, EMBEDDED_FONT_FAMILY,
     MARKER_PREFIX, MAX_COLLECTION_LOGO_DIMENSION, OverlayRenderer, PREVIEW_HEIGHT, PREVIEW_WIDTH,
-    add_marker, has_marker, marker_input_hash,
+    add_marker, has_marker, marker_exif, marker_input_hash,
 };
 pub use store::PosterOverlayStore;
 #[cfg(feature = "image-processing")]

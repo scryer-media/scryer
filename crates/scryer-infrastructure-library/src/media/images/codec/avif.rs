@@ -14,13 +14,6 @@ pub(crate) enum AlphaOutput {
     /// Colour not multiplied by alpha, as `image` and the encoders expect.
     Straight,
     /// Colour multiplied by alpha, as tiny-skia's canvas holds it.
-    #[cfg_attr(
-        not(test),
-        expect(
-            dead_code,
-            reason = "the overlay renderer decodes into its canvas through this next"
-        )
-    )]
     Premultiplied,
 }
 
@@ -46,10 +39,6 @@ impl AvifPicture {
     }
 
     /// True when the image carries an alpha plane.
-    #[cfg_attr(
-        not(test),
-        expect(dead_code, reason = "the overlay renderer checks this next")
-    )]
     pub(crate) fn has_alpha(&self) -> bool {
         self.alpha.is_some()
     }
@@ -449,7 +438,8 @@ fn write_alpha(picture: &Picture, out: &mut [u8], width: usize, height: usize) -
     Ok(())
 }
 
-fn premultiply(out: &mut [u8]) {
+/// Multiply each RGBA pixel's colour by its alpha, in place.
+pub(crate) fn premultiply(out: &mut [u8]) {
     for pixel in out.as_chunks_mut::<4>().0.iter_mut() {
         let alpha = u32::from(pixel[3]);
         if alpha == 255 {
@@ -461,7 +451,8 @@ fn premultiply(out: &mut [u8]) {
     }
 }
 
-fn demultiply(out: &mut [u8]) {
+/// Divide each premultiplied RGBA pixel's colour by its alpha, in place.
+pub(crate) fn demultiply(out: &mut [u8]) {
     for pixel in out.as_chunks_mut::<4>().0.iter_mut() {
         let alpha = u32::from(pixel[3]);
         if alpha == 255 {

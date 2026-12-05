@@ -1502,10 +1502,11 @@ impl AppUseCase {
         };
         let (_, _, request) =
             Self::checked_poster(&subscription, background, text, logo, custom_logo)?;
-        // The editor shows a JPEG; the format pushed depends on the server.
+        // The editor shows a lossy WebP; the format pushed depends on the
+        // server.
         overlays
             .engine
-            .render_collection_poster(request, PushImageFormat::Jpeg)
+            .render_collection_poster(request, PushImageFormat::Webp)
             .await
     }
 

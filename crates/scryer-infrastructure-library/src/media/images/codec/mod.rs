@@ -5,8 +5,8 @@
 mod avif;
 mod webp;
 
-pub(crate) use avif::{AlphaOutput, decode_avif};
-pub(crate) use webp::decode_webp_into;
+pub(crate) use avif::{AlphaOutput, decode_avif, demultiply, premultiply};
+pub(crate) use webp::{decode_webp_into, encode_webp_lossy};
 
 use scryer_application::AppError;
 

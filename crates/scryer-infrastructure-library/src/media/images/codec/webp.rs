@@ -16,10 +16,6 @@ const LOSSY_METHOD: c_int = 4;
 /// `quality` (0 to 100), with `exif` attached when given. A fully opaque
 /// image is written without an alpha channel. The pixels are borrowed;
 /// libwebp keeps only its own YUV copy while it encodes.
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "the media-server push encodes through this next")
-)]
 pub(crate) fn encode_webp_lossy(
     rgba: &[u8],
     width: u32,

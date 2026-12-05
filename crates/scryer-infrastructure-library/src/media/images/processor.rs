@@ -68,7 +68,7 @@ const PROXY_AVIF_SPEED: u8 = 10;
 const PROXY_AVIF_QUALITY: u8 = 60;
 /// Thread name prefix of the artwork workers; short enough that the index
 /// survives the 15-byte thread name limit some platforms impose.
-const ARTWORK_THREAD_PREFIX: &str = "scry-aw-";
+pub(crate) const ARTWORK_THREAD_PREFIX: &str = "scry-aw-";
 
 pub(crate) fn artwork_pool(workers: usize) -> AppResult<rayon::ThreadPool> {
     if !matches!(workers, 2 | 4) {
@@ -390,6 +390,62 @@ fn decode_artwork_with_format(bytes: &[u8]) -> AppResult<(SupportedImageFormat, 
         ));
     }
     Ok((source_format, rgba))
+}
+
+/// Artwork decoded as premultiplied RGBA, the layout a tiny-skia canvas
+/// holds, in a buffer the caller can draw on without copying it.
+pub(crate) struct PremultipliedArtwork {
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) rgba: Vec<u8>,
+    /// False when every pixel is opaque: the bytes are then straight RGBA
+    /// as well.
+    pub(crate) has_alpha: bool,
+}
+
+/// [`decode_artwork`] into premultiplied RGBA. An AVIF without an EXIF
+/// rotation, which is what a poster master is, goes from rav1d's planes
+/// straight into the buffer; anything else is decoded as [`decode_artwork`]
+/// does and multiplied in place.
+pub(crate) fn decode_artwork_premultiplied(bytes: &[u8]) -> AppResult<PremultipliedArtwork> {
+    let plain_avif = matches!(image::guess_format(bytes), Ok(ImageFormat::Avif))
+        && read_exif_orientation(bytes).is_none_or(|orientation| orientation == 1);
+    if plain_avif {
+        let picture = codec::decode_avif(bytes, source_pixel_limit())?;
+        if picture.width() == 0 || picture.height() == 0 {
+            return Err(AppError::validation_refused(
+                crate::error_reasons::MEDIA_IMAGE_DIMENSIONS_EMPTY,
+                "image dimensions must be non-zero".to_string(),
+            ));
+        }
+        let mut rgba = vec![0; picture.rgba_len()];
+        picture.write_rgba(&mut rgba, codec::AlphaOutput::Premultiplied)?;
+        let has_alpha = picture.has_alpha() && !is_opaque(&rgba);
+        return Ok(PremultipliedArtwork {
+            width: picture.width(),
+            height: picture.height(),
+            rgba,
+            has_alpha,
+        });
+    }
+    let image = decode_artwork(bytes)?;
+    let (width, height) = image.dimensions();
+    let mut rgba = image.into_raw();
+    let has_alpha = !is_opaque(&rgba);
+    if has_alpha {
+        codec::premultiply(&mut rgba);
+    }
+    Ok(PremultipliedArtwork {
+        width,
+        height,
+        rgba,
+        has_alpha,
+    })
+}
+
+/// True when every RGBA pixel has full alpha.
+pub(crate) fn is_opaque(rgba: &[u8]) -> bool {
+    rgba.as_chunks::<4>().0.iter().all(|pixel| pixel[3] == 255)
 }
 
 /// An AVIF through rav1d, as straight-alpha RGBA.
@@ -786,6 +842,244 @@ fn linear_to_srgb_u8(value: f32) -> u8 {
     (channel.clamp(0.0, 1.0) * 255.0).round() as u8
 }
 
+/// sRGB levels to linear light, once per level instead of once per pixel.
+#[cfg(test)]
+fn srgb_to_linear_table() -> &'static [f32; 256] {
+    static TABLE: std::sync::OnceLock<[f32; 256]> = std::sync::OnceLock::new();
+    TABLE.get_or_init(|| std::array::from_fn(|level| srgb_to_linear(level as u8)))
+}
+
+/// Where one source column or row lands in an image shrunk along that axis:
+/// the first output index it covers, its share of that output pixel, and
+/// its share of the next one (zero when it ends inside the first).
+#[cfg(test)]
+#[derive(Clone, Copy)]
+struct AreaSpan {
+    first: usize,
+    weight: f32,
+    next_weight: f32,
+}
+
+/// One [`AreaSpan`] per source index for shrinking `source` to `output`.
+#[cfg(test)]
+fn area_spans(source: u32, output: u32) -> Vec<AreaSpan> {
+    let scale = f64::from(source) / f64::from(output);
+    (0..source)
+        .map(|index| {
+            let start = f64::from(index);
+            let first = ((start / scale) as usize).min(output as usize - 1);
+            let boundary = (first as f64 + 1.0) * scale;
+            let weight = (start + 1.0).min(boundary) - start;
+            let next_weight = if first + 1 < output as usize {
+                (start + 1.0 - boundary).max(0.0)
+            } else {
+                0.0
+            };
+            AreaSpan {
+                first,
+                weight: weight as f32,
+                next_weight: next_weight as f32,
+            }
+        })
+        .collect()
+}
+
+/// The source columns one output column covers when shrinking: `start` up
+/// to `end`, the first taking `first_weight` of a pixel, the last (when it
+/// is another) `last_weight`, and every one between them a whole pixel.
+#[cfg(test)]
+#[derive(Clone, Copy)]
+struct ColumnSpan {
+    start: usize,
+    end: usize,
+    first_weight: f32,
+    last_weight: f32,
+}
+
+/// One [`ColumnSpan`] per output column for shrinking `source` to `output`.
+#[cfg(test)]
+fn column_spans(source: u32, output: u32) -> Vec<ColumnSpan> {
+    let scale = f64::from(source) / f64::from(output);
+    (0..output)
+        .map(|index| {
+            let from = f64::from(index) * scale;
+            let to = (f64::from(index + 1) * scale).min(f64::from(source));
+            let start = (from as usize).min(source as usize - 1);
+            let end = (to.ceil() as usize).clamp(start + 1, source as usize);
+            let first_weight = ((start + 1) as f64).min(to) - from;
+            let last_weight = if end - 1 > start {
+                to - (end - 1) as f64
+            } else {
+                0.0
+            };
+            ColumnSpan {
+                start,
+                end,
+                first_weight: first_weight as f32,
+                last_weight: last_weight as f32,
+            }
+        })
+        .collect()
+}
+
+/// `rgba` (straight alpha, `width` x `height`) shrunk to `out_width` x
+/// `out_height`: each output pixel is the area-weighted mean of the source
+/// pixels it covers, taken in premultiplied linear light, with alpha applied
+/// once and divided out once. It works a source row at a time and holds
+/// three rows of output-width accumulators, never a full-size intermediate,
+/// so the only full-size buffer is the caller's. Across a row, the source
+/// pixels wholly inside an output column are summed as they are and only
+/// the two edge pixels are weighted; a fully opaque row skips the alpha
+/// arithmetic. Neither edge may grow.
+///
+/// Test and measurement only: no product path resizes through it. The
+/// product keeps [`resize_rgba_linear_box`].
+#[cfg(test)]
+pub(crate) fn shrink_rgba_linear_area(
+    rgba: &[u8],
+    (width, height): (u32, u32),
+    (out_width, out_height): (u32, u32),
+) -> AppResult<RgbaImage> {
+    if out_width == 0 || out_height == 0 || out_width > width || out_height > height {
+        return Err(AppError::Repository(format!(
+            "cannot shrink {width}x{height} to {out_width}x{out_height}"
+        )));
+    }
+    if rgba.len() != width as usize * height as usize * 4 {
+        return Err(AppError::Repository(
+            "pixel buffer does not match the image size".into(),
+        ));
+    }
+    let linear = srgb_to_linear_table();
+    let columns = column_spans(width, out_width);
+    let rows = area_spans(height, out_height);
+    let area = (f64::from(width) / f64::from(out_width) * f64::from(height) / f64::from(out_height))
+        as f32;
+    let out_row_len = out_width as usize;
+    let mut source_row = vec![[0f32; 4]; out_row_len];
+    let mut current = vec![[0f32; 4]; out_row_len];
+    let mut following = vec![[0f32; 4]; out_row_len];
+    let mut out = Vec::with_capacity(out_row_len * out_height as usize * 4);
+    let mut current_index = 0usize;
+    let emit = |row: &[[f32; 4]], out: &mut Vec<u8>| {
+        for sums in row {
+            let alpha = (sums[3] / area).clamp(0.0, 1.0);
+            let scale = if alpha > 0.00001 {
+                1.0 / (alpha * area)
+            } else {
+                0.0
+            };
+            for &channel in &sums[..3] {
+                out.push(linear_to_srgb_u8((channel * scale).clamp(0.0, 1.0)));
+            }
+            out.push((alpha * 255.0).round() as u8);
+        }
+    };
+    // What an opaque source row adds to each output column's alpha: the
+    // area of the source row it covers.
+    let opaque_alpha = columns
+        .iter()
+        .map(|column| {
+            let whole = column.end.saturating_sub(column.start + 2) as f32;
+            column.first_weight + whole + column.last_weight
+        })
+        .collect::<Vec<_>>();
+    for (pixels, row_span) in rgba.chunks_exact(width as usize * 4).zip(&rows) {
+        while row_span.first > current_index {
+            emit(&current, &mut out);
+            std::mem::swap(&mut current, &mut following);
+            following.fill([0.0; 4]);
+            current_index += 1;
+        }
+        let pixels = pixels.as_chunks::<4>().0;
+        let opaque = pixels.iter().all(|pixel| pixel[3] == u8::MAX);
+        for ((sums, column), coverage) in source_row.iter_mut().zip(&columns).zip(&opaque_alpha) {
+            let covered = &pixels[column.start..column.end];
+            let (first, rest) = covered.split_first().expect("a column covers a pixel");
+            let (last, inner) = match rest.split_last() {
+                Some((last, inner)) => (Some(last), inner),
+                None => (None, rest),
+            };
+            if opaque {
+                // Alpha is exactly 1.0: the levels go in as they are.
+                let level = |pixel: &[u8; 4]| {
+                    [
+                        linear[usize::from(pixel[0])],
+                        linear[usize::from(pixel[1])],
+                        linear[usize::from(pixel[2])],
+                    ]
+                };
+                let mut whole = [0f32; 3];
+                for pixel in inner {
+                    let value = level(pixel);
+                    for channel in 0..3 {
+                        whole[channel] += value[channel];
+                    }
+                }
+                let edge = level(first);
+                for channel in 0..3 {
+                    whole[channel] += edge[channel] * column.first_weight;
+                }
+                if let Some(last) = last {
+                    let edge = level(last);
+                    for channel in 0..3 {
+                        whole[channel] += edge[channel] * column.last_weight;
+                    }
+                }
+                *sums = [whole[0], whole[1], whole[2], *coverage];
+            } else {
+                let premultiplied = |pixel: &[u8; 4]| {
+                    let alpha = f32::from(pixel[3]) / 255.0;
+                    [
+                        linear[usize::from(pixel[0])] * alpha,
+                        linear[usize::from(pixel[1])] * alpha,
+                        linear[usize::from(pixel[2])] * alpha,
+                        alpha,
+                    ]
+                };
+                let mut whole = [0f32; 4];
+                for pixel in inner {
+                    let value = premultiplied(pixel);
+                    for channel in 0..4 {
+                        whole[channel] += value[channel];
+                    }
+                }
+                let edge = premultiplied(first);
+                for channel in 0..4 {
+                    whole[channel] += edge[channel] * column.first_weight;
+                }
+                if let Some(last) = last {
+                    let edge = premultiplied(last);
+                    for channel in 0..4 {
+                        whole[channel] += edge[channel] * column.last_weight;
+                    }
+                }
+                *sums = whole;
+            }
+        }
+        for (sums, value) in current.iter_mut().zip(&source_row) {
+            for channel in 0..4 {
+                sums[channel] += value[channel] * row_span.weight;
+            }
+        }
+        if row_span.next_weight > 0.0 {
+            for (sums, value) in following.iter_mut().zip(&source_row) {
+                for channel in 0..4 {
+                    sums[channel] += value[channel] * row_span.next_weight;
+                }
+            }
+        }
+    }
+    while current_index < out_height as usize {
+        emit(&current, &mut out);
+        std::mem::swap(&mut current, &mut following);
+        following.fill([0.0; 4]);
+        current_index += 1;
+    }
+    RgbaImage::from_raw(out_width, out_height, out)
+        .ok_or_else(|| AppError::Repository("shrunk image has the wrong size".into()))
+}
+
 /// AVIF at the poster pipeline's speed and quality, with `exif` attached
 /// when given. Runs on an artwork worker only.
 pub(crate) fn encode_artwork_avif<C: std::ops::Deref<Target = [u8]>>(
@@ -1169,6 +1463,598 @@ mod tests {
                 "factor {factor}: old path off by {old_error}"
             );
         }
+    }
+
+    #[test]
+    fn streaming_shrink_matches_the_premultiplied_box_resample() {
+        let source = graded_alpha_image(48, 72);
+        for factor in [2, 3, 4] {
+            let (width, height) = (48 / factor, 72 / factor);
+            let shrunk = shrink_rgba_linear_area(source.as_raw(), (48, 72), (width, height))
+                .expect("shrink");
+            assert_eq!(shrunk.dimensions(), (width, height));
+            let error = worst_level_error(&shrunk, &reference_box_downscale(&source, factor));
+            assert!(error <= 1.0, "factor {factor}: off by {error} levels");
+        }
+    }
+
+    /// The exact area-weighted premultiplied mean for any shrink, in f64:
+    /// each source pixel counts by how much of the output pixel it covers.
+    fn reference_area_downscale(image: &RgbaImage, width: u32, height: u32) -> Vec<[f64; 4]> {
+        fn overlap(index: u32, out: u32, scale: f64) -> f64 {
+            let (start, end) = (f64::from(out) * scale, f64::from(out + 1) * scale);
+            (f64::from(index + 1).min(end) - f64::from(index).max(start)).max(0.0)
+        }
+        fn to_linear(value: u8) -> f64 {
+            let channel = f64::from(value) / 255.0;
+            if channel <= 0.04045 {
+                channel / 12.92
+            } else {
+                ((channel + 0.055) / 1.055).powf(2.4)
+            }
+        }
+        fn to_srgb_levels(value: f64) -> f64 {
+            let channel = if value <= 0.0031308 {
+                value * 12.92
+            } else {
+                1.055 * value.powf(1.0 / 2.4) - 0.055
+            };
+            channel.clamp(0.0, 1.0) * 255.0
+        }
+        let scale_x = f64::from(image.width()) / f64::from(width);
+        let scale_y = f64::from(image.height()) / f64::from(height);
+        let mut out = Vec::new();
+        for oy in 0..height {
+            for ox in 0..width {
+                let mut sums = [0.0f64; 4];
+                let mut covered = 0.0;
+                for (x, y, pixel) in image.enumerate_pixels() {
+                    let weight = overlap(x, ox, scale_x) * overlap(y, oy, scale_y);
+                    if weight == 0.0 {
+                        continue;
+                    }
+                    covered += weight;
+                    let alpha = f64::from(pixel[3]) / 255.0;
+                    for channel in 0..3 {
+                        sums[channel] += to_linear(pixel[channel]) * alpha * weight;
+                    }
+                    sums[3] += alpha * weight;
+                }
+                let alpha = sums[3] / covered;
+                let colour = |sum: f64| {
+                    if sums[3] > 0.0 {
+                        to_srgb_levels(sum / sums[3])
+                    } else {
+                        0.0
+                    }
+                };
+                out.push([
+                    colour(sums[0]),
+                    colour(sums[1]),
+                    colour(sums[2]),
+                    alpha * 255.0,
+                ]);
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn streaming_shrink_is_the_exact_area_mean_at_any_size() {
+        let opaque = RgbaImage::from_fn(97, 143, |x, y| {
+            image::Rgba([(x * 5) as u8, (y * 3) as u8, ((x ^ y) * 7) as u8, 255])
+        });
+        let graded = graded_alpha_image(97, 143);
+        for source in [&opaque, &graded] {
+            for (width, height) in [(48, 71), (31, 45), (96, 142), (13, 143), (1, 1)] {
+                let shrunk = shrink_rgba_linear_area(source.as_raw(), (97, 143), (width, height))
+                    .expect("shrink");
+                let reference = reference_area_downscale(source, width, height);
+                let error = worst_level_error(&shrunk, &reference);
+                assert!(error <= 1.0, "{width}x{height}: off by {error} levels");
+            }
+        }
+        assert_eq!(
+            shrink_rgba_linear_area(opaque.as_raw(), (97, 143), (97, 143)).expect("same size"),
+            opaque,
+            "a same-size shrink keeps every pixel"
+        );
+    }
+
+    /// An opaque poster-like image: soft gradients, hard-edged blocks and a
+    /// fine grain, from a fixed seed.
+    fn poster_like(width: u32, height: u32) -> RgbaImage {
+        let mut state = 0x2545_F491_4F6C_DD1D_u64;
+        RgbaImage::from_fn(width, height, |x, y| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            let grain = (state & 0x0f) as i32 - 8;
+            let (fx, fy) = (x as f32 / width as f32, y as f32 / height as f32);
+            let mut rgb = [
+                (40.0 + 150.0 * fy) as i32,
+                (30.0 + 90.0 * fx) as i32,
+                (90.0 + 120.0 * (1.0 - fy)) as i32,
+            ];
+            // A title block and a figure with hard edges.
+            if (0.1..0.9).contains(&fx) && (0.78..0.86).contains(&fy) {
+                rgb = [235, 220, 190];
+            } else if (fx - 0.5).powi(2) / 0.04 + (fy - 0.4).powi(2) / 0.06 < 1.0 {
+                rgb = [rgb[0] / 3, rgb[1] / 3 + 20, rgb[2] / 2];
+            }
+            let [r, g, b] = rgb.map(|value| (value + grain).clamp(0, 255) as u8);
+            image::Rgba([r, g, b, 255])
+        })
+    }
+
+    /// The streaming shrink as it stood before the column-span pass, kept
+    /// for the before-and-after timings.
+    fn shrink_before_the_column_spans(
+        rgba: &[u8],
+        (width, height): (u32, u32),
+        (out_width, out_height): (u32, u32),
+    ) -> RgbaImage {
+        let linear = srgb_to_linear_table();
+        let columns = area_spans(width, out_width);
+        let rows = area_spans(height, out_height);
+        let area = (f64::from(width) / f64::from(out_width) * f64::from(height)
+            / f64::from(out_height)) as f32;
+        let out_row_len = out_width as usize;
+        let mut source_row = vec![[0f32; 4]; out_row_len];
+        let mut current = vec![[0f32; 4]; out_row_len];
+        let mut following = vec![[0f32; 4]; out_row_len];
+        let mut out = Vec::with_capacity(out_row_len * out_height as usize * 4);
+        let mut current_index = 0usize;
+        let emit = |row: &[[f32; 4]], out: &mut Vec<u8>| {
+            for sums in row {
+                let alpha = (sums[3] / area).clamp(0.0, 1.0);
+                let scale = if alpha > 0.00001 {
+                    1.0 / (alpha * area)
+                } else {
+                    0.0
+                };
+                for &channel in &sums[..3] {
+                    out.push(linear_to_srgb_u8((channel * scale).clamp(0.0, 1.0)));
+                }
+                out.push((alpha * 255.0).round() as u8);
+            }
+        };
+        for (pixels, row_span) in rgba.chunks_exact(width as usize * 4).zip(&rows) {
+            while row_span.first > current_index {
+                emit(&current, &mut out);
+                std::mem::swap(&mut current, &mut following);
+                following.fill([0.0; 4]);
+                current_index += 1;
+            }
+            source_row.fill([0.0; 4]);
+            for (pixel, column) in pixels.as_chunks::<4>().0.iter().zip(&columns) {
+                let alpha = f32::from(pixel[3]) / 255.0;
+                let value = [
+                    linear[usize::from(pixel[0])] * alpha,
+                    linear[usize::from(pixel[1])] * alpha,
+                    linear[usize::from(pixel[2])] * alpha,
+                    alpha,
+                ];
+                let first = &mut source_row[column.first];
+                for channel in 0..4 {
+                    first[channel] += value[channel] * column.weight;
+                }
+                if column.next_weight > 0.0 {
+                    let next = &mut source_row[column.first + 1];
+                    for channel in 0..4 {
+                        next[channel] += value[channel] * column.next_weight;
+                    }
+                }
+            }
+            for (sums, value) in current.iter_mut().zip(&source_row) {
+                for channel in 0..4 {
+                    sums[channel] += value[channel] * row_span.weight;
+                }
+            }
+            if row_span.next_weight > 0.0 {
+                for (sums, value) in following.iter_mut().zip(&source_row) {
+                    for channel in 0..4 {
+                        sums[channel] += value[channel] * row_span.next_weight;
+                    }
+                }
+            }
+        }
+        while current_index < out_height as usize {
+            emit(&current, &mut out);
+            std::mem::swap(&mut current, &mut following);
+            following.fill([0.0; 4]);
+            current_index += 1;
+        }
+        RgbaImage::from_raw(out_width, out_height, out).unwrap()
+    }
+
+    /// The exact area mean in f64: every source pixel weighted by the area
+    /// it shares with the output pixel, premultiplied in linear light.
+    fn exact_area_mean(
+        rgba: &[u8],
+        (width, height): (u32, u32),
+        (out_width, out_height): (u32, u32),
+    ) -> Vec<u8> {
+        let to_linear = |level: u8| {
+            let channel = f64::from(level) / 255.0;
+            if channel <= 0.04045 {
+                channel / 12.92
+            } else {
+                ((channel + 0.055) / 1.055).powf(2.4)
+            }
+        };
+        let to_srgb = |value: f64| {
+            let channel = if value <= 0.0031308 {
+                value * 12.92
+            } else {
+                1.055 * value.powf(1.0 / 2.4) - 0.055
+            };
+            (channel.clamp(0.0, 1.0) * 255.0).round() as u8
+        };
+        let overlap = |index: u32, source: u32, output: u32| {
+            let scale = f64::from(source) / f64::from(output);
+            let (from, to) = (f64::from(index) * scale, f64::from(index + 1) * scale);
+            (from.floor() as u32..(to.ceil() as u32).min(source))
+                .map(move |s| (s, (f64::from(s + 1)).min(to) - f64::from(s).max(from)))
+        };
+        let mut out = Vec::new();
+        for oy in 0..out_height {
+            for ox in 0..out_width {
+                let mut sums = [0f64; 4];
+                for (sy, wy) in overlap(oy, height, out_height) {
+                    for (sx, wx) in overlap(ox, width, out_width) {
+                        let at = (sy as usize * width as usize + sx as usize) * 4;
+                        let pixel = &rgba[at..at + 4];
+                        let alpha = f64::from(pixel[3]) / 255.0;
+                        let weight = wx * wy;
+                        for channel in 0..3 {
+                            sums[channel] += to_linear(pixel[channel]) * alpha * weight;
+                        }
+                        sums[3] += alpha * weight;
+                    }
+                }
+                let area = f64::from(width) / f64::from(out_width) * f64::from(height)
+                    / f64::from(out_height);
+                let alpha = (sums[3] / area).clamp(0.0, 1.0);
+                for channel in 0..3 {
+                    out.push(if sums[3] > 0.0 {
+                        to_srgb(sums[channel] / sums[3])
+                    } else {
+                        0
+                    });
+                }
+                out.push((alpha * 255.0).round() as u8);
+            }
+        }
+        out
+    }
+
+    #[test]
+    fn the_shrink_stays_within_one_level_of_the_exact_area_mean() {
+        // Opaque, translucent throughout, and opaque with translucent rows
+        // and single translucent pixels, so both row paths and the switch
+        // between them are covered, at whole and fractional ratios.
+        let opaque = poster_like(301, 452);
+        let translucent = graded_alpha_image(301, 452);
+        let mut mixed = poster_like(301, 452);
+        for y in (0..452).step_by(7) {
+            for x in 0..301 {
+                mixed.get_pixel_mut(x, y)[3] = (x % 256) as u8;
+            }
+        }
+        mixed.get_pixel_mut(150, 200)[3] = 254;
+        mixed.get_pixel_mut(0, 451)[3] = 0;
+        for image in [&opaque, &translucent, &mixed] {
+            for size in [
+                (301, 452),
+                (300, 451),
+                (250, 375),
+                (151, 226),
+                (70, 105),
+                (1, 1),
+            ] {
+                let shrunk = shrink_rgba_linear_area(image.as_raw(), (301, 452), size).unwrap();
+                let exact = exact_area_mean(image.as_raw(), (301, 452), size);
+                for (index, (got, want)) in shrunk.as_raw().iter().zip(&exact).enumerate() {
+                    // A colour channel of a pixel with almost no alpha is
+                    // not visible; only its alpha is held to the bound.
+                    let alpha = exact[index / 4 * 4 + 3];
+                    if index % 4 != 3 && alpha <= 1 {
+                        continue;
+                    }
+                    assert!(
+                        got.abs_diff(*want) <= 1,
+                        "301x452 -> {size:?}: byte {index} is {got}, exactly {want}"
+                    );
+                }
+            }
+        }
+    }
+
+    /// Seconds spent in each stage of one staged shrink.
+    #[derive(Clone, Copy, Default)]
+    struct ShrinkStages {
+        premultiply: f64,
+        horizontal: f64,
+        vertical: f64,
+        unpremultiply: f64,
+        to_srgb: f64,
+        write: f64,
+    }
+
+    /// The streaming shrink split into separately timed stages: as it was
+    /// before, or with the column-span pass and the opaque-row path when
+    /// `opaque_path`. It stages each step through its own scratch row so the
+    /// clocks can sit between them, so its total runs a little above the
+    /// real one; its bytes match the version it stands for.
+    fn shrink_staged(
+        rgba: &[u8],
+        (width, height): (u32, u32),
+        (out_width, out_height): (u32, u32),
+        opaque_path: bool,
+    ) -> (Vec<u8>, ShrinkStages) {
+        use std::time::Instant;
+        let mut stages = ShrinkStages::default();
+        let linear = srgb_to_linear_table();
+        let columns = area_spans(width, out_width);
+        let rows = area_spans(height, out_height);
+        let area = (f64::from(width) / f64::from(out_width) * f64::from(height)
+            / f64::from(out_height)) as f32;
+        let out_row_len = out_width as usize;
+        let spans = column_spans(width, out_width);
+        let span_alpha = spans
+            .iter()
+            .map(|column| {
+                let whole = column.end.saturating_sub(column.start + 2) as f32;
+                column.first_weight + whole + column.last_weight
+            })
+            .collect::<Vec<_>>();
+        let mut premultiplied = vec![[0f32; 4]; width as usize];
+        let mut source_row = vec![[0f32; 4]; out_row_len];
+        let mut current = vec![[0f32; 4]; out_row_len];
+        let mut following = vec![[0f32; 4]; out_row_len];
+        let mut straight = vec![[0f32; 3]; out_row_len];
+        let mut alphas = vec![0u8; out_row_len];
+        let mut encoded = vec![0u8; out_row_len * 4];
+        let mut out = Vec::with_capacity(out_row_len * out_height as usize * 4);
+        let mut emit = |row: &[[f32; 4]], out: &mut Vec<u8>, stages: &mut ShrinkStages| {
+            let clock = Instant::now();
+            for ((sums, straight), alpha_out) in row.iter().zip(&mut straight).zip(&mut alphas) {
+                let alpha = (sums[3] / area).clamp(0.0, 1.0);
+                let scale = if alpha > 0.00001 {
+                    1.0 / (alpha * area)
+                } else {
+                    0.0
+                };
+                for channel in 0..3 {
+                    straight[channel] = (sums[channel] * scale).clamp(0.0, 1.0);
+                }
+                *alpha_out = (alpha * 255.0).round() as u8;
+            }
+            let unpremultiplied = Instant::now();
+            for ((pixel, straight), alpha) in encoded
+                .as_chunks_mut::<4>()
+                .0
+                .iter_mut()
+                .zip(&straight)
+                .zip(&alphas)
+            {
+                *pixel = [
+                    linear_to_srgb_u8(straight[0]),
+                    linear_to_srgb_u8(straight[1]),
+                    linear_to_srgb_u8(straight[2]),
+                    *alpha,
+                ];
+            }
+            let converted = Instant::now();
+            out.extend_from_slice(&encoded);
+            let written = Instant::now();
+            stages.unpremultiply += (unpremultiplied - clock).as_secs_f64();
+            stages.to_srgb += (converted - unpremultiplied).as_secs_f64();
+            stages.write += (written - converted).as_secs_f64();
+        };
+        let mut current_index = 0usize;
+        for (pixels, row_span) in rgba.chunks_exact(width as usize * 4).zip(&rows) {
+            while row_span.first > current_index {
+                emit(&current, &mut out, &mut stages);
+                std::mem::swap(&mut current, &mut following);
+                following.fill([0.0; 4]);
+                current_index += 1;
+            }
+            let clock = Instant::now();
+            let pixels = pixels.as_chunks::<4>().0;
+            let opaque = opaque_path && pixels.iter().all(|pixel| pixel[3] == u8::MAX);
+            if opaque {
+                for (value, pixel) in premultiplied.iter_mut().zip(pixels) {
+                    value[0] = linear[usize::from(pixel[0])];
+                    value[1] = linear[usize::from(pixel[1])];
+                    value[2] = linear[usize::from(pixel[2])];
+                }
+            } else {
+                for (value, pixel) in premultiplied.iter_mut().zip(pixels) {
+                    let alpha = f32::from(pixel[3]) / 255.0;
+                    *value = [
+                        linear[usize::from(pixel[0])] * alpha,
+                        linear[usize::from(pixel[1])] * alpha,
+                        linear[usize::from(pixel[2])] * alpha,
+                        alpha,
+                    ];
+                }
+            }
+            let looked_up = Instant::now();
+            if opaque_path {
+                // The column-span pass: whole pixels summed as they are, the
+                // two edge pixels weighted.
+                for ((sums, column), coverage) in source_row.iter_mut().zip(&spans).zip(&span_alpha)
+                {
+                    let covered = &premultiplied[column.start..column.end];
+                    let channels = if opaque { 3 } else { 4 };
+                    let mut whole = [0f32; 4];
+                    if covered.len() > 2 {
+                        for value in &covered[1..covered.len() - 1] {
+                            for channel in 0..channels {
+                                whole[channel] += value[channel];
+                            }
+                        }
+                    }
+                    for channel in 0..channels {
+                        whole[channel] += covered[0][channel] * column.first_weight;
+                    }
+                    if covered.len() > 1 {
+                        for channel in 0..channels {
+                            whole[channel] +=
+                                covered[covered.len() - 1][channel] * column.last_weight;
+                        }
+                    }
+                    if opaque {
+                        whole[3] = *coverage;
+                    }
+                    *sums = whole;
+                }
+            } else {
+                source_row.fill([0.0; 4]);
+                for (value, column) in premultiplied.iter().zip(&columns) {
+                    let first = &mut source_row[column.first];
+                    for channel in 0..4 {
+                        first[channel] += value[channel] * column.weight;
+                    }
+                    if column.next_weight > 0.0 {
+                        let next = &mut source_row[column.first + 1];
+                        for channel in 0..4 {
+                            next[channel] += value[channel] * column.next_weight;
+                        }
+                    }
+                }
+            }
+            let across = Instant::now();
+            for (sums, value) in current.iter_mut().zip(&source_row) {
+                for channel in 0..4 {
+                    sums[channel] += value[channel] * row_span.weight;
+                }
+            }
+            if row_span.next_weight > 0.0 {
+                for (sums, value) in following.iter_mut().zip(&source_row) {
+                    for channel in 0..4 {
+                        sums[channel] += value[channel] * row_span.next_weight;
+                    }
+                }
+            }
+            let down = Instant::now();
+            stages.premultiply += (looked_up - clock).as_secs_f64();
+            stages.horizontal += (across - looked_up).as_secs_f64();
+            stages.vertical += (down - across).as_secs_f64();
+        }
+        while current_index < out_height as usize {
+            emit(&current, &mut out, &mut stages);
+            std::mem::swap(&mut current, &mut following);
+            following.fill([0.0; 4]);
+            current_index += 1;
+        }
+        (out, stages)
+    }
+
+    fn median_ms(mut samples: Vec<f64>) -> f64 {
+        samples.sort_by(f64::total_cmp);
+        samples[samples.len() / 2] * 1000.0
+    }
+
+    /// Times the streaming shrink stage by stage, before and after the
+    /// opaque path, with each one's peak heap beside it, and compares it
+    /// with the resampler. Run single-threaded with
+    /// `--cargo-profile release-thin --run-ignored only --no-capture`.
+    #[test]
+    #[ignore = "measurement"]
+    fn measure_the_streaming_shrink_against_the_resampler() {
+        use std::time::Instant;
+        const RUNS: usize = 21;
+        for ((width, height), (out_width, out_height)) in [
+            ((1000, 1500), (250, 375)),
+            ((1000, 1500), (70, 105)),
+            ((2000, 3000), (1000, 1500)),
+            ((3840, 2160), (1280, 720)),
+            ((2000, 3000), (250, 375)),
+            ((2000, 3000), (70, 105)),
+        ] {
+            let source = poster_like(width, height);
+            let (from, to) = ((width, height), (out_width, out_height));
+            let timed = |shrink: &dyn Fn() -> RgbaImage| {
+                let before = crate::test_alloc::reset_peak();
+                let image = shrink();
+                let peak = crate::test_alloc::peak() - before;
+                drop(image);
+                let samples = (0..RUNS)
+                    .map(|_| {
+                        let clock = Instant::now();
+                        std::hint::black_box(shrink());
+                        clock.elapsed().as_secs_f64()
+                    })
+                    .collect();
+                (median_ms(samples), peak)
+            };
+            let (before_ms, before_peak) =
+                timed(&|| shrink_before_the_column_spans(source.as_raw(), from, to));
+            let (after_ms, after_peak) =
+                timed(&|| shrink_rgba_linear_area(source.as_raw(), from, to).unwrap());
+            let (resize_ms, resize_peak) =
+                timed(&|| resize_rgba_linear_box(&source, out_width, out_height).unwrap());
+            eprintln!(
+                "{width}x{height} -> {out_width}x{out_height}: before {before_ms:.2} ms \
+                 (peak {before_peak} B), after {after_ms:.2} ms (peak {after_peak} B), \
+                 resampler {resize_ms:.2} ms (peak {resize_peak} B)"
+            );
+            let after = shrink_rgba_linear_area(source.as_raw(), from, to).unwrap();
+            let before = shrink_before_the_column_spans(source.as_raw(), from, to);
+            let exact = exact_area_mean(source.as_raw(), from, to);
+            let worst = |image: &RgbaImage| {
+                image
+                    .as_raw()
+                    .iter()
+                    .zip(&exact)
+                    .map(|(a, b)| a.abs_diff(*b))
+                    .max()
+                    .unwrap()
+            };
+            eprintln!(
+                "  max channel error against the exact area mean: before {}, after {}",
+                worst(&before),
+                worst(&after)
+            );
+            for (label, opaque_path) in [("before", false), ("after", true)] {
+                let reference = if opaque_path { &after } else { &before };
+                let mut runs = Vec::new();
+                for _ in 0..RUNS {
+                    let (bytes, stages) = shrink_staged(source.as_raw(), from, to, opaque_path);
+                    assert_eq!(&bytes, reference.as_raw(), "the staged shrink matches");
+                    runs.push(stages);
+                }
+                let stage =
+                    |pick: fn(&ShrinkStages) -> f64| median_ms(runs.iter().map(pick).collect());
+                let columns = [
+                    ("lookup+premultiply", stage(|s| s.premultiply)),
+                    ("horizontal", stage(|s| s.horizontal)),
+                    ("vertical", stage(|s| s.vertical)),
+                    ("unpremultiply", stage(|s| s.unpremultiply)),
+                    ("linear->sRGB", stage(|s| s.to_srgb)),
+                    ("write", stage(|s| s.write)),
+                ];
+                let total: f64 = columns.iter().map(|(_, ms)| ms).sum();
+                let cells = columns
+                    .iter()
+                    .map(|(name, ms)| format!("{name} {ms:.3} ms ({:.1}%)", 100.0 * ms / total))
+                    .collect::<Vec<_>>()
+                    .join(", ");
+                eprintln!("  staged {label}: {cells}; sum {total:.3} ms");
+            }
+        }
+    }
+
+    #[test]
+    fn streaming_shrink_refuses_to_grow_or_misread_a_buffer() {
+        let image = graded_alpha_image(8, 12);
+        assert!(shrink_rgba_linear_area(image.as_raw(), (8, 12), (9, 12)).is_err());
+        assert!(shrink_rgba_linear_area(image.as_raw(), (8, 12), (8, 13)).is_err());
+        assert!(shrink_rgba_linear_area(image.as_raw(), (8, 12), (0, 6)).is_err());
+        assert!(shrink_rgba_linear_area(&image.as_raw()[4..], (8, 12), (4, 6)).is_err());
     }
 
     #[test]

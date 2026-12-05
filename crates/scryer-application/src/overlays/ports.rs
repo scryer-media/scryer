@@ -132,6 +132,10 @@ pub struct PosterOverlayState {
     pub countdown_only: bool,
 }
 
+/// The form of the poster master a source identity was stored for: AVIF,
+/// within the portrait push bounds.
+const MASTER_FORM: &str = "master-avif-1";
+
 /// Everything the pipeline reads about one title, in one round trip.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct PosterOverlayInputs {
@@ -181,12 +185,14 @@ impl PosterOverlayInputs {
             .with_countdown(self.countdown)
     }
 
-    /// Identity of the upstream artwork: a change here means new artwork.
+    /// Identity of the upstream artwork and of the master made from it: a
+    /// change here means a new master. It names the master's form, so a
+    /// title whose stored poster predates masters is fetched once more.
     pub fn source_identity(&self) -> Option<String> {
         let url = self.poster_source_url.as_deref()?;
         Some(match self.poster_source_etag.as_deref() {
-            Some(etag) if !etag.is_empty() => format!("{url}#{etag}"),
-            _ => url.to_string(),
+            Some(etag) if !etag.is_empty() => format!("{MASTER_FORM}:{url}#{etag}"),
+            _ => format!("{MASTER_FORM}:{url}"),
         })
     }
 }
@@ -584,6 +590,45 @@ pub trait PosterOverlayRepository: Send + Sync {
         self.save_states(std::slice::from_ref(state), &[]).await
     }
     async fn delete_states(&self, title_ids: &[String]) -> AppResult<()>;
+    /// Up to `limit` titles, after `after_title_id` in id order, whose
+    /// poster state carries the purge mark and whose master nothing needs
+    /// any more: their library has overlays off, no countdown is pushed from
+    /// the master, and no media server waits for it to be put back. A read
+    /// only.
+    async fn list_purgeable_title_ids(
+        &self,
+        _after_title_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+    /// Delete the poster state of each of `title_ids` that is still
+    /// purgeable, in one transaction, and return the ids deleted. Their
+    /// files are removed only after this commits, and only for those ids.
+    async fn purge_marked_states(&self, _title_ids: &[String]) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+    /// Up to `limit` countdown titles, after `after_title_id` in id order,
+    /// carrying the purge mark in a library with overlays off and still
+    /// holding an overlay drawn before the library was turned off. A read
+    /// only.
+    async fn list_marked_countdown_overlays(
+        &self,
+        _after_title_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+    /// Clear the overlay fields of each of `title_ids` that still qualifies
+    /// for [`Self::list_marked_countdown_overlays`], in one transaction, and
+    /// return the ids cleared. The row stays; its copies are removed only
+    /// after this commits, and its master is kept.
+    async fn clear_marked_countdown_overlays(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
     async fn status_counts(&self) -> AppResult<PosterOverlayStatusCounts>;
 
     /// Every connection with a stored push switch.
@@ -1156,9 +1201,19 @@ pub trait PosterOverlayPlexClient: Send + Sync {
 pub trait PosterOverlayEngine: Send + Sync {
     /// Download the poster to use as a pristine original.
     async fn fetch_source(&self, source_url: &str) -> AppResult<Vec<u8>>;
+    /// The title's poster master: the original as AVIF, no larger than the
+    /// portrait push bounds. Everything Scryer draws for the title starts
+    /// from it.
     async fn read_original(&self, title_id: &str) -> AppResult<Option<Vec<u8>>>;
-    /// Atomically replaces any previous original. Returns its path.
-    async fn store_original(&self, title_id: &str, bytes: Vec<u8>) -> AppResult<String>;
+    /// CPU work on the artwork pool: make the master from a fetched poster
+    /// and atomically replace any previous one. The fetched bytes are not
+    /// kept.
+    async fn store_original(&self, title_id: &str, fetched: Vec<u8>) -> AppResult<StoredOriginal>;
+    /// CPU work on the artwork pool: a master as the plain poster a server
+    /// gets back, fitted within the portrait push bounds and encoded as
+    /// `format` without the marker. Never written to disk.
+    async fn encode_original(&self, master: Vec<u8>, format: PushImageFormat)
+    -> AppResult<Vec<u8>>;
     /// CPU work on the artwork pool: the composed poster and the AVIF
     /// copies the UI serves.
     async fn render(&self, request: PosterOverlayRenderRequest)
@@ -1186,10 +1241,14 @@ pub trait PosterOverlayEngine: Send + Sync {
     ) -> AppResult<Option<Vec<u8>>>;
     /// Removes the title's rendered outputs. Originals are kept.
     async fn remove_outputs(&self, title_id: &str) -> AppResult<()>;
+    /// Removes the title's poster master and any half-written copy of it.
+    /// A master already gone is not an error.
+    async fn remove_master(&self, title_id: &str) -> AppResult<()>;
     /// True when the bytes are a poster this engine produced.
     fn has_marker(&self, bytes: &[u8]) -> bool;
-    /// CPU work on the artwork pool. Returns a JPEG without the overlay
-    /// marker, sized for the editor; it is never stored.
+    /// CPU work off the artwork pool, for a request. Returns a lossy WebP
+    /// without the overlay marker, sized for the editor, or with
+    /// `layer_only` a PNG of the template alone; it is never stored.
     async fn render_preview(&self, request: PosterOverlayPreviewRequest) -> AppResult<Vec<u8>>;
     /// Check an uploaded logo and store it as the list's logo, replacing any
     /// earlier one. Nothing is removed.
@@ -1332,6 +1391,15 @@ pub trait PosterOverlayEngine: Send + Sync {
             "countdown layers are not supported".into(),
         ))
     }
+}
+
+/// A title's poster master as stored.
+#[derive(Clone, Debug)]
+pub struct StoredOriginal {
+    /// Where the master is kept.
+    pub path: String,
+    /// The master's bytes.
+    pub master: Vec<u8>,
 }
 
 /// An image drawn for one request.

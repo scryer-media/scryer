@@ -5,7 +5,10 @@
 //! from the database):
 //!
 //! ```text
-//! overlays/originals/{title_id}           pristine source poster, as fetched
+//! overlays/masters/{title_id}.avif       the title's poster master: the
+//!                                         fetched poster as AVIF, within
+//!                                         1000x1500; the fetched bytes are
+//!                                         not kept
 //! overlays/output/{title_id}/full.avif    served copies, AVIF
 //! overlays/output/{title_id}/w250.avif
 //! overlays/output/{title_id}/w70.avif
@@ -33,8 +36,9 @@
 //! connection's own (for title posters, up to `server-posters` itself); and,
 //! once a connection is deleted, to that connection's own directory under
 //! `item-originals` and `server-posters`, then `server-posters` when empty.
-//! Title originals are only ever replaced by an atomic rename, never
-//! deleted.
+//! A title master is replaced only by an atomic rename. It is removed, with
+//! its temp sibling, only for a title that was deleted or whose poster state
+//! housekeeping has just purged, and only after that commit.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -45,14 +49,14 @@ use scryer_application::overlays::{
     OverlayFields, PosterCountdownStyle, PosterOverlayEngine, PosterOverlayLayerImage,
     PosterOverlayPreviewRequest, PosterOverlayRenderRequest, PosterOverlayRendered,
     PosterOverlayVariant, PushComposeRequest, PushComposeSource, PushImageFormat, PushPixels,
-    PushShape,
+    PushShape, StoredOriginal,
 };
 use scryer_application::{AppError, AppResult};
 
 use super::render::{
     self, BUILTIN_TEMPLATE, COUNTDOWN_BADGE_TEMPLATE, COUNTDOWN_BOOKMARK_TEMPLATE,
     COUNTDOWN_CORNER_LEFT_TEMPLATE, COUNTDOWN_FLAG_TEMPLATE, COUNTDOWN_TEMPLATE, OverlayRenderer,
-    normalize_collection_logo,
+    encode_master, normalize_collection_logo,
 };
 use crate::media::images::processor::HttpTitleImageProcessor;
 
@@ -94,6 +98,19 @@ pub struct OverlayEngine {
     fetcher: Arc<dyn OverlaySourceFetch>,
     /// The artwork pipeline's processor: its pool and its AVIF switch.
     processor: HttpTitleImageProcessor,
+    /// Slots for images drawn while a request waits.
+    request_renders: Arc<tokio::sync::Semaphore>,
+}
+
+/// Images drawn for requests at once: dated posters and previews. Each is
+/// one decode, one draw and one WebP or PNG encode on one thread, so this
+/// bounds their threads and memory as the overlay pass bounds its renders.
+/// Never more than the host's cores: see [`request_render_slots`].
+const REQUEST_RENDERS_IN_FLIGHT: usize = 4;
+
+/// How many request renders run at once on a host with `cores` cores.
+fn request_render_slots(cores: usize) -> usize {
+    REQUEST_RENDERS_IN_FLIGHT.min(cores).max(1)
 }
 
 impl OverlayEngine {
@@ -121,20 +138,19 @@ impl OverlayEngine {
             renderer: OverlayRenderer::new(),
             fetcher,
             processor,
+            request_renders: Arc::new(tokio::sync::Semaphore::new(request_render_slots(
+                std::thread::available_parallelism().map_or(1, |n| n.get()),
+            ))),
         }
     }
 
-    fn originals_dir(&self) -> PathBuf {
-        self.root.join("originals")
+    fn masters_dir(&self) -> PathBuf {
+        self.root.join(MASTERS_DIR)
     }
 
     /// Logos uploaded for collection posters, one PNG per list.
     fn collection_logos_dir(&self) -> PathBuf {
         self.root.join("collection-logos")
-    }
-
-    fn original_path(&self, title_id: &str) -> AppResult<PathBuf> {
-        Ok(self.originals_dir().join(checked_title_id(title_id)?))
     }
 
     fn output_dir(&self, title_id: &str) -> AppResult<PathBuf> {
@@ -177,16 +193,27 @@ impl OverlayEngine {
 
     /// Run `work` with the renderer on a blocking thread of its own, for an
     /// image a request waits on: it must not queue behind a library's worth
-    /// of renders on the artwork pool.
+    /// of renders on the artwork pool. At most [`request_render_slots`] run
+    /// at once. A request past them waits, holding no thread, until one
+    /// finishes; it never fails for want of a slot.
     async fn on_request<T, F>(&self, what: &'static str, work: F) -> AppResult<T>
     where
         T: Send + 'static,
         F: FnOnce(&OverlayRenderer) -> AppResult<T> + Send + 'static,
     {
-        let renderer = self.renderer.clone();
-        tokio::task::spawn_blocking(move || work(&renderer))
+        let slot = self
+            .request_renders
+            .clone()
+            .acquire_owned()
             .await
-            .map_err(|error| AppError::Repository(format!("{what} failed: {error}")))?
+            .map_err(|error| AppError::Repository(format!("{what} failed: {error}")))?;
+        let renderer = self.renderer.clone();
+        tokio::task::spawn_blocking(move || {
+            let _slot = slot;
+            work(&renderer)
+        })
+        .await
+        .map_err(|error| AppError::Repository(format!("{what} failed: {error}")))?
     }
 
     /// Run `work` with the renderer on the artwork pool.
@@ -202,6 +229,8 @@ impl OverlayEngine {
     }
 }
 
+/// Title poster masters, one file per title.
+const MASTERS_DIR: &str = "masters";
 /// Captured season and episode images, one directory per connection.
 const ITEM_ORIGINALS_DIR: &str = "item-originals";
 /// Title posters kept by earlier builds, one directory per connection.
@@ -234,6 +263,10 @@ fn checked_title_id(title_id: &str) -> AppResult<&str> {
             "title id is not usable as an overlay path: {title_id:?}"
         )))
     }
+}
+
+fn master_file_name(title_id: &str) -> AppResult<String> {
+    Ok(format!("{}.avif", checked_title_id(title_id)?))
 }
 
 fn output_file_name(variant: PosterOverlayVariant) -> String {
@@ -321,14 +354,31 @@ impl PosterOverlayEngine for OverlayEngine {
     }
 
     async fn read_original(&self, title_id: &str) -> AppResult<Option<Vec<u8>>> {
-        read_optional(&self.original_path(title_id)?).await
+        read_optional(&self.masters_dir().join(master_file_name(title_id)?)).await
     }
 
-    async fn store_original(&self, title_id: &str, bytes: Vec<u8>) -> AppResult<String> {
-        let name = checked_title_id(title_id)?;
-        let dir = self.originals_dir();
-        write_atomic(&dir, name, &bytes).await?;
-        Ok(dir.join(name).to_string_lossy().into_owned())
+    async fn store_original(&self, title_id: &str, fetched: Vec<u8>) -> AppResult<StoredOriginal> {
+        let name = master_file_name(title_id)?;
+        let master = self
+            .on_pool("poster master encode", move |_| encode_master(&fetched))
+            .await?;
+        let dir = self.masters_dir();
+        write_atomic(&dir, &name, &master).await?;
+        Ok(StoredOriginal {
+            path: dir.join(name).to_string_lossy().into_owned(),
+            master,
+        })
+    }
+
+    async fn encode_original(
+        &self,
+        master: Vec<u8>,
+        format: PushImageFormat,
+    ) -> AppResult<Vec<u8>> {
+        self.on_pool("poster restore encode", move |renderer| {
+            renderer.encode_original(&master, format)
+        })
+        .await
     }
 
     async fn render(
@@ -369,11 +419,10 @@ impl PosterOverlayEngine for OverlayEngine {
     }
 
     async fn render_preview(&self, request: PosterOverlayPreviewRequest) -> AppResult<Vec<u8>> {
-        // An editor preview is one small PNG or JPEG with no AVIF encode, so
+        // An editor preview is one small PNG or WebP with no AVIF encode, so
         // it runs on its own blocking thread instead of queueing on the
         // artwork pool behind a library's worth of renders.
-        let renderer = self.renderer.clone();
-        let preview = tokio::task::spawn_blocking(move || {
+        self.on_request("overlay preview", move |renderer| {
             if request.layer_only {
                 renderer.render_preview_layer(&request.template_svg, &request.values)
             } else {
@@ -383,10 +432,8 @@ impl PosterOverlayEngine for OverlayEngine {
                     &request.values,
                 )
             }
-        });
-        preview
-            .await
-            .map_err(|error| AppError::Repository(format!("overlay preview failed: {error}")))?
+        })
+        .await
     }
 
     async fn store_collection_logo(&self, subscription_id: &str, bytes: Vec<u8>) -> AppResult<()> {
@@ -508,6 +555,13 @@ impl PosterOverlayEngine for OverlayEngine {
             Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
             Err(_) => Ok(()),
         }
+    }
+
+    async fn remove_master(&self, title_id: &str) -> AppResult<()> {
+        let dir = self.masters_dir();
+        let name = master_file_name(title_id)?;
+        remove_if_present(&dir.join(&name)).await?;
+        remove_if_present(&dir.join(temp_name(&name))).await
     }
 
     async fn read_item_original(
@@ -695,5 +749,104 @@ impl PosterOverlayEngine for OverlayEngine {
             })
         })
         .await
+    }
+}
+
+#[cfg(test)]
+mod request_slot_tests {
+    use std::future::Future;
+    use std::task::{Context, Poll, Waker};
+
+    use super::*;
+
+    struct NoFetch;
+
+    #[async_trait]
+    impl OverlaySourceFetch for NoFetch {
+        async fn fetch(&self, _source_url: &str) -> AppResult<Vec<u8>> {
+            Err(AppError::Repository("no source in this test".into()))
+        }
+    }
+
+    #[test]
+    fn request_slots_never_exceed_the_cores() {
+        assert_eq!(request_render_slots(1), 1);
+        assert_eq!(request_render_slots(2), 2);
+        assert_eq!(request_render_slots(4), 4);
+        assert_eq!(request_render_slots(64), REQUEST_RENDERS_IN_FLIGHT);
+        assert_eq!(request_render_slots(0), 1);
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn a_request_past_the_slots_waits_until_one_frees() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Arc::new(OverlayEngine::new(dir.path(), Arc::new(NoFetch)).unwrap());
+        let slots = engine.request_renders.available_permits();
+        assert!((1..=REQUEST_RENDERS_IN_FLIGHT).contains(&slots));
+
+        // Each render says when it starts, then holds its slot until its
+        // Notify is signalled. `notify_one` keeps a permit when no one waits
+        // yet, so a release sent before the render waits is not lost.
+        let (started_tx, mut started_rx) = tokio::sync::mpsc::unbounded_channel::<usize>();
+        let order = Arc::new(std::sync::Mutex::new(Vec::<String>::new()));
+        let render = |index: usize| {
+            let engine = engine.clone();
+            let started_tx = started_tx.clone();
+            let order = order.clone();
+            let release = Arc::new(tokio::sync::Notify::new());
+            let held = release.clone();
+            let run = async move {
+                engine
+                    .on_request("slot test", move |_| {
+                        order.lock().unwrap().push(format!("start {index}"));
+                        started_tx.send(index).unwrap();
+                        tokio::runtime::Handle::current().block_on(held.notified());
+                        Ok(index)
+                    })
+                    .await
+            };
+            (run, release)
+        };
+
+        let mut holders = Vec::new();
+        for index in 0..slots {
+            let (run, release) = render(index);
+            holders.push((tokio::spawn(run), release));
+        }
+        for _ in 0..slots {
+            started_rx.recv().await.unwrap();
+        }
+        assert_eq!(engine.request_renders.available_permits(), 0);
+
+        // One more: polled while every slot is held, it waits for one and
+        // has not started.
+        let (extra, extra_release) = render(slots);
+        let mut extra = Box::pin(extra);
+        let mut cx = Context::from_waker(Waker::noop());
+        assert!(matches!(extra.as_mut().poll(&mut cx), Poll::Pending));
+        assert!(started_rx.try_recv().is_err());
+
+        // A slot frees; only then does it start.
+        let (first, first_release) = holders.remove(0);
+        order.lock().unwrap().push("release 0".into());
+        first_release.notify_one();
+        assert_eq!(first.await.unwrap().unwrap(), 0);
+        let extra = tokio::spawn(extra);
+        assert_eq!(started_rx.recv().await.unwrap(), slots);
+        extra_release.notify_one();
+        assert_eq!(extra.await.unwrap().unwrap(), slots);
+        for (holder, release) in holders {
+            release.notify_one();
+            holder.await.unwrap().unwrap();
+        }
+
+        let order = order.lock().unwrap().clone();
+        let released = order.iter().position(|entry| entry == "release 0").unwrap();
+        let extra_started = order
+            .iter()
+            .position(|entry| *entry == format!("start {slots}"))
+            .unwrap();
+        assert!(released < extra_started, "{order:?}");
+        assert_eq!(engine.request_renders.available_permits(), slots);
     }
 }
