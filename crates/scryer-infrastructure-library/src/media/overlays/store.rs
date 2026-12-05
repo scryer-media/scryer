@@ -227,7 +227,6 @@ fn media_facts_from_row(row: &SqlRow) -> AppResult<OverlayMediaFacts> {
         video_codec: row.opt_text("video_codec")?,
         video_codec_parsed: row.opt_text("video_codec_parsed")?,
         source_type: row.opt_text("source_type")?,
-        additional: row.opt_text("role")?.as_deref() == Some("additional"),
     })
 }
 
@@ -467,10 +466,10 @@ impl PosterOverlayRepository for PosterOverlayStore {
         for row in self
             .fetch_by_ids(
                 "SELECT title_id, video_width, video_height, resolution, video_hdr_format,
-                        audio_codec, audio_profile, audio_channels, edition, file_path, role,
+                        audio_codec, audio_profile, audio_channels, edition, file_path,
                         video_codec, video_codec_parsed, source_type
                    FROM media_files
-                  WHERE role IN ('primary', 'additional') AND title_id IN ({ids})
+                  WHERE title_id IN ({ids})
                   ORDER BY title_id, id",
                 &[],
                 &found,
@@ -1013,10 +1012,9 @@ impl PosterOverlayRepository for PosterOverlayStore {
 
     async fn count_library_episodes_with_file(&self, library_id: &str) -> AppResult<u64> {
         // Titles through a `titles(library_id, ...)` index, their episodes
-        // through `idx_episodes_title`, and the primary-file check through
-        // `idx_file_episode_map_one_primary_per_episode`, whose predicate is
-        // the literal below. An episode with a primary file in several
-        // quality profiles counts once.
+        // through `idx_episodes_title`, and the file check through
+        // `idx_file_episode_map_episode`. An episode with several files
+        // counts once.
         let row = SqlRuntime::fetch_optional(
             self.read(),
             "SELECT COUNT(*) AS items
@@ -1024,8 +1022,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                JOIN episodes e ON e.title_id = t.id
               WHERE t.library_id = {}
                 AND EXISTS (
-                    SELECT 1 FROM file_episode_map m
-                     WHERE m.episode_id = e.id AND m.role = 'primary'
+                    SELECT 1 FROM file_episode_map m WHERE m.episode_id = e.id
                 )",
             &[SqlArg::Text(library_id.to_string())],
         )
@@ -1041,18 +1038,17 @@ impl PosterOverlayRepository for PosterOverlayStore {
         title_id: &str,
     ) -> AppResult<HashMap<String, Vec<OverlayMediaFacts>>> {
         // The series' episodes through `idx_episodes_title`, each one's
-        // primary files through `idx_file_episode_map_one_primary_per_episode`
-        // (its predicate is the literal below), and each file by its primary
-        // key. The map's role decides: a file that is one episode's primary
-        // is never read as another's.
+        // linked files through `idx_file_episode_map_episode`, and each file
+        // by its primary key. Every file linked to an episode counts for it,
+        // in file id order.
         let rows = SqlRuntime::fetch_all(
             self.read(),
-            "SELECT e.id AS episode_id, m.role AS role, f.video_width, f.video_height,
+            "SELECT e.id AS episode_id, f.video_width, f.video_height,
                     f.resolution, f.video_hdr_format, f.audio_codec, f.audio_profile,
                     f.audio_channels, f.edition, f.file_path, f.video_codec,
                     f.video_codec_parsed, f.source_type
                FROM episodes e
-               JOIN file_episode_map m ON m.episode_id = e.id AND m.role = 'primary'
+               JOIN file_episode_map m ON m.episode_id = e.id
                JOIN media_files f ON f.id = m.file_id
               WHERE e.title_id = {}
               ORDER BY e.id, f.id",
@@ -1135,10 +1131,9 @@ impl PosterOverlayRepository for PosterOverlayStore {
         };
         // Each title and its library row by primary key, the titles'
         // episodes through `idx_episodes_title`, each one's master row by
-        // its primary key, and the primary-file check through
-        // `idx_file_episode_map_one_primary_per_episode`, whose predicate is
-        // the literal below. The sort covers the episodes of one page of
-        // titles only.
+        // its primary key, and the file check through
+        // `idx_file_episode_map_episode`. The sort covers the episodes of one
+        // page of titles only.
         let mut candidates = Vec::new();
         for chunk in title_ids.chunks(ID_CHUNK) {
             if candidates.len() >= limit {
@@ -1157,8 +1152,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     AND (em.episode_id IS NULL
                          OR (em.master_state = 'failed' AND em.retry_after <= {{}}))
                     AND EXISTS (
-                        SELECT 1 FROM file_episode_map m
-                         WHERE m.episode_id = e.id AND m.role = 'primary'
+                        SELECT 1 FROM file_episode_map m WHERE m.episode_id = e.id
                     )
                   ORDER BY e.title_id, e.id
                   LIMIT {{}}",
@@ -1207,9 +1201,9 @@ impl PosterOverlayRepository for PosterOverlayStore {
         };
         // Failed rows that are due, in `idx_poster_overlay_episode_masters_retry`
         // order, so no sort; each one's episode, title and library row by
-        // primary key and the primary-file check through
-        // `idx_file_episode_map_one_primary_per_episode`. With nothing due
-        // the range is empty and no row is read.
+        // primary key and the file check through
+        // `idx_file_episode_map_episode`. With nothing due the range is
+        // empty and no row is read.
         let sql = format!(
             "SELECT em.episode_id, e.title_id, e.image_url, em.failure_count, em.retry_after
                FROM poster_overlay_episode_masters em
@@ -1220,8 +1214,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 AND pol.episodes_enabled = {{}}{facet_filter}
                 AND e.image_url IS NOT NULL AND e.image_url <> ''
                 AND EXISTS (
-                    SELECT 1 FROM file_episode_map m
-                     WHERE m.episode_id = e.id AND m.role = 'primary'
+                    SELECT 1 FROM file_episode_map m WHERE m.episode_id = e.id
                 )
               ORDER BY em.retry_after, em.episode_id
               LIMIT {{}}"
@@ -1375,10 +1368,9 @@ impl PosterOverlayRepository for PosterOverlayStore {
     async fn episode_master_counts(&self) -> AppResult<Vec<EpisodeMasterLibraryCounts>> {
         // The switched-on libraries, their titles through a
         // `titles(library_id, ...)` index, the episodes through
-        // `idx_episodes_title`, the primary-file check through
-        // `idx_file_episode_map_one_primary_per_episode` and the master row
-        // by its primary key. An episode with a primary file in several
-        // quality profiles counts once.
+        // `idx_episodes_title`, the file check through
+        // `idx_file_episode_map_episode` and the master row by its primary
+        // key. An episode with several files counts once.
         SqlRuntime::fetch_all(
             self.read(),
             "SELECT pol.library_id,
@@ -1393,8 +1385,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                LEFT JOIN poster_overlay_episode_masters em ON em.episode_id = e.id
               WHERE pol.episodes_enabled = {}
                 AND EXISTS (
-                    SELECT 1 FROM file_episode_map m
-                     WHERE m.episode_id = e.id AND m.role = 'primary'
+                    SELECT 1 FROM file_episode_map m WHERE m.episode_id = e.id
                 )
               GROUP BY pol.library_id",
             &[SqlArg::Bool(true)],
@@ -1418,11 +1409,11 @@ impl PosterOverlayRepository for PosterOverlayStore {
     async fn episode_master_failure_reasons(&self) -> AppResult<Vec<(String, String, i64)>> {
         // Failed rows through the `master_state` prefix of
         // `idx_poster_overlay_episode_masters_retry`, each one's title and
-        // library row by primary key, the primary-file check through
-        // `idx_file_episode_map_one_primary_per_episode`. Every failed row
-        // carries a reason, so the counts per reason add up to the failed
-        // episodes with a primary file in each switched-on library. The
-        // statement grows with failed rows, never with library size.
+        // library row by primary key, the file check through
+        // `idx_file_episode_map_episode`. Every failed row carries a reason,
+        // so the counts per reason add up to the failed episodes with a file
+        // in each switched-on library. The statement grows with failed rows,
+        // never with library size.
         SqlRuntime::fetch_all(
             self.read(),
             "SELECT pol.library_id, em.failure_reason, COUNT(*) AS failures
@@ -1432,8 +1423,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
               WHERE em.master_state = 'failed' AND em.failure_reason IS NOT NULL
                 AND pol.episodes_enabled = {}
                 AND EXISTS (
-                    SELECT 1 FROM file_episode_map m
-                     WHERE m.episode_id = em.episode_id AND m.role = 'primary'
+                    SELECT 1 FROM file_episode_map m WHERE m.episode_id = em.episode_id
                 )
               GROUP BY pol.library_id, em.failure_reason",
             &[SqlArg::Bool(true)],
@@ -1450,7 +1440,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
         .collect()
     }
 
-    async fn remove_episode_masters_without_primary(
+    async fn remove_episode_masters_without_file(
         &self,
         title_ids: &[String],
         excluded_facets: &[String],
@@ -1465,10 +1455,9 @@ impl PosterOverlayRepository for PosterOverlayStore {
         };
         // The titles' episodes through `idx_episodes_title`, each one's
         // master row by its primary key, its title row by primary key, and
-        // the primary-file check through
-        // `idx_file_episode_map_one_primary_per_episode`, whose predicate is
-        // the literal below. Whether an episode lost its file is read from
-        // the catalog, never from an event.
+        // the file check through `idx_file_episode_map_episode`. Whether an
+        // episode lost its files is read from the catalog, never from an
+        // event.
         let sql = format!(
             "SELECT em.episode_id, em.title_id
                FROM episodes e
@@ -1476,8 +1465,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                JOIN titles t ON t.id = e.title_id
               WHERE {facet_filter}e.title_id IN ({{ids}})
                 AND NOT EXISTS (
-                    SELECT 1 FROM file_episode_map m
-                     WHERE m.episode_id = e.id AND m.role = 'primary'
+                    SELECT 1 FROM file_episode_map m WHERE m.episode_id = e.id
                 )"
         );
         let facets: Vec<SqlArg> = excluded_facets.iter().cloned().map(SqlArg::Text).collect();
@@ -1490,8 +1478,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
         if found.is_empty() {
             return Ok(found);
         }
-        // Rows by primary key. An episode given a primary file since the
-        // read keeps its row.
+        // Rows by primary key. An episode given a file since the read keeps
+        // its row.
         let ids = found
             .iter()
             .map(|(episode_id, _)| episode_id.clone())
@@ -1502,11 +1490,10 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 AND NOT EXISTS (
                     SELECT 1 FROM file_episode_map m
                      WHERE m.episode_id = poster_overlay_episode_masters.episode_id
-                       AND m.role = 'primary'
                 )",
             &ids,
         );
-        self.write_all("remove_episode_masters_without_primary", statements)
+        self.write_all("remove_episode_masters_without_file", statements)
             .await?;
         Ok(found)
     }

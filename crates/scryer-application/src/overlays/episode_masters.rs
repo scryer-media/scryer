@@ -98,7 +98,7 @@ pub struct EpisodeMasterFetch {
     pub at: DateTime<Utc>,
 }
 
-/// An episode that needs its master fetched: it has a primary file and an
+/// An episode that needs its master fetched: it has a file and an
 /// upstream still, and either no master row or a failed one whose retry is
 /// due.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -260,7 +260,7 @@ struct EpisodeMasterSweepTotals {
     /// Files kept because a row's id matches theirs only when letter case
     /// is ignored.
     case_differs: usize,
-    /// Rows a full sweep removed because their episode has no primary file.
+    /// Rows a full sweep removed because their episode has no file linked.
     rows_removed: usize,
     foreign: usize,
     temporary: usize,
@@ -282,7 +282,7 @@ const CLEANUP_TITLE_PAGE: usize = 500;
 const SWEEP_DIRECTORIES: usize = 200;
 /// Failed runs in a row after which held cleanups are dropped. The next
 /// full sweep still clears them: it removes the masters of listed titles'
-/// episodes left with no primary file, then the files of rowless masters.
+/// episodes left with no file linked, then the files of rowless masters.
 const CLEANUP_ATTEMPTS: u32 = 3;
 /// Most stills fetched and encoded at once. The encodes run on the artwork
 /// pool, which has two or four workers.
@@ -365,7 +365,7 @@ pub enum EpisodeMasterScope<'a> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EpisodeMasterCleanup<'a> {
     /// Files of these titles were removed: the masters of their episodes
-    /// left with no primary file go, then their directories are swept.
+    /// left with no file go, then their directories are swept.
     FilesRemoved(&'a [String]),
     /// These titles were deleted: their directories are swept.
     TitlesDeleted(&'a [String]),
@@ -382,7 +382,7 @@ pub struct EpisodeMasterRequest {
     pub libraries: std::collections::BTreeSet<String>,
     pub titles: std::collections::BTreeSet<String>,
     pub due_retries: bool,
-    /// Titles whose episodes without a primary file lose their masters.
+    /// Titles whose episodes without a file lose their masters.
     pub cleanup_titles: std::collections::BTreeSet<String>,
     /// Title directories to sweep.
     pub sweep_titles: std::collections::BTreeSet<String>,
@@ -491,7 +491,7 @@ pub fn still_arrived(previous: Option<&str>, next: Option<&str>) -> bool {
 
 impl crate::AppUseCase {
     /// Ask for the masters of `title_ids`, some of whose episodes were just
-    /// given their first still or their primary file by a write that emits
+    /// given their first still or their first file by a write that emits
     /// no master event. In memory only: nothing is written or awaited, and
     /// nothing is asked while no library has its episode switch on.
     pub(crate) fn request_episode_masters_for_titles(&self, title_ids: &[String]) {
@@ -505,7 +505,7 @@ impl crate::AppUseCase {
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct EpisodeMasterLibraryCounts {
     pub library_id: String,
-    /// Episodes with a primary file.
+    /// Episodes with at least one file.
     pub with_file: i64,
     /// Of those, episodes whose master is kept.
     pub ready: i64,
@@ -835,7 +835,7 @@ impl super::AppPosterOverlayServices {
         };
         if !request.cleanup_titles.is_empty() {
             let titles = request.cleanup_titles.iter().cloned().collect::<Vec<_>>();
-            self.remove_masters_without_primary(&titles, excluded_facets)
+            self.remove_masters_without_file(&titles, excluded_facets)
                 .await?;
         }
         let mut counts = self
@@ -856,10 +856,10 @@ impl super::AppPosterOverlayServices {
         Ok(counts)
     }
 
-    /// Remove the master rows of episodes of `title_ids` left with no
-    /// primary file, a page of titles per read. Their files go in the sweep
-    /// that follows, once these removals are committed.
-    async fn remove_masters_without_primary(
+    /// Remove the master rows of episodes of `title_ids` left with no file
+    /// linked, a page of titles per read. Their files go in the sweep that
+    /// follows, once these removals are committed.
+    async fn remove_masters_without_file(
         &self,
         title_ids: &[String],
         excluded_facets: &[String],
@@ -868,7 +868,7 @@ impl super::AppPosterOverlayServices {
         for page in title_ids.chunks(CLEANUP_TITLE_PAGE) {
             removed += self
                 .repository
-                .remove_episode_masters_without_primary(page, excluded_facets)
+                .remove_episode_masters_without_file(page, excluded_facets)
                 .await?
                 .len();
         }
@@ -885,7 +885,7 @@ impl super::AppPosterOverlayServices {
     /// every title directory. A bounded batch of directories is listed at a
     /// time, off the async runtime. A full sweep first removes, for the
     /// titles of the batch's files and outside `excluded_facets`, the
-    /// master rows of episodes with no primary file, the rule a removal
+    /// master rows of episodes with no file linked, the rule a removal
     /// event applies, and commits that before any file goes. The master
     /// rows of the episodes found are then read by id with letter case
     /// ignored; a file is removed only when no row's id matches its own in
@@ -919,7 +919,7 @@ impl super::AppPosterOverlayServices {
                 let checked_at = std::time::Instant::now();
                 if full {
                     // The masters of these titles' episodes left with no
-                    // primary file, as a removal event clears them: their
+                    // file linked, as a removal event clears them: their
                     // rows are removed and committed here, so the row read
                     // below finds none and their files go with the rest.
                     // This catches a cleanup dropped after failing.
@@ -932,7 +932,7 @@ impl super::AppPosterOverlayServices {
                         .collect::<Vec<_>>();
                     totals.rows_removed += self
                         .repository
-                        .remove_episode_masters_without_primary(&titles, excluded_facets)
+                        .remove_episode_masters_without_file(&titles, excluded_facets)
                         .await?
                         .len();
                 }

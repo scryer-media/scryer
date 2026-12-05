@@ -595,13 +595,13 @@ pub trait PosterOverlayRepository: Send + Sync {
     async fn status_counts(&self) -> AppResult<PosterOverlayStatusCounts>;
     /// Titles in one library, for the disk estimate: one `COUNT`.
     async fn count_library_titles(&self, library_id: &str) -> AppResult<u64>;
-    /// Episodes in one library that have a primary file, for the disk
-    /// estimate: one `COUNT`.
+    /// Episodes in one library that have at least one file linked, for the
+    /// disk estimate: one `COUNT`.
     async fn count_library_episodes_with_file(&self, library_id: &str) -> AppResult<u64>;
-    /// The primary files of every episode of one series, by episode id, in
-    /// one read. Only `file_episode_map` rows with role `primary` count, so
-    /// an episode's facts are its own file's, never another episode's or an
-    /// additional version's. Episodes without a primary file are left out.
+    /// The files linked to every episode of one series, by episode id, in
+    /// one read and in file id order. Every `file_episode_map` link counts,
+    /// whatever its role or quality profile; a file covering several
+    /// episodes counts for each. Episodes without a file are left out.
     async fn load_episode_media_facts(
         &self,
         title_id: &str,
@@ -623,7 +623,7 @@ pub trait PosterOverlayRepository: Send + Sync {
     /// order they fell due, keyset-paged after `after` (a retry time and
     /// episode id). Each still qualifies as a candidate: its library has
     /// episode overlays on, its facet is not in `excluded_facets`, and it
-    /// has a primary file and a stored still URL.
+    /// has at least one file and a stored still URL.
     async fn list_due_episode_master_retries(
         &self,
         _after: Option<&(DateTime<Utc>, String)>,
@@ -635,7 +635,7 @@ pub trait PosterOverlayRepository: Send + Sync {
     }
     /// Up to `limit` episodes of `title_ids` whose master is to be fetched:
     /// each belongs to a library with episode overlays on and a facet not in
-    /// `excluded_facets`, has a primary file and a stored still URL, and has
+    /// `excluded_facets`, has at least one file and a stored still URL, and has
     /// either no master row or a failed one whose retry is due by `now`.
     /// Ordered by title and episode id. A fetch recorded for a candidate
     /// takes it out of the next read, so a caller reads again until a read
@@ -675,14 +675,14 @@ pub trait PosterOverlayRepository: Send + Sync {
     async fn episode_master_failure_reasons(&self) -> AppResult<Vec<(String, String, i64)>> {
         Ok(Vec::new())
     }
-    /// Remove the master rows of episodes of `title_ids` that have no
-    /// primary file, leaving out titles of `excluded_facets`. One read per
-    /// chunk of titles; the removal is one transaction, written only when
-    /// the read found something, and checks again that each episode still
-    /// has no primary file. Returns the rows the read found, as
-    /// `(episode id, title id)`; one whose episode gained a primary file
-    /// before the removal keeps its row.
-    async fn remove_episode_masters_without_primary(
+    /// Remove the master rows of episodes of `title_ids` that have no file
+    /// linked, leaving out titles of `excluded_facets`. A file's role or
+    /// quality profile never matters. One read per chunk of titles; the
+    /// removal is one transaction, written only when the read found
+    /// something, and checks again that each episode still has no file.
+    /// Returns the rows the read found, as `(episode id, title id)`; one
+    /// whose episode gained a file before the removal keeps its row.
+    async fn remove_episode_masters_without_file(
         &self,
         _title_ids: &[String],
         _excluded_facets: &[String],

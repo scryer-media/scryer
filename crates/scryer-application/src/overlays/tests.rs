@@ -152,16 +152,15 @@ fn series_aggregate_takes_the_best_value_per_field_across_episodes() {
 }
 
 #[test]
-fn every_distinct_edition_is_listed_primary_first() {
-    let cut = |edition: &str, additional: bool| OverlayMediaFacts {
+fn every_distinct_edition_is_listed_in_file_order() {
+    let cut = |edition: &str| OverlayMediaFacts {
         edition: Some(edition.into()),
-        additional,
         ..facts()
     };
     let fields = OverlayFields::aggregate(&[
-        cut("Theatrical", true),
-        cut("Director's Cut", false),
-        cut("director's cut", false),
+        cut("Director's Cut"),
+        cut("Theatrical"),
+        cut("director's cut"),
         facts(),
     ]);
     assert_eq!(fields.editions, vec!["Director's Cut", "Theatrical"]);
@@ -205,23 +204,23 @@ fn edition_tags_in_file_names_fill_in_unparsed_editions() {
 }
 
 #[test]
-fn additional_versions_add_editions_but_not_quality() {
-    let primary = OverlayMediaFacts {
+fn every_file_adds_its_edition_and_its_quality() {
+    let first = OverlayMediaFacts {
         file_path: Some("/m/Alien 1979 - {edition-Directors Cut}[Bluray-1080p].mkv".into()),
         ..hd_sdr_ac3()
     };
-    let additional = OverlayMediaFacts {
+    let second = OverlayMediaFacts {
         file_path: Some("/m/Alien 1979 - {edition-Theatrical}[Remux-2160p].mkv".into()),
-        additional: true,
         ..uhd_dv_atmos()
     };
-    let fields = OverlayFields::aggregate(&[primary, additional.clone()]);
-    assert_eq!(fields.resolution, Some(OverlayResolution::Hd1080));
-    assert_eq!(fields.hdr, Some(OverlayHdr::Sdr));
+    let fields = OverlayFields::aggregate(&[first.clone(), second.clone()]);
+    assert_eq!(fields.resolution, Some(OverlayResolution::Uhd2160));
     assert_eq!(fields.editions, vec!["Directors Cut", "Theatrical"]);
-    // With no primary file, the additional versions supply quality too.
-    let only_additional = OverlayFields::aggregate(&[additional]);
-    assert_eq!(only_additional.resolution, Some(OverlayResolution::Uhd2160));
+    // The best value does not depend on the order of the files.
+    let reversed = OverlayFields::aggregate(&[second, first]);
+    assert_eq!(reversed.resolution, fields.resolution);
+    assert_eq!(reversed.hdr, fields.hdr);
+    assert_eq!(reversed.audio, fields.audio);
 }
 
 #[test]
@@ -528,19 +527,18 @@ fn video_codec_comes_from_the_probe_then_the_release_name() {
 }
 
 #[test]
-fn a_series_shows_its_most_modern_codec_and_additional_cuts_do_not_count() {
-    let file = |codec: &str, additional: bool| OverlayMediaFacts {
+fn a_series_shows_its_most_modern_codec() {
+    let file = |codec: &str| OverlayMediaFacts {
         video_codec: Some(codec.into()),
-        additional,
         ..facts()
     };
     assert_eq!(
-        OverlayFields::aggregate(&[file("h264", false), file("hevc", false)]).video_codec,
+        OverlayFields::aggregate(&[file("h264"), file("hevc")]).video_codec,
         Some(OverlayVideoCodec::H265)
     );
     assert_eq!(
-        OverlayFields::aggregate(&[file("h264", false), file("av1", true)]).video_codec,
-        Some(OverlayVideoCodec::H264)
+        OverlayFields::aggregate(&[file("h264"), file("av1")]).video_codec,
+        Some(OverlayVideoCodec::Av1)
     );
     for value in OverlayVideoCodec::ALL {
         assert_eq!(OverlayVideoCodec::from_token(value.token()), Some(value));
@@ -548,10 +546,9 @@ fn a_series_shows_its_most_modern_codec_and_additional_cuts_do_not_count() {
 }
 
 #[test]
-fn source_is_the_best_release_source_of_the_primary_files() {
-    let file = |source: &str, additional: bool| OverlayMediaFacts {
+fn source_is_the_best_release_source_of_the_files() {
+    let file = |source: &str| OverlayMediaFacts {
         source_type: Some(source.into()),
-        additional,
         ..facts()
     };
     for (raw, expected) in [
@@ -564,24 +561,21 @@ fn source_is_the_best_release_source_of_the_primary_files() {
         ("BRDISK", OverlaySource::BrDisk),
     ] {
         assert_eq!(
-            OverlayFields::aggregate(&[file(raw, false)]).source,
+            OverlayFields::aggregate(&[file(raw)]).source,
             Some(expected),
             "{raw}"
         );
     }
     assert_eq!(
-        OverlayFields::aggregate(&[file("WEB-DL", false), file("BluRay", false)]).source,
+        OverlayFields::aggregate(&[file("WEB-DL"), file("BluRay")]).source,
         Some(OverlaySource::BluRay)
     );
     assert_eq!(
-        OverlayFields::aggregate(&[file("DVD", false), file("Remux", true)]).source,
-        Some(OverlaySource::Dvd)
+        OverlayFields::aggregate(&[file("DVD"), file("Remux")]).source,
+        Some(OverlaySource::Remux)
     );
-    assert_eq!(
-        OverlayFields::aggregate(&[file("nonsense", false)]).source,
-        None
-    );
-    let values = OverlayFields::aggregate(&[file("BluRay", false)]).template_values();
+    assert_eq!(OverlayFields::aggregate(&[file("nonsense")]).source, None);
+    let values = OverlayFields::aggregate(&[file("BluRay")]).template_values();
     assert_eq!(values["source"], "bluray");
     assert_eq!(values["source_label"], "BLURAY");
     for value in OverlaySource::ALL {

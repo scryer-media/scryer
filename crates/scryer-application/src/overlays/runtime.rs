@@ -27,7 +27,7 @@ const POSTER_EVENT_TYPES: &[DomainEventType] = &[
 ];
 
 /// Events after which an episode of the named title may have gained a
-/// primary file, so may now want its master: an import, a file found by a
+/// file, so may now want its master: an import, a file found by a
 /// scan, an upgrade, a restore from the recycle bin, and a file moved to
 /// other episodes.
 const MASTER_EVENT_TYPES: &[DomainEventType] = &[
@@ -63,7 +63,7 @@ pub(crate) struct OverlayEventScope {
     /// posters' titles: an event that changes no poster draws none.
     pub(crate) master_titles: BTreeSet<String>,
     /// Titles some of whose files were removed: masters of their episodes
-    /// left with no primary file go. The catalog decides, not the event.
+    /// left with no file go. The catalog decides, not the event.
     pub(crate) cleanup_titles: BTreeSet<String>,
     /// Titles deleted: their master files go.
     pub(crate) deleted_titles: BTreeSet<String>,
@@ -362,7 +362,7 @@ pub async fn drain_overlay_events(
         if let Some(overlays) = app.poster_overlays()
             && !scope.master_titles.is_empty()
         {
-            // An episode of these titles may have gained its primary file:
+            // An episode of these titles may have gained a file:
             // keep its still. The master loop fetches it, so poster work for
             // this and later events never waits on the network.
             let titles: Vec<String> = scope.master_titles.iter().cloned().collect();

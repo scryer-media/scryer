@@ -355,7 +355,7 @@ async fn due_retries_are_read_in_due_order_where_masters_are_still_wanted() {
             failed("ep-ready", "series-a", now + Duration::hours(1)),
             // Due, but its library has the episode switch off.
             failed("ep-plain", "plain-a", now - Duration::hours(3)),
-            // Due, but the episode has no primary file.
+            // Due, but the episode has no file.
             failed("ep-no-file", "series-a", now - Duration::hours(4)),
         ])
         .await
@@ -431,7 +431,7 @@ async fn master_counts_cover_switched_on_libraries_and_episodes_with_a_file() {
         .save_episode_master_fetches(&[
             ready("ep-ready", "series-a"),
             failed("ep-wanted", "series-a", now + Duration::hours(1)),
-            // Counted nowhere: no primary file, and a library switched off.
+            // Counted nowhere: no file, and a library switched off.
             failed("ep-no-file", "series-a", now + Duration::hours(1)),
             failed("ep-plain", "plain-a", now + Duration::hours(1)),
         ])
@@ -453,13 +453,14 @@ async fn master_counts_cover_switched_on_libraries_and_episodes_with_a_file() {
             },
             EpisodeMasterLibraryCounts {
                 library_id: SERIES_LIBRARY.into(),
-                // ep-ready, ep-no-still, ep-wanted; ep-no-still has no
+                // ep-ready, ep-no-still, ep-additional-only and ep-wanted,
+                // whatever the role of their file; ep-no-still has no
                 // still, so it is not pending.
-                with_file: 3,
+                with_file: 4,
                 ready: 1,
                 // Failures come from their own statement.
                 failed: 0,
-                pending: 0,
+                pending: 1,
                 top_failure_reason: None,
             },
         ]
@@ -476,7 +477,7 @@ async fn master_counts_cover_switched_on_libraries_and_episodes_with_a_file() {
 }
 
 #[tokio::test]
-async fn candidates_have_a_primary_file_a_still_and_no_usable_master() {
+async fn candidates_have_a_file_a_still_and_no_usable_master() {
     let (_dir, datastore) = services().await;
     let store = seed(&datastore).await;
     let titles = vec!["series-a".to_string(), "anime-a".to_string()];
@@ -486,17 +487,25 @@ async fn candidates_have_a_primary_file_a_still_and_no_usable_master() {
         .list_episode_master_candidates(&titles, &[], now, 10)
         .await
         .unwrap();
-    assert_eq!(ids(&candidates), vec!["ep-anime", "ep-ready", "ep-wanted"]);
-    assert_eq!(candidates[1].image_url, still_url("ep-ready"));
-    assert_eq!(candidates[1].title_id, "series-a");
-    assert_eq!(candidates[1].failure_count, 0);
+    // An episode whose only file is an additional one is a candidate like
+    // any other episode with a file.
+    assert_eq!(
+        ids(&candidates),
+        vec!["ep-anime", "ep-additional-only", "ep-ready", "ep-wanted"]
+    );
+    assert_eq!(candidates[2].image_url, still_url("ep-ready"));
+    assert_eq!(candidates[2].title_id, "series-a");
+    assert_eq!(candidates[2].failure_count, 0);
 
     // The limit cuts the read in title and episode order.
     let limited = store
-        .list_episode_master_candidates(&titles, &[], now, 2)
+        .list_episode_master_candidates(&titles, &[], now, 3)
         .await
         .unwrap();
-    assert_eq!(ids(&limited), vec!["ep-anime", "ep-ready"]);
+    assert_eq!(
+        ids(&limited),
+        vec!["ep-anime", "ep-additional-only", "ep-ready"]
+    );
 
     // A ready master leaves the set; a failure leaves it until its retry is
     // due, and comes back with its count.
@@ -511,13 +520,16 @@ async fn candidates_have_a_primary_file_a_still_and_no_usable_master() {
         .list_episode_master_candidates(&titles, &[], now, 10)
         .await
         .unwrap();
-    assert_eq!(ids(&after), vec!["ep-anime"]);
+    assert_eq!(ids(&after), vec!["ep-anime", "ep-additional-only"]);
     let due = store
         .list_episode_master_candidates(&titles, &[], now + Duration::hours(2), 10)
         .await
         .unwrap();
-    assert_eq!(ids(&due), vec!["ep-anime", "ep-wanted"]);
-    assert_eq!(due[1].failure_count, 1);
+    assert_eq!(
+        ids(&due),
+        vec!["ep-anime", "ep-additional-only", "ep-wanted"]
+    );
+    assert_eq!(due[2].failure_count, 1);
 
     // A title whose library has episode overlays off has none, and a facet
     // turned off for the instance is left out.
@@ -530,7 +542,7 @@ async fn candidates_have_a_primary_file_a_still_and_no_usable_master() {
         .list_episode_master_candidates(&titles, &["anime".to_string()], now, 10)
         .await
         .unwrap();
-    assert_eq!(ids(&without_anime), Vec::<&str>::new());
+    assert_eq!(ids(&without_anime), vec!["ep-additional-only"]);
     let without_anime = store
         .list_episode_master_candidates(
             &titles,
@@ -540,7 +552,7 @@ async fn candidates_have_a_primary_file_a_still_and_no_usable_master() {
         )
         .await
         .unwrap();
-    assert_eq!(ids(&without_anime), vec!["ep-wanted"]);
+    assert_eq!(ids(&without_anime), vec!["ep-additional-only", "ep-wanted"]);
 
     // Nothing is read for no titles.
     assert!(
@@ -684,7 +696,7 @@ async fn master_reads_use_indexes() {
                 AND e.image_url IS NOT NULL AND e.image_url <> ''
                 AND EXISTS (
                     SELECT 1 FROM file_episode_map m
-                     WHERE m.episode_id = e.id AND m.role = 'primary'
+                     WHERE m.episode_id = e.id
                 )
               ORDER BY em.retry_after, em.episode_id
               LIMIT {}",
@@ -709,7 +721,7 @@ async fn master_reads_use_indexes() {
                 AND e.image_url IS NOT NULL AND e.image_url <> ''
                 AND EXISTS (
                     SELECT 1 FROM file_episode_map m
-                     WHERE m.episode_id = e.id AND m.role = 'primary'
+                     WHERE m.episode_id = e.id
                 )
               ORDER BY em.retry_after, em.episode_id
               LIMIT {}",
@@ -732,7 +744,7 @@ async fn master_reads_use_indexes() {
                      OR (em.master_state = 'failed' AND em.retry_after <= {}))
                 AND EXISTS (
                     SELECT 1 FROM file_episode_map m
-                     WHERE m.episode_id = e.id AND m.role = 'primary'
+                     WHERE m.episode_id = e.id
                 )
               ORDER BY e.title_id, e.id
               LIMIT {}",
@@ -805,6 +817,13 @@ async fn master_reads_use_indexes() {
                 "{plan:?}"
             );
         }
+        if sql.contains("file_episode_map") {
+            assert!(
+                plan.iter()
+                    .any(|step| step.contains("idx_file_episode_map_episode ")),
+                "{plan:?}"
+            );
+        }
     }
 }
 
@@ -822,7 +841,7 @@ const MASTER_COUNTS_SQL: &str = "SELECT pol.library_id,
   WHERE pol.episodes_enabled = {}
     AND EXISTS (
         SELECT 1 FROM file_episode_map m
-         WHERE m.episode_id = e.id AND m.role = 'primary'
+         WHERE m.episode_id = e.id
     )
   GROUP BY pol.library_id";
 const MASTER_FAILURE_REASONS_SQL: &str =
@@ -834,7 +853,7 @@ const MASTER_FAILURE_REASONS_SQL: &str =
     AND pol.episodes_enabled = {}
     AND EXISTS (
         SELECT 1 FROM file_episode_map m
-         WHERE m.episode_id = em.episode_id AND m.role = 'primary'
+         WHERE m.episode_id = em.episode_id
     )
   GROUP BY pol.library_id, em.failure_reason";
 
@@ -864,10 +883,7 @@ async fn master_counts_read_through_indexes() {
             "SEARCH em USING",
             "sqlite_autoindex_poster_overlay_episode_masters_1",
         ),
-        (
-            "SEARCH m EXISTS USING",
-            "idx_file_episode_map_one_primary_per_episode",
-        ),
+        ("SEARCH m EXISTS USING", "idx_file_episode_map_episode "),
     ] {
         assert!(
             counts
@@ -896,7 +912,7 @@ async fn master_counts_read_through_indexes() {
 }
 
 /// Times the status statements over a seeded 20,000-title, 400,000-episode
-/// library on SQLite, every episode with a primary file and a still and
+/// library on SQLite, every episode with a file and a still and
 /// half of them with a master: the episode walk once, the failures with
 /// 8,000 and with 80,000 failed masters. A measurement, not a check: run it
 /// on its own with `--run-ignored only`.
@@ -1262,7 +1278,7 @@ async fn a_pass_fetches_each_missing_master_once_and_then_writes_nothing() {
     assert_eq!(
         counts,
         EpisodeMasterPassCounts {
-            fetched: 1,
+            fetched: 2,
             failed: 2
         }
     );
@@ -1271,6 +1287,7 @@ async fn a_pass_fetches_each_missing_master_once_and_then_writes_nothing() {
     assert_eq!(
         urls,
         vec![
+            "https://image.tmdb.org/t/p/original/ep-additional-only.jpg",
             "https://image.tmdb.org/t/p/original/ep-anime.jpg",
             "https://image.tmdb.org/t/p/original/ep-ready.jpg",
             "https://image.tmdb.org/t/p/original/ep-wanted.jpg",
@@ -1284,6 +1301,7 @@ async fn a_pass_fetches_each_missing_master_once_and_then_writes_nothing() {
     assert_eq!(
         states,
         vec![
+            ("ep-additional-only", "ready", None),
             ("ep-anime", "failed", Some("MEDIA_TITLE_IMAGE_TOO_LARGE")),
             ("ep-ready", "ready", None),
             (
@@ -1305,7 +1323,7 @@ async fn a_pass_fetches_each_missing_master_once_and_then_writes_nothing() {
         .await
         .unwrap();
     assert_eq!(counts, EpisodeMasterPassCounts::default());
-    assert_eq!(fetch.fetches.load(Ordering::SeqCst), 3);
+    assert_eq!(fetch.fetches.load(Ordering::SeqCst), 4);
     assert_eq!(master_rows(&datastore).await, rows);
 }
 
@@ -1329,13 +1347,13 @@ async fn named_titles_and_facets_are_honoured() {
         .fetch_episode_masters(EpisodeMasterScope::All, &["anime".to_string()])
         .await
         .unwrap();
-    assert_eq!(counts.fetched, 2);
+    assert_eq!(counts.fetched, 3);
     let counts = overlays
         .fetch_episode_masters(EpisodeMasterScope::Titles(&["anime-a".to_string()]), &[])
         .await
         .unwrap();
     assert_eq!(counts.fetched, 1);
-    assert_eq!(fetch.fetches.load(Ordering::SeqCst), 3);
+    assert_eq!(fetch.fetches.load(Ordering::SeqCst), 4);
 }
 
 /// Generous bound on a wait for a condition; reached only by a failure.
@@ -1382,7 +1400,7 @@ async fn the_master_loop_runs_requests_in_turn_and_stops_when_asked() {
         .await
         .expect("both requests finish")
         .unwrap();
-    for episode_id in ["ep-ready", "ep-wanted", "ep-anime"] {
+    for episode_id in ["ep-additional-only", "ep-ready", "ep-wanted", "ep-anime"] {
         assert_eq!(
             master_state(&datastore, episode_id).await.as_deref(),
             Some("ready"),
@@ -1401,7 +1419,7 @@ async fn the_master_loop_runs_requests_in_turn_and_stops_when_asked() {
     assert!(series < anime, "{urls:?}");
     urls.sort();
     urls.dedup();
-    assert_eq!(urls.len(), 3);
+    assert_eq!(urls.len(), 4);
 
     // Stopping ends the loop mid-fetch; the held still is never recorded.
     episode(
@@ -1682,8 +1700,9 @@ fn sweep_all() -> EpisodeMasterRequest {
     }
 }
 
-/// Keep `ep-ready`, `ep-wanted` and `ep-anime` as masters, with their files
-/// under the returned `overlays/episodes` directory.
+/// Keep `ep-additional-only`, `ep-ready`, `ep-wanted` and `ep-anime` as
+/// masters, with their files under the returned `overlays/episodes`
+/// directory.
 async fn kept_masters(
     datastore: &StoreDatastore,
     data_dir: &std::path::Path,
@@ -1701,7 +1720,7 @@ async fn kept_masters(
         .fetch_episode_masters(EpisodeMasterScope::All, &[])
         .await
         .unwrap();
-    assert_eq!(counts.fetched, 3);
+    assert_eq!(counts.fetched, 4);
     (overlays, files, data_dir.join("overlays/episodes"))
 }
 
@@ -1803,7 +1822,7 @@ async fn a_removed_file_takes_its_master_and_a_replaced_file_keeps_it() {
         .into_iter()
         .map(|(id, ..)| id)
         .collect::<Vec<_>>();
-    assert_eq!(states, vec!["ep-anime", "ep-wanted"]);
+    assert_eq!(states, vec!["ep-additional-only", "ep-anime", "ep-wanted"]);
     let expected = before
         .into_iter()
         .filter(|path| {
@@ -2015,6 +2034,8 @@ async fn deleted_episodes_and_titles_lose_their_files_in_a_sweep() {
             "plain-a/",
             "plain-a/ep-ready.master.webp",
             "series-a/",
+            "series-a/ep-additional-only.master.webp",
+            "series-a/ep-additional-only.small.webp",
             "series-a/ep-ready.master.webp",
             "series-a/ep-ready.small.webp",
         ]
@@ -2359,7 +2380,7 @@ async fn a_full_sweep_clears_a_dropped_cleanup_row_first() {
         .into_iter()
         .map(|(id, ..)| id)
         .collect::<Vec<_>>();
-    assert_eq!(rows, vec!["ep-anime", "ep-wanted"]);
+    assert_eq!(rows, vec!["ep-additional-only", "ep-anime", "ep-wanted"]);
     let removed = files
         .removals
         .lock()
@@ -2412,6 +2433,109 @@ async fn a_full_sweep_keeps_frozen_masters_and_files_whose_row_stays() {
     assert!(master_state(&datastore, "ep-anime").await.is_some());
     assert!(episodes.join("anime-a/ep-anime.master.webp").exists());
     assert!(episodes.join("anime-a/ep-anime.small.webp").exists());
+}
+
+/// An episode whose only file is an additional one keeps its master row and
+/// files through a file-removal cleanup and through a full sweep: a file's
+/// role never decides a master.
+#[tokio::test]
+async fn an_episode_with_only_an_additional_file_keeps_its_master() {
+    let (dir, datastore) = services().await;
+    let (overlays, files, _episodes) = kept_masters(&datastore, dir.path()).await;
+    exec(
+        &datastore,
+        "DELETE FROM file_episode_map WHERE episode_id = 'ep-ready'",
+        Vec::new(),
+    )
+    .await;
+    file(&datastore, "ep-ready", "series-a", "additional").await;
+    let before = tree(dir.path());
+
+    let cleanup = EpisodeMasterRequest {
+        cleanup_titles: ["series-a".to_string()].into(),
+        ..EpisodeMasterRequest::default()
+    };
+    for request in [cleanup, sweep_all()] {
+        overlays
+            .run_episode_master_request(&request, &[])
+            .await
+            .unwrap();
+        assert_eq!(
+            master_state(&datastore, "ep-ready").await.as_deref(),
+            Some("ready"),
+            "{request:?}"
+        );
+        assert_eq!(tree(dir.path()), before, "{request:?}");
+        assert!(files.removals.lock().unwrap().is_empty(), "{request:?}");
+    }
+}
+
+/// A file-removal cleanup removes the master row and files of an episode
+/// left with no file at all, and keeps an upgraded episode's master.
+#[tokio::test]
+async fn a_cleanup_removes_only_the_master_of_an_episode_with_no_file() {
+    let (dir, datastore) = services().await;
+    let (overlays, _files, episodes) = kept_masters(&datastore, dir.path()).await;
+    exec(
+        &datastore,
+        "DELETE FROM file_episode_map WHERE episode_id = 'ep-ready'",
+        Vec::new(),
+    )
+    .await;
+    replace_primary_file(&datastore, "ep-wanted").await;
+
+    let cleanup = EpisodeMasterRequest {
+        cleanup_titles: ["series-a".to_string()].into(),
+        ..EpisodeMasterRequest::default()
+    };
+    overlays
+        .run_episode_master_request(&cleanup, &[])
+        .await
+        .unwrap();
+    assert_eq!(master_state(&datastore, "ep-ready").await, None);
+    assert!(!episodes.join("series-a/ep-ready.master.webp").exists());
+    assert!(!episodes.join("series-a/ep-ready.small.webp").exists());
+    assert_eq!(
+        master_state(&datastore, "ep-wanted").await.as_deref(),
+        Some("ready")
+    );
+    assert!(episodes.join("series-a/ep-wanted.master.webp").exists());
+}
+
+/// An episode with no file linked in any role loses its master row and
+/// files through a full sweep; the others keep theirs.
+#[tokio::test]
+async fn a_full_sweep_removes_the_master_of_an_episode_with_no_file_linked() {
+    let (dir, datastore) = services().await;
+    let (overlays, _files, episodes) = kept_masters(&datastore, dir.path()).await;
+    exec(
+        &datastore,
+        "DELETE FROM file_episode_map WHERE episode_id = 'ep-wanted'",
+        Vec::new(),
+    )
+    .await;
+    let before = tree(dir.path());
+
+    overlays
+        .run_episode_master_request(&sweep_all(), &[])
+        .await
+        .unwrap();
+    assert_eq!(master_state(&datastore, "ep-wanted").await, None);
+    let expected = before
+        .into_iter()
+        .filter(|path| {
+            path != "overlays/episodes/series-a/ep-wanted.master.webp"
+                && path != "overlays/episodes/series-a/ep-wanted.small.webp"
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(tree(dir.path()), expected);
+    assert!(!episodes.join("series-a/ep-wanted.master.webp").exists());
+    let rows = master_rows(&datastore)
+        .await
+        .into_iter()
+        .map(|(id, ..)| id)
+        .collect::<Vec<_>>();
+    assert_eq!(rows, vec!["ep-additional-only", "ep-anime", "ep-ready"]);
 }
 
 /// On a volume that ignores letter case, a name in other case is the live
@@ -2589,22 +2713,21 @@ async fn a_fetch_asked_for_during_a_sweep_runs_before_the_sweep_ends() {
         .unwrap();
 }
 
-/// The cleanup read and the sweep's row check, as the store runs them.
+/// The cleanup read and removal (no file linked, whatever its role), and
+/// the sweep's row check, as the store runs them.
 const CLEANUP_READ_SQL: &str = "SELECT em.episode_id, em.title_id
    FROM episodes e
    JOIN poster_overlay_episode_masters em ON em.episode_id = e.id
    JOIN titles t ON t.id = e.title_id
   WHERE t.facet NOT IN ({}) AND e.title_id IN ({}, {})
     AND NOT EXISTS (
-        SELECT 1 FROM file_episode_map m
-         WHERE m.episode_id = e.id AND m.role = 'primary'
+        SELECT 1 FROM file_episode_map m WHERE m.episode_id = e.id
     )";
 const CLEANUP_DELETE_SQL: &str = "DELETE FROM poster_overlay_episode_masters
   WHERE episode_id IN ({}, {})
     AND NOT EXISTS (
         SELECT 1 FROM file_episode_map m
          WHERE m.episode_id = poster_overlay_episode_masters.episode_id
-           AND m.role = 'primary'
     )";
 const ROW_CHECK_SQL: &str = "SELECT episode_id, title_id FROM poster_overlay_episode_masters
   WHERE lower(episode_id) IN ({}, {})";
@@ -2640,10 +2763,7 @@ async fn cleanup_reads_use_indexes() {
             "SEARCH em USING",
             "sqlite_autoindex_poster_overlay_episode_masters_1",
         ),
-        (
-            "SEARCH m USING",
-            "idx_file_episode_map_one_primary_per_episode",
-        ),
+        ("SEARCH m USING", "idx_file_episode_map_episode "),
     ] {
         assert!(
             read.iter()
@@ -2655,24 +2775,27 @@ async fn cleanup_reads_use_indexes() {
         read.iter().all(|line| !line.starts_with("SCAN")),
         "{read:?}"
     );
-    for (sql, args, index) in [
+    for (sql, indexes) in [
         (
             CLEANUP_DELETE_SQL,
-            vec![text("ep-ready"), text("ep-wanted")],
-            "sqlite_autoindex_poster_overlay_episode_masters_1",
+            &[
+                "sqlite_autoindex_poster_overlay_episode_masters_1",
+                "idx_file_episode_map_episode ",
+            ][..],
         ),
         (
             ROW_CHECK_SQL,
-            vec![text("ep-ready"), text("ep-wanted")],
-            "idx_poster_overlay_episode_masters_id_case",
+            &["idx_poster_overlay_episode_masters_id_case"][..],
         ),
     ] {
-        let plan = plan_of(sql, args).await;
-        assert!(
-            plan.iter()
-                .any(|line| line.contains("SEARCH") && line.contains(index)),
-            "{plan:?}"
-        );
+        let plan = plan_of(sql, vec![text("ep-ready"), text("ep-wanted")]).await;
+        for index in indexes {
+            assert!(
+                plan.iter()
+                    .any(|line| line.contains("SEARCH") && line.contains(index)),
+                "{index}: {plan:?}"
+            );
+        }
         assert!(
             plan.iter().all(|line| !line.starts_with("SCAN")),
             "{plan:?}"
@@ -2706,7 +2829,7 @@ async fn measure_a_sweep_that_finds_nothing() {
              SELECT printf('%s-e%02d', t.id, n.i), t.id, 'standard', '2026-01-01T00:00:00Z'
                FROM titles t CROSS JOIN n"
         ),
-        // Every episode keeps its primary file, so a full sweep keeps its
+        // Every episode keeps its file, so a full sweep keeps its
         // master.
         "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
          SELECT 'file-' || e.id, e.title_id, '/episode-fixture/' || e.id || '.mkv', 1,

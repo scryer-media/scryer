@@ -1006,7 +1006,7 @@ impl AppPosterOverlayServices {
         self.request_episode_masters(super::EpisodeMasterScope::DueRetries);
         // Master files left without a master (an episode, title or library
         // deleted, a removal that failed), and the masters of episodes left
-        // with no primary file whose cleanup was dropped, go in one sweep of
+        // with no file linked whose cleanup was dropped, go in one sweep of
         // every title directory, after that request's fetches have saved
         // their rows.
         self.request_episode_master_cleanup(super::EpisodeMasterCleanup::Sweep);
@@ -1058,9 +1058,9 @@ impl AppPosterOverlayServices {
         Ok(summary)
     }
 
-    /// The badge fields of every episode of one series that has a primary
-    /// file, by episode id, from one read. Each episode's fields come from
-    /// its own primary files only; title-wide fields (series status,
+    /// The badge fields of every episode of one series that has a file, by
+    /// episode id, from one read. Each episode's fields come from the files
+    /// linked to it, whatever their role; title-wide fields (series status,
     /// ratings, the countdown) are not filled here.
     pub async fn episode_overlay_fields(
         &self,

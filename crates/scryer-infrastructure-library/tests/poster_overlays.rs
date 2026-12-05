@@ -633,8 +633,9 @@ async fn renders_from_the_title_poster_url_when_the_image_cache_is_empty(
         .await
         .unwrap();
 
-    // A second cut beside the primary file: its edition comes only from the
-    // `{edition-...}` tag in its name.
+    // A second cut beside the first file, stored as an additional version:
+    // its edition comes only from the `{edition-...}` tag in its name, and
+    // its role does not matter.
     exec(
         &datastore,
         "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at,
@@ -656,8 +657,8 @@ async fn renders_from_the_title_poster_url_when_the_image_cache_is_empty(
         .unwrap();
     assert!(fields.contains("\"edition\":\"theatrical\""), "{fields}");
     assert!(
-        fields.contains("\"resolution\":\"1080p\""),
-        "the additional 4K cut must not raise the primary's resolution: {fields}"
+        fields.contains("\"resolution\":\"2160p\""),
+        "every file counts for quality, whatever its role: {fields}"
     );
     assert!(
         overlays
@@ -3724,8 +3725,8 @@ async fn the_episode_switch_starts_off_and_is_stored_apart_from_the_poster_switc
     }
 }
 
-/// The disk estimate counts a library's titles, and its episodes with a
-/// primary file once each, from indexes on SQLite.
+/// The disk estimate counts a library's titles, and its episodes with at
+/// least one file once each, from indexes on SQLite.
 #[tokio::test]
 async fn the_disk_estimate_counts_titles_and_episodes_with_a_file_from_indexes() {
     let dir = tempfile::tempdir().unwrap();
@@ -3817,18 +3818,31 @@ async fn the_disk_estimate_counts_titles_and_episodes_with_a_file_from_indexes()
 
     let store = PosterOverlayStore::new(datastore.clone());
 
-    // Per-episode facts: each episode's own primary files, nothing else.
+    // Per-episode facts: every file linked to the episode, whatever its role
+    // or quality profile, in file id order; an episode with no file is left
+    // out.
     let episodes = store.load_episode_media_facts("series-a").await.unwrap();
-    assert_eq!(episodes.keys().collect::<Vec<_>>(), vec!["ep-primary"]);
-    let paths = episodes["ep-primary"]
-        .iter()
-        .map(|facts| (facts.file_path.as_deref().unwrap(), facts.additional))
-        .collect::<Vec<_>>();
+    let mut keys = episodes.keys().collect::<Vec<_>>();
+    keys.sort();
+    assert_eq!(keys, vec!["ep-additional", "ep-primary"]);
+    let paths = |episode: &str| {
+        episodes[episode]
+            .iter()
+            .map(|facts| facts.file_path.as_deref().unwrap())
+            .collect::<Vec<_>>()
+    };
     assert_eq!(
-        paths,
+        paths("ep-primary"),
         vec![
-            ("/overlay-fixture/file-a-main.mkv", false),
-            ("/overlay-fixture/file-a-slot.mkv", false),
+            "/overlay-fixture/file-a-main.mkv",
+            "/overlay-fixture/file-a-slot.mkv",
+        ]
+    );
+    assert_eq!(
+        paths("ep-additional"),
+        vec![
+            "/overlay-fixture/file-a-extra.mkv",
+            "/overlay-fixture/file-a-main.mkv",
         ]
     );
     assert!(
@@ -3845,7 +3859,7 @@ async fn the_disk_estimate_counts_titles_and_episodes_with_a_file_from_indexes()
             .count_library_episodes_with_file(LIBRARY)
             .await
             .unwrap(),
-        1
+        2
     );
     assert_eq!(store.count_library_titles("library-none").await.unwrap(), 0);
 
@@ -3857,12 +3871,11 @@ async fn the_disk_estimate_counts_titles_and_episodes_with_a_file_from_indexes()
            JOIN episodes e ON e.title_id = t.id
           WHERE t.library_id = {}
             AND EXISTS (
-                SELECT 1 FROM file_episode_map m
-                 WHERE m.episode_id = e.id AND m.role = 'primary'
+                SELECT 1 FROM file_episode_map m WHERE m.episode_id = e.id
             )",
-        "EXPLAIN QUERY PLAN SELECT e.id AS episode_id, m.role AS role, f.video_width
+        "EXPLAIN QUERY PLAN SELECT e.id AS episode_id, f.video_width
            FROM episodes e
-           JOIN file_episode_map m ON m.episode_id = e.id AND m.role = 'primary'
+           JOIN file_episode_map m ON m.episode_id = e.id
            JOIN media_files f ON f.id = m.file_id
           WHERE e.title_id = {}
           ORDER BY e.id, f.id",
@@ -3881,10 +3894,12 @@ async fn the_disk_estimate_counts_titles_and_episodes_with_a_file_from_indexes()
             "{plan:?}"
         );
         if sql.contains("file_episode_map") {
-            assert!(
-                plan.iter().any(|step| step.contains("idx_episodes_title")),
-                "{plan:?}"
-            );
+            for index in ["idx_episodes_title", "idx_file_episode_map_episode "] {
+                assert!(
+                    plan.iter().any(|step| step.contains(index)),
+                    "{index}: {plan:?}"
+                );
+            }
         }
     }
 }
