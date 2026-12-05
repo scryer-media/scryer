@@ -107,7 +107,7 @@ fn fixed_point_simd_kernels_match_scalar_exactly() {
             let taps = fixed_taps(from, to, false);
             // Tails past every vector width: 16-, 8- and 4-wide loops, and
             // the 32- and 64-wide AVX-512 ones.
-            for width in [4 * 37, 3 * 37 + 2, 43, 113, 64 * 3 + 61] {
+            for width in [4 * 37, 3 * 37 + 2, 43, 77, 64 * 3 + 61] {
                 let ring: Vec<i16> = (0..taps.len * width)
                     .map(|_| (next() % 20000) as i16 - 2000)
                     .collect();

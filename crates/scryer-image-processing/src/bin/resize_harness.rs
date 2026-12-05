@@ -293,21 +293,26 @@ fn cpu_features() -> Vec<&'static str> {
             found.push("sve2");
         }
     }
-    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    #[cfg(target_arch = "x86_64")]
     {
-        use std::arch::is_x86_feature_detected as has;
-        if has!("sse4.1") {
-            found.push("sse4.1");
+        macro_rules! detect {
+            ($($feature:tt),*) => {
+                $(if std::arch::is_x86_feature_detected!($feature) {
+                    found.push($feature);
+                })*
+            };
         }
-        if has!("avx2") {
-            found.push("avx2");
-        }
-        if has!("fma") {
-            found.push("fma");
-        }
-        if has!("avx512bw") {
-            found.push("avx512bw");
-        }
+        detect!(
+            "ssse3",
+            "sse4.1",
+            "avx2",
+            "fma",
+            "avxvnni",
+            "avx512f",
+            "avx512bw",
+            "avx512vl",
+            "avx512vnni"
+        );
     }
     found
 }

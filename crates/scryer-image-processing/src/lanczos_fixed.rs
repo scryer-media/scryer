@@ -43,15 +43,27 @@ pub enum Kernel {
     Scalar,
     /// Arm NEON, on aarch64.
     Neon,
-    /// SSE4.1, on x86 hosts that have it.
-    Sse41,
-    /// AVX2, on x86 hosts that have it and SSE4.1.
+    /// SSE2, on every x86-64 host.
+    Sse2,
+    /// SSSE3, on x86-64 hosts that have it.
+    Ssse3,
+    /// AVX2, on x86-64 hosts that have it and SSSE3.
     Avx2,
+    /// AVX2 with AVX-VNNI's fused multiply-add, on x86-64 hosts that have
+    /// both.
+    AvxVnni,
 }
 
 impl Kernel {
     /// Every kernel, on any host.
-    pub const ALL: [Self; 4] = [Self::Scalar, Self::Neon, Self::Sse41, Self::Avx2];
+    pub const ALL: [Self; 6] = [
+        Self::Scalar,
+        Self::Neon,
+        Self::Sse2,
+        Self::Ssse3,
+        Self::Avx2,
+        Self::AvxVnni,
+    ];
 
     /// The kernels this host can run, fastest last.
     pub fn available() -> Vec<Self> {
@@ -59,19 +71,24 @@ impl Kernel {
         if cfg!(target_arch = "aarch64") {
             kernels.push(Self::Neon);
         }
-        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        #[cfg(target_arch = "x86_64")]
         {
-            if x86::has_sse41() {
-                kernels.push(Self::Sse41);
+            kernels.push(Self::Sse2);
+            if x86::has_ssse3() {
+                kernels.push(Self::Ssse3);
             }
             if x86::has_avx2() {
                 kernels.push(Self::Avx2);
+            }
+            if x86::has_avx_vnni() {
+                kernels.push(Self::AvxVnni);
             }
         }
         kernels
     }
 
-    /// The kernel [`resize_opaque`] picks on this host.
+    /// The kernel [`resize_opaque`] picks on this host: never the scalar
+    /// one on x86-64 or aarch64, which always have SSE2 or NEON.
     pub fn dispatched() -> Self {
         *Self::available().last().unwrap_or(&Self::Scalar)
     }
@@ -80,8 +97,10 @@ impl Kernel {
         match self {
             Self::Scalar => "scalar",
             Self::Neon => "neon",
-            Self::Sse41 => "sse4.1",
+            Self::Sse2 => "sse2",
+            Self::Ssse3 => "ssse3",
             Self::Avx2 => "avx2",
+            Self::AvxVnni => "avx-vnni",
         }
     }
 
@@ -243,10 +262,14 @@ impl Kernel {
         match self {
             #[cfg(target_arch = "aarch64")]
             Self::Neon => neon::PASSES,
-            #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
-            Self::Sse41 if x86::has_sse41() => x86::SSE41,
-            #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+            #[cfg(target_arch = "x86_64")]
+            Self::Sse2 => x86::SSE2,
+            #[cfg(target_arch = "x86_64")]
+            Self::Ssse3 if x86::has_ssse3() => x86::SSSE3,
+            #[cfg(target_arch = "x86_64")]
             Self::Avx2 if x86::has_avx2() => x86::AVX2,
+            #[cfg(target_arch = "x86_64")]
+            Self::AvxVnni if x86::has_avx_vnni() => x86::AVX_VNNI,
             _ => Passes {
                 across4: across_scalar::<4>,
                 across3: |taps, rgb, _, out| across_scalar::<3>(taps, rgb, out),
@@ -359,7 +382,7 @@ pub(super) fn rgb_to_rgba_scalar(rgb: &[u8], rgba: &mut [u8]) {
     }
 }
 
-#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[cfg(target_arch = "x86_64")]
 #[path = "lanczos_fixed_x86.rs"]
 mod x86;
 
