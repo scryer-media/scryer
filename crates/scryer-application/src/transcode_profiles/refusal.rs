@@ -41,6 +41,9 @@ pub const EXPERT_VALUE_INVALID: &str = "TRANSCODE_PROFILE_EXPERT_VALUE_INVALID";
 pub const IN_USE: &str = "TRANSCODE_PROFILE_IN_USE";
 /// No quality profile has the given id.
 pub const QUALITY_PROFILE_NOT_FOUND: &str = "TRANSCODE_PROFILE_QUALITY_PROFILE_NOT_FOUND";
+/// The quality profile is a built-in default that has not been saved, so a
+/// choice for it has nowhere to be kept.
+pub const QUALITY_PROFILE_NOT_SAVED: &str = "TRANSCODE_PROFILE_QUALITY_PROFILE_NOT_SAVED";
 
 /// Every reason owned by transcode profiles.
 pub const ALL: &[&str] = &[
@@ -59,6 +62,7 @@ pub const ALL: &[&str] = &[
     EXPERT_VALUE_INVALID,
     IN_USE,
     QUALITY_PROFILE_NOT_FOUND,
+    QUALITY_PROFILE_NOT_SAVED,
 ];
 
 /// The setting a refusal is about, as its path in the profile input.

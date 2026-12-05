@@ -960,6 +960,14 @@ impl AppUseCase {
     ) -> AppResult<Option<QualityProfileTranscoding>> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageCatalogSettings)
             .await?;
+        // Held like a quality profile save, so a save cannot remove the profile
+        // between this check and the write.
+        let _profile_reference_guard = self
+            .runtime
+            .catalog
+            .quality_profile_reference_lock
+            .lock()
+            .await;
         let settings = self.load_quality_profile_settings().await?;
         let quality_profile_id = crate::settings::runtime::quality_profile_by_id(
             &settings.profiles,
@@ -972,6 +980,27 @@ impl AppUseCase {
                 format!("quality profile {quality_profile_id}"),
             )
         })?;
+        // A choice is kept for as long as the quality profile's stored row. A
+        // built-in default shown while no profile is stored has no row: the next
+        // quality profile save would drop the choice without a word, so it is
+        // refused until the profile is saved.
+        if choice.is_some()
+            && !self
+                .services
+                .config
+                .quality_profiles
+                .list_quality_profiles(crate::settings::keys::SETTINGS_SCOPE_SYSTEM, None)
+                .await?
+                .iter()
+                .any(|profile| profile.id == quality_profile_id)
+        {
+            return Err(AppError::validation_refused(
+                refusal::QUALITY_PROFILE_NOT_SAVED,
+                format!(
+                    "quality profile {quality_profile_id} is a built-in default that has not been saved yet; save it before choosing a transcode profile for it"
+                ),
+            ));
+        }
         let repository = &self.services.config.transcode_profiles;
         let stored = match choice {
             None => {

@@ -8,6 +8,24 @@ fn draft(name: &str) -> TranscodeProfileDraft {
     crate::transcode_profiles::tests::simple_draft(name)
 }
 
+/// Saves the built-in default quality profile, as settings bootstrap does on
+/// every start, so a transcode choice for it has a stored row to live with.
+async fn save_default_quality_profile(app: &AppUseCase, admin: &User) {
+    app.save_quality_profile_settings(
+        admin,
+        crate::SaveQualityProfileSettings {
+            profiles: vec![crate::builtin_default_quality_profile()],
+            replace_existing: true,
+            global_profile_id: None,
+            category_selections: Vec::new(),
+            global_scoring_persona: None,
+            category_persona_selections: Vec::new(),
+        },
+    )
+    .await
+    .expect("default quality profile saved");
+}
+
 fn without_catalog_settings() -> User {
     let mut user = test_admin_user();
     user.authorization.app = AppPermissionMask::from_permissions([AppPermission::ManageUsers]);
@@ -207,5 +225,56 @@ async fn transcode_profiles_need_catalog_settings_permission() {
             .expect("listed")
             .len(),
         1
+    );
+}
+
+/// A built-in default shown while no quality profile is stored has no row to
+/// keep a choice with, so the choice is refused rather than dropped by the
+/// next save; once the profile is saved the same choice is kept.
+#[tokio::test]
+async fn a_choice_for_an_unsaved_built_in_quality_profile_is_refused() {
+    let (mut app, admin) = bootstrap();
+    // No stored quality profile: the built-ins are offered from memory.
+    app.services.config.quality_profiles = Arc::new(StoredQualityProfileRepo::default());
+    let profile = app
+        .create_transcode_profile(&admin, draft("Archive"))
+        .await
+        .expect("created");
+    let choose = || {
+        app.set_quality_profile_transcoding(
+            &admin,
+            crate::BUILTIN_DEFAULT_QUALITY_PROFILE_ID,
+            Some((profile.id.clone(), TranscodeOriginal::Keep)),
+        )
+    };
+
+    let error = choose().await.expect_err("the built-in default is not saved");
+    assert_eq!(
+        error.validation_reason(),
+        Some(refusal::QUALITY_PROFILE_NOT_SAVED)
+    );
+    assert!(
+        app.list_quality_profile_transcodings(&admin)
+            .await
+            .expect("listed")
+            .is_empty()
+    );
+    // Clearing a choice it never had stays allowed.
+    assert_eq!(
+        app.set_quality_profile_transcoding(&admin, crate::BUILTIN_DEFAULT_QUALITY_PROFILE_ID, None)
+            .await
+            .expect("cleared"),
+        None
+    );
+
+    save_default_quality_profile(&app, &admin).await;
+    let stored = choose().await.expect("stored").expect("a choice");
+    save_default_quality_profile(&app, &admin).await;
+    assert_eq!(
+        app.list_quality_profile_transcodings(&admin)
+            .await
+            .expect("listed"),
+        vec![stored],
+        "saving the quality profile again keeps the choice"
     );
 }
