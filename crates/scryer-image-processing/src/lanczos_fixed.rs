@@ -356,11 +356,8 @@ pub(super) enum Across {
     Bytes {
         /// RGBA: taps, source row, ring row.
         four: fn(&FixedTaps, &[u8], &mut [i16]),
-        /// RGB: taps, RGB row, the row widened to four bytes a pixel (read
-        /// only when `reads_widened`), ring row.
-        three: fn(&FixedTaps, &[u8], &[u8], &mut [i16]),
-        /// Whether `three` reads the widened row, so a resize makes one.
-        reads_widened: bool,
+        /// RGB: taps, source row, ring row.
+        three: fn(&FixedTaps, &[u8], &mut [i16]),
     },
     /// From the row paired once.
     #[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))]
@@ -394,8 +391,7 @@ pub(super) struct Passes {
 const SCALAR_PASSES: Passes = Passes {
     across: Across::Bytes {
         four: across_scalar::<4>,
-        three: |taps, rgb, _, out| across_scalar::<3>(taps, rgb, out),
-        reads_widened: false,
+        three: across_scalar::<3>,
     },
     down: down_scalar,
     widen: rgb_to_rgba_scalar,
@@ -436,14 +432,12 @@ pub(super) fn across<const L: usize>(
 ) -> Vec<i16> {
     let mut out = vec![0i16; to as usize * L];
     match kernel.passes().across {
-        Across::Bytes { four, three, .. } => {
+        Across::Bytes { four, three } => {
             let taps = fixed_taps(from, to, true);
             if L == 4 {
                 four(&taps, source, &mut out);
             } else {
-                let mut widened = vec![0u8; from as usize * 4];
-                (kernel.passes().widen)(source, &mut widened);
-                three(&taps, source, &widened, &mut out);
+                three(&taps, source, &mut out);
             }
         }
         Across::Paired(paired) => {
@@ -600,19 +594,6 @@ mod neon {
         },
         down: |ring, rows, weights, out| unsafe { down(ring, rows, weights, out) },
         widen: |rgb, rgba| unsafe { rgb_to_rgba(rgb, rgba) },
-    };
-
-    /// [`PASSES`] with each RGB row first spread to RGBA, which the RGBA
-    /// across then reads: the path the harness times the direct RGB read
-    /// against.
-    #[cfg(feature = "harness")]
-    pub(super) const WIDENED: Passes = Passes {
-        across: Across::Bytes {
-            four: super::across_scalar::<4>,
-            three: |taps, _, widened, out| unsafe { across_colour::<4>(taps, widened, out) },
-            reads_widened: true,
-        },
-        ..PASSES
     };
 
     /// The three colour sums of pixel `i` into `out`, which holds `count`
@@ -892,7 +873,7 @@ impl Target {
         let (width, height) = (width as usize, height as usize);
         let source_lanes = lanes.bytes();
         let lanes = match (lanes, passes.across) {
-            (Lanes::Rgba, Across::Bytes { reads_widened: false, .. }) => 4,
+            (Lanes::Rgba, Across::Bytes { .. }) => 4,
             _ => 3,
         };
         Self {
@@ -916,24 +897,20 @@ impl Target {
         }
     }
 
-    /// Source row `y`: its bytes, the row widened to four bytes a pixel
-    /// (when the kernel reads that) and its pairs (when the kernel reads
+    /// Source row `y`: its bytes and its pairs (when the kernel reads
     /// those).
-    fn push<const S: u8>(&mut self, y: usize, source: &[u8], widened: &[u8], pairs: &[i16]) {
+    fn push<const S: u8>(&mut self, y: usize, source: &[u8], pairs: &[i16]) {
         let len = self.width * self.lanes;
         let slot = (y % self.ring_rows) * len;
         let filtered = &mut self.ring[slot..slot + len];
         match (&self.across, self.passes.across) {
-            (Some(AcrossTaps::Bytes(taps)), Across::Bytes { four, three, .. })
+            (Some(AcrossTaps::Bytes(taps)), Across::Bytes { four, three })
                 if S >= stop::ACROSS =>
             {
                 if self.lanes == 4 {
                     four(taps, source, filtered)
-                } else if self.source_lanes == 4 {
-                    // `three` reads only the four-byte row here.
-                    three(taps, source, source, filtered)
                 } else {
-                    three(taps, source, widened, filtered)
+                    three(taps, source, filtered)
                 }
             }
             (Some(AcrossTaps::Bytes(taps)), Across::Colour { four, three })
@@ -1028,17 +1005,14 @@ impl Target {
 /// Each target holds its taps, `taps` rows of its own width in the ring
 /// (`i16` per lane) and its output; no source row is kept after
 /// [`push`](Self::push) returns, so a decoder can hand rows over as it
-/// produces them. RGB rows that a kernel reads four bytes a pixel are
-/// spread once into one row-sized buffer shared by every target, and so
-/// are the pairs of a kernel that reads those.
+/// produces them. A kernel that reads pairs has each row paired once into
+/// one buffer shared by every target.
 pub struct OpaqueResize {
     passes: Passes,
     lanes: Lanes,
     source: (u32, u32),
     pushed: u32,
     targets: Vec<Target>,
-    /// The current RGB row at four bytes a pixel; empty when unread.
-    widened: Vec<u8>,
     /// The current row's pairs, long enough for every target's windows;
     /// empty when unread.
     pairs: Vec<i16>,
@@ -1054,38 +1028,7 @@ impl OpaqueResize {
         source: (u32, u32),
         sizes: &[(u32, u32)],
     ) -> ImageResult<Self> {
-        Self::with_passes(kernel.passes(), lanes, source, sizes)
-    }
-
-    /// [`new`](Self::new) for RGB rows, by `kernel` with each row spread to
-    /// RGBA before the across reads it, so the harness can time that
-    /// against the direct RGB read of NEON, AVX2 and AVX-VNNI on one host.
-    /// Any other kernel is [`new`](Self::new) as it is.
-    #[cfg(feature = "harness")]
-    #[doc(hidden)]
-    pub fn new_rgb_widened(
-        kernel: Kernel,
-        source: (u32, u32),
-        sizes: &[(u32, u32)],
-    ) -> ImageResult<Self> {
-        let passes = match kernel {
-            #[cfg(target_arch = "aarch64")]
-            Kernel::Neon => neon::WIDENED,
-            #[cfg(target_arch = "x86_64")]
-            Kernel::Avx2 if x86::has_avx2() => x86::AVX2_WIDENED,
-            #[cfg(target_arch = "x86_64")]
-            Kernel::AvxVnni if x86::has_avx_vnni() => x86::AVX_VNNI_WIDENED,
-            kernel => kernel.passes(),
-        };
-        Self::with_passes(passes, Lanes::Rgb, source, sizes)
-    }
-
-    fn with_passes(
-        passes: Passes,
-        lanes: Lanes,
-        source: (u32, u32),
-        sizes: &[(u32, u32)],
-    ) -> ImageResult<Self> {
+        let passes = kernel.passes();
         if source.0 == 0 || source.1 == 0 {
             return Err(ImageError::DimensionsEmpty);
         }
@@ -1096,15 +1039,6 @@ impl OpaqueResize {
             .iter()
             .map(|&size| Target::new(passes, lanes, source, size))
             .collect();
-        let widen = lanes == Lanes::Rgb
-            && matches!(
-                passes.across,
-                Across::Bytes {
-                    reads_widened: true,
-                    ..
-                }
-            )
-            && targets.iter().any(|t| t.across.is_some());
         let pixels = targets
             .iter()
             .filter_map(|t| match &t.across {
@@ -1119,11 +1053,6 @@ impl OpaqueResize {
             source,
             pushed: 0,
             targets,
-            widened: if widen {
-                vec![0; source.0 as usize * 4]
-            } else {
-                Vec::new()
-            },
             pairs: vec![0; pixels * 4],
         })
     }
@@ -1148,9 +1077,6 @@ impl OpaqueResize {
             });
         }
         if S > stop::ALLOCATE {
-            if !self.widened.is_empty() {
-                (self.passes.widen)(row, &mut self.widened);
-            }
             if let (false, Across::Paired(paired)) = (self.pairs.is_empty(), self.passes.across) {
                 match self.lanes {
                     Lanes::Rgba => (paired.pair4)(row, &mut self.pairs),
@@ -1158,7 +1084,7 @@ impl OpaqueResize {
                 }
             }
             for target in &mut self.targets {
-                target.push::<S>(self.pushed as usize, row, &self.widened, &self.pairs);
+                target.push::<S>(self.pushed as usize, row, &self.pairs);
             }
         }
         self.pushed += 1;

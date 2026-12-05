@@ -12,10 +12,7 @@
 //! scalar one byte for byte (exit status 1 on any mismatch), then times the
 //! standard opaque cases with their peak heap, with source rows pushed as
 //! RGBA and as RGB, and a translucent logo through the premultiplied
-//! resize (`lanes=alpha`). On NEON, AVX2 and AVX-VNNI it also checks and
-//! times RGB rows each spread to RGBA before the across reads them
-//! (`lanes=rgb-widened`), beside the direct RGB read (`lanes=rgb`).
-//! Nothing is read from the network or written to disk.
+//! resize (`lanes=alpha`). Nothing is read from the network or written to disk.
 //!
 //! `--kernel NAME` (or `SCRYER_RESIZE_KERNEL=NAME`) times that kernel
 //! instead of the dispatched one; a known kernel this CPU lacks prints a
@@ -156,65 +153,17 @@ fn main() -> ExitCode {
             }
         }
     }
-    if available.contains(&Kernel::Neon) {
-        for case in cases.iter().chain([&odd]) {
-            for &size in &case.sizes {
-                let same = case.resize(Kernel::Scalar, Lanes::Rgba, size).as_bytes()
-                    == case.resize_widened(Kernel::Neon, size).as_bytes();
-                mismatches += usize::from(!same);
-                println!(
-                    "CHECK kernel=neon lanes=rgb-widened case={} size={}x{}->{}x{} result={}",
-                    case.name,
-                    case.picture.width(),
-                    case.picture.height(),
-                    size.0,
-                    size.1,
-                    if same { "match" } else { "MISMATCH" }
-                );
-            }
-        }
-    }
-    for &kernel in available
-        .iter()
-        .filter(|&&k| matches!(k, Kernel::Avx2 | Kernel::AvxVnni))
-    {
-        for case in cases.iter().chain([&odd]) {
-            for &size in &case.sizes {
-                let same = case.resize(Kernel::Scalar, Lanes::Rgba, size).as_bytes()
-                    == case.resize_widened(kernel, size).as_bytes();
-                mismatches += usize::from(!same);
-                println!(
-                    "CHECK kernel={} lanes=rgb-widened case={} size={}x{}->{}x{} result={}",
-                    kernel.name(),
-                    case.name,
-                    case.picture.width(),
-                    case.picture.height(),
-                    size.0,
-                    size.1,
-                    if same { "match" } else { "MISMATCH" }
-                );
-            }
-        }
-    }
 
     for case in &cases {
         for &size in &case.sizes {
-            for lanes in ["rgba", "rgb", "rgb-widened"] {
-                let run = || match lanes {
-                    "rgba" => case.resize(selected, Lanes::Rgba, size),
-                    "rgb" => case.resize(selected, Lanes::Rgb, size),
-                    _ => case.resize_widened(selected, size),
-                };
-                if lanes == "rgb-widened"
-                    && !matches!(selected, Kernel::Neon | Kernel::Avx2 | Kernel::AvxVnni)
-                {
-                    continue;
-                }
+            for lanes in [Lanes::Rgba, Lanes::Rgb] {
+                let run = || case.resize(selected, lanes, size);
                 let (median, min) = time(run);
                 let (_, peak) = counting::peak(run);
                 println!(
-                    "RESULT kernel={} lanes={lanes} case={} size={}x{}->{}x{} median_ms={median:.3} min_ms={min:.3} peak_bytes={peak} per_200k_minutes={:.1}",
+                    "RESULT kernel={} lanes={} case={} size={}x{}->{}x{} median_ms={median:.3} min_ms={min:.3} peak_bytes={peak} per_200k_minutes={:.1}",
                     selected.name(),
+                    lanes_name(lanes),
                     case.name,
                     case.picture.width(),
                     case.picture.height(),
@@ -301,19 +250,6 @@ impl Case {
         };
         let mut resize = OpaqueResize::new(kernel, lanes, (width, height), &[size]).expect("sizes");
         for row in source.chunks_exact(width as usize * lanes.bytes()) {
-            resize.push(row).expect("row");
-        }
-        resize.finish().expect("rows").remove(0)
-    }
-
-    /// The case's RGB rows resized to `size` with each row spread to RGBA
-    /// before the across reads it (`lanes=rgb-widened`), for timing against
-    /// the direct RGB read (`lanes=rgb`).
-    fn resize_widened(&self, kernel: Kernel, size: (u32, u32)) -> Rgba8 {
-        let (width, height) = (self.picture.width(), self.picture.height());
-        let mut resize =
-            OpaqueResize::new_rgb_widened(kernel, (width, height), &[size]).expect("sizes");
-        for row in self.rgb.chunks_exact(width as usize * 3) {
             resize.push(row).expect("row");
         }
         resize.finish().expect("rows").remove(0)

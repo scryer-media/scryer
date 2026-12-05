@@ -60,7 +60,7 @@ pub(super) const SSSE3: Passes = Passes {
 
 pub(super) const AVX2: Passes = Passes {
     across: Across::Colour {
-        four: |taps, source, out| unsafe { entry::avx2_across::<3>(taps, source, out) },
+        four: |taps, source, out| unsafe { entry::avx2_across(taps, source, out) },
         three: |taps, source, out| unsafe { entry::avx2_across_rgb(taps, source, out) },
     },
     down: |ring, rows, weights, out| unsafe { entry::avx2_down(ring, rows, weights, out) },
@@ -69,34 +69,11 @@ pub(super) const AVX2: Passes = Passes {
 
 pub(super) const AVX_VNNI: Passes = Passes {
     across: Across::Colour {
-        four: |taps, source, out| unsafe { entry::avx_vnni_across::<3>(taps, source, out) },
+        four: |taps, source, out| unsafe { entry::avx_vnni_across(taps, source, out) },
         three: |taps, source, out| unsafe { entry::avx_vnni_across_rgb(taps, source, out) },
     },
     down: |ring, rows, weights, out| unsafe { entry::avx_vnni_down(ring, rows, weights, out) },
     widen: |rgb, rgba| unsafe { entry::ssse3_widen(rgb, rgba) },
-};
-
-/// [`AVX2`] with each RGB row first spread to RGBA, which the RGBA across
-/// then reads: the path the harness times the direct RGB read against.
-#[cfg(feature = "harness")]
-pub(super) const AVX2_WIDENED: Passes = Passes {
-    across: Across::Bytes {
-        four: |taps, source, out| unsafe { entry::avx2_across::<4>(taps, source, out) },
-        three: |taps, _, widened, out| unsafe { entry::avx2_across::<3>(taps, widened, out) },
-        reads_widened: true,
-    },
-    ..AVX2
-};
-
-/// [`AVX_VNNI`] with each RGB row first spread to RGBA, as [`AVX2_WIDENED`].
-#[cfg(feature = "harness")]
-pub(super) const AVX_VNNI_WIDENED: Passes = Passes {
-    across: Across::Bytes {
-        four: |taps, source, out| unsafe { entry::avx_vnni_across::<4>(taps, source, out) },
-        three: |taps, _, widened, out| unsafe { entry::avx_vnni_across::<3>(taps, widened, out) },
-        reads_widened: true,
-    },
-    ..AVX_VNNI
 };
 
 pub(super) const AVX512: Passes = Passes {
@@ -256,13 +233,9 @@ mod entry {
     ///
     /// The host has AVX2.
     #[target_feature(enable = "avx2")]
-    pub(super) unsafe fn avx2_across<const O: usize>(
-        taps: &FixedTaps,
-        source: &[u8],
-        out: &mut [i16],
-    ) {
+    pub(super) unsafe fn avx2_across(taps: &FixedTaps, source: &[u8], out: &mut [i16]) {
         // SAFETY: AVX2 is enabled here.
-        unsafe { avx2::across::<O, Madd>(taps, source, out) }
+        unsafe { avx2::across::<Madd>(taps, source, out) }
     }
 
     /// # Safety
@@ -287,13 +260,9 @@ mod entry {
     ///
     /// The host has AVX2 and AVX-VNNI.
     #[target_feature(enable = "avx2,avxvnni")]
-    pub(super) unsafe fn avx_vnni_across<const O: usize>(
-        taps: &FixedTaps,
-        source: &[u8],
-        out: &mut [i16],
-    ) {
+    pub(super) unsafe fn avx_vnni_across(taps: &FixedTaps, source: &[u8], out: &mut [i16]) {
         // SAFETY: AVX2 and AVX-VNNI are enabled here.
-        unsafe { avx2::across::<O, AvxVnni>(taps, source, out) }
+        unsafe { avx2::across::<AvxVnni>(taps, source, out) }
     }
 
     /// # Safety
@@ -744,19 +713,15 @@ mod avx2 {
     use super::*;
 
     /// Across from four-byte pixels, eight taps per step, the rest as the
-    /// 128-bit body does; keeps the first `O` sums of each output pixel.
+    /// 128-bit body does; keeps the three colour sums of each output pixel.
     ///
     /// # Safety
     ///
     /// The host has AVX2 and `D`'s features.
     #[inline(always)]
-    pub(super) unsafe fn across<const O: usize, D: Dot>(
-        taps: &FixedTaps,
-        source: &[u8],
-        out: &mut [i16],
-    ) {
+    pub(super) unsafe fn across<D: Dot>(taps: &FixedTaps, source: &[u8], out: &mut [i16]) {
         let count = taps.starts.len();
-        assert!(out.len() >= count * O);
+        assert!(out.len() >= count * 3);
         let len = taps.len;
         // SAFETY (whole body): the caller has AVX2 and `D`'s features.
         unsafe {
@@ -806,7 +771,7 @@ mod avx2 {
                     ),
                 );
                 let acc = sse::across_rest::<D>(pixels, weights, t, acc);
-                sse::store::<O>(out, i, count, acc);
+                sse::store::<3>(out, i, count, acc);
             }
         }
     }
