@@ -172,6 +172,8 @@ export type TranscodeWorker = {
   workerVersion: string | null;
   busy: boolean;
   takesJobs: boolean;
+  /** Whether the worker link holds a connection from it now. */
+  connected: boolean;
   problems: TranscodeWorkerProblem[];
   ffmpegRelease: string | null;
   ffmpegSource: TranscodeWorkerFfmpegSource;
@@ -225,6 +227,7 @@ const WORKER_FIELDS = `
     workerVersion
     busy
     takesJobs
+    connected
     problems { code ffmpegRelease minimumFfmpegRelease }
     ffmpegRelease
     ffmpegSource
@@ -289,6 +292,7 @@ export const updateTranscodeSettingsMutation = `mutation UpdateTranscodeSettings
 export const registerTranscodeWorkerMutation = `mutation RegisterTranscodeWorker($name: String!) {
   registerTranscodeWorker(name: $name) {
     enrolmentToken
+    enrolmentString
     worker {${WORKER_FIELDS}
     }
   }

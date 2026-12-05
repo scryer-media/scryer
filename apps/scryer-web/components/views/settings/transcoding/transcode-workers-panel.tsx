@@ -41,6 +41,7 @@ type WorkersResult = { transcodeWorkers?: TranscodeWorkers | null };
 type RegisterResult = {
   registerTranscodeWorker?: {
     enrolmentToken: string;
+    enrolmentString: string | null;
     worker: TranscodeWorker;
   } | null;
 };
@@ -90,7 +91,9 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
   const [registerName, setRegisterName] = useState("");
   const [issuedToken, setIssuedToken] = useState<{
     name: string;
+    /** The enrolment string, or the token alone while the link is off. */
     token: string;
+    listening: boolean;
   } | null>(null);
   const [tokenCopied, setTokenCopied] = useState(false);
   const [pending, setPending] = useState<PendingAction | null>(null);
@@ -166,7 +169,8 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
         );
         setIssuedToken({
           name: result.worker.name,
-          token: result.enrolmentToken,
+          token: result.enrolmentString ?? result.enrolmentToken,
+          listening: result.enrolmentString !== null,
         });
         setTokenCopied(false);
       }
@@ -357,6 +361,10 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                               : worker.busy
                                 ? t("transcoding.workers.busy")
                                 : t("transcoding.workers.idle")
+                          } · ${
+                            worker.connected
+                              ? t("transcoding.workers.connected")
+                              : t("transcoding.workers.disconnected")
                           }`
                         : null}
                     </p>
@@ -588,9 +596,19 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
               })}
             </DialogTitle>
             <DialogDescription>
-              {t("transcoding.workers.tokenHelp")}
+              {issuedToken?.listening
+                ? t("transcoding.workers.enrolmentHelp")
+                : t("transcoding.workers.tokenHelp")}
             </DialogDescription>
           </DialogHeader>
+          {issuedToken && !issuedToken.listening ? (
+            <p
+              id="settings-transcoding-token-link-off"
+              className="text-sm text-muted-foreground"
+            >
+              {t("transcoding.workers.linkNotListening")}
+            </p>
+          ) : null}
           <div className="flex gap-2">
             <Input
               id={TOKEN_FIELD_ID}
