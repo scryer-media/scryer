@@ -129,6 +129,33 @@ fn glyph(letter: u8) -> [u8; 7] {
         b'7' => [0x1f, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08],
         b'8' => [0x0e, 0x11, 0x11, 0x0e, 0x11, 0x11, 0x0e],
         b'9' => [0x0e, 0x11, 0x11, 0x0f, 0x01, 0x02, 0x0c],
+        // The rest of the alphabet and some punctuation, for sheet labels.
+        b'B' => [0x1e, 0x11, 0x11, 0x1e, 0x11, 0x11, 0x1e],
+        b'C' => [0x0e, 0x11, 0x10, 0x10, 0x10, 0x11, 0x0e],
+        b'D' => [0x1c, 0x12, 0x11, 0x11, 0x11, 0x12, 0x1c],
+        b'F' => [0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x10],
+        b'H' => [0x11, 0x11, 0x11, 0x1f, 0x11, 0x11, 0x11],
+        b'J' => [0x07, 0x02, 0x02, 0x02, 0x02, 0x12, 0x0c],
+        b'K' => [0x11, 0x12, 0x14, 0x18, 0x14, 0x12, 0x11],
+        b'N' => [0x11, 0x11, 0x19, 0x15, 0x13, 0x11, 0x11],
+        b'O' => [0x0e, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e],
+        b'Q' => [0x0e, 0x11, 0x11, 0x11, 0x15, 0x12, 0x0d],
+        b'R' => [0x1e, 0x11, 0x11, 0x1e, 0x14, 0x12, 0x11],
+        b'U' => [0x11, 0x11, 0x11, 0x11, 0x11, 0x11, 0x0e],
+        b'V' => [0x11, 0x11, 0x11, 0x11, 0x11, 0x0a, 0x04],
+        b'W' => [0x11, 0x11, 0x11, 0x15, 0x15, 0x15, 0x0a],
+        b'X' => [0x11, 0x11, 0x0a, 0x04, 0x0a, 0x11, 0x11],
+        b'Y' => [0x11, 0x11, 0x0a, 0x04, 0x04, 0x04, 0x04],
+        b'Z' => [0x1f, 0x01, 0x02, 0x04, 0x08, 0x10, 0x1f],
+        b'.' => [0, 0, 0, 0, 0, 0x0c, 0x0c],
+        b',' => [0, 0, 0, 0, 0x0c, 0x04, 0x08],
+        b':' => [0, 0x0c, 0x0c, 0, 0x0c, 0x0c, 0],
+        b'=' => [0, 0, 0x1f, 0, 0x1f, 0, 0],
+        b'-' => [0, 0, 0, 0x1f, 0, 0, 0],
+        b'/' => [0, 0x01, 0x02, 0x04, 0x08, 0x10, 0],
+        b'%' => [0x18, 0x19, 0x02, 0x04, 0x08, 0x13, 0x03],
+        b'(' => [0x02, 0x04, 0x08, 0x08, 0x08, 0x04, 0x02],
+        b')' => [0x08, 0x04, 0x02, 0x02, 0x02, 0x04, 0x08],
         _ => [0; 7],
     }
 }
@@ -1366,6 +1393,218 @@ fn visual_sheets() {
     println!("sheets in {}", dir.display());
 }
 
+/// `lines` of label text burned in at `cell` pixels a dot, upper-cased.
+fn caption(lines: &[String], cell: u32, width: u32) -> RgbaImage {
+    let line = 9 * cell;
+    let longest = lines.iter().map(String::len).max().unwrap_or(0) as u32;
+    let width = width.max(longest * 6 * cell);
+    let mut out = RgbaImage::from_pixel(
+        width,
+        line * lines.len() as u32 + cell,
+        image::Rgba([32, 32, 32, 255]),
+    );
+    for (i, text) in lines.iter().enumerate() {
+        let text = text.to_ascii_uppercase();
+        let top = i as u32 * line + cell;
+        for y in top..top + 7 * cell {
+            for x in 0..width {
+                if letters(text.as_bytes(), cell as f32, 0.0, top as f32, x, y) {
+                    out.put_pixel(x, y, image::Rgba([240, 240, 240, 255]));
+                }
+            }
+        }
+    }
+    out
+}
+
+/// `blocks` stacked top to bottom on dark grey, `gap` apart.
+fn stack(blocks: &[RgbaImage], gap: u32) -> RgbaImage {
+    let width = blocks.iter().map(RgbaImage::width).max().unwrap_or(0) + 2 * gap;
+    let height = blocks.iter().map(|b| b.height() + gap).sum::<u32>() + gap;
+    let mut out = RgbaImage::from_pixel(width, height, image::Rgba([32, 32, 32, 255]));
+    let mut top = gap;
+    for block in blocks {
+        image::imageops::replace(&mut out, block, i64::from(gap), i64::from(top));
+        top += block.height() + gap;
+    }
+    out
+}
+
+/// Tiles side by side, each under its label; each column as wide as the
+/// wider of its tile and its label.
+fn labelled_row(tiles: &[(String, RgbaImage)], cell: u32) -> RgbaImage {
+    let gap = 8;
+    let labels: Vec<RgbaImage> = tiles
+        .iter()
+        .map(|(label, tile)| {
+            let width = (label.len() as u32 * 6 * cell).max(tile.width());
+            caption(std::slice::from_ref(label), cell, width)
+        })
+        .collect();
+    let widths: Vec<u32> = labels.iter().map(RgbaImage::width).collect();
+    let label_height = labels.iter().map(RgbaImage::height).max().unwrap_or(0);
+    let tile_height = tiles.iter().map(|(_, t)| t.height()).max().unwrap_or(0);
+    let mut out = RgbaImage::from_pixel(
+        widths.iter().map(|w| w + gap).sum::<u32>() - gap,
+        label_height + tile_height,
+        image::Rgba([32, 32, 32, 255]),
+    );
+    let mut left = 0;
+    for ((label, (_, tile)), width) in labels.iter().zip(tiles).zip(&widths) {
+        image::imageops::replace(&mut out, label, i64::from(left), 0);
+        image::imageops::replace(&mut out, tile, i64::from(left), i64::from(label_height));
+        left += width + gap;
+    }
+    out
+}
+
+/// The fixed-point engine as exported against the `f32` column 4 engine
+/// it replaces, with the `image` crate's Lanczos3 for reference and their
+/// difference amplified 64 times, in `target/visual-check/` as
+/// `fixed-vs-f32-<case>-<zoom>.png`.
+#[test]
+#[ignore = "writes comparison sheets, not a check"]
+fn fixed_vs_f32_sheets() {
+    let dir = visual_dir();
+    std::fs::create_dir_all(&dir).unwrap();
+    let Some((poster_name, _, poster)) = sheet_poster() else {
+        panic!("needs the poster in {}", dir.join("source").display());
+    };
+    let still_picture = Rgba8::from_vec(3840, 2160, still(3840, 2160).into_raw()).unwrap();
+    assert!(poster.is_opaque() && still_picture.is_opaque());
+    let (pw, ph) = (poster.width(), poster.height());
+    type Crop = (u32, u32, u32, u32);
+    let at = |(w, h): (u32, u32), (x, y, cw, ch): (f32, f32, f32, f32)| -> Crop {
+        let f = |v: f32, of: u32| ((v * of as f32).round() as u32).min(of - 1);
+        let (x, y) = (f(x, w), f(y, h));
+        (x, y, f(cw, w).max(1).min(w - x), f(ch, h).max(1).min(h - y))
+    };
+    // The same fractions as `visual_sheets`, plus Stark's face.
+    let title = (0.16, 0.707, 0.36, 0.24);
+    let stark_sign = (0.355, 0.125, 0.12, 0.05);
+    let face = (0.2, 0.31, 0.16, 0.11);
+    let p250 = (250, super::artwork::scaled_height(pw, ph, 250));
+    let p70 = (70, super::artwork::scaled_height(pw, ph, 70));
+    let full = |(w, h): (u32, u32)| (0, 0, w, h);
+    #[allow(clippy::type_complexity)]
+    let cases: Vec<(
+        &str,
+        &Rgba8,
+        (u32, u32),
+        Vec<(&str, Crop)>,
+        Vec<(&str, Crop)>,
+    )> = vec![
+        (
+            "poster-w250",
+            &poster,
+            p250,
+            vec![("whole", full(p250))],
+            vec![
+                ("title text edge", at(p250, title)),
+                ("face", at(p250, face)),
+                ("stark sign edge", at(p250, stark_sign)),
+            ],
+        ),
+        (
+            "poster-w70",
+            &poster,
+            p70,
+            vec![("whole", full(p70))],
+            vec![("whole", full(p70))],
+        ),
+        (
+            "still-w1280",
+            &still_picture,
+            (1280, 720),
+            vec![("subtitle", (320, 520, 640, 200))],
+            vec![("subtitle edge", (520, 600, 120, 60))],
+        ),
+    ];
+    let mut written = Vec::new();
+    for (stem, picture, size, crops100, crops400) in &cases {
+        let image = Column::ImageLanczos3.make(picture, *size);
+        let float = Column::Engine(Filter::Lanczos3, Light::Gamma).make(picture, *size);
+        let kernel = super::Kernel::dispatched();
+        let fixed = super::resize_opaque(kernel, picture.view(), &[*size])
+            .pop()
+            .unwrap()
+            .into_vec();
+        let mut largest = 0u8;
+        let mut differing = 0usize;
+        let amplified: Vec<u8> = float
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(fixed.as_chunks::<4>().0)
+            .flat_map(|(a, b)| {
+                let d = [0, 1, 2, 3].map(|c| a[c].abs_diff(b[c]));
+                largest = largest.max(d.into_iter().max().unwrap());
+                differing += usize::from(d != [0; 4]);
+                [0, 1, 2]
+                    .map(|c| (u32::from(d[c]) * 64).min(255) as u8)
+                    .into_iter()
+                    .chain([255])
+            })
+            .collect();
+        let pixels = (size.0 * size.1) as usize;
+        let columns = [
+            ("1 image crate Lanczos3".to_string(), &image),
+            ("2 column 4 f32".to_string(), &float),
+            (format!("3 fixed point {}", kernel.name()), &fixed),
+            ("4 difference 2-3 x64".to_string(), &amplified),
+        ];
+        let summary = format!(
+            "{stem} {}x{}: 2 vs 3 max {largest} level, {differing} of {pixels} pixels differ ({:.2}%)",
+            size.0,
+            size.1,
+            differing as f64 * 100.0 / pixels as f64
+        );
+        for (zoom, crops) in [(1u32, crops100), (4, crops400)] {
+            let cell = 2;
+            let mut blocks = Vec::new();
+            for (name, crop) in crops {
+                blocks.push(caption(
+                    &[format!(
+                        "{name}: crop x{} y{} {}x{} at {}%",
+                        crop.0,
+                        crop.1,
+                        crop.2,
+                        crop.3,
+                        zoom * 100
+                    )],
+                    cell,
+                    1,
+                ));
+                let tiles: Vec<(String, RgbaImage)> = columns
+                    .iter()
+                    .map(|(label, pixels)| (label.clone(), tile(pixels, size.0, *crop, zoom)))
+                    .collect();
+                blocks.push(labelled_row(&tiles, cell));
+            }
+            let body = stack(&blocks, 8);
+            let foot = caption(std::slice::from_ref(&summary), cell, body.width());
+            let head = caption(
+                &[format!(
+                    "{stem} from {}x{}",
+                    picture.width(),
+                    picture.height()
+                )],
+                cell,
+                body.width(),
+            );
+            let page = stack(&[head, body, foot], 0);
+            let file = format!("fixed-vs-f32-{stem}-{}.png", zoom * 100);
+            page.save(dir.join(&file)).unwrap();
+            written.push(file);
+        }
+        println!("{summary}");
+    }
+    println!("poster source {poster_name}");
+    for file in written {
+        println!("{}", dir.join(file).display());
+    }
+}
+
 /// Lanczos3 in both lights, stage by stage, and every column's time, peak
 /// and error against its `f64` reference.
 #[test]
@@ -1554,19 +1793,36 @@ fn column4_tables() {
     }
     fn fixed(view: Rgba8View<'_>, size: &[(u32, u32)], s: u8) -> Vec<Rgba8> {
         match s {
-            stop::ALLOCATE => {
-                lanczos_fixed::run::<{ stop::ALLOCATE }>(super::Kernel::dispatched(), view, size)
-            }
-            stop::CONVERT => {
-                lanczos_fixed::run::<{ stop::CONVERT }>(super::Kernel::dispatched(), view, size)
-            }
-            stop::ACROSS => {
-                lanczos_fixed::run::<{ stop::ACROSS }>(super::Kernel::dispatched(), view, size)
-            }
-            stop::DOWN => {
-                lanczos_fixed::run::<{ stop::DOWN }>(super::Kernel::dispatched(), view, size)
-            }
-            _ => lanczos_fixed::run::<{ stop::FULL }>(super::Kernel::dispatched(), view, size),
+            stop::ALLOCATE => lanczos_fixed::run::<{ stop::ALLOCATE }>(
+                super::Kernel::dispatched(),
+                lanczos_fixed::Lanes::Rgba,
+                view,
+                size,
+            ),
+            stop::CONVERT => lanczos_fixed::run::<{ stop::CONVERT }>(
+                super::Kernel::dispatched(),
+                lanczos_fixed::Lanes::Rgba,
+                view,
+                size,
+            ),
+            stop::ACROSS => lanczos_fixed::run::<{ stop::ACROSS }>(
+                super::Kernel::dispatched(),
+                lanczos_fixed::Lanes::Rgba,
+                view,
+                size,
+            ),
+            stop::DOWN => lanczos_fixed::run::<{ stop::DOWN }>(
+                super::Kernel::dispatched(),
+                lanczos_fixed::Lanes::Rgba,
+                view,
+                size,
+            ),
+            _ => lanczos_fixed::run::<{ stop::FULL }>(
+                super::Kernel::dispatched(),
+                lanczos_fixed::Lanes::Rgba,
+                view,
+                size,
+            ),
         }
     }
     let kernels: [(&str, Kernel); 2] = [("f32", float), ("fixed i16/i32", fixed)];

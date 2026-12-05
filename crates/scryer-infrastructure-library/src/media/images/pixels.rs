@@ -52,6 +52,8 @@ pub(crate) fn artwork_error(error: ImageError) -> AppError {
         ImageError::EncodeFailed(_)
         | ImageError::TargetEmpty
         | ImageError::NoPixels
+        | ImageError::RowLength { .. }
+        | ImageError::RowCount { .. }
         | ImageError::Avif(_) => AppError::Repository(error.to_string()),
     }
 }

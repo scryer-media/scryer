@@ -33,7 +33,7 @@ pub mod sample;
 #[cfg(feature = "codecs")]
 use error::decode_failed;
 pub use error::{ImageError, ImageResult};
-pub use lanczos_fixed::{Kernel, resize_opaque};
+pub use lanczos_fixed::{Kernel, Lanes, OpaqueResize, resize_opaque};
 
 /// An owned RGBA8 picture, rows packed with no padding.
 #[derive(Clone)]

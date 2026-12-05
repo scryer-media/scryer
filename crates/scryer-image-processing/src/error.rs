@@ -25,6 +25,11 @@ pub enum ImageError {
     TargetEmpty,
     /// A resize returned fewer pictures than it was asked for.
     NoPixels,
+    /// A source row pushed into a resize had the wrong number of bytes.
+    RowLength { expected: usize, actual: usize },
+    /// A resize was given more source rows than the picture has, or
+    /// finished before all of them.
+    RowCount { expected: u32, pushed: u32 },
     /// The AVIF encoder refused or failed.
     #[cfg(feature = "codecs")]
     Avif(AvifEncodeError),
@@ -47,6 +52,14 @@ impl std::fmt::Display for ImageError {
             Self::EncodeFailed(what) => write!(f, "failed to encode {what}"),
             Self::TargetEmpty => f.write_str("failed to resize image: a target size is empty"),
             Self::NoPixels => f.write_str("resize produced no pixels"),
+            Self::RowLength { expected, actual } => write!(
+                f,
+                "failed to resize image: a source row has {actual} bytes, not {expected}"
+            ),
+            Self::RowCount { expected, pushed } => write!(
+                f,
+                "failed to resize image: {pushed} source rows for a picture of {expected}"
+            ),
             #[cfg(feature = "codecs")]
             Self::Avif(error) => write!(f, "failed to encode AVIF image: {error}"),
         }

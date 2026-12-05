@@ -10,8 +10,8 @@
 //! With no arguments it prints the CPU's features and the kernel the
 //! library dispatches to, checks every kernel this host can run against the
 //! scalar one byte for byte (exit status 1 on any mismatch), then times the
-//! standard opaque cases with their peak heap. Nothing is read from the
-//! network or written to disk.
+//! standard opaque cases with their peak heap, with source rows pushed as
+//! RGBA and as RGB. Nothing is read from the network or written to disk.
 //!
 //! `--kernel NAME` (or `SCRYER_RESIZE_KERNEL=NAME`) times that kernel
 //! instead of the dispatched one. A path argument adds that JPEG or PNG,
@@ -24,7 +24,7 @@
 use std::process::ExitCode;
 use std::time::Instant;
 
-use scryer_image_processing::{Kernel, Rgba8, resize_opaque};
+use scryer_image_processing::{Kernel, Lanes, OpaqueResize, Rgba8};
 
 #[path = "../counting.rs"]
 mod counting;
@@ -91,46 +91,54 @@ fn main() -> ExitCode {
         }
     }
 
-    // Every kernel against the scalar one, on the cases and on small and
-    // odd sizes where the edge handling differs.
+    // Every kernel and row layout against scalar RGBA, on the cases and on
+    // small and odd sizes where the edge handling differs.
     let odd = Case::new("odd", photo(203, 7, 3), &[406, 101, 9, 1]);
     let mut mismatches = 0;
-    for kernel in available.iter().filter(|&&k| k != Kernel::Scalar) {
-        for case in cases.iter().chain([&odd]) {
-            for &size in &case.sizes {
-                let want = resize_opaque(Kernel::Scalar, case.picture.view(), &[size]);
-                let got = resize_opaque(*kernel, case.picture.view(), &[size]);
-                let same = want[0].as_bytes() == got[0].as_bytes();
-                mismatches += usize::from(!same);
-                println!(
-                    "CHECK kernel={} case={} size={}x{}->{}x{} result={}",
-                    kernel.name(),
-                    case.name,
-                    case.picture.width(),
-                    case.picture.height(),
-                    size.0,
-                    size.1,
-                    if same { "match" } else { "MISMATCH" }
-                );
+    for &kernel in &available {
+        for lanes in [Lanes::Rgba, Lanes::Rgb] {
+            if (kernel, lanes) == (Kernel::Scalar, Lanes::Rgba) {
+                continue;
+            }
+            for case in cases.iter().chain([&odd]) {
+                for &size in &case.sizes {
+                    let want = case.resize(Kernel::Scalar, Lanes::Rgba, size);
+                    let got = case.resize(kernel, lanes, size);
+                    let same = want.as_bytes() == got.as_bytes();
+                    mismatches += usize::from(!same);
+                    println!(
+                        "CHECK kernel={} lanes={} case={} size={}x{}->{}x{} result={}",
+                        kernel.name(),
+                        lanes_name(lanes),
+                        case.name,
+                        case.picture.width(),
+                        case.picture.height(),
+                        size.0,
+                        size.1,
+                        if same { "match" } else { "MISMATCH" }
+                    );
+                }
             }
         }
     }
 
     for case in &cases {
         for &size in &case.sizes {
-            let view = case.picture.view();
-            let (median, min) = time(|| resize_opaque(selected, view, &[size]));
-            let (_, peak) = counting::peak(|| resize_opaque(selected, view, &[size]));
-            println!(
-                "RESULT kernel={} case={} size={}x{}->{}x{} median_ms={median:.3} min_ms={min:.3} peak_bytes={peak} per_200k_min={:.1}",
-                selected.name(),
-                case.name,
-                case.picture.width(),
-                case.picture.height(),
-                size.0,
-                size.1,
-                median * 200_000.0 / 60_000.0
-            );
+            for lanes in [Lanes::Rgba, Lanes::Rgb] {
+                let (median, min) = time(|| case.resize(selected, lanes, size));
+                let (_, peak) = counting::peak(|| case.resize(selected, lanes, size));
+                println!(
+                    "RESULT kernel={} lanes={} case={} size={}x{}->{}x{} median_ms={median:.3} min_ms={min:.3} peak_bytes={peak} per_200k_minutes={:.1}",
+                    selected.name(),
+                    lanes_name(lanes),
+                    case.name,
+                    case.picture.width(),
+                    case.picture.height(),
+                    size.0,
+                    size.1,
+                    median * 200_000.0 / 60_000.0
+                );
+            }
         }
     }
 
@@ -141,9 +149,19 @@ fn main() -> ExitCode {
     ExitCode::SUCCESS
 }
 
+fn lanes_name(lanes: Lanes) -> &'static str {
+    match lanes {
+        Lanes::Rgb => "rgb",
+        Lanes::Rgba => "rgba",
+    }
+}
+
 struct Case {
     name: &'static str,
     picture: Rgba8,
+    /// The same pixels packed as RGB, as a decoder of an opaque format
+    /// would hand them over.
+    rgb: Vec<u8>,
     sizes: Vec<(u32, u32)>,
 }
 
@@ -160,11 +178,33 @@ impl Case {
                 (w, h)
             })
             .collect();
+        let rgb = picture
+            .as_bytes()
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .flat_map(|p| [p[0], p[1], p[2]])
+            .collect();
         Self {
             name,
             picture,
+            rgb,
             sizes,
         }
+    }
+
+    /// The case resized to `size`, its rows pushed as `lanes`.
+    fn resize(&self, kernel: Kernel, lanes: Lanes, size: (u32, u32)) -> Rgba8 {
+        let (width, height) = (self.picture.width(), self.picture.height());
+        let source = match lanes {
+            Lanes::Rgba => self.picture.as_bytes(),
+            Lanes::Rgb => &self.rgb,
+        };
+        let mut resize = OpaqueResize::new(kernel, lanes, (width, height), &[size]).expect("sizes");
+        for row in source.chunks_exact(width as usize * lanes.bytes()) {
+            resize.push(row).expect("row");
+        }
+        resize.finish().expect("rows").remove(0)
     }
 }
 
