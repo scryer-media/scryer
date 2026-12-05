@@ -2,10 +2,12 @@
 //!
 //! An administrator registers a worker by name and receives a single-use
 //! enrolment token, shown once and stored only as its BLAKE3 hash with an
-//! expiry. The link that accepts workers is built elsewhere and does not exist
-//! here yet: nothing dials, listens or consumes a token. What is here is the
-//! record a worker's enrolment and check-ins will update, the list an
-//! administrator sees, renaming, revocation and removal.
+//! expiry, together with the enrolment string the worker is given when the
+//! link is listening. The link itself is a transport adapter: it calls the
+//! use cases here to find a worker by its key, enrol one with a token, record
+//! its check-ins and heartbeats and pass on its logs, and it implements
+//! [`TranscodeWorkerConnections`] so that revoking or removing a worker ends
+//! its live connections and the list shows which workers are connected.
 //!
 //! Workers are kept until an administrator removes them. When the link uses
 //! an enrolment token it burns it rather than deleting it: the token is tied
@@ -49,6 +51,8 @@ pub const ENROLMENT_TOKEN_LIFETIME: Duration = Duration::hours(24);
 /// Marks an enrolment token so it is recognisable when pasted.
 pub const ENROLMENT_TOKEN_PREFIX: &str = "sctw_";
 const ENROLMENT_TOKEN_BYTES: usize = 32;
+/// The size of Scryer's link identity seed.
+pub const LINK_SEED_BYTES: usize = 32;
 
 /// Where a worker is in enrolment.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -141,6 +145,8 @@ pub struct TranscodeWorkerView {
     /// protocol is one Scryer speaks, and its ffmpeg meets
     /// [`MIN_FFMPEG_RELEASE`]. A worker that may not stays listed.
     pub takes_jobs: bool,
+    /// Whether the link holds a connection from it now.
+    pub connected: bool,
 }
 
 /// The workers and the newest release they are judged against.
@@ -156,6 +162,49 @@ pub struct TranscodeWorkers {
 pub struct RegisteredTranscodeWorker {
     pub worker: TranscodeWorkerView,
     pub enrolment_token: String,
+    /// What the worker is given to enrol: Scryer's link address, the
+    /// fingerprint of its link key and the token. `None` while the link is
+    /// not listening.
+    pub enrolment_string: Option<String>,
+}
+
+/// What enrolling with a token came to.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum WorkerEnrolOutcome {
+    /// The worker with this id now holds the key. Also the answer when the
+    /// same key presents the same token again.
+    Enrolled(String),
+    /// No such token, or its worker was revoked.
+    TokenUnknown,
+    /// The token was used by another key, or that key belongs to another
+    /// worker.
+    TokenUsed,
+    TokenExpired,
+}
+
+/// How often a connected worker's last heartbeat is written to its record.
+/// Between writes it is kept in memory and shown from there.
+pub const HEARTBEAT_PERSIST_INTERVAL: Duration = Duration::minutes(5);
+
+/// What a connected worker last said in its heartbeat that changes between
+/// check-ins.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct WorkerLiveStatus {
+    pub scratch_total_bytes: Option<u64>,
+    pub scratch_free_bytes: Option<u64>,
+    pub scratch_below_floor: bool,
+    pub scratch_write_test: check_in::ScratchWriteTest,
+    /// Health problem codes; see [`check_in::health`].
+    pub health_problems: Vec<String>,
+}
+
+/// A worker the link holds a connection for, as kept in memory.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct LiveTranscodeWorker {
+    /// When it last checked in or sent a heartbeat.
+    pub last_seen_at: DateTime<Utc>,
+    /// Its last heartbeat's status; `None` before the first one.
+    pub status: Option<WorkerLiveStatus>,
 }
 
 /// Storage for workers and their enrolment tokens.
@@ -176,16 +225,47 @@ pub trait TranscodeWorkerRepository: Send + Sync {
     async fn record_check_in(&self, id: &str, record: WorkerCheckInRecord) -> AppResult<()>;
     /// Delete enrolment tokens that expired before `now`; returns how many.
     async fn delete_expired_enrolment_tokens(&self, now: DateTime<Utc>) -> AppResult<u64>;
+    /// The worker whose identity key has this fingerprint, revoked or not.
+    async fn get_by_key_fingerprint(&self, fingerprint: &str)
+    -> AppResult<Option<TranscodeWorker>>;
+    /// Use an enrolment token: check it is issued, unexpired and unused, or
+    /// burned by this same key; burn it; and give its worker the key, all in
+    /// one transaction. `public_key` is base64.
+    async fn enrol(
+        &self,
+        token_hash: &str,
+        key_fingerprint: &str,
+        public_key: &str,
+        now: DateTime<Utc>,
+    ) -> AppResult<WorkerEnrolOutcome>;
+    /// Write a connected worker's last heartbeat.
+    async fn record_heartbeat(&self, id: &str, at: DateTime<Utc>) -> AppResult<()>;
+    /// Scryer's link identity seed: the stored one, or `candidate` stored
+    /// now when there is none. Two callers racing get the same seed.
+    async fn link_identity_seed(&self, candidate: String) -> AppResult<String>;
 }
 
-/// Ends a worker's live connections. The accepting side of the link does not
-/// exist yet, so the default does nothing.
+/// The accepting side of the link, as the use cases see it.
 #[async_trait]
 pub trait TranscodeWorkerConnections: Send + Sync {
+    /// End the worker's live connections, and any that open from a
+    /// handshake already under way.
     async fn end_connections(&self, worker_id: &str);
+
+    /// The enrolment string for `token`, or `None` while the link is not
+    /// listening.
+    fn enrolment_string(&self, token: &str) -> Option<String> {
+        let _ = token;
+        None
+    }
+
+    /// Workers with a live connection, by worker id.
+    fn live(&self) -> HashMap<String, LiveTranscodeWorker> {
+        HashMap::new()
+    }
 }
 
-/// No live connections to end.
+/// No link: nothing to end and nothing connected.
 pub struct NoTranscodeWorkerConnections;
 
 #[async_trait]
@@ -270,11 +350,43 @@ fn status_of(worker: &TranscodeWorker, now: DateTime<Utc>) -> WorkerStatus {
     }
 }
 
+/// The stored worker with what the link holds in memory laid over it: the
+/// newer last-seen time, and the heartbeat's scratch and health facts in
+/// place of the check-in's.
+fn with_live(mut worker: TranscodeWorker, live: &LiveTranscodeWorker) -> TranscodeWorker {
+    if worker
+        .last_heartbeat_at
+        .is_none_or(|stored| stored < live.last_seen_at)
+    {
+        worker.last_heartbeat_at = Some(live.last_seen_at);
+    }
+    if let (Some(check_in), Some(status)) = (worker.check_in.take(), &live.status) {
+        let laid = WorkerCheckIn {
+            scratch_total_bytes: status.scratch_total_bytes,
+            scratch_free_bytes: status.scratch_free_bytes,
+            scratch_below_floor: status.scratch_below_floor,
+            scratch_write_test: status.scratch_write_test,
+            health_problems: status.health_problems.clone(),
+            ..check_in
+        };
+        worker.check_in = Some(laid.bounded());
+    }
+    worker
+}
+
 fn view(
     worker: TranscodeWorker,
+    live: Option<&LiveTranscodeWorker>,
     latest: &LatestWorkerRelease,
     now: DateTime<Utc>,
 ) -> TranscodeWorkerView {
+    // A revoked worker's connection is ending; it is not shown as live.
+    let live = live.filter(|_| worker.revoked_at.is_none());
+    let connected = live.is_some();
+    let worker = match live {
+        Some(live) => with_live(worker, live),
+        None => worker,
+    };
     let status = status_of(&worker, now);
     let standing = version_standing(
         worker.worker_version.as_deref(),
@@ -307,6 +419,7 @@ fn view(
         standing,
         problems,
         takes_jobs,
+        connected,
         worker,
     }
 }
@@ -326,10 +439,18 @@ impl AppUseCase {
             .ok_or_else(|| not_found(id))
     }
 
+    async fn transcode_worker_view(&self, id: &str) -> AppResult<TranscodeWorkerView> {
+        let worker = self.transcode_worker(id).await?;
+        let latest = self.services.config.transcode_worker_releases.latest();
+        let live = self.services.config.transcode_worker_connections.live();
+        Ok(view(worker, live.get(id), &latest, Utc::now()))
+    }
+
     /// Every registered worker, with the newest release as last looked up.
     pub async fn list_transcode_workers(&self, actor: &User) -> AppResult<TranscodeWorkers> {
         self.require_transcode_worker_admin(actor).await?;
         let latest = self.services.config.transcode_worker_releases.latest();
+        let live = self.services.config.transcode_worker_connections.live();
         let now = Utc::now();
         let workers = self
             .services
@@ -338,7 +459,10 @@ impl AppUseCase {
             .list()
             .await?
             .into_iter()
-            .map(|worker| view(worker, &latest, now))
+            .map(|worker| {
+                let live = live.get(&worker.id);
+                view(worker, live, &latest, now)
+            })
             .collect();
         Ok(TranscodeWorkers {
             workers,
@@ -380,9 +504,15 @@ impl AppUseCase {
             .await?;
         info!(worker_id = %worker.id, "registered a transcode worker");
         let latest = self.services.config.transcode_worker_releases.latest();
+        let enrolment_string = self
+            .services
+            .config
+            .transcode_worker_connections
+            .enrolment_string(&token);
         Ok(RegisteredTranscodeWorker {
-            worker: view(worker, &latest, now),
+            worker: view(worker, None, &latest, now),
             enrolment_token: token,
+            enrolment_string,
         })
     }
 
@@ -399,8 +529,7 @@ impl AppUseCase {
             .transcode_workers
             .rename(id, &name)
             .await?;
-        let latest = self.services.config.transcode_worker_releases.latest();
-        Ok(view(self.transcode_worker(id).await?, &latest, Utc::now()))
+        self.transcode_worker_view(id).await
     }
 
     /// Revoke a worker: its token stops working and its live connections end.
@@ -428,8 +557,7 @@ impl AppUseCase {
             .end_connections(id)
             .await;
         info!(worker_id = %id, "revoked a transcode worker");
-        let latest = self.services.config.transcode_worker_releases.latest();
-        Ok(view(self.transcode_worker(id).await?, &latest, Utc::now()))
+        self.transcode_worker_view(id).await
     }
 
     /// Remove a worker's record. Its live connections end first.
@@ -446,8 +574,86 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// Record a worker's check-in. Called by the link once it exists; the
-    /// worker is identified by the link, never by anything in the check-in.
+    /// Scryer's link identity seed, created and stored on first use. It is
+    /// kept encrypted with the master key when one is set.
+    pub async fn transcode_link_identity_seed(&self) -> AppResult<[u8; LINK_SEED_BYTES]> {
+        let mut candidate = [0u8; LINK_SEED_BYTES];
+        SystemRandom::new().fill(&mut candidate).map_err(|_| {
+            AppError::Repository("could not generate the link identity".to_string())
+        })?;
+        let stored = self
+            .services
+            .config
+            .transcode_workers
+            .link_identity_seed(URL_SAFE_NO_PAD.encode(candidate))
+            .await?;
+        URL_SAFE_NO_PAD
+            .decode(stored.as_bytes())
+            .ok()
+            .and_then(|seed| <[u8; LINK_SEED_BYTES]>::try_from(seed).ok())
+            .ok_or_else(|| {
+                AppError::Repository("the stored link identity is malformed".to_string())
+            })
+    }
+
+    /// The worker whose identity key has this fingerprint, revoked or not.
+    /// Called by the link with the id the worker presents.
+    pub async fn transcode_worker_by_key(
+        &self,
+        fingerprint: &str,
+    ) -> AppResult<Option<TranscodeWorker>> {
+        self.services
+            .config
+            .transcode_workers
+            .get_by_key_fingerprint(fingerprint)
+            .await
+    }
+
+    /// Enrol a worker: the link checked that the worker holds the key whose
+    /// fingerprint is given, and this ties that key to the token's worker.
+    pub async fn enrol_transcode_worker(
+        &self,
+        token: &str,
+        key_fingerprint: &str,
+        public_key: &[u8],
+    ) -> AppResult<WorkerEnrolOutcome> {
+        let outcome = self
+            .services
+            .config
+            .transcode_workers
+            .enrol(
+                &enrolment_token_hash(token),
+                key_fingerprint,
+                &URL_SAFE_NO_PAD.encode(public_key),
+                Utc::now(),
+            )
+            .await?;
+        match &outcome {
+            WorkerEnrolOutcome::Enrolled(worker_id) => {
+                info!(worker_id = %worker_id, "a transcode worker enrolled");
+            }
+            refused => info!(outcome = ?refused, "refused a transcode worker enrolment"),
+        }
+        Ok(outcome)
+    }
+
+    /// Write when a connected worker was last seen. The link calls this at
+    /// most once per [`HEARTBEAT_PERSIST_INTERVAL`] per worker, and when its
+    /// last connection closes.
+    pub async fn record_transcode_worker_heartbeat(
+        &self,
+        worker_id: &str,
+        at: DateTime<Utc>,
+    ) -> AppResult<()> {
+        self.services
+            .config
+            .transcode_workers
+            .record_heartbeat(worker_id, at)
+            .await
+    }
+
+    /// Record a worker's check-in. Called by the link; the worker is
+    /// identified by the link, never by anything in the check-in.
     pub async fn record_transcode_worker_check_in(
         &self,
         worker_id: &str,
@@ -551,8 +757,12 @@ pub struct InMemoryTranscodeWorkerRepository {
 #[derive(Default)]
 struct InMemoryWorkers {
     workers: Vec<TranscodeWorker>,
-    /// Token hash to worker id and expiry.
-    tokens: HashMap<String, (String, DateTime<Utc>)>,
+    /// Token hash to worker id, expiry and the fingerprint of the key that
+    /// burned it.
+    tokens: HashMap<String, (String, DateTime<Utc>, Option<String>)>,
+    /// Worker id to the fingerprint of its identity key.
+    fingerprints: HashMap<String, String>,
+    link_seed: Option<String>,
 }
 
 impl InMemoryTranscodeWorkerRepository {
@@ -622,7 +832,7 @@ impl TranscodeWorkerRepository for InMemoryTranscodeWorkerRepository {
             .unwrap_or_else(|| worker.created_at + ENROLMENT_TOKEN_LIFETIME);
         state
             .tokens
-            .insert(token_hash, (worker.id.clone(), expires));
+            .insert(token_hash, (worker.id.clone(), expires, None));
         state.workers.push(worker);
         Ok(())
     }
@@ -653,7 +863,7 @@ impl TranscodeWorkerRepository for InMemoryTranscodeWorkerRepository {
             .find(|worker| worker.id == id)
             .ok_or_else(|| not_found(id))?;
         worker.revoked_at = Some(at);
-        state.tokens.retain(|_, (worker_id, _)| worker_id != id);
+        state.tokens.retain(|_, (worker_id, _, _)| worker_id != id);
         Ok(())
     }
 
@@ -664,7 +874,8 @@ impl TranscodeWorkerRepository for InMemoryTranscodeWorkerRepository {
         if state.workers.len() == before {
             return Err(not_found(id));
         }
-        state.tokens.retain(|_, (worker_id, _)| worker_id != id);
+        state.tokens.retain(|_, (worker_id, _, _)| worker_id != id);
+        state.fingerprints.remove(id);
         Ok(())
     }
 
@@ -689,8 +900,91 @@ impl TranscodeWorkerRepository for InMemoryTranscodeWorkerRepository {
     async fn delete_expired_enrolment_tokens(&self, now: DateTime<Utc>) -> AppResult<u64> {
         let mut state = self.state.lock().await;
         let before = state.tokens.len();
-        state.tokens.retain(|_, (_, expires)| *expires > now);
+        state.tokens.retain(|_, (_, expires, _)| *expires > now);
         Ok((before - state.tokens.len()) as u64)
+    }
+
+    async fn get_by_key_fingerprint(
+        &self,
+        fingerprint: &str,
+    ) -> AppResult<Option<TranscodeWorker>> {
+        let state = self.state.lock().await;
+        let Some(id) = state
+            .fingerprints
+            .iter()
+            .find_map(|(id, fp)| (fp == fingerprint).then_some(id))
+        else {
+            return Ok(None);
+        };
+        Ok(state
+            .workers
+            .iter()
+            .find(|worker| &worker.id == id)
+            .cloned())
+    }
+
+    async fn enrol(
+        &self,
+        token_hash: &str,
+        key_fingerprint: &str,
+        public_key: &str,
+        now: DateTime<Utc>,
+    ) -> AppResult<WorkerEnrolOutcome> {
+        let mut state = self.state.lock().await;
+        let Some((worker_id, expires, burned)) = state.tokens.get(token_hash).cloned() else {
+            return Ok(WorkerEnrolOutcome::TokenUnknown);
+        };
+        if state
+            .workers
+            .iter()
+            .any(|worker| worker.id == worker_id && worker.revoked_at.is_some())
+        {
+            return Ok(WorkerEnrolOutcome::TokenUnknown);
+        }
+        if expires <= now {
+            return Ok(WorkerEnrolOutcome::TokenExpired);
+        }
+        if burned.as_deref().is_some_and(|key| key != key_fingerprint)
+            || state
+                .fingerprints
+                .iter()
+                .any(|(id, fp)| fp == key_fingerprint && *id != worker_id)
+        {
+            return Ok(WorkerEnrolOutcome::TokenUsed);
+        }
+        if let Some(token) = state.tokens.get_mut(token_hash) {
+            token.2 = Some(key_fingerprint.to_string());
+        }
+        state
+            .fingerprints
+            .insert(worker_id.clone(), key_fingerprint.to_string());
+        if let Some(worker) = state.workers.iter_mut().find(|w| w.id == worker_id) {
+            worker.enrolment = WorkerEnrolment::Enrolled;
+            worker.enrolment_expires_at = None;
+            worker.public_key = Some(public_key.to_string());
+        }
+        Ok(WorkerEnrolOutcome::Enrolled(worker_id))
+    }
+
+    async fn record_heartbeat(&self, id: &str, at: DateTime<Utc>) -> AppResult<()> {
+        let mut state = self.state.lock().await;
+        let worker = state
+            .workers
+            .iter_mut()
+            .find(|worker| worker.id == id)
+            .ok_or_else(|| not_found(id))?;
+        worker.last_heartbeat_at = Some(at);
+        Ok(())
+    }
+
+    async fn link_identity_seed(&self, candidate: String) -> AppResult<String> {
+        Ok(self
+            .state
+            .lock()
+            .await
+            .link_seed
+            .get_or_insert(candidate)
+            .clone())
     }
 }
 

@@ -1493,10 +1493,16 @@ impl DatastoreAssembly {
     pub fn transcode_workers(
         &self,
     ) -> Arc<dyn scryer_application::transcoding::workers::TranscodeWorkerRepository> {
+        // The link identity seed is kept under the master key.
+        let encryption_key = match &self.stores {
+            DatastoreStores::Sqlite { db, .. } => db.encryption_key_state(),
+            DatastoreStores::Postgres { db, .. } => db.encryption_key_state(),
+        };
         Arc::new(
             scryer_infrastructure_configuration::settings::transcode_worker_store::TranscodeWorkerStore::new(
                 self.datastore(),
-            ),
+            )
+            .with_encryption_key(encryption_key),
         )
     }
 

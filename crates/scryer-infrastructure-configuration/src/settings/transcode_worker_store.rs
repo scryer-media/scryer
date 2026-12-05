@@ -1,27 +1,47 @@
+use std::sync::{Arc, RwLock};
+
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::AppResult;
 use scryer_application::transcoding::workers::{
     FfmpegRelease, FfmpegSource, MAX_WORKERS, TranscodeWorker, TranscodeWorkerRepository,
-    WorkerCheckInRecord, WorkerEnrolment, limit_reached, name_taken, not_found,
+    WorkerCheckInRecord, WorkerEnrolOutcome, WorkerEnrolment, limit_reached, name_taken, not_found,
 };
+use scryer_infrastructure_crypto::EncryptionKey;
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore, repo_err};
+use crate::settings::crypto::{current_encryption_key, decrypt_value, encrypt_value};
+
+/// How the link identity seed is named in encryption errors.
+const LINK_SEED_LABEL: &str = "transcode link identity";
 
 const WORKER_COLUMNS: &str = "id, name, enrolment_state, enrolment_expires_at, public_key, \
      created_at, revoked_at, last_heartbeat_at, worker_version, protocol_version, \
      protocol_min_version, ffmpeg_release_major, ffmpeg_release_minor, ffmpeg_source, \
      current_run_id, check_in_json";
 
-/// Transcode workers and their enrolment tokens.
+/// Transcode workers, their enrolment tokens and Scryer's link identity.
 #[derive(Clone)]
 pub struct TranscodeWorkerStore {
     datastore: StoreDatastore,
+    encryption_key: Arc<RwLock<Option<EncryptionKey>>>,
 }
 
 impl TranscodeWorkerStore {
     pub fn new(datastore: StoreDatastore) -> Self {
-        Self { datastore }
+        Self {
+            datastore,
+            encryption_key: Arc::new(RwLock::new(None)),
+        }
+    }
+
+    /// Encrypt the link identity seed with the master key when one is set.
+    pub fn with_encryption_key(
+        mut self,
+        encryption_key: Arc<RwLock<Option<EncryptionKey>>>,
+    ) -> Self {
+        self.encryption_key = encryption_key;
+        self
     }
 }
 
@@ -263,6 +283,170 @@ impl TranscodeWorkerRepository for TranscodeWorkerStore {
         )
         .await
     }
+
+    async fn get_by_key_fingerprint(
+        &self,
+        fingerprint: &str,
+    ) -> AppResult<Option<TranscodeWorker>> {
+        SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            &format!("SELECT {WORKER_COLUMNS} FROM transcode_workers WHERE key_fingerprint = {{}}"),
+            &[SqlArg::Text(fingerprint.to_string())],
+        )
+        .await?
+        .as_ref()
+        .map(row_to_worker)
+        .transpose()
+    }
+
+    async fn enrol(
+        &self,
+        token_hash: &str,
+        key_fingerprint: &str,
+        public_key: &str,
+        now: DateTime<Utc>,
+    ) -> AppResult<WorkerEnrolOutcome> {
+        let token_hash = token_hash.to_string();
+        let key_fingerprint = key_fingerprint.to_string();
+        let public_key = public_key.to_string();
+        SqlRuntime::run_in_transaction(&self.datastore, "enrol_transcode_worker", move |tx| {
+            let token_hash = token_hash.clone();
+            let key_fingerprint = key_fingerprint.clone();
+            let public_key = public_key.clone();
+            Box::pin(async move {
+                let Some(token) = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    "SELECT t.worker_id, t.expires_at, t.burned_by_key, w.revoked_at
+                     FROM transcode_worker_enrolment_tokens t
+                     JOIN transcode_workers w ON w.id = t.worker_id
+                     WHERE t.token_hash = {}",
+                    &[SqlArg::Text(token_hash.clone())],
+                )
+                .await?
+                else {
+                    return Ok(WorkerEnrolOutcome::TokenUnknown);
+                };
+                let worker_id = token.text("worker_id")?;
+                if token.opt_timestamp("revoked_at")?.is_some() {
+                    return Ok(WorkerEnrolOutcome::TokenUnknown);
+                }
+                if token.timestamp("expires_at")? <= now {
+                    return Ok(WorkerEnrolOutcome::TokenExpired);
+                }
+                if token
+                    .opt_text("burned_by_key")?
+                    .is_some_and(|burned| burned != key_fingerprint)
+                {
+                    return Ok(WorkerEnrolOutcome::TokenUsed);
+                }
+                let held_elsewhere = SqlRuntime::fetch_optional(
+                    SqlExec::Tx(tx),
+                    "SELECT id FROM transcode_workers WHERE key_fingerprint = {} AND id <> {}",
+                    &[
+                        SqlArg::Text(key_fingerprint.clone()),
+                        SqlArg::Text(worker_id.clone()),
+                    ],
+                )
+                .await?;
+                if held_elsewhere.is_some() {
+                    return Ok(WorkerEnrolOutcome::TokenUsed);
+                }
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "UPDATE transcode_worker_enrolment_tokens SET burned_by_key = {}
+                     WHERE token_hash = {}",
+                    &[
+                        SqlArg::Text(key_fingerprint.clone()),
+                        SqlArg::Text(token_hash),
+                    ],
+                )
+                .await?;
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "UPDATE transcode_workers SET
+                         enrolment_state = {}, enrolment_expires_at = NULL,
+                         public_key = {}, key_fingerprint = {}
+                     WHERE id = {}",
+                    &[
+                        SqlArg::Text(WorkerEnrolment::Enrolled.as_str().to_string()),
+                        SqlArg::Text(public_key),
+                        SqlArg::Text(key_fingerprint),
+                        SqlArg::Text(worker_id.clone()),
+                    ],
+                )
+                .await?;
+                Ok(WorkerEnrolOutcome::Enrolled(worker_id))
+            })
+        })
+        .await
+    }
+
+    async fn record_heartbeat(&self, id: &str, at: DateTime<Utc>) -> AppResult<()> {
+        let id = id.to_string();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "record_transcode_worker_heartbeat",
+            move |tx| {
+                let id = id.clone();
+                Box::pin(async move {
+                    let rows = SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "UPDATE transcode_workers SET last_heartbeat_at = {} WHERE id = {}",
+                        &[SqlArg::Timestamp(at), SqlArg::Text(id.clone())],
+                    )
+                    .await?;
+                    if rows == 0 {
+                        return Err(not_found(&id));
+                    }
+                    Ok(())
+                })
+            },
+        )
+        .await
+    }
+
+    async fn link_identity_seed(&self, candidate: String) -> AppResult<String> {
+        let key = current_encryption_key(&self.encryption_key)?;
+        // Read first, so every start after the first writes nothing.
+        if let Some(stored) = read_link_seed(self.datastore.read_exec()).await? {
+            return decrypt_value(key.as_ref(), stored, LINK_SEED_LABEL, false);
+        }
+        let sealed = encrypt_value(key.as_ref(), &candidate, LINK_SEED_LABEL, false)?;
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "store_transcode_link_identity",
+            move |tx| {
+                let sealed = sealed.clone();
+                Box::pin(async move {
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "INSERT INTO transcode_link_identity (id, seed, created_at)
+                         VALUES (1, {}, {}) ON CONFLICT (id) DO NOTHING",
+                        &[SqlArg::Text(sealed), SqlArg::Timestamp(Utc::now())],
+                    )
+                    .await?;
+                    Ok(())
+                })
+            },
+        )
+        .await?;
+        // Another start may have stored its own first; that one is kept.
+        let stored = read_link_seed(self.datastore.read_exec())
+            .await?
+            .ok_or_else(|| repo_err("the link identity was not stored".to_string()))?;
+        decrypt_value(key.as_ref(), stored, LINK_SEED_LABEL, false)
+    }
+}
+
+async fn read_link_seed(exec: SqlExec<'_, '_>) -> AppResult<Option<String>> {
+    SqlRuntime::fetch_optional(
+        exec,
+        "SELECT seed FROM transcode_link_identity WHERE id = 1",
+        &[],
+    )
+    .await?
+    .map(|row| row.text("seed"))
+    .transpose()
 }
 
 /// Names are unique ignoring case. The unique index is the backstop; this

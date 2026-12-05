@@ -18,7 +18,7 @@ pub enum TranscodeWorkerStatusValue {
     EnrolmentExpired,
     /// Enrolled but it has not checked in.
     NeverConnected,
-    /// It has checked in; see `lastSeenAt`.
+    /// It has checked in; see `lastSeenAt` and `connected`.
     Seen,
 }
 
@@ -268,8 +268,10 @@ pub struct TranscodeWorkerPayload {
     enrolment_expires_at: Option<chrono::DateTime<chrono::Utc>>,
     /// When it was revoked.
     revoked_at: Option<chrono::DateTime<chrono::Utc>>,
-    /// When it last checked in.
+    /// When it last checked in or sent a heartbeat.
     last_seen_at: Option<chrono::DateTime<chrono::Utc>>,
+    /// Whether it is connected to Scryer now.
+    connected: bool,
     /// The version it reported.
     worker_version: Option<String>,
     /// The link protocol version it reported.
@@ -303,6 +305,7 @@ impl From<domain::TranscodeWorkerView> for TranscodeWorkerPayload {
             enrolment_expires_at: worker.enrolment_expires_at,
             revoked_at: worker.revoked_at,
             last_seen_at: worker.last_heartbeat_at,
+            connected: value.connected,
             worker_version: worker.worker_version,
             protocol_version: worker.protocol_version.map(Long),
             busy: worker.current_run_id.is_some(),
@@ -364,6 +367,10 @@ pub struct RegisterTranscodeWorkerPayload {
     /// The single-use enrolment token. Returned only here and never again;
     /// Scryer keeps only its hash.
     enrolment_token: String,
+    /// What the worker is given to enrol: Scryer's link address, the
+    /// fingerprint of its link key and the token. Null while the worker link
+    /// is not listening. Returned only here and never again.
+    enrolment_string: Option<String>,
 }
 
 #[derive(Default)]
@@ -403,6 +410,7 @@ impl TranscodeWorkerMutations {
         Ok(RegisterTranscodeWorkerPayload {
             worker: registered.worker.into(),
             enrolment_token: registered.enrolment_token,
+            enrolment_string: registered.enrolment_string,
         })
     }
 

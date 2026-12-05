@@ -31835,6 +31835,12 @@ type RegisterTranscodeWorkerPayload {
 	Scryer keeps only its hash.
 	"""
 	enrolmentToken: String!
+	"""
+	What the worker is given to enrol: Scryer's link address, the
+	fingerprint of its link key and the token. Null while the worker link
+	is not listening. Returned only here and never again.
+	"""
+	enrolmentString: String
 }
 
 """
@@ -40571,9 +40577,13 @@ type TranscodeWorker {
 	"""
 	revokedAt: DateTime
 	"""
-	When it last checked in.
+	When it last checked in or sent a heartbeat.
 	"""
 	lastSeenAt: DateTime
+	"""
+	Whether it is connected to Scryer now.
+	"""
+	connected: Boolean!
 	"""
 	The version it reported.
 	"""
@@ -40858,7 +40868,7 @@ enum TranscodeWorkerStatusValue {
 	"""
 	NEVER_CONNECTED
 	"""
-	It has checked in; see `lastSeenAt`.
+	It has checked in; see `lastSeenAt` and `connected`.
 	"""
 	SEEN
 }

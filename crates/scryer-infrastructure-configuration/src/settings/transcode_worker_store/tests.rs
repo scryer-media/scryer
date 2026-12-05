@@ -14,10 +14,14 @@ async fn store() -> (TranscodeWorkerStore, sqlx::SqlitePool) {
         .connect("sqlite::memory:")
         .await
         .expect("in-memory sqlite should open");
-    for statement in include_str!("../../../../scryer/src/db/migrations/0392_transcode_workers.sql")
-        .split(';')
-        .map(str::trim)
-        .filter(|statement| !statement.is_empty())
+    for statement in [
+        include_str!("../../../../scryer/src/db/migrations/0392_transcode_workers.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0395_transcode_worker_link.sql"),
+    ]
+    .into_iter()
+    .flat_map(|migration| migration.split(';'))
+    .map(str::trim)
+    .filter(|statement| !statement.is_empty())
     {
         sqlx::query(sqlx::AssertSqlSafe(statement.to_string()))
             .execute(&pool)
@@ -255,4 +259,163 @@ async fn the_instance_holds_at_most_the_worker_limit() {
         .expect_err("full");
     assert_eq!(error.validation_reason(), Some(refusal::LIMIT_REACHED));
     assert_eq!(store.list().await.expect("listed").len(), MAX_WORKERS);
+}
+
+fn at(day: u32, hour: u32) -> chrono::DateTime<Utc> {
+    Utc.with_ymd_and_hms(2026, 1, day, hour, 0, 0).unwrap()
+}
+
+#[tokio::test]
+async fn a_token_enrols_one_key_and_the_same_key_may_present_it_again() {
+    let (store, pool) = store().await;
+    store
+        .create(worker("w1", "One"), "hash-1".to_string())
+        .await
+        .expect("created");
+    let now = at(2, 6);
+
+    assert_eq!(
+        store
+            .enrol("hash-unknown", "fp-a", "key-a", now)
+            .await
+            .expect("answered"),
+        WorkerEnrolOutcome::TokenUnknown
+    );
+    assert_eq!(
+        store
+            .enrol("hash-1", "fp-a", "key-a", now)
+            .await
+            .expect("enrolled"),
+        WorkerEnrolOutcome::Enrolled("w1".to_string())
+    );
+    // The welcome was lost: the same key and token again.
+    assert_eq!(
+        store
+            .enrol("hash-1", "fp-a", "key-a", now)
+            .await
+            .expect("enrolled"),
+        WorkerEnrolOutcome::Enrolled("w1".to_string())
+    );
+    assert_eq!(
+        store
+            .enrol("hash-1", "fp-b", "key-b", now)
+            .await
+            .expect("answered"),
+        WorkerEnrolOutcome::TokenUsed
+    );
+    // The token is burned, not deleted.
+    assert_eq!(token_count(&pool).await, 1);
+
+    let enrolled = store
+        .get_by_key_fingerprint("fp-a")
+        .await
+        .expect("read")
+        .expect("found by its key");
+    assert_eq!(enrolled.id, "w1");
+    assert_eq!(enrolled.enrolment, WorkerEnrolment::Enrolled);
+    assert_eq!(enrolled.enrolment_expires_at, None);
+    assert_eq!(enrolled.public_key.as_deref(), Some("key-a"));
+    assert_eq!(
+        store.get_by_key_fingerprint("fp-b").await.expect("read"),
+        None
+    );
+}
+
+#[tokio::test]
+async fn expired_revoked_and_reused_keys_are_refused() {
+    let (store, _pool) = store().await;
+    store
+        .create(worker("w1", "One"), "hash-1".to_string())
+        .await
+        .expect("created");
+    store
+        .create(worker("w2", "Two"), "hash-2".to_string())
+        .await
+        .expect("created");
+    store
+        .create(worker("w3", "Three"), "hash-3".to_string())
+        .await
+        .expect("created");
+    let expires = worker("w1", "One").enrolment_expires_at.unwrap();
+
+    assert_eq!(
+        store
+            .enrol("hash-1", "fp-a", "key-a", expires)
+            .await
+            .expect("answered"),
+        WorkerEnrolOutcome::TokenExpired
+    );
+    let now = at(2, 6);
+    store.revoke("w2", now).await.expect("revoked");
+    assert_eq!(
+        store
+            .enrol("hash-2", "fp-b", "key-b", now)
+            .await
+            .expect("answered"),
+        WorkerEnrolOutcome::TokenUnknown
+    );
+    store
+        .enrol("hash-3", "fp-c", "key-c", now)
+        .await
+        .expect("enrolled");
+    // One key cannot hold two workers.
+    assert_eq!(
+        store
+            .enrol("hash-1", "fp-c", "key-c", now)
+            .await
+            .expect("answered"),
+        WorkerEnrolOutcome::TokenUsed
+    );
+    assert_eq!(
+        store
+            .get("w1")
+            .await
+            .expect("read")
+            .expect("kept")
+            .enrolment,
+        WorkerEnrolment::Awaiting
+    );
+}
+
+#[tokio::test]
+async fn a_heartbeat_writes_only_the_last_seen_time() {
+    let (store, _pool) = store().await;
+    store
+        .create(worker("w1", "One"), "hash-1".to_string())
+        .await
+        .expect("created");
+    store
+        .record_heartbeat("w1", at(2, 7))
+        .await
+        .expect("recorded");
+    let stored = store.get("w1").await.expect("read").expect("kept");
+    assert_eq!(stored.last_heartbeat_at, Some(at(2, 7)));
+    assert_eq!(stored.check_in, None);
+    let error = store
+        .record_heartbeat("nope", at(2, 7))
+        .await
+        .expect_err("missing");
+    assert_eq!(error.reason(), Some(refusal::NOT_FOUND));
+}
+
+#[tokio::test]
+async fn the_link_identity_is_created_once_and_encrypted_with_the_master_key() {
+    let (store, pool) = store().await;
+    let key = scryer_infrastructure_crypto::EncryptionKey::from_bytes([7u8; 32]);
+    let store = store.with_encryption_key(Arc::new(std::sync::RwLock::new(Some(key))));
+    let first = store
+        .link_identity_seed("seed-one".to_string())
+        .await
+        .expect("stored");
+    assert_eq!(first, "seed-one");
+    let again = store
+        .link_identity_seed("seed-two".to_string())
+        .await
+        .expect("read");
+    assert_eq!(again, "seed-one");
+    let stored: String = sqlx::query_scalar("SELECT seed FROM transcode_link_identity")
+        .fetch_one(&pool)
+        .await
+        .expect("one row");
+    assert!(!stored.contains("seed-one"), "the seed is stored encrypted");
 }
