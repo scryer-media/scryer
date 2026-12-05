@@ -8,10 +8,11 @@
 //! quality, after ravif's clean-up of the colour under transparent pixels;
 //! an opaque one has no alpha item.
 //!
-//! rav1e's nested work runs on the calling Rayon pool, and the tile count of
-//! each encode is that pool's thread count capped by ravif's smallest tile
-//! area. `image` caps tiles by the host's cores instead, so an image large
-//! enough for more tiles than the pool has threads encodes differently.
+//! rav1e's nested work runs on the calling Rayon pool, which only decides
+//! how many tiles encode at once. The tile count comes from the picture's
+//! area alone (see [`PIXELS_PER_TILE`]), so the bytes never depend on the
+//! pool or the host. `image` sets tiles from the host's cores instead, so
+//! an image large enough for more than one tile encodes differently.
 
 use rav1e::prelude::*;
 
@@ -69,8 +70,8 @@ const ARTWORK_THREAD_PREFIX: &str = "scry-aw-";
 /// `exif` (a TIFF block, or an already framed HEIF Exif item) when given.
 ///
 /// Runs only on an artwork worker. rav1e's parallel work stays on that
-/// worker's pool, and the tile count never exceeds the pool's thread count,
-/// so concurrent encodes together use at most the pool's threads.
+/// worker's pool, so concurrent encodes together use at most the pool's
+/// threads; the tile count comes from the picture alone.
 pub fn encode_rgba8(
     rgba: &[u8],
     width: u32,
@@ -86,26 +87,36 @@ pub fn encode_rgba8(
     if !on_artwork_worker {
         return Err(AvifEncodeError::NotArtworkWorker);
     }
-    let tiles = pool_tiles(rayon::current_num_threads(), width, height, speed, quality);
+    let tiles = picture_tiles(width, height, speed, quality);
     encode_with_tiles(rgba, width, height, speed, quality, exif, tiles)
 }
 
-/// The pool's thread count, capped by how many tiles of ravif's smallest
-/// tile side the image holds, and at least one.
-fn pool_tiles(pool_threads: usize, width: u32, height: u32, speed: u8, quality: u8) -> usize {
-    pool_threads
-        .min(area_tiles(width, height, speed, quality))
-        .max(1)
+/// Picture area per AV1 tile: a 300x300 square. Tiles bound the encoder's
+/// working memory, so more of them lower the peak. Measured on noise, a
+/// 1000x1500 master falls from 103 MB on one tile to 39 MB on 16 (54 MB
+/// with four tiles in flight), and a 2000x3000 poster from 395 MB to 134 MB.
+/// Output grows by under 0.2% on noise and PSNR is unchanged; a 250-wide or
+/// smaller copy stays one tile.
+pub(crate) const PIXELS_PER_TILE: usize = 300 * 300;
+
+/// How many tiles an encode uses: the picture's area over
+/// [`PIXELS_PER_TILE`], capped by ravif's smallest tile area, rounded down
+/// to a power of two (rav1e lays tiles out on a power-of-two grid), and at
+/// least one. The pool never enters into it.
+pub(crate) fn picture_tiles(width: u32, height: u32, speed: u8, quality: u8) -> usize {
+    let wanted = (width as usize * height as usize) / PIXELS_PER_TILE;
+    let tiles = wanted.min(area_tiles(width, height, speed, quality)).max(1);
+    1 << tiles.ilog2()
 }
 
 /// ravif's tile cap: the image area over its smallest tile area.
-fn area_tiles(width: u32, height: u32, speed: u8, quality: u8) -> usize {
+pub(crate) fn area_tiles(width: u32, height: u32, speed: u8, quality: u8) -> usize {
     let quantizer = quality_to_quantizer(f32::from(quality));
     let (_, min_tile) = speed_settings(speed.min(10), quantizer);
     (width as usize * height as usize) / (min_tile * min_tile)
 }
 
-fn encode_with_tiles(
+pub(crate) fn encode_with_tiles(
     rgba: &[u8],
     width: u32,
     height: u32,

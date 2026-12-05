@@ -632,35 +632,40 @@ fn refuses_to_encode_off_an_artwork_worker() {
 }
 
 #[test]
-fn tiles_follow_the_pool_and_never_drop_below_one() {
-    // 1000x1500 at speed 4 holds 22 tiles of 256; at speed 10, 91 of 128.
-    assert_eq!(pool_tiles(1, 1000, 1500, 4, 85), 1);
-    assert_eq!(pool_tiles(2, 1000, 1500, 4, 85), 2);
-    assert_eq!(pool_tiles(4, 1000, 1500, 10, 60), 4);
-    assert_eq!(pool_tiles(4, 16, 16, 4, 85), 1);
-    assert_eq!(pool_tiles(4, 300, 300, 4, 85), 1);
-    for threads in [1, 2] {
-        let got =
-            pool(threads).install(|| pool_tiles(rayon::current_num_threads(), 1000, 1500, 4, 85));
-        assert_eq!(got, threads);
-    }
+fn tiles_follow_the_picture_area_and_never_drop_below_one() {
+    // A 1000x1500 master holds 16 tiles of 300x300; a 2000x3000 poster 66,
+    // rounded down to 64; a 3840x2160 background 92, rounded down to 64.
+    assert_eq!(picture_tiles(1000, 1500, 6, 85), 16);
+    assert_eq!(picture_tiles(2000, 3000, 4, 85), 64);
+    assert_eq!(picture_tiles(3840, 2160, 7, 80), 64);
+    // The poster's width copies: w500 holds four, w250 and w70 one.
+    assert_eq!(picture_tiles(500, 750, 4, 85), 4);
+    assert_eq!(picture_tiles(250, 375, 4, 85), 1);
+    assert_eq!(picture_tiles(70, 105, 4, 85), 1);
+    // ravif's smallest tile caps it: 1000x1500 at speed 4 holds 22 tiles
+    // of 256, so it still gets 16; 600x600 at speed 4 holds 5 and gets 4.
+    assert_eq!(picture_tiles(1000, 1500, 4, 85), 16);
+    assert_eq!(picture_tiles(600, 600, 4, 85), 4);
+    assert_eq!(picture_tiles(16, 16, 4, 85), 1);
+    assert_eq!(picture_tiles(300, 300, 4, 85), 1);
 }
 
+/// The same picture encodes to the same bytes on a one-thread and a
+/// four-thread pool: the pool decides only how many tiles run at once.
 #[test]
-fn a_one_worker_pool_encodes_with_one_tile() {
-    let (w, h) = (520, 520);
+fn the_pool_size_never_changes_the_bytes() {
+    let (w, h) = (520, 780);
     let rgba = test_card(w, h, 5);
-    let (tiles, file) = pool(1).install(|| {
-        let tiles = pool_tiles(rayon::current_num_threads(), w, h, 7, 75);
-        (
-            tiles,
-            encode_rgba8(&rgba, w, h, 7, 75, None).expect("encode"),
-        )
-    });
-    assert_eq!(tiles, 1);
-    let reference = pool(1).install(|| encode_with_tiles(&rgba, w, h, 7, 75, None, 1).unwrap());
-    assert!(file == reference, "the production path used one tile");
-    let top = boxes(&file);
+    assert_eq!(picture_tiles(w, h, 7, 75), 4);
+    let one = pool(1).install(|| encode_rgba8(&rgba, w, h, 7, 75, None).expect("encode"));
+    let four = pool(4).install(|| encode_rgba8(&rgba, w, h, 7, 75, None).expect("encode"));
+    assert!(one == four, "a four-thread pool changed the bytes");
+    let reference = pool(1).install(|| encode_with_tiles(&rgba, w, h, 7, 75, None, 4).unwrap());
+    assert!(
+        one == reference,
+        "the production path used the picture's tiles"
+    );
+    let top = boxes(&one);
     let ipco = boxes(child(
         &boxes(child(&boxes(&child(&top, b"meta")[4..]), b"iprp")),
         b"ipco",
@@ -696,7 +701,6 @@ fn a_two_worker_pool_carries_all_of_the_encode_work() {
             .map(|card| {
                 seen.lock().unwrap().insert(rayon::current_thread_index());
                 assert_eq!(rayon::current_num_threads(), 2);
-                assert!(pool_tiles(rayon::current_num_threads(), 520, 780, 7, 75) <= 2);
                 encode_rgba8(card, 520, 780, 7, 75, None).expect("encode")
             })
             .collect()
@@ -800,4 +804,17 @@ fn measure_peak_two_encodes() {
 #[ignore = "measurement, run on demand"]
 fn measure_peak_four_encodes() {
     measure_peak(4);
+}
+
+/// rav1e's assembly is built in: without its `asm` feature (or when the
+/// assembler step is skipped) the CPU level type only has `RUST`, and on
+/// x86-64 and aarch64 every CPU has at least the SSE2 or NEON level.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+#[test]
+fn the_encoder_dispatches_to_assembly() {
+    if std::env::var_os("RAV1E_CPU_TARGET").is_some() {
+        return;
+    }
+    let level = format!("{:?}", rav1e::config::CpuFeatureLevel::default());
+    assert_ne!(level, "RUST", "rav1e was built without its assembly");
 }

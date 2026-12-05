@@ -1948,3 +1948,291 @@ fn single_resize_timings() {
         }
     }
 }
+
+/// The canonical AVIF encoder at Scryer's real artwork sizes and settings,
+/// on a pool of one, two and four threads (the encode takes one tile per
+/// pool thread, so one thread is the single-threaded encode), and four
+/// encodes at once either sharing a four-thread pool or each on its own
+/// one-thread pool. Peak is every thread's heap together. Times are the
+/// median of five runs after one untimed run; per-200,000 figures are
+/// hours of that one encode, serial, at the median.
+#[test]
+#[ignore = "measurement"]
+fn avif_encode_threads() {
+    use crate::codec::avif::encode_rgba8;
+    const RUNS: usize = 5;
+    let median = |mut run: Box<dyn FnMut() + '_>| {
+        run();
+        let mut samples: Vec<f64> = (0..RUNS)
+            .map(|_| {
+                let start = Instant::now();
+                run();
+                start.elapsed().as_secs_f64() * 1000.0
+            })
+            .collect();
+        samples.sort_by(f64::total_cmp);
+        samples[RUNS / 2]
+    };
+    let hours = |ms: f64| ms * 200_000.0 / 3_600_000.0;
+    let cases: [(&str, (u32, u32), u8, u8); 8] = [
+        ("poster original", (2000, 3000), 4, 85),
+        ("poster w500", (500, 750), 4, 85),
+        ("poster w250", (250, 375), 4, 85),
+        ("poster w70", (70, 105), 4, 85),
+        ("overlay master", (1000, 1500), 6, 85),
+        ("background original", (3840, 2160), 7, 80),
+        ("background w1280", (1280, 720), 7, 80),
+        ("proxy 1280", (1280, 720), 10, 60),
+    ];
+    let pools = [pool(1), pool(2), pool(4)];
+    let singles: Vec<_> = (0..4).map(|_| pool(1)).collect();
+    println!(
+        "| case | size | speed q | layout | median ms | peak bytes | bytes out | h per 200,000 |"
+    );
+    println!("|---|---|---|---|---|---|---|---|");
+    for (name, (w, h), speed, quality) in cases {
+        let picture = source(w, h, Source::Poster);
+        let opaque: Vec<u8> = picture
+            .as_raw()
+            .chunks_exact(4)
+            .flat_map(|px| [px[0], px[1], px[2], 255])
+            .collect();
+        let encode = || encode_rgba8(&opaque, w, h, speed, quality, None).unwrap();
+        for pool in &pools {
+            let threads = pool.current_num_threads();
+            let ms = median(Box::new(|| {
+                std::hint::black_box(pool.install(encode));
+            }));
+            let (out, peak) = counting::peak_every_thread(|| pool.install(encode));
+            println!(
+                "| {name} | {w}x{h} | {speed} q{quality} | one encode, {threads}-thread pool | {ms:.1} | {peak} | {} | {:.2} |",
+                out.len(),
+                hours(ms)
+            );
+        }
+        let together = |shared: bool| {
+            std::thread::scope(|scope| {
+                for index in 0..4 {
+                    let pool = if shared { &pools[2] } else { &singles[index] };
+                    scope.spawn(move || std::hint::black_box(pool.install(encode)));
+                }
+            });
+        };
+        for (shared, label) in [
+            (true, "four encodes, one 4-thread pool"),
+            (false, "four encodes, four 1-thread pools"),
+        ] {
+            let ms = median(Box::new(|| together(shared)));
+            let ((), peak) = counting::peak_every_thread(|| together(shared));
+            println!(
+                "| {name} | {w}x{h} | {speed} q{quality} | {label} | {ms:.1} for 4 | {peak} | | {:.2} |",
+                hours(ms / 4.0)
+            );
+        }
+    }
+}
+
+/// Peak, time, size and fidelity of one AVIF encode at each tile count,
+/// at the artwork sizes and settings, on noise and on smooth shading.
+#[test]
+#[ignore = "measurement"]
+fn avif_tile_counts() {
+    use crate::codec::avif::{area_tiles, encode_with_tiles, picture_tiles};
+    use crate::codec::avif_decode::{AlphaOutput, decode_avif};
+    const RUNS: usize = 3;
+    let median = |run: &dyn Fn()| {
+        run();
+        let mut samples: Vec<f64> = (0..RUNS)
+            .map(|_| {
+                let start = Instant::now();
+                run();
+                start.elapsed().as_secs_f64() * 1000.0
+            })
+            .collect();
+        samples.sort_by(f64::total_cmp);
+        samples[RUNS / 2]
+    };
+    let hours = |ms: f64| ms * 200_000.0 / 3_600_000.0;
+    let cases: [(&str, (u32, u32), u8, u8); 6] = [
+        ("poster original", (2000, 3000), 4, 85),
+        ("poster w500", (500, 750), 4, 85),
+        ("poster w250", (250, 375), 4, 85),
+        ("poster w70", (70, 105), 4, 85),
+        ("overlay master", (1000, 1500), 6, 85),
+        ("background original", (3840, 2160), 7, 80),
+    ];
+    let (one, four) = (pool(1), pool(4));
+    println!(
+        "| case | content | tiles | peak 1t | ms 1t | h/200k 1t | peak 4t | ms 4t | h/200k 4t | bytes | PSNR dB |"
+    );
+    println!("|---|---|---|---|---|---|---|---|---|---|---|");
+    // `AVIF_TILES_CHOSEN=1` measures only one tile against the production
+    // tile count, at the three full sizes.
+    let chosen_only = std::env::var_os("AVIF_TILES_CHOSEN").is_some();
+    for (name, (w, h), speed, quality) in cases {
+        if chosen_only && w < 1000 {
+            continue;
+        }
+        let cap = area_tiles(w, h, speed, quality).max(1);
+        let picked = picture_tiles(w, h, speed, quality);
+        for (label, kind) in [("noise", Source::Noise), ("smooth", Source::Gradient)] {
+            let rgba = source(w, h, kind).into_raw();
+            for tiles in [1usize, 2, 4, 8, 16, 32, 64]
+                .into_iter()
+                .filter(|t| *t <= cap && (!chosen_only || *t == 1 || *t == picked))
+            {
+                let encode = || encode_with_tiles(&rgba, w, h, speed, quality, None, tiles).unwrap();
+                let (out, peak1) = counting::peak_every_thread(|| one.install(encode));
+                let ms1 = median(&|| {
+                    std::hint::black_box(one.install(encode));
+                });
+                let (out4, peak4) = counting::peak_every_thread(|| four.install(encode));
+                assert_eq!(out, out4, "{name} {label} {tiles}: the pool changed the bytes");
+                let ms4 = median(&|| {
+                    std::hint::black_box(four.install(encode));
+                });
+                let picture = decode_avif(&out, u64::MAX).unwrap();
+                let mut back = vec![0; picture.rgba_len()];
+                picture.write_rgba(&mut back, AlphaOutput::Straight).unwrap();
+                let (mut sum, mut n) = (0f64, 0f64);
+                for (a, b) in rgba.chunks_exact(4).zip(back.chunks_exact(4)) {
+                    for c in 0..3 {
+                        let d = f64::from(a[c]) - f64::from(b[c]);
+                        sum += d * d;
+                        n += 1.0;
+                    }
+                }
+                let psnr = 10.0 * (255.0f64 * 255.0 / (sum / n)).log10();
+                println!(
+                    "| {name} {w}x{h} s{speed} q{quality} | {label} | {tiles} | {peak1} | {ms1:.0} | {:.1} | {peak4} | {ms4:.0} | {:.1} | {} | {psnr:.3} |",
+                    hours(ms1),
+                    hours(ms4),
+                    out.len()
+                );
+            }
+        }
+    }
+}
+
+/// 4:2:0 chroma brought back to full size from the nearest sample, as the
+/// AVIF decoder does for subsampled posters, against a filtered (triangle,
+/// sample-centred) upsample. The chroma is the 2x2 mean of BT.601 full-range
+/// YCbCr, without compression, so the two columns differ only by the
+/// upsample. Writes `target/visual-check/chroma-420.png`.
+#[test]
+#[ignore = "writes a comparison sheet, not a check"]
+fn chroma_420_sheet() {
+    fn to_ycc(p: &[u8]) -> [f32; 3] {
+        let [r, g, b] = [f32::from(p[0]), f32::from(p[1]), f32::from(p[2])];
+        let y = 0.299 * r + 0.587 * g + 0.114 * b;
+        [y, (b - y) / 1.772 + 128.0, (r - y) / 1.402 + 128.0]
+    }
+    fn to_rgb([y, cb, cr]: [f32; 3]) -> [u8; 3] {
+        let r = y + 1.402 * (cr - 128.0);
+        let b = y + 1.772 * (cb - 128.0);
+        let g = (y - 0.299 * r - 0.114 * b) / 0.587;
+        [r, g, b].map(|c| c.round().clamp(0.0, 255.0) as u8)
+    }
+    let pattern = |w: u32, h: u32| {
+        RgbaImage::from_fn(w, h, |x, y| {
+            let (fx, fy) = (x as f32, y as f32);
+            let mut rgb = if fx * 0.7 + fy < 140.0 { [220, 20, 30] } else { [20, 40, 200] };
+            if (fx - 180.0).hypot(fy - 70.0) < 40.0 && (fx - 180.0).hypot(fy - 70.0) > 34.0 {
+                rgb = [30, 200, 60];
+            }
+            if y > 150 && (x % 5 == 0 || x % 5 == 1) {
+                rgb = [250, 220, 0];
+            }
+            if letters(b"SAMPLE", 5.0, 40.0, 200.0, x, y) {
+                rgb = [235, 10, 10];
+            }
+            image::Rgba([rgb[0], rgb[1], rgb[2], 255])
+        })
+    };
+    let poster = source(2000, 3000, Source::Poster);
+    let crops = [
+        ("pattern", pattern(256, 256)),
+        ("poster title", image::imageops::crop_imm(&poster, 700, 2200, 256, 256).to_image()),
+    ];
+    let dir = visual_dir();
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut tiles = Vec::new();
+    let mut index = String::new();
+    for (name, img) in &crops {
+        let (w, h) = img.dimensions();
+        let ycc: Vec<[f32; 3]> = img.as_raw().chunks_exact(4).map(to_ycc).collect();
+        let (cw, ch) = (w.div_ceil(2), h.div_ceil(2));
+        let mut chroma = vec![[0f32; 2]; (cw * ch) as usize];
+        for cy in 0..ch {
+            for cx in 0..cw {
+                let mut sum = [0f32; 2];
+                let mut n = 0.0;
+                for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                    let (x, y) = (cx * 2 + dx, cy * 2 + dy);
+                    if x < w && y < h {
+                        let p = ycc[(y * w + x) as usize];
+                        sum[0] += p[1];
+                        sum[1] += p[2];
+                        n += 1.0;
+                    }
+                }
+                chroma[(cy * cw + cx) as usize] = [sum[0] / n, sum[1] / n];
+            }
+        }
+        let at = |cx: i64, cy: i64| chroma[(cy.clamp(0, i64::from(ch) - 1) * i64::from(cw) + cx.clamp(0, i64::from(cw) - 1)) as usize];
+        let rebuild = |filtered: bool| {
+            RgbaImage::from_fn(w, h, |x, y| {
+                let l = ycc[(y * w + x) as usize][0];
+                let c = if filtered {
+                    // Chroma samples sit between luma pairs: weights 3/4 and 1/4.
+                    let (nx, ny) = (i64::from(x / 2) + if x % 2 == 0 { -1 } else { 1 }, i64::from(y / 2) + if y % 2 == 0 { -1 } else { 1 });
+                    let (ox, oy) = (i64::from(x / 2), i64::from(y / 2));
+                    let mut out = [0f32; 2];
+                    for (px, py, weight) in [(ox, oy, 9.0), (nx, oy, 3.0), (ox, ny, 3.0), (nx, ny, 1.0)] {
+                        let s = at(px, py);
+                        out[0] += s[0] * weight / 16.0;
+                        out[1] += s[1] * weight / 16.0;
+                    }
+                    out
+                } else {
+                    at(i64::from(x / 2), i64::from(y / 2))
+                };
+                let [r, g, b] = to_rgb([l, c[0], c[1]]);
+                image::Rgba([r, g, b, 255])
+            })
+        };
+        let (nearest, filtered) = (rebuild(false), rebuild(true));
+        let psnr = |out: &RgbaImage| {
+            let (mut sum, mut n) = (0f64, 0f64);
+            for (a, b) in img.as_raw().chunks_exact(4).zip(out.as_raw().chunks_exact(4)) {
+                for c in 0..3 {
+                    sum += (f64::from(a[c]) - f64::from(b[c])).powi(2);
+                    n += 1.0;
+                }
+            }
+            10.0 * (255.0f64.powi(2) / (sum / n)).log10()
+        };
+        let errors = |out: &RgbaImage| {
+            RgbaImage::from_fn(w, h, |x, y| {
+                let (p, q) = (img.get_pixel(x, y).0, out.get_pixel(x, y).0);
+                let d = |i: usize| p[i].abs_diff(q[i]).saturating_mul(4);
+                image::Rgba([d(0), d(1), d(2), 255])
+            })
+        };
+        index.push_str(&format!(
+            "{name}: PSNR against 4:4:4, nearest {:.2} dB, filtered {:.2} dB\n",
+            psnr(&nearest),
+            psnr(&filtered)
+        ));
+        let zoom = |i: &RgbaImage| tile(i.as_raw(), w, (64, 64, 96, 96), 4);
+        tiles.push(("444", zoom(img)));
+        tiles.push(("NEAR", zoom(&nearest)));
+        tiles.push(("FILT", zoom(&filtered)));
+        tiles.push(("ERRN", zoom(&errors(&nearest))));
+        tiles.push(("ERRF", zoom(&errors(&filtered))));
+    }
+    let refs: Vec<(&str, RgbaImage)> = tiles.into_iter().collect();
+    sheet(&refs).save(dir.join("chroma-420.png")).unwrap();
+    std::fs::write(dir.join("chroma-420.txt"), &index).unwrap();
+    println!("{index}");
+}

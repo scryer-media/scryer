@@ -453,8 +453,9 @@ fn render_peak(source: &[u8]) -> usize {
 }
 
 /// The most heap one 1000x1500 render may add: the AVIF encoder's own state
-/// (about 46.4 MB) and one full-size canvas (6 MB), with slack.
-const RENDER_PEAK_BOUND: usize = 54_000_000;
+/// on 16 tiles and a two-thread pool (about 44.1 MB) and one full-size
+/// canvas (6 MB), with slack. Measured at 50.2 MB.
+const RENDER_PEAK_BOUND: usize = 52_000_000;
 
 /// Allowance for small allocations around the encoder's peak.
 const PEAK_SLACK: usize = 1024 * 1024;
