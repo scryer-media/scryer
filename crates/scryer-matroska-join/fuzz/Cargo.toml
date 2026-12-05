@@ -9,7 +9,7 @@ cargo-fuzz = true
 
 [dependencies]
 libfuzzer-sys = "0.4"
-scryer-matroska-join = { path = ".." }
+scryer-matroska-join = { path = "..", features = ["test-support"] }
 
 [[bin]]
 name = "join_input"
