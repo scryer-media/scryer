@@ -11,7 +11,7 @@ use super::pixels::{build_width_variants, load};
 use super::sniff::ImageFormat;
 use crate::error_reasons::{
     MEDIA_IMAGE_DECODE_FAILED, MEDIA_IMAGE_DIMENSIONS_TOO_LARGE,
-    MEDIA_IMAGE_FORMAT_DETECTION_FAILED, MEDIA_IMAGE_FORMAT_UNSUPPORTED,
+    MEDIA_IMAGE_FORMAT_DETECTION_FAILED, MEDIA_IMAGE_FORMAT_UNSUPPORTED, MEDIA_IMAGE_TRUNCATED,
 };
 use crate::media::images::processor::{self, HttpTitleImageProcessor, source_pixel_limit};
 use scryer_image_processing::Rgba8;
@@ -216,7 +216,7 @@ fn refusals_carry_their_codes_and_facts() {
             MEDIA_IMAGE_FORMAT_DETECTION_FAILED,
         ),
         (Vec::new(), MEDIA_IMAGE_FORMAT_DETECTION_FAILED),
-        (good[..20].to_vec(), MEDIA_IMAGE_DECODE_FAILED),
+        (good[..20].to_vec(), MEDIA_IMAGE_TRUNCATED),
         (b"\x89PNG\r\n\x1a\n\0\0".to_vec(), MEDIA_IMAGE_DECODE_FAILED),
     ] {
         let refused = load(&bytes, LIMIT).unwrap_err();
@@ -521,6 +521,38 @@ fn codec_decodes_and_refusals_keep_their_reason_codes() {
             .validation_reason(),
         Some(MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED)
     );
+}
+
+/// A JPEG cut short is refused with its own code by the artwork load and
+/// by the cached-JPEG proxy, at full width and when it downscales.
+#[test]
+fn jpegs_cut_short_are_refused_as_truncated_by_artwork_and_the_proxy() {
+    use super::pixels::proxy_picture;
+
+    let whole = jpeg(
+        &DynamicImage::ImageRgba8(pattern(64, 48, false))
+            .to_rgb8()
+            .into(),
+    );
+    for cut in [whole.len() / 2, whole.len() - 2] {
+        let cut = &whole[..cut];
+        let reason = |error: AppError| error.validation_reason();
+        assert_eq!(
+            load(cut, LIMIT).err().and_then(reason),
+            Some(MEDIA_IMAGE_TRUNCATED),
+            "{}",
+            cut.len()
+        );
+        for width in [64, 20] {
+            assert_eq!(
+                proxy_picture(cut, width).err().and_then(reason),
+                Some(MEDIA_IMAGE_TRUNCATED),
+                "{} to {width}",
+                cut.len()
+            );
+        }
+    }
+    assert!(load(&whole, LIMIT).is_ok());
 }
 
 #[test]

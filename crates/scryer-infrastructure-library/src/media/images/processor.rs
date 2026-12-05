@@ -981,11 +981,11 @@ mod tests {
     #[test]
     fn cached_progressive_jpeg_sampled_finer_across_than_its_first_component_is_refused() {
         // The guard reads only up to the frame header: SOI, then a
-        // progressive 7x9 frame sampled 1x1, 2x2, 1x1. The image crate's
+        // progressive 7x9 frame sampled 1x1, 3x1, 1x1. The image crate's
         // tests cover the layouts themselves.
         let refused = [
             0xFF, 0xD8, 0xFF, 0xC2, 0x00, 0x11, 0x08, 0x00, 0x09, 0x00, 0x07, 0x03, 0x01, 0x11,
-            0x00, 0x02, 0x22, 0x00, 0x03, 0x11, 0x00,
+            0x00, 0x02, 0x31, 0x00, 0x03, 0x11, 0x00,
         ];
         let error = pixels::proxy_picture(&refused, 7).expect_err("finer chroma is refused");
         assert_eq!(
@@ -1074,13 +1074,14 @@ mod tests {
         );
         // Under that limit the header passes the check.
         assert!(!too_large(check(4_000, 4_000, MIN_SOURCE_PIXELS)));
-        // A header the decoder cannot parse is a failed decode, never a
-        // size refusal; bytes that are no image at all are not detected.
+        // A JPEG whose data runs out before a frame header is cut short,
+        // never a size refusal; bytes that are no image at all are not
+        // detected.
         let unparsable = pixels::load(b"\xFF\xD8\xFFnot a frame header", MAX_SOURCE_PIXELS)
             .expect_err("no frame header");
         assert_eq!(
             unparsable.validation_reason(),
-            Some(crate::error_reasons::MEDIA_IMAGE_DECODE_FAILED)
+            Some(crate::error_reasons::MEDIA_IMAGE_TRUNCATED)
         );
         let not_an_image =
             pixels::load(b"not an image", MAX_SOURCE_PIXELS).expect_err("not an image");

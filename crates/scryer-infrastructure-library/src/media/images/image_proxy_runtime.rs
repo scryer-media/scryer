@@ -954,6 +954,36 @@ impl ImageProxyRuntime {
         self.remove_cache_file(&legacy.with_extension("webp")).await
     }
 
+    /// Removes a cached JPEG the conversion refused as cut short: that row's
+    /// own file, then that row, under the lifecycle write lock, and only
+    /// while the row is still the one that was read and nothing touched its
+    /// file since. The file goes first, so a removal that fails leaves the
+    /// row and its file as they were.
+    async fn drop_truncated_jpeg(
+        &self,
+        entry: &ImageProxyCacheEntryRecord,
+        conversion: &ConversionWatch,
+    ) -> AppResult<()> {
+        let _guard = self.cache_lifecycle.write().await;
+        let Some(current) = self
+            .repository
+            .get_image_proxy_cache_entry(&entry.token, &entry.variant)
+            .await?
+        else {
+            return Ok(());
+        };
+        if !conversion.valid.load(Ordering::Acquire) || !same_cached_image(entry, &current) {
+            return Ok(());
+        }
+        self.remove_cache_file(&self.entry_cache_path(&current))
+            .await?;
+        self.repository
+            .delete_image_proxy_cache_entries(&[(current.token, current.variant)])
+            .await?;
+        tracing::debug!(token = %entry.token, variant = %entry.variant, "dropped cached JPEG cut short");
+        Ok(())
+    }
+
     fn cache_path(&self, token: &str, variant: &str) -> PathBuf {
         let key = blake3::hash(format!("{token}\0{variant}").as_bytes())
             .to_hex()
@@ -1033,7 +1063,17 @@ impl ImageProxyCacheControl for ImageProxyRuntime {
             }
             (bytes, width, conversion)
         };
-        let encoded = processor.encode_cached_jpeg(bytes, width).await?;
+        let encoded = match processor.encode_cached_jpeg(bytes, width).await {
+            Ok(encoded) => encoded,
+            Err(error) => {
+                // A JPEG cut short is dropped, so the next request for it
+                // downloads it again; any other refusal leaves it cached.
+                if error.validation_reason() == Some(crate::error_reasons::MEDIA_IMAGE_TRUNCATED) {
+                    self.drop_truncated_jpeg(&entry, &conversion).await?;
+                }
+                return Err(error);
+            }
+        };
         if !valid_raster_bytes("image/webp", &encoded) {
             return Err(AppError::validation_refused(
                 crate::error_reasons::MEDIA_CACHED_WEBP_INVALID,
@@ -1483,6 +1523,156 @@ mod tests {
         })
         .await
         .unwrap();
+    }
+
+    /// Refuses a cached JPEG whose bytes are `cut!` as cut short and one
+    /// whose bytes are `bad!` as undecodable, and converts any other. While
+    /// it encodes, it can make the cache folder read-only, so removing a file
+    /// there fails.
+    #[derive(Default)]
+    struct RefusingJpegProcessor {
+        lock_folder: Option<std::path::PathBuf>,
+    }
+
+    #[async_trait]
+    impl scryer_application::TitleImageProcessor for RefusingJpegProcessor {
+        async fn encode_cached_jpeg(&self, bytes: Vec<u8>, _width: u32) -> AppResult<Vec<u8>> {
+            use std::os::unix::fs::PermissionsExt;
+            if let Some(folder) = &self.lock_folder {
+                std::fs::set_permissions(folder, std::fs::Permissions::from_mode(0o555)).unwrap();
+            }
+            match bytes.as_slice() {
+                b"cut!" => Err(scryer_application::AppError::validation_refused(
+                    crate::error_reasons::MEDIA_IMAGE_TRUNCATED,
+                    "JPEG data ends before the last pixel",
+                )),
+                b"bad!" => Err(scryer_application::AppError::validation_refused(
+                    crate::error_reasons::MEDIA_CACHED_JPEG_DECODE_FAILED,
+                    "failed to decode cached JPEG",
+                )),
+                _ => Ok([&b"RIFF"[..], &20u32.to_le_bytes(), b"WEBP", &[0u8; 16]].concat()),
+            }
+        }
+
+        async fn fetch_and_process_image(
+            &self,
+            _: TitleImageKind,
+            _: &str,
+            _: Vec<scryer_application::TitleImageVariantSpec>,
+        ) -> AppResult<TitleImageSourceResult> {
+            unreachable!("disk conversion must never fetch a library master")
+        }
+    }
+
+    /// A cached JPEG the conversion refuses as cut short loses its own row
+    /// and file, so the next request downloads it again. Another variant of
+    /// the same image, another image and a healthy JPEG keep theirs; another
+    /// refusal leaves the JPEG cached; a removal that fails leaves the row
+    /// and its file.
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_cached_jpeg_cut_short_loses_only_its_own_row_and_file() {
+        use std::os::unix::fs::PermissionsExt;
+        let (_temp, runtime, repo, cut, _) = jpeg_fixture(false).await;
+        let others = [
+            ImageProxyCacheEntryRecord {
+                variant: "w500".into(),
+                ..cut.clone()
+            },
+            ImageProxyCacheEntryRecord {
+                token: "b".repeat(64),
+                ..cut.clone()
+            },
+            ImageProxyCacheEntryRecord {
+                variant: "w92".into(),
+                ..cut.clone()
+            },
+        ];
+        let others_bytes: [&[u8]; 3] = [b"cut!", b"cut!", b"jpeg"];
+        for (other, bytes) in others.iter().zip(others_bytes) {
+            runtime
+                .write_cache_file(&other.token, &other.variant, bytes)
+                .await
+                .unwrap();
+            repo.upsert_image_proxy_cache_entry(other).await.unwrap();
+        }
+        let path = runtime.cache_path(&cut.token, &cut.variant);
+        let kept = async |runtime: &ImageProxyRuntime, repo: &TestImageRepository| {
+            for (other, bytes) in others.iter().zip(others_bytes) {
+                assert!(
+                    repo.get_image_proxy_cache_entry(&other.token, &other.variant)
+                        .await
+                        .unwrap()
+                        .is_some(),
+                    "{} {}",
+                    other.token,
+                    other.variant
+                );
+                assert_eq!(
+                    tokio::fs::read(runtime.cache_path(&other.token, &other.variant))
+                        .await
+                        .unwrap(),
+                    bytes
+                );
+            }
+        };
+        let cached = async |repo: &TestImageRepository| {
+            repo.get_image_proxy_cache_entry(&cut.token, &cut.variant)
+                .await
+                .unwrap()
+                .is_some()
+        };
+
+        // Another refusal leaves the JPEG cached.
+        runtime
+            .write_cache_file(&cut.token, &cut.variant, b"bad!")
+            .await
+            .unwrap();
+        let processor = Arc::new(RefusingJpegProcessor::default());
+        let refused = runtime
+            .optimize_cached_jpeg(cut.clone(), processor.clone())
+            .await
+            .unwrap_err();
+        assert_eq!(
+            refused.validation_reason(),
+            Some(crate::error_reasons::MEDIA_CACHED_JPEG_DECODE_FAILED)
+        );
+        assert!(cached(&repo).await);
+        assert_eq!(tokio::fs::read(&path).await.unwrap(), b"bad!");
+
+        // A removal that fails leaves the row and its file.
+        runtime
+            .write_cache_file(&cut.token, &cut.variant, b"cut!")
+            .await
+            .unwrap();
+        let folder = path.parent().unwrap().to_path_buf();
+        let locking = Arc::new(RefusingJpegProcessor {
+            lock_folder: Some(folder.clone()),
+        });
+        let failed = runtime.optimize_cached_jpeg(cut.clone(), locking).await;
+        std::fs::set_permissions(&folder, std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(failed.unwrap_err().validation_reason().is_none());
+        assert!(cached(&repo).await);
+        assert_eq!(tokio::fs::read(&path).await.unwrap(), b"cut!");
+        assert_eq!(repo.cache_deletes.load(Ordering::Relaxed), 0);
+
+        // Cut short: its own row and file go, and nothing else.
+        let refused = runtime
+            .optimize_cached_jpeg(cut.clone(), processor)
+            .await
+            .unwrap_err();
+        assert_eq!(
+            refused.validation_reason(),
+            Some(crate::error_reasons::MEDIA_IMAGE_TRUNCATED)
+        );
+        assert!(!cached(&repo).await);
+        assert_eq!(
+            tokio::fs::read(&path).await.unwrap_err().kind(),
+            std::io::ErrorKind::NotFound
+        );
+        assert_eq!(repo.cache_deletes.load(Ordering::Relaxed), 1);
+        kept(&runtime, &repo).await;
+        assert!(runtime.conversions.entries.lock().unwrap().is_empty());
     }
 
     #[tokio::test]

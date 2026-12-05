@@ -2132,6 +2132,8 @@ const ja: LocaleDictionary = {
     "承認されていない画像プロキシのソースです。",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "画像のソースが公開 HTTP URL の検証に失敗しました。",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "画像ファイルが不完全です。データが最後のピクセルより前で終わっています。",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND": "ライブラリが見つかりませんでした。",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY":
     "ライブラリのパスはディレクトリである必要があります。",

@@ -1064,6 +1064,72 @@ impl TitleImageProcessor for FailingArtworkProcessor {
     }
 }
 
+/// Refuses each source's first download as cut short, the way the pixel
+/// code refuses a truncated JPEG, and processes every later one.
+struct CutShortOnceProcessor {
+    attempts: AtomicUsize,
+}
+
+#[async_trait]
+impl TitleImageProcessor for CutShortOnceProcessor {
+    async fn fetch_and_process_image(
+        &self,
+        kind: TitleImageKind,
+        source_url: &str,
+        _: Vec<TitleImageVariantSpec>,
+    ) -> AppResult<TitleImageSourceResult> {
+        if self.attempts.fetch_add(1, Ordering::SeqCst) == 0 {
+            return Err(AppError::validation_refused(
+                "MEDIA_IMAGE_TRUNCATED",
+                "JPEG data ends before the last pixel",
+            ));
+        }
+        Ok(TitleImageSourceResult {
+            kind,
+            requested_source_url: source_url.to_string(),
+            source_url: source_url.to_string(),
+            source_etag: None,
+            source_last_modified: None,
+            source_format: "jpeg".to_string(),
+            source_width: 1,
+            source_height: 1,
+            variants: Vec::new(),
+        })
+    }
+}
+
+/// A source refused as cut short is downloaded once per run: the run that
+/// refuses it leaves it pending without downloading it again, and the next
+/// run downloads it afresh and stores it.
+#[tokio::test]
+async fn artwork_cut_short_is_downloaded_again_by_the_next_run_only() {
+    let (app, _) = bootstrap();
+    let images = Arc::new(ChunkedTitleImageRepo::new(1));
+    let processor = Arc::new(CutShortOnceProcessor {
+        attempts: AtomicUsize::new(0),
+    });
+    let app = app.with_test_overrides(|services| {
+        services
+            .with_title_images(images.clone())
+            .with_title_image_processor(processor.clone())
+            .with_job_runs(Arc::new(RecordingJobRunRepo::default()))
+    });
+    let job = artwork_test_run(JobTriggerSource::Manual);
+    let token = CancellationToken::new();
+    let now = || app.runtime.environment.now().with_timezone(&chrono::Local);
+    let run = || app.run_artwork_encoding_with_workers(&job, 2, &token, &now);
+
+    let first = timeout(TEST_WAIT_DEADLINE, run()).await.unwrap().unwrap();
+    assert_eq!((first.processed, first.failed), (0, 1));
+    assert_eq!(processor.attempts.load(Ordering::SeqCst), 1);
+    assert_eq!(images.pending_count().await, 1);
+
+    let second = timeout(TEST_WAIT_DEADLINE, run()).await.unwrap().unwrap();
+    assert_eq!((second.processed, second.failed), (1, 0));
+    assert_eq!(processor.attempts.load(Ordering::SeqCst), 2);
+    assert_eq!(images.pending_count().await, 0);
+}
+
 #[tokio::test]
 async fn artwork_failures_remain_pending_and_priority_failure_never_starts_images() {
     for startup_error in [false, true] {

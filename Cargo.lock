@@ -5158,9 +5158,8 @@ dependencies = [
 
 [[package]]
 name = "rav1e"
-version = "0.8.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "43b6dd56e85d9483277cde964fd1bdb0428de4fec5ebba7540995639a21cb32b"
+version = "0.8.1+scryer.1"
+source = "git+https://github.com/scryer-media/scryer-image-forks?rev=20611c654339a0fa6cd34f570e2ccc8dc8adac12#20611c654339a0fa6cd34f570e2ccc8dc8adac12"
 dependencies = [
  "aligned-vec",
  "arbitrary",
@@ -9829,15 +9828,13 @@ dependencies = [
 
 [[package]]
 name = "zune-core"
-version = "0.5.4"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c1a65ee146f41cb456b005bc898af3ab1495ded4ee61ac3637103f40ccacac18"
+version = "0.5.4+scryer.1"
+source = "git+https://github.com/scryer-media/scryer-image-forks?rev=20611c654339a0fa6cd34f570e2ccc8dc8adac12#20611c654339a0fa6cd34f570e2ccc8dc8adac12"
 
 [[package]]
 name = "zune-jpeg"
-version = "0.5.15"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "27bc9d5b815bc103f142aa054f561d9187d191692ec7c2d1e2b4737f8dbd7296"
+version = "0.5.15+scryer.2"
+source = "git+https://github.com/scryer-media/scryer-image-forks?rev=20611c654339a0fa6cd34f570e2ccc8dc8adac12#20611c654339a0fa6cd34f570e2ccc8dc8adac12"
 dependencies = [
  "zune-core",
 ]

@@ -2132,6 +2132,8 @@ const es: LocaleDictionary = {
     "Origen del proxy de imágenes no aprobado.",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "El origen de la imagen no superó la validación de URL HTTP pública.",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "El archivo de imagen está incompleto: sus datos terminan antes del último píxel.",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND": "No se encontró la biblioteca.",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY":
     "La ruta de la biblioteca debe ser un directorio.",

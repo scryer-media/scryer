@@ -383,6 +383,89 @@ fn jpeg_decode_options() {
     });
 }
 
+/// Whole-image JPEG decodes, RGBA and RGB: peak heap of one decode,
+/// baseline and progressive.
+#[test]
+#[ignore = "timing run, not a check"]
+fn jpeg_whole_decode_memory() {
+    println!("| input | path | peak heap | beyond output |");
+    println!("|---|---|---|---|");
+    pool(1).install(|| {
+        for (sw, sh) in [(2000, 3000), (3840, 2160)] {
+            let baseline = photo_jpeg(sw, sh);
+            let progressive = progressive(&baseline);
+            if progressive.is_none() {
+                println!("jpegtran unavailable: progressive rows skipped");
+            }
+            for (kind, bytes) in [("baseline", Some(baseline)), ("progressive", progressive)] {
+                let Some(bytes) = bytes else { continue };
+                let rgba = (sw * sh * 4) as usize;
+                let (_, peak) =
+                    counting::peak(|| super::jpeg::decode_jpeg(&bytes, u64::MAX).unwrap());
+                println!(
+                    "| {sw}x{sh} {kind} | decode_jpeg | {} | {} |",
+                    mib(peak),
+                    mib(peak.saturating_sub(rgba))
+                );
+                let rgb = (sw * sh * 3) as usize;
+                let (_, peak) =
+                    counting::peak(|| super::jpeg::decode_jpeg_rgb(&bytes, u64::MAX).unwrap());
+                println!(
+                    "| {sw}x{sh} {kind} | decode_jpeg_rgb | {} | {} |",
+                    mib(peak),
+                    mib(peak.saturating_sub(rgb))
+                );
+            }
+        }
+    });
+}
+
+/// Proxy downscales of cached JPEGs: time and peak heap of `upright_jpeg`,
+/// baseline and progressive, upright and mirrored (EXIF 2) and turned
+/// (EXIF 6).
+#[test]
+#[ignore = "timing run, not a check"]
+fn proxy_downscale_memory() {
+    println!("| input | orientation | width | median ms | peak heap |");
+    println!("|---|---|---|---|---|");
+    pool(1).install(|| {
+        for ((sw, sh), width) in [((2000, 3000), 300), ((3840, 2160), 1280)] {
+            let baseline = photo_jpeg(sw, sh);
+            let progressive = progressive(&baseline);
+            if progressive.is_none() {
+                println!("jpegtran unavailable: progressive rows skipped");
+            }
+            for (kind, bytes) in [("baseline", Some(baseline)), ("progressive", progressive)] {
+                let Some(bytes) = bytes else { continue };
+                for orientation in [1u16, 2, 6] {
+                    let bytes = with_exif_orientation(&bytes, orientation);
+                    let (ms, peak) =
+                        measured(|| super::proxy::upright_jpeg(&bytes, width).unwrap());
+                    println!(
+                        "| {sw}x{sh} {kind} | {orientation} | {width} | {ms:.2} | {} |",
+                        mib(peak)
+                    );
+                }
+            }
+        }
+    });
+}
+
+/// `jpeg` with an Exif APP1 segment stating `orientation` after its SOI.
+fn with_exif_orientation(jpeg: &[u8], orientation: u16) -> Vec<u8> {
+    let mut tiff = b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0".to_vec();
+    tiff.extend_from_slice(&orientation.to_le_bytes());
+    tiff.extend_from_slice(&[0, 0, 0, 0, 0, 0]);
+    let mut app1 = b"Exif\0\0".to_vec();
+    app1.extend_from_slice(&tiff);
+    let mut out = jpeg[..2].to_vec();
+    out.extend_from_slice(&[0xFF, 0xE1]);
+    out.extend_from_slice(&(app1.len() as u16 + 2).to_be_bytes());
+    out.extend_from_slice(&app1);
+    out.extend_from_slice(&jpeg[2..]);
+    out
+}
+
 /// Turns `data`, `w` pixels by `h`, into its transpose in place, following
 /// each permutation cycle once; `seen` marks the pixels already placed.
 fn transpose_in_place(data: &mut [[u8; 4]], w: usize, h: usize) {

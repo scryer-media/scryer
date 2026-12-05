@@ -2099,6 +2099,8 @@ const ko: LocaleDictionary = {
     "승인되지 않은 이미지 프록시 소스입니다.",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "이미지 소스가 공개 HTTP URL 검증에 실패했습니다.",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "이미지 파일이 불완전합니다. 데이터가 마지막 픽셀 전에 끝납니다.",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND": "라이브러리를 찾을 수 없습니다.",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY":
     "라이브러리 경로는 디렉터리여야 합니다.",

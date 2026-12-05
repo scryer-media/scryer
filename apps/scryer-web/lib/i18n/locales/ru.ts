@@ -9237,6 +9237,8 @@ const ru: LocaleDictionary = {
     "Неодобренный источник прокси изображений.",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "Источник изображения не прошёл проверку общедоступного HTTP URL.",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "Файл изображения неполный: данные обрываются до последнего пикселя.",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND": "Библиотека не найдена.",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY":
     "Путь к библиотеке должен указывать на каталог.",

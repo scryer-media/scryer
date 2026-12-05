@@ -1,9 +1,6 @@
 use super::*;
 use crate::jpeg::decode_jpeg;
 use std::io::Cursor;
-use zune_core::bytestream::ZCursor;
-use zune_core::options::DecoderOptions;
-use zune_jpeg::JpegDecoder;
 
 /// Frame coding a synthetic JPEG uses.
 #[derive(Clone, Copy, Debug)]
@@ -198,8 +195,9 @@ const SUPPORTED: &[(&str, &[(u8, u8)])] = &[
     ("luma 2x1 with chroma 1x2", &[(2, 1), (1, 2), (1, 1)]),
 ];
 
-/// Layouts where a later component is horizontally finer than the first.
-/// Progressive frames of these are refused; baseline frames still decode.
+/// Layouts where a later component is horizontally finer than the first,
+/// by a factor of two or four. Neither coding is refused ahead of the
+/// decoder; each progressive frame decodes as its baseline frame does.
 const FINER_ACROSS: &[(&str, &[(u8, u8)])] = &[
     ("chroma 2x2 over luma 1x1", &[(1, 1), (2, 2), (1, 1)]),
     ("last 2x2 over luma 1x1", &[(1, 1), (1, 1), (2, 2)]),
@@ -208,6 +206,22 @@ const FINER_ACROSS: &[(&str, &[(u8, u8)])] = &[
     ("chroma 4x1 over luma 2x2", &[(2, 2), (4, 1), (1, 1)]),
     ("cmyk with black 2x2", &[(1, 1), (1, 1), (1, 1), (2, 2)]),
 ];
+
+/// The one of [`FINER_ACROSS`] the decoder refuses in both codings: it
+/// mixes a factor its generic upsampler takes with the 2x vertical one,
+/// which would decode to wrong colours.
+const DECODER_REFUSES: &str = "chroma 4x1 over luma 2x2";
+
+/// Layouts where a later component is sampled three across, finer than the
+/// first. Progressive frames of these are refused ahead of the decoder.
+const THREE_ACROSS: &[(&str, &[(u8, u8)])] = &[
+    ("chroma 3x1 over luma 1x1", &[(1, 1), (3, 1), (1, 1)]),
+    ("chroma 3x2 over luma 1x1", &[(1, 1), (3, 2), (1, 1)]),
+    ("last 3x1 over luma 1x1", &[(1, 1), (1, 1), (3, 1)]),
+];
+
+/// The layout the header-walk tests use as the refused one.
+const REFUSED: &[(u8, u8)] = &[(1, 1), (3, 1), (1, 1)];
 
 const SIZES: &[(u16, u16)] = &[(16, 16), (37, 29), (7, 9)];
 
@@ -249,13 +263,73 @@ fn supported_layouts_decode_to_the_same_pixels_as_a_direct_decode() {
     }
 }
 
+/// Frames finer across than their first component, by two or four, pass
+/// the guard in both codings, and a progressive frame decodes to exactly
+/// its baseline frame's pixels: the decoder no longer mishandles them. The
+/// one mix the decoder refuses is refused as a decode failure in both,
+/// never a panic.
 #[test]
-fn baseline_frames_finer_across_than_the_first_component_still_decode() {
+fn frames_finer_across_by_two_or_four_decode_as_their_baseline_frames() {
     for &(label, sampling) in FINER_ACROSS {
         for &(width, height) in SIZES {
-            let jpeg = synthetic_jpeg(width, height, sampling, Coding::Baseline);
-            let label = format!("{label} baseline {width}x{height}");
-            assert_decodes_like_a_direct_decode(&jpeg, width, height, &label);
+            let label = format!("{label} {width}x{height}");
+            let baseline = synthetic_jpeg(width, height, sampling, Coding::Baseline);
+            let progressive = synthetic_jpeg(width, height, sampling, Coding::Progressive);
+            for jpeg in [&baseline, &progressive] {
+                refuse_unsupported_jpeg_sampling(jpeg)
+                    .unwrap_or_else(|error| panic!("{label} refused: {error}"));
+            }
+            let decoded = [&baseline, &progressive].map(|jpeg| decode_jpeg(jpeg, u64::MAX));
+            let rows = [&baseline, &progressive].map(|jpeg| {
+                let mut rows = Vec::new();
+                crate::jpeg::decode_jpeg_rows(jpeg, u64::MAX, |row| {
+                    rows.extend_from_slice(row);
+                    Ok(())
+                })
+                .map(|_| rows)
+            });
+            if label.starts_with(DECODER_REFUSES) {
+                for refused in decoded.iter().map(|d| d.as_ref().err()) {
+                    assert!(
+                        matches!(refused, Some(ImageError::DecodeFailed(_))),
+                        "{label}: {refused:?}"
+                    );
+                }
+                assert!(rows.iter().all(Result::is_err), "{label}");
+                continue;
+            }
+            let [baseline, progressive] =
+                decoded.map(|d| d.unwrap_or_else(|error| panic!("{label}: {error}")));
+            assert_eq!(
+                (baseline.width(), baseline.height()),
+                (u32::from(width), u32::from(height)),
+                "{label}"
+            );
+            assert!(baseline == progressive, "{label} progressive pixels differ");
+            let [baseline_rows, progressive_rows] = rows.map(Result::unwrap);
+            assert!(baseline_rows == progressive_rows, "{label} rows differ");
+        }
+    }
+}
+
+/// A four-component JPEG decodes straight to RGBA as its RGB decode with
+/// opaque alpha added, CMYK and YCCK, in both codings.
+#[test]
+fn four_component_jpegs_decode_to_their_rgb_with_opaque_alpha() {
+    for coding in [Coding::Baseline, Coding::Progressive] {
+        for (label, sampling, ycck) in [
+            ("cmyk", &[(1u8, 1u8), (1, 1), (1, 1), (1, 1)][..], false),
+            ("cmyk 2x2", &[(2, 2), (1, 1), (1, 1), (1, 1)], false),
+            ("ycck", &[(2, 2), (1, 1), (1, 1), (2, 2)], true),
+        ] {
+            let jpeg = synthetic_jpeg_with_transform(37, 29, sampling, coding, ycck);
+            let rgba = decode_jpeg(&jpeg, u64::MAX).unwrap();
+            let (_, _, rgb) = crate::jpeg::decode_jpeg_rgb(&jpeg, u64::MAX).unwrap();
+            let spread: Vec<u8> = rgb
+                .chunks_exact(3)
+                .flat_map(|p| [p[0], p[1], p[2], 255])
+                .collect();
+            assert!(rgba.as_bytes() == spread, "{label} {coding:?}");
         }
     }
 }
@@ -273,16 +347,22 @@ fn ycck_decodes_to_the_same_pixels_as_a_direct_decode() {
     }
 }
 
+/// Progressive frames with a later component three across are refused
+/// before decoding by every decode; baseline frames of them pass the guard
+/// and the decoder refuses them itself, as it does a first component three
+/// across, which the guard lets through in either coding.
 #[test]
-fn progressive_frames_finer_across_than_the_first_component_are_refused_before_decoding() {
-    for &(label, sampling) in FINER_ACROSS {
+fn frames_three_across_are_refused_before_or_by_the_decoder() {
+    for &(label, sampling) in THREE_ACROSS {
         for &(width, height) in SIZES {
-            let jpeg = synthetic_jpeg(width, height, sampling, Coding::Progressive);
-            let label = format!("{label} progressive {width}x{height}");
-            assert_refused(&jpeg, &label);
+            let progressive = synthetic_jpeg(width, height, sampling, Coding::Progressive);
+            let label = format!("{label} {width}x{height}");
+            assert_refused(&progressive, &label);
             for refused in [
-                decode_jpeg(&jpeg, u64::MAX).err(),
-                crate::jpeg::decode_jpeg_rgb(&jpeg, u64::MAX).err(),
+                decode_jpeg(&progressive, u64::MAX).err(),
+                crate::jpeg::decode_jpeg_rgb(&progressive, u64::MAX).err(),
+                crate::jpeg::decode_jpeg_rows(&progressive, u64::MAX, |_| Ok(())).err(),
+                crate::proxy::upright_jpeg(&progressive, 4).err(),
             ] {
                 assert_eq!(
                     refused,
@@ -290,27 +370,35 @@ fn progressive_frames_finer_across_than_the_first_component_are_refused_before_d
                     "{label}"
                 );
             }
+            let baseline = synthetic_jpeg(width, height, sampling, Coding::Baseline);
+            assert!(
+                refuse_unsupported_jpeg_sampling(&baseline).is_ok(),
+                "{label}"
+            );
+            let refused = decode_jpeg(&baseline, u64::MAX).err();
+            assert!(
+                matches!(refused, Some(ImageError::DecodeFailed(_))),
+                "{label} baseline: {refused:?}"
+            );
         }
     }
-}
-
-/// The refused layout still panics the decoder this crate ships with, read
-/// directly without the guard. When the decoder stops panicking on it, the
-/// guard can be narrowed.
-#[test]
-fn the_decoder_still_panics_on_a_refused_layout() {
-    let jpeg = synthetic_jpeg(7, 9, &[(1, 1), (2, 2), (1, 1)], Coding::Progressive);
-    let outcome = std::panic::catch_unwind(|| {
-        JpegDecoder::new_with_options(ZCursor::new(&jpeg[..]), DecoderOptions::default())
-            .decode()
-            .map(|_| ())
-    });
-    assert!(outcome.is_err(), "decoder no longer panics: {outcome:?}");
+    for coding in [Coding::Baseline, Coding::Progressive] {
+        let jpeg = synthetic_jpeg(37, 29, &[(3, 1), (1, 1), (1, 1)], coding);
+        assert!(
+            refuse_unsupported_jpeg_sampling(&jpeg).is_ok(),
+            "{coding:?}"
+        );
+        let refused = decode_jpeg(&jpeg, u64::MAX).err();
+        assert!(
+            matches!(refused, Some(ImageError::DecodeFailed(_))),
+            "luma 3x1 {coding:?}: {refused:?}"
+        );
+    }
 }
 
 #[test]
 fn hostile_header_bytes_never_panic_the_guard() {
-    let jpeg = synthetic_jpeg(7, 9, &[(1, 1), (2, 2), (1, 1)], Coding::Progressive);
+    let jpeg = synthetic_jpeg(7, 9, REFUSED, Coding::Progressive);
     let header_end = jpeg
         .windows(2)
         .position(|pair| pair == [0xFF, 0xDA])
@@ -331,9 +419,19 @@ fn hostile_header_bytes_never_panic_the_guard() {
 }
 
 /// Dimensions the decoder reads from the stream's frame header, which shows
-/// it walked to the same frame header as the guard.
+/// it walked to the same frame header as the guard. The decoder refuses the
+/// [`REFUSED`] sampling itself once it reads that header, so the header's
+/// sampling bytes are first swapped for 4:2:0 ones of the same length; every
+/// byte the walk passes over stays as it was.
 fn decoder_dimensions(bytes: &[u8]) -> (u32, u32) {
-    image::ImageReader::with_format(Cursor::new(bytes), image::ImageFormat::Jpeg)
+    let refused = frame_header(7, 9, REFUSED, Coding::Progressive);
+    let supported = frame_header(7, 9, &[(2, 2), (1, 1), (1, 1)], Coding::Progressive);
+    let at = bytes
+        .windows(refused.len())
+        .position(|window| window == refused)
+        .expect("the refused frame header");
+    let swapped = [&bytes[..at], &supported, &bytes[at + refused.len()..]].concat();
+    image::ImageReader::with_format(Cursor::new(swapped), image::ImageFormat::Jpeg)
         .into_dimensions()
         .unwrap()
 }
@@ -349,7 +447,7 @@ fn insert_before_frame(jpeg: &[u8], bytes: &[u8]) -> Vec<u8> {
 
 #[test]
 fn fill_bytes_and_stray_bytes_before_the_frame_are_walked_like_the_decoder() {
-    let jpeg = synthetic_jpeg(7, 9, &[(1, 1), (2, 2), (1, 1)], Coding::Progressive);
+    let jpeg = synthetic_jpeg(7, 9, REFUSED, Coding::Progressive);
     for padding in [&[0xFF, 0xFF][..], &[0x12, 0x34, 0xFF, 0x00], &[0xFF]] {
         let padded = insert_before_frame(&jpeg, padding);
         assert_eq!(decoder_dimensions(&padded), (7, 9), "{padding:02X?}");
@@ -359,7 +457,7 @@ fn fill_bytes_and_stray_bytes_before_the_frame_are_walked_like_the_decoder() {
 
 #[test]
 fn six_byte_app0_hides_what_follows_as_the_decoder_reads_it() {
-    let jpeg = synthetic_jpeg(7, 9, &[(1, 1), (2, 2), (1, 1)], Coding::Progressive);
+    let jpeg = synthetic_jpeg(7, 9, REFUSED, Coding::Progressive);
     let frame_end = {
         let frame = jpeg
             .windows(2)
@@ -381,7 +479,7 @@ fn six_byte_app0_hides_what_follows_as_the_decoder_reads_it() {
 
 #[test]
 fn segments_before_the_frame_are_skipped_by_their_length() {
-    let jpeg = synthetic_jpeg(7, 9, &[(1, 1), (2, 2), (1, 1)], Coding::Progressive);
+    let jpeg = synthetic_jpeg(7, 9, REFUSED, Coding::Progressive);
     // A comment whose payload looks like a supported frame header must not
     // be taken for the real one.
     let decoy = frame_header(7, 9, &[(2, 2), (1, 1), (1, 1)], Coding::Progressive);
@@ -395,7 +493,7 @@ fn segments_before_the_frame_are_skipped_by_their_length() {
 
 #[test]
 fn streams_without_a_readable_frame_are_left_to_the_decoder() {
-    let jpeg = synthetic_jpeg(7, 9, &[(1, 1), (2, 2), (1, 1)], Coding::Progressive);
+    let jpeg = synthetic_jpeg(7, 9, REFUSED, Coding::Progressive);
     let frame = jpeg
         .windows(2)
         .position(|pair| pair == [0xFF, 0xC2])
@@ -415,11 +513,139 @@ fn streams_without_a_readable_frame_are_left_to_the_decoder() {
     }
 }
 
+/// The row decode hands over the whole-image RGB decode row by row, in
+/// both codings and every supported layout, CMYK and YCCK included.
+#[test]
+fn row_decode_is_the_rgb_decode_row_by_row() {
+    let ycck = [(2, 2), (1, 1), (1, 1), (2, 2)];
+    for coding in [Coding::Baseline, Coding::Progressive] {
+        let mut cases: Vec<(String, Vec<u8>)> = SUPPORTED
+            .iter()
+            .flat_map(|&(label, sampling)| {
+                SIZES.iter().map(move |&(width, height)| {
+                    (
+                        format!("{label} {coding:?} {width}x{height}"),
+                        synthetic_jpeg(width, height, sampling, coding),
+                    )
+                })
+            })
+            .collect();
+        cases.push((
+            format!("ycck {coding:?}"),
+            synthetic_jpeg_with_transform(37, 29, &ycck, coding, true),
+        ));
+        for (label, jpeg) in cases {
+            let (width, height, whole) = crate::jpeg::decode_jpeg_rgb(&jpeg, u64::MAX).unwrap();
+            let mut rows = Vec::new();
+            let size = crate::jpeg::decode_jpeg_rows(&jpeg, u64::MAX, |row| {
+                assert_eq!(row.len(), width as usize * 3, "{label}");
+                rows.extend_from_slice(row);
+                Ok(())
+            })
+            .unwrap_or_else(|error| panic!("{label}: {error}"));
+            assert_eq!(size, (width, height), "{label}");
+            assert!(rows == whole, "{label} rows differ");
+        }
+    }
+}
+
+/// The row decode refuses on the pixel limit before any row, and stops
+/// at the first error its caller returns.
+#[test]
+fn row_decode_refuses_before_any_row_and_stops_at_the_callers_error() {
+    let jpeg = synthetic_jpeg(37, 29, &[(2, 2), (1, 1), (1, 1)], Coding::Baseline);
+    let mut rows = 0;
+    let refused = crate::jpeg::decode_jpeg_rows(&jpeg, 37 * 29 - 1, |_| {
+        rows += 1;
+        Ok(())
+    });
+    assert!(matches!(
+        refused,
+        Err(ImageError::DimensionsTooLarge { .. })
+    ));
+    assert_eq!(rows, 0);
+    let stopped = crate::jpeg::decode_jpeg_rows(&jpeg, u64::MAX, |_| {
+        rows += 1;
+        if rows == 3 {
+            Err(ImageError::NoPixels)
+        } else {
+            Ok(())
+        }
+    });
+    assert_eq!(stopped, Err(ImageError::NoPixels));
+    assert_eq!(rows, 3);
+}
+
+/// A JPEG cut anywhere after its scan header, up to and including its end
+/// marker, is refused as truncated by every decode, the proxy's included.
+#[test]
+fn jpegs_cut_short_are_refused_as_truncated_by_every_decode() {
+    let photo = image::RgbImage::from_fn(64, 48, |x, y| {
+        image::Rgb([(x * 4) as u8, (y * 5) as u8, ((x + y) * 3) as u8])
+    });
+    let mut encoded = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut encoded, 90)
+        .encode_image(&photo)
+        .unwrap();
+    let cases = [
+        ("encoded baseline", encoded),
+        (
+            "4:2:0 baseline",
+            synthetic_jpeg(37, 29, &[(2, 2), (1, 1), (1, 1)], Coding::Baseline),
+        ),
+        (
+            "4:2:0 progressive",
+            synthetic_jpeg(37, 29, &[(2, 2), (1, 1), (1, 1)], Coding::Progressive),
+        ),
+        (
+            "grey progressive",
+            synthetic_jpeg(37, 29, &[(1, 1)], Coding::Progressive),
+        ),
+    ];
+    for (label, jpeg) in cases {
+        let (width, height, _) = crate::jpeg::decode_jpeg_rgb(&jpeg, u64::MAX).unwrap();
+        let sos = jpeg.windows(2).position(|m| m == [0xFF, 0xDA]).unwrap();
+        let scan_data = sos + 2 + usize::from(u16::from_be_bytes([jpeg[sos + 2], jpeg[sos + 3]]));
+        for cut in scan_data..jpeg.len() {
+            let short = &jpeg[..cut];
+            let label = format!("{label} cut at {cut} of {}", jpeg.len());
+            assert_eq!(
+                decode_jpeg(short, u64::MAX).err(),
+                Some(ImageError::JpegTruncated),
+                "{label}"
+            );
+            assert_eq!(
+                crate::jpeg::decode_jpeg_rgb(short, u64::MAX).err(),
+                Some(ImageError::JpegTruncated),
+                "{label}"
+            );
+            // Rows handed over before the refusal are not checked: every
+            // caller discards them with the refusal, and the decoder can hand
+            // over the rows above a cut whose chroma it upsampled from the cut.
+            let mut rows = 0;
+            let refused = crate::jpeg::decode_jpeg_rows(short, u64::MAX, |_| {
+                rows += 1;
+                Ok(())
+            });
+            assert_eq!(refused.err(), Some(ImageError::JpegTruncated), "{label}");
+            assert!(rows <= height, "{label}");
+            for target in [width, width / 2] {
+                assert_eq!(
+                    crate::proxy::upright_jpeg(short, target).err(),
+                    Some(ImageError::JpegTruncated),
+                    "{label} to {target}"
+                );
+            }
+        }
+        assert!(decode_jpeg(&jpeg, u64::MAX).is_ok(), "{label} complete");
+    }
+}
+
 /// The cached-JPEG proxy decodes through the same guard, at full width and
 /// when it downscales.
 #[test]
 fn proxy_jpegs_pass_the_guard() {
-    let refused = synthetic_jpeg(7, 9, &[(1, 1), (2, 2), (1, 1)], Coding::Progressive);
+    let refused = synthetic_jpeg(7, 9, REFUSED, Coding::Progressive);
     let supported = synthetic_jpeg(7, 9, &[(2, 2), (1, 1), (1, 1)], Coding::Progressive);
     for width in [7, 4] {
         assert_eq!(
@@ -429,5 +655,12 @@ fn proxy_jpegs_pass_the_guard() {
         );
         let picture = crate::proxy::upright_jpeg(&supported, width).expect("4:2:0 decodes");
         assert_eq!(picture.width(), width);
+        let decoded = decode_jpeg(&supported, u64::MAX).unwrap();
+        let height = crate::artwork::scaled_height(7, 9, width);
+        assert_eq!(
+            picture,
+            crate::artwork::resize(decoded.view(), width, height).unwrap(),
+            "progressive {width}"
+        );
     }
 }

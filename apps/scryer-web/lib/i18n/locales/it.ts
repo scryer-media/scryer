@@ -2128,6 +2128,8 @@ const it: LocaleDictionary = {
     "Origine del proxy immagini non approvata.",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "L'origine dell'immagine non ha superato la convalida dell'URL HTTP pubblico.",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "Il file immagine è incompleto: i suoi dati terminano prima dell'ultimo pixel.",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND": "Impossibile trovare la libreria.",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY":
     "Il percorso della libreria deve essere una directory.",

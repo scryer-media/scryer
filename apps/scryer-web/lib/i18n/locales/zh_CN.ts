@@ -1888,6 +1888,8 @@ const zh_CN: LocaleDictionary = {
   "error.reason.MEDIA_IMAGE_PROXY_SOURCE_UNAPPROVED": "未批准的图片代理来源。",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "图片来源未通过公开 HTTP URL 验证。",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "图片文件不完整：数据在最后一个像素之前就已结束。",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND": "找不到媒体库。",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY": "媒体库路径必须是目录。",
   "error.reason.MEDIA_LIBRARY_PATH_UNAVAILABLE": "媒体库路径错误。",

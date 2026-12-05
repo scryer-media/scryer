@@ -2597,6 +2597,8 @@ const en: LocaleDictionary = {
     "Unapproved image proxy source.",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "The image source failed public HTTP URL validation.",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "The image file is incomplete: its data ends before the last pixel.",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND": "The library could not be found.",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY":
     "Library path must be a directory.",

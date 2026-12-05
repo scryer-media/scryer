@@ -123,10 +123,12 @@ fn jpeg_past_the_pixel_limit_is_refused_on_its_header() {
         100_000_000,
         400_000_000,
     );
-    // Cut inside the frame header. Short scan data still decodes, as it
-    // does through `image`.
+    // Cut inside the frame header, or before it: the data runs out.
     for broken in [&bytes[..sof + 6], &b"\xFF\xD8\xFF\xE0"[..], b""] {
-        assert_decode_failed(decode_jpeg(broken, 100_000_000));
+        assert_eq!(
+            decode_jpeg(broken, 100_000_000).err(),
+            Some(ImageError::JpegTruncated)
+        );
     }
 }
 

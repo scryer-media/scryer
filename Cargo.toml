@@ -463,3 +463,12 @@ opt-level = 3
 
 [profile.dev.package.wasmtime-internal-cranelift]
 opt-level = 3
+
+# Scryer's forks of image crates, pinned to one revision of the forks
+# repository: the JPEG decoder can refuse a truncated image instead of
+# filling in what is missing, and decode row by row; the AV1 encoder holds
+# less memory while it encodes a still picture.
+[patch.crates-io]
+rav1e = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "20611c654339a0fa6cd34f570e2ccc8dc8adac12" }
+zune-core = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "20611c654339a0fa6cd34f570e2ccc8dc8adac12" }
+zune-jpeg = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "20611c654339a0fa6cd34f570e2ccc8dc8adac12" }

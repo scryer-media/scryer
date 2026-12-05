@@ -1,19 +1,17 @@
-//! Refuses the progressive JPEG sampling layouts the JPEG decoder panics on.
+//! Refuses, before the JPEG decoder reads the stream, a progressive JPEG in
+//! which a later component is sampled three across and so more finely across
+//! than the first component (for example 1x1, 3x1, 1x1).
 //!
-//! The decoder works out each component's row width from the largest
-//! horizontal sampling factor among the components before it, and sizes the
-//! progressive upsampling scratch from the first component alone. When a later
-//! component has a larger horizontal factor than the first (for example a
-//! progressive JPEG sampled 1x1, 2x2, 1x1), those sizes disagree and decoding
-//! panics in the upsampler or the inverse DCT. Release builds abort on panic,
-//! so such a file must never reach the decoder.
+//! The decoder sized a progressive frame's scratch from the first component
+//! alone, so any later component finer across than the first used to panic
+//! it, and release builds abort on panic. The decoder Scryer builds with now
+//! decodes those layouts to the same pixels as their baseline frames, and
+//! refuses a factor of three with an error of its own, so only that last
+//! layout is still refused here, ahead of the decoder.
 //!
-//! Baseline frames size their scratch from the widest component and do not
-//! panic on these layouts, and a component that is only vertically finer than
-//! the first does not change any row width, so neither is refused. Every
-//! layout encoders produce for photographs keeps the first component at the
-//! largest factors and is unaffected: 4:4:4, 4:2:2, 4:2:0, 4:4:0, 4:1:1,
-//! greyscale, CMYK and YCCK.
+//! Baseline frames, and every layout encoders produce for photographs, are
+//! never refused here: 4:4:4, 4:2:2, 4:2:0, 4:4:0, 4:1:1, greyscale, CMYK and
+//! YCCK.
 
 use crate::{ImageError, ImageResult};
 
@@ -23,8 +21,8 @@ const APP0: u8 = 0xE0;
 const SOF2: u8 = 0xC2;
 
 /// Walks the JPEG headers up to the first frame header and refuses a
-/// progressive frame in which any component has a larger horizontal sampling
-/// factor than the first component.
+/// progressive frame in which a later component has a horizontal sampling
+/// factor of three, larger than the first component's.
 ///
 /// The walk reads only the bytes it is given, allocates nothing, and stops at
 /// the first frame header. It consumes each segment exactly as the decoder
@@ -34,7 +32,7 @@ const SOF2: u8 = 0xC2;
 /// refuse.
 pub(crate) fn refuse_unsupported_jpeg_sampling(bytes: &[u8]) -> ImageResult<()> {
     match first_frame_sampling(bytes) {
-        Some(frame) if frame.panics_decoder() => Err(ImageError::JpegSamplingUnsupported),
+        Some(frame) if frame.refused() => Err(ImageError::JpegSamplingUnsupported),
         _ => Ok(()),
     }
 }
@@ -48,7 +46,9 @@ struct FrameSampling<'a> {
 }
 
 impl FrameSampling<'_> {
-    fn panics_decoder(&self) -> bool {
+    fn refused(&self) -> bool {
+        /// The horizontal factor still refused in a later component.
+        const THREE_ACROSS: u8 = 3;
         if self.marker != SOF2 {
             return false;
         }
@@ -59,7 +59,7 @@ impl FrameSampling<'_> {
         let Some(first) = horizontal.next() else {
             return false;
         };
-        horizontal.any(|factor| factor > first)
+        horizontal.any(|factor| factor == THREE_ACROSS && factor > first)
     }
 }
 

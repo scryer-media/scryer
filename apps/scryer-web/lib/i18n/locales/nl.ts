@@ -2115,6 +2115,8 @@ const nl: LocaleDictionary = {
     "Niet-goedgekeurde bron voor de afbeeldingsproxy.",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "De afbeeldingsbron heeft de validatie als openbare HTTP-URL niet doorstaan.",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "Het afbeeldingsbestand is onvolledig: de gegevens eindigen vóór de laatste pixel.",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND":
     "De bibliotheek kon niet worden gevonden.",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY":

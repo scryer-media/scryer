@@ -204,13 +204,14 @@ async fn refusals_and_damaged_jpegs_end_the_same_way() {
             300,
             true,
         ),
+        // A header larger than its data is a JPEG cut short.
         (
             "short colour data",
             claiming(small.clone(), 640, 480),
             300,
-            false,
+            true,
         ),
-        ("short grey data", claiming(grey, 640, 480), 300, false),
+        ("short grey data", claiming(grey, 640, 480), 300, true),
     ];
     for (name, bytes, width, refused) in cases {
         let old = processor.encode_cached_jpeg(bytes.clone(), width).await;

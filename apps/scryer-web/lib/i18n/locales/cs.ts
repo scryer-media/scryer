@@ -12297,6 +12297,8 @@ const cs: LocaleDictionary = {
     "Neschválený zdroj proxy obrázků.",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "Zdroj obrázku neprošel ověřením veřejné HTTP adresy URL.",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "Soubor obrázku je neúplný: jeho data končí před posledním pixelem.",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND": "Knihovna nebyla nalezena.",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY":
     "Cesta knihovny musí být složka.",

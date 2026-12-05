@@ -2127,6 +2127,8 @@ const fr: LocaleDictionary = {
     "Source du proxy d'images non approuvée.",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "La source de l'image a échoué à la validation d'URL HTTP publique.",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "Le fichier image est incomplet : ses données s'arrêtent avant le dernier pixel.",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND": "La bibliothèque est introuvable.",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY":
     "Le chemin de la bibliothèque doit être un répertoire.",

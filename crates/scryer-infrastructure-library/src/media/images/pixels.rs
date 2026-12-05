@@ -56,6 +56,9 @@ pub(crate) fn artwork_error(error: ImageError) -> AppError {
             error_reasons::MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED,
             error.to_string(),
         ),
+        ImageError::JpegTruncated => {
+            AppError::validation_refused(error_reasons::MEDIA_IMAGE_TRUNCATED, error.to_string())
+        }
         ImageError::Avif(AvifEncodeError::NotArtworkWorker) => {
             AppError::Repository("AVIF encoding requires an artwork worker".into())
         }
@@ -70,7 +73,9 @@ pub(crate) fn artwork_error(error: ImageError) -> AppError {
 }
 
 /// A cached-JPEG proxy refusal or failure as the application reports it:
-/// anything the decode refuses is a failed cached JPEG.
+/// anything the decode refuses is a failed cached JPEG, except a JPEG cut
+/// short, which keeps [`error_reasons::MEDIA_IMAGE_TRUNCATED`] so the cache
+/// can tell it apart.
 pub(crate) fn proxy_error(error: ImageError) -> AppError {
     match error {
         ImageError::DimensionsEmpty

@@ -19,10 +19,12 @@ pub enum ImageError {
     },
     /// The decoder refused the file or failed partway.
     DecodeFailed(String),
-    /// A progressive JPEG whose chroma is sampled more finely across than
-    /// its luma: refused before decoding, because the JPEG decoder
-    /// mishandles it.
+    /// A progressive JPEG with a later channel sampled three across, more
+    /// finely than its first: refused before decoding.
     JpegSamplingUnsupported,
+    /// A JPEG whose data ends before its last pixel: cut short in transfer
+    /// or on disk. Refused rather than decoded with the missing part filled.
+    JpegTruncated,
     /// The decoder itself failed (it ran out of memory, or could not start),
     /// not the file.
     Decoder(String),
@@ -60,6 +62,7 @@ impl std::fmt::Display for ImageError {
                 "progressive JPEG samples a colour channel more finely across than its first \
                  channel",
             ),
+            Self::JpegTruncated => f.write_str("JPEG data ends before the last pixel"),
             Self::Decoder(detail) => write!(f, "image decoder failed: {detail}"),
             Self::EncodeFailed(what) => write!(f, "failed to encode {what}"),
             Self::TargetEmpty => f.write_str("failed to resize image: a target size is empty"),

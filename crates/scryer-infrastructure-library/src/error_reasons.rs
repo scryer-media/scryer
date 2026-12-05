@@ -63,6 +63,9 @@ pub const MEDIA_IMAGE_DIMENSIONS_TOO_LARGE: &str = "MEDIA_IMAGE_DIMENSIONS_TOO_L
 /// progressive JPEG samples another component more finely across than its first component
 pub const MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED: &str = "MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED";
 
+/// JPEG data ends before the last pixel
+pub const MEDIA_IMAGE_TRUNCATED: &str = "MEDIA_IMAGE_TRUNCATED";
+
 /// image proxy response bytes do not match its image content type
 pub const MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH: &str = "MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH";
 
@@ -324,6 +327,7 @@ pub(crate) const ALL: &[&str] = &[
     MEDIA_IMAGE_DIMENSIONS_EMPTY,
     MEDIA_IMAGE_DIMENSIONS_TOO_LARGE,
     MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED,
+    MEDIA_IMAGE_TRUNCATED,
     MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH,
     MEDIA_IMAGE_PROXY_RESPONSE_TOO_LARGE,
     MEDIA_CACHED_JPEG_DIMENSIONS_INVALID,

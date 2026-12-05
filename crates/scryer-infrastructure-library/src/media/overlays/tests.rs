@@ -1682,6 +1682,21 @@ fn collection_logos_are_normalised_to_bounded_pngs() {
     assert!(normalize_collection_logo(b"not an image").is_err());
 }
 
+/// A source JPEG cut short is refused with its own code by the overlay
+/// master and the collection logo, never drawn with its missing part filled.
+#[test]
+fn jpegs_cut_short_are_refused_as_truncated_by_masters_and_logos() {
+    let whole = poster(ImageFormat::Jpeg, 400, 600);
+    let cut = &whole[..whole.len() * 2 / 3];
+    let pool = crate::media::images::processor::artwork_pool(2).unwrap();
+    let truncated = Some(crate::error_reasons::MEDIA_IMAGE_TRUNCATED);
+    let error = pool.install(|| encode_master(cut)).unwrap_err();
+    assert_eq!(error.validation_reason(), truncated);
+    let error = normalize_collection_logo(cut).unwrap_err();
+    assert_eq!(error.validation_reason(), truncated);
+    assert!(pool.install(|| encode_master(&whole)).is_ok());
+}
+
 #[tokio::test]
 async fn collection_logos_are_stored_per_list_and_replaced_in_place() {
     let dir = tempfile::tempdir().unwrap();

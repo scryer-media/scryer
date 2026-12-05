@@ -11174,6 +11174,8 @@ const zh_TW: LocaleDictionary = {
   "error.reason.MEDIA_IMAGE_PROXY_SOURCE_UNAPPROVED": "未核准的圖片代理來源。",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "圖片來源未通過公開 HTTP URL 驗證。",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "圖片檔案不完整：資料在最後一個像素之前就已結束。",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND": "找不到媒體庫。",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY": "媒體庫路徑必須是目錄。",
   "error.reason.MEDIA_LIBRARY_PATH_UNAVAILABLE": "媒體庫路徑錯誤。",

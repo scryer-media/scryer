@@ -2133,6 +2133,8 @@ const de: LocaleDictionary = {
     "Nicht zugelassene Quelle für den Bild-Proxy.",
   "error.reason.MEDIA_IMAGE_SOURCE_REJECTED":
     "Die Bildquelle hat die Prüfung als öffentliche HTTP-URL nicht bestanden.",
+  "error.reason.MEDIA_IMAGE_TRUNCATED":
+    "Die Bilddatei ist unvollständig: Ihre Daten enden vor dem letzten Pixel.",
   "error.reason.MEDIA_LIBRARY_NOT_FOUND":
     "Die Bibliothek wurde nicht gefunden.",
   "error.reason.MEDIA_LIBRARY_PATH_NOT_DIRECTORY":

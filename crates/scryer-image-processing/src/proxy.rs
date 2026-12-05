@@ -37,14 +37,28 @@ pub fn upright_jpeg(bytes: &[u8], width: u32) -> ImageResult<Rgba8> {
         let picture = super::jpeg::decode_jpeg(bytes, max_pixels)?;
         return Ok(orient::orient(picture, orientation));
     }
-    let (stored_width, stored_height, rgb) = super::jpeg::decode_jpeg_rgb(bytes, max_pixels)?;
-    let upright = if (5..=8).contains(&orientation) {
-        (stored_height, stored_width)
-    } else {
-        (stored_width, stored_height)
-    };
     let size = (width, scaled_height(upright.0, upright.1, width));
-    let mut resize = OpaqueResize::new(Kernel::dispatched(), Lanes::Rgb, upright, &[size])?;
+    let resize = || OpaqueResize::new(Kernel::dispatched(), Lanes::Rgb, upright, &[size]);
+    if !(3..=8).contains(&orientation) {
+        let mut resize = resize()?;
+        // Upright rows are the stored rows, mirrored for 2: they go into
+        // the resize as the decoder hands them over, so no whole-image
+        // buffer is made.
+        let mut mirrored = Vec::new();
+        super::jpeg::decode_jpeg_rows(bytes, max_pixels, |row| {
+            if orientation != 2 {
+                return resize.push(row);
+            }
+            mirrored.clear();
+            mirrored.extend(row.chunks_exact(3).rev().flatten());
+            resize.push(&mirrored)
+        })?;
+        return resize.finish()?.pop().ok_or(ImageError::NoPixels);
+    }
+    // The resize is built after the decode, so its buffers never sit beside
+    // a progressive decoder's coefficients.
+    let (stored_width, stored_height, rgb) = super::jpeg::decode_jpeg_rgb(bytes, max_pixels)?;
+    let mut resize = resize()?;
     orient::for_each_upright_row(
         &rgb,
         (stored_width as usize, stored_height as usize),
