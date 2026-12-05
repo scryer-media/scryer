@@ -76,6 +76,10 @@ pub enum JobKeyValue {
     SourceImport,
     /// Background import of rules from Sonarr, Radarr, or Maintainerr.
     ExternalRuleImport,
+    /// One import of a completed download into a library.
+    DownloadImport,
+    /// One pass of a queued manual import of a download's files.
+    ManualImport,
     /// A user-defined scheduled script; each script is told apart by its
     /// `customJobId`.
     CustomJob,

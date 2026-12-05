@@ -5181,6 +5181,30 @@ async fn execute_queued_manual_import_with_outcome(
     import_id: &str,
     payload: &ManualImportRequestPayload,
 ) -> AppResult<QueuedManualImportOutcome> {
+    let start = job_run::ImportRunStart {
+        job_key: crate::JobKey::ManualImport,
+        trigger_source: crate::JobTriggerSource::Manual,
+        owner_user_id: payload.requested_by_user_id.clone(),
+        title_id: payload.title_id.clone(),
+    };
+    job_run::run_import_as_job(
+        app,
+        import_id,
+        start,
+        execute_queued_manual_import_pass(app, import_id, payload),
+        |outcome: &AppResult<QueuedManualImportOutcome>| match outcome {
+            Ok(outcome) => job_run::ImportRunEnd::from_manual(&outcome.status),
+            Err(error) => job_run::ImportRunEnd::from_error(error),
+        },
+    )
+    .await
+}
+
+async fn execute_queued_manual_import_pass(
+    app: &AppUseCase,
+    import_id: &str,
+    payload: &ManualImportRequestPayload,
+) -> AppResult<QueuedManualImportOutcome> {
     let outcome = execute_queued_manual_import_with_outcome_inner(app, import_id, payload).await;
     let preservation_pending = app
         .services

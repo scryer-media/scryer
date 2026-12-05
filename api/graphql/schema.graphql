@@ -11475,6 +11475,14 @@ enum JobKeyValue {
 	"""
 	EXTERNAL_RULE_IMPORT
 	"""
+	One import of a completed download into a library.
+	"""
+	DOWNLOAD_IMPORT
+	"""
+	One pass of a queued manual import of a download's files.
+	"""
+	MANUAL_IMPORT
+	"""
 	A user-defined scheduled script; each script is told apart by its
 	`customJobId`.
 	"""

@@ -5488,6 +5488,8 @@ pub mod jobs {
     pub const APPLICATION_UPGRADE_JOBS_INVALID: &str = "JOB_APPLICATION_UPGRADE_JOBS_INVALID";
     /// Location operations must be started from the location operation mutation.
     pub const LOCATION_OPERATIONS_INVALID: &str = "JOB_LOCATION_OPERATIONS_INVALID";
+    /// Imports run when a download completes or a manual import is queued.
+    pub const IMPORT_JOBS_INVALID: &str = "JOB_IMPORT_JOBS_INVALID";
     /// Discovery incremental requires an active generation.
     pub const DISCOVERY_INCREMENTAL_REQUIRES_ACTIVE_GENERATION: &str =
         "JOB_DISCOVERY_INCREMENTAL_REQUIRES_ACTIVE_GENERATION";
@@ -5578,6 +5580,7 @@ pub mod jobs {
         RELEASE_GRAB_JOBS_INVALID,
         APPLICATION_UPGRADE_JOBS_INVALID,
         LOCATION_OPERATIONS_INVALID,
+        IMPORT_JOBS_INVALID,
         DISCOVERY_INCREMENTAL_REQUIRES_ACTIVE_GENERATION,
         DISCOVERY_INCREMENTAL_REQUIRES_PREVIOUS_FINGERPRINT,
         RECYCLE_BIN_ITEM_REQUIRED,

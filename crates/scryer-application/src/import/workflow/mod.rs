@@ -1,4 +1,5 @@
 pub(crate) mod film_link;
+pub(crate) mod job_run;
 mod sidecars;
 
 use crate::disk::{Disk, EntryKind, PathReading, Removal, Remove, reason};

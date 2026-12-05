@@ -404,6 +404,8 @@ impl IntoApplication<AppJobKey> for JobKeyValue {
             Self::CustomJob => AppJobKey::CustomJob,
             Self::SourceImport => AppJobKey::SourceImport,
             Self::ExternalRuleImport => AppJobKey::ExternalRuleImport,
+            Self::DownloadImport => AppJobKey::DownloadImport,
+            Self::ManualImport => AppJobKey::ManualImport,
         }
     }
 }
@@ -447,6 +449,8 @@ impl FromApplication<AppJobKey> for JobKeyValue {
             AppJobKey::CustomJob => Self::CustomJob,
             AppJobKey::SourceImport => Self::SourceImport,
             AppJobKey::ExternalRuleImport => Self::ExternalRuleImport,
+            AppJobKey::DownloadImport => Self::DownloadImport,
+            AppJobKey::ManualImport => Self::ManualImport,
         }
     }
 }

@@ -373,6 +373,12 @@ impl JobRunHandle {
         }
     }
 
+    /// Hold the run's last progress for its end, which stores it in the same
+    /// write. Nothing is written here; the tracker already shows it.
+    pub(crate) fn set_final_progress(&mut self, progress: JobRunProgress) {
+        self.record.activity.progress = progress;
+    }
+
     /// End the run: store the outcome, end it in the tracker, announce it,
     /// and start a rerun asked for meanwhile.
     pub async fn finish(mut self, outcome: JobRunOutcome) -> AppResult<()> {

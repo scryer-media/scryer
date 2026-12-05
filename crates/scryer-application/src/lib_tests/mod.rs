@@ -36,6 +36,7 @@ mod full_hash_backfill;
 mod golden_resolution_corpus;
 mod grab_job;
 mod import_existing_score;
+mod import_job_runs;
 mod import_rejection_reopen;
 mod indexer_backoff_reset;
 mod indexer_download_client_mappings;

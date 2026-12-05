@@ -2351,6 +2351,10 @@ impl AppUseCase {
                 crate::rule_import::refusal::INVALID_REQUEST,
                 "rule imports must be started from the rule import mutation",
             )),
+            JobKey::DownloadImport | JobKey::ManualImport => Err(AppError::validation_refused(
+                crate::error_reasons::jobs::IMPORT_JOBS_INVALID,
+                "imports run when a download completes or a manual import is queued",
+            )),
         }
     }
 

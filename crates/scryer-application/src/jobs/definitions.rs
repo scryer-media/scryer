@@ -413,6 +413,10 @@ pub enum JobKey {
     LocationOperation,
     SourceImport,
     ExternalRuleImport,
+    /// One import of a completed download into a library.
+    DownloadImport,
+    /// One pass of a queued manual import of a download's files.
+    ManualImport,
     /// A user-defined scheduled script. Every one shares this key and is told
     /// apart by its operation type, `custom_job:<script id>`; it is never in
     /// [`ALL_JOB_KEYS`] because its definitions come from the scripts table.
@@ -473,6 +477,8 @@ impl JobKey {
             Self::CustomJob => "custom_job",
             Self::SourceImport => "source_import",
             Self::ExternalRuleImport => "external_rule_import",
+            Self::DownloadImport => "download_import",
+            Self::ManualImport => "manual_import",
         }
     }
 
@@ -514,6 +520,8 @@ impl JobKey {
             "custom_job" => Some(Self::CustomJob),
             "source_import" => Some(Self::SourceImport),
             "external_rule_import" => Some(Self::ExternalRuleImport),
+            "download_import" => Some(Self::DownloadImport),
+            "manual_import" => Some(Self::ManualImport),
             _ => None,
         }
     }
@@ -556,6 +564,8 @@ impl JobKey {
             Self::CustomJob => "Custom Job",
             Self::SourceImport => "Source Import",
             Self::ExternalRuleImport => "External Rule Import",
+            Self::DownloadImport => "Download Import",
+            Self::ManualImport => "Manual Import",
         }
     }
 
@@ -633,6 +643,8 @@ impl JobKey {
             Self::ExternalRuleImport => {
                 "Import Sonarr or Radarr custom formats, or Maintainerr rule groups, as disabled rules."
             }
+            Self::DownloadImport => "Import a completed download into its library.",
+            Self::ManualImport => "Import the files chosen in Manual Import.",
         }
     }
 
@@ -666,6 +678,7 @@ impl JobKey {
             | Self::CustomJob
             | Self::SourceImport
             | Self::ExternalRuleImport => JobCategory::System,
+            Self::DownloadImport | Self::ManualImport => JobCategory::Library,
             Self::Housekeeping
             | Self::PendingReleaseProcessing
             | Self::StagedNzbPrune
@@ -721,7 +734,9 @@ impl JobKey {
             | Self::LocationOperation
             | Self::CustomJob
             | Self::SourceImport
-            | Self::ExternalRuleImport => JobScheduleKind::Manual,
+            | Self::ExternalRuleImport
+            | Self::DownloadImport
+            | Self::ManualImport => JobScheduleKind::Manual,
         }
     }
 
@@ -762,6 +777,8 @@ impl JobKey {
             | Self::LocationOperation => "Manual only",
             Self::CustomJob => "User-defined schedule",
             Self::SourceImport | Self::ExternalRuleImport => "Manual only",
+            Self::DownloadImport => "When a download completes",
+            Self::ManualImport => "When a manual import is queued",
         }
     }
 
@@ -816,6 +833,8 @@ impl JobKey {
                 | Self::LocationOperation
                 | Self::SourceImport
                 | Self::ExternalRuleImport
+                | Self::DownloadImport
+                | Self::ManualImport
         )
     }
 
