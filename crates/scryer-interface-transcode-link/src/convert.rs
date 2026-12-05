@@ -1,5 +1,6 @@
 //! The link's wire types as the worker use cases take them.
 
+use chrono::{DateTime, Utc};
 use scryer_application::transcoding::worker_logs::{
     WorkerLogBatch, WorkerLogLevel, WorkerLogOrigin, WorkerLogRecord,
 };
@@ -7,10 +8,13 @@ use scryer_application::transcoding::workers::check_in::{
     ScratchWriteTest, WorkerArch, WorkerDistribution, WorkerFfmpeg, WorkerRuntime,
 };
 use scryer_application::transcoding::workers::{
-    FfmpegRelease, FfmpegSource, WorkerCheckIn, WorkerLiveStatus,
+    FfmpegRelease, FfmpegSource, ParkedJobReport, WorkerCheckIn, WorkerLiveStatus,
+    WorkerMetricBucket, WorkerMetricKind, WorkerMetricSample, WorkerMetricsSnapshot,
 };
 use scryer_transcode_link::checkin::{self, CheckIn, ProbeKind, RuntimeKind, Status};
 use scryer_transcode_link::log::{Admitted, Level, Source};
+use scryer_transcode_link::metrics::{MetricKind, MetricsSnapshot};
+use scryer_transcode_link::park::ParkReport;
 use scryer_transcode_link::version::{Arch, Distribution};
 
 /// A check-in as the worker record keeps it.
@@ -66,6 +70,7 @@ pub fn check_in(value: &CheckIn) -> WorkerCheckIn {
             .collect(),
         hardware_only: value.hardware_only,
         health_problems: live.health_problems,
+        parked_total: live.parked_total,
     }
 }
 
@@ -85,6 +90,56 @@ pub fn live_status(status: &Status) -> WorkerLiveStatus {
             .iter()
             .map(|problem| problem.code.code().to_string())
             .collect(),
+        parked_total: status.parked_total,
+    }
+}
+
+/// A worker's metrics snapshot as the use cases take it.
+pub fn metrics_snapshot(value: MetricsSnapshot) -> WorkerMetricsSnapshot {
+    WorkerMetricsSnapshot {
+        boot_id: value.boot_id,
+        seq: value.seq,
+        taken_ms: value.taken_ms,
+        samples: value
+            .samples
+            .into_iter()
+            .map(|sample| WorkerMetricSample {
+                name: sample.name,
+                kind: match sample.kind {
+                    MetricKind::Counter => WorkerMetricKind::Counter,
+                    MetricKind::Gauge => WorkerMetricKind::Gauge,
+                    MetricKind::Histogram => WorkerMetricKind::Histogram,
+                    MetricKind::Unknown => WorkerMetricKind::Unknown,
+                },
+                help: sample.help,
+                labels: sample.labels,
+                value: sample.value,
+                buckets: sample
+                    .buckets
+                    .into_iter()
+                    .map(|bucket| WorkerMetricBucket {
+                        le: bucket.le,
+                        count: bucket.count,
+                    })
+                    .collect(),
+                count: sample.count,
+            })
+            .collect(),
+    }
+}
+
+/// A park report as the use cases take it.
+pub fn park_report(value: ParkReport) -> ParkedJobReport {
+    ParkedJobReport {
+        job_id: value.job,
+        run: value.run,
+        reason: value.reason.code().to_string(),
+        strikes: value.strikes,
+        error: value.error,
+        parked_at: i64::try_from(value.at_ms)
+            .ok()
+            .and_then(DateTime::from_timestamp_millis)
+            .unwrap_or_else(Utc::now),
     }
 }
 

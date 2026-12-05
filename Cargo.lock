@@ -6647,9 +6647,17 @@ name = "scryer-runtime-info"
 version = "0.23.3"
 
 [[package]]
+name = "scryer-transcode-command"
+version = "0.1.0"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=9aa05bb8a1afb3b5049fd7bfb4fb52ced55ca910#9aa05bb8a1afb3b5049fd7bfb4fb52ced55ca910"
+dependencies = [
+ "serde",
+]
+
+[[package]]
 name = "scryer-transcode-link"
 version = "0.1.0"
-source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=1c4bfa41f0f9f2310e6be6d360af777eabe8270a#1c4bfa41f0f9f2310e6be6d360af777eabe8270a"
+source = "git+https://github.com/scryer-media/scryer-transcode.git?rev=9aa05bb8a1afb3b5049fd7bfb4fb52ced55ca910#9aa05bb8a1afb3b5049fd7bfb4fb52ced55ca910"
 dependencies = [
  "aes-gcm",
  "blake3",
@@ -6660,6 +6668,7 @@ dependencies = [
  "http",
  "ml-dsa",
  "ml-kem",
+ "scryer-transcode-command",
  "serde",
  "serde_json",
  "tokio",

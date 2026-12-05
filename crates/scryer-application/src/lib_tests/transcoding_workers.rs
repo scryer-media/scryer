@@ -22,6 +22,7 @@ struct RecordedConnections {
     /// The address the link would give workers; `None` while it is off.
     address: StdMutex<Option<String>>,
     live: StdMutex<std::collections::HashMap<String, LiveTranscodeWorker>>,
+    released: StdMutex<Vec<(String, String)>>,
 }
 
 #[async_trait::async_trait]
@@ -37,6 +38,14 @@ impl TranscodeWorkerConnections for RecordedConnections {
 
     fn live(&self) -> std::collections::HashMap<String, LiveTranscodeWorker> {
         self.live.lock().unwrap().clone()
+    }
+
+    fn release_parked(&self, worker_id: &str, job_id: &str) -> bool {
+        self.released
+            .lock()
+            .unwrap()
+            .push((worker_id.to_string(), job_id.to_string()));
+        true
     }
 }
 
@@ -690,4 +699,184 @@ async fn a_heartbeat_moves_only_the_last_seen_time() {
         .remove(0);
     assert_eq!(view.worker.last_heartbeat_at, Some(at));
     assert_eq!(view.worker.check_in, stored.worker.check_in);
+}
+
+fn park_report(job: &str, strikes: u32) -> crate::transcoding::workers::ParkedJobReport {
+    crate::transcoding::workers::ParkedJobReport {
+        job_id: job.to_string(),
+        run: 1,
+        reason: "WORKER_PANIC_LOOP".to_string(),
+        strikes,
+        error: "pass panicked: index out of bounds".to_string(),
+        parked_at: chrono::DateTime::from_timestamp(1_700_000_000, 0).unwrap(),
+    }
+}
+
+async fn registered_worker(f: &Fixture, name: &str) -> String {
+    f.app
+        .register_transcode_worker(&f.admin, name)
+        .await
+        .expect("registered")
+        .worker
+        .worker
+        .id
+}
+
+#[tokio::test]
+async fn a_park_report_is_kept_once_and_counts_against_dispatch() {
+    let f = fixture();
+    let id = registered_worker(&f, "Den box").await;
+    for job in ["job-a", "job-b", "job-c"] {
+        f.app
+            .record_transcode_worker_park(&id, "Den box", park_report(job, 3))
+            .await
+            .expect("parked");
+    }
+    // The same report again changes nothing.
+    f.app
+        .record_transcode_worker_park(&id, "Den box", park_report("job-a", 3))
+        .await
+        .expect("parked again");
+    assert_eq!(f.workers.parked_job_count(&id).await.unwrap(), 3);
+    f.app
+        .transcode_worker_accepts_dispatch(&id)
+        .await
+        .expect("three parked jobs still take work");
+
+    f.app
+        .record_transcode_worker_park(&id, "Den box", park_report("job-d", 3))
+        .await
+        .expect("parked");
+    let refused = f
+        .app
+        .transcode_worker_accepts_dispatch(&id)
+        .await
+        .expect_err("four parked jobs take no work");
+    assert_eq!(
+        refused.validation_reason(),
+        Some(refusal::TOO_MANY_PARKED_JOBS)
+    );
+
+    let listed = f
+        .app
+        .list_transcode_workers_with(&f.admin, true)
+        .await
+        .expect("listed");
+    let view = listed
+        .workers
+        .iter()
+        .find(|view| view.worker.id == id)
+        .unwrap();
+    assert_eq!(view.parked_jobs, Some(4));
+    assert_eq!(
+        view.dispatch_refusal_reason(),
+        Some(refusal::TOO_MANY_PARKED_JOBS)
+    );
+    let uncounted = f
+        .app
+        .list_transcode_workers(&f.admin)
+        .await
+        .expect("listed");
+    assert_eq!(uncounted.workers[0].parked_jobs, None);
+
+    let page = f
+        .app
+        .list_transcode_worker_parked_jobs(&f.admin, &id, Some(2), 1)
+        .await
+        .expect("page");
+    assert_eq!(
+        page.iter()
+            .map(|job| job.job_id.as_str())
+            .collect::<Vec<_>>(),
+        vec!["job-b", "job-c"]
+    );
+    assert_eq!(page[0].reason, "WORKER_PANIC_LOOP");
+    assert_eq!(page[0].strikes, 3);
+}
+
+#[tokio::test]
+async fn releasing_a_parked_job_tells_the_worker_and_the_row_goes_once_it_lets_go() {
+    let f = fixture();
+    let id = registered_worker(&f, "Den box").await;
+    f.app
+        .record_transcode_worker_park(&id, "Den box", park_report("job-a", 3))
+        .await
+        .unwrap();
+    f.app
+        .record_transcode_worker_park(&id, "Den box", park_report("job-b", 3))
+        .await
+        .unwrap();
+
+    let view = f
+        .app
+        .release_transcode_worker_parked_job(&f.admin, &id, "job-a")
+        .await
+        .expect("released");
+    assert_eq!(view.parked_jobs, Some(1));
+    assert_eq!(
+        f.connections.released.lock().unwrap().clone(),
+        vec![(id.clone(), "job-a".to_string())]
+    );
+    let again = f
+        .app
+        .release_transcode_worker_parked_job(&f.admin, &id, "job-a")
+        .await
+        .expect_err("released already");
+    assert_eq!(again.reason(), Some(refusal::PARKED_JOB_NOT_FOUND));
+
+    // A worker that was not told lists the job still: it is told again.
+    assert_eq!(
+        f.app
+            .released_transcode_worker_parked_jobs(&id)
+            .await
+            .unwrap(),
+        vec!["job-a".to_string()]
+    );
+    let listed = vec!["job-a".to_string(), "job-b".to_string()];
+    assert_eq!(
+        f.app
+            .reconcile_transcode_worker_parked_jobs(&id, &listed)
+            .await
+            .unwrap(),
+        vec!["job-a".to_string()]
+    );
+    // Once it no longer lists it, the released row is deleted.
+    let listed = vec!["job-b".to_string()];
+    assert!(
+        f.app
+            .reconcile_transcode_worker_parked_jobs(&id, &listed)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(
+        f.app
+            .released_transcode_worker_parked_jobs(&id)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert_eq!(f.workers.parked_job_count(&id).await.unwrap(), 1);
+
+    // Parking a released job again counts it again.
+    f.app
+        .record_transcode_worker_park(&id, "Den box", park_report("job-a", 3))
+        .await
+        .unwrap();
+    assert_eq!(f.workers.parked_job_count(&id).await.unwrap(), 2);
+}
+
+#[tokio::test]
+async fn removing_a_worker_drops_its_parked_jobs() {
+    let f = fixture();
+    let id = registered_worker(&f, "Den box").await;
+    f.app
+        .record_transcode_worker_park(&id, "Den box", park_report("job-a", 3))
+        .await
+        .unwrap();
+    f.app
+        .remove_transcode_worker(&f.admin, &id)
+        .await
+        .expect("removed");
+    assert!(f.workers.parked_job_counts().await.unwrap().is_empty());
 }

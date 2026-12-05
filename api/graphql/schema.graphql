@@ -24993,6 +24993,21 @@ type MutationRoot {
 		id: ID!
 	): TranscodeWorker!
 	"""
+	Release a job a transcode worker parked: it no longer counts against
+	the worker, and the worker may take it again. A connected worker is
+	told now, one that is not when it next connects.
+	"""
+	releaseTranscodeWorkerParkedJob(
+		"""
+		The worker holding the job.
+		"""
+		workerId: ID!,
+		"""
+		The parked job to release.
+		"""
+		jobId: String!
+	): TranscodeWorker!
+	"""
 	Remove a transcode worker's record. Its live connections end first.
 	"""
 	removeTranscodeWorker(
@@ -30197,6 +30212,23 @@ type QueryRoot {
 	Every registered transcode worker and the newest release, as last looked up.
 	"""
 	transcodeWorkers: TranscodeWorkers!
+	"""
+	A page of a transcode worker's parked jobs, newest first.
+	"""
+	transcodeWorkerParkedJobs(
+		"""
+		The worker whose parked jobs to list.
+		"""
+		workerId: ID!,
+		"""
+		At most this many; 50 when not given, and never more than 500.
+		"""
+		limit: Int,
+		"""
+		Skip this many first.
+		"""
+		offset: Int! = 0
+	): [TranscodeWorkerParkedJob!]!
 	"""
 	Read title counts and indexer activity for the dashboard.
 	"""
@@ -40619,6 +40651,21 @@ type TranscodeWorker {
 	Its last check-in.
 	"""
 	checkIn: TranscodeWorkerCheckIn
+	"""
+	Jobs it parked that wait for an administrator to release them; see
+	`transcodeWorkerParkedJobs`.
+	"""
+	parkedJobCount: Int!
+	"""
+	Whether its parked jobs allow giving it jobs: false once it holds
+	more than three. `takesJobs` covers its version and ffmpeg.
+	"""
+	acceptsDispatch: Boolean!
+	"""
+	Why `acceptsDispatch` is false, as a stable reason code
+	(`TRANSCODE_WORKER_TOO_MANY_PARKED_JOBS`); null when it is true.
+	"""
+	dispatchRefusalReason: String
 }
 
 """
@@ -40698,6 +40745,11 @@ type TranscodeWorkerCheckIn {
 	Stable health problem codes, prefixed `WORKER_`.
 	"""
 	healthProblems: [String!]!
+	"""
+	Jobs the worker parked since its state folder was made. The ones
+	Scryer holds are `TranscodeWorker.parkedJobCount`.
+	"""
+	parkedTotal: Long!
 }
 
 """
@@ -40742,6 +40794,47 @@ enum TranscodeWorkerFfmpegSourceValue {
 	Not reported, or a source this Scryer does not know.
 	"""
 	UNKNOWN
+}
+
+"""
+A job a worker parked: its passes kept failing in a way retrying does
+not fix, so the worker stopped working on it. It stays until an
+administrator releases it or the worker is removed.
+"""
+type TranscodeWorkerParkedJob {
+	"""
+	The worker holding it.
+	"""
+	workerId: ID!
+	"""
+	The parked job.
+	"""
+	jobId: String!
+	"""
+	The run whose passes failed.
+	"""
+	run: Long!
+	"""
+	The worker's stable reason code: `WORKER_PANIC_LOOP`,
+	`WORKER_CRASH_LOOP`, or `UNKNOWN` for one this Scryer does not know.
+	"""
+	reason: String!
+	"""
+	Failures in a row that parked it.
+	"""
+	strikes: Int!
+	"""
+	The last failure, as the worker reported it.
+	"""
+	error: String!
+	"""
+	When the worker parked it.
+	"""
+	parkedAt: DateTime!
+	"""
+	When Scryer received the report.
+	"""
+	receivedAt: DateTime!
 }
 
 """

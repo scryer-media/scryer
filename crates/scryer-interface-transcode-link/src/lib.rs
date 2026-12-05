@@ -6,10 +6,13 @@
 //! fingerprint, an enrolling worker's token is checked and burned in the
 //! worker store, check-ins and heartbeats update the worker's record and the
 //! live state the list shows, and log records go into Scryer's own logging.
-//! Revoking or removing a worker ends its connections.
+//! Revoking or removing a worker ends its connections. A worker's park
+//! reports are kept by the use cases and its metrics snapshots go to their
+//! in-memory hub; releasing a parked job is pushed down the worker's control
+//! stream, or at its next connection when it has none.
 //!
-//! Only the check-in, heartbeat, log and control routes are served. Every
-//! job route is refused: no worker holds a job here.
+//! The check-in, heartbeat, log, park, metrics and control routes are
+//! served. Every job route is refused: no worker holds a job here.
 
 mod config;
 mod convert;
@@ -23,11 +26,14 @@ use std::sync::{Arc, OnceLock};
 
 use async_trait::async_trait;
 use scryer_application::AppUseCase;
-use scryer_application::transcoding::workers::{LiveTranscodeWorker, TranscodeWorkerConnections};
+use scryer_application::transcoding::workers::{
+    self, LiveTranscodeWorker, TranscodeWorkerConnections,
+};
 use scryer_transcode_link::Identity;
 use scryer_transcode_link::accept::{ServeLimits, serve};
 use scryer_transcode_link::enrol::Enrolment;
 use scryer_transcode_link::log::LogIntake;
+use scryer_transcode_link::messages::Push;
 use tokio::net::TcpListener;
 use tracing::{info, warn};
 
@@ -149,6 +155,7 @@ impl TranscodeWorkerConnections for TranscodeLink {
         for fingerprint in self.registry.end(worker_id) {
             self.logs.forget(&fingerprint);
         }
+        workers::metrics::set_connected_workers(self.registry.connected_workers());
     }
 
     fn enrolment_string(&self, token: &str) -> Option<String> {
@@ -165,6 +172,18 @@ impl TranscodeWorkerConnections for TranscodeLink {
 
     fn live(&self) -> std::collections::HashMap<String, LiveTranscodeWorker> {
         self.registry.live()
+    }
+
+    fn release_parked(&self, worker_id: &str, job_id: &str) -> bool {
+        // The next beat reconciles the worker's list again, so a worker that
+        // missed this push is told once more while it still lists the job.
+        self.registry.parked_stale(worker_id);
+        self.registry.push(
+            worker_id,
+            &Push::ReleaseParked {
+                job: job_id.to_string(),
+            },
+        )
     }
 }
 
@@ -195,6 +214,14 @@ mod tests {
         assert_eq!(
             workers::check_in::health::ALL,
             scryer_transcode_link::checkin::codes::ALL
+        );
+        assert_eq!(
+            workers::parked::MAX_PARKED_ERROR_BYTES,
+            scryer_transcode_link::park::MAX_PARK_ERROR
+        );
+        assert!(
+            scryer_transcode_link::checkin::MAX_PARKED_JOBS
+                <= workers::parked::MAX_PARKED_ROWS_READ
         );
     }
 }

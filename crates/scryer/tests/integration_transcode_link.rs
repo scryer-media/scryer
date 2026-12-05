@@ -60,6 +60,8 @@ fn status(rev: u64, health: Vec<Problem>) -> Status {
         probes_age_s: Some(1),
         job: Default::default(),
         health,
+        parked_jobs: Vec::new(),
+        parked_total: 0,
     }
 }
 

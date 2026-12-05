@@ -17,6 +17,7 @@ async fn store() -> (TranscodeWorkerStore, sqlx::SqlitePool) {
     for statement in [
         include_str!("../../../../scryer/src/db/migrations/0392_transcode_workers.sql"),
         include_str!("../../../../scryer/src/db/migrations/0395_transcode_worker_link.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0396_transcode_worker_parked_jobs.sql"),
     ]
     .into_iter()
     .flat_map(|migration| migration.split(';'))
@@ -418,4 +419,171 @@ async fn the_link_identity_is_created_once_and_encrypted_with_the_master_key() {
         .await
         .expect("one row");
     assert!(!stored.contains("seed-one"), "the seed is stored encrypted");
+}
+
+fn parked(worker_id: &str, job: &str, minute: u32) -> ParkedJob {
+    ParkedJob {
+        worker_id: worker_id.to_string(),
+        job_id: job.to_string(),
+        run: 2,
+        reason: "WORKER_PANIC_LOOP".to_string(),
+        strikes: 3,
+        error: "pass panicked".to_string(),
+        parked_at: Utc.with_ymd_and_hms(2026, 3, 1, 12, minute, 0).unwrap(),
+        received_at: Utc.with_ymd_and_hms(2026, 3, 1, 12, minute, 30).unwrap(),
+    }
+}
+
+#[tokio::test]
+async fn a_parked_job_is_stored_once_and_a_resend_writes_nothing() {
+    let (store, _pool) = store().await;
+    store
+        .create(worker("w1", "Den"), "hash-1".to_string())
+        .await
+        .unwrap();
+    assert_eq!(
+        store
+            .record_parked_job(parked("w1", "job-a", 1))
+            .await
+            .unwrap(),
+        ParkStored::Recorded
+    );
+    assert_eq!(
+        store
+            .record_parked_job(parked("w1", "job-a", 1))
+            .await
+            .unwrap(),
+        ParkStored::Unchanged
+    );
+    // A changed report replaces the row and keeps when it first arrived.
+    let mut changed = parked("w1", "job-a", 1);
+    changed.strikes = 4;
+    changed.received_at = Utc.with_ymd_and_hms(2026, 3, 2, 0, 0, 0).unwrap();
+    assert_eq!(
+        store.record_parked_job(changed).await.unwrap(),
+        ParkStored::Recorded
+    );
+    let listed = store.list_parked_jobs("w1", 10, 0).await.unwrap();
+    assert_eq!(listed.len(), 1);
+    assert_eq!(listed[0].strikes, 4);
+    assert_eq!(listed[0].received_at, parked("w1", "job-a", 1).received_at);
+    assert_eq!(listed[0].reason, "WORKER_PANIC_LOOP");
+    assert_eq!(listed[0].run, 2);
+}
+
+#[tokio::test]
+async fn parked_jobs_page_newest_first_and_count_per_worker() {
+    let (store, _pool) = store().await;
+    store
+        .create(worker("w1", "Den"), "hash-1".to_string())
+        .await
+        .unwrap();
+    store
+        .create(worker("w2", "Attic"), "hash-2".to_string())
+        .await
+        .unwrap();
+    for (job, minute) in [("job-a", 1), ("job-b", 2), ("job-c", 3), ("job-d", 3)] {
+        store
+            .record_parked_job(parked("w1", job, minute))
+            .await
+            .unwrap();
+    }
+    store
+        .record_parked_job(parked("w2", "job-z", 1))
+        .await
+        .unwrap();
+
+    let ids = |jobs: Vec<ParkedJob>| jobs.into_iter().map(|job| job.job_id).collect::<Vec<_>>();
+    assert_eq!(
+        ids(store.list_parked_jobs("w1", 2, 0).await.unwrap()),
+        vec!["job-c", "job-d"]
+    );
+    assert_eq!(
+        ids(store.list_parked_jobs("w1", 2, 2).await.unwrap()),
+        vec!["job-b", "job-a"]
+    );
+    assert_eq!(store.parked_job_count("w1").await.unwrap(), 4);
+    let counts = store.parked_job_counts().await.unwrap();
+    assert_eq!(counts.get("w1"), Some(&4));
+    assert_eq!(counts.get("w2"), Some(&1));
+    assert_eq!(
+        ids(store.recent_parked_jobs(3).await.unwrap()),
+        vec!["job-c", "job-d", "job-b"]
+    );
+}
+
+#[tokio::test]
+async fn a_released_job_stops_counting_and_goes_once_the_worker_lets_go() {
+    let (store, _pool) = store().await;
+    store
+        .create(worker("w1", "Den"), "hash-1".to_string())
+        .await
+        .unwrap();
+    store
+        .record_parked_job(parked("w1", "job-a", 1))
+        .await
+        .unwrap();
+    store
+        .record_parked_job(parked("w1", "job-b", 2))
+        .await
+        .unwrap();
+    let at = Utc.with_ymd_and_hms(2026, 3, 3, 0, 0, 0).unwrap();
+    assert!(store.release_parked_job("w1", "job-a", at).await.unwrap());
+    assert!(!store.release_parked_job("w1", "job-a", at).await.unwrap());
+    assert!(!store.release_parked_job("w1", "job-x", at).await.unwrap());
+    assert_eq!(store.parked_job_count("w1").await.unwrap(), 1);
+    assert_eq!(
+        store.parked_job_states("w1", 10).await.unwrap(),
+        vec![
+            ParkedJobState {
+                job_id: "job-a".to_string(),
+                released: true
+            },
+            ParkedJobState {
+                job_id: "job-b".to_string(),
+                released: false
+            },
+        ]
+    );
+    // Deleting only takes released rows.
+    store
+        .delete_released_parked_jobs("w1", &["job-a".to_string(), "job-b".to_string()])
+        .await
+        .unwrap();
+    assert_eq!(
+        store.parked_job_states("w1", 10).await.unwrap(),
+        vec![ParkedJobState {
+            job_id: "job-b".to_string(),
+            released: false
+        }]
+    );
+    // Parking a released job again counts it again.
+    assert!(store.release_parked_job("w1", "job-b", at).await.unwrap());
+    assert_eq!(
+        store
+            .record_parked_job(parked("w1", "job-b", 2))
+            .await
+            .unwrap(),
+        ParkStored::Recorded
+    );
+    assert_eq!(store.parked_job_count("w1").await.unwrap(), 1);
+}
+
+#[tokio::test]
+async fn removing_a_worker_deletes_its_parked_jobs() {
+    let (store, pool) = store().await;
+    store
+        .create(worker("w1", "Den"), "hash-1".to_string())
+        .await
+        .unwrap();
+    store
+        .record_parked_job(parked("w1", "job-a", 1))
+        .await
+        .unwrap();
+    store.remove("w1").await.unwrap();
+    let left: i64 = sqlx::query_scalar("SELECT COUNT(*) FROM transcode_worker_parked_jobs")
+        .fetch_one(&pool)
+        .await
+        .unwrap();
+    assert_eq!(left, 0);
 }

@@ -207,6 +207,9 @@ pub struct WorkerCheckIn {
     pub hardware_only: bool,
     /// Health problem codes; see [`health`].
     pub health_problems: Vec<String>,
+    /// Jobs the worker parked since its state folder was made. The ones
+    /// Scryer holds are kept beside the worker, not here.
+    pub parked_total: u64,
 }
 
 impl WorkerCheckIn {

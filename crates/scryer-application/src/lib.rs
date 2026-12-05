@@ -354,6 +354,7 @@ pub use services::{
     PluginInstallState, RuntimeFeature, RuntimePerformanceClass, RuntimePerformanceSnapshot,
     describe_download_queue_metrics,
 };
+pub use transcoding::workers::metrics::describe_transcode_link_metrics;
 pub use types::canonicalize_jellyfin_user_id;
 pub use upstream_scheduler::{
     AccountQuotaKey, AdmissionReason, DeferralReason, EstimatedCost, ExpectedValueHint,

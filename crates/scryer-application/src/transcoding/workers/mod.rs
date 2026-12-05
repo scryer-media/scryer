@@ -17,6 +17,8 @@
 
 pub mod check_in;
 pub mod ffmpeg;
+pub mod metrics;
+pub mod parked;
 pub mod refusal;
 pub mod release;
 
@@ -34,6 +36,14 @@ use tracing::{info, warn};
 pub use check_in::{FfmpegSource, WorkerCheckIn};
 pub use ffmpeg::{
     FfmpegRelease, MIN_FFMPEG_RELEASE, WorkerProblem, ffmpeg_floor_problem, ffmpeg_meets_floor,
+};
+pub use metrics::{
+    LatestWorkerMetrics, MAX_DIAGNOSTICS_WORKER_SAMPLES, WorkerMetricBucket, WorkerMetricKind,
+    WorkerMetricSample, WorkerMetricsHub, WorkerMetricsSnapshot,
+};
+pub use parked::{
+    DISPATCH_PARKED_JOB_LIMIT, MAX_DIAGNOSTICS_PARKED_JOBS, ParkStored, ParkedJob, ParkedJobReport,
+    ParkedJobState, dispatch_refusal_reason, worker_accepts_dispatch,
 };
 pub use release::{
     LINK_PROTOCOL_VERSION, LatestWorkerRelease, MAX_WORKER_VERSION_LEN, MIN_LINK_PROTOCOL_VERSION,
@@ -147,6 +157,17 @@ pub struct TranscodeWorkerView {
     pub takes_jobs: bool,
     /// Whether the link holds a connection from it now.
     pub connected: bool,
+    /// How many parked jobs Scryer holds for it, released ones not counted;
+    /// `None` when they were not counted for this view.
+    pub parked_jobs: Option<usize>,
+}
+
+impl TranscodeWorkerView {
+    /// The reason [`worker_accepts_dispatch`] refuses this worker with, if
+    /// it does; `None` also when its parked jobs were not counted.
+    pub fn dispatch_refusal_reason(&self) -> Option<&'static str> {
+        self.parked_jobs.and_then(dispatch_refusal_reason)
+    }
 }
 
 /// The workers and the newest release they are judged against.
@@ -196,6 +217,8 @@ pub struct WorkerLiveStatus {
     pub scratch_write_test: check_in::ScratchWriteTest,
     /// Health problem codes; see [`check_in::health`].
     pub health_problems: Vec<String>,
+    /// Jobs the worker parked since its state folder was made.
+    pub parked_total: u64,
 }
 
 /// A worker the link holds a connection for, as kept in memory.
@@ -243,6 +266,46 @@ pub trait TranscodeWorkerRepository: Send + Sync {
     /// Scryer's link identity seed: the stored one, or `candidate` stored
     /// now when there is none. Two callers racing get the same seed.
     async fn link_identity_seed(&self, candidate: String) -> AppResult<String>;
+
+    /// Store a parked job, or take the same report again. A report for a job
+    /// whose row was released parks it again. Returns whether anything
+    /// changed.
+    async fn record_parked_job(&self, job: ParkedJob) -> AppResult<ParkStored>;
+    /// How many parked jobs the worker holds, released ones not counted.
+    async fn parked_job_count(&self, worker_id: &str) -> AppResult<usize>;
+    /// [`Self::parked_job_count`] for every worker holding one, in one read.
+    async fn parked_job_counts(&self) -> AppResult<HashMap<String, usize>>;
+    /// A page of the worker's parked jobs, released ones left out, newest
+    /// first and then by job id.
+    async fn list_parked_jobs(
+        &self,
+        worker_id: &str,
+        limit: usize,
+        offset: usize,
+    ) -> AppResult<Vec<ParkedJob>>;
+    /// Parked jobs across all workers, released ones left out, by worker and
+    /// then newest first; at most `limit`. For the diagnostics bundle.
+    async fn recent_parked_jobs(&self, limit: usize) -> AppResult<Vec<ParkedJob>>;
+    /// Mark a parked job released. Returns false when the worker holds no
+    /// unreleased parked job with this id.
+    async fn release_parked_job(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        at: DateTime<Utc>,
+    ) -> AppResult<bool>;
+    /// The worker's parked-job rows, released or not, at most `limit`.
+    async fn parked_job_states(
+        &self,
+        worker_id: &str,
+        limit: usize,
+    ) -> AppResult<Vec<ParkedJobState>>;
+    /// Delete these released rows of the worker, in one statement per chunk.
+    async fn delete_released_parked_jobs(
+        &self,
+        worker_id: &str,
+        job_ids: &[String],
+    ) -> AppResult<()>;
 }
 
 /// The accepting side of the link, as the use cases see it.
@@ -262,6 +325,14 @@ pub trait TranscodeWorkerConnections: Send + Sync {
     /// Workers with a live connection, by worker id.
     fn live(&self) -> HashMap<String, LiveTranscodeWorker> {
         HashMap::new()
+    }
+
+    /// Tell the worker, if it is connected, that a parked job was released.
+    /// Returns whether a connection took the message; a worker that is not
+    /// connected is told when it next connects.
+    fn release_parked(&self, worker_id: &str, job_id: &str) -> bool {
+        let _ = (worker_id, job_id);
+        false
     }
 }
 
@@ -367,6 +438,7 @@ fn with_live(mut worker: TranscodeWorker, live: &LiveTranscodeWorker) -> Transco
             scratch_below_floor: status.scratch_below_floor,
             scratch_write_test: status.scratch_write_test,
             health_problems: status.health_problems.clone(),
+            parked_total: status.parked_total,
             ..check_in
         };
         worker.check_in = Some(laid.bounded());
@@ -421,6 +493,7 @@ fn view(
         takes_jobs,
         connected,
         worker,
+        parked_jobs: None,
     }
 }
 
@@ -443,12 +516,41 @@ impl AppUseCase {
         let worker = self.transcode_worker(id).await?;
         let latest = self.services.config.transcode_worker_releases.latest();
         let live = self.services.config.transcode_worker_connections.live();
-        Ok(view(worker, live.get(id), &latest, Utc::now()))
+        let parked = self
+            .services
+            .config
+            .transcode_workers
+            .parked_job_count(id)
+            .await?;
+        let mut view = view(worker, live.get(id), &latest, Utc::now());
+        view.parked_jobs = Some(parked);
+        Ok(view)
     }
 
     /// Every registered worker, with the newest release as last looked up.
     pub async fn list_transcode_workers(&self, actor: &User) -> AppResult<TranscodeWorkers> {
+        self.list_transcode_workers_with(actor, false).await
+    }
+
+    /// [`Self::list_transcode_workers`], with each worker's parked jobs
+    /// counted when `count_parked`, in one read for all of them.
+    pub async fn list_transcode_workers_with(
+        &self,
+        actor: &User,
+        count_parked: bool,
+    ) -> AppResult<TranscodeWorkers> {
         self.require_transcode_worker_admin(actor).await?;
+        let parked = if count_parked {
+            Some(
+                self.services
+                    .config
+                    .transcode_workers
+                    .parked_job_counts()
+                    .await?,
+            )
+        } else {
+            None
+        };
         let latest = self.services.config.transcode_worker_releases.latest();
         let live = self.services.config.transcode_worker_connections.live();
         let now = Utc::now();
@@ -461,7 +563,12 @@ impl AppUseCase {
             .into_iter()
             .map(|worker| {
                 let live = live.get(&worker.id);
-                view(worker, live, &latest, now)
+                let parked_jobs = parked
+                    .as_ref()
+                    .map(|counts| counts.get(&worker.id).copied().unwrap_or(0));
+                let mut view = view(worker, live, &latest, now);
+                view.parked_jobs = parked_jobs;
+                view
             })
             .collect();
         Ok(TranscodeWorkers {
@@ -509,8 +616,10 @@ impl AppUseCase {
             .config
             .transcode_worker_connections
             .enrolment_string(&token);
+        let mut worker = view(worker, None, &latest, now);
+        worker.parked_jobs = Some(0);
         Ok(RegisteredTranscodeWorker {
-            worker: view(worker, None, &latest, now),
+            worker,
             enrolment_token: token,
             enrolment_string,
         })
@@ -570,6 +679,8 @@ impl AppUseCase {
             .end_connections(id)
             .await;
         self.services.config.transcode_workers.remove(id).await?;
+        self.services.config.transcode_worker_metrics.forget(id);
+        metrics::set_parked_jobs(id, 0);
         info!(worker_id = %id, "removed a transcode worker");
         Ok(())
     }
@@ -703,6 +814,24 @@ impl AppUseCase {
             .await
     }
 
+    /// Take a worker's metrics snapshot. Called by the link; kept in memory
+    /// only.
+    pub fn ingest_transcode_worker_metrics(
+        &self,
+        worker_id: &str,
+        snapshot: WorkerMetricsSnapshot,
+    ) {
+        self.services
+            .config
+            .transcode_worker_metrics
+            .ingest(worker_id, snapshot);
+    }
+
+    /// The workers' metrics held in memory, to render them.
+    pub fn transcode_worker_metrics(&self) -> Arc<WorkerMetricsHub> {
+        self.services.config.transcode_worker_metrics.clone()
+    }
+
     /// Look up the newest worker release when at least one worker is
     /// registered and the kept answer is stale. Run by a background loop only.
     pub async fn refresh_transcode_worker_release(&self) {
@@ -763,6 +892,8 @@ struct InMemoryWorkers {
     /// Worker id to the fingerprint of its identity key.
     fingerprints: HashMap<String, String>,
     link_seed: Option<String>,
+    /// Parked jobs with when they were released.
+    parked: Vec<(ParkedJob, Option<DateTime<Utc>>)>,
 }
 
 impl InMemoryTranscodeWorkerRepository {
@@ -876,6 +1007,7 @@ impl TranscodeWorkerRepository for InMemoryTranscodeWorkerRepository {
         }
         state.tokens.retain(|_, (worker_id, _, _)| worker_id != id);
         state.fingerprints.remove(id);
+        state.parked.retain(|(job, _)| job.worker_id != id);
         Ok(())
     }
 
@@ -985,6 +1117,161 @@ impl TranscodeWorkerRepository for InMemoryTranscodeWorkerRepository {
             .link_seed
             .get_or_insert(candidate)
             .clone())
+    }
+
+    async fn record_parked_job(&self, job: ParkedJob) -> AppResult<ParkStored> {
+        let mut state = self.state.lock().await;
+        if !state
+            .workers
+            .iter()
+            .any(|worker| worker.id == job.worker_id)
+        {
+            return Err(not_found(&job.worker_id));
+        }
+        let held = state
+            .parked
+            .iter_mut()
+            .find(|(held, _)| held.worker_id == job.worker_id && held.job_id == job.job_id);
+        match held {
+            Some((held, released)) => {
+                let same = released.is_none()
+                    && held.run == job.run
+                    && held.reason == job.reason
+                    && held.strikes == job.strikes
+                    && held.error == job.error
+                    && held.parked_at == job.parked_at;
+                if same {
+                    return Ok(ParkStored::Unchanged);
+                }
+                let received_at = if released.is_some() {
+                    job.received_at
+                } else {
+                    held.received_at
+                };
+                *held = ParkedJob { received_at, ..job };
+                *released = None;
+            }
+            None => state.parked.push((job, None)),
+        }
+        Ok(ParkStored::Recorded)
+    }
+
+    async fn parked_job_count(&self, worker_id: &str) -> AppResult<usize> {
+        Ok(self
+            .state
+            .lock()
+            .await
+            .parked
+            .iter()
+            .filter(|(job, released)| job.worker_id == worker_id && released.is_none())
+            .count())
+    }
+
+    async fn parked_job_counts(&self) -> AppResult<HashMap<String, usize>> {
+        let mut counts = HashMap::new();
+        for (job, released) in &self.state.lock().await.parked {
+            if released.is_none() {
+                *counts.entry(job.worker_id.clone()).or_insert(0) += 1;
+            }
+        }
+        Ok(counts)
+    }
+
+    async fn list_parked_jobs(
+        &self,
+        worker_id: &str,
+        limit: usize,
+        offset: usize,
+    ) -> AppResult<Vec<ParkedJob>> {
+        let mut jobs: Vec<ParkedJob> = self
+            .state
+            .lock()
+            .await
+            .parked
+            .iter()
+            .filter(|(job, released)| job.worker_id == worker_id && released.is_none())
+            .map(|(job, _)| job.clone())
+            .collect();
+        jobs.sort_by(|a, b| {
+            b.parked_at
+                .cmp(&a.parked_at)
+                .then_with(|| a.job_id.cmp(&b.job_id))
+        });
+        Ok(jobs.into_iter().skip(offset).take(limit).collect())
+    }
+
+    async fn recent_parked_jobs(&self, limit: usize) -> AppResult<Vec<ParkedJob>> {
+        let mut jobs: Vec<ParkedJob> = self
+            .state
+            .lock()
+            .await
+            .parked
+            .iter()
+            .filter(|(_, released)| released.is_none())
+            .map(|(job, _)| job.clone())
+            .collect();
+        jobs.sort_by(|a, b| {
+            a.worker_id
+                .cmp(&b.worker_id)
+                .then_with(|| b.parked_at.cmp(&a.parked_at))
+                .then_with(|| a.job_id.cmp(&b.job_id))
+        });
+        jobs.truncate(limit);
+        Ok(jobs)
+    }
+
+    async fn release_parked_job(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        at: DateTime<Utc>,
+    ) -> AppResult<bool> {
+        let mut state = self.state.lock().await;
+        match state.parked.iter_mut().find(|(job, released)| {
+            job.worker_id == worker_id && job.job_id == job_id && released.is_none()
+        }) {
+            Some((_, released)) => {
+                *released = Some(at);
+                Ok(true)
+            }
+            None => Ok(false),
+        }
+    }
+
+    async fn parked_job_states(
+        &self,
+        worker_id: &str,
+        limit: usize,
+    ) -> AppResult<Vec<ParkedJobState>> {
+        let mut states: Vec<ParkedJobState> = self
+            .state
+            .lock()
+            .await
+            .parked
+            .iter()
+            .filter(|(job, _)| job.worker_id == worker_id)
+            .map(|(job, released)| ParkedJobState {
+                job_id: job.job_id.clone(),
+                released: released.is_some(),
+            })
+            .collect();
+        states.sort_by(|a, b| a.job_id.cmp(&b.job_id));
+        states.truncate(limit);
+        Ok(states)
+    }
+
+    async fn delete_released_parked_jobs(
+        &self,
+        worker_id: &str,
+        job_ids: &[String],
+    ) -> AppResult<()> {
+        let gone: std::collections::HashSet<&str> = job_ids.iter().map(String::as_str).collect();
+        self.state.lock().await.parked.retain(|(job, released)| {
+            !(job.worker_id == worker_id
+                && released.is_some()
+                && gone.contains(job.job_id.as_str()))
+        });
+        Ok(())
     }
 }
 

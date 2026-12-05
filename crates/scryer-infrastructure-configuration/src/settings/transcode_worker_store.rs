@@ -1,11 +1,13 @@
+use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::AppResult;
 use scryer_application::transcoding::workers::{
-    FfmpegRelease, FfmpegSource, MAX_WORKERS, TranscodeWorker, TranscodeWorkerRepository,
-    WorkerCheckInRecord, WorkerEnrolOutcome, WorkerEnrolment, limit_reached, name_taken, not_found,
+    FfmpegRelease, FfmpegSource, MAX_WORKERS, ParkStored, ParkedJob, ParkedJobState,
+    TranscodeWorker, TranscodeWorkerRepository, WorkerCheckInRecord, WorkerEnrolOutcome,
+    WorkerEnrolment, limit_reached, name_taken, not_found,
 };
 use scryer_infrastructure_crypto::EncryptionKey;
 
@@ -19,6 +21,12 @@ const WORKER_COLUMNS: &str = "id, name, enrolment_state, enrolment_expires_at, p
      created_at, revoked_at, last_heartbeat_at, worker_version, protocol_version, \
      protocol_min_version, ffmpeg_release_major, ffmpeg_release_minor, ffmpeg_source, \
      current_run_id, check_in_json";
+
+const PARKED_COLUMNS: &str =
+    "worker_id, job_id, run, reason, strikes, error, parked_at, received_at";
+
+/// Released parked jobs deleted per statement.
+const PARKED_DELETE_CHUNK: usize = 500;
 
 /// Transcode workers, their enrolment tokens and Scryer's link identity.
 #[derive(Clone)]
@@ -196,6 +204,12 @@ impl TranscodeWorkerRepository for TranscodeWorkerStore {
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
                     "DELETE FROM transcode_worker_enrolment_tokens WHERE worker_id = {}",
+                    &[SqlArg::Text(id.clone())],
+                )
+                .await?;
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM transcode_worker_parked_jobs WHERE worker_id = {}",
                     &[SqlArg::Text(id.clone())],
                 )
                 .await?;
@@ -436,6 +450,243 @@ impl TranscodeWorkerRepository for TranscodeWorkerStore {
             .ok_or_else(|| repo_err("the link identity was not stored".to_string()))?;
         decrypt_value(key.as_ref(), stored, LINK_SEED_LABEL, false)
     }
+
+    async fn record_parked_job(&self, job: ParkedJob) -> AppResult<ParkStored> {
+        // One statement: a new report inserts, a changed one or one for a
+        // released job updates, and the same report again matches nothing,
+        // so a resend writes nothing.
+        let rows = SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "record_transcode_worker_parked_job",
+            move |tx| {
+                let job = job.clone();
+                Box::pin(async move {
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "INSERT INTO transcode_worker_parked_jobs (
+                             worker_id, job_id, run, reason, strikes, error, parked_at,
+                             received_at, released_at
+                         ) VALUES ({}, {}, {}, {}, {}, {}, {}, {}, NULL)
+                         ON CONFLICT (worker_id, job_id) DO UPDATE SET
+                             run = excluded.run,
+                             reason = excluded.reason,
+                             strikes = excluded.strikes,
+                             error = excluded.error,
+                             parked_at = excluded.parked_at,
+                             received_at = CASE
+                                 WHEN transcode_worker_parked_jobs.released_at IS NULL
+                                 THEN transcode_worker_parked_jobs.received_at
+                                 ELSE excluded.received_at
+                             END,
+                             released_at = NULL
+                         WHERE transcode_worker_parked_jobs.released_at IS NOT NULL
+                            OR transcode_worker_parked_jobs.run <> excluded.run
+                            OR transcode_worker_parked_jobs.reason <> excluded.reason
+                            OR transcode_worker_parked_jobs.strikes <> excluded.strikes
+                            OR transcode_worker_parked_jobs.error <> excluded.error
+                            OR transcode_worker_parked_jobs.parked_at <> excluded.parked_at",
+                        &[
+                            SqlArg::Text(job.worker_id),
+                            SqlArg::Text(job.job_id),
+                            SqlArg::I64(i64::from(job.run)),
+                            SqlArg::Text(job.reason),
+                            SqlArg::I64(i64::from(job.strikes)),
+                            SqlArg::Text(job.error),
+                            SqlArg::Timestamp(job.parked_at),
+                            SqlArg::Timestamp(job.received_at),
+                        ],
+                    )
+                    .await
+                })
+            },
+        )
+        .await?;
+        Ok(if rows > 0 {
+            ParkStored::Recorded
+        } else {
+            ParkStored::Unchanged
+        })
+    }
+
+    async fn parked_job_count(&self, worker_id: &str) -> AppResult<usize> {
+        let count = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT COUNT(*) AS parked FROM transcode_worker_parked_jobs
+             WHERE worker_id = {} AND released_at IS NULL",
+            &[SqlArg::Text(worker_id.to_string())],
+        )
+        .await?
+        .map(|row| row.i64("parked"))
+        .transpose()?
+        .unwrap_or(0);
+        Ok(count.max(0) as usize)
+    }
+
+    async fn parked_job_counts(&self) -> AppResult<HashMap<String, usize>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT worker_id, COUNT(*) AS parked FROM transcode_worker_parked_jobs
+             WHERE released_at IS NULL GROUP BY worker_id",
+            &[],
+        )
+        .await?
+        .iter()
+        .map(|row| Ok((row.text("worker_id")?, row.i64("parked")?.max(0) as usize)))
+        .collect()
+    }
+
+    async fn list_parked_jobs(
+        &self,
+        worker_id: &str,
+        limit: usize,
+        offset: usize,
+    ) -> AppResult<Vec<ParkedJob>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &format!(
+                "SELECT {PARKED_COLUMNS} FROM transcode_worker_parked_jobs
+                 WHERE worker_id = {{}} AND released_at IS NULL
+                 ORDER BY parked_at DESC, job_id ASC
+                 LIMIT {{}} OFFSET {{}}"
+            ),
+            &[
+                SqlArg::Text(worker_id.to_string()),
+                SqlArg::I64(limit as i64),
+                SqlArg::I64(offset.min(i64::MAX as usize) as i64),
+            ],
+        )
+        .await?
+        .iter()
+        .map(row_to_parked_job)
+        .collect()
+    }
+
+    async fn recent_parked_jobs(&self, limit: usize) -> AppResult<Vec<ParkedJob>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            &format!(
+                "SELECT {PARKED_COLUMNS} FROM transcode_worker_parked_jobs
+                 WHERE released_at IS NULL
+                 ORDER BY worker_id ASC, parked_at DESC, job_id ASC
+                 LIMIT {{}}"
+            ),
+            &[SqlArg::I64(limit as i64)],
+        )
+        .await?
+        .iter()
+        .map(row_to_parked_job)
+        .collect()
+    }
+
+    async fn release_parked_job(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        at: DateTime<Utc>,
+    ) -> AppResult<bool> {
+        let worker_id = worker_id.to_string();
+        let job_id = job_id.to_string();
+        let rows = SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "release_transcode_worker_parked_job",
+            move |tx| {
+                let worker_id = worker_id.clone();
+                let job_id = job_id.clone();
+                Box::pin(async move {
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "UPDATE transcode_worker_parked_jobs SET released_at = {}
+                         WHERE worker_id = {} AND job_id = {} AND released_at IS NULL",
+                        &[
+                            SqlArg::Timestamp(at),
+                            SqlArg::Text(worker_id),
+                            SqlArg::Text(job_id),
+                        ],
+                    )
+                    .await
+                })
+            },
+        )
+        .await?;
+        Ok(rows > 0)
+    }
+
+    async fn parked_job_states(
+        &self,
+        worker_id: &str,
+        limit: usize,
+    ) -> AppResult<Vec<ParkedJobState>> {
+        SqlRuntime::fetch_all(
+            self.datastore.read_exec(),
+            "SELECT job_id, released_at FROM transcode_worker_parked_jobs
+             WHERE worker_id = {} ORDER BY job_id ASC LIMIT {}",
+            &[
+                SqlArg::Text(worker_id.to_string()),
+                SqlArg::I64(limit as i64),
+            ],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(ParkedJobState {
+                job_id: row.text("job_id")?,
+                released: row.opt_timestamp("released_at")?.is_some(),
+            })
+        })
+        .collect()
+    }
+
+    async fn delete_released_parked_jobs(
+        &self,
+        worker_id: &str,
+        job_ids: &[String],
+    ) -> AppResult<()> {
+        if job_ids.is_empty() {
+            return Ok(());
+        }
+        let worker_id = worker_id.to_string();
+        let job_ids = job_ids.to_vec();
+        SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "delete_released_transcode_worker_parked_jobs",
+            move |tx| {
+                let worker_id = worker_id.clone();
+                let job_ids = job_ids.clone();
+                Box::pin(async move {
+                    for chunk in job_ids.chunks(PARKED_DELETE_CHUNK) {
+                        let placeholders = vec!["{}"; chunk.len()].join(", ");
+                        let mut args = vec![SqlArg::Text(worker_id.clone())];
+                        args.extend(chunk.iter().cloned().map(SqlArg::Text));
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            &format!(
+                                "DELETE FROM transcode_worker_parked_jobs
+                                 WHERE worker_id = {{}} AND released_at IS NOT NULL
+                                   AND job_id IN ({placeholders})"
+                            ),
+                            &args,
+                        )
+                        .await?;
+                    }
+                    Ok(())
+                })
+            },
+        )
+        .await
+    }
+}
+
+fn row_to_parked_job(row: &SqlRow) -> AppResult<ParkedJob> {
+    Ok(ParkedJob {
+        worker_id: row.text("worker_id")?,
+        job_id: row.text("job_id")?,
+        run: u32::try_from(row.i64("run")?).unwrap_or(u32::MAX),
+        reason: row.text("reason")?,
+        strikes: u32::try_from(row.i64("strikes")?).unwrap_or(u32::MAX),
+        error: row.text("error")?,
+        parked_at: row.timestamp("parked_at")?,
+        received_at: row.timestamp("received_at")?,
+    })
 }
 
 async fn read_link_seed(exec: SqlExec<'_, '_>) -> AppResult<Option<String>> {

@@ -2707,7 +2707,12 @@ async fn bootstrap_application(
         host: Arc::new(diagnostics_routes::DiagnosticsHost {
             process: diagnostics_process,
             log_ring_buffer: log_ring_buffer.clone(),
-            metrics: metrics_handle.clone(),
+            metrics: metrics_handle
+                .clone()
+                .map(|handle| metrics_setup::ScryerMetrics {
+                    handle,
+                    workers: app_use_case.transcode_worker_metrics(),
+                }),
             installation: application_upgrade_assessment,
             data_dir: data_dir.clone(),
             listening: bind.listening,
@@ -2801,7 +2806,10 @@ async fn bootstrap_application(
             "/metrics",
             get(metrics_setup::metrics_endpoint).with_state(metrics_setup::MetricsRouteState {
                 auth: auth_state.clone(),
-                handle: handle.clone(),
+                handle: metrics_setup::ScryerMetrics {
+                    handle: handle.clone(),
+                    workers: app_use_case.transcode_worker_metrics(),
+                },
             }),
         );
     }

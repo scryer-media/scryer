@@ -17,6 +17,11 @@ pub const NOT_FOUND: &str = "TRANSCODE_WORKER_NOT_FOUND";
 pub const LIMIT_REACHED: &str = "TRANSCODE_WORKER_LIMIT_REACHED";
 /// The worker is already revoked.
 pub const ALREADY_REVOKED: &str = "TRANSCODE_WORKER_ALREADY_REVOKED";
+/// The worker holds more parked jobs than a worker may and still be given
+/// jobs.
+pub const TOO_MANY_PARKED_JOBS: &str = "TRANSCODE_WORKER_TOO_MANY_PARKED_JOBS";
+/// The worker holds no parked job with the given id.
+pub const PARKED_JOB_NOT_FOUND: &str = "TRANSCODE_WORKER_PARKED_JOB_NOT_FOUND";
 
 /// Every reason owned by transcode workers.
 pub const ALL: &[&str] = &[
@@ -26,13 +31,19 @@ pub const ALL: &[&str] = &[
     NOT_FOUND,
     LIMIT_REACHED,
     ALREADY_REVOKED,
+    TOO_MANY_PARKED_JOBS,
+    PARKED_JOB_NOT_FOUND,
 ];
 
 /// The most workers an instance may hold.
 pub const MAX_WORKERS_FACT: &str = "maxWorkers";
+/// How many parked jobs the worker holds.
+pub const PARKED_JOBS_FACT: &str = "parkedJobs";
+/// The most parked jobs a worker may hold and still be given jobs.
+pub const MAX_PARKED_JOBS_FACT: &str = "maxParkedJobs";
 
 /// Every refusal fact key this area publishes.
-pub const ALL_FACTS: &[&str] = &[MAX_WORKERS_FACT];
+pub const ALL_FACTS: &[&str] = &[MAX_WORKERS_FACT, PARKED_JOBS_FACT, MAX_PARKED_JOBS_FACT];
 
 #[cfg(test)]
 mod tests {

@@ -393,6 +393,17 @@ impl AppUseCase {
             }
         }
 
+        if let Some(workers) = source!(
+            "transcode_workers",
+            self.services.config.transcode_workers.list()
+        ) {
+            for worker in &workers {
+                let pseudonym = known.entity("transcode-worker", None, &worker.id);
+                known.name(&pseudonym, &worker.name);
+                known.name(&pseudonym, &worker.id);
+            }
+        }
+
         let public_url = self.public_url_runtime().snapshot();
         if let Some(url) = public_url.configured_value() {
             known.url("public-url", url);
@@ -470,6 +481,106 @@ impl AppUseCase {
             }
         }
         Value::Object(sections)
+    }
+
+    /// The transcode workers: each one's standing and check-in, the jobs
+    /// they parked, and the latest metrics each one sent.
+    async fn transcode_workers_diagnostics(&self, actor: &crate::User) -> AppResult<Value> {
+        use crate::transcoding::workers::{
+            MAX_DIAGNOSTICS_PARKED_JOBS, MAX_DIAGNOSTICS_WORKER_SAMPLES,
+        };
+        let listed = self.list_transcode_workers_with(actor, true).await?;
+        let parked = self
+            .services
+            .config
+            .transcode_workers
+            .recent_parked_jobs(MAX_DIAGNOSTICS_PARKED_JOBS)
+            .await?;
+        let latest = self.transcode_worker_metrics().latest();
+        let workers = listed
+            .workers
+            .iter()
+            .map(|view| {
+                let worker = &view.worker;
+                json!({
+                    "worker": worker.id,
+                    "status": format!("{:?}", view.status),
+                    "standing": format!("{:?}", view.standing),
+                    "takes_jobs": view.takes_jobs,
+                    "connected": view.connected,
+                    "parked_jobs": view.parked_jobs,
+                    "dispatch_refusal_reason": view.dispatch_refusal_reason(),
+                    "problems": view.problems.iter().map(|problem| problem.code).collect::<Vec<_>>(),
+                    "worker_version": worker.worker_version,
+                    "protocol_version": worker.protocol_version,
+                    "protocol_min_version": worker.protocol_min_version,
+                    "ffmpeg_source": format!("{:?}", worker.ffmpeg_source),
+                    "created_at": worker.created_at,
+                    "revoked_at": worker.revoked_at,
+                    "last_heartbeat_at": worker.last_heartbeat_at,
+                    "check_in": worker.check_in,
+                })
+            })
+            .collect::<Vec<_>>();
+        let parked_jobs = parked
+            .iter()
+            .map(|job| {
+                json!({
+                    "worker": job.worker_id,
+                    "job": job.job_id,
+                    "run": job.run,
+                    "reason": job.reason,
+                    "strikes": job.strikes,
+                    "error": job.error,
+                    "parked_at": job.parked_at,
+                    "received_at": job.received_at,
+                })
+            })
+            .collect::<Vec<_>>();
+        let metrics = latest
+            .iter()
+            .map(|latest| {
+                let snapshot = &latest.snapshot;
+                let samples = snapshot
+                    .samples
+                    .iter()
+                    .take(MAX_DIAGNOSTICS_WORKER_SAMPLES)
+                    .map(|sample| {
+                        json!({
+                            "name": sample.name,
+                            "kind": sample.kind.as_str(),
+                            "labels": sample.labels,
+                            "value": sample.value,
+                            "count": sample.count,
+                            "buckets": sample
+                                .buckets
+                                .iter()
+                                .map(|bucket| json!({ "le": bucket.le, "count": bucket.count }))
+                                .collect::<Vec<_>>(),
+                        })
+                    })
+                    .collect::<Vec<_>>();
+                json!({
+                    "worker": latest.worker_id,
+                    "received_at": latest.received_at,
+                    "boot_id": snapshot.boot_id,
+                    "seq": snapshot.seq,
+                    "taken_ms": snapshot.taken_ms,
+                    "samples": samples,
+                    "samples_left_out": snapshot
+                        .samples
+                        .len()
+                        .saturating_sub(MAX_DIAGNOSTICS_WORKER_SAMPLES),
+                })
+            })
+            .collect::<Vec<_>>();
+        Ok(json!({
+            "total": workers.len(),
+            "workers": workers,
+            "parked_jobs": parked_jobs,
+            "parked_jobs_limit": MAX_DIAGNOSTICS_PARKED_JOBS,
+            "metrics": metrics,
+        }))
     }
 
     /// One summary section, read on its own.
@@ -735,6 +846,7 @@ impl AppUseCase {
                         "by_account_kind": tally(users.iter().map(|user| serde_label(&user.account_kind))),
                     })
                 }),
+            SummarySection::TranscodeWorkers => self.transcode_workers_diagnostics(actor).await,
         }
     }
 

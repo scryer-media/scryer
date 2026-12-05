@@ -110,6 +110,7 @@ Counts and tallies only; names as pseudonyms such as `indexer-1(newznab)` or
 | `release_decisions` | total_rows, sampled (up to 500), by_code |
 | `indexer_errors` | sampled (up to 500), by_classification, by_operation |
 | `users` | total, by_account_kind |
+| `transcode_workers` | total, workers[{worker, status, standing, takes_jobs, connected, parked_jobs, dispatch_refusal_reason, problems, worker_version, protocol_version, check_in, ...}], parked_jobs[{worker, job, run, reason, strikes, error, parked_at, received_at}] (up to 4096), metrics[{worker, received_at, boot_id, seq, samples, samples_left_out}] (latest snapshot per worker heard from in the last 24 hours, up to 5000 samples each) |
 
 ### environment.json sections
 
@@ -181,3 +182,8 @@ Metric families (builds with metrics on):
 `scryer_grabs_total`, `scryer_datastore_writer_gate_wait_seconds`,
 `scryer_http_request_duration_seconds`,
 `scryer_background_worker_errors_total`, `scryer_build_info`.
+Transcode workers: `scryer_transcode_link_connected_workers`,
+and, each with a `worker` label, `scryer_transcode_link_parked_jobs`,
+`scryer_transcode_link_park_reports_total` and
+`scryer_transcode_link_metrics_snapshots_total`; and every worker's own
+series re-exposed as `scryer_transcode_worker_*` with a `worker` label.

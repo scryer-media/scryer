@@ -11,6 +11,13 @@ use scryer_application::transcoding::workers::{
     HEARTBEAT_PERSIST_INTERVAL, LiveTranscodeWorker, WorkerLiveStatus,
 };
 use scryer_transcode_link::accept::Closer;
+use scryer_transcode_link::messages::Push;
+use tokio::sync::mpsc;
+
+/// Pushes waiting to go down one control stream. Far more than a release
+/// burst needs; a full queue drops the push, and the next heartbeat's
+/// reconciliation sends it again.
+pub const CONTROL_QUEUE: usize = 1024;
 
 /// A connection's id: the address of its handshake result, which lives as
 /// long as the connection.
@@ -29,6 +36,8 @@ struct Connection {
     closer: Closer,
     last_seen: DateTime<Utc>,
     status: Option<WorkerLiveStatus>,
+    /// The connection's open control stream.
+    control: Option<mpsc::Sender<Push>>,
 }
 
 /// What was last written for a worker, so the same facts are not written
@@ -37,6 +46,8 @@ struct Connection {
 struct Written {
     seen_at: Option<DateTime<Utc>>,
     check_in: Option<(blake3::Hash, DateTime<Utc>)>,
+    /// The parked-job list last reconciled.
+    parked: Option<blake3::Hash>,
 }
 
 #[derive(Default)]
@@ -100,6 +111,7 @@ impl Registry {
                 closer,
                 last_seen: now,
                 status: None,
+                control: None,
             },
         );
         Some(known)
@@ -195,6 +207,66 @@ impl Registry {
         written.check_in = Some((digest, now));
         written.seen_at = Some(now);
         Some(worker_id)
+    }
+
+    /// The worker's parked-job list hashes to `digest`. Returns the worker
+    /// when it is to be reconciled: the list differs from the last one
+    /// reconciled.
+    pub fn parked_list(&self, id: ConnectionId, digest: blake3::Hash) -> Option<String> {
+        let mut inner = self.lock();
+        let worker_id = inner.connections.get(&id)?.worker_id.clone();
+        let written = inner.written.entry(worker_id.clone()).or_default();
+        if written.parked == Some(digest) {
+            return None;
+        }
+        written.parked = Some(digest);
+        Some(worker_id)
+    }
+
+    /// Reconcile the worker's parked list again at its next beat or
+    /// check-in, as after a release or a failed reconciliation.
+    pub fn parked_stale(&self, worker_id: &str) {
+        if let Some(written) = self.lock().written.get_mut(worker_id) {
+            written.parked = None;
+        }
+    }
+
+    /// The connection's control stream opened; pushes for it go to `sender`.
+    pub fn set_control(&self, id: ConnectionId, sender: mpsc::Sender<Push>) {
+        if let Some(connection) = self.lock().connections.get_mut(&id) {
+            connection.control = Some(sender);
+        }
+    }
+
+    /// Queue `push` on the worker's open control streams. Returns whether
+    /// one took it.
+    pub fn push(&self, worker_id: &str, push: &Push) -> bool {
+        let inner = self.lock();
+        if inner.ended.contains(worker_id) {
+            return false;
+        }
+        let mut taken = false;
+        for connection in inner.connections.values() {
+            if connection.worker_id != worker_id {
+                continue;
+            }
+            if let Some(control) = &connection.control {
+                taken |= control.try_send(push.clone()).is_ok();
+            }
+        }
+        taken
+    }
+
+    /// How many workers hold a live connection.
+    pub fn connected_workers(&self) -> usize {
+        let inner = self.lock();
+        inner
+            .connections
+            .values()
+            .filter(|connection| !inner.ended.contains(&connection.worker_id))
+            .map(|connection| connection.worker_id.as_str())
+            .collect::<HashSet<_>>()
+            .len()
     }
 
     /// A write for the worker failed; the next beat or check-in tries again.
@@ -354,6 +426,47 @@ mod tests {
                 )
                 .is_some()
         );
+    }
+
+    #[test]
+    fn a_parked_list_is_reconciled_only_when_it_changes() {
+        let registry = Registry::default();
+        let now = Utc::now();
+        registry.remember("fp-a", known("worker-a"));
+        registry.open(1, "fp-a", Closer::default(), now).unwrap();
+        let list = blake3::hash(b"job-a");
+        assert_eq!(registry.parked_list(1, list), Some("worker-a".to_string()));
+        assert_eq!(registry.parked_list(1, list), None);
+        registry.parked_stale("worker-a");
+        assert_eq!(registry.parked_list(1, list), Some("worker-a".to_string()));
+        assert_eq!(
+            registry.parked_list(1, blake3::hash(b"")),
+            Some("worker-a".to_string())
+        );
+    }
+
+    #[test]
+    fn a_push_reaches_the_workers_open_control_streams_only() {
+        let registry = Registry::default();
+        let now = Utc::now();
+        registry.remember("fp-a", known("worker-a"));
+        registry.remember("fp-b", known("worker-b"));
+        registry.open(1, "fp-a", Closer::default(), now).unwrap();
+        registry.open(2, "fp-b", Closer::default(), now).unwrap();
+        let release = Push::ReleaseParked {
+            job: "job-a".to_string(),
+        };
+        // No control stream yet: the worker hears of it when it connects.
+        assert!(!registry.push("worker-a", &release));
+        let (sender, mut receiver) = mpsc::channel(CONTROL_QUEUE);
+        registry.set_control(1, sender);
+        assert!(registry.push("worker-a", &release));
+        assert_eq!(receiver.try_recv().ok(), Some(release.clone()));
+        assert!(!registry.push("worker-b", &release));
+        assert_eq!(registry.connected_workers(), 2);
+        registry.end("worker-a");
+        assert!(!registry.push("worker-a", &release));
+        assert_eq!(registry.connected_workers(), 1);
     }
 
     #[test]

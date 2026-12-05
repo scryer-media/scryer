@@ -182,6 +182,9 @@ pub struct TranscodeWorkerCheckInPayload {
     hardware_only: bool,
     /// Stable health problem codes, prefixed `WORKER_`.
     health_problems: Vec<String>,
+    /// Jobs the worker parked since its state folder was made. The ones
+    /// Scryer holds are `TranscodeWorker.parkedJobCount`.
+    parked_total: Long,
 }
 
 fn long(value: Option<u64>) -> Option<Long> {
@@ -223,6 +226,7 @@ impl From<domain::WorkerCheckIn> for TranscodeWorkerCheckInPayload {
             hardware_encoders_passed: value.hardware_encoders_passed,
             hardware_only: value.hardware_only,
             health_problems: value.health_problems,
+            parked_total: Long(i64::try_from(value.parked_total).unwrap_or(i64::MAX)),
         }
     }
 }
@@ -291,10 +295,21 @@ pub struct TranscodeWorkerPayload {
     ffmpeg_source: TranscodeWorkerFfmpegSourceValue,
     /// Its last check-in.
     check_in: Option<TranscodeWorkerCheckInPayload>,
+    /// Jobs it parked that wait for an administrator to release them; see
+    /// `transcodeWorkerParkedJobs`.
+    parked_job_count: i32,
+    /// Whether its parked jobs allow giving it jobs: false once it holds
+    /// more than three. `takesJobs` covers its version and ffmpeg.
+    accepts_dispatch: bool,
+    /// Why `acceptsDispatch` is false, as a stable reason code
+    /// (`TRANSCODE_WORKER_TOO_MANY_PARKED_JOBS`); null when it is true.
+    dispatch_refusal_reason: Option<String>,
 }
 
 impl From<domain::TranscodeWorkerView> for TranscodeWorkerPayload {
     fn from(value: domain::TranscodeWorkerView) -> Self {
+        let dispatch_refusal_reason = value.dispatch_refusal_reason();
+        let parked_job_count = i32::try_from(value.parked_jobs.unwrap_or(0)).unwrap_or(i32::MAX);
         let worker = value.worker;
         Self {
             id: ID(worker.id),
@@ -314,6 +329,9 @@ impl From<domain::TranscodeWorkerView> for TranscodeWorkerPayload {
             ffmpeg_release: worker.ffmpeg_release.map(|release| release.to_string()),
             ffmpeg_source: worker.ffmpeg_source.into(),
             check_in: worker.check_in.map(Into::into),
+            parked_job_count,
+            accepts_dispatch: dispatch_refusal_reason.is_none(),
+            dispatch_refusal_reason: dispatch_refusal_reason.map(str::to_string),
         }
     }
 }
@@ -359,6 +377,46 @@ impl From<domain::TranscodeWorkers> for TranscodeWorkersPayload {
     }
 }
 
+/// A job a worker parked: its passes kept failing in a way retrying does
+/// not fix, so the worker stopped working on it. It stays until an
+/// administrator releases it or the worker is removed.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeWorkerParkedJob")]
+pub struct TranscodeWorkerParkedJobPayload {
+    /// The worker holding it.
+    worker_id: ID,
+    /// The parked job.
+    job_id: String,
+    /// The run whose passes failed.
+    run: Long,
+    /// The worker's stable reason code: `WORKER_PANIC_LOOP`,
+    /// `WORKER_CRASH_LOOP`, or `UNKNOWN` for one this Scryer does not know.
+    reason: String,
+    /// Failures in a row that parked it.
+    strikes: i32,
+    /// The last failure, as the worker reported it.
+    error: String,
+    /// When the worker parked it.
+    parked_at: chrono::DateTime<chrono::Utc>,
+    /// When Scryer received the report.
+    received_at: chrono::DateTime<chrono::Utc>,
+}
+
+impl From<domain::ParkedJob> for TranscodeWorkerParkedJobPayload {
+    fn from(value: domain::ParkedJob) -> Self {
+        Self {
+            worker_id: ID(value.worker_id),
+            job_id: value.job_id,
+            run: Long(i64::from(value.run)),
+            reason: value.reason,
+            strikes: i32::try_from(value.strikes).unwrap_or(i32::MAX),
+            error: value.error,
+            parked_at: value.parked_at,
+            received_at: value.received_at,
+        }
+    }
+}
+
 /// A newly registered worker and its enrolment token.
 #[derive(SimpleObject)]
 pub struct RegisterTranscodeWorkerPayload {
@@ -382,9 +440,32 @@ impl TranscodeWorkerQueries {
     async fn transcode_workers(&self, ctx: &Context<'_>) -> GqlResult<TranscodeWorkersPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        app.list_transcode_workers(&actor)
+        let workers = ctx.look_ahead().field("workers");
+        let count_parked = workers.field("parkedJobCount").exists()
+            || workers.field("acceptsDispatch").exists()
+            || workers.field("dispatchRefusalReason").exists();
+        app.list_transcode_workers_with(&actor, count_parked)
             .await
             .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// A page of a transcode worker's parked jobs, newest first.
+    async fn transcode_worker_parked_jobs(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The worker whose parked jobs to list.")] worker_id: ID,
+        #[graphql(desc = "At most this many; 50 when not given, and never more than 500.")]
+        limit: Option<i32>,
+        #[graphql(desc = "Skip this many first.", default = 0)] offset: i32,
+    ) -> GqlResult<Vec<TranscodeWorkerParkedJobPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let limit = limit.map(|limit| usize::try_from(limit.max(1)).unwrap_or(1));
+        let offset = usize::try_from(offset.max(0)).unwrap_or(0);
+        app.list_transcode_worker_parked_jobs(&actor, worker_id.as_str(), limit, offset)
+            .await
+            .map(|jobs| jobs.into_iter().map(Into::into).collect())
             .map_err(to_gql_error)
     }
 }
@@ -440,6 +521,23 @@ impl TranscodeWorkerMutations {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         app.revoke_transcode_worker(&actor, id.as_str())
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Release a job a transcode worker parked: it no longer counts against
+    /// the worker, and the worker may take it again. A connected worker is
+    /// told now, one that is not when it next connects.
+    async fn release_transcode_worker_parked_job(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The worker holding the job.")] worker_id: ID,
+        #[graphql(desc = "The parked job to release.")] job_id: String,
+    ) -> GqlResult<TranscodeWorkerPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.release_transcode_worker_parked_job(&actor, worker_id.as_str(), &job_id)
             .await
             .map(Into::into)
             .map_err(to_gql_error)

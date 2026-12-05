@@ -879,6 +879,99 @@ async fn disabled_metrics_and_missing_file_logging_are_recorded_as_omissions() {
 }
 
 #[tokio::test]
+async fn transcode_workers_section_carries_standing_parked_jobs_and_metrics_under_pseudonyms() {
+    use crate::transcoding::workers::{
+        ParkedJobReport, WorkerMetricKind, WorkerMetricSample, WorkerMetricsSnapshot,
+    };
+    let (app, admin) = crate::lib_tests::bootstrap();
+    let registered = app
+        .register_transcode_worker(&admin, "CanaryWorkerIota")
+        .await
+        .expect("worker");
+    let worker_id = registered.worker.worker.id.clone();
+    app.record_transcode_worker_park(
+        &worker_id,
+        "CanaryWorkerIota",
+        ParkedJobReport {
+            job_id: "job-1".to_string(),
+            run: 2,
+            reason: "WORKER_PANIC_LOOP".to_string(),
+            strikes: 3,
+            error: "encoder panicked on CanaryWorkerIota".to_string(),
+            parked_at: Utc.with_ymd_and_hms(2026, 11, 10, 18, 0, 0).unwrap(),
+        },
+    )
+    .await
+    .expect("park");
+    app.ingest_transcode_worker_metrics(
+        &worker_id,
+        WorkerMetricsSnapshot {
+            boot_id: "boot-a".to_string(),
+            seq: 1,
+            taken_ms: 1_762_797_600_000,
+            samples: vec![WorkerMetricSample {
+                name: "scryer_worker_passes_total".to_string(),
+                kind: WorkerMetricKind::Counter,
+                help: "Passes ended.".to_string(),
+                labels: std::collections::BTreeMap::from([("end".to_string(), "done".to_string())]),
+                value: 4.0,
+                buckets: Vec::new(),
+                count: None,
+            }],
+        },
+    );
+    let host = DiagnosticsHostInputs {
+        buffered_log_lines: Vec::new(),
+        log_file: None,
+        metrics: DiagnosticsMetrics::Disabled,
+        environment: serde_json::Map::new(),
+        environment_omissions: Vec::new(),
+        sensitive_values: Vec::new(),
+        sensitive_paths: Vec::new(),
+        version: "0.22.3".to_string(),
+        generated_at: Utc.with_ymd_and_hms(2026, 11, 10, 19, 0, 0).unwrap(),
+    };
+    let bundle = app
+        .build_diagnostics_bundle(&admin, host)
+        .await
+        .expect("bundle");
+    let members = unpack(&bundle.bytes);
+    let (_, summary) = members
+        .iter()
+        .find(|(name, _)| name == "summary.json")
+        .expect("summary");
+    let text = String::from_utf8(summary.clone()).expect("utf8");
+    assert!(!text.contains("CanaryWorkerIota"), "{text}");
+    assert!(!text.contains(&worker_id), "{text}");
+    let summary: Value = serde_json::from_str(&text).expect("summary");
+    let section = &summary["transcode_workers"];
+    assert_eq!(section["total"], 1, "{section}");
+    let worker = &section["workers"][0];
+    assert_eq!(worker["parked_jobs"], 1, "{section}");
+    assert_eq!(worker["connected"], false, "{section}");
+    let pseudonym = worker["worker"].as_str().expect("worker").to_string();
+    assert!(pseudonym.contains("transcode-worker-1"), "{section}");
+    let parked = &section["parked_jobs"][0];
+    assert_eq!(parked["worker"], pseudonym.as_str(), "{section}");
+    assert_eq!(parked["reason"], "WORKER_PANIC_LOOP", "{section}");
+    assert_eq!(parked["strikes"], 3, "{section}");
+    assert!(
+        parked["error"]
+            .as_str()
+            .is_some_and(|error| error.starts_with("encoder panicked on <transcode-worker-1")),
+        "{section}"
+    );
+    let metrics = &section["metrics"][0];
+    assert_eq!(metrics["worker"], pseudonym.as_str(), "{section}");
+    assert_eq!(
+        metrics["samples"][0]["name"], "scryer_worker_passes_total",
+        "{section}"
+    );
+    assert_eq!(metrics["samples"][0]["value"], 4.0, "{section}");
+    assert_eq!(metrics["samples_left_out"], 0, "{section}");
+}
+
+#[tokio::test]
 async fn bundle_requires_the_system_settings_permission() {
     let (app, _) = crate::lib_tests::bootstrap();
     let mut viewer = scryer_domain::User::new_admin("synthetic-viewer");
