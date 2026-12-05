@@ -723,7 +723,7 @@ fn canonical_title_evidence_inner(
                 continue;
             }
             // A bare form that only begins a longer name of the title
-            // (`Kikansha` of `Kikansha no Mahou ...`) would cut that name short
+            // (`Kettlesha` of `Kettlesha no Mahou ...`) would cut that name short
             // in the biased parse; it is not added.
             let head = format!("{stripped} ");
             let longer = |key: &str| {
@@ -974,7 +974,38 @@ fn push_anchor_key(keys: &mut Vec<String>, key: &str) {
 /// a leading known release-group run stripped (`Erai-raws.Title...`), and the
 /// halves of an `AKA` dual-titled name.
 pub(crate) fn context_free_identity_anchor_keys(raw_title: &str) -> Vec<String> {
-    let neutral = crate::parse_release_metadata(raw_title);
+    anchor_keys_from_neutral(raw_title, &crate::parse_release_metadata(raw_title))
+}
+
+/// A release name read with no title in mind: its neutral parse and its
+/// context-free anchor keys. Read once per release and shared by every
+/// candidate's proof, instead of parsing the name again for each.
+pub(crate) struct NeutralReleaseName {
+    raw: String,
+    pub(crate) parsed: ParsedReleaseMetadata,
+    pub(crate) anchors: Vec<String>,
+}
+
+impl NeutralReleaseName {
+    pub(crate) fn read(raw_title: &str) -> Self {
+        let parsed = crate::parse_release_metadata(raw_title);
+        let anchors = anchor_keys_from_neutral(raw_title, &parsed);
+        Self {
+            raw: raw_title.to_string(),
+            parsed,
+            anchors,
+        }
+    }
+
+    /// Whether this is the reading of `raw_title`.
+    pub(crate) fn reads(&self, raw_title: &str) -> bool {
+        self.raw == raw_title
+    }
+}
+
+/// [`context_free_identity_anchor_keys`] from a neutral parse of `raw_title`
+/// already in hand.
+fn anchor_keys_from_neutral(raw_title: &str, neutral: &ParsedReleaseMetadata) -> Vec<String> {
     let mut extracted = neutral.normalized_title_variants.clone();
     extracted.push(neutral.normalized_title.clone());
     if !raw_title.is_ascii() {
@@ -1038,8 +1069,8 @@ pub(crate) fn context_free_identity_anchor_keys(raw_title: &str) -> Vec<String> 
     }
 
     // An anchor also runs on through up to
-    // four words that follow it in the whole name (`digimon adventure 02` then
-    // `the beginning`). _OVA: only through one OVA/OAD/ONA/OAV word.
+    // four words that follow it in the whole name (`copper adventure 02` then
+    // `the beginning`).
     {
         let extended = extended_probes(raw_title, &keys);
         for key in extended {
@@ -1130,21 +1161,44 @@ pub(crate) fn match_parsed_release_with_asserted_ids(
     evidence: &CanonicalTitleEvidence,
     asserted_ids: Option<bool>,
 ) -> Option<TitleEvidenceMatch> {
+    match_parsed_release_with_neutral(
+        parsed,
+        &NeutralReleaseName::read(&parsed.raw_title),
+        evidence,
+        asserted_ids,
+    )
+}
+
+/// [`match_parsed_release_with_asserted_ids`] with the release name's
+/// neutral reading already in hand. A `neutral` read from another name than
+/// `parsed.raw_title` is not used: the name is read again.
+pub(crate) fn match_parsed_release_with_neutral(
+    parsed: &ParsedReleaseMetadata,
+    neutral: &NeutralReleaseName,
+    evidence: &CanonicalTitleEvidence,
+    asserted_ids: Option<bool>,
+) -> Option<TitleEvidenceMatch> {
+    if !neutral.reads(&parsed.raw_title) {
+        return match_parsed_release_with_asserted_ids(parsed, evidence, asserted_ids);
+    }
     let parsed_ids = evidence.spelling_identity.parsed_ids(parsed);
     let root_or_episode_year = parsed.year.is_some_and(|parsed_year| {
         evidence.year == Some(parsed_year) || evidence.episode_release_years.contains(&parsed_year)
     });
     let contextual =
-        contextual_release_matches_title_evidence(parsed, evidence, root_or_episode_year);
+        contextual_release_matches_title_evidence(parsed, neutral, evidence, root_or_episode_year);
     let other_lanes = || {
-        relaxed_release_matches_title_evidence(parsed, evidence, asserted_ids).or_else(|| {
-            trailing_leftover_release_matches_title_evidence(
-                parsed,
-                evidence,
-                asserted_ids,
-                root_or_episode_year,
-            )
-        })
+        relaxed_release_matches_title_evidence(parsed, neutral, evidence, asserted_ids).or_else(
+            || {
+                trailing_leftover_release_matches_title_evidence(
+                    parsed,
+                    neutral,
+                    evidence,
+                    asserted_ids,
+                    root_or_episode_year,
+                )
+            },
+        )
     };
     // A contextual match that needs an
     // indexer id yields to another lane's match that does not.
@@ -1158,7 +1212,7 @@ pub(crate) fn match_parsed_release_with_asserted_ids(
     } else {
         contextual.or_else(other_lanes)
     }
-    .or_else(|| movie_exact_unique_match(parsed, evidence))?;
+    .or_else(|| movie_exact_unique_match(parsed, neutral, evidence))?;
 
     if let (Some(parsed_year), Some(expected_year)) = (parsed.year, evidence.year)
         && parsed_year != expected_year
@@ -1199,25 +1253,54 @@ pub(crate) fn match_parsed_release_with_asserted_ids(
             .year
             .filter(|year| !evidence.episode_release_years.contains(year));
         for (observed, raw) in anchors {
+            let written = scryer_domain::title_spelling::title_spelling_text(&raw, &observed);
             let kinds: Vec<_> = evidence
                 .spelling_identity
                 .names
                 .iter()
-                .filter(|name| name.key == evidence_match.matched_key)
+                // A name the release writes as its anchor counts beside the
+                // matched one: a title whose own name is written exactly is
+                // not reached only through an alias's marks.
+                .filter(|name| name.key == evidence_match.matched_key || name.key == observed)
                 .filter_map(|name| {
-                    compare_title_spelling_for_resolution(
-                        &observed,
-                        &name.text,
-                        name.language.as_deref(),
-                    )
+                    // The title's own name is read folded; an alias keeps its
+                    // marks and meets the release as written, so an alias
+                    // reached only by dropping them (`Över Atlanten` written
+                    // `Over Atlanten`) is not exact.
+                    let main = name.key == evidence.canonical_key
+                        || name.key
+                            == crate::import_title_resolution::strip_trailing_year_key(
+                                &evidence.canonical_key,
+                            );
+                    if main {
+                        compare_title_spelling_for_resolution(
+                            &observed,
+                            &name.text,
+                            name.language.as_deref(),
+                        )
+                    } else {
+                        compare_title_spelling_for_resolution(
+                            &written,
+                            &name.spelling,
+                            name.language.as_deref(),
+                        )
+                    }
                 })
                 .collect();
             let only_equivalent = !kinds.contains(&SpellingEquivalence::Exact)
                 && kinds
                     .iter()
                     .any(|kind| matches!(kind, SpellingEquivalence::Locale(_)));
+            // Only a rival that holds the spelling as written displaces this
+            // title; one reached by the same dropped marks does not.
             if only_equivalent
-                && index.has_competitor(&evidence.spelling_identity, &observed, &raw, year, 0)
+                && index.has_literal_holder(
+                    &evidence.spelling_identity,
+                    &observed,
+                    &raw,
+                    &written,
+                    year,
+                )
             {
                 return None;
             }
@@ -1228,6 +1311,7 @@ pub(crate) fn match_parsed_release_with_asserted_ids(
 
 fn relaxed_release_matches_title_evidence(
     parsed: &ParsedReleaseMetadata,
+    neutral_name: &NeutralReleaseName,
     evidence: &CanonicalTitleEvidence,
     asserted_ids: Option<bool>,
 ) -> Option<TitleEvidenceMatch> {
@@ -1301,7 +1385,12 @@ fn relaxed_release_matches_title_evidence(
                         != crate::import_title_resolution::strip_trailing_year_key(
                             &evidence.canonical_key,
                         )
-                    && !one_word_unique_passes(evidence, &matched.key, parsed))),
+                    && !one_word_unique_passes(
+                        evidence,
+                        &matched.key,
+                        parsed,
+                        &neutral_name.parsed,
+                    ))),
         spelling: Some(matched),
     })
 }
@@ -1352,6 +1441,7 @@ fn trailing_leftover_token_is_tolerable(token: &str) -> bool {
 /// so bias and ids refine an anchored identity and never manufacture one.
 fn trailing_leftover_release_matches_title_evidence(
     parsed: &ParsedReleaseMetadata,
+    neutral: &NeutralReleaseName,
     evidence: &CanonicalTitleEvidence,
     asserted_ids: Option<bool>,
     year_corroborated: bool,
@@ -1369,7 +1459,7 @@ fn trailing_leftover_release_matches_title_evidence(
     }
 
     let mut best: Option<(String, String, String)> = None;
-    for anchor_key in context_free_identity_anchor_keys(&parsed.raw_title) {
+    for anchor_key in &neutral.anchors {
         let tokens = anchor_key.split_whitespace().collect::<Vec<_>>();
         let shortest_prefix = tokens
             .len()
@@ -1451,6 +1541,7 @@ fn trailing_leftover_release_matches_title_evidence(
 
 fn contextual_release_matches_title_evidence(
     parsed: &ParsedReleaseMetadata,
+    neutral: &NeutralReleaseName,
     evidence: &CanonicalTitleEvidence,
     year_corroborated: bool,
 ) -> Option<TitleEvidenceMatch> {
@@ -1458,14 +1549,12 @@ fn contextual_release_matches_title_evidence(
     // target-biased parse is allowed to prove anything. Bias can refine an
     // anchored identity (projection, numbering, year); it can never
     // manufacture one.
-    let anchored = context_free_identity_anchor_keys(&parsed.raw_title)
-        .iter()
-        .any(|anchor_key| {
-            evidence_key_for_normalized(evidence, anchor_key).is_some()
-                || extraction_decomposes_into_evidence_keys(evidence, anchor_key)
-                // ; empty map otherwise.
-                || evidence.alias_own_year.contains_key(anchor_key.as_str())
-        });
+    let anchored = neutral.anchors.iter().any(|anchor_key| {
+        evidence_key_for_normalized(evidence, anchor_key).is_some()
+            || extraction_decomposes_into_evidence_keys(evidence, anchor_key)
+            // An anchor that is the bare form of an alias ending in its own year.
+            || evidence.alias_own_year.contains_key(anchor_key.as_str())
+    });
     if !anchored {
         return None;
     }
@@ -1505,7 +1594,7 @@ fn contextual_release_matches_title_evidence(
             let normalized = crate::title_matching::canonical_lookup_key(&context_match.raw);
             // The bare form of an alias that
             // ends in its own year, when the name carries no year or that year,
-            // and the alias spans a whole title zone (`Batman` is not `Batman
+            // and the alias spans a whole title zone (`Lantern` is not `Lantern
             // and Robin`).
             if let Some((alias_key, alias_year)) = evidence.alias_own_year.get(&normalized)
                 && parsed.year.is_none_or(|year| year == *alias_year)
@@ -1531,7 +1620,8 @@ fn contextual_release_matches_title_evidence(
                 && counts_as_one_word(&normalized)
                 && normalized != evidence.canonical_key
                 && normalized != canonical_shape;
-            let one_word_passes = one_word_unique_passes(evidence, &matched_key, parsed);
+            let one_word_passes =
+                one_word_unique_passes(evidence, &matched_key, parsed, &neutral.parsed);
             Some(TitleEvidenceMatch {
                 exact_unique: false,
                 spelling: None,
@@ -1545,7 +1635,6 @@ fn contextual_release_matches_title_evidence(
         })
         .max_by_key(|evidence_match| {
             (
-                // ; constant false otherwise.
                 !evidence_match.requires_external_id,
                 evidence
                     .ambiguity
@@ -1763,9 +1852,10 @@ pub(crate) fn one_word_unique_passes(
     evidence: &CanonicalTitleEvidence,
     key: &str,
     parsed: &ParsedReleaseMetadata,
+    neutral: &ParsedReleaseMetadata,
 ) -> bool {
     let min = 6;
-    // The word itself is weighed: an alias that carries a year (`life 2009`)
+    // The word itself is weighed: an alias that carries a year (`ember 2009`)
     // is no longer for it.
     let word = crate::import_title_resolution::strip_trailing_year_key(key);
     let weight: usize = word
@@ -1775,12 +1865,12 @@ pub(crate) fn one_word_unique_passes(
         .sum();
     weight >= min
         && evidence.ambiguity.key_is_unique_to_title(key)
-        && one_word_context_agrees(evidence, parsed)
+        && one_word_context_agrees(evidence, parsed, neutral)
         && !longer_own_key_written(evidence, word, &parsed.raw_title)
 }
 
 /// The name writes a longer name of this same
-/// title that holds the word (`Arakawa Under the Bridge`): that longer name is
+/// title that holds the word (`Copperfield Under the Bridge`): that longer name is
 /// what the name says, and it stands or falls on its own; the word inside it
 /// is no separate evidence.
 fn longer_own_key_written(evidence: &CanonicalTitleEvidence, word: &str, raw: &str) -> bool {
@@ -1801,9 +1891,9 @@ fn longer_own_key_written(evidence: &CanonicalTitleEvidence, word: &str, raw: &s
 fn one_word_context_agrees(
     evidence: &CanonicalTitleEvidence,
     parsed: &ParsedReleaseMetadata,
+    neutral: &ParsedReleaseMetadata,
 ) -> bool {
     let movie = evidence.spelling_identity.facet == MediaFacet::Movie.as_str();
-    let neutral = crate::parse_release_metadata(&parsed.raw_title);
     if let Some(year) = parsed.year.or(neutral.year) {
         let years: Vec<i32> = evidence
             .year
@@ -1967,21 +2057,18 @@ pub(crate) fn alt_release_names(raw: &str) -> Vec<String> {
 }
 
 /// The release name carries a season, episode, absolute number or
-/// pack mark (neutral parse).
-pub(crate) fn release_is_episodic(raw: &str) -> bool {
-    crate::parse_release_metadata(raw)
-        .episode
-        .as_ref()
-        .is_some_and(|episode| {
-            episode.season.is_some()
-                || !episode.season_numbers.is_empty()
-                || !episode.episode_numbers.is_empty()
-                || !episode.absolute_episode_numbers.is_empty()
-                || episode.full_season
-                || episode.is_partial_season
-                || episode.is_multi_season
-                || episode.is_series_pack
-        })
+/// pack mark, read from its neutral parse.
+pub(crate) fn neutral_is_episodic(neutral: &ParsedReleaseMetadata) -> bool {
+    neutral.episode.as_ref().is_some_and(|episode| {
+        episode.season.is_some()
+            || !episode.season_numbers.is_empty()
+            || !episode.episode_numbers.is_empty()
+            || !episode.absolute_episode_numbers.is_empty()
+            || episode.full_season
+            || episode.is_partial_season
+            || episode.is_multi_season
+            || episode.is_series_pack
+    })
 }
 
 /// An alias key that is only a volume,
@@ -2118,6 +2205,7 @@ pub(crate) fn name_year_range(raw: &str) -> Option<(i32, i32)> {
 /// has one) is the movie's year: an exact match that needs no indexer id.
 fn movie_exact_unique_match(
     parsed: &ParsedReleaseMetadata,
+    neutral: &NeutralReleaseName,
     evidence: &CanonicalTitleEvidence,
 ) -> Option<TitleEvidenceMatch> {
     if evidence.spelling_identity.facet != MediaFacet::Movie.as_str() {
@@ -2137,7 +2225,8 @@ fn movie_exact_unique_match(
         return None;
     }
     let head = format!("{key} ");
-    if !context_free_identity_anchor_keys(&parsed.raw_title)
+    if !neutral
+        .anchors
         .iter()
         .any(|anchor| *anchor == key || anchor.starts_with(&head))
     {
@@ -2182,7 +2271,7 @@ pub(crate) fn name_year_tolerated(parsed_year: i32, evidence: &CanonicalTitleEvi
 }
 
 /// The name writes an episode range or a dashed episode number the
-/// parser did not read (`[01-170]`, `[01-02 из 02]`, `Hunter X Hunter 2011 - 010`).
+/// parser did not read (`[01-170]`, `[01-02 из 02]`, `Kettle X Kettle 2011 - 010`).
 pub(crate) fn written_episode_range(release_title: &str) -> bool {
     let is_num = |text: &str| {
         !text.is_empty() && text.len() <= 4 && text.chars().all(|ch| ch.is_ascii_digit())

@@ -2,7 +2,7 @@ pub mod fuzzy;
 
 pub use fuzzy::{TitleFuzzyIndex, UiFuzzyHit};
 
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{MediaFacet, TaggedAlias, Title, title_spelling};
@@ -211,6 +211,9 @@ pub struct TitleSearchTerm {
     pub collation_keys: Vec<(&'static str, Vec<u8>)>,
     pub weight: i64,
     pub title_year: Option<i32>,
+    /// A name the projection derived for the title rather than one the title
+    /// holds. Another title's derived names never count as holding a name.
+    pub derived: bool,
 }
 
 #[derive(Clone, Debug)]
@@ -559,6 +562,7 @@ fn push_term_with_tokens(
             collation_keys: facts.collation_keys.clone(),
             weight,
             title_year: year,
+            derived: false,
         });
     }
 
@@ -596,6 +600,7 @@ fn push_term_with_tokens(
             normalized_term: token,
             weight,
             title_year: None,
+            derived: false,
         });
     }
 }
@@ -808,16 +813,18 @@ async fn derived_names(
         .fetch_all(&mut *connection)
         .await
         .map_err(|err| AppError::Repository(err.to_string()))?;
-        let show = scene_show(
-            tvdb_id,
-            rows.iter().map(|row| {
-                (
-                    row.try_get::<String, _>("name").unwrap_or_default(),
+        let named = rows
+            .iter()
+            .map(|row| {
+                Ok((
+                    row.try_get::<String, _>("name")
+                        .map_err(|err| AppError::Repository(err.to_string()))?,
                     row.try_get::<Option<i32>, _>("scene_season")
                         .unwrap_or(None),
-                )
-            }),
-        );
+                ))
+            })
+            .collect::<AppResult<Vec<_>>>()?;
+        let show = scene_show(tvdb_id, named.into_iter());
         if !show.names.is_empty() {
             let probes = compact_probes(&show);
             let owned =
@@ -857,16 +864,18 @@ async fn derived_names_pg(
         .fetch_all(&mut *connection)
         .await
         .map_err(|err| AppError::Repository(err.to_string()))?;
-        let show = scene_show(
-            tvdb_id,
-            rows.iter().map(|row| {
-                (
-                    row.try_get::<String, _>("name").unwrap_or_default(),
+        let named = rows
+            .iter()
+            .map(|row| {
+                Ok((
+                    row.try_get::<String, _>("name")
+                        .map_err(|err| AppError::Repository(err.to_string()))?,
                     row.try_get::<Option<i32>, _>("scene_season")
                         .unwrap_or(None),
-                )
-            }),
-        );
+                ))
+            })
+            .collect::<AppResult<Vec<_>>>()?;
+        let show = scene_show(tvdb_id, named.into_iter());
         if !show.names.is_empty() {
             let probes = compact_probes(&show);
             let owned =
@@ -963,10 +972,10 @@ async fn held_elsewhere(
     }
     let mut query = QueryBuilder::<Sqlite>::new(if column == "compact_term" {
         "SELECT DISTINCT compact_term FROM title_search_terms
-          WHERE term_kind IN ('name', 'alias', 'tagged_alias') AND title_id <> "
+          WHERE term_kind IN ('name', 'alias', 'tagged_alias') AND derived = 0 AND title_id <> "
     } else {
         "SELECT DISTINCT literal_term FROM title_search_terms
-          WHERE term_kind IN ('name', 'alias', 'tagged_alias') AND title_id <> "
+          WHERE term_kind IN ('name', 'alias', 'tagged_alias') AND derived = 0 AND title_id <> "
     });
     query.push_bind(title_id).push(if column == "compact_term" {
         " AND compact_term IN ("
@@ -998,11 +1007,11 @@ async fn held_elsewhere_pg(
     }
     sqlx::query_scalar::<_, String>(if column == "compact_term" {
         "SELECT DISTINCT compact_term FROM title_search_terms
-          WHERE term_kind IN ('name', 'alias', 'tagged_alias') AND title_id <> $1
+          WHERE term_kind IN ('name', 'alias', 'tagged_alias') AND NOT derived AND title_id <> $1
             AND compact_term = ANY($2)"
     } else {
         "SELECT DISTINCT literal_term FROM title_search_terms
-          WHERE term_kind IN ('name', 'alias', 'tagged_alias') AND title_id <> $1
+          WHERE term_kind IN ('name', 'alias', 'tagged_alias') AND NOT derived AND title_id <> $1
             AND literal_term = ANY($2)"
     })
     .bind(title_id)
@@ -1011,6 +1020,377 @@ async fn held_elsewhere_pg(
     .await
     .map(|rows| rows.into_iter().collect())
     .map_err(|err| AppError::Repository(err.to_string()))
+}
+
+/// The SQLite bind budget one owner probe spends on keys, far below the
+/// engine's limit of 32,766.
+const OWNER_PROBE_CHUNK: usize = 1_000;
+
+/// Which titles' name lanes hold each key, so a page's titles can each ask
+/// whether a key is held by a title other than itself.
+type TermOwners = HashMap<String, HashSet<String>>;
+
+fn held_by_other(owners: &TermOwners, title_id: &str, key: &str) -> bool {
+    owners
+        .get(key)
+        .is_some_and(|titles| titles.iter().any(|owner| owner != title_id))
+}
+
+/// A rebuild page's derived names, worked out in three steps so every
+/// catalog-wide question is asked once for the page: the scene names a
+/// page's series carry, which of their compact forms other titles hold, and
+/// which aside heads other titles hold. The answers are the same as
+/// [`derived_names`] gives one title against the same projection.
+struct PageDerivation<'a> {
+    sources: &'a [TitleSearchProjectionSource],
+    shows: Vec<Option<scryer_application::reference_bundle::SceneNumberingShow>>,
+    added: Vec<Vec<String>>,
+}
+
+impl<'a> PageDerivation<'a> {
+    fn new(
+        sources: &'a [TitleSearchProjectionSource],
+        mut scene_rows: HashMap<i64, Vec<(String, Option<i32>)>>,
+    ) -> Self {
+        let shows = sources
+            .iter()
+            .map(|source| {
+                let tvdb_id = source
+                    .tvdb_id
+                    .filter(|_| source.facet != MediaFacet::Movie)?;
+                let rows = scene_rows.get(&tvdb_id).cloned().unwrap_or_default();
+                let show = scene_show(tvdb_id, rows.into_iter());
+                (!show.names.is_empty()).then_some(show)
+            })
+            .collect();
+        scene_rows.clear();
+        Self {
+            sources,
+            shows,
+            added: vec![Vec::new(); sources.len()],
+        }
+    }
+
+    fn tvdb_ids(sources: &[TitleSearchProjectionSource]) -> Vec<i64> {
+        let mut ids = sources
+            .iter()
+            .filter(|source| source.facet != MediaFacet::Movie)
+            .filter_map(|source| source.tvdb_id)
+            .collect::<Vec<_>>();
+        ids.sort_unstable();
+        ids.dedup();
+        ids
+    }
+
+    fn compact_probes(&self) -> Vec<String> {
+        let mut probes = self
+            .shows
+            .iter()
+            .flatten()
+            .flat_map(compact_probes)
+            .collect::<Vec<_>>();
+        probes.sort();
+        probes.dedup();
+        probes
+    }
+
+    /// Add each title's scene names, and return the aside heads to probe.
+    fn add_scene_names(&mut self, compact_owners: &TermOwners) -> Vec<String> {
+        let mut heads = Vec::new();
+        for (index, source) in self.sources.iter().enumerate() {
+            let own = own_names(source);
+            if let Some(show) = &self.shows[index] {
+                let own_refs = own.iter().map(String::as_str).collect::<Vec<_>>();
+                self.added[index] =
+                    scryer_application::scene_aliases_for_title(&own_refs, show, |compact| {
+                        held_by_other(compact_owners, &source.title_id, compact)
+                    });
+            }
+            let names = self.names(index, own);
+            let refs = names.iter().map(String::as_str).collect::<Vec<_>>();
+            heads.extend(scryer_application::aside_heads(&refs));
+        }
+        heads.sort();
+        heads.dedup();
+        heads
+    }
+
+    fn names(&self, index: usize, own: Vec<String>) -> Vec<String> {
+        let mut names = own;
+        names.extend(self.added[index].iter().cloned());
+        names
+    }
+
+    /// Add each title's written forms and hand back every title's names.
+    fn finish(mut self, literal_owners: &TermOwners) -> Vec<Vec<String>> {
+        for (index, source) in self.sources.iter().enumerate() {
+            let names = self.names(index, own_names(source));
+            let refs = names.iter().map(String::as_str).collect::<Vec<_>>();
+            let forms = scryer_application::written_forms_for_title(&source.facet, &refs, |head| {
+                held_by_other(literal_owners, &source.title_id, head)
+            });
+            self.added[index].extend(forms);
+        }
+        self.added
+    }
+}
+
+async fn page_scene_rows(
+    connection: &mut sqlx::SqliteConnection,
+    tvdb_ids: &[i64],
+) -> AppResult<HashMap<i64, Vec<(String, Option<i32>)>>> {
+    let mut by_show = HashMap::<i64, Vec<(String, Option<i32>)>>::new();
+    if tvdb_ids.is_empty() {
+        return Ok(by_show);
+    }
+    let mut query = QueryBuilder::<Sqlite>::new(
+        "SELECT tvdb_id, name, scene_season FROM scene_numbering_names WHERE tvdb_id IN (",
+    );
+    let mut separated = query.separated(", ");
+    for id in tvdb_ids {
+        separated.push_bind(*id);
+    }
+    separated.push_unseparated(") ORDER BY tvdb_id, ordinal");
+    let rows = query
+        .build()
+        .fetch_all(&mut *connection)
+        .await
+        .map_err(|err| AppError::Repository(err.to_string()))?;
+    for row in &rows {
+        let tvdb_id: i64 = row
+            .try_get("tvdb_id")
+            .map_err(|err| AppError::Repository(err.to_string()))?;
+        by_show.entry(tvdb_id).or_default().push((
+            row.try_get::<String, _>("name")
+                .map_err(|err| AppError::Repository(err.to_string()))?,
+            row.try_get::<Option<i32>, _>("scene_season")
+                .unwrap_or(None),
+        ));
+    }
+    Ok(by_show)
+}
+
+async fn page_scene_rows_pg(
+    connection: &mut sqlx::PgConnection,
+    tvdb_ids: &[i64],
+) -> AppResult<HashMap<i64, Vec<(String, Option<i32>)>>> {
+    let mut by_show = HashMap::<i64, Vec<(String, Option<i32>)>>::new();
+    if tvdb_ids.is_empty() {
+        return Ok(by_show);
+    }
+    let rows = sqlx::query(
+        "SELECT tvdb_id, name, scene_season FROM scene_numbering_names
+          WHERE tvdb_id = ANY($1) ORDER BY tvdb_id, ordinal",
+    )
+    .bind(tvdb_ids)
+    .fetch_all(&mut *connection)
+    .await
+    .map_err(|err| AppError::Repository(err.to_string()))?;
+    for row in &rows {
+        let tvdb_id: i64 = row
+            .try_get("tvdb_id")
+            .map_err(|err| AppError::Repository(err.to_string()))?;
+        by_show.entry(tvdb_id).or_default().push((
+            row.try_get::<String, _>("name")
+                .map_err(|err| AppError::Repository(err.to_string()))?,
+            row.try_get::<Option<i32>, _>("scene_season")
+                .unwrap_or(None),
+        ));
+    }
+    Ok(by_show)
+}
+
+/// Which titles' name lanes hold each of `keys` in `column`
+/// (`literal_term` or `compact_term`).
+async fn term_owners(
+    connection: &mut sqlx::SqliteConnection,
+    column: &'static str,
+    keys: &[String],
+) -> AppResult<TermOwners> {
+    let mut owners = TermOwners::new();
+    for chunk in keys.chunks(OWNER_PROBE_CHUNK) {
+        let mut query = QueryBuilder::<Sqlite>::new(if column == "compact_term" {
+            "SELECT DISTINCT title_id, compact_term AS term FROM title_search_terms
+              WHERE term_kind IN ('name', 'alias', 'tagged_alias') AND derived = 0
+                AND compact_term IN ("
+        } else {
+            "SELECT DISTINCT title_id, literal_term AS term FROM title_search_terms
+              WHERE term_kind IN ('name', 'alias', 'tagged_alias') AND derived = 0
+                AND literal_term IN ("
+        });
+        let mut separated = query.separated(", ");
+        for key in chunk {
+            separated.push_bind(key);
+        }
+        separated.push_unseparated(")");
+        let rows: Vec<(String, String)> = query
+            .build_query_as()
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(|err| AppError::Repository(err.to_string()))?;
+        for (title_id, term) in rows {
+            owners.entry(term).or_default().insert(title_id);
+        }
+    }
+    Ok(owners)
+}
+
+/// PostgreSQL half of [`term_owners`].
+async fn term_owners_pg(
+    connection: &mut sqlx::PgConnection,
+    column: &'static str,
+    keys: &[String],
+) -> AppResult<TermOwners> {
+    let mut owners = TermOwners::new();
+    if keys.is_empty() {
+        return Ok(owners);
+    }
+    let rows: Vec<(String, String)> = sqlx::query_as(if column == "compact_term" {
+        "SELECT DISTINCT title_id, compact_term FROM title_search_terms
+          WHERE term_kind IN ('name', 'alias', 'tagged_alias') AND NOT derived
+            AND compact_term = ANY($1)"
+    } else {
+        "SELECT DISTINCT title_id, literal_term FROM title_search_terms
+          WHERE term_kind IN ('name', 'alias', 'tagged_alias') AND NOT derived
+            AND literal_term = ANY($1)"
+    })
+    .bind(keys)
+    .fetch_all(&mut *connection)
+    .await
+    .map_err(|err| AppError::Repository(err.to_string()))?;
+    for (title_id, term) in rows {
+        owners.entry(term).or_default().insert(title_id);
+    }
+    Ok(owners)
+}
+
+/// One rebuild page's derived names, in the page's order.
+async fn page_derived_names(
+    connection: &mut sqlx::SqliteConnection,
+    sources: &[TitleSearchProjectionSource],
+) -> AppResult<Vec<Vec<String>>> {
+    let scene_rows = page_scene_rows(&mut *connection, &PageDerivation::tvdb_ids(sources)).await?;
+    let mut derivation = PageDerivation::new(sources, scene_rows);
+    let compact = term_owners(
+        &mut *connection,
+        "compact_term",
+        &derivation.compact_probes(),
+    )
+    .await?;
+    let heads = derivation.add_scene_names(&compact);
+    let literal = term_owners(&mut *connection, "literal_term", &heads).await?;
+    Ok(derivation.finish(&literal))
+}
+
+/// PostgreSQL half of [`page_derived_names`].
+async fn page_derived_names_pg(
+    connection: &mut sqlx::PgConnection,
+    sources: &[TitleSearchProjectionSource],
+) -> AppResult<Vec<Vec<String>>> {
+    let scene_rows =
+        page_scene_rows_pg(&mut *connection, &PageDerivation::tvdb_ids(sources)).await?;
+    let mut derivation = PageDerivation::new(sources, scene_rows);
+    let compact = term_owners_pg(
+        &mut *connection,
+        "compact_term",
+        &derivation.compact_probes(),
+    )
+    .await?;
+    let heads = derivation.add_scene_names(&compact);
+    let literal = term_owners_pg(&mut *connection, "literal_term", &heads).await?;
+    Ok(derivation.finish(&literal))
+}
+
+/// Each page title's bridge cour names, from one read.
+async fn page_bridge_cour_aliases(
+    connection: &mut sqlx::SqliteConnection,
+    sources: &[TitleSearchProjectionSource],
+) -> AppResult<HashMap<String, Vec<TaggedAlias>>> {
+    let mut by_title = HashMap::new();
+    if sources.is_empty() {
+        return Ok(by_title);
+    }
+    let mut query = QueryBuilder::<Sqlite>::new(
+        "SELECT title_id, seasons_json FROM title_anime_numbering_bridges WHERE title_id IN (",
+    );
+    let mut separated = query.separated(", ");
+    for source in sources {
+        separated.push_bind(&source.title_id);
+    }
+    separated.push_unseparated(")");
+    let rows: Vec<(String, Option<String>)> = query
+        .build_query_as()
+        .fetch_all(&mut *connection)
+        .await
+        .map_err(|err| AppError::Repository(err.to_string()))?;
+    for (title_id, seasons_json) in rows {
+        let aliases = bridge_cour_aliases_from_json(&title_id, seasons_json);
+        by_title.insert(title_id, aliases);
+    }
+    Ok(by_title)
+}
+
+/// PostgreSQL half of [`page_bridge_cour_aliases`].
+async fn page_bridge_cour_aliases_pg(
+    connection: &mut sqlx::PgConnection,
+    sources: &[TitleSearchProjectionSource],
+) -> AppResult<HashMap<String, Vec<TaggedAlias>>> {
+    let mut by_title = HashMap::new();
+    if sources.is_empty() {
+        return Ok(by_title);
+    }
+    let ids = sources
+        .iter()
+        .map(|source| source.title_id.clone())
+        .collect::<Vec<_>>();
+    let rows: Vec<(String, Option<String>)> = sqlx::query_as(
+        "SELECT title_id, seasons_json FROM title_anime_numbering_bridges
+          WHERE title_id = ANY($1)",
+    )
+    .bind(&ids)
+    .fetch_all(&mut *connection)
+    .await
+    .map_err(|err| AppError::Repository(err.to_string()))?;
+    for (title_id, seasons_json) in rows {
+        let aliases = bridge_cour_aliases_from_json(&title_id, seasons_json);
+        by_title.insert(title_id, aliases);
+    }
+    Ok(by_title)
+}
+
+/// The terms a rebuild writes for `source`: its own names, its bridge cour
+/// names and the `derived` names.
+fn rebuild_terms(
+    source: &TitleSearchProjectionSource,
+    cours: &mut HashMap<String, Vec<TaggedAlias>>,
+    derived: Vec<String>,
+) -> Vec<TitleSearchTerm> {
+    let bridged = source.with_tagged_aliases(cours.remove(&source.title_id).unwrap_or_default());
+    terms_with_derived(bridged, derived)
+}
+
+/// The terms of `source` with the `derived` names added as aliases, each
+/// derived alias row marked. A derived name the title already holds stays a
+/// held name.
+fn terms_with_derived(
+    mut source: TitleSearchProjectionSource,
+    derived: Vec<String>,
+) -> Vec<TitleSearchTerm> {
+    let own = own_names(&source)
+        .into_iter()
+        .map(|name| name.trim().to_string())
+        .collect::<HashSet<_>>();
+    let marked = derived
+        .iter()
+        .map(|name| name.trim().to_string())
+        .filter(|name| !own.contains(name))
+        .collect::<HashSet<_>>();
+    source.aliases.extend(derived);
+    let mut terms = build_title_search_terms(&source);
+    for term in &mut terms {
+        term.derived = term.term_kind == TERM_KIND_ALIAS && marked.contains(&term.raw_term);
+    }
+    terms
 }
 
 pub async fn replace_title_search_projection_tx(
@@ -1056,6 +1436,7 @@ struct ProjectedRow {
     romanization_key: Option<String>,
     language_tag: Option<String>,
     title_year: Option<i64>,
+    derived: bool,
     collation_keys: Vec<(String, Vec<u8>)>,
 }
 
@@ -1081,6 +1462,7 @@ fn projected_rows(facet: &str, terms: &[TitleSearchTerm]) -> Vec<ProjectedRow> {
             romanization_key: term.romanization_key.clone(),
             language_tag: term.language_tag.clone(),
             title_year: term.title_year.map(i64::from),
+            derived: term.derived,
             collation_keys: term
                 .collation_keys
                 .iter()
@@ -1099,7 +1481,7 @@ macro_rules! stored_projection_select {
         concat!(
             "SELECT term_id, facet, term_kind, raw_term, normalized_term, weight, ",
             "literal_term, match_term, match_year, stripped_year_key, script, numbers_key, ",
-            "char_length, romanization_key, language_tag, title_year ",
+            "char_length, romanization_key, language_tag, title_year, derived ",
             "FROM title_search_terms WHERE title_id = ",
             $placeholder,
             " ORDER BY term_id"
@@ -1133,6 +1515,7 @@ macro_rules! stored_projected_row {
                 romanization_key: row.try_get("romanization_key").map_err(get)?,
                 language_tag: row.try_get("language_tag").map_err(get)?,
                 title_year: row.try_get("title_year").map_err(get)?,
+                derived: row.try_get("derived").map_err(get)?,
                 collation_keys: Vec::new(),
             },
         )
@@ -1243,10 +1626,9 @@ async fn projected_terms_pg(
     source: &TitleSearchProjectionSource,
 ) -> AppResult<Vec<TitleSearchTerm>> {
     let derived = derived_names_pg(&mut *connection, source).await?;
-    let mut bridged = source
+    let bridged = source
         .with_tagged_aliases(bridge_cour_aliases_pg(&mut *connection, &source.title_id).await?);
-    bridged.aliases.extend(derived);
-    Ok(build_title_search_terms(&bridged))
+    Ok(terms_with_derived(bridged, derived))
 }
 
 /// Replace the title's rows with `terms` and claim it for the fuzzy index,
@@ -1280,9 +1662,9 @@ async fn write_title_search_projection_pg(
              (title_id, facet, term_kind, raw_term, normalized_term, weight,
               literal_term, match_term, match_year, stripped_year_key, script,
               numbers_key, char_length, romanization_key, language_tag, title_year,
-              compact_term)
+              compact_term, derived)
              VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14,
-                     $15, $16, $17)
+                     $15, $16, $17, $18)
              RETURNING term_id",
         )
         .bind(&source.title_id)
@@ -1302,6 +1684,7 @@ async fn write_title_search_projection_pg(
         .bind(&term.language_tag)
         .bind(term.title_year.map(i64::from))
         .bind(compact_term(&term.literal_term))
+        .bind(term.derived)
         .fetch_one(&mut *connection)
         .await
         .map_err(|err| AppError::Repository(err.to_string()))?;
@@ -1344,10 +1727,9 @@ async fn projected_terms(
     source: &TitleSearchProjectionSource,
 ) -> AppResult<Vec<TitleSearchTerm>> {
     let derived = derived_names(&mut *connection, source).await?;
-    let mut bridged =
+    let bridged =
         source.with_tagged_aliases(bridge_cour_aliases(&mut *connection, &source.title_id).await?);
-    bridged.aliases.extend(derived);
-    Ok(build_title_search_terms(&bridged))
+    Ok(terms_with_derived(bridged, derived))
 }
 
 /// Replace the title's rows with `terms` and claim it for the fuzzy index,
@@ -1367,8 +1749,8 @@ async fn write_title_search_projection(
              (title_id, facet, term_kind, raw_term, normalized_term, weight,
               literal_term, match_term, match_year, stripped_year_key, script,
               numbers_key, char_length, romanization_key, language_tag, title_year,
-              compact_term)
-             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+              compact_term, derived)
+             VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
              RETURNING term_id",
         )
         .bind(&source.title_id)
@@ -1388,6 +1770,7 @@ async fn write_title_search_projection(
         .bind(&term.language_tag)
         .bind(term.title_year.map(i64::from))
         .bind(compact_term(&term.literal_term))
+        .bind(term.derived)
         .fetch_one(&mut *connection)
         .await
         .map_err(|err| AppError::Repository(err.to_string()))?;
@@ -1481,12 +1864,36 @@ pub async fn rebuild_title_search_projection_pg(pool: &sqlx::PgPool) -> AppResul
         .map_err(|err| AppError::Repository(err.to_string()))
 }
 
+/// The catalog columns a projection source is read from.
+macro_rules! rebuild_title_select {
+    ($where:literal) => {
+        concat!(
+            "SELECT id, name, facet, sort_title, slug, aliases, tagged_aliases_json, tags, ",
+            "metadata_language, year, external_ids FROM titles ",
+            $where
+        )
+    };
+}
+
+/// Rows of the rebuild's derived-name table one insert writes: three binds
+/// each, far below either engine's limit.
+const DERIVED_INSERT_CHUNK: usize = 1_000;
+
 /// Rebuild on the caller's active transaction, including the catalog read.
 /// The caller must commit or roll back this connection; restore uses its
 /// existing BEGIN IMMEDIATE transaction so the catalog and index stay atomic.
 ///
 /// The catalog is read in pages of [`REBUILD_PAGE_SIZE`] keyed on the last id
 /// seen, never with one `fetch_all` of every title.
+///
+/// The derived names (scene names, written forms) depend on which names other
+/// titles hold, so the rebuild runs in three passes to give the same names
+/// whatever order the titles come in:
+///
+/// 1. every title's own names and bridge cour names;
+/// 2. each page's derived names, worked out against that finished projection
+///    and set aside in a temporary table;
+/// 3. the titles that gained names are rewritten with them.
 pub async fn rebuild_title_search_projection_on_connection(
     connection: &mut sqlx::SqliteConnection,
 ) -> AppResult<()> {
@@ -1500,41 +1907,161 @@ pub async fn rebuild_title_search_projection_on_connection(
         .await
         .map_err(|err| AppError::Repository(err.to_string()))?;
 
+    for statement in [
+        "DROP TABLE IF EXISTS temp.rebuild_derived_names",
+        "CREATE TEMP TABLE rebuild_derived_names (
+            title_id TEXT NOT NULL,
+            ordinal INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            PRIMARY KEY (title_id, ordinal)
+         )",
+    ] {
+        sqlx::query(statement)
+            .execute(&mut *connection)
+            .await
+            .map_err(|err| AppError::Repository(err.to_string()))?;
+    }
+
+    // Pass 1: own names. Every row was deleted above, so there is nothing to
+    // compare against: write straight through.
     let mut after_id = String::new();
     loop {
-        let rows = sqlx::query(
-            "SELECT id, name, facet, sort_title, slug, aliases, tagged_aliases_json, tags,
-                    metadata_language, year, external_ids
-             FROM titles
-             WHERE id > ?
-             ORDER BY id ASC
-             LIMIT ?",
-        )
-        .bind(&after_id)
-        .bind(REBUILD_PAGE_SIZE)
-        .fetch_all(&mut *connection)
-        .await
-        .map_err(|err| AppError::Repository(err.to_string()))?;
-
-        if rows.is_empty() {
+        let sources = rebuild_page(&mut *connection, &after_id, false).await?;
+        let Some(last) = sources.last() else {
             break;
-        }
-
-        for row in &rows {
-            let source = projection_source_from_row(row)?;
-            after_id = source.title_id.clone();
-            // Every row was deleted above, so there is nothing to compare
-            // against: write straight through.
-            let terms = projected_terms(&mut *connection, &source).await?;
-            write_title_search_projection(connection, &source, &terms).await?;
+        };
+        after_id = last.title_id.clone();
+        let mut cours = page_bridge_cour_aliases(&mut *connection, &sources).await?;
+        for source in &sources {
+            let terms = rebuild_terms(source, &mut cours, Vec::new());
+            write_title_search_projection(connection, source, &terms).await?;
         }
     }
 
-    // Per-title enqueues from the loop above are noise: the stamp bump below
+    // Pass 2: derived names against the own-name projection.
+    let mut after_id = String::new();
+    loop {
+        let sources = rebuild_page(&mut *connection, &after_id, false).await?;
+        let Some(last) = sources.last() else {
+            break;
+        };
+        after_id = last.title_id.clone();
+        let derived = page_derived_names(&mut *connection, &sources).await?;
+        let rows = sources
+            .iter()
+            .zip(&derived)
+            .flat_map(|(source, names)| {
+                names
+                    .iter()
+                    .enumerate()
+                    .map(move |(ordinal, name)| (source.title_id.as_str(), ordinal, name))
+            })
+            .collect::<Vec<_>>();
+        for chunk in rows.chunks(DERIVED_INSERT_CHUNK) {
+            let mut query = QueryBuilder::<Sqlite>::new(
+                "INSERT INTO rebuild_derived_names (title_id, ordinal, name) ",
+            );
+            query.push_values(chunk, |mut row, (title_id, ordinal, name)| {
+                row.push_bind(*title_id)
+                    .push_bind(i64::try_from(*ordinal).unwrap_or(i64::MAX))
+                    .push_bind(*name);
+            });
+            query
+                .build()
+                .execute(&mut *connection)
+                .await
+                .map_err(|err| AppError::Repository(err.to_string()))?;
+        }
+    }
+
+    // Pass 3: rewrite the titles that gained names.
+    let mut after_id = String::new();
+    loop {
+        let sources = rebuild_page(&mut *connection, &after_id, true).await?;
+        let Some(last) = sources.last() else {
+            break;
+        };
+        after_id = last.title_id.clone();
+        let mut cours = page_bridge_cour_aliases(&mut *connection, &sources).await?;
+        let mut query = QueryBuilder::<Sqlite>::new(
+            "SELECT title_id, name FROM rebuild_derived_names WHERE title_id IN (",
+        );
+        let mut separated = query.separated(", ");
+        for source in &sources {
+            separated.push_bind(&source.title_id);
+        }
+        separated.push_unseparated(") ORDER BY title_id, ordinal");
+        let rows: Vec<(String, String)> = query
+            .build_query_as()
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(|err| AppError::Repository(err.to_string()))?;
+        let mut derived = HashMap::<String, Vec<String>>::new();
+        for (title_id, name) in rows {
+            derived.entry(title_id).or_default().push(name);
+        }
+        for source in &sources {
+            let names = derived.remove(&source.title_id).unwrap_or_default();
+            let terms = rebuild_terms(source, &mut cours, names);
+            write_title_search_projection(connection, source, &terms).await?;
+        }
+    }
+
+    sqlx::query("DROP TABLE temp.rebuild_derived_names")
+        .execute(&mut *connection)
+        .await
+        .map_err(|err| AppError::Repository(err.to_string()))?;
+
+    // Per-title enqueues from the passes above are noise: the stamp bump below
     // invalidates the fuzzy index wholesale, and it rebuilds from the
     // projection this transaction just wrote.
     clear_fuzzy_index_queue_sqlite(connection).await?;
     stamp_collation_version_sqlite(connection).await
+}
+
+/// One page of the catalog after `after_id`; with `derived_only`, only the
+/// titles the rebuild set derived names aside for.
+async fn rebuild_page(
+    connection: &mut sqlx::SqliteConnection,
+    after_id: &str,
+    derived_only: bool,
+) -> AppResult<Vec<TitleSearchProjectionSource>> {
+    let rows = sqlx::query(if derived_only {
+        rebuild_title_select!(
+            "WHERE id > ? AND id IN (SELECT title_id FROM rebuild_derived_names)
+             ORDER BY id ASC LIMIT ?"
+        )
+    } else {
+        rebuild_title_select!("WHERE id > ? ORDER BY id ASC LIMIT ?")
+    })
+    .bind(after_id)
+    .bind(REBUILD_PAGE_SIZE)
+    .fetch_all(&mut *connection)
+    .await
+    .map_err(|err| AppError::Repository(err.to_string()))?;
+    rows.iter().map(projection_source_from_row).collect()
+}
+
+/// PostgreSQL half of [`rebuild_page`].
+async fn rebuild_page_pg(
+    connection: &mut sqlx::PgConnection,
+    after_id: &str,
+    derived_only: bool,
+) -> AppResult<Vec<TitleSearchProjectionSource>> {
+    let rows = sqlx::query(if derived_only {
+        rebuild_title_select!(
+            "WHERE id > $1 AND id IN (SELECT title_id FROM rebuild_derived_names)
+             ORDER BY id ASC LIMIT $2"
+        )
+    } else {
+        rebuild_title_select!("WHERE id > $1 ORDER BY id ASC LIMIT $2")
+    })
+    .bind(after_id)
+    .bind(REBUILD_PAGE_SIZE)
+    .fetch_all(&mut *connection)
+    .await
+    .map_err(|err| AppError::Repository(err.to_string()))?;
+    rows.iter().map(projection_source_from_pg_row).collect()
 }
 
 /// PostgreSQL half of [`rebuild_title_search_projection_on_connection`].
@@ -1551,33 +2078,102 @@ pub async fn rebuild_title_search_projection_pg_on_connection(
         .await
         .map_err(|err| AppError::Repository(err.to_string()))?;
 
+    for statement in [
+        "DROP TABLE IF EXISTS pg_temp.rebuild_derived_names",
+        "CREATE TEMP TABLE rebuild_derived_names (
+            title_id TEXT NOT NULL,
+            ordinal BIGINT NOT NULL,
+            name TEXT NOT NULL,
+            PRIMARY KEY (title_id, ordinal)
+         )",
+    ] {
+        sqlx::query(statement)
+            .execute(&mut *connection)
+            .await
+            .map_err(|err| AppError::Repository(err.to_string()))?;
+    }
+
     let mut after_id = String::new();
     loop {
-        let rows = sqlx::query(
-            "SELECT id, name, facet, sort_title, slug, aliases, tagged_aliases_json, tags,
-                    metadata_language, year, external_ids
-             FROM titles
-             WHERE id > $1
-             ORDER BY id ASC
-             LIMIT $2",
+        let sources = rebuild_page_pg(&mut *connection, &after_id, false).await?;
+        let Some(last) = sources.last() else {
+            break;
+        };
+        after_id = last.title_id.clone();
+        let mut cours = page_bridge_cour_aliases_pg(&mut *connection, &sources).await?;
+        for source in &sources {
+            let terms = rebuild_terms(source, &mut cours, Vec::new());
+            write_title_search_projection_pg(connection, source, &terms).await?;
+        }
+    }
+
+    let mut after_id = String::new();
+    loop {
+        let sources = rebuild_page_pg(&mut *connection, &after_id, false).await?;
+        let Some(last) = sources.last() else {
+            break;
+        };
+        after_id = last.title_id.clone();
+        let derived = page_derived_names_pg(&mut *connection, &sources).await?;
+        let mut title_ids = Vec::new();
+        let mut ordinals = Vec::new();
+        let mut names = Vec::new();
+        for (source, derived) in sources.iter().zip(derived) {
+            for (ordinal, name) in derived.into_iter().enumerate() {
+                title_ids.push(source.title_id.clone());
+                ordinals.push(i64::try_from(ordinal).unwrap_or(i64::MAX));
+                names.push(name);
+            }
+        }
+        if !names.is_empty() {
+            sqlx::query(
+                "INSERT INTO rebuild_derived_names (title_id, ordinal, name)
+                 SELECT * FROM UNNEST($1::text[], $2::bigint[], $3::text[])",
+            )
+            .bind(&title_ids)
+            .bind(&ordinals)
+            .bind(&names)
+            .execute(&mut *connection)
+            .await
+            .map_err(|err| AppError::Repository(err.to_string()))?;
+        }
+    }
+
+    let mut after_id = String::new();
+    loop {
+        let sources = rebuild_page_pg(&mut *connection, &after_id, true).await?;
+        let Some(last) = sources.last() else {
+            break;
+        };
+        after_id = last.title_id.clone();
+        let mut cours = page_bridge_cour_aliases_pg(&mut *connection, &sources).await?;
+        let ids = sources
+            .iter()
+            .map(|source| source.title_id.clone())
+            .collect::<Vec<_>>();
+        let rows: Vec<(String, String)> = sqlx::query_as(
+            "SELECT title_id, name FROM rebuild_derived_names
+              WHERE title_id = ANY($1) ORDER BY title_id, ordinal",
         )
-        .bind(&after_id)
-        .bind(REBUILD_PAGE_SIZE)
+        .bind(&ids)
         .fetch_all(&mut *connection)
         .await
         .map_err(|err| AppError::Repository(err.to_string()))?;
-
-        if rows.is_empty() {
-            break;
+        let mut derived = HashMap::<String, Vec<String>>::new();
+        for (title_id, name) in rows {
+            derived.entry(title_id).or_default().push(name);
         }
-
-        for row in &rows {
-            let source = projection_source_from_pg_row(row)?;
-            after_id = source.title_id.clone();
-            let terms = projected_terms_pg(&mut *connection, &source).await?;
-            write_title_search_projection_pg(connection, &source, &terms).await?;
+        for source in &sources {
+            let names = derived.remove(&source.title_id).unwrap_or_default();
+            let terms = rebuild_terms(source, &mut cours, names);
+            write_title_search_projection_pg(connection, source, &terms).await?;
         }
     }
+
+    sqlx::query("DROP TABLE pg_temp.rebuild_derived_names")
+        .execute(&mut *connection)
+        .await
+        .map_err(|err| AppError::Repository(err.to_string()))?;
 
     clear_fuzzy_index_queue_pg(connection).await?;
     stamp_collation_version_pg(connection).await

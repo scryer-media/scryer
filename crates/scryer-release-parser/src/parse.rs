@@ -318,6 +318,18 @@ pub(crate) fn analyze_inputs(inputs: AnalysisInputs<'_>) -> ReleaseParseAnalysis
             && episode.season == Some(1)
             && matches!(episode.season_numbers.as_slice(), [] | [1])
             && !episode.episode_numbers.is_empty()
+            // `S01E42` writes its season 1; only a defaulted one is replaced.
+            && !lexed.tokens.iter().any(|token| {
+                token
+                    .normalized
+                    .strip_prefix('S')
+                    .and_then(|rest| rest.split_once('E'))
+                    .is_some_and(|(season, episode)| {
+                        !episode.is_empty()
+                            && episode.bytes().all(|b| b.is_ascii_digit())
+                            && season.parse::<u32>().is_ok_and(|season| season == 1)
+                    })
+            })
             && let Some(season) = lattice::written_single_season(&lexed.tokens)
             && season != 1
         {
@@ -494,13 +506,13 @@ pub(crate) fn analyze_inputs(inputs: AnalysisInputs<'_>) -> ReleaseParseAnalysis
             }
         }
         // Convention path: a held title span that runs across a slash
-        // (`-piece-/Horimiya Piece`) or a lone symbol (`Title ❄️ ネイティブ`)
+        // (`-piece-/Copperline Piece`) or a lone symbol (`Title ❄️ ネイティブ`)
         // names two titles; each side is also held on its own.
         {
             let tokens = &lexed.tokens;
             let symbol = |t: &Token| !t.normalized.chars().any(char::is_alphanumeric);
             let mut pieces: Vec<(usize, usize)> = Vec::new();
-            // `Classic★Stars`: words glued by a symbol with no space are one
+            // `Copper★Stars`: words glued by a symbol with no space are one
             // word run, so a held span cut inside it is also held whole.
             let glued = |k: usize| {
                 k < tokens.len()
@@ -1229,15 +1241,18 @@ fn has_unresolved_pack_scope(
         .any(|hint| hint == "identity:unresolved_mixed_pack_scope");
     // Explicit scope that could not be attached is not an unrestricted range.
     // Keep its bounds for diagnostics, but require manual coverage resolution.
-    let unattached_season_scope = matches!(
-        candidate.identity,
-        ReleaseIdentity::RangePackIdentity { season: None, .. }
-    ) && candidate
-        .projected
-        .episode
-        .as_ref()
-        .is_some_and(|episode| episode.season_numbers.is_empty())
-        && visible.iter().any(|(index, token)| {
+    let unattached_season_scope =
+        matches!(
+            candidate.identity,
+            ReleaseIdentity::RangePackIdentity { season: None, .. }
+        ) && candidate.projected.episode.as_ref().is_some_and(|episode| {
+            episode.season_numbers.is_empty()
+                || candidate
+                    .projected
+                    .parse_hints
+                    .iter()
+                    .any(|hint| hint == "lattice:range_with_multi_season_scope")
+        }) && visible.iter().any(|(index, token)| {
             if *token != "SEASONS" {
                 return false;
             }
@@ -3148,16 +3163,19 @@ fn infer_release_group_for_candidate(
     // tag, a last word set off only by a dot or space is the episode title;
     // so is a closing `(word)` in such a name. A Japanese note around the
     // title is no group either (see `groups::cjk_note_group`).
-    group.filter(|g| {
-        !bare_last_word_without_tags(tokens, g)
-            && !tokens.iter().enumerate().any(|(index, token)| {
-                token.raw == g.as_str()
-                    && token.separator_before == SeparatorKind::Hyphen
-                    && bit_depth_suffix(tokens, index)
-            })
-            && !closing_paren_word_without_tags(tokens, g)
-            && !groups::cjk_note_group(raw_input, g)
-    })
+    group
+        .filter(|g| {
+            !bare_last_word_without_tags(tokens, g)
+                && !tokens.iter().enumerate().any(|(index, token)| {
+                    token.raw == g.as_str()
+                        && token.separator_before == SeparatorKind::Hyphen
+                        && bit_depth_suffix(tokens, index)
+                })
+                && !closing_paren_word_without_tags(tokens, g)
+                && !groups::cjk_note_group(raw_input, g)
+        })
+        // `[X & Y]` reads `&` as ` and `; the group keeps single spaces.
+        .map(|g| g.split_whitespace().collect::<Vec<_>>().join(" "))
 }
 
 fn fold_known_key_eq(a: &str, b: &str) -> bool {
@@ -3254,7 +3272,7 @@ fn bare_last_word_without_tags(tokens: &[Token], group: &str) -> bool {
 /// content word yields nothing, so the next source is asked.
 fn group_word_allowed(raw_input: &str, group: &str) -> bool {
     // Convention path: a dotted run of three or more words
-    // (`Show-S10E15-Un.petit.bec.avec.ca-.VFQ`) is an episode title, not a group.
+    // (`Show-S10E15-Un.petit.pas.vers.la-.VFQ`) is an episode title, not a group.
     if crate::convention::groups::dotted_phrase(group) {
         return false;
     }
@@ -4918,7 +4936,23 @@ fn build_candidate(
     }
     let mut normalized_title_variants = title_segments
         .iter()
-        .map(|segment| segment.normalized.clone())
+        .map(|segment| {
+            // `Name.A.K.A.Other`: the segment spelled the joining word out
+            // letter by letter; the title already reads it as one word.
+            let collapsed = collapse_aka_tokens(
+                segment
+                    .normalized
+                    .split_whitespace()
+                    .map(str::to_string)
+                    .collect(),
+            )
+            .join(" ");
+            if collapsed != segment.normalized && collapsed == normalized_title {
+                collapsed
+            } else {
+                segment.normalized.clone()
+            }
+        })
         .filter(|title| !title.trim().is_empty())
         .fold(Vec::<String>::new(), |mut acc, title| {
             if !acc
@@ -5243,6 +5277,39 @@ fn build_candidate(
         .iter()
         .find(|value| value.source == ExternalIdSource::Tvdb)
         .map(|value| value.value.clone());
+    // `Name 2 - S01E01` where the catalog only knows `Name`: the sequel numeral
+    // left over between the matched name and an explicit season names another
+    // title, so the name read is the written one, never the catalog's.
+    let sequel_after_match = match &state.identity {
+        ReleaseIdentity::StandardEpisodeIdentity {
+            season: Some(season),
+            ..
+        } => context_title_matches.iter().find_map(|matched| {
+            if matched.kind == ContextTitleMatchKind::EpisodeTitle {
+                return None;
+            }
+            let end = matched.token_range.end_token;
+            let token = tokens.get(end)?;
+            let last = tokens.get(end.checked_sub(1)?)?;
+            let numeral = sequel_numeral(&token.normalized)?;
+            (numeral != *season
+                && token.bracket_depth == last.bracket_depth
+                && !token
+                    .normalized
+                    .contains(|c: char| !c.is_ascii_alphanumeric())
+                && matches!(
+                    token.separator_before,
+                    SeparatorKind::Space | SeparatorKind::Dot | SeparatorKind::Underscore
+                )
+                && !state.consumed_tokens.contains(end))
+            .then(|| format!("{} {}", matched.normalized, token.normalized))
+        }),
+        _ => None,
+    };
+    let (normalized_title, normalized_title_variants) = match sequel_after_match {
+        Some(written) => (written.clone(), vec![written]),
+        None => (normalized_title, normalized_title_variants),
+    };
     let unconsumed_tokens = tokens
         .iter()
         .enumerate()
@@ -5420,8 +5487,8 @@ fn build_candidate(
     }
 }
 
-/// A season token right after a title zone (`MobSeka S2 - 12`) that a catalog
-/// name also ends in (`MobSeka S2`): that name is reported as matched and its
+/// A season token right after a title zone (`Kettleka S2 - 12`) that a catalog
+/// name also ends in (`Kettleka S2`): that name is reported as matched and its
 /// title zone runs over the season, while the season still numbers the episode.
 fn report_season_alias_matches(
     tokens: &[Token],
@@ -5886,7 +5953,7 @@ fn with_script_split_segments(mut segments: Vec<TitleSegment>) -> Vec<TitleSegme
         for (i, &c) in chars.iter().enumerate() {
             if i > 0 {
                 let before = chars[i - 1];
-                // Digits belong to neither script: `数码宝贝02` is one run.
+                // Digits belong to neither script: `铜壶宝贝02` is one run.
                 let latin = |x: char| x.is_alphabetic() && !cjk(x);
                 if (cjk(before) && latin(c)) || (latin(before) && cjk(c)) {
                     pieces.push(String::new());
@@ -5911,7 +5978,7 @@ fn with_script_split_segments(mut segments: Vec<TitleSegment>) -> Vec<TitleSegme
         if end < start + 2 {
             continue;
         }
-        // Only a change written with nothing between: `Love Live!虹咲` has
+        // Only a change written with nothing between: `Brass Live!銅庭` has
         // punctuation there, which cleaning dropped from the normalized text.
         let raw = split(&segment.raw);
         if raw.len() != normalized.len() {
@@ -6023,6 +6090,16 @@ fn title_segments_for_state(
         })
         .collect::<Vec<_>>();
 
+    // `Name 2`: a name matched short of the sequel numeral that closes the
+    // title is a different title, not an alternate reading of this one.
+    let title_end = default_segment.token_end;
+    matches.retain(|segment| {
+        !(segment.token_end + 1 == title_end
+            && title_indices.contains(&segment.token_end)
+            && tokens
+                .get(segment.token_end)
+                .is_some_and(|token| sequel_numeral(&token.normalized).is_some()))
+    });
     // A match that spans two of the stated titles glues them into one key.
     let parts = crate::convention::titles::title_parts(tokens, title_indices);
     if parts.len() > 1 {
@@ -10777,7 +10854,7 @@ fn has_batch_marker_around(tokens: &[Token], index: usize) -> bool {
 }
 
 /// Is the token at `index` a four-digit year alone in its own parentheses,
-/// right after the title text (`Shin Chan (1992) - S06E28 - 241 - ...`)?
+/// right after the title text (`Kettle Chan (1992) - S06E28 - 241 - ...`)?
 ///
 /// Sonarr, Plex and Jellyfin all disambiguate a series by writing its premiere
 /// year in that slot, so the number there is never an absolute episode number.
@@ -11795,7 +11872,7 @@ fn ova_number_absolute(episode: &mut ParsedEpisodeMetadata, tokens: &[Token]) {
         return;
     };
     // `OVA-3` written tight is a numbered OVA title (the third season's OVA), not an episode number.
-    // A number before the marker counts only after a hyphen (`Title - 13 [OVA]`): `Oedo 808 [OVA]`,
+    // A number before the marker counts only after a hyphen (`Title - 13 [OVA]`): `Copper 808 [OVA]`,
     // `No. 8 - OVA` and `11 EPs + 4 OVA` are a title's number and a count.
     let beside = (0..tokens.len()).any(|index| {
         let token = &tokens[index];
@@ -11824,7 +11901,7 @@ fn ova_number_absolute(episode: &mut ParsedEpisodeMetadata, tokens: &[Token]) {
 
 /// A name marked complete (`Complete`, `Batch`, `全集`, `合集`) whose only
 /// number was read as one absolute episode (`Vol. 1-8 Batch`, `[全1-51]`,
-/// `Samurai 7 (Complete)`) names the whole title, not that episode: the one
+/// `Lantern 7 (Complete)`) names the whole title, not that episode: the one
 /// season's pack when the catalog lists a single season, the series pack when
 /// it lists more. Without a catalog episode table it is left as read.
 fn complete_stray_number(

@@ -19,6 +19,10 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 pub(crate) struct SpellingName {
     pub key: String,
     pub text: String,
+    /// `text` with the name's own letters kept (`päpste`, not `papste`):
+    /// what a locale comparison reads, so a fold never makes two spellings
+    /// one that the name's language keeps apart.
+    pub spelling: String,
     /// The name as the catalog wrote it. Only the numbers guard reads this:
     /// `title_numbers` decides `Rocky II` from letter case, which `key` and
     /// `text` have already lowercased away.
@@ -59,6 +63,7 @@ impl SpellingIdentity {
                 let (text, year) =
                     scryer_domain::title_spelling::title_match_form(name, &title.name, title.year);
                 SpellingName {
+                    spelling: scryer_domain::title_spelling::title_spelling_text(name, &text),
                     text,
                     raw: name.to_string(),
                     key: canonical_lookup_key(name),
@@ -160,8 +165,9 @@ impl SpellingBucket {
         if let Some(key) = romanization_key(&entry.name.text, entry.name.language.as_deref()) {
             self.romanized.entry(key).or_default().push(index);
         }
-        for profile in title_spelling_profiles(&entry.name.text, entry.name.language.as_deref()) {
-            if let Some(key) = title_spelling_key(&entry.name.text, profile) {
+        for profile in title_spelling_profiles(&entry.name.spelling, entry.name.language.as_deref())
+        {
+            if let Some(key) = title_spelling_key(&entry.name.spelling, profile) {
                 self.locales
                     .entry(profile)
                     .or_default()
@@ -315,30 +321,13 @@ const MAX_SPELLING_DISTANCE: u8 = 4;
 /// the release's observed segment — because the Roman-numeral rule reads
 /// letter case.
 pub(crate) fn numbers(value: &str) -> Vec<String> {
-    fold_digit_groups(scryer_domain::title_spelling::title_numbers(value))
-}
-
-/// Consecutive all-digit numbers join into one
-/// (`Pelham 1 2 3` and `Pelham 123` both read `123`). Unchanged otherwise.
-fn fold_digit_groups(numbers: Vec<String>) -> Vec<String> {
-    let mut folded: Vec<String> = Vec::with_capacity(numbers.len());
-    let mut previous_digits = false;
-    for number in numbers {
-        let digits = !number.is_empty() && number.chars().all(|ch| ch.is_ascii_digit());
-        if digits && previous_digits {
-            folded.last_mut().expect("previous entry").push_str(&number);
-        } else {
-            folded.push(number);
-        }
-        previous_digits = digits;
-    }
-    folded
+    scryer_domain::title_spelling::title_numbers_folded(value)
 }
 
 /// The same guard as [`numbers`], in the single-string form the projection
 /// stores and buckets on.
 fn numbers_key(value: &str) -> String {
-    numbers(value).join("\u{1f}")
+    scryer_domain::title_spelling::title_numbers_key(value)
 }
 
 impl SpellingCandidates {
@@ -553,6 +542,10 @@ impl SpellingCandidates {
                             SpellingName {
                                 key: row.literal_term.clone(),
                                 text: row.match_term.clone(),
+                                spelling: scryer_domain::title_spelling::title_spelling_text(
+                                    &row.raw_term,
+                                    &row.match_term,
+                                ),
                                 raw: row.raw_term.clone(),
                                 language: row.language_tag.clone(),
                                 year: row.match_year,
@@ -672,6 +665,53 @@ impl SpellingCandidates {
                 })
         })
     }
+
+    /// Whether another identity holds `written`, the release's spelling with
+    /// its marks kept, as one of its names letter for letter. A rival that
+    /// only shares the folded key does not count: it is reached by the same
+    /// dropped marks as the title it would displace.
+    pub fn has_literal_holder(
+        &self,
+        identity: &SpellingIdentity,
+        observed: &str,
+        observed_raw: &str,
+        written: &str,
+        year: Option<i32>,
+    ) -> bool {
+        if self.selective
+            && !self.fetched.contains(&(
+                identity.facet.clone(),
+                observed.to_string(),
+                numbers_key(observed_raw),
+            ))
+        {
+            tracing::debug!(
+                title_id = identity.id,
+                observed,
+                "title spelling collision check refused: anchor was never fetched"
+            );
+            return true;
+        }
+        catalog_scripts(observed).into_iter().any(|script| {
+            let Some(bucket) =
+                self.buckets
+                    .get(&(identity.facet.clone(), script, numbers_key(observed_raw)))
+            else {
+                return false;
+            };
+            bucket
+                .possible_matches(observed, Some(0))
+                .into_iter()
+                .any(|index| {
+                    let entry = &bucket.names[index];
+                    entry.identity != identity.id
+                        && entry.name.spelling == written
+                        && !year
+                            .zip(entry.name.year)
+                            .is_some_and(|(left, right)| left != right)
+                })
+        })
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -726,7 +766,7 @@ fn spelling_comparison(
     name: &SpellingName,
 ) -> Option<(usize, Option<&'static str>, bool)> {
     let (distance, locale) = spelling_distance(observed, observed_raw, name, None)?;
-    Some((distance, locale, observed == name.text))
+    Some((distance, locale, observed == name.spelling))
 }
 
 /// Whether any comparison of `observed` with `identity`'s names can reach the
@@ -753,13 +793,17 @@ fn spelling_distance(
     if numbers(observed_raw) != numbers(&name.raw) {
         return None;
     }
-    match compare_title_spelling(observed, &name.text, name.language.as_deref())? {
+    match compare_title_spelling(observed, &name.spelling, name.language.as_deref())? {
         SpellingEquivalence::Exact => return Some((0, None)),
         SpellingEquivalence::Locale(locale) => return Some((0, Some(locale))),
         SpellingEquivalence::Different => {}
     }
-    // Equal once spaces are removed.
-    if spaceless_key(observed) == spaceless_key(&name.text) {
+    // Equal once a joining `and` is dropped. Joining or splitting words is
+    // a romanization rule, licensed only by the name's tag above.
+    fn words(value: &str) -> impl Iterator<Item = &str> {
+        value.split_whitespace().filter(|word| *word != "and")
+    }
+    if words(observed).eq(words(&name.text)) {
         return Some((0, Some("compact")));
     }
     let cjk = title_script(observed) == TitleScript::Cjk;
@@ -916,7 +960,7 @@ pub(crate) fn neutral_spelling_forms(
         }
     }
     // A parenthesised aside never hides
-    // the title (`Mischievous Kiss (Itazura na Kiss) - Love in Tokyo`).
+    // the title (`Copper Kiss (Douiro na Kiss) - Love in Portmere`).
     for form in paren_forms(raw) {
         if !anchors.iter().any(|(existing, _)| existing == &form.0) {
             anchors.push(form);
@@ -927,7 +971,7 @@ pub(crate) fn neutral_spelling_forms(
 
 /// The name with each mid-name `(…)` / `（…）` aside removed anchors too, and
 /// so does each aside's own text (split on `;`, `,`, `/`, `、`:
-/// `(mofusand animation; Mofusand)`), unless the aside follows an episode or
+/// `(kettlesand animation; Kettlesand)`), unless the aside follows an episode or
 /// season mark or the parser reads a piece as release words.
 pub(crate) fn paren_forms(raw: &str) -> Vec<(String, String)> {
     if !raw.contains(['(', '（']) {
@@ -961,12 +1005,7 @@ pub(crate) fn paren_forms(raw: &str) -> Vec<(String, String)> {
                     {
                         stripped.push_str(&aside);
                         stripped.push(' ');
-                    } else if aside.chars().any(|ch| ch.is_ascii_digit())
-                        // A one- or two-letter
-                        // aside (`(MV)`, `(TV)`) is a tag, not a name.
-                        || (aside.trim().chars().all(|ch| ch.is_ascii_alphabetic())
-                            && aside.trim().len() <= 2)
-                    {
+                    } else if aside_stays_in_place(&aside) {
                         // Release facts (`BD 1920x1080 x265`) stay in place.
                         stripped.push('(');
                         stripped.push_str(&aside);
@@ -987,7 +1026,7 @@ pub(crate) fn paren_forms(raw: &str) -> Vec<(String, String)> {
         return Vec::new();
     }
     // Only an aside with more of the name after it is set aside; a trailing
-    // one (`Berserk 2 (WOWOW 1280x720 …)`) is left to the parser.
+    // one (`Ember Ledger 2 (WOWOW 1280x720 …)`) is left to the parser.
     let rest_after = |at: usize| !stripped[at..].trim().is_empty();
     let kept: Vec<usize> = marks
         .iter()
@@ -1031,7 +1070,7 @@ pub(crate) fn paren_forms(raw: &str) -> Vec<(String, String)> {
                         {
                             rebuilt.push(' ');
                             rebuilt.push_str(&aside);
-                        } else if aside.chars().any(|ch| ch.is_ascii_digit()) {
+                        } else if aside_stays_in_place(&aside) {
                             rebuilt.push('(');
                             rebuilt.push_str(&aside);
                             rebuilt.push(')');
@@ -1084,6 +1123,35 @@ pub(crate) fn paren_forms(raw: &str) -> Vec<(String, String)> {
     forms
 }
 
+/// An aside that is not set apart from the name: release facts with a digit
+/// (`BD 1920x1080 x265`), a one- or two-letter tag (`(MV)`, `(TV)`), and an
+/// aside that carries the name on (`(ft. Second Name)`, `(and the Rest)`).
+/// Without the last, dropping the aside would leave a shorter name that can
+/// anchor a different title.
+fn aside_stays_in_place(aside: &str) -> bool {
+    const CONTINUES_THE_NAME: &[&str] = &[
+        "ft",
+        "feat",
+        "featuring",
+        "with",
+        "and",
+        "or",
+        "of",
+        "vs",
+        "versus",
+        "x",
+        "&",
+        "+",
+    ];
+    let trimmed = aside.trim();
+    aside.chars().any(|ch| ch.is_ascii_digit())
+        || (trimmed.chars().all(|ch| ch.is_ascii_alphabetic()) && trimmed.len() <= 2)
+        || trimmed
+            .split(|ch: char| ch.is_whitespace() || ch == '.')
+            .next()
+            .is_some_and(|word| CONTINUES_THE_NAME.contains(&word.to_lowercase().as_str()))
+}
+
 /// Whether `text` holds an episode or season mark
 /// (`S01E03`, `S01`, `E03`, `EP3`, or ` - 06`).
 fn has_episode_mark(text: &str) -> bool {
@@ -1125,6 +1193,7 @@ mod tests {
         IndexedName {
             identity: text.to_string(),
             name: SpellingName {
+                spelling: scryer_domain::title_spelling::title_spelling_text(text, &key),
                 text: key.clone(),
                 key,
                 raw: text.to_string(),

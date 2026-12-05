@@ -176,9 +176,6 @@ pub(crate) fn refine(
     }
     let eligible = eligible_mask(tokens, zones, matches);
     let items = items(tokens, &eligible);
-    let whole_name_lower = tokens
-        .iter()
-        .all(|t| case_of(&t.raw) != Case::Upper && case_of(&t.raw) != Case::Mixed);
     // Convention gates look at the whole name: a convention tag the reading put in
     // the title (`Title [PT-BR]` read as part of the title) still marks the convention.
     let conventions = whole_name_conventions(tokens);
@@ -200,7 +197,6 @@ pub(crate) fn refine(
         tokens,
         &lang_items,
         &conventions,
-        whole_name_lower,
         zones.release_group_span.map(|r| r.start_token),
         projected,
     );
@@ -312,7 +308,6 @@ fn refine_languages(
     tokens: &[Token],
     items: &[Item<'_>],
     conventions: &Conventions,
-    whole_name_lower: bool,
     group_start: Option<usize>,
     projected: &mut ParsedReleaseMetadata,
 ) {
@@ -414,7 +409,7 @@ fn refine_languages(
             .group_id
             .is_some_and(|g| group_items.get(&g) == Some(&1) && tokens[it.token].bracket_depth > 0)
             && !word.ambiguous;
-        // The next item is an ordinary word (`Czech.Clock.Commotion`, `Thai ver.`): the
+        // The next item is an ordinary word (`Brass.Clock.Commotion`, `Thai ver.`): the
         // language word is part of a phrase, not a tag.
         let next_in_same_group = |n: &Item<'_>| {
             n.token == it.token + 1
@@ -423,7 +418,7 @@ fn refine_languages(
         };
         // `Spa.Eng`: two adjacent language codes are a list whatever joins them.
 
-        // The pair must end at the tag tail (`Spa.Eng.1080p`), not run into words (`Ice.Ice.Baby`).
+        // The pair must end at the tag tail (`Spa.Eng.1080p`), not run into words (`Kettle.Kettle.Baby`).
         let listable = |w: Option<LangWord>| w.is_some_and(|w| w.strength == CodeStrength::Code3);
         let adjacent = |a: usize, b: usize| {
             items[a].token + 1 == items[b].token
@@ -536,8 +531,6 @@ fn refine_languages(
                     }
                     CodeStrength::Convention => true,
                 };
-        let _ = whole_name_lower;
-        let accepted = accepted && !(false);
         if !accepted {
             continue;
         }
@@ -925,7 +918,6 @@ fn refine_source(
     // A written WEBRip stays WEBRip after a streaming-service tag; only a
     // bare `WEB` reads as WEB-DL.
     let (_, source) = chosen;
-    let _ = zones;
     projected.source = Some(source);
 }
 

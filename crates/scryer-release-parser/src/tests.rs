@@ -5309,13 +5309,13 @@ fn single_token_bracketed_group_with_many_trailing_brackets_is_unchanged() {
 }
 
 /// A leading bracketed group is the group whatever its script, and stays out
-/// of the title zone. A joint group keeps its written ampersand.
+/// of the title zone. A joint group's ampersand reads as `and`.
 #[test]
 fn leading_bracketed_group_in_any_script_is_the_release_group() {
     for (name, expected_group) in [
         (
             "[霜灯工坊&Lumenscribe] Lantern Verge - 26 [WebRip 1080p HEVC-10bit AAC][ABCD1234]",
-            "霜灯工坊&Lumenscribe",
+            "霜灯工坊 and Lumenscribe",
         ),
         (
             "[霜灯工坊] Lantern Verge - 26 [WebRip 1080p HEVC-10bit AAC]",

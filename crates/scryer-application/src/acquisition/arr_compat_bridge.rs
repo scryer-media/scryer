@@ -118,9 +118,11 @@ async fn compat_matching_titles(
     let spelling = bank.matcher.spelling_candidates(&anchors, None).await?;
     let ids: Vec<_> = spelling.candidates(&anchors, None).into_iter().collect();
     admit(bank.matcher.titles_by_ids(&ids).await?);
+    let titles = discovered.iter().collect::<Vec<_>>();
+    let facts = bank.matcher.match_facts(&titles).await?;
+    let candidates = bank.candidates(&titles, &spelling, &facts).await?;
     let mut matches = Vec::new();
-    for title in discovered {
-        let candidate = bank.candidate(&title, &spelling).await?;
+    for (title, candidate) in discovered.iter().zip(candidates) {
         let parsed =
             parse_release_metadata_for_target(&release.title, &candidate.evidence.parse_context);
         if let (Some(actual), Some(expected)) = (parsed.year, title.year)
@@ -166,7 +168,7 @@ async fn compat_matching_titles(
         {
             continue;
         }
-        matches.push(title.id);
+        matches.push(title.id.clone());
         if matches.len() == 2 {
             break;
         }

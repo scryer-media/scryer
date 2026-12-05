@@ -678,6 +678,27 @@ impl<'a> Lattice<'a> {
                 && !(!tokens[range.end_token..]
                         .iter()
                         .any(|token| token.normalized.chars().any(char::is_alphabetic)))
+                // `[Title Words].S02E01.1080p`: a bracket of plain spaced words
+                // closed straight onto the episode marker is the title.
+                && !(range.start_token == 0
+                    && range.end_token >= range.start_token + 2
+                    && tokens[range.start_token..range.end_token].iter().all(|token| {
+                        token.bracket_depth == 1
+                            && token.normalized.chars().all(char::is_alphabetic)
+                            && !crate::lattice_attrs::words::is_technical_word(&token.normalized)
+                            && !matches!(
+                                token.normalized.as_str(),
+                                "RAWS" | "RAW" | "STUDIO" | "TEAM" | "FANSUB" | "FANSUBS" | "SUB" | "SUBS"
+                            )
+                    })
+                    && tokens[range.start_token + 1..range.end_token]
+                        .iter()
+                        .all(|token| token.separator_before == SeparatorKind::Space)
+                    && tokens.get(range.end_token).is_some_and(|next| {
+                        next.bracket_depth == 0
+                            && next.separator_before == SeparatorKind::Dot
+                            && annotations[range.end_token].primary_role == TokenRole::EpisodeMarker
+                    }))
                 // `【Title】 第01話.mp4`: a full-width bracket followed only by
                 // episode markers and metadata is the title, not a group.
                 && !(crate::convention::with_input(|raw| {
@@ -861,7 +882,7 @@ impl<'a> Lattice<'a> {
                 && tokens[index].separator_before == SeparatorKind::Dot
                 && tokens[index].normalized.chars().all(|c| c.is_ascii_digit())
         };
-        // `Feelings in Russian`: a language named after `in` is title text.
+        // `Whispers in Russian`: a language named after `in` is title text.
         let language_named = |index: usize| {
             index > 0
                 && annotations[index].primary_role == TokenRole::Language
@@ -991,7 +1012,7 @@ impl<'a> Lattice<'a> {
             // (`Signal Runner 2049` beside `signal runner`) keeps that year as
             // title text when the context does not know it as a year.
             // A context name that writes the year in parentheses
-            // (`Lucky (2020)`) names a release year, not title text.
+            // (`Lumen (2020)`) names a release year, not title text.
             let year_in_parens = |pattern: usize| {
                 context.aliases.get(pattern).is_some_and(|alias| {
                     alias.raw.contains('(')
@@ -1333,7 +1354,7 @@ impl<'a> Lattice<'a> {
         }
     }
 
-    /// `Feelings in Russian`: a language named after `in` is title text; a
+    /// `Whispers in Russian`: a language named after `in` is title text; a
     /// language tag never follows that word.
     fn language_after_in(&mut self) {
         for index in 1..self.n {
@@ -1378,7 +1399,7 @@ impl<'a> Lattice<'a> {
         }
     }
 
-    /// `Deep.Web.2016.1080p.WEB`: a `WEB` written between plain title words
+    /// `Quiet.Web.2016.1080p.WEB`: a `WEB` written between plain title words
     /// and the year is a title word; the source is written after the year.
     fn force_web_title_word(&mut self) {
         let tokens = self.tokens;
@@ -1441,7 +1462,7 @@ impl<'a> Lattice<'a> {
         }
     }
 
-    /// `[Group] Title - Inter Galactic Love (2005) [DVD]`: in a name with no
+    /// `[Group] Title - Inter Copper Love (2005) [DVD]`: in a name with no
     /// numbering at all, the plain words after a spaced dash up to the first
     /// bracket, year or technical word are the rest of the title.
     fn force_dash_subtitle(&mut self) {
@@ -1513,7 +1534,7 @@ impl<'a> Lattice<'a> {
         }
     }
 
-    /// `[Group] Madogiwa no Totto-chan [BD ...]`, `[Group] Fate-Zero - [...]`:
+    /// `[Group] Kawabe no Tokko-chan [BD ...]`, `[Group] Kettle-Zero - [...]`:
     /// with the group in the leading bracket, a word joined by a bare hyphen to
     /// the title word before it is title text, not a trailing group.
     fn force_hyphen_word(&mut self) {
@@ -2514,7 +2535,7 @@ impl<'a> Lattice<'a> {
                 after_title && i + 1 == first_hard && first_hard < n && marker(first_hard)
             };
             // A full language name right before the numbering is a tag
-            // (`Title.Hindi.S01`); a code there is title (`Dragons.Den.CA.S10E01`).
+            // (`Title.Hindi.S01`); a code there is title (`Kettle.Den.CA.S10E01`).
             let language = crate::lattice_attrs::words::language_word(text(i));
             let language_name = language
                 .is_some_and(|w| w.strength == crate::lattice_attrs::words::CodeStrength::Name);
@@ -2528,8 +2549,22 @@ impl<'a> Lattice<'a> {
                     // `2nd Cour - 21`: the ordinal numbers the cour.
                     || (ordinal(i) && !(i + 1 < n && text(i + 1) == "COUR"))
                     || (i == 0 && role(i) == TokenRole::Source));
-            // `101.Dalmatiner.1961`, `360.2011.1080p`: a bare number opening the name is its title.
-            let leading_number = i == 0 && all_digits(0) && n > 1;
+            // `101.Kettlemen.1961`, `360.2011.1080p`: a bare number opening the name is its title.
+            // `01-04. Title`: a padded ascending pair closed by a dot numbers the
+            // file, it is not title text.
+            let leading_range = n > 2
+                && all_digits(0)
+                && all_digits(1)
+                && tokens[0].separator_after == SeparatorKind::Hyphen
+                && tokens[1].separator_after == SeparatorKind::Dot
+                && !tokens[1].separator_before_has_space
+                && tokens[0].raw.len() >= 2
+                && tokens[0].raw.len() == tokens[1].raw.len()
+                && tokens[0].raw.starts_with('0')
+                && tokens[0].raw < tokens[1].raw
+                && role(2) == TokenRole::TitleWord
+                && is_title_like_token(&tokens[2]);
+            let leading_number = i == 0 && all_digits(0) && n > 1 && !leading_range;
             forced[i] = if leading_number {
                 true
             } else if tag_word {
@@ -2631,8 +2666,8 @@ impl<'a> Lattice<'a> {
     }
 
     /// Dotted names: a word between the title and its year or `SxxEyy` that
-    /// the title holds (`American.Born.Chinese.S01E08`, `The.355.2022`,
-    /// `Dune.Part.Two.2024`): a language name, a short number, or `Part` with
+    /// the title holds (`Brass.Born.Chinese.S01E08`, `The.417.2022`,
+    /// `Dunmere.Part.Two.2024`): a language name, a short number, or `Part` with
     /// its numeral, right after a title word and right before the anchor. A
     /// language name bridges only before `SxxEyy`.
     fn bridge_dotted_title(&mut self) {
@@ -2717,7 +2752,7 @@ impl<'a> Lattice<'a> {
 
     /// `LIMITED` written as a tag (`LIMITED`, `LiMiTED`) right before another
     /// tag ends the title; `Limited` in a title
-    /// (`The Galactic Limited Express`) stays a title word.
+    /// (`The Copper Limited Express`) stays a title word.
     fn limited_tag(&mut self) {
         if !crate::convention::general_title_rules() {
             return;
@@ -3599,7 +3634,7 @@ pub(crate) fn ordinal_before_season(tokens: &[Token], index: usize) -> Option<u3
 
 /// Convention path, part_range fix on: `H.265` / `x.264`, a codec number
 /// after a dot, is never an episode number.
-/// `Kaijuu 8-gou 2nd Season`: a number joined by a bare hyphen to the word
+/// `Kettle 8-gou 2nd Season`: a number joined by a bare hyphen to the word
 /// after it, with more of the name still to come, is part of that word. An
 /// end word (`12-END`), a technical tag, a track marker or language word
 /// (`910-subtitle`) or a closing group word is not.
@@ -5334,7 +5369,6 @@ fn propose_identities(
                     // Under an anime catalog facet an episode label with no
                     // season before it (`EP05`, `E069`) is absolute.
                     if context.facet_hint == ContextFacetHint::Anime
-                        && !(false)
                         && let Some((absolute_episode_numbers, last)) =
                             unseasoned_episode_label_range_at(tokens, index)
                                 .or_else(|| unseasoned_episode_label_at(tokens, index))
@@ -5450,7 +5484,14 @@ fn propose_identities(
                         let season_count = tokens.get(index + 1).is_some_and(|next| {
                                 next.normalized == "SEASONS" || next.normalized.starts_with("SEASONS+")
                             });
-                        if !channel_head && !worded_range_end && !season_count {
+                        // `Title Season 3 - 01`: the number after a written
+                        // season and a dash counts within that season.
+                        let after_written_season = index >= 2
+                            && tokens[index].separator_before == SeparatorKind::Hyphen
+                            && tokens[index - 2].normalized == "SEASON"
+                            && tokens[index - 2].bracket_depth == tokens[index].bracket_depth
+                            && numeric(tokens, index - 1).is_some();
+                        if !channel_head && !worded_range_end && !season_count && !after_written_season {
                             push(&mut out, index, index, family,
                                 ReleaseIdentity::AbsoluteIdentity { absolute_episode_numbers: vec![number], version: None, season_hint: None },
                                 "lattice:bare_absolute", score);
@@ -5602,8 +5643,8 @@ fn propose_identities(
                             bf(B::bare_absolute_range),
                         );
                     }
-                    // `Ultraman Season 2 - 01 ~ 06` where the catalog title is
-                    // `Ultraman Season 2`: the season marker belongs to the
+                    // `Lanternman Season 2 - 01 ~ 06` where the catalog title is
+                    // `Lanternman Season 2`: the season marker belongs to the
                     // title, and the spaced range after it is the episodes
                     // (the general protected-title-boundary reading).
                     if range_directly_follows_season_marker(tokens, index)
@@ -5887,8 +5928,8 @@ fn propose_identities(
                         })
                     })
                 })
-                // The catalog numbers that season and episode (`胆大党 第二季 - 02`
-                // with the alias `胆大党 第二季` and a season 2 episode 2): the
+                // The catalog numbers that season and episode (`铜壶党 第二季 - 02`
+                // with the alias `铜壶党 第二季` and a season 2 episode 2): the
                 // marker still writes the season.
                 .filter(|(first, last)| {
                     !numbering.proposals.iter().any(|p| {
@@ -5993,7 +6034,19 @@ fn propose_identities(
     // in the name is one the catalog knows. Numbering the catalog does not
     // know (a group tag's digits) does not outweigh the word; a season the
     // name writes (`S03 (Batch)`) always does.
-    if out.is_empty() || (!context.written_season && out.iter().all(|span| span.context < 0)) {
+    // A written whole-series pack (`Complete Series`) stays the series pack.
+    let series_pack = out.iter().any(|span| {
+        matches!(
+            span.identity,
+            ReleaseIdentity::SeasonPackIdentity {
+                is_series_pack: true,
+                ..
+            }
+        )
+    });
+    if !series_pack
+        && (out.is_empty() || (!context.written_season && out.iter().all(|span| span.context < 0)))
+    {
         let mut seasons: Vec<u32> = context
             .episodes
             .iter()
@@ -6106,11 +6159,13 @@ fn propose_identities(
                         is_partial: false,
                         ..
                     } if seasons.is_empty() => {
+                        // Still a whole-series pack: the series-pack thresholds
+                        // keep applying to it.
                         span.identity = ReleaseIdentity::SeasonPackIdentity {
                             seasons: vec![season],
                             is_partial: false,
                             season_part: None,
-                            is_series_pack: false,
+                            is_series_pack: true,
                         };
                     }
                     // `Title [01-52]`: a bracketed run of numbers on a series
@@ -6397,6 +6452,24 @@ fn season_word_names_episode(tokens: &[Token], out: &mut Vec<IdSpan>) {
     let mut merged = Vec::new();
     let mut dropped = Vec::new();
     for (start, end, season) in word_packs {
+        // `Title.S01E42.Season.17.Episode.42`: a season word after a written
+        // episode marker is the episode's own title text, not a pack.
+        if out.iter().any(|span| {
+            span.end <= start && episode_season(span).is_some() && {
+                let word = tokens[span.start].normalized.as_str();
+                word.strip_prefix('S')
+                    .and_then(|rest| rest.split_once('E'))
+                    .is_some_and(|(season, episode)| {
+                        !season.is_empty()
+                            && !episode.is_empty()
+                            && season.bytes().all(|b| b.is_ascii_digit())
+                            && episode.bytes().all(|b| b.is_ascii_digit())
+                    })
+            }
+        }) {
+            dropped.push((start, end));
+            continue;
+        }
         let mut later = out
             .iter()
             .filter(|span| span.start >= end && episode_season(span) == Some(season))
@@ -6734,7 +6807,7 @@ const WRITTEN_SEASON_SPAN: &str = "lattice:written_season_span";
 /// `S2-S4 + OADs Rev + S1`, `SE1+SE2`, `All 3 Seasons`; inside the token, a
 /// counted span `1+2季`, `1、3季`, `1~5部`, `三部合集`. At least
 /// two distinct seasons. Returns the seasons and the first and last token
-/// used; a span that opens inside a title token (`杀人科1-2部`) starts at the
+/// used; a span that opens inside a title token (`铜壶科1-2部`) starts at the
 /// next token, so the title keeps its text.
 fn written_season_span_at(tokens: &[Token], index: usize) -> Option<(Vec<u32>, usize, usize)> {
     let token = tokens.get(index)?;
@@ -7392,7 +7465,7 @@ pub(crate) fn lattice_candidates(
     candidates
 }
 
-/// Digits closing a run with a CJK word glued on (`12全`, `13修正`, `366代行消失篇`):
+/// Digits closing a run with a CJK word glued on (`12全`, `13修正`, `366铜壶篇`):
 /// the digits, when the rest of the token is CJK ideographs.
 /// `[第二季][01-12全]`: a range from the first episode, closed by a CJK end word
 /// in a name that writes one season, is that season's run, as `[01-12TV全集]`

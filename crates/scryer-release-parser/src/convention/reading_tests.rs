@@ -212,15 +212,15 @@ fn a_leading_full_width_or_credit_bracket_names_the_group() {
 }
 
 #[test]
-fn a_leading_group_keeps_its_ampersand() {
-    // '&' inside a leading group does not cut or rename it.
+fn a_leading_group_reads_its_ampersand_as_and() {
+    // '&' inside a leading group does not cut it; it reads as `and`.
     assert_eq!(
         group_of("[Kettle&Brass] Copper Garden - 12 [WebRip 1080p]").as_deref(),
-        Some("Kettle&Brass")
+        Some("Kettle and Brass")
     );
     assert_eq!(
         group_of("[铜壶合成&二次壓制][Copper Garden][03][1080p]").as_deref(),
-        Some("铜壶合成&二次壓制")
+        Some("铜壶合成 and 二次壓制")
     );
 }
 
@@ -656,8 +656,8 @@ fn a_dotted_title_keeps_its_last_word_before_the_anchor() {
         "copper garden chinese"
     );
     assert_eq!(
-        title(&parse("The.355.2022.1080p.BluRay.x264-GRP")),
-        "the 355"
+        title(&parse("The.417.2022.1080p.BluRay.x264-GRP")),
+        "the 417"
     );
     assert_eq!(
         title(&parse("Copper.Garden.Part.Two.2024.1080p.BluRay.x264-GRP")),

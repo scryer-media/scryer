@@ -162,9 +162,9 @@ fn season_only_keys(show: &SceneNumberingShow) -> HashSet<String> {
 const QUOTE_MARKS: [char; 6] = ['\'', '\u{2019}', '\u{2BC}', '\u{2018}', '\u{B4}', '`'];
 
 /// The lookup key of `text` with the quote marks release names drop or write
-/// differently removed (`JoJo's` and `JoJos` are one word), and `part <n>`
+/// differently removed (`Wren's` and `Wrens` are one word), and `part <n>`
 /// word pairs left out: the lookup form drops `Part 6:` from a stored name
-/// but keeps it in a release name written `Part 6 - Stone Ocean`.
+/// but keeps it in a release name written `Part 6 - Copper Tide`.
 fn quote_folded_key(text: &str) -> String {
     let folded: String = text
         .chars()
@@ -277,7 +277,7 @@ pub fn aside_heads(names: &[&str]) -> Vec<String> {
 
 /// The forms a release writes for `names` that the catalog does not hold:
 ///
-/// - each name with its apostrophes dropped (`Les Bodins`), and with `&`
+/// - each name with its apostrophes dropped (`Les Brassins`), and with `&`
 ///   written `and`;
 /// - a name ending in a non-numeric aside, without the aside, when no other
 ///   title holds the head (`head_owned_elsewhere` answers that by lookup key)
@@ -557,6 +557,14 @@ impl TitleMatchFacts {
             .alias_seasons
             .get(&crate::title_matching::canonical_lookup_key(name))
             .copied()
+    }
+
+    /// Whether `title_id` holds any name only as one season's scene name:
+    /// without one, [`Self::season_scoped`] is false for every key.
+    pub(crate) fn holds_season_scoped(&self, title_id: &str) -> bool {
+        self.by_title
+            .get(title_id)
+            .is_some_and(|facts| !facts.season_scoped.is_empty())
     }
 
     pub(crate) fn season_scoped(&self, title_id: &str, key: &str) -> bool {

@@ -816,6 +816,13 @@ fn pack_member_episode_identity(
         .episode
         .clone()
         .or_else(|| parsed_release_from_file_stem(source_path).episode)?;
+    // `01. Words - 04`, `01_04. Words`: a leading ordinal and a different bare
+    // number later in the name. Neither reading is safe to pick.
+    if let Some((number, _)) = leading_numbered_pack_body(source_path)
+        && bare_absolute_number(&identity).is_some_and(|parsed| parsed != number)
+    {
+        return None;
+    }
     if let Some((number, _)) = leading_numbered_pack_body(source_path)
         && identity.season.is_none()
         && identity.season_numbers.is_empty()
@@ -836,6 +843,45 @@ fn pack_member_episode_identity(
         }
     }
     Some(identity)
+}
+
+/// The single bare absolute number a member's identity carries, if that is
+/// all it carries.
+fn bare_absolute_number(identity: &crate::ParsedEpisodeMetadata) -> Option<u32> {
+    (identity.season.is_none()
+        && identity.season_numbers.is_empty()
+        && identity.episode_numbers.is_empty()
+        && identity.special_kind.is_none()
+        && identity.special_absolute_episode_numbers.is_empty()
+        && identity.air_date.is_none())
+    .then_some(identity.absolute_episode_numbers.as_slice())
+    .and_then(|numbers| match numbers {
+        [number] if identity.absolute_episode == Some(*number) => Some(*number),
+        _ => None,
+    })
+}
+
+/// `04. Words - 04`: a leading ordinal that the body's own absolute number
+/// restates. The words between the two are the episode's label, not the name
+/// of a title.
+fn restated_ordinal_member(
+    title: &scryer_domain::Title,
+    source_path: &Path,
+    parsed_stem: &crate::ParsedReleaseMetadata,
+) -> bool {
+    let Some((number, body)) = leading_numbered_pack_body(source_path) else {
+        return false;
+    };
+    parsed_stem
+        .episode
+        .as_ref()
+        .and_then(bare_absolute_number)
+        .is_some_and(|parsed| parsed == number)
+        && parse_import_release_for_title(body, title)
+            .episode
+            .as_ref()
+            .and_then(bare_absolute_number)
+            .is_some_and(|parsed| parsed == number)
 }
 
 fn leading_numbered_pack_body(source_path: &Path) -> Option<(u32, &str)> {
@@ -1574,6 +1620,7 @@ fn member_names_different_title(
         && has_usable_release_title_signal(parsed_stem)
         && !parsed_title_matches_catalog_title(parsed_stem, title)
         && !parsed_title_romanizes_catalog_name(parsed_stem, title)
+        && !restated_ordinal_member(title, source_path, parsed_stem)
     {
         return true;
     }

@@ -175,6 +175,37 @@ fn catalog_names_mark_season_names_scoped() {
     assert!(keys.contains("quill harbor encore"));
 }
 
+#[tokio::test]
+async fn a_matcher_over_a_catalog_answers_with_the_derived_names_and_facts() {
+    let series = title("Quill Harbor", MediaFacet::Anime, &[], Some("900201"));
+    let other = title("Bramble Run", MediaFacet::Series, &[], None);
+    let episodes = HashMap::from([(
+        series.id.clone(),
+        vec![episode("2", "3", "2021-01-08", None)],
+    )]);
+    let reference = ReferenceNames::new([SeriesReferenceNames {
+        tvdb_id: 900201,
+        scene: Some(show(
+            900201,
+            vec![scene_name("Quill Harbor Encore", Some(2))],
+            vec![range(2, 2)],
+        )),
+        season_names: vec![],
+    }]);
+    let matcher = crate::import_title_resolution::MonitoredTitleMatcher::over_catalog(
+        vec![series.clone(), other.clone()],
+        &episodes,
+        &reference,
+    );
+    let facts = matcher
+        .match_facts(&[&series, &other])
+        .await
+        .expect("match facts");
+    assert!(facts.holds_season_scoped(&series.id));
+    assert!(!facts.holds_season_scoped(&other.id));
+    assert_eq!(facts.air_years(&series.id), Some(&HashSet::from([2021])));
+}
+
 #[test]
 fn facts_read_episodes_and_reference_names() {
     let series = title("Quill Harbor", MediaFacet::Anime, &[], Some("900201"));

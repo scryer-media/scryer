@@ -6,3 +6,8 @@ ALTER TABLE title_search_terms ADD COLUMN compact_term TEXT NOT NULL DEFAULT '';
 
 CREATE INDEX idx_title_search_terms_kind_compact
     ON title_search_terms(term_kind, compact_term);
+
+-- true on a name the projection derived for the title (a scene name or a
+-- written form), false on a name the title holds itself. Whether another
+-- title holds a name is judged against held names only.
+ALTER TABLE title_search_terms ADD COLUMN derived BOOLEAN NOT NULL DEFAULT false;

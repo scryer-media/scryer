@@ -263,3 +263,46 @@ async fn a_cycle_reads_the_index_a_bounded_number_of_times_whatever_its_size() {
         "one at a time took {single_reads} reads, the batch {small_reads}"
     );
 }
+
+/// Items that find no title under the name as written are tried again under
+/// each other name they write, all of a round's retries in one batched match.
+/// Each item still takes the first other name that holds, exactly as it does
+/// when matched alone.
+#[tokio::test]
+async fn batched_alternative_names_answer_as_each_item_alone() {
+    let repo = library().await;
+    let bare = IndexerResponseAttributes::default;
+    let cycle = vec![
+        ("Vellor.Dunmarch.2018.1080p.WEB.H264-GRP", bare()),
+        (
+            "Ostrel Quay / Vellor Dunmarch 2018 1080p BluRay x264-GRP",
+            bare(),
+        ),
+        (
+            "Zephyrine Klatt / Corvane Tessel 2016 1080p BluRay x264-GRP",
+            bare(),
+        ),
+        (
+            "Zephyrine Klatt / Ostrel Quay 2016 1080p BluRay x264-GRP",
+            bare(),
+        ),
+        ("Zephyrine.Klatt.Odyssey.2020.1080p.WEB.H264-GRP", bare()),
+    ];
+
+    let mut alone = Vec::with_capacity(cycle.len());
+    for (release_title, attributes) in &cycle {
+        alone.push(
+            rss_title_id_for_asserted_release(matcher(&repo), release_title, attributes)
+                .await
+                .expect("match one item"),
+        );
+    }
+    let batched = rss_title_ids_for_cycle(matcher(&repo), &cycle)
+        .await
+        .expect("match the cycle");
+
+    assert_eq!(batched, alone);
+    let expected =
+        [Some("exact"), Some("exact"), Some("alias"), None, None].map(|id| id.map(str::to_string));
+    assert_eq!(batched, expected);
+}

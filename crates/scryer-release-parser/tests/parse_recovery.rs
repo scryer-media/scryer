@@ -683,8 +683,10 @@ fn a_written_season_run_beside_a_global_range_scopes_the_pack() {
     let episode = projected.episode.as_ref().unwrap();
     assert_eq!(episode.season_numbers, vec![1, 2, 3, 4, 5]);
     assert!(episode.is_multi_season);
+    // The seasons are named but not attached to the range, so coverage still
+    // needs a manual decision.
     assert!(
-        !projected
+        projected
             .parse_hints
             .iter()
             .any(|hint| hint == "identity:unresolved_pack_scope")

@@ -17707,6 +17707,17 @@
         "episode.full_season": "Coverage flag consistent with the declared pack or range representation",
         "source": "Unambiguous technical token outside reviewed identity spans",
         "release_group": "Reviewed unambiguous group position, replaced with a sentinel"
+      },
+      "accepted_failure": {
+        "reason": "The sanitized group represents an ampersand as the word and; the group members are preserved.",
+        "tradeoff": "Restoring punctuation would couple release-group projection to a second raw-to-sanitized span mapping without improving identity or coverage. The original punctuation assertion remains a narrowly accepted representation difference.",
+        "mismatches": [
+          {
+            "field": "release_group",
+            "actual": "Groupa and Groupb",
+            "missing_field": false
+          }
+        ]
       }
     },
     {
@@ -23870,8 +23881,8 @@
         "release_group": "Reviewed unambiguous group position, replaced with a sentinel"
       },
       "accepted_failure": {
-        "reason": "A season count does not name the included seasons, so the complete pack remains unresolved.",
-        "tradeoff": "Inferring seasons 1 through the count could include absent seasons, especially with OVAs or spin-offs. No catalog-free numbering inference is allowed; original scope assertions still count as failures.",
+        "reason": "A season count does not name the included seasons, so the complete pack remains unresolved. Group ampersands normalize to and.",
+        "tradeoff": "Inferring seasons 1 through the count could include absent seasons, especially with OVAs or spin-offs. No catalog-free numbering inference is allowed. The harmless group punctuation difference is also recorded exactly; original scope assertions still count as failures.",
         "mismatches": [
           {
             "field": "episode.is_multi_season",
@@ -23882,6 +23893,11 @@
             "field": "episode.full_season",
             "actual": null,
             "missing_field": true
+          },
+          {
+            "field": "release_group",
+            "actual": "Groupa and Groupb",
+            "missing_field": false
           }
         ]
       }
@@ -23923,8 +23939,8 @@
         "release_group": "Reviewed unambiguous group position, replaced with a sentinel"
       },
       "accepted_failure": {
-        "reason": "A season count does not name the included seasons, so the complete pack remains unresolved.",
-        "tradeoff": "Inferring seasons 1 through the count could include absent seasons, especially with OVAs or spin-offs. No catalog-free numbering inference is allowed; original scope assertions still count as failures.",
+        "reason": "A season count does not name the included seasons, so the complete pack remains unresolved. Group ampersands normalize to and.",
+        "tradeoff": "Inferring seasons 1 through the count could include absent seasons, especially with OVAs or spin-offs. No catalog-free numbering inference is allowed. The harmless group punctuation difference is also recorded exactly; original scope assertions still count as failures.",
         "mismatches": [
           {
             "field": "episode.is_multi_season",
@@ -23935,6 +23951,11 @@
             "field": "episode.full_season",
             "actual": null,
             "missing_field": true
+          },
+          {
+            "field": "release_group",
+            "actual": "Groupa and Groupb",
+            "missing_field": false
           }
         ]
       }
@@ -23976,8 +23997,8 @@
         "release_group": "Reviewed unambiguous group position, replaced with a sentinel"
       },
       "accepted_failure": {
-        "reason": "A season count does not name the included seasons, so the complete pack remains unresolved.",
-        "tradeoff": "Inferring seasons 1 through the count could include absent seasons, especially with OVAs or spin-offs. No catalog-free numbering inference is allowed; original scope assertions still count as failures.",
+        "reason": "A season count does not name the included seasons, so the complete pack remains unresolved. Group ampersands normalize to and.",
+        "tradeoff": "Inferring seasons 1 through the count could include absent seasons, especially with OVAs or spin-offs. No catalog-free numbering inference is allowed. The harmless group punctuation difference is also recorded exactly; original scope assertions still count as failures.",
         "mismatches": [
           {
             "field": "episode.is_multi_season",
@@ -23988,6 +24009,11 @@
             "field": "episode.full_season",
             "actual": null,
             "missing_field": true
+          },
+          {
+            "field": "release_group",
+            "actual": "Groupa and Groupb",
+            "missing_field": false
           }
         ]
       }

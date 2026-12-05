@@ -97,6 +97,20 @@ pub fn title_match_form(
     }
 }
 
+/// The form a catalog name is *spelled* in for a locale comparison: its
+/// [`title_match_form`] with the name's own letters kept, so `Päpste` still
+/// equals `Paepste` under German rules and `Över` still differs from `Over`
+/// under Swedish ones. `match_term` is the name's match form; the year it
+/// dropped is dropped here too.
+pub fn title_spelling_text(raw_name: &str, match_term: &str) -> String {
+    let written = lookup_form_as_written(raw_name);
+    let stripped = strip_trailing_year(&written);
+    if stripped != written && title_lookup_form(stripped) == match_term {
+        return stripped.to_string();
+    }
+    written
+}
+
 pub fn title_script(value: &str) -> TitleScript {
     let mut script = None;
     for ch in value.chars().filter(|ch| ch.is_alphabetic()) {
@@ -322,7 +336,7 @@ pub fn normalize_title_spelling(value: &str) -> String {
 /// Ukrainian apostrophe (`пʼять`), is a letter to Unicode, but it separates
 /// words here the same way the ASCII and typographic apostrophes do, so every
 /// spelling of the apostrophe is one lookup form. The decorative `∞` inside a
-/// name (`Dream∞Line`) separates words too; hearts and stars do not, since
+/// name (`Kettle∞Line`) separates words too; hearts and stars do not, since
 /// catalog names glue with them as often as they separate.
 fn is_word_separator(ch: char) -> bool {
     ch.is_whitespace()
@@ -415,8 +429,13 @@ fn fold_interchangeable_spellings(value: &str) -> std::borrow::Cow<'_, str> {
 /// Two spellings release names write interchangeably with the catalog's are
 /// folded first (see [`fold_interchangeable_spellings`]).
 pub fn title_lookup_form(value: &str) -> String {
-    let value = fold_interchangeable_spellings(value);
-    let mut tokens = normalize_title_spelling(&value)
+    lookup_form_as_written(&fold_interchangeable_spellings(value))
+}
+
+/// The lookup form without the [`fold_interchangeable_spellings`] step: the
+/// name's own letters, for a comparison that must tell `ä` from `a`.
+fn lookup_form_as_written(value: &str) -> String {
+    let mut tokens = normalize_title_spelling(value)
         .split_whitespace()
         .map(str::to_string)
         .collect::<Vec<_>>();
@@ -652,13 +671,31 @@ pub fn title_numbers(value: &str) -> Vec<String> {
         .collect()
 }
 
-/// [`title_numbers`] as one comparable string, for a persisted column and an
-/// index. Order follows [`title_numbers`], which is the order the in-memory
-/// guard compares, so equality of this key is equality of that guard.
+/// [`title_numbers`] with consecutive all-digit numbers joined into one
+/// (`Portmere 1 2 3` and `Portmere 123` both read `123`). This is the numbers
+/// guard the spelling comparison applies.
+pub fn title_numbers_folded(value: &str) -> Vec<String> {
+    let mut folded: Vec<String> = Vec::new();
+    let mut previous_digits = false;
+    for number in title_numbers(value) {
+        let digits = !number.is_empty() && number.chars().all(|ch| ch.is_ascii_digit());
+        match folded.last_mut() {
+            Some(last) if digits && previous_digits => last.push_str(&number),
+            _ => folded.push(number),
+        }
+        previous_digits = digits;
+    }
+    folded
+}
+
+/// [`title_numbers_folded`] as one comparable string, for a persisted column
+/// and an index. Order follows [`title_numbers_folded`], which is what the
+/// in-memory guard compares, so equality of this key is equality of that
+/// guard.
 ///
 /// Takes the name as written, for the reason [`title_numbers`] gives.
 pub fn title_numbers_key(value: &str) -> String {
-    title_numbers(value).join("\u{1f}")
+    title_numbers_folded(value).join("\u{1f}")
 }
 
 /// Fingerprint of the collation data this build will produce sort keys with.
@@ -884,9 +921,8 @@ pub fn compare_title_spelling(
         // catalog name in one and the observed name in the other.
         let rules = title_normalization::rules_for(language)
             .filter(|rules| rules.observed_script() == left_script)?;
-        let right_key = romanization_key(right, language)?;
-        return (rules.fold_observed(left) == right_key)
-            .then(|| SpellingEquivalence::Locale(rules.equivalence_tag()));
+        let agrees = romanization_agrees(rules, left, right, language)?;
+        return agrees.then(|| SpellingEquivalence::Locale(rules.equivalence_tag()));
     }
     let profiles = title_spelling_profiles(right, language);
     if profiles.is_empty() {
@@ -899,12 +935,32 @@ pub fn compare_title_spelling(
     }
     if let Some(rules) = title_normalization::rules_for(language)
         && rules.observed_script() == script
-        && let Some(right_key) = romanization_key(right, language)
-        && rules.fold_observed(left) == right_key
+        && romanization_agrees(rules, left, right, language) == Some(true)
     {
         return Some(SpellingEquivalence::Locale(rules.equivalence_tag()));
     }
     Some(SpellingEquivalence::Different)
+}
+
+/// Whether an observed name's keys meet the catalog name's romanization key,
+/// read from the name as written and from its lookup form (`ё` as `yo` and as
+/// `e`). `None` when the rule set refuses the catalog name.
+fn romanization_agrees(
+    rules: &dyn LanguageRules,
+    observed: &str,
+    catalog: &str,
+    language: Option<&str>,
+) -> Option<bool> {
+    let folded = fold_interchangeable_spellings(catalog);
+    let keys = [
+        romanization_key(catalog, language),
+        romanization_key(&folded, language),
+    ];
+    if keys.iter().all(Option::is_none) {
+        return None;
+    }
+    let observed = title_normalization::observed_keys(rules, observed);
+    Some(keys.iter().flatten().any(|key| observed.contains(key)))
 }
 
 /// Candidate equivalence for identity resolution. Accent omission is not a
@@ -1086,6 +1142,26 @@ mod tests {
     }
 
     #[test]
+    fn the_numbers_key_is_the_folded_guard() {
+        assert_eq!(
+            title_numbers_folded("Portmere 1 2 3"),
+            vec!["123".to_string()]
+        );
+        assert_eq!(
+            title_numbers_key("Portmere 1 2 3"),
+            title_numbers_key("Portmere 123")
+        );
+        assert_eq!(
+            title_numbers_key("Portmere 1 2 3"),
+            title_numbers_folded("Portmere 123").join("\u{1f}")
+        );
+        assert_ne!(
+            title_numbers_key("Portmere 12"),
+            title_numbers_key("Portmere 123")
+        );
+    }
+
+    #[test]
     fn the_lenient_form_folds_eszett_and_the_lookup_form_keeps_it() {
         assert_eq!(title_search_lenient_form("Straße"), "strasse");
         assert_eq!(title_search_lenient_form("Strasse"), "strasse");
@@ -1202,8 +1278,11 @@ mod tests {
 
     #[test]
     fn interchangeable_spellings_share_a_lookup_form() {
-        assert_eq!(title_lookup_form("Dream∞Line"), "dream line");
-        assert_eq!(title_lookup_form("Réveil Doré"), title_lookup_form("Reveil Dore"));
+        assert_eq!(title_lookup_form("Kettle∞Line"), "kettle line");
+        assert_eq!(
+            title_lookup_form("Réveil Doré"),
+            title_lookup_form("Reveil Dore")
+        );
         assert_eq!(title_lookup_form("Алёша"), title_lookup_form("Алеша"));
         // Hearts and stars still glue, and accents on other scripts stay.
         assert_eq!(title_lookup_form("Dream♥Line"), "dreamline");

@@ -379,7 +379,7 @@ fn push_group(
     group_stack.push((group_id, bracket_kind));
 }
 
-/// `レクリエイターズ〉S1`, `【推しの子】3rd Season`, `告白してみた。S1`: a
+/// `コッパーズ〉S1`, `【銅の子】3rd Season`, `鍋してみた。S1`: a
 /// closing CJK mark or ideographic stop written straight before a season
 /// marker ends the word it closes, as a space would.
 fn closes_before_season_marker(ch: char, rest: &str) -> bool {

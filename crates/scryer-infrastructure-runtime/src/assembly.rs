@@ -42,11 +42,10 @@ use crate::{
     MediaServerConnectionStore, MediaServerSignalStore, MetadataGatewayClient, MigrationMode,
     NotificationStore, OAuthStore, PendingReleaseStore, PluginStore, PostProcessingScriptStore,
     ProxyConfigStore, QualityProfileStore, ReferenceBundleStore, ReleaseStore,
-    RequestRuleDecisionStore,
-    RequestRuleSetStore, RuleSetStore, SeedingProfileStore, SettingsStore, ShowStore,
-    SmgEnrollmentConfig, SqliteLogicalBackupExporter, SqliteServices, SubtitleDownloadStore,
-    SubtitleProviderConfigStore, TitleImageStore, TitleMergeStore, TitleStore, TotpStore,
-    WantedStore, WebauthnStore, WorkflowOperationStore,
+    RequestRuleDecisionStore, RequestRuleSetStore, RuleSetStore, SeedingProfileStore,
+    SettingsStore, ShowStore, SmgEnrollmentConfig, SqliteLogicalBackupExporter, SqliteServices,
+    SubtitleDownloadStore, SubtitleProviderConfigStore, TitleImageStore, TitleMergeStore,
+    TitleStore, TotpStore, WantedStore, WebauthnStore, WorkflowOperationStore,
 };
 use crate::{LibraryStore, UserStore};
 

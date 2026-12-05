@@ -145,7 +145,7 @@ fn marker_at(s: &[char], i: usize) -> Option<(Mark, usize)> {
         let next_is_word = s.get(j + 1).is_some_and(|c| is_han(*c) || is_kana(*c));
         return match c {
             '话' | '話' | '集' | '回' | '夜' => {
-                // An ordinal glued to a following word (`第二回転生`) is title text.
+                // An ordinal glued to a following word (`第二回銅壺`) is title text.
                 if !arabic1 && next_is_word {
                     return None;
                 }
@@ -295,7 +295,7 @@ pub(crate) fn fold_brackets(name: &str, fold_latin: bool) -> String {
     out.trim().to_string()
 }
 
-/// `暗殺教室S2` / `TitleS2`: a season marker glued to the end of the title
+/// `銅壺教室S2` / `TitleS2`: a season marker glued to the end of the title
 /// (after Han or kana text, or after a lowercase letter, so `PS2`, `ATLAS2`
 /// and `Atlas2` stay words) is split off, so the general season readers see
 /// `S2` as its own token.
@@ -322,7 +322,7 @@ pub(crate) fn leading_bracket_names_work(tokens: &[Token]) -> bool {
 /// separate fields; each field reads as a bracket (`[Group][Title][07]…`).
 pub(crate) fn star_fields(name: &str) -> String {
     // A name that opens with a bracket already states its fields in
-    // brackets; its stars are part of words (`[ANi] Classic★Stars`).
+    // brackets; its stars are part of words (`[Kettle] Copper★Stars`).
     if name.matches('★').count() < 3
         || name.starts_with('★')
         || name.trim_start().starts_with(['[', '【'])
@@ -368,7 +368,7 @@ pub(crate) fn split_range_suffix(name: &str) -> String {
 }
 
 pub(crate) fn split_glued_season(name: &str) -> String {
-    // Another season statement in the name (`灵笼S2 / Ling Long 2nd Season - 12`)
+    // Another season statement in the name (`铜笼S2 / Tong Long 2nd Season - 12`)
     // already numbers it; the glued marker then stays title text.
     let stated = name
         .split(|c: char| !c.is_ascii_alphanumeric())
@@ -866,7 +866,6 @@ pub(crate) fn numbering(tokens: &[Token], catalog: bool) -> Numbering {
                 bonus: BONUS,
             });
         }
-        let _ = ep_first;
         return out;
     }
     // A season marker before episode numbers that may be a running count

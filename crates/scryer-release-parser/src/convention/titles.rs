@@ -96,7 +96,7 @@ pub(crate) fn split_title_alternates(
                     || (lenticular_token(&tokens[indices[n - 1]])
                         && raw_gap(tokens, raw, indices[n - 1], *index).contains(['[', '【'])))
             {
-                // `[群花绽放、彷如修罗][Hana wa Saku]`: each bracket states a title.
+                // `[铜花绽放、彷如铁壶][Dou wa Saku]`: each bracket states a title.
                 groups.push(Vec::new());
             }
         }
@@ -112,7 +112,7 @@ pub(crate) fn split_title_alternates(
         }
         groups
             .retain(|group| !(group.len() == 1 && is_cjk_tag_token(&tokens[group[0]].normalized)));
-        // `【今晚月色真美】[青之箱 …]`: a lenticular group ahead of the titled
+        // `【铜壶字幕】[铜之箱 …]`: a lenticular group ahead of the titled
         // bracket names the group, not the title.
         if groups.len() >= 2
             && (lenticular_group(tokens, raw, &groups[0])
@@ -356,7 +356,7 @@ fn raw_between_has(tokens: &[Token], raw: &str, index: usize, needle: char) -> b
 }
 
 /// A `/` or `|` between two title tokens that separates two titles: spaced on
-/// a side, or between different scripts, or between two CJK runs. `Fate/stay`
+/// a side, or between different scripts, or between two CJK runs. `Kettle/stay`
 /// and `AC/DC` stay one title.
 fn title_separator(tokens: &[Token], raw: &str, left: usize, right: usize) -> Option<char> {
     let gap = raw_gap(tokens, raw, left, right);
@@ -411,7 +411,7 @@ fn script_split(tokens: &[Token], group: &[usize]) -> Vec<Vec<usize>> {
 }
 
 /// Native runs followed by a Latin run with only a space between them, as two
-/// stated title parts (`魔法少女奈葉 EXCEEDS Gun Blaze Vengeance`): the run as
+/// stated title parts (`銅壺少女 EXCEEDS Brass Blaze Vengeance`): the run as
 /// written, for a catalog that names the whole. Returns the joined indices and
 /// the index of the longer part.
 pub(crate) fn script_split_wholes(
@@ -552,7 +552,7 @@ fn region_end(tokens: &[Token], index: usize) -> bool {
         .strip_prefix('S')
         .map(|rest| rest.split_once('+').map_or(rest, |(number, _)| number))
         .is_some_and(|number| (1..=2).contains(&number.len()) && digits(number));
-    // `Title - 3-nen Z-gumi`: a number hyphen-joined to the word after it is
+    // `Title - 4-ban Q-gumi`: a number hyphen-joined to the word after it is
     // one compound word of the title, not a dashed episode number.
     let compound = tokens.get(index + 1).is_some_and(|next| {
         next.separator_before == crate::lex::SeparatorKind::Hyphen
@@ -717,7 +717,7 @@ fn is_cjk_punctuation(c: char) -> bool {
 }
 
 /// The normalized title of these tokens; CJK punctuation inside a token
-/// (`拜托请穿上，鹰峰同学`) separates words.
+/// (`拜托请看看，铜壶同学`) separates words.
 pub(crate) fn normalized_title(tokens: &[Token], indices: &[usize]) -> String {
     let mut words = Vec::new();
     for index in indices {

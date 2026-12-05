@@ -686,7 +686,7 @@ pub(crate) fn languages(
     let Some(pipe) = tokens.iter().position(|t| t.raw == "|") else {
         return;
     };
-    // `| A Killer Paradox S01`: a segment that is not a voice list holds no codes.
+    // `| A Copper Paradox S01`: a segment that is not a voice list holds no codes.
     let last = tokens.iter().rposition(|t| t.raw == "|").unwrap_or(pipe);
     let segment = &tokens[last + 1..];
     let is_code = |token: &Token| {

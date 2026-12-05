@@ -48,6 +48,30 @@ impl LanguageRules for RussianRomanization {
     fn fold_observed(&self, value: &str) -> String {
         value.to_string()
     }
+
+    /// The catalog key spells `ё` as `e` (the lookup form reads it as `е`),
+    /// while release names write it `e` or `yo`. A `yo` after a consonant
+    /// is also read as `e`, so both spellings meet the key.
+    fn observed_variants(&self, value: &str) -> Vec<String> {
+        let chars = value.chars().collect::<Vec<_>>();
+        let mut variant = String::with_capacity(value.len());
+        let mut changed = false;
+        let mut index = 0;
+        while index < chars.len() {
+            let after_consonant = index > 0
+                && chars[index - 1].is_ascii_alphabetic()
+                && !matches!(chars[index - 1], 'a' | 'e' | 'i' | 'o' | 'u' | 'y');
+            if after_consonant && chars[index] == 'y' && chars.get(index + 1) == Some(&'o') {
+                variant.push('e');
+                changed = true;
+                index += 2;
+            } else {
+                variant.push(chars[index]);
+                index += 1;
+            }
+        }
+        if changed { vec![variant] } else { Vec::new() }
+    }
 }
 
 /// Probes run through the fold for the index fingerprint. Between them they
@@ -145,8 +169,9 @@ fn is_cyrillic(character: char) -> bool {
 ///
 /// This is one transliteration, not a phonetic match. The Latin side is
 /// compared as written, so a release that spells `х` as `h`, `ю` as `ju`,
-/// `щ` as `sch`, `ц` as `c`, `ё` as `yo`, or a final `ий` as `ii` or `j`
-/// does not agree. An apostrophe written for a sign is not a variant: the lookup
+/// `щ` as `sch`, `ц` as `c`, or a final `ий` as `ii` or `j` does not agree.
+/// The one variant read is `ё`: a release name's `yo` after a consonant also
+/// meets the catalog's `e` (see `observed_variants`). An apostrophe written for a sign is not a variant: the lookup
 /// form drops apostrophes before any rule runs, as this fold drops the sign.
 /// Spelling variants are added only from measured release names.
 ///
@@ -282,6 +307,7 @@ impl LanguageRules for FoldedWith {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::title_normalization::observed_keys;
     use crate::title_spelling::{title_lookup_form, title_spelling_fingerprint};
 
     fn key(value: &str) -> String {
@@ -366,10 +392,22 @@ mod tests {
             ("Юрная", "Jurnaja"),
             ("Чащук", "Chaschuk"),
             ("Цыпь", "Cyp"),
-            ("Ежёзик", "Ezhyozik"),
         ] {
             assert_ne!(key(catalog), observed(variant), "{catalog} / {variant}");
         }
+        // `ё` written `e` or `yo` both meet the catalog key; a `yo` that
+        // opens a word stays `yo`.
+        for written in ["Ezhezik", "Ezhyozik"] {
+            assert!(
+                observed_keys(&RussianRomanization, &title_lookup_form(written))
+                    .contains(&key("Ежёзик")),
+                "{written}"
+            );
+        }
+        assert_eq!(
+            observed_keys(&RussianRomanization, &title_lookup_form("Yolmun Obyom")),
+            vec!["yolmun obyom".to_string(), "yolmun obem".to_string()]
+        );
         // The lookup form drops an apostrophe, as the fold drops the sign.
         assert_eq!(key("Цыпь"), observed("Tsyp'"));
     }

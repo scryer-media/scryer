@@ -1427,8 +1427,10 @@ fn parsed_title_matches_catalog_title(
     }
     // Numeric ordinal/range prefixes are not title words. A known alias must
     // account for the rest of the title zone, never just a contained name.
+    // The parser reads a written name past the alias (`Alias 2`) as its own.
     (matches_catalog_name && names_catalog_title)
-        || candidate.zones.title_zones.iter().all(|zone| {
+        || exact_catalog_title_name_matches(&candidate.projected.normalized_title, title)
+            && candidate.zones.title_zones.iter().all(|zone| {
             (zone.start_token..zone.end_token).all(|index| {
                 (index < first_match_start
                     && !analysis.tokens[index].raw.chars().any(char::is_alphabetic))
@@ -2894,6 +2896,39 @@ pub(crate) async fn resolve_target_episodes(
                 }
                 Err(err) => {
                     tracing::warn!(error = %err, "episode absolute lookup failed during import")
+                }
+            }
+        }
+    }
+
+    // `Title - 01 - OVA`: the number beside an OVA marker is the OVA's own. A
+    // catalog that does not place it on the absolute track files it as a
+    // season 0 special of that number.
+    if episodes.is_empty()
+        && ep_meta.season.is_none()
+        && ep_meta.episode_numbers.is_empty()
+        && matches!(
+            ep_meta.special_kind,
+            Some(crate::ParsedSpecialKind::Ova | crate::ParsedSpecialKind::Oad)
+        )
+    {
+        for special_number in &ep_meta.absolute_episode_numbers {
+            let episode_str = special_number.to_string();
+            match app
+                .services
+                .catalog
+                .shows
+                .find_episode_by_title_and_numbers(&title.id, "0", &episode_str)
+                .await
+            {
+                Ok(Some(episode)) => {
+                    if seen.insert(episode.id.clone()) {
+                        episodes.push(episode);
+                    }
+                }
+                Ok(None) => {}
+                Err(err) => {
+                    tracing::warn!(error = %err, "special episode lookup failed during import")
                 }
             }
         }

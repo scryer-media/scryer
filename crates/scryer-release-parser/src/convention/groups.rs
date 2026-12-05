@@ -718,9 +718,9 @@ pub(crate) fn strip_media_extension(s: &str) -> &str {
     }
 }
 
-/// A leading group's raw spelling where the reading changed only `&`
-/// (rendered ` and `) or a compatibility form (`³`). The bracket text is used only when its
-/// letters and digits are the reading's.
+/// A leading group's raw spelling where the reading changed a compatibility
+/// form (`³`). The bracket text is used only when its letters and digits are
+/// the reading's; a joint group's `&` stays read as `and` (`X and Y`).
 pub(crate) fn lead_raw_spelling(raw: &str, rendered: &str) -> Option<String> {
     let trimmed = raw.trim_start();
     let (rest, close) = match trimmed.strip_prefix('[') {
@@ -737,10 +737,16 @@ pub(crate) fn lead_raw_spelling(raw: &str, rendered: &str) -> Option<String> {
         use unicode_normalization::UnicodeNormalization;
         c.is_alphanumeric() && std::iter::once(c).nfkc().ne(std::iter::once(c))
     };
-    if !inner.contains('&') && !(inner.chars().any(compatibility)) {
+    if !inner.chars().any(compatibility) {
         return None;
     }
-    (fold_group(inner) == fold_group(rendered)).then(|| inner.to_string())
+    (fold_group(inner) == fold_group(rendered)).then(|| {
+        inner
+            .replace('&', " and ")
+            .split_whitespace()
+            .collect::<Vec<_>>()
+            .join(" ")
+    })
 }
 
 /// Letters and digits of a group, `&` read as `and`, compatibility forms folded.
@@ -846,7 +852,7 @@ mod tests {
     }
 }
 
-/// `Un.petit.bec.avec`, `Seth.Morris.John.Ross`: three or more dot-joined
+/// `Un.petit.pas.vers`, `Wren.Halloway.Tobin.Marsh`: three or more dot-joined
 /// words, at least two of them two letters or longer. Initialisms
 /// (`E.N.D`, `G.U.I.S.`) are names.
 pub(crate) fn dotted_phrase(group: &str) -> bool {
@@ -1055,7 +1061,7 @@ pub(crate) fn pick_known_group(
     .map(|(_, slot)| slot)
 }
 
-/// `理性か情熱か～新古典ＶＳロマン～`, `中野サンプラザ (Nakano Sunplaza)`,
+/// `理性か情熱か～銅ＶＳ壺～`, `銅野プラザ (Douno Plaza)`,
 /// `#5「最終話」WOWOW`: Japanese notes around a title, not a group. The text
 /// of a wave-dash pair is a subtitle, a Latin parenthesis right after CJK text
 /// is its reading, and corner quotes mark an episode title.
