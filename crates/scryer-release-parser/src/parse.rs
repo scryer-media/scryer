@@ -4005,7 +4005,13 @@ fn parse_identity_at(
             None
         }
         ParseFamily::DailyEpisode => {
-            parse_daily_at(tokens, index).map(|(air_date, consumed, part)| {
+            // A date with its dots stripped is a series reading only: a movie
+            // or anime name with a year and two numbers is not a daily show.
+            let stripped_dates = !matches!(
+                context.facet_hint,
+                ContextFacetHint::Movie | ContextFacetHint::Anime
+            );
+            parse_daily_at(tokens, index, stripped_dates).map(|(air_date, consumed, part)| {
                 (
                     ReleaseIdentity::DailyIdentity { air_date, part },
                     consumed.iter().max().copied().unwrap_or(index),
@@ -10463,7 +10469,11 @@ fn parse_roman_season(token: &str) -> Option<u32> {
     }
 }
 
-fn parse_daily_at(tokens: &[Token], index: usize) -> Option<(NaiveDate, Vec<usize>, Option<u32>)> {
+fn parse_daily_at(
+    tokens: &[Token],
+    index: usize,
+    stripped_dates: bool,
+) -> Option<(NaiveDate, Vec<usize>, Option<u32>)> {
     let first = tokens.get(index)?;
     if first.bracket_depth == 0
         && let Some(date) = parse_fused_daily_date(first.normalized.as_str())
@@ -10503,11 +10513,13 @@ fn parse_daily_at(tokens: &[Token], index: usize) -> Option<(NaiveDate, Vec<usiz
     let two_digits = |token: &Token| {
         token.raw.len() == 2 && token.normalized.bytes().all(|b| b.is_ascii_digit())
     };
-    let stripped_numeric = matches!(
-        (second.separator_before, third.separator_before),
-        (SeparatorKind::Space, SeparatorKind::Space)
-            | (SeparatorKind::Underscore, SeparatorKind::Underscore)
-    ) && first.bracket_depth == 0
+    let stripped_numeric = stripped_dates
+        && matches!(
+            (second.separator_before, third.separator_before),
+            (SeparatorKind::Space, SeparatorKind::Space)
+                | (SeparatorKind::Underscore, SeparatorKind::Underscore)
+        )
+        && first.bracket_depth == 0
         && second.bracket_depth == 0
         && third.bracket_depth == 0
         && year_of(first).is_some()

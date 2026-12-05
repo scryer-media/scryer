@@ -6346,3 +6346,19 @@ fn a_spaced_episode_mark_joins_only_a_space_written_name_and_only_when_adjacent(
         assert_eq!(episode.episode_numbers, vec![9], "{raw}: {episode:?}");
     }
 }
+
+#[test]
+fn a_stripped_date_is_not_read_for_a_movie_or_an_anime() {
+    for facet in [ContextFacetHint::Movie, ContextFacetHint::Anime] {
+        for raw in [
+            "Show A 2011 04 18 Guest Name HDTV XviD-Grp",
+            "Show_A_2018_06_22_Guest_720p_HEVC_x265-Grp",
+        ] {
+            let target = context(facet, "Show A");
+            let air_date = crate::best_parse_for_target(raw, &target)
+                .episode
+                .and_then(|episode| episode.air_date);
+            assert_eq!(air_date, None, "{raw} as {facet:?}");
+        }
+    }
+}
