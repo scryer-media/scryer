@@ -158,7 +158,10 @@ pub(super) fn separable_with(
                 }
             }
             if antiring {
-                clamp_to(&mut sum, across_lobes[x].iter().map(|&sx| source[y * sw + sx]));
+                clamp_to(
+                    &mut sum,
+                    across_lobes[x].iter().map(|&sx| source[y * sw + sx]),
+                );
             }
             wide[y * width + x] = sum;
         }
@@ -173,7 +176,10 @@ pub(super) fn separable_with(
                 }
             }
             if antiring {
-                clamp_to(&mut sum, down_lobes[y].iter().map(|&sy| wide[sy * width + x]));
+                clamp_to(
+                    &mut sum,
+                    down_lobes[y].iter().map(|&sy| wide[sy * width + x]),
+                );
             }
             out[y * width + x] = sum;
         }

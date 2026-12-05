@@ -3,9 +3,8 @@
 use std::io::Cursor;
 
 use png::{BitDepth, ColorType, Decoder, Encoder, Limits, Transformations};
-use scryer_application::{AppError, AppResult};
 
-use super::{Rgba8, Rgba8View, decode_failed};
+use super::{ImageError, ImageResult, Rgba8, Rgba8View, decode_failed};
 
 /// Bytes the decoder may allocate for its own state, per pixel allowed:
 /// the most a 16-bit RGBA row buffer needs.
@@ -15,7 +14,7 @@ const DECODER_BYTES_PER_PIXEL: u64 = 8;
 /// pixel buffer exists, when it has more than `max_pixels`. Palette, grey
 /// and 16-bit images come out as 8-bit RGBA; `tRNS` becomes alpha. An
 /// animated PNG gives its default image.
-pub(crate) fn decode_png(bytes: &[u8], max_pixels: u64) -> AppResult<Rgba8> {
+pub(crate) fn decode_png(bytes: &[u8], max_pixels: u64) -> ImageResult<Rgba8> {
     let limit = max_pixels.saturating_mul(DECODER_BYTES_PER_PIXEL);
     let limits = Limits {
         bytes: usize::try_from(limit).unwrap_or(usize::MAX),
@@ -45,7 +44,7 @@ pub(crate) fn decode_png(bytes: &[u8], max_pixels: u64) -> AppResult<Rgba8> {
 }
 
 /// Encodes 8-bit RGBA, lossless, at the crate's default compression.
-pub(crate) fn encode_png(picture: Rgba8View<'_>) -> AppResult<Vec<u8>> {
+pub(crate) fn encode_png(picture: Rgba8View<'_>) -> ImageResult<Vec<u8>> {
     let packed;
     let data = match picture.as_packed() {
         Some(data) => data,
@@ -64,6 +63,6 @@ pub(crate) fn encode_png(picture: Rgba8View<'_>) -> AppResult<Vec<u8>> {
     Ok(out)
 }
 
-fn encode_failed(error: png::EncodingError) -> AppError {
-    AppError::Repository(format!("failed to encode PNG image: {error}"))
+fn encode_failed(error: png::EncodingError) -> ImageError {
+    ImageError::EncodeFailed(format!("PNG image: {error}"))
 }

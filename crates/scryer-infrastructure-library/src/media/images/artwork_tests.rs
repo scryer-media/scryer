@@ -5,8 +5,9 @@
 use image::{DynamicImage, ExtendedColorType, ImageEncoder, RgbaImage};
 use scryer_application::{AppError, TitleImageKind, TitleImageVariantSpec};
 
-use super::Rgba8;
-use super::artwork::{build_width_variants, load, resize, scaled_height};
+use super::pixels::{build_width_variants, load};
+use super::raster::Rgba8;
+use super::raster::artwork::{resize, scaled_height};
 use super::sniff::ImageFormat;
 use crate::error_reasons::{
     MEDIA_IMAGE_DECODE_FAILED, MEDIA_IMAGE_DIMENSIONS_TOO_LARGE,

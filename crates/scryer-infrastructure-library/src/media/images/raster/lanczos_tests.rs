@@ -187,7 +187,13 @@ fn fixed_point_stays_within_a_level_of_the_f64_reference() {
             let reference = separable(view, *size, Filter::Lanczos3, Light::Gamma);
             let off = largest_difference(&reference, new.as_bytes());
             assert!(off <= 1, "{name} {size:?}: {off}");
-            assert!(new.as_bytes().as_chunks::<4>().0.iter().all(|p| p[3] == 255));
+            assert!(
+                new.as_bytes()
+                    .as_chunks::<4>()
+                    .0
+                    .iter()
+                    .all(|p| p[3] == 255)
+            );
         }
     }
 }
@@ -205,7 +211,14 @@ fn fixed_point_neon_matches_scalar_exactly() {
         state ^= state << 5;
         state
     };
-    for (from, to) in [(2000, 250), (2000, 70), (3840, 1280), (203, 406), (9, 9), (7, 3)] {
+    for (from, to) in [
+        (2000, 250),
+        (2000, 70),
+        (3840, 1280),
+        (203, 406),
+        (9, 9),
+        (7, 3),
+    ] {
         let source: Vec<u8> = (0..from as usize * 4).map(|_| next() as u8).collect();
         let mut unpadded = Vec::new();
         for pad in [false, true] {

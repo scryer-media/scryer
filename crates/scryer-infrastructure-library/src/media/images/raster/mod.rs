@@ -1,12 +1,12 @@
 //! Artwork pixels without the `image` crate: an owned RGBA8 buffer and a
 //! borrowed view of one, JPEG and PNG decoding into it, PNG encoding from
-//! it, EXIF orientation, and the format sniff that decides which decoder
-//! runs. Each decoder refuses oversized artwork on its own header, before
-//! any pixel buffer exists.
+//! it, EXIF orientation and resizing. Each decoder refuses oversized
+//! artwork on its own header, before any pixel buffer exists. Nothing here
+//! knows about the application: refusals are [`ImageError`]s, which the
+//! caller maps to its own reason codes.
 
 pub(crate) mod artwork;
-#[cfg(test)]
-mod artwork_tests;
+pub(crate) mod error;
 pub(crate) mod jpeg;
 #[cfg(test)]
 mod lanczos;
@@ -21,15 +21,13 @@ pub(crate) mod orient;
 pub(crate) mod png;
 pub(crate) mod proxy;
 #[cfg(test)]
-mod proxy_tests;
-#[cfg(test)]
 mod resample_reference;
 #[cfg(test)]
 mod resize_bench;
 pub(crate) mod sample;
-pub(crate) mod sniff;
 
-use scryer_application::{AppError, AppResult};
+use error::decode_failed;
+pub(crate) use error::{ImageError, ImageResult};
 
 /// An owned RGBA8 picture, rows packed with no padding.
 #[derive(Clone)]
@@ -64,7 +62,7 @@ impl std::fmt::Debug for Rgba8 {
 impl Rgba8 {
     /// A transparent black picture, refused before allocating when a side
     /// is zero or it has more than `max_pixels`.
-    pub(crate) fn new(width: u32, height: u32, max_pixels: u64) -> AppResult<Self> {
+    pub(crate) fn new(width: u32, height: u32, max_pixels: u64) -> ImageResult<Self> {
         let len = checked_len(width, height, max_pixels)?;
         Ok(Self {
             width,
@@ -221,49 +219,20 @@ fn rgba_len(width: u32, height: u32) -> Option<usize> {
 
 /// The byte length of a `width` by `height` RGBA8 picture, after the same
 /// refusals the decoders make on header dimensions.
-fn checked_len(width: u32, height: u32, max_pixels: u64) -> AppResult<usize> {
+fn checked_len(width: u32, height: u32, max_pixels: u64) -> ImageResult<usize> {
     if width == 0 || height == 0 {
-        return Err(AppError::validation_refused(
-            crate::error_reasons::MEDIA_IMAGE_DIMENSIONS_EMPTY,
-            "image dimensions must be non-zero".to_string(),
-        ));
+        return Err(ImageError::DimensionsEmpty);
     }
     let pixels = u64::from(width) * u64::from(height);
     match rgba_len(width, height) {
         Some(len) if pixels <= max_pixels => Ok(len),
-        _ => Err(oversized_image(
-            format!(
-                "image is {width}x{height}, more than the {max_pixels} pixels artwork may have"
-            ),
+        _ => Err(ImageError::DimensionsTooLarge {
+            width,
+            height,
             max_pixels,
-            Some(pixels),
-        )),
+            pixels,
+        }),
     }
-}
-
-fn oversized_image(message: String, max_pixels: u64, pixels: Option<u64>) -> AppError {
-    let mut facts = vec![scryer_application::RefusalFact::new(
-        "maxPixels",
-        max_pixels.to_string(),
-    )];
-    if let Some(pixels) = pixels {
-        facts.push(scryer_application::RefusalFact::new(
-            "pixels",
-            pixels.to_string(),
-        ));
-    }
-    AppError::validation_refused_with_facts(
-        crate::error_reasons::MEDIA_IMAGE_DIMENSIONS_TOO_LARGE,
-        message,
-        facts,
-    )
-}
-
-fn decode_failed(detail: impl std::fmt::Display) -> AppError {
-    AppError::validation_refused(
-        crate::error_reasons::MEDIA_IMAGE_DECODE_FAILED,
-        format!("failed to decode image: {detail}"),
-    )
 }
 
 /// Spreads `channels`-byte pixels packed at the front of `data` out to

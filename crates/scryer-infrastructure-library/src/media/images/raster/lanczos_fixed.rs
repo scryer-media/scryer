@@ -41,11 +41,18 @@ pub(super) fn fixed_taps(from: u32, to: u32, pad: bool) -> FixedTaps {
     let (len, starts, real) = taps_f64(from, to, Filter::Lanczos3);
     let one = 1i32 << WEIGHT_BITS;
     let padded = len.next_multiple_of(4);
-    let stride = if pad && padded <= from as usize { padded } else { len };
+    let stride = if pad && padded <= from as usize {
+        padded
+    } else {
+        len
+    };
     let mut weights = Vec::with_capacity(starts.len() * stride);
     let mut moved = Vec::with_capacity(starts.len());
     for (slot, &start) in real.chunks_exact(len).zip(&starts) {
-        let mut fixed: Vec<i32> = slot.iter().map(|w| (w * f64::from(one)).round() as i32).collect();
+        let mut fixed: Vec<i32> = slot
+            .iter()
+            .map(|w| (w * f64::from(one)).round() as i32)
+            .collect();
         let sum: i32 = fixed.iter().sum();
         if sum != 0 {
             let largest = (0..len).max_by_key(|&i| fixed[i].abs()).unwrap_or(0);
@@ -96,7 +103,7 @@ pub(super) fn across_scalar(taps: &FixedTaps, source: &[u8], out: &mut [i16]) {
 }
 
 /// A 14-bit-weighted sum of bytes to a ring sample, rounded and saturated
-/// as NEON's `vqrshrn_n_s32::<8>` does.
+/// as NEON's `vqrshrn_n_s32::<7>` does.
 fn narrow_ring(sum: i32) -> i16 {
     let shift = WEIGHT_BITS - RING_BITS;
     ((i64::from(sum) - (i64::from(RING_BIAS) << shift) + (1 << (shift - 1))) >> shift)
@@ -126,7 +133,7 @@ pub(super) fn down_scalar(rows: &[&[i16]], weights: &[i16], out: &mut [u8]) {
     }
 }
 
-/// A down-pass sum (14 + 6 fractional bits) rounded to a byte.
+/// A down-pass sum (14 + 7 fractional bits) rounded to a byte.
 fn narrow_byte(sum: i32) -> u8 {
     let shift = WEIGHT_BITS + RING_BITS;
     ((i64::from(sum) + (i64::from(RING_BIAS) << WEIGHT_BITS) + (1 << (shift - 1))) >> shift)

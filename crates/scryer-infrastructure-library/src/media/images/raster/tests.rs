@@ -1,14 +1,9 @@
 use image::{DynamicImage, ExtendedColorType, ImageEncoder, RgbaImage};
-use scryer_application::RefusalFact;
 
 use super::jpeg::decode_jpeg;
 use super::orient::orient;
 use super::png::{decode_png, encode_png};
-use super::sniff::{ImageFormat, sniff};
-use super::{AppError, Rgba8, Rgba8View, expand_to_rgba};
-use crate::error_reasons::{
-    MEDIA_IMAGE_DECODE_FAILED, MEDIA_IMAGE_DIMENSIONS_EMPTY, MEDIA_IMAGE_DIMENSIONS_TOO_LARGE,
-};
+use super::{ImageError, Rgba8, Rgba8View, expand_to_rgba};
 
 /// A deterministic picture whose every pixel differs, alpha included.
 fn pattern(width: u32, height: u32) -> RgbaImage {
@@ -41,25 +36,30 @@ fn png_of(data: &[u8], width: u32, height: u32, color: ExtendedColorType) -> Vec
     out
 }
 
-fn assert_oversized(error: AppError, max_pixels: u64, pixels: u64) {
-    assert_eq!(
-        error.validation_reason(),
-        Some(MEDIA_IMAGE_DIMENSIONS_TOO_LARGE)
-    );
-    assert_eq!(
-        error.refusal_facts(),
-        [
-            RefusalFact::new("maxPixels", max_pixels.to_string()),
-            RefusalFact::new("pixels", pixels.to_string()),
-        ]
+fn assert_oversized(error: ImageError, max_pixels: u64, pixels: u64) {
+    let ImageError::DimensionsTooLarge {
+        max_pixels: max,
+        pixels: has,
+        ..
+    } = error
+    else {
+        panic!("not oversized: {error:?}");
+    };
+    assert_eq!((max, has), (max_pixels, pixels));
+}
+
+fn assert_decode_failed<T: std::fmt::Debug>(result: Result<T, ImageError>) {
+    assert!(
+        matches!(result, Err(ImageError::DecodeFailed(_))),
+        "{result:?}"
     );
 }
 
 #[test]
 fn buffers_refuse_empty_and_oversized_pictures_before_allocating() {
     assert_eq!(
-        Rgba8::new(0, 5, 100).unwrap_err().validation_reason(),
-        Some(MEDIA_IMAGE_DIMENSIONS_EMPTY)
+        Rgba8::new(0, 5, 100).unwrap_err(),
+        ImageError::DimensionsEmpty
     );
     assert_oversized(Rgba8::new(11, 10, 109).unwrap_err(), 109, 110);
     assert_oversized(
@@ -126,12 +126,7 @@ fn jpeg_past_the_pixel_limit_is_refused_on_its_header() {
     // Cut inside the frame header. Short scan data still decodes, as it
     // does through `image`.
     for broken in [&bytes[..sof + 6], &b"\xFF\xD8\xFF\xE0"[..], b""] {
-        assert_eq!(
-            decode_jpeg(broken, 100_000_000)
-                .unwrap_err()
-                .validation_reason(),
-            Some(MEDIA_IMAGE_DECODE_FAILED)
-        );
+        assert_decode_failed(decode_jpeg(broken, 100_000_000));
     }
 }
 
@@ -187,18 +182,8 @@ fn png_past_the_pixel_limit_is_refused_and_broken_png_fails() {
     let mut claiming = bytes.clone();
     claiming[16..24].copy_from_slice(&[0, 0, 0x4E, 0x20, 0, 0, 0x4E, 0x20]);
     // The IHDR checksum no longer matches, so the size is never trusted.
-    assert_eq!(
-        decode_png(&claiming, 100_000_000)
-            .unwrap_err()
-            .validation_reason(),
-        Some(MEDIA_IMAGE_DECODE_FAILED)
-    );
-    assert_eq!(
-        decode_png(&bytes[..bytes.len() - 20], 100_000_000)
-            .unwrap_err()
-            .validation_reason(),
-        Some(MEDIA_IMAGE_DECODE_FAILED)
-    );
+    assert_decode_failed(decode_png(&claiming, 100_000_000));
+    assert_decode_failed(decode_png(&bytes[..bytes.len() - 20], 100_000_000));
 }
 
 #[test]
@@ -241,35 +226,6 @@ fn orientation_matches_image_for_every_exif_value() {
         );
         assert_eq!(ours.as_bytes(), theirs.as_raw().as_slice(), "{orientation}");
     }
-}
-
-#[test]
-fn sniff_names_the_format() {
-    let rgba = pattern(21, 13);
-    let png = png_of(rgba.as_raw(), 21, 13, ExtendedColorType::Rgba8);
-    let jpeg = jpeg_of(&DynamicImage::ImageRgba8(rgba.clone()).to_rgb8().into());
-    let mut webp = Vec::new();
-    image::codecs::webp::WebPEncoder::new_lossless(&mut webp)
-        .write_image(rgba.as_raw(), 21, 13, ExtendedColorType::Rgba8)
-        .unwrap();
-    for (bytes, format) in [
-        (&png, ImageFormat::Png),
-        (&jpeg, ImageFormat::Jpeg),
-        (&webp, ImageFormat::Webp),
-    ] {
-        assert_eq!(sniff(bytes), Some(format));
-    }
-    assert_eq!(
-        sniff(b"\0\0\0\x1cftypavif\0\0\0\0avifmif1miaf"),
-        Some(ImageFormat::Avif)
-    );
-    assert_eq!(
-        sniff(b"\0\0\0\x1cftypmif1\0\0\0\0mif1avis"),
-        Some(ImageFormat::Avif)
-    );
-    assert_eq!(sniff(b"\0\0\0\x14ftypisom\0\0\0\0mp41"), None);
-    assert_eq!(sniff(b"GIF89a"), None);
-    assert_eq!(sniff(&png[..7]), None);
 }
 
 #[test]

@@ -158,9 +158,9 @@ fn taps_with_lobes(from: u32, to: u32, filter: Filter) -> Taps {
             slot[x - start] = w as f32;
         }
         let mut lobe = (left..right).filter(|&x| ((x as f64 + 0.5 - centre) / scale).abs() < 1.0);
-        let lo = lobe.next().unwrap_or_else(|| {
-            ((centre.floor() as usize).clamp(left, right - 1)).max(start)
-        });
+        let lo = lobe
+            .next()
+            .unwrap_or_else(|| ((centre.floor() as usize).clamp(left, right - 1)).max(start));
         let hi = lobe.last().unwrap_or(lo) + 1;
         lobes.push((lo - start, hi - start));
         starts.push(start);
@@ -202,7 +202,12 @@ struct Target {
 }
 
 impl Target {
-    fn new(source: (u32, u32), (width, height): (u32, u32), filter: Filter, antiring: bool) -> Self {
+    fn new(
+        source: (u32, u32),
+        (width, height): (u32, u32),
+        filter: Filter,
+        antiring: bool,
+    ) -> Self {
         let across = (width != source.0).then(|| taps(source.0, width, filter));
         let down = (height != source.1).then(|| taps(source.1, height, filter));
         let ring_rows = down.as_ref().map_or(1, |taps| taps.len);
@@ -378,7 +383,9 @@ pub(super) fn clamp_across_portable(taps: &Taps, source: &[f32], out: &mut [f32]
         .zip(&taps.lobes)
         .zip(out.as_chunks_mut::<4>().0)
     {
-        let pixels = source[(start + lo) * 4..(start + hi) * 4].as_chunks::<4>().0;
+        let pixels = source[(start + lo) * 4..(start + hi) * 4]
+            .as_chunks::<4>()
+            .0;
         let (mut low, mut high) = (pixels[0], pixels[0]);
         for pixel in &pixels[1..] {
             for c in 0..4 {

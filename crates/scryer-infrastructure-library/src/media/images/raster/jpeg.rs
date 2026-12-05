@@ -1,12 +1,11 @@
 //! JPEG decoding through zune-jpeg.
 
-use scryer_application::AppResult;
 use zune_core::bytestream::ZCursor;
 use zune_core::colorspace::ColorSpace;
 use zune_core::options::DecoderOptions;
 use zune_jpeg::JpegDecoder;
 
-use super::{Rgba8, decode_failed};
+use super::{ImageResult, Rgba8, decode_failed};
 
 /// RGBA output written by the decoder itself, and no side limit of the decoder's own: the caller's pixel
 /// limit decides, and a JPEG side cannot pass 65,535 anyway.
@@ -24,7 +23,7 @@ fn options() -> DecoderOptions {
 /// The decoder writes the alpha byte as it converts colour, which is
 /// byte-identical to decoding RGB and spreading it in place, and 3.5 to 8 ms
 /// faster on a 6 to 8 megapixel picture.
-pub(crate) fn decode_jpeg(bytes: &[u8], max_pixels: u64) -> AppResult<Rgba8> {
+pub(crate) fn decode_jpeg(bytes: &[u8], max_pixels: u64) -> ImageResult<Rgba8> {
     let mut decoder = JpegDecoder::new_with_options(ZCursor::new(bytes), options());
     decoder.decode_headers().map_err(decode_failed)?;
     let (width, height) = decoder

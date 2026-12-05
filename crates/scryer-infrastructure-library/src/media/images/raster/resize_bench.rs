@@ -1488,7 +1488,7 @@ fn load_and_proxy_tables() {
             };
             print(
                 "raster::artwork::load",
-                measured(|| super::artwork::load(bytes, max_pixels).unwrap()),
+                measured(|| crate::media::images::pixels::load(bytes, max_pixels).unwrap()),
             );
             print(
                 "processor::decode_artwork",
@@ -1587,7 +1587,7 @@ fn load_and_proxy_tables() {
             };
             print(
                 "raster::proxy::encode_proxy_avif",
-                measured(|| super::proxy::encode_proxy_avif(bytes, *tw).unwrap()),
+                measured(|| crate::media::images::pixels::encode_proxy_avif(bytes, *tw).unwrap()),
             );
             print(
                 "image decode + imageops Lanczos3 (old resize, before AVIF)",
@@ -1766,7 +1766,10 @@ fn jpeg_decode_options() {
                     "decode_jpeg (decoder writes RGBA)",
                     measured(|| super::jpeg::decode_jpeg(&bytes, u64::MAX).unwrap()),
                 );
-                print("bench copy, decoder writes RGBA", measured(|| decode_jpeg_rgba(&bytes)));
+                print(
+                    "bench copy, decoder writes RGBA",
+                    measured(|| decode_jpeg_rgba(&bytes)),
+                );
                 print(
                     "processor::decode_artwork (image)",
                     measured(|| processor::decode_artwork(&bytes).unwrap()),
@@ -2352,10 +2355,7 @@ fn visual_sheets() {
             "synthetic translucent logo 1600x640".into(),
             &logo_picture,
             (250, 100),
-            vec![
-                ("100", 1, (0, 0, 250, 100)),
-                ("400", 4, (20, 10, 90, 80)),
-            ],
+            vec![("100", 1, (0, 0, 250, 100)), ("400", 4, (20, 10, 90, 80))],
         ),
         (
             "still-w1280",
