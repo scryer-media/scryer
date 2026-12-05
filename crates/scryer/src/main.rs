@@ -156,7 +156,7 @@ use scryer_infrastructure_datastore::MigrationMode;
 use scryer_infrastructure_library::media::{
     images::{ImageProxyBlob, ImageProxyRuntime},
     libraries::{renamer::FileSystemLibraryRenamer, scanner::FileSystemLibraryScanner},
-    overlays::{OverlayEngine, PosterOverlayStore},
+    overlays::{EpisodeMasterEngine, OverlayEngine, PosterOverlayStore},
 };
 use scryer_infrastructure_metadata::metadata::gateway::client::{
     MetadataGatewayClient, SmgEnrollmentConfig,
@@ -2775,9 +2775,10 @@ async fn bootstrap_application(
     Ok(app)
 }
 
-/// The image proxy route. Title posters reach the client through it, so a
-/// title whose library has overlays enabled gets its rendered poster here;
-/// everything else is proxied unchanged.
+/// The image proxy route. Title posters and episode stills reach the client
+/// through it, so a title whose library has overlays enabled gets its
+/// rendered poster here, and an episode in a library with the episode switch
+/// on gets its stored master; everything else is proxied unchanged.
 #[derive(Clone)]
 struct MediaImageRouteState {
     runtime: Arc<ImageProxyRuntime>,
@@ -2841,7 +2842,7 @@ async fn media_image_route_handler(
         Err(error) => {
             tracing::warn!(
                 error = %error,
-                "failed to read poster overlay; serving the proxied poster"
+                "failed to read poster overlay or episode master; serving the proxied image"
             );
         }
     }
@@ -2910,6 +2911,7 @@ fn build_poster_overlays(
                 Arc::new(PosterOverlayStore::new(datastore)),
                 Arc::new(engine),
             )
+            .with_episode_masters(Arc::new(EpisodeMasterEngine::with_http_fetch(data_dir)))
             .with_plex(
                 media_server_connections.clone(),
                 Arc::new(

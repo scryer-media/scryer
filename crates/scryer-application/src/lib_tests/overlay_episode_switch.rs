@@ -185,3 +185,95 @@ async fn the_disk_estimate_is_the_baked_average_times_the_library_size() {
         "{missing:?}"
     );
 }
+
+#[tokio::test]
+async fn opening_the_master_status_reads_the_failures_and_never_walks_the_episodes() {
+    use crate::overlays::{EpisodeMasterCountParts, EpisodeMasterLibraryCounts};
+    use std::sync::atomic::Ordering::SeqCst;
+
+    let (app, user, store) = app_with_libraries().await;
+    for id in ["shows", "cartoons"] {
+        app.set_poster_overlay_library(&user, id, false, Some(true), None)
+            .await
+            .expect("episode switch turns on");
+    }
+    *store.master_counts.lock().expect("master counts") = vec![EpisodeMasterLibraryCounts {
+        library_id: "shows".into(),
+        with_file: 40,
+        ready: 30,
+        failed: 0,
+        pending: 5,
+        top_failure_reason: None,
+    }];
+    *store.master_failures.lock().expect("master failures") = vec![
+        (
+            "shows".into(),
+            "OVERLAY_EPISODE_STILL_UNAVAILABLE".into(),
+            2,
+        ),
+        (
+            "shows".into(),
+            "OVERLAY_EPISODE_STILL_FETCH_FAILED".into(),
+            3,
+        ),
+    ];
+
+    // What the section shows when it opens: failures only.
+    let opened = app
+        .poster_overlay_episode_masters(
+            &user,
+            EpisodeMasterCountParts {
+                episodes: false,
+                failures: true,
+            },
+        )
+        .await
+        .expect("failures");
+    assert_eq!(
+        store.master_walks.load(SeqCst),
+        0,
+        "no episode walk on open"
+    );
+    assert_eq!(store.master_failure_reads.load(SeqCst), 1);
+    let shows = opened
+        .iter()
+        .find(|row| row.library_id == "shows")
+        .expect("shows");
+    assert_eq!(shows.failed, 5);
+    assert_eq!(
+        shows.top_failure_reason.as_deref(),
+        Some("OVERLAY_EPISODE_STILL_FETCH_FAILED")
+    );
+    assert_eq!(shows.with_file, 0);
+    let cartoons = opened
+        .iter()
+        .find(|row| row.library_id == "cartoons")
+        .expect("a switched-on library with no failures is listed");
+    assert_eq!(
+        (cartoons.failed, cartoons.top_failure_reason.as_deref()),
+        (0, None)
+    );
+    assert!(opened.iter().all(|row| row.library_id != "films"));
+
+    // The operator's count walks the episodes once and keeps the failures
+    // from their own statement.
+    let counted = app
+        .poster_overlay_episode_masters(
+            &user,
+            EpisodeMasterCountParts {
+                episodes: true,
+                failures: true,
+            },
+        )
+        .await
+        .expect("counts");
+    assert_eq!(store.master_walks.load(SeqCst), 1);
+    let shows = counted
+        .iter()
+        .find(|row| row.library_id == "shows")
+        .expect("shows");
+    assert_eq!(
+        (shows.with_file, shows.ready, shows.failed, shows.pending),
+        (40, 30, 5, 5)
+    );
+}

@@ -458,6 +458,42 @@ fn only_title_poster_proxy_sources_carry_overlays() {
 }
 
 #[test]
+fn only_episode_still_proxy_sources_are_served_from_masters() {
+    let source = |owner_type: Option<&str>, owner_id: Option<&str>, kind: &str| {
+        crate::ImageProxySourceRecord {
+            token: "token".into(),
+            upstream_url: Some("https://image.tmdb.org/t/p/w300/a.jpg".into()),
+            owner_type: owner_type.map(str::to_string),
+            owner_id: owner_id.map(str::to_string),
+            image_kind: kind.into(),
+            fallback_class: "landscape".into(),
+            last_seen_at: chrono::Utc::now(),
+        }
+    };
+    assert_eq!(
+        super::master_episode_for_proxy_source(&source(
+            Some("episode"),
+            Some("e-1"),
+            "episode_still"
+        )),
+        Some("e-1")
+    );
+    for other in [
+        source(Some("title"), Some("t-1"), "poster"),
+        source(Some("title"), Some("t-1"), "episode_still"),
+        source(Some("episode"), Some("e-1"), "fanart"),
+        source(None, None, "episode_still"),
+        source(Some("episode"), Some(""), "episode_still"),
+    ] {
+        assert_eq!(
+            super::master_episode_for_proxy_source(&other),
+            None,
+            "{other:?}"
+        );
+    }
+}
+
+#[test]
 fn video_codec_comes_from_the_probe_then_the_release_name() {
     let codec = |probed: Option<&str>, parsed: Option<&str>| {
         OverlayFields::aggregate(&[OverlayMediaFacts {

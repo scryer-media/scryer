@@ -9,11 +9,13 @@ use std::sync::Arc;
 use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::overlays::{
-    ItemArtworkKind, ItemArtworkState, ItemBadgeCounts, OverlayMediaFacts, PlexCollectionList,
-    PlexCollectionMember, PlexCollectionTitle, PosterCountdownStyle, PosterOverlayInputs,
-    PosterOverlayLibraryConfig, PosterOverlayPreviewPoster, PosterOverlayRepository,
-    PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate,
-    PosterPushConnection, PosterPushConnectionCounts, PosterPushState, PushImageFormat,
+    EpisodeMasterCandidate, EpisodeMasterDueRetry, EpisodeMasterFetch, EpisodeMasterLibraryCounts,
+    EpisodeMasterOutcome, EpisodeMasterServed, EpisodeMasterState, ItemArtworkKind,
+    ItemArtworkState, ItemBadgeCounts, OverlayMediaFacts, PlexCollectionList, PlexCollectionMember,
+    PlexCollectionTitle, PosterCountdownStyle, PosterOverlayInputs, PosterOverlayLibraryConfig,
+    PosterOverlayPreviewPoster, PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState,
+    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushConnection,
+    PosterPushConnectionCounts, PosterPushState, PushImageFormat,
 };
 use scryer_application::{AppResult, TitleImageKind};
 
@@ -1065,6 +1067,466 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 .push(media_facts_from_row(&row)?);
         }
         Ok(episodes)
+    }
+
+    async fn list_episode_master_title_ids(
+        &self,
+        after_title_id: Option<&str>,
+        limit: usize,
+        excluded_facets: &[String],
+        library_id: Option<&str>,
+    ) -> AppResult<Vec<String>> {
+        // The library is compared as an expression so the walk stays on the
+        // primary key: a `titles(library_id, ...)` index would read the
+        // library in name order and sort it again for every page.
+        let library_filter = if library_id.is_some() {
+            " AND COALESCE(t.library_id, '') = {}"
+        } else {
+            ""
+        };
+        let facet_filter = if excluded_facets.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " AND t.facet NOT IN ({})",
+                bind_placeholders(excluded_facets.len())
+            )
+        };
+        // Planned like `list_enabled_title_ids`: the titles' primary key in
+        // id order, each title's library checked by its primary key. One
+        // library's titles are found on the same walk; no sort either way.
+        let sql = format!(
+            "SELECT t.id
+               FROM titles t
+              CROSS JOIN poster_overlay_libraries pol
+              WHERE pol.library_id = t.library_id
+                AND pol.episodes_enabled = {{}} AND t.id > {{}}{library_filter}{facet_filter}
+              ORDER BY t.id
+              LIMIT {{}}"
+        );
+        let mut args = vec![
+            SqlArg::Bool(true),
+            SqlArg::Text(after_title_id.unwrap_or("").to_string()),
+        ];
+        args.extend(library_id.map(|id| SqlArg::Text(id.to_string())));
+        args.extend(excluded_facets.iter().cloned().map(SqlArg::Text));
+        args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
+        SqlRuntime::fetch_all(self.read(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| row.text("id"))
+            .collect()
+    }
+
+    async fn list_episode_master_candidates(
+        &self,
+        title_ids: &[String],
+        excluded_facets: &[String],
+        now: chrono::DateTime<Utc>,
+        limit: usize,
+    ) -> AppResult<Vec<EpisodeMasterCandidate>> {
+        let facet_filter = if excluded_facets.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " AND t.facet NOT IN ({})",
+                bind_placeholders(excluded_facets.len())
+            )
+        };
+        // Each title and its library row by primary key, the titles'
+        // episodes through `idx_episodes_title`, each one's master row by
+        // its primary key, and the primary-file check through
+        // `idx_file_episode_map_one_primary_per_episode`, whose predicate is
+        // the literal below. The sort covers the episodes of one page of
+        // titles only.
+        let mut candidates = Vec::new();
+        for chunk in title_ids.chunks(ID_CHUNK) {
+            if candidates.len() >= limit {
+                break;
+            }
+            let remaining = limit - candidates.len();
+            let sql = format!(
+                "SELECT e.id AS episode_id, e.title_id, e.image_url, em.failure_count
+                   FROM titles t
+                   JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+                   JOIN episodes e ON e.title_id = t.id
+                   LEFT JOIN poster_overlay_episode_masters em ON em.episode_id = e.id
+                  WHERE t.id IN ({})
+                    AND pol.episodes_enabled = {{}}{facet_filter}
+                    AND e.image_url IS NOT NULL AND e.image_url <> ''
+                    AND (em.episode_id IS NULL
+                         OR (em.master_state = 'failed' AND em.retry_after <= {{}}))
+                    AND EXISTS (
+                        SELECT 1 FROM file_episode_map m
+                         WHERE m.episode_id = e.id AND m.role = 'primary'
+                    )
+                  ORDER BY e.title_id, e.id
+                  LIMIT {{}}",
+                bind_placeholders(chunk.len())
+            );
+            let mut args: Vec<SqlArg> = chunk.iter().cloned().map(SqlArg::Text).collect();
+            args.push(SqlArg::Bool(true));
+            args.extend(excluded_facets.iter().cloned().map(SqlArg::Text));
+            args.push(SqlArg::Timestamp(now));
+            args.push(SqlArg::I64(i64::try_from(remaining).unwrap_or(i64::MAX)));
+            for row in SqlRuntime::fetch_all(self.read(), &sql, &args).await? {
+                candidates.push(EpisodeMasterCandidate {
+                    episode_id: row.text("episode_id")?,
+                    title_id: row.text("title_id")?,
+                    image_url: row.text("image_url")?,
+                    failure_count: row
+                        .opt_i64("failure_count")?
+                        .map(non_negative)
+                        .map(|count| u32::try_from(count).unwrap_or(u32::MAX))
+                        .unwrap_or(0),
+                });
+            }
+        }
+        Ok(candidates)
+    }
+
+    async fn list_due_episode_master_retries(
+        &self,
+        after: Option<&(chrono::DateTime<Utc>, String)>,
+        excluded_facets: &[String],
+        now: chrono::DateTime<Utc>,
+        limit: usize,
+    ) -> AppResult<Vec<EpisodeMasterDueRetry>> {
+        let facet_filter = if excluded_facets.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " AND t.facet NOT IN ({})",
+                bind_placeholders(excluded_facets.len())
+            )
+        };
+        let after_filter = if after.is_some() {
+            " AND (em.retry_after > {} OR (em.retry_after = {} AND em.episode_id > {}))"
+        } else {
+            ""
+        };
+        // Failed rows that are due, in `idx_poster_overlay_episode_masters_retry`
+        // order, so no sort; each one's episode, title and library row by
+        // primary key and the primary-file check through
+        // `idx_file_episode_map_one_primary_per_episode`. With nothing due
+        // the range is empty and no row is read.
+        let sql = format!(
+            "SELECT em.episode_id, e.title_id, e.image_url, em.failure_count, em.retry_after
+               FROM poster_overlay_episode_masters em
+               JOIN episodes e ON e.id = em.episode_id
+               JOIN titles t ON t.id = e.title_id
+               JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+              WHERE em.master_state = 'failed' AND em.retry_after <= {{}}{after_filter}
+                AND pol.episodes_enabled = {{}}{facet_filter}
+                AND e.image_url IS NOT NULL AND e.image_url <> ''
+                AND EXISTS (
+                    SELECT 1 FROM file_episode_map m
+                     WHERE m.episode_id = e.id AND m.role = 'primary'
+                )
+              ORDER BY em.retry_after, em.episode_id
+              LIMIT {{}}"
+        );
+        let mut args = vec![SqlArg::Timestamp(now)];
+        if let Some((retry_after, episode_id)) = after {
+            args.push(SqlArg::Timestamp(*retry_after));
+            args.push(SqlArg::Timestamp(*retry_after));
+            args.push(SqlArg::Text(episode_id.clone()));
+        }
+        args.push(SqlArg::Bool(true));
+        args.extend(excluded_facets.iter().cloned().map(SqlArg::Text));
+        args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
+        SqlRuntime::fetch_all(self.read(), &sql, &args)
+            .await?
+            .iter()
+            .map(|row| {
+                Ok(EpisodeMasterDueRetry {
+                    candidate: EpisodeMasterCandidate {
+                        episode_id: row.text("episode_id")?,
+                        title_id: row.text("title_id")?,
+                        image_url: row.text("image_url")?,
+                        failure_count: u32::try_from(non_negative(row.i64("failure_count")?))
+                            .unwrap_or(u32::MAX),
+                    },
+                    retry_after: row.timestamp("retry_after")?,
+                })
+            })
+            .collect()
+    }
+
+    async fn save_episode_master_fetches(&self, fetches: &[EpisodeMasterFetch]) -> AppResult<()> {
+        let statements = fetches
+            .iter()
+            .map(|fetch| {
+                let (state, master, small, fetched_at, reason, failures, retry_after) =
+                    match &fetch.outcome {
+                        EpisodeMasterOutcome::Ready { master, small } => (
+                            EpisodeMasterState::Ready,
+                            Some(master),
+                            Some(small),
+                            Some(fetch.at),
+                            None,
+                            0,
+                            None,
+                        ),
+                        EpisodeMasterOutcome::Failed {
+                            reason,
+                            retry_after,
+                        } => (
+                            EpisodeMasterState::Failed,
+                            None,
+                            None,
+                            None,
+                            Some(reason.clone()),
+                            1,
+                            Some(*retry_after),
+                        ),
+                    };
+                (
+                    // An episode deleted in the meantime is skipped. A
+                    // failure never replaces a ready master; a failure after
+                    // a failure counts up.
+                    "INSERT INTO poster_overlay_episode_masters
+                        (episode_id, title_id, master_state, source_identity,
+                         master_width, master_height, master_digest,
+                         small_width, small_height, small_digest,
+                         fetched_at, failure_reason, failure_count, retry_after, updated_at)
+                     SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+                      WHERE EXISTS (SELECT 1 FROM episodes WHERE id = {})
+                     ON CONFLICT (episode_id) DO UPDATE SET
+                        title_id = excluded.title_id,
+                        master_state = excluded.master_state,
+                        source_identity = excluded.source_identity,
+                        master_width = excluded.master_width,
+                        master_height = excluded.master_height,
+                        master_digest = excluded.master_digest,
+                        small_width = excluded.small_width,
+                        small_height = excluded.small_height,
+                        small_digest = excluded.small_digest,
+                        fetched_at = excluded.fetched_at,
+                        failure_reason = excluded.failure_reason,
+                        failure_count = CASE
+                            WHEN excluded.master_state = 'failed'
+                            THEN poster_overlay_episode_masters.failure_count + 1
+                            ELSE 0 END,
+                        retry_after = excluded.retry_after,
+                        updated_at = excluded.updated_at
+                      WHERE poster_overlay_episode_masters.master_state <> 'ready'
+                         OR excluded.master_state = 'ready'"
+                        .to_string(),
+                    vec![
+                        SqlArg::Text(fetch.episode_id.clone()),
+                        SqlArg::Text(fetch.title_id.clone()),
+                        SqlArg::Text(state.as_str().to_string()),
+                        SqlArg::Text(fetch.source_identity.clone()),
+                        SqlArg::OptI64(master.map(|image| i64::from(image.width))),
+                        SqlArg::OptI64(master.map(|image| i64::from(image.height))),
+                        SqlArg::OptText(master.map(|image| image.digest.clone())),
+                        SqlArg::OptI64(small.map(|image| i64::from(image.width))),
+                        SqlArg::OptI64(small.map(|image| i64::from(image.height))),
+                        SqlArg::OptText(small.map(|image| image.digest.clone())),
+                        SqlArg::OptTimestamp(fetched_at),
+                        SqlArg::OptText(reason),
+                        SqlArg::I64(failures),
+                        SqlArg::OptTimestamp(retry_after),
+                        SqlArg::Timestamp(fetch.at),
+                        SqlArg::Text(fetch.episode_id.clone()),
+                    ],
+                )
+            })
+            .collect();
+        self.write_all("save_episode_master_fetches", statements)
+            .await
+    }
+
+    async fn ready_episode_masters(
+        &self,
+        episode_ids: &[String],
+    ) -> AppResult<Vec<EpisodeMasterServed>> {
+        // Each id by the primary key, then its title and library row by
+        // theirs. Only a library with the episode switch on serves its
+        // masters. A ready row always carries both digests; the check keeps
+        // a row without them from being served.
+        let rows = self
+            .fetch_by_ids(
+                "SELECT em.episode_id, em.title_id, em.master_digest, em.small_digest,
+                        em.render_output_digest
+                   FROM poster_overlay_episode_masters em
+                   JOIN titles t ON t.id = em.title_id
+                   JOIN poster_overlay_libraries pol
+                     ON pol.library_id = t.library_id AND pol.episodes_enabled = {}
+                  WHERE em.episode_id IN ({ids}) AND em.master_state = 'ready'
+                    AND em.master_digest IS NOT NULL AND em.small_digest IS NOT NULL",
+                &[SqlArg::Bool(true)],
+                episode_ids,
+            )
+            .await?;
+        rows.iter()
+            .map(|row| {
+                Ok(EpisodeMasterServed {
+                    episode_id: row.text("episode_id")?,
+                    title_id: row.text("title_id")?,
+                    master_digest: row.text("master_digest")?,
+                    small_digest: row.text("small_digest")?,
+                    render_output_digest: row.opt_text("render_output_digest")?,
+                })
+            })
+            .collect()
+    }
+
+    async fn episode_master_counts(&self) -> AppResult<Vec<EpisodeMasterLibraryCounts>> {
+        // The switched-on libraries, their titles through a
+        // `titles(library_id, ...)` index, the episodes through
+        // `idx_episodes_title`, the primary-file check through
+        // `idx_file_episode_map_one_primary_per_episode` and the master row
+        // by its primary key. An episode with a primary file in several
+        // quality profiles counts once.
+        SqlRuntime::fetch_all(
+            self.read(),
+            "SELECT pol.library_id,
+                    COUNT(*) AS with_file,
+                    COUNT(CASE WHEN em.master_state = 'ready' THEN 1 END) AS ready,
+                    COUNT(CASE WHEN em.episode_id IS NULL
+                                AND e.image_url IS NOT NULL AND e.image_url <> ''
+                               THEN 1 END) AS pending
+               FROM poster_overlay_libraries pol
+               JOIN titles t ON t.library_id = pol.library_id
+               JOIN episodes e ON e.title_id = t.id
+               LEFT JOIN poster_overlay_episode_masters em ON em.episode_id = e.id
+              WHERE pol.episodes_enabled = {}
+                AND EXISTS (
+                    SELECT 1 FROM file_episode_map m
+                     WHERE m.episode_id = e.id AND m.role = 'primary'
+                )
+              GROUP BY pol.library_id",
+            &[SqlArg::Bool(true)],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok(EpisodeMasterLibraryCounts {
+                library_id: row.text("library_id")?,
+                with_file: row.i64("with_file")?,
+                ready: row.i64("ready")?,
+                // Read from the failure statement instead.
+                failed: 0,
+                pending: row.i64("pending")?,
+                top_failure_reason: None,
+            })
+        })
+        .collect()
+    }
+
+    async fn episode_master_failure_reasons(&self) -> AppResult<Vec<(String, String, i64)>> {
+        // Failed rows through the `master_state` prefix of
+        // `idx_poster_overlay_episode_masters_retry`, each one's title and
+        // library row by primary key, the primary-file check through
+        // `idx_file_episode_map_one_primary_per_episode`. Every failed row
+        // carries a reason, so the counts per reason add up to the failed
+        // episodes with a primary file in each switched-on library. The
+        // statement grows with failed rows, never with library size.
+        SqlRuntime::fetch_all(
+            self.read(),
+            "SELECT pol.library_id, em.failure_reason, COUNT(*) AS failures
+               FROM poster_overlay_episode_masters em
+               JOIN titles t ON t.id = em.title_id
+               JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+              WHERE em.master_state = 'failed' AND em.failure_reason IS NOT NULL
+                AND pol.episodes_enabled = {}
+                AND EXISTS (
+                    SELECT 1 FROM file_episode_map m
+                     WHERE m.episode_id = em.episode_id AND m.role = 'primary'
+                )
+              GROUP BY pol.library_id, em.failure_reason",
+            &[SqlArg::Bool(true)],
+        )
+        .await?
+        .iter()
+        .map(|row| {
+            Ok((
+                row.text("library_id")?,
+                row.text("failure_reason")?,
+                row.i64("failures")?,
+            ))
+        })
+        .collect()
+    }
+
+    async fn remove_episode_masters_without_primary(
+        &self,
+        title_ids: &[String],
+        excluded_facets: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        let facet_filter = if excluded_facets.is_empty() {
+            String::new()
+        } else {
+            format!(
+                "t.facet NOT IN ({}) AND ",
+                bind_placeholders(excluded_facets.len())
+            )
+        };
+        // The titles' episodes through `idx_episodes_title`, each one's
+        // master row by its primary key, its title row by primary key, and
+        // the primary-file check through
+        // `idx_file_episode_map_one_primary_per_episode`, whose predicate is
+        // the literal below. Whether an episode lost its file is read from
+        // the catalog, never from an event.
+        let sql = format!(
+            "SELECT em.episode_id, em.title_id
+               FROM episodes e
+               JOIN poster_overlay_episode_masters em ON em.episode_id = e.id
+               JOIN titles t ON t.id = e.title_id
+              WHERE {facet_filter}e.title_id IN ({{ids}})
+                AND NOT EXISTS (
+                    SELECT 1 FROM file_episode_map m
+                     WHERE m.episode_id = e.id AND m.role = 'primary'
+                )"
+        );
+        let facets: Vec<SqlArg> = excluded_facets.iter().cloned().map(SqlArg::Text).collect();
+        let found = self
+            .fetch_by_ids(&sql, &facets, title_ids)
+            .await?
+            .iter()
+            .map(|row| Ok((row.text("episode_id")?, row.text("title_id")?)))
+            .collect::<AppResult<Vec<(String, String)>>>()?;
+        if found.is_empty() {
+            return Ok(found);
+        }
+        // Rows by primary key. An episode given a primary file since the
+        // read keeps its row.
+        let ids = found
+            .iter()
+            .map(|(episode_id, _)| episode_id.clone())
+            .collect::<Vec<_>>();
+        let statements = self.delete_by_ids(
+            "DELETE FROM poster_overlay_episode_masters
+              WHERE episode_id IN ({ids})
+                AND NOT EXISTS (
+                    SELECT 1 FROM file_episode_map m
+                     WHERE m.episode_id = poster_overlay_episode_masters.episode_id
+                       AND m.role = 'primary'
+                )",
+            &ids,
+        );
+        self.write_all("remove_episode_masters_without_primary", statements)
+            .await?;
+        Ok(found)
+    }
+
+    async fn episode_master_titles(
+        &self,
+        episode_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        // By the primary key only.
+        self.fetch_by_ids(
+            "SELECT episode_id, title_id FROM poster_overlay_episode_masters
+              WHERE episode_id IN ({ids})",
+            &[],
+            episode_ids,
+        )
+        .await?
+        .iter()
+        .map(|row| Ok((row.text("episode_id")?, row.text("title_id")?)))
+        .collect()
     }
 
     async fn list_push_connections(&self) -> AppResult<Vec<PosterPushConnection>> {

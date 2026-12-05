@@ -6,6 +6,7 @@ mod collection_order;
 mod collections;
 mod dated;
 mod disk_estimate;
+mod episode_masters;
 mod fields;
 mod item_artwork;
 mod item_badges;
@@ -32,6 +33,15 @@ pub use dated::MAX_COUNTDOWN_LAYER_SIDE;
 pub use disk_estimate::{
     EPISODE_OVERLAY_BYTES_PER_EPISODE, OverlayDiskEstimate, OverlayDiskEstimateParts,
     OverlayDiskUsage, POSTER_OVERLAY_BYTES_PER_TITLE,
+};
+pub use episode_masters::{
+    EPISODE_MASTER_MAX_HEIGHT, EPISODE_MASTER_MAX_WIDTH, EPISODE_MASTER_SMALL_WIDTH,
+    EPISODE_MASTER_WEBP_QUALITY, EpisodeMasterCandidate, EpisodeMasterCleanup,
+    EpisodeMasterCountParts, EpisodeMasterDueRetry, EpisodeMasterFetch, EpisodeMasterFileRef,
+    EpisodeMasterFiles, EpisodeMasterImage, EpisodeMasterLibraryCounts, EpisodeMasterListing,
+    EpisodeMasterMade, EpisodeMasterOutcome, EpisodeMasterPassCounts, EpisodeMasterRemoval,
+    EpisodeMasterRequest, EpisodeMasterScope, EpisodeMasterServed, EpisodeMasterState,
+    EpisodeMasterSweep, EpisodeMasterVariant, episode_still_fetch_url, still_arrived,
 };
 pub use fields::{
     CHANNEL_LAYOUTS, EDITION_LABEL_SEPARATOR, EDITION_TOKEN_SEPARATOR, MAX_COUNTDOWN_DAYS,
@@ -76,6 +86,6 @@ pub use service::{
     PosterOverlayImageRead, PosterOverlayOutcome, PosterOverlayOverview,
     PosterOverlayOverviewParts, PosterOverlayPassProgress, PosterOverlayPassSummary,
     PosterOverlayPreview, PosterOverlayPreviewChoice, PosterPushTarget, episode_overlays_offered,
-    overlay_title_for_proxy_source,
+    master_episode_for_proxy_source, overlay_title_for_proxy_source,
 };
 pub use silo::{silo_content_ids, silo_season_content_id};
