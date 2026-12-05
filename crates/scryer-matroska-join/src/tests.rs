@@ -1798,6 +1798,36 @@ fn the_source_walk_refuses_what_the_join_refuses() {
     assert_eq!(e.reason(), crate::reasons::TRANSCODE_JOIN_ELEMENT_TOO_LARGE);
 }
 
+#[test]
+fn only_a_matroska_file_is_read_back_as_the_output() {
+    let limits = JoinLimits::default();
+    let (job, _, _) = plain_job();
+    let (out, _) = run(&job).unwrap();
+    // The first box of an ISO file and the first packet of a transport
+    // stream: containers the join never writes.
+    let mut mp4 = vec![0, 0, 0, 0x18];
+    mp4.extend_from_slice(b"ftypisom\0\0\x02\0isomiso2");
+    let mut ts = vec![0x47, 0x40, 0x00, 0x10];
+    ts.resize(188, 0xff);
+    for other in [&mp4[..], &ts[..], &b""[..]] {
+        let e = locate_difference(&out[..], 1, other, 1, &[0..1], &limits).unwrap_err();
+        assert_eq!(
+            e,
+            JoinError::NotMatroska {
+                input: InputRef::Output
+            }
+        );
+        assert_eq!(e.reason(), crate::reasons::TRANSCODE_JOIN_NOT_MATROSKA);
+        let e = digest_source(other, &[], &limits).unwrap_err();
+        assert_eq!(
+            e,
+            JoinError::NotMatroska {
+                input: InputRef::Source
+            }
+        );
+    }
+}
+
 /// The source holds thd packet 123 and `extras` laced (Xiph) into one block
 /// with no duration, so the extras have no timestamp; the output holds the
 /// frames unlaced, `out_extras` after packet 123 at their timestamps.
