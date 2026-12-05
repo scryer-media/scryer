@@ -10,6 +10,9 @@ use crate::ebml::{self, UNKNOWN_SIZE, id};
 use crate::error::{InputRef, JoinError, Malformation};
 use crate::job::JoinLimits;
 
+/// The highest DocTypeReadVersion the join reads.
+pub(crate) const MAX_DOC_TYPE_READ_VERSION: u64 = 3;
+
 /// A failure before it is tied to an input.
 #[derive(Debug)]
 pub(crate) enum RawErr {
@@ -226,6 +229,10 @@ impl TrackEntry {
 /// The header elements read before the first cluster.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct Header {
+    /// DocTypeVersion and DocTypeReadVersion from the EBML header, 1 when
+    /// absent (the EBML default).
+    pub doc_type_version: u64,
+    pub doc_type_read_version: u64,
     pub timestamp_scale: u64,
     pub title: Option<Vec<u8>>,
     pub tracks: Vec<TrackEntry>,
@@ -305,6 +312,8 @@ impl<R: Read> MkvReader<R> {
         }
         let ebml_head = self.src.payload(size, 4096, eid, at)?;
         let mut doc_ok = false;
+        self.header.doc_type_version = 1;
+        self.header.doc_type_read_version = 1;
         for c in ebml::children(&ebml_head) {
             let (cid, p) = c.map_err(|()| RawErr::Malformed {
                 at,
@@ -320,6 +329,23 @@ impl<R: Read> MkvReader<R> {
                 id::EBML_MAX_ID_LENGTH => v().is_none_or(|n| n > 4),
                 id::EBML_MAX_SIZE_LENGTH => v().is_none_or(|n| n > 8),
                 id::EBML_READ_VERSION => v().is_none_or(|n| n > 1),
+                id::DOC_TYPE_VERSION => match v() {
+                    Some(n) => {
+                        self.header.doc_type_version = n;
+                        false
+                    }
+                    None => true,
+                },
+                // A reader must understand this version to read the file.
+                // FFmpeg's demuxer refuses above 3, and the join copies
+                // elements it does not interpret, so it refuses the same.
+                id::DOC_TYPE_READ_VERSION => match v() {
+                    Some(n) if n <= MAX_DOC_TYPE_READ_VERSION => {
+                        self.header.doc_type_read_version = n;
+                        false
+                    }
+                    _ => true,
+                },
                 _ => false,
             };
             if unsupported {

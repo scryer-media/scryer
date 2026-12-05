@@ -20,6 +20,8 @@ const CLUSTER_MAX_BYTES: u64 = 5 << 20;
 const CLUSTER_MAX_NS: u64 = 5_000_000_000;
 /// Buffer for the output and for copying attachment data.
 const OUT_BUFFER: usize = 1 << 20;
+/// TrackType of a subtitle track.
+const TRACK_TYPE_SUBTITLE: u64 = 0x11;
 
 /// What the join wrote.
 #[derive(Debug, Clone, PartialEq)]
@@ -226,8 +228,14 @@ pub fn join<S: InputSource, W: Write + Seek>(
     ebml::put_uint(&mut ebml_head, id::EBML_MAX_ID_LENGTH, 4);
     ebml::put_uint(&mut ebml_head, id::EBML_MAX_SIZE_LENGTH, 8);
     ebml::put_elem(&mut ebml_head, id::DOC_TYPE, b"matroska");
-    ebml::put_uint(&mut ebml_head, id::DOC_TYPE_VERSION, 4);
-    ebml::put_uint(&mut ebml_head, id::DOC_TYPE_READ_VERSION, 2);
+    // At least what FFmpeg writes (4 and 2), and never below what the inputs
+    // whose headers are carried declare: their TrackEntry children are copied
+    // verbatim and may need it.
+    let carried = || seg0.iter().chain(side0.iter());
+    let doc_version = carried().map(|h| h.doc_type_version).fold(4, u64::max);
+    let doc_read_version = carried().map(|h| h.doc_type_read_version).fold(2, u64::max);
+    ebml::put_uint(&mut ebml_head, id::DOC_TYPE_VERSION, doc_version);
+    ebml::put_uint(&mut ebml_head, id::DOC_TYPE_READ_VERSION, doc_read_version);
     let mut buf = vec![];
     ebml::put_elem(&mut buf, id::EBML, &ebml_head);
     ebml::put_id(&mut buf, id::SEGMENT);
@@ -273,6 +281,18 @@ pub fn join<S: InputSource, W: Write + Seek>(
         ebml::put_elem(&mut buf, id::CHAPTERS, c);
         w.put(&buf)?;
     }
+    // Attachments go before the first cluster, where FFmpeg's muxer and
+    // mkvmerge both put them. The input's own copy sits before its first
+    // cluster too (the reader records it only there), so this rereads only
+    // the input's head.
+    if let Some(((offset, size), input)) = attachments {
+        seeks.push((id::ATTACHMENTS, w.pos - seg0_at));
+        let src: &S = match input {
+            InputRef::SidePiece(_) => &job.side[0].source,
+            InputRef::Segment(_) => &job.segments[0],
+        };
+        copy_attachments(src, input, offset, size, &mut w)?;
+    }
 
     // ---- packets
     let default_ticks: Vec<Option<f64>> = entries
@@ -285,6 +305,10 @@ pub fn join<S: InputSource, W: Write + Seek>(
         count: 0,
         cues: vec![],
         cue_track,
+        subtitle: entries
+            .iter()
+            .map(|t| t.kind == TRACK_TYPE_SUBTITLE)
+            .collect(),
         max_cues: limits.max_cue_points,
         max_ticks: i64::try_from((CLUSTER_MAX_NS / scale).max(1)).unwrap_or(i64::MAX),
         seg0_at,
@@ -424,25 +448,33 @@ pub fn join<S: InputSource, W: Write + Seek>(
 
     // ---- index and trailing elements
     let mut cue_points = 0u64;
-    if let Some(ct) = cue_track
-        && !clusters.cues.is_empty()
-    {
+    if !clusters.cues.is_empty() {
         seeks.push((id::CUES, w.pos - seg0_at));
+        // Blocks leave in merge order, which a subtitle may precede by less
+        // than its own duration; CuePoints go out in CueTime order.
+        clusters.cues.sort_unstable();
         let mut cues = vec![];
-        for (ts, cluster, rel) in &clusters.cues {
-            let mut ctp = vec![];
-            ebml::put_uint(&mut ctp, id::CUE_TRACK, ct);
-            ebml::put_uint(&mut ctp, id::CUE_CLUSTER_POSITION, *cluster);
-            ebml::put_uint(&mut ctp, id::CUE_RELATIVE_POSITION, *rel);
+        // Entries with the same CueTime share one CuePoint, as FFmpeg's
+        // muxer writes them.
+        for group in clusters.cues.chunk_by(|a, b| a.ts == b.ts) {
             let mut cp = vec![];
-            ebml::put_uint(&mut cp, id::CUE_TIME, *ts);
-            ebml::put_elem(&mut cp, id::CUE_TRACK_POSITIONS, &ctp);
+            ebml::put_uint(&mut cp, id::CUE_TIME, group[0].ts);
+            for c in group {
+                let mut ctp = vec![];
+                ebml::put_uint(&mut ctp, id::CUE_TRACK, c.track);
+                ebml::put_uint(&mut ctp, id::CUE_CLUSTER_POSITION, c.cluster);
+                ebml::put_uint(&mut ctp, id::CUE_RELATIVE_POSITION, c.rel);
+                if let Some(d) = c.duration {
+                    ebml::put_uint(&mut ctp, id::CUE_DURATION, d);
+                }
+                ebml::put_elem(&mut cp, id::CUE_TRACK_POSITIONS, &ctp);
+            }
             ebml::put_elem(&mut cues, id::CUE_POINT, &cp);
+            cue_points += 1;
         }
         let mut buf = vec![];
         ebml::put_elem(&mut buf, id::CUES, &cues);
         w.put(&buf)?;
-        cue_points = clusters.cues.len() as u64;
     }
 
     let durations: Vec<(u64, u64)> = stats
@@ -482,14 +514,6 @@ pub fn join<S: InputSource, W: Write + Seek>(
         let mut buf = vec![];
         ebml::put_elem(&mut buf, id::TAGS, &tags_payload);
         w.put(&buf)?;
-    }
-    if let Some(((offset, size), input)) = attachments {
-        seeks.push((id::ATTACHMENTS, w.pos - seg0_at));
-        let src: &S = match input {
-            InputRef::SidePiece(_) => &job.side[0].source,
-            InputRef::Segment(_) => &job.segments[0],
-        };
-        copy_attachments(src, input, offset, size, &mut w)?;
     }
 
     // ---- fix-ups
@@ -607,12 +631,26 @@ struct OpenCluster {
     has_blocks: bool,
 }
 
+/// One cue entry: CueTime, CueTrack, CueClusterPosition (in the segment),
+/// CueRelativePosition (in the cluster's data) and CueDuration.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+struct Cue {
+    ts: u64,
+    track: u64,
+    cluster: u64,
+    rel: u64,
+    duration: Option<u64>,
+}
+
 struct Clusters {
     current: Option<OpenCluster>,
     count: u64,
-    /// (CueTime, cluster position in the segment, position in the cluster).
-    cues: Vec<(u64, u64, u64)>,
+    cues: Vec<Cue>,
+    /// The video track: its key frames start clusters and are indexed.
     cue_track: Option<u64>,
+    /// Output tracks (by number - 1) whose key blocks are indexed with a
+    /// CueDuration: the subtitle tracks.
+    subtitle: Vec<bool>,
     max_cues: usize,
     max_ticks: i64,
     seg0_at: u64,
@@ -666,14 +704,29 @@ impl Clusters {
                 has_blocks: false,
             });
             self.count += 1;
-            if cue_key && b.ts >= 0 && self.cues.len() < self.max_cues {
-                self.cues
-                    .push((b.ts as u64, start - self.seg0_at, w.pos - (size_at + 8)));
-            }
         }
         let Some(c) = self.current.as_mut() else {
             return Ok(());
         };
+        let subtitle_key = b.key
+            && usize::try_from(track - 1)
+                .ok()
+                .and_then(|i| self.subtitle.get(i))
+                .copied()
+                .unwrap_or(false);
+        if (cue_key || subtitle_key) && b.ts >= 0 && self.cues.len() < self.max_cues {
+            self.cues.push(Cue {
+                ts: b.ts as u64,
+                track,
+                cluster: c.start - self.seg0_at,
+                rel: w.pos - (c.size_at + 8),
+                duration: if subtitle_key {
+                    b.duration.filter(|d| *d > 0)
+                } else {
+                    None
+                },
+            });
+        }
         c.has_blocks = true;
         let rel = i16::try_from(b.ts - c.ts).map_err(|_| JoinError::TimestampOutOfRange {
             input,

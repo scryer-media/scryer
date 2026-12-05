@@ -319,6 +319,45 @@ fn plain_join_keeps_every_packet_timestamp_and_track_property() {
     assert_eq!(header.chapters, side_header.chapters);
 }
 
+/// Replaces the one-byte DocTypeVersion and DocTypeReadVersion values the
+/// synthetic builder writes (4 and 2) in an input's EBML header.
+fn set_doc_versions(file: &mut [u8], version: u8, read_version: u8) {
+    let find = |f: &[u8], pat: &[u8]| f[..64].windows(pat.len()).position(|w| w == pat).unwrap();
+    let v = find(file, &[0x42, 0x87, 0x81, 4]);
+    file[v + 3] = version;
+    let r = find(file, &[0x42, 0x85, 0x81, 2]);
+    file[r + 3] = read_version;
+}
+
+#[test]
+fn doc_type_versions_cover_the_inputs_and_unreadable_versions_are_refused() {
+    // Plain inputs: FFmpeg's 4 and 2.
+    let (mut job, _, _) = plain_job();
+    let (out, _) = run(&job).unwrap();
+    let (h, _) = crate::reader::read_all(&out).unwrap();
+    assert_eq!((h.doc_type_version, h.doc_type_read_version), (4, 2));
+
+    // A carried input declaring more raises the output to match.
+    set_doc_versions(&mut job.side[0].source, 5, 3);
+    let (out, _) = run(&job).unwrap();
+    let (h, _) = crate::reader::read_all(&out).unwrap();
+    assert_eq!((h.doc_type_version, h.doc_type_read_version), (5, 3));
+
+    // A read version above 3 needs features no reference demuxer reads.
+    set_doc_versions(&mut job.segments[0], 4, 4);
+    let err = run(&job).unwrap_err();
+    assert!(
+        matches!(
+            err,
+            JoinError::Malformed {
+                what: crate::Malformation::UnsupportedEbml,
+                ..
+            }
+        ),
+        "{err:?}"
+    );
+}
+
 #[test]
 fn output_index_sizes_and_duration_are_consistent() {
     let (job, _, _) = plain_job();
@@ -349,11 +388,20 @@ fn output_index_sizes_and_duration_are_consistent() {
             id::INFO,
             id::TRACKS,
             id::CHAPTERS,
+            id::ATTACHMENTS,
             id::CUES,
-            id::TAGS,
-            id::ATTACHMENTS
+            id::TAGS
         ]
     );
+    // Attachments precede the first cluster, as both reference muxers
+    // write them.
+    let first_cluster = l.level1.iter().position(|e| e.0 == id::CLUSTER).unwrap();
+    let attachments = l
+        .level1
+        .iter()
+        .position(|e| e.0 == id::ATTACHMENTS)
+        .unwrap();
+    assert!(attachments < first_cluster);
 
     // Duration: the end of the last packet (subtitle 7 ends at 3600 + 400).
     let info = &l.level1.iter().find(|e| e.0 == id::INFO).unwrap().2;
@@ -367,31 +415,65 @@ fn output_index_sizes_and_duration_are_consistent() {
             .max(199.0 * 20.0 - 7.0 + 20.0)
     );
 
-    // Each cue names a cluster whose first block is a video key frame at CueTime.
+    // Cues index every video key frame (each starts its cluster) and every
+    // subtitle block with its CueDuration, as both reference muxers do.
+    // Each position points at the indexed block, CueTimes ascend, and
+    // entries at one time share a CuePoint.
     let cues = &l.level1.iter().find(|e| e.0 == id::CUES).unwrap().2;
-    let mut n = 0;
+    let (mut points, mut video, mut subs, mut last_time) = (0, 0, 0, None);
     for c in ebml::children(cues) {
         let (_, cp) = c.unwrap();
         let time = uint(cp, id::CUE_TIME);
-        let ctp = child(cp, id::CUE_TRACK_POSITIONS);
-        assert_eq!(uint(&ctp, id::CUE_TRACK), 1);
-        let cluster_pos = uint(&ctp, id::CUE_CLUSTER_POSITION);
-        let rel = uint(&ctp, id::CUE_RELATIVE_POSITION) as usize;
-        let cluster = l.level1.iter().find(|e| e.1 == cluster_pos).unwrap();
-        assert_eq!(cluster.0, id::CLUSTER);
-        let cts = uint(&cluster.2, id::CLUSTER_TIMESTAMP);
-        let (bid, il) = ebml::parse_id(&cluster.2[rel..]).unwrap();
-        assert_eq!(bid, id::SIMPLE_BLOCK);
-        let (_, sl) = ebml::parse_size(&cluster.2[rel + il..]).unwrap();
-        let block = &cluster.2[rel + il + sl..];
-        assert_eq!(block[0], 0x81, "track 1");
-        let ts = cts as i64 + i64::from(i16::from_be_bytes([block[1], block[2]]));
-        assert_eq!(ts as u64, time);
-        assert!(block[3] & 0x80 != 0, "key frame");
-        n += 1;
+        assert!(last_time.is_none_or(|t| t < time), "CueTimes ascend");
+        last_time = Some(time);
+        points += 1;
+        for e in ebml::children(cp) {
+            let (eid, ctp) = e.unwrap();
+            if eid != id::CUE_TRACK_POSITIONS {
+                continue;
+            }
+            let track = uint(ctp, id::CUE_TRACK);
+            let cluster_pos = uint(ctp, id::CUE_CLUSTER_POSITION);
+            let rel = uint(ctp, id::CUE_RELATIVE_POSITION) as usize;
+            let cluster = l.level1.iter().find(|e| e.1 == cluster_pos).unwrap();
+            assert_eq!(cluster.0, id::CLUSTER);
+            let cts = uint(&cluster.2, id::CLUSTER_TIMESTAMP);
+            let (bid, il) = ebml::parse_id(&cluster.2[rel..]).unwrap();
+            let (len, sl) = ebml::parse_size(&cluster.2[rel + il..]).unwrap();
+            let payload = &cluster.2[rel + il + sl..][..len as usize];
+            let block = match bid {
+                id::SIMPLE_BLOCK => payload.to_vec(),
+                id::BLOCK_GROUP => {
+                    assert_eq!(
+                        uint(ctp, id::CUE_DURATION),
+                        uint(payload, id::BLOCK_DURATION),
+                        "CueDuration is the block's duration"
+                    );
+                    child(payload, id::BLOCK)
+                }
+                other => panic!("cue points at element {other:x}"),
+            };
+            assert_eq!(u64::from(block[0] & 0x7F), track);
+            let ts = cts as i64 + i64::from(i16::from_be_bytes([block[1], block[2]]));
+            assert_eq!(ts as u64, time);
+            match track {
+                1 => {
+                    assert_eq!(bid, id::SIMPLE_BLOCK);
+                    assert!(block[3] & 0x80 != 0, "key frame");
+                    let (_, first) = ebml::children(&cluster.2)
+                        .map(Result::unwrap)
+                        .find(|(eid, _)| *eid != id::CLUSTER_TIMESTAMP)
+                        .unwrap();
+                    assert_eq!(first, &payload[..], "the key frame opens its cluster");
+                    video += 1;
+                }
+                4 => subs += 1,
+                t => panic!("cue for track {t}"),
+            }
+        }
     }
-    assert_eq!(n, 4);
-    assert_eq!(report.cue_points, 4);
+    assert_eq!((video, subs), (4, 8));
+    assert_eq!(report.cue_points, points);
 
     // Tags: track targets moved, run statistics replaced by measured DURATION.
     let tags = &l.level1.iter().find(|e| e.0 == id::TAGS).unwrap().2;

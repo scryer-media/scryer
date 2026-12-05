@@ -17,7 +17,7 @@
 //! block per open input (bounded by [`JoinLimits::max_block_bytes`]), the
 //! current segment's frame timestamps (bounded by
 //! [`JoinLimits::max_frames_per_segment`]) and one cue entry per video key
-//! frame that starts a cluster (bounded by [`JoinLimits::max_cue_points`]).
+//! frame and per subtitle block (bounded by [`JoinLimits::max_cue_points`]).
 //! One segment and every side piece are open at a time. No buffer is sized
 //! by a length read from an input: element payloads grow only as their
 //! bytes arrive. Parsing is iterative; nothing recurses on input structure.
@@ -25,12 +25,16 @@
 //! # Output
 //!
 //! The output is written front to back to a `Write + Seek` sink: the EBML
-//! header, then the Segment with a reserved SeekHead, Info, Tracks and
-//! Chapters, the clusters, then Cues, Tags and Attachments. Afterwards the
-//! join seeks back to fill in the Segment and cluster sizes, the Duration
-//! and the SeekHead. A cluster starts at each video key frame, and also
-//! when it would pass 5 MiB, 5 s, or the 16-bit relative timestamp range.
-//! Each cluster started by a video key frame gets a cue point.
+//! header, then the Segment with a reserved SeekHead, Info, Tracks,
+//! Chapters and Attachments, the clusters, then Cues and Tags. Afterwards
+//! the join seeks back to fill in the Segment and cluster sizes, the
+//! Duration and the SeekHead. A cluster starts at each video key frame, and
+//! also when it would pass 5 MiB, 5 s, or the 16-bit relative timestamp
+//! range. Every video key frame (each one starts its cluster) and every
+//! subtitle block gets a cue entry, the subtitle ones with a CueDuration;
+//! entries at the same time share a CuePoint. The [reference
+//! audit](#reference-audit) below sets each of these choices against
+//! FFmpeg's muxer and mkvmerge.
 //!
 //! # Timestamps
 //!
@@ -105,9 +109,74 @@
 //! - SegmentUID, linking elements, DateUTC and CRC-32 elements; the output
 //!   gets a fresh MuxingApp and WritingApp.
 //! - The inputs' Cues and SeekHead (rebuilt).
-//! - Without video segments and without a video track in the side stream,
-//!   no Cues are written.
+//! - Audio blocks are never indexed: an output without video and without
+//!   subtitles has no Cues.
 //! - EBML Void and CRC-32 inside track entries and block groups.
+//!
+//! # Limits
+//!
+//! - Side-track continuity between pieces is checked only through the
+//!   ledger: the resume timestamp, the key flag, the order against the
+//!   last joined block, and the block after the kept ones. A gap that the
+//!   ledger does not describe (no `resume_timestamp`, and an earlier piece
+//!   that ended exactly at its kept blocks) is not detected.
+//! - A piece whose ledger leaves a track open (`keep_packets: None`) owns
+//!   that track until it ends, so a later piece's blocks of the track, and
+//!   whatever that piece stages behind them, wait for it. The output is the
+//!   same; the interleave of the two pieces is serialised.
+//! - The EBML header is written before later inputs are opened, so
+//!   DocTypeVersion and DocTypeReadVersion cover the first segment and the
+//!   first side piece, whose header elements are the ones carried.
+//!
+//! # Reference audit
+//!
+//! Each layout and semantic choice set against FFmpeg's Matroska muxer and
+//! demuxer (`libavformat/matroskaenc.c`, `matroskadec.c`, `segment.c`;
+//! master c707d0ca, December 2026) and mkvmerge (MKVToolNix bdafb8f6,
+//! December 2026, on libebml 1f64c9a1 and libmatroska 68e93911). Function
+//! names are the references' own. Where the crate differs from both, the
+//! last column says why.
+//!
+//! | Choice | FFmpeg | mkvmerge | Crate |
+//! |---|---|---|---|
+//! | EBML header | `ebml_write_header`, called from `mkv_write_header`: EBMLVersion 1, EBMLReadVersion 1, MaxIDLength 4, MaxSizeLength 8, DocTypeVersion 4 (2 only for WebM without Opus, stereo or alpha), DocTypeReadVersion 2 | `src/common/doc_type_version_handler.cpp` `account` and `update_ebml_head`: both versions are the highest any written element needs (StereoMode raises the read version to 3); libebml defaults 4 and 8 for the lengths | 1, 1, 4, 8; DocTypeVersion and DocTypeReadVersion are FFmpeg's 4 and 2, raised to the carried inputs' own when those are higher, since their TrackEntry children are copied unread (mkvmerge's rule, applied to what is copied) |
+//! | Segment size | 8-byte unknown size, patched in `mkv_write_trailer` when seekable | `render_headers`: `WriteHead(out, 8)`, patched at the end | 8 bytes, patched |
+//! | SeekHead | `mkv_start_seekhead` reserves room for 7 entries, `mkv_write_seekhead` fills it and voids the rest | `render_headers` reserves a 4096-byte Void, replaced at the end | a 256-byte reserve (room for every level-1 element the join writes), rest voided, never a 1-byte gap |
+//! | Level-1 order | Info, Tracks, Chapters, Attachments, Tags (DURATION reserved, patched), Clusters, Cues | Info, Tracks, Void, Attachments, Chapters, Clusters, Cues, Tags (`render_headers`, `render_attachments`, `finish_file`) | Info, Tracks, Chapters, Attachments, Clusters, Cues, Tags: Tags last as mkvmerge does, so measured durations need no reserve |
+//! | Void after Tracks | none (a Void inside Tracks for CodecPrivate updates) | 1024 bytes for header changes by packetizers | none: the header is final when written |
+//! | Info | `mkv_write_info`: TimestampScale, Title, MuxingApp, WritingApp, SegmentUID (16 random bytes; left out in bit-exact mode), DateUTC only from `creation_time`, Duration patched | `render_headers`: DateUTC, SegmentUID, MuxingApp, WritingApp, Duration patched | TimestampScale, Title, MuxingApp, WritingApp, Duration patched. No SegmentUID and no DateUTC, as FFmpeg's bit-exact mode: the same inputs give the same bytes, and nothing links segments |
+//! | TrackEntry | `mkv_write_track`, `mkv_write_track_video`: number, random UID, FlagLacing 0, Name, Language (`und` default), flags, CodecID, CodecPrivate (`mkv_assemble_codecprivate`), DefaultDuration, CodecDelay (any audio with initial padding), SeekPreRoll (Opus, 80 ms), Colour and mastering metadata, BlockAdditionMapping (Dolby Vision), MaxBlockAdditionID on seekable output | built per packetizer from the source headers | every child the encoder's muxer wrote, verbatim, number renumbered, UID kept. Every carried field describes the whole stream (codec setup, frame rate, delay, colour, mapping), and segments must agree on it, so the joined file needs the same entry |
+//! | TrackUID | random (bit-exact: 1..n) | random unless asked | the input's, so Tags keep their targets; fresh only when missing, zero or repeated |
+//! | Cluster cut | `mkv_write_packet`: over 5 MiB, over 5000 ms, or a video key frame once the cluster passes 4 KiB; `mkv_write_packet_internal`: relative time outside int16 | `cluster_helper.cpp` `render_before_adding_if_necessary`: every video key frame, the int16 range, gaps; `render_after_adding_if_necessary`: 5 s, 65535 blocks, about 1.5 MB | every video key frame (mkvmerge), 5 MiB and 5 s (FFmpeg), the int16 range (both) |
+//! | Cluster timestamp | `FFMAX(0, ts)`; a block before zero gets a negative relative time | timestamps shifted so none is negative | 0 for blocks before zero, which keep their negative relative time (FFmpeg); below -32768 ticks refused instead of wrapping |
+//! | Interleave | audio held back one packet so a video key frame opens its cluster | packets queued per cluster, rendered in timestamp order | merged by timestamp; video wins ties, so a key frame opens its cluster |
+//! | SimpleBlock or BlockGroup | `mkv_write_block`: BlockGroup for subtitles, a duration that differs from DefaultDuration, Opus duration differing from its samples, DiscardPadding or BlockAdditions; otherwise SimpleBlock | `cluster_helper.cpp` `render` and `must_duration_be_set`: BlockGroup for a mandatory or non-default duration, BlockAdditions, codec state or DiscardPadding | the input's kind, with every BlockGroup child (BlockDuration, ReferenceBlock, DiscardPadding, BlockAdditions) copied |
+//! | Key flags | SimpleBlock bit 0x80 from the packet; BlockGroup non-key blocks get ReferenceBlock; subtitles always key | from the packetizer; ReferenceBlock from backward and forward references | flags byte copied; a BlockGroup is a key block when it has no ReferenceBlock (how both demuxers read it) |
+//! | Lacing | never (FlagLacing 0) | `LACING_AUTO` for tracks that allow it | lace bits and laced frames copied unparsed; the ledger counts blocks |
+//! | Cues | `mkv_write_packet_internal` and `mkv_add_cuepoint`: video key frames, subtitle blocks with CueDuration, audio only without video (one per cluster); `mkv_assemble_cues`: CueTime, CueTrack, CueClusterPosition, CueRelativePosition, CueDuration, same-time entries in one CuePoint; after the clusters | `add_to_cues_maybe` with `CUE_STRATEGY_IFRAMES` for video and subtitles, `CUE_STRATEGY_SPARSE` (0.5 s) for audio without video; `cues_c::postprocess_cues` sets CueRelativePosition and, for subtitles (`wants_cue_duration`), CueDuration; after the clusters | video key frames and subtitle blocks with CueDuration, the same fields, same-time entries in one CuePoint, after the clusters. Audio is never indexed: a transcode always has video |
+//! | Tags | `mkv_write_tags`: stream metadata plus a DURATION per track, reserved and patched | `set_track_statistics_tags`: BPS, DURATION, NUMBER_OF_FRAMES, NUMBER_OF_BYTES and `_STATISTICS_*` per track | the inputs' tags with targets moved; their per-run statistics dropped and one measured DURATION per track written (FFmpeg's set) |
+//! | Chapters, Attachments | before the clusters (`mkv_write_chapters`, `mkv_write_attachments`) | Attachments before the clusters; Chapters in a placeholder Void | both before the clusters, copied from the first side piece |
+//! | CRC-32 | in every level-1 element (`start_ebml_master_crc32`, `write_crc32` defaults on) | none (libebml `bChecksumUsedByDefault` is false) | none, as mkvmerge: the join streams and patches sizes after writing |
+//! | Size widths | minimal (elements built in dynamic buffers) | minimal (libebml `CodedSizeLength`) | minimal, except Segment and Cluster sizes: 8 bytes, patched after the cluster is written, so no cluster is buffered |
+//! | Live or pipe output | unknown-size Segment and Clusters, no Cues, 32 KiB and 1 s clusters | seekable output only | seekable output only (`Write + Seek`) |
+//! | TimestampScale | `timestamp_scale` option, 1 ms default; demuxer sets each stream's time base to the scale (`matroska_read_header`, times TrackTimestampScale) | `--timestamp-scale`, 1 ms default; reader converts to ns | the inputs' scale, which must agree; ticks carried, nothing converted |
+//! | EBML header checks on read | `matroska_read_header`: refuses EBMLReadVersion above 1, MaxSizeLength above 8, MaxIDLength above 4, DocTypeReadVersion above 3 (warns at 3) | `kax_reader_c` through libmatroska | the same refusals, as `UnsupportedEbml` |
+//! | Unknown sizes on read | `ebml_parse` accepts unknown-size Segments and Clusters, and other masters with a warning | `kax_file_c`: unknown-size level-1 elements followed to the next level-1 id | Segment and Cluster only; any other unknown size is refused |
+//! | Damaged input | `matroska_resync` scans for the next level-1 id | `kax_file_c::resync_to_level1_element` | refused, except an input that ends inside an element once its ledger is complete (a killed run's tail): a join must carry every packet exactly |
+//! | Lacing on read | `matroska_parse_laces`: Xiph, EBML and fixed | unlaced by libmatroska | not unlaced; blocks carried whole |
+//!
+//! Per codec, the join keeps what the encoder's muxer wrote, so these rules
+//! hold in the output exactly as in the inputs: H.264, HEVC and AV1
+//! CodecPrivate (avcC, hvcC, av1C) and key flags from the encoder; Opus
+//! pre-skip in CodecPrivate with CodecDelay and SeekPreRoll in the entry,
+//! and DiscardPadding only on a stream's last block (a killed run never
+//! reaches one, so none is joined mid-stream); TrueHD key flags only on
+//! major sync frames, so a copied track resumes at a sync frame (the join
+//! refuses a resume block that is not key); AC-3, E-AC-3 and DTS without
+//! CodecPrivate; AAC and FLAC CodecPrivate as written; PGS and text
+//! subtitles in BlockGroups with BlockDuration; Dolby Vision
+//! BlockAdditionMapping and HDR mastering and content light metadata in
+//! the video entry.
 //!
 //! Refusals are [`JoinError`] variants with a stable
 //! [`JoinError::reason`] code. A refusal can come after part of the output
