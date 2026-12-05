@@ -1,6 +1,7 @@
 use std::io::Cursor;
 use std::sync::Arc;
 
+use super::codec;
 use super::{normalize_title_image_source_url, title_image_blob_digest};
 use async_trait::async_trait;
 use fast_image_resize as fir;
@@ -64,7 +65,7 @@ const PROXY_AVIF_QUALITY: u8 = 60;
 /// survives the 15-byte thread name limit some platforms impose.
 const ARTWORK_THREAD_PREFIX: &str = "scry-aw-";
 
-fn artwork_pool(workers: usize) -> AppResult<rayon::ThreadPool> {
+pub(crate) fn artwork_pool(workers: usize) -> AppResult<rayon::ThreadPool> {
     if !matches!(workers, 2 | 4) {
         return Err(AppError::validation_refused(
             crate::error_reasons::MEDIA_ARTWORK_WORKER_COUNT_INVALID,
@@ -361,8 +362,19 @@ fn decode_artwork_with_format(bytes: &[u8]) -> AppResult<(SupportedImageFormat, 
             )
         })?;
     let max_pixels = source_pixel_limit();
-    refuse_oversized_dimensions(bytes, guessed_format, max_pixels)?;
-    let decoded = decode_source_image(bytes, guessed_format, max_pixels)?;
+    let decoded = match source_format {
+        // rav1d and libwebp check the declared size before decoding.
+        SupportedImageFormat::Avif => {
+            DynamicImage::ImageRgba8(decode_avif_rgba(bytes, max_pixels)?)
+        }
+        SupportedImageFormat::Webp => {
+            DynamicImage::ImageRgba8(decode_webp_rgba(bytes, max_pixels)?)
+        }
+        SupportedImageFormat::Jpeg | SupportedImageFormat::Png => {
+            refuse_oversized_dimensions(bytes, guessed_format, max_pixels)?;
+            decode_source_image(bytes, guessed_format, max_pixels)?
+        }
+    };
     // Converting by value frees the decoded buffer as soon as the RGBA
     // copy exists, and costs nothing when the decode is RGBA already.
     let rgba = apply_orientation(decoded, read_exif_orientation(bytes).unwrap_or(1)).into_rgba8();
@@ -373,6 +385,23 @@ fn decode_artwork_with_format(bytes: &[u8]) -> AppResult<(SupportedImageFormat, 
         ));
     }
     Ok((source_format, rgba))
+}
+
+/// An AVIF through rav1d, as straight-alpha RGBA.
+fn decode_avif_rgba(bytes: &[u8], max_pixels: u64) -> AppResult<RgbaImage> {
+    let picture = codec::decode_avif(bytes, max_pixels)?;
+    let mut rgba = vec![0; picture.rgba_len()];
+    picture.write_rgba(&mut rgba, codec::AlphaOutput::Straight)?;
+    RgbaImage::from_raw(picture.width(), picture.height(), rgba)
+        .ok_or_else(|| AppError::Repository("decoded AVIF has the wrong size".into()))
+}
+
+/// A WebP through libwebp, as straight-alpha RGBA.
+fn decode_webp_rgba(bytes: &[u8], max_pixels: u64) -> AppResult<RgbaImage> {
+    let mut rgba = Vec::new();
+    let (width, height) = codec::decode_webp_into(bytes, max_pixels, &mut rgba)?;
+    RgbaImage::from_raw(width, height, rgba)
+        .ok_or_else(|| AppError::Repository("decoded WebP has the wrong size".into()))
 }
 
 /// Reads a title image body, refusing it once it passes `max_source_bytes`
@@ -450,7 +479,7 @@ fn decode_source_image(
     })
 }
 
-fn oversized_image(message: String, max_pixels: u64, pixels: Option<u64>) -> AppError {
+pub(crate) fn oversized_image(message: String, max_pixels: u64, pixels: Option<u64>) -> AppError {
     let mut facts = vec![scryer_application::RefusalFact::new(
         "maxPixels",
         max_pixels.to_string(),

@@ -6,7 +6,7 @@ publish = false
 
 [features]
 default = ["image-processing"]
-image-processing = ["dep:fast_image_resize", "dep:image", "dep:kamadak-exif", "dep:zune-core", "dep:rayon", "dep:resvg"]
+image-processing = ["dep:avif-parse", "dep:fast_image_resize", "dep:image", "dep:kamadak-exif", "dep:libwebp-sys", "dep:rav1d", "dep:zune-core", "dep:rayon", "dep:resvg"]
 
 [dependencies]
 scryer-domain = { path = "../scryer-domain" }
@@ -19,6 +19,8 @@ scryer-infrastructure-crypto = { path = "../scryer-infrastructure-crypto" }
 scryer-infrastructure-workflow = { path = "../scryer-infrastructure-workflow" }
 scryer-infrastructure-library-search = { path = "../scryer-infrastructure-library-search" }
 async-trait = { workspace = true }
+# AVIF container parsing for the rav1d decoder.
+avif-parse = { version = "2.1", optional = true }
 blake3 = "1"
 chrono = { workspace = true }
 fast_image_resize = { version = "6", optional = true }
@@ -26,7 +28,13 @@ fast_image_resize = { version = "6", optional = true }
 # glyphs come from the embedded font and never from system fonts).
 image = { version = "0.25", default-features = false, features = ["avif", "jpeg", "png", "webp"], optional = true }
 kamadak-exif = { version = "0.6", optional = true }
+# WebP encode and decode: libwebp, built from source with its SIMD paths
+# (SSE2 on x86-64, NEON on ARM64), which it selects for the target itself.
+libwebp-sys = { version = "0.14.5", optional = true }
 quick-xml = { workspace = true }
+# AVIF decoding: rav1d. The crates.io `rav1d` cannot assemble its ARM64
+# sources; this fork can. 10- and 12-bit pictures decode too.
+rav1d = { package = "re_rav1d", version = "0.1.3", default-features = false, features = ["bitdepth_8", "bitdepth_16"], optional = true }
 rayon = { version = "=1.12.0", optional = true }
 resvg = { version = "0.48", default-features = false, features = ["text"], optional = true }
 reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider", "http2", "gzip", "brotli", "zstd", "deflate", "stream"] }
@@ -41,13 +49,18 @@ uuid = { workspace = true }
 zstd = { version = "0.14", default-features = false }
 zune-core = { version = "=0.5.4", optional = true }
 
-# AVIF encoding uses rav1e's assembly (AVX2 on x86-64, NEON on ARM64). The
-# x86-64 build needs NASM. Windows on ARM64 keeps the Rust-only encoder: MSVC
-# does not assemble rav1e's GNU-syntax NEON sources.
+# AVIF encoding uses rav1e's assembly (AVX2 on x86-64, NEON on ARM64) and
+# decoding uses rav1d's (SSE to AVX-512 on x86-64; NEON, dot product and i8mm
+# on ARM64), each picked at run time for the CPU. The x86-64 build needs NASM.
+# Windows on ARM64 keeps the Rust-only encoder and decoder: MSVC does not
+# assemble their GNU-syntax ARM sources.
 [target.'cfg(not(all(target_os = "windows", target_arch = "aarch64")))'.dependencies]
 image = { version = "0.25", default-features = false, features = ["nasm"], optional = true }
+rav1d = { package = "re_rav1d", version = "0.1.3", default-features = false, features = ["asm", "asm_arm64_dotprod", "asm_arm64_i8mm"], optional = true }
 
 [dev-dependencies]
+# Encodes the 10-bit, BT.709 and limited-range AVIFs the decoder is tested on.
+ravif = { version = "0.13", default-features = false }
 scryer-infrastructure-datastore = { path = "../scryer-infrastructure-datastore" }
 tempfile = "3"
 # Paused-clock tests (`start_paused`) run the runtime to idle.

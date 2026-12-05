@@ -123,6 +123,12 @@ opt-level = 3
 [profile.dev.package.ravif]
 opt-level = 3
 
+[profile.dev.package.re_rav1d]
+opt-level = 3
+
+[profile.dev.package.libwebp-sys]
+opt-level = 3
+
 [profile.dev.package.image]
 opt-level = 3
 
