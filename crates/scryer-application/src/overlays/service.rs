@@ -881,7 +881,7 @@ impl AppPosterOverlayServices {
 
         let values = served_fields.template_values();
         let fields_json = serde_json::to_string(&values).ok();
-        let rendered = engine
+        let mut rendered = engine
             .render(PosterOverlayRenderRequest {
                 original,
                 template_svg: template_svg.to_string(),
@@ -889,7 +889,9 @@ impl AppPosterOverlayServices {
                 keep_push_base,
             })
             .await?;
-        engine.write_outputs(title_id, &rendered).await?;
+        engine
+            .write_outputs(title_id, std::mem::take(&mut rendered.variants))
+            .await?;
 
         state.input_hash = Some(served);
         state.output_hash = Some(rendered.output_hash.clone());

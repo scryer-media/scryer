@@ -667,7 +667,10 @@ async fn with_avif_off_nothing_is_written_and_the_plain_poster_is_served() {
         .await
         .expect("render");
     assert!(rendered.variants.is_empty());
-    engine.write_outputs("title-a", &rendered).await.unwrap();
+    engine
+        .write_outputs("title-a", rendered.variants)
+        .await
+        .unwrap();
     for variant in PosterOverlayVariant::ALL {
         assert!(
             engine
@@ -1011,7 +1014,7 @@ async fn render_and_write(engine: &OverlayEngine, title_id: &str) {
         .await
         .expect("render");
     engine
-        .write_outputs(title_id, &rendered)
+        .write_outputs(title_id, rendered.variants)
         .await
         .expect("write");
 }

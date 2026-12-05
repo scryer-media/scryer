@@ -3218,6 +3218,29 @@ async fn removing_a_capture_takes_the_directories_it_leaves_empty() {
     assert!(dir.path().join("overlays").exists());
 }
 
+#[tokio::test]
+async fn a_capture_directory_already_gone_keeps_the_directories_above_it() {
+    use scryer_application::overlays::{ItemArtworkKind, PosterOverlayEngine};
+    let dir = tempfile::tempdir().unwrap();
+    let engine = OverlayEngine::new(dir.path(), Arc::new(ScriptedFetch::default())).unwrap();
+    // The connection directory is empty and its season directory is missing:
+    // the walk stops at the missing one, as it stops at any it cannot remove.
+    let connection = dir.path().join("overlays/item-originals/connection-1");
+    std::fs::create_dir_all(&connection).unwrap();
+    let unrelated = dir
+        .path()
+        .join("overlays/item-originals/connection-2/season/season-1");
+    std::fs::create_dir_all(unrelated.parent().unwrap()).unwrap();
+    std::fs::write(&unrelated, b"kept").unwrap();
+
+    engine
+        .remove_item_original("connection-1", ItemArtworkKind::Season, "season-1")
+        .await
+        .unwrap();
+    assert!(connection.is_dir());
+    assert!(unrelated.exists());
+}
+
 /// Noon today in the local zone, so N days on is N calendar days on.
 fn local_noon() -> DateTime<Utc> {
     chrono::Local::now()

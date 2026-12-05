@@ -379,7 +379,7 @@ impl PosterOverlayEngine for UnusedOverlayEngine {
     async fn write_outputs(
         &self,
         title_id: &str,
-        rendered: &PosterOverlayRendered,
+        variants: Vec<(PosterOverlayVariant, Vec<u8>)>,
     ) -> AppResult<()> {
         unimplemented!("no poster is rendered")
     }

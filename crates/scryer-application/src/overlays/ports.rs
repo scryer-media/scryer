@@ -1229,10 +1229,11 @@ pub trait PosterOverlayEngine: Send + Sync {
         format: PushImageFormat,
         change_key: &str,
     ) -> AppResult<Vec<u8>>;
+    /// Write the rendered variants, taking them so no copy is made.
     async fn write_outputs(
         &self,
         title_id: &str,
-        rendered: &PosterOverlayRendered,
+        variants: Vec<(PosterOverlayVariant, Vec<u8>)>,
     ) -> AppResult<()>;
     async fn read_output(
         &self,

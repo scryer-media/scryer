@@ -40,8 +40,13 @@
 //! its temp sibling, only for a title that was deleted or whose poster state
 //! housekeeping has just purged, and only after that commit.
 
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+
+use scryer_application::disk::{
+    Access, Disk, DiskError, IfPresent, Parents, Removal, Remove, Replace,
+};
 
 use async_trait::async_trait;
 use scryer_application::overlays::{
@@ -277,32 +282,35 @@ fn temp_name(name: &str) -> String {
     format!(".{name}.tmp")
 }
 
-fn io_error(action: &str, path: &Path, error: std::io::Error) -> AppError {
+fn io_error(action: &str, path: &Path, error: DiskError) -> AppError {
+    let error = std::io::Error::from(error);
     AppError::Repository(format!("failed to {action} {}: {error}", path.display()))
 }
 
 /// Write `bytes` beside `target` and rename over it, so readers never see a
 /// partial file.
-async fn write_atomic(dir: &Path, name: &str, bytes: &[u8]) -> AppResult<()> {
-    tokio::fs::create_dir_all(dir)
+async fn write_atomic(dir: &Path, name: &str, bytes: Vec<u8>) -> AppResult<()> {
+    let disk = Disk::process();
+    disk.create_dir(dir, Parents::Create)
         .await
         .map_err(|error| io_error("create", dir, error))?;
     let temp = dir.join(temp_name(name));
     let target = dir.join(name);
-    tokio::fs::write(&temp, bytes)
+    disk.write(&temp, bytes, Replace::Allowed, Access::Default)
         .await
         .map_err(|error| io_error("write", &temp, error))?;
-    tokio::fs::rename(&temp, &target)
+    disk.move_replacing(&temp, &target)
         .await
-        .map_err(|error| io_error("replace", &target, error))
+        .map_err(|error| io_error("replace", &target, error))?;
+    Ok(())
 }
 
 async fn read_optional(path: &Path) -> AppResult<Option<Vec<u8>>> {
-    match tokio::fs::read(path).await {
-        Ok(bytes) => Ok(Some(bytes)),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-        Err(error) => Err(io_error("read", path, error)),
-    }
+    Disk::process()
+        .read(path)
+        .await
+        .if_present()
+        .map_err(|error| io_error("read", path, error))
 }
 
 /// A captured original is the user's artwork; one of Scryer's own copies is
@@ -317,19 +325,25 @@ fn refuse_marked(bytes: &[u8]) -> AppResult<()> {
 }
 
 async fn remove_if_present(path: &Path) -> AppResult<()> {
-    match tokio::fs::remove_file(path).await {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(io_error("remove", path, error)),
-    }
+    // A file already gone is `Removal::AlreadyAbsent`, not a failure.
+    Disk::process()
+        .remove(path, Remove::File)
+        .await
+        .map(drop)
+        .map_err(|error| io_error("remove", path, error))
 }
 
 /// Remove `dir` and then up to `levels - 1` of its lexical ancestors, each
 /// only when empty, stopping at the first that is not. Non-recursive: a
 /// directory that still holds anything, or is a symlink, stays.
 async fn remove_empty_dirs(dir: &Path, levels: usize) {
+    let disk = Disk::process();
     for dir in dir.ancestors().take(levels) {
-        if tokio::fs::remove_dir(dir).await.is_err() {
+        // A directory already gone stops the walk too, as a failure does.
+        if !matches!(
+            disk.remove(dir, Remove::EmptyDir).await,
+            Ok(Removal::Removed)
+        ) {
             return;
         }
     }
@@ -338,13 +352,11 @@ async fn remove_empty_dirs(dir: &Path, levels: usize) {
 /// Remove a directory and everything in it, or a symlink in its place
 /// without following it. Missing is fine. Runs on the blocking pool.
 async fn remove_tree(target: PathBuf) -> AppResult<()> {
-    tokio::task::spawn_blocking(move || match std::fs::remove_dir_all(&target) {
-        Ok(()) => Ok(()),
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-        Err(error) => Err(io_error("remove", &target, error)),
-    })
-    .await
-    .map_err(|error| AppError::Repository(format!("removing kept images failed: {error}")))?
+    Disk::process()
+        .remove(&target, Remove::Tree)
+        .await
+        .map(drop)
+        .map_err(|error| io_error("remove", &target, error))
 }
 
 #[async_trait]
@@ -363,7 +375,8 @@ impl PosterOverlayEngine for OverlayEngine {
             .on_pool("poster master encode", move |_| encode_master(&fetched))
             .await?;
         let dir = self.masters_dir();
-        write_atomic(&dir, &name, &master).await?;
+        // The master is returned as well, so the disk write takes a copy.
+        write_atomic(&dir, &name, master.clone()).await?;
         Ok(StoredOriginal {
             path: dir.join(name).to_string_lossy().into_owned(),
             master,
@@ -452,7 +465,7 @@ impl PosterOverlayEngine for OverlayEngine {
                 normalize_collection_logo(&bytes)
             })
             .await?;
-        write_atomic(&self.collection_logos_dir(), &name, &png).await
+        write_atomic(&self.collection_logos_dir(), &name, png).await
     }
 
     async fn read_collection_logo(&self, subscription_id: &str) -> AppResult<Option<Vec<u8>>> {
@@ -462,26 +475,38 @@ impl PosterOverlayEngine for OverlayEngine {
 
     async fn collection_logo_ids(&self) -> AppResult<std::collections::HashSet<String>> {
         let dir = self.collection_logos_dir();
-        let mut ids = std::collections::HashSet::new();
-        let mut entries = match tokio::fs::read_dir(&dir).await {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => return Ok(ids),
-            Err(error) => return Err(io_error("list", &dir, error)),
-        };
-        while let Some(entry) = entries
-            .next_entry()
-            .await
-            .map_err(|error| io_error("list", &dir, error))?
-        {
-            let name = entry.file_name();
-            let Some(id) = name.to_str().and_then(|name| name.strip_suffix(".png")) else {
-                continue;
-            };
-            if checked_collection_id(id).is_ok() {
-                ids.insert(id.to_string());
-            }
+        // Names only: no entry's kind is read.
+        let disk = Disk::process();
+        let found = disk.visit(
+            dir.clone(),
+            Ok(std::collections::HashSet::new()),
+            |ids: &mut Result<std::collections::HashSet<String>, DiskError>, entry| {
+                let entry = match entry {
+                    Ok(entry) => entry,
+                    Err(error) => {
+                        *ids = Err(error);
+                        return ControlFlow::Break(());
+                    }
+                };
+                let id = entry
+                    .path()
+                    .file_name()
+                    .and_then(|name| name.to_str())
+                    .and_then(|name| name.strip_suffix(".png"));
+                if let (Ok(ids), Some(id)) = (ids.as_mut(), id)
+                    && checked_collection_id(id).is_ok()
+                {
+                    ids.insert(id.to_string());
+                }
+                ControlFlow::Continue(())
+            },
+        );
+        // Only a missing directory reads as no logos; a failed entry fails.
+        match found.await.if_present() {
+            Ok(None) => Ok(std::collections::HashSet::new()),
+            Ok(Some(ids)) => ids.map_err(|error| io_error("list", &dir, error)),
+            Err(error) => Err(io_error("list", &dir, error)),
         }
-        Ok(ids)
     }
 
     async fn render_collection_poster(
@@ -504,11 +529,11 @@ impl PosterOverlayEngine for OverlayEngine {
     async fn write_outputs(
         &self,
         title_id: &str,
-        rendered: &PosterOverlayRendered,
+        mut variants: Vec<(PosterOverlayVariant, Vec<u8>)>,
     ) -> AppResult<()> {
         let dir = self.output_dir(title_id)?;
         // With AVIF off nothing is served from here: the plain poster is.
-        if rendered.variants.is_empty() {
+        if variants.is_empty() {
             return Ok(());
         }
         // Smaller variants first: `full.avif` landing last means a complete
@@ -518,11 +543,10 @@ impl PosterOverlayEngine for OverlayEngine {
             PosterOverlayVariant::W250,
             PosterOverlayVariant::Full,
         ] {
-            let bytes = rendered
-                .variants
-                .iter()
+            let bytes = variants
+                .iter_mut()
                 .find(|(candidate, _)| *candidate == variant)
-                .map(|(_, bytes)| bytes)
+                .map(|(_, bytes)| std::mem::take(bytes))
                 .ok_or_else(|| {
                     AppError::Repository(format!(
                         "overlay render is missing the {} variant",
@@ -550,11 +574,8 @@ impl PosterOverlayEngine for OverlayEngine {
             remove_if_present(&dir.join(temp_name(&name))).await?;
         }
         // Non-recursive: fails harmlessly if anything unexpected remains.
-        match tokio::fs::remove_dir(&dir).await {
-            Ok(()) => Ok(()),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(()),
-            Err(_) => Ok(()),
-        }
+        let _ = Disk::process().remove(&dir, Remove::EmptyDir).await;
+        Ok(())
     }
 
     async fn remove_master(&self, title_id: &str) -> AppResult<()> {
@@ -583,7 +604,7 @@ impl PosterOverlayEngine for OverlayEngine {
     ) -> AppResult<()> {
         refuse_marked(&bytes)?;
         let (dir, name) = self.item_original_path(connection_id, kind, entity_id)?;
-        write_atomic(&dir, &name, &bytes).await
+        write_atomic(&dir, &name, bytes).await
     }
 
     async fn read_server_poster(
