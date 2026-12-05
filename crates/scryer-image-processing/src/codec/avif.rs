@@ -109,6 +109,10 @@ pub(crate) const PIXELS_PER_TILE: usize = 300 * 300;
 /// exceed the target, and requesting it yields exactly that many tiles.
 /// The pool never enters into it.
 pub(crate) fn picture_tiles(width: u32, height: u32, speed: u8, quality: u8) -> usize {
+    // An empty picture has no layout; the encode refuses it afterwards.
+    if width == 0 || height == 0 {
+        return 1;
+    }
     let wanted = (width as usize * height as usize) / PIXELS_PER_TILE;
     let target = 1
         << wanted
