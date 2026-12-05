@@ -3,6 +3,9 @@ name = "scryer-matroska-join"
 version = "0.23.3"
 edition.workspace = true
 
+[dependencies]
+crc-turbo = { workspace = true }
+
 [features]
 # Builders for synthetic Matroska inputs. Only tests and the measurement
 # example turn it on.

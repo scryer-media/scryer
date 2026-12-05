@@ -288,6 +288,68 @@ pub(crate) fn put_float(out: &mut Vec<u8>, eid: u32, v: f64) {
     put_elem(out, eid, &v.to_be_bytes());
 }
 
+// ---------------------------------------------------------------- CRC-32
+
+/// The CRC-32 Matroska stores in an `EBMLCrc32` element: the IEEE (zlib)
+/// CRC-32, reflected, initial value and final XOR all ones. FFmpeg's muxer
+/// computes it with `AV_CRC_32_IEEE_LE` from `UINT32_MAX` and XORs the
+/// result with `UINT32_MAX` (`end_ebml_master_crc32`); libebml's
+/// `EbmlCrc32` uses the same table, start and final XOR (`CRC32_NEGL`).
+/// crc-turbo names that variant CRC-32/ISO-HDLC.
+pub(crate) const CRC32_ALGORITHM: crc_turbo::CrcAlgorithm = crc_turbo::CrcAlgorithm::Crc32IsoHdlc;
+
+/// The length of a CRC-32 element: id 0xBF, size 0x84, four value bytes.
+pub(crate) const CRC32_ELEMENT_LEN: usize = 6;
+
+/// CRC-32 of `b`.
+pub(crate) fn crc32(b: &[u8]) -> u32 {
+    // A 32-bit CRC fits; crc-turbo returns every width as u64.
+    crc_turbo::checksum(CRC32_ALGORITHM, b) as u32
+}
+
+/// A CRC-32 element holding `crc`. The value is stored little-endian, as
+/// FFmpeg writes it (`AV_WL32`) and libebml renders it (the native-order
+/// `m_crc_final` with the table chosen per byte order).
+pub(crate) fn crc32_element(crc: u32) -> [u8; CRC32_ELEMENT_LEN] {
+    let v = crc.to_le_bytes();
+    [0xBF, 0x84, v[0], v[1], v[2], v[3]]
+}
+
+/// A level-1 master: its CRC-32 element as the first child, covering every
+/// byte of the payload after it, as both FFmpeg and libebml place it.
+pub(crate) fn put_master_crc(out: &mut Vec<u8>, eid: u32, payload: &[u8]) {
+    put_id(out, eid);
+    put_size(out, (CRC32_ELEMENT_LEN + payload.len()) as u64);
+    out.extend_from_slice(&crc32_element(crc32(payload)));
+    out.extend_from_slice(payload);
+}
+
+/// `b`, a well-formed run of elements, without its CRC-32 elements; every
+/// other element is kept byte for byte. A copied master gets a fresh CRC-32
+/// over what is written, so the input's own would be stale or a duplicate.
+pub(crate) fn without_crc32(b: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(b.len());
+    let mut rest = b;
+    while !rest.is_empty() {
+        let parsed = (|| {
+            let (eid, il) = parse_id(rest)?;
+            let (size, sl) = parse_size(&rest[il..])?;
+            let end = (il + sl).checked_add(usize::try_from(size).ok()?)?;
+            (end <= rest.len()).then_some((eid, end))
+        })();
+        let Some((eid, end)) = parsed else {
+            // Not well formed: keep the rest as it is.
+            out.extend_from_slice(rest);
+            break;
+        };
+        if eid != id::CRC32 {
+            out.extend_from_slice(&rest[..end]);
+        }
+        rest = &rest[end..];
+    }
+    out
+}
+
 /// A Void element of exactly `n` bytes (`n` >= 2).
 pub(crate) fn void(n: usize) -> Vec<u8> {
     let mut v = Vec::with_capacity(n);

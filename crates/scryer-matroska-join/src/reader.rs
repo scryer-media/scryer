@@ -451,7 +451,9 @@ impl<R: Read> MkvReader<R> {
                         &mut self.header.tags
                     };
                     if slot.is_none() {
-                        *slot = Some(b);
+                        // The input's own CRC-32 is not carried: the join
+                        // writes a fresh one over what it writes.
+                        *slot = Some(ebml::without_crc32(&b));
                     }
                 }
                 id::ATTACHMENTS => {

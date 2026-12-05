@@ -106,8 +106,14 @@
 //! - Header elements of later segments and pieces (they must describe the
 //!   same tracks; their chapters, tags and attachments are ignored), and
 //!   Chapters, Tags or Attachments that appear only after the first cluster.
-//! - SegmentUID, linking elements, DateUTC and CRC-32 elements; the output
-//!   gets a fresh MuxingApp and WritingApp.
+//! - SegmentUID, linking elements and DateUTC; the output gets a fresh
+//!   MuxingApp and WritingApp.
+//! - The inputs' CRC-32 elements: every level-1 master the join writes gets
+//!   its own, over the bytes it writes (see the audit below). A CRC-32 in
+//!   an input's Chapters, Tags or Attachments is dropped, never copied
+//!   beside the new one; one inside a nested master that is copied whole
+//!   (a chapter atom, say) stays, and still matches the unchanged bytes it
+//!   covers.
 //! - The inputs' Cues and SeekHead (rebuilt).
 //! - Audio blocks are never indexed: an output without video and without
 //!   subtitles has no Cues.
@@ -124,9 +130,6 @@
 //!   that track until it ends, so a later piece's blocks of the track, and
 //!   whatever that piece stages behind them, wait for it. The output is the
 //!   same; the interleave of the two pieces is serialised.
-//! - The EBML header is written before later inputs are opened, so
-//!   DocTypeVersion and DocTypeReadVersion cover the first segment and the
-//!   first side piece, whose header elements are the ones carried.
 //!
 //! # Reference audit
 //!
@@ -139,7 +142,7 @@
 //!
 //! | Choice | FFmpeg | mkvmerge | Crate |
 //! |---|---|---|---|
-//! | EBML header | `ebml_write_header`, called from `mkv_write_header`: EBMLVersion 1, EBMLReadVersion 1, MaxIDLength 4, MaxSizeLength 8, DocTypeVersion 4 (2 only for WebM without Opus, stereo or alpha), DocTypeReadVersion 2 | `src/common/doc_type_version_handler.cpp` `account` and `update_ebml_head`: both versions are the highest any written element needs (StereoMode raises the read version to 3); libebml defaults 4 and 8 for the lengths | 1, 1, 4, 8; DocTypeVersion and DocTypeReadVersion are FFmpeg's 4 and 2, raised to the carried inputs' own when those are higher, since their TrackEntry children are copied unread (mkvmerge's rule, applied to what is copied) |
+//! | EBML header | `ebml_write_header`, called from `mkv_write_header`: EBMLVersion 1, EBMLReadVersion 1, MaxIDLength 4, MaxSizeLength 8, DocTypeVersion 4 (2 only for WebM without Opus, stereo or alpha), DocTypeReadVersion 2 | `src/common/doc_type_version_handler.cpp` `account` and `update_ebml_head`: both versions are the highest any written element needs (StereoMode raises the read version to 3); libebml defaults 4 and 8 for the lengths | 1, 1, 4, 8; DocTypeVersion and DocTypeReadVersion are FFmpeg's 4 and 2, raised to the highest any input declares, since every input's blocks and TrackEntry children are copied unread (mkvmerge's rule, applied to what is copied). Every input's EBML head and Tracks are read before any output, so the head is written once and nothing is buffered |
 //! | Segment size | 8-byte unknown size, patched in `mkv_write_trailer` when seekable | `render_headers`: `WriteHead(out, 8)`, patched at the end | 8 bytes, patched |
 //! | SeekHead | `mkv_start_seekhead` reserves room for 7 entries, `mkv_write_seekhead` fills it and voids the rest | `render_headers` reserves a 4096-byte Void, replaced at the end | a 256-byte reserve (room for every level-1 element the join writes), rest voided, never a 1-byte gap |
 //! | Level-1 order | Info, Tracks, Chapters, Attachments, Tags (DURATION reserved, patched), Clusters, Cues | Info, Tracks, Void, Attachments, Chapters, Clusters, Cues, Tags (`render_headers`, `render_attachments`, `finish_file`) | Info, Tracks, Chapters, Attachments, Clusters, Cues, Tags: Tags last as mkvmerge does, so measured durations need no reserve |
@@ -156,8 +159,8 @@
 //! | Cues | `mkv_write_packet_internal` and `mkv_add_cuepoint`: video key frames, subtitle blocks with CueDuration, audio only without video (one per cluster); `mkv_assemble_cues`: CueTime, CueTrack, CueClusterPosition, CueRelativePosition, CueDuration, same-time entries in one CuePoint; after the clusters | `add_to_cues_maybe` with `CUE_STRATEGY_IFRAMES` for video and subtitles, `CUE_STRATEGY_SPARSE` (0.5 s) for audio without video; `cues_c::postprocess_cues` sets CueRelativePosition and, for subtitles (`wants_cue_duration`), CueDuration; after the clusters | video key frames and subtitle blocks with CueDuration, the same fields, same-time entries in one CuePoint, after the clusters. Audio is never indexed: a transcode always has video |
 //! | Tags | `mkv_write_tags`: stream metadata plus a DURATION per track, reserved and patched | `set_track_statistics_tags`: BPS, DURATION, NUMBER_OF_FRAMES, NUMBER_OF_BYTES and `_STATISTICS_*` per track | the inputs' tags with targets moved; their per-run statistics dropped and one measured DURATION per track written (FFmpeg's set) |
 //! | Chapters, Attachments | before the clusters (`mkv_write_chapters`, `mkv_write_attachments`) | Attachments before the clusters; Chapters in a placeholder Void | both before the clusters, copied from the first side piece |
-//! | CRC-32 | in every level-1 element (`start_ebml_master_crc32`, `write_crc32` defaults on) | none (libebml `bChecksumUsedByDefault` is false) | none, as mkvmerge: the join streams and patches sizes after writing |
-//! | Size widths | minimal (elements built in dynamic buffers) | minimal (libebml `CodedSizeLength`) | minimal, except Segment and Cluster sizes: 8 bytes, patched after the cluster is written, so no cluster is buffered |
+//! | CRC-32 | in every level-1 master (`start_ebml_master_crc32` reserves 6 bytes as the first child; `end_ebml_master_crc32` stores `av_crc(AV_CRC_32_IEEE_LE, UINT32_MAX, ...) ^ UINT32_MAX` over every payload byte after it, little-endian with `AV_WL32`); option `write_crc32`, on by default, off for WebM. The demuxer skips CRC-32 elements without checking them (`ebml_parse`) | none by default (libebml `bChecksumUsedByDefault` is false); when used, `EbmlMaster::RenderData` puts it first and `EbmlCrc32::FillCRC32` covers the rest of the payload with the same IEEE CRC (`CRC32_NEGL` start and final XOR), and `EbmlMaster::VerifyChecksum` checks it on request | FFmpeg's: first child of SeekHead, Info, Tracks, Chapters, Attachments, every Cluster, Cues and Tags, the same CRC (crc-turbo's CRC-32/ISO-HDLC) over the same bytes, stored little-endian. Clusters and Attachments are streamed: the CRC runs over the bytes as they are written and is patched with the size; an AttachedFile's head, patched after its data, joins the running CRC by CRC combination. Info is rewritten whole when its Duration is known. Input CRC-32s are not verified, as neither reference does by default |
+//! | Size widths | minimal (elements built in dynamic buffers) | minimal (libebml `CodedSizeLength`) | minimal, except Segment, Cluster, Attachments and AttachedFile sizes: 8 bytes, patched after the payload is written, so nothing is buffered |
 //! | Live or pipe output | unknown-size Segment and Clusters, no Cues, 32 KiB and 1 s clusters | seekable output only | seekable output only (`Write + Seek`) |
 //! | TimestampScale | `timestamp_scale` option, 1 ms default; demuxer sets each stream's time base to the scale (`matroska_read_header`, times TrackTimestampScale) | `--timestamp-scale`, 1 ms default; reader converts to ns | the inputs' scale, which must agree; ticks carried, nothing converted |
 //! | EBML header checks on read | `matroska_read_header`: refuses EBMLReadVersion above 1, MaxSizeLength above 8, MaxIDLength above 4, DocTypeReadVersion above 3 (warns at 3) | `kax_reader_c` through libmatroska | the same refusals, as `UnsupportedEbml` |

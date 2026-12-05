@@ -209,7 +209,10 @@ struct Layout {
     level1: Vec<(u32, u64, Vec<u8>)>,
 }
 
-fn layout(bytes: &[u8]) -> Layout {
+/// The level-1 layout of a file; `crc` asserts that every level-1 master
+/// carries a valid CRC-32 (the join's output does, the synthetic inputs do
+/// not).
+fn layout_of(bytes: &[u8], crc: bool) -> Layout {
     let (eid, il) = ebml::parse_id(bytes).unwrap();
     assert_eq!(eid, id::EBML);
     let (size, sl) = ebml::parse_size(&bytes[il..]).unwrap();
@@ -225,6 +228,9 @@ fn layout(bytes: &[u8]) -> Layout {
         let (size, sl) = ebml::parse_size(&bytes[pos + il..]).unwrap();
         let start = pos + il + sl;
         let end = start + size as usize;
+        if crc && eid != id::VOID {
+            assert_crc32(eid, &bytes[start..end]);
+        }
         level1.push(((eid), (pos - seg_data) as u64, bytes[start..end].to_vec()));
         pos = end;
     }
@@ -233,6 +239,46 @@ fn layout(bytes: &[u8]) -> Layout {
         seg_size,
         level1,
     }
+}
+
+fn layout(bytes: &[u8]) -> Layout {
+    layout_of(bytes, false)
+}
+
+/// CRC-32/ISO-HDLC computed bit by bit, independently of the crate's
+/// CRC-32: reflected polynomial 0xEDB88320, all-ones start and final XOR.
+fn reference_crc32(b: &[u8]) -> u32 {
+    let mut crc = u32::MAX;
+    for &byte in b {
+        crc ^= u32::from(byte);
+        for _ in 0..8 {
+            crc = if crc & 1 != 0 {
+                (crc >> 1) ^ 0xEDB8_8320
+            } else {
+                crc >> 1
+            };
+        }
+    }
+    !crc
+}
+
+/// Whether a level-1 master's payload starts with a CRC-32 element whose
+/// little-endian value is the CRC-32 of every byte after it.
+fn crc32_ok(payload: &[u8]) -> bool {
+    payload.len() >= 6
+        && payload[..2] == [0xBF, 0x84]
+        && u32::from_le_bytes(payload[2..6].try_into().unwrap()) == reference_crc32(&payload[6..])
+}
+
+fn assert_crc32(eid: u32, payload: &[u8]) {
+    assert!(crc32_ok(payload), "CRC-32 of level-1 element {eid:#x}");
+}
+
+/// The children of a master, without its CRC-32.
+fn children_no_crc(b: &[u8]) -> impl Iterator<Item = (u32, &[u8])> {
+    ebml::children(b)
+        .map(Result::unwrap)
+        .filter(|(eid, _)| *eid != id::CRC32)
 }
 
 fn child(b: &[u8], want: u32) -> Vec<u8> {
@@ -343,6 +389,30 @@ fn doc_type_versions_cover_the_inputs_and_unreadable_versions_are_refused() {
     let (h, _) = crate::reader::read_all(&out).unwrap();
     assert_eq!((h.doc_type_version, h.doc_type_read_version), (5, 3));
 
+    // Later inputs count too, not only the ones whose headers are carried:
+    // the last segment needs a higher DocTypeVersion, the second side piece
+    // a higher DocTypeReadVersion.
+    let p2_ok = || {
+        vec![
+            cont(1, 50, None, None),
+            cont(2, 70, None, None),
+            cont(3, 2, None, None),
+        ]
+    };
+    let mut later = two_piece_job(p1_ok(), p2_ok());
+    let (out, _) = run(&later).unwrap();
+    let (h, _) = crate::reader::read_all(&out).unwrap();
+    assert_eq!((h.doc_type_version, h.doc_type_read_version), (4, 2));
+    let last = later.segments.len() - 1;
+    set_doc_versions(&mut later.segments[last], 6, 2);
+    let (out, _) = run(&later).unwrap();
+    let (h, _) = crate::reader::read_all(&out).unwrap();
+    assert_eq!((h.doc_type_version, h.doc_type_read_version), (6, 2));
+    set_doc_versions(&mut later.side[1].source, 4, 3);
+    let (out, _) = run(&later).unwrap();
+    let (h, _) = crate::reader::read_all(&out).unwrap();
+    assert_eq!((h.doc_type_version, h.doc_type_read_version), (6, 3));
+
     // A read version above 3 needs features no reference demuxer reads.
     set_doc_versions(&mut job.segments[0], 4, 4);
     let err = run(&job).unwrap_err();
@@ -359,10 +429,105 @@ fn doc_type_versions_cover_the_inputs_and_unreadable_versions_are_refused() {
 }
 
 #[test]
+fn crc32_is_the_ieee_crc_as_ffmpeg_and_libebml_store_it() {
+    // Catalogue check values for CRC-32/ISO-HDLC.
+    assert_eq!(ebml::crc32(b""), 0);
+    assert_eq!(ebml::crc32(b"123456789"), 0xCBF4_3926);
+    assert_eq!(
+        ebml::crc32(b"The quick brown fox jumps over the lazy dog"),
+        0x414F_A339
+    );
+    // An Info element as FFmpeg's muxer wrote it (bit-exact mode, so the
+    // only strings are "Lavf"): CRC-32 first, its value little-endian.
+    let ffmpeg_info: [u8; 43] = [
+        0x15, 0x49, 0xA9, 0x66, 0xA6, 0xBF, 0x84, 0x5A, 0x8A, 0x64, 0x35, 0x2A, 0xD7, 0xB1, 0x83,
+        0x0F, 0x42, 0x40, 0x4D, 0x80, 0x84, 0x4C, 0x61, 0x76, 0x66, 0x57, 0x41, 0x84, 0x4C, 0x61,
+        0x76, 0x66, 0x44, 0x89, 0x88, 0x40, 0x8F, 0x40, 0x00, 0x00, 0x00, 0x00, 0x00,
+    ];
+    let payload = &ffmpeg_info[11..];
+    assert_eq!(ebml::crc32(payload), 0x3564_8A5A);
+    assert_eq!(ebml::crc32(payload), reference_crc32(payload));
+    let mut ours = vec![];
+    ebml::put_master_crc(&mut ours, id::INFO, payload);
+    assert_eq!(ours, ffmpeg_info, "the same bytes FFmpeg writes");
+
+    // Incremental: crc-turbo's running digest over arbitrary splits, and
+    // its combine, give the one-shot value.
+    let data = synth::packet_bytes(5, 0, 100_003);
+    let whole = ebml::crc32(&data);
+    for split in [0, 1, 4096, 50_000, 100_003] {
+        let mut d = crc_turbo::Digest::new(ebml::CRC32_ALGORITHM);
+        d.update(&data[..split]);
+        d.update(&data[split..]);
+        assert_eq!(d.finalize() as u32, whole);
+        let mut a = crc_turbo::Digest::new(ebml::CRC32_ALGORITHM);
+        a.update(&data[..split]);
+        let mut b = crc_turbo::Digest::new(ebml::CRC32_ALGORITHM);
+        b.update(&data[split..]);
+        a.combine(&b);
+        assert_eq!(a.finalize() as u32, whole);
+    }
+}
+
+#[test]
+fn every_level1_master_carries_a_crc32_that_detects_a_flipped_byte() {
+    // An input whose Chapters already carry a CRC-32, as FFmpeg writes it.
+    let (mut job, _, side) = plain_job();
+    let mut f = side_file();
+    let chapters = f.chapters.take().unwrap();
+    let mut with_crc = ebml::crc32_element(ebml::crc32(&chapters)).to_vec();
+    with_crc.extend_from_slice(&chapters);
+    f.chapters = Some(with_crc);
+    job.side[0].source = f.to_bytes(&side);
+
+    let (out, _) = run(&job).unwrap();
+    // Every level-1 master, Clusters and Attachments included, verifies.
+    let l = layout_of(&out, true);
+    let ids: std::collections::BTreeSet<u32> = l.level1.iter().map(|e| e.0).collect();
+    for want in [
+        id::SEEK_HEAD,
+        id::INFO,
+        id::TRACKS,
+        id::CHAPTERS,
+        id::ATTACHMENTS,
+        id::CLUSTER,
+        id::CUES,
+        id::TAGS,
+    ] {
+        assert!(ids.contains(&want), "{want:#x} written");
+    }
+    // The input's CRC-32 is replaced, not kept beside the new one.
+    let out_chapters = &l.level1.iter().find(|e| e.0 == id::CHAPTERS).unwrap().2;
+    let crcs = ebml::children(out_chapters)
+        .filter(|c| c.as_ref().unwrap().0 == id::CRC32)
+        .count();
+    assert_eq!(crcs, 1);
+    assert_eq!(&out_chapters[6..], &chapters[..]);
+
+    // A flipped byte in a block's data and in a TrackEntry fails the CRC-32
+    // of its Cluster and of Tracks.
+    for (eid, at_from_end) in [(id::CLUSTER, 3usize), (id::TRACKS, 2)] {
+        let (_, off, payload) = l.level1.iter().find(|e| e.0 == eid).unwrap();
+        assert!(crc32_ok(payload));
+        let mut bad = out.clone();
+        let payload_end = {
+            let start = l.seg_data + *off as usize;
+            let (_, il) = ebml::parse_id(&out[start..]).unwrap();
+            let (size, sl) = ebml::parse_size(&out[start + il..]).unwrap();
+            start + il + sl + size as usize
+        };
+        bad[payload_end - at_from_end] ^= 0x01;
+        let bl = layout_of(&bad, false);
+        let (_, _, p) = bl.level1.iter().find(|e| e.1 == *off).unwrap();
+        assert!(!crc32_ok(p), "flip in {eid:#x} detected");
+    }
+}
+
+#[test]
 fn output_index_sizes_and_duration_are_consistent() {
     let (job, _, _) = plain_job();
     let (out, report) = run(&job).unwrap();
-    let l = layout(&out);
+    let l = layout_of(&out, true);
     assert_eq!(l.seg_size, (out.len() - l.seg_data) as u64);
     assert_eq!(report.bytes, out.len() as u64);
 
@@ -370,8 +535,7 @@ fn output_index_sizes_and_duration_are_consistent() {
     let seek_head = &l.level1[0];
     assert_eq!(seek_head.0, id::SEEK_HEAD);
     let mut sought = vec![];
-    for c in ebml::children(&seek_head.2) {
-        let (_, s) = c.unwrap();
+    for (_, s) in children_no_crc(&seek_head.2) {
         let (sid, _) = ebml::parse_id(&child(s, id::SEEK_ID)).unwrap();
         let pos = uint(s, id::SEEK_POSITION);
         let at = l
@@ -421,8 +585,7 @@ fn output_index_sizes_and_duration_are_consistent() {
     // entries at one time share a CuePoint.
     let cues = &l.level1.iter().find(|e| e.0 == id::CUES).unwrap().2;
     let (mut points, mut video, mut subs, mut last_time) = (0, 0, 0, None);
-    for c in ebml::children(cues) {
-        let (_, cp) = c.unwrap();
+    for (_, cp) in children_no_crc(cues) {
         let time = uint(cp, id::CUE_TIME);
         assert!(last_time.is_none_or(|t| t < time), "CueTimes ascend");
         last_time = Some(time);
@@ -460,8 +623,7 @@ fn output_index_sizes_and_duration_are_consistent() {
                 1 => {
                     assert_eq!(bid, id::SIMPLE_BLOCK);
                     assert!(block[3] & 0x80 != 0, "key frame");
-                    let (_, first) = ebml::children(&cluster.2)
-                        .map(Result::unwrap)
+                    let (_, first) = children_no_crc(&cluster.2)
                         .find(|(eid, _)| *eid != id::CLUSTER_TIMESTAMP)
                         .unwrap();
                     assert_eq!(first, &payload[..], "the key frame opens its cluster");
@@ -478,8 +640,7 @@ fn output_index_sizes_and_duration_are_consistent() {
     // Tags: track targets moved, run statistics replaced by measured DURATION.
     let tags = &l.level1.iter().find(|e| e.0 == id::TAGS).unwrap().2;
     let mut seen = vec![];
-    for c in ebml::children(tags) {
-        let (_, t) = c.unwrap();
+    for (_, t) in children_no_crc(tags) {
         let targets = child(t, id::TARGETS);
         let uid = ebml::child(&targets, id::TAG_TRACK_UID)
             .unwrap()

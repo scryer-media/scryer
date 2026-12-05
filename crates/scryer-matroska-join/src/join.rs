@@ -105,10 +105,18 @@ pub fn join<S: InputSource, W: Write + Seek>(
             }),
         }
     };
+    // Every input's header is read here, before any output: the EBML head
+    // must cover the DocType versions of every input whose blocks and
+    // TrackEntry children are copied, and two numbers per input are all
+    // that is kept of the inputs after the first.
+    let mut doc_version = 4u64;
+    let mut doc_read_version = 2u64;
     let mut seg0: Option<Header> = None;
     for (i, s) in job.segments.iter().enumerate() {
         let h = open(s, InputRef::Segment(i), limits)?.header;
         check_scale(&h, InputRef::Segment(i))?;
+        doc_version = doc_version.max(h.doc_type_version);
+        doc_read_version = doc_read_version.max(h.doc_type_read_version);
         if h.tracks.len() != 1 || h.tracks[0].kind != 1 {
             return Err(JoinError::SegmentNotVideoOnly { segment: i });
         }
@@ -124,6 +132,8 @@ pub fn join<S: InputSource, W: Write + Seek>(
     for (i, p) in job.side.iter().enumerate() {
         let h = open(&p.source, InputRef::SidePiece(i), limits)?.header;
         check_scale(&h, InputRef::SidePiece(i))?;
+        doc_version = doc_version.max(h.doc_type_version);
+        doc_read_version = doc_read_version.max(h.doc_type_read_version);
         if let Some(h0) = &side0 {
             let same = h.tracks.len() == h0.tracks.len()
                 && h.tracks
@@ -221,6 +231,7 @@ pub fn join<S: InputSource, W: Write + Seek>(
     let mut w = Out {
         w: BufWriter::with_capacity(OUT_BUFFER, sink),
         pos: 0,
+        crc: None,
     };
     let mut ebml_head = vec![];
     ebml::put_uint(&mut ebml_head, id::EBML_VERSION, 1);
@@ -228,12 +239,9 @@ pub fn join<S: InputSource, W: Write + Seek>(
     ebml::put_uint(&mut ebml_head, id::EBML_MAX_ID_LENGTH, 4);
     ebml::put_uint(&mut ebml_head, id::EBML_MAX_SIZE_LENGTH, 8);
     ebml::put_elem(&mut ebml_head, id::DOC_TYPE, b"matroska");
-    // At least what FFmpeg writes (4 and 2), and never below what the inputs
-    // whose headers are carried declare: their TrackEntry children are copied
-    // verbatim and may need it.
-    let carried = || seg0.iter().chain(side0.iter());
-    let doc_version = carried().map(|h| h.doc_type_version).fold(4, u64::max);
-    let doc_read_version = carried().map(|h| h.doc_type_read_version).fold(2, u64::max);
+    // At least what FFmpeg writes (4 and 2), and never below what any input
+    // declares: its TrackEntry children and blocks are copied verbatim and
+    // may need it.
     ebml::put_uint(&mut ebml_head, id::DOC_TYPE_VERSION, doc_version);
     ebml::put_uint(&mut ebml_head, id::DOC_TYPE_READ_VERSION, doc_read_version);
     let mut buf = vec![];
@@ -257,8 +265,9 @@ pub fn join<S: InputSource, W: Write + Seek>(
     let dur_in_info = info.len() + 3; // Duration id (2) + size (1)
     ebml::put_float(&mut info, id::DURATION, 0.0);
     let mut buf = vec![];
-    ebml::put_elem(&mut buf, id::INFO, &info);
-    let duration_at = w.pos + (buf.len() - info.len()) as u64 + dur_in_info as u64;
+    ebml::put_master_crc(&mut buf, id::INFO, &info);
+    // Rewritten whole once the Duration is known: its CRC-32 covers it.
+    let info_at = w.pos;
     w.put(&buf)?;
 
     seeks.push((id::TRACKS, w.pos - seg0_at));
@@ -273,12 +282,12 @@ pub fn join<S: InputSource, W: Write + Seek>(
         ebml::put_elem(&mut tracks_payload, id::TRACK_ENTRY, &e);
     }
     let mut buf = vec![];
-    ebml::put_elem(&mut buf, id::TRACKS, &tracks_payload);
+    ebml::put_master_crc(&mut buf, id::TRACKS, &tracks_payload);
     w.put(&buf)?;
     if let Some(c) = chapters {
         seeks.push((id::CHAPTERS, w.pos - seg0_at));
         let mut buf = vec![];
-        ebml::put_elem(&mut buf, id::CHAPTERS, c);
+        ebml::put_master_crc(&mut buf, id::CHAPTERS, c);
         w.put(&buf)?;
     }
     // Attachments go before the first cluster, where FFmpeg's muxer and
@@ -473,7 +482,7 @@ pub fn join<S: InputSource, W: Write + Seek>(
             cue_points += 1;
         }
         let mut buf = vec![];
-        ebml::put_elem(&mut buf, id::CUES, &cues);
+        ebml::put_master_crc(&mut buf, id::CUES, &cues);
         w.put(&buf)?;
     }
 
@@ -512,7 +521,7 @@ pub fn join<S: InputSource, W: Write + Seek>(
     if wrote_tags {
         seeks.push((id::TAGS, w.pos - seg0_at));
         let mut buf = vec![];
-        ebml::put_elem(&mut buf, id::TAGS, &tags_payload);
+        ebml::put_master_crc(&mut buf, id::TAGS, &tags_payload);
         w.put(&buf)?;
     }
 
@@ -520,7 +529,10 @@ pub fn join<S: InputSource, W: Write + Seek>(
     let total = w.pos;
     let duration_ticks = stats.iter().map(|s| s.end_ticks).fold(0.0f64, f64::max);
     w.patch(seg_size_at, &ebml::size8(total - seg0_at))?;
-    w.patch(duration_at, &duration_ticks.to_be_bytes())?;
+    info[dur_in_info..dur_in_info + 8].copy_from_slice(&duration_ticks.to_be_bytes());
+    let mut buf = vec![];
+    ebml::put_master_crc(&mut buf, id::INFO, &info);
+    w.patch(info_at, &buf)?;
     w.patch(seg0_at, &seek_head(&seeks))?;
     w.w.flush().map_err(out_err)?;
 
@@ -564,15 +576,17 @@ fn seek_head(seeks: &[(u32, u64)]) -> Vec<u8> {
     }
     // Header: 4-byte id plus a size field whose length is chosen so that
     // the Void filling the rest is never one byte (a Void needs two).
-    let base = 4 + entries.len();
-    let mut size_len = ebml::size_len(entries.len() as u64);
+    let payload = entries.len() + ebml::CRC32_ELEMENT_LEN;
+    let base = 4 + payload;
+    let mut size_len = ebml::size_len(payload as u64);
     if SEEKHEAD_RESERVE - (base + size_len) == 1 {
         size_len += 1;
     }
     let mut out = vec![];
     ebml::put_id(&mut out, id::SEEK_HEAD);
-    let marked = (entries.len() as u64) | (1u64 << (7 * size_len));
+    let marked = (payload as u64) | (1u64 << (7 * size_len));
     out.extend_from_slice(&marked.to_be_bytes()[8 - size_len..]);
+    out.extend_from_slice(&ebml::crc32_element(ebml::crc32(&entries)));
     out.extend_from_slice(&entries);
     let rest = SEEKHEAD_RESERVE - out.len();
     if rest > 0 {
@@ -584,13 +598,73 @@ fn seek_head(seeks: &[(u32, u64)]) -> Vec<u8> {
 struct Out<W: Write + Seek> {
     w: BufWriter<W>,
     pos: u64,
+    /// The running CRC-32 of the streamed master being written (a Cluster
+    /// or Attachments), over every byte after its CRC-32 element.
+    crc: Option<crc_turbo::Digest>,
 }
 
 impl<W: Write + Seek> Out<W> {
     fn put(&mut self, b: &[u8]) -> Result<(), JoinError> {
+        if let Some(c) = &mut self.crc {
+            c.update(b);
+        }
+        self.put_raw(b)
+    }
+
+    /// Writes without adding to the running CRC-32.
+    fn put_raw(&mut self, b: &[u8]) -> Result<(), JoinError> {
         self.w.write_all(b).map_err(out_err)?;
         self.pos += b.len() as u64;
         Ok(())
+    }
+
+    /// Starts a streamed level-1 master: its id, an 8-byte size and a
+    /// CRC-32 element, both patched by [`Out::end_master`]. Returns where
+    /// the size field starts.
+    fn begin_master(&mut self, eid: u32) -> Result<u64, JoinError> {
+        let mut buf = vec![];
+        ebml::put_id(&mut buf, eid);
+        self.put_raw(&buf)?;
+        let size_at = self.pos;
+        self.put_raw(&ebml::SIZE8_UNKNOWN)?;
+        self.put_raw(&ebml::crc32_element(0))?;
+        self.crc = Some(crc_turbo::Digest::new(ebml::CRC32_ALGORITHM));
+        Ok(size_at)
+    }
+
+    /// Ends the master begun at `size_at`: patches its size and CRC-32.
+    fn end_master(&mut self, size_at: u64) -> Result<(), JoinError> {
+        let crc = self.crc.take().map_or(0, |c| c.finalize() as u32);
+        let mut fix = ebml::size8(self.pos - size_at - 8).to_vec();
+        fix.extend_from_slice(&ebml::crc32_element(crc));
+        self.patch(size_at, &fix)
+    }
+
+    /// Takes the running CRC-32 of the bytes written so far and restarts it
+    /// empty, for a stretch whose bytes are patched after they are written.
+    fn take_crc(&mut self) -> Option<crc_turbo::Digest> {
+        let fresh = self
+            .crc
+            .as_ref()
+            .map(|_| crc_turbo::Digest::new(ebml::CRC32_ALGORITHM));
+        std::mem::replace(&mut self.crc, fresh)
+    }
+
+    /// Restores a running CRC-32 taken with [`Out::take_crc`], extended by
+    /// `patched` (the final bytes of the patched stretch) and by everything
+    /// written since it was taken.
+    fn rejoin_crc(&mut self, before: Option<crc_turbo::Digest>, patched: &[u8]) {
+        let (Some(mut acc), Some(after)) = (before, self.crc.take()) else {
+            return;
+        };
+        let mut mid = crc_turbo::Digest::new(ebml::CRC32_ALGORITHM);
+        mid.update(patched);
+        for part in [&mid, &after] {
+            if part.get_amount() > 0 {
+                acc.combine(part);
+            }
+        }
+        self.crc = Some(acc);
     }
 
     /// Overwrites bytes already written at `at`, then returns to the end.
@@ -689,11 +763,7 @@ impl Clusters {
                 b.ts
             };
             let start = w.pos;
-            let mut buf = vec![];
-            ebml::put_id(&mut buf, id::CLUSTER);
-            w.put(&buf)?;
-            let size_at = w.pos;
-            w.put(&ebml::SIZE8_UNKNOWN)?;
+            let size_at = w.begin_master(id::CLUSTER)?;
             let mut buf = vec![];
             ebml::put_uint(&mut buf, id::CLUSTER_TIMESTAMP, cts as u64);
             w.put(&buf)?;
@@ -764,7 +834,7 @@ impl Clusters {
 
     fn close<W: Write + Seek>(&mut self, w: &mut Out<W>) -> Result<(), JoinError> {
         if let Some(c) = self.current.take() {
-            w.patch(c.size_at, &ebml::size8(w.pos - c.size_at - 8))?;
+            w.end_master(c.size_at)?;
         }
         Ok(())
     }
@@ -1062,11 +1132,7 @@ fn copy_attachments<S: InputSource + ?Sized, W: Write + Seek>(
         what: Malformation::OverrunsParent,
     };
 
-    let mut buf = vec![];
-    ebml::put_id(&mut buf, id::ATTACHMENTS);
-    w.put(&buf)?;
-    let att_size_at = w.pos;
-    w.put(&ebml::SIZE8_UNKNOWN)?;
+    let att_size_at = w.begin_master(id::ATTACHMENTS)?;
     let mut chunk = vec![0u8; 64 * 1024];
     while pos < end {
         let (eid, esize, at) = read_head(&mut r, &mut pos, input)?;
@@ -1078,11 +1144,14 @@ fn copy_attachments<S: InputSource + ?Sized, W: Write + Seek>(
             continue;
         }
         let file_end = pos + esize;
-        let mut buf = vec![];
-        ebml::put_id(&mut buf, id::ATTACHED_FILE);
-        w.put(&buf)?;
+        // The file's size is patched once its children are copied, so the
+        // CRC-32 skips its head here and takes in the final head after.
+        let before = w.take_crc();
+        let mut file_head = vec![];
+        ebml::put_id(&mut file_head, id::ATTACHED_FILE);
+        w.put_raw(&file_head)?;
         let file_size_at = w.pos;
-        w.put(&ebml::SIZE8_UNKNOWN)?;
+        w.put_raw(&ebml::SIZE8_UNKNOWN)?;
         while pos < file_end {
             let (cid, csize, cat) = read_head(&mut r, &mut pos, input)?;
             if csize == ebml::UNKNOWN_SIZE || pos.checked_add(csize).is_none_or(|e| e > file_end) {
@@ -1103,10 +1172,12 @@ fn copy_attachments<S: InputSource + ?Sized, W: Write + Seek>(
             }
             debug_assert_eq!(w.pos - before, csize);
         }
-        w.patch(file_size_at, &ebml::size8(w.pos - file_size_at - 8))?;
+        let size = ebml::size8(w.pos - file_size_at - 8);
+        w.patch(file_size_at, &size)?;
+        file_head.extend_from_slice(&size);
+        w.rejoin_crc(before, &file_head);
     }
-    w.patch(att_size_at, &ebml::size8(w.pos - att_size_at - 8))?;
-    Ok(())
+    w.end_master(att_size_at)
 }
 
 /// Writes through to the output, keeping its position.
@@ -1116,6 +1187,9 @@ struct CountingSink<'o, W: Write + Seek> {
 
 impl<W: Write + Seek> Write for CountingSink<'_, W> {
     fn write(&mut self, b: &[u8]) -> io::Result<usize> {
+        if let Some(c) = &mut self.out.crc {
+            c.update(b);
+        }
         self.out.w.write_all(b)?;
         self.out.pos += b.len() as u64;
         Ok(b.len())
