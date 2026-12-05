@@ -30874,7 +30874,8 @@ type ReassignEpisodeFilePayload {
 	"""
 	demotedFileIds: [ID!]!
 	"""
-	Files that became primary on an episode this file left.
+	Always empty: a reassignment promotes no other file. Kept for clients of
+	earlier releases.
 	"""
 	promotedFileIds: [ID!]!
 }

@@ -614,36 +614,8 @@ async fn reassign_file_episode_links_tx(
         .await?;
     }
 
-    // An episode the file served may be left with only an additional file in
-    // the same quality profile; that file serves it now, as it would after the
-    // primary was deleted.
-    let mut promoted_links = Vec::new();
-    for left in previous_links
-        .iter()
-        .filter(|link| link.role.is_primary() && !request.episode_ids.contains(&link.episode_id))
-    {
-        let remaining = SqlRuntime::fetch_all(
-            SqlExec::Tx(tx),
-            &format!(
-                "SELECT {FILE_EPISODE_LINK_COLUMNS} FROM file_episode_map
-                  WHERE episode_id = {{}} AND profile_slot = {{}}{lock}"
-            ),
-            &[
-                SqlArg::Text(left.episode_id.clone()),
-                SqlArg::Text(profile_slot.as_str().to_string()),
-            ],
-        )
-        .await?
-        .iter()
-        .map(row_to_file_episode_link)
-        .collect::<AppResult<Vec<_>>>()?;
-        if let [sole] = remaining.as_slice()
-            && sole.role.is_additional()
-        {
-            set_file_episode_link_role_tx(tx, sole, MediaFileRole::Primary).await?;
-            promoted_links.push(sole.clone());
-        }
-    }
+    // An episode the file leaves keeps its other files in the role they have.
+    // An additional file there stays additional: only the operator promotes one.
 
     Ok(EpisodeFileReassignOutcome::Reassigned(
         EpisodeFileReassignment {
@@ -651,15 +623,14 @@ async fn reassign_file_episode_links_tx(
             previous_links,
             episode_ids: request.episode_ids.clone(),
             demoted_links: contested,
-            promoted_links,
         },
     ))
 }
 
 /// Undo [`reassign_file_episode_links_tx`]. Roles go back in the order the
 /// one-primary-per-episode index needs: the file's new links leave first, then
-/// the promoted files step down, then the demoted files take their role back,
-/// and only then do the file's old links return.
+/// the demoted files take their role back, and only then do the file's old
+/// links return.
 async fn restore_file_episode_links_tx(
     tx: &mut SqlTx<'_>,
     reassignment: &EpisodeFileReassignment,
@@ -670,9 +641,6 @@ async fn restore_file_episode_links_tx(
         &[SqlArg::Text(reassignment.file_id.clone())],
     )
     .await?;
-    for link in &reassignment.promoted_links {
-        set_file_episode_link_role_tx(tx, link, MediaFileRole::Additional).await?;
-    }
     for link in &reassignment.demoted_links {
         set_file_episode_link_role_tx(tx, link, MediaFileRole::Primary).await?;
     }
@@ -9160,8 +9128,9 @@ mod tests {
         );
         assert_eq!(rows_now().await, before);
 
-        // With `replace`, the holder is demoted, the sibling left behind on the
-        // first episode becomes its primary, and the file is primary on the target.
+        // With `replace`, the holder is demoted and the file is primary on the
+        // target. The sibling left behind on the first episode stays additional:
+        // a reassignment promotes no other file.
         let EpisodeFileReassignOutcome::Reassigned(reassignment) = media_files
             .reassign_file_episode_links(&request("episode-reassign-2", true))
             .await
@@ -9174,21 +9143,13 @@ mod tests {
             vec!["episode-reassign-1"]
         );
         assert_eq!(reassignment.demoted_file_ids(), vec![holder_id.clone()]);
-        assert_eq!(
-            reassignment
-                .promoted_links
-                .iter()
-                .map(|link| link.file_id.as_str())
-                .collect::<Vec<_>>(),
-            vec![sibling_id.as_str()]
-        );
         let primary = |episode: &str| (episode.to_string(), "primary".to_string(), false);
         let additional = |episode: &str| (episode.to_string(), "additional".to_string(), false);
         assert_eq!(
             rows_now().await,
             [
                 vec![primary("episode-reassign-2")],
-                vec![primary("episode-reassign-1")],
+                vec![additional("episode-reassign-1")],
                 vec![additional("episode-reassign-2")],
             ]
         );

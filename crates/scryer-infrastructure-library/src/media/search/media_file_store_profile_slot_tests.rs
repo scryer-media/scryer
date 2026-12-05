@@ -416,10 +416,6 @@ async fn reassigning_a_file_settles_roles_within_its_quality_profile() {
         panic!("another quality profile's primary is no conflict: {outcome:?}");
     };
     assert!(reassignment.demoted_links.is_empty());
-    assert!(
-        reassignment.promoted_links.is_empty(),
-        "a file of another quality profile does not fill the episode left behind"
-    );
     assert_eq!(
         episode_roles(&services, 1).await,
         vec![row(&uhd_left, "additional", &uhd())]

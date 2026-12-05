@@ -205,13 +205,6 @@ impl AppUseCase {
             })?;
         let previous_episode_ids = reassignment.previous_episode_ids();
         let demoted_file_ids = reassignment.demoted_file_ids();
-        let mut promoted_file_ids = reassignment
-            .promoted_links
-            .iter()
-            .map(|link| link.file_id.clone())
-            .collect::<Vec<_>>();
-        promoted_file_ids.sort();
-        promoted_file_ids.dedup();
 
         self.append_domain_event(new_title_domain_event(
             actor,
@@ -245,7 +238,7 @@ impl AppUseCase {
             previous_episode_ids,
             episode_ids: reassignment.episode_ids,
             demoted_file_ids,
-            promoted_file_ids,
+            promoted_file_ids: Vec::new(),
         })
     }
 
