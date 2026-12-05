@@ -670,23 +670,7 @@ impl ImageProxyRuntime {
         let runtime = Arc::clone(self);
         tokio::spawn(async move {
             let _lifecycle_guard = lifecycle_guard;
-            let result = async {
-                let _publication = runtime.cache_publication.write().await;
-                runtime
-                    .write_cache_file_at(&runtime.entry_cache_path(&entry), &bytes)
-                    .await?;
-                runtime
-                    .repository
-                    .upsert_image_proxy_cache_entry(&entry)
-                    .await?;
-                runtime.remove_obsolete_cache_file(&entry).await?;
-                if entry.content_type == "image/jpeg" {
-                    runtime.jpeg_wake.notify_one();
-                }
-                runtime.enforce_budget_after_write().await
-            }
-            .await;
-            if let Err(error) = result {
+            if let Err(error) = runtime.persist_cache_entry(&entry, &bytes).await {
                 tracing::warn!(
                     error = %error,
                     token,
@@ -695,6 +679,26 @@ impl ImageProxyRuntime {
                 );
             }
         });
+    }
+
+    /// Writes the row's file, then publishes the row, then removes the file
+    /// another format of the same row left. A failed write removes nothing.
+    async fn persist_cache_entry(
+        &self,
+        entry: &ImageProxyCacheEntryRecord,
+        bytes: &[u8],
+    ) -> AppResult<()> {
+        let _publication = self.cache_publication.write().await;
+        self.write_cache_file_at(&self.entry_cache_path(entry), bytes)
+            .await?;
+        self.repository
+            .upsert_image_proxy_cache_entry(entry)
+            .await?;
+        self.remove_obsolete_cache_file(entry).await?;
+        if entry.content_type == "image/jpeg" {
+            self.jpeg_wake.notify_one();
+        }
+        self.enforce_budget_after_write().await
     }
 
     async fn enforce_budget_after_write(&self) -> AppResult<()> {
@@ -932,17 +936,22 @@ impl ImageProxyRuntime {
         }
     }
 
+    /// Removes the files this row's other formats would have left: the
+    /// format-independent name for a row whose format has its own, or the
+    /// row's own `.avif` and `.webp` for a row stored under the
+    /// format-independent name. Only names of this token and variant are
+    /// touched, and a name with no file is no error, so nothing is probed.
     async fn remove_obsolete_cache_file(
         &self,
         entry: &ImageProxyCacheEntryRecord,
     ) -> AppResult<()> {
         let legacy = self.cache_path(&entry.token, &entry.variant);
-        let obsolete = if own_extension(&entry.content_type).is_some() {
-            legacy
-        } else {
-            legacy.with_extension("avif")
-        };
-        self.remove_cache_file(&obsolete).await
+        if own_extension(&entry.content_type).is_some() {
+            return self.remove_cache_file(&legacy).await;
+        }
+        self.remove_cache_file(&legacy.with_extension("avif"))
+            .await?;
+        self.remove_cache_file(&legacy.with_extension("webp")).await
     }
 
     fn cache_path(&self, token: &str, variant: &str) -> PathBuf {
@@ -1669,6 +1678,70 @@ mod tests {
                 assert!(!tokio::fs::try_exists(gone).await.unwrap(), "{case}");
             }
             assert!(repo.cache_entries.lock().unwrap().is_empty(), "{case}");
+        }
+    }
+
+    /// A converted row refetched as a fresh JPEG or PNG loses its own `.webp`
+    /// and `.avif` once the new file is written, and only those: another
+    /// token's and another variant's files stay, and so does the new file. A
+    /// write that fails removes nothing.
+    #[tokio::test]
+    async fn a_refetched_jpeg_or_png_removes_only_its_own_converted_files() {
+        for content_type in ["image/jpeg", "image/png"] {
+            let (_temp, runtime, repo, jpeg, _processor) = jpeg_fixture(false).await;
+            let mut row = jpeg.clone();
+            row.content_type = content_type.into();
+            row.byte_size = 5;
+            let fresh = runtime.entry_cache_path(&row);
+            let own = runtime.cache_path(&row.token, &row.variant);
+            let own_webp = own.with_extension("webp");
+            let own_avif = own.with_extension("avif");
+            let other_token = runtime
+                .cache_path(&"b".repeat(64), &row.variant)
+                .with_extension("webp");
+            let other_variant = runtime.cache_path(&row.token, "w70").with_extension("webp");
+            let unrelated = [&other_token, &other_variant];
+            for path in [&own_webp, &own_avif, &other_token, &other_variant] {
+                runtime.write_cache_file_at(path, b"older").await.unwrap();
+            }
+
+            // A directory where the new file goes makes its write fail.
+            let _ = tokio::fs::remove_file(&fresh).await;
+            tokio::fs::create_dir(&fresh).await.unwrap();
+            let refused = runtime.persist_cache_entry(&row, b"fresh").await;
+            assert!(refused.is_err(), "{content_type}");
+            for path in [&own_webp, &own_avif, &other_token, &other_variant] {
+                assert_eq!(
+                    tokio::fs::read(path).await.unwrap(),
+                    b"older",
+                    "{content_type} {}",
+                    path.display()
+                );
+            }
+            assert_eq!(
+                repo.cache_entries.lock().unwrap()[0].content_type,
+                "image/jpeg",
+                "{content_type}"
+            );
+            tokio::fs::remove_dir(&fresh).await.unwrap();
+
+            runtime.persist_cache_entry(&row, b"fresh").await.unwrap();
+            assert_eq!(tokio::fs::read(&fresh).await.unwrap(), b"fresh");
+            for gone in [&own_webp, &own_avif] {
+                assert!(
+                    !tokio::fs::try_exists(gone).await.unwrap(),
+                    "{content_type} {}",
+                    gone.display()
+                );
+            }
+            for kept in unrelated {
+                assert_eq!(
+                    tokio::fs::read(kept).await.unwrap(),
+                    b"older",
+                    "{content_type} {}",
+                    kept.display()
+                );
+            }
         }
     }
 
