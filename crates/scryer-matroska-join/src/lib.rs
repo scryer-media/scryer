@@ -170,7 +170,7 @@
 //! | EBML header checks on read | `matroska_read_header`: refuses EBMLReadVersion above 1, MaxSizeLength above 8, MaxIDLength above 4, DocTypeReadVersion above 3 (warns at 3) | `kax_reader_c` through libmatroska | the same refusals, as `UnsupportedEbml` |
 //! | Unknown sizes on read | `ebml_parse` accepts unknown-size Segments and Clusters, and other masters with a warning | `kax_file_c`: unknown-size level-1 elements followed to the next level-1 id | Segment and Cluster only; any other unknown size is refused |
 //! | Damaged input | `matroska_resync` scans for the next level-1 id | `kax_file_c::resync_to_level1_element` | refused, except an input that ends inside an element once its ledger is complete (a killed run's tail): a join must carry every packet exactly |
-//! | Lacing on read | `matroska_parse_laces`: Xiph, EBML and fixed | unlaced by libmatroska | not unlaced; blocks carried whole |
+//! | Lacing on read | `matroska_parse_laces`: Xiph, EBML and fixed | unlaced by libmatroska | not unlaced; blocks carried whole (the verification walk splits them as FFmpeg does) |
 //!
 //! Per codec, the join keeps what the encoder's muxer wrote, so these rules
 //! hold in the output exactly as in the inputs: H.264, HEVC and AV1
@@ -185,17 +185,62 @@
 //! BlockAdditionMapping and HDR mastering and content light metadata in
 //! the video entry.
 //!
+//! # Digests and verification
+//!
+//! While copying, the join computes a [`TrackDigest`] for every output
+//! track ([`TrackReport::digest`]). [`digest_source`] computes the same for
+//! chosen tracks of a Matroska source in one read-only streaming walk,
+//! under the join's limits. [`compare`] sets the two against each other per
+//! [`TrackMapping`] and returns a [`TrackVerdict`] per track whose
+//! [`Outcome::reason`] is a stable `TRANSCODE_VERIFY_` code.
+//! [`locate_difference`] reads both files again over the packet ranges an
+//! outcome names and returns the first packet that differs, and how.
+//!
+//! - A packet is one frame as FFmpeg's demuxer delivers it. Laced blocks
+//!   (Xiph, EBML, fixed) are split into frames, so a laced source and an
+//!   unlaced output with the same frames compare equal. Header-stripping
+//!   and zlib compression are undone as FFmpeg's matroskadec undoes them
+//!   (one ContentEncoding, scope bit 1). An inflated frame is bounded by
+//!   FFmpeg's own buffer for its stored size and by
+//!   [`JoinLimits::max_block_bytes`]; a frame that does not decode is
+//!   `TRANSCODE_VERIFY_FRAME_UNDECODABLE` with a [`DecodeFailure`]. Any
+//!   other ContentEncoding (encryption, lzo, bzlib, several encodings) is
+//!   not undone: the track is `TRANSCODE_VERIFY_SOURCE_ENCODING_UNSUPPORTED`.
+//! - Timestamps are compared as integer ticks of each file's own
+//!   TimestampScale; nothing is converted, so nothing rounds. Different
+//!   scales are their own outcome. A laced frame's timestamp follows
+//!   FFmpeg's `matroska_parse_block`: the block's, plus each earlier
+//!   frame's share of BlockDuration (or DefaultDuration times the frame
+//!   count); with no duration, or a share that rounds to zero, the frames
+//!   after the first have none. FFmpeg's command line writes such a frame
+//!   with an estimated timestamp. Its content is still compared exactly;
+//!   windows that differ only in timing and hold such a frame are
+//!   `TRANSCODE_VERIFY_SOURCE_PACKETS_WITHOUT_TIMESTAMP`, and
+//!   [`locate_difference`] over them accepts only the timestamp FFmpeg's
+//!   estimate gives (TrueHD and MLP; see there).
+//! - An encoded video is compared by frame count, first and last timestamp
+//!   and the set of timestamps, not by payload or order. The set digest is
+//!   a wrapping 128-bit sum of a mixed timestamp, hashed: it detects
+//!   changes, it is not collision resistant against a crafted input.
+//! - Memory is flat: per track and tree at most 1024 window hashes and
+//!   4096 untimed packet indices; the first 8 MiB of
+//!   payload are hashed on the calling thread, the rest on at most four
+//!   process-wide threads with at most 32 MiB of buffers in flight per
+//!   walk; [`locate_difference`] holds one block per side.
+//!
 //! Refusals are [`JoinError`] variants with a stable
 //! [`JoinError::reason`] code. A refusal can come after part of the output
 //! is written; the caller discards the sink's contents. The join never
 //! creates, moves or deletes files.
 
+mod digest;
 mod ebml;
 mod error;
 mod job;
 mod join;
 mod reader;
 mod tags;
+mod verify;
 
 #[cfg(any(test, feature = "test-support"))]
 pub mod synth;
@@ -203,6 +248,11 @@ pub mod synth;
 #[cfg(test)]
 mod tests;
 
+pub use digest::{DecodeFailure, PayloadEncoding, TrackDigest, UndecodableFrame};
 pub use error::{InputRef, JoinError, Malformation, reasons};
 pub use job::{InputSource, JoinJob, JoinLimits, SidePiece, TrackContinuation};
 pub use join::{JoinReport, TrackReport, WRITING_APP, join};
+pub use verify::{
+    Difference, Outcome, PacketDifference, PacketFacts, SourceDigests, SourceTrack, TrackMapping,
+    TrackRole, TrackVerdict, compare, digest_source, locate_difference, verify_reasons,
+};

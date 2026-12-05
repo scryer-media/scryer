@@ -6,7 +6,11 @@ use std::ops::Range;
 
 use crate::ebml::{self, id};
 use crate::synth::{self, ReadPacket, SynthFile, SynthPacket, SynthTrack};
-use crate::{JoinError, JoinJob, JoinLimits, JoinReport, SidePiece, TrackContinuation, join};
+use crate::{
+    Difference, InputRef, JoinError, JoinJob, JoinLimits, JoinReport, Malformation, Outcome,
+    SidePiece, TrackContinuation, TrackMapping, TrackRole, compare, digest_source, join,
+    locate_difference, verify_reasons,
+};
 
 const VIDEO_UID: u64 = 0xA1;
 const OPUS_UID: u64 = 0xB1;
@@ -98,6 +102,7 @@ fn sub(k: i64) -> SynthPacket {
         key: true,
         data: format!("line {k}").into_bytes(),
         group_duration: Some(400),
+        lacing: 0,
     }
 }
 
@@ -1453,4 +1458,1017 @@ fn refuses_when_the_output_cannot_be_written() {
             kind: std::io::ErrorKind::StorageFull
         }
     );
+}
+
+// ---------------------------------------------------------------- verification
+
+/// A job whose single side piece is `side` (a whole-track copy of each).
+fn job_with_side(side: &[SynthPacket]) -> JoinJob<Vec<u8>> {
+    let (mut job, _, _) = plain_job();
+    job.side = vec![SidePiece {
+        source: side_file().to_bytes(side),
+        tracks: vec![whole(1), whole(2), whole(3)],
+    }];
+    job
+}
+
+fn side_map() -> Vec<TrackMapping> {
+    (1..=3)
+        .map(|n| TrackMapping {
+            output_track: n + 1,
+            role: TrackRole::Copy { source_track: n },
+        })
+        .collect()
+}
+
+fn verify(source: &[u8], out_report: &JoinReport) -> Vec<Outcome> {
+    let src = digest_source(source, &[], &JoinLimits::default()).unwrap();
+    compare(&src, &side_map(), out_report)
+        .into_iter()
+        .map(|v| v.outcome)
+        .collect()
+}
+
+#[test]
+fn the_report_digests_are_those_of_a_walk_of_the_output() {
+    let (job, _, _) = plain_job();
+    let (out, report) = run(&job).unwrap();
+    let walked = digest_source(&out, &[], &JoinLimits::default()).unwrap();
+    assert_eq!(walked.tracks.len(), report.tracks.len());
+    for (w, r) in walked.tracks.iter().zip(&report.tracks) {
+        assert_eq!(w.number, r.number);
+        assert_eq!(w.digest, r.digest);
+        assert_eq!(r.digest.packets, r.packets);
+        assert_eq!(r.digest.first_timestamp, r.first_timestamp);
+        assert_eq!(r.digest.last_timestamp, r.last_timestamp);
+    }
+    // Chosen tracks only, in source order; an unknown number is left out.
+    let some = digest_source(&out, &[3, 1, 99], &JoinLimits::default()).unwrap();
+    let numbers: Vec<u64> = some.tracks.iter().map(|t| t.number).collect();
+    assert_eq!(numbers, [1, 3]);
+}
+
+#[test]
+fn copied_tracks_compare_identical_to_their_source() {
+    let (job, _, side) = plain_job();
+    let (_, report) = run(&job).unwrap();
+    let source = side_file().to_bytes(&side);
+    for o in verify(&source, &report) {
+        assert!(o.is_identical(), "{o:?}");
+        assert_eq!(o.reason(), verify_reasons::TRANSCODE_VERIFY_IDENTICAL);
+    }
+    // The same across two pieces joined at a resume.
+    let job = two_piece_job(
+        p1_ok(),
+        vec![
+            cont(1, 50, None, None),
+            cont(2, 70, None, None),
+            cont(3, 2, None, None),
+        ],
+    );
+    let (_, report) = run(&job).unwrap();
+    let source = side_file().to_bytes(&side_packets(0..200, 0, 0..400, 0..8));
+    let o = verify(&source, &report);
+    // Opus differs after the resume (piece 2 carries other bytes), the rest
+    // is identical.
+    assert_eq!(
+        o[0].reason(),
+        verify_reasons::TRANSCODE_VERIFY_PACKETS_DIFFER
+    );
+    assert_eq!(
+        o[0],
+        Outcome::PacketsDiffer {
+            packets: 64..128,
+            payloads: true,
+            timestamps: false
+        }
+    );
+    assert!(o[1].is_identical() && o[2].is_identical(), "{o:?}");
+}
+
+#[test]
+fn a_missing_packet_is_found_at_its_index() {
+    let full = side_packets(0..200, 0, 0..400, 0..8);
+    let mut short = full.clone();
+    short.retain(|p| !(p.track == 2 && p.ts == 123 * 10));
+    let (out, report) = run(&job_with_side(&short)).unwrap();
+    let source = side_file().to_bytes(&full);
+    let o = verify(&source, &report);
+    assert!(o[0].is_identical() && o[2].is_identical(), "{o:?}");
+    assert_eq!(
+        o[1],
+        Outcome::PacketCountDiffers {
+            source: 400,
+            output: 399,
+            first_difference: Some(64..128)
+        }
+    );
+    assert_eq!(
+        o[1].reason(),
+        verify_reasons::TRANSCODE_VERIFY_PACKET_COUNT_DIFFERS
+    );
+    let d = locate_difference(
+        &source[..],
+        2,
+        &out[..],
+        3,
+        &[64..128],
+        &JoinLimits::default(),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!(d.packet, 123);
+    assert_eq!(d.what, Difference::Missing);
+    assert_eq!(
+        d.what.reason(),
+        verify_reasons::TRANSCODE_VERIFY_PACKET_MISSING
+    );
+    assert_eq!(d.source.unwrap().timestamp, Some(1230));
+    assert_eq!(d.output.unwrap().timestamp, Some(1240));
+    // The other way round: an extra packet.
+    let mut extra = full.clone();
+    let mut dup = thd(123);
+    dup.ts += 5;
+    extra.push(dup);
+    extra.sort_by_key(|x| (x.ts, x.track));
+    let (out, report) = run(&job_with_side(&extra)).unwrap();
+    let o = verify(&source, &report);
+    assert!(matches!(
+        o[1],
+        Outcome::PacketCountDiffers { output: 401, .. }
+    ));
+    let d = locate_difference(
+        &source[..],
+        2,
+        &out[..],
+        3,
+        &[64..128],
+        &JoinLimits::default(),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!((d.packet, d.what), (124, Difference::Extra));
+}
+
+#[test]
+fn a_changed_packet_is_found_with_what_changed() {
+    let full = side_packets(0..200, 0, 0..400, 0..8);
+    let source = side_file().to_bytes(&full);
+    let changed = |f: &dyn Fn(&mut SynthPacket)| {
+        let mut p = full.clone();
+        for x in p.iter_mut().filter(|x| x.track == 2 && x.ts == 3000) {
+            f(x);
+        }
+        run(&job_with_side(&p)).unwrap()
+    };
+    // (change, payloads differ, timestamps differ, what is named)
+    type Case<'a> = (&'a dyn Fn(&mut SynthPacket), bool, bool, Difference);
+    let cases: [Case; 4] = [
+        (&|x| x.data[3] ^= 1, true, false, Difference::Payload),
+        (&|x| x.data.push(0), true, false, Difference::Length),
+        (&|x| x.ts += 1, false, true, Difference::Timestamp),
+        (&|x| x.key = !x.key, true, false, Difference::KeyFlag),
+    ];
+    for (f, payloads, timestamps, what) in cases {
+        let (out, report) = changed(f);
+        let o = verify(&source, &report);
+        assert_eq!(
+            o[1],
+            Outcome::PacketsDiffer {
+                packets: 256..320,
+                payloads,
+                timestamps
+            },
+            "{what:?}"
+        );
+        let d = locate_difference(
+            &source[..],
+            2,
+            &out[..],
+            3,
+            &[256..320],
+            &JoinLimits::default(),
+        )
+        .unwrap()
+        .unwrap();
+        assert_eq!((d.packet, d.what), (300, what));
+        assert!(o[0].is_identical() && o[2].is_identical());
+    }
+}
+
+#[test]
+fn an_encoded_video_compares_frame_count_and_timestamps_not_order() {
+    let (job, video, _) = plain_job();
+    let (_, report) = run(&job).unwrap();
+    let map = |role| {
+        [TrackMapping {
+            output_track: 1,
+            role,
+        }]
+    };
+    let src = |mut p: Vec<SynthPacket>| {
+        // The source in presentation order: same frames, another order.
+        p.sort_by_key(|x| x.ts);
+        let b = segment_file(SynthTrack::video(1, VIDEO_UID)).to_bytes(&p);
+        digest_source(&b[..], &[], &JoinLimits::default()).unwrap()
+    };
+    let s = src(video.clone());
+    let enc = compare(
+        &s,
+        &map(TrackRole::EncodedVideo { source_track: 1 }),
+        &report,
+    );
+    assert!(enc[0].outcome.is_identical(), "{enc:?}");
+    // As a copy, the order matters.
+    let copy = compare(&s, &map(TrackRole::Copy { source_track: 1 }), &report);
+    assert!(matches!(
+        copy[0].outcome,
+        Outcome::PacketsDiffer {
+            timestamps: true,
+            ..
+        }
+    ));
+    // One frame a tick late.
+    let mut moved = video.clone();
+    moved[40].ts += 1;
+    let enc = compare(
+        &src(moved),
+        &map(TrackRole::EncodedVideo { source_track: 1 }),
+        &report,
+    );
+    assert_eq!(enc[0].outcome, Outcome::TimestampsDiffer { packets: 96 });
+    assert_eq!(
+        enc[0].outcome.reason(),
+        verify_reasons::TRANSCODE_VERIFY_TIMESTAMPS_DIFFER
+    );
+    let mut fewer = video.clone();
+    fewer.pop();
+    let enc = compare(
+        &src(fewer),
+        &map(TrackRole::EncodedVideo { source_track: 1 }),
+        &report,
+    );
+    assert_eq!(
+        enc[0].outcome,
+        Outcome::PacketCountDiffers {
+            source: 95,
+            output: 96,
+            first_difference: None
+        }
+    );
+}
+
+#[test]
+fn verdicts_for_tracks_that_cannot_be_compared() {
+    let (job, _, side) = plain_job();
+    let (_, report) = run(&job).unwrap();
+    let src = digest_source(
+        &side_file().to_bytes(&side)[..],
+        &[1],
+        &JoinLimits::default(),
+    )
+    .unwrap();
+    let m = [
+        TrackMapping {
+            output_track: 2,
+            role: TrackRole::Encoded,
+        },
+        TrackMapping {
+            output_track: 3,
+            role: TrackRole::Copy { source_track: 2 },
+        },
+        TrackMapping {
+            output_track: 9,
+            role: TrackRole::Copy { source_track: 1 },
+        },
+    ];
+    let v: Vec<&str> = compare(&src, &m, &report)
+        .iter()
+        .map(|v| v.outcome.reason())
+        .collect();
+    assert_eq!(
+        v,
+        [
+            verify_reasons::TRANSCODE_VERIFY_NOT_COMPARED,
+            verify_reasons::TRANSCODE_VERIFY_SOURCE_TRACK_MISSING,
+            verify_reasons::TRANSCODE_VERIFY_OUTPUT_TRACK_MISSING,
+        ]
+    );
+    // A source in microsecond ticks.
+    let mut f = side_file();
+    f.scale = 1_000;
+    let src = digest_source(&f.to_bytes(&side)[..], &[], &JoinLimits::default()).unwrap();
+    assert_eq!(
+        compare(&src, &side_map()[..1], &report)[0].outcome,
+        Outcome::TimestampScaleDiffers {
+            source: 1_000,
+            output: 1_000_000
+        }
+    );
+}
+
+#[test]
+fn the_source_walk_refuses_what_the_join_refuses() {
+    let limits = JoinLimits::default();
+    let e = digest_source(&b"not matroska"[..], &[], &limits).unwrap_err();
+    assert_eq!(
+        e,
+        JoinError::NotMatroska {
+            input: InputRef::Source
+        }
+    );
+    let (job, _, _) = plain_job();
+    let (out, _) = run(&job).unwrap();
+    let e = digest_source(&out[..out.len() / 2], &[], &limits).unwrap_err();
+    assert!(
+        matches!(
+            e,
+            JoinError::Truncated {
+                input: InputRef::Source,
+                ..
+            }
+        ),
+        "{e:?}"
+    );
+    let small = JoinLimits {
+        max_block_bytes: 32,
+        ..JoinLimits::default()
+    };
+    let e = digest_source(&out[..], &[], &small).unwrap_err();
+    assert_eq!(e.reason(), crate::reasons::TRANSCODE_JOIN_ELEMENT_TOO_LARGE);
+}
+
+/// The source holds thd packet 123 and `extras` laced (Xiph) into one block
+/// with no duration, so the extras have no timestamp; the output holds the
+/// frames unlaced, `out_extras` after packet 123 at their timestamps.
+fn laced_source_and_output(
+    extras: &[Vec<u8>],
+    out_extras: &[(i64, Vec<u8>)],
+) -> (Vec<u8>, Vec<u8>, JoinReport) {
+    let full = side_packets(0..200, 0, 0..400, 0..8);
+    let mut src = full.clone();
+    for p in src.iter_mut().filter(|p| p.track == 2 && p.ts == 1230) {
+        let mut d = vec![extras.len() as u8, p.data.len() as u8];
+        d.extend(extras[..extras.len() - 1].iter().map(|x| x.len() as u8));
+        d.extend_from_slice(&p.data);
+        extras.iter().for_each(|x| d.extend_from_slice(x));
+        p.data = d;
+        p.lacing = 1;
+    }
+    let mut out = full.clone();
+    for (ts, data) in out_extras {
+        out.push(SynthPacket::simple(2, *ts, false, data.clone()));
+    }
+    out.sort_by_key(|x| (x.ts, x.track));
+    let (out, report) = run(&job_with_side(&out)).unwrap();
+    (side_file().to_bytes(&src), out, report)
+}
+
+fn locate_thd(source: &[u8], out: &[u8], o: &Outcome) -> Option<(u64, Difference)> {
+    locate_difference(source, 2, out, 3, &o.ranges(), &JoinLimits::default())
+        .unwrap()
+        .map(|d| (d.packet, d.what))
+}
+
+#[test]
+fn a_laced_source_frame_without_a_timestamp_matches_only_ffmpegs_estimate() {
+    let a = synth::packet_bytes(77, 0, 21);
+    // FFmpeg's estimate: 1230 ms + 833 us, to the nearest ms.
+    let (source, out, report) = laced_source_and_output(&[a.clone()], &[(1231, a.clone())]);
+    let walked = digest_source(&source[..], &[2], &JoinLimits::default()).unwrap();
+    let thd_src = &walked.tracks[0].digest;
+    assert_eq!(thd_src.packets, 401);
+    assert_eq!(thd_src.packets_without_timestamp, 1);
+    assert_eq!(thd_src.untimed_packets, [124]);
+    let o = verify(&source, &report);
+    assert!(o[0].is_identical() && o[2].is_identical(), "{o:?}");
+    assert_eq!(
+        o[1],
+        Outcome::UntimedSourcePackets {
+            packets: vec![124],
+            windows: vec![64..128]
+        }
+    );
+    assert_eq!(
+        o[1].reason(),
+        verify_reasons::TRANSCODE_VERIFY_SOURCE_PACKETS_WITHOUT_TIMESTAMP
+    );
+    assert_eq!(locate_thd(&source, &out, &o[1]), None);
+    let d = locate_difference(
+        &source[..],
+        2,
+        &out[..],
+        3,
+        &[124..125],
+        &JoinLimits::default(),
+    )
+    .unwrap();
+    assert_eq!(d, None);
+    // Any other timestamp is refused, also one between the neighbours: the
+    // previous packet's (a duplicated timestamp), one tick late, or later.
+    for t in [1230, 1232, 1235] {
+        let (_, out, report) = laced_source_and_output(&[a.clone()], &[(t, a.clone())]);
+        let o = verify(&source, &report);
+        let got = locate_thd(&source, &out, &o[1]);
+        assert_eq!(got, Some((124, Difference::Timestamp)), "{t}");
+    }
+    // Past the source's next timestamp the frame moves after it: the
+    // output goes on with the source's next packet.
+    let (_, out, report) = laced_source_and_output(&[a.clone()], &[(1245, a.clone())]);
+    let o = verify(&source, &report);
+    assert_eq!(
+        locate_thd(&source, &out, &o[1]),
+        Some((124, Difference::Missing))
+    );
+    // Other content in the untimed frame.
+    let mut other = a.clone();
+    other[0] ^= 1;
+    let (_, out, report) = laced_source_and_output(&[a.clone()], &[(1231, other)]);
+    let o = verify(&source, &report);
+    assert_eq!(
+        o[1],
+        Outcome::PacketsDiffer {
+            packets: 64..128,
+            payloads: true,
+            timestamps: true
+        }
+    );
+    assert_eq!(
+        locate_thd(&source, &out, &o[1]),
+        Some((124, Difference::Payload))
+    );
+}
+
+#[test]
+fn untimed_frames_chain_the_estimate_and_keep_their_order() {
+    let a = synth::packet_bytes(77, 0, 21);
+    let b = synth::packet_bytes(78, 0, 22);
+    let src = [a.clone(), b.clone()];
+    // 1230.833 and 1231.666 ms.
+    let (source, out, report) =
+        laced_source_and_output(&src, &[(1231, a.clone()), (1232, b.clone())]);
+    let o = verify(&source, &report);
+    assert_eq!(
+        o[1],
+        Outcome::UntimedSourcePackets {
+            packets: vec![124, 125],
+            windows: vec![64..128]
+        }
+    );
+    assert_eq!(locate_thd(&source, &out, &o[1]), None);
+    let refused = |out_extras: &[(i64, Vec<u8>)]| {
+        let (_, out, report) = laced_source_and_output(&src, out_extras);
+        let o = verify(&source, &report);
+        assert!(!o[1].is_identical());
+        locate_thd(&source, &out, &o[1])
+    };
+    // A reordered pair, at the estimates.
+    assert_eq!(
+        refused(&[(1231, b.clone()), (1232, a.clone())]),
+        Some((124, Difference::Length))
+    );
+    // Both at the first estimate.
+    assert_eq!(
+        refused(&[(1231, a.clone()), (1231, b.clone())]),
+        Some((125, Difference::Timestamp))
+    );
+    // A duplicated frame in place of the second.
+    assert_eq!(
+        refused(&[(1231, a.clone()), (1232, a.clone())]),
+        Some((125, Difference::Length))
+    );
+}
+
+/// A ContentEncodings payload: one zlib ContentEncoding.
+fn zlib_encodings() -> Vec<u8> {
+    let mut comp = vec![];
+    ebml::put_uint(&mut comp, ebml::id::CONTENT_COMP_ALGO, 0);
+    let mut e = vec![];
+    ebml::put_elem(&mut e, ebml::id::CONTENT_COMPRESSION, &comp);
+    let mut out = vec![];
+    ebml::put_elem(&mut out, ebml::id::CONTENT_ENCODING, &e);
+    out
+}
+
+fn zlib(data: &[u8]) -> Vec<u8> {
+    use std::io::Write;
+    let mut e = flate2::write::ZlibEncoder::new(vec![], flate2::Compression::default());
+    e.write_all(data).unwrap();
+    e.finish().unwrap()
+}
+
+#[test]
+fn a_zlib_source_track_verifies_against_its_inflated_copy() {
+    let full = side_packets(0..200, 0, 0..400, 0..8);
+    let (out, report) = run(&job_with_side(&full)).unwrap();
+    let source = |f: &dyn Fn(usize, &[u8]) -> Vec<u8>| {
+        let mut file = side_file();
+        file.tracks[2].content_encodings = Some(zlib_encodings());
+        let mut n = 0;
+        let packets: Vec<SynthPacket> = full
+            .iter()
+            .cloned()
+            .map(|mut p| {
+                if p.track == 3 {
+                    p.data = f(n, &p.data);
+                    n += 1;
+                }
+                p
+            })
+            .collect();
+        file.to_bytes(&packets)
+    };
+    let s = source(&|_, d| zlib(d));
+    let o = verify(&s, &report);
+    assert!(o.iter().all(Outcome::is_identical), "{o:?}");
+    let walked = digest_source(&s[..], &[3], &JoinLimits::default()).unwrap();
+    assert_eq!(
+        walked.tracks[0].digest.encoding,
+        crate::PayloadEncoding::Zlib
+    );
+    // Bytes after the stream's end are ignored, as FFmpeg ignores them.
+    let s = source(&|_, d| [zlib(d), vec![9, 9, 9]].concat());
+    assert!(verify(&s, &report).iter().all(Outcome::is_identical));
+    // A frame that fails its Adler-32 check is named; locate refuses it.
+    let s = source(&|n, d| {
+        let mut z = zlib(d);
+        if n == 3 {
+            *z.last_mut().unwrap() ^= 1;
+        }
+        z
+    });
+    let o = verify(&s, &report);
+    let bad = Outcome::FrameUndecodable {
+        packet: 3,
+        why: crate::DecodeFailure::Corrupt,
+    };
+    assert_eq!(o[2], bad);
+    assert_eq!(
+        o[2].reason(),
+        verify_reasons::TRANSCODE_VERIFY_FRAME_UNDECODABLE
+    );
+    assert!(o[0].is_identical() && o[1].is_identical());
+    let e = locate_difference(&s[..], 3, &out[..], 4, &[0..8], &JoinLimits::default()).unwrap_err();
+    assert!(
+        matches!(
+            e,
+            JoinError::Malformed {
+                input: InputRef::Source,
+                what: Malformation::UndecodableFrame,
+                ..
+            }
+        ),
+        "{e:?}"
+    );
+    // Content that differs after inflation is located as usual.
+    let s = source(&|n, d| {
+        let mut d = d.to_vec();
+        if n == 5 {
+            d[0] ^= 1;
+        }
+        zlib(&d)
+    });
+    let o = verify(&s, &report);
+    let d = locate_difference(
+        &s[..],
+        3,
+        &out[..],
+        4,
+        &o[2].ranges(),
+        &JoinLimits::default(),
+    )
+    .unwrap()
+    .unwrap();
+    assert_eq!((d.packet, d.what), (5, Difference::Payload));
+}
+
+// ---------------------------------------------------------------- digests
+
+mod digests {
+    use crate::digest::{
+        self, DecodeFailure, Digests, LEAF_PACKETS, MAX_WINDOWS, PayloadEncoding, UndecodableFrame,
+    };
+    use crate::ebml::{self, id};
+    use crate::error::Malformation;
+    use crate::reader::{Block, TrackEntry};
+
+    fn block(ts: i64, lacing: u8, data: Vec<u8>, duration: Option<u64>) -> Block {
+        Block {
+            track: 1,
+            ts,
+            key: true,
+            simple: duration.is_none(),
+            flags: 0x80 | lacing << 1,
+            payload: data,
+            body: 0,
+            extra: vec![],
+            duration,
+        }
+    }
+
+    fn split(
+        b: &Block,
+        default_ns: Option<u64>,
+    ) -> Result<Vec<(Option<i64>, Vec<u8>)>, Malformation> {
+        let mut v = vec![];
+        digest::frames(b, default_ns, 1_000_000, |ts, _, d| {
+            v.push((ts, d.to_vec()))
+        })?;
+        Ok(v)
+    }
+
+    fn frame_bytes(sizes: &[usize]) -> Vec<Vec<u8>> {
+        sizes
+            .iter()
+            .enumerate()
+            .map(|(i, &n)| crate::synth::packet_bytes(5, i as u64, n))
+            .collect()
+    }
+
+    fn xiph(f: &[Vec<u8>]) -> Vec<u8> {
+        let mut d = vec![(f.len() - 1) as u8];
+        for x in &f[..f.len() - 1] {
+            let mut n = x.len();
+            while n >= 255 {
+                d.push(255);
+                n -= 255;
+            }
+            d.push(n as u8);
+        }
+        f.iter().for_each(|x| d.extend_from_slice(x));
+        d
+    }
+
+    fn ebml_laced(f: &[Vec<u8>]) -> Vec<u8> {
+        let mut d = vec![(f.len() - 1) as u8];
+        ebml::put_size(&mut d, f[0].len() as u64);
+        for w in f[..f.len() - 1].windows(2) {
+            let diff = w[1].len() as i64 - w[0].len() as i64;
+            // A 2-byte signed vint: bias 2^13 - 1.
+            let raw = (diff + 8191) as u16 | 0x4000;
+            d.extend_from_slice(&raw.to_be_bytes());
+        }
+        f.iter().for_each(|x| d.extend_from_slice(x));
+        d
+    }
+
+    #[test]
+    fn every_lacing_splits_into_its_frames_with_ffmpeg_timestamps() {
+        let f = frame_bytes(&[3, 300, 7, 600]);
+        let ts = |v: Vec<(Option<i64>, Vec<u8>)>| -> Vec<Option<i64>> {
+            v.into_iter().map(|x| x.0).collect()
+        };
+        for data in [xiph(&f), ebml_laced(&f)] {
+            let lacing = if data == xiph(&f) { 1 } else { 3 };
+            // BlockDuration 40 over four frames.
+            let got = split(&block(100, lacing, data.clone(), Some(40)), None).unwrap();
+            let frames: Vec<Vec<u8>> = got.iter().map(|x| x.1.clone()).collect();
+            assert_eq!(frames, f);
+            assert_eq!(ts(got), [Some(100), Some(110), Some(120), Some(130)]);
+            // DefaultDuration 2.5 ms a frame: block duration 10 ticks.
+            let got = split(&block(100, lacing, data.clone(), None), Some(2_500_000)).unwrap();
+            assert_eq!(ts(got), [Some(100), Some(102), Some(105), Some(107)]);
+            // No duration: only the first frame has a timestamp.
+            let got = split(&block(100, lacing, data.clone(), None), None).unwrap();
+            assert_eq!(ts(got), [Some(100), None, None, None]);
+            // A share that rounds to zero ends the timestamps.
+            let got = split(&block(100, lacing, data, Some(2)), None).unwrap();
+            assert_eq!(ts(got), [Some(100), None, None, None]);
+        }
+        let same = frame_bytes(&[9, 9, 9]);
+        let mut fixed = vec![2];
+        fixed.extend(same.iter().flatten());
+        let got = split(&block(7, 2, fixed, Some(3)), None).unwrap();
+        assert_eq!(got.iter().map(|x| x.1.clone()).collect::<Vec<_>>(), same);
+        assert_eq!(ts(got), [Some(7), Some(8), Some(9)]);
+        // Unlaced: the block is the frame.
+        let got = split(&block(5, 0, vec![1, 2, 3], None), None).unwrap();
+        assert_eq!(got, [(Some(5), vec![1, 2, 3])]);
+    }
+
+    #[test]
+    fn bad_lacing_is_refused() {
+        let bad = |lacing, data: Vec<u8>| split(&block(0, lacing, data, None), None);
+        assert_eq!(bad(1, vec![]), Err(Malformation::BadLacing));
+        // Xiph sizes past the data.
+        assert_eq!(bad(1, vec![1, 200, 1, 2]), Err(Malformation::BadLacing));
+        // A size run that never ends.
+        assert_eq!(bad(1, vec![1, 255, 255]), Err(Malformation::BadLacing));
+        // Fixed sizes that do not divide the data.
+        assert_eq!(bad(2, vec![2, 1, 2, 3, 4]), Err(Malformation::BadLacing));
+        // EBML: a bad vint, then a negative size.
+        assert_eq!(bad(3, vec![1, 0]), Err(Malformation::BadLacing));
+        assert_eq!(
+            bad(3, vec![2, 0x81, 0x40, 0x00, 9, 9]),
+            Err(Malformation::BadLacing)
+        );
+    }
+
+    fn entry(encodings: Option<Vec<u8>>) -> TrackEntry {
+        TrackEntry {
+            number: 1,
+            uid: Some(1),
+            kind: 2,
+            codec_id: b"A_AC3".to_vec(),
+            default_duration_ns: None,
+            children: encodings
+                .map(|e| (id::CONTENT_ENCODINGS, e))
+                .into_iter()
+                .collect(),
+        }
+    }
+
+    fn encodings(kind: u64, algo: Option<u64>, settings: &[u8]) -> Vec<u8> {
+        let mut comp = vec![];
+        if let Some(a) = algo {
+            ebml::put_uint(&mut comp, id::CONTENT_COMP_ALGO, a);
+        }
+        ebml::put_elem(&mut comp, id::CONTENT_COMP_SETTINGS, settings);
+        let mut e = vec![];
+        ebml::put_uint(&mut e, id::CONTENT_ENCODING_TYPE, kind);
+        ebml::put_elem(&mut e, id::CONTENT_COMPRESSION, &comp);
+        let mut out = vec![];
+        ebml::put_elem(&mut out, id::CONTENT_ENCODING, &e);
+        out
+    }
+
+    fn digest_of(e: &TrackEntry, blocks: Vec<Block>) -> digest::TrackDigest {
+        digest_with(e, blocks, 64 << 20, u64::MAX)
+    }
+
+    /// With `max_frame` and the bytes hashed inline before the workers.
+    fn digest_with(
+        e: &TrackEntry,
+        blocks: Vec<Block>,
+        max_frame: u64,
+        inline_bytes: u64,
+    ) -> digest::TrackDigest {
+        let mut d = Digests::new([e], 1_000_000, max_frame).with_inline_bytes(inline_bytes);
+        for b in blocks {
+            d.add_block(0, b).unwrap();
+        }
+        d.finish().remove(0)
+    }
+
+    #[test]
+    fn header_stripped_frames_digest_as_the_plain_frames() {
+        let prefix = [0x0B, 0x77];
+        let frames = frame_bytes(&[50, 70, 20, 90]);
+        let plain: Vec<Block> = frames
+            .iter()
+            .enumerate()
+            .map(|(i, f)| {
+                let mut d = prefix.to_vec();
+                d.extend_from_slice(f);
+                block(i as i64 * 10, 0, d, None)
+            })
+            .collect();
+        let stripped: Vec<Block> = frames
+            .iter()
+            .enumerate()
+            .map(|(i, f)| block(i as i64 * 10, 0, f.clone(), None))
+            .collect();
+        let hs = entry(Some(encodings(0, Some(3), &prefix)));
+        assert_eq!(
+            digest::payload_encoding(&hs),
+            PayloadEncoding::HeaderStripped(prefix.to_vec())
+        );
+        let a = digest_of(&entry(None), plain);
+        let b = digest_of(&hs, stripped);
+        assert_eq!(a.digest, b.digest);
+        assert_eq!(a.windows, b.windows);
+    }
+
+    fn content_encoding(fields: &[(u32, u64)], compression: Option<&[u8]>) -> Vec<u8> {
+        let mut e = vec![];
+        for &(i, v) in fields {
+            ebml::put_uint(&mut e, i, v);
+        }
+        if let Some(c) = compression {
+            ebml::put_elem(&mut e, id::CONTENT_COMPRESSION, c);
+        }
+        let mut out = vec![];
+        ebml::put_elem(&mut out, id::CONTENT_ENCODING, &e);
+        out
+    }
+
+    #[test]
+    fn content_encodings_are_read_as_ffmpeg_reads_them() {
+        let enc = |b: Vec<u8>| digest::payload_encoding(&entry(Some(b)));
+        let algo = |a: u64| {
+            let mut c = vec![];
+            ebml::put_uint(&mut c, id::CONTENT_COMP_ALGO, a);
+            c
+        };
+        // ContentCompAlgo, or the whole ContentCompression, missing: zlib.
+        assert_eq!(enc(encodings(0, None, &[])), PayloadEncoding::Zlib);
+        assert_eq!(enc(content_encoding(&[], None)), PayloadEncoding::Zlib);
+        assert_eq!(
+            enc(content_encoding(&[], Some(&algo(0)))),
+            PayloadEncoding::Zlib
+        );
+        // bzlib, lzo and unknown algorithms, and encryption: not undone.
+        for a in [1, 2, 4] {
+            assert_eq!(
+                enc(content_encoding(&[], Some(&algo(a)))),
+                PayloadEncoding::Unsupported
+            );
+        }
+        assert_eq!(
+            enc(encodings(1, Some(3), &[1])),
+            PayloadEncoding::Unsupported
+        );
+        // A scope without frames (codec private only) leaves frames alone.
+        let scope = id::CONTENT_ENCODING_SCOPE;
+        assert_eq!(
+            enc(content_encoding(&[(scope, 2)], Some(&algo(0)))),
+            PayloadEncoding::Plain
+        );
+        assert_eq!(
+            enc(content_encoding(&[(scope, 3)], Some(&algo(0)))),
+            PayloadEncoding::Zlib
+        );
+        // Two encodings (header stripping and zlib, in either order): FFmpeg
+        // decodes neither.
+        for order in [[0u64, 1], [1, 0]] {
+            let order_id = 0x5031;
+            let mut both = content_encoding(&[(order_id, order[0])], Some(&algo(3)));
+            both.extend(content_encoding(&[(order_id, order[1])], Some(&algo(0))));
+            assert_eq!(enc(both), PayloadEncoding::Unsupported);
+        }
+    }
+
+    #[test]
+    fn zlib_frames_digest_as_the_inflated_frames() {
+        let frames = frame_bytes(&[50, 20_000, 1, 300, 70_000]);
+        let plain: Vec<Block> = frames
+            .iter()
+            .enumerate()
+            .map(|(i, f)| block(i as i64, 0, f.clone(), None))
+            .collect();
+        let packed: Vec<Block> = frames
+            .iter()
+            .enumerate()
+            .map(|(i, f)| block(i as i64, 0, super::zlib(f), None))
+            .collect();
+        let z = entry(Some(encodings(0, Some(0), &[])));
+        let a = digest_of(&entry(None), plain.clone());
+        for inline in [0, u64::MAX] {
+            let b = digest_with(&z, packed.clone(), 64 << 20, inline);
+            assert_eq!(b.undecodable, None);
+            assert_eq!(a.digest, b.digest);
+        }
+        // Laced zlib frames, each inflated on its own.
+        let packed_frames: Vec<Vec<u8>> = frames.iter().map(|f| super::zlib(f)).collect();
+        let laced = block(0, 1, xiph(&packed_frames), Some(5));
+        let plain_laced = block(0, 1, xiph(&frames), Some(5));
+        assert_eq!(
+            digest_of(&z, vec![laced]).digest,
+            digest_of(&entry(None), vec![plain_laced]).digest
+        );
+    }
+
+    #[test]
+    fn a_zlib_frame_that_does_not_decode_is_named() {
+        let z = entry(Some(encodings(0, Some(0), &[])));
+        let good = super::zlib(b"synthetic subtitle line");
+        let why = |frame: Vec<u8>, max_frame: u64| {
+            let blocks = vec![
+                block(0, 0, good.clone(), None),
+                block(1, 0, frame, None),
+                block(2, 0, good.clone(), None),
+            ];
+            let d = digest_with(&z, blocks, max_frame, u64::MAX);
+            assert_eq!(d.packets, 3);
+            d.undecodable.map(|u: UndecodableFrame| {
+                assert_eq!(u.packet, 1);
+                u.why
+            })
+        };
+        let limit = 64 << 20;
+        assert_eq!(why(good.clone(), limit), None);
+        assert_eq!(why(vec![], limit), Some(DecodeFailure::Empty));
+        assert_eq!(
+            why(vec![0x78, 0x9C, 0xFF], limit),
+            Some(DecodeFailure::Corrupt)
+        );
+        assert_eq!(why(vec![1, 2, 3, 4], limit), Some(DecodeFailure::Corrupt));
+        let mut adler = good.clone();
+        *adler.last_mut().unwrap() ^= 0x40;
+        assert_eq!(why(adler, limit), Some(DecodeFailure::Corrupt));
+        let cut = good[..good.len() - 6].to_vec();
+        assert_eq!(why(cut, limit), Some(DecodeFailure::Truncated));
+        // Trailing bytes after the stream's end are ignored.
+        assert_eq!(why([good.clone(), vec![0; 9]].concat(), limit), None);
+        // 8 MiB of zeros in about 8 KiB: within FFmpeg's buffer for its
+        // size, so only a lower limit refuses it.
+        let bomb = super::zlib(&vec![0u8; 8 << 20]);
+        assert!(digest::ffmpeg_inflate_cap(bomb.len()) > 8 << 20);
+        assert_eq!(why(bomb.clone(), limit), None);
+        assert_eq!(why(bomb.clone(), 1 << 20), Some(DecodeFailure::TooLarge));
+        let mut d = flate2::Decompress::new(true);
+        let mut out = vec![];
+        assert_eq!(
+            digest::inflate(&mut d, &bomb, 1 << 20, &mut out),
+            Err(DecodeFailure::TooLarge)
+        );
+        assert!(out.capacity() <= (1 << 20) + 1, "{}", out.capacity());
+        assert_eq!(digest::ffmpeg_inflate_cap(1), 14_348_907);
+        assert_eq!(digest::ffmpeg_inflate_cap(16_000), 11_664_000);
+        assert_eq!(digest::ffmpeg_inflate_cap(4_000_000), 12_000_000);
+        assert_eq!(digest::ffmpeg_inflate_cap(9_999_999), 29_999_997);
+        // A zip bomb: 16 MiB of zeros in about 16 KiB, past FFmpeg's buffer
+        // for its size, refused under any limit.
+        let big = super::zlib(&vec![0u8; 16 << 20]);
+        let cap = digest::ffmpeg_inflate_cap(big.len());
+        assert!(cap < 16 << 20, "{cap}");
+        assert_eq!(why(big, u64::MAX), Some(DecodeFailure::TooLarge));
+        // A stored frame FFmpeg will not decode, for zlib and for a
+        // non-empty stripped header; an empty one is no decoding at all.
+        let huge = vec![0u8; 10_000_000];
+        assert_eq!(
+            why(huge.clone(), u64::MAX),
+            Some(DecodeFailure::StoredTooLarge)
+        );
+        let mut z = None;
+        let hs = |p: &[u8]| PayloadEncoding::HeaderStripped(p.to_vec());
+        assert!(matches!(
+            digest::decode(&hs(&[1]), &huge, u64::MAX, &mut z),
+            Err(DecodeFailure::StoredTooLarge)
+        ));
+        assert!(matches!(
+            digest::decode(&hs(&[]), &huge, u64::MAX, &mut z),
+            Ok(digest::Frame::Stored)
+        ));
+        assert!(matches!(
+            digest::decode(&hs(&[1]), &huge[1..], u64::MAX, &mut z),
+            Ok(digest::Frame::Stored)
+        ));
+    }
+
+    /// The tree rebuilt from every record, without windows or workers.
+    fn naive(records: &[Vec<u8>]) -> (Vec<[u8; 32]>, [u8; 32]) {
+        let leaves: Vec<[u8; 32]> = records
+            .chunks(LEAF_PACKETS as usize)
+            .map(|c| {
+                let mut h = blake3::Hasher::new();
+                h.update(&[0]);
+                c.iter().for_each(|r| {
+                    h.update(r);
+                });
+                *h.finalize().as_bytes()
+            })
+            .collect();
+        (leaves.clone(), digest::root(leaves))
+    }
+
+    #[test]
+    fn the_streamed_tree_is_the_whole_tree_past_window_merges() {
+        // Leaves for two merges of the windows and a partial window.
+        let n = LEAF_PACKETS * (MAX_WINDOWS as u64 * 2 + 3) + 17;
+        let mut content = vec![];
+        let mut timing = vec![];
+        let blocks: Vec<Block> = (0..n)
+            .map(|i| {
+                // Some frames large enough to go to the workers uncopied.
+                let len = if i % 997 == 0 {
+                    20_000
+                } else {
+                    (i % 13) as usize
+                };
+                let data = crate::synth::packet_bytes(3, i, len);
+                let ts = (i as i64) * 3 - 50;
+                let mut r = vec![u8::from(i % 5 == 0)];
+                r.extend_from_slice(&(len as u64).to_le_bytes());
+                r.extend_from_slice(&data);
+                content.push(r);
+                timing.push(digest::timing_bytes(Some(ts)).to_vec());
+                let mut b = block(ts, 0, data, None);
+                b.key = i % 5 == 0;
+                b
+            })
+            .collect();
+        // Inline, pooled from the first byte, and switching part way.
+        let all: Vec<_> = [u64::MAX, 0, 1 << 20]
+            .into_iter()
+            .map(|inline| digest_with(&entry(None), blocks.clone(), 64 << 20, inline))
+            .collect();
+        assert!(all.iter().all(|d| d == &all[0]));
+        let d = all.into_iter().next().unwrap();
+        let (leaves, croot) = naive(&content);
+        let (tleaves, troot) = naive(&timing);
+        assert_eq!(d.packets, n);
+        assert_eq!(d.content_digest, croot);
+        assert_eq!(d.timing_digest, troot);
+        let mut h = blake3::Hasher::new();
+        h.update(&[2]);
+        h.update(&croot);
+        h.update(&troot);
+        assert_eq!(d.digest, *h.finalize().as_bytes());
+        assert_eq!(d.window_level, 2);
+        let up = |l: Vec<[u8; 32]>| digest::level_up(&digest::level_up(&l));
+        assert_eq!(d.windows, up(leaves));
+        assert_eq!(d.timing_windows, up(tleaves));
+        assert_eq!(d.window_packets(), LEAF_PACKETS * 4);
+    }
 }

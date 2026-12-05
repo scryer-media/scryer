@@ -4,7 +4,9 @@ version = "0.23.3"
 edition.workspace = true
 
 [dependencies]
+blake3 = { workspace = true }
 crc-turbo = { workspace = true }
+flate2 = "1"
 
 [features]
 # Builders for synthetic Matroska inputs. Only tests and the measurement

@@ -3,6 +3,7 @@
 use std::collections::{HashMap, HashSet};
 use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 
+use crate::digest::{Digests, TrackDigest};
 use crate::ebml::{self, id};
 use crate::error::{InputRef, JoinError, Malformation};
 use crate::job::{InputSource, JoinJob, JoinLimits};
@@ -51,6 +52,8 @@ pub struct TrackReport {
     pub packets: u64,
     pub first_timestamp: Option<i64>,
     pub last_timestamp: Option<i64>,
+    /// The packets as written, in the form a source's are compared by.
+    pub digest: TrackDigest,
 }
 
 type Reader<'a> = MkvReader<Box<dyn Read + 'a>>;
@@ -313,7 +316,7 @@ pub fn join<S: InputSource, W: Write + Seek>(
         seeks.push((id::ATTACHMENTS, w.pos - seg0_at));
         let src: &S = match input {
             InputRef::SidePiece(_) => &job.side[0].source,
-            InputRef::Segment(_) => &job.segments[0],
+            _ => &job.segments[0],
         };
         copy_attachments(src, input, offset, size, &mut w)?;
     }
@@ -324,6 +327,7 @@ pub fn join<S: InputSource, W: Write + Seek>(
         .map(|t| t.default_duration_ns.map(|d| d as f64 / scale as f64))
         .collect();
     let mut stats: Vec<TrackStats> = vec![TrackStats::default(); entries.len()];
+    let mut digests = Digests::new(entries.iter().copied(), scale, limits.max_block_bytes);
     let mut clusters = Clusters {
         current: None,
         count: 0,
@@ -437,6 +441,10 @@ pub fn join<S: InputSource, W: Write + Seek>(
             v.advance()?;
             clusters.write(&mut w, 1, &b, input)?;
             stats[0].add(&b, default_ticks[0]);
+            let at = b.ts as u64;
+            digests
+                .add_block(0, b)
+                .map_err(|what| malformed_block(input, at, what))?;
         } else {
             let s = &mut sides[which - 1];
             let Some((t, b, first)) = s.staged.take() else {
@@ -474,7 +482,12 @@ pub fn join<S: InputSource, W: Write + Seek>(
             s.advance()?;
             let out_track = side_base + t as u64 + 1;
             clusters.write(&mut w, out_track, &b, InputRef::SidePiece(piece))?;
-            stats[out_track as usize - 1].add(&b, default_ticks[out_track as usize - 1]);
+            let o = out_track as usize - 1;
+            stats[o].add(&b, default_ticks[o]);
+            let at = b.ts as u64;
+            digests
+                .add_block(o, b)
+                .map_err(|what| malformed_block(InputRef::SidePiece(piece), at, what))?;
         }
     }
     // A piece that keeps nothing never owned a track; it is still read
@@ -574,8 +587,9 @@ pub fn join<S: InputSource, W: Write + Seek>(
         timestamp_scale: scale,
         tracks: entries
             .iter()
+            .zip(digests.finish())
             .enumerate()
-            .map(|(i, t)| TrackReport {
+            .map(|(i, (t, d))| TrackReport {
                 number: i as u64 + 1,
                 uid: uids[i],
                 kind: t.kind,
@@ -585,6 +599,7 @@ pub fn join<S: InputSource, W: Write + Seek>(
                 packets: stats[i].packets,
                 first_timestamp: stats[i].first,
                 last_timestamp: stats[i].last,
+                digest: d,
             })
             .collect(),
         clusters: clusters.count,
@@ -595,6 +610,12 @@ pub fn join<S: InputSource, W: Write + Seek>(
         tags: wrote_tags,
         attachments: attachments.is_some(),
     })
+}
+
+/// A block whose lacing does not fit its data. The reader does not split
+/// laces, so this is found as the block is joined; `at` is its timestamp.
+fn malformed_block(input: InputRef, at: u64, what: Malformation) -> JoinError {
+    JoinError::Malformed { input, at, what }
 }
 
 /// The SeekHead padded with Void to exactly [`SEEKHEAD_RESERVE`] bytes.

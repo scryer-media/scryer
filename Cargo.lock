@@ -6395,7 +6395,9 @@ dependencies = [
 name = "scryer-matroska-join"
 version = "0.23.3"
 dependencies = [
+ "blake3",
  "crc-turbo",
+ "flate2",
 ]
 
 [[package]]

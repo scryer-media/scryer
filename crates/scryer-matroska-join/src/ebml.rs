@@ -42,6 +42,13 @@ pub(crate) mod id {
     pub const CODEC_DELAY: u32 = 0x56AA;
     pub const SEEK_PRE_ROLL: u32 = 0x56BB;
     pub const DEFAULT_DURATION: u32 = 0x23_E383;
+    pub const CONTENT_ENCODINGS: u32 = 0x6D80;
+    pub const CONTENT_ENCODING: u32 = 0x6240;
+    pub const CONTENT_ENCODING_SCOPE: u32 = 0x5032;
+    pub const CONTENT_ENCODING_TYPE: u32 = 0x5033;
+    pub const CONTENT_COMPRESSION: u32 = 0x5034;
+    pub const CONTENT_COMP_ALGO: u32 = 0x4254;
+    pub const CONTENT_COMP_SETTINGS: u32 = 0x4255;
     pub const VIDEO: u32 = 0xE0;
     pub const PIXEL_WIDTH: u32 = 0xB0;
     pub const PIXEL_HEIGHT: u32 = 0xBA;
@@ -162,7 +169,6 @@ pub(crate) fn parse_uint(b: &[u8]) -> Option<u64> {
 }
 
 /// A big-endian float payload of 0, 4 or 8 bytes.
-#[cfg(test)]
 pub(crate) fn parse_float(b: &[u8]) -> Option<f64> {
     match b.len() {
         0 => Some(0.0),

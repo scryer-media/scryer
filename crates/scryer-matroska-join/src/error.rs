@@ -90,6 +90,10 @@ pub enum InputRef {
     Segment(usize),
     /// The side piece at this index of [`crate::JoinJob::side`].
     SidePiece(usize),
+    /// The source a verification walks.
+    Source,
+    /// The joined file a verification reads back.
+    Output,
 }
 
 /// What was wrong with a malformed element.
@@ -111,6 +115,10 @@ pub enum Malformation {
     BadHeader,
     /// A second EBML document or Segment starts inside the input.
     SecondDocument,
+    /// A laced block's frame sizes do not fit its data.
+    BadLacing,
+    /// A frame of a compressed track does not decode.
+    UndecodableFrame,
 }
 
 /// Why a join was refused. A refusal leaves the sink partly written; the
@@ -250,6 +258,8 @@ impl fmt::Display for InputRef {
         match self {
             Self::Segment(i) => write!(f, "video segment {i}"),
             Self::SidePiece(i) => write!(f, "side piece {i}"),
+            Self::Source => write!(f, "the source"),
+            Self::Output => write!(f, "the joined file"),
         }
     }
 }

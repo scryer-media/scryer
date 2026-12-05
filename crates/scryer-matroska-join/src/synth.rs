@@ -27,6 +27,8 @@ pub struct SynthTrack {
     pub pixels: Option<(u64, u64)>,
     /// (sampling frequency, channels) for audio.
     pub audio: Option<(f64, u64)>,
+    /// A ContentEncodings payload.
+    pub content_encodings: Option<Vec<u8>>,
 }
 
 impl SynthTrack {
@@ -47,6 +49,7 @@ impl SynthTrack {
             flag_forced: None,
             pixels: Some((1920, 1080)),
             audio: None,
+            content_encodings: None,
         }
     }
 
@@ -71,6 +74,7 @@ impl SynthTrack {
             flag_forced: None,
             pixels: None,
             audio: Some((48_000.0, 2)),
+            content_encodings: None,
         }
     }
 
@@ -91,6 +95,7 @@ impl SynthTrack {
             flag_forced: None,
             pixels: None,
             audio: Some((48_000.0, 8)),
+            content_encodings: None,
         }
     }
 
@@ -110,6 +115,7 @@ impl SynthTrack {
             flag_forced: Some(true),
             pixels: None,
             audio: None,
+            content_encodings: None,
         }
     }
 
@@ -133,6 +139,9 @@ impl SynthTrack {
         ebml::put_elem(&mut e, id::CODEC_ID, self.codec_id.as_bytes());
         if let Some(v) = &self.codec_private {
             ebml::put_elem(&mut e, id::CODEC_PRIVATE, v);
+        }
+        if let Some(v) = &self.content_encodings {
+            ebml::put_elem(&mut e, id::CONTENT_ENCODINGS, v);
         }
         if let Some(v) = self.codec_delay_ns {
             ebml::put_uint(&mut e, id::CODEC_DELAY, v);
@@ -169,6 +178,9 @@ pub struct SynthPacket {
     pub data: Vec<u8>,
     /// Written as a BlockGroup with this BlockDuration; otherwise a SimpleBlock.
     pub group_duration: Option<u64>,
+    /// The block's lacing bits (0 none, 1 Xiph, 2 fixed, 3 EBML); `data`
+    /// then holds the lace header and frames as stored.
+    pub lacing: u8,
 }
 
 impl SynthPacket {
@@ -179,6 +191,7 @@ impl SynthPacket {
             key,
             data,
             group_duration: None,
+            lacing: 0,
         }
     }
 }
@@ -334,12 +347,12 @@ impl SynthFile {
             head.extend_from_slice(&((p.ts - *cts) as i16).to_be_bytes());
             match p.group_duration {
                 None => {
-                    head.push(if p.key { 0x80 } else { 0 });
+                    head.push(if p.key { 0x80 } else { 0 } | (p.lacing & 3) << 1);
                     head.extend_from_slice(&p.data);
                     ebml::put_elem(body, id::SIMPLE_BLOCK, &head);
                 }
                 Some(d) => {
-                    head.push(0);
+                    head.push((p.lacing & 3) << 1);
                     head.extend_from_slice(&p.data);
                     let mut g = vec![];
                     ebml::put_elem(&mut g, id::BLOCK, &head);

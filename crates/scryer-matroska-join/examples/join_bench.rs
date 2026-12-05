@@ -195,7 +195,15 @@ fn main() {
                 r.bytes as f64 / secs / 1e6
             );
             for t in &r.tracks {
-                println!("{t:?}");
+                println!(
+                    "track {} {} packets {} ts {:?}..{:?} digest {}",
+                    t.number,
+                    t.codec_id,
+                    t.packets,
+                    t.first_timestamp,
+                    t.last_timestamp,
+                    hex(&t.digest.digest)
+                );
             }
         }
         "verify" => {
@@ -264,4 +272,8 @@ fn main() {
         }
         _ => panic!("gen | join | verify | expect"),
     }
+}
+
+fn hex(b: &[u8]) -> String {
+    b.iter().map(|x| format!("{x:02x}")).collect()
 }
