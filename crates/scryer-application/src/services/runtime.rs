@@ -2001,6 +2001,12 @@ impl ActiveImportStreamHandle {
             .await;
     }
 
+    /// Whether the stream ever left its queued point. A stream that never
+    /// did placed nothing, so a cancel leaves nothing of its own to clear.
+    pub async fn started(&self) -> bool {
+        self.tracker.started(&self.id).await
+    }
+
     pub async fn finish(&self) {
         self.tracker.remove(&self.id).await;
     }
@@ -2009,6 +2015,9 @@ impl ActiveImportStreamHandle {
 struct ActiveImportStreamEntry {
     stream: ActiveImportStream,
     cancellation: ImportCancellation,
+    /// Set once the stream reaches any phase past `Queued`, and kept when a
+    /// later wait reports it queued again.
+    started: bool,
 }
 
 #[derive(Default)]
@@ -2125,6 +2134,7 @@ impl ActiveImportStreamTracker {
             ActiveImportStreamEntry {
                 stream,
                 cancellation: cancellation.clone(),
+                started: false,
             },
         );
         Self::publish(&mut state, &self.sync_tx);
@@ -2173,11 +2183,21 @@ impl ActiveImportStreamTracker {
         Some(cancellation)
     }
 
+    async fn started(&self, id: &str) -> bool {
+        self.state
+            .lock()
+            .await
+            .streams
+            .get(id)
+            .is_some_and(|entry| entry.started)
+    }
+
     async fn update_phase(&self, id: &str, phase: ActiveImportStreamPhase) {
         let mut state = self.state.lock().await;
         let Some(entry) = state.streams.get_mut(id) else {
             return;
         };
+        entry.started |= phase != ActiveImportStreamPhase::Queued;
         let stream = &mut entry.stream;
         if stream.phase == phase {
             return;
@@ -2202,6 +2222,7 @@ impl ActiveImportStreamTracker {
         let Some(entry) = state.streams.get_mut(id) else {
             return;
         };
+        entry.started |= phase != ActiveImportStreamPhase::Queued;
         let stream = &mut entry.stream;
         let phase_changed = stream.phase != phase;
         stream.phase = phase;

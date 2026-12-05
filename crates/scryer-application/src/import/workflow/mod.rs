@@ -309,7 +309,9 @@ pub(crate) async fn import_file_with_record_progress(
         )
         .await;
 
-    if matches!(&result, Err(AppError::Canceled(_))) {
+    // A stream cancelled before it left its queued point placed nothing, so
+    // the staged names beside its destination are not its own: leave them.
+    if matches!(&result, Err(AppError::Canceled(_))) && active_stream.started().await {
         for temporary_destination in cancelled_import_staging_paths(dest) {
             if let Err(error) = Disk::process()
                 .remove(&temporary_destination, Remove::File)
