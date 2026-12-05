@@ -1269,40 +1269,106 @@ async fn term_owners_pg(
     Ok(owners)
 }
 
-/// One rebuild page's derived names, in the page's order.
+/// One page's derived names, in the page's order. With `pending`, the names
+/// a rebuild has set aside count as held too.
 async fn page_derived_names(
     connection: &mut sqlx::SqliteConnection,
     sources: &[TitleSearchProjectionSource],
+    pending: bool,
 ) -> AppResult<Vec<Vec<String>>> {
     let scene_rows = page_scene_rows(&mut *connection, &PageDerivation::tvdb_ids(sources)).await?;
     let mut derivation = PageDerivation::new(sources, scene_rows);
-    let compact = term_owners(
-        &mut *connection,
-        "compact_term",
-        &derivation.compact_probes(),
-    )
-    .await?;
+    let probes = derivation.compact_probes();
+    let mut compact = term_owners(&mut *connection, "compact_term", &probes).await?;
+    if pending {
+        add_pending_term_owners(&mut *connection, "compact_term", &probes, &mut compact).await?;
+    }
     let heads = derivation.add_scene_names(&compact);
-    let literal = term_owners(&mut *connection, "literal_term", &heads).await?;
+    let mut literal = term_owners(&mut *connection, "literal_term", &heads).await?;
+    if pending {
+        add_pending_term_owners(&mut *connection, "literal_term", &heads, &mut literal).await?;
+    }
     Ok(derivation.finish(&literal))
+}
+
+/// Add the owners of `keys` among the names a rebuild has set aside.
+async fn add_pending_term_owners(
+    connection: &mut sqlx::SqliteConnection,
+    column: &'static str,
+    keys: &[String],
+    owners: &mut TermOwners,
+) -> AppResult<()> {
+    for chunk in keys.chunks(OWNER_PROBE_CHUNK) {
+        let mut query = QueryBuilder::<Sqlite>::new(if column == "compact_term" {
+            "SELECT DISTINCT title_id, compact_term AS term FROM rebuild_pending_names
+              WHERE compact_term IN ("
+        } else {
+            "SELECT DISTINCT title_id, literal_term AS term FROM rebuild_pending_names
+              WHERE literal_term IN ("
+        });
+        let mut separated = query.separated(", ");
+        for key in chunk {
+            separated.push_bind(key);
+        }
+        separated.push_unseparated(")");
+        let rows: Vec<(String, String)> = query
+            .build_query_as()
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(|err| AppError::Repository(err.to_string()))?;
+        for (title_id, term) in rows {
+            owners.entry(term).or_default().insert(title_id);
+        }
+    }
+    Ok(())
+}
+
+/// PostgreSQL half of [`add_pending_term_owners`].
+async fn add_pending_term_owners_pg(
+    connection: &mut sqlx::PgConnection,
+    column: &'static str,
+    keys: &[String],
+    owners: &mut TermOwners,
+) -> AppResult<()> {
+    if keys.is_empty() {
+        return Ok(());
+    }
+    let rows: Vec<(String, String)> = sqlx::query_as(if column == "compact_term" {
+        "SELECT DISTINCT title_id, compact_term FROM rebuild_pending_names
+          WHERE compact_term = ANY($1)"
+    } else {
+        "SELECT DISTINCT title_id, literal_term FROM rebuild_pending_names
+          WHERE literal_term = ANY($1)"
+    })
+    .bind(keys)
+    .fetch_all(&mut *connection)
+    .await
+    .map_err(|err| AppError::Repository(err.to_string()))?;
+    for (title_id, term) in rows {
+        owners.entry(term).or_default().insert(title_id);
+    }
+    Ok(())
 }
 
 /// PostgreSQL half of [`page_derived_names`].
 async fn page_derived_names_pg(
     connection: &mut sqlx::PgConnection,
     sources: &[TitleSearchProjectionSource],
+    pending: bool,
 ) -> AppResult<Vec<Vec<String>>> {
     let scene_rows =
         page_scene_rows_pg(&mut *connection, &PageDerivation::tvdb_ids(sources)).await?;
     let mut derivation = PageDerivation::new(sources, scene_rows);
-    let compact = term_owners_pg(
-        &mut *connection,
-        "compact_term",
-        &derivation.compact_probes(),
-    )
-    .await?;
+    let probes = derivation.compact_probes();
+    let mut compact = term_owners_pg(&mut *connection, "compact_term", &probes).await?;
+    if pending {
+        add_pending_term_owners_pg(&mut *connection, "compact_term", &probes, &mut compact).await?;
+    }
     let heads = derivation.add_scene_names(&compact);
-    let literal = term_owners_pg(&mut *connection, "literal_term", &heads).await?;
+    let mut literal = term_owners_pg(&mut *connection, "literal_term", &heads).await?;
+    if pending {
+        add_pending_term_owners_pg(&mut *connection, "literal_term", &heads, &mut literal).await?;
+    }
     Ok(derivation.finish(&literal))
 }
 
@@ -1906,9 +1972,41 @@ macro_rules! rebuild_title_select {
     };
 }
 
-/// Rows of the rebuild's derived-name table one insert writes: three binds
+/// Rows of the rebuild's pending-name table one insert writes: three binds
 /// each, far below either engine's limit.
-const DERIVED_INSERT_CHUNK: usize = 1_000;
+const PENDING_INSERT_CHUNK: usize = 1_000;
+
+/// A title's own name-lane keys, as `(literal_term, compact_term)`: the rows
+/// other titles' derived names are judged against.
+fn name_lane_keys(terms: &[TitleSearchTerm]) -> impl Iterator<Item = (&str, String)> {
+    terms
+        .iter()
+        .filter(|term| {
+            matches!(
+                term.term_kind,
+                TERM_KIND_NAME | TERM_KIND_ALIAS | TERM_KIND_TAGGED_ALIAS
+            )
+        })
+        .map(|term| (term.literal_term.as_str(), compact_term(&term.literal_term)))
+}
+
+/// Which of a page's titles could gain a derived name, whatever names other
+/// titles hold: the names each would gain if no other title held anything.
+/// Another title holding a name only ever takes a derived name away, so a
+/// title that gains nothing here gains nothing against the real catalog.
+fn page_may_gain_names(
+    sources: &[TitleSearchProjectionSource],
+    scene_rows: HashMap<i64, Vec<(String, Option<i32>)>>,
+) -> Vec<bool> {
+    let unowned = TermOwners::new();
+    let mut derivation = PageDerivation::new(sources, scene_rows);
+    derivation.add_scene_names(&unowned);
+    derivation
+        .finish(&unowned)
+        .into_iter()
+        .map(|names| !names.is_empty())
+        .collect()
+}
 
 /// Rebuild on the caller's active transaction, including the catalog read.
 /// The caller must commit or roll back this connection; restore uses its
@@ -1918,13 +2016,14 @@ const DERIVED_INSERT_CHUNK: usize = 1_000;
 /// seen, never with one `fetch_all` of every title.
 ///
 /// The derived names (scene names, written forms) depend on which names other
-/// titles hold, so the rebuild runs in three passes to give the same names
-/// whatever order the titles come in:
+/// titles hold, so the rebuild runs in two passes to give the same names
+/// whatever order the titles come in, and writes each title once:
 ///
-/// 1. every title's own names and bridge cour names;
-/// 2. each page's derived names, worked out against that finished projection
-///    and set aside in a temporary table;
-/// 3. the titles that gained names are rewritten with them.
+/// 1. every title that cannot gain a derived name is written. A title that
+///    might is set aside, with its own name-lane keys kept in a temporary
+///    table so that other titles can still be judged against them;
+/// 2. each title set aside is written with the derived names it gains against
+///    every title's own names, written or set aside.
 pub async fn rebuild_title_search_projection_on_connection(
     connection: &mut sqlx::SqliteConnection,
 ) -> AppResult<()> {
@@ -1939,13 +2038,18 @@ pub async fn rebuild_title_search_projection_on_connection(
         .map_err(|err| AppError::Repository(err.to_string()))?;
 
     for statement in [
-        "DROP TABLE IF EXISTS temp.rebuild_derived_names",
-        "CREATE TEMP TABLE rebuild_derived_names (
+        "DROP TABLE IF EXISTS temp.rebuild_pending_names",
+        "DROP TABLE IF EXISTS temp.rebuild_pending_titles",
+        "CREATE TEMP TABLE rebuild_pending_titles (title_id TEXT NOT NULL PRIMARY KEY)",
+        "CREATE TEMP TABLE rebuild_pending_names (
             title_id TEXT NOT NULL,
-            ordinal INTEGER NOT NULL,
-            name TEXT NOT NULL,
-            PRIMARY KEY (title_id, ordinal)
+            literal_term TEXT NOT NULL,
+            compact_term TEXT NOT NULL
          )",
+        "CREATE INDEX temp.rebuild_pending_names_literal
+             ON rebuild_pending_names (literal_term)",
+        "CREATE INDEX temp.rebuild_pending_names_compact
+             ON rebuild_pending_names (compact_term)",
     ] {
         sqlx::query(statement)
             .execute(&mut *connection)
@@ -1953,8 +2057,8 @@ pub async fn rebuild_title_search_projection_on_connection(
             .map_err(|err| AppError::Repository(err.to_string()))?;
     }
 
-    // Pass 1: own names. Every row was deleted above, so there is nothing to
-    // compare against: write straight through.
+    // Pass 1. Every row was deleted above, so there is nothing to compare
+    // against or delete: insert straight through.
     let mut after_id = String::new();
     loop {
         let sources = rebuild_page(&mut *connection, &after_id, false).await?;
@@ -1963,39 +2067,43 @@ pub async fn rebuild_title_search_projection_on_connection(
         };
         after_id = last.title_id.clone();
         let mut cours = page_bridge_cour_aliases(&mut *connection, &sources).await?;
-        for source in &sources {
+        let scene_rows =
+            page_scene_rows(&mut *connection, &PageDerivation::tvdb_ids(&sources)).await?;
+        let may_gain = page_may_gain_names(&sources, scene_rows);
+        let mut pending_titles = Vec::new();
+        let mut pending_names = Vec::new();
+        for (source, may_gain) in sources.iter().zip(may_gain) {
             let terms = rebuild_terms(source, &mut cours, Vec::new());
-            insert_title_search_terms(connection, source, &terms).await?;
+            if may_gain {
+                pending_titles.push(source.title_id.as_str());
+                pending_names
+                    .extend(name_lane_keys(&terms).map(|(literal, compact)| {
+                        (&source.title_id, literal.to_string(), compact)
+                    }));
+            } else {
+                insert_title_search_terms(connection, source, &terms).await?;
+            }
         }
-    }
-
-    // Pass 2: derived names against the own-name projection.
-    let mut after_id = String::new();
-    loop {
-        let sources = rebuild_page(&mut *connection, &after_id, false).await?;
-        let Some(last) = sources.last() else {
-            break;
-        };
-        after_id = last.title_id.clone();
-        let derived = page_derived_names(&mut *connection, &sources).await?;
-        let rows = sources
-            .iter()
-            .zip(&derived)
-            .flat_map(|(source, names)| {
-                names
-                    .iter()
-                    .enumerate()
-                    .map(move |(ordinal, name)| (source.title_id.as_str(), ordinal, name))
-            })
-            .collect::<Vec<_>>();
-        for chunk in rows.chunks(DERIVED_INSERT_CHUNK) {
+        if !pending_titles.is_empty() {
+            let mut query =
+                QueryBuilder::<Sqlite>::new("INSERT INTO rebuild_pending_titles (title_id) ");
+            query.push_values(&pending_titles, |mut row, title_id| {
+                row.push_bind(*title_id);
+            });
+            query
+                .build()
+                .execute(&mut *connection)
+                .await
+                .map_err(|err| AppError::Repository(err.to_string()))?;
+        }
+        for chunk in pending_names.chunks(PENDING_INSERT_CHUNK) {
             let mut query = QueryBuilder::<Sqlite>::new(
-                "INSERT INTO rebuild_derived_names (title_id, ordinal, name) ",
+                "INSERT INTO rebuild_pending_names (title_id, literal_term, compact_term) ",
             );
-            query.push_values(chunk, |mut row, (title_id, ordinal, name)| {
+            query.push_values(chunk, |mut row, (title_id, literal, compact)| {
                 row.push_bind(*title_id)
-                    .push_bind(i64::try_from(*ordinal).unwrap_or(i64::MAX))
-                    .push_bind(*name);
+                    .push_bind(literal)
+                    .push_bind(compact);
             });
             query
                 .build()
@@ -2005,7 +2113,7 @@ pub async fn rebuild_title_search_projection_on_connection(
         }
     }
 
-    // Pass 3: rewrite the titles that gained names.
+    // Pass 2: the titles set aside, each with its derived names.
     let mut after_id = String::new();
     loop {
         let sources = rebuild_page(&mut *connection, &after_id, true).await?;
@@ -2014,38 +2122,25 @@ pub async fn rebuild_title_search_projection_on_connection(
         };
         after_id = last.title_id.clone();
         let mut cours = page_bridge_cour_aliases(&mut *connection, &sources).await?;
-        let mut query = QueryBuilder::<Sqlite>::new(
-            "SELECT title_id, name FROM rebuild_derived_names WHERE title_id IN (",
-        );
-        let mut separated = query.separated(", ");
-        for source in &sources {
-            separated.push_bind(&source.title_id);
-        }
-        separated.push_unseparated(") ORDER BY title_id, ordinal");
-        let rows: Vec<(String, String)> = query
-            .build_query_as()
-            .fetch_all(&mut *connection)
-            .await
-            .map_err(|err| AppError::Repository(err.to_string()))?;
-        let mut derived = HashMap::<String, Vec<String>>::new();
-        for (title_id, name) in rows {
-            derived.entry(title_id).or_default().push(name);
-        }
-        for source in &sources {
-            let names = derived.remove(&source.title_id).unwrap_or_default();
+        let derived = page_derived_names(&mut *connection, &sources, true).await?;
+        for (source, names) in sources.iter().zip(derived) {
             let terms = rebuild_terms(source, &mut cours, names);
-            write_title_search_projection(connection, source, &terms).await?;
+            insert_title_search_terms(connection, source, &terms).await?;
         }
     }
 
-    sqlx::query("DROP TABLE temp.rebuild_derived_names")
-        .execute(&mut *connection)
-        .await
-        .map_err(|err| AppError::Repository(err.to_string()))?;
+    for statement in [
+        "DROP TABLE temp.rebuild_pending_names",
+        "DROP TABLE temp.rebuild_pending_titles",
+    ] {
+        sqlx::query(statement)
+            .execute(&mut *connection)
+            .await
+            .map_err(|err| AppError::Repository(err.to_string()))?;
+    }
 
-    // Per-title enqueues from the passes above are noise: the stamp bump below
-    // invalidates the fuzzy index wholesale, and it rebuilds from the
-    // projection this transaction just wrote.
+    // The stamp bump below invalidates the fuzzy index wholesale, and it
+    // rebuilds from the projection this transaction just wrote.
     clear_fuzzy_index_queue_sqlite(connection).await?;
     stamp_collation_version_sqlite(connection).await
 }
@@ -2059,7 +2154,7 @@ async fn rebuild_page(
 ) -> AppResult<Vec<TitleSearchProjectionSource>> {
     let rows = sqlx::query(if derived_only {
         rebuild_title_select!(
-            "WHERE id > ? AND id IN (SELECT title_id FROM rebuild_derived_names)
+            "WHERE id > ? AND id IN (SELECT title_id FROM rebuild_pending_titles)
              ORDER BY id ASC LIMIT ?"
         )
     } else {
@@ -2081,7 +2176,7 @@ async fn rebuild_page_pg(
 ) -> AppResult<Vec<TitleSearchProjectionSource>> {
     let rows = sqlx::query(if derived_only {
         rebuild_title_select!(
-            "WHERE id > $1 AND id IN (SELECT title_id FROM rebuild_derived_names)
+            "WHERE id > $1 AND id IN (SELECT title_id FROM rebuild_pending_titles)
              ORDER BY id ASC LIMIT $2"
         )
     } else {
@@ -2110,13 +2205,16 @@ pub async fn rebuild_title_search_projection_pg_on_connection(
         .map_err(|err| AppError::Repository(err.to_string()))?;
 
     for statement in [
-        "DROP TABLE IF EXISTS pg_temp.rebuild_derived_names",
-        "CREATE TEMP TABLE rebuild_derived_names (
+        "DROP TABLE IF EXISTS pg_temp.rebuild_pending_names",
+        "DROP TABLE IF EXISTS pg_temp.rebuild_pending_titles",
+        "CREATE TEMP TABLE rebuild_pending_titles (title_id TEXT NOT NULL PRIMARY KEY)",
+        "CREATE TEMP TABLE rebuild_pending_names (
             title_id TEXT NOT NULL,
-            ordinal BIGINT NOT NULL,
-            name TEXT NOT NULL,
-            PRIMARY KEY (title_id, ordinal)
+            literal_term TEXT NOT NULL,
+            compact_term TEXT NOT NULL
          )",
+        "CREATE INDEX rebuild_pending_names_literal ON rebuild_pending_names (literal_term)",
+        "CREATE INDEX rebuild_pending_names_compact ON rebuild_pending_names (compact_term)",
     ] {
         sqlx::query(statement)
             .execute(&mut *connection)
@@ -2132,38 +2230,43 @@ pub async fn rebuild_title_search_projection_pg_on_connection(
         };
         after_id = last.title_id.clone();
         let mut cours = page_bridge_cour_aliases_pg(&mut *connection, &sources).await?;
-        for source in &sources {
-            let terms = rebuild_terms(source, &mut cours, Vec::new());
-            insert_title_search_terms_pg(connection, source, &terms).await?;
-        }
-    }
-
-    let mut after_id = String::new();
-    loop {
-        let sources = rebuild_page_pg(&mut *connection, &after_id, false).await?;
-        let Some(last) = sources.last() else {
-            break;
-        };
-        after_id = last.title_id.clone();
-        let derived = page_derived_names_pg(&mut *connection, &sources).await?;
+        let scene_rows =
+            page_scene_rows_pg(&mut *connection, &PageDerivation::tvdb_ids(&sources)).await?;
+        let may_gain = page_may_gain_names(&sources, scene_rows);
+        let mut pending_titles = Vec::new();
         let mut title_ids = Vec::new();
-        let mut ordinals = Vec::new();
-        let mut names = Vec::new();
-        for (source, derived) in sources.iter().zip(derived) {
-            for (ordinal, name) in derived.into_iter().enumerate() {
-                title_ids.push(source.title_id.clone());
-                ordinals.push(i64::try_from(ordinal).unwrap_or(i64::MAX));
-                names.push(name);
+        let mut literals = Vec::new();
+        let mut compacts = Vec::new();
+        for (source, may_gain) in sources.iter().zip(may_gain) {
+            let terms = rebuild_terms(source, &mut cours, Vec::new());
+            if may_gain {
+                pending_titles.push(source.title_id.clone());
+                for (literal, compact) in name_lane_keys(&terms) {
+                    title_ids.push(source.title_id.clone());
+                    literals.push(literal.to_string());
+                    compacts.push(compact);
+                }
+            } else {
+                insert_title_search_terms_pg(connection, source, &terms).await?;
             }
         }
-        if !names.is_empty() {
+        if !pending_titles.is_empty() {
             sqlx::query(
-                "INSERT INTO rebuild_derived_names (title_id, ordinal, name)
-                 SELECT * FROM UNNEST($1::text[], $2::bigint[], $3::text[])",
+                "INSERT INTO rebuild_pending_titles (title_id) SELECT * FROM UNNEST($1::text[])",
+            )
+            .bind(&pending_titles)
+            .execute(&mut *connection)
+            .await
+            .map_err(|err| AppError::Repository(err.to_string()))?;
+        }
+        if !title_ids.is_empty() {
+            sqlx::query(
+                "INSERT INTO rebuild_pending_names (title_id, literal_term, compact_term)
+                 SELECT * FROM UNNEST($1::text[], $2::text[], $3::text[])",
             )
             .bind(&title_ids)
-            .bind(&ordinals)
-            .bind(&names)
+            .bind(&literals)
+            .bind(&compacts)
             .execute(&mut *connection)
             .await
             .map_err(|err| AppError::Repository(err.to_string()))?;
@@ -2178,33 +2281,22 @@ pub async fn rebuild_title_search_projection_pg_on_connection(
         };
         after_id = last.title_id.clone();
         let mut cours = page_bridge_cour_aliases_pg(&mut *connection, &sources).await?;
-        let ids = sources
-            .iter()
-            .map(|source| source.title_id.clone())
-            .collect::<Vec<_>>();
-        let rows: Vec<(String, String)> = sqlx::query_as(
-            "SELECT title_id, name FROM rebuild_derived_names
-              WHERE title_id = ANY($1) ORDER BY title_id, ordinal",
-        )
-        .bind(&ids)
-        .fetch_all(&mut *connection)
-        .await
-        .map_err(|err| AppError::Repository(err.to_string()))?;
-        let mut derived = HashMap::<String, Vec<String>>::new();
-        for (title_id, name) in rows {
-            derived.entry(title_id).or_default().push(name);
-        }
-        for source in &sources {
-            let names = derived.remove(&source.title_id).unwrap_or_default();
+        let derived = page_derived_names_pg(&mut *connection, &sources, true).await?;
+        for (source, names) in sources.iter().zip(derived) {
             let terms = rebuild_terms(source, &mut cours, names);
-            write_title_search_projection_pg(connection, source, &terms).await?;
+            insert_title_search_terms_pg(connection, source, &terms).await?;
         }
     }
 
-    sqlx::query("DROP TABLE pg_temp.rebuild_derived_names")
-        .execute(&mut *connection)
-        .await
-        .map_err(|err| AppError::Repository(err.to_string()))?;
+    for statement in [
+        "DROP TABLE pg_temp.rebuild_pending_names",
+        "DROP TABLE pg_temp.rebuild_pending_titles",
+    ] {
+        sqlx::query(statement)
+            .execute(&mut *connection)
+            .await
+            .map_err(|err| AppError::Repository(err.to_string()))?;
+    }
 
     clear_fuzzy_index_queue_pg(connection).await?;
     stamp_collation_version_pg(connection).await
@@ -2360,7 +2452,7 @@ pub async fn replace_title_search_projections_tx(
             .map(projection_source_from_row)
             .collect::<AppResult<Vec<_>>>()?;
         let mut cours = page_bridge_cour_aliases(&mut *connection, &sources).await?;
-        let derived = page_derived_names(&mut *connection, &sources).await?;
+        let derived = page_derived_names(&mut *connection, &sources, false).await?;
         let mut stored = page_stored_projected_rows(&mut *connection, &sources).await?;
         for (source, names) in sources.iter().zip(derived) {
             let terms = rebuild_terms(source, &mut cours, names);
@@ -2391,7 +2483,7 @@ pub async fn replace_title_search_projections_pg_tx(
             .map(projection_source_from_pg_row)
             .collect::<AppResult<Vec<_>>>()?;
         let mut cours = page_bridge_cour_aliases_pg(&mut *connection, &sources).await?;
-        let derived = page_derived_names_pg(&mut *connection, &sources).await?;
+        let derived = page_derived_names_pg(&mut *connection, &sources, false).await?;
         let mut stored = page_stored_projected_rows_pg(&mut *connection, &sources).await?;
         for (source, names) in sources.iter().zip(derived) {
             let terms = rebuild_terms(source, &mut cours, names);

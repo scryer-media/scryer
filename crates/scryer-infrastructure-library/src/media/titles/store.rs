@@ -11683,6 +11683,35 @@ mod tests {
                 "restating {title_id} alone changed what the bundle wrote"
             );
         }
+
+        // A full rebuild gives each title the same names, and writes them so
+        // that restating a title alone still finds nothing to change.
+        scryer_infrastructure_library_search::rebuild_title_search_projection(&pool)
+            .await
+            .expect("the index should rebuild");
+        assert_eq!(
+            names(
+                store
+                    .list_title_index_names("synthetic-lantern")
+                    .await
+                    .unwrap()
+            ),
+            after
+        );
+        for title_id in ["synthetic-lantern", "synthetic-ember"] {
+            let rebuilt = title_search_projection_snapshot(&pool, title_id).await;
+            assert!(!rebuilt.0.is_empty());
+            SqlRuntime::run_in_transaction(&store.datastore, "restate_one_title", move |tx| {
+                Box::pin(async move { refresh_title_search_projection_tx(tx, title_id).await })
+            })
+            .await
+            .expect("the title should restate");
+            assert_eq!(
+                title_search_projection_snapshot(&pool, title_id).await,
+                rebuilt,
+                "restating {title_id} alone changed what the rebuild wrote"
+            );
+        }
     }
 
     #[tokio::test]
