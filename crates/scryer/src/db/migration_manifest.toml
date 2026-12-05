@@ -4883,3 +4883,20 @@ kind = "sql"
 file = "postgres/migrations/0390_media_file_sources.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 392
+description = "transcode profiles"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0392_transcode_profiles.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0392_transcode_profiles.sql"
+engine = "postgres"
+scope = "all"

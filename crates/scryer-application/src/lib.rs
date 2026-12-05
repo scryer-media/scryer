@@ -195,6 +195,7 @@ pub mod title_folder_keys;
 pub mod title_folder_repair;
 pub mod title_folder_rules;
 pub use title_folder_keys::{ExpectedTitleFolder, TitleFolderWrite};
+pub mod transcode_profiles;
 mod types;
 pub mod upstream_scheduler;
 pub mod url_redaction;

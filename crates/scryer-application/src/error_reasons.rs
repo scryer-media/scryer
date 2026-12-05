@@ -6995,6 +6995,10 @@ mod tests {
             ("MAINTAINERR_IMPORT_", maintainerr_import::ALL),
             ("FILM_LINK_", film_link::ALL),
             ("DOWNLOAD_ORIGIN_", download_origin::ALL),
+            (
+                "TRANSCODE_PROFILE_",
+                crate::transcode_profiles::refusal::ALL,
+            ),
         ];
         let mut distinct = std::collections::BTreeSet::new();
         for (prefix, codes) in areas {

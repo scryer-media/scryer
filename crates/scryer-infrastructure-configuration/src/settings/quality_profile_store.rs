@@ -196,6 +196,17 @@ impl QualityProfileRepository for QualityProfileStore {
                     upsert_quality_profile_tx(tx, &scope, scope_id.as_ref(), profile).await?;
                 }
 
+                // A quality profile's transcode choice goes with the profile.
+                // Kept profiles are upserted under the same id, so only the
+                // choices of profiles this replacement removed match.
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM quality_profile_transcoding
+                     WHERE quality_profile_id NOT IN (SELECT id FROM quality_profiles)",
+                    &[],
+                )
+                .await?;
+
                 Ok(())
             })
         })
@@ -727,6 +738,17 @@ mod tests {
         for ddl in PROFILE_DDL {
             sqlx::query(*ddl).execute(&pool).await.expect("profile ddl");
         }
+        for statement in
+            include_str!("../../../scryer/src/db/migrations/0392_transcode_profiles.sql")
+                .split(';')
+                .map(str::trim)
+                .filter(|statement| !statement.is_empty())
+        {
+            sqlx::query(sqlx::AssertSqlSafe(statement.to_string()))
+                .execute(&pool)
+                .await
+                .expect("transcode profile ddl");
+        }
         for child in &CHILD_TABLES[1..] {
             // Fixture DDL built from the static table list above.
             sqlx::query(sqlx::AssertSqlSafe(child_ddl(child.table, child.column)))
@@ -855,6 +877,50 @@ mod tests {
             .iter()
             .map(|profile| profile.name.as_str())
             .collect()
+    }
+
+    #[tokio::test]
+    async fn replacing_profiles_drops_only_the_transcode_choices_of_removed_profiles() {
+        let (store, pool) = fixture().await;
+        seed_profiles(&pool).await;
+        sqlx::query(
+            "INSERT INTO transcode_profiles (id, name, encoder, level, revision, created_at, updated_at)
+             VALUES ('tp-1', 'Fixture Encode', 'in_scryer', 'simple', 1,
+                     '2026-01-01T00:00:00Z', '2026-01-01T00:00:00Z')",
+        )
+        .execute(&pool)
+        .await
+        .expect("insert transcode profile");
+        for quality_profile_id in ["qp-a", "qp-b", "qp-t"] {
+            sqlx::query(
+                "INSERT INTO quality_profile_transcoding
+                     (quality_profile_id, transcode_profile_id, original, updated_at)
+                 VALUES (?1, 'tp-1', 'keep', '2026-01-01T00:00:00Z')",
+            )
+            .bind(quality_profile_id)
+            .execute(&pool)
+            .await
+            .expect("insert choice");
+        }
+
+        let mut kept = store
+            .list_quality_profiles(SCOPE, None)
+            .await
+            .expect("list profiles");
+        kept.retain(|profile| profile.id != "qp-b");
+        store
+            .replace_quality_profiles(SCOPE, None, kept)
+            .await
+            .expect("replace profiles");
+
+        let remaining = sqlx::query_scalar::<_, String>(
+            "SELECT quality_profile_id FROM quality_profile_transcoding
+             ORDER BY quality_profile_id",
+        )
+        .fetch_all(&pool)
+        .await
+        .expect("choices");
+        assert_eq!(remaining, ["qp-a", "qp-t"]);
     }
 
     #[tokio::test]

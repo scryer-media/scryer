@@ -8686,6 +8686,72 @@ type FacetScoringPersonaSelectionPayload {
 }
 
 """
+ffmpeg's audio settings for an Expert remote-worker profile.
+"""
+type FfmpegAudioSettings {
+	encoder: String
+	bitrateKbps: Int
+	vbr: String
+	frameDuration: String
+	application: String
+	downmix: String
+	loudness: String
+	trackRule: String
+	extraArgs: String
+}
+
+"""
+ffmpeg's audio settings for an Expert remote-worker profile.
+"""
+input FfmpegAudioSettingsInput {
+	encoder: String
+	bitrateKbps: Int
+	vbr: String
+	frameDuration: String
+	application: String
+	downmix: String
+	loudness: String
+	trackRule: String
+	extraArgs: String
+}
+
+"""
+ffmpeg's video settings for an Expert remote-worker profile.
+"""
+type FfmpegVideoSettings {
+	encoder: String
+	crf: Int
+	preset: String
+	filmGrain: Int
+	tune: String
+	keyframeInterval: Int
+	pixelFormat: String
+	toneMap: String
+	scaler: String
+	deinterlace: Boolean!
+	encoderParams: String
+	extraArgs: String
+}
+
+"""
+ffmpeg's video settings for an Expert remote-worker profile.
+"""
+input FfmpegVideoSettingsInput {
+	encoder: String
+	crf: Int
+	preset: String
+	filmGrain: Int
+	tune: String
+	keyframeInterval: Int
+	pixelFormat: String
+	toneMap: String
+	scaler: String
+	deinterlace: Boolean! = false
+	encoderParams: String
+	extraArgs: String
+}
+
+"""
 Current-rule evaluation, separate from the score recorded on acquisition.
 """
 type FileScoreEvaluationPayload {
@@ -24475,6 +24541,33 @@ type MutationRoot {
 		expectedRevision: Long!
 	): IndexerClientPayload!
 	"""
+	Create a transcode profile.
+	"""
+	createTranscodeProfile(input: TranscodeProfileInput!): TranscodeProfilePayload!
+	"""
+	Replace a transcode profile's name and settings.
+	"""
+	updateTranscodeProfile(id: ID!, input: TranscodeProfileInput!): TranscodeProfilePayload!
+	"""
+	Delete a transcode profile no quality profile names.
+	"""
+	deleteTranscodeProfile(id: ID!): Boolean!
+	"""
+	Set the transcode profile a quality profile names and whether its
+	original is kept, or clear it by leaving out the transcode profile.
+	Only stored: nothing transcodes or deletes a file because of it.
+	"""
+	setQualityProfileTranscoding(		qualityProfileId: ID!,
+		"""
+		Omit to clear the quality profile's choice.
+		"""
+		transcodeProfileId: ID,
+		"""
+		Defaults to KEEP.
+		"""
+		original: TranscodeOriginalValue
+	): QualityProfileTranscodingPayload
+	"""
 	Start linking a provider account to the current member from an approved instance origin.
 	"""
 	startListAccountLink(
@@ -28281,6 +28374,16 @@ type QualityProfileSettingsPayload {
 }
 
 """
+The transcode profile a quality profile names, and what is to happen to
+the original. Stored only; nothing transcodes or deletes a file because of it.
+"""
+type QualityProfileTranscodingPayload {
+	qualityProfileId: ID!
+	transcodeProfileId: ID!
+	original: TranscodeOriginalValue!
+}
+
+"""
 Read-only GraphQL query root for authenticated HTTP requests.
 """
 type QueryRoot {
@@ -29622,6 +29725,14 @@ type QueryRoot {
 	"""
 	indexerClients: [IndexerClientPayload!]!
 	"""
+	Every transcode profile, by name.
+	"""
+	transcodeProfiles: [TranscodeProfilePayload!]!
+	"""
+	Each quality profile's choice of transcode profile.
+	"""
+	qualityProfileTranscodings: [QualityProfileTranscodingPayload!]!
+	"""
 	Read title counts and indexer activity for the dashboard.
 	"""
 	dashboardSummary: DashboardSummaryPayload!
@@ -30826,6 +30937,42 @@ type QueueUnlinkedReleasePayload {
 	Release name as the indexer announced it.
 	"""
 	sourceTitle: String!
+}
+
+"""
+rav1e's settings for an Expert in-Scryer profile.
+"""
+type Rav1ESettings {
+	speed: Int
+	quantizer: Int
+	tiles: Int
+	minKeyframeInterval: Int
+	maxKeyframeInterval: Int
+	tune: Rav1ETuneValue
+	filmGrain: Int
+	lowLatency: Boolean!
+}
+
+"""
+What rav1e tunes for.
+"""
+enum Rav1ETuneValue {
+	PSNR
+	PSYCHOVISUAL
+}
+
+"""
+rav1e's settings for an Expert in-Scryer profile.
+"""
+input Rav1eSettingsInput {
+	speed: Int
+	quantizer: Int
+	tiles: Int
+	minKeyframeInterval: Int
+	maxKeyframeInterval: Int
+	tune: Rav1ETuneValue
+	filmGrain: Int
+	lowLatency: Boolean! = false
 }
 
 """
@@ -39128,6 +39275,265 @@ input TrackedRulePackTagFilterInput {
 	rule applies wherever its facts match.
 	"""
 	tags: [String!]!
+}
+
+"""
+Whether audio tracks are converted or a stereo track is added.
+"""
+enum TranscodeAudioActionValue {
+	CONVERT_EVERY_TRACK
+	ADD_STEREO_TRACK
+}
+
+"""
+The channel layout converted audio gets.
+"""
+enum TranscodeAudioChannelsValue {
+	STEREO
+	SAME_AS_SOURCE
+	SURROUND_51
+}
+
+"""
+The audio format an encode produces.
+"""
+enum TranscodeAudioFormatValue {
+	OPUS
+	AAC
+}
+
+"""
+How a profile converts audio. A setting left out takes the level's default:
+convert every track to Opus, Balanced at Simple, the source's channels,
+lossless tracks kept, and every language kept.
+"""
+input TranscodeAudioInput {
+	action: TranscodeAudioActionValue
+	format: TranscodeAudioFormatValue
+	"""
+	Simple's quality.
+	"""
+	qualityPreset: TranscodeQualityPresetValue
+	"""
+	Intermediate's and Expert's bitrate per channel, in kbit/s. Required at
+	those levels: 32, 48, 64, 80, 96, 128 or 160.
+	"""
+	bitratePerChannelKbps: Int
+	channels: TranscodeAudioChannelsValue
+	lossless: TranscodeLosslessAudioValue
+	languages: TranscodeAudioLanguagesValue
+	"""
+	Expert, remote worker only.
+	"""
+	ffmpeg: FfmpegAudioSettingsInput
+}
+
+"""
+Which audio languages an encode keeps.
+"""
+enum TranscodeAudioLanguagesValue {
+	ALL
+	ORIGINAL_AND_USER
+}
+
+type TranscodeAudioPayload {
+	action: TranscodeAudioActionValue!
+	format: TranscodeAudioFormatValue!
+	qualityPreset: TranscodeQualityPresetValue
+	bitratePerChannelKbps: Int
+	channels: TranscodeAudioChannelsValue!
+	lossless: TranscodeLosslessAudioValue!
+	languages: TranscodeAudioLanguagesValue!
+	ffmpeg: FfmpegAudioSettings
+}
+
+"""
+The bit depth an encode produces.
+"""
+enum TranscodeBitDepthValue {
+	TEN
+	EIGHT
+	SAME_AS_SOURCE
+}
+
+"""
+How much time an encode spends for a smaller file.
+"""
+enum TranscodeEffortValue {
+	SLOW
+	NORMAL
+	FAST
+}
+
+"""
+Where a transcode profile's encode runs.
+"""
+enum TranscodeEncoderValue {
+	"""
+	rav1e, in the Scryer process. AV1 only.
+	"""
+	IN_SCRYER
+	"""
+	ffmpeg on a remote worker. AV1 or HEVC.
+	"""
+	REMOTE_WORKER
+}
+
+"""
+Whether a remote worker encodes on a GPU.
+"""
+enum TranscodeHardwareValue {
+	PREFER_GPU
+	GPU_ONLY
+	CPU_ONLY
+}
+
+"""
+What an encode does with HDR and Dolby Vision.
+"""
+enum TranscodeHdrValue {
+	AUTOMATIC
+	TO_SDR
+	KEEP
+	KEEP_DROP_DOLBY_VISION
+}
+
+"""
+How much of the encoder a profile exposes.
+"""
+enum TranscodeLevelValue {
+	SIMPLE
+	INTERMEDIATE
+	EXPERT
+}
+
+"""
+Whether lossless audio tracks are kept or converted.
+"""
+enum TranscodeLosslessAudioValue {
+	KEEP
+	CONVERT
+}
+
+"""
+What a quality profile does with the file a transcode was made from.
+Stored only; nothing acts on it yet.
+"""
+enum TranscodeOriginalValue {
+	KEEP
+	DELETE
+}
+
+"""
+A transcode profile as sent to create or replace one.
+"""
+input TranscodeProfileInput {
+	name: String!
+	encoder: TranscodeEncoderValue!
+	level: TranscodeLevelValue!
+	"""
+	Omit to copy the video unchanged.
+	"""
+	video: TranscodeVideoInput
+	"""
+	Omit to copy every audio track unchanged.
+	"""
+	audio: TranscodeAudioInput
+}
+
+"""
+A saved transcode profile.
+"""
+type TranscodeProfilePayload {
+	id: ID!
+	name: String!
+	encoder: TranscodeEncoderValue!
+	level: TranscodeLevelValue!
+	"""
+	Null when the video is copied unchanged.
+	"""
+	video: TranscodeVideoPayload
+	"""
+	Null when every audio track is copied unchanged.
+	"""
+	audio: TranscodeAudioPayload
+	"""
+	Rises when what the profile produces changes; a rename leaves it.
+	"""
+	revision: Long!
+	createdAt: DateTime!
+	updatedAt: DateTime!
+}
+
+"""
+Simple's quality choice.
+"""
+enum TranscodeQualityPresetValue {
+	HIGH
+	BALANCED
+	SMALL_FILE
+}
+
+"""
+The picture size an encode produces. It never scales up.
+"""
+enum TranscodeResolutionValue {
+	SAME_AS_SOURCE
+	P2160
+	P1080
+	P720
+	P480
+}
+
+"""
+The video format an encode produces.
+"""
+enum TranscodeVideoFormatValue {
+	AV_1
+	HEVC
+}
+
+"""
+How a profile converts video. A setting left out takes the level's default:
+AV1, the source's size, Balanced at Simple, the best result on HDR, bit
+depth and effort, and a GPU when one is offered.
+"""
+input TranscodeVideoInput {
+	format: TranscodeVideoFormatValue
+	resolution: TranscodeResolutionValue
+	"""
+	Simple's quality.
+	"""
+	qualityPreset: TranscodeQualityPresetValue
+	"""
+	Intermediate's and Expert's quality, 1 to 10. Required at those levels.
+	"""
+	qualityScale: Int
+	hdr: TranscodeHdrValue
+	bitDepth: TranscodeBitDepthValue
+	effort: TranscodeEffortValue
+	hardware: TranscodeHardwareValue
+	"""
+	Expert, remote worker only.
+	"""
+	ffmpeg: FfmpegVideoSettingsInput
+	"""
+	Expert, in Scryer only.
+	"""
+	rav1E: Rav1eSettingsInput
+}
+
+type TranscodeVideoPayload {
+	format: TranscodeVideoFormatValue!
+	resolution: TranscodeResolutionValue!
+	qualityPreset: TranscodeQualityPresetValue
+	qualityScale: Int
+	hdr: TranscodeHdrValue!
+	bitDepth: TranscodeBitDepthValue!
+	effort: TranscodeEffortValue!
+	hardware: TranscodeHardwareValue!
+	ffmpeg: FfmpegVideoSettings
+	rav1E: Rav1ESettings
 }
 
 """

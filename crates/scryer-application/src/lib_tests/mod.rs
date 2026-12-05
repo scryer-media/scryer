@@ -107,6 +107,7 @@ mod title_hydration;
 mod title_image_cache;
 mod title_matcher_invalidation;
 mod title_updates;
+mod transcode_profiles;
 mod unconfirmed_grab_release;
 mod user_permissions;
 mod users_admin_titles;

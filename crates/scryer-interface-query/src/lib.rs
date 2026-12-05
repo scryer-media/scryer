@@ -997,6 +997,7 @@ pub struct QueryRoot(
     JobAndDownloadQueries,
     SettingsQueries,
     scryer_interface_settings::IndexerClientQueries,
+    scryer_interface_settings::TranscodeProfileQueries,
     SystemQueries,
     AcquisitionQueries,
     ExternalImportQueries,

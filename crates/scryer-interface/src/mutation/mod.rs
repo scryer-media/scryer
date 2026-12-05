@@ -56,6 +56,7 @@ pub struct MutationRoot(
     filesystem::FilesystemMutations,
     interactive_search::InteractiveSearchMutations,
     scryer_interface_settings::IndexerClientMutations,
+    scryer_interface_settings::TranscodeProfileMutations,
     lists::ListMutations,
     overlays::PosterOverlayMutations,
     quality_profiles::QualityProfileMutations,

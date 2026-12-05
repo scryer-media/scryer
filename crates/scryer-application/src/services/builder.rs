@@ -663,6 +663,11 @@ impl AppServicesBuilder {
         Arc<dyn crate::ports::DelayProfileRepository>
     );
     app_services_builder_setter!(
+        with_transcode_profiles,
+        config.transcode_profiles,
+        Arc<dyn crate::transcode_profiles::TranscodeProfileRepository>
+    );
+    app_services_builder_setter!(
         with_seeding_profiles,
         integrations.seeding_profiles,
         Arc<dyn SeedingProfileRepository>
