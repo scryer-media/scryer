@@ -40,6 +40,7 @@ function run(overrides: Partial<ActivityJobRun> = {}): ActivityJobRun {
     worker: null,
     progress: { done: null, total: null, unit: null, estimatedFinishAt: null },
     controls: { cancellable: false, pausable: false },
+    servicePass: false,
     ...overrides,
   };
 }
@@ -75,12 +76,14 @@ test("a run payload keeps its controls, worker and typed progress", () => {
 test("history asks only for ended runs in the chosen states and starters", () => {
   assert.deepEqual(activityJobHistoryFilter(EMPTY_ACTIVITY_JOB_FILTERS), {
     statuses: ["COMPLETED", "WARNING", "FAILED", "CANCELLED"],
+    excludeServicePasses: true,
   });
   assert.deepEqual(
     activityJobHistoryFilter({
       kind: "RSS_SYNC",
       states: ["RUNNING", "FAILED"],
       starters: ["SCHEDULE", "USER"],
+      servicePasses: false,
     }),
     {
       jobKey: "RSS_SYNC",
@@ -178,6 +181,46 @@ test("an ended run leaves the running list and heads history when it matches", (
     false,
   );
   assert.equal(hidden.history, state.history);
+});
+
+test("history leaves service passes out unless shown or their kind is chosen", () => {
+  assert.deepEqual(
+    activityJobHistoryFilter({
+      ...EMPTY_ACTIVITY_JOB_FILTERS,
+      servicePasses: true,
+    }),
+    { statuses: ["COMPLETED", "WARNING", "FAILED", "CANCELLED"] },
+  );
+  assert.deepEqual(
+    activityJobHistoryFilter({
+      ...EMPTY_ACTIVITY_JOB_FILTERS,
+      kind: "WANTED_WALK",
+    }),
+    {
+      jobKey: "WANTED_WALK",
+      statuses: ["COMPLETED", "WARNING", "FAILED", "CANCELLED"],
+    },
+  );
+
+  const walk = run({
+    id: "walk-1",
+    jobKey: "WANTED_WALK",
+    status: "COMPLETED",
+    completedAt: "2026-12-01T10:05:00Z",
+    servicePass: true,
+  });
+  const state = { active: [run({ id: "walk-1", jobKey: "WANTED_WALK" })], history: [] };
+  const hidden = applyActivityJobEvent(state, walk, EMPTY_ACTIVITY_JOB_FILTERS, true);
+  assert.deepEqual(hidden.active, []);
+  assert.deepEqual(hidden.history, []);
+  const shown = applyActivityJobEvent(
+    state,
+    walk,
+    { ...EMPTY_ACTIVITY_JOB_FILTERS, servicePasses: true },
+    true,
+  );
+  assert.deepEqual(shown.history.map((candidate) => candidate.id), ["walk-1"]);
+  assert.equal(normalizeActivityJobRun({ id: "x", jobKey: "WANTED_WALK", servicePass: true })?.servicePass, true);
 });
 
 test("a late progress event does not bring an ended run back", () => {

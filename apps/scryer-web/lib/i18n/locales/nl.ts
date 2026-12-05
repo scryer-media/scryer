@@ -1439,6 +1439,12 @@ const nl: LocaleDictionary = {
     "Verwijdertaken voor bibliotheken moeten worden gestart door de bibliotheek te verwijderen.",
   "error.reason.JOB_LOCATION_OPERATIONS_INVALID":
     "Locatiebewerkingen moeten worden gestart via de mutatie voor locatiebewerkingen.",
+  "error.reason.JOB_IMPORT_JOBS_INVALID":
+    "Imports starten wanneer een download klaar is of een handmatige import in de wachtrij wordt gezet.",
+  "error.reason.JOB_SERVICE_PASS_JOBS_INVALID":
+    "Deze ronde start wanneer de bijbehorende achtergronddienst hem uitvoert.",
+  "error.reason.JOB_OWN_FLOW_JOBS_INVALID":
+    "Deze taak start vanuit een eigen scherm, niet vanuit de takenlijst.",
   "error.reason.JOB_MEDIA_FILE_DELETION_JOBS_INVALID":
     "Verwijdertaken voor mediabestanden moeten worden gestart via de mutatie voor het verwijderen van mediabestanden.",
   "error.reason.JOB_NO_LIBRARIES":
@@ -7444,12 +7450,44 @@ const nl: LocaleDictionary = {
   "activity.jobs.resume": "Hervatten",
   "activity.jobs.cancel": "Annuleren",
   "activity.jobs.controlFailed": "De taak kon niet worden gewijzigd.",
+  "activity.jobs.services.title": "Achtergronddiensten",
+  "activity.jobs.services.wantedWalk": "Ronde langs gezochte items",
+  "activity.jobs.services.titleHydration": "Titelmetadata",
+  "activity.jobs.services.posterOverlays": "Posteroverlays",
+  "activity.jobs.services.mediaServerPlayback": "Koppeling met mediaservers",
+  "activity.jobs.services.downloadQueue": "Downloadwachtrij",
+  "activity.jobs.services.weaverBridge": "Weaver-brug",
+  "activity.jobs.services.jobScheduler": "Taakplanner",
+  "activity.jobs.services.libraryRefresh": "Bibliotheek vernieuwen",
+  "activity.jobs.services.artworkSchedule": "Artwork coderen",
+  "activity.jobs.services.fullHashBackfill": "Volledige hashes aanvullen",
+  "activity.jobs.services.subtitleSchedule": "Ondertitels zoeken",
+  "activity.jobs.services.autoBackupSchedule": "Automatische back-up",
+  "activity.jobs.services.customJobSchedule": "Geplande scripts",
+  "activity.jobs.services.manualImports": "Handmatige imports",
+  "activity.jobs.services.downloadDeletes": "Downloads verwijderen",
+  "activity.jobs.services.notifications": "Meldingen",
+  "activity.jobs.services.navigationBadges": "Navigatiebadges",
+  "activity.jobs.services.storageCapacity": "Opslagruimte",
+  "activity.jobs.services.lifecyclePlaybackWatch":
+    "Afspeelbewaking voor levenscyclus",
+  "activity.jobs.services.runtimeHealth": "Runtimestatus",
+  "activity.jobs.services.imageCache": "Afbeeldingscache",
+  "activity.jobs.services.state.idle": "Inactief",
+  "activity.jobs.services.state.working": "Bezig",
+  "activity.jobs.services.state.waiting": "Wachtend",
+  "activity.jobs.services.state.failing": "Mislukt",
+  "activity.jobs.services.lastActivity": "Laatst actief {{value}}",
+  "activity.jobs.services.nextWake": "Volgende start {{value}}",
+  "activity.jobs.services.noActivity":
+    "Geen activiteit sinds Scryer is gestart",
   "activity.jobs.filter.kind": "Taak",
   "activity.jobs.filter.allKinds": "Alle taken",
   "activity.jobs.filter.state": "Status",
   "activity.jobs.filter.allStates": "Alle statussen",
   "activity.jobs.filter.starter": "Gestart door",
   "activity.jobs.filter.allStarters": "Iedereen",
+  "activity.jobs.filter.servicePasses": "Dienstrondes tonen",
   "activity.jobs.starter.user": "Een gebruiker",
   "activity.jobs.starter.schedule": "Schema",
   "activity.jobs.starter.system": "Scryer",
@@ -13859,6 +13897,28 @@ const nl: LocaleDictionary = {
   "jobs.builtin.ManualImport.name": "Handmatige import",
   "jobs.builtin.ManualImport.description":
     "De bestanden importeren die in Handmatige import zijn gekozen.",
+  "jobs.builtin.WantedWalk.name": "Ronde langs gezochte items",
+  "jobs.builtin.WantedWalk.description":
+    "Gezochte items die aan de beurt zijn bij de indexers zoeken.",
+  "jobs.builtin.PosterOverlayReconcile.name": "Posteroverlay-ronde",
+  "jobs.builtin.PosterOverlayReconcile.description":
+    "Elke posteroverlay bijwerken naar zijn titel en bibliotheek.",
+  "jobs.builtin.MediaServerPlaybackReconcile.name":
+    "Afspeelkoppeling met mediaservers",
+  "jobs.builtin.MediaServerPlaybackReconcile.description":
+    "Titels en afleveringen in de bibliotheek koppelen aan hun items op elke mediaserver.",
+  "jobs.builtin.TitleHydration.name": "Metadata van titels vernieuwen",
+  "jobs.builtin.TitleHydration.description":
+    "Haalt metadata op voor de titels die eraan toe zijn.",
+  "jobs.builtin.BackupRestore.name": "Back-up terugzetten",
+  "jobs.builtin.BackupRestore.description":
+    "Controleert een geüploade back-up, of zet deze klaar om bij de volgende herstart de gegevens van deze instantie te vervangen.",
+  "jobs.builtin.InteractiveReleaseSearch.name": "Interactief zoeken",
+  "jobs.builtin.InteractiveReleaseSearch.description":
+    "Doorzoekt indexers naar releases van één titel of van een ingevoerde zoekopdracht.",
+  "jobs.builtin.ExternalImportWarmup.name": "Importbron lezen",
+  "jobs.builtin.ExternalImportWarmup.description":
+    "Leest vóór een import titels en instellingen uit Sonarr, Radarr of Prowlarr.",
   "jobs.builtin.CustomJob.name": "Eigen taak",
   "jobs.builtin.CustomJob.description":
     "Een door de gebruiker gedefinieerd script volgens een eigen schema uitvoeren.",

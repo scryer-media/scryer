@@ -1453,6 +1453,12 @@ const es: LocaleDictionary = {
     "Las tareas de eliminación de bibliotecas deben iniciarse eliminando la biblioteca.",
   "error.reason.JOB_LOCATION_OPERATIONS_INVALID":
     "Las operaciones de ubicación deben iniciarse desde la mutación de operación de ubicación.",
+  "error.reason.JOB_IMPORT_JOBS_INVALID":
+    "Las importaciones empiezan cuando termina una descarga o se pone en cola una importación manual.",
+  "error.reason.JOB_SERVICE_PASS_JOBS_INVALID":
+    "Esta pasada empieza cuando la ejecuta su servicio en segundo plano.",
+  "error.reason.JOB_OWN_FLOW_JOBS_INVALID":
+    "Esta tarea se inicia desde su propia pantalla, no desde la lista de tareas.",
   "error.reason.JOB_MEDIA_FILE_DELETION_JOBS_INVALID":
     "Las tareas de eliminación de archivos multimedia deben iniciarse desde la mutación de eliminación de archivos multimedia.",
   "error.reason.JOB_NO_LIBRARIES":
@@ -7586,12 +7592,45 @@ const es: LocaleDictionary = {
   "activity.jobs.resume": "Reanudar",
   "activity.jobs.cancel": "Cancelar",
   "activity.jobs.controlFailed": "No se pudo cambiar la tarea.",
+  "activity.jobs.services.title": "Servicios en segundo plano",
+  "activity.jobs.services.wantedWalk": "Recorrido de buscados",
+  "activity.jobs.services.titleHydration": "Metadatos de títulos",
+  "activity.jobs.services.posterOverlays": "Superposiciones de pósteres",
+  "activity.jobs.services.mediaServerPlayback":
+    "Emparejamiento con servidores multimedia",
+  "activity.jobs.services.downloadQueue": "Cola de descargas",
+  "activity.jobs.services.weaverBridge": "Puente de Weaver",
+  "activity.jobs.services.jobScheduler": "Programador de tareas",
+  "activity.jobs.services.libraryRefresh": "Actualización de bibliotecas",
+  "activity.jobs.services.artworkSchedule": "Codificación de ilustraciones",
+  "activity.jobs.services.fullHashBackfill": "Relleno de hashes completos",
+  "activity.jobs.services.subtitleSchedule": "Búsqueda de subtítulos",
+  "activity.jobs.services.autoBackupSchedule": "Copia de seguridad automática",
+  "activity.jobs.services.customJobSchedule": "Scripts programados",
+  "activity.jobs.services.manualImports": "Importaciones manuales",
+  "activity.jobs.services.downloadDeletes": "Eliminación de descargas",
+  "activity.jobs.services.notifications": "Notificaciones",
+  "activity.jobs.services.navigationBadges": "Insignias de navegación",
+  "activity.jobs.services.storageCapacity": "Espacio de almacenamiento",
+  "activity.jobs.services.lifecyclePlaybackWatch":
+    "Vigilancia de reproducción del ciclo de vida",
+  "activity.jobs.services.runtimeHealth": "Estado del entorno de ejecución",
+  "activity.jobs.services.imageCache": "Caché de imágenes",
+  "activity.jobs.services.state.idle": "Inactivo",
+  "activity.jobs.services.state.working": "Trabajando",
+  "activity.jobs.services.state.waiting": "En espera",
+  "activity.jobs.services.state.failing": "Con fallos",
+  "activity.jobs.services.lastActivity": "Última actividad {{value}}",
+  "activity.jobs.services.nextWake": "Próximo inicio {{value}}",
+  "activity.jobs.services.noActivity":
+    "Sin actividad desde que se inició Scryer",
   "activity.jobs.filter.kind": "Tarea",
   "activity.jobs.filter.allKinds": "Todas las tareas",
   "activity.jobs.filter.state": "Estado",
   "activity.jobs.filter.allStates": "Todos los estados",
   "activity.jobs.filter.starter": "Iniciada por",
   "activity.jobs.filter.allStarters": "Cualquiera",
+  "activity.jobs.filter.servicePasses": "Mostrar pasadas de servicios",
   "activity.jobs.starter.user": "Un usuario",
   "activity.jobs.starter.schedule": "Programación",
   "activity.jobs.starter.system": "Scryer",
@@ -14036,6 +14075,29 @@ const es: LocaleDictionary = {
   "jobs.builtin.ManualImport.name": "Importación manual",
   "jobs.builtin.ManualImport.description":
     "Importa los archivos elegidos en la importación manual.",
+  "jobs.builtin.WantedWalk.name": "Recorrido de buscados",
+  "jobs.builtin.WantedWalk.description":
+    "Busca en los indexadores los elementos buscados que tocan.",
+  "jobs.builtin.PosterOverlayReconcile.name":
+    "Pasada de superposiciones de pósteres",
+  "jobs.builtin.PosterOverlayReconcile.description":
+    "Pone al día cada superposición de póster con su título y su biblioteca.",
+  "jobs.builtin.MediaServerPlaybackReconcile.name":
+    "Conciliación de reproducción con servidores multimedia",
+  "jobs.builtin.MediaServerPlaybackReconcile.description":
+    "Empareja los títulos y episodios de la biblioteca con sus elementos en cada servidor multimedia.",
+  "jobs.builtin.TitleHydration.name": "Actualización de metadatos de títulos",
+  "jobs.builtin.TitleHydration.description":
+    "Obtiene los metadatos de los títulos que tienen pendiente la actualización.",
+  "jobs.builtin.BackupRestore.name": "Restauración de copia de seguridad",
+  "jobs.builtin.BackupRestore.description":
+    "Comprueba una copia de seguridad subida o la prepara para que sustituya los datos de esta instancia en el próximo reinicio.",
+  "jobs.builtin.InteractiveReleaseSearch.name": "Búsqueda interactiva",
+  "jobs.builtin.InteractiveReleaseSearch.description":
+    "Busca en los indexadores lanzamientos de un título o de una consulta escrita.",
+  "jobs.builtin.ExternalImportWarmup.name": "Lectura del origen de importación",
+  "jobs.builtin.ExternalImportWarmup.description":
+    "Lee títulos y ajustes de Sonarr, Radarr o Prowlarr antes de una importación.",
   "jobs.builtin.CustomJob.name": "Tarea personalizada",
   "jobs.builtin.CustomJob.description":
     "Ejecuta un script definido por el usuario según su propia programación.",

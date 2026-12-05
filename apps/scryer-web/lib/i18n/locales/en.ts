@@ -1938,6 +1938,12 @@ const en: LocaleDictionary = {
     "Library deletion jobs must be started by deleting the library.",
   "error.reason.JOB_LOCATION_OPERATIONS_INVALID":
     "Location operations must be started from the location operation mutation.",
+  "error.reason.JOB_IMPORT_JOBS_INVALID":
+    "Imports start when a download completes or a manual import is queued.",
+  "error.reason.JOB_SERVICE_PASS_JOBS_INVALID":
+    "This pass starts when its background service runs it.",
+  "error.reason.JOB_OWN_FLOW_JOBS_INVALID":
+    "This job starts from its own screen, not from the job list.",
   "error.reason.JOB_MEDIA_FILE_DELETION_JOBS_INVALID":
     "Media file deletion jobs must be started from the media file deletion mutation.",
   "error.reason.JOB_NO_LIBRARIES": "This job has no libraries to run on.",
@@ -7120,12 +7126,42 @@ const en: LocaleDictionary = {
   "activity.jobs.resume": "Resume",
   "activity.jobs.cancel": "Cancel",
   "activity.jobs.controlFailed": "Could not change the job.",
+  "activity.jobs.services.title": "Background services",
+  "activity.jobs.services.wantedWalk": "Wanted walk",
+  "activity.jobs.services.titleHydration": "Title metadata",
+  "activity.jobs.services.posterOverlays": "Poster overlays",
+  "activity.jobs.services.mediaServerPlayback": "Media server matching",
+  "activity.jobs.services.downloadQueue": "Download queue",
+  "activity.jobs.services.weaverBridge": "Weaver bridge",
+  "activity.jobs.services.jobScheduler": "Job scheduler",
+  "activity.jobs.services.libraryRefresh": "Library refresh",
+  "activity.jobs.services.artworkSchedule": "Artwork encoding",
+  "activity.jobs.services.fullHashBackfill": "Full-hash backfill",
+  "activity.jobs.services.subtitleSchedule": "Subtitle search",
+  "activity.jobs.services.autoBackupSchedule": "Automatic backup",
+  "activity.jobs.services.customJobSchedule": "Scheduled scripts",
+  "activity.jobs.services.manualImports": "Manual imports",
+  "activity.jobs.services.downloadDeletes": "Download removals",
+  "activity.jobs.services.notifications": "Notifications",
+  "activity.jobs.services.navigationBadges": "Navigation badges",
+  "activity.jobs.services.storageCapacity": "Storage space",
+  "activity.jobs.services.lifecyclePlaybackWatch": "Lifecycle playback watch",
+  "activity.jobs.services.runtimeHealth": "Runtime health",
+  "activity.jobs.services.imageCache": "Image cache",
+  "activity.jobs.services.state.idle": "Idle",
+  "activity.jobs.services.state.working": "Working",
+  "activity.jobs.services.state.waiting": "Waiting",
+  "activity.jobs.services.state.failing": "Failing",
+  "activity.jobs.services.lastActivity": "Last active {{value}}",
+  "activity.jobs.services.nextWake": "Next wakes {{value}}",
+  "activity.jobs.services.noActivity": "No activity since Scryer started",
   "activity.jobs.filter.kind": "Job",
   "activity.jobs.filter.allKinds": "All jobs",
   "activity.jobs.filter.state": "State",
   "activity.jobs.filter.allStates": "All states",
   "activity.jobs.filter.starter": "Started by",
   "activity.jobs.filter.allStarters": "Anyone",
+  "activity.jobs.filter.servicePasses": "Show service passes",
   "activity.jobs.starter.user": "A user",
   "activity.jobs.starter.schedule": "Schedule",
   "activity.jobs.starter.system": "Scryer",
@@ -13939,6 +13975,28 @@ const en: LocaleDictionary = {
   "jobs.builtin.ManualImport.name": "Manual Import",
   "jobs.builtin.ManualImport.description":
     "Import the files chosen in Manual Import.",
+  "jobs.builtin.WantedWalk.name": "Wanted Walk",
+  "jobs.builtin.WantedWalk.description":
+    "Search indexers for the wanted items that are due.",
+  "jobs.builtin.PosterOverlayReconcile.name": "Poster Overlay Pass",
+  "jobs.builtin.PosterOverlayReconcile.description":
+    "Bring every poster overlay up to date with its title and library.",
+  "jobs.builtin.MediaServerPlaybackReconcile.name":
+    "Media Server Playback Reconciliation",
+  "jobs.builtin.MediaServerPlaybackReconcile.description":
+    "Match library titles and episodes to their items on each media server.",
+  "jobs.builtin.TitleHydration.name": "Title Metadata Refresh",
+  "jobs.builtin.TitleHydration.description":
+    "Fetch metadata for the titles that are due for it.",
+  "jobs.builtin.BackupRestore.name": "Backup Restore",
+  "jobs.builtin.BackupRestore.description":
+    "Check an uploaded backup, or stage it to replace this instance's data at the next restart.",
+  "jobs.builtin.InteractiveReleaseSearch.name": "Interactive Search",
+  "jobs.builtin.InteractiveReleaseSearch.description":
+    "Search indexers for releases of one title, or for a typed query.",
+  "jobs.builtin.ExternalImportWarmup.name": "Import Source Read",
+  "jobs.builtin.ExternalImportWarmup.description":
+    "Read titles and settings from Sonarr, Radarr or Prowlarr ahead of an import.",
   "jobs.builtin.CustomJob.name": "Custom Job",
   "jobs.builtin.CustomJob.description":
     "Run a user-defined script on its own schedule.",

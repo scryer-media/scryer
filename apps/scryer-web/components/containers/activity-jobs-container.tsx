@@ -19,6 +19,7 @@ import {
   activityJobRunHistoryQuery,
 } from "@/lib/graphql/queries";
 import { useDeferredWsSubscription } from "@/lib/hooks/use-deferred-ws-subscription";
+import { useServiceStatuses } from "@/lib/hooks/use-service-statuses";
 import {
   activityJobHistoryCursor,
   activityJobHistoryFilter,
@@ -47,10 +48,11 @@ const CONTROL_MUTATIONS: Record<
 };
 
 /**
- * Jobs in Activity: the runs going on now with their controls, and ended runs
- * newest first. Both follow the job-run event stream; nothing polls. History
- * is listed only for callers who manage system settings, as the server
- * requires.
+ * Jobs in Activity: the background services and what each is doing, the runs
+ * going on now with their controls, and ended runs newest first. Runs follow
+ * the job-run event stream and services the service event stream; nothing
+ * polls. History and services are listed only for callers who manage system
+ * settings, as the server requires.
  */
 export const ActivityJobsContainer = memo(function ActivityJobsContainer({
   showHistory,
@@ -60,6 +62,7 @@ export const ActivityJobsContainer = memo(function ActivityJobsContainer({
   const client = useClient();
   const t = useTranslate();
   const setGlobalStatus = useGlobalStatus();
+  const services = useServiceStatuses(showHistory);
   const [filters, setFilters] = useState<ActivityJobFilters>(
     EMPTY_ACTIVITY_JOB_FILTERS,
   );
@@ -234,6 +237,7 @@ export const ActivityJobsContainer = memo(function ActivityJobsContainer({
   );
 
   const state: ActivityJobsViewState = {
+    services: showHistory ? (services ?? []) : null,
     activeRuns,
     activeLoading,
     history: historyShown ? runs.history : null,

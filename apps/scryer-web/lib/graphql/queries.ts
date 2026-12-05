@@ -2811,6 +2811,7 @@ export const ACTIVITY_JOB_RUN_FIELDS = `
     cancellable
     pausable
   }
+  servicePass
 `;
 
 export const activityActiveJobRunsQuery = `query ActivityActiveJobRuns {
@@ -2835,7 +2836,26 @@ ${ACTIVITY_JOB_RUN_FIELDS}
   }
 }`;
 
-export const acquisitionSearchJobQuery = `query AcquisitionSearchJob($id: ID!) {
+const ACTIVITY_SERVICE_FIELDS = `    key
+    state
+    lastActivityAt
+    nextWakeAt
+    lastError
+    activeRunId`;
+
+export const activityServicesQuery = `query ActivityServices {
+  services {
+${ACTIVITY_SERVICE_FIELDS}
+  }
+}`;
+
+export const activityServiceEventsSubscription = `subscription ActivityServiceEvents {
+  serviceEvents {
+${ACTIVITY_SERVICE_FIELDS}
+  }
+}`;
+
+export const acquisitionSearchJobQuery =`query AcquisitionSearchJob($id: ID!) {
   acquisitionSearchJob(id: $id) {
     id
     state

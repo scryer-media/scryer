@@ -43,6 +43,8 @@ export type ActivityJobRun = {
     estimatedFinishAt: string | null;
   };
   controls: { cancellable: boolean; pausable: boolean };
+  /** A routine pass of a background service, left out of history by default. */
+  servicePass: boolean;
 };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -108,6 +110,7 @@ export function normalizeActivityJobRun(value: unknown): ActivityJobRun | null {
       cancellable: controls.cancellable === true,
       pausable: controls.pausable === true,
     },
+    servicePass: value.servicePass === true,
   };
 }
 
@@ -240,7 +243,9 @@ export const JOB_KIND_OPTIONS: readonly JobKey[] = [
   "BACKGROUND_LIBRARY_REFRESH_SERIES",
   "BACKGROUND_LIBRARY_REFRESH_ANIME",
   "RSS_SYNC",
+  "WANTED_WALK",
   "ACQUISITION_SEARCH",
+  "INTERACTIVE_RELEASE_SEARCH",
   "RELEASE_GRAB",
   "DOWNLOAD_IMPORT",
   "MANUAL_IMPORT",
@@ -258,17 +263,22 @@ export const JOB_KIND_OPTIONS: readonly JobKey[] = [
   "LIST_SYNC",
   "DISCOVERY_SYNC",
   "MEDIA_SERVER_SIGNAL_SYNC",
+  "MEDIA_SERVER_PLAYBACK_RECONCILE",
   "PROWLARR_SYNC",
   "SOURCE_IMPORT",
+  "EXTERNAL_IMPORT_WARMUP",
   "EXTERNAL_RULE_IMPORT",
   "FULL_HASH_BACKFILL",
+  "TITLE_HYDRATION",
   "TITLE_IMAGE_CACHE_REFRESH",
   "ARTWORK_ENCODING",
+  "POSTER_OVERLAY_RECONCILE",
   "STAGED_NZB_PRUNE",
   "PLUGIN_REGISTRY_REFRESH",
   "HOUSEKEEPING",
   "HEALTH_CHECKS",
   "AUTO_BACKUP",
+  "BACKUP_RESTORE",
   "APPLICATION_UPGRADE",
   "CUSTOM_JOB",
 ];
@@ -294,13 +304,24 @@ export type ActivityJobFilters = {
   kind: JobKey | null;
   states: readonly JobStateFilter[];
   starters: readonly JobStarter[];
+  /** Whether history shows routine passes of background services. */
+  servicePasses: boolean;
 };
 
 export const EMPTY_ACTIVITY_JOB_FILTERS: ActivityJobFilters = {
   kind: null,
   states: [],
   starters: [],
+  servicePasses: false,
 };
+
+/**
+ * Whether history leaves service passes out: when they are not asked for and
+ * no kind is chosen, since choosing a service pass's kind asks for its runs.
+ */
+function hidesServicePasses(filters: ActivityJobFilters): boolean {
+  return !filters.servicePasses && filters.kind === null;
+}
 
 function selectedStatuses(states: readonly JobStateFilter[]): JobRunStatus[] {
   return states.flatMap((state) => STATE_STATUSES[state]);
@@ -332,6 +353,7 @@ export type JobRunHistoryFilterVariables = {
   jobKey?: JobKey;
   statuses: JobRunStatus[];
   triggerSources?: JobTriggerSource[];
+  excludeServicePasses?: boolean;
 };
 
 /**
@@ -355,6 +377,7 @@ export function activityJobHistoryFilter(
     ...(filters.starters.length > 0
       ? { triggerSources: selectedSources(filters.starters) }
       : {}),
+    ...(hidesServicePasses(filters) ? { excludeServicePasses: true } : {}),
   };
 }
 
@@ -393,7 +416,8 @@ export function applyActivityJobEvent(
     const keep =
       historyShown &&
       ENDED_STATUSES.includes(run.status) &&
-      matchesActivityJobFilters(run, filters);
+      matchesActivityJobFilters(run, filters) &&
+      !(run.servicePass && hidesServicePasses(filters));
     const history = state.history.filter(
       (candidate) => candidate.id !== run.id,
     );

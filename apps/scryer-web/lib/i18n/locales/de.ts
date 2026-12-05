@@ -1451,6 +1451,12 @@ const de: LocaleDictionary = {
     "Jobs zum Löschen einer Bibliothek werden durch das Löschen der Bibliothek gestartet.",
   "error.reason.JOB_LOCATION_OPERATIONS_INVALID":
     "Speicherortvorgänge müssen über die Speicherortvorgang-Mutation gestartet werden.",
+  "error.reason.JOB_IMPORT_JOBS_INVALID":
+    "Importe starten, wenn ein Download abgeschlossen ist oder ein manueller Import eingereiht wird.",
+  "error.reason.JOB_SERVICE_PASS_JOBS_INVALID":
+    "Dieser Durchlauf startet, wenn sein Hintergrunddienst ihn ausführt.",
+  "error.reason.JOB_OWN_FLOW_JOBS_INVALID":
+    "Diese Aufgabe startet in ihrem eigenen Bereich, nicht in der Aufgabenliste.",
   "error.reason.JOB_MEDIA_FILE_DELETION_JOBS_INVALID":
     "Jobs zum Löschen von Mediendateien müssen über die Mediendatei-Löschmutation gestartet werden.",
   "error.reason.JOB_NO_LIBRARIES": "Für diesen Job gibt es keine Bibliotheken.",
@@ -7553,12 +7559,44 @@ const de: LocaleDictionary = {
   "activity.jobs.resume": "Fortsetzen",
   "activity.jobs.cancel": "Abbrechen",
   "activity.jobs.controlFailed": "Der Job konnte nicht geändert werden.",
+  "activity.jobs.services.title": "Hintergrunddienste",
+  "activity.jobs.services.wantedWalk": "Durchlauf der gesuchten Elemente",
+  "activity.jobs.services.titleHydration": "Titel-Metadaten",
+  "activity.jobs.services.posterOverlays": "Poster-Overlays",
+  "activity.jobs.services.mediaServerPlayback": "Abgleich mit Medienservern",
+  "activity.jobs.services.downloadQueue": "Download-Warteschlange",
+  "activity.jobs.services.weaverBridge": "Weaver-Brücke",
+  "activity.jobs.services.jobScheduler": "Aufgabenplaner",
+  "activity.jobs.services.libraryRefresh": "Bibliotheksaktualisierung",
+  "activity.jobs.services.artworkSchedule": "Artwork-Kodierung",
+  "activity.jobs.services.fullHashBackfill": "Vollständige Hashes nachtragen",
+  "activity.jobs.services.subtitleSchedule": "Untertitelsuche",
+  "activity.jobs.services.autoBackupSchedule": "Automatische Sicherung",
+  "activity.jobs.services.customJobSchedule": "Geplante Skripte",
+  "activity.jobs.services.manualImports": "Manuelle Importe",
+  "activity.jobs.services.downloadDeletes": "Entfernen von Downloads",
+  "activity.jobs.services.notifications": "Benachrichtigungen",
+  "activity.jobs.services.navigationBadges": "Navigationsabzeichen",
+  "activity.jobs.services.storageCapacity": "Speicherplatz",
+  "activity.jobs.services.lifecyclePlaybackWatch":
+    "Wiedergabeüberwachung für den Lebenszyklus",
+  "activity.jobs.services.runtimeHealth": "Laufzeitzustand",
+  "activity.jobs.services.imageCache": "Bildcache",
+  "activity.jobs.services.state.idle": "Untätig",
+  "activity.jobs.services.state.working": "Arbeitet",
+  "activity.jobs.services.state.waiting": "Wartet",
+  "activity.jobs.services.state.failing": "Schlägt fehl",
+  "activity.jobs.services.lastActivity": "Zuletzt aktiv {{value}}",
+  "activity.jobs.services.nextWake": "Nächster Start {{value}}",
+  "activity.jobs.services.noActivity":
+    "Keine Aktivität seit dem Start von Scryer",
   "activity.jobs.filter.kind": "Job",
   "activity.jobs.filter.allKinds": "Alle Jobs",
   "activity.jobs.filter.state": "Status",
   "activity.jobs.filter.allStates": "Alle Status",
   "activity.jobs.filter.starter": "Gestartet von",
   "activity.jobs.filter.allStarters": "Beliebig",
+  "activity.jobs.filter.servicePasses": "Dienstdurchläufe anzeigen",
   "activity.jobs.starter.user": "Einem Benutzer",
   "activity.jobs.starter.schedule": "Zeitplan",
   "activity.jobs.starter.system": "Scryer",
@@ -13978,6 +14016,28 @@ const de: LocaleDictionary = {
   "jobs.builtin.ManualImport.name": "Manueller Import",
   "jobs.builtin.ManualImport.description":
     "Die im manuellen Import gewählten Dateien importieren.",
+  "jobs.builtin.WantedWalk.name": "Durchlauf der gesuchten Elemente",
+  "jobs.builtin.WantedWalk.description":
+    "Die fälligen gesuchten Elemente in den Indexern suchen.",
+  "jobs.builtin.PosterOverlayReconcile.name": "Poster-Overlay-Durchlauf",
+  "jobs.builtin.PosterOverlayReconcile.description":
+    "Jedes Poster-Overlay auf den Stand seines Titels und seiner Bibliothek bringen.",
+  "jobs.builtin.MediaServerPlaybackReconcile.name":
+    "Wiedergabeabgleich mit Medienservern",
+  "jobs.builtin.MediaServerPlaybackReconcile.description":
+    "Titel und Episoden der Bibliothek ihren Einträgen auf jedem Medienserver zuordnen.",
+  "jobs.builtin.TitleHydration.name": "Titel-Metadatenaktualisierung",
+  "jobs.builtin.TitleHydration.description":
+    "Ruft Metadaten für die Titel ab, die dafür fällig sind.",
+  "jobs.builtin.BackupRestore.name": "Sicherung wiederherstellen",
+  "jobs.builtin.BackupRestore.description":
+    "Prüft eine hochgeladene Sicherung oder bereitet sie vor, damit sie beim nächsten Neustart die Daten dieser Instanz ersetzt.",
+  "jobs.builtin.InteractiveReleaseSearch.name": "Interaktive Suche",
+  "jobs.builtin.InteractiveReleaseSearch.description":
+    "Durchsucht Indexer nach Releases eines Titels oder nach einer eingegebenen Suchanfrage.",
+  "jobs.builtin.ExternalImportWarmup.name": "Importquelle lesen",
+  "jobs.builtin.ExternalImportWarmup.description":
+    "Liest vor einem Import Titel und Einstellungen aus Sonarr, Radarr oder Prowlarr.",
   "jobs.builtin.CustomJob.name": "Benutzerdefinierter Job",
   "jobs.builtin.CustomJob.description":
     "Ein benutzerdefiniertes Skript nach seinem eigenen Zeitplan ausführen.",

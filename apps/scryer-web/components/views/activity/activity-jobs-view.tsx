@@ -7,6 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { MultiSelectDropdown } from "@/components/ui/multi-select-dropdown";
 import { Progress } from "@/components/ui/progress";
 import { SingleSelectField } from "@/components/ui/select";
+import { Switch } from "@/components/ui/switch";
 import { useFacets } from "@/lib/facets/use-facets";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
@@ -29,6 +30,12 @@ import {
   type JobProgressUnit,
   type JobStateFilter,
 } from "@/lib/utils/activity-jobs";
+import {
+  SERVICE_NAME_KEYS,
+  SERVICE_STATE_KEYS,
+  type ServiceState,
+  type ServiceStatus,
+} from "@/lib/utils/activity-services";
 import { formatByteCount } from "@/lib/utils/byte-size";
 import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
@@ -38,6 +45,8 @@ type Translate = ReturnType<typeof useTranslate>;
 const ALL_KINDS = "__all__";
 
 export type ActivityJobsViewState = {
+  /** Background services, or null when the caller is not shown them. */
+  services: readonly ServiceStatus[] | null;
   activeRuns: ActivityJobRun[];
   activeLoading: boolean;
   history: ActivityJobRun[] | null;
@@ -386,7 +395,119 @@ function JobFilters({
           }
         />
       </div>
+      <div className="flex h-9 items-center gap-2">
+        <Switch
+          id="activity-jobs-filter-service-passes"
+          checked={filters.servicePasses}
+          onCheckedChange={(checked) =>
+            onFiltersChange({ ...filters, servicePasses: checked })
+          }
+        />
+        <label
+          htmlFor="activity-jobs-filter-service-passes"
+          className="text-sm"
+        >
+          {t("activity.jobs.filter.servicePasses")}
+        </label>
+      </div>
     </div>
+  );
+}
+
+function serviceTone(
+  state: ServiceState,
+): "neutral" | "warning" | "negative" | "info" {
+  switch (state) {
+    case "WORKING":
+      return "info";
+    case "WAITING":
+      return "warning";
+    case "FAILING":
+      return "negative";
+    default:
+      return "neutral";
+  }
+}
+
+const ServiceRow = memo(function ServiceRow({
+  service,
+}: {
+  service: ServiceStatus;
+}) {
+  const t = useTranslate();
+  const dateTimeFormat = useUiDateTimeFormat();
+  const time = (value: string) =>
+    formatUiDateTime(value, dateTimeFormat, { fallback: value });
+  return (
+    <li
+      id={selectorId("activity-service", service.key)}
+      data-state={service.state}
+      className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 py-2"
+    >
+      <div className="flex min-w-0 items-center gap-2">
+        <span className="font-medium text-[var(--scry-ink3)]">
+          {t(SERVICE_NAME_KEYS[service.key])}
+        </span>
+        <Badge tone={serviceTone(service.state)}>
+          {t(SERVICE_STATE_KEYS[service.state])}
+        </Badge>
+      </div>
+      <div className="flex flex-wrap gap-x-3 text-xs text-muted-foreground">
+        <span>
+          {service.lastActivityAt
+            ? t("activity.jobs.services.lastActivity", {
+                value: time(service.lastActivityAt),
+              })
+            : t("activity.jobs.services.noActivity")}
+        </span>
+        {service.nextWakeAt && (
+          <span>
+            {t("activity.jobs.services.nextWake", {
+              value: time(service.nextWakeAt),
+            })}
+          </span>
+        )}
+      </div>
+      {service.state === "FAILING" && service.lastError && (
+        <p className="w-full text-xs text-destructive">
+          {service.lastError}
+        </p>
+      )}
+    </li>
+  );
+});
+
+function ServicesCard({
+  services,
+}: {
+  services: readonly ServiceStatus[];
+}) {
+  const t = useTranslate();
+  return (
+    <Card className="rounded-[14px] border-[var(--scry-border2)] shadow-none">
+      <CardContent className="space-y-2 p-4 sm:p-5">
+        <h2 className="text-base font-semibold text-[var(--scry-ink3)]">
+          {t("activity.jobs.services.title")}
+        </h2>
+        {services.length === 0 ? (
+          <p
+            id="activity-services-empty"
+            className="text-sm text-muted-foreground"
+          >
+            {t("label.loading")}
+          </p>
+        ) : (
+          <ul
+            id="activity-services"
+            className="divide-y divide-[var(--scry-border2)]"
+          >
+            {services.map((service) => (
+              <ServiceRow key={service.key} service={service} />
+            ))}
+          </ul>
+        )}
+      </CardContent>
+    </Card>
   );
 }
 
@@ -397,6 +518,7 @@ export const ActivityJobsView = memo(function ActivityJobsView({
 }) {
   const t = useTranslate();
   const {
+    services,
     activeRuns,
     activeLoading,
     history,
@@ -410,6 +532,7 @@ export const ActivityJobsView = memo(function ActivityJobsView({
   } = state;
   return (
     <div className="space-y-4">
+      {services !== null && <ServicesCard services={services} />}
       <JobFilters filters={filters} onFiltersChange={onFiltersChange} />
       <Card className="rounded-[14px] border-[var(--scry-border2)] shadow-none">
         <CardContent className="space-y-3 p-4 sm:p-5">

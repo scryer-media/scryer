@@ -466,6 +466,12 @@ const cs: LocaleDictionary = {
     "Úlohy mazání knihovny je nutné spouštět smazáním knihovny.",
   "error.reason.JOB_LOCATION_OPERATIONS_INVALID":
     "Operace s umístěním je nutné spouštět mutací operace s umístěním.",
+  "error.reason.JOB_IMPORT_JOBS_INVALID":
+    "Importy začínají po dokončení stahování nebo po zařazení ručního importu do fronty.",
+  "error.reason.JOB_SERVICE_PASS_JOBS_INVALID":
+    "Tento průchod se spouští, když ho spustí jeho služba na pozadí.",
+  "error.reason.JOB_OWN_FLOW_JOBS_INVALID":
+    "Tato úloha se spouští ze své vlastní obrazovky, ne ze seznamu úloh.",
   "error.reason.JOB_MEDIA_FILE_DELETION_JOBS_INVALID":
     "Úlohy mazání souborů médií je nutné spouštět mutací mazání souboru médií.",
   "error.reason.JOB_NO_LIBRARIES":
@@ -4354,12 +4360,43 @@ const cs: LocaleDictionary = {
   "activity.jobs.resume": "Pokračovat",
   "activity.jobs.cancel": "Zrušit",
   "activity.jobs.controlFailed": "Úlohu se nepodařilo změnit.",
+  "activity.jobs.services.title": "Služby na pozadí",
+  "activity.jobs.services.wantedWalk": "Procházení požadovaných",
+  "activity.jobs.services.titleHydration": "Metadata titulů",
+  "activity.jobs.services.posterOverlays": "Překryvy plakátů",
+  "activity.jobs.services.mediaServerPlayback": "Párování s mediálními servery",
+  "activity.jobs.services.downloadQueue": "Fronta stahování",
+  "activity.jobs.services.weaverBridge": "Most k Weaveru",
+  "activity.jobs.services.jobScheduler": "Plánovač úloh",
+  "activity.jobs.services.libraryRefresh": "Obnova knihovny",
+  "activity.jobs.services.artworkSchedule": "Kódování obrázků",
+  "activity.jobs.services.fullHashBackfill": "Doplnění úplných hashů",
+  "activity.jobs.services.subtitleSchedule": "Hledání titulků",
+  "activity.jobs.services.autoBackupSchedule": "Automatická záloha",
+  "activity.jobs.services.customJobSchedule": "Plánované skripty",
+  "activity.jobs.services.manualImports": "Ruční importy",
+  "activity.jobs.services.downloadDeletes": "Odebírání stažených",
+  "activity.jobs.services.notifications": "Oznámení",
+  "activity.jobs.services.navigationBadges": "Odznaky navigace",
+  "activity.jobs.services.storageCapacity": "Úložný prostor",
+  "activity.jobs.services.lifecyclePlaybackWatch":
+    "Sledování přehrávání pro životní cyklus",
+  "activity.jobs.services.runtimeHealth": "Stav běhového prostředí",
+  "activity.jobs.services.imageCache": "Mezipaměť obrázků",
+  "activity.jobs.services.state.idle": "Nečinná",
+  "activity.jobs.services.state.working": "Pracuje",
+  "activity.jobs.services.state.waiting": "Čeká",
+  "activity.jobs.services.state.failing": "Selhává",
+  "activity.jobs.services.lastActivity": "Naposledy aktivní {{value}}",
+  "activity.jobs.services.nextWake": "Další spuštění {{value}}",
+  "activity.jobs.services.noActivity": "Od spuštění Scryeru bez aktivity",
   "activity.jobs.filter.kind": "Úloha",
   "activity.jobs.filter.allKinds": "Všechny úlohy",
   "activity.jobs.filter.state": "Stav",
   "activity.jobs.filter.allStates": "Všechny stavy",
   "activity.jobs.filter.starter": "Spustil",
   "activity.jobs.filter.allStarters": "Kdokoli",
+  "activity.jobs.filter.servicePasses": "Zobrazit průchody služeb",
   "activity.jobs.starter.user": "Uživatel",
   "activity.jobs.starter.schedule": "Plán",
   "activity.jobs.starter.system": "Scryer",
@@ -13183,6 +13220,28 @@ const cs: LocaleDictionary = {
   "jobs.builtin.ManualImport.name": "Ruční import",
   "jobs.builtin.ManualImport.description":
     "Importovat soubory vybrané v ručním importu.",
+  "jobs.builtin.WantedWalk.name": "Procházení požadovaných",
+  "jobs.builtin.WantedWalk.description":
+    "Vyhledat v indexerech požadované položky, které jsou na řadě.",
+  "jobs.builtin.PosterOverlayReconcile.name": "Průchod překryvů plakátů",
+  "jobs.builtin.PosterOverlayReconcile.description":
+    "Aktualizovat každý překryv plakátu podle jeho titulu a knihovny.",
+  "jobs.builtin.MediaServerPlaybackReconcile.name":
+    "Párování přehrávání s mediálními servery",
+  "jobs.builtin.MediaServerPlaybackReconcile.description":
+    "Spárovat tituly a epizody knihovny s jejich položkami na každém mediálním serveru.",
+  "jobs.builtin.TitleHydration.name": "Obnova metadat titulů",
+  "jobs.builtin.TitleHydration.description":
+    "Stáhne metadata pro tituly, u kterých je obnova na řadě.",
+  "jobs.builtin.BackupRestore.name": "Obnova ze zálohy",
+  "jobs.builtin.BackupRestore.description":
+    "Zkontroluje nahranou zálohu nebo ji připraví, aby při příštím restartu nahradila data této instance.",
+  "jobs.builtin.InteractiveReleaseSearch.name": "Interaktivní hledání",
+  "jobs.builtin.InteractiveReleaseSearch.description":
+    "Hledá na indexerech vydání jednoho titulu nebo zadaného dotazu.",
+  "jobs.builtin.ExternalImportWarmup.name": "Čtení zdroje importu",
+  "jobs.builtin.ExternalImportWarmup.description":
+    "Před importem načte tituly a nastavení ze Sonarru, Radarru nebo Prowlarru.",
   "jobs.builtin.CustomJob.name": "Vlastní úloha",
   "jobs.builtin.CustomJob.description":
     "Spouštět skript definovaný uživatelem podle vlastního plánu.",

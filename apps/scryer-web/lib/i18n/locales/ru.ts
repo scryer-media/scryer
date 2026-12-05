@@ -2023,12 +2023,45 @@ const ru: LocaleDictionary = {
   "activity.jobs.resume": "Возобновить",
   "activity.jobs.cancel": "Отменить",
   "activity.jobs.controlFailed": "Не удалось изменить задание.",
+  "activity.jobs.services.title": "Фоновые службы",
+  "activity.jobs.services.wantedWalk": "Обход разыскиваемого",
+  "activity.jobs.services.titleHydration": "Метаданные тайтлов",
+  "activity.jobs.services.posterOverlays": "Наложения на постеры",
+  "activity.jobs.services.mediaServerPlayback":
+    "Сопоставление с медиасерверами",
+  "activity.jobs.services.downloadQueue": "Очередь загрузок",
+  "activity.jobs.services.weaverBridge": "Мост Weaver",
+  "activity.jobs.services.jobScheduler": "Планировщик заданий",
+  "activity.jobs.services.libraryRefresh": "Обновление библиотек",
+  "activity.jobs.services.artworkSchedule": "Кодирование обложек",
+  "activity.jobs.services.fullHashBackfill": "Досчёт полных хешей",
+  "activity.jobs.services.subtitleSchedule": "Поиск субтитров",
+  "activity.jobs.services.autoBackupSchedule":
+    "Автоматическое резервное копирование",
+  "activity.jobs.services.customJobSchedule": "Запланированные скрипты",
+  "activity.jobs.services.manualImports": "Ручной импорт",
+  "activity.jobs.services.downloadDeletes": "Удаление загрузок",
+  "activity.jobs.services.notifications": "Уведомления",
+  "activity.jobs.services.navigationBadges": "Значки навигации",
+  "activity.jobs.services.storageCapacity": "Место на дисках",
+  "activity.jobs.services.lifecyclePlaybackWatch":
+    "Отслеживание воспроизведения для жизненного цикла",
+  "activity.jobs.services.runtimeHealth": "Состояние среды выполнения",
+  "activity.jobs.services.imageCache": "Кэш изображений",
+  "activity.jobs.services.state.idle": "Простаивает",
+  "activity.jobs.services.state.working": "Работает",
+  "activity.jobs.services.state.waiting": "Ожидает",
+  "activity.jobs.services.state.failing": "Сбоит",
+  "activity.jobs.services.lastActivity": "Последняя активность {{value}}",
+  "activity.jobs.services.nextWake": "Следующий запуск {{value}}",
+  "activity.jobs.services.noActivity": "Нет активности с запуска Scryer",
   "activity.jobs.filter.kind": "Задание",
   "activity.jobs.filter.allKinds": "Все задания",
   "activity.jobs.filter.state": "Состояние",
   "activity.jobs.filter.allStates": "Все состояния",
   "activity.jobs.filter.starter": "Кем запущено",
   "activity.jobs.filter.allStarters": "Кем угодно",
+  "activity.jobs.filter.servicePasses": "Показывать проходы служб",
   "activity.jobs.starter.user": "Пользователем",
   "activity.jobs.starter.schedule": "По расписанию",
   "activity.jobs.starter.system": "Scryer",
@@ -8609,6 +8642,12 @@ const ru: LocaleDictionary = {
     "Задания удаления библиотек запускаются удалением библиотеки.",
   "error.reason.JOB_LOCATION_OPERATIONS_INVALID":
     "Операции с расположением необходимо запускать через мутацию операции с расположением.",
+  "error.reason.JOB_IMPORT_JOBS_INVALID":
+    "Импорт начинается, когда загрузка завершена или ручной импорт поставлен в очередь.",
+  "error.reason.JOB_SERVICE_PASS_JOBS_INVALID":
+    "Этот проход запускается, когда его выполняет соответствующая фоновая служба.",
+  "error.reason.JOB_OWN_FLOW_JOBS_INVALID":
+    "Это задание запускается со своего экрана, а не из списка заданий.",
   "error.reason.JOB_MEDIA_FILE_DELETION_JOBS_INVALID":
     "Задания удаления медиафайлов необходимо запускать через мутацию удаления медиафайлов.",
   "error.reason.JOB_NO_LIBRARIES": "У этого задания нет библиотек для запуска.",
@@ -13628,6 +13667,28 @@ const ru: LocaleDictionary = {
   "jobs.builtin.ManualImport.name": "Ручной импорт",
   "jobs.builtin.ManualImport.description":
     "Импорт файлов, выбранных в ручном импорте.",
+  "jobs.builtin.WantedWalk.name": "Обход разыскиваемого",
+  "jobs.builtin.WantedWalk.description":
+    "Искать в индексаторах разыскиваемые элементы, до которых дошла очередь.",
+  "jobs.builtin.PosterOverlayReconcile.name": "Обновление наложений на постеры",
+  "jobs.builtin.PosterOverlayReconcile.description":
+    "Привести каждое наложение на постер в соответствие с его тайтлом и библиотекой.",
+  "jobs.builtin.MediaServerPlaybackReconcile.name":
+    "Сверка воспроизведения с медиасерверами",
+  "jobs.builtin.MediaServerPlaybackReconcile.description":
+    "Сопоставить тайтлы и эпизоды библиотеки с их элементами на каждом медиасервере.",
+  "jobs.builtin.TitleHydration.name": "Обновление метаданных тайтлов",
+  "jobs.builtin.TitleHydration.description":
+    "Получает метаданные для тайтлов, которым пора их обновить.",
+  "jobs.builtin.BackupRestore.name": "Восстановление из резервной копии",
+  "jobs.builtin.BackupRestore.description":
+    "Проверяет загруженную резервную копию или готовит её, чтобы при следующем перезапуске она заменила данные этого экземпляра.",
+  "jobs.builtin.InteractiveReleaseSearch.name": "Интерактивный поиск",
+  "jobs.builtin.InteractiveReleaseSearch.description":
+    "Ищет на индексаторах релизы одного тайтла или введённого запроса.",
+  "jobs.builtin.ExternalImportWarmup.name": "Чтение источника импорта",
+  "jobs.builtin.ExternalImportWarmup.description":
+    "Перед импортом считывает тайтлы и настройки из Sonarr, Radarr или Prowlarr.",
   "jobs.builtin.CustomJob.name": "Пользовательское задание",
   "jobs.builtin.CustomJob.description":
     "Запуск пользовательского скрипта по его собственному расписанию.",

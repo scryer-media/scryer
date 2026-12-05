@@ -1453,6 +1453,12 @@ const ja: LocaleDictionary = {
     "ライブラリの削除ジョブは、ライブラリを削除することで開始する必要があります。",
   "error.reason.JOB_LOCATION_OPERATIONS_INVALID":
     "場所の操作は、場所の操作のミューテーションから開始する必要があります。",
+  "error.reason.JOB_IMPORT_JOBS_INVALID":
+    "インポートは、ダウンロードの完了時または手動インポートのキュー登録時に開始されます。",
+  "error.reason.JOB_SERVICE_PASS_JOBS_INVALID":
+    "この処理は、対応するバックグラウンドサービスが実行したときに開始されます。",
+  "error.reason.JOB_OWN_FLOW_JOBS_INVALID":
+    "このジョブはジョブ一覧ではなく、専用の画面から開始します。",
   "error.reason.JOB_MEDIA_FILE_DELETION_JOBS_INVALID":
     "メディアファイルの削除ジョブは、メディアファイル削除のミューテーションから開始する必要があります。",
   "error.reason.JOB_NO_LIBRARIES":
@@ -7502,12 +7508,42 @@ const ja: LocaleDictionary = {
   "activity.jobs.resume": "再開",
   "activity.jobs.cancel": "キャンセル",
   "activity.jobs.controlFailed": "ジョブを変更できませんでした。",
+  "activity.jobs.services.title": "バックグラウンドサービス",
+  "activity.jobs.services.wantedWalk": "ウォンテッドの巡回",
+  "activity.jobs.services.titleHydration": "タイトルのメタデータ",
+  "activity.jobs.services.posterOverlays": "ポスターオーバーレイ",
+  "activity.jobs.services.mediaServerPlayback": "メディアサーバーとの照合",
+  "activity.jobs.services.downloadQueue": "ダウンロードキュー",
+  "activity.jobs.services.weaverBridge": "Weaver ブリッジ",
+  "activity.jobs.services.jobScheduler": "ジョブスケジューラー",
+  "activity.jobs.services.libraryRefresh": "ライブラリの更新",
+  "activity.jobs.services.artworkSchedule": "アートワークのエンコード",
+  "activity.jobs.services.fullHashBackfill": "完全ハッシュの補完",
+  "activity.jobs.services.subtitleSchedule": "字幕の検索",
+  "activity.jobs.services.autoBackupSchedule": "自動バックアップ",
+  "activity.jobs.services.customJobSchedule": "スケジュールされたスクリプト",
+  "activity.jobs.services.manualImports": "手動インポート",
+  "activity.jobs.services.downloadDeletes": "ダウンロードの削除",
+  "activity.jobs.services.notifications": "通知",
+  "activity.jobs.services.navigationBadges": "ナビゲーションのバッジ",
+  "activity.jobs.services.storageCapacity": "ストレージ容量",
+  "activity.jobs.services.lifecyclePlaybackWatch": "ライフサイクルの再生監視",
+  "activity.jobs.services.runtimeHealth": "ランタイムの状態",
+  "activity.jobs.services.imageCache": "画像キャッシュ",
+  "activity.jobs.services.state.idle": "待機中",
+  "activity.jobs.services.state.working": "処理中",
+  "activity.jobs.services.state.waiting": "保留中",
+  "activity.jobs.services.state.failing": "失敗中",
+  "activity.jobs.services.lastActivity": "最終実行 {{value}}",
+  "activity.jobs.services.nextWake": "次回起動 {{value}}",
+  "activity.jobs.services.noActivity": "Scryer の起動以降、動作はありません",
   "activity.jobs.filter.kind": "ジョブ",
   "activity.jobs.filter.allKinds": "すべてのジョブ",
   "activity.jobs.filter.state": "状態",
   "activity.jobs.filter.allStates": "すべての状態",
   "activity.jobs.filter.starter": "開始元",
   "activity.jobs.filter.allStarters": "すべて",
+  "activity.jobs.filter.servicePasses": "サービスの定期処理を表示",
   "activity.jobs.starter.user": "ユーザー",
   "activity.jobs.starter.schedule": "スケジュール",
   "activity.jobs.starter.system": "Scryer",
@@ -13787,6 +13823,28 @@ const ja: LocaleDictionary = {
   "jobs.builtin.ManualImport.name": "手動インポート",
   "jobs.builtin.ManualImport.description":
     "手動インポートで選んだファイルをインポートします。",
+  "jobs.builtin.WantedWalk.name": "ウォンテッドの巡回",
+  "jobs.builtin.WantedWalk.description":
+    "期限が来たウォンテッド項目をインデクサーで検索します。",
+  "jobs.builtin.PosterOverlayReconcile.name": "ポスターオーバーレイの更新",
+  "jobs.builtin.PosterOverlayReconcile.description":
+    "各ポスターオーバーレイをタイトルとライブラリに合わせて最新にします。",
+  "jobs.builtin.MediaServerPlaybackReconcile.name":
+    "メディアサーバーの再生照合",
+  "jobs.builtin.MediaServerPlaybackReconcile.description":
+    "ライブラリのタイトルとエピソードを各メディアサーバーの項目と照合します。",
+  "jobs.builtin.TitleHydration.name": "タイトルのメタデータ更新",
+  "jobs.builtin.TitleHydration.description":
+    "更新時期になったタイトルのメタデータを取得します。",
+  "jobs.builtin.BackupRestore.name": "バックアップの復元",
+  "jobs.builtin.BackupRestore.description":
+    "アップロードされたバックアップを確認するか、次回の再起動時にこのインスタンスのデータと置き換えるよう準備します。",
+  "jobs.builtin.InteractiveReleaseSearch.name": "インタラクティブ検索",
+  "jobs.builtin.InteractiveReleaseSearch.description":
+    "1 つのタイトル、または入力したクエリのリリースをインデクサーで検索します。",
+  "jobs.builtin.ExternalImportWarmup.name": "インポート元の読み込み",
+  "jobs.builtin.ExternalImportWarmup.description":
+    "インポートの前に Sonarr、Radarr、Prowlarr からタイトルと設定を読み込みます。",
   "jobs.builtin.CustomJob.name": "カスタムジョブ",
   "jobs.builtin.CustomJob.description":
     "ユーザー定義のスクリプトを独自のスケジュールで実行します。",

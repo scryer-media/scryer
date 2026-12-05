@@ -1433,6 +1433,12 @@ const ko: LocaleDictionary = {
     "라이브러리 삭제 작업은 라이브러리를 삭제해서 시작해야 합니다.",
   "error.reason.JOB_LOCATION_OPERATIONS_INVALID":
     "위치 작업은 위치 작업 뮤테이션에서 시작해야 합니다.",
+  "error.reason.JOB_IMPORT_JOBS_INVALID":
+    "가져오기는 다운로드가 완료되거나 수동 가져오기가 대기열에 추가될 때 시작됩니다.",
+  "error.reason.JOB_SERVICE_PASS_JOBS_INVALID":
+    "이 작업은 해당 백그라운드 서비스가 실행할 때 시작됩니다.",
+  "error.reason.JOB_OWN_FLOW_JOBS_INVALID":
+    "이 작업은 작업 목록이 아니라 전용 화면에서 시작합니다.",
   "error.reason.JOB_MEDIA_FILE_DELETION_JOBS_INVALID":
     "미디어 파일 삭제 작업은 미디어 파일 삭제 뮤테이션에서 시작해야 합니다.",
   "error.reason.JOB_NO_LIBRARIES": "이 작업을 실행할 라이브러리가 없습니다.",
@@ -7350,12 +7356,42 @@ const ko: LocaleDictionary = {
   "activity.jobs.resume": "재개",
   "activity.jobs.cancel": "취소",
   "activity.jobs.controlFailed": "작업을 변경하지 못했습니다.",
+  "activity.jobs.services.title": "백그라운드 서비스",
+  "activity.jobs.services.wantedWalk": "찾는 항목 순회",
+  "activity.jobs.services.titleHydration": "타이틀 메타데이터",
+  "activity.jobs.services.posterOverlays": "포스터 오버레이",
+  "activity.jobs.services.mediaServerPlayback": "미디어 서버 매칭",
+  "activity.jobs.services.downloadQueue": "다운로드 대기열",
+  "activity.jobs.services.weaverBridge": "Weaver 브리지",
+  "activity.jobs.services.jobScheduler": "작업 스케줄러",
+  "activity.jobs.services.libraryRefresh": "라이브러리 새로 고침",
+  "activity.jobs.services.artworkSchedule": "아트워크 인코딩",
+  "activity.jobs.services.fullHashBackfill": "전체 해시 보충",
+  "activity.jobs.services.subtitleSchedule": "자막 검색",
+  "activity.jobs.services.autoBackupSchedule": "자동 백업",
+  "activity.jobs.services.customJobSchedule": "예약된 스크립트",
+  "activity.jobs.services.manualImports": "수동 가져오기",
+  "activity.jobs.services.downloadDeletes": "다운로드 제거",
+  "activity.jobs.services.notifications": "알림",
+  "activity.jobs.services.navigationBadges": "탐색 배지",
+  "activity.jobs.services.storageCapacity": "저장 공간",
+  "activity.jobs.services.lifecyclePlaybackWatch": "수명 주기 재생 감시",
+  "activity.jobs.services.runtimeHealth": "런타임 상태",
+  "activity.jobs.services.imageCache": "이미지 캐시",
+  "activity.jobs.services.state.idle": "유휴",
+  "activity.jobs.services.state.working": "작업 중",
+  "activity.jobs.services.state.waiting": "대기 중",
+  "activity.jobs.services.state.failing": "실패 중",
+  "activity.jobs.services.lastActivity": "마지막 활동 {{value}}",
+  "activity.jobs.services.nextWake": "다음 실행 {{value}}",
+  "activity.jobs.services.noActivity": "Scryer 시작 이후 활동 없음",
   "activity.jobs.filter.kind": "작업",
   "activity.jobs.filter.allKinds": "모든 작업",
   "activity.jobs.filter.state": "상태",
   "activity.jobs.filter.allStates": "모든 상태",
   "activity.jobs.filter.starter": "시작 주체",
   "activity.jobs.filter.allStarters": "모두",
+  "activity.jobs.filter.servicePasses": "서비스 정기 작업 표시",
   "activity.jobs.starter.user": "사용자",
   "activity.jobs.starter.schedule": "일정",
   "activity.jobs.starter.system": "Scryer",
@@ -13444,6 +13480,27 @@ const ko: LocaleDictionary = {
   "jobs.builtin.ManualImport.name": "수동 가져오기",
   "jobs.builtin.ManualImport.description":
     "수동 가져오기에서 선택한 파일을 가져옵니다.",
+  "jobs.builtin.WantedWalk.name": "찾는 항목 순회",
+  "jobs.builtin.WantedWalk.description":
+    "검색할 때가 된 찾는 항목을 인덱서에서 검색합니다.",
+  "jobs.builtin.PosterOverlayReconcile.name": "포스터 오버레이 갱신",
+  "jobs.builtin.PosterOverlayReconcile.description":
+    "모든 포스터 오버레이를 해당 타이틀과 라이브러리에 맞게 최신 상태로 만듭니다.",
+  "jobs.builtin.MediaServerPlaybackReconcile.name": "미디어 서버 재생 대조",
+  "jobs.builtin.MediaServerPlaybackReconcile.description":
+    "라이브러리의 타이틀과 에피소드를 각 미디어 서버의 항목과 매칭합니다.",
+  "jobs.builtin.TitleHydration.name": "타이틀 메타데이터 새로 고침",
+  "jobs.builtin.TitleHydration.description":
+    "새로 고칠 때가 된 타이틀의 메타데이터를 가져옵니다.",
+  "jobs.builtin.BackupRestore.name": "백업 복원",
+  "jobs.builtin.BackupRestore.description":
+    "업로드한 백업을 확인하거나, 다음 재시작 때 이 인스턴스의 데이터를 대체하도록 준비합니다.",
+  "jobs.builtin.InteractiveReleaseSearch.name": "대화형 검색",
+  "jobs.builtin.InteractiveReleaseSearch.description":
+    "한 타이틀 또는 입력한 검색어의 릴리스를 인덱서에서 검색합니다.",
+  "jobs.builtin.ExternalImportWarmup.name": "가져오기 원본 읽기",
+  "jobs.builtin.ExternalImportWarmup.description":
+    "가져오기 전에 Sonarr, Radarr 또는 Prowlarr에서 타이틀과 설정을 읽습니다.",
   "jobs.builtin.CustomJob.name": "사용자 지정 작업",
   "jobs.builtin.CustomJob.description":
     "사용자 정의 스크립트를 자체 일정에 따라 실행합니다.",
