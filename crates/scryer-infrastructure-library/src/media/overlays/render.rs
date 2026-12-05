@@ -9,8 +9,9 @@
 //! linear light, so an overlaid poster is no softer than a plain one.
 
 use std::collections::BTreeMap;
+use std::collections::HashMap;
 use std::io::Cursor;
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
 use image::codecs::png::{CompressionType, FilterType as PngFilter, PngEncoder};
 use image::imageops::FilterType;
@@ -75,6 +76,9 @@ pub struct OverlayRenderer {
     /// The portrait countdown template. Shared by every clone, so a change
     /// of the setting reaches renders already queued.
     countdown: Arc<RwLock<Arc<str>>>,
+    /// Text widths in the embedded font, shared by every render and clone:
+    /// a width depends only on the text, so each word is laid out once.
+    widths: Arc<Mutex<HashMap<String, f64>>>,
 }
 
 impl Default for OverlayRenderer {
@@ -97,6 +101,7 @@ impl OverlayRenderer {
         Self {
             fontdb: Arc::new(fontdb),
             countdown: Arc::new(RwLock::new(Arc::from(COUNTDOWN_TEMPLATE))),
+            widths: Arc::default(),
         }
     }
 
@@ -142,7 +147,8 @@ impl OverlayRenderer {
             .map(|field| (*field, String::new()))
             .collect::<BTreeMap<_, _>>();
         let options = self.options();
-        let resolved = template::preprocess_measured(svg, &values, &FontMeasure::new(&options))?;
+        let resolved =
+            template::preprocess_measured(svg, &values, &FontMeasure::new(&options, &self.widths))?;
         usvg::Tree::from_str(&resolved, &options)
             .map(|_| ())
             .map_err(|error| {
@@ -647,8 +653,11 @@ impl OverlayRenderer {
         values: &BTreeMap<&'static str, String>,
     ) -> AppResult<()> {
         let options = self.options();
-        let resolved =
-            template::preprocess_measured(template_svg, values, &FontMeasure::new(&options))?;
+        let resolved = template::preprocess_measured(
+            template_svg,
+            values,
+            &FontMeasure::new(&options, &self.widths),
+        )?;
         let tree = usvg::Tree::from_str(&resolved, &options).map_err(|error| {
             AppError::validation_refused(
                 scryer_application::overlays::reasons::TEMPLATE_INVALID,
@@ -853,21 +862,27 @@ fn glow_background(color: [u8; 3]) -> RgbaImage {
 /// renderer will. Each word is measured once per render.
 struct FontMeasure<'a> {
     options: &'a usvg::Options<'static>,
-    cache: std::cell::RefCell<std::collections::HashMap<String, f64>>,
+    widths: &'a Mutex<HashMap<String, f64>>,
 }
 
+/// Distinct texts whose widths are kept. Templates draw a small vocabulary
+/// of labels; past this the cache starts over rather than grow.
+const MAX_MEASURED_TEXTS: usize = 4096;
+
 impl<'a> FontMeasure<'a> {
-    fn new(options: &'a usvg::Options<'static>) -> Self {
-        Self {
-            options,
-            cache: std::cell::RefCell::new(std::collections::HashMap::new()),
-        }
+    fn new(options: &'a usvg::Options<'static>, widths: &'a Mutex<HashMap<String, f64>>) -> Self {
+        Self { options, widths }
     }
 }
 
 impl template::TextMeasure for FontMeasure<'_> {
     fn width_at_100(&self, text: &str) -> f64 {
-        if let Some(width) = self.cache.borrow().get(text) {
+        if let Some(width) = self
+            .widths
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(text)
+        {
             return *width;
         }
         let svg = format!(
@@ -877,7 +892,11 @@ impl template::TextMeasure for FontMeasure<'_> {
         let width = usvg::Tree::from_str(&svg, self.options)
             .map(|tree| f64::from(tree.root().abs_bounding_box().width()))
             .unwrap_or_else(|_| template::ApproximateMeasure.width_at_100(text));
-        self.cache.borrow_mut().insert(text.to_string(), width);
+        let mut widths = self.widths.lock().unwrap_or_else(PoisonError::into_inner);
+        if widths.len() >= MAX_MEASURED_TEXTS {
+            widths.clear();
+        }
+        widths.insert(text.to_string(), width);
         width
     }
 }
@@ -978,4 +997,314 @@ pub fn marker_input_hash(bytes: &[u8]) -> Option<String> {
     rest.strip_prefix(MARKER_VERSION)
         .and_then(|rest| rest.strip_prefix(':'))
         .map(str::to_string)
+}
+
+#[cfg(test)]
+mod stage_measure {
+    //! Each stage of one opaque poster compose timed and measured alone, not
+    //! cumulatively. Run with `--cargo-profile release-thin --run-ignored
+    //! only --no-capture`. `SCRYER_MEASURE_POSTER` names a poster file to
+    //! read in place as the source; without it a seeded-noise poster is used.
+
+    use super::*;
+    const PIXEL_LIMIT: u64 = 100_000_000;
+
+    const RUNS: usize = 15;
+
+    /// Peak heap beyond what was live, of the first run, and the median of
+    /// `RUNS` runs in milliseconds. `setup` builds each run's input outside
+    /// the clock and outside the peak.
+    fn stage<I, T>(mut setup: impl FnMut() -> I, mut work: impl FnMut(I) -> T) -> (usize, f64) {
+        let input = setup();
+        let before = crate::test_alloc::reset_peak();
+        let first = work(input);
+        let peak = crate::test_alloc::peak() - before;
+        drop(first);
+        let mut samples = (0..RUNS)
+            .map(|_| {
+                let input = setup();
+                let clock = std::time::Instant::now();
+                let out = std::hint::black_box(work(input));
+                let elapsed = clock.elapsed().as_secs_f64() * 1000.0;
+                drop(out);
+                elapsed
+            })
+            .collect::<Vec<_>>();
+        samples.sort_by(f64::total_cmp);
+        (peak, samples[samples.len() / 2])
+    }
+
+    fn source() -> (String, Vec<u8>) {
+        if let Ok(path) = std::env::var("SCRYER_MEASURE_POSTER") {
+            return (path.clone(), std::fs::read(&path).expect("poster readable"));
+        }
+        let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+        let image = RgbaImage::from_fn(1000, 1500, |_, _| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            let [r, g, b, ..] = state.to_le_bytes();
+            Rgba([r, g, b, 255])
+        });
+        let mut png = Cursor::new(Vec::new());
+        image.write_to(&mut png, image::ImageFormat::Png).unwrap();
+        ("seeded noise 1000x1500".into(), png.into_inner())
+    }
+
+    fn fields() -> BTreeMap<&'static str, String> {
+        scryer_application::overlays::OverlayFields::aggregate(&[
+            scryer_application::overlays::OverlayMediaFacts {
+                video_width: Some(3840),
+                video_height: Some(2160),
+                video_hdr_format: Some("Dolby Vision".into()),
+                audio_codec: Some("eac3".into()),
+                audio_profile: Some("Dolby Digital Plus + Dolby Atmos".into()),
+                audio_channels: Some(6),
+                ..Default::default()
+            },
+        ])
+        .template_values()
+    }
+
+    #[test]
+    #[ignore = "measurement"]
+    fn measure_compose_stages() {
+        // One artwork worker, as the master encode requires; every stage
+        // runs on it, single threaded.
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(1)
+            .thread_name(|index| {
+                format!(
+                    "{}{index}",
+                    crate::media::images::processor::ARTWORK_THREAD_PREFIX
+                )
+            })
+            .build()
+            .unwrap()
+            .install(measure_on_worker);
+    }
+
+    fn measure_on_worker() {
+        let (label, original) = source();
+        let master = encode_master(&original).unwrap();
+        let renderer = OverlayRenderer::new();
+        let values = fields();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("master.avif");
+        std::fs::write(&path, &master).unwrap();
+
+        // Optional: hold the decoder in a loop so a sampler can see which
+        // rav1d kernels run.
+        if let Ok(secs) = std::env::var("SCRYER_MEASURE_LOOP_DECODE_SECS") {
+            let until =
+                std::time::Instant::now() + std::time::Duration::from_secs(secs.parse().unwrap());
+            eprintln!("looping decode, pid {}", std::process::id());
+            while std::time::Instant::now() < until {
+                std::hint::black_box(codec::decode_avif(&master, PIXEL_LIMIT).unwrap());
+            }
+        }
+
+        let picture = codec::decode_avif(&master, PIXEL_LIMIT).unwrap();
+        let (width, height) = (picture.width(), picture.height());
+        let len = picture.rgba_len();
+        let to_rgba = || {
+            let mut out = vec![0_u8; len];
+            picture
+                .write_rgba(&mut out, codec::AlphaOutput::Premultiplied)
+                .unwrap();
+            out
+        };
+        let mut rows = Vec::new();
+        let mut row = |name: &str, (peak, ms): (usize, f64)| {
+            rows.push((name.to_string(), peak, ms));
+        };
+
+        row(
+            "master file read",
+            stage(|| (), |()| std::fs::read(&path).unwrap()),
+        );
+        row(
+            "AVIF container parse (avif-parse)",
+            stage(|| (), |()| avif_parse::read_avif(&mut &master[..]).unwrap()),
+        );
+        row(
+            "parse + rav1d decode (decode_avif)",
+            stage(
+                || (),
+                |()| codec::decode_avif(&master, PIXEL_LIMIT).unwrap(),
+            ),
+        );
+        // A 16x24 picture: what a decode costs before any pixel, the
+        // decoder's start-up and teardown.
+        let tiny = encode_artwork_avif(
+            &RgbaImage::from_pixel(16, 24, Rgba([90, 60, 30, 255])),
+            None,
+        )
+        .unwrap();
+        row(
+            "rav1d fixed cost (16x24 decode_avif)",
+            stage(|| (), |()| codec::decode_avif(&tiny, PIXEL_LIMIT).unwrap()),
+        );
+        row(
+            "canvas allocation (zeroed Vec)",
+            stage(|| (), |()| vec![0_u8; len]),
+        );
+        row(
+            "YUV to RGBA into canvas (write_rgba)",
+            stage(
+                || vec![0_u8; len],
+                |mut out| {
+                    picture
+                        .write_rgba(&mut out, codec::AlphaOutput::Premultiplied)
+                        .unwrap();
+                    out
+                },
+            ),
+        );
+        row(
+            "opacity scan (is_opaque)",
+            stage(|| to_rgba(), |rgba| is_opaque(&rgba)),
+        );
+        let decoded = to_rgba();
+        row(
+            "Pixmap::from_vec (takes the buffer)",
+            stage(
+                || decoded.clone(),
+                |rgba| {
+                    tiny_skia::Pixmap::from_vec(
+                        rgba,
+                        tiny_skia::IntSize::from_wh(width, height).unwrap(),
+                    )
+                    .unwrap()
+                },
+            ),
+        );
+        row("usvg::Options build", stage(|| (), |()| renderer.options()));
+        let options = renderer.options();
+        row(
+            "SVG build, approximate widths (preprocess)",
+            stage(
+                || (),
+                |()| {
+                    template::preprocess_measured(
+                        BUILTIN_TEMPLATE,
+                        &values,
+                        &template::ApproximateMeasure,
+                    )
+                    .unwrap()
+                },
+            ),
+        );
+        row(
+            "SVG build + cold per-render width cache",
+            stage(
+                || (),
+                |()| {
+                    template::preprocess_measured(
+                        BUILTIN_TEMPLATE,
+                        &values,
+                        &FontMeasure::new(&options, &Mutex::default()),
+                    )
+                    .unwrap()
+                },
+            ),
+        );
+        row(
+            "SVG build + shared warm width cache",
+            stage(
+                || (),
+                |()| {
+                    template::preprocess_measured(
+                        BUILTIN_TEMPLATE,
+                        &values,
+                        &FontMeasure::new(&options, &renderer.widths),
+                    )
+                    .unwrap()
+                },
+            ),
+        );
+        let resolved = template::preprocess_measured(
+            BUILTIN_TEMPLATE,
+            &values,
+            &FontMeasure::new(&options, &renderer.widths),
+        )
+        .unwrap();
+        row(
+            "SVG parse + text shaping (usvg::Tree::from_str)",
+            stage(
+                || (),
+                |()| usvg::Tree::from_str(&resolved, &options).unwrap(),
+            ),
+        );
+        let tree = usvg::Tree::from_str(&resolved, &options).unwrap();
+        let transform = fit_transform(tree.size(), width, height);
+        let blank = tiny_skia::Pixmap::new(width, height).unwrap();
+        let poster = tiny_skia::Pixmap::from_vec(
+            decoded.clone(),
+            tiny_skia::IntSize::from_wh(width, height).unwrap(),
+        )
+        .unwrap();
+        row(
+            "rasterise + blend onto poster (resvg::render)",
+            stage(
+                || poster.clone(),
+                |mut pixmap| {
+                    resvg::render(&tree, transform, &mut pixmap.as_mut());
+                    pixmap
+                },
+            ),
+        );
+        row(
+            "rasterise onto transparent (resvg::render)",
+            stage(
+                || blank.clone(),
+                |mut pixmap| {
+                    resvg::render(&tree, transform, &mut pixmap.as_mut());
+                    pixmap
+                },
+            ),
+        );
+        row(
+            "into_image (take, opaque: no demultiply)",
+            stage(
+                || Canvas {
+                    pixmap: poster.clone(),
+                    has_alpha: false,
+                },
+                |canvas| canvas.into_image().unwrap(),
+            ),
+        );
+        let composed = renderer
+            .compose(&master, BUILTIN_TEMPLATE, &values)
+            .unwrap();
+        row(
+            "output digest of pixels (BLAKE3)",
+            stage(
+                || (),
+                |()| output_digest_of_pixels(width, height, composed.as_raw()),
+            ),
+        );
+        row(
+            "compose end to end",
+            stage(
+                || (),
+                |()| {
+                    renderer
+                        .compose(&master, BUILTIN_TEMPLATE, &values)
+                        .unwrap()
+                },
+            ),
+        );
+
+        eprintln!(
+            "source {label}; master {width}x{height}, {} bytes; {RUNS} runs, single thread",
+            master.len()
+        );
+        for (name, peak, ms) in rows {
+            eprintln!(
+                "  {name:<52} {ms:>8.3} ms  peak {peak:>10} B  per 200,000: {:>8.1} min",
+                ms * 200_000.0 / 60_000.0
+            );
+        }
+    }
 }
