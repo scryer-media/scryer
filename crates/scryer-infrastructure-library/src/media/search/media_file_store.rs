@@ -1358,34 +1358,10 @@ impl MediaFileStore {
             return Ok(Vec::new());
         }
 
-        let dialect = dialect_for_datastore(&self.datastore);
-        let placeholders = placeholders(title_ids.len());
-        // The title's displayed quality is its files' own.
-        let normalized_quality = normalized_quality_expression(QualityFacts::Own("media_files"));
-        let quality_rank = quality_rank_expression(QualityFacts::Own("media_files"));
-        let sql = format!(
-            "SELECT title_id, quality_tier
-             FROM (
-                SELECT media_files.title_id AS title_id,
-                       {normalized_quality} AS quality_tier,
-                       ROW_NUMBER() OVER (
-                          PARTITION BY media_files.title_id
-                          ORDER BY CASE WHEN media_files.role = 'primary' THEN 0 ELSE 1 END ASC,
-                                   CASE WHEN media_files.role = 'primary' THEN -({quality_rank}) ELSE {quality_rank} END ASC,
-                                   media_files.created_at DESC,
-                                   media_files.id DESC
-                       ) AS quality_row
-                  FROM media_files
-                 WHERE media_files.title_id IN ({placeholders})
-                   AND {}
-                   AND media_files.profile_slot = ''
-                   AND media_files.role IN ('primary', 'additional')
-                   AND media_files.scan_status <> 'review_required'
-                   AND {normalized_quality} IS NOT NULL
-             ) ranked
-             WHERE quality_row = 1
-               AND quality_tier IS NOT NULL",
-            live_media_file_predicate(dialect, "media_files")
+        let sql = title_quality_summaries_sql(
+            dialect_for_datastore(&self.datastore),
+            DISPLAYED_QUALITY,
+            title_ids.len(),
         );
         let args = title_ids
             .iter()
@@ -1412,35 +1388,10 @@ impl MediaFileStore {
             return Ok(Vec::new());
         }
 
-        let placeholders = placeholders(title_ids.len());
-        let dialect = dialect_for_datastore(&self.datastore);
-        // The movie's displayed media facts are its file's own.
-        let resolution_expression = normalized_quality_expression(QualityFacts::Own("media_files"));
-        let audio_codec_expression = "COALESCE(NULLIF(TRIM(media_files.audio_codec_parsed), ''), NULLIF(TRIM(media_files.audio_codec), ''))";
-        let hdr_expression = "NULLIF(TRIM(media_files.video_hdr_format), '')";
-        let sql = format!(
-            "SELECT title_id, resolution, hdr_format, audio_codec
-             FROM (
-                SELECT media_files.title_id AS title_id,
-                       {resolution_expression} AS resolution,
-                       {hdr_expression} AS hdr_format,
-                       {audio_codec_expression} AS audio_codec,
-                       ROW_NUMBER() OVER (
-                          PARTITION BY media_files.title_id
-                          ORDER BY CASE WHEN media_files.size_bytes > 0 THEN media_files.size_bytes ELSE 0 END DESC,
-                                   media_files.created_at DESC,
-                                   media_files.id DESC
-                       ) AS media_row
-                  FROM media_files
-                  JOIN titles ON titles.id = media_files.title_id
-                 WHERE media_files.title_id IN ({placeholders})
-                   AND titles.facet = 'movie'
-                   AND {}
-                   AND media_files.profile_slot = ''
-                   AND media_files.role = 'primary' AND media_files.scan_status <> 'review_required'
-             ) ranked
-             WHERE media_row = 1",
-            live_media_file_predicate(dialect, "media_files")
+        let sql = title_movie_media_summaries_sql(
+            dialect_for_datastore(&self.datastore),
+            DISPLAYED_QUALITY,
+            title_ids.len(),
         );
         let args = title_ids
             .iter()
@@ -4334,12 +4285,97 @@ fn cutoff_unmet_quality_sql(
     )
 }
 
+/// Where shown quality comes from: a file made from another file shows the
+/// quality it came from.
+const DISPLAYED_QUALITY: QualityFacts<'static> = QualityFacts::Ranked {
+    alias: "media_files",
+    source: "mfs",
+};
+
+/// Each title's displayed quality tier, for `count` bound title ids: its
+/// lowest-quality primary file, or its best additional file when it has no
+/// primary, among the main quality profile's files.
+fn title_quality_summaries_sql(dialect: SqlDialect, facts: QualityFacts<'_>, count: usize) -> String {
+    let normalized_quality = normalized_quality_expression(facts);
+    let quality_rank = quality_rank_expression(facts);
+    format!(
+        "SELECT title_id, quality_tier
+         FROM (
+            SELECT media_files.title_id AS title_id,
+                   {normalized_quality} AS quality_tier,
+                   ROW_NUMBER() OVER (
+                      PARTITION BY media_files.title_id
+                      ORDER BY CASE WHEN media_files.role = 'primary' THEN 0 ELSE 1 END ASC,
+                               CASE WHEN media_files.role = 'primary' THEN -({quality_rank}) ELSE {quality_rank} END ASC,
+                               media_files.created_at DESC,
+                               media_files.id DESC
+                   ) AS quality_row
+              FROM media_files{}
+             WHERE media_files.title_id IN ({})
+               AND {}
+               AND media_files.profile_slot = ''
+               AND media_files.role IN ('primary', 'additional')
+               AND media_files.scan_status <> 'review_required'
+               AND {normalized_quality} IS NOT NULL
+         ) ranked
+         WHERE quality_row = 1
+           AND quality_tier IS NOT NULL",
+        facts.source_join("media_files"),
+        placeholders(count),
+        live_media_file_predicate(dialect, "media_files")
+    )
+}
+
+/// Each movie's displayed media facts from its largest primary file, for
+/// `count` bound title ids. The resolution follows `facts`; the HDR format
+/// and audio codec are the file's own.
+fn title_movie_media_summaries_sql(
+    dialect: SqlDialect,
+    facts: QualityFacts<'_>,
+    count: usize,
+) -> String {
+    let resolution_expression = normalized_quality_expression(facts);
+    let audio_codec_expression = "COALESCE(NULLIF(TRIM(media_files.audio_codec_parsed), ''), NULLIF(TRIM(media_files.audio_codec), ''))";
+    let hdr_expression = "NULLIF(TRIM(media_files.video_hdr_format), '')";
+    format!(
+        "SELECT title_id, resolution, hdr_format, audio_codec
+         FROM (
+            SELECT media_files.title_id AS title_id,
+                   {resolution_expression} AS resolution,
+                   {hdr_expression} AS hdr_format,
+                   {audio_codec_expression} AS audio_codec,
+                   ROW_NUMBER() OVER (
+                      PARTITION BY media_files.title_id
+                      ORDER BY CASE WHEN media_files.size_bytes > 0 THEN media_files.size_bytes ELSE 0 END DESC,
+                               media_files.created_at DESC,
+                               media_files.id DESC
+                   ) AS media_row
+              FROM media_files
+              JOIN titles ON titles.id = media_files.title_id{}
+             WHERE media_files.title_id IN ({})
+               AND titles.facet = 'movie'
+               AND {}
+               AND media_files.profile_slot = ''
+               AND media_files.role = 'primary' AND media_files.scan_status <> 'review_required'
+         ) ranked
+         WHERE media_row = 1",
+        facts.source_join("media_files"),
+        placeholders(count),
+        live_media_file_predicate(dialect, "media_files")
+    )
+}
+
 /// Where a quality expression reads a media file's picture size and quality
-/// label: the file's own columns (its displayed quality), or, for ranking, its
-/// source's when it has one. A ranking read joins
-/// `LEFT JOIN media_file_sources {source} ON {source}.media_file_id = {alias}.id`.
+/// label: its source's when it has one, else its own. A file made
+/// from another file is ranked, shown and filtered by the quality it came from;
+/// its codec and size stay its own. A read of the source joins
+/// `LEFT JOIN media_file_sources {source} ON {source}.media_file_id = {alias}.id`,
+/// one probe of the source's primary key per file.
 #[derive(Clone, Copy)]
-enum QualityFacts<'a> {
+pub(crate) enum QualityFacts<'a> {
+    /// The file's own columns only: how these reads ran before sources were
+    /// recorded, kept for tests that compare against it.
+    #[cfg(test)]
     Own(&'a str),
     Ranked { alias: &'a str, source: &'a str },
 }
@@ -4348,8 +4384,9 @@ impl QualityFacts<'_> {
     /// The join a ranking read needs, keyed on the source's primary key;
     /// nothing for a read of the file's own columns. `alias` must be the
     /// alias the facts were built with.
-    fn source_join(self, alias: &str) -> String {
+    pub(crate) fn source_join(self, alias: &str) -> String {
         match self {
+            #[cfg(test)]
             Self::Own(_) => String::new(),
             Self::Ranked { source, .. } => format!(
                 "\n              LEFT JOIN media_file_sources {source} ON {source}.media_file_id = {alias}.id"
@@ -4357,8 +4394,9 @@ impl QualityFacts<'_> {
         }
     }
 
-    fn column(self, column: &str) -> String {
+    pub(crate) fn column(self, column: &str) -> String {
         match self {
+            #[cfg(test)]
             Self::Own(alias) => format!("{alias}.{column}"),
             Self::Ranked { alias, source } => format!(
                 "(CASE WHEN {source}.media_file_id IS NULL THEN {alias}.{column} ELSE {source}.{column} END)"
@@ -6296,6 +6334,22 @@ mod tests {
                 ),
                 3,
             ),
+            (
+                "title quality summaries",
+                title_quality_summaries_sql(SqlDialect::Sqlite, QualityFacts::Own("media_files"), 3),
+                title_quality_summaries_sql(SqlDialect::Sqlite, DISPLAYED_QUALITY, 3),
+                3,
+            ),
+            (
+                "title movie media summaries",
+                title_movie_media_summaries_sql(
+                    SqlDialect::Sqlite,
+                    QualityFacts::Own("media_files"),
+                    3,
+                ),
+                title_movie_media_summaries_sql(SqlDialect::Sqlite, DISPLAYED_QUALITY, 3),
+                3,
+            ),
         ] {
             let own = plan(own, binds).await;
             let ranked = plan(ranked, binds).await;
@@ -6315,8 +6369,9 @@ mod tests {
         }
     }
 
-    /// Ranking reads judge a file with a source by that source; display reads
-    /// and files without a source return what they did before.
+    /// Ranking and display reads judge a file with a source by that source;
+    /// files without a source return what they did before, and a movie's HDR
+    /// format and audio codec stay its file's own.
     #[tokio::test]
     async fn ranking_reads_judge_a_file_by_its_source() {
         use scryer_application::{MediaFileSource, MediaFileSourceKind};
@@ -6398,6 +6453,72 @@ mod tests {
                 .unwrap()
                 .into_iter()
                 .map(|summary| (summary.title_id, summary.quality_tier))
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .collect::<Vec<_>>()
+        };
+        let movie_media = || async {
+            store
+                .list_title_movie_media_summaries(&title_ids)
+                .await
+                .unwrap()
+                .into_iter()
+                .map(|summary| {
+                    (
+                        summary.title_id,
+                        summary.resolution,
+                        summary.hdr_format,
+                        summary.audio_codec,
+                    )
+                })
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .collect::<Vec<_>>()
+        };
+        // The same statements reading the file's own columns: the reads as
+        // they were before sources were recorded.
+        let own_columns = |sql: String, column: &'static str| {
+            let services = &services;
+            let title_ids = &title_ids;
+            async move {
+                let args = title_ids.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+                SqlRuntime::fetch_all(services.datastore().read_exec(), &sql, &args)
+                    .await
+                    .unwrap()
+                    .iter()
+                    .map(|row| {
+                        (
+                            row.text("title_id").unwrap(),
+                            row.opt_text(column).unwrap(),
+                        )
+                    })
+                    .collect::<std::collections::BTreeSet<_>>()
+                    .into_iter()
+                    .collect::<Vec<_>>()
+            }
+        };
+        let own_display = || {
+            own_columns(title_quality_summaries_sql(
+                SqlDialect::Sqlite,
+                QualityFacts::Own("media_files"),
+                title_ids.len(),
+            ), "quality_tier")
+        };
+        let own_resolution = || {
+            own_columns(title_movie_media_summaries_sql(
+                SqlDialect::Sqlite,
+                QualityFacts::Own("media_files"),
+                title_ids.len(),
+            ), "resolution")
+        };
+        let shown = |rows: Vec<(String, String)>| {
+            rows.into_iter()
+                .map(|(title_id, tier)| (title_id, Some(tier)))
+                .collect::<Vec<_>>()
+        };
+        let resolutions = |rows: &[(String, Option<String>, Option<String>, Option<String>)]| {
+            rows.iter()
+                .map(|(title_id, resolution, ..)| (title_id.clone(), resolution.clone()))
                 .collect::<Vec<_>>()
         };
 
@@ -6444,6 +6565,11 @@ mod tests {
         );
         let cutoffs_before = read_cutoffs().await;
         let display_before = display().await;
+        let movie_media_before = movie_media().await;
+        // Without a source the reads return exactly what the own-column reads do.
+        assert_eq!(shown(display_before.clone()), own_display().await);
+        assert_eq!(resolutions(&movie_media_before), own_resolution().await);
+        assert_eq!(display_before.len(), 4);
         assert_eq!(
             unmet_before.len(),
             4,
@@ -6501,8 +6627,47 @@ mod tests {
         };
         assert_eq!(*encoded_cutoff, expected);
 
-        // What the title shows is the file's own quality.
-        assert_eq!(display().await, display_before);
+        // The title shows the quality the encode came from; every other
+        // title shows what it did, which is still the own-column result.
+        let encoded_shown = |rows: &[(String, String)]| {
+            rows.iter()
+                .find(|(title_id, _)| title_id == encoded_title)
+                .map(|(_, tier)| tier.clone())
+        };
+        let display_after = display().await;
+        assert_eq!(encoded_shown(&display_before).as_deref(), Some("720P"));
+        assert_eq!(encoded_shown(&display_after).as_deref(), Some("2160P"));
+        let not_encoded = |rows: Vec<(String, Option<String>)>| {
+            rows.into_iter()
+                .filter(|(title_id, _)| title_id != encoded_title)
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(
+            not_encoded(shown(display_after.clone())),
+            not_encoded(shown(display_before.clone()))
+        );
+        assert_eq!(not_encoded(shown(display_after)), not_encoded(own_display().await));
+
+        let movie_media_after = movie_media().await;
+        let encoded_media = |rows: &[(String, Option<String>, Option<String>, Option<String>)]| {
+            rows.iter()
+                .find(|(title_id, ..)| title_id == encoded_title)
+                .cloned()
+                .unwrap()
+        };
+        let (_, resolution_before, hdr_before, audio_before) = encoded_media(&movie_media_before);
+        let (_, resolution_after, hdr_after, audio_after) = encoded_media(&movie_media_after);
+        assert_eq!(resolution_before.as_deref(), Some("720P"));
+        assert_eq!(resolution_after.as_deref(), Some("2160P"));
+        assert_eq!((hdr_after, audio_after), (hdr_before, audio_before));
+        assert_eq!(
+            not_encoded(resolutions(&movie_media_after)),
+            not_encoded(resolutions(&movie_media_before))
+        );
+        assert_eq!(
+            not_encoded(resolutions(&movie_media_after)),
+            not_encoded(own_resolution().await)
+        );
     }
 
     #[tokio::test]

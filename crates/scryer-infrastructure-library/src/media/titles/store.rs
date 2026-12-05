@@ -36,6 +36,7 @@ use crate::media::canonical_tags::{
 };
 use crate::media::episode_air::episode_aired_by_sql;
 use crate::media::id_list_statements::{id_list_statements, max_binds};
+use crate::media::search::media_file_store::QualityFacts;
 use crate::media::monitor_selections::{
     OWNER_KIND_TITLE, load_monitor_selection, replace_monitor_selection_tx,
 };
@@ -6954,35 +6955,51 @@ fn title_catalog_external_rating_subquery_scoped(sources: &[&str], scope_join: &
     )
 }
 
+/// Where the catalog reads a file's picture size and quality label: its source's
+/// when it has one, so a file made from another file sorts and filters by the
+/// quality it came from. Queries using it add `facts.source_join(alias)`.
+const fn title_catalog_quality_facts(alias: &str) -> QualityFacts<'_> {
+    QualityFacts::Ranked {
+        alias,
+        source: "mfs",
+    }
+}
+
 // Mirrors `quality_from_video_dimensions` in scryer-application; the two must change together.
-fn title_catalog_movie_media_resolution_expression(alias: &str) -> String {
+fn title_catalog_movie_media_resolution_expression(facts: QualityFacts<'_>) -> String {
+    let width = facts.column("video_width");
+    let height = facts.column("video_height");
+    let quality_id = facts.column("quality_id");
     format!(
         "CASE
-            WHEN {alias}.video_width >= 7680 OR {alias}.video_height >= 4200 THEN '4320P'
-            WHEN {alias}.video_width >= 3200 OR {alias}.video_height >= 2100 THEN '2160P'
-            WHEN {alias}.video_width >= 2400 OR {alias}.video_height >= 1300 THEN '1440P'
-            WHEN {alias}.video_width >= 1800 OR {alias}.video_height >= 1000 THEN '1080P'
-            WHEN {alias}.video_width >= 1200 OR {alias}.video_height >= 700 THEN '720P'
-            WHEN {alias}.video_width >= 1000 OR {alias}.video_height >= 560 THEN '576P'
-            WHEN {alias}.video_width > 0 AND {alias}.video_height > 0 THEN '480P'
-            WHEN TRIM(COALESCE({alias}.quality_id, '')) = '' THEN NULL
-            ELSE UPPER(TRIM({alias}.quality_id))
+            WHEN {width} >= 7680 OR {height} >= 4200 THEN '4320P'
+            WHEN {width} >= 3200 OR {height} >= 2100 THEN '2160P'
+            WHEN {width} >= 2400 OR {height} >= 1300 THEN '1440P'
+            WHEN {width} >= 1800 OR {height} >= 1000 THEN '1080P'
+            WHEN {width} >= 1200 OR {height} >= 700 THEN '720P'
+            WHEN {width} >= 1000 OR {height} >= 560 THEN '576P'
+            WHEN {width} > 0 AND {height} > 0 THEN '480P'
+            WHEN TRIM(COALESCE({quality_id}, '')) = '' THEN NULL
+            ELSE UPPER(TRIM({quality_id}))
          END"
     )
 }
 
 // Mirrors `quality_from_video_dimensions` in scryer-application; the two must change together.
-fn title_catalog_movie_media_resolution_rank_expression(alias: &str) -> String {
+fn title_catalog_movie_media_resolution_rank_expression(facts: QualityFacts<'_>) -> String {
+    let width = facts.column("video_width");
+    let height = facts.column("video_height");
+    let quality_id = facts.column("quality_id");
     format!(
         "CASE
-            WHEN {alias}.video_width >= 7680 OR {alias}.video_height >= 4200 THEN 4320
-            WHEN {alias}.video_width >= 3200 OR {alias}.video_height >= 2100 THEN 2160
-            WHEN {alias}.video_width >= 2400 OR {alias}.video_height >= 1300 THEN 1440
-            WHEN {alias}.video_width >= 1800 OR {alias}.video_height >= 1000 THEN 1080
-            WHEN {alias}.video_width >= 1200 OR {alias}.video_height >= 700 THEN 720
-            WHEN {alias}.video_width >= 1000 OR {alias}.video_height >= 560 THEN 576
-            WHEN {alias}.video_width > 0 AND {alias}.video_height > 0 THEN 480
-            ELSE CASE UPPER(TRIM(COALESCE({alias}.quality_id, '')))
+            WHEN {width} >= 7680 OR {height} >= 4200 THEN 4320
+            WHEN {width} >= 3200 OR {height} >= 2100 THEN 2160
+            WHEN {width} >= 2400 OR {height} >= 1300 THEN 1440
+            WHEN {width} >= 1800 OR {height} >= 1000 THEN 1080
+            WHEN {width} >= 1200 OR {height} >= 700 THEN 720
+            WHEN {width} >= 1000 OR {height} >= 560 THEN 576
+            WHEN {width} > 0 AND {height} > 0 THEN 480
+            ELSE CASE UPPER(TRIM(COALESCE({quality_id}, '')))
                 WHEN '4320P' THEN 4320
                 WHEN '2160P' THEN 2160
                 WHEN '1440P' THEN 1440
@@ -7014,17 +7031,20 @@ fn title_catalog_movie_media_hdr_rank_expression(alias: &str) -> String {
 /// Ranks a file's quality tier, higher is better; 0 for a tier outside the
 /// known ladder. Mirrors the tiers `normalized_quality_expression` reports.
 // Mirrors `quality_from_video_dimensions` in scryer-application; the two must change together.
-fn title_catalog_media_quality_rank_expression(alias: &str) -> String {
+fn title_catalog_media_quality_rank_expression(facts: QualityFacts<'_>) -> String {
+    let width = facts.column("video_width");
+    let height = facts.column("video_height");
+    let quality_id = facts.column("quality_id");
     format!(
         "CASE
-            WHEN {alias}.video_width >= 7680 OR {alias}.video_height >= 4200 THEN 9
-            WHEN {alias}.video_width >= 3200 OR {alias}.video_height >= 2100 THEN 8
-            WHEN {alias}.video_width >= 2400 OR {alias}.video_height >= 1300 THEN 7
-            WHEN {alias}.video_width >= 1800 OR {alias}.video_height >= 1000 THEN 6
-            WHEN {alias}.video_width >= 1200 OR {alias}.video_height >= 700 THEN 4
-            WHEN {alias}.video_width >= 1000 OR {alias}.video_height >= 560 THEN 3
-            WHEN {alias}.video_width > 0 AND {alias}.video_height > 0 THEN 2
-            ELSE CASE UPPER(TRIM(COALESCE({alias}.quality_id, '')))
+            WHEN {width} >= 7680 OR {height} >= 4200 THEN 9
+            WHEN {width} >= 3200 OR {height} >= 2100 THEN 8
+            WHEN {width} >= 2400 OR {height} >= 1300 THEN 7
+            WHEN {width} >= 1800 OR {height} >= 1000 THEN 6
+            WHEN {width} >= 1200 OR {height} >= 700 THEN 4
+            WHEN {width} >= 1000 OR {height} >= 560 THEN 3
+            WHEN {width} > 0 AND {height} > 0 THEN 2
+            ELSE CASE UPPER(TRIM(COALESCE({quality_id}, '')))
                 WHEN '4320P' THEN 9
                 WHEN '2160P' THEN 8
                 WHEN '1440P' THEN 7
@@ -7052,7 +7072,12 @@ fn title_catalog_media_quality_subquery_scoped(
     dialect: TitleCatalogSqlDialect,
     scope_join: &str,
 ) -> String {
-    let quality_rank = title_catalog_media_quality_rank_expression("mf");
+    let facts = title_catalog_quality_facts("mf");
+    let quality_rank = title_catalog_media_quality_rank_expression(facts);
+    let source_join = facts.source_join("mf");
+    let width = facts.column("video_width");
+    let height = facts.column("video_height");
+    let quality_id = facts.column("quality_id");
     format!(
         "SELECT title_id, quality_rank
            FROM (
@@ -7066,16 +7091,16 @@ fn title_catalog_media_quality_subquery_scoped(
                                    mf.id DESC
                        ) AS quality_row
                   FROM media_files mf
-                  {scope_join}
+                  {scope_join}{source_join}
                  WHERE {}
                    AND mf.profile_slot = ''
                    AND mf.role IN ('primary', 'additional')
                    AND mf.scan_status <> 'review_required'
                    AND (
-                       mf.video_width >= 1000
-                       OR mf.video_height >= 560
-                       OR (mf.video_width > 0 AND mf.video_height > 0)
-                       OR TRIM(COALESCE(mf.quality_id, '')) <> ''
+                       {width} >= 1000
+                       OR {height} >= 560
+                       OR ({width} > 0 AND {height} > 0)
+                       OR TRIM(COALESCE({quality_id}, '')) <> ''
                    )
            ) ranked
           WHERE quality_row = 1",
@@ -7093,9 +7118,11 @@ fn title_catalog_movie_media_subquery_scoped(
     dialect: TitleCatalogSqlDialect,
     scope_join: &str,
 ) -> String {
-    let resolution = title_catalog_movie_media_resolution_expression("mf");
-    let resolution_rank = title_catalog_movie_media_resolution_rank_expression("mf");
+    let facts = title_catalog_quality_facts("mf");
+    let resolution = title_catalog_movie_media_resolution_expression(facts);
+    let resolution_rank = title_catalog_movie_media_resolution_rank_expression(facts);
     let hdr_rank = title_catalog_movie_media_hdr_rank_expression("mf");
+    let source_join = facts.source_join("mf");
     format!(
         "SELECT title_id, resolution, hdr_format, audio_codec, resolution_rank, hdr_rank
            FROM (
@@ -7113,7 +7140,7 @@ fn title_catalog_movie_media_subquery_scoped(
                        ) AS media_row
                   FROM media_files mf
                   {scope_join}
-                  JOIN titles t ON t.id = mf.title_id
+                  JOIN titles t ON t.id = mf.title_id{source_join}
                  WHERE t.facet = 'movie'
                    AND {}
                    AND mf.profile_slot = ''
