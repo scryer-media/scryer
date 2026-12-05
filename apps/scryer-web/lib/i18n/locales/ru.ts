@@ -9221,6 +9221,8 @@ const ru: LocaleDictionary = {
     "Не удалось определить формат изображения.",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
     "Неподдерживаемый формат изображения.",
+  "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
+    "Этот прогрессивный JPEG использует субдискретизацию цвета, которую Scryer не может декодировать.",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "В образе нет распознанных программ диска.",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":

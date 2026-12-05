@@ -2581,6 +2581,8 @@ const en: LocaleDictionary = {
   "error.reason.MEDIA_IMAGE_FORMAT_DETECTION_FAILED":
     "Failed to detect image format.",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED": "Unsupported image format.",
+  "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
+    "This progressive JPEG uses a color subsampling layout Scryer cannot decode.",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "Image has no recognized disc titles.",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":

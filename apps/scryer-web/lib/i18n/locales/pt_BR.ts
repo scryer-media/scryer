@@ -2115,6 +2115,8 @@ const pt_BR: LocaleDictionary = {
     "Falha ao detectar o formato da imagem.",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
     "Formato de imagem não compatível.",
+  "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
+    "Este JPEG progressivo usa uma subamostragem de cor que o Scryer não consegue decodificar.",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "A imagem não tem títulos de disco reconhecidos.",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
