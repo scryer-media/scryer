@@ -1,6 +1,6 @@
-//! The `Rgba8` artwork pipeline against the `image` one in `processor`, over
-//! the same synthetic inputs: refusals, decoded pixels, resizes and AVIF
-//! variants.
+//! The artwork pipeline over synthetic inputs: decoded pixels against the
+//! `image` crate's decoders, refusals and their codes, resizes, and AVIF
+//! variants against the processor's own run.
 
 use image::{DynamicImage, ExtendedColorType, ImageEncoder, RgbaImage};
 use scryer_application::{AppError, TitleImageKind, TitleImageVariantSpec};
@@ -11,7 +11,7 @@ use crate::error_reasons::{
     MEDIA_IMAGE_DECODE_FAILED, MEDIA_IMAGE_DIMENSIONS_TOO_LARGE,
     MEDIA_IMAGE_FORMAT_DETECTION_FAILED, MEDIA_IMAGE_FORMAT_UNSUPPORTED,
 };
-use crate::media::images::processor::{self, HttpTitleImageProcessor};
+use crate::media::images::processor::{self, HttpTitleImageProcessor, source_pixel_limit};
 use scryer_image_processing::Rgba8;
 use scryer_image_processing::artwork::{encode_avif, resize, scaled_height};
 
@@ -84,9 +84,21 @@ fn jpeg_claiming(width: u16, height: u16) -> Vec<u8> {
     bytes
 }
 
-fn same_refusal(old: &AppError, new: &AppError) {
-    assert_eq!(old.validation_reason(), new.validation_reason());
-    assert_eq!(old.refusal_facts(), new.refusal_facts());
+/// `bytes` decoded by the `image` crate and turned upright the way an EXIF
+/// orientation asks.
+fn image_oracle(bytes: &[u8], orientation: u16) -> RgbaImage {
+    let image = image::load_from_memory(bytes).unwrap();
+    match orientation {
+        2 => image.fliph(),
+        3 => image.rotate180(),
+        4 => image.flipv(),
+        5 => image.rotate90().fliph(),
+        6 => image.rotate90(),
+        7 => image.rotate270().fliph(),
+        8 => image.rotate270(),
+        _ => image,
+    }
+    .to_rgba8()
 }
 
 /// A pool whose workers carry the artwork thread names, as the processor's
@@ -100,34 +112,45 @@ fn artwork_pool(threads: usize) -> rayon::ThreadPool {
 }
 
 #[test]
-fn decoded_pixels_match_the_image_pipeline() {
+fn decoded_pixels_match_the_image_crate() {
     let opaque = pattern(33, 21, false);
     let translucent = pattern(33, 21, true);
     let rgb = DynamicImage::ImageRgba8(opaque.clone()).to_rgb8();
     let luma = DynamicImage::ImageRgba8(opaque.clone()).to_luma8();
     let base_jpeg = jpeg(&DynamicImage::ImageRgb8(rgb.clone()));
     let mut inputs = vec![
-        ("jpeg-rgb", base_jpeg.clone()),
-        ("jpeg-grey", jpeg(&DynamicImage::ImageLuma8(luma.clone()))),
+        ("jpeg-rgb", base_jpeg.clone(), 1),
+        (
+            "jpeg-grey",
+            jpeg(&DynamicImage::ImageLuma8(luma.clone())),
+            1,
+        ),
         (
             "png-rgba",
             png(translucent.as_raw(), 33, 21, ExtendedColorType::Rgba8),
+            1,
         ),
         (
             "png-rgb",
             png(rgb.as_raw(), 33, 21, ExtendedColorType::Rgb8),
+            1,
         ),
         (
             "png-grey",
             png(luma.as_raw(), 33, 21, ExtendedColorType::L8),
+            1,
         ),
-        ("png-palette", palette_png()),
+        ("png-palette", palette_png(), 1),
     ];
     for orientation in 1..=8 {
-        inputs.push(("jpeg-oriented", with_orientation(&base_jpeg, orientation)));
+        inputs.push((
+            "jpeg-oriented",
+            with_orientation(&base_jpeg, orientation),
+            orientation,
+        ));
     }
-    for (name, bytes) in inputs {
-        let old = processor::decode_artwork(&bytes).unwrap();
+    for (name, bytes, orientation) in inputs {
+        let old = image_oracle(&bytes, orientation);
         let (_, new) = load(&bytes, LIMIT).unwrap();
         assert_eq!((new.width(), new.height()), old.dimensions(), "{name}");
         assert_eq!(new.as_bytes(), old.as_raw().as_slice(), "{name}");
@@ -150,7 +173,7 @@ fn sixteen_bit_png_differs_by_at_most_one_level() {
         21,
         ExtendedColorType::Rgba16,
     );
-    let old = processor::decode_artwork(&bytes).unwrap();
+    let old = image_oracle(&bytes, 1);
     let (_, new) = load(&bytes, LIMIT).unwrap();
     let worst = old
         .as_raw()
@@ -163,19 +186,21 @@ fn sixteen_bit_png_differs_by_at_most_one_level() {
 }
 
 #[test]
-fn refusals_carry_the_same_codes_and_facts() {
+fn refusals_carry_their_codes_and_facts() {
     let oversized = jpeg_claiming(20_000, 20_000);
-    let old = processor::decode_artwork(&oversized).unwrap_err();
+    let limit = source_pixel_limit();
+    let refused = load(&oversized, limit).unwrap_err();
     assert_eq!(
-        old.validation_reason(),
+        refused.validation_reason(),
         Some(MEDIA_IMAGE_DIMENSIONS_TOO_LARGE)
     );
-    // The processor's limit follows the host's memory; read it back.
-    let scryer_application::RefusalFactValue::Text(limit) = &old.refusal_facts()[0].value else {
-        panic!("maxPixels is one value");
-    };
-    let limit: u64 = limit.parse().unwrap();
-    same_refusal(&old, &load(&oversized, limit).unwrap_err());
+    assert_eq!(
+        refused.refusal_facts(),
+        vec![
+            scryer_application::RefusalFact::new("maxPixels", limit.to_string()),
+            scryer_application::RefusalFact::new("pixels", "400000000".to_string()),
+        ]
+    );
 
     let good = jpeg(&DynamicImage::ImageRgb8(image::RgbImage::new(8, 8)));
     for (bytes, reason) in [
@@ -192,17 +217,16 @@ fn refusals_carry_the_same_codes_and_facts() {
         (good[..20].to_vec(), MEDIA_IMAGE_DECODE_FAILED),
         (b"\x89PNG\r\n\x1a\n\0\0".to_vec(), MEDIA_IMAGE_DECODE_FAILED),
     ] {
-        let old = processor::decode_artwork(&bytes).unwrap_err();
-        let new = load(&bytes, LIMIT).unwrap_err();
-        assert_eq!(old.validation_reason(), Some(reason));
-        same_refusal(&old, &new);
+        let refused = load(&bytes, LIMIT).unwrap_err();
+        assert_eq!(refused.validation_reason(), Some(reason));
+        assert!(refused.refusal_facts().is_empty());
     }
 }
 
-/// WebP and AVIF sources decode in the codec module, not here, so this
-/// pipeline refuses them as undecodable until that decoder is wired in.
+/// WebP decodes through libwebp, losslessly here; a bare AVIF header with
+/// no picture is refused as undecodable.
 #[test]
-fn webp_and_avif_sources_reach_the_codec_seam() {
+fn webp_and_avif_sources_decode_through_the_codecs() {
     let mut webp = Vec::new();
     image::codecs::webp::WebPEncoder::new_lossless(&mut webp)
         .write_image(
@@ -212,18 +236,19 @@ fn webp_and_avif_sources_reach_the_codec_seam() {
             ExtendedColorType::Rgba8,
         )
         .unwrap();
+    let (format, decoded) = load(&webp, LIMIT).unwrap();
+    assert_eq!(format, ImageFormat::Webp);
+    assert_eq!(decoded.as_bytes(), pattern(4, 4, false).as_raw().as_slice());
     let avif = b"\0\0\0\x1cftypavif\0\0\0\0avifmif1miaf".to_vec();
-    for bytes in [webp, avif] {
-        assert_eq!(
-            load(&bytes, LIMIT).unwrap_err().validation_reason(),
-            Some(MEDIA_IMAGE_DECODE_FAILED)
-        );
-    }
+    assert_eq!(
+        load(&avif, LIMIT).unwrap_err().validation_reason(),
+        Some(MEDIA_IMAGE_DECODE_FAILED)
+    );
 }
 
-/// The crate's resize gives the requested sizes, the same pixels from a
-/// cropped view as from a packed copy of that crop, and the processor's
-/// heights.
+/// The crate's resize gives the requested sizes and the same pixels from a
+/// cropped view as from a packed copy of that crop; variant heights round
+/// down and never reach zero.
 #[test]
 fn resizes_keep_sizes_and_read_cropped_views_like_packed_copies() {
     for alpha in [false, true] {
@@ -242,17 +267,20 @@ fn resizes_keep_sizes_and_read_cropped_views_like_packed_copies() {
             "{alpha}"
         );
     }
-    for (w, h, target) in [(800, 1200, 300), (3, 7, 2), (1000, 1, 10), (5, 5, 9)] {
-        assert_eq!(
-            scaled_height(w, h, target),
-            processor::scaled_height(w, h, target)
-        );
+    for (w, h, target, expected) in [
+        (800, 1200, 300, 450),
+        (3, 7, 2, 4),
+        (1000, 1, 10, 1),
+        (5, 5, 9, 5),
+    ] {
+        assert_eq!(scaled_height(w, h, target), expected, "{w}x{h} to {target}");
     }
 }
 
-/// `bytes` through both pipelines: the same source facts, variant keys and
-/// sizes. A full-width variant is the processor's byte for byte; a narrower
-/// one is the crate's one resize, encoded at the same speed and quality.
+/// `bytes` through the processor and through `load` and
+/// `build_width_variants` directly: the same source facts, variant keys and
+/// sizes. A full-width variant is the same bytes; a narrower one is the
+/// crate's one resize, encoded at the same speed and quality.
 fn check_variants(case: &str, bytes: &[u8], specs: &[TitleImageVariantSpec]) {
     let old = HttpTitleImageProcessor::new_for_tests(true)
         .process_bytes_for_tests(
@@ -305,7 +333,7 @@ fn specs() -> Vec<TitleImageVariantSpec> {
 }
 
 #[test]
-fn variants_match_the_image_pipeline_and_the_one_resize() {
+fn variants_match_the_processor_and_the_one_resize() {
     let source = DynamicImage::ImageRgba8(pattern(96, 144, false));
     let inputs = [
         ("jpeg", jpeg(&DynamicImage::ImageRgb8(source.to_rgb8()))),
@@ -325,15 +353,14 @@ fn variants_match_the_image_pipeline_and_the_one_resize() {
 }
 
 #[test]
-fn variants_refuse_outside_the_artwork_pool_like_the_image_pipeline() {
+fn variants_refuse_outside_the_artwork_pool() {
     let picture = Rgba8::from_vec(8, 8, pattern(8, 8, false).into_raw()).unwrap();
     let specs = [TitleImageVariantSpec {
         variant_key: "w8".into(),
         width: 8,
     }];
-    let new = build_width_variants(&picture, &specs, 4, 85).unwrap_err();
-    let old = processor::build_width_variant(&pattern(8, 8, false), "w8", 8).unwrap_err();
-    assert_eq!(new.to_string(), old.to_string());
+    let refused = build_width_variants(&picture, &specs, 4, 85).unwrap_err();
+    assert!(matches!(refused, AppError::Repository(_)), "{refused:?}");
     // A Rayon pool with other thread names is refused too.
     let other = rayon::ThreadPoolBuilder::new()
         .num_threads(1)
@@ -350,7 +377,7 @@ fn variants_refuse_outside_the_artwork_pool_like_the_image_pipeline() {
 /// soft-edged vignette, hard-edged cut-outs, and an RGBA file whose alpha is
 /// all 255, checked as `check_variants` describes.
 #[test]
-fn translucent_variants_match_the_image_pipeline_and_the_one_resize() {
+fn translucent_variants_match_the_processor_and_the_one_resize() {
     let (w, h) = (96u32, 144u32);
     let base = pattern(w, h, false);
     let with_alpha = |alpha: &dyn Fn(u32, u32) -> u8| {
@@ -424,8 +451,8 @@ fn crate_avif_exif_reads_back_as_the_overlay_marker() {
 }
 
 /// The artwork decoder reads AVIF and WebP through the image crate's
-/// codecs, and their refusals reach the application with the same reason
-/// codes the codecs carried when they lived here.
+/// codecs, and their refusals reach the application with their reason
+/// codes.
 #[test]
 fn codec_decodes_and_refusals_keep_their_reason_codes() {
     use scryer_image_processing::codec::avif_decode::{AlphaOutput, decode_avif};
@@ -435,18 +462,25 @@ fn codec_decodes_and_refusals_keep_their_reason_codes() {
     use crate::error_reasons::MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED;
 
     let source = pattern(40, 60, false);
+    let picture = Rgba8::from_vec(40, 60, source.as_raw().clone()).unwrap();
     let avif = processor::artwork_pool(2)
         .unwrap()
-        .install(|| processor::encode_artwork_avif(&source, None))
+        .install(|| {
+            encode_avif(
+                picture.view(),
+                processor::AVIF_SPEED,
+                processor::AVIF_QUALITY,
+            )
+        })
         .unwrap();
     let picture = decode_avif(&avif, u64::MAX).unwrap();
     let mut straight = vec![0; picture.rgba_len()];
     picture
         .write_rgba(&mut straight, AlphaOutput::Straight)
         .unwrap();
-    let decoded = processor::decode_artwork(&avif).expect("decode_artwork reads AVIF");
-    assert_eq!(decoded.dimensions(), (40, 60));
-    assert_eq!(decoded.as_raw(), &straight);
+    let (_, decoded) = load(&avif, LIMIT).expect("load reads AVIF");
+    assert_eq!((decoded.width(), decoded.height()), (40, 60));
+    assert_eq!(decoded.as_bytes(), straight.as_slice());
 
     let refused = artwork_error(decode_avif(&avif, 40 * 60 - 1).err().unwrap());
     assert_eq!(
@@ -467,8 +501,8 @@ fn codec_decodes_and_refusals_keep_their_reason_codes() {
     }
 
     let webp = encode_webp_lossy(source.as_raw(), 40, 60, 90.0, None).unwrap();
-    let decoded = processor::decode_artwork(&webp).expect("decode_artwork reads WebP");
-    assert_eq!(decoded.dimensions(), (40, 60));
+    let (_, decoded) = load(&webp, LIMIT).expect("load reads WebP");
+    assert_eq!((decoded.width(), decoded.height()), (40, 60));
     let mut out = Vec::new();
     let refused = artwork_error(decode_webp_into(&webp, 40 * 60 - 1, &mut out).unwrap_err());
     assert_eq!(

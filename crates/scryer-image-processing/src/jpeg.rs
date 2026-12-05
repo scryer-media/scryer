@@ -95,9 +95,3 @@ pub fn decode_jpeg(bytes: &[u8], max_pixels: u64) -> ImageResult<Rgba8> {
         .map_err(decode_failed)?;
     Ok(picture.known_opaque())
 }
-
-/// Refuses a JPEG whose sampling layout the decoder panics on, for a caller
-/// that decodes it through another decoder.
-pub fn refuse_unsupported_sampling(bytes: &[u8]) -> ImageResult<()> {
-    refuse_unsupported_jpeg_sampling(bytes)
-}

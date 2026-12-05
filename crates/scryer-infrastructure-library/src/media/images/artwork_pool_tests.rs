@@ -8,8 +8,16 @@ use image::ImageEncoder;
 use scryer_application::TitleImageProcessor;
 use scryer_application::overlays::{PushImageFormat, PushPixels};
 
-use super::processor::{HttpTitleImageProcessor, encode_artwork_avif};
+use super::pixels::artwork_error;
+use super::processor::{AVIF_QUALITY, AVIF_SPEED, HttpTitleImageProcessor};
 use crate::media::overlays::{OverlayRenderer, marker_input_hash};
+use scryer_image_processing::{Rgba8, artwork};
+
+/// `image` as artwork AVIF, the encode title images and overlay renders call.
+fn encode_artwork_avif(image: &image::RgbaImage) -> scryer_application::AppResult<Vec<u8>> {
+    let picture = Rgba8::from_vec(image.width(), image.height(), image.as_raw().clone()).unwrap();
+    artwork::encode_avif(picture.view(), AVIF_SPEED, AVIF_QUALITY).map_err(artwork_error)
+}
 
 fn card(width: u32, height: u32) -> image::RgbaImage {
     image::RgbaImage::from_fn(width, height, |x, y| {
@@ -53,7 +61,7 @@ async fn avif_paths_stay_on_the_artwork_pool_and_never_build_the_global_pool() {
     // Artwork AVIF, as title images and overlay renders call it.
     let (place, poster) = processor
         .run_on_artwork_pool("artwork avif", || {
-            Ok((placement(), encode_artwork_avif(&card(90, 135), None)?))
+            Ok((placement(), encode_artwork_avif(&card(90, 135))?))
         })
         .await
         .unwrap();
@@ -82,7 +90,7 @@ async fn avif_paths_stay_on_the_artwork_pool_and_never_build_the_global_pool() {
     // The same encodes off the pool are refused rather than reaching rav1e.
     let off_pool = tokio::task::spawn_blocking(move || {
         (
-            encode_artwork_avif(&card(8, 8), None).is_err(),
+            encode_artwork_avif(&card(8, 8)).is_err(),
             renderer
                 .encode_push(&pixels, PushImageFormat::Avif, "0a1b")
                 .is_err(),
@@ -96,7 +104,7 @@ async fn avif_paths_stay_on_the_artwork_pool_and_never_build_the_global_pool() {
         .thread_name(|index| format!("other-{index}"))
         .build()
         .unwrap();
-    assert!(other_pool.install(|| encode_artwork_avif(&card(8, 8), None).is_err()));
+    assert!(other_pool.install(|| encode_artwork_avif(&card(8, 8)).is_err()));
 
     assert!(
         rayon::ThreadPoolBuilder::new()
@@ -111,7 +119,7 @@ async fn avif_paths_stay_on_the_artwork_pool_and_never_build_the_global_pool() {
 fn a_named_thread_outside_rayon_is_refused() {
     let refused = std::thread::Builder::new()
         .name("scry-aw-impostor".into())
-        .spawn(|| encode_artwork_avif(&card(8, 8), None).is_err())
+        .spawn(|| encode_artwork_avif(&card(8, 8)).is_err())
         .unwrap()
         .join()
         .unwrap();

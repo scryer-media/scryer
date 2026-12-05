@@ -12,7 +12,9 @@ use scryer_image_processing::artwork::{
     encode_avif, read_exif_orientation, resize_many, scaled_height,
 };
 use scryer_image_processing::codec::avif::AvifEncodeError;
-use scryer_image_processing::{ImageError, Rgba8, jpeg, orient, png, proxy};
+use scryer_image_processing::codec::avif_decode::{self, AlphaOutput};
+use scryer_image_processing::codec::webp;
+use scryer_image_processing::{ImageError, Rgba8, alpha, jpeg, orient, png, proxy};
 
 use super::sniff::{ImageFormat, sniff};
 use super::title_image_blob_digest;
@@ -97,17 +99,68 @@ pub(crate) fn load(bytes: &[u8], max_pixels: u64) -> AppResult<(ImageFormat, Rgb
     let picture = match format {
         ImageFormat::Jpeg => jpeg::decode_jpeg(bytes, max_pixels),
         ImageFormat::Png => png::decode_png(bytes, max_pixels),
-        // WebP and AVIF input decoding live with their codecs.
-        ImageFormat::Webp => Err(ImageError::DecodeFailed(
-            "WebP decoding is not built into this pipeline".into(),
-        )),
-        ImageFormat::Avif => Err(ImageError::DecodeFailed(
-            "AVIF decoding is not built into this pipeline".into(),
-        )),
+        ImageFormat::Webp => decode_webp(bytes, max_pixels),
+        ImageFormat::Avif => decode_avif(bytes, max_pixels, AlphaOutput::Straight),
     }
     .map_err(artwork_error)?;
     let picture = orient::orient(picture, read_exif_orientation(bytes).unwrap_or(1));
     Ok((format, picture))
+}
+
+/// A WebP through libwebp, as straight-alpha RGBA.
+fn decode_webp(bytes: &[u8], max_pixels: u64) -> Result<Rgba8, ImageError> {
+    let mut rgba = Vec::new();
+    let (width, height) = webp::decode_webp_into(bytes, max_pixels, &mut rgba)?;
+    Rgba8::from_vec(width, height, rgba).ok_or(ImageError::DimensionsEmpty)
+}
+
+/// An AVIF through rav1d, with its alpha as `alpha` asks.
+fn decode_avif(bytes: &[u8], max_pixels: u64, alpha: AlphaOutput) -> Result<Rgba8, ImageError> {
+    let picture = avif_decode::decode_avif(bytes, max_pixels)?;
+    if picture.width() == 0 || picture.height() == 0 {
+        return Err(ImageError::DimensionsEmpty);
+    }
+    let mut rgba = vec![0; picture.rgba_len()];
+    picture.write_rgba(&mut rgba, alpha)?;
+    Rgba8::from_vec(picture.width(), picture.height(), rgba).ok_or(ImageError::DimensionsEmpty)
+}
+
+/// Artwork decoded as premultiplied RGBA, the layout a tiny-skia canvas
+/// holds, in a buffer the caller can draw on without copying it.
+pub(crate) struct PremultipliedArtwork {
+    pub(crate) width: u32,
+    pub(crate) height: u32,
+    pub(crate) rgba: Vec<u8>,
+    /// False when every pixel is opaque: the bytes are then straight RGBA
+    /// as well.
+    pub(crate) has_alpha: bool,
+}
+
+/// [`load`] into premultiplied RGBA. An AVIF without an EXIF rotation,
+/// which is what a poster master is, goes from rav1d's planes straight into
+/// the buffer; anything else is loaded upright and multiplied in place.
+pub(crate) fn load_premultiplied(bytes: &[u8], max_pixels: u64) -> AppResult<PremultipliedArtwork> {
+    let plain_avif = sniff(bytes) == Some(ImageFormat::Avif)
+        && read_exif_orientation(bytes).is_none_or(|orientation| orientation == 1);
+    let (picture, premultiplied) = if plain_avif {
+        let picture =
+            decode_avif(bytes, max_pixels, AlphaOutput::Premultiplied).map_err(artwork_error)?;
+        (picture, true)
+    } else {
+        (load(bytes, max_pixels)?.1, false)
+    };
+    let has_alpha = !picture.is_opaque();
+    let (width, height) = (picture.width(), picture.height());
+    let mut rgba = picture.into_vec();
+    if has_alpha && !premultiplied {
+        alpha::premultiply(&mut rgba);
+    }
+    Ok(PremultipliedArtwork {
+        width,
+        height,
+        rgba,
+        has_alpha,
+    })
 }
 
 /// Image formats artwork is never accepted in, so they are refused as

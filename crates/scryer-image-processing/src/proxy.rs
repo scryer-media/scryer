@@ -22,6 +22,8 @@ const MAX_DECODED_BYTES: u64 = 128 * 1024 * 1024;
 /// the resize, so neither an RGBA copy nor an upright copy of the source
 /// is made.
 pub fn upright_jpeg(bytes: &[u8], width: u32) -> ImageResult<Rgba8> {
+    // Refused on its frame header alone, before any other header is read.
+    super::jpeg_sampling::refuse_unsupported_jpeg_sampling(bytes)?;
     let (source_width, source_height) = within_limits(bytes).map_err(decode_failed)?;
     let max_pixels = u64::from(source_width) * u64::from(source_height);
     let orientation = read_exif_orientation(bytes).unwrap_or(1);

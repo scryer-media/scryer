@@ -10,7 +10,7 @@ use scryer_image_processing::proxy::lanczos3;
 use scryer_image_processing::sample::{Filter, resample};
 
 use super::pixels::{encode_proxy_avif, proxy_picture};
-use crate::media::images::processor::{self, HttpTitleImageProcessor};
+use crate::media::images::processor::HttpTitleImageProcessor;
 
 fn pattern(width: u32, height: u32) -> RgbaImage {
     RgbaImage::from_fn(width, height, |x, y| {
@@ -125,10 +125,7 @@ fn downscales_are_the_one_resize_of_the_upright_picture() {
         let upright = proxy_picture(&bytes, 1280).unwrap();
         assert_eq!(
             upright.as_bytes(),
-            processor::decode_artwork(&bytes)
-                .unwrap()
-                .as_raw()
-                .as_slice(),
+            super::pixels::load(&bytes, u64::MAX).unwrap().1.as_bytes(),
             "{name}"
         );
         for width in [70, 150, 210] {

@@ -13,26 +13,22 @@ use std::collections::HashMap;
 use std::io::Cursor;
 use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
-use image::codecs::png::{CompressionType, FilterType as PngFilter, PngEncoder};
-use image::imageops::FilterType;
-use image::{DynamicImage, ExtendedColorType, ImageBuffer, ImageEncoder, Rgba, RgbaImage};
 use resvg::{tiny_skia, usvg};
 use scryer_application::overlays::{
     MAX_PUSH_SIZE_STEPS, PUSH_SIZE_STEP_PERCENT, PosterOverlayRendered, PosterOverlayVariant,
     PushComposeSource, PushImageFormat, PushPixels, PushShape, fit_within, output_digest_of_pixels,
 };
-use scryer_application::{AppError, AppResult};
+use scryer_application::{AppError, AppResult, TitleImageVariantSpec};
 
 use super::template;
+use crate::media::images::pixels::{self, artwork_error, load_premultiplied};
 use crate::media::images::processor::{
-    build_width_variant, decode_artwork, decode_artwork_premultiplied, encode_artwork_avif,
-    encode_master_avif, is_opaque, resize_rgba_linear_box_owned,
+    AVIF_QUALITY, AVIF_SPEED, MASTER_AVIF_SPEED, source_pixel_limit,
 };
-use scryer_image_processing::alpha;
-use scryer_image_processing::codec::webp;
-
-/// RGBA pixels borrowed from a buffer someone else keeps.
-type RgbaView<'a> = ImageBuffer<Rgba<u8>, &'a [u8]>;
+use crate::media::images::sniff::{ImageFormat, sniff};
+use scryer_image_processing::codec::{avif, webp};
+use scryer_image_processing::png::{PngCompression, encode_png_with};
+use scryer_image_processing::{Rgba8, Rgba8View, alpha, artwork};
 
 /// Inter Bold, SIL Open Font License 1.1: `assets/overlays/Inter-OFL.txt`.
 static EMBEDDED_FONT: &[u8] = include_bytes!("../../../assets/overlays/Inter-Bold.ttf");
@@ -169,7 +165,7 @@ impl OverlayRenderer {
         original: &[u8],
         template_svg: &str,
         values: &BTreeMap<&'static str, String>,
-    ) -> AppResult<RgbaImage> {
+    ) -> AppResult<Rgba8> {
         let mut canvas = Canvas::decode(original)?;
         self.draw(&mut canvas.pixmap, template_svg, values)?;
         canvas.into_image()
@@ -195,14 +191,24 @@ impl OverlayRenderer {
     ) -> AppResult<PosterOverlayRendered> {
         let composed = self.compose(original, template_svg, values)?;
         let output_hash =
-            output_digest_of_pixels(composed.width(), composed.height(), composed.as_raw());
+            output_digest_of_pixels(composed.width(), composed.height(), composed.as_bytes());
         let mut variants = Vec::new();
         if avif_enabled {
-            for variant in PosterOverlayVariant::ALL {
-                let width = variant.width().unwrap_or(composed.width());
-                let record = build_width_variant(&composed, variant.file_stem(), width)?;
-                variants.push((variant, record.bytes));
-            }
+            let specs: Vec<TitleImageVariantSpec> = PosterOverlayVariant::ALL
+                .into_iter()
+                .map(|variant| TitleImageVariantSpec {
+                    variant_key: variant.file_stem().to_string(),
+                    width: variant.width().unwrap_or(composed.width()),
+                })
+                .collect();
+            let records =
+                pixels::build_width_variants(&composed, &specs, AVIF_SPEED, AVIF_QUALITY)?;
+            variants.extend(
+                PosterOverlayVariant::ALL
+                    .into_iter()
+                    .zip(records)
+                    .map(|(variant, record)| (variant, record.bytes)),
+            );
         }
         // A template that draws the lifecycle fields itself draws them
         // differently on the pushed copy, so that copy starts over.
@@ -277,7 +283,7 @@ impl OverlayRenderer {
             _ => pushed,
         };
         Ok((
-            encode_image(&image, PushImageFormat::Webp, None)?,
+            encode_image(image.view(), PushImageFormat::Webp, None)?,
             PushImageFormat::Webp.content_type(),
         ))
     }
@@ -287,7 +293,7 @@ impl OverlayRenderer {
     /// marker, made smaller while too large to send.
     pub fn encode_original(&self, master: &[u8], format: PushImageFormat) -> AppResult<Vec<u8>> {
         encode_push(
-            decode_artwork(master)?,
+            PushImage::Owned(pixels::load(master, source_pixel_limit())?.1),
             PushShape::Portrait,
             format,
             None,
@@ -306,7 +312,7 @@ impl OverlayRenderer {
         // The pixels are shared with the other formats' copies: borrowed,
         // not copied.
         encode_push(
-            pixel_view(pixels)?,
+            PushImage::Borrowed(pixel_view(pixels)?),
             PushShape::Portrait,
             format,
             Some(change_key),
@@ -330,7 +336,7 @@ impl OverlayRenderer {
         let mut canvas = Canvas::decode(original)?;
         self.render_layer(&mut canvas.pixmap, &self.badge_template(shape), values)?;
         encode_push(
-            canvas.into_image()?,
+            PushImage::Owned(canvas.into_image()?),
             shape,
             format,
             Some(input_hash),
@@ -370,40 +376,35 @@ fn filling_bounds(width: u32, height: u32, bounds: (u32, u32)) -> (u32, u32) {
 }
 
 /// The pixmap's premultiplied pixels as straight RGBA.
-fn demultiplied(pixmap: &tiny_skia::Pixmap) -> RgbaImage {
-    let width = pixmap.width();
-    let pixels = pixmap.pixels();
-    RgbaImage::from_fn(width, pixmap.height(), |x, y| {
-        let color = pixels[(y * width + x) as usize].demultiply();
-        image::Rgba([color.red(), color.green(), color.blue(), color.alpha()])
-    })
+fn demultiplied(pixmap: &tiny_skia::Pixmap) -> AppResult<Rgba8> {
+    let rgba = pixmap
+        .pixels()
+        .iter()
+        .flat_map(|pixel| {
+            let color = pixel.demultiply();
+            [color.red(), color.green(), color.blue(), color.alpha()]
+        })
+        .collect();
+    Rgba8::from_vec(pixmap.width(), pixmap.height(), rgba).ok_or_else(wrong_size)
 }
 
 /// A PNG made for serving on request, not for keeping: fast compression.
-fn encode_png_fast(image: &RgbaImage) -> AppResult<Vec<u8>> {
-    let mut out = Vec::new();
-    PngEncoder::new_with_quality(&mut out, CompressionType::Fast, PngFilter::Adaptive)
-        .write_image(
-            image.as_raw(),
-            image.width(),
-            image.height(),
-            ExtendedColorType::Rgba8,
-        )
-        .map_err(|error| AppError::Repository(format!("failed to encode countdown: {error}")))?;
-    Ok(out)
+fn encode_png_fast(image: &Rgba8) -> AppResult<Vec<u8>> {
+    encode_png_with(image.view(), PngCompression::Fast, None)
+        .map_err(|error| AppError::Repository(format!("failed to encode countdown: {error}")))
 }
 
 /// `image` fitted within the portrait push bounds, never enlarged.
-fn fitted_for_push(image: RgbaImage) -> AppResult<RgbaImage> {
+fn fitted_for_push(image: Rgba8) -> AppResult<Rgba8> {
     let (width, height) = fit_within(image.width(), image.height(), PushShape::Portrait.bounds());
     resized(image, width, height)
 }
 
-fn push_pixels(image: RgbaImage) -> PushPixels {
+fn push_pixels(image: Rgba8) -> PushPixels {
     PushPixels {
         width: image.width(),
         height: image.height(),
-        rgba: Arc::new(image.into_raw()),
+        rgba: Arc::new(image.into_vec()),
     }
 }
 
@@ -422,7 +423,7 @@ struct Canvas {
 impl Canvas {
     /// Artwork decoded straight into a canvas.
     fn decode(bytes: &[u8]) -> AppResult<Self> {
-        let artwork = decode_artwork_premultiplied(bytes)?;
+        let artwork = load_premultiplied(bytes, source_pixel_limit())?;
         Self::from_premultiplied(
             artwork.width,
             artwork.height,
@@ -433,10 +434,10 @@ impl Canvas {
 
     /// Straight RGBA taken over as a canvas, multiplied in place when it is
     /// not opaque.
-    fn from_image(image: RgbaImage) -> AppResult<Self> {
-        let (width, height) = image.dimensions();
-        let mut rgba = image.into_raw();
-        let has_alpha = !is_opaque(&rgba);
+    fn from_image(image: Rgba8) -> AppResult<Self> {
+        let (width, height) = (image.width(), image.height());
+        let has_alpha = !image.is_opaque();
+        let mut rgba = image.into_vec();
         if has_alpha {
             alpha::premultiply(&mut rgba);
         }
@@ -456,13 +457,13 @@ impl Canvas {
     }
 
     /// The drawn canvas as straight RGBA, in the canvas's own buffer.
-    fn into_image(self) -> AppResult<RgbaImage> {
+    fn into_image(self) -> AppResult<Rgba8> {
         let (width, height) = (self.pixmap.width(), self.pixmap.height());
         let mut rgba = self.pixmap.take();
         if self.has_alpha {
             alpha::demultiply(&mut rgba);
         }
-        RgbaImage::from_raw(width, height, rgba).ok_or_else(wrong_size)
+        Rgba8::from_vec(width, height, rgba).ok_or_else(wrong_size)
     }
 }
 
@@ -471,52 +472,55 @@ impl Canvas {
 /// AVIF at the master's speed and the poster quality, with no metadata. Runs
 /// on an artwork worker.
 pub fn encode_master(source: &[u8]) -> AppResult<Vec<u8>> {
-    let image = decode_artwork(source)?;
+    let (_, image) = pixels::load(source, source_pixel_limit())?;
     let (width, height) = fit_within(image.width(), image.height(), MASTER_BOUNDS);
-    encode_master_avif(&resized(image, width, height)?)
+    let master = resized(image, width, height)?;
+    artwork::encode_avif(master.view(), MASTER_AVIF_SPEED, AVIF_QUALITY).map_err(artwork_error)
 }
 
 /// The pixels to draw on, copied only when someone else still holds them.
-fn owned_image(pixels: PushPixels) -> AppResult<RgbaImage> {
+fn owned_image(pixels: PushPixels) -> AppResult<Rgba8> {
     let rgba = Arc::try_unwrap(pixels.rgba).unwrap_or_else(|shared| shared.as_ref().clone());
-    RgbaImage::from_raw(pixels.width, pixels.height, rgba).ok_or_else(wrong_size)
+    Rgba8::from_vec(pixels.width, pixels.height, rgba).ok_or_else(wrong_size)
 }
 
-fn pixel_view(pixels: &PushPixels) -> AppResult<RgbaView<'_>> {
-    RgbaView::from_raw(pixels.width, pixels.height, pixels.rgba.as_slice()).ok_or_else(wrong_size)
+fn pixel_view(pixels: &PushPixels) -> AppResult<Rgba8View<'_>> {
+    Rgba8View::new(pixels.width, pixels.height, pixels.rgba.as_slice()).ok_or_else(wrong_size)
 }
 
 /// Width, height and RGBA pixels, so two composites hash alike only when
 /// they are the same image. The render hashes them without this copy.
 #[cfg(test)]
-pub(super) fn pixel_identity(image: &RgbaImage) -> Vec<u8> {
-    let mut bytes = Vec::with_capacity(8 + image.as_raw().len());
+pub(super) fn pixel_identity(image: &Rgba8) -> Vec<u8> {
+    let mut bytes = Vec::with_capacity(8 + image.as_bytes().len());
     bytes.extend_from_slice(&image.width().to_le_bytes());
     bytes.extend_from_slice(&image.height().to_le_bytes());
-    bytes.extend_from_slice(image.as_raw());
+    bytes.extend_from_slice(image.as_bytes());
     bytes
 }
 
 /// Fit `image` within `shape`, encode it as `format`, and while the result is
 /// over `max_bytes`, shrink each edge to [`PUSH_SIZE_STEP_PERCENT`] and encode
 /// again, at most [`MAX_PUSH_SIZE_STEPS`] times. The format never changes.
-pub(crate) fn encode_push<C: std::ops::Deref<Target = [u8]>>(
-    image: ImageBuffer<Rgba<u8>, C>,
+pub(crate) fn encode_push(
+    image: PushImage<'_>,
     shape: PushShape,
     format: PushImageFormat,
     marker: Option<&str>,
     max_bytes: usize,
 ) -> AppResult<Vec<u8>> {
-    let (width, height) = fit_within(image.width(), image.height(), shape.bounds());
-    let mut image = if image.dimensions() == (width, height) {
-        PushImage::Source(image)
+    let source = image.view();
+    let (width, height) = fit_within(source.width(), source.height(), shape.bounds());
+    let mut image = if (source.width(), source.height()) == (width, height) {
+        image
     } else {
-        PushImage::Resized(resize_rgba_linear_box_owned(image, width, height)?)
+        PushImage::Owned(image.resized(width, height)?)
     };
     let mut steps = 0;
     loop {
-        let bytes = image.encode(format, marker)?;
-        let (width, height) = image.dimensions();
+        let bytes = encode_image(image.view(), format, marker)?;
+        let view = image.view();
+        let (width, height) = (view.width(), view.height());
         if bytes.len() <= max_bytes {
             return Ok(bytes);
         }
@@ -532,101 +536,82 @@ pub(crate) fn encode_push<C: std::ops::Deref<Target = [u8]>>(
         steps += 1;
         let width = (width * PUSH_SIZE_STEP_PERCENT / 100).max(1);
         let height = (height * PUSH_SIZE_STEP_PERCENT / 100).max(1);
-        image = PushImage::Resized(image.resized(width, height)?);
+        image = PushImage::Owned(image.resized(width, height)?);
     }
 }
 
-/// A pushed copy's pixels: the ones given, until they are shrunk.
-enum PushImage<C> {
-    Source(ImageBuffer<Rgba<u8>, C>),
-    Resized(RgbaImage),
+/// A pushed copy's pixels: borrowed from a buffer someone else keeps, or
+/// owned, as given and once shrunk.
+pub(crate) enum PushImage<'a> {
+    Borrowed(Rgba8View<'a>),
+    Owned(Rgba8),
 }
 
-impl<C: std::ops::Deref<Target = [u8]>> PushImage<C> {
-    fn dimensions(&self) -> (u32, u32) {
+impl PushImage<'_> {
+    fn view(&self) -> Rgba8View<'_> {
         match self {
-            Self::Source(image) => image.dimensions(),
-            Self::Resized(image) => image.dimensions(),
+            Self::Borrowed(view) => *view,
+            Self::Owned(image) => image.view(),
         }
     }
 
-    fn encode(&self, format: PushImageFormat, marker: Option<&str>) -> AppResult<Vec<u8>> {
-        match self {
-            Self::Source(image) => encode_image(image, format, marker),
-            Self::Resized(image) => encode_image(image, format, marker),
-        }
-    }
-
-    /// At `width` x `height`, dropping these pixels before resizing.
-    fn resized(self, width: u32, height: u32) -> AppResult<RgbaImage> {
-        match self {
-            Self::Source(image) => resize_rgba_linear_box_owned(image, width, height),
-            Self::Resized(image) => resized(image, width, height),
-        }
+    /// At `width` x `height`; owned pixels are dropped once resized.
+    fn resized(self, width: u32, height: u32) -> AppResult<Rgba8> {
+        artwork::resize(self.view(), width, height).map_err(artwork_error)
     }
 }
 
-/// `image` at `width` x `height` through the pipeline's linear light box
-/// filter, or unchanged when already that size. `image` is dropped before
-/// the resize, so it is not held alongside the resize's buffers.
-fn resized(image: RgbaImage, width: u32, height: u32) -> AppResult<RgbaImage> {
-    if image.dimensions() == (width, height) {
+/// `image` at `width` x `height` through the artwork pipeline's resize, or
+/// unchanged when already that size.
+fn resized(image: Rgba8, width: u32, height: u32) -> AppResult<Rgba8> {
+    if (image.width(), image.height()) == (width, height) {
         Ok(image)
     } else {
-        resize_rgba_linear_box_owned(image, width, height)
+        artwork::resize(image.view(), width, height).map_err(artwork_error)
     }
 }
 
-/// Encode `image` as `format`, with the marker when given. WebP is lossy at
-/// [`WEBP_QUALITY`] through libwebp; PNG is lossless at the encoder's high
-/// compression with adaptive filtering. Both keep alpha.
-pub(crate) fn encode_image<C: std::ops::Deref<Target = [u8]>>(
-    image: &ImageBuffer<Rgba<u8>, C>,
+/// Encode `image` as `format`, with the marker when given. AVIF is at the
+/// poster pipeline's speed and quality; WebP is lossy at [`WEBP_QUALITY`]
+/// through libwebp; PNG is lossless at the encoder's high compression. All
+/// keep alpha.
+pub(crate) fn encode_image(
+    image: Rgba8View<'_>,
     format: PushImageFormat,
     marker: Option<&str>,
 ) -> AppResult<Vec<u8>> {
     let exif = marker.map(marker_exif);
-    let failed = |error: image::ImageError| {
-        AppError::Repository(format!(
-            "failed to encode poster as {}: {error}",
-            format.as_str()
-        ))
-    };
-    let unsupported = |error: image::error::UnsupportedError| {
-        AppError::Repository(format!("failed to attach the poster marker: {error}"))
-    };
-    let mut out = Vec::new();
-    match format {
-        PushImageFormat::Avif => {
-            return encode_artwork_avif(image, exif);
-        }
-        PushImageFormat::Webp => {
-            return webp::encode_webp_lossy(
-                image.as_raw(),
-                image.width(),
-                image.height(),
-                WEBP_QUALITY,
-                exif.as_deref(),
-            )
-            .map_err(crate::media::images::pixels::artwork_error);
-        }
-        PushImageFormat::Png => {
-            let mut encoder =
-                PngEncoder::new_with_quality(&mut out, CompressionType::Best, PngFilter::Adaptive);
-            if let Some(exif) = exif {
-                encoder.set_exif_metadata(exif).map_err(unsupported)?;
-            }
-            encoder
-                .write_image(
-                    image.as_raw(),
-                    image.width(),
-                    image.height(),
-                    ExtendedColorType::Rgba8,
-                )
-                .map_err(failed)?;
-        }
+    if format == PushImageFormat::Png {
+        return encode_png_with(image, PngCompression::High, exif.as_deref())
+            .map_err(artwork_error);
     }
-    Ok(out)
+    let packed;
+    let data = match image.as_packed() {
+        Some(data) => data,
+        None => {
+            packed = image.to_owned();
+            packed.as_bytes()
+        }
+    };
+    match format {
+        PushImageFormat::Avif => avif::encode_rgba8(
+            data,
+            image.width(),
+            image.height(),
+            AVIF_SPEED,
+            AVIF_QUALITY,
+            exif.as_deref(),
+        )
+        .map_err(|error| artwork_error(error.into())),
+        _ => webp::encode_webp_lossy(
+            data,
+            image.width(),
+            image.height(),
+            WEBP_QUALITY,
+            exif.as_deref(),
+        )
+        .map_err(artwork_error),
+    }
 }
 
 impl OverlayRenderer {
@@ -687,7 +672,7 @@ impl OverlayRenderer {
         let mut pixmap = tiny_skia::Pixmap::new(PREVIEW_WIDTH, PREVIEW_HEIGHT)
             .ok_or_else(|| AppError::Validation("preview has invalid dimensions".into()))?;
         self.draw(&mut pixmap, template_svg, values)?;
-        encode_image(&demultiplied(&pixmap), PushImageFormat::Png, None)
+        encode_image(demultiplied(&pixmap)?.view(), PushImageFormat::Png, None)
     }
 
     /// The countdown template for a badge of `shape`: the portrait one in
@@ -713,7 +698,7 @@ impl OverlayRenderer {
         let mut pixmap = tiny_skia::Pixmap::new(width, height)
             .ok_or_else(|| AppError::Validation("countdown has invalid dimensions".into()))?;
         self.render_layer(&mut pixmap, &self.badge_template(shape), values)?;
-        encode_png_fast(&demultiplied(&pixmap))
+        encode_png_fast(&demultiplied(&pixmap)?)
     }
 
     /// Render a template for the editor at `PREVIEW_WIDTH` x
@@ -728,16 +713,15 @@ impl OverlayRenderer {
     ) -> AppResult<Vec<u8>> {
         template::validate(template_svg)?;
         let base = background
-            .and_then(|bytes| decode_artwork(bytes).ok())
-            .map(|image| {
-                DynamicImage::ImageRgba8(image)
-                    .resize_to_fill(PREVIEW_WIDTH, PREVIEW_HEIGHT, FilterType::Triangle)
-                    .to_rgba8()
-            })
-            .unwrap_or_else(placeholder_poster);
+            .and_then(|bytes| pixels::load(bytes, source_pixel_limit()).ok())
+            .and_then(|(_, image)| filled(&image, PREVIEW_WIDTH, PREVIEW_HEIGHT).ok());
+        let base = match base {
+            Some(base) => base,
+            None => placeholder_poster()?,
+        };
         let mut canvas = Canvas::from_image(base)?;
         self.draw(&mut canvas.pixmap, template_svg, values)?;
-        encode_image(&canvas.into_image()?, PushImageFormat::Webp, None)
+        encode_image(canvas.into_image()?.view(), PushImageFormat::Webp, None)
     }
 }
 
@@ -758,7 +742,7 @@ impl OverlayRenderer {
         text: &str,
         format: PushImageFormat,
     ) -> AppResult<Vec<u8>> {
-        let mut base = glow_background(background);
+        let mut base = glow_background(background)?;
         // An uploaded logo takes the place of the bundled one.
         let logo = if let Some(bytes) = custom_logo {
             place_custom_logo(&mut base, bytes)?;
@@ -784,7 +768,7 @@ impl OverlayRenderer {
         let mut canvas = Canvas::from_image(base)?;
         self.draw(&mut canvas.pixmap, &svg, &BTreeMap::new())?;
         encode_push(
-            canvas.into_image()?,
+            PushImage::Owned(canvas.into_image()?),
             PushShape::Portrait,
             format,
             None,
@@ -798,65 +782,146 @@ const LOGO_BOX: (u32, u32, u32, u32) = (150, 330, 700, 460);
 /// Uploaded logos are kept no larger than this on their long side.
 pub const MAX_COLLECTION_LOGO_DIMENSION: u32 = 1400;
 
+/// `image` cropped about its centre to `width` x `height`'s shape and
+/// resized to exactly that size.
+fn filled(image: &Rgba8, width: u32, height: u32) -> AppResult<Rgba8> {
+    let (source_width, source_height) = (image.width(), image.height());
+    let (crop_width, crop_height) = if u64::from(source_width) * u64::from(height)
+        > u64::from(source_height) * u64::from(width)
+    {
+        let crop = u64::from(source_height) * u64::from(width) / u64::from(height);
+        (
+            u32::try_from(crop.max(1)).unwrap_or(source_width),
+            source_height,
+        )
+    } else {
+        let crop = u64::from(source_width) * u64::from(height) / u64::from(width);
+        (
+            source_width,
+            u32::try_from(crop.max(1)).unwrap_or(source_height),
+        )
+    };
+    let view = image
+        .view()
+        .crop(
+            (source_width - crop_width) / 2,
+            (source_height - crop_height) / 2,
+            crop_width,
+            crop_height,
+        )
+        .ok_or_else(wrong_size)?;
+    artwork::resize(view, width, height).map_err(artwork_error)
+}
+
+/// The largest size of `width` x `height`'s shape within `max_width` x
+/// `max_height`, rounded and at least one pixel; it may be larger.
+fn scaled_within(width: u32, height: u32, max_width: u32, max_height: u32) -> (u32, u32) {
+    let ratio =
+        (f64::from(max_width) / f64::from(width)).min(f64::from(max_height) / f64::from(height));
+    let scale = |side: u32| ((f64::from(side) * ratio).round() as u32).max(1);
+    (scale(width), scale(height))
+}
+
 /// Scale an uploaded logo into the logo box, keeping its shape, and blend it
 /// centred onto `base`.
-fn place_custom_logo(base: &mut RgbaImage, bytes: &[u8]) -> AppResult<()> {
+fn place_custom_logo(base: &mut Rgba8, bytes: &[u8]) -> AppResult<()> {
     let (x, y, width, height) = LOGO_BOX;
-    let logo = DynamicImage::ImageRgba8(decode_artwork(bytes)?)
-        .resize(width, height, FilterType::Lanczos3)
-        .to_rgba8();
-    let left = x + (width - logo.width()) / 2;
-    let top = y + (height - logo.height()) / 2;
-    image::imageops::overlay(base, &logo, i64::from(left), i64::from(top));
+    let (_, logo) = pixels::load(bytes, source_pixel_limit())?;
+    let (logo_width, logo_height) = scaled_within(logo.width(), logo.height(), width, height);
+    let logo = resized(logo, logo_width, logo_height)?;
+    let left = (x + (width - logo_width) / 2) as usize;
+    let top = (y + (height - logo_height) / 2) as usize;
+    let base_width = base.width() as usize;
+    let base_rgba = base.as_bytes_mut();
+    for (row, source) in logo
+        .as_bytes()
+        .chunks_exact(logo_width as usize * 4)
+        .enumerate()
+    {
+        let start = ((top + row) * base_width + left) * 4;
+        let target = &mut base_rgba[start..start + source.len()];
+        for (over, under) in source
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .zip(target.as_chunks_mut::<4>().0)
+        {
+            *under = blend_over(*over, *under);
+        }
+    }
     Ok(())
+}
+
+/// Straight-alpha `over` composited onto straight-alpha `under`.
+fn blend_over(over: [u8; 4], under: [u8; 4]) -> [u8; 4] {
+    let over_alpha = f32::from(over[3]) / 255.0;
+    let under_alpha = f32::from(under[3]) / 255.0 * (1.0 - over_alpha);
+    let alpha = over_alpha + under_alpha;
+    if alpha <= 0.0 {
+        return [0; 4];
+    }
+    let channel = |index: usize| {
+        ((f32::from(over[index]) * over_alpha + f32::from(under[index]) * under_alpha) / alpha)
+            .round()
+            .clamp(0.0, 255.0) as u8
+    };
+    [
+        channel(0),
+        channel(1),
+        channel(2),
+        (alpha * 255.0).round().clamp(0.0, 255.0) as u8,
+    ]
 }
 
 /// An uploaded logo checked and stored as PNG: PNG, JPEG or WebP only,
 /// decoded within the usual limits and shrunk to at most
 /// `MAX_COLLECTION_LOGO_DIMENSION` on its long side.
 pub fn normalize_collection_logo(bytes: &[u8]) -> AppResult<Vec<u8>> {
-    let format = image::guess_format(bytes).map_err(|_| {
-        AppError::validation_refused(
+    let Some(format) = sniff(bytes) else {
+        return Err(AppError::validation_refused(
             scryer_application::overlays::reasons::COLLECTION_LOGO_UNSUPPORTED,
             "the logo is not an image Scryer can read",
-        )
-    })?;
+        ));
+    };
     if !matches!(
         format,
-        image::ImageFormat::Png | image::ImageFormat::Jpeg | image::ImageFormat::WebP
+        ImageFormat::Png | ImageFormat::Jpeg | ImageFormat::Webp
     ) {
         return Err(AppError::validation_refused(
             scryer_application::overlays::reasons::COLLECTION_LOGO_UNSUPPORTED,
             "logos may be PNG, JPEG or WebP images",
         ));
     }
-    let mut image = DynamicImage::ImageRgba8(decode_artwork(bytes)?);
+    let (_, mut image) = pixels::load(bytes, source_pixel_limit())?;
     if image.width().max(image.height()) > MAX_COLLECTION_LOGO_DIMENSION {
-        image = image.resize(
+        let (width, height) = scaled_within(
+            image.width(),
+            image.height(),
             MAX_COLLECTION_LOGO_DIMENSION,
             MAX_COLLECTION_LOGO_DIMENSION,
-            FilterType::Lanczos3,
         );
+        image = resized(image, width, height)?;
     }
-    let mut png = Vec::new();
-    image
-        .write_to(&mut Cursor::new(&mut png), image::ImageFormat::Png)
-        .map_err(|error| AppError::Repository(format!("could not store the logo: {error}")))?;
-    Ok(png)
+    encode_png_with(image.view(), PngCompression::Balanced, None)
+        .map_err(|error| AppError::Repository(format!("could not store the logo: {error}")))
 }
 
 /// `color` lit from just above the centre and darkening towards the edges.
-fn glow_background(color: [u8; 3]) -> RgbaImage {
+fn glow_background(color: [u8; 3]) -> AppResult<Rgba8> {
     let (width, height) = (COLLECTION_POSTER_WIDTH, COLLECTION_POSTER_HEIGHT);
     let (cx, cy) = (width as f32 / 2.0, height as f32 * 0.42);
     let reach = (cx * cx + cy.max(height as f32 - cy).powi(2)).sqrt();
-    RgbaImage::from_fn(width, height, |x, y| {
-        let distance = ((x as f32 - cx).powi(2) + (y as f32 - cy).powi(2)).sqrt() / reach;
-        // 1.25x brighter at the centre, 0.55x at the far corners.
-        let light = 1.25 - 0.7 * distance.clamp(0.0, 1.0);
-        let channel = |value: u8| (f32::from(value) * light).round().clamp(0.0, 255.0) as u8;
-        image::Rgba([channel(color[0]), channel(color[1]), channel(color[2]), 255])
-    })
+    let rgba = (0..height)
+        .flat_map(|y| (0..width).map(move |x| (x, y)))
+        .flat_map(|(x, y)| {
+            let distance = ((x as f32 - cx).powi(2) + (y as f32 - cy).powi(2)).sqrt() / reach;
+            // 1.25x brighter at the centre, 0.55x at the far corners.
+            let light = 1.25 - 0.7 * distance.clamp(0.0, 1.0);
+            let channel = |value: u8| (f32::from(value) * light).round().clamp(0.0, 255.0) as u8;
+            [channel(color[0]), channel(color[1]), channel(color[2]), 255]
+        })
+        .collect();
+    Rgba8::from_vec(width, height, rgba).ok_or_else(wrong_size)
 }
 
 /// Neutral slate gradient standing in for a poster.
@@ -903,14 +968,22 @@ impl template::TextMeasure for FontMeasure<'_> {
     }
 }
 
-fn placeholder_poster() -> RgbaImage {
+fn placeholder_poster() -> AppResult<Rgba8> {
     const TOP: [f32; 3] = [58.0, 68.0, 92.0];
     const BOTTOM: [f32; 3] = [16.0, 19.0, 28.0];
-    RgbaImage::from_fn(PREVIEW_WIDTH, PREVIEW_HEIGHT, |_, y| {
-        let t = y as f32 / (PREVIEW_HEIGHT - 1) as f32;
-        let channel = |index: usize| (TOP[index] + (BOTTOM[index] - TOP[index]) * t).round() as u8;
-        image::Rgba([channel(0), channel(1), channel(2), 255])
-    })
+    let rgba = (0..PREVIEW_HEIGHT)
+        .flat_map(|y| {
+            let t = y as f32 / (PREVIEW_HEIGHT - 1) as f32;
+            let channel =
+                |index: usize| (TOP[index] + (BOTTOM[index] - TOP[index]) * t).round() as u8;
+            std::iter::repeat_n(
+                [channel(0), channel(1), channel(2), 255],
+                PREVIEW_WIDTH as usize,
+            )
+        })
+        .flatten()
+        .collect();
+    Rgba8::from_vec(PREVIEW_WIDTH, PREVIEW_HEIGHT, rgba).ok_or_else(wrong_size)
 }
 
 /// Uniform scale that fits the template's viewBox inside the poster,
@@ -974,17 +1047,18 @@ fn marker_text(bytes: &[u8]) -> Option<Vec<u8>> {
 /// stand-in is built by the tests themselves from [`marker_exif`], since
 /// nothing in Scryer writes JPEG.
 pub fn add_marker(bytes: Vec<u8>, input_hash: &str) -> AppResult<Vec<u8>> {
-    let format = match image::guess_format(&bytes) {
-        Ok(image::ImageFormat::WebP) => PushImageFormat::Webp,
-        Ok(image::ImageFormat::Png) => PushImageFormat::Png,
-        Ok(image::ImageFormat::Avif) => PushImageFormat::Avif,
+    let format = match sniff(&bytes) {
+        Some(ImageFormat::Webp) => PushImageFormat::Webp,
+        Some(ImageFormat::Png) => PushImageFormat::Png,
+        Some(ImageFormat::Avif) => PushImageFormat::Avif,
         _ => {
             return Err(AppError::Repository(
                 "only WebP, PNG and AVIF images can be marked".into(),
             ));
         }
     };
-    encode_image(&decode_artwork(&bytes)?, format, Some(input_hash))
+    let (_, image) = pixels::load(&bytes, source_pixel_limit())?;
+    encode_image(image.view(), format, Some(input_hash))
 }
 
 /// True when `bytes` is an image carrying the overlay marker, in any format
@@ -1042,16 +1116,18 @@ mod stage_measure {
             return (path.clone(), std::fs::read(&path).expect("poster readable"));
         }
         let mut state = 0x9E37_79B9_7F4A_7C15_u64;
-        let image = RgbaImage::from_fn(1000, 1500, |_, _| {
-            state ^= state << 13;
-            state ^= state >> 7;
-            state ^= state << 17;
-            let [r, g, b, ..] = state.to_le_bytes();
-            Rgba([r, g, b, 255])
-        });
-        let mut png = Cursor::new(Vec::new());
-        image.write_to(&mut png, image::ImageFormat::Png).unwrap();
-        ("seeded noise 1000x1500".into(), png.into_inner())
+        let rgba = (0..1000 * 1500)
+            .flat_map(|_| {
+                state ^= state << 13;
+                state ^= state >> 7;
+                state ^= state << 17;
+                let [r, g, b, ..] = state.to_le_bytes();
+                [r, g, b, 255]
+            })
+            .collect();
+        let image = Rgba8::from_vec(1000, 1500, rgba).unwrap();
+        let png = encode_png_with(image.view(), PngCompression::Fast, None).unwrap();
+        ("seeded noise 1000x1500".into(), png)
     }
 
     fn fields() -> BTreeMap<&'static str, String> {
@@ -1132,9 +1208,11 @@ mod stage_measure {
         );
         // A 16x24 picture: what a decode costs before any pixel, the
         // decoder's start-up and teardown.
-        let tiny = encode_artwork_avif(
-            &RgbaImage::from_pixel(16, 24, Rgba([90, 60, 30, 255])),
-            None,
+        let tiny_pixels = [90, 60, 30, 255].repeat(16 * 24);
+        let tiny = artwork::encode_avif(
+            Rgba8View::new(16, 24, &tiny_pixels).unwrap(),
+            AVIF_SPEED,
+            AVIF_QUALITY,
         )
         .unwrap();
         row(
@@ -1159,7 +1237,10 @@ mod stage_measure {
         );
         row(
             "opacity scan (is_opaque)",
-            stage(|| to_rgba(), |rgba| is_opaque(&rgba)),
+            stage(
+                || Rgba8::from_vec(width, height, to_rgba()).unwrap(),
+                |rgba| rgba.is_opaque(),
+            ),
         );
         let decoded = to_rgba();
         row(
@@ -1277,7 +1358,7 @@ mod stage_measure {
             "output digest of pixels (BLAKE3)",
             stage(
                 || (),
-                |()| output_digest_of_pixels(width, height, composed.as_raw()),
+                |()| output_digest_of_pixels(width, height, composed.as_bytes()),
             ),
         );
         row(

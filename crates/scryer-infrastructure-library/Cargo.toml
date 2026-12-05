@@ -6,7 +6,7 @@ publish = false
 
 [features]
 default = ["image-processing"]
-image-processing = ["dep:fast_image_resize", "dep:image", "dep:kamadak-exif", "dep:rayon", "dep:resvg", "dep:scryer-image-processing"]
+image-processing = ["dep:kamadak-exif", "dep:rayon", "dep:resvg", "dep:scryer-image-processing"]
 
 [dependencies]
 scryer-domain = { path = "../scryer-domain" }
@@ -22,12 +22,8 @@ scryer-image-processing = { path = "../scryer-image-processing", optional = true
 async-trait = { workspace = true }
 blake3 = "1"
 chrono = { workspace = true }
-fast_image_resize = { version = "6", optional = true }
 # Poster overlays: resvg renders SVG templates (its `text` feature only, so
 # glyphs come from the embedded font and never from system fonts).
-# Every AVIF is encoded by scryer-image-processing, which builds rav1e with its
-# assembly; image's `avif` and `nasm` features select the same rav1e build.
-image = { version = "0.25", default-features = false, features = ["avif", "jpeg", "nasm", "png", "webp"], optional = true }
 kamadak-exif = { version = "0.6", optional = true }
 quick-xml = { workspace = true }
 rayon = { version = "=1.12.0", optional = true }
@@ -44,6 +40,8 @@ uuid = { workspace = true }
 zstd = { version = "0.14", default-features = false }
 
 [dev-dependencies]
+# Reference decoders and encoders the artwork tests compare against.
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 png = "0.18"
 scryer-infrastructure-datastore = { path = "../scryer-infrastructure-datastore" }
 tempfile = "3"
