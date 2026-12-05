@@ -28860,6 +28860,31 @@ type QueryRoot {
 		offset: Int
 	): [MediaIssuePayload!]!
 	"""
+	List one page of bad-media reports from the selected libraries the viewer can manage.
+	"""
+	mediaIssueQueue(
+		"""
+		Selected library identities. Libraries the viewer cannot manage are omitted.
+		"""
+		libraryIds: [ID!]!,
+		"""
+		Optional review status filter.
+		"""
+		status: MediaIssueStatusValue,
+		"""
+		Only reports from this user, when supplied.
+		"""
+		reporterUserId: ID,
+		"""
+		Maximum entries to return; defaults to 25 and is clamped to 1 through 200.
+		"""
+		limit: Int,
+		"""
+		Rows to skip in newest-first report order.
+		"""
+		offset: Int
+	): [MediaIssuePayload!]!
+	"""
 	Return grab, upgrade, import, and failure counts for a trailing window and the window before it.
 	"""
 	dashboardActivityStats(

@@ -33,7 +33,13 @@ export type MediaIssueExecutionStatus =
 
 export type MediaIssue = {
   id: string;
-  title: { name: string } | null;
+  libraryId: string;
+  title: {
+    name: string;
+    year: number | null;
+    posterUrl: string | null;
+    backgroundUrl: string | null;
+  } | null;
   /** The reported file's name without its folder. */
   fileName: string | null;
   affectedEpisodes: HistoryEpisodeDisplay[];
@@ -45,4 +51,5 @@ export type MediaIssue = {
   executionErrorCode: string | null;
   details: string | null;
   createdAt: string;
+  updatedAt: string;
 };

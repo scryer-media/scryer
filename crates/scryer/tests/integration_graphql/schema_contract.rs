@@ -861,8 +861,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // A title manager confirms the delete preview before marking a file bad
     // through `mediaFileBadRecyclePreview`: 224->225.
     assert!(query_field_names.contains(&"mediaFileBadRecyclePreview"));
+    // The request queue pages bad-media reports across the selected
+    // libraries through `mediaIssueQueue`: 225->226.
+    assert!(query_field_names.contains(&"mediaIssueQueue"));
     assert_eq!(
-        query_field_count, 225,
+        query_field_count, 226,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host

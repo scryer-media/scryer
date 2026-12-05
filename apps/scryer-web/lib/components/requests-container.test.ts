@@ -125,9 +125,6 @@ function mountContainer(adminRequests: unknown[]) {
     react,
     urql: { useClient: () => client },
     "@/components/views/requests-view": { RequestsView: "requests-view" },
-    "@/components/views/media-issue-review": {
-      MediaIssueReview: "media-issue-review",
-    },
     "@/lib/graphql/mutations": {
       approveMediaRequestMutation: "approve",
       cancelMyMediaRequestMutation: "cancel",
@@ -259,6 +256,7 @@ test("switching accounts clears the queue filters chosen by the previous account
   let view = screen.render();
   view.onSelectedRequesterIdChange("requester-of-a");
   view.onSelectedLibraryIdsChange(["library-1"]);
+  view.onQueueTypeChange("report");
   screen.render();
   await settle();
   const filtered = screen.queries
@@ -274,6 +272,7 @@ test("switching accounts clears the queue filters chosen by the previous account
 
   assert.equal(view.selectedRequesterId, null);
   assert.deepEqual(view.selectedLibraryIds, []);
+  assert.equal(view.queueType, "all");
   const latest = screen.queries
     .filter((call) => call.query === "mediaRequests")
     .at(-1);
@@ -315,11 +314,11 @@ test("bad-media review is exposed only in the manager queue", async (t) => {
   const screen = mountContainer([]);
   t.after(screen.unmount);
 
-  assert.equal(screen.render().mediaIssueReview, undefined);
+  assert.equal(screen.render().canReviewMediaIssues, false);
   await settle();
   const queue = screen.render();
-  assert.ok(queue.mediaIssueReview);
+  assert.equal(queue.canReviewMediaIssues, true);
   assert.equal(queue.canShowRequesterMode, true);
   queue.onModeChange("mine");
-  assert.equal(screen.render().mediaIssueReview, undefined);
+  assert.equal(screen.render().canReviewMediaIssues, false);
 });

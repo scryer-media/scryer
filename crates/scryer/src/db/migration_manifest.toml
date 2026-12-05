@@ -4866,3 +4866,20 @@ kind = "sql"
 file = "postgres/migrations/0389_poster_overlay_countdown_style.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 390
+description = "media issue queue reporter index"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0390_media_issue_queue_reporter_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0390_media_issue_queue_reporter_index.sql"
+engine = "postgres"
+scope = "all"

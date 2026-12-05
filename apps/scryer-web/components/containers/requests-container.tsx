@@ -4,7 +4,6 @@ import * as React from "react";
 import { useClient, type CombinedError } from "urql";
 
 import { RequestsView } from "@/components/views/requests-view";
-import { MediaIssueReview } from "@/components/views/media-issue-review";
 import {
   approveMediaRequestMutation,
   cancelMyMediaRequestMutation,
@@ -42,6 +41,7 @@ import {
 import { normalizeLibraryFilterSelection } from "@/lib/utils/library-filter";
 import {
   requesterFilterOptions,
+  type RequestQueueType,
   type RequesterFilterOption,
 } from "@/lib/utils/media-request-filters";
 import {
@@ -248,6 +248,7 @@ export function RequestsContainer({ facet }: RequestsContainerProps) {
   const [statusFilter, setStatusFilter] = React.useState<RequestStatusFilter>(
     canManageAnyTitle ? "PENDING" : "all",
   );
+  const [queueType, setQueueType] = React.useState<RequestQueueType>("all");
   const [adminLibraries, setAdminLibraries] = React.useState<LibraryRecord[]>(
     [],
   );
@@ -317,6 +318,7 @@ export function RequestsContainer({ facet }: RequestsContainerProps) {
   React.useEffect(() => {
     setMode(canManageAnyTitle ? "admin" : "mine");
     setStatusFilter(canManageAnyTitle ? "PENDING" : "all");
+    setQueueType("all");
     setAdminLibraries([]);
     setRequesterLibraries([]);
     adminLibrariesRef.current = [];
@@ -947,11 +949,12 @@ export function RequestsContainer({ facet }: RequestsContainerProps) {
       mode={mode}
       canShowAdminMode={canShowAdminMode}
       canShowRequesterMode={canShowRequesterMode}
-      mediaIssueReview={
-        canManageAnyTitle && canShowAdminMode && mode === "admin" ? (
-          <MediaIssueReview key={librariesKey} libraries={adminLibraries} />
-        ) : undefined
+      canReviewMediaIssues={
+        canManageAnyTitle && canShowAdminMode && mode === "admin"
       }
+      reportContextKey={librariesKey}
+      queueType={queueType}
+      onQueueTypeChange={setQueueType}
       onModeChange={changeMode}
       statusFilter={statusFilter}
       onStatusFilterChange={setStatusFilter}
