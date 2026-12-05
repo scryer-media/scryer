@@ -12,7 +12,7 @@ chrono = { workspace = true }
 h2 = "0.4"
 http = "1"
 scryer-application = { path = "../scryer-application" }
-# The worker link, not yet released: a path to its development tree.
-scryer-transcode-link = { path = "../../../../../scryer-transcode/crates/link" }
+# The worker link, not yet released: pinned to a commit.
+scryer-transcode-link = { git = "https://github.com/scryer-media/scryer-transcode.git", rev = "1c4bfa41f0f9f2310e6be6d360af777eabe8270a" }
 tokio = { workspace = true }
 tracing = { workspace = true }
