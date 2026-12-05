@@ -494,12 +494,17 @@ struct SpellingFacts {
 /// [`title_spelling::title_match_form`]); the equality keys are computed from
 /// it, not from the literal, because a name that dates itself is compared
 /// without its year.
+///
+/// The locale keys are built from the name's own letters, the same text the
+/// in-memory matcher keys: the match form folds accents away, and a locale
+/// profile has to see them (`ü` equals `ue` under the German phonebook order).
 fn spelling_facts(raw_term: &str, language: Option<&str>, match_term: &str) -> SpellingFacts {
     let literal = title_spelling::title_lookup_form(raw_term);
-    let collation_keys = title_spelling::title_spelling_profiles(match_term, language)
+    let written = title_spelling::title_spelling_text(raw_term, match_term);
+    let collation_keys = title_spelling::title_spelling_profiles(&written, language)
         .into_iter()
         .filter_map(|profile| {
-            title_spelling::title_spelling_key(match_term, profile).map(|key| (profile, key))
+            title_spelling::title_spelling_key(&written, profile).map(|key| (profile, key))
         })
         .collect();
     SpellingFacts {

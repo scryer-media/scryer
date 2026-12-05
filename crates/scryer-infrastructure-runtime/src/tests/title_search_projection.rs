@@ -196,12 +196,14 @@ async fn assert_multilingual_projection(
     }
 
     let terms = projected_terms(datastore, "swedish-show").await?;
+    // `Över Atlanten` and `Over Atlanten` share one literal form under the
+    // same language, so they are one row; the Danish alias is the other.
     assert_eq!(
         terms
             .iter()
             .filter(|term| term.term_kind == "tagged_alias")
             .count(),
-        3
+        2
     );
     assert!(
         terms
@@ -244,10 +246,11 @@ async fn assert_multilingual_projection(
     // `ß` spelled `ss`, so someone typing `Muller Strasse` reaches this row.
     let name = term(&terms, "name", "die muller strasse");
     assert_eq!(name.raw_term, "Die Müller Straße");
-    // The literal form keeps every diacritic and the ß: it is what release
-    // and import resolution key on. Only the lenient form folds them.
-    assert_eq!(name.literal_term, "die müller straße");
-    assert_eq!(name.stripped_year_key, "die müller straße");
+    // The literal form is what release and import resolution key on. It
+    // drops a diacritic from a Latin letter, as release names do, and keeps
+    // the ß; only the lenient form spells that `ss`.
+    assert_eq!(name.literal_term, "die muller straße");
+    assert_eq!(name.stripped_year_key, "die muller straße");
     assert_eq!(name.script, "latin");
     assert_eq!(name.numbers_key, "");
     assert_eq!(name.char_length, 17);
@@ -264,7 +267,7 @@ async fn assert_multilingual_projection(
     );
 
     let alias = term(&terms, "alias", "grusse aus berlin");
-    assert_eq!(alias.literal_term, "grüße aus berlin");
+    assert_eq!(alias.literal_term, "gruße aus berlin");
     assert_eq!(alias.title_year, Some(1998));
 
     // The per-word typo lane carries the same fold, so a query typed
@@ -294,7 +297,7 @@ async fn assert_multilingual_projection(
     let umlaut = term(&umlaut, "name", "muller").clone();
     let spelled_out = projected_terms(datastore, "de-mueller").await?;
     let spelled_out = term(&spelled_out, "name", "mueller").clone();
-    assert_eq!(umlaut.literal_term, "müller");
+    assert_eq!(umlaut.literal_term, "muller");
     assert_eq!(spelled_out.literal_term, "mueller");
     assert_eq!(
         key_for(datastore, &umlaut, "de-u-co-phonebk").await?,
@@ -334,7 +337,7 @@ async fn assert_multilingual_projection(
         term(&terms, "name", "gassho").romanization_key.as_deref(),
         Some("gassho")
     );
-    assert_eq!(term(&terms, "name", "gassho").literal_term, "gasshō");
+    assert_eq!(term(&terms, "name", "gassho").literal_term, "gassho");
     assert_eq!(
         term(&terms, "alias", "gasshou").romanization_key.as_deref(),
         Some("gassho")
@@ -430,7 +433,7 @@ async fn assert_multilingual_projection(
     let terms = projected_terms(datastore, "jp-mixed").await?;
     let latin = term(&terms, "name", "kokaku kidotai");
     assert_eq!(latin.script, "latin");
-    assert_eq!(latin.literal_term, "kōkaku kidōtai");
+    assert_eq!(latin.literal_term, "kokaku kidotai");
     assert_eq!(latin.romanization_key.as_deref(), Some("kokakukidotai"));
     assert_eq!(
         profiles_for(datastore, latin).await?,
