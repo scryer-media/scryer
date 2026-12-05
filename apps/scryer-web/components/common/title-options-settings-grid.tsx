@@ -403,8 +403,9 @@ export function TitleOptionsSettingsGrid({
     ? t("title.defaultRootFolder", { path: currentRootPath })
     : currentRootPath;
   const inheritedQualityProfileName = inheritedQualityProfileId
-    ? qualityProfiles.find((profile) => profile.id === inheritedQualityProfileId)
-        ?.name
+    ? qualityProfiles.find(
+        (profile) => profile.id === inheritedQualityProfileId,
+      )?.name
     : undefined;
   const effectiveQualityProfile =
     (currentProfileId === INHERIT_VALUE

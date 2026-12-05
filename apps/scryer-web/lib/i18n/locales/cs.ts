@@ -5778,7 +5778,8 @@ const cs: LocaleDictionary = {
   "mediaFile.submitBadReport": "Odeslat hlášení",
   "mediaFile.markBadSubmitted": "Hlášení vadného média bylo odesláno",
   "mediaFile.markBadApplied": "Soubor byl označen jako vadný",
-  "mediaFile.markBadDeleting": "Soubor označen jako vadný. Mažu ho a hledám náhradu.",
+  "mediaFile.markBadDeleting":
+    "Soubor označen jako vadný. Mažu ho a hledám náhradu.",
   "mediaFile.markBadSubmitFailed":
     "Hlášení se nepodařilo odeslat. Ověřte, že je tato verze stále dostupná, a zkuste to znovu.",
   "mediaIssue.reviewTitle": "Kontrola vadných médií",

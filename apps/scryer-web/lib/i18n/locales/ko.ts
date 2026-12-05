@@ -8660,7 +8660,8 @@ const ko: LocaleDictionary = {
   "mediaFile.submitBadReport": "신고 제출",
   "mediaFile.markBadSubmitted": "불량 미디어 신고를 제출했습니다",
   "mediaFile.markBadApplied": "파일을 불량으로 표시했습니다",
-  "mediaFile.markBadDeleting": "파일을 불량으로 표시했습니다. 삭제하고 대체 파일을 검색하는 중입니다.",
+  "mediaFile.markBadDeleting":
+    "파일을 불량으로 표시했습니다. 삭제하고 대체 파일을 검색하는 중입니다.",
   "mediaFile.markBadSubmitFailed":
     "신고를 제출할 수 없습니다. 이 버전을 아직 사용할 수 있는지 확인하고 다시 시도하세요.",
   "mediaIssue.reviewTitle": "불량 미디어 검토",

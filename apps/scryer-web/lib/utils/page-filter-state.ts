@@ -138,7 +138,9 @@ function normalizeChoice<Value extends string>(
 }
 
 /** The title conditions read from storage, as the catalog reads its own. */
-export function normalizeTitleConditions(value: unknown): TitleCatalogAdvancedFilters {
+export function normalizeTitleConditions(
+  value: unknown,
+): TitleCatalogAdvancedFilters {
   return normalizeCatalogFilters({ advanced: value }).advanced;
 }
 
@@ -326,7 +328,9 @@ export function historyFilterSignature(state: HistoryFilterState): string {
 }
 
 /** Conditions in a title filter, counted the way the catalog counts its own. */
-export function titleConditionCount(title: TitleCatalogAdvancedFilters): number {
+export function titleConditionCount(
+  title: TitleCatalogAdvancedFilters,
+): number {
   return catalogFilterConditionCount({
     query: "",
     libraryIds: [],
@@ -335,7 +339,10 @@ export function titleConditionCount(title: TitleCatalogAdvancedFilters): number 
   });
 }
 
-export function choiceCount(choice: { include: unknown; exclude: unknown }): number {
+export function choiceCount(choice: {
+  include: unknown;
+  exclude: unknown;
+}): number {
   return (choice.include ? 1 : 0) + (choice.exclude ? 1 : 0);
 }
 

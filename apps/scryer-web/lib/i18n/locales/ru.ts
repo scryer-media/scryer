@@ -3003,7 +3003,8 @@ const ru: LocaleDictionary = {
   "mediaFile.submitBadReport": "Отправить жалобу",
   "mediaFile.markBadSubmitted": "Сообщение о плохом медиа отправлено",
   "mediaFile.markBadApplied": "Файл помечен как плохой",
-  "mediaFile.markBadDeleting": "Файл помечен как плохой. Удаляем его и ищем замену.",
+  "mediaFile.markBadDeleting":
+    "Файл помечен как плохой. Удаляем его и ищем замену.",
   "mediaFile.markBadSubmitFailed": "Не удалось отправить сообщение",
   "mediaIssue.reviewTitle": "Проверка проблем с медиа",
   "mediaIssue.reviewHint":

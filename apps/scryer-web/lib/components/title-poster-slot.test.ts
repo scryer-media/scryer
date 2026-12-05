@@ -68,7 +68,10 @@ test("a dated title shows the poster a media server is sent", async () => {
     // route's dated copy, a new one each day. Its words are for screen
     // readers only; the image draws the countdown.
     const today = render(dated(0), "/posters/fixture.avif");
-    assert.equal(imageSrc(today), "/posters/fixture.avif?countdown=2031-01-01.0");
+    assert.equal(
+      imageSrc(today),
+      "/posters/fixture.avif?countdown=2031-01-01.0",
+    );
     assert.equal(note(today), "0");
     assert.match(today, /\[media\.posterCountdown\.leavingToday\]/);
     assert.match(today, /class="sr-only"/);

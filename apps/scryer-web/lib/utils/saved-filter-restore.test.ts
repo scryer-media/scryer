@@ -27,12 +27,23 @@ const usable = (item: SavedFilterRecord) => item.name !== "blocked";
 test("the default wins on the first open", () => {
   const items = [record("a"), record("b", { defaultFor: ["WANTED"] })];
   assert.equal(
-    savedFilterToRestore({ scope: "WANTED", items, activeId: "a", firstOpen: true, usable })?.id,
+    savedFilterToRestore({
+      scope: "WANTED",
+      items,
+      activeId: "a",
+      firstOpen: true,
+      usable,
+    })?.id,
     "b",
   );
   assert.equal(
-    savedFilterToRestore({ scope: "WANTED", items, activeId: "a", firstOpen: false, usable })
-      ?.id,
+    savedFilterToRestore({
+      scope: "WANTED",
+      items,
+      activeId: "a",
+      firstOpen: false,
+      usable,
+    })?.id,
     "a",
   );
 });
@@ -43,13 +54,22 @@ test("a filter that cannot be used is never restored", () => {
     record("b", { name: "blocked" }),
   ];
   assert.equal(
-    savedFilterToRestore({ scope: "WANTED", items, activeId: "b", firstOpen: true, usable }),
+    savedFilterToRestore({
+      scope: "WANTED",
+      items,
+      activeId: "b",
+      firstOpen: true,
+      usable,
+    }),
     null,
   );
   assert.equal(
     savedFilterToRestore({
       scope: "WANTED",
-      items: [record("a", { name: "blocked", defaultFor: ["WANTED"] }), record("c")],
+      items: [
+        record("a", { name: "blocked", defaultFor: ["WANTED"] }),
+        record("c"),
+      ],
       activeId: "c",
       firstOpen: true,
       usable,

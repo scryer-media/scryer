@@ -365,22 +365,33 @@ test("an approval sends no quality profile choice until its switches load", () =
     { key: "q00000000000000a2", qualityProfileName: "Other Extra" },
   ];
   // Not loaded yet, or the load failed: nothing is sent.
-  assert.equal(approvalDisabledQualityProfileKeys(null, "request-1"), undefined);
+  assert.equal(
+    approvalDisabledQualityProfileKeys(null, "request-1"),
+    undefined,
+  );
   assert.equal(
     updatedApprovalProfileChoice(null, "request-1", ["q00000000000000a1"]),
     null,
   );
   // A library that adds none has nothing to choose.
-  assert.equal(loadedApprovalProfileChoice("request-1", [], ["Sample Extra"]), null);
+  assert.equal(
+    loadedApprovalProfileChoice("request-1", [], ["Sample Extra"]),
+    null,
+  );
 
   // Loaded: the rule's names start switched off, and an empty choice is sent
   // as one.
-  const loaded = loadedApprovalProfileChoice("request-1", rows, ["Sample Extra"]);
+  const loaded = loadedApprovalProfileChoice("request-1", rows, [
+    "Sample Extra",
+  ]);
   assert.deepEqual(approvalDisabledQualityProfileKeys(loaded, "request-1"), [
     "q00000000000000a1",
   ]);
   const cleared = updatedApprovalProfileChoice(loaded, "request-1", []);
-  assert.deepEqual(approvalDisabledQualityProfileKeys(cleared, "request-1"), []);
+  assert.deepEqual(
+    approvalDisabledQualityProfileKeys(cleared, "request-1"),
+    [],
+  );
 
   // The approver's toggles stay with their request, never another's.
   const toggled = updatedApprovalProfileChoice(loaded, "request-1", [
@@ -389,9 +400,9 @@ test("an approval sends no quality profile choice until its switches load", () =
   assert.deepEqual(approvalDisabledQualityProfileKeys(toggled, "request-1"), [
     "q00000000000000a2",
   ]);
-  assert.equal(approvalDisabledQualityProfileKeys(toggled, "request-2"), undefined);
   assert.equal(
-    updatedApprovalProfileChoice(toggled, "request-2", []),
-    toggled,
+    approvalDisabledQualityProfileKeys(toggled, "request-2"),
+    undefined,
   );
+  assert.equal(updatedApprovalProfileChoice(toggled, "request-2", []), toggled);
 });

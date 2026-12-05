@@ -8994,7 +8994,8 @@ const es: LocaleDictionary = {
   "mediaFile.submitBadReport": "Enviar informe",
   "mediaFile.markBadSubmitted": "Informe de multimedia defectuoso enviado",
   "mediaFile.markBadApplied": "Archivo marcado como defectuoso",
-  "mediaFile.markBadDeleting": "Archivo marcado como defectuoso. Eliminándolo y buscando un reemplazo.",
+  "mediaFile.markBadDeleting":
+    "Archivo marcado como defectuoso. Eliminándolo y buscando un reemplazo.",
   "mediaFile.markBadSubmitFailed":
     "No se pudo enviar el informe. Comprueba que esta versión sigue disponible e inténtalo de nuevo.",
   "mediaIssue.reviewTitle": "Revisión de multimedia defectuoso",

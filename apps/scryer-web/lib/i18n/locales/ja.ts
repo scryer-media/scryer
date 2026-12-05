@@ -8871,7 +8871,8 @@ const ja: LocaleDictionary = {
   "mediaFile.submitBadReport": "報告を送信",
   "mediaFile.markBadSubmitted": "不良メディアの報告を送信しました",
   "mediaFile.markBadApplied": "ファイルを不良としてマークしました",
-  "mediaFile.markBadDeleting": "ファイルを不良としてマークしました。削除して代わりを検索しています。",
+  "mediaFile.markBadDeleting":
+    "ファイルを不良としてマークしました。削除して代わりを検索しています。",
   "mediaFile.markBadSubmitFailed":
     "報告を送信できませんでした。このバージョンがまだ利用可能か確認して、もう一度お試しください。",
   "mediaIssue.reviewTitle": "不良メディアの確認",

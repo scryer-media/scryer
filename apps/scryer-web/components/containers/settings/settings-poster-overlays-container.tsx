@@ -53,15 +53,15 @@ export function SettingsPosterOverlaysContainer({
   const [settingsDraft, setSettingsDraft] = React.useState({
     reconcileHours: "",
   });
-  const [templateDraft, setTemplateDraft] = React.useState<PosterOverlayTemplateDraft | null>(
-    null,
-  );
-  const [validation, setValidation] = React.useState<PosterOverlayTemplateValidation | null>(
-    null,
-  );
+  const [templateDraft, setTemplateDraft] =
+    React.useState<PosterOverlayTemplateDraft | null>(null);
+  const [validation, setValidation] =
+    React.useState<PosterOverlayTemplateValidation | null>(null);
   const [sample, setSample] = React.useState<PosterOverlaySample | null>(null);
   const [confirmRevert, setConfirmRevert] = React.useState(false);
-  const [pendingDeleteId, setPendingDeleteId] = React.useState<string | null>(null);
+  const [pendingDeleteId, setPendingDeleteId] = React.useState<string | null>(
+    null,
+  );
 
   // Mirror stored settings into the form whenever the server copy changes.
   const storedInterval = overview?.settings.reconcileIntervalSeconds;
@@ -93,11 +93,13 @@ export function SettingsPosterOverlaysContainer({
           // The commonest values rather than the newest, so the first
           // preview looks like a typical library title.
           videoCodec:
-            sampleOptions.videoCodec.find((option) => option.token === "h265")?.token ??
+            sampleOptions.videoCodec.find((option) => option.token === "h265")
+              ?.token ??
             sampleOptions.videoCodec[0]?.token ??
             "",
           source:
-            sampleOptions.source.find((option) => option.token === "bluray")?.token ??
+            sampleOptions.source.find((option) => option.token === "bluray")
+              ?.token ??
             sampleOptions.source[0]?.token ??
             "",
           lifecycleDaysLeft: "",
@@ -107,11 +109,16 @@ export function SettingsPosterOverlaysContainer({
   const activeSample = sample ?? EMPTY_SAMPLE;
   // Preview on a poster from the first enabled library's kind, so a series
   // template is checked against a series poster.
-  const firstEnabledFacet = overview?.libraries.find((library) => library.enabled)?.facet;
-  const [previewFacet, setPreviewFacet] = React.useState<PosterOverlayPreviewFacet | null>(null);
+  const firstEnabledFacet = overview?.libraries.find(
+    (library) => library.enabled,
+  )?.facet;
+  const [previewFacet, setPreviewFacet] =
+    React.useState<PosterOverlayPreviewFacet | null>(null);
   const activePreviewFacet: PosterOverlayPreviewFacet =
     previewFacet ??
-    (firstEnabledFacet === "series" || firstEnabledFacet === "anime" ? firstEnabledFacet : "movie");
+    (firstEnabledFacet === "series" || firstEnabledFacet === "anime"
+      ? firstEnabledFacet
+      : "movie");
   const { preview, shuffle: shufflePreview } = usePosterOverlayPreview(
     templateDraft && sample ? templateDraft.svg : null,
     activeSample,
@@ -196,7 +203,9 @@ export function SettingsPosterOverlaysContainer({
   const pendingDeleteTemplate = React.useMemo(
     () =>
       pendingDeleteId
-        ? (overview?.templates.find((template) => template.id === pendingDeleteId) ?? null)
+        ? (overview?.templates.find(
+            (template) => template.id === pendingDeleteId,
+          ) ?? null)
         : null,
     [overview?.templates, pendingDeleteId],
   );
@@ -216,7 +225,9 @@ export function SettingsPosterOverlaysContainer({
         settingsDraft={settingsDraft}
         setSettingsDraft={setSettingsDraft}
         onSaveSettings={saveSettings}
-        onSetShowDeletionDates={(show) => void overlays.setShowDeletionDates(show)}
+        onSetShowDeletionDates={(show) =>
+          void overlays.setShowDeletionDates(show)
+        }
         pushTargets={push.targets}
         pushLoadError={push.loadError}
         pushBusy={push.busy}
@@ -271,7 +282,10 @@ export function SettingsPosterOverlaysContainer({
         confirmButtonId="settings-poster-overlays-template-delete-confirm"
         isBusy={overlays.busy}
         onConfirm={async () => {
-          if (pendingDeleteId && (await overlays.deleteTemplate(pendingDeleteId))) {
+          if (
+            pendingDeleteId &&
+            (await overlays.deleteTemplate(pendingDeleteId))
+          ) {
             if (templateDraft?.id === pendingDeleteId) {
               setTemplateDraft(null);
             }

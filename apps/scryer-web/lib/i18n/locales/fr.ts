@@ -9019,7 +9019,8 @@ const fr: LocaleDictionary = {
   "mediaFile.submitBadReport": "Envoyer le signalement",
   "mediaFile.markBadSubmitted": "Signalement de média défectueux envoyé",
   "mediaFile.markBadApplied": "Fichier marqué comme défectueux",
-  "mediaFile.markBadDeleting": "Fichier marqué comme défectueux. Suppression et recherche d’un remplacement en cours.",
+  "mediaFile.markBadDeleting":
+    "Fichier marqué comme défectueux. Suppression et recherche d’un remplacement en cours.",
   "mediaFile.markBadSubmitFailed":
     "Le signalement n'a pas pu être envoyé. Vérifiez que cette version est toujours disponible, puis réessayez.",
   "mediaIssue.reviewTitle": "Examen des médias défectueux",

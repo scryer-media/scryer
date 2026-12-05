@@ -8944,7 +8944,8 @@ const de: LocaleDictionary = {
   "mediaFile.submitBadReport": "Meldung absenden",
   "mediaFile.markBadSubmitted": "Meldung über fehlerhafte Medien abgesendet",
   "mediaFile.markBadApplied": "Datei als fehlerhaft markiert",
-  "mediaFile.markBadDeleting": "Datei als fehlerhaft markiert. Sie wird gelöscht und nach Ersatz gesucht.",
+  "mediaFile.markBadDeleting":
+    "Datei als fehlerhaft markiert. Sie wird gelöscht und nach Ersatz gesucht.",
   "mediaFile.markBadSubmitFailed":
     "Die Meldung konnte nicht abgesendet werden. Prüfe, ob diese Version noch verfügbar ist, und versuche es erneut.",
   "mediaIssue.reviewTitle": "Prüfung fehlerhafter Medien",

@@ -319,7 +319,8 @@ function ProfileListEditor({
   const byChoiceOrder = React.useMemo(() => {
     const rank = new Map(allChoiceValues.map((value, index) => [value, index]));
     return (left: ProfileListChoice, right: ProfileListChoice) =>
-      (rank.get(left.value) ?? rank.size) - (rank.get(right.value) ?? rank.size) ||
+      (rank.get(left.value) ?? rank.size) -
+        (rank.get(right.value) ?? rank.size) ||
       left.label.localeCompare(right.label);
   }, [allChoiceValues]);
   const sortedAllowedValues = React.useMemo(
@@ -350,7 +351,13 @@ function ProfileListEditor({
         label: optionByValue.get(value) ?? value,
       }))
       .sort(byChoiceOrder);
-  }, [allChoiceValues, sortedAllowedValues, deniedSet, optionByValue, byChoiceOrder]);
+  }, [
+    allChoiceValues,
+    sortedAllowedValues,
+    deniedSet,
+    optionByValue,
+    byChoiceOrder,
+  ]);
   const sortedDenied = React.useMemo(
     () =>
       sortedDeniedValues
@@ -1022,7 +1029,9 @@ export function SettingsQualityProfilesSection({
                       value={qualityProfileDraft.name}
                       aria-invalid={nameMissing || undefined}
                       aria-describedby={
-                        nameMissing ? "settings-quality-profile-name-error" : undefined
+                        nameMissing
+                          ? "settings-quality-profile-name-error"
+                          : undefined
                       }
                       onChange={(event) => {
                         setNameMissing(false);

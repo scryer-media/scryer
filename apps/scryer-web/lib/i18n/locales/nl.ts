@@ -8902,7 +8902,8 @@ const nl: LocaleDictionary = {
   "mediaFile.submitBadReport": "Melding versturen",
   "mediaFile.markBadSubmitted": "Melding van slechte media verstuurd",
   "mediaFile.markBadApplied": "Bestand als slecht gemarkeerd",
-  "mediaFile.markBadDeleting": "Bestand als slecht gemarkeerd. Het wordt verwijderd en er wordt naar een vervanging gezocht.",
+  "mediaFile.markBadDeleting":
+    "Bestand als slecht gemarkeerd. Het wordt verwijderd en er wordt naar een vervanging gezocht.",
   "mediaFile.markBadSubmitFailed":
     "De melding kon niet worden verstuurd. Controleer of deze versie nog beschikbaar is en probeer het opnieuw.",
   "mediaIssue.reviewTitle": "Beoordeling van slechte media",

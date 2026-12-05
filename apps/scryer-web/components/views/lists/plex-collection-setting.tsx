@@ -44,13 +44,16 @@ type PlexCollectionSettingProps = {
  * Whether a public list is mirrored into Plex as a collection named after
  * it. Loads its own state so the list panel only has to place it.
  */
-export function PlexCollectionSetting({ subscriptionId }: PlexCollectionSettingProps) {
+export function PlexCollectionSetting({
+  subscriptionId,
+}: PlexCollectionSettingProps) {
   const client = useClient();
   const t = useTranslate();
   const showStatus = useGlobalStatus();
   const [lists, setLists] = React.useState<PlexCollectionList[]>([]);
   const [orderOpen, setOrderOpen] = React.useState(false);
-  const list = lists.find((entry) => entry.subscriptionId === subscriptionId) ?? null;
+  const list =
+    lists.find((entry) => entry.subscriptionId === subscriptionId) ?? null;
   const [busy, setBusy] = React.useState(false);
 
   const reload = React.useCallback(async () => {
@@ -82,7 +85,9 @@ export function PlexCollectionSetting({ subscriptionId }: PlexCollectionSettingP
 
   const syncNow = async () => {
     setBusy(true);
-    const result = await client.mutation(syncPlexCollectionsMutation, {}).toPromise();
+    const result = await client
+      .mutation(syncPlexCollectionsMutation, {})
+      .toPromise();
     showStatus(
       result.error
         ? result.error.message || t("lists.plexCollection.syncFailed")
@@ -102,10 +107,15 @@ export function PlexCollectionSetting({ subscriptionId }: PlexCollectionSettingP
         />
         {t("lists.plexCollection.toggle")}
       </label>
-      <p className="text-[12.5px] text-[var(--scry-muted)]">{t("lists.plexCollection.help")}</p>
+      <p className="text-[12.5px] text-[var(--scry-muted)]">
+        {t("lists.plexCollection.help")}
+      </p>
       {list.enabled ? (
         <p className="text-[12.5px] text-[var(--scry-ink2)]">
-          {t("lists.plexCollection.status", { pushed: list.pushedItems, titles: list.titles })}
+          {t("lists.plexCollection.status", {
+            pushed: list.pushedItems,
+            titles: list.titles,
+          })}
         </p>
       ) : null}
       {list.failedItems > 0 ? (

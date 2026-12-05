@@ -8953,7 +8953,8 @@ const it: LocaleDictionary = {
   "mediaFile.submitBadReport": "Invia segnalazione",
   "mediaFile.markBadSubmitted": "Segnalazione di media difettoso inviata",
   "mediaFile.markBadApplied": "File contrassegnato come difettoso",
-  "mediaFile.markBadDeleting": "File contrassegnato come difettoso. Eliminazione e ricerca di un sostituto in corso.",
+  "mediaFile.markBadDeleting":
+    "File contrassegnato come difettoso. Eliminazione e ricerca di un sostituto in corso.",
   "mediaFile.markBadSubmitFailed":
     "Impossibile inviare la segnalazione. Verifica che questa versione sia ancora disponibile e riprova.",
   "mediaIssue.reviewTitle": "Revisione dei media difettosi",

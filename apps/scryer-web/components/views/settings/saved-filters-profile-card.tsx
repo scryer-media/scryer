@@ -157,7 +157,6 @@ export function SavedFiltersProfileCard() {
     if (!result.ok) fail(result.error, "savedFilters.deleteFailed");
   };
 
-
   return (
     <section id="settings-profile-saved-filters" className={CARD_CLASS}>
       <div className="space-y-1">

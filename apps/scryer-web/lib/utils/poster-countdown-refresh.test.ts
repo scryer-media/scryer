@@ -45,14 +45,19 @@ test("a surface reads again only for dates of the titles it shows", () => {
     false,
   );
   // A rule's settings changed, or the server's midnight passed.
-  assert.equal(changed(datesChanged({ library_id: null, title_ids: [] })), true);
+  assert.equal(
+    changed(datesChanged({ library_id: null, title_ids: [] })),
+    true,
+  );
   assert.equal(
     changed(datesChanged({ library_id: "library-1", title_ids: [] })),
     true,
   );
   assert.equal(changed(event("TITLE_UPDATED")), false);
   assert.equal(
-    lifecycleDeletionDatesChangedFor(new Set())(datesChanged({ title_ids: [] })),
+    lifecycleDeletionDatesChangedFor(new Set())(
+      datesChanged({ title_ids: [] }),
+    ),
     false,
   );
 });
@@ -70,7 +75,11 @@ test("countdowns read again are shared until no surface shows them", () => {
     notified += 1;
   });
   try {
-    storeRefreshedPosterCountdowns("owner-a", [key, other], new Map([[key, dated]]));
+    storeRefreshedPosterCountdowns(
+      "owner-a",
+      [key, other],
+      new Map([[key, dated]]),
+    );
     assert.deepEqual(refreshedPosterCountdown(key), dated);
     assert.equal(refreshedPosterCountdown(other), null, "no longer dated");
     assert.equal(notified, 1);
@@ -87,7 +96,11 @@ test("countdowns read again are shared until no surface shows them", () => {
 
     forgetRefreshedPosterCountdowns("owner-a");
     assert.equal(refreshedPosterCountdown(other), undefined);
-    assert.equal(refreshedPosterCountdown(key), stored, "owner-b still shows it");
+    assert.equal(
+      refreshedPosterCountdown(key),
+      stored,
+      "owner-b still shows it",
+    );
     forgetRefreshedPosterCountdowns("owner-b");
     assert.equal(refreshedPosterCountdown(key), undefined);
   } finally {

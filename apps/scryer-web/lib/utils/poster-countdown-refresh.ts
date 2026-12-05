@@ -38,9 +38,7 @@ export function lifecycleDeletionDatesChangedFor(
       return false;
     }
     const payload = event.payloadJson as
-      | { data?: { title_ids?: unknown } }
-      | null
-      | undefined;
+      { data?: { title_ids?: unknown } } | null | undefined;
     const named = payload?.data?.title_ids;
     if (!Array.isArray(named) || named.length === 0) {
       return true;

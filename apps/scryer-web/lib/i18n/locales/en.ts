@@ -8759,7 +8759,8 @@ const en: LocaleDictionary = {
   "mediaFile.submitBadReport": "Submit report",
   "mediaFile.markBadSubmitted": "Bad-media report submitted",
   "mediaFile.markBadApplied": "File marked bad",
-  "mediaFile.markBadDeleting": "File marked bad. Deleting it and searching for a replacement.",
+  "mediaFile.markBadDeleting":
+    "File marked bad. Deleting it and searching for a replacement.",
   "mediaFile.markBadSubmitFailed":
     "The report could not be submitted. Check that this version is still available and try again.",
   "mediaIssue.reviewTitle": "Bad-media review",

@@ -51,9 +51,18 @@ test("the count drops at each server midnight across a spring-forward day", () =
     daysLeft: 3,
     rolloverAt: "2026-03-08T07:00:00Z",
   };
-  assert.equal(posterCountdownDaysLeft(saturday, at("2026-03-08T03:00:00Z")), 3);
-  assert.equal(posterCountdownDaysLeft(saturday, at("2026-03-08T06:59:59Z")), 3);
-  assert.equal(posterCountdownDaysLeft(saturday, at("2026-03-08T07:00:00Z")), 2);
+  assert.equal(
+    posterCountdownDaysLeft(saturday, at("2026-03-08T03:00:00Z")),
+    3,
+  );
+  assert.equal(
+    posterCountdownDaysLeft(saturday, at("2026-03-08T06:59:59Z")),
+    3,
+  );
+  assert.equal(
+    posterCountdownDaysLeft(saturday, at("2026-03-08T07:00:00Z")),
+    2,
+  );
 
   // Read again just after Sunday's midnight: the server names Monday's
   // midnight, 23 hours on, in MDT.
@@ -124,7 +133,10 @@ test("a surface waits for the earliest midnight still ahead", () => {
     at("2026-03-09T06:00:00Z"),
   );
   assert.equal(
-    earliestPosterCountdownRollover([countdown(3, "2026-03-08T07:00:00Z")], now),
+    earliestPosterCountdownRollover(
+      [countdown(3, "2026-03-08T07:00:00Z")],
+      now,
+    ),
     null,
   );
 });

@@ -88,10 +88,7 @@ export function usePosterCountdownRefresh(
     [titleIds],
   );
 
-  useEffect(
-    () => () => forgetRefreshedPosterCountdowns(owner),
-    [owner],
-  );
+  useEffect(() => () => forgetRefreshedPosterCountdowns(owner), [owner]);
 
   useEffect(() => {
     if (pause || titleIds.size === 0) {
@@ -107,9 +104,7 @@ export function usePosterCountdownRefresh(
             .map((item) => item.titleId),
         ),
       ];
-      const episodes = current.filter(
-        (item) => item.subject === "episode",
-      );
+      const episodes = current.filter((item) => item.subject === "episode");
       const keys: string[] = [];
       const countdowns = new Map<string, PosterCountdown>();
       const reads: Promise<void>[] = [];

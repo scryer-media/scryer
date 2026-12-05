@@ -20,7 +20,15 @@ export const MAX_FONT_SIZE = 400;
 export type OverlayTextAlign = "start" | "middle" | "end";
 
 export type OverlayBadgeKind =
-  "resolution" | "hdr" | "codec" | "source" | "audio" | "edition" | "status" | "ratings" | "custom";
+  | "resolution"
+  | "hdr"
+  | "codec"
+  | "source"
+  | "audio"
+  | "edition"
+  | "status"
+  | "ratings"
+  | "custom";
 
 /**
  * Rating sources a badge can show, in display order. `field` holds the
@@ -102,7 +110,10 @@ export type OverlayElement = {
 
 type BadgePreset = { showWhen: string; hideWhen: string; text: string };
 
-export const BADGE_PRESETS: Record<Exclude<OverlayBadgeKind, "custom" | "ratings">, BadgePreset> = {
+export const BADGE_PRESETS: Record<
+  Exclude<OverlayBadgeKind, "custom" | "ratings">,
+  BadgePreset
+> = {
   resolution: {
     showWhen: "resolution",
     hideWhen: "",
@@ -189,7 +200,10 @@ export function badgeKind(
   }
 }
 
-export function newElement(kind: OverlayBadgeKind, key: string): OverlayElement {
+export function newElement(
+  kind: OverlayBadgeKind,
+  key: string,
+): OverlayElement {
   const preset =
     kind === "custom"
       ? { showWhen: "", hideWhen: "", text: "TEXT" }
@@ -223,7 +237,9 @@ export function newElement(kind: OverlayBadgeKind, key: string): OverlayElement 
 /** Distance from one tile of a ratings badge to the next. */
 function stackStep(element: OverlayElement, ratings: OverlayRatings): number {
   const along =
-    ratings.direction === "down" || ratings.direction === "up" ? element.height : element.width;
+    ratings.direction === "down" || ratings.direction === "up"
+      ? element.height
+      : element.width;
   return along + ratings.gap;
 }
 
@@ -320,7 +336,12 @@ function textPadding(element: OverlayElement): number {
 /** `data-scryer-fit`: the box inside the padding the text must fit in. */
 function fitBox(element: OverlayElement): string {
   const padding = textPadding(element);
-  return [element.x + padding, element.y, Math.max(1, element.width - padding * 2), element.height]
+  return [
+    element.x + padding,
+    element.y,
+    Math.max(1, element.width - padding * 2),
+    element.height,
+  ]
     .map(formatNumber)
     .join(" ");
 }
@@ -362,7 +383,10 @@ function unescapeXml(value: string): string {
 }
 
 /** Logo box and score position inside one ratings tile. */
-function ratingTileLayout(element: OverlayElement, layout: OverlayRatingLayout) {
+function ratingTileLayout(
+  element: OverlayElement,
+  layout: OverlayRatingLayout,
+) {
   const padding = Math.round(Math.min(element.width, element.height) * 0.08);
   if (layout === "above") {
     const logoHeight = Math.round((element.height - padding * 2) * 0.55);
@@ -376,7 +400,8 @@ function ratingTileLayout(element: OverlayElement, layout: OverlayRatingLayout) 
       },
       textX: element.x + element.width / 2,
       baseline:
-        (textTop + element.y + element.height - padding) / 2 + element.fontSize * CAP_CENTER_RATIO,
+        (textTop + element.y + element.height - padding) / 2 +
+        element.fontSize * CAP_CENTER_RATIO,
     };
   }
   const logoWidth = Math.round((element.width - padding * 2) * 0.45);
@@ -389,11 +414,15 @@ function ratingTileLayout(element: OverlayElement, layout: OverlayRatingLayout) 
       height: element.height - padding * 2,
     },
     textX: (textLeft + element.x + element.width - padding) / 2,
-    baseline: element.y + element.height / 2 + element.fontSize * CAP_CENTER_RATIO,
+    baseline:
+      element.y + element.height / 2 + element.fontSize * CAP_CENTER_RATIO,
   };
 }
 
-function serializeRatings(element: OverlayElement, ratings: OverlayRatings): string {
+function serializeRatings(
+  element: OverlayElement,
+  ratings: OverlayRatings,
+): string {
   const tile = ratingTileLayout(element, ratings.layout);
   const rect = rectAttributes(element);
   const text = [
@@ -404,7 +433,9 @@ function serializeRatings(element: OverlayElement, ratings: OverlayRatings): str
     `font-size="${formatNumber(element.fontSize)}"`,
     `fill="${element.textColor}"`,
     `text-anchor="middle"`,
-    element.letterSpacing !== 0 ? `letter-spacing="${formatNumber(element.letterSpacing)}"` : "",
+    element.letterSpacing !== 0
+      ? `letter-spacing="${formatNumber(element.letterSpacing)}"`
+      : "",
   ]
     .filter(Boolean)
     .join(" ");
@@ -415,7 +446,9 @@ function serializeRatings(element: OverlayElement, ratings: OverlayRatings): str
     `height="${formatNumber(tile.logo.height)}"`,
   ].join(" ");
   const tiles = ratings.sources.map((token) => {
-    const source = RATING_SOURCES.find((candidate) => candidate.token === token)!;
+    const source = RATING_SOURCES.find(
+      (candidate) => candidate.token === token,
+    )!;
     const field = ratingField(token);
     return [
       `    <g data-scryer-if="${field}">`,
@@ -451,13 +484,16 @@ function serializeElement(element: OverlayElement): string {
     return serializeRatings(element, element.ratings);
   }
   const groupAttributes = [
-    element.showWhen.trim() ? ` data-scryer-if="${escapeAttribute(element.showWhen.trim())}"` : "",
+    element.showWhen.trim()
+      ? ` data-scryer-if="${escapeAttribute(element.showWhen.trim())}"`
+      : "",
     element.hideWhen.trim()
       ? ` data-scryer-unless="${escapeAttribute(element.hideWhen.trim())}"`
       : "",
   ].join("");
   const rect = rectAttributes(element);
-  const baseline = element.y + element.height / 2 + element.fontSize * CAP_CENTER_RATIO;
+  const baseline =
+    element.y + element.height / 2 + element.fontSize * CAP_CENTER_RATIO;
   const text = [
     `x="${formatNumber(textAnchorX(element))}"`,
     `y="${formatNumber(baseline)}"`,
@@ -466,7 +502,9 @@ function serializeElement(element: OverlayElement): string {
     `font-size="${formatNumber(element.fontSize)}"`,
     `fill="${element.textColor}"`,
     `text-anchor="${element.align}"`,
-    element.letterSpacing !== 0 ? `letter-spacing="${formatNumber(element.letterSpacing)}"` : "",
+    element.letterSpacing !== 0
+      ? `letter-spacing="${formatNumber(element.letterSpacing)}"`
+      : "",
     element.logos ? `data-scryer-logos="true"` : "",
     element.fitLines > 0 ? `data-scryer-fit="${fitBox(element)}"` : "",
     element.fitLines > 1 ? `data-scryer-fit-lines="${element.fitLines}"` : "",
@@ -495,18 +533,27 @@ const ATTRIBUTE_PATTERN = /([\w:-]+)\s*=\s*"([^"]*)"/g;
 /** Attributes of a start tag, or null if anything in it is not `name="value"`. */
 function parseAttributes(source: string): Map<string, string> | null {
   const attributes = new Map<string, string>();
-  const rest = source.replace(ATTRIBUTE_PATTERN, (_, name: string, value: string) => {
-    attributes.set(name, unescapeXml(value));
-    return "";
-  });
+  const rest = source.replace(
+    ATTRIBUTE_PATTERN,
+    (_, name: string, value: string) => {
+      attributes.set(name, unescapeXml(value));
+      return "";
+    },
+  );
   return rest.trim() === "" ? attributes : null;
 }
 
-function onlyKnown(attributes: Map<string, string>, allowed: readonly string[]): boolean {
+function onlyKnown(
+  attributes: Map<string, string>,
+  allowed: readonly string[],
+): boolean {
   return [...attributes.keys()].every((name) => allowed.includes(name));
 }
 
-function parseNumber(value: string | undefined, fallback: number): number | null {
+function parseNumber(
+  value: string | undefined,
+  fallback: number,
+): number | null {
   if (value === undefined) {
     return fallback;
   }
@@ -515,7 +562,10 @@ function parseNumber(value: string | undefined, fallback: number): number | null
 }
 
 /** `#rgb` or `#rrggbb` as lowercase `#rrggbb`; anything else is unsupported. */
-function parseHexColor(value: string | undefined, fallback: string): string | null {
+function parseHexColor(
+  value: string | undefined,
+  fallback: string,
+): string | null {
   if (value === undefined) {
     return fallback;
   }
@@ -530,7 +580,15 @@ function parseHexColor(value: string | undefined, fallback: string): string | nu
 }
 
 const GROUP_ATTRIBUTES = ["data-scryer-if", "data-scryer-unless"] as const;
-const RECT_ATTRIBUTES = ["x", "y", "width", "height", "rx", "fill", "fill-opacity"] as const;
+const RECT_ATTRIBUTES = [
+  "x",
+  "y",
+  "width",
+  "height",
+  "rx",
+  "fill",
+  "fill-opacity",
+] as const;
 const TEXT_ATTRIBUTES = [
   "x",
   "y",
@@ -545,9 +603,13 @@ const TEXT_ATTRIBUTES = [
   "data-scryer-fit-lines",
 ] as const;
 
-const BADGE_PATTERN = /^<g\b([^>]*)>\s*<rect\b([^>]*?)\/>\s*<text\b([^>]*)>([^<]*)<\/text>\s*<\/g>/;
+const BADGE_PATTERN =
+  /^<g\b([^>]*)>\s*<rect\b([^>]*?)\/>\s*<text\b([^>]*)>([^<]*)<\/text>\s*<\/g>/;
 
-function parseBadge(match: RegExpExecArray, key: string): OverlayElement | null {
+function parseBadge(
+  match: RegExpExecArray,
+  key: string,
+): OverlayElement | null {
   const [, groupSource, rectSource, textSource, textContent] = match;
   return parseBadgeParts(
     groupSource ?? "",
@@ -596,8 +658,21 @@ function parseBadgeParts(
   const letterSpacing = parseNumber(text.get("letter-spacing"), 0);
   const background = parseHexColor(rect.get("fill"), "#000000");
   const textColor = parseHexColor(text.get("fill"), "#000000");
-  const values = [x, y, width, height, radius, backgroundOpacity, fontSize, letterSpacing];
-  if (values.some((value) => value === null || Number.isNaN(value)) || !background || !textColor) {
+  const values = [
+    x,
+    y,
+    width,
+    height,
+    radius,
+    backgroundOpacity,
+    fontSize,
+    letterSpacing,
+  ];
+  if (
+    values.some((value) => value === null || Number.isNaN(value)) ||
+    !background ||
+    !textColor
+  ) {
     return null;
   }
   const element: OverlayElement = {
@@ -652,7 +727,10 @@ function normalizeMarkup(markup: string): string {
  * A ratings badge, accepted only when writing it back out reproduces the
  * markup exactly: anything hand-edited stays with the SVG editor.
  */
-function parseRatings(match: RegExpExecArray, key: string): OverlayElement | null {
+function parseRatings(
+  match: RegExpExecArray,
+  key: string,
+): OverlayElement | null {
   const [source, direction, stepSource, inner] = match;
   const tiles = [...(inner ?? "").matchAll(RATING_TILE_PATTERN)];
   const first = tiles[0];
@@ -673,7 +751,10 @@ function parseRatings(match: RegExpExecArray, key: string): OverlayElement | nul
     sources.push(known.token);
   }
   const stackDirection = direction as OverlayStackDirection;
-  const along = stackDirection === "down" || stackDirection === "up" ? tile.height : tile.width;
+  const along =
+    stackDirection === "down" || stackDirection === "up"
+      ? tile.height
+      : tile.width;
   for (const layout of ["above", "beside"] as const) {
     const ratings: OverlayRatings = {
       sources,
@@ -687,20 +768,27 @@ function parseRatings(match: RegExpExecArray, key: string): OverlayElement | nul
       align: "middle",
       ratings,
     };
-    if (normalizeMarkup(serializeRatings(element, ratings)) === normalizeMarkup(source ?? "")) {
+    if (
+      normalizeMarkup(serializeRatings(element, ratings)) ===
+      normalizeMarkup(source ?? "")
+    ) {
       return element;
     }
   }
   return null;
 }
 
-const ROOT_PATTERN = /^\s*(?:<\?xml[^>]*\?>\s*)?<svg\b([^>]*)>([\s\S]*)<\/svg>\s*$/;
+const ROOT_PATTERN =
+  /^\s*(?:<\?xml[^>]*\?>\s*)?<svg\b([^>]*)>([\s\S]*)<\/svg>\s*$/;
 
 /**
  * Badges in a template, or null when the template uses anything the visual
  * editor cannot represent faithfully. `makeKey` supplies each badge's key.
  */
-export function parseOverlay(svg: string, makeKey: () => string): OverlayElement[] | null {
+export function parseOverlay(
+  svg: string,
+  makeKey: () => string,
+): OverlayElement[] | null {
   const root = ROOT_PATTERN.exec(svg);
   if (!root) {
     return null;
@@ -777,7 +865,9 @@ function isConditionField(value: string): value is ConditionField {
 }
 
 /** One clause, `field` or `field=a|b`; null for anything richer. */
-function parseClause(raw: string): { field: ConditionField; values: string[] | null } | null {
+function parseClause(
+  raw: string,
+): { field: ConditionField; values: string[] | null } | null {
   const clause = raw.trim();
   if (clause.includes(";") || clause.includes("!=")) {
     return null;
@@ -804,7 +894,10 @@ function parseClause(raw: string): { field: ConditionField; values: string[] | n
  * dropdowns cannot show (several clauses, `!=`, two different fields, or a
  * label field). Those stay editable as text.
  */
-export function parseBadgeCondition(showWhen: string, hideWhen: string): BadgeCondition | null {
+export function parseBadgeCondition(
+  showWhen: string,
+  hideWhen: string,
+): BadgeCondition | null {
   const show = showWhen.trim();
   const hide = hideWhen.trim();
   if (!show && !hide) {
@@ -847,7 +940,9 @@ export function formatBadgeCondition(condition: BadgeCondition): {
       ? condition.field
       : `${condition.field}=${condition.show.join("|")}`;
   const hideWhen =
-    condition.hide.length > 0 ? `${condition.field}=${condition.hide.join("|")}` : "";
+    condition.hide.length > 0
+      ? `${condition.field}=${condition.hide.join("|")}`
+      : "";
   return { showWhen, hideWhen };
 }
 

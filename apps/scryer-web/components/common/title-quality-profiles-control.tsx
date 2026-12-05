@@ -122,9 +122,7 @@ export function TitleQualityProfilesControl({
               data-ui="title-quality-profile-row"
               data-quality-profile-key={profile.key}
               data-quality-profile-enabled={String(profile.enabled)}
-              data-quality-profile-title-choice={String(
-                profile.hasTitleChoice,
-              )}
+              data-quality-profile-title-choice={String(profile.hasTitleChoice)}
               className="flex flex-wrap items-center justify-between gap-2"
             >
               <label htmlFor={switchId} className="text-sm">

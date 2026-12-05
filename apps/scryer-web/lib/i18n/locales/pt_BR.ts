@@ -8955,7 +8955,8 @@ const pt_BR: LocaleDictionary = {
   "mediaFile.submitBadReport": "Enviar relatório",
   "mediaFile.markBadSubmitted": "Relatório de mídia ruim enviado",
   "mediaFile.markBadApplied": "Arquivo marcado como ruim",
-  "mediaFile.markBadDeleting": "Arquivo marcado como ruim. Excluindo e buscando um substituto.",
+  "mediaFile.markBadDeleting":
+    "Arquivo marcado como ruim. Excluindo e buscando um substituto.",
   "mediaFile.markBadSubmitFailed":
     "Não foi possível enviar o relatório. Verifique se esta versão ainda está disponível e tente novamente.",
   "mediaIssue.reviewTitle": "Revisão de mídia ruim",
