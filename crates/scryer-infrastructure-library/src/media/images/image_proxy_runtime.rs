@@ -730,15 +730,13 @@ impl ImageProxyRuntime {
     async fn write_cache_file_at(&self, path: &Path, bytes: &[u8]) -> AppResult<()> {
         self.conversions.invalidate(Some(path));
         self.create_cache_dir().await?;
-        let disk = Disk::process();
-        let temp = path.with_extension(format!("{}.part", uuid::Uuid::new_v4()));
-        let written = disk.write(&temp, bytes.to_vec(), Replace::Allowed, Access::Default);
-        written.await.map_err(cache_failure("write image cache"))?;
-        if let Err(error) = disk.move_replacing(&temp, path).await {
-            let _ = disk.remove(&temp, Remove::File).await;
-            return Err(cache_failure("atomically commit image cache")(error));
-        }
-        Ok(())
+        // A staging file a crash leaves behind is a file no row names, which
+        // the next reconcile removes.
+        Disk::process()
+            .write_atomic(path, bytes.to_vec(), Replace::Allowed, Access::Default)
+            .await
+            .map(drop)
+            .map_err(cache_failure("write image cache"))
     }
 
     async fn create_cache_dir(&self) -> AppResult<()> {
@@ -747,47 +745,86 @@ impl ImageProxyRuntime {
         created.map_err(cache_failure("create image cache"))
     }
 
-    // disk-guard: each entry's size comes from its own directory entry, which
-    // costs no call on Windows and one lstat on unix; the owner's listing
-    // either leaves the size out or reads every entry's kind first.
-    #[allow(clippy::disallowed_methods)]
+    /// Brings the cache folder and its rows into agreement: a file no row
+    /// names is removed, and a row whose file is missing or of the wrong
+    /// size loses both. One visit of the folder answers which files exist;
+    /// each file a row could name is measured from its own directory entry
+    /// (no call on Windows, one `fstatat` on unix), and nothing else is
+    /// probed.
     async fn reconcile_cache_state(&self) -> AppResult<()> {
         self.create_cache_dir().await?;
         let entries = self.repository.list_image_proxy_cache_entries_lru().await?;
-        let mut expected = HashMap::new();
-        for entry in entries {
-            expected.insert(self.existing_cache_path(&entry).await, entry);
-        }
-        let mut files = tokio::fs::read_dir(&self.cache_dir)
+        let candidates: std::collections::HashSet<PathBuf> = entries
+            .iter()
+            .flat_map(|entry| {
+                let primary = self.entry_cache_path(entry);
+                let legacy = self.cache_path(&entry.token, &entry.variant);
+                [Some(primary.clone()), (legacy != primary).then_some(legacy)]
+            })
+            .flatten()
+            .collect();
+        let (listed, failure) = Disk::process()
+            .visit(
+                self.cache_dir.clone(),
+                (Vec::new(), None),
+                move |(listed, failure): &mut (Vec<(PathBuf, Option<u64>)>, Option<DiskError>),
+                      entry| match entry {
+                    Ok(entry) => {
+                        let len = candidates
+                            .contains(entry.path())
+                            .then(|| entry.len().ok())
+                            .flatten();
+                        listed.push((entry.into_path(), len));
+                        std::ops::ControlFlow::Continue(())
+                    }
+                    Err(error) => {
+                        *failure = Some(error);
+                        std::ops::ControlFlow::Break(())
+                    }
+                },
+            )
             .await
             .map_err(|error| {
-                AppError::Repository(format!("failed to inspect image cache: {error}"))
+                AppError::Repository(format!("failed to inspect image cache: {}", error.words()))
             })?;
+        let present: std::collections::HashSet<&Path> =
+            listed.iter().map(|(path, _)| path.as_path()).collect();
+        // The path each row's file lives at: the format's own name, or the
+        // format-independent one older AVIF responses used.
+        let mut expected = HashMap::new();
+        for entry in entries {
+            let primary = self.entry_cache_path(&entry);
+            let path = if entry.content_type == "image/avif" && !present.contains(primary.as_path())
+            {
+                self.cache_path(&entry.token, &entry.variant)
+            } else {
+                primary
+            };
+            expected.insert(path, entry);
+        }
         // Rows are deleted together at the end. The caller holds the cache
         // lifecycle lock for the whole pass, so nothing publishes in between;
         // on a failure, the rows already condemned are deleted before the
-        // error returns, as they were one at a time.
+        // error returns.
         let mut stale_rows = Vec::new();
         let scanned = async {
-            while let Some(file) = files.next_entry().await.map_err(|error| {
-                AppError::Repository(format!("failed to inspect image cache: {error}"))
-            })? {
-                let path = file.path();
-                let Some(entry) = expected.remove(&path) else {
-                    self.remove_cache_file(&path).await?;
+            for (path, len) in &listed {
+                let Some(entry) = expected.remove(path) else {
+                    self.remove_cache_file(path).await?;
                     continue;
                 };
-                let valid_size = file
-                    .metadata()
-                    .await
-                    .ok()
-                    .is_some_and(|metadata| metadata.len() == entry.byte_size.max(0) as u64);
-                if !valid_size {
-                    self.remove_cache_file(&path).await?;
+                if *len != Some(entry.byte_size.max(0) as u64) {
+                    self.remove_cache_file(path).await?;
                     stale_rows.push((entry.token, entry.variant));
                 }
             }
-            AppResult::Ok(())
+            match failure {
+                Some(error) => Err(AppError::Repository(format!(
+                    "failed to inspect image cache: {}",
+                    error.words()
+                ))),
+                None => AppResult::Ok(()),
+            }
         }
         .await;
         if scanned.is_ok() {
