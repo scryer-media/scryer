@@ -6255,3 +6255,94 @@ fn ordinal_season_before_disagreeing_episode_marker_stays_title() {
     assert_eq!(episode.season, Some(2), "{raw}: {episode:?}");
     assert_eq!(episode.episode_numbers, vec![5], "{raw}: {episode:?}");
 }
+
+fn series_episode(raw: &str) -> crate::ParsedEpisodeMetadata {
+    let target = context(ContextFacetHint::Series, "Show A");
+    crate::best_parse_for_target(raw, &target)
+        .episode
+        .unwrap_or_else(|| panic!("{raw}: no episode"))
+}
+
+#[test]
+fn stripped_punctuation_episode_run_reads_every_episode() {
+    let raw = "Show A S02E09 E10 HDTV x264-Grp";
+    let episode = series_episode(raw);
+    assert_eq!(episode.season, Some(2), "{raw}: {episode:?}");
+    assert_eq!(episode.episode_numbers, vec![9, 10], "{raw}: {episode:?}");
+    assert!(!episode.full_season, "{raw}: {episode:?}");
+}
+
+#[test]
+fn chained_x_episode_numbers_read_every_episode() {
+    let raw = "Show.A.2x04x05.720p.BluRay-Grp";
+    let episode = series_episode(raw);
+    assert_eq!(episode.season, Some(2), "{raw}: {episode:?}");
+    assert_eq!(episode.episode_numbers, vec![4, 5], "{raw}: {episode:?}");
+    assert!(!episode.full_season, "{raw}: {episode:?}");
+}
+
+#[test]
+fn bracketed_x_episode_range_reads_every_episode() {
+    let raw = "Show A - [02x01-x02] - Some Title";
+    let episode = series_episode(raw);
+    assert_eq!(episode.season, Some(2), "{raw}: {episode:?}");
+    assert_eq!(episode.episode_numbers, vec![1, 2], "{raw}: {episode:?}");
+    assert!(!episode.full_season, "{raw}: {episode:?}");
+}
+
+#[test]
+fn space_delimited_date_reads_as_an_air_date() {
+    let raw = "Show A 2011 04 18 Guest Name HDTV XviD-Grp";
+    let episode = series_episode(raw);
+    assert_eq!(
+        episode.air_date,
+        NaiveDate::from_ymd_opt(2011, 4, 18),
+        "{raw}: {episode:?}"
+    );
+}
+
+#[test]
+fn underscore_delimited_date_reads_as_an_air_date() {
+    let raw = "Show_A_2018_06_22_Guest_720p_HEVC_x265-Grp";
+    let episode = series_episode(raw);
+    assert_eq!(
+        episode.air_date,
+        NaiveDate::from_ymd_opt(2018, 6, 22),
+        "{raw}: {episode:?}"
+    );
+}
+
+#[test]
+fn day_first_dotted_date_reads_as_an_air_date() {
+    let raw = "Show.A.2012.16.02.PDTV.XviD-Grp";
+    let episode = series_episode(raw);
+    assert_eq!(
+        episode.air_date,
+        NaiveDate::from_ymd_opt(2012, 2, 16),
+        "{raw}: {episode:?}"
+    );
+}
+
+#[test]
+fn dotted_date_with_a_fused_part_reads_the_part() {
+    let raw = "Show.A.2015.09.07.Part2.720p.WEBRip.x264-Grp";
+    let episode = series_episode(raw);
+    assert_eq!(
+        episode.air_date,
+        NaiveDate::from_ymd_opt(2015, 9, 7),
+        "{raw}: {episode:?}"
+    );
+    assert_eq!(episode.daily_part, Some(2), "{raw}: {episode:?}");
+}
+
+#[test]
+fn a_spaced_episode_mark_joins_only_a_space_written_name_and_only_when_adjacent() {
+    for raw in [
+        "Show.A.S02E09.E12.HDTV.x264-Grp",
+        "Show A S02E09 Some Title E12 HDTV x264-Grp",
+    ] {
+        let episode = series_episode(raw);
+        assert_eq!(episode.season, Some(2), "{raw}: {episode:?}");
+        assert_eq!(episode.episode_numbers, vec![9], "{raw}: {episode:?}");
+    }
+}

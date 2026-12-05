@@ -8406,6 +8406,20 @@ fn parse_standard_episode_token(token: &str) -> Option<(Option<u32>, Vec<u32>)> 
             return None;
         }
         let season = season.parse::<u32>().ok()?;
+        // `2x04x05`: each further `x` adds the next episode.
+        if suffix.contains('X') {
+            let episode_numbers = suffix
+                .split('X')
+                .map(|part| {
+                    (!part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit()))
+                        .then(|| part.parse::<u32>().ok())
+                        .flatten()
+                })
+                .collect::<Option<Vec<_>>>()?;
+            return episode_numbers
+                .is_sorted_by(|left, right| left < right)
+                .then_some((Some(season), episode_numbers));
+        }
         let episode_numbers = parse_standard_episode_suffix(suffix)
             .or_else(|| parse_fused_standard_episode_suffix(suffix))?;
         return (!episode_numbers.is_empty()).then_some((Some(season), episode_numbers));
@@ -8778,12 +8792,36 @@ fn parse_hyphenated_standard_episode_range_at(
     let range_start = *episode_numbers.first()?;
     let mut range_end = range_start;
     let mut last_token = index;
+    // `2x01-x02`: the end repeats the start's `x` before its episode.
+    let x_form = {
+        let start = tokens[index].normalized.as_str();
+        !start.starts_with('S') && start.contains('X')
+    };
+    let space_delimited = punctuation_stripped_name(tokens);
     while let Some(next) = tokens.get(last_token + 1) {
-        if next.separator_before != SeparatorKind::Hyphen {
+        // `S02E09 E10` in a name written with spaces for its separators: the
+        // indexer took out the hyphen of `S02E09-E10`. Only an explicit `E`
+        // endpoint reads this way; a spaced bare number stays title.
+        let stripped_hyphen = space_delimited
+            && next.separator_before == SeparatorKind::Space
+            && next.normalized.strip_prefix('E').is_some_and(|digits| {
+                !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
+            });
+        if next.separator_before != SeparatorKind::Hyphen && !stripped_hyphen {
             break;
         }
         let endpoint = split_episode_revision(&next.normalized)
             .map_or(next.normalized.as_str(), |(episode, _)| episode);
+        let endpoint = if x_form {
+            endpoint
+                .strip_prefix('X')
+                .filter(|digits| {
+                    !digits.is_empty() && digits.bytes().all(|byte| byte.is_ascii_digit())
+                })
+                .unwrap_or(endpoint)
+        } else {
+            endpoint
+        };
         let bare_number = endpoint.bytes().all(|byte| byte.is_ascii_digit());
         // A spaced bare number is an episode title or an anime absolute slot.
         // Unambiguous ranges use a fused hyphen or an explicit E/SxxE endpoint.
@@ -8816,6 +8854,22 @@ fn parse_hyphenated_standard_episode_range_at(
         last_token += 1;
     }
     Some((season, (range_start..=range_end).collect(), last_token))
+}
+
+/// A name whose words are mostly separated by spaces, not dots or
+/// underscores: the shape an indexer leaves after taking a release name's
+/// punctuation out. The few dots inside tags (`DD5.1`, `H.264`) do not count
+/// against it.
+fn punctuation_stripped_name(tokens: &[Token]) -> bool {
+    let (mut spaces, mut marks) = (0usize, 0usize);
+    for token in tokens.iter().skip(1) {
+        match token.separator_before {
+            SeparatorKind::Space => spaces += 1,
+            SeparatorKind::Dot | SeparatorKind::Underscore => marks += 1,
+            _ => {}
+        }
+    }
+    spaces >= 2 && spaces > 2 * marks
 }
 
 pub(crate) fn parse_season_token(token: &str) -> Option<u32> {
@@ -10434,7 +10488,33 @@ fn parse_daily_at(tokens: &[Token], index: usize) -> Option<(NaiveDate, Vec<usiz
         (SeparatorKind::Space, SeparatorKind::Space)
     ) && month_from_name(second.normalized.as_str()).is_some()
         && (ordinal_day(first).is_some() || first.normalized.parse::<u32>().is_ok());
+    let numeric = |token: &Token| token.normalized.parse::<u32>().ok();
+    let year_of = |token: &Token| {
+        token
+            .normalized
+            .parse::<i32>()
+            .ok()
+            .filter(|year| (1900..=2099).contains(year))
+    };
+    // `2011 04 18`, `2018_06_22`: a year and two two-digit numbers joined by
+    // spaces or underscores, as indexers write a dotted date with its dots
+    // taken out. Only the year-first order, with both numbers written in two
+    // digits, reads this way.
+    let two_digits = |token: &Token| {
+        token.raw.len() == 2 && token.normalized.bytes().all(|b| b.is_ascii_digit())
+    };
+    let stripped_numeric = matches!(
+        (second.separator_before, third.separator_before),
+        (SeparatorKind::Space, SeparatorKind::Space)
+            | (SeparatorKind::Underscore, SeparatorKind::Underscore)
+    ) && first.bracket_depth == 0
+        && second.bracket_depth == 0
+        && third.bracket_depth == 0
+        && year_of(first).is_some()
+        && two_digits(second)
+        && two_digits(third);
     if !spaced_named
+        && !stripped_numeric
         && !matches!(
             (second.separator_before, third.separator_before),
             (SeparatorKind::Dot, SeparatorKind::Dot)
@@ -10444,20 +10524,14 @@ fn parse_daily_at(tokens: &[Token], index: usize) -> Option<(NaiveDate, Vec<usiz
         return None;
     }
 
-    let numeric = |token: &Token| token.normalized.parse::<u32>().ok();
-    let year_of = |token: &Token| {
-        token
-            .normalized
-            .parse::<i32>()
-            .ok()
-            .filter(|year| (1900..=2099).contains(year))
-    };
     let month_name = |token: &Token| month_from_name(token.normalized.as_str());
 
     let date = if let (Some(year), Some(month), Some(day)) =
         (year_of(first), numeric(second), numeric(third))
     {
+        // `2012.16.02`: no month 16, so the date is written day first.
         NaiveDate::from_ymd_opt(year, month, day)
+            .or_else(|| (month > 12).then(|| NaiveDate::from_ymd_opt(year, day, month))?)
     } else if let (Some(day), Some(month), Some(year)) =
         (numeric(first), numeric(second), year_of(third))
     {
@@ -10501,8 +10575,20 @@ fn daily_with_part(
     if part.is_some() {
         consumed.push(part_index);
         consumed.push(part_index + 1);
+        return (date, consumed, part);
     }
-    (date, consumed, part)
+    // `Part2`: the part number written onto the word.
+    let fused = tokens
+        .get(part_index)
+        .and_then(|token| token.normalized.strip_prefix("PART"))
+        .filter(|digits| {
+            (1..=2).contains(&digits.len()) && digits.bytes().all(|b| b.is_ascii_digit())
+        })
+        .and_then(|digits| digits.parse::<u32>().ok());
+    if fused.is_some() {
+        consumed.push(part_index);
+    }
+    (date, consumed, fused)
 }
 
 fn parse_fused_daily_date(token: &str) -> Option<NaiveDate> {
