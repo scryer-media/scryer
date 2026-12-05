@@ -12,8 +12,7 @@
 //! scalar one byte for byte (exit status 1 on any mismatch), then times the
 //! standard opaque cases with their peak heap, with source rows pushed as
 //! RGBA and as RGB, and a translucent logo through the premultiplied
-//! resize (`lanes=alpha`). Nothing is read from the network or written to
-//! disk.
+//! resize (`lanes=alpha`). Nothing is read from the network or written to disk.
 //!
 //! `--kernel NAME` (or `SCRYER_RESIZE_KERNEL=NAME`) times that kernel
 //! instead of the dispatched one; a known kernel this CPU lacks prints a
@@ -163,8 +162,9 @@ fn main() -> ExitCode {
     for case in &cases {
         for &size in &case.sizes {
             for lanes in [Lanes::Rgba, Lanes::Rgb] {
-                let (median, min) = time(|| case.resize(selected, lanes, size));
-                let (_, peak) = counting::peak(|| case.resize(selected, lanes, size));
+                let run = || case.resize(selected, lanes, size);
+                let (median, min) = time(run);
+                let (_, peak) = counting::peak(run);
                 println!(
                     "RESULT kernel={} lanes={} case={} size={}x{}->{}x{} median_ms={median:.3} min_ms={min:.3} peak_bytes={peak} per_200k_minutes={:.1}",
                     selected.name(),

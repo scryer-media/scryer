@@ -356,15 +356,24 @@ pub(super) enum Across {
     Bytes {
         /// RGBA: taps, source row, ring row.
         four: fn(&FixedTaps, &[u8], &mut [i16]),
-        /// RGB: taps, RGB row, the row widened to four bytes a pixel (read
-        /// only when `reads_widened`), ring row.
-        three: fn(&FixedTaps, &[u8], &[u8], &mut [i16]),
-        /// Whether `three` reads the widened row, so a resize makes one.
-        reads_widened: bool,
+        /// RGB: taps, source row, ring row.
+        three: fn(&FixedTaps, &[u8], &mut [i16]),
     },
     /// From the row paired once.
     #[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))]
     Paired(Paired),
+    /// Straight from the source bytes, keeping only the three colour sums
+    /// of each output pixel whether the row is RGBA or RGB.
+    #[cfg_attr(
+        not(any(target_arch = "aarch64", target_arch = "x86_64")),
+        allow(dead_code)
+    )]
+    Colour {
+        /// RGBA: taps, source row, ring row.
+        four: fn(&FixedTaps, &[u8], &mut [i16]),
+        /// RGB: taps, source row, ring row.
+        three: fn(&FixedTaps, &[u8], &mut [i16]),
+    },
 }
 
 /// One kernel's passes, resolved once per resize so that no row decides
@@ -382,8 +391,7 @@ pub(super) struct Passes {
 const SCALAR_PASSES: Passes = Passes {
     across: Across::Bytes {
         four: across_scalar::<4>,
-        three: |taps, rgb, _, out| across_scalar::<3>(taps, rgb, out),
-        reads_widened: false,
+        three: across_scalar::<3>,
     },
     down: down_scalar,
     widen: rgb_to_rgba_scalar,
@@ -413,7 +421,8 @@ impl Kernel {
 
 /// One source row of `L`-byte pixels from `from` pixels to `to`, filtered
 /// across into ring samples, `L` per output pixel, by `kernel`, through the
-/// same taps and buffers a resize would use.
+/// same taps and buffers a resize would use. A kernel that keeps only the
+/// colour sums of an RGBA row takes the fourth from the scalar kernel.
 #[cfg(test)]
 pub(super) fn across<const L: usize>(
     kernel: Kernel,
@@ -423,14 +432,12 @@ pub(super) fn across<const L: usize>(
 ) -> Vec<i16> {
     let mut out = vec![0i16; to as usize * L];
     match kernel.passes().across {
-        Across::Bytes { four, three, .. } => {
+        Across::Bytes { four, three } => {
             let taps = fixed_taps(from, to, true);
             if L == 4 {
                 four(&taps, source, &mut out);
             } else {
-                let mut widened = vec![0u8; from as usize * 4];
-                (kernel.passes().widen)(source, &mut widened);
-                three(&taps, source, &widened, &mut out);
+                three(&taps, source, &mut out);
             }
         }
         Across::Paired(paired) => {
@@ -442,6 +449,25 @@ pub(super) fn across<const L: usize>(
             } else {
                 (paired.pair3)(source, &mut row);
                 (paired.across3)(&taps, &row, &mut out);
+            }
+        }
+        Across::Colour { four, three } => {
+            let taps = fixed_taps(from, to, true);
+            let mut sums = vec![0i16; to as usize * 3];
+            if L == 4 {
+                four(&taps, source, &mut sums);
+                out = across::<4>(Kernel::Scalar, from, to, source);
+                for (out, sums) in out
+                    .as_chunks_mut::<4>()
+                    .0
+                    .iter_mut()
+                    .zip(sums.as_chunks::<3>().0)
+                {
+                    out[..3].copy_from_slice(sums);
+                }
+            } else {
+                three(&taps, source, &mut sums);
+                out = sums;
             }
         }
     }
@@ -562,59 +588,106 @@ mod neon {
     // SAFETY (every wrapper below): NEON is part of every aarch64 target,
     // and each function checks its slice bounds itself.
     pub(super) const PASSES: Passes = Passes {
-        across: Across::Bytes {
-            four: |taps, source, out| unsafe { across_wide::<4>(taps, source, out) },
-            three: |taps, _, widened, out| unsafe { across_wide::<3>(taps, widened, out) },
-            reads_widened: true,
+        across: Across::Colour {
+            four: |taps, source, out| unsafe { across_colour::<4>(taps, source, out) },
+            three: |taps, source, out| unsafe { across_colour::<3>(taps, source, out) },
         },
         down: |ring, rows, weights, out| unsafe { down(ring, rows, weights, out) },
         widen: |rgb, rgba| unsafe { rgb_to_rgba(rgb, rgba) },
     };
 
-    /// Across from four-byte pixels, keeping the first `O` sums of each
-    /// (4, or 3 for an RGB row widened to four bytes a pixel).
+    /// The three colour sums of pixel `i` into `out`, which holds `count`
+    /// pixels of three samples: one four-sample store when another pixel
+    /// follows to overwrite the fourth, else through a copy.
+    ///
+    /// # Safety
+    ///
+    /// `i < count` and `out` holds `count * 3` samples.
+    #[inline(always)]
+    unsafe fn store_three(out: *mut i16, count: usize, i: usize, sums: int16x4_t) {
+        // SAFETY: a four-sample store at `i * 3` ends inside `out` unless
+        // `i` is the last pixel.
+        unsafe {
+            if i + 1 < count {
+                vst1_s16(out.add(i * 3), sums);
+            } else {
+                let mut last = [0i16; 4];
+                vst1_s16(last.as_mut_ptr(), sums);
+                std::ptr::copy_nonoverlapping(last.as_ptr(), out.add(i * 3), 3);
+            }
+        }
+    }
+
+    /// Across from `B`-byte pixels, RGBA (4) or RGB (3), keeping the three
+    /// colour sums of each output pixel. Each step takes four taps' pixels
+    /// as two vectors of two pixels at four 16-bit lanes: an RGBA load
+    /// widened as it is, an RGB load spread by one table lookup a vector,
+    /// its fourth lane zero. Either way the multiplies are the same, and an
+    /// RGB row is never spread to four bytes first.
     ///
     /// # Safety
     ///
     /// Every tap must lie inside `source`, and `out` must hold
-    /// `taps.starts.len()` pixels of `O` samples.
-    pub(super) unsafe fn across_wide<const O: usize>(
+    /// `taps.starts.len()` pixels of three samples.
+    pub(super) unsafe fn across_colour<const B: usize>(
         taps: &FixedTaps,
         source: &[u8],
         out: &mut [i16],
     ) {
         let count = taps.starts.len();
-        assert!(out.len() >= count * O);
+        assert!(out.len() >= count * 3);
         let len = taps.len;
         let base = out.as_mut_ptr();
-        // The four sums of pixel `i`: whole when `O` is 4 or another pixel
-        // follows to overwrite the fourth, else through a copy.
-        let store = |i: usize, sums: int16x4_t| {
-            // SAFETY: `out` holds `count * O` samples; a four-sample store at
-            // `i * O` ends inside it unless `O` is 3 and `i` is the last.
-            unsafe {
-                if O == 4 || i + 1 < count {
-                    vst1_s16(base.add(i * O), sums);
-                } else {
-                    let mut last = [0i16; 4];
-                    vst1_s16(last.as_mut_ptr(), sums);
-                    std::ptr::copy_nonoverlapping(last.as_ptr(), base.add(i * O), O);
-                }
-            }
-        };
+        // SAFETY: `i < count` and `out` holds `count * 3` samples.
+        let store = |i: usize, sums: int16x4_t| unsafe { store_three(base, count, i, sums) };
         if len % 4 == 0 {
+            // Bytes of RGB pixels 0 and 1, then 2 and 3, of a 16-byte load,
+            // each to four 16-bit lanes; index 255 gives zero.
+            const LOW: [u8; 16] = [
+                0, 255, 1, 255, 2, 255, 255, 255, 3, 255, 4, 255, 5, 255, 255, 255,
+            ];
+            const HIGH: [u8; 16] = [
+                6, 255, 7, 255, 8, 255, 255, 255, 9, 255, 10, 255, 11, 255, 255, 255,
+            ];
+            // SAFETY: each table is 16 bytes.
+            let (low, high) = unsafe { (vld1q_u8(LOW.as_ptr()), vld1q_u8(HIGH.as_ptr())) };
+            let end = source.len();
             for (i, (&start, weights)) in taps
                 .starts
                 .iter()
                 .zip(taps.weights.chunks_exact(len))
                 .enumerate()
             {
-                let pixels = &source[start * 4..][..len * 4];
+                let pixels = &source[start * B..][..len * B];
                 let (p, w) = (pixels.as_ptr(), weights.as_ptr());
                 // SAFETY: `pixels` holds `len` pixels and `weights` `len`
-                // weights, `len` a multiple of four, so every 16-byte pixel
-                // load and 4-weight load is inside them.
+                // weights, `len` a multiple of four. An RGBA step loads its
+                // four pixels' 16 bytes. An RGB step loads 16 bytes for its
+                // 12: straight from `source` for every step of a window
+                // whose last step's 16 bytes lie inside it, decided once per
+                // window, else from a copy of the 12 for each step. Every
+                // 4-weight load is inside `weights`.
                 let sums = unsafe {
+                    let step = |s: [int32x4_t; 4], four: uint8x16_t, t: usize| {
+                        let (lo, hi) = if B == 4 {
+                            (
+                                vreinterpretq_s16_u16(vmovl_u8(vget_low_u8(four))),
+                                vreinterpretq_s16_u16(vmovl_high_u8(four)),
+                            )
+                        } else {
+                            (
+                                vreinterpretq_s16_u8(vqtbl1q_u8(four, low)),
+                                vreinterpretq_s16_u8(vqtbl1q_u8(four, high)),
+                            )
+                        };
+                        let k = vld1_s16(w.add(t));
+                        [
+                            vmlal_lane_s16::<0>(s[0], vget_low_s16(lo), k),
+                            vmlal_high_lane_s16::<1>(s[1], lo, k),
+                            vmlal_lane_s16::<2>(s[2], vget_low_s16(hi), k),
+                            vmlal_high_lane_s16::<3>(s[3], hi, k),
+                        ]
+                    };
                     let mut s = [
                         vdupq_n_s32(-(super::RING_BIAS << 7)),
                         vdupq_n_s32(0),
@@ -622,22 +695,42 @@ mod neon {
                         vdupq_n_s32(0),
                     ];
                     let mut t = 0;
-                    while t < len {
-                        let four = vld1q_u8(p.add(t * 4));
-                        let lo = vreinterpretq_s16_u16(vmovl_u8(vget_low_u8(four)));
-                        let hi = vreinterpretq_s16_u16(vmovl_high_u8(four));
-                        let k = vld1_s16(w.add(t));
-                        s[0] = vmlal_lane_s16::<0>(s[0], vget_low_s16(lo), k);
-                        s[1] = vmlal_high_lane_s16::<1>(s[1], lo, k);
-                        s[2] = vmlal_lane_s16::<2>(s[2], vget_low_s16(hi), k);
-                        s[3] = vmlal_high_lane_s16::<3>(s[3], hi, k);
-                        t += 4;
+                    if B == 4 {
+                        while t < len {
+                            s = step(s, vld1q_u8(p.add(t * 4)), t);
+                            t += 4;
+                        }
+                    } else if start * 3 + len * 3 + 4 <= end {
+                        while t < len {
+                            let four = vld1q_u8(p.add(t * 3));
+                            s = step(s, four, t);
+                            t += 4;
+                        }
+                    } else {
+                        while t < len {
+                            let at = t * 3;
+                            let four = if start * 3 + at + 16 <= end {
+                                vld1q_u8(p.add(at))
+                            } else {
+                                let mut copy = [0u8; 16];
+                                copy[..12].copy_from_slice(&pixels[at..at + 12]);
+                                vld1q_u8(copy.as_ptr())
+                            };
+                            s = step(s, four, t);
+                            t += 4;
+                        }
                     }
                     let sum = vaddq_s32(vaddq_s32(s[0], s[1]), vaddq_s32(s[2], s[3]));
                     vqrshrn_n_s32::<7>(sum)
                 };
                 store(i, sums);
             }
+            return;
+        }
+        if B == 3 {
+            // Windows are padded to whole steps unless the source is
+            // narrower than one: a few pixels a row.
+            super::across_scalar::<3>(taps, source, out);
             return;
         }
         for (i, (&start, weights)) in taps
@@ -770,7 +863,9 @@ enum AcrossTaps {
 impl Target {
     fn new(passes: Passes, lanes: Lanes, source: (u32, u32), (width, height): (u32, u32)) -> Self {
         let across = (width != source.0).then(|| match passes.across {
-            Across::Bytes { .. } => AcrossTaps::Bytes(fixed_taps(source.0, width, true)),
+            Across::Bytes { .. } | Across::Colour { .. } => {
+                AcrossTaps::Bytes(fixed_taps(source.0, width, true))
+            }
             Across::Paired(_) => AcrossTaps::Paired(paired_taps(source.0, width)),
         });
         let down = (height != source.1).then(|| fixed_taps(source.1, height, false));
@@ -778,7 +873,7 @@ impl Target {
         let (width, height) = (width as usize, height as usize);
         let source_lanes = lanes.bytes();
         let lanes = match (lanes, passes.across) {
-            (Lanes::Rgba, Across::Bytes { reads_widened: false, .. }) => 4,
+            (Lanes::Rgba, Across::Bytes { .. }) => 4,
             _ => 3,
         };
         Self {
@@ -802,24 +897,27 @@ impl Target {
         }
     }
 
-    /// Source row `y`: its bytes, the row widened to four bytes a pixel
-    /// (when the kernel reads that) and its pairs (when the kernel reads
+    /// Source row `y`: its bytes and its pairs (when the kernel reads
     /// those).
-    fn push<const S: u8>(&mut self, y: usize, source: &[u8], widened: &[u8], pairs: &[i16]) {
+    fn push<const S: u8>(&mut self, y: usize, source: &[u8], pairs: &[i16]) {
         let len = self.width * self.lanes;
         let slot = (y % self.ring_rows) * len;
         let filtered = &mut self.ring[slot..slot + len];
         match (&self.across, self.passes.across) {
-            (Some(AcrossTaps::Bytes(taps)), Across::Bytes { four, three, .. })
-                if S >= stop::ACROSS =>
-            {
+            (Some(AcrossTaps::Bytes(taps)), Across::Bytes { four, three }) if S >= stop::ACROSS => {
                 if self.lanes == 4 {
                     four(taps, source, filtered)
-                } else if self.source_lanes == 4 {
-                    // `three` reads only the four-byte row here.
-                    three(taps, source, source, filtered)
                 } else {
-                    three(taps, source, widened, filtered)
+                    three(taps, source, filtered)
+                }
+            }
+            (Some(AcrossTaps::Bytes(taps)), Across::Colour { four, three })
+                if S >= stop::ACROSS =>
+            {
+                if self.source_lanes == 4 {
+                    four(taps, source, filtered)
+                } else {
+                    three(taps, source, filtered)
                 }
             }
             (Some(AcrossTaps::Paired(taps)), Across::Paired(paired)) if S >= stop::ACROSS => {
@@ -905,17 +1003,14 @@ impl Target {
 /// Each target holds its taps, `taps` rows of its own width in the ring
 /// (`i16` per lane) and its output; no source row is kept after
 /// [`push`](Self::push) returns, so a decoder can hand rows over as it
-/// produces them. RGB rows that a kernel reads four bytes a pixel are
-/// spread once into one row-sized buffer shared by every target, and so
-/// are the pairs of a kernel that reads those.
+/// produces them. A kernel that reads pairs has each row paired once into
+/// one buffer shared by every target.
 pub struct OpaqueResize {
     passes: Passes,
     lanes: Lanes,
     source: (u32, u32),
     pushed: u32,
     targets: Vec<Target>,
-    /// The current RGB row at four bytes a pixel; empty when unread.
-    widened: Vec<u8>,
     /// The current row's pairs, long enough for every target's windows;
     /// empty when unread.
     pairs: Vec<i16>,
@@ -931,26 +1026,17 @@ impl OpaqueResize {
         source: (u32, u32),
         sizes: &[(u32, u32)],
     ) -> ImageResult<Self> {
+        let passes = kernel.passes();
         if source.0 == 0 || source.1 == 0 {
             return Err(ImageError::DimensionsEmpty);
         }
         if sizes.iter().any(|&(w, h)| w == 0 || h == 0) {
             return Err(ImageError::TargetEmpty);
         }
-        let passes = kernel.passes();
         let targets: Vec<Target> = sizes
             .iter()
             .map(|&size| Target::new(passes, lanes, source, size))
             .collect();
-        let widen = lanes == Lanes::Rgb
-            && matches!(
-                passes.across,
-                Across::Bytes {
-                    reads_widened: true,
-                    ..
-                }
-            )
-            && targets.iter().any(|t| t.across.is_some());
         let pixels = targets
             .iter()
             .filter_map(|t| match &t.across {
@@ -965,11 +1051,6 @@ impl OpaqueResize {
             source,
             pushed: 0,
             targets,
-            widened: if widen {
-                vec![0; source.0 as usize * 4]
-            } else {
-                Vec::new()
-            },
             pairs: vec![0; pixels * 4],
         })
     }
@@ -994,9 +1075,6 @@ impl OpaqueResize {
             });
         }
         if S > stop::ALLOCATE {
-            if !self.widened.is_empty() {
-                (self.passes.widen)(row, &mut self.widened);
-            }
             if let (false, Across::Paired(paired)) = (self.pairs.is_empty(), self.passes.across) {
                 match self.lanes {
                     Lanes::Rgba => (paired.pair4)(row, &mut self.pairs),
@@ -1004,7 +1082,7 @@ impl OpaqueResize {
                 }
             }
             for target in &mut self.targets {
-                target.push::<S>(self.pushed as usize, row, &self.widened, &self.pairs);
+                target.push::<S>(self.pushed as usize, row, &self.pairs);
             }
         }
         self.pushed += 1;

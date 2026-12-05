@@ -8,7 +8,8 @@
 //! SSE2, SSSE3 and AVX-512 run the across pass on a row converted once into
 //! 16-bit channel pairs; AVX-512 sums four outputs per 512-bit step. AVX2
 //! and AVX-VNNI interleave the source bytes per output, which was faster on
-//! the stills and no slower on the posters with a smaller peak. The down
+//! the stills and no slower on the posters with a smaller peak; they read
+//! RGB rows as they are, spreading each load, not the row. The down
 //! pass is 128-bit for SSE2 and SSSE3, 256-bit for AVX2 and AVX-VNNI, and
 //! 512-bit for AVX-512.
 //!
@@ -28,8 +29,8 @@
 use std::arch::x86_64::*;
 
 use super::{
-    Across, FixedTaps, Paired, PairedTaps, Passes, RING_BIAS, down_one, pair_row_scalar,
-    rgb_to_rgba_scalar, weight_pair as pair,
+    Across, FixedTaps, Paired, PairedTaps, Passes, RING_BIAS, across_scalar, down_one,
+    pair_row_scalar, rgb_to_rgba_scalar, weight_pair as pair,
 };
 
 // SAFETY (every wrapper below): `Kernel::passes` hands these out only
@@ -58,20 +59,18 @@ pub(super) const SSSE3: Passes = Passes {
 };
 
 pub(super) const AVX2: Passes = Passes {
-    across: Across::Bytes {
-        four: |taps, source, out| unsafe { entry::avx2_across::<4>(taps, source, out) },
-        three: |taps, _, widened, out| unsafe { entry::avx2_across::<3>(taps, widened, out) },
-        reads_widened: true,
+    across: Across::Colour {
+        four: |taps, source, out| unsafe { entry::avx2_across(taps, source, out) },
+        three: |taps, source, out| unsafe { entry::avx2_across_rgb(taps, source, out) },
     },
     down: |ring, rows, weights, out| unsafe { entry::avx2_down(ring, rows, weights, out) },
     widen: |rgb, rgba| unsafe { entry::ssse3_widen(rgb, rgba) },
 };
 
 pub(super) const AVX_VNNI: Passes = Passes {
-    across: Across::Bytes {
-        four: |taps, source, out| unsafe { entry::avx_vnni_across::<4>(taps, source, out) },
-        three: |taps, _, widened, out| unsafe { entry::avx_vnni_across::<3>(taps, widened, out) },
-        reads_widened: true,
+    across: Across::Colour {
+        four: |taps, source, out| unsafe { entry::avx_vnni_across(taps, source, out) },
+        three: |taps, source, out| unsafe { entry::avx_vnni_across_rgb(taps, source, out) },
     },
     down: |ring, rows, weights, out| unsafe { entry::avx_vnni_down(ring, rows, weights, out) },
     widen: |rgb, rgba| unsafe { entry::ssse3_widen(rgb, rgba) },
@@ -234,13 +233,18 @@ mod entry {
     ///
     /// The host has AVX2.
     #[target_feature(enable = "avx2")]
-    pub(super) unsafe fn avx2_across<const O: usize>(
-        taps: &FixedTaps,
-        source: &[u8],
-        out: &mut [i16],
-    ) {
+    pub(super) unsafe fn avx2_across(taps: &FixedTaps, source: &[u8], out: &mut [i16]) {
         // SAFETY: AVX2 is enabled here.
-        unsafe { avx2::across::<O, Madd>(taps, source, out) }
+        unsafe { avx2::across::<Madd>(taps, source, out) }
+    }
+
+    /// # Safety
+    ///
+    /// The host has AVX2.
+    #[target_feature(enable = "avx2")]
+    pub(super) unsafe fn avx2_across_rgb(taps: &FixedTaps, source: &[u8], out: &mut [i16]) {
+        // SAFETY: AVX2 is enabled here.
+        unsafe { avx2::across_rgb::<Madd>(taps, source, out) }
     }
 
     /// # Safety
@@ -256,13 +260,18 @@ mod entry {
     ///
     /// The host has AVX2 and AVX-VNNI.
     #[target_feature(enable = "avx2,avxvnni")]
-    pub(super) unsafe fn avx_vnni_across<const O: usize>(
-        taps: &FixedTaps,
-        source: &[u8],
-        out: &mut [i16],
-    ) {
+    pub(super) unsafe fn avx_vnni_across(taps: &FixedTaps, source: &[u8], out: &mut [i16]) {
         // SAFETY: AVX2 and AVX-VNNI are enabled here.
-        unsafe { avx2::across::<O, AvxVnni>(taps, source, out) }
+        unsafe { avx2::across::<AvxVnni>(taps, source, out) }
+    }
+
+    /// # Safety
+    ///
+    /// The host has AVX2 and AVX-VNNI.
+    #[target_feature(enable = "avx2,avxvnni")]
+    pub(super) unsafe fn avx_vnni_across_rgb(taps: &FixedTaps, source: &[u8], out: &mut [i16]) {
+        // SAFETY: AVX2 and AVX-VNNI are enabled here.
+        unsafe { avx2::across_rgb::<AvxVnni>(taps, source, out) }
     }
 
     /// # Safety
@@ -316,6 +325,18 @@ fn pair_mask<const L: usize>(first: usize) -> [i8; 16] {
     for c in 0..L {
         mask[c * 4] = (first * L + c) as i8;
         mask[c * 4 + 2] = ((first + 1) * L + c) as i8;
+    }
+    mask
+}
+
+/// A `pshufb` mask taking the two RGB pixels from byte `at` to their pair,
+/// as [`pair_mask`] does, the fourth channel zero.
+#[inline(always)]
+fn rgb_pair_mask(at: usize) -> [i8; 16] {
+    let mut mask = [-1i8; 16];
+    for c in 0..3 {
+        mask[c * 4] = (at + c) as i8;
+        mask[c * 4 + 2] = (at + 3 + c) as i8;
     }
     mask
 }
@@ -692,19 +713,15 @@ mod avx2 {
     use super::*;
 
     /// Across from four-byte pixels, eight taps per step, the rest as the
-    /// 128-bit body does; keeps the first `O` sums of each output pixel.
+    /// 128-bit body does; keeps the three colour sums of each output pixel.
     ///
     /// # Safety
     ///
     /// The host has AVX2 and `D`'s features.
     #[inline(always)]
-    pub(super) unsafe fn across<const O: usize, D: Dot>(
-        taps: &FixedTaps,
-        source: &[u8],
-        out: &mut [i16],
-    ) {
+    pub(super) unsafe fn across<D: Dot>(taps: &FixedTaps, source: &[u8], out: &mut [i16]) {
         let count = taps.starts.len();
-        assert!(out.len() >= count * O);
+        assert!(out.len() >= count * 3);
         let len = taps.len;
         // SAFETY (whole body): the caller has AVX2 and `D`'s features.
         unsafe {
@@ -754,7 +771,106 @@ mod avx2 {
                     ),
                 );
                 let acc = sse::across_rest::<D>(pixels, weights, t, acc);
-                sse::store::<O>(out, i, count, acc);
+                sse::store::<3>(out, i, count, acc);
+            }
+        }
+    }
+
+    /// Across from RGB pixels, keeping the three colour sums of each output
+    /// pixel, with no copy of the row at four bytes a pixel. Eight taps per
+    /// step: pixels 0-3 by a 16-byte load into the low lane and 4-7 by one
+    /// ending at the step's last byte into the high lane, each pixel pair
+    /// then spread to 16-bit channel pairs by one `vpshufb`. The four taps
+    /// left in a window take one 16-byte load, from a copy of their 12
+    /// bytes when 16 would run past the row.
+    ///
+    /// # Safety
+    ///
+    /// The host has AVX2 and `D`'s features.
+    #[inline(always)]
+    pub(super) unsafe fn across_rgb<D: Dot>(taps: &FixedTaps, source: &[u8], out: &mut [i16]) {
+        let count = taps.starts.len();
+        assert!(out.len() >= count * 3);
+        let len = taps.len;
+        if len % 4 != 0 {
+            // Windows are padded to whole steps unless the source is
+            // narrower than one: a few pixels a row.
+            across_scalar::<3>(taps, source, out);
+            return;
+        }
+        // SAFETY (whole body): the caller has AVX2 and `D`'s features.
+        unsafe {
+            let (low, high) = (rgb_pair_mask(0), rgb_pair_mask(6));
+            let wide_low =
+                _mm256_loadu2_m128i(rgb_pair_mask(4).as_ptr().cast(), low.as_ptr().cast());
+            let wide_high =
+                _mm256_loadu2_m128i(rgb_pair_mask(10).as_ptr().cast(), high.as_ptr().cast());
+            let (low, high) = (
+                _mm_loadu_si128(low.as_ptr().cast()),
+                _mm_loadu_si128(high.as_ptr().cast()),
+            );
+            let low_pairs = _mm256_setr_epi32(0, 0, 0, 0, 2, 2, 2, 2);
+            let high_pairs = _mm256_setr_epi32(1, 1, 1, 1, 3, 3, 3, 3);
+            for (i, (&start, weights)) in taps
+                .starts
+                .iter()
+                .zip(taps.weights.chunks_exact(len))
+                .enumerate()
+            {
+                let pixels = &source[start * 3..][..len * 3];
+                let p = pixels.as_ptr();
+                let (mut wide_lo, mut wide_hi) = (_mm256_setzero_si256(), _mm256_setzero_si256());
+                let mut t = 0;
+                // Both pixel loads end inside the step's 24 bytes, and the
+                // 16-byte weight load inside the window's weights.
+                while t + 8 <= len {
+                    let v = _mm256_loadu2_m128i(p.add(t * 3 + 8).cast(), p.add(t * 3).cast());
+                    let w = _mm256_broadcastsi128_si256(_mm_loadu_si128(
+                        weights.as_ptr().add(t).cast(),
+                    ));
+                    wide_lo = D::dot256(
+                        wide_lo,
+                        _mm256_shuffle_epi8(v, wide_low),
+                        _mm256_permutevar8x32_epi32(w, low_pairs),
+                    );
+                    wide_hi = D::dot256(
+                        wide_hi,
+                        _mm256_shuffle_epi8(v, wide_high),
+                        _mm256_permutevar8x32_epi32(w, high_pairs),
+                    );
+                    t += 8;
+                }
+                let wide = _mm256_add_epi32(wide_lo, wide_hi);
+                let mut acc = _mm_add_epi32(
+                    _mm_set1_epi32(-(RING_BIAS << 7)),
+                    _mm_add_epi32(
+                        _mm256_castsi256_si128(wide),
+                        _mm256_extracti128_si256::<1>(wide),
+                    ),
+                );
+                // `len` is a multiple of four, so four taps are left or none.
+                if t < len {
+                    let at = (start + t) * 3;
+                    let four = if at + 16 <= source.len() {
+                        _mm_loadu_si128(source.as_ptr().add(at).cast())
+                    } else {
+                        let mut copy = [0u8; 16];
+                        copy[..12].copy_from_slice(&pixels[t * 3..t * 3 + 12]);
+                        _mm_loadu_si128(copy.as_ptr().cast())
+                    };
+                    let w = _mm_loadl_epi64(weights.as_ptr().add(t).cast());
+                    acc = D::dot128(
+                        acc,
+                        _mm_shuffle_epi8(four, low),
+                        _mm_shuffle_epi32::<0x00>(w),
+                    );
+                    acc = D::dot128(
+                        acc,
+                        _mm_shuffle_epi8(four, high),
+                        _mm_shuffle_epi32::<0x55>(w),
+                    );
+                }
+                sse::store::<3>(out, i, count, acc);
             }
         }
     }
@@ -919,11 +1035,7 @@ mod avx512 {
     ///
     /// The host has AVX-512F, BW and VL.
     #[inline(always)]
-    pub(super) unsafe fn across<const O: usize>(
-        taps: &PairedTaps,
-        pairs: &[i16],
-        out: &mut [i16],
-    ) {
+    pub(super) unsafe fn across<const O: usize>(taps: &PairedTaps, pairs: &[i16], out: &mut [i16]) {
         check_across::<O>(taps, pairs, out);
         let (count, len) = (taps.starts.len(), taps.len);
         let (p, w) = (pairs.as_ptr(), taps.weights.as_ptr());
@@ -1024,12 +1136,7 @@ mod avx512 {
     ///
     /// The host has AVX-512F and BW, and AVX2.
     #[inline(always)]
-    pub(super) unsafe fn down(
-        ring: &[i16],
-        rows: &[usize],
-        weights: &[i16],
-        out: &mut [u8],
-    ) {
+    pub(super) unsafe fn down(ring: &[i16], rows: &[usize], weights: &[i16], out: &mut [u8]) {
         let len = out.len();
         assert!(weights.len() >= rows.len());
         assert!(rows.iter().all(|&r| r + len <= ring.len()));
