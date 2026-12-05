@@ -5159,7 +5159,7 @@ dependencies = [
 [[package]]
 name = "rav1e"
 version = "0.8.1+scryer.1"
-source = "git+https://github.com/scryer-media/scryer-image-forks?rev=20611c654339a0fa6cd34f570e2ccc8dc8adac12#20611c654339a0fa6cd34f570e2ccc8dc8adac12"
+source = "git+https://github.com/scryer-media/scryer-image-forks?rev=717aca46696fc2b7ba195cc2c175277711a83df1#717aca46696fc2b7ba195cc2c175277711a83df1"
 dependencies = [
  "aligned-vec",
  "arbitrary",
@@ -9829,12 +9829,12 @@ dependencies = [
 [[package]]
 name = "zune-core"
 version = "0.5.4+scryer.1"
-source = "git+https://github.com/scryer-media/scryer-image-forks?rev=20611c654339a0fa6cd34f570e2ccc8dc8adac12#20611c654339a0fa6cd34f570e2ccc8dc8adac12"
+source = "git+https://github.com/scryer-media/scryer-image-forks?rev=717aca46696fc2b7ba195cc2c175277711a83df1#717aca46696fc2b7ba195cc2c175277711a83df1"
 
 [[package]]
 name = "zune-jpeg"
-version = "0.5.15+scryer.2"
-source = "git+https://github.com/scryer-media/scryer-image-forks?rev=20611c654339a0fa6cd34f570e2ccc8dc8adac12#20611c654339a0fa6cd34f570e2ccc8dc8adac12"
+version = "0.5.15+scryer.3"
+source = "git+https://github.com/scryer-media/scryer-image-forks?rev=717aca46696fc2b7ba195cc2c175277711a83df1#717aca46696fc2b7ba195cc2c175277711a83df1"
 dependencies = [
  "zune-core",
 ]

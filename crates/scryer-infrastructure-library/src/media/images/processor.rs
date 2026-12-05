@@ -1,14 +1,15 @@
-use std::borrow::Cow;
 use std::sync::Arc;
 
 use super::normalize_title_image_source_url;
 use super::pixels;
 use async_trait::async_trait;
 use reqwest::header::{CONTENT_LENGTH, CONTENT_TYPE, ETAG, LAST_MODIFIED};
+use scryer_application::host_tier::{HostTier, host_tier};
 use scryer_application::{
     AppError, AppResult, TitleImageKind, TitleImageProcessor, TitleImageSourceResult,
     TitleImageVariantSpec,
 };
+use scryer_image_processing::jpeg::ProgressiveRows;
 use scryer_outbound_http::{
     OutboundHttpClient, OutboundHttpError, RateLimitRegistry, RequestPolicy,
     no_redirect_reqwest_client,
@@ -51,6 +52,22 @@ pub(crate) fn source_pixel_limit() -> u64 {
         limit
     })
 }
+
+/// How title artwork and cached JPEGs decode a progressive JPEG's rows on a
+/// host of `tier`: banded on a small host, for the least memory; with whole
+/// planes on a standard host, the faster decode.
+fn progressive_rows_for(tier: HostTier) -> ProgressiveRows {
+    match tier {
+        HostTier::Small => ProgressiveRows::Banded,
+        HostTier::Standard => ProgressiveRows::WholePlanes,
+    }
+}
+
+/// [`progressive_rows_for`] this host's tier.
+pub(crate) fn progressive_rows() -> ProgressiveRows {
+    progressive_rows_for(host_tier())
+}
+
 /// Posters that are served: title posters, their width copies and the
 /// overlay copies the UI serves and media servers receive. Their size
 /// matters, so they take the slower, smaller encode.
@@ -258,8 +275,9 @@ impl HttpTitleImageProcessor {
         self.avif_enabled
     }
 
-    /// Run CPU work on the artwork pool, starting it with two workers if
-    /// title artwork has not configured it yet. A panic fails only this job.
+    /// Run CPU work on the artwork pool, starting it with the host tier's
+    /// workers if title artwork has not configured it yet. A panic fails
+    /// only this job.
     pub async fn run_on_artwork_pool<T, F>(&self, what: &'static str, work: F) -> AppResult<T>
     where
         T: Send + 'static,
@@ -273,7 +291,9 @@ impl HttpTitleImageProcessor {
                 match slot.clone() {
                     Some(pool) => pool,
                     None => {
-                        let pool = tokio::task::spawn_blocking(|| artwork_pool(2))
+                        let pool = tokio::task::spawn_blocking(|| {
+                            artwork_pool(host_tier().artwork_workers())
+                        })
                             .await
                             .map_err(|error| {
                                 AppError::Repository(format!(
@@ -310,13 +330,23 @@ impl HttpTitleImageProcessor {
         source_last_modified: Option<String>,
         variant_specs: Vec<TitleImageVariantSpec>,
     ) -> AppResult<TitleImageSourceResult> {
-        let (source_format, picture) = pixels::load(bytes, source_pixel_limit())?;
-        let (source_width, source_height) = (picture.width(), picture.height());
-        let variants = if self.avif_enabled {
+        let (source_format, (source_width, source_height), variants) = if self.avif_enabled {
             let (speed, quality) = avif_settings(kind);
-            pixels::build_width_variants(Cow::Owned(picture), &variant_specs, speed, quality)?
+            pixels::load_width_variants(
+                bytes,
+                source_pixel_limit(),
+                progressive_rows(),
+                &variant_specs,
+                speed,
+                quality,
+            )?
         } else {
-            Vec::new()
+            let (source_format, picture) = pixels::load(bytes, source_pixel_limit())?;
+            (
+                source_format,
+                (picture.width(), picture.height()),
+                Vec::new(),
+            )
         };
 
         Ok(TitleImageSourceResult {
@@ -394,7 +424,7 @@ impl TitleImageProcessor for HttpTitleImageProcessor {
                 return;
             }
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                pixels::encode_proxy_webp(&bytes, width)
+                pixels::encode_proxy_webp(&bytes, width, progressive_rows())
             }))
             .unwrap_or_else(|_| Err(AppError::Repository("cached JPEG task panicked".into())));
             let _ = send.send(result);
@@ -443,7 +473,7 @@ impl TitleImageProcessor for HttpTitleImageProcessor {
     }
 }
 /// rav1e speed and quality for one kind of title artwork.
-fn avif_settings(kind: TitleImageKind) -> (u8, u8) {
+pub(crate) fn avif_settings(kind: TitleImageKind) -> (u8, u8) {
     match kind {
         TitleImageKind::Poster => (AVIF_SPEED, AVIF_QUALITY),
         TitleImageKind::Fanart => (BACKGROUND_AVIF_SPEED, BACKGROUND_AVIF_QUALITY),
@@ -457,6 +487,7 @@ mod tests {
     use image::{DynamicImage, ImageEncoder, ImageFormat, RgbaImage};
     use scryer_image_processing::Rgba8;
     use scryer_image_processing::artwork::encode_avif;
+    use std::borrow::Cow;
     use std::collections::HashMap;
     use std::io::Cursor;
 
@@ -987,7 +1018,8 @@ mod tests {
             0xFF, 0xD8, 0xFF, 0xC2, 0x00, 0x11, 0x08, 0x00, 0x09, 0x00, 0x07, 0x03, 0x01, 0x11,
             0x00, 0x02, 0x31, 0x00, 0x03, 0x11, 0x00,
         ];
-        let error = pixels::proxy_picture(&refused, 7).expect_err("finer chroma is refused");
+        let error = pixels::proxy_picture(&refused, 7, ProgressiveRows::Banded)
+            .expect_err("finer chroma is refused");
         assert_eq!(
             error.validation_reason(),
             Some(crate::error_reasons::MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED)
@@ -1089,6 +1121,16 @@ mod tests {
             not_an_image.validation_reason(),
             Some(crate::error_reasons::MEDIA_IMAGE_FORMAT_DETECTION_FAILED)
         );
+    }
+
+    #[test]
+    fn small_hosts_decode_progressive_rows_in_bands() {
+        assert_eq!(progressive_rows_for(HostTier::Small), ProgressiveRows::Banded);
+        assert_eq!(
+            progressive_rows_for(HostTier::Standard),
+            ProgressiveRows::WholePlanes
+        );
+        assert_eq!(progressive_rows(), progressive_rows_for(host_tier()));
     }
 
     #[test]

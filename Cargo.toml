@@ -469,6 +469,6 @@ opt-level = 3
 # filling in what is missing, and decode row by row; the AV1 encoder holds
 # less memory while it encodes a still picture.
 [patch.crates-io]
-rav1e = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "20611c654339a0fa6cd34f570e2ccc8dc8adac12" }
-zune-core = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "20611c654339a0fa6cd34f570e2ccc8dc8adac12" }
-zune-jpeg = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "20611c654339a0fa6cd34f570e2ccc8dc8adac12" }
+rav1e = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }
+zune-core = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }
+zune-jpeg = { git = "https://github.com/scryer-media/scryer-image-forks", rev = "717aca46696fc2b7ba195cc2c175277711a83df1" }

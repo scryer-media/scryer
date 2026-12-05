@@ -10,7 +10,7 @@ use scryer_image_processing::codec::webp::encode_webp_lossy;
 use scryer_image_processing::proxy::lanczos3;
 
 use super::pixels::{PROXY_WEBP_CHROMA, PROXY_WEBP_QUALITY, encode_proxy_webp, proxy_picture};
-use crate::media::images::processor::HttpTitleImageProcessor;
+use crate::media::images::processor::{HttpTitleImageProcessor, progressive_rows};
 
 fn pattern(width: u32, height: u32) -> RgbaImage {
     RgbaImage::from_fn(width, height, |x, y| {
@@ -103,7 +103,7 @@ fn sources() -> Vec<(&'static str, Vec<u8>)> {
 /// resized by `artwork::resize` when `width` is narrower, at the proxy's
 /// quality and chroma.
 fn one_resize_webp(bytes: &[u8], width: u32) -> Vec<u8> {
-    let upright = proxy_picture(bytes, 1280).unwrap();
+    let upright = proxy_picture(bytes, 1280, progressive_rows()).unwrap();
     let picture = if width >= upright.width() {
         upright
     } else {
@@ -124,14 +124,14 @@ fn one_resize_webp(bytes: &[u8], width: u32) -> Vec<u8> {
 #[test]
 fn downscales_are_the_one_resize_of_the_upright_picture() {
     for (name, bytes) in sources() {
-        let upright = proxy_picture(&bytes, 1280).unwrap();
+        let upright = proxy_picture(&bytes, 1280, progressive_rows()).unwrap();
         assert_eq!(
             upright.as_bytes(),
             super::pixels::load(&bytes, u64::MAX).unwrap().1.as_bytes(),
             "{name}"
         );
         for width in [70, 150, 210] {
-            let new = proxy_picture(&bytes, width).unwrap();
+            let new = proxy_picture(&bytes, width, progressive_rows()).unwrap();
             assert_eq!(new.width(), width.min(upright.width()), "{name}");
             let expected = resize(upright.view(), new.width(), new.height()).unwrap();
             assert_eq!(new.as_bytes(), expected.as_bytes(), "{name} w{width}");
@@ -167,9 +167,9 @@ fn downscales_are_the_one_resize_of_the_upright_picture() {
 async fn webp_matches_the_processor_and_the_one_resize() {
     let processor = old_processor().await;
     for (name, bytes) in sources() {
-        let upright_width = proxy_picture(&bytes, 1280).unwrap().width();
+        let upright_width = proxy_picture(&bytes, 1280, progressive_rows()).unwrap().width();
         for width in [70, 211, 317, 1280] {
-            let new = on_artwork_pool(|| encode_proxy_webp(&bytes, width)).unwrap();
+            let new = on_artwork_pool(|| encode_proxy_webp(&bytes, width, progressive_rows())).unwrap();
             let old = processor
                 .encode_cached_jpeg(bytes.clone(), width)
                 .await
@@ -215,7 +215,7 @@ async fn refusals_and_damaged_jpegs_end_the_same_way() {
     ];
     for (name, bytes, width, refused) in cases {
         let old = processor.encode_cached_jpeg(bytes.clone(), width).await;
-        let new = on_artwork_pool(|| encode_proxy_webp(&bytes, width));
+        let new = on_artwork_pool(|| encode_proxy_webp(&bytes, width, progressive_rows()));
         match (old, new) {
             // Both decode what data there is; the downscale is the one resize.
             (Ok(_), Ok(new)) if !refused => {

@@ -7,7 +7,7 @@ use std::borrow::Cow;
 use image::{DynamicImage, ExtendedColorType, ImageEncoder, RgbaImage};
 use scryer_application::{AppError, TitleImageKind, TitleImageVariantSpec};
 
-use super::pixels::{build_width_variants, load};
+use super::pixels::{build_width_variants, load, load_width_variants};
 use super::sniff::ImageFormat;
 use crate::error_reasons::{
     MEDIA_IMAGE_DECODE_FAILED, MEDIA_IMAGE_DIMENSIONS_TOO_LARGE,
@@ -15,6 +15,7 @@ use crate::error_reasons::{
 };
 use crate::media::images::processor::{self, HttpTitleImageProcessor, source_pixel_limit};
 use scryer_image_processing::Rgba8;
+use scryer_image_processing::jpeg::ProgressiveRows;
 use scryer_image_processing::artwork::{encode_avif, resize, scaled_height};
 
 const LIMIT: u64 = 100_000_000;
@@ -354,6 +355,150 @@ fn variants_match_the_processor_and_the_one_resize() {
     assert_eq!(ImageFormat::Jpeg.as_str(), "jpeg");
 }
 
+/// The variants of `bytes` straight from its bytes and from its whole
+/// decoded picture: the same format, size and AVIF bytes, or the same
+/// refusal.
+fn assert_loaded_variants_match_the_whole_picture(
+    case: &str,
+    bytes: &[u8],
+    max_pixels: u64,
+    specs: &[TitleImageVariantSpec],
+) {
+    let pool = artwork_pool(2);
+    let streamed =
+        pool.install(|| load_width_variants(bytes, max_pixels, ProgressiveRows::Banded, specs, 4, 85));
+    let whole_planes = pool.install(|| {
+        load_width_variants(bytes, max_pixels, ProgressiveRows::WholePlanes, specs, 4, 85)
+    });
+    assert_eq!(
+        format!("{whole_planes:?}"),
+        format!("{streamed:?}"),
+        "{case}: banded and whole-plane rows differ"
+    );
+    let whole = pool.install(|| {
+        let (format, picture) = load(bytes, max_pixels)?;
+        let size = (picture.width(), picture.height());
+        build_width_variants(Cow::Owned(picture), specs, 4, 85).map(|v| (format, size, v))
+    });
+    let (streamed, whole) = match (streamed, whole) {
+        (Ok(streamed), Ok(whole)) => (streamed, whole),
+        (Err(streamed), Err(whole)) => {
+            assert_eq!(
+                streamed.validation_reason(),
+                whole.validation_reason(),
+                "{case}"
+            );
+            assert_eq!(streamed.to_string(), whole.to_string(), "{case}");
+            return;
+        }
+        (streamed, whole) => panic!("{case}: {:?} against {:?}", streamed.err(), whole.err()),
+    };
+    assert_eq!((streamed.0, streamed.1), (whole.0, whole.1), "{case}");
+    assert_eq!(streamed.2.len(), specs.len(), "{case}");
+    assert_eq!(whole.2.len(), specs.len(), "{case}");
+    for (streamed, whole) in streamed.2.iter().zip(&whole.2) {
+        assert_eq!(
+            (
+                &streamed.variant_key,
+                &streamed.format,
+                streamed.width,
+                streamed.height
+            ),
+            (&whole.variant_key, &whole.format, whole.width, whole.height),
+            "{case}"
+        );
+        assert_eq!(
+            streamed.digest, whole.digest,
+            "{case} {}",
+            whole.variant_key
+        );
+        assert!(
+            streamed.bytes == whole.bytes,
+            "{case} {}",
+            whole.variant_key
+        );
+    }
+}
+
+fn width_specs(widths: &[(&str, u32)]) -> Vec<TitleImageVariantSpec> {
+    widths
+        .iter()
+        .map(|&(key, width)| TitleImageVariantSpec {
+            variant_key: key.into(),
+            width,
+        })
+        .collect()
+}
+
+/// A JPEG upright or mirrored whose variants are all narrower streams its
+/// rows into the resize; every other source is decoded whole. Either way
+/// the variants are byte for byte those of the whole picture, and a refusal
+/// is the whole decode's.
+#[test]
+fn variants_straight_from_the_bytes_are_the_whole_picture_variants() {
+    let source = DynamicImage::ImageRgba8(pattern(96, 144, false));
+    let plain = jpeg(&DynamicImage::ImageRgb8(source.to_rgb8()));
+    let narrower = width_specs(&[("w48", 48), ("w21", 21), ("w95", 95)]);
+    let mixed = width_specs(&[("w48", 48), ("w500", 500)]);
+    let cut = plain[..plain.len() / 2].to_vec();
+    let cases = [
+        ("jpeg without exif", plain.clone(), &narrower),
+        (
+            "jpeg, orientation 1",
+            with_orientation(&plain, 1),
+            &narrower,
+        ),
+        (
+            "jpeg, orientation 2",
+            with_orientation(&plain, 2),
+            &narrower,
+        ),
+        (
+            "jpeg, orientation 6",
+            with_orientation(&plain, 6),
+            &narrower,
+        ),
+        (
+            "jpeg, orientation 0",
+            with_orientation(&plain, 0),
+            &narrower,
+        ),
+        ("jpeg, a full-width variant", plain.clone(), &mixed),
+        (
+            "png",
+            png(source.as_bytes(), 96, 144, ExtendedColorType::Rgba8),
+            &narrower,
+        ),
+        (
+            "translucent png",
+            png(
+                pattern(96, 144, true).as_raw(),
+                96,
+                144,
+                ExtendedColorType::Rgba8,
+            ),
+            &narrower,
+        ),
+        ("jpeg cut short", cut, &narrower),
+    ];
+    for (case, bytes, specs) in &cases {
+        assert_loaded_variants_match_the_whole_picture(case, bytes, LIMIT, specs);
+    }
+    assert_loaded_variants_match_the_whole_picture(
+        "jpeg past the pixel limit",
+        &plain,
+        96 * 144 - 1,
+        &narrower,
+    );
+    let refused = artwork_pool(1)
+        .install(|| load_width_variants(&plain, 96 * 144 - 1, ProgressiveRows::Banded, &narrower, 4, 85))
+        .unwrap_err();
+    assert_eq!(
+        refused.validation_reason(),
+        Some(MEDIA_IMAGE_DIMENSIONS_TOO_LARGE)
+    );
+}
+
 #[test]
 fn variants_refuse_outside_the_artwork_pool() {
     let picture = Rgba8::from_vec(8, 8, pattern(8, 8, false).into_raw()).unwrap();
@@ -544,12 +689,14 @@ fn jpegs_cut_short_are_refused_as_truncated_by_artwork_and_the_proxy() {
             cut.len()
         );
         for width in [64, 20] {
-            assert_eq!(
-                proxy_picture(cut, width).err().and_then(reason),
-                Some(MEDIA_IMAGE_TRUNCATED),
-                "{} to {width}",
-                cut.len()
-            );
+            for progressive in [ProgressiveRows::Banded, ProgressiveRows::WholePlanes] {
+                assert_eq!(
+                    proxy_picture(cut, width, progressive).err().and_then(reason),
+                    Some(MEDIA_IMAGE_TRUNCATED),
+                    "{} to {width} {progressive:?}",
+                    cut.len()
+                );
+            }
         }
     }
     assert!(load(&whole, LIMIT).is_ok());
@@ -596,5 +743,285 @@ fn an_owned_source_gives_the_borrowed_bytes_with_the_full_size_repeated() {
             "alpha {alpha}"
         );
         assert_eq!((owned[1].width, owned[3].width), (48, 21));
+    }
+}
+
+/// A photo-like JPEG: smooth gradients under fine deterministic grain, so
+/// it carries the detail a real one does.
+fn photo_jpeg(width: u32, height: u32) -> Vec<u8> {
+    let photo = image::RgbImage::from_fn(width, height, |x, y| {
+        let grain = ((x.wrapping_mul(2_654_435_761) ^ y.wrapping_mul(40_503)) >> 13) % 24;
+        image::Rgb([
+            (x * 200 / width + grain) as u8,
+            (y * 200 / height + grain) as u8,
+            ((x + y) * 160 / (width + height) + grain) as u8,
+        ])
+    });
+    let mut out = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90)
+        .encode_image(&photo)
+        .unwrap();
+    out
+}
+
+/// `jpeg` rewritten as a progressive JPEG by the local `jpegtran`, in
+/// memory, without changing its coefficients.
+fn progressive_jpeg(jpeg: &[u8]) -> Option<Vec<u8>> {
+    use std::io::Write;
+    let mut child = std::process::Command::new("jpegtran")
+        .args(["-progressive", "-copy", "none"])
+        .stdin(std::process::Stdio::piped())
+        .stdout(std::process::Stdio::piped())
+        .spawn()
+        .ok()?;
+    let mut stdin = child.stdin.take()?;
+    let input = jpeg.to_vec();
+    let writer = std::thread::spawn(move || stdin.write_all(&input));
+    let out = child.wait_with_output().ok()?;
+    writer.join().ok()?.ok()?;
+    (out.status.success() && !out.stdout.is_empty()).then_some(out.stdout)
+}
+
+/// Title artwork from its bytes to its AVIF variants, as the title image
+/// path runs it: decoded whole then resized, against streamed into the
+/// resize. Peak heap of every thread and wall time, on one artwork worker
+/// and on four running four images at once. Synthetic posters and
+/// backdrops, baseline and progressive, and the JPEGs listed, colon
+/// separated, in `SCRYER_ARTWORK_CORPUS`.
+#[tokio::test]
+#[ignore = "timing run, not a check"]
+async fn title_artwork_load_memory() {
+    use scryer_application::disk::Disk;
+    let mut inputs: Vec<(String, Vec<u8>)> = Vec::new();
+    for (width, height, what) in [(2000, 3000, "poster"), (3840, 2160, "backdrop")] {
+        let baseline = photo_jpeg(width, height);
+        if let Some(progressive) = progressive_jpeg(&baseline) {
+            inputs.push((format!("synthetic {what} progressive"), progressive));
+        } else {
+            println!("jpegtran unavailable: synthetic progressive rows skipped");
+        }
+        inputs.push((format!("synthetic {what} baseline"), baseline));
+    }
+    for path in std::env::var("SCRYER_ARTWORK_CORPUS")
+        .unwrap_or_default()
+        .split(':')
+        .filter(|path| !path.is_empty())
+    {
+        let path = std::path::PathBuf::from(path);
+        let bytes = Disk::process().read(path.clone()).await.unwrap();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        inputs.push((format!("corpus {name}"), bytes));
+    }
+
+    println!(
+        "| input | size | threads | path | peak heap | ms per batch | ms per image | 200,000 images (multiplied out) |"
+    );
+    println!("|---|---|---|---|---|---|---|---|");
+    for (label, bytes) in &inputs {
+        let (_, picture) = load(bytes, LIMIT).unwrap();
+        let (width, height) = (picture.width(), picture.height());
+        drop(picture);
+        let kind = if width > height {
+            TitleImageKind::Fanart
+        } else {
+            TitleImageKind::Poster
+        };
+        let specs = match kind {
+            TitleImageKind::Fanart => width_specs(&[("w1280", 1280)]),
+            TitleImageKind::Poster => width_specs(&[("w250", 250), ("w70", 70)]),
+        };
+        let (speed, quality) = processor::avif_settings(kind);
+        let whole = || {
+            let (_, picture) = load(bytes, LIMIT).unwrap();
+            build_width_variants(Cow::Owned(picture), &specs, speed, quality).unwrap()
+        };
+        let streamed = || {
+            load_width_variants(bytes, LIMIT, ProgressiveRows::Banded, &specs, speed, quality)
+                .unwrap()
+                .2
+        };
+        for threads in [1, 4] {
+            let pool = artwork_pool(threads);
+            for (path, run) in [
+                ("whole", &whole as &(dyn Fn() -> _ + Sync)),
+                ("streamed", &streamed as &(dyn Fn() -> _ + Sync)),
+            ] {
+                let batch = || {
+                    pool.scope(|scope| {
+                        for _ in 0..threads {
+                            scope.spawn(|_| {
+                                std::hint::black_box(run());
+                            });
+                        }
+                    })
+                };
+                batch();
+                let mut times = Vec::new();
+                let mut peak = 0;
+                for _ in 0..3 {
+                    let before = crate::test_alloc::reset_peak();
+                    let start = std::time::Instant::now();
+                    batch();
+                    times.push(start.elapsed().as_secs_f64() * 1000.0);
+                    peak = peak.max(crate::test_alloc::peak().saturating_sub(before));
+                }
+                times.sort_by(f64::total_cmp);
+                let ms = times[1];
+                let per_image = ms / threads as f64;
+                let hours = per_image * 200_000.0 / 3_600_000.0;
+                println!(
+                    "| {label} | {width}x{height} | {threads} | {path} | {:.2} MiB | {ms:.1} | {per_image:.1} | {hours:.1} h |",
+                    peak as f64 / (1024.0 * 1024.0)
+                );
+            }
+        }
+    }
+}
+
+/// Title artwork through the title path's own load, under each host tier's
+/// profile: small (one worker, banded progressive rows) and standard (four
+/// workers running four images at once, whole-plane progressive rows).
+/// Peak heap of every thread beside each timing, per input and summed up
+/// per profile. The JPEGs listed, colon separated, in
+/// `SCRYER_ARTWORK_CORPUS`.
+#[tokio::test]
+#[ignore = "timing run, not a check"]
+async fn title_artwork_tier_profiles() {
+    use scryer_application::disk::Disk;
+    let mut inputs: Vec<(String, Vec<u8>)> = Vec::new();
+    for path in std::env::var("SCRYER_ARTWORK_CORPUS")
+        .unwrap_or_default()
+        .split(':')
+        .filter(|path| !path.is_empty())
+    {
+        let path = std::path::PathBuf::from(path);
+        let bytes = Disk::process().read(path.clone()).await.unwrap();
+        let name = path.file_name().unwrap().to_string_lossy().into_owned();
+        inputs.push((name, bytes));
+    }
+    let profiles = [
+        ("small", 1, ProgressiveRows::Banded),
+        ("standard", 4, ProgressiveRows::WholePlanes),
+    ];
+    // (profile, progressive) -> (images, summed ms per image, peak bytes)
+    let mut totals = std::collections::BTreeMap::<(&str, bool), (usize, f64, usize)>::new();
+    println!("| input | size | profile | workers | peak heap | ms per batch | ms per image |");
+    println!("|---|---|---|---|---|---|---|");
+    for (label, bytes) in &inputs {
+        // A progressive frame header (SOF2) before the first scan.
+        let sos = bytes.windows(2).position(|m| m == [0xFF, 0xDA]).unwrap_or(bytes.len());
+        let progressive = bytes[..sos].windows(2).any(|m| m == [0xFF, 0xC2]);
+        let (width, height) = scryer_image_processing::jpeg::jpeg_dimensions(bytes, LIMIT).unwrap();
+        let kind = if width > height {
+            TitleImageKind::Fanart
+        } else {
+            TitleImageKind::Poster
+        };
+        let specs = match kind {
+            TitleImageKind::Fanart => width_specs(&[("w1280", 1280)]),
+            TitleImageKind::Poster => width_specs(&[("w250", 250), ("w70", 70)]),
+        };
+        let (speed, quality) = processor::avif_settings(kind);
+        for (profile, workers, rows) in profiles {
+            let pool = artwork_pool(workers);
+            let batch = || {
+                pool.scope(|scope| {
+                    for _ in 0..workers {
+                        scope.spawn(|_| {
+                            std::hint::black_box(
+                                load_width_variants(bytes, LIMIT, rows, &specs, speed, quality)
+                                    .unwrap(),
+                            );
+                        });
+                    }
+                })
+            };
+            batch();
+            let mut times = Vec::new();
+            let mut peak = 0;
+            for _ in 0..3 {
+                let before = crate::test_alloc::reset_peak();
+                let start = std::time::Instant::now();
+                batch();
+                times.push(start.elapsed().as_secs_f64() * 1000.0);
+                peak = peak.max(crate::test_alloc::peak().saturating_sub(before));
+            }
+            times.sort_by(f64::total_cmp);
+            let ms = times[1];
+            let per_image = ms / workers as f64;
+            let total = totals.entry((profile, progressive)).or_default();
+            total.0 += 1;
+            total.1 += per_image;
+            total.2 = total.2.max(peak);
+            println!(
+                "| {label} | {width}x{height} | {profile} | {workers} | {:.2} MiB | {ms:.1} | {per_image:.1} |",
+                peak as f64 / (1024.0 * 1024.0)
+            );
+        }
+    }
+    println!();
+    println!(
+        "| profile | JPEGs | images | mean ms per image | highest peak heap | 200,000 images (multiplied out) |"
+    );
+    println!("|---|---|---|---|---|---|");
+    for ((profile, progressive), (images, ms, peak)) in totals {
+        let mean = ms / images as f64;
+        println!(
+            "| {profile} | {} | {images} | {mean:.1} | {:.2} MiB | {:.1} h |",
+            if progressive { "progressive" } else { "baseline" },
+            peak as f64 / (1024.0 * 1024.0),
+            mean * 200_000.0 / 3_600_000.0
+        );
+    }
+}
+
+/// A JPEG streamed to variants all narrower than it never holds its whole
+/// picture, as RGBA or RGB, which the whole decode does.
+#[test]
+fn a_jpeg_streamed_to_narrower_variants_never_holds_its_whole_picture() {
+    let bytes = photo_jpeg(1000, 1500);
+    let rgba = 1000 * 1500 * 4;
+    let specs = width_specs(&[("w16", 16)]);
+    let pool = artwork_pool(1);
+    let peak_of = |run: &(dyn Fn() + Sync)| {
+        pool.install(|| {
+            let before = crate::test_alloc::reset_peak();
+            run();
+            crate::test_alloc::peak().saturating_sub(before)
+        })
+    };
+    let whole = peak_of(&|| {
+        let (_, picture) = load(&bytes, LIMIT).unwrap();
+        build_width_variants(Cow::Owned(picture), &specs, 4, 85).unwrap();
+    });
+    let streamed = peak_of(&|| {
+        load_width_variants(&bytes, LIMIT, ProgressiveRows::Banded, &specs, 4, 85).unwrap();
+    });
+    assert!(whole >= rgba, "whole decode peaked at {whole}");
+    assert!(streamed < rgba / 2, "streamed decode peaked at {streamed}");
+}
+
+/// The JPEGs listed, colon separated, in `SCRYER_ARTWORK_CORPUS` give the
+/// same variants streamed as decoded whole, at the title path's widths and
+/// settings for their shape.
+#[tokio::test]
+#[ignore = "reads a local corpus named in SCRYER_ARTWORK_CORPUS"]
+async fn corpus_variants_streamed_are_the_whole_picture_variants() {
+    use scryer_application::disk::Disk;
+    let paths = std::env::var("SCRYER_ARTWORK_CORPUS").expect("SCRYER_ARTWORK_CORPUS");
+    for path in paths.split(':').filter(|path| !path.is_empty()) {
+        let bytes = Disk::process()
+            .read(std::path::PathBuf::from(path))
+            .await
+            .unwrap();
+        let (_, picture) = load(&bytes, LIMIT).unwrap();
+        let specs = if picture.width() > picture.height() {
+            width_specs(&[("w1280", 1280)])
+        } else {
+            width_specs(&[("w250", 250), ("w70", 70)])
+        };
+        drop(picture);
+        assert_loaded_variants_match_the_whole_picture(path, &bytes, LIMIT, &specs);
+        println!("same variants: {path}");
     }
 }

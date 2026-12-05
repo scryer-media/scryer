@@ -20,8 +20,13 @@ const MAX_DECODED_BYTES: u64 = 128 * 1024 * 1024;
 ///
 /// A downscale decodes to RGB and pushes the upright rows straight into
 /// the resize, so neither an RGBA copy nor an upright copy of the source
-/// is made.
-pub fn upright_jpeg(bytes: &[u8], width: u32) -> ImageResult<Rgba8> {
+/// is made. `progressive` chooses how those rows are decoded from a
+/// progressive JPEG.
+pub fn upright_jpeg(
+    bytes: &[u8],
+    width: u32,
+    progressive: super::jpeg::ProgressiveRows,
+) -> ImageResult<Rgba8> {
     // Refused on its frame header alone, before any other header is read.
     super::jpeg_sampling::refuse_unsupported_jpeg_sampling(bytes)?;
     let (source_width, source_height) = within_limits(bytes).map_err(decode_failed)?;
@@ -38,27 +43,24 @@ pub fn upright_jpeg(bytes: &[u8], width: u32) -> ImageResult<Rgba8> {
         return Ok(orient::orient(picture, orientation));
     }
     let size = (width, scaled_height(upright.0, upright.1, width));
-    let resize = || OpaqueResize::new(Kernel::dispatched(), Lanes::Rgb, upright, &[size]);
     if !(3..=8).contains(&orientation) {
-        let mut resize = resize()?;
         // Upright rows are the stored rows, mirrored for 2: they go into
         // the resize as the decoder hands them over, so no whole-image
         // buffer is made.
-        let mut mirrored = Vec::new();
-        super::jpeg::decode_jpeg_rows(bytes, max_pixels, |row| {
-            if orientation != 2 {
-                return resize.push(row);
-            }
-            mirrored.clear();
-            mirrored.extend(row.chunks_exact(3).rev().flatten());
-            resize.push(&mirrored)
-        })?;
-        return resize.finish()?.pop().ok_or(ImageError::NoPixels);
+        return super::jpeg::resize_jpeg_rows(
+            bytes,
+            max_pixels,
+            progressive,
+            orientation == 2,
+            &[size],
+        )?
+            .pop()
+            .ok_or(ImageError::NoPixels);
     }
     // The resize is built after the decode, so its buffers never sit beside
     // a progressive decoder's coefficients.
     let (stored_width, stored_height, rgb) = super::jpeg::decode_jpeg_rgb(bytes, max_pixels)?;
-    let mut resize = resize()?;
+    let mut resize = OpaqueResize::new(Kernel::dispatched(), Lanes::Rgb, upright, &[size])?;
     orient::for_each_upright_row(
         &rgb,
         (stored_width as usize, stored_height as usize),

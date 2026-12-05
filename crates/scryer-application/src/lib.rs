@@ -85,6 +85,7 @@ pub use grabbed_file_names::GrabbedFileName;
 mod health;
 mod helpers;
 pub mod host_memory;
+pub mod host_tier;
 mod image_proxy;
 mod import;
 mod indexer_category;

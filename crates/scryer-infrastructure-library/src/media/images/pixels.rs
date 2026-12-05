@@ -213,13 +213,7 @@ pub(crate) fn build_width_variants(
     quality: u8,
 ) -> AppResult<Vec<TitleImageVariantRecord>> {
     let (source_width, source_height) = (picture.width(), picture.height());
-    let sizes: Vec<(u32, u32)> = specs
-        .iter()
-        .map(|spec| {
-            let width = source_width.min(spec.width);
-            (width, scaled_height(source_width, source_height, width))
-        })
-        .collect();
+    let sizes = variant_sizes((source_width, source_height), specs);
     let narrower: Vec<(u32, u32)> = sizes
         .iter()
         .copied()
@@ -253,6 +247,74 @@ pub(crate) fn build_width_variants(
             *slot = Some(full.clone());
         }
     }
+    variant_records(specs, sizes, encoded)
+}
+
+/// Title artwork's source format, upright size and AVIF width variants,
+/// straight from its bytes, at `speed` and `quality`. Runs on an artwork
+/// worker only.
+///
+/// A JPEG upright as stored or mirrored (EXIF orientation 1 or 2) whose
+/// every variant is narrower than it never exists as a whole picture: its
+/// rows go from the decoder into one resize for every variant. Anything
+/// else is [`load`]ed whole and goes through [`build_width_variants`]: a
+/// turned JPEG, other formats, which may carry alpha, and a variant as wide
+/// as the source, which is the source itself encoded. `progressive` chooses
+/// how a progressive JPEG's rows are decoded.
+pub(crate) fn load_width_variants(
+    bytes: &[u8],
+    max_pixels: u64,
+    progressive: jpeg::ProgressiveRows,
+    specs: &[TitleImageVariantSpec],
+    speed: u8,
+    quality: u8,
+) -> AppResult<(ImageFormat, (u32, u32), Vec<TitleImageVariantRecord>)> {
+    if sniff(bytes) == Some(ImageFormat::Jpeg) {
+        let orientation = read_exif_orientation(bytes).unwrap_or(1);
+        if !(3..=8).contains(&orientation) {
+            let source = jpeg::jpeg_dimensions(bytes, max_pixels).map_err(artwork_error)?;
+            let sizes = variant_sizes(source, specs);
+            if !sizes.is_empty() && sizes.iter().all(|&(width, _)| width < source.0) {
+                let resized =
+                    jpeg::resize_jpeg_rows(bytes, max_pixels, progressive, orientation == 2, &sizes)
+                        .map_err(artwork_error)?;
+                let encoded = resized
+                    .into_iter()
+                    .map(|variant| {
+                        encode_avif_owned(variant, speed, quality)
+                            .map(Some)
+                            .map_err(artwork_error)
+                    })
+                    .collect::<AppResult<Vec<_>>>()?;
+                let variants = variant_records(specs, sizes, encoded)?;
+                return Ok((ImageFormat::Jpeg, source, variants));
+            }
+        }
+    }
+    let (format, picture) = load(bytes, max_pixels)?;
+    let source = (picture.width(), picture.height());
+    let variants = build_width_variants(Cow::Owned(picture), specs, speed, quality)?;
+    Ok((format, source, variants))
+}
+
+/// The size of each spec's variant: its width, never wider than the
+/// source, at the source's aspect.
+fn variant_sizes(source: (u32, u32), specs: &[TitleImageVariantSpec]) -> Vec<(u32, u32)> {
+    specs
+        .iter()
+        .map(|spec| {
+            let width = source.0.min(spec.width);
+            (width, scaled_height(source.0, source.1, width))
+        })
+        .collect()
+}
+
+/// One variant record per spec, from its size and its encoded bytes.
+fn variant_records(
+    specs: &[TitleImageVariantSpec],
+    sizes: Vec<(u32, u32)>,
+    encoded: Vec<Option<Vec<u8>>>,
+) -> AppResult<Vec<TitleImageVariantRecord>> {
     let mut variants = Vec::with_capacity(specs.len());
     for ((spec, (width, height)), bytes) in specs.iter().zip(sizes).zip(encoded) {
         let bytes = bytes.ok_or_else(|| artwork_error(ImageError::NoPixels))?;
@@ -269,9 +331,14 @@ pub(crate) fn build_width_variants(
 }
 
 /// A cached JPEG as lossy WebP with sharp chroma, no wider than `width`.
-/// Runs on an artwork worker.
-pub(crate) fn encode_proxy_webp(bytes: &[u8], width: u32) -> AppResult<Vec<u8>> {
-    let picture = proxy_picture(bytes, width)?;
+/// Runs on an artwork worker. `progressive` chooses how a progressive JPEG's
+/// rows are decoded.
+pub(crate) fn encode_proxy_webp(
+    bytes: &[u8],
+    width: u32,
+    progressive: jpeg::ProgressiveRows,
+) -> AppResult<Vec<u8>> {
+    let picture = proxy_picture(bytes, width, progressive)?;
     webp::encode_webp_lossy(
         picture.as_bytes(),
         picture.width(),
@@ -284,7 +351,11 @@ pub(crate) fn encode_proxy_webp(bytes: &[u8], width: u32) -> AppResult<Vec<u8>> 
 }
 
 /// The upright cached JPEG, downscaled to `width` when it is wider.
-pub(crate) fn proxy_picture(bytes: &[u8], width: u32) -> AppResult<Rgba8> {
+pub(crate) fn proxy_picture(
+    bytes: &[u8],
+    width: u32,
+    progressive: jpeg::ProgressiveRows,
+) -> AppResult<Rgba8> {
     if bytes.len() > PROXY_MAX_SOURCE_BYTES || width == 0 || width > PROXY_MAX_TARGET_WIDTH {
         return Err(AppError::validation_refused(
             error_reasons::MEDIA_CACHED_JPEG_DIMENSIONS_INVALID,
@@ -297,5 +368,5 @@ pub(crate) fn proxy_picture(bytes: &[u8], width: u32) -> AppResult<Rgba8> {
             "cached image is not a JPEG",
         ));
     }
-    proxy::upright_jpeg(bytes, width).map_err(proxy_error)
+    proxy::upright_jpeg(bytes, width, progressive).map_err(proxy_error)
 }

@@ -440,7 +440,7 @@ fn proxy_downscale_memory() {
                 for orientation in [1u16, 2, 6] {
                     let bytes = with_exif_orientation(&bytes, orientation);
                     let (ms, peak) =
-                        measured(|| super::proxy::upright_jpeg(&bytes, width).unwrap());
+                        measured(|| super::proxy::upright_jpeg(&bytes, width, crate::jpeg::ProgressiveRows::Banded).unwrap());
                     println!(
                         "| {sw}x{sh} {kind} | {orientation} | {width} | {ms:.2} | {} |",
                         mib(peak)

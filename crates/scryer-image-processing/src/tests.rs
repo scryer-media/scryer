@@ -439,14 +439,14 @@ fn proxy_downscale_is_the_resize_of_the_upright_picture() {
         let bytes = with_orientation(&base, orientation);
         let upright = orient(decode_jpeg(&bytes, u64::MAX).unwrap(), orientation);
         assert_eq!(
-            upright_jpeg(&bytes, 1280).unwrap(),
+            upright_jpeg(&bytes, 1280, crate::jpeg::ProgressiveRows::Banded).unwrap(),
             upright,
             "{orientation}"
         );
         for width in [1, 20, upright.width() - 1] {
             let height = scaled_height(upright.width(), upright.height(), width);
             let want = resize(upright.view(), width, height).unwrap();
-            let got = upright_jpeg(&bytes, width).unwrap();
+            let got = upright_jpeg(&bytes, width, crate::jpeg::ProgressiveRows::Banded).unwrap();
             assert_eq!(got, want, "orientation {orientation} width {width}");
             assert!(got.is_opaque());
         }
