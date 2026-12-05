@@ -80,15 +80,61 @@ pub fn encode_rgba8(
     quality: u8,
     exif: Option<&[u8]>,
 ) -> Result<Vec<u8>, AvifEncodeError> {
+    require_artwork_worker()?;
+    let tiles = picture_tiles(width, height, speed, quality);
+    encode_with_tiles(rgba, width, height, speed, quality, exif, tiles)
+}
+
+/// [`encode_rgba8`] of a buffer the caller gives up: it is freed once the
+/// encoder's own planes are filled from it, before the encode runs, so it
+/// is never held alongside the encoder's working memory. The bytes are
+/// the same as [`encode_rgba8`] gives.
+pub fn encode_rgba8_owned(
+    rgba: Vec<u8>,
+    width: u32,
+    height: u32,
+    speed: u8,
+    quality: u8,
+    exif: Option<&[u8]>,
+) -> Result<Vec<u8>, AvifEncodeError> {
+    require_artwork_worker()?;
+    let tiles = picture_tiles(width, height, speed, quality);
+    encode_source(
+        Rgba::Owned(rgba),
+        width,
+        height,
+        speed,
+        quality,
+        exif,
+        tiles,
+    )
+}
+
+fn require_artwork_worker() -> Result<(), AvifEncodeError> {
     let on_artwork_worker = rayon::current_thread_index().is_some()
         && std::thread::current()
             .name()
             .is_some_and(|name| name.starts_with(ARTWORK_THREAD_PREFIX));
-    if !on_artwork_worker {
-        return Err(AvifEncodeError::NotArtworkWorker);
+    if on_artwork_worker {
+        Ok(())
+    } else {
+        Err(AvifEncodeError::NotArtworkWorker)
     }
-    let tiles = picture_tiles(width, height, speed, quality);
-    encode_with_tiles(rgba, width, height, speed, quality, exif, tiles)
+}
+
+/// The pixels an encode reads: borrowed, or owned and freed once read.
+enum Rgba<'a> {
+    Borrowed(&'a [u8]),
+    Owned(Vec<u8>),
+}
+
+impl Rgba<'_> {
+    fn bytes(&self) -> &[u8] {
+        match self {
+            Self::Borrowed(bytes) => bytes,
+            Self::Owned(bytes) => bytes,
+        }
+    }
 }
 
 /// Picture area per AV1 tile: a 300x300 square. Tiles bound the encoder's
@@ -179,6 +225,27 @@ pub(crate) fn encode_with_tiles(
     exif: Option<&[u8]>,
     tiles: usize,
 ) -> Result<Vec<u8>, AvifEncodeError> {
+    encode_source(
+        Rgba::Borrowed(rgba),
+        width,
+        height,
+        speed,
+        quality,
+        exif,
+        tiles,
+    )
+}
+
+fn encode_source(
+    source: Rgba<'_>,
+    width: u32,
+    height: u32,
+    speed: u8,
+    quality: u8,
+    exif: Option<&[u8]>,
+    tiles: usize,
+) -> Result<Vec<u8>, AvifEncodeError> {
+    let rgba = source.bytes();
     let pixels = u64::from(width) * u64::from(height);
     if width == 0
         || height == 0
@@ -202,29 +269,36 @@ pub(crate) fn encode_with_tiles(
         return Err(AvifEncodeError::Quality(quality));
     }
     let (w, h) = (width as usize, height as usize);
-    let encode = |chroma, fill: &dyn Fn(&mut Frame<u8>)| {
-        encode_av1(w, h, speed, quality, tiles, chroma, fill)
+    let prepare = |chroma, fill: &dyn Fn(&mut Frame<u8>)| {
+        prepare_av1(w, h, speed, quality, tiles, chroma, fill)
     };
+    // Every plane is filled before any encode starts, so the source is
+    // released first and never held beside the encoder's working memory.
     if rgba.as_chunks::<4>().0.iter().all(|px| px[3] == 255) {
-        let color = encode(ChromaSampling::Cs444, &|frame| {
+        let color = prepare(ChromaSampling::Cs444, &|frame| {
             fill_color(frame, rgba, w, h, false)
         })?;
+        drop(source);
+        let color = finish_av1(color)?;
         return container(&color, None, width, height, exif);
     }
-    // ravif encodes colour and alpha side by side; both stay on this pool
-    // and each takes the same tile count.
     let (color, alpha) = rayon::join(
         || {
-            encode(ChromaSampling::Cs444, &|frame| {
+            prepare(ChromaSampling::Cs444, &|frame| {
                 fill_color(frame, rgba, w, h, true)
             })
         },
         || {
-            encode(ChromaSampling::Cs400, &|frame| {
+            prepare(ChromaSampling::Cs400, &|frame| {
                 fill_alpha(frame, rgba, w, h)
             })
         },
     );
+    let (color, alpha) = (color?, alpha?);
+    drop(source);
+    // ravif encodes colour and alpha side by side; both stay on this pool
+    // and each takes the same tile count.
+    let (color, alpha) = rayon::join(|| finish_av1(color), || finish_av1(alpha));
     container(&color?, Some(&alpha?), width, height, exif)
 }
 
@@ -309,9 +383,20 @@ fn ycbcr(r: u8, g: u8, b: u8) -> [u8; 3] {
     [y.round() as u8, cb.round() as u8, cr.round() as u8]
 }
 
-/// One AV1 still: 4:4:4 colour with its colour description, or a 4:0:0
-/// alpha plane without one, as ravif configures each.
-fn encode_av1(
+/// An encoder and its one frame, filled and not yet sent.
+struct Prepared {
+    ctx: Context<u8>,
+    frame: Frame<u8>,
+}
+
+fn encoder_failed(err: &dyn std::fmt::Display) -> AvifEncodeError {
+    AvifEncodeError::Encoder(err.to_string())
+}
+
+/// One AV1 still, set up and filled: 4:4:4 colour with its colour
+/// description, or a 4:0:0 alpha plane without one, as ravif configures
+/// each.
+fn prepare_av1(
     width: usize,
     height: usize,
     speed: u8,
@@ -319,7 +404,7 @@ fn encode_av1(
     tiles: usize,
     chroma_sampling: ChromaSampling,
     fill: &dyn Fn(&mut Frame<u8>),
-) -> Result<Vec<u8>, AvifEncodeError> {
+) -> Result<Prepared, AvifEncodeError> {
     let quantizer = quality_to_quantizer(f32::from(quality));
     let (speed_settings, _) = speed_settings(speed, quantizer);
     // No `with_threads`: rav1e would build its own pool. With none, its
@@ -361,10 +446,16 @@ fn encode_av1(
         level_idx: None,
         speed_settings,
     });
-    let failed = |err: &dyn std::fmt::Display| AvifEncodeError::Encoder(err.to_string());
-    let mut ctx: Context<u8> = config.new_context().map_err(|err| failed(&err))?;
+    let ctx: Context<u8> = config.new_context().map_err(|err| encoder_failed(&err))?;
     let mut frame = ctx.new_frame();
     fill(&mut frame);
+    Ok(Prepared { ctx, frame })
+}
+
+/// The AV1 bitstream of a prepared still.
+fn finish_av1(prepared: Prepared) -> Result<Vec<u8>, AvifEncodeError> {
+    let failed = |err: &dyn std::fmt::Display| encoder_failed(err);
+    let Prepared { mut ctx, frame } = prepared;
     ctx.send_frame(frame).map_err(|err| failed(&err))?;
     ctx.flush();
     let mut av1 = Vec::new();

@@ -844,3 +844,40 @@ fn the_encoder_dispatches_to_assembly() {
     let level = format!("{:?}", rav1e::config::CpuFeatureLevel::default());
     assert_ne!(level, "RUST", "rav1e was built without its assembly");
 }
+
+/// An encode that takes its buffer over gives the bytes the borrowing one
+/// gives, opaque and translucent, over several tiles, and refuses what it
+/// refuses.
+#[test]
+fn an_owned_buffer_encodes_to_the_borrowed_bytes() {
+    let (w, h) = (520, 780);
+    for rgba in [
+        test_card(w, h, 9),
+        translucent_card(w, h, 9, Alpha::SoftDisc),
+        translucent_card(w, h, 9, Alpha::HardHoles),
+    ] {
+        assert!(picture_tiles(w, h, 7, 75) > 1);
+        let (borrowed, owned) = pool(2).install(|| {
+            (
+                encode_rgba8(&rgba, w, h, 7, 75, None).expect("borrowed"),
+                encode_rgba8_owned(rgba.clone(), w, h, 7, 75, None).expect("owned"),
+            )
+        });
+        assert!(
+            borrowed == owned,
+            "taking the buffer over changed the bytes"
+        );
+    }
+    let short = vec![0; 15];
+    assert_eq!(
+        pool(1).install(|| encode_rgba8_owned(short, 2, 2, 7, 75, None)),
+        Err(AvifEncodeError::BufferLength {
+            expected: 16,
+            actual: 15
+        })
+    );
+    assert_eq!(
+        encode_rgba8_owned(vec![0; 4], 1, 1, 10, 60, None),
+        Err(AvifEncodeError::NotArtworkWorker)
+    );
+}

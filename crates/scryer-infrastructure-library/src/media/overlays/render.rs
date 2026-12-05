@@ -5,9 +5,10 @@
 //! A poster is drawn once, on a canvas holding its master at the master's
 //! own pixel size: the master is decoded straight into the canvas and the
 //! template is drawn over it in place. Every copy is then encoded from that
-//! one buffer, the smaller ones shrunk out of it into small buffers in
-//! linear light, so an overlaid poster is no softer than a plain one.
+//! one buffer, the smaller ones shrunk out of it into small buffers by the
+//! artwork resize, so an overlaid poster is no softer than a plain one.
 
+use std::borrow::Cow;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 use std::io::Cursor;
@@ -178,9 +179,10 @@ impl OverlayRenderer {
     /// With `keep_push_base`, the composite is also returned fitted for
     /// pushing when a pushed copy can be drawn from it.
     ///
-    /// The composite is the only full-size buffer: the full-size copy is
-    /// encoded from it as it is, each smaller one from a small buffer shrunk
-    /// out of it, and the push base takes it over.
+    /// The composite is the only full-size buffer: each smaller copy is
+    /// encoded from a small buffer shrunk out of it, then the full-size copy
+    /// from it as it is; the push base takes it over, and without one the
+    /// full-size encode frees it once read.
     pub fn render(
         &self,
         original: &[u8],
@@ -192,8 +194,13 @@ impl OverlayRenderer {
         let composed = self.compose(original, template_svg, values)?;
         let output_hash =
             output_digest_of_pixels(composed.width(), composed.height(), composed.as_bytes());
-        let mut variants = Vec::new();
-        if avif_enabled {
+        // A template that draws the lifecycle fields itself draws them
+        // differently on the pushed copy, so that copy starts over.
+        let keeps_push_base = keep_push_base && !template::uses_lifecycle_fields(template_svg);
+        let encode_variants = |composed: Cow<'_, Rgba8>| -> AppResult<_> {
+            if !avif_enabled {
+                return Ok(Vec::new());
+            }
             let specs: Vec<TitleImageVariantSpec> = PosterOverlayVariant::ALL
                 .into_iter()
                 .map(|variant| TitleImageVariantSpec {
@@ -201,21 +208,20 @@ impl OverlayRenderer {
                     width: variant.width().unwrap_or(composed.width()),
                 })
                 .collect();
-            let records =
-                pixels::build_width_variants(&composed, &specs, AVIF_SPEED, AVIF_QUALITY)?;
-            variants.extend(
-                PosterOverlayVariant::ALL
-                    .into_iter()
-                    .zip(records)
-                    .map(|(variant, record)| (variant, record.bytes)),
-            );
-        }
-        // A template that draws the lifecycle fields itself draws them
-        // differently on the pushed copy, so that copy starts over.
-        let push_base = if keep_push_base && !template::uses_lifecycle_fields(template_svg) {
-            Some(push_pixels(fitted_for_push(composed)?))
+            let records = pixels::build_width_variants(composed, &specs, AVIF_SPEED, AVIF_QUALITY)?;
+            Ok(PosterOverlayVariant::ALL
+                .into_iter()
+                .zip(records)
+                .map(|(variant, record)| (variant, record.bytes))
+                .collect())
+        };
+        // Without a push base the full-size encode takes the composite over
+        // and frees it once read.
+        let (variants, push_base) = if keeps_push_base {
+            let variants = encode_variants(Cow::Borrowed(&composed))?;
+            (variants, Some(push_pixels(fitted_for_push(composed)?)))
         } else {
-            None
+            (encode_variants(Cow::Owned(composed))?, None)
         };
         Ok(PosterOverlayRendered {
             variants,

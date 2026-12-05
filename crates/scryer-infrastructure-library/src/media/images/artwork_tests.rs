@@ -2,6 +2,8 @@
 //! `image` crate's decoders, refusals and their codes, resizes, and AVIF
 //! variants against the processor's own run.
 
+use std::borrow::Cow;
+
 use image::{DynamicImage, ExtendedColorType, ImageEncoder, RgbaImage};
 use scryer_application::{AppError, TitleImageKind, TitleImageVariantSpec};
 
@@ -293,7 +295,7 @@ fn check_variants(case: &str, bytes: &[u8], specs: &[TitleImageVariantSpec]) {
     let (format, picture) = load(bytes, LIMIT).unwrap();
     let pool = artwork_pool(2);
     let new = pool
-        .install(|| build_width_variants(&picture, specs, 4, 85))
+        .install(|| build_width_variants(Cow::Borrowed(&picture), specs, 4, 85))
         .unwrap();
     assert_eq!(old.source_format, format.as_str(), "{case}");
     assert_eq!(
@@ -359,7 +361,7 @@ fn variants_refuse_outside_the_artwork_pool() {
         variant_key: "w8".into(),
         width: 8,
     }];
-    let refused = build_width_variants(&picture, &specs, 4, 85).unwrap_err();
+    let refused = build_width_variants(Cow::Borrowed(&picture), &specs, 4, 85).unwrap_err();
     assert!(matches!(refused, AppError::Repository(_)), "{refused:?}");
     // A Rayon pool with other thread names is refused too.
     let other = rayon::ThreadPoolBuilder::new()
@@ -368,7 +370,7 @@ fn variants_refuse_outside_the_artwork_pool() {
         .unwrap();
     assert!(
         other
-            .install(|| build_width_variants(&picture, &specs, 4, 85))
+            .install(|| build_width_variants(Cow::Borrowed(&picture), &specs, 4, 85))
             .is_err()
     );
 }
@@ -518,4 +520,48 @@ fn codec_decodes_and_refusals_keep_their_reason_codes() {
             .validation_reason(),
         Some(MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED)
     );
+}
+
+#[test]
+fn an_owned_source_gives_the_borrowed_bytes_with_the_full_size_repeated() {
+    let specs: Vec<TitleImageVariantSpec> = [("full", 500), ("w48", 48), ("same", 96), ("w21", 21)]
+        .map(|(key, width)| TitleImageVariantSpec {
+            variant_key: key.into(),
+            width,
+        })
+        .to_vec();
+    let pool = artwork_pool(2);
+    for alpha in [false, true] {
+        let picture = Rgba8::from_vec(96, 144, pattern(96, 144, alpha).into_raw()).unwrap();
+        let (borrowed, owned, direct) = pool.install(|| {
+            (
+                build_width_variants(Cow::Borrowed(&picture), &specs, 4, 85).unwrap(),
+                build_width_variants(Cow::Owned(picture.clone()), &specs, 4, 85).unwrap(),
+                encode_avif(picture.view(), 4, 85).unwrap(),
+            )
+        });
+        assert_eq!(borrowed.len(), specs.len());
+        for (borrowed, owned) in borrowed.iter().zip(&owned) {
+            assert_eq!(
+                (
+                    &borrowed.variant_key,
+                    borrowed.width,
+                    borrowed.height,
+                    &borrowed.digest
+                ),
+                (&owned.variant_key, owned.width, owned.height, &owned.digest),
+                "alpha {alpha}"
+            );
+            assert!(
+                borrowed.bytes == owned.bytes,
+                "alpha {alpha} {}",
+                owned.variant_key
+            );
+        }
+        assert!(
+            owned[0].bytes == direct && owned[2].bytes == direct,
+            "alpha {alpha}"
+        );
+        assert_eq!((owned[1].width, owned[3].width), (48, 21));
+    }
 }

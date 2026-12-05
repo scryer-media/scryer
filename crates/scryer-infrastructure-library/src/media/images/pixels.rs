@@ -4,12 +4,14 @@
 //! records, and the one mapping of each [`ImageError`] to the application's
 //! reason codes.
 
+use std::borrow::Cow;
+
 use scryer_application::{
     AppError, AppResult, RefusalFact, TitleImageVariantRecord, TitleImageVariantSpec,
 };
 
 use scryer_image_processing::artwork::{
-    encode_avif, read_exif_orientation, resize_many, scaled_height,
+    encode_avif, encode_avif_owned, read_exif_orientation, resize_many, scaled_height,
 };
 use scryer_image_processing::codec::avif::AvifEncodeError;
 use scryer_image_processing::codec::avif_decode::{self, AlphaOutput};
@@ -193,42 +195,60 @@ fn other_image_format(bytes: &[u8]) -> bool {
 
 /// One AVIF variant per spec, each no wider than the source, at `speed`
 /// and `quality`. Runs on an artwork worker only. Every narrower variant
-/// comes out of one pass over the source rows.
+/// comes out of one pass over the source rows and is encoded first; the
+/// full-size copy is encoded last, once. An owned `picture` is freed as
+/// soon as nothing needs it: right after that pass when no variant is as
+/// wide as it, else once the full-size encode has read it.
 pub(crate) fn build_width_variants(
-    picture: &Rgba8,
+    picture: Cow<'_, Rgba8>,
     specs: &[TitleImageVariantSpec],
     speed: u8,
     quality: u8,
 ) -> AppResult<Vec<TitleImageVariantRecord>> {
+    let (source_width, source_height) = (picture.width(), picture.height());
     let sizes: Vec<(u32, u32)> = specs
         .iter()
         .map(|spec| {
-            let width = picture.width().min(spec.width);
-            (
-                width,
-                scaled_height(picture.width(), picture.height(), width),
-            )
+            let width = source_width.min(spec.width);
+            (width, scaled_height(source_width, source_height, width))
         })
         .collect();
     let narrower: Vec<(u32, u32)> = sizes
         .iter()
         .copied()
-        .filter(|(width, _)| *width < picture.width())
+        .filter(|(width, _)| *width < source_width)
         .collect();
     let mut resized = resize_many(picture.view(), &narrower)
         .map_err(artwork_error)?
         .into_iter();
-    let mut variants = Vec::with_capacity(specs.len());
-    for (spec, (width, height)) in specs.iter().zip(sizes) {
-        let bytes = if width == picture.width() {
-            encode_avif(picture.view(), speed, quality)
-        } else {
-            resized
-                .next()
-                .ok_or(ImageError::NoPixels)
-                .and_then(|variant| encode_avif(variant.view(), speed, quality))
+    // An owned source no variant is as wide as is freed now, before any
+    // encode.
+    let full_size = sizes.iter().any(|&(width, _)| width == source_width);
+    let picture = full_size.then_some(picture);
+    let mut encoded: Vec<Option<Vec<u8>>> = vec![None; specs.len()];
+    for (slot, &(width, _)) in encoded.iter_mut().zip(&sizes) {
+        if width < source_width {
+            let variant = resized.next().ok_or(ImageError::NoPixels);
+            *slot = Some(
+                variant
+                    .and_then(|variant| encode_avif_owned(variant, speed, quality))
+                    .map_err(artwork_error)?,
+            );
+        }
+    }
+    if let Some(picture) = picture {
+        let full = match picture {
+            Cow::Owned(picture) => encode_avif_owned(picture, speed, quality),
+            Cow::Borrowed(picture) => encode_avif(picture.view(), speed, quality),
         }
         .map_err(artwork_error)?;
+        for slot in encoded.iter_mut().filter(|slot| slot.is_none()) {
+            *slot = Some(full.clone());
+        }
+    }
+    let mut variants = Vec::with_capacity(specs.len());
+    for ((spec, (width, height)), bytes) in specs.iter().zip(sizes).zip(encoded) {
+        let bytes = bytes.ok_or_else(|| artwork_error(ImageError::NoPixels))?;
         variants.push(TitleImageVariantRecord {
             variant_key: spec.variant_key.clone(),
             format: ImageFormat::Avif.as_str().to_string(),

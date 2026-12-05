@@ -48,6 +48,21 @@ pub fn encode_avif(picture: Rgba8View<'_>, speed: u8, quality: u8) -> ImageResul
     )?)
 }
 
+/// [`encode_avif`] of a picture the caller gives up: its pixels are freed
+/// before the encode runs, once the encoder has read them. Same bytes.
+#[cfg(feature = "codecs")]
+pub fn encode_avif_owned(picture: Rgba8, speed: u8, quality: u8) -> ImageResult<Vec<u8>> {
+    let (width, height) = (picture.width(), picture.height());
+    Ok(avif_encoder::encode_rgba8_owned(
+        picture.into_vec(),
+        width,
+        height,
+        speed,
+        quality,
+        None,
+    )?)
+}
+
 /// Resizes `picture` to `width` by `height`; see [`resize_many`].
 pub fn resize(picture: Rgba8View<'_>, width: u32, height: u32) -> ImageResult<Rgba8> {
     resize_many(picture, &[(width, height)])?

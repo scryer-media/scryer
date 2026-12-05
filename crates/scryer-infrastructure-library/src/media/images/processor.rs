@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::sync::Arc;
 
 use super::normalize_title_image_source_url;
@@ -310,9 +311,10 @@ impl HttpTitleImageProcessor {
         variant_specs: Vec<TitleImageVariantSpec>,
     ) -> AppResult<TitleImageSourceResult> {
         let (source_format, picture) = pixels::load(bytes, source_pixel_limit())?;
+        let (source_width, source_height) = (picture.width(), picture.height());
         let variants = if self.avif_enabled {
             let (speed, quality) = avif_settings(kind);
-            pixels::build_width_variants(&picture, &variant_specs, speed, quality)?
+            pixels::build_width_variants(Cow::Owned(picture), &variant_specs, speed, quality)?
         } else {
             Vec::new()
         };
@@ -324,8 +326,8 @@ impl HttpTitleImageProcessor {
             source_etag,
             source_last_modified,
             source_format: source_format.as_str().to_string(),
-            source_width: picture.width() as i32,
-            source_height: picture.height() as i32,
+            source_width: source_width as i32,
+            source_height: source_height as i32,
             variants,
         })
     }
@@ -599,7 +601,7 @@ mod tests {
             // bytes must be exactly what encoding the shared source gives.
             // Equal width takes the same no-resize path.
             let variants = pixels::build_width_variants(
-                &source,
+                Cow::Borrowed(&source),
                 &specs(&[("w128", 128), ("w64", 64)]),
                 AVIF_SPEED,
                 AVIF_QUALITY,
@@ -624,7 +626,7 @@ mod tests {
                 image::Rgba([12, 34, 56, 255]),
             ));
             let variant = pixels::build_width_variants(
-                &source,
+                Cow::Borrowed(&source),
                 &specs(&[("w32", 32)]),
                 AVIF_SPEED,
                 AVIF_QUALITY,
