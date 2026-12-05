@@ -140,6 +140,7 @@ impl WorkerLane {
             worker: None,
             next_spawn_at: None,
             generation: 0,
+            replies: Vec::new(),
         };
         Self {
             commands,
@@ -227,9 +228,17 @@ struct Pending {
     reply: oneshot::Sender<AppResult<ImageJobOutput>>,
 }
 
+type Reply = (
+    oneshot::Sender<AppResult<ImageJobOutput>>,
+    AppResult<ImageJobOutput>,
+);
+
 impl Pending {
-    fn answer(self, result: AppResult<ImageJobOutput>) {
-        let _ = self.reply.send(result);
+    /// Queue the job's answer. The supervisor delivers queued answers only
+    /// after it has published the status that the answer follows from, so a
+    /// caller that reads the status once its job is answered sees it.
+    fn answer(self, replies: &mut Vec<Reply>, result: AppResult<ImageJobOutput>) {
+        replies.push((self.reply, result));
     }
 }
 
@@ -386,6 +395,8 @@ struct Supervisor {
     breaker: Breaker,
     next_spawn_at: Option<Instant>,
     generation: u64,
+    /// Answers waiting for the next status publication.
+    replies: Vec<Reply>,
 }
 
 enum Event {
@@ -407,6 +418,7 @@ impl Supervisor {
         loop {
             self.pump();
             self.publish();
+            self.deliver();
             let wake = self.next_wakeup();
             let event = {
                 let Self {
@@ -441,6 +453,13 @@ impl Supervisor {
                 }
                 Event::Timer => self.on_timer().await,
             }
+        }
+    }
+
+    /// Send the queued answers. Called only after `publish`.
+    fn deliver(&mut self) {
+        for (reply, result) in self.replies.drain(..) {
+            let _ = reply.send(result);
         }
     }
 
@@ -574,7 +593,7 @@ impl Supervisor {
     fn fail_waiting_unavailable(&mut self, now: Instant) {
         let retry_after = self.breaker.retry_after(now);
         for pending in self.queue.drain(..).chain(self.suspects.drain(..)) {
-            pending.answer(Err(unavailable(retry_after)));
+            pending.answer(&mut self.replies, Err(unavailable(retry_after)));
         }
     }
 
@@ -666,7 +685,7 @@ impl Supervisor {
                 let now = Instant::now();
                 if self.breaker.is_open(now) {
                     let retry_after = self.breaker.retry_after(now);
-                    pending.answer(Err(unavailable(retry_after)));
+                    pending.answer(&mut self.replies, Err(unavailable(retry_after)));
                     return;
                 }
                 if let Some(verdict) = self.memo.lookup(&pending.job.spec, &pending.job.inputs) {
@@ -680,7 +699,7 @@ impl Supervisor {
                             vec![RefusalFact::new("previously_failed", "true")],
                         ),
                     };
-                    pending.answer(Err(error));
+                    pending.answer(&mut self.replies, Err(error));
                     return;
                 }
                 self.queue.push_back(pending);
@@ -743,11 +762,14 @@ impl Supervisor {
                         let pid = worker.pid;
                         self.counters.completed += 1;
                         self.breaker.success();
-                        job.pending.answer(Ok(ImageJobOutput {
-                            meta: done.meta,
-                            blobs: frame.blobs,
-                            worker_pid: pid,
-                        }));
+                        job.pending.answer(
+                            &mut self.replies,
+                            Ok(ImageJobOutput {
+                                meta: done.meta,
+                                blobs: frame.blobs,
+                                worker_pid: pid,
+                            }),
+                        );
                         true
                     }
                     None => false,
@@ -758,8 +780,10 @@ impl Supervisor {
                 Ok(refused) => match take_started(worker, refused.job_id) {
                     Some(job) => {
                         self.breaker.success();
-                        job.pending
-                            .answer(Err(worker_refusal(refused.reason, refused.message)));
+                        job.pending.answer(
+                            &mut self.replies,
+                            Err(worker_refusal(refused.reason, refused.message)),
+                        );
                         true
                     }
                     None => false,
@@ -848,10 +872,11 @@ impl Supervisor {
     async fn shutdown(&mut self) {
         self.retire().await;
         for pending in self.queue.drain(..).chain(self.suspects.drain(..)) {
-            pending.answer(Err(supervisor_stopped()));
+            pending.answer(&mut self.replies, Err(supervisor_stopped()));
         }
         self.counters.supervisor_running = false;
         self.publish();
+        self.deliver();
     }
 
     /// The worker is gone or is being stopped. Decide what each of its jobs
@@ -899,7 +924,7 @@ impl Supervisor {
                         tracing::warn!(lane = ?self.config.lane, ?deadline, "image worker job passed its deadline");
                         self.memo
                             .insert(&pending.job.spec, &pending.job.inputs, Verdict::TimedOut);
-                        pending.answer(Err(timed_out(deadline, Vec::new())));
+                        pending.answer(&mut self.replies, Err(timed_out(deadline, Vec::new())));
                     } else {
                         // Stopped through no fault of its own.
                         self.queue.push_front(pending);
@@ -925,7 +950,7 @@ impl Supervisor {
                         tracing::warn!(lane = ?self.config.lane, ?exit, "image worker stopped while running a job");
                         self.memo
                             .insert(&pending.job.spec, &pending.job.inputs, Verdict::Crashed);
-                        pending.answer(Err(crashed(facts)));
+                        pending.answer(&mut self.replies, Err(crashed(facts)));
                     }
                     count => {
                         tracing::warn!(lane = ?self.config.lane, count, ?exit, "image worker stopped while running several jobs; isolating them");
