@@ -577,6 +577,7 @@ const POSTER_OVERLAY_SUB_PAGES: Array<{
 const ACTIVITY_SUB_PAGES: Array<{ id: ActivitySection; labelKey: string }> = [
   { id: "import", labelKey: "activity.import" },
   { id: "activity", labelKey: "activity.activity" },
+  { id: "jobs", labelKey: "activity.jobs" },
   { id: "history", labelKey: "activity.history" },
 ];
 

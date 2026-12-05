@@ -74,6 +74,10 @@ import {
 } from "@/lib/utils/cron-description";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
+  JOB_RUN_STATUS_KEYS,
+  JOB_TRIGGER_SOURCE_KEYS,
+} from "@/lib/utils/activity-jobs";
+import {
   type HealthCheckFacts,
   healthCheckMessage,
   parseHealthCheckFacts,
@@ -208,7 +212,10 @@ function runStatusTone(status: JobRun["status"] | "idle"): string {
     case "QUEUED":
     case "DISCOVERING":
     case "RUNNING":
+    case "CANCELLING":
       return "text-[var(--scry-info-text-soft)]";
+    case "PAUSED":
+      return "text-[var(--scry-warning-text)]";
     default:
       return "text-muted-foreground";
   }
@@ -218,22 +225,9 @@ function runStatusLabel(
   status: JobRun["status"] | "idle",
   t: ReturnType<typeof useTranslate>,
 ): string {
-  switch (status) {
-    case "idle":
-      return t("jobs.status.idle");
-    case "QUEUED":
-      return t("jobs.status.queued");
-    case "DISCOVERING":
-      return t("jobs.status.discovering");
-    case "RUNNING":
-      return t("jobs.status.running");
-    case "COMPLETED":
-      return t("jobs.status.completed");
-    case "WARNING":
-      return t("jobs.status.warning");
-    case "FAILED":
-      return t("jobs.status.failed");
-  }
+  return t(
+    status === "idle" ? "jobs.status.idle" : JOB_RUN_STATUS_KEYS[status],
+  );
 }
 
 function parseHealthCheckIssues(run: JobRun): HealthCheckIssue[] {
@@ -305,18 +299,7 @@ function triggerSourceLabel(
   triggerSource: JobRun["triggerSource"],
   t: ReturnType<typeof useTranslate>,
 ): string {
-  switch (triggerSource) {
-    case "MANUAL":
-      return t("jobs.triggerSource.manual");
-    case "SCHEDULED_STARTUP":
-      return t("jobs.triggerSource.scheduledStartup");
-    case "SCHEDULED_INTERVAL":
-      return t("jobs.triggerSource.scheduledInterval");
-    case "SCHEDULED_DAILY":
-      return t("jobs.triggerSource.scheduledDaily");
-    case "SYSTEM_INTERNAL":
-      return t("jobs.triggerSource.systemInternal");
-  }
+  return t(JOB_TRIGGER_SOURCE_KEYS[triggerSource]);
 }
 
 function libraryFacetForJob(jobKey: JobKey): Facet | null {

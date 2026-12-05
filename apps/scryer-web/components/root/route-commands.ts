@@ -551,6 +551,23 @@ export function buildRouteCommands({
     ...(canAccessActivity && canViewLibraryInternals
       ? [
           {
+            id: "activity-jobs",
+            label: `${t("nav.activity")} / ${t("activity.jobs")}`,
+            description: t("activity.jobs"),
+            groupLabel: automationGroupLabel,
+            keywords: ["activity", "jobs", "runs", "cancel", "pause", "resume"],
+            icon: ActivitySquare,
+            onSelect: buildNavigate(
+              onNavigate,
+              "activity",
+              undefined,
+              undefined,
+              undefined,
+              undefined,
+              "jobs",
+            ),
+          } satisfies RouteCommand,
+          {
             id: "activity-history",
             label: `${t("nav.activity")} / ${t("activity.history")}`,
             description: t("activity.history"),

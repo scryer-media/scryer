@@ -1,4 +1,5 @@
 import {
+  ACTIVITY_JOB_RUN_FIELDS,
   BACKUP_INFO_FIELDS,
   INDEXER_SEARCH_EXTRA_RESULT_FIELDS,
   JOB_RUN_FIELDS,
@@ -964,6 +965,24 @@ export const ignorePendingImportsMutation = `mutation IgnorePendingImports($pend
 export const triggerJobMutation = `mutation TriggerJob($jobKey: JobKeyValue!, $customJobId: ID) {
   triggerJob(jobKey: $jobKey, customJobId: $customJobId) {
 ${JOB_RUN_FIELDS}
+  }
+}`;
+
+export const cancelJobRunMutation = `mutation CancelJobRun($id: ID!) {
+  cancelJobRun(id: $id) {
+${ACTIVITY_JOB_RUN_FIELDS}
+  }
+}`;
+
+export const pauseJobRunMutation = `mutation PauseJobRun($id: ID!) {
+  pauseJobRun(id: $id) {
+${ACTIVITY_JOB_RUN_FIELDS}
+  }
+}`;
+
+export const resumeJobRunMutation = `mutation ResumeJobRun($id: ID!) {
+  resumeJobRun(id: $id) {
+${ACTIVITY_JOB_RUN_FIELDS}
   }
 }`;
 

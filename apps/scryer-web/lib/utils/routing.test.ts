@@ -62,6 +62,7 @@ test("canonical route families resolve to typed application state", () => {
     "/requests",
     "/activity",
     "/activity/import",
+    "/activity/jobs",
     "/activity/history",
     "/calendar",
     "/lists",

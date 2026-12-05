@@ -2785,6 +2785,56 @@ ${JOB_RUN_FIELDS}
   }
 }`;
 
+/** What the Jobs section of Activity shows for one run, and nothing more. */
+export const ACTIVITY_JOB_RUN_FIELDS = `
+  id
+  jobKey
+  customJobId
+  displayName
+  status
+  triggerSource
+  startedAt
+  completedAt
+  summaryText
+  errorText
+  outcomeReason
+  runsOn {
+    worker
+  }
+  progress {
+    done
+    total
+    unit
+    estimatedFinishAt
+  }
+  controls {
+    cancellable
+    pausable
+  }
+`;
+
+export const activityActiveJobRunsQuery = `query ActivityActiveJobRuns {
+  activeJobRuns {
+${ACTIVITY_JOB_RUN_FIELDS}
+  }
+}`;
+
+export const activityJobRunHistoryQuery = `query ActivityJobRunHistory(
+  $limit: Int
+  $filter: JobRunHistoryFilterInput
+  $before: JobRunCursorInput
+) {
+  recentJobRuns(limit: $limit, filter: $filter, before: $before) {
+${ACTIVITY_JOB_RUN_FIELDS}
+  }
+}`;
+
+export const activityJobRunEventsSubscription = `subscription ActivityJobRunEvents {
+  jobRunEvents {
+${ACTIVITY_JOB_RUN_FIELDS}
+  }
+}`;
+
 export const acquisitionSearchJobQuery = `query AcquisitionSearchJob($id: ID!) {
   acquisitionSearchJob(id: $id) {
     id

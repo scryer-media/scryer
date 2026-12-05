@@ -161,6 +161,12 @@ const ActivityContainer = lazy(() =>
   })),
 );
 
+const ActivityJobsContainer = lazy(() =>
+  import("@/components/containers/activity-jobs-container").then((m) => ({
+    default: m.ActivityJobsContainer,
+  })),
+);
+
 const TitleHistoryContainer = lazy(() =>
   import("@/components/containers/title-history-container").then((m) => ({
     default: m.TitleHistoryContainer,
@@ -516,6 +522,14 @@ function MainContent({
     if (!canViewLibraryInternals) {
       return (
         <ActivityContainer key="activity-import" activitySection="import" />
+      );
+    }
+    if (activitySection === "jobs") {
+      return (
+        <ActivityJobsContainer
+          key="activity-jobs"
+          showHistory={canManageSystemSettings}
+        />
       );
     }
     if (activitySection === "history") {
