@@ -24,6 +24,7 @@ import {
   revokeTranscodeWorkerMutation,
   transcodeWorkersQuery,
   type TranscodeWorker,
+  type TranscodeWorkerFfmpegSource,
   type TranscodeWorkers,
 } from "@/lib/graphql/transcoding";
 import { formatBytes } from "@/lib/utils/activity-utils";
@@ -52,6 +53,14 @@ type PendingAction =
 /** The longest worker name the server keeps. */
 const WORKER_NAME_MAX_CHARS = 64;
 const TOKEN_FIELD_ID = "settings-transcoding-worker-token";
+
+const FFMPEG_SOURCE_KEYS: Record<TranscodeWorkerFfmpegSource, string> = {
+  BUNDLED: "transcoding.workers.ffmpegSource.BUNDLED",
+  OPERATOR: "transcoding.workers.ffmpegSource.OPERATOR",
+  PATH: "transcoding.workers.ffmpegSource.PATH",
+  JELLYFIN: "transcoding.workers.ffmpegSource.JELLYFIN",
+  UNKNOWN: "transcoding.workers.ffmpegSource.UNKNOWN",
+};
 
 function Fact({ label, value }: { label: string; value: string | null }) {
   if (!value) return null;
@@ -446,7 +455,7 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                             ? [
                                 worker.ffmpegRelease ??
                                   t("transcoding.workers.ffmpegNoRelease"),
-                                worker.ffmpegBinary,
+                                t(FFMPEG_SOURCE_KEYS[worker.ffmpegSource]),
                               ]
                                 .filter(Boolean)
                                 .join(" · ")

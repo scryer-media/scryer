@@ -117,7 +117,7 @@ test("a health code is translated, and an unknown one shown as sent", () => {
 test("an ffmpeg below the floor names the release and the floor", () => {
   const below = transcodeWorkerProblemMessage(
     {
-      code: "WORKER_FFMPEG_BELOW_FLOOR",
+      code: "WORKER_FFMPEG_TOO_OLD",
       ffmpegRelease: "8.0",
       minimumFfmpegRelease: "8.1",
     },
@@ -126,7 +126,7 @@ test("an ffmpeg below the floor names the release and the floor", () => {
   assert.ok(below.includes("8.0") && below.includes("8.1"), below);
   const unknown = transcodeWorkerProblemMessage(
     {
-      code: "WORKER_FFMPEG_BELOW_FLOOR",
+      code: "WORKER_FFMPEG_TOO_OLD",
       ffmpegRelease: null,
       minimumFfmpegRelease: "8.1",
     },

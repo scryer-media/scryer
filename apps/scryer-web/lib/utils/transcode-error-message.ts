@@ -203,8 +203,8 @@ export const TRANSCODE_WORKER_HEALTH_KEYS: Readonly<Record<string, string>> = {
 export const TRANSCODE_WORKER_PROBLEM_KEYS: Readonly<
   Record<string, { withRelease: string; withoutRelease: string }>
 > = {
-  WORKER_FFMPEG_BELOW_FLOOR: {
-    withRelease: "transcoding.health.ffmpegBelowFloor",
+  WORKER_FFMPEG_TOO_OLD: {
+    withRelease: "transcoding.health.ffmpegTooOld",
     withoutRelease: "transcoding.health.ffmpegReleaseUnknown",
   },
 };

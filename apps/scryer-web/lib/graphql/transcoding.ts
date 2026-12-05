@@ -154,6 +154,14 @@ export type TranscodeWorkerProblem = {
   minimumFfmpegRelease: string;
 };
 
+/** Where a worker's ffmpeg came from. */
+export type TranscodeWorkerFfmpegSource =
+  | "BUNDLED"
+  | "OPERATOR"
+  | "PATH"
+  | "JELLYFIN"
+  | "UNKNOWN";
+
 export type TranscodeWorker = {
   id: string;
   name: string;
@@ -166,7 +174,7 @@ export type TranscodeWorker = {
   takesJobs: boolean;
   problems: TranscodeWorkerProblem[];
   ffmpegRelease: string | null;
-  ffmpegBinary: string | null;
+  ffmpegSource: TranscodeWorkerFfmpegSource;
   checkIn: TranscodeWorkerCheckIn | null;
 };
 
@@ -219,7 +227,7 @@ const WORKER_FIELDS = `
     takesJobs
     problems { code ffmpegRelease minimumFfmpegRelease }
     ffmpegRelease
-    ffmpegBinary
+    ffmpegSource
     checkIn {
       runtime osName osVersion architecture cpuModel cpuThreads memoryTotalBytes
       scratchTotalBytes scratchFreeBytes ffmpegFound ffmpegVersion
