@@ -36,8 +36,11 @@ pub(crate) const OVERLAY_PASS_PAGE: usize = 200;
 const PRESENTED_VERSION_LEN: usize = 16;
 /// Titles rendered at once. The renders run on the artwork pool, which has
 /// one to four workers; this keeps each busy without holding more decoded
-/// posters in memory than it can work on.
-const RENDERS_IN_FLIGHT: usize = 4;
+/// posters in memory than it can work on: four, or fewer on a host with
+/// fewer cores.
+pub(super) fn renders_in_flight(cores: usize) -> usize {
+    cores.clamp(1, 4)
+}
 /// Finished renders recorded in one write while a page is still drawing.
 const SAVE_FLUSH_TITLES: usize = 50;
 /// Longest a finished render waits to be recorded while a page draws.
@@ -543,7 +546,9 @@ impl AppPosterOverlayServices {
                 keep_push_base,
             ));
         }
-        let mut works = futures_util::stream::iter(renders).buffer_unordered(RENDERS_IN_FLIGHT);
+        let mut works = futures_util::stream::iter(renders).buffer_unordered(renders_in_flight(
+            std::thread::available_parallelism().map_or(1, |n| n.get()),
+        ));
         let mut saves = Vec::new();
         let mut presented = Vec::new();
         let mut current = Vec::new();

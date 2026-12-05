@@ -771,3 +771,12 @@ fn a_change_key_follows_the_day_and_the_countdown_template() {
     assert_eq!(push_change_key("input", None, &own), "input");
     assert_eq!(change_key_countdown("input"), None);
 }
+
+#[test]
+fn renders_in_flight_never_exceed_the_cores_or_four() {
+    use super::service::renders_in_flight;
+    assert_eq!(
+        [0, 1, 2, 3, 4, 8, 64].map(renders_in_flight),
+        [1, 1, 2, 3, 4, 4, 4]
+    );
+}
