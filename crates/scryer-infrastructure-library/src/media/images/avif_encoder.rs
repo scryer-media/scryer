@@ -1,11 +1,15 @@
-//! Opaque RGBA8 to AVIF through rav1e directly.
+//! RGBA8 to AVIF through rav1e directly.
 //!
 //! The output is byte-for-byte what `image`'s `AvifEncoder` produces today
-//! through `ravif` 0.13 and `avif-serialize` 0.8 for an opaque image: 8-bit
-//! YCbCr (BT.601 matrix, BT.709 primaries, sRGB transfer), full range, 4:4:4,
-//! ravif's per-speed tweaks and quality-to-quantizer mapping, and the same
-//! container layout. rav1e's nested work runs on the calling Rayon pool, and
-//! the tile count is that pool's thread count capped by ravif's smallest tile
+//! through `ravif` 0.13 and `avif-serialize` 0.8: 8-bit YCbCr (BT.601 matrix,
+//! BT.709 primaries, sRGB transfer), full range, 4:4:4, ravif's per-speed
+//! tweaks and quality-to-quantizer mapping, and the same container layout.
+//! A translucent image also gets ravif's monochrome alpha item, at the colour
+//! quality, after ravif's clean-up of the colour under transparent pixels;
+//! an opaque one has no alpha item.
+//!
+//! rav1e's nested work runs on the calling Rayon pool, and the tile count of
+//! each encode is that pool's thread count capped by ravif's smallest tile
 //! area. `image` caps tiles by the host's cores instead, so an image large
 //! enough for more tiles than the pool has threads encodes differently.
 
@@ -24,8 +28,6 @@ pub(crate) enum AvifEncodeError {
     Dimensions { width: u32, height: u32 },
     /// The buffer is not `width * height * 4` bytes.
     BufferLength { expected: usize, actual: usize },
-    /// A pixel is not fully opaque. This encoder writes no alpha plane.
-    Translucent,
     /// The speed is outside 1 to 10.
     Speed(u8),
     /// The quality is outside 1 to 100.
@@ -48,7 +50,6 @@ impl std::fmt::Display for AvifEncodeError {
             Self::BufferLength { expected, actual } => {
                 write!(f, "RGBA buffer holds {actual} bytes, expected {expected}")
             }
-            Self::Translucent => f.write_str("AVIF encoder takes opaque pixels only"),
             Self::Speed(speed) => write!(f, "AVIF speed {speed} is outside 1 to 10"),
             Self::Quality(quality) => write!(f, "AVIF quality {quality} is outside 1 to 100"),
             Self::NotArtworkWorker => f.write_str("AVIF encoding requires an artwork worker"),
@@ -64,7 +65,7 @@ impl std::error::Error for AvifEncodeError {}
 /// prefix the pool is built with in `processor`.
 const ARTWORK_THREAD_PREFIX: &str = "scry-aw-";
 
-/// Encode opaque RGBA8 pixels (row-major, no padding) as AVIF, attaching
+/// Encode RGBA8 pixels (row-major, no padding) as AVIF, attaching
 /// `exif` (a TIFF block, or an already framed HEIF Exif item) when given.
 ///
 /// Runs only on an artwork worker. rav1e's parallel work stays on that
@@ -135,11 +136,31 @@ fn encode_with_tiles(
     if !(1..=100).contains(&quality) {
         return Err(AvifEncodeError::Quality(quality));
     }
-    if rgba.as_chunks::<4>().0.iter().any(|px| px[3] != 255) {
-        return Err(AvifEncodeError::Translucent);
+    let (w, h) = (width as usize, height as usize);
+    let encode = |chroma, fill: &dyn Fn(&mut Frame<u8>)| {
+        encode_av1(w, h, speed, quality, tiles, chroma, fill)
+    };
+    if rgba.as_chunks::<4>().0.iter().all(|px| px[3] == 255) {
+        let color = encode(ChromaSampling::Cs444, &|frame| {
+            fill_color(frame, rgba, w, h, false)
+        })?;
+        return container(&color, None, width, height, exif);
     }
-    let av1 = encode_av1(rgba, width as usize, height as usize, speed, quality, tiles)?;
-    container(&av1, width, height, exif)
+    // ravif encodes colour and alpha side by side; both stay on this pool
+    // and each takes the same tile count.
+    let (color, alpha) = rayon::join(
+        || {
+            encode(ChromaSampling::Cs444, &|frame| {
+                fill_color(frame, rgba, w, h, true)
+            })
+        },
+        || {
+            encode(ChromaSampling::Cs400, &|frame| {
+                fill_alpha(frame, rgba, w, h)
+            })
+        },
+    );
+    container(&color?, Some(&alpha?), width, height, exif)
 }
 
 fn quality_to_quantizer(quality: f32) -> u8 {
@@ -223,13 +244,16 @@ fn ycbcr(r: u8, g: u8, b: u8) -> [u8; 3] {
     [y.round() as u8, cb.round() as u8, cr.round() as u8]
 }
 
+/// One AV1 still: 4:4:4 colour with its colour description, or a 4:0:0
+/// alpha plane without one, as ravif configures each.
 fn encode_av1(
-    rgba: &[u8],
     width: usize,
     height: usize,
     speed: u8,
     quality: u8,
     tiles: usize,
+    chroma_sampling: ChromaSampling,
+    fill: &dyn Fn(&mut Frame<u8>),
 ) -> Result<Vec<u8>, AvifEncodeError> {
     let quantizer = quality_to_quantizer(f32::from(quality));
     let (speed_settings, _) = speed_settings(speed, quantizer);
@@ -241,14 +265,16 @@ fn encode_av1(
         time_base: Rational::new(1, 1),
         sample_aspect_ratio: Rational::new(1, 1),
         bit_depth: 8,
-        chroma_sampling: ChromaSampling::Cs444,
+        chroma_sampling,
         chroma_sample_position: ChromaSamplePosition::Unknown,
         pixel_range: PixelRange::Full,
-        color_description: Some(ColorDescription {
-            transfer_characteristics: TransferCharacteristics::SRGB,
-            color_primaries: ColorPrimaries::BT709,
-            matrix_coefficients: MatrixCoefficients::BT601,
-        }),
+        color_description: (!matches!(chroma_sampling, ChromaSampling::Cs400)).then_some(
+            ColorDescription {
+                transfer_characteristics: TransferCharacteristics::SRGB,
+                color_primaries: ColorPrimaries::BT709,
+                matrix_coefficients: MatrixCoefficients::BT601,
+            },
+        ),
         mastering_display: None,
         content_light: None,
         enable_timing_info: false,
@@ -273,24 +299,7 @@ fn encode_av1(
     let failed = |err: &dyn std::fmt::Display| AvifEncodeError::Encoder(err.to_string());
     let mut ctx: Context<u8> = config.new_context().map_err(|err| failed(&err))?;
     let mut frame = ctx.new_frame();
-    {
-        let [y, u, v] = &mut frame.planes;
-        let (mut y, mut u, mut v) = (
-            y.mut_slice(Default::default()),
-            u.mut_slice(Default::default()),
-            v.mut_slice(Default::default()),
-        );
-        let rows = y
-            .rows_iter_mut()
-            .zip(u.rows_iter_mut())
-            .zip(v.rows_iter_mut())
-            .zip(rgba.chunks_exact(width * 4));
-        for (((y, u), v), source) in rows {
-            for (x, px) in source.as_chunks::<4>().0.iter().enumerate() {
-                [y[x], u[x], v[x]] = ycbcr(px[0], px[1], px[2]);
-            }
-        }
-    }
+    fill(&mut frame);
     ctx.send_frame(frame).map_err(|err| failed(&err))?;
     ctx.flush();
     let mut av1 = Vec::new();
@@ -305,7 +314,209 @@ fn encode_av1(
     Ok(av1)
 }
 
+/// Fills the YCbCr planes. With `clean`, the colour under transparent
+/// pixels is first changed the way ravif's `UnassociatedClean` mode does.
+fn fill_color(frame: &mut Frame<u8>, rgba: &[u8], width: usize, height: usize, clean: bool) {
+    let mut cleaner = clean.then(|| Cleaner::new(rgba, width, height)).flatten();
+    let [y, u, v] = &mut frame.planes;
+    let (mut y, mut u, mut v) = (
+        y.mut_slice(Default::default()),
+        u.mut_slice(Default::default()),
+        v.mut_slice(Default::default()),
+    );
+    let rows = y
+        .rows_iter_mut()
+        .zip(u.rows_iter_mut())
+        .zip(v.rows_iter_mut())
+        .zip(rgba.chunks_exact(width * 4))
+        .enumerate();
+    for (row, (((y, u), v), source)) in rows {
+        match cleaner.as_mut() {
+            Some(cleaner) => {
+                for (x, [r, g, b]) in cleaner.row(row).iter().enumerate() {
+                    [y[x], u[x], v[x]] = ycbcr(*r, *g, *b);
+                }
+            }
+            None => {
+                for (x, px) in source.as_chunks::<4>().0.iter().enumerate() {
+                    [y[x], u[x], v[x]] = ycbcr(px[0], px[1], px[2]);
+                }
+            }
+        }
+    }
+}
+
+/// Fills a monochrome frame's only plane with the alpha channel.
+fn fill_alpha(frame: &mut Frame<u8>, rgba: &[u8], width: usize, height: usize) {
+    let mut plane = frame.planes[0].mut_slice(Default::default());
+    for (y, source) in plane
+        .rows_iter_mut()
+        .zip(rgba.chunks_exact(width * 4))
+        .take(height)
+    {
+        for (x, px) in source.as_chunks::<4>().0.iter().enumerate() {
+            y[x] = px[3];
+        }
+    }
+}
+
+/// ravif 0.13's `blurred_dirty_alpha`, streamed: rows of the bled image are
+/// built three at a time instead of as whole-image copies. Neighbourhoods
+/// are 3x3 with edge pixels repeated, as `loop9` reads them. Alpha is never
+/// changed, so it is always read from the source.
+struct Cleaner<'a> {
+    rgba: &'a [u8],
+    width: usize,
+    height: usize,
+    background: [u8; 3],
+    /// Bled rows `y - 1`, `y` and `y + 1`, clamped to the image.
+    bled: [Vec<[u8; 3]>; 3],
+    out: Vec<[u8; 3]>,
+}
+
+impl<'a> Cleaner<'a> {
+    /// `None` when ravif leaves the colour as it is: no partly transparent
+    /// pixel touches a fully transparent one.
+    fn new(rgba: &'a [u8], width: usize, height: usize) -> Option<Self> {
+        let mut cleaner = Self {
+            rgba,
+            width,
+            height,
+            background: [0; 3],
+            bled: [Vec::new(), Vec::new(), Vec::new()],
+            out: vec![[0; 3]; width],
+        };
+        let mut sum = [0u64; 3];
+        let mut weights = 0u64;
+        for y in 0..height {
+            for x in 0..width {
+                let px = cleaner.px(x, y);
+                if px[3] == 0 || px[3] == 255 {
+                    continue;
+                }
+                if cleaner.around(x, y).any(|n| n[3] == 0) {
+                    let weight = 256 - u64::from(px[3]);
+                    weights += weight;
+                    for c in 0..3 {
+                        sum[c] += u64::from(px[c]) * weight;
+                    }
+                }
+            }
+        }
+        if weights == 0 {
+            return None;
+        }
+        cleaner.background = sum.map(|c| (c / weights) as u8);
+        let first = cleaner.bleed_row(0);
+        let second = cleaner.bleed_row(1.min(height - 1));
+        cleaner.bled = [first.clone(), first, second];
+        Some(cleaner)
+    }
+
+    fn px(&self, x: usize, y: usize) -> [u8; 4] {
+        let at = (y * self.width + x) * 4;
+        [
+            self.rgba[at],
+            self.rgba[at + 1],
+            self.rgba[at + 2],
+            self.rgba[at + 3],
+        ]
+    }
+
+    /// The 3x3 neighbourhood's coordinates, edges repeated.
+    fn neighbours(&self, x: usize, y: usize) -> impl Iterator<Item = (usize, usize)> + use<> {
+        let rows = [y.saturating_sub(1), y, (y + 1).min(self.height - 1)];
+        let cols = [x.saturating_sub(1), x, (x + 1).min(self.width - 1)];
+        rows.into_iter()
+            .flat_map(move |row| cols.into_iter().map(move |col| (col, row)))
+    }
+
+    fn around(&self, x: usize, y: usize) -> impl Iterator<Item = [u8; 4]> + '_ {
+        self.neighbours(x, y).map(|(col, row)| self.px(col, row))
+    }
+
+    /// ravif's `bleed_opaque_color` for one row.
+    fn bleed_row(&self, y: usize) -> Vec<[u8; 3]> {
+        (0..self.width)
+            .map(|x| {
+                let px = self.px(x, y);
+                if px[3] == 255 {
+                    return [px[0], px[1], px[2]];
+                }
+                let mut sum = [0u32; 3];
+                let mut weights = 0u32;
+                for n in self.around(x, y).filter(|n| n[3] != 0) {
+                    let weight = 256 - u32::from(n[3]);
+                    weights += weight;
+                    for c in 0..3 {
+                        sum[c] += u32::from(n[c]) * weight;
+                    }
+                }
+                if weights == 0 {
+                    return self.background;
+                }
+                keep_premultiplied(
+                    sum.map(|c| (c / weights) as u8),
+                    [px[0], px[1], px[2]],
+                    px[3],
+                )
+            })
+            .collect()
+    }
+
+    /// ravif's `blur_transparent_pixels` for row `y`. Rows are asked for in
+    /// order, starting at 0.
+    fn row(&mut self, y: usize) -> &[[u8; 3]] {
+        if y > 0 {
+            self.bled.rotate_left(1);
+            self.bled[2] = self.bleed_row((y + 1).min(self.height - 1));
+        }
+        for x in 0..self.width {
+            let alpha = self.rgba[(y * self.width + x) * 4 + 3];
+            let mid = self.bled[1][x];
+            let blurred = if alpha == 255 {
+                mid
+            } else {
+                let cols = [x.saturating_sub(1), x, (x + 1).min(self.width - 1)];
+                let mut sum = [0u16; 3];
+                for row in &self.bled {
+                    for &col in &cols {
+                        for c in 0..3 {
+                            sum[c] += u16::from(row[col][c]);
+                        }
+                    }
+                }
+                keep_premultiplied(sum.map(|c| (c / 9) as u8), mid, alpha)
+            };
+            self.out[x] = blurred;
+        }
+        &self.out
+    }
+}
+
+/// A fully transparent pixel takes `avg`; a partly transparent one moves
+/// toward it only as far as premultiplied rounding hides.
+fn keep_premultiplied(avg: [u8; 3], px: [u8; 3], alpha: u8) -> [u8; 3] {
+    if alpha == 0 {
+        return avg;
+    }
+    std::array::from_fn(|c| {
+        let (low, high) = premultiplied_minmax(px[c], alpha);
+        avg[c].max(low).min(high)
+    })
+}
+
+/// ravif's safe range for a colour value at a given alpha.
+fn premultiplied_minmax(px: u8, alpha: u8) -> (u8, u8) {
+    let alpha = u16::from(alpha);
+    let rounded = u16::from(px) * alpha / 255 * 255;
+    let low = ((rounded + 16) / alpha) as u8;
+    let high = ((rounded + 239) / alpha) as u8;
+    (low.min(px), high.max(px))
+}
+
 const COLOR_ID: u16 = 1;
+const ALPHA_ID: u16 = 2;
 const EXIF_ID: u16 = 3;
 /// The Exif item's leading offset to the TIFF header, zero when it follows.
 const EXIF_TIFF_OFFSET_ZERO: [u8; 4] = [0; 4];
@@ -352,17 +563,22 @@ fn exif_extents(exif: &[u8]) -> Vec<&[u8]> {
     }
 }
 
-/// ftyp, meta and mdat in avif-serialize's layout: the Exif item (when
-/// present) precedes the color item in `iloc` and in `mdat`.
+/// ftyp, meta and mdat in avif-serialize's layout: the Exif item, then the
+/// alpha item, then the colour item in `iloc` and in `mdat`; colour, Exif,
+/// alpha in `iinf`.
 fn container(
     av1: &[u8],
+    alpha: Option<&[u8]>,
     width: u32,
     height: u32,
     exif: Option<&[u8]>,
 ) -> Result<Vec<u8>, AvifEncodeError> {
-    let mut items: Vec<(u16, Vec<&[u8]>)> = Vec::with_capacity(2);
+    let mut items: Vec<(u16, Vec<&[u8]>)> = Vec::with_capacity(3);
     if let Some(exif) = exif {
         items.push((EXIF_ID, exif_extents(exif)));
+    }
+    if let Some(alpha) = alpha {
+        items.push((ALPHA_ID, vec![alpha]));
     }
     items.push((COLOR_ID, vec![av1]));
     let payload: usize = items.iter().flat_map(|(_, e)| e).map(|e| e.len()).sum();
@@ -402,14 +618,25 @@ fn container(
             if exif.is_some() {
                 put_infe(out, EXIF_ID, b"Exif");
             }
+            if alpha.is_some() {
+                put_infe(out, ALPHA_ID, b"av01");
+            }
         });
-        if exif.is_some() {
-            put_full_box(out, b"iref", 0, |out| {
-                put_box(out, b"cdsc", |out| {
-                    out.extend_from_slice(&EXIF_ID.to_be_bytes());
+        if exif.is_some() || alpha.is_some() {
+            let reference = |out: &mut Vec<u8>, kind: &[u8; 4], from: u16| {
+                put_box(out, kind, |out| {
+                    out.extend_from_slice(&from.to_be_bytes());
                     out.extend_from_slice(&1u16.to_be_bytes());
                     out.extend_from_slice(&COLOR_ID.to_be_bytes());
                 });
+            };
+            put_full_box(out, b"iref", 0, |out| {
+                if exif.is_some() {
+                    reference(out, b"cdsc", EXIF_ID);
+                }
+                if alpha.is_some() {
+                    reference(out, b"auxl", ALPHA_ID);
+                }
             });
         }
         put_box(out, b"iprp", |out| {
@@ -425,12 +652,28 @@ fn container(
                 put_full_box(out, b"pixi", 0, |out| out.extend_from_slice(&[3, 8, 8, 8]));
                 // No colr: BT.709 primaries, sRGB transfer, BT.601 matrix and
                 // full range are the defaults avif-serialize leaves implicit.
+                if alpha.is_some() {
+                    // Profile 0, level 3.1, 8-bit, monochrome, 4:2:0 flags.
+                    put_box(out, b"av1C", |out| {
+                        out.extend_from_slice(&[0x81, 31, (1 << 4) | (1 << 3) | (1 << 2), 0])
+                    });
+                    put_full_box(out, b"pixi", 0, |out| out.extend_from_slice(&[1, 8]));
+                    put_full_box(out, b"auxC", 0, |out| {
+                        out.extend_from_slice(b"urn:mpeg:mpegB:cicp:systems:auxiliary:alpha\0")
+                    });
+                }
             });
             put_full_box(out, b"ipma", 0, |out| {
-                out.extend_from_slice(&1u32.to_be_bytes());
+                let entries: u32 = if alpha.is_some() { 2 } else { 1 };
+                out.extend_from_slice(&entries.to_be_bytes());
                 out.extend_from_slice(&COLOR_ID.to_be_bytes());
                 // ispe, av1C (essential), pixi.
                 out.extend_from_slice(&[3, 1, 0x80 | 2, 3]);
+                if alpha.is_some() {
+                    out.extend_from_slice(&ALPHA_ID.to_be_bytes());
+                    // ispe, alpha av1C (essential), auxC, alpha pixi.
+                    out.extend_from_slice(&[4, 1, 0x80 | 4, 6, 5]);
+                }
             });
         });
     });

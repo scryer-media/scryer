@@ -200,6 +200,245 @@ fn matches_the_image_crate_payload_and_file_at_each_speed() {
     }
 }
 
+/// Alpha shapes that reach each branch of ravif's colour clean-up.
+#[derive(Clone, Copy, Debug)]
+enum Alpha {
+    /// A soft disc on a fully transparent field: partly transparent pixels
+    /// touch fully transparent ones, so the colour under them is cleaned.
+    SoftDisc,
+    /// Hard-edged holes only (0 or 255): nothing to clean, colour kept.
+    HardHoles,
+    /// Partly transparent everywhere, never 0: nothing to clean.
+    Veil,
+    /// Scattered single transparent pixels in a gradient.
+    Speckle,
+}
+
+fn translucent_card(width: u32, height: u32, seed: u32, alpha: Alpha) -> Vec<u8> {
+    let mut rgba = test_card(width, height, seed);
+    let (cx, cy) = (width as f32 / 2., height as f32 / 2.);
+    let radius = cx.min(cy).max(1.);
+    for y in 0..height {
+        for x in 0..width {
+            let at = ((y * width + x) * 4 + 3) as usize;
+            rgba[at] = match alpha {
+                Alpha::SoftDisc => {
+                    let d = ((x as f32 - cx).hypot(y as f32 - cy) / radius).min(1.);
+                    ((1. - d) * 3. * 255.).min(255.) as u8
+                }
+                Alpha::HardHoles => {
+                    if (x / 5 + y / 7) % 3 == 0 {
+                        0
+                    } else {
+                        255
+                    }
+                }
+                Alpha::Veil => (64 + (x * 3 + y * 5) % 190) as u8,
+                Alpha::Speckle => {
+                    if (x * 7 + y * 13 + seed) % 11 == 0 {
+                        0
+                    } else {
+                        (x * 255 / width.max(1)) as u8 | 1
+                    }
+                }
+            };
+        }
+    }
+    rgba
+}
+
+#[test]
+fn translucent_images_match_the_image_crate_byte_for_byte() {
+    let shapes = [
+        Alpha::SoftDisc,
+        Alpha::HardHoles,
+        Alpha::Veil,
+        Alpha::Speckle,
+    ];
+    let sizes = [(1, 1), (1, 9), (9, 1), (2, 2), (37, 53), (200, 300)];
+    for threads in [1, 4] {
+        let pool = pool(threads);
+        for (speed, quality) in [(4, 85), (10, 60)] {
+            for (seed, (w, h)) in sizes.into_iter().enumerate() {
+                for shape in shapes {
+                    let rgba = translucent_card(w, h, seed as u32 + 3, shape);
+                    let tiles = image_crate_tiles(w, h, speed, quality).max(1);
+                    let (direct, reference) = pool.install(|| {
+                        (
+                            encode_with_tiles(&rgba, w, h, speed, quality, None, tiles)
+                                .expect("direct encode"),
+                            image_crate_avif(&rgba, w, h, speed, quality, None),
+                        )
+                    });
+                    let case = format!(
+                        "{shape:?} {w}x{h} s{speed} q{quality} {tiles} tiles on {threads} threads"
+                    );
+                    if rgba.as_chunks::<4>().0.iter().all(|px| px[3] == 255) {
+                        assert!(direct == reference, "opaque file bytes, {case}");
+                        continue;
+                    }
+                    assert_eq!(
+                        item_bytes(&direct, ALPHA_ID),
+                        item_bytes(&reference, ALPHA_ID),
+                        "alpha AV1 payload, {case}"
+                    );
+                    assert_eq!(
+                        item_bytes(&direct, COLOR_ID),
+                        item_bytes(&reference, COLOR_ID),
+                        "colour AV1 payload, {case}"
+                    );
+                    assert!(direct == reference, "file bytes, {case}");
+                }
+            }
+        }
+    }
+    // With Exif as well: Exif, alpha and colour items together.
+    let (w, h) = (64, 96);
+    let rgba = translucent_card(w, h, 5, Alpha::SoftDisc);
+    let tiff = description_tiff(b"synthetic");
+    let tiles = image_crate_tiles(w, h, 4, 85).max(1);
+    let (direct, reference) = pool(2).install(|| {
+        (
+            encode_with_tiles(&rgba, w, h, 4, 85, Some(&tiff), tiles).expect("direct encode"),
+            image_crate_avif(&rgba, w, h, 4, 85, Some(&tiff)),
+        )
+    });
+    assert!(direct == reference, "file bytes with alpha and Exif");
+}
+
+/// ravif's colour clean-up, run on its own: the streamed rows equal
+/// ravif's whole-image passes, written out here as a plain reference.
+#[test]
+fn streamed_clean_up_matches_the_whole_image_passes() {
+    for shape in [Alpha::SoftDisc, Alpha::Speckle] {
+        for (w, h) in [(1, 1), (1, 5), (5, 1), (3, 3), (31, 17)] {
+            let rgba = translucent_card(w, h, 9, shape);
+            let (w, h) = (w as usize, h as usize);
+            let expected = reference_clean(&rgba, w, h);
+            let got = Cleaner::new(&rgba, w, h).map(|mut cleaner| {
+                (0..h)
+                    .flat_map(|y| cleaner.row(y).to_vec())
+                    .collect::<Vec<_>>()
+            });
+            assert_eq!(got, expected, "{shape:?} {w}x{h}");
+            if (w, h) == (31, 17) {
+                let cleaned = expected.expect("the colour is cleaned");
+                let source = rgba.as_chunks::<4>().0;
+                assert!(
+                    cleaned
+                        .iter()
+                        .zip(source)
+                        .any(|(clean, px)| clean[..] != px[..3]),
+                    "{shape:?}: some colour changes"
+                );
+            }
+        }
+    }
+}
+
+/// ravif 0.13 `blurred_dirty_alpha`, whole-image, as RGB.
+fn reference_clean(rgba: &[u8], w: usize, h: usize) -> Option<Vec<[u8; 3]>> {
+    let at = |img: &[[u8; 4]], x: isize, y: isize| {
+        let x = x.clamp(0, w as isize - 1) as usize;
+        let y = y.clamp(0, h as isize - 1) as usize;
+        img[y * w + x]
+    };
+    let nine = |img: &[[u8; 4]], x: usize, y: usize| {
+        let mut out = Vec::with_capacity(9);
+        for dy in -1..=1 {
+            for dx in -1..=1 {
+                out.push(at(img, x as isize + dx, y as isize + dy));
+            }
+        }
+        out
+    };
+    let weighed = |px: [u8; 4]| -> (u32, [u32; 3]) {
+        if px[3] == 0 {
+            return (0, [0; 3]);
+        }
+        let w = 256 - u32::from(px[3]);
+        (w, [0, 1, 2].map(|c| u32::from(px[c]) * w))
+    };
+    let src: Vec<[u8; 4]> = rgba.as_chunks::<4>().0.to_vec();
+    let (mut sum, mut weights) = ([0u64; 3], 0u64);
+    for y in 0..h {
+        for x in 0..w {
+            let px = src[y * w + x];
+            if px[3] == 0 || px[3] == 255 {
+                continue;
+            }
+            if nine(&src, x, y).iter().any(|n| n[3] == 0) {
+                let (wt, s) = weighed(px);
+                weights += u64::from(wt);
+                for c in 0..3 {
+                    sum[c] += u64::from(s[c]);
+                }
+            }
+        }
+    }
+    if weights == 0 {
+        return None;
+    }
+    let bg = sum.map(|c| (c / weights) as u8);
+    let settle = |avg: [u8; 3], px: [u8; 4]| -> [u8; 4] {
+        if px[3] == 0 {
+            [avg[0], avg[1], avg[2], 0]
+        } else {
+            let [r, g, b] = [0, 1, 2].map(|c| {
+                let (lo, hi) = premultiplied_minmax(px[c], px[3]);
+                avg[c].max(lo).min(hi)
+            });
+            [r, g, b, px[3]]
+        }
+    };
+    let mut bled = Vec::with_capacity(w * h);
+    for y in 0..h {
+        for x in 0..w {
+            let px = src[y * w + x];
+            bled.push(if px[3] == 255 {
+                px
+            } else {
+                let (wt, s) = nine(&src, x, y)
+                    .into_iter()
+                    .map(weighed)
+                    .fold((0u32, [0u32; 3]), |(a, s), (b, t)| {
+                        (a + b, [s[0] + t[0], s[1] + t[1], s[2] + t[2]])
+                    });
+                if wt == 0 {
+                    [bg[0], bg[1], bg[2], 0]
+                } else {
+                    settle(s.map(|c| (c / wt) as u8), px)
+                }
+            });
+        }
+    }
+    let mut out = Vec::with_capacity(w * h);
+    for y in 0..h {
+        for x in 0..w {
+            let px = bled[y * w + x];
+            let px = if px[3] == 255 {
+                px
+            } else {
+                let s = nine(&bled, x, y)
+                    .into_iter()
+                    .fold([0u16; 3], |s, n| [0, 1, 2].map(|c| s[c] + u16::from(n[c])));
+                settle(s.map(|c| (c / 9) as u8), px)
+            };
+            out.push([px[0], px[1], px[2]]);
+        }
+    }
+    Some(out)
+}
+
+#[test]
+fn premultiplied_ranges_match_ravif() {
+    assert_eq!((100, 100), premultiplied_minmax(100, 255));
+    assert_eq!((78, 100), premultiplied_minmax(100, 10));
+    assert_eq!((8, 119), premultiplied_minmax(100, 2));
+    assert_eq!((16, 239), premultiplied_minmax(100, 1));
+    assert_eq!((15, 255), premultiplied_minmax(255, 1));
+}
+
 #[test]
 fn exif_item_matches_the_image_crate_and_reads_back_as_the_overlay_marker() {
     let (w, h) = (90, 135);
@@ -360,10 +599,8 @@ fn refuses_bad_input_without_panicking() {
             actual: 0
         })
     );
-    assert_eq!(
-        encode(&[9, 9, 9, 254], 1, 1, 4, 85),
-        Err(AvifEncodeError::Translucent)
-    );
+    assert!(encode(&[9, 9, 9, 254], 1, 1, 4, 85).is_ok());
+    assert!(encode(&[9, 9, 9, 0], 1, 1, 4, 85).is_ok());
     assert_eq!(encode(&one, 1, 1, 11, 85), Err(AvifEncodeError::Speed(11)));
     assert_eq!(
         encode(&one, 1, 1, 4, 101),

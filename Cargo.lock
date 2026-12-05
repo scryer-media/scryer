@@ -6033,6 +6033,7 @@ dependencies = [
  "fast_image_resize",
  "image",
  "kamadak-exif",
+ "png",
  "quick-xml",
  "rav1e",
  "rayon",
@@ -6059,6 +6060,7 @@ dependencies = [
  "uuid",
  "zstd",
  "zune-core",
+ "zune-jpeg",
 ]
 
 [[package]]

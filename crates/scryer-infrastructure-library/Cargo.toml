@@ -6,7 +6,7 @@ publish = false
 
 [features]
 default = ["image-processing"]
-image-processing = ["dep:fast_image_resize", "dep:image", "dep:kamadak-exif", "dep:zune-core", "dep:rav1e", "dep:rayon", "dep:resvg"]
+image-processing = ["dep:fast_image_resize", "dep:image", "dep:kamadak-exif", "dep:png", "dep:zune-core", "dep:zune-jpeg", "dep:rav1e", "dep:rayon", "dep:resvg"]
 
 [dependencies]
 scryer-domain = { path = "../scryer-domain" }
@@ -26,6 +26,7 @@ fast_image_resize = { version = "6", optional = true }
 # glyphs come from the embedded font and never from system fonts).
 image = { version = "0.25", default-features = false, features = ["avif", "jpeg", "png", "webp"], optional = true }
 kamadak-exif = { version = "0.6", optional = true }
+png = { version = "0.18", optional = true }
 quick-xml = { workspace = true }
 # AVIF encoding drives rav1e directly; `threading` runs its work on the
 # calling Rayon pool (the artwork pool).
@@ -43,6 +44,7 @@ url = "2"
 uuid = { workspace = true }
 zstd = { version = "0.14", default-features = false }
 zune-core = { version = "=0.5.4", optional = true }
+zune-jpeg = { version = "0.5.15", optional = true }
 
 # AVIF encoding uses rav1e's assembly (AVX2 on x86-64, NEON on ARM64), both
 # through image and directly. The

@@ -10,6 +10,12 @@ mod image_proxy_runtime;
 pub mod image_proxy_store;
 #[cfg(feature = "image-processing")]
 pub mod processor;
+#[cfg(feature = "image-processing")]
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "artwork call sites move to it in a later change")
+)]
+pub(crate) mod raster;
 pub mod title_image_store;
 pub use image_proxy_runtime::{ImageProxyBlob, ImageProxyRuntime};
 pub use image_proxy_store::ImageProxyStore;
