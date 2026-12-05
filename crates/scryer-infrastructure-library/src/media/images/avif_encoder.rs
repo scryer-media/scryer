@@ -1,0 +1,459 @@
+//! Opaque RGBA8 to AVIF through rav1e directly.
+//!
+//! The output is byte-for-byte what `image`'s `AvifEncoder` produces today
+//! through `ravif` 0.13 and `avif-serialize` 0.8 for an opaque image: 8-bit
+//! YCbCr (BT.601 matrix, BT.709 primaries, sRGB transfer), full range, 4:4:4,
+//! ravif's per-speed tweaks and quality-to-quantizer mapping, and the same
+//! container layout. rav1e's nested work runs on the calling Rayon pool, and
+//! the tile count is that pool's thread count capped by ravif's smallest tile
+//! area. `image` caps tiles by the host's cores instead, so an image large
+//! enough for more tiles than the pool has threads encodes differently.
+
+use rav1e::prelude::*;
+
+/// AV1 caps each frame side at 65,536 pixels.
+pub(crate) const MAX_DIMENSION: u32 = 65_536;
+/// Matches the largest source the artwork pipeline accepts.
+pub(crate) const MAX_PIXELS: u64 = 100_000_000;
+
+/// Why an image was not encoded.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) enum AvifEncodeError {
+    /// A side is zero or exceeds [`MAX_DIMENSION`], or the area exceeds
+    /// [`MAX_PIXELS`].
+    Dimensions { width: u32, height: u32 },
+    /// The buffer is not `width * height * 4` bytes.
+    BufferLength { expected: usize, actual: usize },
+    /// A pixel is not fully opaque. This encoder writes no alpha plane.
+    Translucent,
+    /// The speed is outside 1 to 10.
+    Speed(u8),
+    /// The quality is outside 1 to 100.
+    Quality(u8),
+    /// The call is not on an artwork worker, so rav1e's work would land on
+    /// some other pool.
+    NotArtworkWorker,
+    /// The encoded file would not fit the container's 32-bit offsets.
+    TooLarge,
+    /// rav1e refused the configuration or failed to encode.
+    Encoder(String),
+}
+
+impl std::fmt::Display for AvifEncodeError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Self::Dimensions { width, height } => {
+                write!(f, "AVIF dimensions {width}x{height} are out of range")
+            }
+            Self::BufferLength { expected, actual } => {
+                write!(f, "RGBA buffer holds {actual} bytes, expected {expected}")
+            }
+            Self::Translucent => f.write_str("AVIF encoder takes opaque pixels only"),
+            Self::Speed(speed) => write!(f, "AVIF speed {speed} is outside 1 to 10"),
+            Self::Quality(quality) => write!(f, "AVIF quality {quality} is outside 1 to 100"),
+            Self::NotArtworkWorker => f.write_str("AVIF encoding requires an artwork worker"),
+            Self::TooLarge => f.write_str("encoded AVIF exceeds 4 GiB"),
+            Self::Encoder(message) => write!(f, "AV1 encoder failed: {message}"),
+        }
+    }
+}
+
+impl std::error::Error for AvifEncodeError {}
+
+/// The artwork pool's worker thread names start with this. It mirrors the
+/// prefix the pool is built with in `processor`.
+const ARTWORK_THREAD_PREFIX: &str = "scry-aw-";
+
+/// Encode opaque RGBA8 pixels (row-major, no padding) as AVIF, attaching
+/// `exif` (a TIFF block, or an already framed HEIF Exif item) when given.
+///
+/// Runs only on an artwork worker. rav1e's parallel work stays on that
+/// worker's pool, and the tile count never exceeds the pool's thread count,
+/// so concurrent encodes together use at most the pool's threads.
+pub(crate) fn encode_rgba8(
+    rgba: &[u8],
+    width: u32,
+    height: u32,
+    speed: u8,
+    quality: u8,
+    exif: Option<&[u8]>,
+) -> Result<Vec<u8>, AvifEncodeError> {
+    let on_artwork_worker = rayon::current_thread_index().is_some()
+        && std::thread::current()
+            .name()
+            .is_some_and(|name| name.starts_with(ARTWORK_THREAD_PREFIX));
+    if !on_artwork_worker {
+        return Err(AvifEncodeError::NotArtworkWorker);
+    }
+    let tiles = pool_tiles(rayon::current_num_threads(), width, height, speed, quality);
+    encode_with_tiles(rgba, width, height, speed, quality, exif, tiles)
+}
+
+/// The pool's thread count, capped by how many tiles of ravif's smallest
+/// tile side the image holds, and at least one.
+fn pool_tiles(pool_threads: usize, width: u32, height: u32, speed: u8, quality: u8) -> usize {
+    pool_threads
+        .min(area_tiles(width, height, speed, quality))
+        .max(1)
+}
+
+/// ravif's tile cap: the image area over its smallest tile area.
+fn area_tiles(width: u32, height: u32, speed: u8, quality: u8) -> usize {
+    let quantizer = quality_to_quantizer(f32::from(quality));
+    let (_, min_tile) = speed_settings(speed.min(10), quantizer);
+    (width as usize * height as usize) / (min_tile * min_tile)
+}
+
+fn encode_with_tiles(
+    rgba: &[u8],
+    width: u32,
+    height: u32,
+    speed: u8,
+    quality: u8,
+    exif: Option<&[u8]>,
+    tiles: usize,
+) -> Result<Vec<u8>, AvifEncodeError> {
+    let pixels = u64::from(width) * u64::from(height);
+    if width == 0
+        || height == 0
+        || width > MAX_DIMENSION
+        || height > MAX_DIMENSION
+        || pixels > MAX_PIXELS
+    {
+        return Err(AvifEncodeError::Dimensions { width, height });
+    }
+    let expected = pixels as usize * 4;
+    if rgba.len() != expected {
+        return Err(AvifEncodeError::BufferLength {
+            expected,
+            actual: rgba.len(),
+        });
+    }
+    if !(1..=10).contains(&speed) {
+        return Err(AvifEncodeError::Speed(speed));
+    }
+    if !(1..=100).contains(&quality) {
+        return Err(AvifEncodeError::Quality(quality));
+    }
+    if rgba.as_chunks::<4>().0.iter().any(|px| px[3] != 255) {
+        return Err(AvifEncodeError::Translucent);
+    }
+    let av1 = encode_av1(rgba, width as usize, height as usize, speed, quality, tiles)?;
+    container(&av1, width, height, exif)
+}
+
+fn quality_to_quantizer(quality: f32) -> u8 {
+    let q = quality / 100.;
+    let x = if q >= 0.82 {
+        (1. - q) * 2.6
+    } else if q > 0.25 {
+        q.mul_add(-0.5, 1. - 0.125)
+    } else {
+        1. - q
+    };
+    (x * 255.).round() as u8
+}
+
+/// ravif 0.13's speed tweaks, and the smallest tile side it allows.
+fn speed_settings(speed: u8, quantizer: u8) -> (SpeedSettings, usize) {
+    let low_quality = quantizer < quality_to_quantizer(55.);
+    let high_quality = quantizer > quality_to_quantizer(80.);
+    let max_block = if high_quality { 16 } else { 64 };
+    let mut s = SpeedSettings::from_preset(speed);
+    s.multiref = false;
+    s.rdo_lookahead_frames = 1;
+    s.scene_detection_mode = SceneDetectionSpeed::None;
+    s.motion.include_near_mvs = false;
+    s.fast_deblock = speed >= 7 && !high_quality;
+    s.transform.reduced_tx_set = speed == 4 || speed >= 9;
+    s.transform.tx_domain_rate = speed >= 10;
+    s.partition.encode_bottomup = speed <= 2;
+    s.transform.rdo_tx_decision = speed <= 4 && !high_quality;
+    s.cdef = low_quality && speed <= 9;
+    s.lrf = low_quality && speed <= 8;
+    s.transform.enable_inter_tx_split = speed >= 9;
+    s.sgr_complexity = if speed <= 2 {
+        SGRComplexityLevel::Full
+    } else {
+        SGRComplexityLevel::Reduced
+    };
+    s.motion.use_satd_subpel = false;
+    s.prediction.fine_directional_intra = speed <= 6;
+    s.prediction.prediction_modes = if speed <= 1 {
+        PredictionModesSetting::ComplexAll
+    } else {
+        PredictionModesSetting::Simple
+    };
+    let (min, max) = match speed {
+        0 => (4, 64.min(max_block)),
+        1 if low_quality => (4, 64.min(max_block)),
+        2 if low_quality => (4, 32.min(max_block)),
+        1..=4 => (4, 16),
+        5..=8 => (8, 16),
+        _ => (16, 16),
+    };
+    let block = |side: u8| match side {
+        4 => BlockSize::BLOCK_4X4,
+        8 => BlockSize::BLOCK_8X8,
+        16 => BlockSize::BLOCK_16X16,
+        32 => BlockSize::BLOCK_32X32,
+        _ => BlockSize::BLOCK_64X64,
+    };
+    s.partition.partition_range = PartitionRange::new(block(min), block(max));
+    let min_tile = match speed {
+        0 => 4096,
+        1 => 2048,
+        2 => 1024,
+        3 => 512,
+        4 => 256,
+        _ => 128,
+    } * if high_quality { 2 } else { 1 };
+    (s, min_tile)
+}
+
+const BT601: [f32; 3] = [0.2990, 0.5870, 0.1140];
+
+#[inline(always)]
+fn ycbcr(r: u8, g: u8, b: u8) -> [u8; 3] {
+    let [kr, kg, kb] = BT601;
+    let (r, g, b) = (f32::from(r), f32::from(g), f32::from(b));
+    let y = kb.mul_add(b, kr.mul_add(r, kg * g));
+    let cb = b.mul_add(1., -y).mul_add(0.5 / (1. - kb), 128.);
+    let cr = r.mul_add(1., -y).mul_add(0.5 / (1. - kr), 128.);
+    [y.round() as u8, cb.round() as u8, cr.round() as u8]
+}
+
+fn encode_av1(
+    rgba: &[u8],
+    width: usize,
+    height: usize,
+    speed: u8,
+    quality: u8,
+    tiles: usize,
+) -> Result<Vec<u8>, AvifEncodeError> {
+    let quantizer = quality_to_quantizer(f32::from(quality));
+    let (speed_settings, _) = speed_settings(speed, quantizer);
+    // No `with_threads`: rav1e would build its own pool. With none, its
+    // parallel work runs on the caller's Rayon pool.
+    let config = Config::new().with_encoder_config(EncoderConfig {
+        width,
+        height,
+        time_base: Rational::new(1, 1),
+        sample_aspect_ratio: Rational::new(1, 1),
+        bit_depth: 8,
+        chroma_sampling: ChromaSampling::Cs444,
+        chroma_sample_position: ChromaSamplePosition::Unknown,
+        pixel_range: PixelRange::Full,
+        color_description: Some(ColorDescription {
+            transfer_characteristics: TransferCharacteristics::SRGB,
+            color_primaries: ColorPrimaries::BT709,
+            matrix_coefficients: MatrixCoefficients::BT601,
+        }),
+        mastering_display: None,
+        content_light: None,
+        enable_timing_info: false,
+        still_picture: true,
+        error_resilient: false,
+        switch_frame_interval: 0,
+        min_key_frame_interval: 0,
+        max_key_frame_interval: 0,
+        reservoir_frame_delay: None,
+        low_latency: false,
+        quantizer: quantizer.into(),
+        min_quantizer: quantizer,
+        bitrate: 0,
+        tune: Tune::Psychovisual,
+        tile_cols: 0,
+        tile_rows: 0,
+        tiles,
+        film_grain_params: None,
+        level_idx: None,
+        speed_settings,
+    });
+    let failed = |err: &dyn std::fmt::Display| AvifEncodeError::Encoder(err.to_string());
+    let mut ctx: Context<u8> = config.new_context().map_err(|err| failed(&err))?;
+    let mut frame = ctx.new_frame();
+    {
+        let [y, u, v] = &mut frame.planes;
+        let (mut y, mut u, mut v) = (
+            y.mut_slice(Default::default()),
+            u.mut_slice(Default::default()),
+            v.mut_slice(Default::default()),
+        );
+        let rows = y
+            .rows_iter_mut()
+            .zip(u.rows_iter_mut())
+            .zip(v.rows_iter_mut())
+            .zip(rgba.chunks_exact(width * 4));
+        for (((y, u), v), source) in rows {
+            for (x, px) in source.as_chunks::<4>().0.iter().enumerate() {
+                [y[x], u[x], v[x]] = ycbcr(px[0], px[1], px[2]);
+            }
+        }
+    }
+    ctx.send_frame(frame).map_err(|err| failed(&err))?;
+    ctx.flush();
+    let mut av1 = Vec::new();
+    loop {
+        match ctx.receive_packet() {
+            Ok(mut packet) if packet.frame_type == FrameType::KEY => av1.append(&mut packet.data),
+            Ok(_) => {}
+            Err(EncoderStatus::Encoded | EncoderStatus::LimitReached) => break,
+            Err(err) => return Err(failed(&err)),
+        }
+    }
+    Ok(av1)
+}
+
+const COLOR_ID: u16 = 1;
+const EXIF_ID: u16 = 3;
+/// The Exif item's leading offset to the TIFF header, zero when it follows.
+const EXIF_TIFF_OFFSET_ZERO: [u8; 4] = [0; 4];
+
+fn put_box(out: &mut Vec<u8>, kind: &[u8; 4], body: impl FnOnce(&mut Vec<u8>)) {
+    let start = out.len();
+    out.extend_from_slice(&[0; 4]);
+    out.extend_from_slice(kind);
+    body(out);
+    let len = (out.len() - start) as u32;
+    out[start..start + 4].copy_from_slice(&len.to_be_bytes());
+}
+
+fn put_full_box(out: &mut Vec<u8>, kind: &[u8; 4], version: u8, body: impl FnOnce(&mut Vec<u8>)) {
+    put_box(out, kind, |out| {
+        out.extend_from_slice(&(u32::from(version) << 24).to_be_bytes());
+        body(out);
+    });
+}
+
+fn put_infe(out: &mut Vec<u8>, id: u16, kind: &[u8; 4]) {
+    put_full_box(out, b"infe", 2, |out| {
+        out.extend_from_slice(&id.to_be_bytes());
+        out.extend_from_slice(&0u16.to_be_bytes());
+        out.extend_from_slice(kind);
+        out.push(0);
+    });
+}
+
+/// The Exif item's extents. A raw TIFF block gets the zero offset prefix; an
+/// item that already starts with a valid offset to a TIFF header is kept.
+fn exif_extents(exif: &[u8]) -> Vec<&[u8]> {
+    let framed = exif.get(..4).is_some_and(|offset| {
+        let offset = u32::from_be_bytes([offset[0], offset[1], offset[2], offset[3]]) as usize;
+        4usize
+            .checked_add(offset)
+            .and_then(|start| exif.get(start..))
+            .is_some_and(|tiff| tiff.starts_with(b"II\x2a\0") || tiff.starts_with(b"MM\0\x2a"))
+    });
+    if framed {
+        vec![exif]
+    } else {
+        vec![&EXIF_TIFF_OFFSET_ZERO, exif]
+    }
+}
+
+/// ftyp, meta and mdat in avif-serialize's layout: the Exif item (when
+/// present) precedes the color item in `iloc` and in `mdat`.
+fn container(
+    av1: &[u8],
+    width: u32,
+    height: u32,
+    exif: Option<&[u8]>,
+) -> Result<Vec<u8>, AvifEncodeError> {
+    let mut items: Vec<(u16, Vec<&[u8]>)> = Vec::with_capacity(2);
+    if let Some(exif) = exif {
+        items.push((EXIF_ID, exif_extents(exif)));
+    }
+    items.push((COLOR_ID, vec![av1]));
+    let payload: usize = items.iter().flat_map(|(_, e)| e).map(|e| e.len()).sum();
+    let mut out = Vec::with_capacity(payload + 400);
+    put_box(&mut out, b"ftyp", |out| {
+        out.extend_from_slice(b"avif");
+        out.extend_from_slice(&0u32.to_be_bytes());
+        out.extend_from_slice(b"mif1miaf");
+    });
+    let mut offset_slots = Vec::with_capacity(3);
+    put_full_box(&mut out, b"meta", 0, |out| {
+        put_full_box(out, b"hdlr", 0, |out| {
+            out.extend_from_slice(&0u32.to_be_bytes());
+            out.extend_from_slice(b"pict");
+            out.extend_from_slice(&[0; 13]);
+        });
+        put_full_box(out, b"pitm", 0, |out| {
+            out.extend_from_slice(&COLOR_ID.to_be_bytes())
+        });
+        put_full_box(out, b"iloc", 0, |out| {
+            out.extend_from_slice(&[0x44, 0]); // 4-byte offsets and lengths
+            out.extend_from_slice(&(items.len() as u16).to_be_bytes());
+            for (id, extents) in &items {
+                out.extend_from_slice(&id.to_be_bytes());
+                out.extend_from_slice(&0u16.to_be_bytes()); // data_reference_index
+                out.extend_from_slice(&(extents.len() as u16).to_be_bytes());
+                for extent in extents {
+                    offset_slots.push(out.len());
+                    out.extend_from_slice(&0u32.to_be_bytes());
+                    out.extend_from_slice(&(extent.len() as u32).to_be_bytes());
+                }
+            }
+        });
+        put_full_box(out, b"iinf", 0, |out| {
+            out.extend_from_slice(&(items.len() as u16).to_be_bytes());
+            put_infe(out, COLOR_ID, b"av01");
+            if exif.is_some() {
+                put_infe(out, EXIF_ID, b"Exif");
+            }
+        });
+        if exif.is_some() {
+            put_full_box(out, b"iref", 0, |out| {
+                put_box(out, b"cdsc", |out| {
+                    out.extend_from_slice(&EXIF_ID.to_be_bytes());
+                    out.extend_from_slice(&1u16.to_be_bytes());
+                    out.extend_from_slice(&COLOR_ID.to_be_bytes());
+                });
+            });
+        }
+        put_box(out, b"iprp", |out| {
+            put_box(out, b"ipco", |out| {
+                put_full_box(out, b"ispe", 0, |out| {
+                    out.extend_from_slice(&width.to_be_bytes());
+                    out.extend_from_slice(&height.to_be_bytes());
+                });
+                // Marker and version, profile 1 (4:4:4) at level 3.1, 8-bit.
+                put_box(out, b"av1C", |out| {
+                    out.extend_from_slice(&[0x81, (1 << 5) | 31, 0, 0])
+                });
+                put_full_box(out, b"pixi", 0, |out| out.extend_from_slice(&[3, 8, 8, 8]));
+                // No colr: BT.709 primaries, sRGB transfer, BT.601 matrix and
+                // full range are the defaults avif-serialize leaves implicit.
+            });
+            put_full_box(out, b"ipma", 0, |out| {
+                out.extend_from_slice(&1u32.to_be_bytes());
+                out.extend_from_slice(&COLOR_ID.to_be_bytes());
+                // ispe, av1C (essential), pixi.
+                out.extend_from_slice(&[3, 1, 0x80 | 2, 3]);
+            });
+        });
+    });
+    let mdat_payload_start = out.len() + 8;
+    let file_len = mdat_payload_start + payload;
+    if u32::try_from(file_len).is_err() {
+        return Err(AvifEncodeError::TooLarge);
+    }
+    let mut next = mdat_payload_start as u32;
+    let extents = items.iter().flat_map(|(_, extents)| extents);
+    for (slot, extent) in offset_slots.into_iter().zip(extents.clone()) {
+        out[slot..slot + 4].copy_from_slice(&next.to_be_bytes());
+        next += extent.len() as u32;
+    }
+    out.reserve_exact(file_len - out.len());
+    put_box(&mut out, b"mdat", |out| {
+        for extent in extents {
+            out.extend_from_slice(extent);
+        }
+    });
+    Ok(out)
+}
+
+#[cfg(test)]
+#[path = "avif_encoder_tests.rs"]
+mod tests;
