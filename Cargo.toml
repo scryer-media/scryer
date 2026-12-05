@@ -149,6 +149,9 @@ opt-level = 3
 [profile.dev.package.zune-jpeg]
 opt-level = 3
 
+[profile.dev.package.zune-core]
+opt-level = 3
+
 [profile.dev.package.fast_image_resize]
 opt-level = 3
 
@@ -291,6 +294,27 @@ opt-level = 3
 [profile.release-lean.package.rav1e]
 opt-level = 3
 
+[profile.release-lean.package.scryer-image-processing]
+opt-level = 3
+
+[profile.release-lean.package.re_rav1d]
+opt-level = 3
+
+[profile.release-lean.package.scryer-libwebp-sys]
+opt-level = 3
+
+[profile.release-lean.package.zune-jpeg]
+opt-level = 3
+
+[profile.release-lean.package.zune-core]
+opt-level = 3
+
+[profile.release-lean.package.png]
+opt-level = 3
+
+[profile.release-lean.package.fdeflate]
+opt-level = 3
+
 [profile.release-lean.package.ring]
 opt-level = 3
 
@@ -374,6 +398,27 @@ opt-level = 3
 opt-level = 3
 
 [profile.rc.package.rav1e]
+opt-level = 3
+
+[profile.rc.package.scryer-image-processing]
+opt-level = 3
+
+[profile.rc.package.re_rav1d]
+opt-level = 3
+
+[profile.rc.package.scryer-libwebp-sys]
+opt-level = 3
+
+[profile.rc.package.zune-jpeg]
+opt-level = 3
+
+[profile.rc.package.zune-core]
+opt-level = 3
+
+[profile.rc.package.png]
+opt-level = 3
+
+[profile.rc.package.fdeflate]
 opt-level = 3
 
 [profile.rc.package.ring]
