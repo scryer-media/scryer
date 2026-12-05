@@ -79,3 +79,21 @@ test("rewriting a local fanart variant selects w1280 and drops stale version tok
     "/images/titles/title-1/fanart/w1280#backdrop",
   );
 });
+
+test("a stored local poster URL naming original still resolves as stored", () => {
+  const stored =
+    "/images/titles/title-1/poster/original?v=posteroriginaldigest";
+  assert.equal(selectPosterVariantUrl(stored, "w250"), stored);
+  assert.equal(selectPosterVariantUrl(stored, "w70"), stored);
+});
+
+test("an older proxied URL naming original is moved to a stored width", () => {
+  assert.equal(
+    selectPosterVariantUrl("/images/media/poster-token/original", "w250"),
+    "/images/media/poster-token/w250",
+  );
+  assert.equal(
+    selectBackdropVariantUrl("/images/media/backdrop-token/original", "w1280"),
+    "/images/media/backdrop-token/w1280",
+  );
+});

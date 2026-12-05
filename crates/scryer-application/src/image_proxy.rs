@@ -39,12 +39,9 @@ pub fn image_upstream_variant_url(source_url: &str, kind: &str, variant: &str) -
         let size = match (kind, variant) {
             ("poster", "w70") => "w92",
             ("poster", "w250") => "w300",
-            ("poster", "original") | ("fanart", "original") => "original",
             ("fanart", "w1280") => "w1280",
             ("person", "w185") => "w185",
-            ("person", "original") => "original",
             ("episode_still", "w300") => "w300",
-            ("episode_still", "original") => "original",
             _ => return None,
         };
         let path = parsed.path();

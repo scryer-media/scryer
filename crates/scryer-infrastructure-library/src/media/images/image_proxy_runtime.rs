@@ -1086,11 +1086,10 @@ fn image_fetch_policy() -> RequestPolicy {
 
 fn variant_allowed(kind: &str, variant: &str) -> bool {
     match kind {
-        "poster" => matches!(variant, "original" | "w250" | "w70"),
-        "fanart" => matches!(variant, "original" | "w1280"),
-        "episode_still" => matches!(variant, "original" | "w300"),
-        // Reserved now so a future cast mapper can reuse this route and storage schema.
-        "person" => matches!(variant, "original" | "w185"),
+        "poster" => matches!(variant, "w250" | "w70"),
+        "fanart" => variant == "w1280",
+        "episode_still" => variant == "w300",
+        "person" => variant == "w185",
         _ => false,
     }
 }
@@ -1981,13 +1980,17 @@ mod tests {
     }
 
     #[test]
-    fn policies_are_kind_specific_and_person_extensible() {
+    fn policies_are_kind_specific_and_never_full_size() {
         assert!(variant_allowed("poster", "w250"));
+        assert!(variant_allowed("poster", "w70"));
         assert!(!variant_allowed("poster", "w1280"));
-        assert!(variant_allowed("episode_still", "original"));
+        assert!(variant_allowed("fanart", "w1280"));
         assert!(variant_allowed("episode_still", "w300"));
         assert!(!variant_allowed("episode_still", "w1280"));
         assert!(variant_allowed("person", "w185"));
+        for kind in ["poster", "fanart", "episode_still", "person"] {
+            assert!(!variant_allowed(kind, "original"), "{kind}");
+        }
     }
 
     #[test]
@@ -2037,6 +2040,17 @@ mod tests {
             .as_deref(),
             Some("https://artworks.thetvdb.com/banners/poster.jpg")
         );
+        for kind in ["poster", "fanart", "episode_still", "person"] {
+            assert_eq!(
+                image_upstream_variant_url(
+                    "https://image.tmdb.org/t/p/w500/asset.jpg",
+                    kind,
+                    "original"
+                ),
+                None,
+                "{kind}"
+            );
+        }
     }
 
     #[test]
@@ -2097,7 +2111,7 @@ mod tests {
         assert_eq!(title_images.reads.load(Ordering::Relaxed), 1);
         assert_eq!(image_repository.cache_reads.load(Ordering::Relaxed), 0);
 
-        let unknown = runtime.resolve(&"b".repeat(64), "original").await;
+        let unknown = runtime.resolve(&"b".repeat(64), "w250").await;
         assert!(unknown.is_none());
         assert_eq!(title_images.reads.load(Ordering::Relaxed), 1);
         assert_eq!(image_repository.cache_reads.load(Ordering::Relaxed), 0);
@@ -2139,7 +2153,7 @@ mod tests {
             },
             cache_entries: Mutex::new(vec![ImageProxyCacheEntryRecord {
                 token: token.clone(),
-                variant: "original".to_string(),
+                variant: "w300".to_string(),
                 content_type: "image/png".to_string(),
                 byte_size: bytes.len() as i64,
                 upstream_etag: Some("upstream-etag".to_string()),
@@ -2175,13 +2189,13 @@ mod tests {
         tokio::fs::create_dir_all(&runtime.cache_dir)
             .await
             .expect("create image cache");
-        let cache_path = runtime.cache_path(&token, "original");
+        let cache_path = runtime.cache_path(&token, "w300");
         tokio::fs::write(&cache_path, &bytes)
             .await
             .expect("write cached image");
 
         let fresh = runtime
-            .resolve(&token, "original")
+            .resolve(&token, "w300")
             .await
             .expect("fresh cached image should resolve");
         assert_eq!(fresh.bytes, bytes);
@@ -2192,7 +2206,7 @@ mod tests {
             .expect("cache entries lock")[0]
             .fetched_at = now - chrono::Duration::days(8);
         let stale = runtime
-            .resolve(&token, "original")
+            .resolve(&token, "w300")
             .await
             .expect("stale cached image should remain usable");
         assert_eq!(stale.bytes, bytes);
@@ -2202,7 +2216,7 @@ mod tests {
             .lock()
             .expect("cache entries lock")[0]
             .fetched_at = now - chrono::Duration::days(31);
-        let expired = runtime.resolve(&token, "original").await;
+        let expired = runtime.resolve(&token, "w300").await;
         assert!(expired.is_none());
 
         image_repository
@@ -2242,7 +2256,7 @@ mod tests {
             },
             cache_entries: Mutex::new(vec![ImageProxyCacheEntryRecord {
                 token: token.to_string(),
-                variant: "original".to_string(),
+                variant: "w300".to_string(),
                 content_type: "image/png".to_string(),
                 byte_size: bytes.len() as i64,
                 upstream_etag: None,
@@ -2277,7 +2291,7 @@ mod tests {
         tokio::fs::create_dir_all(&runtime.cache_dir)
             .await
             .expect("create image cache");
-        tokio::fs::write(runtime.cache_path(token, "original"), bytes)
+        tokio::fs::write(runtime.cache_path(token, "w300"), bytes)
             .await
             .expect("write cached image");
         (temp, runtime)
@@ -2288,14 +2302,14 @@ mod tests {
         let token = "d".repeat(64);
         let bytes = b"stale-bytes".to_vec();
         let (_temp, runtime) = stale_cache_fixture(&token, &bytes).await;
-        let key = format!("{token}:original");
+        let key = format!("{token}:w300");
         let refreshes = || runtime.stale_refreshes_started.load(Ordering::Relaxed);
 
         // A fetch for this image is already in flight.
         let held = runtime.inflight_fetch(key.clone()).await;
         for _ in 0..8 {
             let blob = runtime
-                .resolve(&token, "original")
+                .resolve(&token, "w300")
                 .await
                 .expect("stale bytes are served while a refresh runs");
             assert_eq!(blob.bytes, bytes);
@@ -2304,7 +2318,7 @@ mod tests {
 
         drop(held);
         let blob = runtime
-            .resolve(&token, "original")
+            .resolve(&token, "w300")
             .await
             .expect("stale bytes are served");
         assert_eq!(blob.bytes, bytes);
@@ -2320,7 +2334,7 @@ mod tests {
         })
         .await;
         let blob = runtime
-            .resolve(&token, "original")
+            .resolve(&token, "w300")
             .await
             .expect("stale bytes are served");
         assert_eq!(blob.bytes, bytes);
@@ -2331,7 +2345,7 @@ mod tests {
     async fn a_stale_refresh_slot_frees_itself_when_its_task_panics_or_is_dropped() {
         let token = "d".repeat(64);
         let (_temp, runtime) = stale_cache_fixture(&token, b"stale-bytes").await;
-        let key = "fixture-token:original".to_string();
+        let key = "fixture-token:w300".to_string();
 
         let slot = runtime
             .reserve_stale_refresh(key.clone())
@@ -2543,7 +2557,7 @@ mod tests {
             let runtime = Arc::clone(&runtime);
             let token = token.clone();
             tasks.push(tokio::spawn(async move {
-                runtime.resolve(&token, "original").await
+                runtime.resolve(&token, "w300").await
             }));
         }
         // Let the initial lookups through only once all of them have started,
@@ -2554,7 +2568,7 @@ mod tests {
         .await;
         release_reads.send_replace(REQUEST_COUNT);
         // Hold the initializer's lookups until every request has joined it.
-        let key = format!("{token}:original");
+        let key = format!("{token}:w300");
         let inflight = Arc::clone(&runtime.inflight);
         let joined = || {
             inflight
