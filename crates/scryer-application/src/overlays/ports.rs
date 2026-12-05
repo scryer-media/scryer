@@ -689,9 +689,11 @@ pub trait PosterOverlayRepository: Send + Sync {
     ) -> AppResult<Vec<(String, String)>> {
         Ok(Vec::new())
     }
-    /// The master rows among `episode_ids`, read by primary key in chunks,
-    /// as `(episode id, title id)`. An id without a row is left out.
-    async fn episode_master_titles(
+    /// The master rows whose episode id equals one of `episode_ids` when
+    /// ASCII letter case is ignored, read in chunks through an index on the
+    /// lowered id, as `(episode id as stored, title id)`. An id without such
+    /// a row is left out; one id can match several rows.
+    async fn episode_master_titles_ignoring_case(
         &self,
         _episode_ids: &[String],
     ) -> AppResult<Vec<(String, String)>> {

@@ -397,6 +397,29 @@ async fn due_retries_are_read_in_due_order_where_masters_are_still_wanted() {
         .await
         .unwrap();
     assert_eq!(due_ids(&without_anime), vec!["ep-wanted"]);
+
+    // Rows due at the same moment page by episode id, none skipped or
+    // repeated.
+    let tied = now - Duration::minutes(30);
+    store
+        .save_episode_master_fetches(&[
+            failed("ep-wanted", "series-a", tied),
+            failed("ep-anime", "anime-a", tied),
+        ])
+        .await
+        .unwrap();
+    let mut paged = Vec::new();
+    let mut after = None;
+    loop {
+        let page = store
+            .list_due_episode_master_retries(after.as_ref(), &[], now, 1)
+            .await
+            .unwrap();
+        let Some(last) = page.last() else { break };
+        after = Some((last.retry_after, last.candidate.episode_id.clone()));
+        paged.extend(due_ids(&page));
+    }
+    assert_eq!(paged, vec!["ep-anime", "ep-wanted"]);
 }
 
 #[tokio::test]
@@ -656,7 +679,7 @@ async fn master_reads_use_indexes() {
                JOIN titles t ON t.id = e.title_id
                JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
               WHERE em.master_state = 'failed' AND em.retry_after <= {}
-                AND (em.retry_after > {} OR (em.retry_after = {} AND em.episode_id > {}))
+                AND (em.retry_after, em.episode_id) > ({}, {})
                 AND pol.episodes_enabled = {} AND t.facet NOT IN ({})
                 AND e.image_url IS NOT NULL AND e.image_url <> ''
                 AND EXISTS (
@@ -668,10 +691,31 @@ async fn master_reads_use_indexes() {
             vec![
                 SqlArg::Timestamp(Utc::now()),
                 SqlArg::Timestamp(Utc::now() - Duration::hours(1)),
-                SqlArg::Timestamp(Utc::now() - Duration::hours(1)),
                 SqlArg::Text("ep-wanted".into()),
                 SqlArg::Bool(true),
                 SqlArg::Text("movie".into()),
+                SqlArg::I64(50),
+            ],
+        ),
+        (
+            "EXPLAIN QUERY PLAN SELECT em.episode_id, e.title_id, e.image_url, em.failure_count,
+                    em.retry_after
+               FROM poster_overlay_episode_masters em
+               JOIN episodes e ON e.id = em.episode_id
+               JOIN titles t ON t.id = e.title_id
+               JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+              WHERE em.master_state = 'failed' AND em.retry_after <= {}
+                AND pol.episodes_enabled = {}
+                AND e.image_url IS NOT NULL AND e.image_url <> ''
+                AND EXISTS (
+                    SELECT 1 FROM file_episode_map m
+                     WHERE m.episode_id = e.id AND m.role = 'primary'
+                )
+              ORDER BY em.retry_after, em.episode_id
+              LIMIT {}",
+            vec![
+                SqlArg::Timestamp(Utc::now()),
+                SqlArg::Bool(true),
                 SqlArg::I64(50),
             ],
         ),
@@ -738,11 +782,17 @@ async fn master_reads_use_indexes() {
         }
         if sql.contains("ORDER BY em.retry_after") {
             // The retry read walks its index in due order: no sort, and an
-            // empty range when nothing is due.
+            // empty range when nothing is due. A later page starts the range
+            // at the row-value cursor instead of filtering after it.
+            let range = if sql.contains("(em.retry_after, em.episode_id) >") {
+                "master_state=? AND (retry_after,episode_id)>(?,?) AND retry_after<?"
+            } else {
+                "master_state=? AND retry_after<?"
+            };
             assert!(
                 plan.iter().any(|step| step.starts_with("SEARCH em USING")
                     && step.contains("idx_poster_overlay_episode_masters_retry")
-                    && step.contains("master_state=? AND retry_after<?")),
+                    && step.contains(range)),
                 "{plan:?}"
             );
             assert!(
@@ -1771,6 +1821,129 @@ async fn a_removed_file_takes_its_master_and_a_replaced_file_keeps_it() {
     assert_eq!(served(&overlays, "ep-ready", "original").await, None);
 }
 
+/// A sweep reads names only, follows no link, and removes only regular
+/// files: a symlink or directory with a master's name is kept and counted,
+/// and a symlinked title directory is never listed.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_sweep_follows_no_link_and_removes_only_regular_files() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = EpisodeMasterEngine::new(dir.path(), Arc::new(ScriptedFetch::default()));
+    let episodes = dir.path().join("overlays/episodes");
+    let title = episodes.join("series-a");
+    std::fs::create_dir_all(&title).unwrap();
+    // What the links point at, outside the master tree.
+    let outside = dir.path().join("fixture-outside");
+    std::fs::create_dir(&outside).unwrap();
+    std::fs::write(outside.join("ep-target.master.webp"), b"outside").unwrap();
+    std::fs::write(outside.join("ep-behind.small.webp"), b"outside").unwrap();
+    std::os::unix::fs::symlink(
+        outside.join("ep-target.master.webp"),
+        title.join("ep-link.master.webp"),
+    )
+    .unwrap();
+    std::fs::create_dir(title.join("ep-dir.small.webp")).unwrap();
+    std::fs::write(title.join("ep-real.master.webp"), b"real").unwrap();
+    std::os::unix::fs::symlink(&outside, episodes.join("series-linked")).unwrap();
+
+    // A named sweep of the symlinked title directory lists nothing in it.
+    let mut named = engine.sweep(Some(vec!["series-linked".to_string()]));
+    let listing = named.next_batch(10).await.unwrap().unwrap();
+    assert_eq!((listing.directories, listing.foreign), (0, 1));
+    assert!(listing.files.is_empty());
+
+    let mut sweep = engine.sweep(None);
+    let listing = sweep.next_batch(10).await.unwrap().unwrap();
+    assert!(sweep.next_batch(10).await.unwrap().is_none());
+    assert_eq!((listing.directories, listing.foreign), (1, 1));
+    let mut names = listing
+        .files
+        .iter()
+        .map(|file| format!("{}/{}", file.title_id, file.episode_id))
+        .collect::<Vec<_>>();
+    names.sort();
+    assert_eq!(
+        names,
+        ["series-a/ep-dir", "series-a/ep-link", "series-a/ep-real"]
+    );
+
+    // All three as if no row had them: only the regular file goes.
+    let removal = engine.remove_master_files(listing.files).await;
+    assert_eq!(
+        (
+            removal.removed,
+            removal.failed,
+            removal.foreign,
+            removal.directories
+        ),
+        (1, 0, 2, 0)
+    );
+    assert!(!title.join("ep-real.master.webp").exists());
+    assert!(
+        std::fs::symlink_metadata(title.join("ep-link.master.webp"))
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+    assert!(title.join("ep-dir.small.webp").is_dir());
+    assert_eq!(
+        std::fs::read(outside.join("ep-target.master.webp")).unwrap(),
+        b"outside"
+    );
+    assert_eq!(
+        std::fs::read(outside.join("ep-behind.small.webp")).unwrap(),
+        b"outside"
+    );
+    assert!(
+        std::fs::symlink_metadata(episodes.join("series-linked"))
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+}
+
+/// The same through the master loop: a full sweep with rows in the
+/// database keeps a rowless symlink named like a master and touches nothing
+/// behind a symlinked title directory.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_full_sweep_keeps_links_and_what_is_behind_them() {
+    let (dir, datastore) = services().await;
+    let (overlays, files, episodes) = kept_masters(&datastore, dir.path()).await;
+    let outside = dir.path().join("fixture-outside");
+    std::fs::create_dir(&outside).unwrap();
+    std::fs::write(outside.join("ep-behind.master.webp"), b"outside").unwrap();
+    std::os::unix::fs::symlink(
+        outside.join("ep-behind.master.webp"),
+        episodes.join("series-a/ep-ghost.master.webp"),
+    )
+    .unwrap();
+    std::os::unix::fs::symlink(&outside, episodes.join("series-linked")).unwrap();
+    let before = tree(&episodes);
+
+    overlays
+        .run_episode_master_request(&sweep_all(), &[])
+        .await
+        .unwrap();
+
+    assert_eq!(tree(&episodes), before);
+    assert_eq!(
+        std::fs::read(outside.join("ep-behind.master.webp")).unwrap(),
+        b"outside"
+    );
+    // The rowless link came up for removal and was kept; nothing behind the
+    // linked title directory was ever named.
+    let named = files
+        .removals
+        .lock()
+        .unwrap()
+        .iter()
+        .flatten()
+        .map(|file| format!("{}/{}", file.title_id, file.episode_id))
+        .collect::<Vec<_>>();
+    assert_eq!(named, ["series-a/ep-ghost"]);
+}
+
 #[tokio::test]
 async fn a_frozen_facet_keeps_its_masters_through_a_cleanup() {
     let (dir, datastore) = services().await;
@@ -1954,6 +2127,385 @@ fn start_loop(
     (stop, worker)
 }
 
+/// Makes every delete of a master row fail until `allow_master_deletes`.
+async fn refuse_master_deletes(datastore: &StoreDatastore) {
+    exec(
+        datastore,
+        "CREATE TRIGGER fixture_refuse_master_delete BEFORE DELETE ON poster_overlay_episode_masters
+         BEGIN SELECT RAISE(ABORT, 'fixture refuses master deletes'); END",
+        Vec::new(),
+    )
+    .await;
+}
+
+async fn allow_master_deletes(datastore: &StoreDatastore) {
+    exec(
+        datastore,
+        "DROP TRIGGER fixture_refuse_master_delete",
+        Vec::new(),
+    )
+    .await;
+}
+
+/// Asks the loop for a cleanup that finds nothing, and waits until it has
+/// finished `runs` requests.
+async fn wake_with_nothing_to_clean(
+    overlays: &AppPosterOverlayServices,
+    finished: &mut tokio::sync::watch::Receiver<u64>,
+    runs: u64,
+) {
+    overlays.request_episode_master_cleanup(EpisodeMasterCleanup::FilesRemoved(&[
+        "plain-a".to_string()
+    ]));
+    tokio::time::timeout(LOOP_WAIT, finished.wait_for(|done| *done >= runs))
+        .await
+        .expect("the loop finishes the request")
+        .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_failed_cleanup_runs_again_with_the_next_request() {
+    let (dir, datastore) = services().await;
+    let (overlays, _files, episodes) = kept_masters(&datastore, dir.path()).await;
+    exec(
+        &datastore,
+        "DELETE FROM file_episode_map WHERE episode_id = 'ep-ready'",
+        Vec::new(),
+    )
+    .await;
+    refuse_master_deletes(&datastore).await;
+    let mut runs = overlays.episode_master_runs();
+    let (stop, worker) = start_loop(&overlays);
+
+    overlays.request_episode_master_cleanup(EpisodeMasterCleanup::FilesRemoved(&[
+        "series-a".to_string()
+    ]));
+    tokio::time::timeout(LOOP_WAIT, runs.wait_for(|done| *done >= 1))
+        .await
+        .expect("the failed cleanup finishes")
+        .unwrap();
+    assert!(master_state(&datastore, "ep-ready").await.is_some());
+    assert!(episodes.join("series-a/ep-ready.master.webp").exists());
+
+    // The next request, about another title, carries the held cleanup.
+    allow_master_deletes(&datastore).await;
+    wake_with_nothing_to_clean(&overlays, &mut runs, 2).await;
+    assert_eq!(master_state(&datastore, "ep-ready").await, None);
+    assert!(!episodes.join("series-a/ep-ready.master.webp").exists());
+    assert!(!episodes.join("series-a/ep-ready.small.webp").exists());
+    assert!(episodes.join("series-a/ep-wanted.master.webp").exists());
+    assert!(master_state(&datastore, "ep-wanted").await.is_some());
+
+    stop.send(()).unwrap();
+    tokio::time::timeout(LOOP_WAIT, worker)
+        .await
+        .expect("the loop stops")
+        .unwrap();
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_cleanup_that_keeps_failing_is_dropped_after_three_attempts() {
+    let (dir, datastore) = services().await;
+    let (overlays, _files, episodes) = kept_masters(&datastore, dir.path()).await;
+    exec(
+        &datastore,
+        "DELETE FROM file_episode_map WHERE episode_id = 'ep-ready'",
+        Vec::new(),
+    )
+    .await;
+    refuse_master_deletes(&datastore).await;
+    let mut runs = overlays.episode_master_runs();
+    let (stop, worker) = start_loop(&overlays);
+
+    overlays.request_episode_master_cleanup(EpisodeMasterCleanup::FilesRemoved(&[
+        "series-a".to_string()
+    ]));
+    tokio::time::timeout(LOOP_WAIT, runs.wait_for(|done| *done >= 1))
+        .await
+        .expect("the first attempt finishes")
+        .unwrap();
+    // Two more requests carry it and fail; the loop waits between them.
+    wake_with_nothing_to_clean(&overlays, &mut runs, 2).await;
+    wake_with_nothing_to_clean(&overlays, &mut runs, 3).await;
+    assert_eq!(*runs.borrow(), 3);
+
+    // The third failure dropped it: a request that would now succeed no
+    // longer carries it.
+    allow_master_deletes(&datastore).await;
+    wake_with_nothing_to_clean(&overlays, &mut runs, 4).await;
+    assert!(master_state(&datastore, "ep-ready").await.is_some());
+    assert!(episodes.join("series-a/ep-ready.master.webp").exists());
+
+    // A new removal event for the title cleans it up.
+    overlays.request_episode_master_cleanup(EpisodeMasterCleanup::FilesRemoved(&[
+        "series-a".to_string()
+    ]));
+    tokio::time::timeout(LOOP_WAIT, runs.wait_for(|done| *done >= 5))
+        .await
+        .expect("the new cleanup finishes")
+        .unwrap();
+    assert_eq!(master_state(&datastore, "ep-ready").await, None);
+    assert!(!episodes.join("series-a/ep-ready.master.webp").exists());
+
+    stop.send(()).unwrap();
+    tokio::time::timeout(LOOP_WAIT, worker)
+        .await
+        .expect("the loop stops")
+        .unwrap();
+}
+
+/// Gives `episode_id` a new primary file in place of its old one, in one
+/// transaction, as an upgrade does.
+async fn replace_primary_file(datastore: &StoreDatastore, episode_id: &str) {
+    let episode_id = episode_id.to_string();
+    SqlRuntime::run_in_transaction(datastore, "fixture_upgrade", move |tx| {
+        let episode_id = episode_id.clone();
+        Box::pin(async move {
+            let file_id = format!("file-{episode_id}-upgrade");
+            tx.execute(
+                "DELETE FROM file_episode_map WHERE episode_id = {}",
+                &[SqlArg::Text(episode_id.clone())],
+            )
+            .await?;
+            tx.execute(
+                "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+                 SELECT {}, title_id, {}, 1, {} FROM episodes WHERE id = {}",
+                &[
+                    SqlArg::Text(file_id.clone()),
+                    SqlArg::Text(format!("/episode-fixture/{file_id}.mkv")),
+                    SqlArg::Timestamp(Utc::now()),
+                    SqlArg::Text(episode_id.clone()),
+                ],
+            )
+            .await?;
+            tx.execute(
+                "INSERT INTO file_episode_map (file_id, episode_id, role, profile_slot)
+                 VALUES ({}, {}, 'primary', '')",
+                &[SqlArg::Text(file_id), SqlArg::Text(episode_id)],
+            )
+            .await?;
+            Ok(())
+        })
+    })
+    .await
+    .unwrap();
+}
+
+/// A cleanup dropped after failing three times is caught by the next full
+/// sweep: the master row of the episode left with no file is removed and
+/// committed before its files go. A replaced file keeps its master, and
+/// nothing else in the folders is touched.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_full_sweep_clears_a_dropped_cleanup_row_first() {
+    let (dir, datastore) = services().await;
+    let (overlays, files, episodes) = kept_masters(&datastore, dir.path()).await;
+    std::fs::write(episodes.join("series-a/fixture-notes.txt"), b"notes").unwrap();
+    std::fs::write(
+        episodes.join("series-a/.ep-ready.master.webp.1.2.tmp"),
+        b"tmp",
+    )
+    .unwrap();
+    exec(
+        &datastore,
+        "DELETE FROM file_episode_map WHERE episode_id = 'ep-ready'",
+        Vec::new(),
+    )
+    .await;
+    replace_primary_file(&datastore, "ep-wanted").await;
+    refuse_master_deletes(&datastore).await;
+    let mut runs = overlays.episode_master_runs();
+    let (stop, worker) = start_loop(&overlays);
+
+    // Three failed attempts drop the cleanup; a request that would now
+    // succeed no longer carries it.
+    overlays.request_episode_master_cleanup(EpisodeMasterCleanup::FilesRemoved(&[
+        "series-a".to_string()
+    ]));
+    tokio::time::timeout(LOOP_WAIT, runs.wait_for(|done| *done >= 1))
+        .await
+        .expect("the first attempt finishes")
+        .unwrap();
+    wake_with_nothing_to_clean(&overlays, &mut runs, 2).await;
+    wake_with_nothing_to_clean(&overlays, &mut runs, 3).await;
+    allow_master_deletes(&datastore).await;
+    wake_with_nothing_to_clean(&overlays, &mut runs, 4).await;
+    assert!(master_state(&datastore, "ep-ready").await.is_some());
+    let before = tree(dir.path());
+
+    // The full sweep: when it reaches the files, the row is already gone.
+    files.hold_remove.store(true, Ordering::SeqCst);
+    overlays.request_episode_master_cleanup(EpisodeMasterCleanup::Sweep);
+    tokio::time::timeout(LOOP_WAIT, files.started.notified())
+        .await
+        .expect("the sweep reaches its removal");
+    assert_eq!(master_state(&datastore, "ep-ready").await, None);
+    assert!(episodes.join("series-a/ep-ready.master.webp").exists());
+    files.release.notify_one();
+    tokio::time::timeout(LOOP_WAIT, runs.wait_for(|done| *done >= 5))
+        .await
+        .expect("the sweep finishes")
+        .unwrap();
+
+    let expected = before
+        .into_iter()
+        .filter(|path| {
+            path != "overlays/episodes/series-a/ep-ready.master.webp"
+                && path != "overlays/episodes/series-a/ep-ready.small.webp"
+        })
+        .collect::<Vec<_>>();
+    assert_eq!(tree(dir.path()), expected);
+    let rows = master_rows(&datastore)
+        .await
+        .into_iter()
+        .map(|(id, ..)| id)
+        .collect::<Vec<_>>();
+    assert_eq!(rows, vec!["ep-anime", "ep-wanted"]);
+    let removed = files
+        .removals
+        .lock()
+        .unwrap()
+        .iter()
+        .flatten()
+        .map(|file| format!("{}/{}", file.title_id, file.episode_id))
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(removed, ["series-a/ep-ready".to_string()].into());
+
+    stop.send(()).unwrap();
+    tokio::time::timeout(LOOP_WAIT, worker)
+        .await
+        .expect("the loop stops")
+        .unwrap();
+}
+
+/// A full sweep leaves the masters of a frozen facet as a cleanup does, and
+/// a failed row removal stops it before any file goes.
+#[tokio::test]
+async fn a_full_sweep_keeps_frozen_masters_and_files_whose_row_stays() {
+    let (dir, datastore) = services().await;
+    let (overlays, files, episodes) = kept_masters(&datastore, dir.path()).await;
+    exec(
+        &datastore,
+        "DELETE FROM file_episode_map WHERE episode_id IN ('ep-anime', 'ep-ready')",
+        Vec::new(),
+    )
+    .await;
+    refuse_master_deletes(&datastore).await;
+    let before = tree(dir.path());
+    assert!(
+        overlays
+            .run_episode_master_request(&sweep_all(), &["anime".to_string()])
+            .await
+            .is_err()
+    );
+    assert!(master_state(&datastore, "ep-ready").await.is_some());
+    assert_eq!(tree(dir.path()), before);
+    assert!(files.removals.lock().unwrap().is_empty());
+
+    allow_master_deletes(&datastore).await;
+    overlays
+        .run_episode_master_request(&sweep_all(), &["anime".to_string()])
+        .await
+        .unwrap();
+    assert_eq!(master_state(&datastore, "ep-ready").await, None);
+    assert!(!episodes.join("series-a/ep-ready.master.webp").exists());
+    assert!(!episodes.join("series-a/ep-ready.small.webp").exists());
+    assert!(master_state(&datastore, "ep-anime").await.is_some());
+    assert!(episodes.join("anime-a/ep-anime.master.webp").exists());
+    assert!(episodes.join("anime-a/ep-anime.small.webp").exists());
+}
+
+/// On a volume that ignores letter case, a name in other case is the live
+/// master's own file; on one that does not, it is a file the row's id
+/// names in other case. Either way a file whose id matches a row's when
+/// case is ignored is kept, and a rowless one beside it still goes.
+#[tokio::test]
+async fn a_file_whose_id_differs_from_a_row_only_in_case_is_kept() {
+    let (dir, datastore) = services().await;
+    let (overlays, _files, episodes) = kept_masters(&datastore, dir.path()).await;
+    let title = episodes.join("series-a");
+    let master = std::fs::read(title.join("ep-ready.master.webp")).unwrap();
+    std::fs::rename(
+        title.join("ep-ready.master.webp"),
+        title.join("EP-Ready.master.webp"),
+    )
+    .unwrap();
+    std::fs::write(title.join("ep-ghost.small.webp"), b"ghost").unwrap();
+    let names = |dir: &std::path::Path| {
+        let mut names = std::fs::read_dir(dir)
+            .unwrap()
+            .map(|entry| entry.unwrap().file_name().into_string().unwrap())
+            .collect::<Vec<_>>();
+        names.sort();
+        names
+    };
+    assert!(names(&title).contains(&"EP-Ready.master.webp".to_string()));
+
+    overlays
+        .run_episode_master_request(&sweep_all(), &[])
+        .await
+        .unwrap();
+
+    assert_eq!(
+        std::fs::read(title.join("EP-Ready.master.webp")).unwrap(),
+        master
+    );
+    assert!(title.join("ep-ready.small.webp").exists());
+    assert!(!title.join("ep-ghost.small.webp").exists());
+    assert_eq!(
+        master_state(&datastore, "ep-ready").await.as_deref(),
+        Some("ready")
+    );
+}
+
+/// The sweep listed a title folder; before its removal another folder, a
+/// link to a folder outside the master tree, took the folder's name.
+/// Nothing in the link's target is removed, and the moved folder keeps its
+/// files too.
+#[cfg(unix)]
+#[tokio::test]
+async fn a_title_folder_swapped_for_a_link_after_the_listing_loses_nothing() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = EpisodeMasterEngine::new(dir.path(), Arc::new(ScriptedFetch::default()));
+    let episodes = dir.path().join("overlays/episodes");
+    let title = episodes.join("series-a");
+    std::fs::create_dir_all(&title).unwrap();
+    std::fs::write(title.join("ep-orphan.master.webp"), b"listed").unwrap();
+    std::fs::write(title.join("ep-orphan.small.webp"), b"listed").unwrap();
+    let outside = dir.path().join("fixture-outside");
+    std::fs::create_dir(&outside).unwrap();
+    std::fs::write(outside.join("ep-orphan.master.webp"), b"outside").unwrap();
+    std::fs::write(outside.join("ep-orphan.small.webp"), b"outside").unwrap();
+
+    let mut sweep = engine.sweep(None);
+    let listing = sweep.next_batch(10).await.unwrap().unwrap();
+    assert_eq!(listing.files.len(), 2);
+
+    let moved = dir.path().join("fixture-moved");
+    std::fs::rename(&title, &moved).unwrap();
+    std::os::unix::fs::symlink(&outside, &title).unwrap();
+
+    let removal = engine.remove_master_files(listing.files).await;
+    assert_eq!(
+        (
+            removal.removed,
+            removal.failed,
+            removal.foreign,
+            removal.directories
+        ),
+        (0, 0, 2, 0)
+    );
+    for name in ["ep-orphan.master.webp", "ep-orphan.small.webp"] {
+        assert_eq!(std::fs::read(outside.join(name)).unwrap(), b"outside");
+        assert_eq!(std::fs::read(moved.join(name)).unwrap(), b"listed");
+    }
+    assert!(
+        std::fs::symlink_metadata(&title)
+            .unwrap()
+            .file_type()
+            .is_symlink()
+    );
+}
+
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_sweep_never_takes_the_files_of_a_fetch_in_progress() {
     let (dir, datastore) = services().await;
@@ -2055,7 +2607,7 @@ const CLEANUP_DELETE_SQL: &str = "DELETE FROM poster_overlay_episode_masters
            AND m.role = 'primary'
     )";
 const ROW_CHECK_SQL: &str = "SELECT episode_id, title_id FROM poster_overlay_episode_masters
-  WHERE episode_id IN ({}, {})";
+  WHERE lower(episode_id) IN ({}, {})";
 
 #[tokio::test]
 async fn cleanup_reads_use_indexes() {
@@ -2103,17 +2655,22 @@ async fn cleanup_reads_use_indexes() {
         read.iter().all(|line| !line.starts_with("SCAN")),
         "{read:?}"
     );
-    for (sql, args) in [
+    for (sql, args, index) in [
         (
             CLEANUP_DELETE_SQL,
             vec![text("ep-ready"), text("ep-wanted")],
+            "sqlite_autoindex_poster_overlay_episode_masters_1",
         ),
-        (ROW_CHECK_SQL, vec![text("ep-ready"), text("ep-wanted")]),
+        (
+            ROW_CHECK_SQL,
+            vec![text("ep-ready"), text("ep-wanted")],
+            "idx_poster_overlay_episode_masters_id_case",
+        ),
     ] {
         let plan = plan_of(sql, args).await;
         assert!(
-            plan.iter().any(|line| line.contains("SEARCH")
-                && line.contains("sqlite_autoindex_poster_overlay_episode_masters_1")),
+            plan.iter()
+                .any(|line| line.contains("SEARCH") && line.contains(index)),
             "{plan:?}"
         );
         assert!(
@@ -2149,6 +2706,15 @@ async fn measure_a_sweep_that_finds_nothing() {
              SELECT printf('%s-e%02d', t.id, n.i), t.id, 'standard', '2026-01-01T00:00:00Z'
                FROM titles t CROSS JOIN n"
         ),
+        // Every episode keeps its primary file, so a full sweep keeps its
+        // master.
+        "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+         SELECT 'file-' || e.id, e.title_id, '/episode-fixture/' || e.id || '.mkv', 1,
+                '2026-01-01T00:00:00Z' FROM episodes e"
+            .to_string(),
+        "INSERT INTO file_episode_map (file_id, episode_id, role, profile_slot)
+         SELECT 'file-' || e.id, e.id, 'primary', '' FROM episodes e"
+            .to_string(),
         "INSERT INTO poster_overlay_episode_masters
             (episode_id, title_id, master_state, source_identity, failure_count, updated_at)
          SELECT e.id, e.title_id, 'ready', 'identity', 0, '2026-01-01T00:00:00Z' FROM episodes e"
@@ -2214,7 +2780,11 @@ async fn measure_a_sweep_that_finds_nothing() {
                 .into_iter()
                 .collect::<Vec<_>>();
             let at = std::time::Instant::now();
-            kept += store.episode_master_titles(&ids).await.unwrap().len();
+            kept += store
+                .episode_master_titles_ignoring_case(&ids)
+                .await
+                .unwrap()
+                .len();
             checked += at.elapsed();
         }
         totals.push(started.elapsed());

@@ -1005,8 +1005,10 @@ impl AppPosterOverlayServices {
         // through their index.
         self.request_episode_masters(super::EpisodeMasterScope::DueRetries);
         // Master files left without a master (an episode, title or library
-        // deleted, a removal that failed) go in one sweep of every title
-        // directory, after that request's fetches have saved their rows.
+        // deleted, a removal that failed), and the masters of episodes left
+        // with no primary file whose cleanup was dropped, go in one sweep of
+        // every title directory, after that request's fetches have saved
+        // their rows.
         self.request_episode_master_cleanup(super::EpisodeMasterCleanup::Sweep);
 
         summary.push.merge(self.restore_inactive_posters().await);

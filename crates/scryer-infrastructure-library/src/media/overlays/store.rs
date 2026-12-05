@@ -1201,7 +1201,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
             )
         };
         let after_filter = if after.is_some() {
-            " AND (em.retry_after > {} OR (em.retry_after = {} AND em.episode_id > {}))"
+            " AND (em.retry_after, em.episode_id) > ({}, {})"
         } else {
             ""
         };
@@ -1228,7 +1228,6 @@ impl PosterOverlayRepository for PosterOverlayStore {
         );
         let mut args = vec![SqlArg::Timestamp(now)];
         if let Some((retry_after, episode_id)) = after {
-            args.push(SqlArg::Timestamp(*retry_after));
             args.push(SqlArg::Timestamp(*retry_after));
             args.push(SqlArg::Text(episode_id.clone()));
         }
@@ -1512,16 +1511,24 @@ impl PosterOverlayRepository for PosterOverlayStore {
         Ok(found)
     }
 
-    async fn episode_master_titles(
+    async fn episode_master_titles_ignoring_case(
         &self,
         episode_ids: &[String],
     ) -> AppResult<Vec<(String, String)>> {
-        // By the primary key only.
+        // Through `idx_poster_overlay_episode_masters_id_case`, an index on
+        // `lower(episode_id)`. Ids of a master path are ASCII, and `lower`
+        // folds ASCII letters the same on SQLite and Postgres.
+        let mut lowered = episode_ids
+            .iter()
+            .map(|id| id.to_ascii_lowercase())
+            .collect::<Vec<_>>();
+        lowered.sort_unstable();
+        lowered.dedup();
         self.fetch_by_ids(
             "SELECT episode_id, title_id FROM poster_overlay_episode_masters
-              WHERE episode_id IN ({ids})",
+              WHERE lower(episode_id) IN ({ids})",
             &[],
-            episode_ids,
+            &lowered,
         )
         .await?
         .iter()

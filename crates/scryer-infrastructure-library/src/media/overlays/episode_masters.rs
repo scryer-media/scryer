@@ -10,22 +10,37 @@
 //! ever replaced by an atomic rename. A write that fails removes its own
 //! temporary file. Otherwise a file goes only through
 //! [`EpisodeMasterFiles::remove_master_files`], which the master loop calls
-//! for files a sweep listed whose episode has no master row: the path is
-//! built again from the ids, and a title directory left empty is removed
-//! without recursion. A sweep lists only names of the exact master shape;
-//! temporary files, other names, subdirectories and symlinks are counted
-//! and left alone.
+//! for files a sweep listed whose episode has no master row, ignoring
+//! letter case. The name is built again from the ids. The title directory
+//! is opened again without following a link and held while its files go:
+//! on Unix each is checked and removed relative to the held directory, on
+//! Windows by its path while the held handle keeps the directory from being
+//! removed or renamed. Only a regular file is removed, and a title
+//! directory left empty is removed by path without recursion, which never
+//! follows a link at its name. A link at a title directory's name, whether
+//! there at the listing or put there before the removal, is refused and
+//! nothing behind it is read or removed. Links in the components above a
+//! title directory (the data directory, `overlays`, `episodes`) are
+//! followed as any lookup follows them. A sweep lists, inside each title
+//! directory, names of the exact master shape; temporary files and other
+//! names are counted and left alone. All file work goes through the disk
+//! owner.
 //!
 //! The source still comes through the overlay source fetch, so it keeps the
 //! title-image transport policy: public targets only, no redirects, bounded
 //! size and retries. Decoding, resizing and encoding run on the artwork pool.
 
+use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::sync::atomic::{AtomicU64, Ordering};
 
 use async_trait::async_trait;
 use image::RgbaImage;
+use scryer_application::disk::{
+    Access, Disk, DiskError, FileInFolderRemoval, FolderFilesRemoval, FolderVisit, Parents,
+    Removal, Remove, Replace, reason,
+};
 use scryer_application::overlays::{
     EPISODE_MASTER_MAX_HEIGHT, EPISODE_MASTER_MAX_WIDTH, EPISODE_MASTER_SMALL_WIDTH,
     EpisodeMasterFileRef, EpisodeMasterFiles, EpisodeMasterImage, EpisodeMasterListing,
@@ -196,14 +211,15 @@ impl EpisodeMasterFiles for EpisodeMasterEngine {
             .await?;
         let (master_width, master_height, master_bytes) = encoded.master;
         let (small_width, small_height, small_bytes) = encoded.small;
-        // The small copy first: a ready row needs both, and the row is only
-        // written once both are in place.
-        write_atomic(&dir, &small_name, &small_bytes).await?;
-        write_atomic(&dir, &master_name, &master_bytes).await?;
-        Ok(EpisodeMasterMade {
+        let made = EpisodeMasterMade {
             master: stored_image(master_width, master_height, &master_bytes),
             small: stored_image(small_width, small_height, &small_bytes),
-        })
+        };
+        // The small copy first: a ready row needs both, and the row is only
+        // written once both are in place.
+        write_atomic(&dir, &small_name, small_bytes).await?;
+        write_atomic(&dir, &master_name, master_bytes).await?;
+        Ok(made)
     }
 
     async fn read_master(
@@ -215,10 +231,10 @@ impl EpisodeMasterFiles for EpisodeMasterEngine {
         let path = self
             .title_dir(title_id)?
             .join(master_file_name(episode_id, variant)?);
-        match tokio::fs::read(&path).await {
+        match Disk::process().read(path).await {
             Ok(bytes) => Ok(Some(bytes)),
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
-            Err(error) => Err(io_error("read", &path, error)),
+            Err(error) if error.reason() == reason::DISK_PATH_MISSING => Ok(None),
+            Err(error) => Err(disk_error(error)),
         }
     }
 
@@ -233,7 +249,7 @@ impl EpisodeMasterFiles for EpisodeMasterEngine {
     async fn remove_master_files(&self, files: Vec<EpisodeMasterFileRef>) -> EpisodeMasterRemoval {
         let root = self.root.clone();
         let count = files.len();
-        tokio::task::spawn_blocking(move || remove_files(&root, files))
+        tokio::task::spawn_blocking(move || remove_files(&Disk::process(), &root, files))
             .await
             .unwrap_or_else(|error| {
                 tracing::debug!(%error, "episode master removal did not run");
@@ -248,16 +264,21 @@ impl EpisodeMasterFiles for EpisodeMasterEngine {
 /// Where a sweep has got to.
 enum SweepState {
     Unopened,
-    Listing(std::fs::ReadDir),
+    /// The title names the root listing found, not yet listed.
+    Listing(std::vec::IntoIter<String>),
     Done,
 }
 
-/// A sweep of `overlays/episodes`. The root is listed once, a batch of
-/// title directories at a time, and each title directory once. Whether an
-/// entry is a directory or a regular file comes from the listing itself;
-/// symlinks are neither, so a sweep never follows one. Named titles are
-/// found through the same listing, never by opening a path built from a
-/// name, so the same rules hold for them.
+/// A sweep of `overlays/episodes`. The root is listed once, on the first
+/// batch, keeping the names shaped like a title id; each batch then lists
+/// at most `max_directories` of them, each once, opened without following a
+/// link: a link or anything but a folder at such a name is refused by that
+/// open and counted as foreign, so a symlinked title directory is never
+/// listed and no probe is made per title. Inside a title directory only
+/// names are read; the type of a file is read only if it comes up for
+/// removal, relative to that directory opened again.
+/// Named titles are found through the same root listing, never by opening a
+/// path built from a name, so the same rules hold for them.
 struct DirectorySweep {
     root: PathBuf,
     /// Only these title directories, when given.
@@ -279,7 +300,9 @@ impl EpisodeMasterSweep for DirectorySweep {
         let root = self.root.clone();
         let mut wanted = self.wanted.take();
         let (state, wanted, listing) = tokio::task::spawn_blocking(move || {
-            let (state, listing) = list_batch(&root, state, wanted.as_mut(), max_directories);
+            let disk = Disk::process();
+            let (state, listing) =
+                list_batch(&disk, &root, state, wanted.as_mut(), max_directories);
             (state, wanted, listing)
         })
         .await
@@ -292,141 +315,199 @@ impl EpisodeMasterSweep for DirectorySweep {
 
 /// List the next batch of title directories, at most `max_directories`.
 fn list_batch(
+    disk: &Disk,
     root: &Path,
     state: SweepState,
-    mut wanted: Option<&mut std::collections::HashSet<String>>,
+    wanted: Option<&mut std::collections::HashSet<String>>,
     max_directories: usize,
 ) -> (SweepState, AppResult<Option<EpisodeMasterListing>>) {
-    let mut entries = match state {
+    let mut listing = EpisodeMasterListing::default();
+    let mut titles = match state {
         SweepState::Done => return (SweepState::Done, Ok(None)),
-        SweepState::Listing(entries) => entries,
-        SweepState::Unopened => match std::fs::read_dir(root) {
-            Ok(entries) => entries,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
-                return (SweepState::Done, Ok(None));
-            }
-            Err(error) => return (SweepState::Done, Err(io_error("list", root, error))),
+        SweepState::Listing(titles) => titles,
+        SweepState::Unopened => match list_root(disk, root, wanted, &mut listing) {
+            Ok(Some(titles)) => titles.into_iter(),
+            Ok(None) => return (SweepState::Done, Ok(None)),
+            Err(error) => return (SweepState::Done, Err(error)),
         },
     };
-    let mut listing = EpisodeMasterListing::default();
+    for title_id in titles.by_ref().take(max_directories) {
+        list_title(disk, root, title_id, &mut listing);
+    }
+    let state = if titles.as_slice().is_empty() {
+        SweepState::Done
+    } else {
+        SweepState::Listing(titles)
+    };
+    (state, Ok(Some(listing)))
+}
+
+/// The names in `root` shaped like a title id, in listing order, counting
+/// into `listing` the entries that are not. `None` when there is no root.
+/// No entry's kind is read here.
+fn list_root(
+    disk: &Disk,
+    root: &Path,
+    mut wanted: Option<&mut std::collections::HashSet<String>>,
+    listing: &mut EpisodeMasterListing,
+) -> AppResult<Option<Vec<String>>> {
+    let all_found = |wanted: &Option<&mut std::collections::HashSet<String>>| {
+        wanted.as_ref().is_some_and(|wanted| wanted.is_empty())
+    };
     let mut titles = Vec::new();
-    let mut finished = false;
-    while titles.len() < max_directories {
-        if wanted.as_ref().is_some_and(|wanted| wanted.is_empty()) {
-            finished = true;
-            break;
+    let mut failed = None;
+    let visited = disk.visit_blocking(root, |entry| {
+        if all_found(&wanted) {
+            return ControlFlow::Break(());
         }
-        let Some(entry) = entries.next() else {
-            finished = true;
-            break;
-        };
         let entry = match entry {
             Ok(entry) => entry,
-            Err(error) => return (SweepState::Done, Err(io_error("list", root, error))),
+            Err(error) => {
+                failed = Some(error);
+                return ControlFlow::Break(());
+            }
         };
-        let name = entry.file_name();
-        let Some(name) = name.to_str() else {
+        let Some(name) = entry.name().to_str() else {
             if wanted.is_none() {
                 listing.foreign += 1;
             }
-            continue;
+            return ControlFlow::Continue(());
         };
         if let Some(wanted) = wanted.as_mut()
             && !wanted.remove(name)
         {
             // Not a title asked for: another title's, or not a title's.
-            continue;
+            return ControlFlow::Continue(());
         }
-        let is_dir = entry.file_type().is_ok_and(|kind| kind.is_dir());
-        if is_dir && valid_id(name) {
+        // Whether it is a folder is learnt when it is opened, never
+        // through a link; here only the name is read.
+        if valid_id(name) {
             titles.push(name.to_string());
         } else {
             listing.foreign += 1;
         }
+        if all_found(&wanted) {
+            ControlFlow::Break(())
+        } else {
+            ControlFlow::Continue(())
+        }
+    });
+    match visited {
+        Ok(()) => {}
+        Err(error) if error.reason() == reason::DISK_PATH_MISSING => return Ok(None),
+        Err(error) => return Err(disk_error(error)),
     }
-    for title_id in titles {
-        list_title(root, title_id, &mut listing);
+    match failed {
+        Some(error) => Err(disk_error(error)),
+        None => Ok(Some(titles)),
     }
-    let state = if finished {
-        SweepState::Done
-    } else {
-        SweepState::Listing(entries)
-    };
-    (state, Ok(Some(listing)))
 }
 
-/// List one title directory into `listing`.
-fn list_title(root: &Path, title_id: String, listing: &mut EpisodeMasterListing) {
+/// List one title directory into `listing`, by name alone: no entry's kind
+/// is read here, so an idle sweep probes no file. The directory is opened
+/// without following a link, so a link or anything but a folder at a title
+/// directory's name is counted as foreign and nothing behind it is read.
+fn list_title(disk: &Disk, root: &Path, title_id: String, listing: &mut EpisodeMasterListing) {
     let dir = root.join(&title_id);
-    let entries = match std::fs::read_dir(&dir) {
-        Ok(entries) => entries,
-        // Gone since the root was listed.
-        Err(error) if error.kind() == std::io::ErrorKind::NotFound => return,
-        Err(_) => {
-            listing.unreadable += 1;
-            return;
-        }
-    };
-    listing.directories += 1;
-    for entry in entries {
+    let mut broken = false;
+    let mut found = EpisodeMasterListing::default();
+    let visited = disk.visit_folder_unfollowed_blocking(&dir, |entry| {
         let Ok(entry) = entry else {
-            listing.unreadable += 1;
-            return;
+            broken = true;
+            return ControlFlow::Break(());
         };
-        let is_file = entry.file_type().is_ok_and(|kind| kind.is_file());
-        let name = entry.file_name();
-        let name = name.to_str().filter(|_| is_file);
-        match name {
+        match entry.name().to_str() {
             Some(name) if name.starts_with('.') && name.ends_with(".tmp") => {
-                listing.temporary += 1;
+                found.temporary += 1;
             }
             Some(name) => match parse_master_file_name(name) {
-                Some((episode_id, variant)) => listing.files.push(EpisodeMasterFileRef {
+                Some((episode_id, variant)) => found.files.push(EpisodeMasterFileRef {
                     title_id: title_id.clone(),
                     episode_id: episode_id.to_string(),
                     variant,
                 }),
-                None => listing.foreign += 1,
+                None => found.foreign += 1,
             },
-            None => listing.foreign += 1,
+            None => found.foreign += 1,
         }
+        ControlFlow::Continue(())
+    });
+    match visited {
+        FolderVisit::Listed => {
+            listing.directories += 1;
+            listing.unreadable += usize::from(broken);
+            listing.files.append(&mut found.files);
+            listing.temporary += found.temporary;
+            listing.foreign += found.foreign;
+        }
+        FolderVisit::Link | FolderVisit::NotAFolder => listing.foreign += 1,
+        // Gone since the root was listed.
+        FolderVisit::NotFound => {}
+        FolderVisit::Failed { .. } => listing.unreadable += 1,
     }
 }
 
-/// Remove master files by paths built from their ids, then each title
-/// directory left empty. `remove_dir` removes only an empty directory, so
-/// one holding anything else stays.
-fn remove_files(root: &Path, files: Vec<EpisodeMasterFileRef>) -> EpisodeMasterRemoval {
+/// Remove master files, a title directory at a time, then each title
+/// directory left empty. Names are built again from the ids. Each title
+/// directory is opened without following a link and held while its files
+/// are removed relative to it, so a link put at its name after the sweep
+/// listed it is refused and nothing behind it is touched. Each name is read
+/// once, without following a link, and only a regular file is removed: a
+/// symlink, directory or anything else with a master's name is kept and
+/// counted as foreign. That is one open per title directory, then one
+/// lookup per name and one removal per regular file. [`Remove::EmptyDir`]
+/// removes only an empty directory, so one holding anything else stays.
+fn remove_files(
+    disk: &Disk,
+    root: &Path,
+    files: Vec<EpisodeMasterFileRef>,
+) -> EpisodeMasterRemoval {
     let mut removal = EpisodeMasterRemoval::default();
     let mut first_error: Option<AppError> = None;
-    let mut titles = std::collections::BTreeSet::new();
+    let mut titles: std::collections::BTreeMap<String, Vec<std::ffi::OsString>> =
+        std::collections::BTreeMap::new();
     for file in files {
-        let path = checked_id("title", &file.title_id).and_then(|title_id| {
-            Ok(root
-                .join(title_id)
-                .join(master_file_name(&file.episode_id, file.variant)?))
-        });
-        let path = match path {
-            Ok(path) => path,
+        let name = checked_id("title", &file.title_id)
+            .and_then(|_| master_file_name(&file.episode_id, file.variant));
+        match name {
+            Ok(name) => titles.entry(file.title_id).or_default().push(name.into()),
             Err(error) => {
                 removal.failed += 1;
                 first_error.get_or_insert(error);
-                continue;
-            }
-        };
-        match std::fs::remove_file(&path) {
-            Ok(()) => removal.removed += 1,
-            Err(error) if error.kind() == std::io::ErrorKind::NotFound => removal.removed += 1,
-            Err(error) => {
-                removal.failed += 1;
-                first_error.get_or_insert(io_error("remove", &path, error));
             }
         }
-        titles.insert(file.title_id);
     }
-    for title_id in titles {
-        if std::fs::remove_dir(root.join(&title_id)).is_ok() {
-            removal.directories += 1;
+    for (title_id, names) in titles {
+        let dir = root.join(&title_id);
+        match disk.remove_files_in_folder_unfollowed_blocking(&dir, &names) {
+            FolderFilesRemoval::Held(outcomes) => {
+                for outcome in outcomes {
+                    match outcome {
+                        FileInFolderRemoval::Removed | FileInFolderRemoval::AlreadyAbsent => {
+                            removal.removed += 1;
+                        }
+                        FileInFolderRemoval::Kept(_) => removal.foreign += 1,
+                        FileInFolderRemoval::Failed(error) => {
+                            removal.failed += 1;
+                            first_error.get_or_insert(disk_error(error));
+                        }
+                    }
+                }
+                if let Ok(Removal::Removed) = disk.remove_blocking(&dir, Remove::EmptyDir) {
+                    removal.directories += 1;
+                }
+            }
+            // A link or anything but a folder at the title's name: refused,
+            // and nothing behind it is touched.
+            FolderFilesRemoval::Link | FolderFilesRemoval::NotAFolder => {
+                removal.foreign += names.len();
+            }
+            // Gone since the sweep listed it: nothing left to remove.
+            FolderFilesRemoval::NotFound => removal.removed += names.len(),
+            FolderFilesRemoval::Failed { error, .. } => {
+                removal.failed += names.len();
+                first_error.get_or_insert(disk_error(error));
+            }
         }
     }
     if let Some(error) = first_error {
@@ -439,8 +520,8 @@ fn remove_files(root: &Path, files: Vec<EpisodeMasterFileRef>) -> EpisodeMasterR
     removal
 }
 
-fn io_error(action: &str, path: &Path, error: std::io::Error) -> AppError {
-    AppError::Repository(format!("failed to {action} {}: {error}", path.display()))
+fn disk_error(error: DiskError) -> AppError {
+    AppError::Repository(format!("episode master files: {error}"))
 }
 
 /// Distinguishes the temporary files of writes made by this process.
@@ -450,22 +531,28 @@ static TEMP_SEQUENCE: AtomicU64 = AtomicU64::new(0);
 /// a partial file. Each write has its own temporary name, so two writes of
 /// one target never share one. A write or rename that fails takes the
 /// temporary file it created with it; nothing else is removed.
-async fn write_atomic(dir: &Path, name: &str, bytes: &[u8]) -> AppResult<()> {
-    tokio::fs::create_dir_all(dir)
+async fn write_atomic(dir: &Path, name: &str, bytes: Vec<u8>) -> AppResult<()> {
+    let disk = Disk::process();
+    disk.create_dir(dir, Parents::Create)
         .await
-        .map_err(|error| io_error("create", dir, error))?;
+        .map_err(disk_error)?;
     let sequence = TEMP_SEQUENCE.fetch_add(1, Ordering::Relaxed);
     let temp = dir.join(format!(".{name}.{}.{sequence}.tmp", std::process::id()));
     let target = dir.join(name);
-    let written = match tokio::fs::write(&temp, bytes).await {
-        Ok(()) => tokio::fs::rename(&temp, &target)
+    let written = match disk
+        .write(&temp, bytes, Replace::Allowed, Access::Default)
+        .await
+    {
+        Ok(()) => disk
+            .move_replacing(&temp, &target)
             .await
-            .map_err(|error| io_error("replace", &target, error)),
-        Err(error) => Err(io_error("write", &temp, error)),
+            .map(drop)
+            .map_err(disk_error),
+        Err(error) => Err(disk_error(error)),
     };
     if written.is_err() {
         // Only the temporary file this call just created.
-        let _ = tokio::fs::remove_file(&temp).await;
+        let _ = disk.remove(&temp, Remove::File).await;
     }
     written
 }

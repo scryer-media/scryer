@@ -164,9 +164,15 @@ pub trait EpisodeMasterFiles: Send + Sync {
     fn sweep(&self, _title_ids: Option<Vec<String>>) -> Box<dyn EpisodeMasterSweep> {
         Box::new(NothingToSweep)
     }
-    /// Remove these master files, each path built again from its ids, then
-    /// each title directory they leave empty. A file already gone counts as
-    /// removed; a removal that fails leaves the file for a later sweep.
+    /// Remove these master files, each name built again from its ids, then
+    /// each title directory they leave empty. Each title directory is
+    /// opened without following a link and its files are removed relative
+    /// to it, so a link at its name is refused and nothing behind it is
+    /// touched. Each file is checked to be a regular file, without
+    /// following a link, just before its removal; a symlink, directory or
+    /// anything else there is kept and counted as foreign. A file already
+    /// gone counts as removed; a removal that fails leaves the file for a
+    /// later sweep.
     async fn remove_master_files(&self, _files: Vec<EpisodeMasterFileRef>) -> EpisodeMasterRemoval {
         EpisodeMasterRemoval::default()
     }
@@ -180,17 +186,20 @@ pub struct EpisodeMasterFileRef {
     pub variant: EpisodeMasterVariant,
 }
 
-/// What one batch of a sweep listed. Only names that parse as a master's
-/// are listed as files; everything else is counted and left alone.
+/// What one batch of a sweep listed, by name alone: no entry's type is read
+/// while listing. Names that parse as a master's are listed as files;
+/// everything else is counted and left alone. The type of a listed name is
+/// read only if it comes up for removal.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct EpisodeMasterListing {
     pub files: Vec<EpisodeMasterFileRef>,
     /// Title directories listed.
     pub directories: usize,
-    /// Entries that are not a master's: other names, subdirectories,
-    /// symlinks and names that do not parse as ids.
+    /// Entries that are not a master's: other names, names that do not
+    /// parse as ids, and root entries that are not directories.
     pub foreign: usize,
-    /// Temporary files of writes, from this process or an earlier one.
+    /// Names of the temporary files of writes, from this process or an
+    /// earlier one.
     pub temporary: usize,
     /// Title directories that could not be listed.
     pub unreadable: usize,
@@ -227,6 +236,9 @@ pub struct EpisodeMasterRemoval {
     pub failed: usize,
     /// Title directories removed because they were left empty.
     pub directories: usize,
+    /// Names of the master shape that were not a regular file when checked
+    /// before removal: symlinks, directories and the like. Kept.
+    pub foreign: usize,
 }
 
 impl EpisodeMasterRemoval {
@@ -234,6 +246,7 @@ impl EpisodeMasterRemoval {
         self.removed += other.removed;
         self.failed += other.failed;
         self.directories += other.directories;
+        self.foreign += other.foreign;
     }
 }
 
@@ -244,6 +257,11 @@ struct EpisodeMasterSweepTotals {
     files: usize,
     kept: usize,
     wrong_directory: usize,
+    /// Files kept because a row's id matches theirs only when letter case
+    /// is ignored.
+    case_differs: usize,
+    /// Rows a full sweep removed because their episode has no primary file.
+    rows_removed: usize,
     foreign: usize,
     temporary: usize,
     unreadable: usize,
@@ -262,6 +280,10 @@ const CLEANUP_TITLE_PAGE: usize = 500;
 /// Title directories listed per batch of a sweep; their master rows are
 /// read before the next batch is listed.
 const SWEEP_DIRECTORIES: usize = 200;
+/// Failed runs in a row after which held cleanups are dropped. The next
+/// full sweep still clears them: it removes the masters of listed titles'
+/// episodes left with no primary file, then the files of rowless masters.
+const CLEANUP_ATTEMPTS: u32 = 3;
 /// Most stills fetched and encoded at once. The encodes run on the artwork
 /// pool, which has two or four workers.
 const MAX_MASTERS_IN_FLIGHT: usize = 4;
@@ -388,6 +410,30 @@ impl EpisodeMasterRequest {
             titles: std::mem::take(&mut self.titles),
             due_retries: std::mem::take(&mut self.due_retries),
             ..Self::default()
+        }
+    }
+
+    /// The cleanups and sweeps of this request, without its fetches.
+    fn cleanups(&self) -> Self {
+        Self {
+            cleanup_titles: self.cleanup_titles.clone(),
+            sweep_titles: self.sweep_titles.clone(),
+            sweep_all: self.sweep_all,
+            ..Self::default()
+        }
+    }
+
+    /// Add the cleanups and sweeps of `held` to this request.
+    fn merge_cleanups(&mut self, held: Self) {
+        if !held.cleanup_titles.is_empty() {
+            let titles = held.cleanup_titles.into_iter().collect::<Vec<_>>();
+            self.merge_cleanup(EpisodeMasterCleanup::FilesRemoved(&titles));
+        }
+        if held.sweep_all {
+            self.merge_cleanup(EpisodeMasterCleanup::Sweep);
+        } else if !held.sweep_titles.is_empty() {
+            let titles = held.sweep_titles.into_iter().collect::<Vec<_>>();
+            self.merge_cleanup(EpisodeMasterCleanup::TitlesDeleted(&titles));
         }
     }
 
@@ -631,7 +677,11 @@ impl super::AppPosterOverlayServices {
     /// fetches of one episode overlap. With nothing asked it does nothing.
     /// `excluded_facets` reads the facets turned off for the instance
     /// before each request; while it fails, the request is kept for the
-    /// next wake. Returns once `stop` completes, mid-fetch included.
+    /// next wake. The cleanups and sweeps of a request that fails are held
+    /// in memory and run again with the next request, up to
+    /// `CLEANUP_ATTEMPTS` failed runs in a row; then they are dropped and
+    /// left to the next sweep. Returns once `stop` completes, mid-fetch
+    /// included.
     pub async fn run_episode_master_loop<F, Fut>(
         &self,
         excluded_facets: F,
@@ -641,6 +691,10 @@ impl super::AppPosterOverlayServices {
         Fut: std::future::Future<Output = AppResult<Vec<String>>>,
     {
         let mut stop = std::pin::pin!(stop);
+        // Cleanups of the last failed request, and how many requests in a
+        // row have failed with them.
+        let mut held = EpisodeMasterRequest::default();
+        let mut failures: u32 = 0;
         loop {
             tokio::select! {
                 _ = &mut stop => return,
@@ -656,10 +710,14 @@ impl super::AppPosterOverlayServices {
                         break;
                     }
                 };
-                let request = self.take_episode_master_request();
+                let mut request = self.take_episode_master_request();
                 if request.is_empty() {
                     break;
                 }
+                // Held cleanups ride along with new work only, so a wake
+                // with nothing asked never retries them.
+                let retrying = !held.is_empty();
+                request.merge_cleanups(std::mem::take(&mut held));
                 tokio::select! {
                     _ = &mut stop => return,
                     result = self.run_episode_master_request(&request, &excluded_facets) => {
@@ -670,7 +728,25 @@ impl super::AppPosterOverlayServices {
                                 "episode masters fetched"
                             ),
                             Ok(_) => {}
-                            Err(error) => tracing::warn!(%error, "episode master fetch failed"),
+                            Err(error) => {
+                                tracing::warn!(%error, "episode master fetch failed");
+                                let cleanups = request.cleanups();
+                                if !cleanups.is_empty() {
+                                    failures = if retrying { failures + 1 } else { 1 };
+                                    if failures < CLEANUP_ATTEMPTS {
+                                        held = cleanups;
+                                    } else {
+                                        tracing::warn!(
+                                            attempts = failures,
+                                            titles = cleanups.cleanup_titles.len(),
+                                            "episode master cleanup dropped until the next sweep"
+                                        );
+                                    }
+                                }
+                            }
+                        }
+                        if held.is_empty() {
+                            failures = 0;
                         }
                     }
                 }
@@ -807,9 +883,13 @@ impl super::AppPosterOverlayServices {
 
     /// Sweep the stored master files: the directories of `title_ids`, or
     /// every title directory. A bounded batch of directories is listed at a
-    /// time, off the async runtime; the master rows of the episodes found
-    /// are read by primary key; a file of an episode without a row is
-    /// removed, with its path built again from the ids. Anything else is
+    /// time, off the async runtime. A full sweep first removes, for the
+    /// titles of the batch's files and outside `excluded_facets`, the
+    /// master rows of episodes with no primary file, the rule a removal
+    /// event applies, and commits that before any file goes. The master
+    /// rows of the episodes found are then read by id with letter case
+    /// ignored; a file is removed only when no row's id matches its own in
+    /// any case, with its name built again from the ids. Anything else is
     /// left alone and counted, and the totals are logged once. Between
     /// batches the loop yields and runs any fetch asked for meanwhile, so a
     /// long sweep holds no fetch back; those fetches save their rows before
@@ -836,6 +916,26 @@ impl super::AppPosterOverlayServices {
             totals.temporary += listing.temporary;
             totals.unreadable += listing.unreadable;
             if !listing.files.is_empty() {
+                let checked_at = std::time::Instant::now();
+                if full {
+                    // The masters of these titles' episodes left with no
+                    // primary file, as a removal event clears them: their
+                    // rows are removed and committed here, so the row read
+                    // below finds none and their files go with the rest.
+                    // This catches a cleanup dropped after failing.
+                    let titles = listing
+                        .files
+                        .iter()
+                        .map(|file| file.title_id.clone())
+                        .collect::<std::collections::BTreeSet<_>>()
+                        .into_iter()
+                        .collect::<Vec<_>>();
+                    totals.rows_removed += self
+                        .repository
+                        .remove_episode_masters_without_primary(&titles, excluded_facets)
+                        .await?
+                        .len();
+                }
                 let episode_ids = listing
                     .files
                     .iter()
@@ -843,21 +943,36 @@ impl super::AppPosterOverlayServices {
                     .collect::<std::collections::BTreeSet<_>>()
                     .into_iter()
                     .collect::<Vec<_>>();
-                let checked_at = std::time::Instant::now();
-                let rows = self
+                // Rows by id with letter case ignored: on a volume that
+                // ignores case, a file named like a row's id in other case
+                // is that row's file.
+                let mut rows: std::collections::HashMap<String, Vec<(String, String)>> =
+                    std::collections::HashMap::new();
+                for (episode_id, title_id) in self
                     .repository
-                    .episode_master_titles(&episode_ids)
+                    .episode_master_titles_ignoring_case(&episode_ids)
                     .await?
-                    .into_iter()
-                    .collect::<std::collections::HashMap<_, _>>();
+                {
+                    rows.entry(episode_id.to_ascii_lowercase())
+                        .or_default()
+                        .push((episode_id, title_id));
+                }
                 totals.row_checks += checked_at.elapsed();
                 let mut orphans = Vec::new();
                 for file in listing.files {
-                    match rows.get(&file.episode_id) {
-                        None => orphans.push(file),
-                        Some(title_id) if *title_id == file.title_id => totals.kept += 1,
+                    let Some(matches) = rows.get(&file.episode_id.to_ascii_lowercase()) else {
+                        orphans.push(file);
+                        continue;
+                    };
+                    let exact = matches
+                        .iter()
+                        .find(|(episode_id, _)| *episode_id == file.episode_id);
+                    match exact {
+                        Some((_, title_id)) if *title_id == file.title_id => totals.kept += 1,
                         // A row of another title: not this file's to judge.
                         Some(_) => totals.wrong_directory += 1,
+                        // A row whose id differs only in case: kept.
+                        None => totals.case_differs += 1,
                     }
                 }
                 if !orphans.is_empty() {
@@ -876,6 +991,12 @@ impl super::AppPosterOverlayServices {
                 }
             }
         }
+        if totals.rows_removed > 0 {
+            tracing::info!(
+                removed = totals.rows_removed,
+                "episode masters removed: their episodes have no file"
+            );
+        }
         if totals.removal.removed + totals.removal.failed > 0 {
             tracing::info!(
                 removed = totals.removal.removed,
@@ -892,7 +1013,9 @@ impl super::AppPosterOverlayServices {
             failed = totals.removal.failed,
             directories_removed = totals.removal.directories,
             wrong_directory = totals.wrong_directory,
-            foreign = totals.foreign,
+            case_differs = totals.case_differs,
+            rows_removed = totals.rows_removed,
+            foreign = totals.foreign + totals.removal.foreign,
             temporary = totals.temporary,
             unreadable = totals.unreadable,
             listing_ms = u64::try_from(totals.listing.as_millis()).unwrap_or(u64::MAX),
@@ -1250,5 +1373,53 @@ mod tests {
         let mut request = EpisodeMasterRequest::default();
         request.merge_cleanup(EpisodeMasterCleanup::TitlesDeleted(&many));
         assert!(request.sweep_all && request.sweep_titles.is_empty());
+    }
+
+    #[test]
+    fn held_cleanups_merge_into_the_next_request_without_its_fetches() {
+        let names = |ids: &[&str]| ids.iter().map(|id| id.to_string()).collect::<Vec<_>>();
+        let mut failed = EpisodeMasterRequest::default();
+        failed.merge(EpisodeMasterScope::Titles(&names(&["f"])));
+        failed.merge_cleanup(EpisodeMasterCleanup::FilesRemoved(&names(&["a"])));
+        failed.merge_cleanup(EpisodeMasterCleanup::TitlesDeleted(&names(&["b"])));
+        let held = failed.cleanups();
+        assert!(!held.has_fetch_work());
+
+        let mut next = EpisodeMasterRequest::default();
+        next.merge_cleanup(EpisodeMasterCleanup::FilesRemoved(&names(&["c"])));
+        next.merge_cleanups(held.clone());
+        assert_eq!(
+            next,
+            EpisodeMasterRequest {
+                cleanup_titles: ["a", "c"].map(String::from).into(),
+                sweep_titles: ["b"].map(String::from).into(),
+                ..EpisodeMasterRequest::default()
+            }
+        );
+        // A held full sweep covers the named folders; held names past the
+        // cap become one.
+        let mut next = EpisodeMasterRequest::default();
+        next.merge_cleanups(EpisodeMasterRequest {
+            sweep_all: true,
+            ..held
+        });
+        assert!(next.sweep_all && next.sweep_titles.is_empty());
+        let mut next = EpisodeMasterRequest::default();
+        next.merge_cleanup(EpisodeMasterCleanup::TitlesDeleted(&names(&["z"])));
+        next.merge_cleanups(EpisodeMasterRequest {
+            sweep_titles: (0..MAX_REQUESTED_TITLES).map(|n| format!("t{n}")).collect(),
+            ..EpisodeMasterRequest::default()
+        });
+        assert!(next.sweep_all && next.sweep_titles.is_empty());
+        // Held cleanup titles take the same path as new ones: every title
+        // is kept, and the cleanup pages through them.
+        let mut next = EpisodeMasterRequest::default();
+        next.merge_cleanup(EpisodeMasterCleanup::FilesRemoved(&names(&["z"])));
+        next.merge_cleanups(EpisodeMasterRequest {
+            cleanup_titles: (0..MAX_REQUESTED_TITLES).map(|n| format!("t{n}")).collect(),
+            ..EpisodeMasterRequest::default()
+        });
+        assert_eq!(next.cleanup_titles.len(), MAX_REQUESTED_TITLES + 1);
+        assert!(!next.sweep_all && !next.has_fetch_work());
     }
 }
