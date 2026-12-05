@@ -24,4 +24,4 @@ governor = { workspace = true }
 tokio = { workspace = true, features = ["test-util"] }
 # Thread-local recorder for asserting emitted metric names, labels and values
 # without installing a global recorder.
-metrics-util = { version = "0.20", default-features = false, features = ["debugging"] }
+metrics-util = { version = "0.21", default-features = false, features = ["debugging"] }
