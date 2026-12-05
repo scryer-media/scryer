@@ -2037,7 +2037,7 @@ fn avif_encode_threads() {
 #[test]
 #[ignore = "measurement"]
 fn avif_tile_counts() {
-    use crate::codec::avif::{area_tiles, encode_with_tiles, picture_tiles};
+    use crate::codec::avif::{area_tiles, encode_with_tiles, picture_tiles, rav1e_tiles};
     use crate::codec::avif_decode::{AlphaOutput, decode_avif};
     const RUNS: usize = 3;
     let median = |run: &dyn Fn()| {
@@ -2063,11 +2063,12 @@ fn avif_tile_counts() {
     ];
     let (one, four) = (pool(1), pool(4));
     println!(
-        "| case | content | tiles | peak 1t | ms 1t | h/200k 1t | peak 4t | ms 4t | h/200k 4t | bytes | PSNR dB |"
+        "| case | content | requested | actual tiles | peak 1t | ms 1t | h/200k 1t | peak 4t | ms 4t | h/200k 4t | bytes | PSNR dB |"
     );
-    println!("|---|---|---|---|---|---|---|---|---|---|---|");
+    println!("|---|---|---|---|---|---|---|---|---|---|---|---|");
     // `AVIF_TILES_CHOSEN=1` measures only one tile against the production
-    // tile count, at the three full sizes.
+    // tile count, at the three full sizes. rav1e encodes a request it cannot
+    // lay out as its next layout up, shown as the actual tile count.
     let chosen_only = std::env::var_os("AVIF_TILES_CHOSEN").is_some();
     for (name, (w, h), speed, quality) in cases {
         if chosen_only && w < 1000 {
@@ -2077,10 +2078,14 @@ fn avif_tile_counts() {
         let picked = picture_tiles(w, h, speed, quality);
         for (label, kind) in [("noise", Source::Noise), ("smooth", Source::Gradient)] {
             let rgba = source(w, h, kind).into_raw();
-            for tiles in [1usize, 2, 4, 8, 16, 32, 64]
+            let mut requests = vec![1usize, 2, 4, 8, 16, 32, 64, picked];
+            requests.sort_unstable();
+            requests.dedup();
+            for tiles in requests
                 .into_iter()
                 .filter(|t| *t <= cap && (!chosen_only || *t == 1 || *t == picked))
             {
+                let actual = rav1e_tiles(w, h, tiles);
                 let encode = || encode_with_tiles(&rgba, w, h, speed, quality, None, tiles).unwrap();
                 let (out, peak1) = counting::peak_every_thread(|| one.install(encode));
                 let ms1 = median(&|| {
@@ -2104,7 +2109,7 @@ fn avif_tile_counts() {
                 }
                 let psnr = 10.0 * (255.0f64 * 255.0 / (sum / n)).log10();
                 println!(
-                    "| {name} {w}x{h} s{speed} q{quality} | {label} | {tiles} | {peak1} | {ms1:.0} | {:.1} | {peak4} | {ms4:.0} | {:.1} | {} | {psnr:.3} |",
+                    "| {name} {w}x{h} s{speed} q{quality} | {label} | {tiles} | {actual} | {peak1} | {ms1:.0} | {:.1} | {peak4} | {ms4:.0} | {:.1} | {} | {psnr:.3} |",
                     hours(ms1),
                     hours(ms4),
                     out.len()

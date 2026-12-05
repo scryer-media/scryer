@@ -94,19 +94,69 @@ pub fn encode_rgba8(
 /// Picture area per AV1 tile: a 300x300 square. Tiles bound the encoder's
 /// working memory, so more of them lower the peak. Measured on noise, a
 /// 1000x1500 master falls from 103 MB on one tile to 39 MB on 16 (54 MB
-/// with four tiles in flight), and a 2000x3000 poster from 395 MB to 134 MB.
+/// with four tiles in flight), a 2000x3000 poster from 395 MB to 134 MB on
+/// 64, and a 3840x2160 background from 542 MB to 180 MB on 56.
 /// Output grows by under 0.2% on noise and PSNR is unchanged; a 250-wide or
 /// smaller copy stays one tile.
 pub(crate) const PIXELS_PER_TILE: usize = 300 * 300;
 
-/// How many tiles an encode uses: the picture's area over
+/// How many tiles an encode uses. The target is the picture's area over
 /// [`PIXELS_PER_TILE`], capped by ravif's smallest tile area, rounded down
-/// to a power of two (rav1e lays tiles out on a power-of-two grid), and at
-/// least one. The pool never enters into it.
+/// to a power of two, and at least one. rav1e cannot lay out every count:
+/// asked for `n`, it encodes the first layout on its ladder with at least
+/// `n` tiles, which on a 3840x2160 picture turns a request for 64 into 105.
+/// So this returns the largest count rav1e actually lays out that does not
+/// exceed the target, and requesting it yields exactly that many tiles.
+/// The pool never enters into it.
 pub(crate) fn picture_tiles(width: u32, height: u32, speed: u8, quality: u8) -> usize {
     let wanted = (width as usize * height as usize) / PIXELS_PER_TILE;
-    let tiles = wanted.min(area_tiles(width, height, speed, quality)).max(1);
-    1 << tiles.ilog2()
+    let target = 1
+        << wanted
+            .min(area_tiles(width, height, speed, quality))
+            .max(1)
+            .ilog2();
+    (1..=target)
+        .rev()
+        .map(|requested| rav1e_tiles(width, height, requested))
+        .find(|&actual| actual <= target)
+        .unwrap_or(1)
+}
+
+/// The number of tiles rav1e encodes when asked for `requested`: its own
+/// selection loop over [`rav1e::tiling::TilingInfo`], for a still picture
+/// (one frame per second) with 64x64 superblocks and no 4:2:2.
+pub(crate) fn rav1e_tiles(width: u32, height: u32, requested: usize) -> usize {
+    use rav1e::tiling::TilingInfo;
+    const SB_SIZE_LOG2: usize = 6;
+    const FRAME_RATE: f64 = 1.0;
+    let layout = |cols_log2, rows_log2| {
+        TilingInfo::from_target_tiles(
+            SB_SIZE_LOG2,
+            width as usize,
+            height as usize,
+            FRAME_RATE,
+            cols_log2,
+            rows_log2,
+            false,
+        )
+    };
+    let mut tiling = layout(0, 0);
+    let (mut rows_log2, mut cols_log2) = (0, 0);
+    while rows_log2 < tiling.max_tile_rows_log2 || cols_log2 < tiling.max_tile_cols_log2 {
+        tiling = layout(cols_log2, rows_log2);
+        if tiling.rows * tiling.cols >= requested {
+            break;
+        }
+        if (tiling.tile_height_sb >= tiling.tile_width_sb
+            && tiling.tile_rows_log2 < tiling.max_tile_rows_log2)
+            || cols_log2 >= tiling.max_tile_cols_log2
+        {
+            rows_log2 += 1;
+        } else {
+            cols_log2 += 1;
+        }
+    }
+    tiling.rows * tiling.cols
 }
 
 /// ravif's tile cap: the image area over its smallest tile area.

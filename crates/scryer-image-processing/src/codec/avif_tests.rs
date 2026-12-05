@@ -633,21 +633,47 @@ fn refuses_to_encode_off_an_artwork_worker() {
 
 #[test]
 fn tiles_follow_the_picture_area_and_never_drop_below_one() {
-    // A 1000x1500 master holds 16 tiles of 300x300; a 2000x3000 poster 66,
-    // rounded down to 64; a 3840x2160 background 92, rounded down to 64.
-    assert_eq!(picture_tiles(1000, 1500, 6, 85), 16);
-    assert_eq!(picture_tiles(2000, 3000, 4, 85), 64);
-    assert_eq!(picture_tiles(3840, 2160, 7, 80), 64);
-    // The poster's width copies: w500 holds four, w250 and w70 one.
-    assert_eq!(picture_tiles(500, 750, 4, 85), 4);
-    assert_eq!(picture_tiles(250, 375, 4, 85), 1);
-    assert_eq!(picture_tiles(70, 105, 4, 85), 1);
-    // ravif's smallest tile caps it: 1000x1500 at speed 4 holds 22 tiles
-    // of 256, so it still gets 16; 600x600 at speed 4 holds 5 and gets 4.
-    assert_eq!(picture_tiles(1000, 1500, 4, 85), 16);
-    assert_eq!(picture_tiles(600, 600, 4, 85), 4);
-    assert_eq!(picture_tiles(16, 16, 4, 85), 1);
-    assert_eq!(picture_tiles(300, 300, 4, 85), 1);
+    // Each case is (width, height, speed, quality, tiles rav1e encodes). A
+    // 1000x1500 master holds 16 tiles of 300x300; a 2000x3000 poster 66,
+    // rounded down to 64; a 3840x2160 background 92, rounded down to 64,
+    // which rav1e cannot lay out on its 60x34 superblock grid: its nearest
+    // layouts are 56 and 105, so the background gets 56.
+    let cases = [
+        (1000, 1500, 6, 85, 16),
+        (2000, 3000, 4, 85, 64),
+        (3840, 2160, 7, 80, 56),
+        // The poster's width copies: w500 holds four, w250 and w70 one.
+        (500, 750, 4, 85, 4),
+        (250, 375, 4, 85, 1),
+        (70, 105, 4, 85, 1),
+        // ravif's smallest tile caps it: 1000x1500 at speed 4 holds 22
+        // tiles of 256, so it still gets 16; 600x600 at speed 4 holds 5
+        // and gets 4.
+        (1000, 1500, 4, 85, 16),
+        (600, 600, 4, 85, 4),
+        (16, 16, 4, 85, 1),
+        (300, 300, 4, 85, 1),
+    ];
+    for (width, height, speed, quality, tiles) in cases {
+        let requested = picture_tiles(width, height, speed, quality);
+        assert_eq!(
+            rav1e_tiles(width, height, requested),
+            tiles,
+            "{width}x{height} at speed {speed}"
+        );
+        assert_eq!(requested, tiles, "{width}x{height} requests what it gets");
+    }
+}
+
+/// rav1e's ladder is not powers of two: asked for 64 tiles at 3840x2160 it
+/// encodes 105, and the nearest layout below is 56.
+#[test]
+fn rav1e_rounds_a_tile_request_up_to_its_next_layout() {
+    assert_eq!(rav1e_tiles(3840, 2160, 64), 105);
+    assert_eq!(rav1e_tiles(3840, 2160, 56), 56);
+    assert_eq!(rav1e_tiles(3840, 2160, 57), 105);
+    assert_eq!(rav1e_tiles(250, 375, 16), 12);
+    assert_eq!(rav1e_tiles(70, 105, 64), 2);
 }
 
 /// The same picture encodes to the same bytes on a one-thread and a
