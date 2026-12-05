@@ -1,7 +1,7 @@
 use std::collections::{BTreeMap, VecDeque};
 use std::sync::{Arc, Mutex, OnceLock};
 
-use aho_corasick::{AhoCorasick, AhoCorasickBuilder, MatchKind};
+use aho_corasick::{AhoCorasick, AhoCorasickBuilder, AhoCorasickKind, MatchKind};
 use chrono::NaiveDate;
 use fixedbitset::FixedBitSet;
 use smallvec::SmallVec;
@@ -1104,6 +1104,46 @@ fn recover_independent_technical_metadata(
 mod independent_technical_metadata_tests {
     use super::*;
     use crate::{ContextFacetHint, ContextTitle, ReleaseParseContext, analyze_release_for_target};
+
+    #[test]
+    fn byte_part_search_agrees_with_str_search() {
+        let tokens = [
+            "",
+            "D",
+            "DD+",
+            "AC-3",
+            "XVID",
+            "1080P",
+            "720P+1080P",
+            "2160",
+            "HÉVC",
+            "全系列",
+        ];
+        let needles = [
+            "", "D", "DD+", "AC-3", "XVID", "1080", "720", "HEVC", "É", "系列", "8640",
+        ];
+        for token in tokens {
+            for needle in needles {
+                assert_eq!(
+                    has_part(token, needle),
+                    token.contains(needle),
+                    "{token} {needle}"
+                );
+                assert_eq!(
+                    find_part(token, needle),
+                    token.find(needle),
+                    "{token} {needle}"
+                );
+            }
+        }
+        for ((text, resolution), expected) in COMPOUND_RESOLUTION_TEXT
+            .into_iter()
+            .zip(COMPOUND_RESOLUTIONS)
+        {
+            assert_eq!(resolution, expected);
+            assert_eq!(text, expected.to_string());
+        }
+    }
 
     #[test]
     fn ukrainian_language_tokens_are_language_metadata_but_uk_is_not() {
@@ -7974,8 +8014,13 @@ fn alias_automaton_for_patterns(
         return Ok(automaton);
     }
 
+    // Most pattern sets are a single name's own context and are searched
+    // once over a short name, so the cheap-to-build contiguous NFA is chosen
+    // over the DFA the builder would pick for a small set. Every kind reports
+    // the same matches.
     let automaton = Arc::new(
         AhoCorasickBuilder::new()
+            .kind(Some(AhoCorasickKind::ContiguousNFA))
             .ascii_case_insensitive(true)
             .match_kind(MatchKind::Standard)
             .build(key.iter().map(String::as_str))?,
@@ -11335,7 +11380,7 @@ fn detect_compound_metadata(token: &str) -> CompoundMetadata {
             && token.split('+').any(|part| matches!(part, "BD" | "JPBD")))
     {
         metadata.source = Some("BluRay");
-    } else if token.contains("HDTV") {
+    } else if has_part(token, "HDTV") {
         metadata.source = Some("HDTV");
     } else if token == "CAM"
         || token.starts_with("CAMRIP")
@@ -11347,35 +11392,35 @@ fn detect_compound_metadata(token: &str) -> CompoundMetadata {
         // consumption after an episode identity. The longer forms are
         // unambiguous and may be fused with other metadata.
         metadata.source = Some("CAM");
-    } else if token.contains("TELESYNC") || token == "TS" {
+    } else if has_part(token, "TELESYNC") || token == "TS" {
         metadata.source = Some("TELESYNC");
-    } else if token.contains("TELECINE") || token == "TC" {
+    } else if has_part(token, "TELECINE") || token == "TC" {
         metadata.source = Some("TELECINE");
-    } else if token.contains("DVDSCR") {
+    } else if has_part(token, "DVDSCR") {
         metadata.source = Some("DVDSCR");
-    } else if token.contains("WORKPRINT") {
+    } else if has_part(token, "WORKPRINT") {
         metadata.source = Some("WORKPRINT");
-    } else if token.contains("DVDRIP") || token == "DVD" {
+    } else if has_part(token, "DVDRIP") || token == "DVD" {
         metadata.source = Some("DVD");
     }
 
-    if token.contains("H266") || token.contains("VVC") {
+    if has_part(token, "H266") || has_part(token, "VVC") {
         metadata.video_codec = Some("VVC");
-    } else if token.contains("X265") || token.contains("H265") || token.contains("HEVC") {
+    } else if has_part(token, "X265") || has_part(token, "H265") || has_part(token, "HEVC") {
         metadata.video_codec = Some("H.265");
     } else if contains_any(token, &["X264", "H264", "AVC1", "AVC"]) {
         metadata.video_codec = Some("H.264");
-    } else if token.contains("AV1") {
+    } else if has_part(token, "AV1") {
         metadata.video_codec = Some("AV1");
-    } else if token.contains("VP9") {
+    } else if has_part(token, "VP9") {
         metadata.video_codec = Some("VP9");
-    } else if token.contains("VC1") {
+    } else if has_part(token, "VC1") {
         metadata.video_codec = Some("VC1");
-    } else if token.contains("MPEG2") {
+    } else if has_part(token, "MPEG2") {
         metadata.video_codec = Some("MPEG2");
-    } else if token.contains("XVID") {
+    } else if has_part(token, "XVID") {
         metadata.video_codec = Some("XVID");
-    } else if token.contains("DIVX") {
+    } else if has_part(token, "DIVX") {
         metadata.video_codec = Some("DIVX");
     }
 
@@ -11385,9 +11430,9 @@ fn detect_compound_metadata(token: &str) -> CompoundMetadata {
         metadata.audio_codec = Some("EAC3");
     } else if contains_any(token, &["AC3", "AC-3"]) {
         metadata.audio_codec = Some("AC3");
-    } else if token.contains("AAC") {
+    } else if has_part(token, "AAC") {
         metadata.audio_codec = Some("AAC");
-    } else if token.contains("TRUEHD") {
+    } else if has_part(token, "TRUEHD") {
         metadata.audio_codec = Some("TRUEHD");
     } else if contains_any(token, &["DTSMA", "DTSHDMA"]) {
         metadata.audio_codec = Some("DTSMA");
@@ -11395,17 +11440,17 @@ fn detect_compound_metadata(token: &str) -> CompoundMetadata {
         metadata.audio_codec = Some("DTSX");
     } else if contains_any(token, &["DTSHD", "DTS-HD"]) {
         metadata.audio_codec = Some("DTSHD");
-    } else if token.contains("DTS") {
+    } else if has_part(token, "DTS") {
         metadata.audio_codec = Some("DTS");
-    } else if token.contains("FLAC") {
+    } else if has_part(token, "FLAC") {
         metadata.audio_codec = Some("FLAC");
-    } else if token.contains("OPUS") {
+    } else if has_part(token, "OPUS") {
         metadata.audio_codec = Some("OPUS");
-    } else if token.contains("VORBIS") {
+    } else if has_part(token, "VORBIS") {
         metadata.audio_codec = Some("VORBIS");
-    } else if token.contains("MP3") {
+    } else if has_part(token, "MP3") {
         metadata.audio_codec = Some("MP3");
-    } else if token.contains("LPCM") || token.contains("PCM") {
+    } else if has_part(token, "LPCM") || has_part(token, "PCM") {
         metadata.audio_codec = Some("PCM");
     }
 
@@ -11416,11 +11461,11 @@ fn detect_compound_metadata(token: &str) -> CompoundMetadata {
     // `consume_unit_metadata` only accepts an AudioChannels role when
     // `audio_channel_has_audio_context` sees an audio codec within 3 tokens.
     // Tighten those guards before loosening anything here.
-    if token.contains("71") || token.contains("7CH") || token.contains("8CH") {
+    if has_part(token, "71") || has_part(token, "7CH") || has_part(token, "8CH") {
         metadata.audio_channels = Some("7.1");
-    } else if token.contains("51") || token.contains("6CH") {
+    } else if has_part(token, "51") || has_part(token, "6CH") {
         metadata.audio_channels = Some("5.1");
-    } else if token.contains("20") || token.contains("2CH") {
+    } else if has_part(token, "20") || has_part(token, "2CH") {
         metadata.audio_channels = Some("2.0");
     }
 
@@ -11431,18 +11476,30 @@ const COMPOUND_RESOLUTIONS: [u32; 12] = [
     8640, 4320, 2160, 1440, 1080, 864, 720, 576, 540, 480, 360, 240,
 ];
 
+/// [`COMPOUND_RESOLUTIONS`] as written, in the same order.
+const COMPOUND_RESOLUTION_TEXT: [(&str, u32); 12] = [
+    ("8640", 8640),
+    ("4320", 4320),
+    ("2160", 2160),
+    ("1440", 1440),
+    ("1080", 1080),
+    ("864", 864),
+    ("720", 720),
+    ("576", 576),
+    ("540", 540),
+    ("480", 480),
+    ("360", 360),
+    ("240", 240),
+];
+
 fn detect_compound_quality(token: &str) -> Option<String> {
     parse_resolution_quality_token(token)
         .or_else(|| dimension_resolution_quality(token))
         .or_else(|| {
             // `720P+1080P`, `480P+1080P`: the first resolution written.
-            COMPOUND_RESOLUTIONS
+            COMPOUND_RESOLUTION_TEXT
                 .into_iter()
-                .filter_map(|resolution| {
-                    token
-                        .find(&resolution.to_string())
-                        .map(|at| (at, resolution))
-                })
+                .filter_map(|(text, resolution)| find_part(token, text).map(|at| (at, resolution)))
                 .min_by_key(|(at, resolution)| (*at, std::cmp::Reverse(*resolution)))
                 .map(|(_, resolution)| format!("{resolution}p"))
         })
@@ -11461,7 +11518,24 @@ fn dimension_resolution_quality(token: &str) -> Option<String> {
 }
 
 fn contains_any(token: &str, needles: &[&str]) -> bool {
-    needles.iter().any(|needle| token.contains(needle))
+    needles.iter().any(|needle| has_part(token, needle))
+}
+
+/// `token.contains(needle)` for the short tokens metadata detection reads: a
+/// direct byte comparison, without setting up a substring searcher per call.
+fn has_part(token: &str, needle: &str) -> bool {
+    find_part(token, needle).is_some()
+}
+
+/// `token.find(needle)` by direct byte comparison, as [`has_part`].
+fn find_part(token: &str, needle: &str) -> Option<usize> {
+    if needle.is_empty() {
+        return Some(0);
+    }
+    token
+        .as_bytes()
+        .windows(needle.len())
+        .position(|window| window == needle.as_bytes())
 }
 
 fn normalize_source_token(token: &str) -> Option<&'static str> {

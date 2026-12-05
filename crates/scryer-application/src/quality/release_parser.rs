@@ -221,7 +221,10 @@ fn parse_context_facet_hint(facet_hint: Option<&str>, facet: &MediaFacet) -> Con
     }
 }
 
-fn project_analysis(raw: &str, analysis: &ReleaseParseAnalysis) -> ParsedReleaseMetadata {
+pub(crate) fn project_analysis(
+    raw: &str,
+    analysis: &ReleaseParseAnalysis,
+) -> ParsedReleaseMetadata {
     let mut projected = analysis
         .best_candidate()
         .map(|candidate| candidate.projected.clone())
