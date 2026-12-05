@@ -40666,6 +40666,30 @@ type TranscodeWorker {
 	(`TRANSCODE_WORKER_TOO_MANY_PARKED_JOBS`); null when it is true.
 	"""
 	dispatchRefusalReason: String
+	"""
+	What its ffmpeg and hardware can do, as it reported at its last
+	check-in: codecs, formats, filters, the ffmpeg build, GPUs and every
+	hardware probe. Null before its first check-in that carried them.
+	Read only when asked for.
+	"""
+	capabilities: TranscodeWorkerCapabilities
+}
+
+"""
+What a worker's ffmpeg and hardware can do, as it reported at its last
+check-in.
+"""
+type TranscodeWorkerCapabilities {
+	ffmpeg: TranscodeWorkerFfmpegCapabilities!
+	"""
+	The hardware decode methods ffmpeg was built with.
+	"""
+	hwaccels: [String!]!
+	devices: [TranscodeWorkerGpuDevice!]!
+	"""
+	Every hardware probe, passed or not.
+	"""
+	probes: [TranscodeWorkerHardwareProbe!]!
 }
 
 """
@@ -40753,6 +40777,30 @@ type TranscodeWorkerCheckIn {
 }
 
 """
+One decoder or encoder the worker's ffmpeg lists.
+"""
+type TranscodeWorkerCodec {
+	name: String!
+	kind: TranscodeWorkerMediaKind!
+	frameThreads: Boolean!
+	sliceThreads: Boolean!
+	experimental: Boolean!
+	"""
+	Whether it runs on hardware.
+	"""
+	hardware: Boolean!
+	"""
+	Its hardware family, when it has one.
+	"""
+	family: TranscodeWorkerHardwareFamily
+	"""
+	The codec it handles, when ffmpeg names one.
+	"""
+	codec: String
+	description: String!
+}
+
+"""
 Which worker distribution it is.
 """
 enum TranscodeWorkerDistributionValue {
@@ -40767,6 +40815,74 @@ enum TranscodeWorkerDistributionValue {
 	"""
 	Not reported.
 	"""
+	UNKNOWN
+}
+
+"""
+How the worker's ffmpeg was built.
+"""
+type TranscodeWorkerFfmpegBuild {
+	"""
+	Its configure flags.
+	"""
+	configuration: [String!]!
+	libraries: [TranscodeWorkerLibraryVersion!]!
+	licence: TranscodeWorkerFfmpegLicence!
+	compiler: String
+}
+
+"""
+Everything the worker's ffmpeg lists.
+"""
+type TranscodeWorkerFfmpegCapabilities {
+	decoders: [TranscodeWorkerCodec!]!
+	encoders: [TranscodeWorkerCodec!]!
+	"""
+	The video encoders a pass may name that this ffmpeg has.
+	"""
+	videoEncoders: [TranscodeWorkerVideoEncoderDetail!]!
+	demuxers: [String!]!
+	muxers: [String!]!
+	filters: [String!]!
+	bitstreamFilters: [String!]!
+	inputProtocols: [String!]!
+	outputProtocols: [String!]!
+	build: TranscodeWorkerFfmpegBuild!
+	"""
+	Listings the worker could not read.
+	"""
+	unavailable: [TranscodeWorkerFfmpegListing!]!
+}
+
+"""
+The licence an ffmpeg build is under, from its configure flags.
+"""
+enum TranscodeWorkerFfmpegLicence {
+	LGPL21_OR_LATER
+	LGPL3_OR_LATER
+	GPL2_OR_LATER
+	GPL3_OR_LATER
+	"""
+	Built with `--enable-nonfree`: it may not be redistributed.
+	"""
+	NONFREE
+	UNKNOWN
+}
+
+"""
+One of ffmpeg's listings.
+"""
+enum TranscodeWorkerFfmpegListing {
+	DECODERS
+	ENCODERS
+	ENCODER_HELP
+	HWACCELS
+	DEMUXERS
+	MUXERS
+	FILTERS
+	BITSTREAM_FILTERS
+	PROTOCOLS
+	BUILD_CONF
 	UNKNOWN
 }
 
@@ -40792,6 +40908,134 @@ enum TranscodeWorkerFfmpegSourceValue {
 	JELLYFIN
 	"""
 	Not reported, or a source this Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+A GPU the worker found.
+"""
+type TranscodeWorkerGpuDevice {
+	"""
+	The id the worker gave it, such as `gpu0`.
+	"""
+	id: String!
+	"""
+	Families whose probes ran on it.
+	"""
+	families: [TranscodeWorkerHardwareFamily!]!
+	vendor: TranscodeWorkerGpuVendor!
+	"""
+	Its PCI vendor id, when the system shows it.
+	"""
+	vendorId: Int
+	"""
+	Its PCI device id, when the system shows it.
+	"""
+	deviceId: Int
+	"""
+	The kernel driver bound to it.
+	"""
+	driver: String
+	"""
+	Hardware encoders whose encode probe passed on it.
+	"""
+	encoders: [String!]!
+	"""
+	Codecs whose hardware decode probe passed on it.
+	"""
+	decoders: [String!]!
+}
+
+"""
+A GPU's maker, from its PCI vendor id.
+"""
+enum TranscodeWorkerGpuVendor {
+	INTEL
+	AMD
+	NVIDIA
+	APPLE
+	QUALCOMM
+	ARM
+	"""
+	A virtual GPU.
+	"""
+	VIRTIO
+	UNKNOWN
+}
+
+"""
+A hardware family a worker can run a pipeline on.
+"""
+enum TranscodeWorkerHardwareFamily {
+	VAAPI
+	QSV
+	NVENC
+	VIDEOTOOLBOX
+	VULKAN
+	AMF
+	"""
+	A family this Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+One probe encode or decode on hardware.
+"""
+type TranscodeWorkerHardwareProbe {
+	kind: TranscodeWorkerProbeKind!
+	"""
+	The encoder (`hevc_vaapi`) or decoded codec.
+	"""
+	name: String!
+	family: TranscodeWorkerHardwareFamily!
+	"""
+	The GPU it ran on; null for families that need no device (NVENC,
+	VideoToolbox, Vulkan).
+	"""
+	device: String
+	"""
+	Why it failed; null when it passed.
+	"""
+	failure: TranscodeWorkerProbeFailure
+}
+
+"""
+A library version.
+"""
+type TranscodeWorkerLibVersion {
+	major: Int!
+	minor: Int!
+	micro: Int!
+}
+
+"""
+One of ffmpeg's libraries.
+"""
+type TranscodeWorkerLibraryVersion {
+	name: String!
+	"""
+	The version ffmpeg was built against.
+	"""
+	built: TranscodeWorkerLibVersion
+	"""
+	The version it runs with.
+	"""
+	linked: TranscodeWorkerLibVersion
+}
+
+"""
+What kind of stream a codec handles.
+"""
+enum TranscodeWorkerMediaKind {
+	VIDEO
+	AUDIO
+	SUBTITLE
+	DATA
+	ATTACHMENT
+	"""
+	Not reported, or a kind this Scryer does not know.
 	"""
 	UNKNOWN
 }
@@ -40835,6 +41079,42 @@ type TranscodeWorkerParkedJob {
 	When Scryer received the report.
 	"""
 	receivedAt: DateTime!
+}
+
+"""
+Why a hardware probe failed.
+"""
+enum TranscodeWorkerProbeFailure {
+	"""
+	The family needs a device and none was found.
+	"""
+	DEVICE_MISSING
+	"""
+	ffmpeg could not be started.
+	"""
+	SPAWN_FAILED
+	"""
+	ffmpeg exited non-zero or was killed.
+	"""
+	EXITED_NON_ZERO
+	"""
+	The probe ran past its time limit.
+	"""
+	TIMEOUT
+	"""
+	ffmpeg exited cleanly but produced nothing.
+	"""
+	NO_OUTPUT
+	UNKNOWN
+}
+
+"""
+Whether a hardware probe encoded or decoded.
+"""
+enum TranscodeWorkerProbeKind {
+	ENCODE
+	DECODE
+	UNKNOWN
 }
 
 """
@@ -40964,6 +41244,49 @@ enum TranscodeWorkerStatusValue {
 	It has checked in; see `lastSeenAt` and `connected`.
 	"""
 	SEEN
+}
+
+"""
+A video encoder a pass may name.
+"""
+enum TranscodeWorkerVideoEncoder {
+	SVT_AV1
+	AOM
+	X265
+	AV1_VAAPI
+	HEVC_VAAPI
+	AV1_QSV
+	HEVC_QSV
+	AV1_NVENC
+	HEVC_NVENC
+	HEVC_VIDEOTOOLBOX
+	AV1_VULKAN
+	HEVC_VULKAN
+	AV1_AMF
+	HEVC_AMF
+	"""
+	An encoder this Scryer does not know.
+	"""
+	UNKNOWN
+}
+
+"""
+What one of the video encoders a pass may name supports.
+"""
+type TranscodeWorkerVideoEncoderDetail {
+	"""
+	ffmpeg's name for it.
+	"""
+	name: String!
+	encoder: TranscodeWorkerVideoEncoder!
+	hardware: Boolean!
+	"""
+	The hardware device types it takes.
+	"""
+	hardwareDevices: [String!]!
+	pixelFormats: [String!]!
+	bitDepths: [Int!]!
+	profiles: [String!]!
 }
 
 """

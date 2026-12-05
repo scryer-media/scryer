@@ -110,7 +110,7 @@ Counts and tallies only; names as pseudonyms such as `indexer-1(newznab)` or
 | `release_decisions` | total_rows, sampled (up to 500), by_code |
 | `indexer_errors` | sampled (up to 500), by_classification, by_operation |
 | `users` | total, by_account_kind |
-| `transcode_workers` | total, workers[{worker, status, standing, takes_jobs, connected, parked_jobs, dispatch_refusal_reason, problems, worker_version, protocol_version, check_in, ...}], parked_jobs[{worker, job, run, reason, strikes, error, parked_at, received_at}] (up to 4096), metrics[{worker, received_at, boot_id, seq, samples, samples_left_out}] (latest snapshot per worker heard from in the last 24 hours, up to 5000 samples each) |
+| `transcode_workers` | total, workers[{worker, status, standing, takes_jobs, connected, parked_jobs, dispatch_refusal_reason, problems, worker_version, protocol_version, check_in, capabilities (ffmpeg codecs, video encoders, build and licence; GPU devices, hwaccels, hardware probes), ...}], parked_jobs[{worker, job, run, reason, strikes, error, parked_at, received_at}] (up to 4096), metrics[{worker, received_at, boot_id, seq, samples, samples_left_out}] (latest snapshot per worker heard from in the last 24 hours, up to 5000 samples each) |
 
 ### environment.json sections
 

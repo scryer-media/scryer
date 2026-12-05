@@ -15,6 +15,7 @@
 //! present the same key and token again. Tokens are deleted when their worker
 //! is revoked or removed, and by housekeeping once they expire.
 
+pub mod capabilities;
 pub mod check_in;
 pub mod ffmpeg;
 pub mod metrics;
@@ -33,6 +34,7 @@ use chrono::{DateTime, Duration, Utc};
 use tokio::sync::Mutex;
 use tracing::{info, warn};
 
+pub use capabilities::{StoredWorkerCapabilities, WorkerCapabilities};
 pub use check_in::{FfmpegSource, WorkerCheckIn};
 pub use ffmpeg::{
     FfmpegRelease, MIN_FFMPEG_RELEASE, WorkerProblem, ffmpeg_floor_problem, ffmpeg_meets_floor,
@@ -306,6 +308,18 @@ pub trait TranscodeWorkerRepository: Send + Sync {
         worker_id: &str,
         job_ids: &[String],
     ) -> AppResult<()>;
+
+    /// Keep the worker's capabilities document, replacing the one held,
+    /// unless the held one has the same digest. Returns whether it wrote.
+    async fn record_capabilities(
+        &self,
+        worker_id: &str,
+        capabilities: StoredWorkerCapabilities,
+        at: DateTime<Utc>,
+    ) -> AppResult<bool>;
+    /// The stored capabilities documents of these workers, by worker id.
+    /// Workers with none are left out.
+    async fn capabilities_for(&self, worker_ids: &[String]) -> AppResult<HashMap<String, String>>;
 }
 
 /// The accepting side of the link, as the use cases see it.
@@ -814,6 +828,55 @@ impl AppUseCase {
             .await
     }
 
+    /// Keep what a worker's ffmpeg and hardware can do, from its check-in.
+    /// Called by the link after the check-in is recorded; writes only when
+    /// the document differs from the one held. Returns whether it wrote.
+    pub async fn record_transcode_worker_capabilities(
+        &self,
+        worker_id: &str,
+        capabilities: WorkerCapabilities,
+    ) -> AppResult<bool> {
+        let stored = tokio::task::spawn_blocking(move || capabilities.to_stored())
+            .await
+            .map_err(|error| AppError::Repository(format!("capabilities encode task: {error}")))?
+            .ok_or_else(|| AppError::Repository("capabilities did not encode".to_string()))?;
+        self.services
+            .config
+            .transcode_workers
+            .record_capabilities(worker_id, stored, Utc::now())
+            .await
+    }
+
+    /// What these workers' ffmpeg and hardware can do, by worker id, for an
+    /// administrator. Read in one statement; workers that never reported
+    /// capabilities, or whose document no longer decodes, are left out.
+    pub async fn transcode_worker_capabilities(
+        &self,
+        actor: &User,
+        worker_ids: &[String],
+    ) -> AppResult<HashMap<String, WorkerCapabilities>> {
+        self.require_transcode_worker_admin(actor).await?;
+        if worker_ids.is_empty() {
+            return Ok(HashMap::new());
+        }
+        let stored = self
+            .services
+            .config
+            .transcode_workers
+            .capabilities_for(worker_ids)
+            .await?;
+        tokio::task::spawn_blocking(move || {
+            stored
+                .into_iter()
+                .filter_map(|(id, json)| {
+                    WorkerCapabilities::from_stored(&json).map(|caps| (id, caps))
+                })
+                .collect()
+        })
+        .await
+        .map_err(|error| AppError::Repository(format!("capabilities decode task: {error}")))
+    }
+
     /// Take a worker's metrics snapshot. Called by the link; kept in memory
     /// only.
     pub fn ingest_transcode_worker_metrics(
@@ -894,6 +957,8 @@ struct InMemoryWorkers {
     link_seed: Option<String>,
     /// Parked jobs with when they were released.
     parked: Vec<(ParkedJob, Option<DateTime<Utc>>)>,
+    /// Capabilities documents by worker id, with when they were written.
+    capabilities: HashMap<String, (StoredWorkerCapabilities, DateTime<Utc>)>,
 }
 
 impl InMemoryTranscodeWorkerRepository {
@@ -1008,6 +1073,7 @@ impl TranscodeWorkerRepository for InMemoryTranscodeWorkerRepository {
         state.tokens.retain(|_, (worker_id, _, _)| worker_id != id);
         state.fingerprints.remove(id);
         state.parked.retain(|(job, _)| job.worker_id != id);
+        state.capabilities.remove(id);
         Ok(())
     }
 
@@ -1272,6 +1338,42 @@ impl TranscodeWorkerRepository for InMemoryTranscodeWorkerRepository {
                 && gone.contains(job.job_id.as_str()))
         });
         Ok(())
+    }
+
+    async fn record_capabilities(
+        &self,
+        worker_id: &str,
+        capabilities: StoredWorkerCapabilities,
+        at: DateTime<Utc>,
+    ) -> AppResult<bool> {
+        let mut state = self.state.lock().await;
+        if !state.workers.iter().any(|worker| worker.id == worker_id) {
+            return Err(not_found(worker_id));
+        }
+        if state
+            .capabilities
+            .get(worker_id)
+            .is_some_and(|(held, _)| held.digest == capabilities.digest)
+        {
+            return Ok(false);
+        }
+        state
+            .capabilities
+            .insert(worker_id.to_string(), (capabilities, at));
+        Ok(true)
+    }
+
+    async fn capabilities_for(&self, worker_ids: &[String]) -> AppResult<HashMap<String, String>> {
+        let state = self.state.lock().await;
+        Ok(worker_ids
+            .iter()
+            .filter_map(|id| {
+                state
+                    .capabilities
+                    .get(id)
+                    .map(|(held, _)| (id.clone(), held.json.clone()))
+            })
+            .collect())
     }
 }
 

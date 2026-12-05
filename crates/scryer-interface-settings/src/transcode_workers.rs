@@ -1,10 +1,12 @@
-use async_graphql::{Context, Enum, ID, Object, Result as GqlResult, SimpleObject};
+use async_graphql::{ComplexObject, Context, Enum, ID, Object, Result as GqlResult, SimpleObject};
 use scryer_application::transcoding::workers::{
     self as domain,
     check_in::{FfmpegSource, ScratchWriteTest, WorkerDistribution, WorkerRuntime},
 };
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::types::Long;
+
+use crate::transcode_worker_capabilities::TranscodeWorkerCapabilitiesPayload;
 
 /// A worker's state, from what Scryer has stored about it.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
@@ -256,7 +258,7 @@ impl From<domain::WorkerProblem> for TranscodeWorkerProblemPayload {
 
 /// A registered transcode worker.
 #[derive(SimpleObject)]
-#[graphql(name = "TranscodeWorker")]
+#[graphql(name = "TranscodeWorker", complex)]
 pub struct TranscodeWorkerPayload {
     /// Identifies the worker to the mutations; not for display.
     id: ID,
@@ -304,6 +306,33 @@ pub struct TranscodeWorkerPayload {
     /// Why `acceptsDispatch` is false, as a stable reason code
     /// (`TRANSCODE_WORKER_TOO_MANY_PARKED_JOBS`); null when it is true.
     dispatch_refusal_reason: Option<String>,
+    /// Capabilities read ahead for a list; `None` when not read.
+    #[graphql(skip)]
+    preloaded_capabilities: Option<Option<domain::WorkerCapabilities>>,
+}
+
+#[ComplexObject]
+impl TranscodeWorkerPayload {
+    /// What its ffmpeg and hardware can do, as it reported at its last
+    /// check-in: codecs, formats, filters, the ffmpeg build, GPUs and every
+    /// hardware probe. Null before its first check-in that carried them.
+    /// Read only when asked for.
+    async fn capabilities(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Option<TranscodeWorkerCapabilitiesPayload>> {
+        if let Some(preloaded) = &self.preloaded_capabilities {
+            return Ok(preloaded.clone().map(Into::into));
+        }
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let id = self.id.to_string();
+        let mut found = app
+            .transcode_worker_capabilities(&actor, std::slice::from_ref(&id))
+            .await
+            .map_err(to_gql_error)?;
+        Ok(found.remove(&id).map(Into::into))
+    }
 }
 
 impl From<domain::TranscodeWorkerView> for TranscodeWorkerPayload {
@@ -332,6 +361,7 @@ impl From<domain::TranscodeWorkerView> for TranscodeWorkerPayload {
             parked_job_count,
             accepts_dispatch: dispatch_refusal_reason.is_none(),
             dispatch_refusal_reason: dispatch_refusal_reason.map(str::to_string),
+            preloaded_capabilities: None,
         }
     }
 }
@@ -444,10 +474,27 @@ impl TranscodeWorkerQueries {
         let count_parked = workers.field("parkedJobCount").exists()
             || workers.field("acceptsDispatch").exists()
             || workers.field("dispatchRefusalReason").exists();
-        app.list_transcode_workers_with(&actor, count_parked)
+        let mut payload: TranscodeWorkersPayload = app
+            .list_transcode_workers_with(&actor, count_parked)
             .await
             .map(Into::into)
-            .map_err(to_gql_error)
+            .map_err(to_gql_error)?;
+        // One read for every worker's document, and only when asked for.
+        if workers.field("capabilities").exists() {
+            let ids = payload
+                .workers
+                .iter()
+                .map(|worker| worker.id.to_string())
+                .collect::<Vec<_>>();
+            let mut found = app
+                .transcode_worker_capabilities(&actor, &ids)
+                .await
+                .map_err(to_gql_error)?;
+            for worker in &mut payload.workers {
+                worker.preloaded_capabilities = Some(found.remove(worker.id.as_str()));
+            }
+        }
+        Ok(payload)
     }
 
     /// A page of a transcode worker's parked jobs, newest first.

@@ -6,8 +6,8 @@ use chrono::{DateTime, Utc};
 use scryer_application::AppResult;
 use scryer_application::transcoding::workers::{
     FfmpegRelease, FfmpegSource, MAX_WORKERS, ParkStored, ParkedJob, ParkedJobState,
-    TranscodeWorker, TranscodeWorkerRepository, WorkerCheckInRecord, WorkerEnrolOutcome,
-    WorkerEnrolment, limit_reached, name_taken, not_found,
+    StoredWorkerCapabilities, TranscodeWorker, TranscodeWorkerRepository, WorkerCheckInRecord,
+    WorkerEnrolOutcome, WorkerEnrolment, limit_reached, name_taken, not_found,
 };
 use scryer_infrastructure_crypto::EncryptionKey;
 
@@ -27,6 +27,9 @@ const PARKED_COLUMNS: &str =
 
 /// Released parked jobs deleted per statement.
 const PARKED_DELETE_CHUNK: usize = 500;
+
+/// Worker ids bound per capabilities read.
+const CAPABILITIES_READ_CHUNK: usize = 500;
 
 /// Transcode workers, their enrolment tokens and Scryer's link identity.
 #[derive(Clone)]
@@ -210,6 +213,12 @@ impl TranscodeWorkerRepository for TranscodeWorkerStore {
                 SqlRuntime::execute(
                     SqlExec::Tx(tx),
                     "DELETE FROM transcode_worker_parked_jobs WHERE worker_id = {}",
+                    &[SqlArg::Text(id.clone())],
+                )
+                .await?;
+                SqlRuntime::execute(
+                    SqlExec::Tx(tx),
+                    "DELETE FROM transcode_worker_capabilities WHERE worker_id = {}",
                     &[SqlArg::Text(id.clone())],
                 )
                 .await?;
@@ -673,6 +682,78 @@ impl TranscodeWorkerRepository for TranscodeWorkerStore {
             },
         )
         .await
+    }
+
+    async fn record_capabilities(
+        &self,
+        worker_id: &str,
+        capabilities: StoredWorkerCapabilities,
+        at: DateTime<Utc>,
+    ) -> AppResult<bool> {
+        // Read first, so a check-in that carries the same document writes
+        // nothing.
+        let held = SqlRuntime::fetch_optional(
+            self.datastore.read_exec(),
+            "SELECT digest FROM transcode_worker_capabilities WHERE worker_id = {}",
+            &[SqlArg::Text(worker_id.to_string())],
+        )
+        .await?
+        .map(|row| row.text("digest"))
+        .transpose()?;
+        if held.as_deref() == Some(capabilities.digest.as_str()) {
+            return Ok(false);
+        }
+        let worker_id = worker_id.to_string();
+        let rows = SqlRuntime::run_in_transaction(
+            &self.datastore,
+            "record_transcode_worker_capabilities",
+            move |tx| {
+                let worker_id = worker_id.clone();
+                let capabilities = capabilities.clone();
+                Box::pin(async move {
+                    SqlRuntime::execute(
+                        SqlExec::Tx(tx),
+                        "INSERT INTO transcode_worker_capabilities
+                             (worker_id, digest, capabilities_json, received_at)
+                         VALUES ({}, {}, {}, {})
+                         ON CONFLICT (worker_id) DO UPDATE SET
+                             digest = excluded.digest,
+                             capabilities_json = excluded.capabilities_json,
+                             received_at = excluded.received_at
+                         WHERE transcode_worker_capabilities.digest <> excluded.digest",
+                        &[
+                            SqlArg::Text(worker_id),
+                            SqlArg::Text(capabilities.digest),
+                            SqlArg::Text(capabilities.json),
+                            SqlArg::Timestamp(at),
+                        ],
+                    )
+                    .await
+                })
+            },
+        )
+        .await?;
+        Ok(rows > 0)
+    }
+
+    async fn capabilities_for(&self, worker_ids: &[String]) -> AppResult<HashMap<String, String>> {
+        let mut found = HashMap::new();
+        for chunk in worker_ids.chunks(CAPABILITIES_READ_CHUNK) {
+            let placeholders = vec!["{}"; chunk.len()].join(", ");
+            let rows = SqlRuntime::fetch_all(
+                self.datastore.read_exec(),
+                &format!(
+                    "SELECT worker_id, capabilities_json FROM transcode_worker_capabilities
+                     WHERE worker_id IN ({placeholders})"
+                ),
+                &chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>(),
+            )
+            .await?;
+            for row in &rows {
+                found.insert(row.text("worker_id")?, row.text("capabilities_json")?);
+            }
+        }
+        Ok(found)
     }
 }
 

@@ -18,9 +18,10 @@ use scryer_transcode_link::accept::{ServeLimits, h2_client_builder};
 use scryer_transcode_link::api::{REASON_HEADER, Route};
 use scryer_transcode_link::body::send_all;
 use scryer_transcode_link::checkin::{
-    CheckIn, Ffmpeg, FfmpegRelease, FfmpegSource, Hardware, Heartbeat, HwProbe, ProbeKind, Problem,
-    ProblemCode, Runtime, RuntimeEvidence, RuntimeKind, ScratchConfig, ScratchStatus, Status,
-    System, WriteTest,
+    CheckIn, CodecEntry, Ffmpeg, FfmpegBuild, FfmpegCapabilities, FfmpegRelease, FfmpegSource,
+    GpuDevice, GpuVendor, Hardware, Heartbeat, HwProbe, LibVersion, LibraryVersion, Licence,
+    Listing, MediaKind, ProbeFailure, ProbeKind, Problem, ProblemCode, Runtime, RuntimeEvidence,
+    RuntimeKind, ScratchConfig, ScratchStatus, Status, System, WriteTest,
 };
 use scryer_transcode_link::enrol::Enrolment;
 use scryer_transcode_link::handshake::{ClientHello, CorePin, client_handshake};
@@ -65,6 +66,100 @@ fn status(rev: u64, health: Vec<Problem>) -> Status {
     }
 }
 
+fn capabilities() -> FfmpegCapabilities {
+    FfmpegCapabilities {
+        decoders: vec![CodecEntry {
+            name: "hevc".into(),
+            kind: MediaKind::Video,
+            frame_threads: true,
+            codec: Some("hevc".into()),
+            description: "HEVC (High Efficiency Video Coding)".into(),
+            ..CodecEntry::default()
+        }],
+        encoders: vec![CodecEntry {
+            name: "hevc_vaapi".into(),
+            kind: MediaKind::Video,
+            hardware: true,
+            family: Some(HwFamily::Vaapi),
+            ..CodecEntry::default()
+        }],
+        video_encoders: vec![
+            serde_json::from_value(serde_json::json!({
+                "name": "libsvtav1",
+                "encoder": "svt_av1",
+                "pixel_formats": ["yuv420p", "yuv420p10le"],
+                "bit_depths": [8, 10],
+            }))
+            .expect("a video encoder detail"),
+        ],
+        demuxers: vec!["matroska,webm".into()],
+        muxers: vec!["matroska".into()],
+        filters: vec!["scale_vaapi".into()],
+        bitstream_filters: vec!["hevc_mp4toannexb".into()],
+        input_protocols: vec!["file".into()],
+        output_protocols: vec!["file".into()],
+        build: FfmpegBuild {
+            configuration: vec!["--enable-gpl".into(), "--enable-version3".into()],
+            libraries: vec![LibraryVersion {
+                name: "libavcodec".into(),
+                built: Some(LibVersion {
+                    major: 62,
+                    minor: 28,
+                    micro: 101,
+                }),
+                linked: None,
+            }],
+            licence: Licence::Gpl3OrLater,
+            compiler: Some("gcc 14.2.0".into()),
+        },
+        unavailable: vec![Listing::EncoderHelp],
+    }
+}
+
+/// The worker's capabilities through the API, and whether the request
+/// failed.
+async fn capabilities_through_graphql(
+    ctx: &TestContext,
+    worker: &str,
+) -> (serde_json::Value, bool) {
+    let response = ctx
+        .graphql_json(
+            "{ transcodeWorkers { workers { id capabilities {
+                hwaccels
+                devices { id families vendor vendorId deviceId driver encoders decoders }
+                probes { kind name family device failure }
+                ffmpeg {
+                    decoders { name kind frameThreads hardware family codec description }
+                    encoders { name hardware family }
+                    videoEncoders { name encoder hardware pixelFormats bitDepths }
+                    demuxers muxers filters bitstreamFilters inputProtocols outputProtocols
+                    build { configuration licence compiler
+                            libraries { name built { major minor micro } linked { major } } }
+                    unavailable
+                }
+            } } } }",
+            serde_json::json!({}),
+            None,
+        )
+        .await;
+    let failed = response.get("errors").is_some();
+    let found = response["data"]["transcodeWorkers"]["workers"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|entry| entry["id"] == worker)
+        .map(|entry| entry["capabilities"].clone())
+        .unwrap_or(serde_json::Value::Null);
+    (found, failed)
+}
+
+async fn capabilities_row(ctx: &TestContext) -> Option<(String, String)> {
+    sqlx::query_as("SELECT digest, received_at FROM transcode_worker_capabilities")
+        .fetch_optional(&ctx.db.pool)
+        .await
+        .expect("read")
+}
+
 fn check_in() -> CheckIn {
     let facts = facts();
     CheckIn {
@@ -94,16 +189,36 @@ fn check_in() -> CheckIn {
             release: Some(FfmpegRelease { major: 8, minor: 1 }),
             source: FfmpegSource::Operator,
             encoders: vec!["libsvtav1".into(), "libopus".into()],
+            capabilities: capabilities(),
         },
         hardware: Hardware {
-            devices: Vec::new(),
-            probes: vec![HwProbe {
-                kind: ProbeKind::Encode,
-                name: "hevc_vaapi".into(),
-                family: HwFamily::Vaapi,
-                device: None,
-                failure: None,
+            devices: vec![GpuDevice {
+                families: vec![HwFamily::Vaapi],
+                vendor: GpuVendor::Intel,
+                vendor_id: Some(0x8086),
+                device_id: Some(0x56a0),
+                driver: Some("i915".into()),
+                encoders: vec!["hevc_vaapi".into()],
+                decoders: Vec::new(),
+                ..GpuDevice::new("gpu0")
             }],
+            probes: vec![
+                HwProbe {
+                    kind: ProbeKind::Encode,
+                    name: "hevc_vaapi".into(),
+                    family: HwFamily::Vaapi,
+                    device: Some("gpu0".into()),
+                    failure: None,
+                },
+                HwProbe {
+                    kind: ProbeKind::Encode,
+                    name: "av1_nvenc".into(),
+                    family: HwFamily::Nvenc,
+                    device: None,
+                    failure: Some(ProbeFailure::ExitedNonZero),
+                },
+            ],
+            hwaccels: vec!["vaapi".into(), "cuda".into()],
         },
         hardware_only: false,
         cache_ram_cap_bytes: 1 << 30,
@@ -282,6 +397,47 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
     );
     assert!(stored.health_problems.is_empty());
 
+    // What the worker's ffmpeg and hardware can do reads back typed.
+    let (caps, failed) = capabilities_through_graphql(&ctx, &worker).await;
+    assert!(!failed, "{caps}");
+    assert_eq!(caps["hwaccels"], serde_json::json!(["vaapi", "cuda"]));
+    assert_eq!(
+        caps["devices"][0],
+        serde_json::json!({
+            "id": "gpu0", "families": ["VAAPI"], "vendor": "INTEL", "vendorId": 0x8086,
+            "deviceId": 0x56a0, "driver": "i915", "encoders": ["hevc_vaapi"], "decoders": [],
+        })
+    );
+    assert_eq!(
+        caps["probes"][1],
+        serde_json::json!({
+            "kind": "ENCODE", "name": "av1_nvenc", "family": "NVENC", "device": null,
+            "failure": "EXITED_NON_ZERO",
+        })
+    );
+    let ffmpeg = &caps["ffmpeg"];
+    assert_eq!(ffmpeg["decoders"][0]["kind"], "VIDEO");
+    assert_eq!(ffmpeg["decoders"][0]["family"], serde_json::Value::Null);
+    assert_eq!(ffmpeg["encoders"][0]["family"], "VAAPI");
+    assert_eq!(
+        ffmpeg["videoEncoders"][0],
+        serde_json::json!({
+            "name": "libsvtav1", "encoder": "SVT_AV1", "hardware": false,
+            "pixelFormats": ["yuv420p", "yuv420p10le"], "bitDepths": [8, 10],
+        })
+    );
+    assert_eq!(ffmpeg["demuxers"], serde_json::json!(["matroska,webm"]));
+    assert_eq!(ffmpeg["build"]["licence"], "GPL3_OR_LATER");
+    assert_eq!(
+        ffmpeg["build"]["libraries"][0],
+        serde_json::json!({
+            "name": "libavcodec", "built": { "major": 62, "minor": 28, "micro": 101 },
+            "linked": null,
+        })
+    );
+    assert_eq!(ffmpeg["unavailable"], serde_json::json!(["ENCODER_HELP"]));
+    let first_capabilities = capabilities_row(&ctx).await.expect("stored");
+
     // A heartbeat changes what the list shows without a check-in.
     let heartbeat = Heartbeat {
         seq: 1,
@@ -365,6 +521,24 @@ async fn a_worker_enrols_reports_reconnects_and_is_cut_off_when_revoked() {
         call(&second.send, &Route::CheckIn, check_in().encode().unwrap()).await,
         (204, None)
     );
+    // The same capabilities again write nothing, not even their time.
+    assert_eq!(capabilities_row(&ctx).await, Some(first_capabilities));
+
+    // A list that does not ask for capabilities never reads them: with
+    // their table gone it still answers, and one that asks fails.
+    sqlx::query("DROP TABLE transcode_worker_capabilities")
+        .execute(&ctx.db.pool)
+        .await
+        .expect("dropped");
+    let listed_without = ctx
+        .graphql_json(
+            "{ transcodeWorkers { workers { id name parkedJobCount checkIn { cpuModel } } } }",
+            serde_json::json!({}),
+            None,
+        )
+        .await;
+    assert!(listed_without.get("errors").is_none(), "{listed_without}");
+    assert!(capabilities_through_graphql(&ctx, &worker).await.1);
 
     // Revoking ends both connections and refuses the key from then on.
     ctx.app

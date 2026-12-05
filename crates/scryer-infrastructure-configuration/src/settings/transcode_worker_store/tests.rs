@@ -18,6 +18,7 @@ async fn store() -> (TranscodeWorkerStore, sqlx::SqlitePool) {
         include_str!("../../../../scryer/src/db/migrations/0392_transcode_workers.sql"),
         include_str!("../../../../scryer/src/db/migrations/0395_transcode_worker_link.sql"),
         include_str!("../../../../scryer/src/db/migrations/0396_transcode_worker_parked_jobs.sql"),
+        include_str!("../../../../scryer/src/db/migrations/0397_transcode_worker_capabilities.sql"),
     ]
     .into_iter()
     .flat_map(|migration| migration.split(';'))
@@ -586,4 +587,62 @@ async fn removing_a_worker_deletes_its_parked_jobs() {
         .await
         .unwrap();
     assert_eq!(left, 0);
+}
+
+fn capabilities(hwaccel: &str) -> StoredWorkerCapabilities {
+    let mut caps = scryer_application::transcoding::workers::WorkerCapabilities::default();
+    caps.hwaccels.push(hwaccel.to_string());
+    caps.to_stored().expect("encodes")
+}
+
+async fn capabilities_row(pool: &sqlx::SqlitePool) -> Option<(String, String)> {
+    sqlx::query_as("SELECT digest, received_at FROM transcode_worker_capabilities")
+        .fetch_optional(pool)
+        .await
+        .expect("read")
+}
+
+#[tokio::test]
+async fn capabilities_are_written_only_when_they_change_and_go_with_the_worker() {
+    let (store, pool) = store().await;
+    store
+        .create(worker("w1", "Basement box"), "hash-1".to_string())
+        .await
+        .expect("created");
+    let first_at = Utc.with_ymd_and_hms(2026, 1, 2, 3, 0, 0).unwrap();
+    let vaapi = capabilities("vaapi");
+    assert!(
+        store
+            .record_capabilities("w1", vaapi.clone(), first_at)
+            .await
+            .expect("recorded")
+    );
+    let written = capabilities_row(&pool).await.expect("row");
+    assert_eq!(written.0, vaapi.digest);
+
+    // The same document again writes nothing, not even its time.
+    assert!(
+        !store
+            .record_capabilities("w1", vaapi.clone(), first_at + Duration::hours(1))
+            .await
+            .expect("recorded")
+    );
+    assert_eq!(capabilities_row(&pool).await.expect("row"), written);
+
+    let cuda = capabilities("cuda");
+    assert!(
+        store
+            .record_capabilities("w1", cuda.clone(), first_at + Duration::hours(2))
+            .await
+            .expect("recorded")
+    );
+    let found = store
+        .capabilities_for(&["w1".to_string(), "missing".to_string()])
+        .await
+        .expect("read");
+    assert_eq!(found.len(), 1);
+    assert_eq!(found["w1"], cuda.json);
+
+    store.remove("w1").await.expect("removed");
+    assert_eq!(capabilities_row(&pool).await, None);
 }

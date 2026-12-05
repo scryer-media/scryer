@@ -211,7 +211,9 @@ impl LinkHandler {
             current: i64::from(check_in.protocol.current),
             min: i64::from(check_in.protocol.min),
         };
-        let digest = blake3::hash(format!("{version}|{protocol:?}|{record:?}").as_bytes());
+        let capabilities = convert::capabilities(&check_in);
+        let digest =
+            blake3::hash(format!("{version}|{protocol:?}|{record:?}|{capabilities:?}").as_bytes());
         let status = convert::live_status(&check_in.status);
         let Some(worker_id) = self.registry.check_in(id, digest, status, Utc::now()) else {
             return if self.registry.worker(id).is_some() {
@@ -233,6 +235,15 @@ impl LinkHandler {
             .await
         {
             warn!(worker_id = %worker_id, error = %error, "could not record a transcode worker's check-in");
+            self.registry.write_failed(&worker_id);
+            return Err(busy());
+        }
+        if let Err(error) = self
+            .app
+            .record_transcode_worker_capabilities(&worker_id, capabilities)
+            .await
+        {
+            warn!(worker_id = %worker_id, error = %error, "could not record a transcode worker's capabilities");
             self.registry.write_failed(&worker_id);
             return Err(busy());
         }

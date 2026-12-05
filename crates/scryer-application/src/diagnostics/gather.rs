@@ -497,6 +497,12 @@ impl AppUseCase {
             .recent_parked_jobs(MAX_DIAGNOSTICS_PARKED_JOBS)
             .await?;
         let latest = self.transcode_worker_metrics().latest();
+        let ids = listed
+            .workers
+            .iter()
+            .map(|view| view.worker.id.clone())
+            .collect::<Vec<_>>();
+        let mut capabilities = self.transcode_worker_capabilities(actor, &ids).await?;
         let workers = listed
             .workers
             .iter()
@@ -519,6 +525,7 @@ impl AppUseCase {
                     "revoked_at": worker.revoked_at,
                     "last_heartbeat_at": worker.last_heartbeat_at,
                     "check_in": worker.check_in,
+                    "capabilities": capabilities.remove(&worker.id),
                 })
             })
             .collect::<Vec<_>>();

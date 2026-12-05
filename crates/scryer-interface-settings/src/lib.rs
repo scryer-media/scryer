@@ -1,6 +1,7 @@
 mod indexer_clients;
 mod mutation;
 mod transcode_profiles;
+mod transcode_worker_capabilities;
 mod transcode_workers;
 
 use async_graphql::{Context, ID, Object, Result as GqlResult};
