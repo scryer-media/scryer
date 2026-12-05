@@ -180,6 +180,22 @@ export type TitleMediaFileRecord = {
   originalFilePath?: string | null;
   releaseHash?: string | null;
   releaseListing?: MediaFileReleaseListing | null;
+  /** The file is an encode made from another file, named in `source`. */
+  transcoded?: boolean;
+  source?: MediaFileSource | null;
+};
+
+/** How an encode was made from its source. */
+export type MediaFileSourceKind = "TRANSCODE" | "EXTERNAL_ENCODE";
+
+/** The file an encode was made from, as its row held it at the encode. */
+export type MediaFileSource = {
+  kind: MediaFileSourceKind;
+  filePath: string;
+  sizeBytes: number;
+  qualityLabel?: string | null;
+  resolution?: string | null;
+  videoCodecParsed?: string | null;
 };
 
 /** Indexer listing facts frozen when Scryer grabbed the release a file came from. */

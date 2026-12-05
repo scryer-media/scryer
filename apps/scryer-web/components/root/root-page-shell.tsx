@@ -39,6 +39,7 @@ import { useSmgNotices } from "@/lib/hooks/use-smg-notices";
 import { useNavigationBadges } from "@/lib/hooks/use-navigation-badges";
 import { useAutoBackupNotice } from "@/lib/hooks/use-auto-backup-notice";
 import { useConfigStepUp } from "@/lib/hooks/use-config-step-up";
+import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
 
 import { TranslateContext } from "@/lib/context/translate-context";
 import { GlobalStatusContext } from "@/lib/context/global-status-context";
@@ -1438,6 +1439,7 @@ function AuthenticatedHomePage({
   }, [refreshSmgNotices, updateNoticeMatchesRunningVersion]);
   const viewingBackupsSettings =
     view === "settings" && settingsSection === "backups";
+  const transcodingAvailable = useTranscodingAvailable();
   const globalSearchRouteCommands = useMemo(
     () =>
       buildRouteCommands({
@@ -1445,6 +1447,7 @@ function AuthenticatedHomePage({
         user: authenticatedUser,
         facets: facetVisibility.facets,
         personalListsRefused,
+        transcodingAvailable,
         activityImportCount: manualImportRequiredCount,
         onNavigate: navigateTo,
         onNavigatePath: (path: string) => navigate(path),
@@ -1457,6 +1460,7 @@ function AuthenticatedHomePage({
       navigateTo,
       personalListsRefused,
       t,
+      transcodingAvailable,
     ],
   );
 

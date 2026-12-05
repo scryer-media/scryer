@@ -46,6 +46,7 @@ import type { QualityDecisionGate } from "@/lib/constants/quality-decision-gates
 import { decisionPipelineUsesTierCutoff } from "@/lib/utils/quality-decision-pipeline";
 import { PointerReorderHandle } from "@/components/common/pointer-reorder-handle";
 import { QualityDecisionOrderEditor } from "@/components/views/settings/quality-decision-order-editor";
+import { QualityProfileTranscodingPanel } from "@/components/views/settings/transcoding/quality-profile-transcoding-panel";
 
 const QUALITY_PANEL_CLASS =
   "overflow-hidden rounded-[14px] border border-[var(--scry-border)] bg-[var(--scry-surf)] shadow-[0_10px_24px_rgba(0,0,0,0.16)]";
@@ -1898,6 +1899,12 @@ export function SettingsQualityProfilesSection({
                 </div>
               </div>
             </section>
+            {editorMode === "edit" ? (
+              <QualityProfileTranscodingPanel
+                qualityProfileId={qualityProfileDraft.id}
+                className={`${QUALITY_PANEL_CLASS} ${QUALITY_PANEL_BODY_CLASS}`}
+              />
+            ) : null}
             {editorMode === "edit" ? (
               <div className="flex justify-center">
                 <AddNewButton

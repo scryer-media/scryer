@@ -17,6 +17,7 @@ import {
   Archive,
   Bell,
   Captions,
+  Clapperboard,
   ChevronRight,
   Database,
   Download,
@@ -198,6 +199,11 @@ const SettingsSubtitlesContainer = lazy(async () => ({
   default: (
     await import("@/components/containers/settings/settings-subtitles-container")
   ).SettingsSubtitlesContainer,
+}));
+const SettingsTranscodingContainer = lazy(async () => ({
+  default: (
+    await import("@/components/containers/settings/settings-transcoding-container")
+  ).SettingsTranscodingContainer,
 }));
 const SettingsPosterOverlaysContainer = lazy(async () => ({
   default: (
@@ -464,6 +470,8 @@ export const SettingsContainer = memo(function SettingsContainer({
                                     ? t("settings.postProcessing")
                                     : settingsSection === "subtitles"
                                       ? t("settings.subtitles")
+                                      : settingsSection === "transcoding"
+                                        ? t("transcoding.title")
                                       : settingsSection === "posterOverlays"
                                         ? t("settings.posterOverlays.navTemplates")
                                       : settingsSection === "posterOverlayCollections"
@@ -535,7 +543,8 @@ export const SettingsContainer = memo(function SettingsContainer({
   const usesAutomationHeader =
     isRulesSection ||
     settingsSection === "subtitles" ||
-    settingsSection === "post-processing";
+    settingsSection === "post-processing" ||
+    settingsSection === "transcoding";
   const usesIntegrationsHeader =
     settingsSection === "downloadClients" ||
     settingsSection === "indexers" ||
@@ -557,6 +566,8 @@ export const SettingsContainer = memo(function SettingsContainer({
         return FolderCog;
       case "subtitles":
         return Captions;
+      case "transcoding":
+        return Clapperboard;
       case "posterOverlays":
       case "posterOverlayCollections":
       case "posterOverlaySync":
@@ -828,6 +839,8 @@ export const SettingsContainer = memo(function SettingsContainer({
                     />
                   ) : settingsSection === "post-processing" ? (
                     <SettingsPostProcessingContainer />
+                  ) : settingsSection === "transcoding" ? (
+                    <SettingsTranscodingContainer />
                   ) : settingsSection === "subtitles" ? (
                     <SettingsSubtitlesContainer
                       providerCatalogVersion={providerCatalogVersions.SUBTITLE}

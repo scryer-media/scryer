@@ -90,6 +90,7 @@ export function canAccessSettingsSection(
     case "requestRules":
     case "post-processing":
     case "subtitles":
+    case "transcoding":
     case "posterOverlays":
     case "posterOverlayCollections":
     case "posterOverlaySync":

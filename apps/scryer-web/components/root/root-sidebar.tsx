@@ -40,6 +40,7 @@ import {
   Code2,
   ChevronDown,
   Clock,
+  Clapperboard,
   Database,
   Download,
   FileText,
@@ -90,6 +91,7 @@ import { cn } from "@/lib/utils";
 import type { PendingImportCounts } from "@/lib/types";
 import { pendingImportCountForView } from "@/lib/types";
 import { useInstanceFeatures } from "@/lib/context/instance-features-context";
+import { useTranscodingAvailable } from "@/lib/hooks/use-transcoding-available";
 import { useUiSettings } from "@/lib/context/ui-settings-context";
 // eslint-disable-next-line no-restricted-imports -- the shell passes topNav already filtered by useFacets()
 import { isMediaView, MEDIA_VIEW_IDS } from "@/lib/facets/registry";
@@ -251,6 +253,7 @@ const TOP_NAV_GROUPS: TopNavGroupDefinition[] = [
         icon: SlidersHorizontal,
       },
       { kind: "settings", id: "post-processing", icon: FolderCog },
+      { kind: "settings", id: "transcoding", icon: Clapperboard },
     ],
   },
   {
@@ -500,6 +503,12 @@ const settingsEntries: Array<{
     id: "subtitles",
     label: (t) => t("settings.subtitles"),
     icon: Captions,
+    requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
+  },
+  {
+    id: "transcoding",
+    label: (t) => t("transcoding.title"),
+    icon: Clapperboard,
     requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
   },
   {
@@ -786,6 +795,7 @@ function RootSidebarContent({
 }: RootSidebarProps) {
   const t = useTranslate();
   const { apiExplorerEnabled } = useInstanceFeatures();
+  const transcodingAvailable = useTranscodingAvailable();
   const { isMobile, setOpenMobile } = useSidebar();
   const { resolvedTheme } = useTheme();
   const { uiSettings } = useUiSettings();
@@ -870,13 +880,14 @@ function RootSidebarContent({
     () =>
       settingsEntries.filter(
         (entry) =>
-          !entry.requiredAnyAppPermission ||
-          hasAnyAppPermission(user, entry.requiredAnyAppPermission) ||
-          entry.requiredAnyLibraryPermission?.some((permission) =>
-            hasAnyLibraryPermission(user, permission),
-          ),
+          (entry.id !== "transcoding" || transcodingAvailable) &&
+          (!entry.requiredAnyAppPermission ||
+            hasAnyAppPermission(user, entry.requiredAnyAppPermission) ||
+            entry.requiredAnyLibraryPermission?.some((permission) =>
+              hasAnyLibraryPermission(user, permission),
+            )),
       ),
-    [user],
+    [user, transcodingAvailable],
   );
   const groupedSettingsEntries = React.useMemo(() => {
     const entriesById = new Map(

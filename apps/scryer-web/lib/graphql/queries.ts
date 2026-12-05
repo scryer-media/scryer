@@ -500,6 +500,14 @@ export const TITLE_MEDIA_FILE_SCORE_FIELDS = `
         entries { code delta kind source origin }
       }`;
 
+/**
+ * What an encode was made from, for the media info dialog the detail queries
+ * feed. Read with the file's row, but only those queries show it.
+ */
+export const TITLE_MEDIA_FILE_SOURCE_FIELDS = `
+      transcoded
+      source { kind filePath sizeBytes qualityLabel resolution videoCodecParsed }`;
+
 const WANTED_ITEM_FIELDS = `
       id
       qualityProfile { key isMain qualityProfileName titleHasMultipleQualityProfiles }
@@ -766,7 +774,7 @@ const MOVIE_SIDE_PANEL_TITLE_FIELDS = `
     certificationLabel
     ratings {${TITLE_RATING_SUMMARY_FIELDS}
     }${TITLE_CAST_CREDIT_SELECTION}
-    mediaFiles {${TITLE_MEDIA_FILE_FIELDS}${TITLE_MEDIA_FILE_SCORE_FIELDS}
+    mediaFiles {${TITLE_MEDIA_FILE_FIELDS}${TITLE_MEDIA_FILE_SCORE_FIELDS}${TITLE_MEDIA_FILE_SOURCE_FIELDS}
     }`;
 
 const SERIES_SIDE_PANEL_TITLE_FIELDS = `
@@ -1329,7 +1337,7 @@ export const titleMediaFilesQuery = `query TitleMediaFiles($id: ID!) {
 export const movieEntityDetailQuery = `query MovieEntityDetail($titleId: ID!, $movieId: ID!) {
   title(id: $titleId) {
     id
-    mediaFiles {${TITLE_MEDIA_FILE_FIELDS}${TITLE_MEDIA_FILE_SCORE_FIELDS}
+    mediaFiles {${TITLE_MEDIA_FILE_FIELDS}${TITLE_MEDIA_FILE_SCORE_FIELDS}${TITLE_MEDIA_FILE_SOURCE_FIELDS}
     }
   }
   movieEntity(titleId: $titleId, id: $movieId) {
@@ -1355,7 +1363,7 @@ export const episodeSidePanelDetailQuery = `query EpisodeSidePanelDetail($titleI
       state
       primaryQualityLabel
     }
-    mediaFiles {${TITLE_MEDIA_FILE_FIELDS}${TITLE_MEDIA_FILE_SCORE_FIELDS}
+    mediaFiles {${TITLE_MEDIA_FILE_FIELDS}${TITLE_MEDIA_FILE_SCORE_FIELDS}${TITLE_MEDIA_FILE_SOURCE_FIELDS}
     }
   }
 }`;

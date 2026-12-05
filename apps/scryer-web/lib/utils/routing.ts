@@ -11,6 +11,7 @@ import type {
   ScoringRulesSection,
   SettingsSection,
   SystemSection,
+  TranscodingSection,
   ViewId,
   WantedSection,
 } from "@/components/root/types";
@@ -41,6 +42,7 @@ export const SETTINGS_SECTION_PATH: Record<SettingsSection, string> = {
   notifications: "notifications",
   "post-processing": "post-processing",
   subtitles: "subtitles",
+  transcoding: "transcoding",
   posterOverlays: "overlays",
   posterOverlayCollections: "overlay-collections",
   posterOverlaySync: "overlay-sync",
@@ -51,6 +53,7 @@ const AUTOMATION_SETTINGS_SECTION_PATH: Partial<
 > = {
   subtitles: "subtitles",
   "post-processing": "post-processing",
+  transcoding: "transcoding",
 };
 
 /// Panes of the Rules page. Scoring, lifecycle and request rules all hang off
@@ -394,6 +397,40 @@ export function indexerSettingsTabFromPath(
 /// Which panes the Indexers page offers on this instance.
 ///
 /// Indexer search stays available; client management requires the instance opt-in.
+/// Panes of the Transcoding page. Settings is the default pane and has no
+/// segment of its own, so `/automation/transcoding` opens it.
+export const TRANSCODING_SECTION_PATH: Record<TranscodingSection, string> = {
+  settings: "",
+  profiles: "profiles",
+};
+
+const TRANSCODING_SECTION_BY_SEGMENT: Record<string, TranscodingSection> = {
+  profiles: "profiles",
+};
+
+export function buildTranscodingPath(section: TranscodingSection): string {
+  const segment = TRANSCODING_SECTION_PATH[section];
+  return segment
+    ? `/automation/transcoding/${segment}`
+    : "/automation/transcoding";
+}
+
+export function transcodingSectionFromPath(
+  pathname: string,
+): TranscodingSection {
+  const segments = pathname.split("/").filter(Boolean);
+  const at = segments.findIndex(
+    (segment) => segment.toLowerCase() === "transcoding",
+  );
+  if (at < 0) {
+    return "settings";
+  }
+  return (
+    TRANSCODING_SECTION_BY_SEGMENT[segments[at + 1]?.toLowerCase() ?? ""] ??
+    "settings"
+  );
+}
+
 export const INDEXER_SETTINGS_TABS: readonly IndexerSettingsTab[] = [
   "indexers",
   "search",
@@ -626,6 +663,7 @@ const AUTOMATION_SETTINGS_BY_SEGMENT: Record<string, SettingsSection> = {
   subtitles: "subtitles",
   "post-processing": "post-processing",
   "post-procesing": "post-processing",
+  transcoding: "transcoding",
 };
 
 /// Segments that named the maintenance rules page, from before lifecycle
@@ -1098,6 +1136,21 @@ export function resolveAppRoute(
     }
 
     const settingsSection = AUTOMATION_SETTINGS_BY_SEGMENT[section];
+    // The Transcoding page carries its profiles pane as a third segment.
+    if (settingsSection === "transcoding" && rawSegments.length === 3) {
+      const pane = TRANSCODING_SECTION_BY_SEGMENT[normalizedSegments[2] ?? ""];
+      if (!pane) {
+        return { kind: "not-found" };
+      }
+      return canonicalOrRedirect(
+        currentPath,
+        parsedRoute(buildTranscodingPath(pane), "settings", {
+          settingsSection,
+        }),
+        search,
+        hash,
+      );
+    }
     if (!settingsSection || rawSegments.length !== 2) {
       return { kind: "not-found" };
     }

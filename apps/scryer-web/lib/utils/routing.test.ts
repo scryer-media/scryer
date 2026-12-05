@@ -8,7 +8,9 @@ import {
   discoverySectionIdFromPath,
   buildOverviewDetailPath,
   buildRulesPath,
+  buildTranscodingPath,
   indexerSettingsTabFromPath,
+  transcodingSectionFromPath,
   INDEXER_SETTINGS_TABS,
   listsSectionFromPath,
   lifecycleRulesSectionFromPath,
@@ -299,6 +301,29 @@ test("the indexers page carries its panes as a third path segment", () => {
   });
   // Panes belong to indexers alone; other integrations stay two-segment.
   assert.deepEqual(resolveAppRoute("/integrations/notifications/proxies"), {
+    kind: "not-found",
+  });
+});
+
+test("the transcoding page carries its profiles pane as a third path segment", () => {
+  for (const path of [
+    "/automation/transcoding",
+    "/automation/transcoding/profiles",
+  ]) {
+    const route = canonical(path);
+    assert.equal(route.canonicalPath, path, path);
+    assert.equal(route.settingsSection, "transcoding", path);
+  }
+  for (const section of ["settings", "profiles"] as const) {
+    assert.equal(
+      transcodingSectionFromPath(buildTranscodingPath(section)),
+      section,
+    );
+  }
+  assert.deepEqual(resolveAppRoute("/automation/transcoding/nope"), {
+    kind: "not-found",
+  });
+  assert.deepEqual(resolveAppRoute("/automation/subtitles/profiles"), {
     kind: "not-found",
   });
 });
