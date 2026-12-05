@@ -194,6 +194,41 @@ export const TRANSCODE_WORKER_HEALTH_KEYS: Readonly<Record<string, string>> = {
   WORKER_SOURCE_GUARD_UNAVAILABLE: "transcoding.health.sourceGuardUnavailable",
 };
 
+/**
+ * Problems Scryer judges from a worker's check-in, by stable code
+ * (`crates/scryer-application/src/transcoding/workers/check_in.rs`). Each
+ * carries its facts in fields; the variant is chosen by which facts are
+ * present.
+ */
+export const TRANSCODE_WORKER_PROBLEM_KEYS: Readonly<
+  Record<string, { withRelease: string; withoutRelease: string }>
+> = {
+  WORKER_FFMPEG_BELOW_FLOOR: {
+    withRelease: "transcoding.health.ffmpegBelowFloor",
+    withoutRelease: "transcoding.health.ffmpegReleaseUnknown",
+  },
+};
+
+export function transcodeWorkerProblemMessage(
+  problem: {
+    code: string;
+    ffmpegRelease: string | null;
+    minimumFfmpegRelease: string;
+  },
+  t: Translate,
+): string {
+  if (!Object.hasOwn(TRANSCODE_WORKER_PROBLEM_KEYS, problem.code)) {
+    return transcodeWorkerHealthMessage(problem.code, t);
+  }
+  const keys = TRANSCODE_WORKER_PROBLEM_KEYS[problem.code];
+  return problem.ffmpegRelease
+    ? t(keys.withRelease, {
+        release: problem.ffmpegRelease,
+        minimum: problem.minimumFfmpegRelease,
+      })
+    : t(keys.withoutRelease, { minimum: problem.minimumFfmpegRelease });
+}
+
 export function transcodeWorkerHealthMessage(
   code: string,
   t: Translate,

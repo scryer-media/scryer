@@ -147,6 +147,13 @@ export type TranscodeWorkerCheckIn = {
   healthProblems: string[];
 };
 
+/** A problem Scryer found in a worker's check-in, with its facts. */
+export type TranscodeWorkerProblem = {
+  code: string;
+  ffmpegRelease: string | null;
+  minimumFfmpegRelease: string;
+};
+
 export type TranscodeWorker = {
   id: string;
   name: string;
@@ -156,6 +163,10 @@ export type TranscodeWorker = {
   lastSeenAt: string | null;
   workerVersion: string | null;
   busy: boolean;
+  takesJobs: boolean;
+  problems: TranscodeWorkerProblem[];
+  ffmpegRelease: string | null;
+  ffmpegBinary: string | null;
   checkIn: TranscodeWorkerCheckIn | null;
 };
 
@@ -205,6 +216,10 @@ const WORKER_FIELDS = `
     lastSeenAt
     workerVersion
     busy
+    takesJobs
+    problems { code ffmpegRelease minimumFfmpegRelease }
+    ffmpegRelease
+    ffmpegBinary
     checkIn {
       runtime osName osVersion architecture cpuModel cpuThreads memoryTotalBytes
       scratchTotalBytes scratchFreeBytes ffmpegFound ffmpegVersion

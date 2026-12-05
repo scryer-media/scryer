@@ -33,6 +33,7 @@ import { selectorId } from "@/lib/utils/dom-ids";
 import {
   transcodeErrorMessage,
   transcodeWorkerHealthMessage,
+  transcodeWorkerProblemMessage,
 } from "@/lib/utils/transcode-error-message";
 
 type WorkersResult = { transcodeWorkers?: TranscodeWorkers | null };
@@ -342,9 +343,11 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                         : null}
                       {worker.status === "SEEN"
                         ? ` · ${
-                            worker.busy
-                              ? t("transcoding.workers.busy")
-                              : t("transcoding.workers.idle")
+                            !worker.takesJobs
+                              ? t("transcoding.workers.takesNoJobs")
+                              : worker.busy
+                                ? t("transcoding.workers.busy")
+                                : t("transcoding.workers.idle")
                           }`
                         : null}
                     </p>
@@ -440,8 +443,13 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                       value={
                         checkIn
                           ? checkIn.ffmpegFound
-                            ? (checkIn.ffmpegVersion ??
-                              t("transcoding.workers.ffmpegFound"))
+                            ? [
+                                worker.ffmpegRelease ??
+                                  t("transcoding.workers.ffmpegNoRelease"),
+                                worker.ffmpegBinary,
+                              ]
+                                .filter(Boolean)
+                                .join(" · ")
                             : t("transcoding.workers.ffmpegNotFound")
                           : null
                       }
@@ -467,9 +475,23 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                   </dl>
                 ) : null}
 
-                {checkIn && checkIn.healthProblems.length > 0 ? (
+                {worker.problems.length > 0 ||
+                (checkIn && checkIn.healthProblems.length > 0) ? (
                   <ul id={selectorId(idPrefix, "health")} className="space-y-1">
-                    {checkIn.healthProblems.map((code) => (
+                    {worker.problems.map((problem) => (
+                      <li
+                        key={`scryer-${problem.code}`}
+                        data-code={problem.code}
+                        className="flex items-start gap-2 text-sm text-[var(--scry-warning-text,inherit)]"
+                      >
+                        <Ban
+                          className="mt-0.5 h-4 w-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        {transcodeWorkerProblemMessage(problem, t)}
+                      </li>
+                    ))}
+                    {(checkIn?.healthProblems ?? []).map((code) => (
                       <li
                         key={code}
                         data-code={code}

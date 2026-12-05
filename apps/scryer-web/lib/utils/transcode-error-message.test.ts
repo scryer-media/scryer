@@ -6,10 +6,12 @@ import {
   TRANSCODE_FIELD_LABEL_KEYS,
   TRANSCODE_REFUSAL_KEYS,
   TRANSCODE_WORKER_HEALTH_KEYS,
+  TRANSCODE_WORKER_PROBLEM_KEYS,
   transcodeErrorMessage,
   transcodeFieldLabel,
   transcodeRefusalField,
   transcodeWorkerHealthMessage,
+  transcodeWorkerProblemMessage,
 } from "./transcode-error-message.ts";
 
 const dictionary = en as Record<string, string>;
@@ -110,4 +112,42 @@ test("a health code is translated, and an unknown one shown as sent", () => {
     transcodeWorkerHealthMessage("WORKER_NEW_THING", t),
     "WORKER_NEW_THING",
   );
+});
+
+test("an ffmpeg below the floor names the release and the floor", () => {
+  const below = transcodeWorkerProblemMessage(
+    {
+      code: "WORKER_FFMPEG_BELOW_FLOOR",
+      ffmpegRelease: "8.0",
+      minimumFfmpegRelease: "8.1",
+    },
+    t,
+  );
+  assert.ok(below.includes("8.0") && below.includes("8.1"), below);
+  const unknown = transcodeWorkerProblemMessage(
+    {
+      code: "WORKER_FFMPEG_BELOW_FLOOR",
+      ffmpegRelease: null,
+      minimumFfmpegRelease: "8.1",
+    },
+    t,
+  );
+  assert.equal(
+    unknown,
+    en["transcoding.health.ffmpegReleaseUnknown"].replace("{{minimum}}", "8.1"),
+  );
+  assert.equal(
+    transcodeWorkerProblemMessage(
+      {
+        code: "WORKER_NEW_THING",
+        ffmpegRelease: null,
+        minimumFfmpegRelease: "8.1",
+      },
+      t,
+    ),
+    "WORKER_NEW_THING",
+  );
+  for (const keys of Object.values(TRANSCODE_WORKER_PROBLEM_KEYS)) {
+    assert.ok(keys.withRelease in en && keys.withoutRelease in en);
+  }
 });
