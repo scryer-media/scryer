@@ -73,6 +73,17 @@ active file and the two newest rotated `.gz` archives) and `size_cap`
 Live lines also via the `serviceLogs(limit)` query (1 to 2000 lines), but
 that output is not sanitized; prefer the bundle.
 
+Remote transcode worker logs are written into the same logs, so they appear
+in `logs/buffer.log` and `logs/file.log`. Each has target
+`scryer::transcode_worker`, message `transcode worker log`, and fields
+`worker_id`, `worker_name`, `worker_time`, `worker_target`, `job_id`, `run`,
+`worker_source` (`worker`, `ffmpeg` or `unknown`), `worker_fields` and
+`worker_message` (the worker's own text, quoted). Find one worker's lines with
+a search for its `worker_id`. A warning
+`transcode worker log records were dropped or cut to fit` gives counts
+(`dropped_batch_overflow`, `dropped_rate_limited`, `dropped_by_worker`,
+`truncated`) at most once a minute per worker.
+
 ### summary.json sections
 
 Counts and tallies only; names as pseudonyms such as `indexer-1(newznab)` or
