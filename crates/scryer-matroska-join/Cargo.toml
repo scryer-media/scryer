@@ -11,3 +11,7 @@ test-support = []
 [[example]]
 name = "join_bench"
 required-features = ["test-support"]
+
+[[example]]
+name = "real_job"
+required-features = ["test-support"]
