@@ -4,6 +4,7 @@ import test from "node:test";
 import {
   fetchProtectedMediaServerAvatar,
   isProtectedMediaServerAvatarUrl,
+  resolveProtectedMediaServerAvatarUrl,
 } from "./authenticated-avatar.ts";
 
 test("only same-origin media-server avatar routes receive authentication", () => {
@@ -98,5 +99,30 @@ test("authenticated avatar fetch rejects a successful non-image response", async
         fetchImage,
       ),
     /not an image/,
+  );
+});
+
+test("avatar routes resolve under the deployment base path", () => {
+  const origin = "https://scryer.example.test";
+  const avatar = "/api/media-server-avatars/connection/user/tag";
+  assert.equal(
+    resolveProtectedMediaServerAvatarUrl(avatar, origin, "/scryer"),
+    "/scryer/api/media-server-avatars/connection/user/tag",
+  );
+  assert.equal(
+    resolveProtectedMediaServerAvatarUrl(`/scryer${avatar}`, origin, "/scryer"),
+    "/scryer/api/media-server-avatars/connection/user/tag",
+  );
+  assert.equal(
+    resolveProtectedMediaServerAvatarUrl(avatar, origin),
+    "/api/media-server-avatars/connection/user/tag",
+  );
+  assert.equal(
+    resolveProtectedMediaServerAvatarUrl(
+      "/scryer/other.png",
+      origin,
+      "/scryer",
+    ),
+    null,
   );
 });

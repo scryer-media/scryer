@@ -4889,10 +4889,11 @@ pub mod integration {
     pub const ONLY_TUNNELS_TAKE_PRIVATE_KEY: &str = "INTEGRATION_ONLY_TUNNELS_TAKE_PRIVATE_KEY";
     /// SSH tunnels require a username.
     pub const SSH_TUNNELS_REQUIRE_USERNAME: &str = "INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME";
-    /// SSH tunnels do not accept passwords; use an Ed25519 private key.
+    /// SSH tunnels do not accept passwords; use an Ed25519 or ML-DSA private key.
     pub const SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS: &str =
         "INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS";
-    /// SSH tunnels require an Ed25519 private key.
+    /// SSH tunnels require a private key, Ed25519 or ML-DSA. The name predates
+    /// ML-DSA and stays, as the code is released.
     pub const SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY: &str =
         "INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY";
     /// WireGuard tunnels authenticate with keys, not a username or password.

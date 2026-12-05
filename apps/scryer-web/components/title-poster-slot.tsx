@@ -5,6 +5,7 @@ import { ArtworkFallback } from "@/components/artwork-fallback";
 import type { Translate } from "@/components/root/types";
 import { TitlePoster } from "@/components/title-poster";
 import { useTranslate } from "@/lib/context/translate-context";
+import { buildAppUrl } from "@/lib/runtime-config";
 import type { ArtworkFallbackTone } from "@/lib/utils/artwork-fallback";
 import {
   nextPosterCountdownRollover,
@@ -92,7 +93,7 @@ export function countdownLayerUrl(
     w: String(Math.max(1, Math.round(width))),
     h: String(Math.max(1, Math.round(height))),
   });
-  return `/images/countdowns/${shape}?${query.toString()}`;
+  return buildAppUrl(`/images/countdowns/${shape}?${query.toString()}`);
 }
 
 /** Days left on `countdown` now, moving on at the server's midnight. */

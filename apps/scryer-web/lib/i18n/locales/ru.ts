@@ -606,10 +606,10 @@ const ru: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "(отключён)",
   "settings.proxyClearPassword": "Удалить сохранённый пароль",
   "settings.proxyTunnelAuthHelp":
-    "Для SSH нужны имя пользователя и закрытый ключ Ed25519. Аутентификация по паролю не поддерживается.",
+    "Для SSH нужны имя пользователя и закрытый ключ Ed25519 или ML-DSA. Аутентификация по паролю не поддерживается.",
   "settings.proxyPrivateKey": "Закрытый ключ",
   "settings.proxyPrivateKeyHelp":
-    "поддерживаются только закрытые ключи Ed25519; создайте ключ командой `ssh-keygen -t ed25519` и вставьте закрытый ключ в формате OpenSSH",
+    "поддерживаются закрытые ключи Ed25519 и ML-DSA (ssh-mldsa44-ed25519); создайте ключ командой `ssh-keygen -t mldsa44-ed25519` (OpenSSH 10.6 или новее) или `ssh-keygen -t ed25519` и вставьте закрытый ключ в формате OpenSSH",
   "settings.proxyPrivateKeyStored": "Закрытый ключ задан",
   "settings.proxyPrivateKeyUnchanged":
     "Закрытый ключ сохранён. Вставьте новый, чтобы заменить его.",
@@ -626,7 +626,7 @@ const ru: LocaleDictionary = {
     "Забыть закреплённый ключ хоста. Следующее подключение доверится ключу, который предложит сервер, и закрепит его, поэтому делайте это, только если знаете, что ключ сервера действительно изменился.",
   "settings.proxyValidationTunnelUsername": "Туннелю нужно имя пользователя.",
   "settings.proxyValidationTunnelAuth":
-    "Для SSH-туннеля нужен закрытый ключ Ed25519.",
+    "Для SSH-туннеля нужен закрытый ключ Ed25519 или ML-DSA.",
   "settings.downloadClientProxyHelp":
     "Назначить можно прокси любого вида. Решатель проверок не влияет на встроенный клиент, запросы которого отправляет не плагин.",
   "status.proxyCreated": "Прокси создан.",
@@ -8573,9 +8573,9 @@ const ru: LocaleDictionary = {
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
     "Не удалось прочитать закрытый ключ SSH.",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "SSH-туннели не принимают пароли; используйте закрытый ключ Ed25519.",
+    "SSH-туннели не принимают пароли; используйте закрытый ключ Ed25519 или ML-DSA.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "Для SSH-туннелей требуется закрытый ключ Ed25519.",
+    "Для SSH-туннелей требуется закрытый ключ Ed25519 или ML-DSA.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "Для SSH-туннелей требуется имя пользователя.",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":

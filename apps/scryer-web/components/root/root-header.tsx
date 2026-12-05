@@ -1,5 +1,6 @@
 import { useFacets } from "@/lib/facets/use-facets";
 import * as React from "react";
+import { useAuthenticatedAvatarSource } from "@/components/common/authenticated-avatar";
 import {
   ChevronsUpDown,
   Eraser,
@@ -1367,6 +1368,11 @@ export const RootHeader = React.memo(function RootHeader({
     () => selectAccountAvatar(accountLinkedAccounts),
     [accountLinkedAccounts],
   );
+  const accountAvatarSource = useAuthenticatedAvatarSource(
+    accountAvatar?.avatarUrl?.trim() || null,
+  );
+  const [failedAccountAvatarSource, setFailedAccountAvatarSource] =
+    React.useState<string | null>(null);
 
   return (
     <>
@@ -1830,12 +1836,16 @@ export const RootHeader = React.memo(function RootHeader({
                     aria-controls="account-menu-content"
                     aria-expanded={accountMenuOpen}
                   >
-                    {accountAvatar?.avatarUrl?.trim() ? (
+                    {accountAvatarSource &&
+                    accountAvatarSource !== failedAccountAvatarSource ? (
                       <img
-                        src={accountAvatar.avatarUrl}
+                        src={accountAvatarSource}
                         alt=""
                         className="h-[30px] w-[30px] shrink-0 rounded-lg border border-white/20 object-cover shadow-[0_8px_18px_rgba(0,0,0,0.24)]"
                         loading="lazy"
+                        onError={() =>
+                          setFailedAccountAvatarSource(accountAvatarSource)
+                        }
                       />
                     ) : (
                       <span

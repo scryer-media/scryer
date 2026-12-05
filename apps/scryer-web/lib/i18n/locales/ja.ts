@@ -1383,9 +1383,9 @@ const ja: LocaleDictionary = {
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
     "SSH の秘密鍵を読み取れませんでした。",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "SSH トンネルではパスワードを使用できません。Ed25519 の秘密鍵を使用してください。",
+    "SSH トンネルではパスワードを使用できません。Ed25519 または ML-DSA の秘密鍵を使用してください。",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "SSH トンネルには Ed25519 の秘密鍵が必要です。",
+    "SSH トンネルには Ed25519 または ML-DSA の秘密鍵が必要です。",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "SSH トンネルにはユーザー名が必要です。",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -5180,10 +5180,10 @@ const ja: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "（無効）",
   "settings.proxyClearPassword": "保存済みのパスワードを削除",
   "settings.proxyTunnelAuthHelp":
-    "SSH にはユーザー名と Ed25519 秘密鍵が必要です。パスワード認証には対応していません。",
+    "SSH にはユーザー名と Ed25519 または ML-DSA 秘密鍵が必要です。パスワード認証には対応していません。",
   "settings.proxyPrivateKey": "秘密鍵",
   "settings.proxyPrivateKeyHelp":
-    "対応している秘密鍵は Ed25519 のみです。`ssh-keygen -t ed25519` で生成し、OpenSSH 形式の秘密鍵を貼り付けてください。",
+    "対応している秘密鍵は Ed25519 と ML-DSA (ssh-mldsa44-ed25519) です。`ssh-keygen -t mldsa44-ed25519` (OpenSSH 10.6 以降) または `ssh-keygen -t ed25519` で生成し、OpenSSH 形式の秘密鍵を貼り付けてください。",
   "settings.proxyPrivateKeyStored": "秘密鍵設定済み",
   "settings.proxyPrivateKeyUnchanged":
     "秘密鍵が保存されています。置き換えるには新しい鍵を貼り付けてください。",
@@ -5201,7 +5201,7 @@ const ja: LocaleDictionary = {
   "settings.proxyValidationTunnelUsername":
     "トンネルにはユーザー名が必要です。",
   "settings.proxyValidationTunnelAuth":
-    "SSH トンネルには Ed25519 秘密鍵が必要です。",
+    "SSH トンネルには Ed25519 または ML-DSA 秘密鍵が必要です。",
   "settings.downloadClientProxyHelp":
     "どの種類のプロキシでも割り当てられます。ネイティブクライアントの通信はプラグインが行うものではないため、チャレンジソルバーは効果がありません。",
   "status.proxyCreated": "プロキシを作成しました。",

@@ -77,7 +77,7 @@ pub fn tunnel_spec(config: &ProxyConfig) -> Result<TunnelSpec, String> {
             .private_key_encrypted
             .clone()
             .filter(|key| !key.trim().is_empty())
-            .ok_or_else(|| "SSH tunnels require an Ed25519 private key".to_string())?,
+            .ok_or_else(|| "SSH tunnels require an Ed25519 or ML-DSA private key".to_string())?,
         private_key_passphrase: config.private_key_passphrase_encrypted.clone(),
         pinned_host_key: config.host_key_fingerprint.clone(),
         request_timeout: crate::transport_proxy::transport_proxy_request_timeout(config),
@@ -892,7 +892,7 @@ pub(crate) mod tests {
             tunnel_spec(&config)
                 .unwrap_err()
                 .to_string()
-                .contains("require an Ed25519 private key")
+                .contains("require an Ed25519 or ML-DSA private key")
         );
         assert!(resolve_tunnel_endpoint(&config).is_err());
         assert!(
@@ -1371,6 +1371,46 @@ pub(crate) mod tests {
         competing.updated_at += chrono::Duration::seconds(1);
         assert!(probe_tunnel_handshake(&competing).await.is_ok());
         ledger.forget(&config.id);
+    }
+
+    #[tokio::test]
+    async fn a_stored_mldsa_key_signs_in_to_an_ssh_tunnel() {
+        use scryer_tunnel::test_support::{
+            CLIENT_MLDSA_PEM, SshServerDouble, SshServerOptions, TunnelledOrigin,
+        };
+        use scryer_tunnel::{SshTunnelProvider, TunnelProvider};
+        let server = SshServerDouble::start(SshServerOptions {
+            password: None,
+            authorized_key_pem: Some(CLIENT_MLDSA_PEM.as_str()),
+            ..SshServerOptions::default()
+        })
+        .await;
+        let origin = TunnelledOrigin::start("mldsa key").await;
+        let mut config = tunnel_config();
+        config.id = "mldsa-client-key".to_string();
+        config.base_url = format!("ssh://{}", server.addr());
+        config.private_key_encrypted = Some(CLIENT_MLDSA_PEM.clone());
+        // The health probe signs in with the stored key.
+        probe_tunnel_handshake(&config)
+            .await
+            .expect("the probe signs in with an ML-DSA key");
+        // So does a tunnel, which then forwards.
+        let provider = SshTunnelProvider::new(
+            tunnel_spec(&config).unwrap(),
+            Arc::new(LedgerObserver::new(&config).unwrap()),
+        );
+        drop(
+            provider
+                .dial("127.0.0.1", origin.addr().port())
+                .await
+                .expect("a tunnel signs in with an ML-DSA key"),
+        );
+        assert_eq!(server.accepted_auth(), vec!["publickey", "publickey"]);
+        assert_eq!(
+            server.forwarded_targets(),
+            vec![("127.0.0.1".to_string(), origin.addr().port())]
+        );
+        TunnelHostKeyLedger::shared().forget(&config.id);
     }
 
     #[test]

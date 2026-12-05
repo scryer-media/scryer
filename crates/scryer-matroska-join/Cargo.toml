@@ -1,0 +1,24 @@
+[package]
+name = "scryer-matroska-join"
+version = "0.23.3"
+edition.workspace = true
+
+[dependencies]
+blake3 = { workspace = true }
+crc-turbo = { workspace = true }
+flate2 = "1"
+# The MP4 packet reader, not yet released: a path to its development tree.
+mediaprobe = { path = "../../../../../mediaprobe/.worktrees/packet-reader", default-features = false, features = ["probe"] }
+
+[features]
+# Builders for synthetic Matroska inputs. Only tests and the measurement
+# example turn it on.
+test-support = []
+
+[[example]]
+name = "join_bench"
+required-features = ["test-support"]
+
+[[example]]
+name = "real_job"
+required-features = ["test-support"]

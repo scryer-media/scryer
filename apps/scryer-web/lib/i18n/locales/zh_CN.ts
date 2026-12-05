@@ -1246,9 +1246,9 @@ const zh_CN: LocaleDictionary = {
     "SOCKS5 Proxy 基础 URL 必须使用 socks5 或 socks5h。",
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID": "无法读取 SSH 私密密钥。",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "SSH 通道不接受密码；请使用 Ed25519 私密密钥。",
+    "SSH 通道不接受密码；请使用 Ed25519 或 ML-DSA 私密密钥。",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "SSH 通道需要 Ed25519 私密密钥。",
+    "SSH 通道需要 Ed25519 或 ML-DSA 私密密钥。",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "SSH 通道需要用户名。",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -4911,10 +4911,10 @@ const zh_CN: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "（已停用）",
   "settings.proxyClearPassword": "清除已保存的密码",
   "settings.proxyTunnelAuthHelp":
-    "SSH 需要用户名和 Ed25519 私钥，不支持密码认证。",
+    "SSH 需要用户名和 Ed25519 或 ML-DSA 私钥，不支持密码认证。",
   "settings.proxyPrivateKey": "私钥",
   "settings.proxyPrivateKeyHelp":
-    "仅支持 Ed25519 私钥；请使用 `ssh-keygen -t ed25519` 生成，并粘贴 OpenSSH 格式的私钥。",
+    "支持 Ed25519 和 ML-DSA (ssh-mldsa44-ed25519) 私钥；请使用 `ssh-keygen -t mldsa44-ed25519`（OpenSSH 10.6 或更高版本）或 `ssh-keygen -t ed25519` 生成，并粘贴 OpenSSH 格式的私钥。",
   "settings.proxyPrivateKeyStored": "已设置私钥",
   "settings.proxyPrivateKeyUnchanged": "已保存私钥。粘贴新的私钥即可替换。",
   "settings.proxyClearPrivateKey": "清除已保存的私钥",
@@ -4928,7 +4928,7 @@ const zh_CN: LocaleDictionary = {
   "settings.proxyHostKeyResetDescription":
     "忘记已固定的主机密钥。下次连接会直接信任并固定服务器提供的密钥，因此只有在确认服务器密钥确实更换时才执行。",
   "settings.proxyValidationTunnelUsername": "隧道需要用户名。",
-  "settings.proxyValidationTunnelAuth": "SSH 隧道需要 Ed25519 私钥。",
+  "settings.proxyValidationTunnelAuth": "SSH 隧道需要 Ed25519 或 ML-DSA 私钥。",
   "settings.downloadClientProxyHelp":
     "可以分配任意类型的代理。原生客户端的请求并非由插件发出，因此挑战求解器对其无效。",
   "status.proxyCreated": "已创建代理。",

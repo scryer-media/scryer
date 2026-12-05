@@ -1364,9 +1364,9 @@ const ko: LocaleDictionary = {
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
     "SSH 개인 키를 읽을 수 없습니다.",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "SSH 터널은 비밀번호를 받지 않습니다. Ed25519 개인 키를 사용하세요.",
+    "SSH 터널은 비밀번호를 받지 않습니다. Ed25519 또는 ML-DSA 개인 키를 사용하세요.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "SSH 터널에는 Ed25519 개인 키가 필요합니다.",
+    "SSH 터널에는 Ed25519 또는 ML-DSA 개인 키가 필요합니다.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "SSH 터널에는 사용자 이름이 필요합니다.",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -5090,10 +5090,10 @@ const ko: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "(비활성화됨)",
   "settings.proxyClearPassword": "저장된 비밀번호 지우기",
   "settings.proxyTunnelAuthHelp":
-    "SSH에는 사용자 이름과 Ed25519 개인 키가 필요합니다. 비밀번호 인증은 지원하지 않습니다.",
+    "SSH에는 사용자 이름과 Ed25519 또는 ML-DSA 개인 키가 필요합니다. 비밀번호 인증은 지원하지 않습니다.",
   "settings.proxyPrivateKey": "개인 키",
   "settings.proxyPrivateKeyHelp":
-    "Ed25519 개인 키만 지원합니다. `ssh-keygen -t ed25519`로 생성한 뒤 OpenSSH 개인 키를 붙여넣으세요.",
+    "Ed25519 및 ML-DSA(ssh-mldsa44-ed25519) 개인 키를 지원합니다. `ssh-keygen -t mldsa44-ed25519`(OpenSSH 10.6 이상) 또는 `ssh-keygen -t ed25519`로 생성한 뒤 OpenSSH 개인 키를 붙여넣으세요.",
   "settings.proxyPrivateKeyStored": "개인 키 설정됨",
   "settings.proxyPrivateKeyUnchanged":
     "개인 키가 저장되어 있습니다. 교체하려면 새 키를 붙여넣으세요.",
@@ -5111,7 +5111,7 @@ const ko: LocaleDictionary = {
   "settings.proxyValidationTunnelUsername":
     "터널에는 사용자 이름이 필요합니다.",
   "settings.proxyValidationTunnelAuth":
-    "SSH 터널에는 Ed25519 개인 키가 필요합니다.",
+    "SSH 터널에는 Ed25519 또는 ML-DSA 개인 키가 필요합니다.",
   "settings.downloadClientProxyHelp":
     "어떤 종류의 프록시든 할당할 수 있습니다. 네이티브 클라이언트의 요청은 플러그인이 보내지 않으므로 챌린지 솔버는 효과가 없습니다.",
   "status.proxyCreated": "프록시를 만들었습니다.",

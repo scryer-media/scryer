@@ -1381,9 +1381,9 @@ const de: LocaleDictionary = {
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
     "Der private SSH-Schlüssel konnte nicht gelesen werden.",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "SSH-Tunnel akzeptieren keine Passwörter; verwende einen privaten Ed25519-Schlüssel.",
+    "SSH-Tunnel akzeptieren keine Passwörter; verwende einen privaten Ed25519- oder ML-DSA-Schlüssel.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "SSH-Tunnel erfordern einen privaten Ed25519-Schlüssel.",
+    "SSH-Tunnel erfordern einen privaten Ed25519- oder ML-DSA-Schlüssel.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "SSH-Tunnel erfordern einen Benutzernamen.",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -5198,10 +5198,10 @@ const de: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "(deaktiviert)",
   "settings.proxyClearPassword": "Gespeichertes Passwort entfernen",
   "settings.proxyTunnelAuthHelp":
-    "SSH erfordert einen Benutzernamen und einen privaten Ed25519-Schlüssel. Passwortauthentifizierung wird nicht unterstützt.",
+    "SSH erfordert einen Benutzernamen und einen privaten Ed25519- oder ML-DSA-Schlüssel. Passwortauthentifizierung wird nicht unterstützt.",
   "settings.proxyPrivateKey": "Privater Schlüssel",
   "settings.proxyPrivateKeyHelp":
-    "Es werden ausschließlich Ed25519-Schlüssel unterstützt; erzeugen Sie einen mit `ssh-keygen -t ed25519` und fügen Sie den privaten OpenSSH-Schlüssel hier ein.",
+    "Unterstützt werden Ed25519- und ML-DSA-Schlüssel (ssh-mldsa44-ed25519); erzeugen Sie einen mit `ssh-keygen -t mldsa44-ed25519` (OpenSSH 10.6 oder neuer) oder `ssh-keygen -t ed25519` und fügen Sie den privaten OpenSSH-Schlüssel hier ein.",
   "settings.proxyPrivateKeyStored": "Privater Schlüssel gesetzt",
   "settings.proxyPrivateKeyUnchanged":
     "Ein privater Schlüssel ist gespeichert. Fügen Sie einen neuen ein, um ihn zu ersetzen.",
@@ -5219,7 +5219,7 @@ const de: LocaleDictionary = {
   "settings.proxyValidationTunnelUsername":
     "Ein Tunnel benötigt einen Benutzernamen.",
   "settings.proxyValidationTunnelAuth":
-    "Ein SSH-Tunnel benötigt einen privaten Ed25519-Schlüssel.",
+    "Ein SSH-Tunnel benötigt einen privaten Ed25519- oder ML-DSA-Schlüssel.",
   "settings.downloadClientProxyHelp":
     "Jede Proxy-Art kann zugewiesen werden. Ein Challenge-Solver hat keine Wirkung auf einen nativen Client, dessen Anfragen nicht von einem Plugin-Gast gestellt werden.",
   "status.proxyCreated": "Proxy erstellt.",
