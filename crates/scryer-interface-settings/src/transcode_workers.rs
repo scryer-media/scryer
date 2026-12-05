@@ -1,0 +1,402 @@
+use async_graphql::{Context, Enum, ID, Object, Result as GqlResult, SimpleObject};
+use scryer_application::transcoding::workers::{
+    self as domain,
+    check_in::{FfmpegProvision, ScratchWriteTest, WorkerDistribution, WorkerRuntime},
+};
+use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
+use scryer_interface_media::types::Long;
+
+/// A worker's state, from what Scryer has stored about it.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum TranscodeWorkerStatusValue {
+    /// Revoked; it can no longer connect.
+    Revoked,
+    /// Registered; its enrolment token has not been used yet.
+    AwaitingEnrolment,
+    /// Its enrolment token expired unused.
+    EnrolmentExpired,
+    /// Enrolled but it has not checked in.
+    NeverConnected,
+    /// It has checked in; see `lastSeenAt`.
+    Seen,
+}
+
+impl From<domain::WorkerStatus> for TranscodeWorkerStatusValue {
+    fn from(value: domain::WorkerStatus) -> Self {
+        match value {
+            domain::WorkerStatus::Revoked => Self::Revoked,
+            domain::WorkerStatus::AwaitingEnrolment => Self::AwaitingEnrolment,
+            domain::WorkerStatus::EnrolmentExpired => Self::EnrolmentExpired,
+            domain::WorkerStatus::NeverConnected => Self::NeverConnected,
+            domain::WorkerStatus::Seen => Self::Seen,
+        }
+    }
+}
+
+/// Where a worker's version stands against the newest release.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum TranscodeWorkerStandingValue {
+    /// It has not reported a version.
+    NotReported,
+    /// Its link protocol is older than Scryer accepts; it needs an upgrade before it is used.
+    Refused,
+    /// Its oldest link protocol is newer than Scryer speaks; Scryer needs an upgrade before it is used.
+    TooNew,
+    /// The newest release is not known, so the version is not judged.
+    LatestUnknown,
+    /// At or ahead of the newest release.
+    Current,
+    /// A newer release exists; the worker is still used.
+    Behind,
+}
+
+impl From<domain::WorkerVersionStanding> for TranscodeWorkerStandingValue {
+    fn from(value: domain::WorkerVersionStanding) -> Self {
+        match value {
+            domain::WorkerVersionStanding::NotReported => Self::NotReported,
+            domain::WorkerVersionStanding::Refused => Self::Refused,
+            domain::WorkerVersionStanding::TooNew => Self::TooNew,
+            domain::WorkerVersionStanding::LatestUnknown => Self::LatestUnknown,
+            domain::WorkerVersionStanding::Current => Self::Current,
+            domain::WorkerVersionStanding::Behind => Self::Behind,
+        }
+    }
+}
+
+/// How a worker runs.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum TranscodeWorkerRuntimeValue {
+    /// In a container.
+    Container,
+    /// Directly on its host.
+    Native,
+    /// Not reported.
+    Unknown,
+}
+
+/// Which worker distribution it is.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum TranscodeWorkerDistributionValue {
+    /// The container with the worker, ffmpeg and the GPU libraries.
+    Container,
+    /// The worker binary with an ffmpeg the operator provides.
+    Standalone,
+    /// Not reported.
+    Unknown,
+}
+
+/// The result of a worker's write test on its scratch folder.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum TranscodeWorkerScratchTestValue {
+    /// A file was written and read back.
+    Passed,
+    /// The write test failed.
+    Failed,
+    /// No test was reported.
+    NotRun,
+}
+
+/// Where a worker's ffmpeg came from.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum TranscodeWorkerFfmpegSourceValue {
+    /// Shipped in the container distribution.
+    Bundled,
+    /// Provided by the operator.
+    Operator,
+    /// Not reported.
+    Unknown,
+}
+
+/// What is known about the newest worker release.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum TranscodeWorkerReleaseStateValue {
+    /// No lookup has succeeded yet.
+    Unknown,
+    /// The worker repository has no published release.
+    NoReleases,
+    /// The newest release is known; see `latestVersion`.
+    Known,
+}
+
+/// A worker's last check-in. Bounded on arrival; holds no paths, host names
+/// or addresses.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeWorkerCheckIn")]
+pub struct TranscodeWorkerCheckInPayload {
+    /// How the worker runs.
+    runtime: TranscodeWorkerRuntimeValue,
+    /// Which distribution it is.
+    distribution: TranscodeWorkerDistributionValue,
+    /// Operating system name.
+    os_name: Option<String>,
+    /// Operating system version.
+    os_version: Option<String>,
+    /// CPU architecture.
+    architecture: Option<String>,
+    /// CPU model.
+    cpu_model: Option<String>,
+    /// Logical CPU threads.
+    cpu_threads: Option<i32>,
+    /// Total memory in bytes.
+    memory_total_bytes: Option<Long>,
+    /// Scratch space size in bytes.
+    scratch_total_bytes: Option<Long>,
+    /// Free scratch space in bytes.
+    scratch_free_bytes: Option<Long>,
+    /// The scratch folder write test.
+    scratch_write_test: TranscodeWorkerScratchTestValue,
+    /// Whether free scratch space is below the worker's floor.
+    scratch_below_floor: bool,
+    /// Whether ffmpeg was found.
+    ffmpeg_found: bool,
+    /// The ffmpeg version.
+    ffmpeg_version: Option<String>,
+    /// Where ffmpeg came from.
+    ffmpeg_source: TranscodeWorkerFfmpegSourceValue,
+    /// Encoders the worker's ffmpeg offers.
+    encoders_offered: Vec<String>,
+    /// Hardware encoders that passed the worker's probe.
+    hardware_encoders_passed: Vec<String>,
+    /// Whether the worker takes only jobs that use a hardware encoder.
+    hardware_only: bool,
+    /// Stable health problem codes, prefixed `WORKER_`.
+    health_problems: Vec<String>,
+}
+
+fn long(value: Option<u64>) -> Option<Long> {
+    value.map(|value| Long(i64::try_from(value).unwrap_or(i64::MAX)))
+}
+
+impl From<domain::WorkerCheckIn> for TranscodeWorkerCheckInPayload {
+    fn from(value: domain::WorkerCheckIn) -> Self {
+        Self {
+            runtime: match value.runtime {
+                WorkerRuntime::Container => TranscodeWorkerRuntimeValue::Container,
+                WorkerRuntime::Native => TranscodeWorkerRuntimeValue::Native,
+                WorkerRuntime::Unknown => TranscodeWorkerRuntimeValue::Unknown,
+            },
+            distribution: match value.distribution {
+                WorkerDistribution::Container => TranscodeWorkerDistributionValue::Container,
+                WorkerDistribution::Standalone => TranscodeWorkerDistributionValue::Standalone,
+                WorkerDistribution::Unknown => TranscodeWorkerDistributionValue::Unknown,
+            },
+            os_name: value.os_name,
+            os_version: value.os_version,
+            architecture: value.arch.name().map(str::to_string),
+            cpu_model: value.cpu_model,
+            cpu_threads: value
+                .cpu_threads
+                .map(|threads| i32::try_from(threads).unwrap_or(i32::MAX)),
+            memory_total_bytes: long(value.memory_total_bytes),
+            scratch_total_bytes: long(value.scratch_total_bytes),
+            scratch_free_bytes: long(value.scratch_free_bytes),
+            scratch_write_test: match value.scratch_write_test {
+                ScratchWriteTest::Passed => TranscodeWorkerScratchTestValue::Passed,
+                ScratchWriteTest::Failed => TranscodeWorkerScratchTestValue::Failed,
+                ScratchWriteTest::NotRun => TranscodeWorkerScratchTestValue::NotRun,
+            },
+            scratch_below_floor: value.scratch_below_floor,
+            ffmpeg_found: value.ffmpeg.found,
+            ffmpeg_version: value.ffmpeg.version,
+            ffmpeg_source: match value.ffmpeg.source {
+                FfmpegProvision::Bundled => TranscodeWorkerFfmpegSourceValue::Bundled,
+                FfmpegProvision::Operator => TranscodeWorkerFfmpegSourceValue::Operator,
+                FfmpegProvision::Unknown => TranscodeWorkerFfmpegSourceValue::Unknown,
+            },
+            encoders_offered: value.ffmpeg.encoders,
+            hardware_encoders_passed: value.hardware_encoders_passed,
+            hardware_only: value.hardware_only,
+            health_problems: value.health_problems,
+        }
+    }
+}
+
+/// A registered transcode worker.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeWorker")]
+pub struct TranscodeWorkerPayload {
+    /// Identifies the worker to the mutations; not for display.
+    id: ID,
+    /// The name an administrator gave it.
+    name: String,
+    /// Its state from stored facts.
+    status: TranscodeWorkerStatusValue,
+    /// Its version against the newest release.
+    standing: TranscodeWorkerStandingValue,
+    /// When it was registered.
+    created_at: chrono::DateTime<chrono::Utc>,
+    /// When its enrolment token stops working; null once enrolled.
+    enrolment_expires_at: Option<chrono::DateTime<chrono::Utc>>,
+    /// When it was revoked.
+    revoked_at: Option<chrono::DateTime<chrono::Utc>>,
+    /// When it last checked in.
+    last_seen_at: Option<chrono::DateTime<chrono::Utc>>,
+    /// The version it reported.
+    worker_version: Option<String>,
+    /// The link protocol version it reported.
+    protocol_version: Option<Long>,
+    /// Whether it reported a job in progress.
+    busy: bool,
+    /// Its last check-in.
+    check_in: Option<TranscodeWorkerCheckInPayload>,
+}
+
+impl From<domain::TranscodeWorkerView> for TranscodeWorkerPayload {
+    fn from(value: domain::TranscodeWorkerView) -> Self {
+        let worker = value.worker;
+        Self {
+            id: ID(worker.id),
+            name: worker.name,
+            status: value.status.into(),
+            standing: value.standing.into(),
+            created_at: worker.created_at,
+            enrolment_expires_at: worker.enrolment_expires_at,
+            revoked_at: worker.revoked_at,
+            last_seen_at: worker.last_heartbeat_at,
+            worker_version: worker.worker_version,
+            protocol_version: worker.protocol_version.map(Long),
+            busy: worker.current_run_id.is_some(),
+            check_in: worker.check_in.map(Into::into),
+        }
+    }
+}
+
+/// The registered workers and the newest release they are judged against.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeWorkers")]
+pub struct TranscodeWorkersPayload {
+    /// Every worker, by name.
+    workers: Vec<TranscodeWorkerPayload>,
+    /// What is known about the newest worker release.
+    latest_release_state: TranscodeWorkerReleaseStateValue,
+    /// The newest worker release's version, when known.
+    latest_version: Option<String>,
+    /// The oldest link protocol version Scryer accepts.
+    minimum_protocol_version: Long,
+}
+
+impl From<domain::TranscodeWorkers> for TranscodeWorkersPayload {
+    fn from(value: domain::TranscodeWorkers) -> Self {
+        let (latest_release_state, latest_version) = match value.latest_release {
+            domain::LatestWorkerRelease::Unknown => {
+                (TranscodeWorkerReleaseStateValue::Unknown, None)
+            }
+            domain::LatestWorkerRelease::NoReleases => {
+                (TranscodeWorkerReleaseStateValue::NoReleases, None)
+            }
+            domain::LatestWorkerRelease::Known(version) => (
+                TranscodeWorkerReleaseStateValue::Known,
+                Some(version.to_string()),
+            ),
+        };
+        Self {
+            workers: value.workers.into_iter().map(Into::into).collect(),
+            latest_release_state,
+            latest_version,
+            minimum_protocol_version: Long(domain::MIN_LINK_PROTOCOL_VERSION),
+        }
+    }
+}
+
+/// A newly registered worker and its enrolment token.
+#[derive(SimpleObject)]
+pub struct RegisterTranscodeWorkerPayload {
+    /// The worker, awaiting enrolment.
+    worker: TranscodeWorkerPayload,
+    /// The single-use enrolment token. Returned only here and never again;
+    /// Scryer keeps only its hash.
+    enrolment_token: String,
+}
+
+#[derive(Default)]
+pub struct TranscodeWorkerQueries;
+
+#[Object]
+impl TranscodeWorkerQueries {
+    /// Every registered transcode worker and the newest release, as last looked up.
+    async fn transcode_workers(&self, ctx: &Context<'_>) -> GqlResult<TranscodeWorkersPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.list_transcode_workers(&actor)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+}
+
+#[derive(Default)]
+pub struct TranscodeWorkerMutations;
+
+#[Object]
+impl TranscodeWorkerMutations {
+    /// Register a transcode worker and issue its single-use enrolment token.
+    async fn register_transcode_worker(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The worker's name, at most 64 characters and unique ignoring case.")]
+        name: String,
+    ) -> GqlResult<RegisterTranscodeWorkerPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let registered = app
+            .register_transcode_worker(&actor, &name)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(RegisterTranscodeWorkerPayload {
+            worker: registered.worker.into(),
+            enrolment_token: registered.enrolment_token,
+        })
+    }
+
+    /// Rename a transcode worker.
+    async fn rename_transcode_worker(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The worker to rename.")] id: ID,
+        #[graphql(desc = "The new name, at most 64 characters and unique ignoring case.")]
+        name: String,
+    ) -> GqlResult<TranscodeWorkerPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.rename_transcode_worker(&actor, id.as_str(), &name)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Revoke a transcode worker: its enrolment token stops working and its
+    /// live connections end. The record is kept until it is removed.
+    async fn revoke_transcode_worker(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The worker to revoke.")] id: ID,
+    ) -> GqlResult<TranscodeWorkerPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.revoke_transcode_worker(&actor, id.as_str())
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
+    }
+
+    /// Remove a transcode worker's record. Its live connections end first.
+    async fn remove_transcode_worker(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The worker to remove.")] id: ID,
+    ) -> GqlResult<bool> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.remove_transcode_worker(&actor, id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(true)
+    }
+}

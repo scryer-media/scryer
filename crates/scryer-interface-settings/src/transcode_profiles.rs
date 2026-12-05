@@ -1,7 +1,8 @@
 use async_graphql::{Context, Enum, ID, InputObject, Object, Result as GqlResult, SimpleObject};
 use scryer_application::transcode_profiles as domain;
+use scryer_application::transcoding;
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
-use scryer_interface_media::types::Long;
+use scryer_interface_media::types::{Long, ScheduleWeekdayValue};
 
 /// A GraphQL enum mirroring a domain enum, converted both ways.
 macro_rules! mirrored_enum {
@@ -42,82 +43,191 @@ mirrored_enum!(
 );
 mirrored_enum!(
     /// How much of the encoder a profile exposes.
-    TranscodeLevelValue => TranscodeLevel { Simple, Intermediate, Expert }
+    TranscodeLevelValue => TranscodeLevel {
+        /// A few plain choices.
+        Simple,
+        /// Adds a quality scale and the main encoder choices.
+        Intermediate,
+        /// Every setting, including the encoder's own.
+        Expert,
+    }
 );
 mirrored_enum!(
     /// What a quality profile does with the file a transcode was made from.
     /// Stored only; nothing acts on it yet.
-    TranscodeOriginalValue => TranscodeOriginal { Keep, Delete }
+    TranscodeOriginalValue => TranscodeOriginal {
+        /// Keep the original next to the transcode.
+        Keep,
+        /// Delete the original once the transcode is in place.
+        Delete,
+    }
 );
 mirrored_enum!(
     /// The video format an encode produces.
-    TranscodeVideoFormatValue => TranscodeVideoFormat { Av1, Hevc }
+    TranscodeVideoFormatValue => TranscodeVideoFormat {
+        /// AV1.
+        Av1,
+        /// HEVC (H.265). Remote workers only.
+        Hevc,
+    }
 );
 mirrored_enum!(
     /// The picture size an encode produces. It never scales up.
-    TranscodeResolutionValue => TranscodeResolution { SameAsSource, P2160, P1080, P720, P480 }
+    TranscodeResolutionValue => TranscodeResolution {
+        /// The source's size.
+        SameAsSource,
+        /// At most 2160 lines.
+        P2160,
+        /// At most 1080 lines.
+        P1080,
+        /// At most 720 lines.
+        P720,
+        /// At most 480 lines.
+        P480,
+    }
 );
 mirrored_enum!(
     /// Simple's quality choice.
-    TranscodeQualityPresetValue => TranscodeQualityPreset { High, Balanced, SmallFile }
+    TranscodeQualityPresetValue => TranscodeQualityPreset {
+        /// Close to the source, larger files.
+        High,
+        /// A balance of quality and size.
+        Balanced,
+        /// Smaller files at some cost to quality.
+        SmallFile,
+    }
 );
 mirrored_enum!(
     /// What an encode does with HDR and Dolby Vision.
-    TranscodeHdrValue => TranscodeHdr { Automatic, ToSdr, Keep, KeepDropDolbyVision }
+    TranscodeHdrValue => TranscodeHdr {
+        /// Keep HDR where the output can carry it, otherwise convert to SDR.
+        Automatic,
+        /// Convert HDR to SDR.
+        ToSdr,
+        /// Keep HDR and Dolby Vision.
+        Keep,
+        /// Keep HDR and drop Dolby Vision.
+        KeepDropDolbyVision,
+    }
 );
 mirrored_enum!(
     /// The bit depth an encode produces.
-    TranscodeBitDepthValue => TranscodeBitDepth { Ten, Eight, SameAsSource }
+    TranscodeBitDepthValue => TranscodeBitDepth {
+        /// 10-bit.
+        Ten,
+        /// 8-bit.
+        Eight,
+        /// The source's bit depth.
+        SameAsSource,
+    }
 );
 mirrored_enum!(
     /// How much time an encode spends for a smaller file.
-    TranscodeEffortValue => TranscodeEffort { Slow, Normal, Fast }
+    TranscodeEffortValue => TranscodeEffort {
+        /// Slower, for the smallest file.
+        Slow,
+        /// A middle setting.
+        Normal,
+        /// Faster, for a larger file.
+        Fast,
+    }
 );
 mirrored_enum!(
     /// Whether a remote worker encodes on a GPU.
-    TranscodeHardwareValue => TranscodeHardware { PreferGpu, GpuOnly, CpuOnly }
+    TranscodeHardwareValue => TranscodeHardware {
+        /// Use a GPU when the worker offers one.
+        PreferGpu,
+        /// Only on a worker with a usable GPU encoder.
+        GpuOnly,
+        /// Never use a GPU.
+        CpuOnly,
+    }
 );
 mirrored_enum!(
     /// Whether audio tracks are converted or a stereo track is added.
-    TranscodeAudioActionValue => TranscodeAudioAction { ConvertEveryTrack, AddStereoTrack }
+    TranscodeAudioActionValue => TranscodeAudioAction {
+        /// Convert every audio track.
+        ConvertEveryTrack,
+        /// Keep the tracks and add a stereo track.
+        AddStereoTrack,
+    }
 );
 mirrored_enum!(
     /// The audio format an encode produces.
-    TranscodeAudioFormatValue => TranscodeAudioFormat { Opus, Aac }
+    TranscodeAudioFormatValue => TranscodeAudioFormat {
+        /// Opus.
+        Opus,
+        /// AAC.
+        Aac,
+    }
 );
 mirrored_enum!(
     /// The channel layout converted audio gets.
-    TranscodeAudioChannelsValue => TranscodeAudioChannels { Stereo, SameAsSource, Surround51 }
+    TranscodeAudioChannelsValue => TranscodeAudioChannels {
+        /// Two channels.
+        Stereo,
+        /// The source's channels.
+        SameAsSource,
+        /// At most 5.1.
+        Surround51,
+    }
 );
 mirrored_enum!(
     /// Whether lossless audio tracks are kept or converted.
-    TranscodeLosslessAudioValue => TranscodeLosslessAudio { Keep, Convert }
+    TranscodeLosslessAudioValue => TranscodeLosslessAudio {
+        /// Keep lossless tracks as they are.
+        Keep,
+        /// Convert lossless tracks too.
+        Convert,
+    }
 );
 mirrored_enum!(
     /// Which audio languages an encode keeps.
-    TranscodeAudioLanguagesValue => TranscodeAudioLanguages { All, OriginalAndUser }
+    TranscodeAudioLanguagesValue => TranscodeAudioLanguages {
+        /// Every language.
+        All,
+        /// The original language and the users' languages.
+        OriginalAndUser,
+    }
 );
 mirrored_enum!(
     /// What rav1e tunes for.
-    Rav1eTuneValue => Rav1eTune { Psnr, Psychovisual }
+    Rav1eTuneValue => Rav1eTune {
+        /// Measured fidelity.
+        Psnr,
+        /// How the picture looks to a viewer.
+        Psychovisual,
+    }
 );
 
 /// ffmpeg's video settings for an Expert remote-worker profile.
 #[derive(InputObject, SimpleObject, Clone, Default)]
 #[graphql(input_name = "FfmpegVideoSettingsInput")]
 pub struct FfmpegVideoSettings {
+    /// The ffmpeg video encoder, such as libsvtav1 or hevc_nvenc.
     pub encoder: Option<String>,
+    /// Constant rate factor.
     pub crf: Option<u8>,
+    /// The encoder preset.
     pub preset: Option<String>,
+    /// Film grain synthesis strength.
     pub film_grain: Option<u8>,
+    /// The encoder tune.
     pub tune: Option<String>,
+    /// Frames between keyframes.
     pub keyframe_interval: Option<u32>,
+    /// The output pixel format.
     pub pixel_format: Option<String>,
+    /// The tone mapping used to convert HDR to SDR.
     pub tone_map: Option<String>,
+    /// The scaler used to resize.
     pub scaler: Option<String>,
+    /// Whether to deinterlace.
     #[graphql(default)]
     pub deinterlace: bool,
+    /// Parameters passed to the encoder itself.
     pub encoder_params: Option<String>,
+    /// Further ffmpeg arguments, on one line.
     pub extra_args: Option<String>,
 }
 
@@ -163,13 +273,21 @@ impl From<domain::FfmpegVideoSettings> for FfmpegVideoSettings {
 #[derive(InputObject, SimpleObject, Clone, Default)]
 #[graphql(input_name = "Rav1eSettingsInput")]
 pub struct Rav1eSettings {
+    /// rav1e speed, 0 to 10.
     pub speed: Option<u8>,
+    /// Base quantizer, 0 to 255.
     pub quantizer: Option<u8>,
+    /// Tile count.
     pub tiles: Option<u16>,
+    /// Fewest frames between keyframes.
     pub min_keyframe_interval: Option<u32>,
+    /// Most frames between keyframes.
     pub max_keyframe_interval: Option<u32>,
+    /// What rav1e tunes for.
     pub tune: Option<Rav1eTuneValue>,
+    /// Film grain synthesis strength.
     pub film_grain: Option<u8>,
+    /// Whether to encode for low latency.
     #[graphql(default)]
     pub low_latency: bool,
 }
@@ -208,14 +326,23 @@ impl From<domain::Rav1eSettings> for Rav1eSettings {
 #[derive(InputObject, SimpleObject, Clone, Default)]
 #[graphql(input_name = "FfmpegAudioSettingsInput")]
 pub struct FfmpegAudioSettings {
+    /// The ffmpeg audio encoder.
     pub encoder: Option<String>,
+    /// Bitrate in kbit/s.
     pub bitrate_kbps: Option<u16>,
+    /// The variable bitrate mode.
     pub vbr: Option<String>,
+    /// Opus frame duration.
     pub frame_duration: Option<String>,
+    /// Opus application.
     pub application: Option<String>,
+    /// How channels are downmixed.
     pub downmix: Option<String>,
+    /// Loudness normalisation.
     pub loudness: Option<String>,
+    /// Which tracks the settings apply to.
     pub track_rule: Option<String>,
+    /// Further ffmpeg arguments, on one line.
     pub extra_args: Option<String>,
 }
 
@@ -256,15 +383,21 @@ impl From<domain::FfmpegAudioSettings> for FfmpegAudioSettings {
 /// depth and effort, and a GPU when one is offered.
 #[derive(InputObject)]
 pub struct TranscodeVideoInput {
+    /// Defaults to AV1.
     format: Option<TranscodeVideoFormatValue>,
+    /// Defaults to the source's size.
     resolution: Option<TranscodeResolutionValue>,
     /// Simple's quality.
     quality_preset: Option<TranscodeQualityPresetValue>,
     /// Intermediate's and Expert's quality, 1 to 10. Required at those levels.
     quality_scale: Option<u8>,
+    /// Defaults to the level's choice.
     hdr: Option<TranscodeHdrValue>,
+    /// Defaults to 10-bit.
     bit_depth: Option<TranscodeBitDepthValue>,
+    /// Defaults to Slow.
     effort: Option<TranscodeEffortValue>,
+    /// Defaults to a GPU when one is offered.
     hardware: Option<TranscodeHardwareValue>,
     /// Expert, remote worker only.
     ffmpeg: Option<FfmpegVideoSettings>,
@@ -309,15 +442,20 @@ impl TranscodeVideoInput {
 /// lossless tracks kept, and every language kept.
 #[derive(InputObject)]
 pub struct TranscodeAudioInput {
+    /// Defaults to converting every track.
     action: Option<TranscodeAudioActionValue>,
+    /// Defaults to Opus.
     format: Option<TranscodeAudioFormatValue>,
     /// Simple's quality.
     quality_preset: Option<TranscodeQualityPresetValue>,
     /// Intermediate's and Expert's bitrate per channel, in kbit/s. Required at
     /// those levels: 32, 48, 64, 80, 96, 128 or 160.
     bitrate_per_channel_kbps: Option<u16>,
+    /// Defaults to the source's channels.
     channels: Option<TranscodeAudioChannelsValue>,
+    /// Defaults to keeping lossless tracks.
     lossless: Option<TranscodeLosslessAudioValue>,
+    /// Defaults to every language.
     languages: Option<TranscodeAudioLanguagesValue>,
     /// Expert, remote worker only.
     ffmpeg: Option<FfmpegAudioSettings>,
@@ -357,8 +495,11 @@ impl TranscodeAudioInput {
 /// A transcode profile as sent to create or replace one.
 #[derive(InputObject)]
 pub struct TranscodeProfileInput {
+    /// Unique ignoring case.
     name: String,
+    /// Where the encode runs; decides which settings apply.
     encoder: TranscodeEncoderValue,
+    /// How many settings the profile exposes.
     level: TranscodeLevelValue,
     /// Omit to copy the video unchanged.
     video: Option<TranscodeVideoInput>,
@@ -379,17 +520,28 @@ impl From<TranscodeProfileInput> for domain::TranscodeProfileDraft {
     }
 }
 
+/// How a profile converts video.
 #[derive(SimpleObject)]
 pub struct TranscodeVideoPayload {
+    /// The video format.
     format: TranscodeVideoFormatValue,
+    /// The picture size.
     resolution: TranscodeResolutionValue,
+    /// Simple's quality.
     quality_preset: Option<TranscodeQualityPresetValue>,
+    /// Intermediate's and Expert's quality, 1 to 10.
     quality_scale: Option<u8>,
+    /// What happens to HDR.
     hdr: TranscodeHdrValue,
+    /// The bit depth.
     bit_depth: TranscodeBitDepthValue,
+    /// The encode effort.
     effort: TranscodeEffortValue,
+    /// Whether a GPU is used.
     hardware: TranscodeHardwareValue,
+    /// Expert ffmpeg settings.
     ffmpeg: Option<FfmpegVideoSettings>,
+    /// Expert rav1e settings.
     rav1e: Option<Rav1eSettings>,
 }
 
@@ -410,15 +562,24 @@ impl From<domain::TranscodeVideo> for TranscodeVideoPayload {
     }
 }
 
+/// How a profile converts audio.
 #[derive(SimpleObject)]
 pub struct TranscodeAudioPayload {
+    /// Convert every track or add a stereo track.
     action: TranscodeAudioActionValue,
+    /// The audio format.
     format: TranscodeAudioFormatValue,
+    /// Simple's quality.
     quality_preset: Option<TranscodeQualityPresetValue>,
+    /// Intermediate's and Expert's bitrate per channel, in kbit/s.
     bitrate_per_channel_kbps: Option<u16>,
+    /// The channel layout.
     channels: TranscodeAudioChannelsValue,
+    /// What happens to lossless tracks.
     lossless: TranscodeLosslessAudioValue,
+    /// Which languages are kept.
     languages: TranscodeAudioLanguagesValue,
+    /// Expert ffmpeg settings.
     ffmpeg: Option<FfmpegAudioSettings>,
 }
 
@@ -440,9 +601,13 @@ impl From<domain::TranscodeAudio> for TranscodeAudioPayload {
 /// A saved transcode profile.
 #[derive(SimpleObject)]
 pub struct TranscodeProfilePayload {
+    /// The profile's id.
     id: ID,
+    /// The profile's name.
     name: String,
+    /// Where the encode runs.
     encoder: TranscodeEncoderValue,
+    /// How many settings the profile exposes.
     level: TranscodeLevelValue,
     /// Null when the video is copied unchanged.
     video: Option<TranscodeVideoPayload>,
@@ -450,7 +615,9 @@ pub struct TranscodeProfilePayload {
     audio: Option<TranscodeAudioPayload>,
     /// Rises when what the profile produces changes; a rename leaves it.
     revision: Long,
+    /// When it was created.
     created_at: chrono::DateTime<chrono::Utc>,
+    /// When it was last saved.
     updated_at: chrono::DateTime<chrono::Utc>,
 }
 
@@ -474,8 +641,11 @@ impl From<domain::TranscodeProfile> for TranscodeProfilePayload {
 /// the original. Stored only; nothing transcodes or deletes a file because of it.
 #[derive(SimpleObject)]
 pub struct QualityProfileTranscodingPayload {
+    /// The quality profile.
     quality_profile_id: ID,
+    /// The transcode profile it names.
     transcode_profile_id: ID,
+    /// What is to happen to the original.
     original: TranscodeOriginalValue,
 }
 
@@ -487,6 +657,98 @@ impl From<domain::QualityProfileTranscoding> for QualityProfileTranscodingPayloa
             original: value.original.into(),
         }
     }
+}
+
+/// One weekly window transcoding may run in, in the instance's local time.
+/// An end not after the start runs past midnight into the next day; an end
+/// equal to the start lasts a full day.
+#[derive(InputObject, SimpleObject, Clone)]
+#[graphql(input_name = "TranscodeWindowInput")]
+pub struct TranscodeWindow {
+    /// The days the window starts on.
+    days: Vec<ScheduleWeekdayValue>,
+    /// `HH:MM`.
+    start_local: String,
+    /// `HH:MM`.
+    end_local: String,
+}
+
+impl From<TranscodeWindow> for transcoding::schedule::TranscodeWindow {
+    fn from(value: TranscodeWindow) -> Self {
+        Self {
+            days: value.days.into_iter().map(Into::into).collect(),
+            start_local: value.start_local,
+            end_local: value.end_local,
+        }
+    }
+}
+
+impl From<transcoding::schedule::TranscodeWindow> for TranscodeWindow {
+    fn from(value: transcoding::schedule::TranscodeWindow) -> Self {
+        Self {
+            days: value.days.into_iter().map(Into::into).collect(),
+            start_local: value.start_local,
+            end_local: value.end_local,
+        }
+    }
+}
+
+/// Why transcoding is not allowed now.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum TranscodeBlockValue {
+    /// The pause switch is on.
+    Paused,
+    /// Now is outside every window.
+    OutsideWindow,
+}
+
+/// The transcoding settings and whether they allow transcoding at the moment
+/// they were read.
+#[derive(SimpleObject)]
+pub struct TranscodeSettingsPayload {
+    /// Whether the pause switch is on.
+    paused: bool,
+    /// No windows means transcoding is allowed at any time.
+    windows: Vec<TranscodeWindow>,
+    /// Whether transcoding is allowed at the moment the settings were read.
+    allowed_now: bool,
+    /// Null while allowed.
+    blocked_by: Option<TranscodeBlockValue>,
+    /// When the answer next changes on its own; null when it never does.
+    changes_at: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+impl From<transcoding::TranscodeSettingsState> for TranscodeSettingsPayload {
+    fn from(value: transcoding::TranscodeSettingsState) -> Self {
+        Self {
+            paused: value.settings.paused,
+            windows: value
+                .settings
+                .schedule
+                .windows
+                .into_iter()
+                .map(Into::into)
+                .collect(),
+            allowed_now: value.allowance.allowed,
+            blocked_by: value.allowance.blocked_by.map(|block| match block {
+                transcoding::schedule::TranscodeBlock::Paused => TranscodeBlockValue::Paused,
+                transcoding::schedule::TranscodeBlock::OutsideWindow => {
+                    TranscodeBlockValue::OutsideWindow
+                }
+            }),
+            changes_at: value.allowance.changes_at,
+        }
+    }
+}
+
+/// The transcoding settings to save.
+#[derive(InputObject)]
+pub struct UpdateTranscodeSettingsInput {
+    /// Whether the pause switch is on.
+    paused: bool,
+    /// At most 28 windows; an empty list allows transcoding at any time.
+    windows: Vec<TranscodeWindow>,
 }
 
 #[derive(Default)]
@@ -508,6 +770,16 @@ impl TranscodeProfileQueries {
             .into_iter()
             .map(Into::into)
             .collect())
+    }
+
+    /// The transcoding settings and whether transcoding is allowed now.
+    async fn transcode_settings(&self, ctx: &Context<'_>) -> GqlResult<TranscodeSettingsPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.get_transcode_settings(&actor)
+            .await
+            .map(Into::into)
+            .map_err(to_gql_error)
     }
 
     /// Each quality profile's choice of transcode profile.
@@ -536,7 +808,7 @@ impl TranscodeProfileMutations {
     async fn create_transcode_profile(
         &self,
         ctx: &Context<'_>,
-        input: TranscodeProfileInput,
+        #[graphql(desc = "The profile to create.")] input: TranscodeProfileInput,
     ) -> GqlResult<TranscodeProfilePayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -550,8 +822,8 @@ impl TranscodeProfileMutations {
     async fn update_transcode_profile(
         &self,
         ctx: &Context<'_>,
-        id: ID,
-        input: TranscodeProfileInput,
+        #[graphql(desc = "The profile to replace.")] id: ID,
+        #[graphql(desc = "Its new name and settings.")] input: TranscodeProfileInput,
     ) -> GqlResult<TranscodeProfilePayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -561,8 +833,35 @@ impl TranscodeProfileMutations {
             .map_err(to_gql_error)
     }
 
+    /// Save the transcoding pause switch and schedule.
+    async fn update_transcode_settings(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The pause switch and the full list of windows to save.")]
+        input: UpdateTranscodeSettingsInput,
+    ) -> GqlResult<TranscodeSettingsPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        app.update_transcode_settings(
+            &actor,
+            transcoding::UpdateTranscodeSettings {
+                paused: input.paused,
+                schedule: transcoding::schedule::TranscodeSchedule {
+                    windows: input.windows.into_iter().map(Into::into).collect(),
+                },
+            },
+        )
+        .await
+        .map(Into::into)
+        .map_err(to_gql_error)
+    }
+
     /// Delete a transcode profile no quality profile names.
-    async fn delete_transcode_profile(&self, ctx: &Context<'_>, id: ID) -> GqlResult<bool> {
+    async fn delete_transcode_profile(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The profile to delete.")] id: ID,
+    ) -> GqlResult<bool> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         app.delete_transcode_profile(&actor, id.as_str())
@@ -577,7 +876,7 @@ impl TranscodeProfileMutations {
     async fn set_quality_profile_transcoding(
         &self,
         ctx: &Context<'_>,
-        quality_profile_id: ID,
+        #[graphql(desc = "The quality profile whose choice is set.")] quality_profile_id: ID,
         #[graphql(desc = "Omit to clear the quality profile's choice.")]
         transcode_profile_id: Option<ID>,
         #[graphql(desc = "Defaults to KEEP.")] original: Option<TranscodeOriginalValue>,

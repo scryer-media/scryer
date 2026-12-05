@@ -668,6 +668,21 @@ impl AppServicesBuilder {
         Arc<dyn crate::transcode_profiles::TranscodeProfileRepository>
     );
     app_services_builder_setter!(
+        with_transcode_workers,
+        config.transcode_workers,
+        Arc<dyn crate::transcoding::workers::TranscodeWorkerRepository>
+    );
+    app_services_builder_setter!(
+        with_transcode_worker_releases,
+        config.transcode_worker_releases,
+        Arc<crate::transcoding::workers::WorkerReleaseLookup>
+    );
+    app_services_builder_setter!(
+        with_transcode_worker_connections,
+        config.transcode_worker_connections,
+        Arc<dyn crate::transcoding::workers::TranscodeWorkerConnections>
+    );
+    app_services_builder_setter!(
         with_seeding_profiles,
         integrations.seeding_profiles,
         Arc<dyn SeedingProfileRepository>

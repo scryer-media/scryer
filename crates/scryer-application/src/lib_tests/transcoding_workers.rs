@@ -1,0 +1,338 @@
+use std::sync::Mutex as StdMutex;
+
+use chrono::Utc;
+
+use super::*;
+use crate::transcoding::workers::check_in::{
+    MAX_CHECK_IN_JSON_BYTES, MAX_ENCODERS, MAX_TEXT_BYTES, WorkerFfmpeg, health,
+};
+use crate::transcoding::workers::{
+    ENROLMENT_TOKEN_PREFIX, InMemoryTranscodeWorkerRepository, LatestWorkerRelease,
+    TranscodeWorkerConnections, TranscodeWorkerRepository, WorkerCheckIn, WorkerStatus,
+    WorkerVersionStanding, enrolment_token_hash, refusal,
+};
+use crate::transcoding::workers::{LINK_PROTOCOL_VERSION, WorkerProtocolRange};
+
+#[derive(Default)]
+struct RecordedConnections {
+    ended: StdMutex<Vec<String>>,
+}
+
+#[async_trait::async_trait]
+impl TranscodeWorkerConnections for RecordedConnections {
+    async fn end_connections(&self, worker_id: &str) {
+        self.ended.lock().unwrap().push(worker_id.to_string());
+    }
+}
+
+struct Fixture {
+    app: AppUseCase,
+    admin: User,
+    workers: Arc<InMemoryTranscodeWorkerRepository>,
+    connections: Arc<RecordedConnections>,
+}
+
+fn fixture() -> Fixture {
+    let (mut app, admin) = bootstrap();
+    let workers = Arc::new(InMemoryTranscodeWorkerRepository::default());
+    let connections = Arc::new(RecordedConnections::default());
+    app.services.config.transcode_workers = workers.clone();
+    app.services.config.transcode_worker_connections = connections.clone();
+    // Never reached: nothing in these tests refreshes the release.
+    app.services.config.transcode_worker_releases = Arc::new(
+        crate::transcoding::workers::WorkerReleaseLookup::new("http://127.0.0.1:9/unused"),
+    );
+    Fixture {
+        app,
+        admin,
+        workers,
+        connections,
+    }
+}
+
+#[tokio::test]
+async fn registering_a_worker_issues_a_token_kept_only_as_its_hash() {
+    let f = fixture();
+    let registered = f
+        .app
+        .register_transcode_worker(&f.admin, "  Basement\u{7} box ")
+        .await
+        .expect("registered");
+    assert_eq!(registered.worker.worker.name, "Basement box");
+    assert_eq!(registered.worker.status, WorkerStatus::AwaitingEnrolment);
+    assert_eq!(
+        registered.worker.standing,
+        WorkerVersionStanding::NotReported
+    );
+    let token = &registered.enrolment_token;
+    assert!(token.starts_with(ENROLMENT_TOKEN_PREFIX));
+    assert!(token.len() > ENROLMENT_TOKEN_PREFIX.len() + 40);
+    assert!(
+        f.workers
+            .holds_token_hash(&enrolment_token_hash(token))
+            .await
+    );
+    assert!(!f.workers.holds_token_hash(token).await);
+
+    let again = f
+        .app
+        .register_transcode_worker(&f.admin, "Attic box")
+        .await
+        .expect("registered");
+    assert_ne!(again.enrolment_token, *token);
+
+    let listed = f
+        .app
+        .list_transcode_workers(&f.admin)
+        .await
+        .expect("listed");
+    assert_eq!(listed.latest_release, LatestWorkerRelease::Unknown);
+    assert_eq!(
+        listed
+            .workers
+            .iter()
+            .map(|view| view.worker.name.as_str())
+            .collect::<Vec<_>>(),
+        ["Attic box", "Basement box"]
+    );
+}
+
+#[tokio::test]
+async fn names_are_required_bounded_and_unique() {
+    let f = fixture();
+    let error = f
+        .app
+        .register_transcode_worker(&f.admin, " \t ")
+        .await
+        .expect_err("blank");
+    assert_eq!(error.validation_reason(), Some(refusal::NAME_REQUIRED));
+    let error = f
+        .app
+        .register_transcode_worker(&f.admin, &"x".repeat(65))
+        .await
+        .expect_err("long");
+    assert_eq!(error.validation_reason(), Some(refusal::NAME_TOO_LONG));
+
+    let one = f
+        .app
+        .register_transcode_worker(&f.admin, "One")
+        .await
+        .expect("registered");
+    f.app
+        .register_transcode_worker(&f.admin, "Two")
+        .await
+        .expect("registered");
+    let error = f
+        .app
+        .rename_transcode_worker(&f.admin, &one.worker.worker.id, "two")
+        .await
+        .expect_err("taken");
+    assert_eq!(error.validation_reason(), Some(refusal::NAME_TAKEN));
+    let renamed = f
+        .app
+        .rename_transcode_worker(&f.admin, &one.worker.worker.id, "Uno")
+        .await
+        .expect("renamed");
+    assert_eq!(renamed.worker.name, "Uno");
+    let error = f
+        .app
+        .rename_transcode_worker(&f.admin, "missing", "Other")
+        .await
+        .expect_err("missing");
+    assert_eq!(error.reason(), Some(refusal::NOT_FOUND));
+}
+
+#[tokio::test]
+async fn revoking_ends_connections_and_drops_the_token() {
+    let f = fixture();
+    let registered = f
+        .app
+        .register_transcode_worker(&f.admin, "One")
+        .await
+        .expect("registered");
+    let id = registered.worker.worker.id.clone();
+    assert_eq!(f.workers.token_count().await, 1);
+
+    let revoked = f
+        .app
+        .revoke_transcode_worker(&f.admin, &id)
+        .await
+        .expect("revoked");
+    assert_eq!(revoked.status, WorkerStatus::Revoked);
+    assert!(revoked.worker.revoked_at.is_some());
+    assert_eq!(f.workers.token_count().await, 0);
+    assert_eq!(*f.connections.ended.lock().unwrap(), vec![id.clone()]);
+
+    let error = f
+        .app
+        .revoke_transcode_worker(&f.admin, &id)
+        .await
+        .expect_err("twice");
+    assert_eq!(error.validation_reason(), Some(refusal::ALREADY_REVOKED));
+
+    f.app
+        .remove_transcode_worker(&f.admin, &id)
+        .await
+        .expect("removed");
+    assert!(
+        f.app
+            .list_transcode_workers(&f.admin)
+            .await
+            .expect("listed")
+            .workers
+            .is_empty()
+    );
+    let error = f
+        .app
+        .remove_transcode_worker(&f.admin, &id)
+        .await
+        .expect_err("gone");
+    assert_eq!(error.reason(), Some(refusal::NOT_FOUND));
+}
+
+#[tokio::test]
+async fn a_check_in_is_bounded_before_it_is_stored() {
+    let f = fixture();
+    let registered = f
+        .app
+        .register_transcode_worker(&f.admin, "One")
+        .await
+        .expect("registered");
+    let id = registered.worker.worker.id.clone();
+    let check_in = WorkerCheckIn {
+        os_name: Some(format!("Linux\n/home/someone {}", "y".repeat(500))),
+        ffmpeg: WorkerFfmpeg {
+            found: true,
+            version: Some("7.1".to_string()),
+            encoders: (0..200)
+                .map(|n| format!("enc{n}"))
+                .chain(["../etc".to_string(), "x".repeat(65)])
+                .collect(),
+            ..WorkerFfmpeg::default()
+        },
+        hardware_encoders_passed: (0..200).map(|n| format!("{n:0>64}")).collect(),
+        health_problems: vec![
+            health::CLOCK_SKEW.to_string(),
+            "lower case; DROP".to_string(),
+            "WORKER_SOMETHING_NEWER".to_string(),
+        ],
+        ..WorkerCheckIn::default()
+    };
+    f.app
+        .record_transcode_worker_check_in(
+            &id,
+            Some("1.0.0\u{1b}[31m"),
+            Some(WorkerProtocolRange {
+                current: LINK_PROTOCOL_VERSION,
+                min: LINK_PROTOCOL_VERSION,
+            }),
+            None,
+            check_in,
+        )
+        .await
+        .expect("recorded");
+
+    let listed = f
+        .app
+        .list_transcode_workers(&f.admin)
+        .await
+        .expect("listed");
+    let worker = &listed.workers[0].worker;
+    assert_eq!(worker.worker_version.as_deref(), Some("1.0.031m"));
+    let stored = worker.check_in.as_ref().expect("stored");
+    let os_name = stored.os_name.as_deref().expect("kept");
+    assert!(os_name.len() <= MAX_TEXT_BYTES);
+    assert!(!os_name.contains('\n') && !os_name.contains('/'));
+    assert_eq!(stored.ffmpeg.encoders.len(), MAX_ENCODERS);
+    assert!(
+        stored
+            .ffmpeg
+            .encoders
+            .iter()
+            .all(|name| name.starts_with("enc"))
+    );
+    assert!(
+        stored.to_stored_json().expect("fits").len() <= MAX_CHECK_IN_JSON_BYTES,
+        "every list at its bound still fits"
+    );
+    assert!(
+        stored
+            .health_problems
+            .contains(&"WORKER_SOMETHING_NEWER".to_string()),
+        "a code a newer worker sends is kept"
+    );
+    assert!(
+        stored
+            .health_problems
+            .contains(&health::CLOCK_SKEW.to_string())
+    );
+    assert!(
+        stored
+            .health_problems
+            .iter()
+            .all(|code| code.chars().all(|c| c.is_ascii_uppercase() || c == '_'))
+    );
+
+    let error = f
+        .app
+        .record_transcode_worker_check_in("missing", None, None, None, WorkerCheckIn::default())
+        .await
+        .expect_err("unknown worker");
+    assert_eq!(error.reason(), Some(refusal::NOT_FOUND));
+}
+
+#[tokio::test]
+async fn housekeeping_deletes_expired_enrolment_tokens_only() {
+    let f = fixture();
+    f.app
+        .register_transcode_worker(&f.admin, "One")
+        .await
+        .expect("registered");
+    assert_eq!(f.app.purge_expired_transcode_worker_enrolments().await, 0);
+    assert_eq!(f.workers.token_count().await, 1);
+    assert_eq!(
+        f.workers
+            .delete_expired_enrolment_tokens(Utc::now() + chrono::Duration::days(2))
+            .await
+            .expect("purged"),
+        1
+    );
+    assert_eq!(f.workers.token_count().await, 0);
+    let listed = f
+        .app
+        .list_transcode_workers(&f.admin)
+        .await
+        .expect("listed");
+    assert_eq!(listed.workers.len(), 1, "the worker itself is kept");
+}
+
+#[tokio::test]
+async fn workers_need_catalog_settings_permission() {
+    let f = fixture();
+    let registered = f
+        .app
+        .register_transcode_worker(&f.admin, "One")
+        .await
+        .expect("registered");
+    let id = registered.worker.worker.id;
+    let mut actor = test_admin_user();
+    actor.authorization.app = AppPermissionMask::from_permissions([AppPermission::ManageUsers]);
+
+    assert!(f.app.list_transcode_workers(&actor).await.is_err());
+    assert!(
+        f.app
+            .register_transcode_worker(&actor, "Two")
+            .await
+            .is_err()
+    );
+    assert!(
+        f.app
+            .rename_transcode_worker(&actor, &id, "Two")
+            .await
+            .is_err()
+    );
+    assert!(f.app.revoke_transcode_worker(&actor, &id).await.is_err());
+    assert!(f.app.remove_transcode_worker(&actor, &id).await.is_err());
+    assert!(f.connections.ended.lock().unwrap().is_empty());
+    assert_eq!(f.workers.token_count().await, 1);
+}

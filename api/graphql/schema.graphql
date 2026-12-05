@@ -8689,14 +8689,41 @@ type FacetScoringPersonaSelectionPayload {
 ffmpeg's audio settings for an Expert remote-worker profile.
 """
 type FfmpegAudioSettings {
+	"""
+	The ffmpeg audio encoder.
+	"""
 	encoder: String
+	"""
+	Bitrate in kbit/s.
+	"""
 	bitrateKbps: Int
+	"""
+	The variable bitrate mode.
+	"""
 	vbr: String
+	"""
+	Opus frame duration.
+	"""
 	frameDuration: String
+	"""
+	Opus application.
+	"""
 	application: String
+	"""
+	How channels are downmixed.
+	"""
 	downmix: String
+	"""
+	Loudness normalisation.
+	"""
 	loudness: String
+	"""
+	Which tracks the settings apply to.
+	"""
 	trackRule: String
+	"""
+	Further ffmpeg arguments, on one line.
+	"""
 	extraArgs: String
 }
 
@@ -8704,14 +8731,41 @@ type FfmpegAudioSettings {
 ffmpeg's audio settings for an Expert remote-worker profile.
 """
 input FfmpegAudioSettingsInput {
+	"""
+	The ffmpeg audio encoder.
+	"""
 	encoder: String
+	"""
+	Bitrate in kbit/s.
+	"""
 	bitrateKbps: Int
+	"""
+	The variable bitrate mode.
+	"""
 	vbr: String
+	"""
+	Opus frame duration.
+	"""
 	frameDuration: String
+	"""
+	Opus application.
+	"""
 	application: String
+	"""
+	How channels are downmixed.
+	"""
 	downmix: String
+	"""
+	Loudness normalisation.
+	"""
 	loudness: String
+	"""
+	Which tracks the settings apply to.
+	"""
 	trackRule: String
+	"""
+	Further ffmpeg arguments, on one line.
+	"""
 	extraArgs: String
 }
 
@@ -8719,17 +8773,53 @@ input FfmpegAudioSettingsInput {
 ffmpeg's video settings for an Expert remote-worker profile.
 """
 type FfmpegVideoSettings {
+	"""
+	The ffmpeg video encoder, such as libsvtav1 or hevc_nvenc.
+	"""
 	encoder: String
+	"""
+	Constant rate factor.
+	"""
 	crf: Int
+	"""
+	The encoder preset.
+	"""
 	preset: String
+	"""
+	Film grain synthesis strength.
+	"""
 	filmGrain: Int
+	"""
+	The encoder tune.
+	"""
 	tune: String
+	"""
+	Frames between keyframes.
+	"""
 	keyframeInterval: Int
+	"""
+	The output pixel format.
+	"""
 	pixelFormat: String
+	"""
+	The tone mapping used to convert HDR to SDR.
+	"""
 	toneMap: String
+	"""
+	The scaler used to resize.
+	"""
 	scaler: String
+	"""
+	Whether to deinterlace.
+	"""
 	deinterlace: Boolean!
+	"""
+	Parameters passed to the encoder itself.
+	"""
 	encoderParams: String
+	"""
+	Further ffmpeg arguments, on one line.
+	"""
 	extraArgs: String
 }
 
@@ -8737,17 +8827,53 @@ type FfmpegVideoSettings {
 ffmpeg's video settings for an Expert remote-worker profile.
 """
 input FfmpegVideoSettingsInput {
+	"""
+	The ffmpeg video encoder, such as libsvtav1 or hevc_nvenc.
+	"""
 	encoder: String
+	"""
+	Constant rate factor.
+	"""
 	crf: Int
+	"""
+	The encoder preset.
+	"""
 	preset: String
+	"""
+	Film grain synthesis strength.
+	"""
 	filmGrain: Int
+	"""
+	The encoder tune.
+	"""
 	tune: String
+	"""
+	Frames between keyframes.
+	"""
 	keyframeInterval: Int
+	"""
+	The output pixel format.
+	"""
 	pixelFormat: String
+	"""
+	The tone mapping used to convert HDR to SDR.
+	"""
 	toneMap: String
+	"""
+	The scaler used to resize.
+	"""
 	scaler: String
+	"""
+	Whether to deinterlace.
+	"""
 	deinterlace: Boolean! = false
+	"""
+	Parameters passed to the encoder itself.
+	"""
 	encoderParams: String
+	"""
+	Further ffmpeg arguments, on one line.
+	"""
 	extraArgs: String
 }
 
@@ -24543,21 +24669,53 @@ type MutationRoot {
 	"""
 	Create a transcode profile.
 	"""
-	createTranscodeProfile(input: TranscodeProfileInput!): TranscodeProfilePayload!
+	createTranscodeProfile(
+		"""
+		The profile to create.
+		"""
+		input: TranscodeProfileInput!
+	): TranscodeProfilePayload!
 	"""
 	Replace a transcode profile's name and settings.
 	"""
-	updateTranscodeProfile(id: ID!, input: TranscodeProfileInput!): TranscodeProfilePayload!
+	updateTranscodeProfile(
+		"""
+		The profile to replace.
+		"""
+		id: ID!,
+		"""
+		Its new name and settings.
+		"""
+		input: TranscodeProfileInput!
+	): TranscodeProfilePayload!
+	"""
+	Save the transcoding pause switch and schedule.
+	"""
+	updateTranscodeSettings(
+		"""
+		The pause switch and the full list of windows to save.
+		"""
+		input: UpdateTranscodeSettingsInput!
+	): TranscodeSettingsPayload!
 	"""
 	Delete a transcode profile no quality profile names.
 	"""
-	deleteTranscodeProfile(id: ID!): Boolean!
+	deleteTranscodeProfile(
+		"""
+		The profile to delete.
+		"""
+		id: ID!
+	): Boolean!
 	"""
 	Set the transcode profile a quality profile names and whether its
 	original is kept, or clear it by leaving out the transcode profile.
 	Only stored: nothing transcodes or deletes a file because of it.
 	"""
-	setQualityProfileTranscoding(		qualityProfileId: ID!,
+	setQualityProfileTranscoding(
+		"""
+		The quality profile whose choice is set.
+		"""
+		qualityProfileId: ID!,
 		"""
 		Omit to clear the quality profile's choice.
 		"""
@@ -24567,6 +24725,47 @@ type MutationRoot {
 		"""
 		original: TranscodeOriginalValue
 	): QualityProfileTranscodingPayload
+	"""
+	Register a transcode worker and issue its single-use enrolment token.
+	"""
+	registerTranscodeWorker(
+		"""
+		The worker's name, at most 64 characters and unique ignoring case.
+		"""
+		name: String!
+	): RegisterTranscodeWorkerPayload!
+	"""
+	Rename a transcode worker.
+	"""
+	renameTranscodeWorker(
+		"""
+		The worker to rename.
+		"""
+		id: ID!,
+		"""
+		The new name, at most 64 characters and unique ignoring case.
+		"""
+		name: String!
+	): TranscodeWorker!
+	"""
+	Revoke a transcode worker: its enrolment token stops working and its
+	live connections end. The record is kept until it is removed.
+	"""
+	revokeTranscodeWorker(
+		"""
+		The worker to revoke.
+		"""
+		id: ID!
+	): TranscodeWorker!
+	"""
+	Remove a transcode worker's record. Its live connections end first.
+	"""
+	removeTranscodeWorker(
+		"""
+		The worker to remove.
+		"""
+		id: ID!
+	): Boolean!
 	"""
 	Start linking a provider account to the current member from an approved instance origin.
 	"""
@@ -28378,8 +28577,17 @@ The transcode profile a quality profile names, and what is to happen to
 the original. Stored only; nothing transcodes or deletes a file because of it.
 """
 type QualityProfileTranscodingPayload {
+	"""
+	The quality profile.
+	"""
 	qualityProfileId: ID!
+	"""
+	The transcode profile it names.
+	"""
 	transcodeProfileId: ID!
+	"""
+	What is to happen to the original.
+	"""
 	original: TranscodeOriginalValue!
 }
 
@@ -29729,9 +29937,17 @@ type QueryRoot {
 	"""
 	transcodeProfiles: [TranscodeProfilePayload!]!
 	"""
+	The transcoding settings and whether transcoding is allowed now.
+	"""
+	transcodeSettings: TranscodeSettingsPayload!
+	"""
 	Each quality profile's choice of transcode profile.
 	"""
 	qualityProfileTranscodings: [QualityProfileTranscodingPayload!]!
+	"""
+	Every registered transcode worker and the newest release, as last looked up.
+	"""
+	transcodeWorkers: TranscodeWorkers!
 	"""
 	Read title counts and indexer activity for the dashboard.
 	"""
@@ -30943,13 +31159,37 @@ type QueueUnlinkedReleasePayload {
 rav1e's settings for an Expert in-Scryer profile.
 """
 type Rav1ESettings {
+	"""
+	rav1e speed, 0 to 10.
+	"""
 	speed: Int
+	"""
+	Base quantizer, 0 to 255.
+	"""
 	quantizer: Int
+	"""
+	Tile count.
+	"""
 	tiles: Int
+	"""
+	Fewest frames between keyframes.
+	"""
 	minKeyframeInterval: Int
+	"""
+	Most frames between keyframes.
+	"""
 	maxKeyframeInterval: Int
+	"""
+	What rav1e tunes for.
+	"""
 	tune: Rav1ETuneValue
+	"""
+	Film grain synthesis strength.
+	"""
 	filmGrain: Int
+	"""
+	Whether to encode for low latency.
+	"""
 	lowLatency: Boolean!
 }
 
@@ -30957,7 +31197,13 @@ type Rav1ESettings {
 What rav1e tunes for.
 """
 enum Rav1ETuneValue {
+	"""
+	Measured fidelity.
+	"""
 	PSNR
+	"""
+	How the picture looks to a viewer.
+	"""
 	PSYCHOVISUAL
 }
 
@@ -30965,13 +31211,37 @@ enum Rav1ETuneValue {
 rav1e's settings for an Expert in-Scryer profile.
 """
 input Rav1eSettingsInput {
+	"""
+	rav1e speed, 0 to 10.
+	"""
 	speed: Int
+	"""
+	Base quantizer, 0 to 255.
+	"""
 	quantizer: Int
+	"""
+	Tile count.
+	"""
 	tiles: Int
+	"""
+	Fewest frames between keyframes.
+	"""
 	minKeyframeInterval: Int
+	"""
+	Most frames between keyframes.
+	"""
 	maxKeyframeInterval: Int
+	"""
+	What rav1e tunes for.
+	"""
 	tune: Rav1ETuneValue
+	"""
+	Film grain synthesis strength.
+	"""
 	filmGrain: Int
+	"""
+	Whether to encode for low latency.
+	"""
 	lowLatency: Boolean! = false
 }
 
@@ -31301,6 +31571,21 @@ type RecycledItemsPayload {
 	Total matching entries across all pages.
 	"""
 	totalCount: Int!
+}
+
+"""
+A newly registered worker and its enrolment token.
+"""
+type RegisterTranscodeWorkerPayload {
+	"""
+	The worker, awaiting enrolment.
+	"""
+	worker: TranscodeWorker!
+	"""
+	The single-use enrolment token. Returned only here and never again;
+	Scryer keeps only its hash.
+	"""
+	enrolmentToken: String!
 }
 
 """
@@ -39281,7 +39566,13 @@ input TrackedRulePackTagFilterInput {
 Whether audio tracks are converted or a stereo track is added.
 """
 enum TranscodeAudioActionValue {
+	"""
+	Convert every audio track.
+	"""
 	CONVERT_EVERY_TRACK
+	"""
+	Keep the tracks and add a stereo track.
+	"""
 	ADD_STEREO_TRACK
 }
 
@@ -39289,8 +39580,17 @@ enum TranscodeAudioActionValue {
 The channel layout converted audio gets.
 """
 enum TranscodeAudioChannelsValue {
+	"""
+	Two channels.
+	"""
 	STEREO
+	"""
+	The source's channels.
+	"""
 	SAME_AS_SOURCE
+	"""
+	At most 5.1.
+	"""
 	SURROUND_51
 }
 
@@ -39298,7 +39598,13 @@ enum TranscodeAudioChannelsValue {
 The audio format an encode produces.
 """
 enum TranscodeAudioFormatValue {
+	"""
+	Opus.
+	"""
 	OPUS
+	"""
+	AAC.
+	"""
 	AAC
 }
 
@@ -39308,7 +39614,13 @@ convert every track to Opus, Balanced at Simple, the source's channels,
 lossless tracks kept, and every language kept.
 """
 input TranscodeAudioInput {
+	"""
+	Defaults to converting every track.
+	"""
 	action: TranscodeAudioActionValue
+	"""
+	Defaults to Opus.
+	"""
 	format: TranscodeAudioFormatValue
 	"""
 	Simple's quality.
@@ -39319,8 +39631,17 @@ input TranscodeAudioInput {
 	those levels: 32, 48, 64, 80, 96, 128 or 160.
 	"""
 	bitratePerChannelKbps: Int
+	"""
+	Defaults to the source's channels.
+	"""
 	channels: TranscodeAudioChannelsValue
+	"""
+	Defaults to keeping lossless tracks.
+	"""
 	lossless: TranscodeLosslessAudioValue
+	"""
+	Defaults to every language.
+	"""
 	languages: TranscodeAudioLanguagesValue
 	"""
 	Expert, remote worker only.
@@ -39332,18 +39653,51 @@ input TranscodeAudioInput {
 Which audio languages an encode keeps.
 """
 enum TranscodeAudioLanguagesValue {
+	"""
+	Every language.
+	"""
 	ALL
+	"""
+	The original language and the users' languages.
+	"""
 	ORIGINAL_AND_USER
 }
 
+"""
+How a profile converts audio.
+"""
 type TranscodeAudioPayload {
+	"""
+	Convert every track or add a stereo track.
+	"""
 	action: TranscodeAudioActionValue!
+	"""
+	The audio format.
+	"""
 	format: TranscodeAudioFormatValue!
+	"""
+	Simple's quality.
+	"""
 	qualityPreset: TranscodeQualityPresetValue
+	"""
+	Intermediate's and Expert's bitrate per channel, in kbit/s.
+	"""
 	bitratePerChannelKbps: Int
+	"""
+	The channel layout.
+	"""
 	channels: TranscodeAudioChannelsValue!
+	"""
+	What happens to lossless tracks.
+	"""
 	lossless: TranscodeLosslessAudioValue!
+	"""
+	Which languages are kept.
+	"""
 	languages: TranscodeAudioLanguagesValue!
+	"""
+	Expert ffmpeg settings.
+	"""
 	ffmpeg: FfmpegAudioSettings
 }
 
@@ -39351,17 +39705,49 @@ type TranscodeAudioPayload {
 The bit depth an encode produces.
 """
 enum TranscodeBitDepthValue {
+	"""
+	10-bit.
+	"""
 	TEN
+	"""
+	8-bit.
+	"""
 	EIGHT
+	"""
+	The source's bit depth.
+	"""
 	SAME_AS_SOURCE
+}
+
+"""
+Why transcoding is not allowed now.
+"""
+enum TranscodeBlockValue {
+	"""
+	The pause switch is on.
+	"""
+	PAUSED
+	"""
+	Now is outside every window.
+	"""
+	OUTSIDE_WINDOW
 }
 
 """
 How much time an encode spends for a smaller file.
 """
 enum TranscodeEffortValue {
+	"""
+	Slower, for the smallest file.
+	"""
 	SLOW
+	"""
+	A middle setting.
+	"""
 	NORMAL
+	"""
+	Faster, for a larger file.
+	"""
 	FAST
 }
 
@@ -39383,8 +39769,17 @@ enum TranscodeEncoderValue {
 Whether a remote worker encodes on a GPU.
 """
 enum TranscodeHardwareValue {
+	"""
+	Use a GPU when the worker offers one.
+	"""
 	PREFER_GPU
+	"""
+	Only on a worker with a usable GPU encoder.
+	"""
 	GPU_ONLY
+	"""
+	Never use a GPU.
+	"""
 	CPU_ONLY
 }
 
@@ -39392,9 +39787,21 @@ enum TranscodeHardwareValue {
 What an encode does with HDR and Dolby Vision.
 """
 enum TranscodeHdrValue {
+	"""
+	Keep HDR where the output can carry it, otherwise convert to SDR.
+	"""
 	AUTOMATIC
+	"""
+	Convert HDR to SDR.
+	"""
 	TO_SDR
+	"""
+	Keep HDR and Dolby Vision.
+	"""
 	KEEP
+	"""
+	Keep HDR and drop Dolby Vision.
+	"""
 	KEEP_DROP_DOLBY_VISION
 }
 
@@ -39402,8 +39809,17 @@ enum TranscodeHdrValue {
 How much of the encoder a profile exposes.
 """
 enum TranscodeLevelValue {
+	"""
+	A few plain choices.
+	"""
 	SIMPLE
+	"""
+	Adds a quality scale and the main encoder choices.
+	"""
 	INTERMEDIATE
+	"""
+	Every setting, including the encoder's own.
+	"""
 	EXPERT
 }
 
@@ -39411,7 +39827,13 @@ enum TranscodeLevelValue {
 Whether lossless audio tracks are kept or converted.
 """
 enum TranscodeLosslessAudioValue {
+	"""
+	Keep lossless tracks as they are.
+	"""
 	KEEP
+	"""
+	Convert lossless tracks too.
+	"""
 	CONVERT
 }
 
@@ -39420,7 +39842,13 @@ What a quality profile does with the file a transcode was made from.
 Stored only; nothing acts on it yet.
 """
 enum TranscodeOriginalValue {
+	"""
+	Keep the original next to the transcode.
+	"""
 	KEEP
+	"""
+	Delete the original once the transcode is in place.
+	"""
 	DELETE
 }
 
@@ -39428,8 +39856,17 @@ enum TranscodeOriginalValue {
 A transcode profile as sent to create or replace one.
 """
 input TranscodeProfileInput {
+	"""
+	Unique ignoring case.
+	"""
 	name: String!
+	"""
+	Where the encode runs; decides which settings apply.
+	"""
 	encoder: TranscodeEncoderValue!
+	"""
+	How many settings the profile exposes.
+	"""
 	level: TranscodeLevelValue!
 	"""
 	Omit to copy the video unchanged.
@@ -39445,9 +39882,21 @@ input TranscodeProfileInput {
 A saved transcode profile.
 """
 type TranscodeProfilePayload {
+	"""
+	The profile's id.
+	"""
 	id: ID!
+	"""
+	The profile's name.
+	"""
 	name: String!
+	"""
+	Where the encode runs.
+	"""
 	encoder: TranscodeEncoderValue!
+	"""
+	How many settings the profile exposes.
+	"""
 	level: TranscodeLevelValue!
 	"""
 	Null when the video is copied unchanged.
@@ -39461,7 +39910,13 @@ type TranscodeProfilePayload {
 	Rises when what the profile produces changes; a rename leaves it.
 	"""
 	revision: Long!
+	"""
+	When it was created.
+	"""
 	createdAt: DateTime!
+	"""
+	When it was last saved.
+	"""
 	updatedAt: DateTime!
 }
 
@@ -39469,8 +39924,17 @@ type TranscodeProfilePayload {
 Simple's quality choice.
 """
 enum TranscodeQualityPresetValue {
+	"""
+	Close to the source, larger files.
+	"""
 	HIGH
+	"""
+	A balance of quality and size.
+	"""
 	BALANCED
+	"""
+	Smaller files at some cost to quality.
+	"""
 	SMALL_FILE
 }
 
@@ -39478,18 +39942,66 @@ enum TranscodeQualityPresetValue {
 The picture size an encode produces. It never scales up.
 """
 enum TranscodeResolutionValue {
+	"""
+	The source's size.
+	"""
 	SAME_AS_SOURCE
+	"""
+	At most 2160 lines.
+	"""
 	P2160
+	"""
+	At most 1080 lines.
+	"""
 	P1080
+	"""
+	At most 720 lines.
+	"""
 	P720
+	"""
+	At most 480 lines.
+	"""
 	P480
+}
+
+"""
+The transcoding settings and whether they allow transcoding at the moment
+they were read.
+"""
+type TranscodeSettingsPayload {
+	"""
+	Whether the pause switch is on.
+	"""
+	paused: Boolean!
+	"""
+	No windows means transcoding is allowed at any time.
+	"""
+	windows: [TranscodeWindow!]!
+	"""
+	Whether transcoding is allowed at the moment the settings were read.
+	"""
+	allowedNow: Boolean!
+	"""
+	Null while allowed.
+	"""
+	blockedBy: TranscodeBlockValue
+	"""
+	When the answer next changes on its own; null when it never does.
+	"""
+	changesAt: DateTime
 }
 
 """
 The video format an encode produces.
 """
 enum TranscodeVideoFormatValue {
+	"""
+	AV1.
+	"""
 	AV_1
+	"""
+	HEVC (H.265). Remote workers only.
+	"""
 	HEVC
 }
 
@@ -39499,7 +40011,13 @@ AV1, the source's size, Balanced at Simple, the best result on HDR, bit
 depth and effort, and a GPU when one is offered.
 """
 input TranscodeVideoInput {
+	"""
+	Defaults to AV1.
+	"""
 	format: TranscodeVideoFormatValue
+	"""
+	Defaults to the source's size.
+	"""
 	resolution: TranscodeResolutionValue
 	"""
 	Simple's quality.
@@ -39509,9 +40027,21 @@ input TranscodeVideoInput {
 	Intermediate's and Expert's quality, 1 to 10. Required at those levels.
 	"""
 	qualityScale: Int
+	"""
+	Defaults to the level's choice.
+	"""
 	hdr: TranscodeHdrValue
+	"""
+	Defaults to 10-bit.
+	"""
 	bitDepth: TranscodeBitDepthValue
+	"""
+	Defaults to Slow.
+	"""
 	effort: TranscodeEffortValue
+	"""
+	Defaults to a GPU when one is offered.
+	"""
 	hardware: TranscodeHardwareValue
 	"""
 	Expert, remote worker only.
@@ -39523,17 +40053,395 @@ input TranscodeVideoInput {
 	rav1E: Rav1eSettingsInput
 }
 
+"""
+How a profile converts video.
+"""
 type TranscodeVideoPayload {
+	"""
+	The video format.
+	"""
 	format: TranscodeVideoFormatValue!
+	"""
+	The picture size.
+	"""
 	resolution: TranscodeResolutionValue!
+	"""
+	Simple's quality.
+	"""
 	qualityPreset: TranscodeQualityPresetValue
+	"""
+	Intermediate's and Expert's quality, 1 to 10.
+	"""
 	qualityScale: Int
+	"""
+	What happens to HDR.
+	"""
 	hdr: TranscodeHdrValue!
+	"""
+	The bit depth.
+	"""
 	bitDepth: TranscodeBitDepthValue!
+	"""
+	The encode effort.
+	"""
 	effort: TranscodeEffortValue!
+	"""
+	Whether a GPU is used.
+	"""
 	hardware: TranscodeHardwareValue!
+	"""
+	Expert ffmpeg settings.
+	"""
 	ffmpeg: FfmpegVideoSettings
+	"""
+	Expert rav1e settings.
+	"""
 	rav1E: Rav1ESettings
+}
+
+"""
+One weekly window transcoding may run in, in the instance's local time.
+An end not after the start runs past midnight into the next day; an end
+equal to the start lasts a full day.
+"""
+type TranscodeWindow {
+	"""
+	The days the window starts on.
+	"""
+	days: [ScheduleWeekdayValue!]!
+	"""
+	`HH:MM`.
+	"""
+	startLocal: String!
+	"""
+	`HH:MM`.
+	"""
+	endLocal: String!
+}
+
+"""
+One weekly window transcoding may run in, in the instance's local time.
+An end not after the start runs past midnight into the next day; an end
+equal to the start lasts a full day.
+"""
+input TranscodeWindowInput {
+	"""
+	The days the window starts on.
+	"""
+	days: [ScheduleWeekdayValue!]!
+	"""
+	`HH:MM`.
+	"""
+	startLocal: String!
+	"""
+	`HH:MM`.
+	"""
+	endLocal: String!
+}
+
+"""
+A registered transcode worker.
+"""
+type TranscodeWorker {
+	"""
+	Identifies the worker to the mutations; not for display.
+	"""
+	id: ID!
+	"""
+	The name an administrator gave it.
+	"""
+	name: String!
+	"""
+	Its state from stored facts.
+	"""
+	status: TranscodeWorkerStatusValue!
+	"""
+	Its version against the newest release.
+	"""
+	standing: TranscodeWorkerStandingValue!
+	"""
+	When it was registered.
+	"""
+	createdAt: DateTime!
+	"""
+	When its enrolment token stops working; null once enrolled.
+	"""
+	enrolmentExpiresAt: DateTime
+	"""
+	When it was revoked.
+	"""
+	revokedAt: DateTime
+	"""
+	When it last checked in.
+	"""
+	lastSeenAt: DateTime
+	"""
+	The version it reported.
+	"""
+	workerVersion: String
+	"""
+	The link protocol version it reported.
+	"""
+	protocolVersion: Long
+	"""
+	Whether it reported a job in progress.
+	"""
+	busy: Boolean!
+	"""
+	Its last check-in.
+	"""
+	checkIn: TranscodeWorkerCheckIn
+}
+
+"""
+A worker's last check-in. Bounded on arrival; holds no paths, host names
+or addresses.
+"""
+type TranscodeWorkerCheckIn {
+	"""
+	How the worker runs.
+	"""
+	runtime: TranscodeWorkerRuntimeValue!
+	"""
+	Which distribution it is.
+	"""
+	distribution: TranscodeWorkerDistributionValue!
+	"""
+	Operating system name.
+	"""
+	osName: String
+	"""
+	Operating system version.
+	"""
+	osVersion: String
+	"""
+	CPU architecture.
+	"""
+	architecture: String
+	"""
+	CPU model.
+	"""
+	cpuModel: String
+	"""
+	Logical CPU threads.
+	"""
+	cpuThreads: Int
+	"""
+	Total memory in bytes.
+	"""
+	memoryTotalBytes: Long
+	"""
+	Scratch space size in bytes.
+	"""
+	scratchTotalBytes: Long
+	"""
+	Free scratch space in bytes.
+	"""
+	scratchFreeBytes: Long
+	"""
+	The scratch folder write test.
+	"""
+	scratchWriteTest: TranscodeWorkerScratchTestValue!
+	"""
+	Whether free scratch space is below the worker's floor.
+	"""
+	scratchBelowFloor: Boolean!
+	"""
+	Whether ffmpeg was found.
+	"""
+	ffmpegFound: Boolean!
+	"""
+	The ffmpeg version.
+	"""
+	ffmpegVersion: String
+	"""
+	Where ffmpeg came from.
+	"""
+	ffmpegSource: TranscodeWorkerFfmpegSourceValue!
+	"""
+	Encoders the worker's ffmpeg offers.
+	"""
+	encodersOffered: [String!]!
+	"""
+	Hardware encoders that passed the worker's probe.
+	"""
+	hardwareEncodersPassed: [String!]!
+	"""
+	Whether the worker takes only jobs that use a hardware encoder.
+	"""
+	hardwareOnly: Boolean!
+	"""
+	Stable health problem codes, prefixed `WORKER_`.
+	"""
+	healthProblems: [String!]!
+}
+
+"""
+Which worker distribution it is.
+"""
+enum TranscodeWorkerDistributionValue {
+	"""
+	The container with the worker, ffmpeg and the GPU libraries.
+	"""
+	CONTAINER
+	"""
+	The worker binary with an ffmpeg the operator provides.
+	"""
+	STANDALONE
+	"""
+	Not reported.
+	"""
+	UNKNOWN
+}
+
+"""
+Where a worker's ffmpeg came from.
+"""
+enum TranscodeWorkerFfmpegSourceValue {
+	"""
+	Shipped in the container distribution.
+	"""
+	BUNDLED
+	"""
+	Provided by the operator.
+	"""
+	OPERATOR
+	"""
+	Not reported.
+	"""
+	UNKNOWN
+}
+
+"""
+What is known about the newest worker release.
+"""
+enum TranscodeWorkerReleaseStateValue {
+	"""
+	No lookup has succeeded yet.
+	"""
+	UNKNOWN
+	"""
+	The worker repository has no published release.
+	"""
+	NO_RELEASES
+	"""
+	The newest release is known; see `latestVersion`.
+	"""
+	KNOWN
+}
+
+"""
+How a worker runs.
+"""
+enum TranscodeWorkerRuntimeValue {
+	"""
+	In a container.
+	"""
+	CONTAINER
+	"""
+	Directly on its host.
+	"""
+	NATIVE
+	"""
+	Not reported.
+	"""
+	UNKNOWN
+}
+
+"""
+The result of a worker's write test on its scratch folder.
+"""
+enum TranscodeWorkerScratchTestValue {
+	"""
+	A file was written and read back.
+	"""
+	PASSED
+	"""
+	The write test failed.
+	"""
+	FAILED
+	"""
+	No test was reported.
+	"""
+	NOT_RUN
+}
+
+"""
+Where a worker's version stands against the newest release.
+"""
+enum TranscodeWorkerStandingValue {
+	"""
+	It has not reported a version.
+	"""
+	NOT_REPORTED
+	"""
+	Its link protocol is older than Scryer accepts; it needs an upgrade before it is used.
+	"""
+	REFUSED
+	"""
+	Its oldest link protocol is newer than Scryer speaks; Scryer needs an upgrade before it is used.
+	"""
+	TOO_NEW
+	"""
+	The newest release is not known, so the version is not judged.
+	"""
+	LATEST_UNKNOWN
+	"""
+	At or ahead of the newest release.
+	"""
+	CURRENT
+	"""
+	A newer release exists; the worker is still used.
+	"""
+	BEHIND
+}
+
+"""
+A worker's state, from what Scryer has stored about it.
+"""
+enum TranscodeWorkerStatusValue {
+	"""
+	Revoked; it can no longer connect.
+	"""
+	REVOKED
+	"""
+	Registered; its enrolment token has not been used yet.
+	"""
+	AWAITING_ENROLMENT
+	"""
+	Its enrolment token expired unused.
+	"""
+	ENROLMENT_EXPIRED
+	"""
+	Enrolled but it has not checked in.
+	"""
+	NEVER_CONNECTED
+	"""
+	It has checked in; see `lastSeenAt`.
+	"""
+	SEEN
+}
+
+"""
+The registered workers and the newest release they are judged against.
+"""
+type TranscodeWorkers {
+	"""
+	Every worker, by name.
+	"""
+	workers: [TranscodeWorker!]!
+	"""
+	What is known about the newest worker release.
+	"""
+	latestReleaseState: TranscodeWorkerReleaseStateValue!
+	"""
+	The newest worker release's version, when known.
+	"""
+	latestVersion: String
+	"""
+	The oldest link protocol version Scryer accepts.
+	"""
+	minimumProtocolVersion: Long!
 }
 
 """
@@ -41622,6 +42530,20 @@ input UpdateTitleTagsInput {
 	Labels to remove. A label the registry no longer defines may still be removed, so a deleted tag can always be cleared off a title.
 	"""
 	remove: [String!]
+}
+
+"""
+The transcoding settings to save.
+"""
+input UpdateTranscodeSettingsInput {
+	"""
+	Whether the pause switch is on.
+	"""
+	paused: Boolean!
+	"""
+	At most 28 windows; an empty list allows transcoding at any time.
+	"""
+	windows: [TranscodeWindowInput!]!
 }
 
 """

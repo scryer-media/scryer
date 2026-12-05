@@ -158,6 +158,11 @@ pub struct AppConfigServices {
     pub(crate) quality_profiles: Arc<dyn QualityProfileRepository>,
     pub(crate) delay_profiles: Arc<dyn crate::ports::DelayProfileRepository>,
     pub(crate) transcode_profiles: Arc<dyn crate::transcode_profiles::TranscodeProfileRepository>,
+    pub(crate) transcode_workers: Arc<dyn crate::transcoding::workers::TranscodeWorkerRepository>,
+    pub(crate) transcode_worker_releases: Arc<crate::transcoding::workers::WorkerReleaseLookup>,
+    pub(crate) transcode_worker_connections:
+        Arc<dyn crate::transcoding::workers::TranscodeWorkerConnections>,
+    pub(crate) transcode_worker_logs: Arc<crate::transcoding::worker_logs::WorkerLogIntake>,
     pub(crate) system_info: Arc<dyn SystemInfoProvider>,
     pub(crate) plugin_http_trust_runtime: RuntimeFeature<Arc<dyn PluginHttpTrustConfigRuntime>>,
     pub(crate) logical_backup_exporter: Arc<dyn LogicalBackupExporter>,
@@ -483,6 +488,15 @@ impl AppServices {
                 transcode_profiles: Arc::new(
                     crate::transcode_profiles::InMemoryTranscodeProfileRepository::default(),
                 ),
+                transcode_workers: Arc::new(
+                    crate::transcoding::workers::InMemoryTranscodeWorkerRepository::default(),
+                ),
+                transcode_worker_releases:
+                    crate::transcoding::workers::github_worker_release_lookup(),
+                transcode_worker_connections: Arc::new(
+                    crate::transcoding::workers::NoTranscodeWorkerConnections,
+                ),
+                transcode_worker_logs: Arc::default(),
                 system_info: Arc::new(NullSystemInfoProvider),
                 plugin_http_trust_runtime: RuntimeFeature::Disabled,
                 logical_backup_exporter: Arc::new(NullLogicalBackupExporter),

@@ -248,7 +248,9 @@ async fn a_choice_for_an_unsaved_built_in_quality_profile_is_refused() {
         )
     };
 
-    let error = choose().await.expect_err("the built-in default is not saved");
+    let error = choose()
+        .await
+        .expect_err("the built-in default is not saved");
     assert_eq!(
         error.validation_reason(),
         Some(refusal::QUALITY_PROFILE_NOT_SAVED)
@@ -261,9 +263,13 @@ async fn a_choice_for_an_unsaved_built_in_quality_profile_is_refused() {
     );
     // Clearing a choice it never had stays allowed.
     assert_eq!(
-        app.set_quality_profile_transcoding(&admin, crate::BUILTIN_DEFAULT_QUALITY_PROFILE_ID, None)
-            .await
-            .expect("cleared"),
+        app.set_quality_profile_transcoding(
+            &admin,
+            crate::BUILTIN_DEFAULT_QUALITY_PROFILE_ID,
+            None
+        )
+        .await
+        .expect("cleared"),
         None
     );
 

@@ -1490,6 +1490,16 @@ impl DatastoreAssembly {
         )
     }
 
+    pub fn transcode_workers(
+        &self,
+    ) -> Arc<dyn scryer_application::transcoding::workers::TranscodeWorkerRepository> {
+        Arc::new(
+            scryer_infrastructure_configuration::settings::transcode_worker_store::TranscodeWorkerStore::new(
+                self.datastore(),
+            ),
+        )
+    }
+
     pub fn seeding_profiles(&self) -> Arc<dyn scryer_application::SeedingProfileRepository> {
         match &self.stores {
             DatastoreStores::Sqlite {
@@ -1789,6 +1799,7 @@ impl DatastoreAssembly {
                 .with_seeding_profiles(self.seeding_profiles())
                 .with_delay_profiles(self.delay_profiles())
                 .with_transcode_profiles(self.transcode_profiles())
+                .with_transcode_workers(self.transcode_workers())
                 .with_external_identity_verifier(Arc::new(HttpExternalIdentityVerifier::new()))
                 .with_media_server_connection_store(media_server_connection_store.clone())
                 // Lifecycle safety: live playback observation.
@@ -1926,6 +1937,7 @@ impl DatastoreAssembly {
                 .with_seeding_profiles(self.seeding_profiles())
                 .with_delay_profiles(self.delay_profiles())
                 .with_transcode_profiles(self.transcode_profiles())
+                .with_transcode_workers(self.transcode_workers())
                 .with_external_identity_verifier(Arc::new(HttpExternalIdentityVerifier::new()))
                 .with_media_server_connection_store(media_server_connection_store.clone())
                 // Lifecycle safety: live playback observation.

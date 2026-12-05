@@ -2022,6 +2022,23 @@ async fn bootstrap_application(
         });
     }
     {
+        // The newest transcode worker release, looked up only while a worker
+        // is registered and at most once per freshness period. Lists read the
+        // kept answer and never look it up themselves.
+        let release_app = app_use_case.clone();
+        let release_shutdown = restore_workers.shutdown_workers.child_token();
+        restore_workers.spawn_worker(async move {
+            let mut interval = tokio::time::interval(std::time::Duration::from_mins(30));
+            interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
+            loop {
+                tokio::select! {
+                    _ = release_shutdown.cancelled() => break,
+                    _ = interval.tick() => release_app.refresh_transcode_worker_release().await,
+                }
+            }
+        });
+    }
+    {
         let runtime = image_proxy_runtime.clone();
         let maintenance_app = app_use_case.clone();
         let maintenance_shutdown = restore_workers.shutdown_workers.child_token();

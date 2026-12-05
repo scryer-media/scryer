@@ -108,6 +108,8 @@ mod title_image_cache;
 mod title_matcher_invalidation;
 mod title_updates;
 mod transcode_profiles;
+mod transcoding_settings;
+mod transcoding_workers;
 mod unconfirmed_grab_release;
 mod user_permissions;
 mod users_admin_titles;
