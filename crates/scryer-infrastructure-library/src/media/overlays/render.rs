@@ -27,7 +27,7 @@ use super::template;
 use crate::media::images::codec;
 use crate::media::images::processor::{
     build_width_variant, decode_artwork, decode_artwork_premultiplied, encode_artwork_avif,
-    is_opaque, resize_rgba_linear_box_owned,
+    encode_master_avif, is_opaque, resize_rgba_linear_box_owned,
 };
 
 /// RGBA pixels borrowed from a buffer someone else keeps.
@@ -467,12 +467,12 @@ impl Canvas {
 
 /// A poster master: `source` decoded as the artwork pipeline decodes it,
 /// fitted within [`MASTER_BOUNDS`] without enlarging it, and encoded as
-/// AVIF at the poster pipeline's speed and quality, with no metadata. Runs
+/// AVIF at the master's speed and the poster quality, with no metadata. Runs
 /// on an artwork worker.
 pub fn encode_master(source: &[u8]) -> AppResult<Vec<u8>> {
     let image = decode_artwork(source)?;
     let (width, height) = fit_within(image.width(), image.height(), MASTER_BOUNDS);
-    encode_artwork_avif(&resized(image, width, height)?, None)
+    encode_master_avif(&resized(image, width, height)?)
 }
 
 /// The pixels to draw on, copied only when someone else still holds them.

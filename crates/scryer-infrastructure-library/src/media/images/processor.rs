@@ -57,7 +57,13 @@ fn source_pixel_limit() -> u64 {
         limit
     })
 }
+/// Posters that are served: title posters, their width copies and the
+/// overlay copies the UI serves and media servers receive. Their size
+/// matters, so they take the slower, smaller encode.
 const AVIF_SPEED: u8 = 4;
+/// Overlay masters: encoded once, decoded for every render and never
+/// served, so they take the faster encode.
+const MASTER_AVIF_SPEED: u8 = 6;
 const AVIF_QUALITY: u8 = 85;
 /// Backgrounds are large and shown behind other content, so they encode
 /// faster and smaller than posters. Only new encodes use this: a stored
@@ -1089,6 +1095,12 @@ pub(crate) fn encode_artwork_avif<C: std::ops::Deref<Target = [u8]>>(
     encode_avif_inner(image, AVIF_SPEED, AVIF_QUALITY, exif)
 }
 
+/// AVIF of an overlay master: the poster quality at the master's speed, with
+/// no metadata. Runs on an artwork worker only.
+pub(crate) fn encode_master_avif(image: &RgbaImage) -> AppResult<Vec<u8>> {
+    encode_avif_inner(image, MASTER_AVIF_SPEED, AVIF_QUALITY, None)
+}
+
 fn encode_avif(image: &RgbaImage, speed: u8, quality: u8) -> AppResult<Vec<u8>> {
     encode_avif_inner(image, speed, quality, None)
 }
@@ -1278,6 +1290,7 @@ mod tests {
                 .is_err()
         );
         assert_eq!((AVIF_SPEED, AVIF_QUALITY), (4, 85));
+        assert_eq!(MASTER_AVIF_SPEED, 6);
         assert_eq!((BACKGROUND_AVIF_SPEED, BACKGROUND_AVIF_QUALITY), (7, 80));
         assert_eq!((PROXY_AVIF_SPEED, PROXY_AVIF_QUALITY), (10, 60));
     }
