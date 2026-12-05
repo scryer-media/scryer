@@ -859,7 +859,13 @@ impl AppUseCase {
             scryer_domain::DomainEventPayload::MediaIssueApproved(media_issue_event_data(issue)),
         );
         event.title_id = Some(issue.title_id.clone());
-        if let Ok(Some(title)) = self.services.catalog.titles.get_by_id(&issue.title_id).await {
+        if let Ok(Some(title)) = self
+            .services
+            .catalog
+            .titles
+            .get_by_id(&issue.title_id)
+            .await
+        {
             event.facet = Some(title.facet);
         }
         event
