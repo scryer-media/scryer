@@ -858,8 +858,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // A library's added quality profiles are read through
     // `libraryAddedQualityProfiles`: 223->224.
     assert!(query_field_names.contains(&"libraryAddedQualityProfiles"));
+    // The background services' status is read through `services`: 224->225.
     assert_eq!(
-        query_field_count, 224,
+        query_field_count, 225,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -1055,8 +1056,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "missing mutation {name}"
         );
     }
+    // Run controls add `cancelJobRun`, `pauseJobRun` and `resumeJobRun`:
+    // 333->336.
     assert_eq!(
-        mutation_field_count, 333,
+        mutation_field_count, 336,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1111,7 +1114,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Live transfer progress (0.20.0) adds three subscriptions that mirror the
     // summary, page, and files reads so Activity can follow a transfer without
     // polling: subscription 14->17.
-    assert_eq!(subscription_field_count, 17);
+    // Background service status adds `serviceEvents`: subscription 17->18.
+    assert_eq!(subscription_field_count, 18);
     // Indexer search (spec 0002): the query subject on the interactive-search
     // job and the unlinked grab add the types below on top of the proxies
     // census. Combined with the location-surface fold above, the totals are
@@ -1820,9 +1824,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     for name in ["DiscoveryNumberConditionInput", "DiscoveryNumberFieldValue"] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // Run controls, typed run progress, run history paging and background
+    // services add four objects, two inputs and three enums: 1167->1176.
     assert_eq!(
         public_types.len(),
-        1167,
+        1176,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1865,7 +1871,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
-    assert_eq!(kind_count("OBJECT"), 618);
+    // Run controls, typed run progress, where a run executes and background
+    // service status: OBJECT 618->622.
+    assert_eq!(kind_count("OBJECT"), 622);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -1878,7 +1886,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // value and text condition inputs: 278->280. Calendar and history
     // filters add three: 280->283. Discover's number conditions add one:
     // 283->284.
-    assert_eq!(kind_count("INPUT_OBJECT"), 288);
+    // Run history filtering and paging: INPUT_OBJECT 288->290.
+    assert_eq!(kind_count("INPUT_OBJECT"), 290);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -1891,7 +1900,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // kinds: 243->245. Discover's number field enum: 245->246.
     // The storage capacity caveat adds StorageCapacityCaveatValue: ENUM
     // 248->249, public types 1166->1167.
-    assert_eq!(kind_count("ENUM"), 249);
+    // Run progress units and background service keys and states: ENUM
+    // 249->252.
+    assert_eq!(kind_count("ENUM"), 252);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
