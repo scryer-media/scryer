@@ -1484,12 +1484,21 @@ fn projected_rows(facet: &str, terms: &[TitleSearchTerm]) -> Vec<ProjectedRow> {
 macro_rules! stored_projection_select {
     ($placeholder:literal) => {
         concat!(
-            "SELECT term_id, facet, term_kind, raw_term, normalized_term, weight, ",
-            "literal_term, match_term, match_year, stripped_year_key, script, numbers_key, ",
-            "char_length, romanization_key, language_tag, title_year, derived ",
+            stored_projection_columns!(),
             "FROM title_search_terms WHERE title_id = ",
             $placeholder,
             " ORDER BY term_id"
+        )
+    };
+}
+
+/// The columns [`stored_projected_row`] decodes, with the owning title.
+macro_rules! stored_projection_columns {
+    () => {
+        concat!(
+            "SELECT term_id, title_id, facet, term_kind, raw_term, normalized_term, weight, ",
+            "literal_term, match_term, match_year, stripped_year_key, script, numbers_key, ",
+            "char_length, romanization_key, language_tag, title_year, derived "
         )
     };
 }
@@ -1659,7 +1668,15 @@ async fn write_title_search_projection_pg(
         .map_err(|err| AppError::Repository(err.to_string()))?;
 
     enqueue_title_for_fuzzy_index_pg(&mut *connection, &source.title_id).await?;
+    insert_title_search_terms_pg(connection, source, terms).await
+}
 
+/// PostgreSQL half of [`insert_title_search_terms`].
+async fn insert_title_search_terms_pg(
+    connection: &mut sqlx::PgConnection,
+    source: &TitleSearchProjectionSource,
+    terms: &[TitleSearchTerm],
+) -> AppResult<()> {
     let facet = source.facet.as_str();
     for term in terms {
         let term_id: i64 = sqlx::query_scalar(
@@ -1745,7 +1762,16 @@ async fn write_title_search_projection(
     terms: &[TitleSearchTerm],
 ) -> AppResult<()> {
     delete_title_search_projection_on_connection(connection, &source.title_id).await?;
+    insert_title_search_terms(connection, source, terms).await
+}
 
+/// Insert `terms` for a title that holds no rows: nothing is deleted and the
+/// title is not claimed for the fuzzy index.
+async fn insert_title_search_terms(
+    connection: &mut sqlx::SqliteConnection,
+    source: &TitleSearchProjectionSource,
+    terms: &[TitleSearchTerm],
+) -> AppResult<()> {
     let facet = source.facet.as_str();
 
     for term in terms {
@@ -1939,7 +1965,7 @@ pub async fn rebuild_title_search_projection_on_connection(
         let mut cours = page_bridge_cour_aliases(&mut *connection, &sources).await?;
         for source in &sources {
             let terms = rebuild_terms(source, &mut cours, Vec::new());
-            write_title_search_projection(connection, source, &terms).await?;
+            insert_title_search_terms(connection, source, &terms).await?;
         }
     }
 
@@ -2108,7 +2134,7 @@ pub async fn rebuild_title_search_projection_pg_on_connection(
         let mut cours = page_bridge_cour_aliases_pg(&mut *connection, &sources).await?;
         for source in &sources {
             let terms = rebuild_terms(source, &mut cours, Vec::new());
-            write_title_search_projection_pg(connection, source, &terms).await?;
+            insert_title_search_terms_pg(connection, source, &terms).await?;
         }
     }
 
@@ -2182,6 +2208,201 @@ pub async fn rebuild_title_search_projection_pg_on_connection(
 
     clear_fuzzy_index_queue_pg(connection).await?;
     stamp_collation_version_pg(connection).await
+}
+
+/// The stored rows of each title on a page, grouped by title, from two reads.
+fn group_stored_rows(
+    rows: Vec<(String, i64, ProjectedRow)>,
+    keys: Vec<(i64, String, Vec<u8>)>,
+) -> HashMap<String, Vec<ProjectedRow>> {
+    let mut by_title = HashMap::<String, Vec<(i64, ProjectedRow)>>::new();
+    for (title_id, term_id, row) in rows {
+        by_title.entry(title_id).or_default().push((term_id, row));
+    }
+    let mut keys_by_term = HashMap::<i64, Vec<(i64, String, Vec<u8>)>>::new();
+    for key in keys {
+        keys_by_term.entry(key.0).or_default().push(key);
+    }
+    by_title
+        .into_iter()
+        .map(|(title_id, rows)| {
+            let keys = rows
+                .iter()
+                .filter_map(|(term_id, _)| keys_by_term.remove(term_id))
+                .flatten()
+                .collect();
+            (title_id, attach_collation_keys(rows, keys))
+        })
+        .collect()
+}
+
+async fn page_stored_projected_rows(
+    connection: &mut sqlx::SqliteConnection,
+    sources: &[TitleSearchProjectionSource],
+) -> AppResult<HashMap<String, Vec<ProjectedRow>>> {
+    if sources.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let mut query = QueryBuilder::<Sqlite>::new(concat!(
+        stored_projection_columns!(),
+        "FROM title_search_terms WHERE title_id IN ("
+    ));
+    let mut separated = query.separated(", ");
+    for source in sources {
+        separated.push_bind(&source.title_id);
+    }
+    separated.push_unseparated(") ORDER BY term_id");
+    let rows = query
+        .build()
+        .fetch_all(&mut *connection)
+        .await
+        .map_err(|err| AppError::Repository(err.to_string()))?;
+    let mut decoded = Vec::with_capacity(rows.len());
+    for row in &rows {
+        let title_id: String = row
+            .try_get("title_id")
+            .map_err(|err| AppError::Repository(err.to_string()))?;
+        let (term_id, stored) = stored_projected_row!(row);
+        decoded.push((title_id, term_id, stored));
+    }
+    let mut query = QueryBuilder::<Sqlite>::new(
+        "SELECT keys.term_id, keys.profile, keys.collation_key
+         FROM title_search_collation_keys keys
+         JOIN title_search_terms terms ON terms.term_id = keys.term_id
+         WHERE terms.title_id IN (",
+    );
+    let mut separated = query.separated(", ");
+    for source in sources {
+        separated.push_bind(&source.title_id);
+    }
+    separated.push_unseparated(") ORDER BY keys.term_id");
+    let keys: Vec<(i64, String, Vec<u8>)> = query
+        .build_query_as()
+        .fetch_all(&mut *connection)
+        .await
+        .map_err(|err| AppError::Repository(err.to_string()))?;
+    Ok(group_stored_rows(decoded, keys))
+}
+
+/// PostgreSQL half of [`page_stored_projected_rows`].
+async fn page_stored_projected_rows_pg(
+    connection: &mut sqlx::PgConnection,
+    sources: &[TitleSearchProjectionSource],
+) -> AppResult<HashMap<String, Vec<ProjectedRow>>> {
+    if sources.is_empty() {
+        return Ok(HashMap::new());
+    }
+    let ids = sources
+        .iter()
+        .map(|source| source.title_id.clone())
+        .collect::<Vec<_>>();
+    let rows = sqlx::query(concat!(
+        stored_projection_columns!(),
+        "FROM title_search_terms WHERE title_id = ANY($1) ORDER BY term_id"
+    ))
+    .bind(&ids)
+    .fetch_all(&mut *connection)
+    .await
+    .map_err(|err| AppError::Repository(err.to_string()))?;
+    let mut decoded = Vec::with_capacity(rows.len());
+    for row in &rows {
+        let title_id: String = row
+            .try_get("title_id")
+            .map_err(|err| AppError::Repository(err.to_string()))?;
+        let (term_id, stored) = stored_projected_row!(row);
+        decoded.push((title_id, term_id, stored));
+    }
+    let keys: Vec<(i64, String, Vec<u8>)> = sqlx::query_as(
+        "SELECT keys.term_id, keys.profile, keys.collation_key
+         FROM title_search_collation_keys keys
+         JOIN title_search_terms terms ON terms.term_id = keys.term_id
+         WHERE terms.title_id = ANY($1)
+         ORDER BY keys.term_id",
+    )
+    .bind(&ids)
+    .fetch_all(&mut *connection)
+    .await
+    .map_err(|err| AppError::Repository(err.to_string()))?;
+    Ok(group_stored_rows(decoded, keys))
+}
+
+/// Restate the projection of each of `title_ids`, asking every catalog-wide
+/// question once per page of titles instead of once per title.
+///
+/// Each title ends with the rows [`replace_title_search_projection_tx`] would
+/// give it, and a title whose rows would come out the same keeps its rows,
+/// their ids and its place out of the fuzzy queue.
+///
+/// This is for a change to what names are derived from (the scene names), not
+/// to the titles' own names: a title's derived rows are never what another
+/// title's names are judged against, so while every title's own names are
+/// already projected, restating a page together gives the same answer as one
+/// title after another.
+pub async fn replace_title_search_projections_tx(
+    tx: &mut Transaction<'_, Sqlite>,
+    title_ids: &[String],
+) -> AppResult<()> {
+    let connection: &mut sqlx::SqliteConnection = &mut *tx;
+    for chunk in title_ids.chunks(REBUILD_PAGE_SIZE as usize) {
+        let mut query = QueryBuilder::<Sqlite>::new(rebuild_title_select!("WHERE id IN ("));
+        let mut separated = query.separated(", ");
+        for title_id in chunk {
+            separated.push_bind(title_id);
+        }
+        separated.push_unseparated(") ORDER BY id ASC");
+        let rows = query
+            .build()
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(|err| AppError::Repository(err.to_string()))?;
+        let sources = rows
+            .iter()
+            .map(projection_source_from_row)
+            .collect::<AppResult<Vec<_>>>()?;
+        let mut cours = page_bridge_cour_aliases(&mut *connection, &sources).await?;
+        let derived = page_derived_names(&mut *connection, &sources).await?;
+        let mut stored = page_stored_projected_rows(&mut *connection, &sources).await?;
+        for (source, names) in sources.iter().zip(derived) {
+            let terms = rebuild_terms(source, &mut cours, names);
+            let wanted = projected_rows(source.facet.as_str(), &terms);
+            if stored.remove(&source.title_id).unwrap_or_default() == wanted {
+                continue;
+            }
+            write_title_search_projection(connection, source, &terms).await?;
+        }
+    }
+    Ok(())
+}
+
+/// PostgreSQL half of [`replace_title_search_projections_tx`].
+pub async fn replace_title_search_projections_pg_tx(
+    tx: &mut Transaction<'_, Postgres>,
+    title_ids: &[String],
+) -> AppResult<()> {
+    let connection: &mut sqlx::PgConnection = &mut *tx;
+    for chunk in title_ids.chunks(REBUILD_PAGE_SIZE as usize) {
+        let rows = sqlx::query(rebuild_title_select!("WHERE id = ANY($1) ORDER BY id ASC"))
+            .bind(chunk)
+            .fetch_all(&mut *connection)
+            .await
+            .map_err(|err| AppError::Repository(err.to_string()))?;
+        let sources = rows
+            .iter()
+            .map(projection_source_from_pg_row)
+            .collect::<AppResult<Vec<_>>>()?;
+        let mut cours = page_bridge_cour_aliases_pg(&mut *connection, &sources).await?;
+        let derived = page_derived_names_pg(&mut *connection, &sources).await?;
+        let mut stored = page_stored_projected_rows_pg(&mut *connection, &sources).await?;
+        for (source, names) in sources.iter().zip(derived) {
+            let terms = rebuild_terms(source, &mut cours, names);
+            let wanted = projected_rows(source.facet.as_str(), &terms);
+            if stored.remove(&source.title_id).unwrap_or_default() == wanted {
+                continue;
+            }
+            write_title_search_projection_pg(connection, source, &terms).await?;
+        }
+    }
+    Ok(())
 }
 
 /// Claim a title for the fuzzy index, inside the caller's transaction.

@@ -51,7 +51,8 @@ use crate::queries::{
     title_search::{
         build_title_search_plan, delete_title_search_projection_tx, normalize_title_search_text,
         push_title_match_ranks_cte, replace_title_search_projection_pg_tx,
-        replace_title_search_projection_tx,
+        replace_title_search_projection_tx, replace_title_search_projections_pg_tx,
+        replace_title_search_projections_tx,
     },
 };
 use crate::title_images::normalized_base_path;
@@ -8601,6 +8602,23 @@ pub(crate) async fn refresh_title_search_projection_tx(
     replace_title_search_projection_sql_tx(tx, &title).await
 }
 
+/// Restate the projection of many titles whose own names have not changed,
+/// a page at a time. Absent titles are a no-op.
+pub(crate) async fn refresh_title_search_projections_tx(
+    tx: &mut SqlTx<'_>,
+    title_ids: &[String],
+) -> AppResult<()> {
+    if let Some(sqlite_tx) = tx.sqlite() {
+        replace_title_search_projections_tx(sqlite_tx, title_ids).await
+    } else if let Some(pg_tx) = tx.postgres() {
+        replace_title_search_projections_pg_tx(pg_tx, title_ids).await
+    } else {
+        Err(AppError::Repository(
+            "unsupported transaction backend for title search projection".to_string(),
+        ))
+    }
+}
+
 async fn replace_title_search_projection_sql_tx(
     tx: &mut SqlTx<'_>,
     title: &Title,
@@ -11647,6 +11665,24 @@ mod tests {
             ),
             BTreeSet::from(["ember second light".to_string()])
         );
+
+        // The bundle restates its series a page at a time. Restating each
+        // title on its own afterwards must find nothing to change: the same
+        // rows, with the ids the bundle write gave them.
+        for title_id in ["synthetic-lantern", "synthetic-ember"] {
+            let written = title_search_projection_snapshot(&pool, title_id).await;
+            assert!(!written.0.is_empty());
+            SqlRuntime::run_in_transaction(&store.datastore, "restate_one_title", move |tx| {
+                Box::pin(async move { refresh_title_search_projection_tx(tx, title_id).await })
+            })
+            .await
+            .expect("the title should restate");
+            assert_eq!(
+                title_search_projection_snapshot(&pool, title_id).await,
+                written,
+                "restating {title_id} alone changed what the bundle wrote"
+            );
+        }
     }
 
     #[tokio::test]

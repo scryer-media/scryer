@@ -461,10 +461,8 @@ async fn reproject_series_titles(
             title_ids.insert(row.text("title_id")?);
         }
     }
-    for title_id in title_ids {
-        crate::media::titles::store::refresh_title_search_projection_tx(tx, &title_id).await?;
-    }
-    Ok(())
+    let title_ids = title_ids.into_iter().collect::<Vec<_>>();
+    crate::media::titles::store::refresh_title_search_projections_tx(tx, &title_ids).await
 }
 
 fn row_to_group(row: &SqlRow) -> AppResult<KnownReleaseGroup> {

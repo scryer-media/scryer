@@ -733,7 +733,7 @@ pub fn title_collation_data_version() -> &'static str {
 
 /// Bumped whenever the fingerprint must move for a reason its probes cannot
 /// show, so every installed index rebuilds once.
-const TITLE_SPELLING_SEED: &[u8] = b"title-spelling-collation-v4";
+const TITLE_SPELLING_SEED: &[u8] = b"title-spelling-collation-v5";
 
 pub(crate) fn title_spelling_fingerprint(romanization: &[&dyn LanguageRules]) -> String {
     title_spelling_fingerprint_seeded(TITLE_SPELLING_SEED, COLLATION_PROFILES, romanization)
