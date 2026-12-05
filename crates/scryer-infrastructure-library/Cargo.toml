@@ -29,7 +29,10 @@ chrono = { workspace = true }
 fast_image_resize = { version = "6", optional = true }
 # Poster overlays: resvg renders SVG templates (its `text` feature only, so
 # glyphs come from the embedded font and never from system fonts).
-image = { version = "0.25", default-features = false, features = ["avif", "jpeg", "png", "webp"], optional = true }
+# AVIF encoding uses rav1e's assembly (AVX2 on x86-64, NEON on ARM64), picked
+# at run time for the CPU, through image's `nasm` feature. The x86-64 build
+# needs NASM; ARM64 assembles with the C compiler (clang-cl on Windows).
+image = { version = "0.25", default-features = false, features = ["avif", "jpeg", "nasm", "png", "webp"], optional = true }
 kamadak-exif = { version = "0.6", optional = true }
 quick-xml = { workspace = true }
 # AVIF decoding: rav1d with its assembly (SSE to AVX-512 on x86-64; NEON,
@@ -50,12 +53,6 @@ url = "2"
 uuid = { workspace = true }
 zstd = { version = "0.14", default-features = false }
 zune-core = { version = "=0.5.4", optional = true }
-
-# AVIF encoding uses rav1e's assembly (AVX2 on x86-64, NEON on ARM64), picked
-# at run time for the CPU. The x86-64 build needs NASM. Windows on ARM64 keeps
-# the Rust-only encoder.
-[target.'cfg(not(all(target_os = "windows", target_arch = "aarch64")))'.dependencies]
-image = { version = "0.25", default-features = false, features = ["nasm"], optional = true }
 
 [dev-dependencies]
 # Encodes the 10-bit, BT.709 and limited-range AVIFs the decoder is tested on.

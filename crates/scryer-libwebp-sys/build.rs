@@ -20,8 +20,17 @@ const SOURCE_DIRS: [&str; 5] = ["src/dec", "src/enc", "src/dsp", "src/utils", "s
 fn main() {
     let root = PathBuf::from(env::var_os("CARGO_MANIFEST_DIR").expect("CARGO_MANIFEST_DIR"));
     let libwebp = root.join("libwebp");
+    // `libwebp/` is a git submodule pinned to an upstream release; a clone
+    // made without `--recurse-submodules` leaves it empty.
+    if !libwebp.join("src/webp/encode.h").is_file() {
+        panic!(
+            "libwebp sources are missing from {}: run `git submodule update --init` in the repository",
+            libwebp.display()
+        );
+    }
     println!("cargo:rerun-if-changed=build.rs");
-    println!("cargo:rerun-if-changed=libwebp");
+    println!("cargo:rerun-if-changed=libwebp/src");
+    println!("cargo:rerun-if-changed=libwebp/sharpyuv");
     println!("cargo:rerun-if-changed=csrc");
 
     let arch = env::var("CARGO_CFG_TARGET_ARCH").expect("CARGO_CFG_TARGET_ARCH");
