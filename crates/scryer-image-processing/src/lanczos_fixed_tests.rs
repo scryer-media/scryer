@@ -2,15 +2,20 @@
 //! interface. Nothing here reads the `image` crate, so these tests also run
 //! in the codec-free build the kernel hosts use.
 
-use super::ImageError;
 use super::lanczos_fixed::{
-    FixedTaps, Kernel, Lanes, OpaqueResize, across, across_scalar, down, down_scalar, fixed_taps,
-    rgb_to_rgba_scalar, widen,
+    Kernel, Lanes, OpaqueResize, across, across_scalar, down, down_scalar, fixed_taps, pair_row,
+    pair_row_scalar, resize_translucent, rgb_to_rgba_scalar, widen,
 };
+use super::{ImageError, Rgba8View};
 
 /// An opaque RGBA picture of noise beside hard-edged bars, so the lobes
 /// overshoot.
 fn picture(width: u32, height: u32) -> Vec<u8> {
+    picture_with(width, height, |_, _| 255)
+}
+
+/// [`picture`] with the given alpha.
+fn picture_with(width: u32, height: u32, alpha: impl Fn(u32, u32) -> u8) -> Vec<u8> {
     let mut state = 0x2545_F491u32;
     let mut bytes = Vec::with_capacity(width as usize * height as usize * 4);
     for y in 0..height {
@@ -24,7 +29,7 @@ fn picture(width: u32, height: u32) -> Vec<u8> {
                 a,
                 (x * 255 / width) as u8,
                 if y % 17 < 8 { bar } else { b },
-                255,
+                alpha(x, y),
             ]);
         }
     }
@@ -49,22 +54,22 @@ fn fixed_point_simd_kernels_match_scalar_exactly() {
             state ^= state << 5;
             state
         };
-        fn both<const L: usize>(
-            kernel: Kernel,
-            taps: &FixedTaps,
-            source: &[u8],
-            widened: &[u8],
-            to: u32,
-        ) -> Vec<i16> {
-            let (mut fast, mut plain) = (vec![0i16; to as usize * L], vec![0i16; to as usize * L]);
-            across::<L>(kernel, taps, source, widened, &mut fast);
-            across_scalar::<L>(taps, source, &mut plain);
-            assert_eq!(fast, plain, "{} across {L} lanes to {to}", kernel.name());
+        fn both<const L: usize>(kernel: Kernel, from: u32, to: u32, source: &[u8]) -> Vec<i16> {
+            let fast = across::<L>(kernel, from, to, source);
+            let plain = across::<L>(Kernel::Scalar, from, to, source);
+            assert_eq!(
+                fast,
+                plain,
+                "{} across {L} lanes {from} to {to}",
+                kernel.name()
+            );
             plain
         }
         for (from, to) in [
             (2000, 250),
             (2000, 70),
+            // 122 taps (124 padded): wide bodies end on a partial step.
+            (2000, 100),
             (3840, 1280),
             (203, 406),
             (203, 101),
@@ -79,32 +84,20 @@ fn fixed_point_simd_kernels_match_scalar_exactly() {
                 .iter()
                 .flat_map(|p| [p[0], p[1], p[2]])
                 .collect();
-            let mut unpadded = Vec::new();
-            for pad in [false, true] {
-                let taps = fixed_taps(from, to, pad);
-                let four = both::<4>(kernel, &taps, &source, &[], to);
-                // The widened copy's fourth byte reaches only a sum that is dropped.
-                let widened: Vec<u8> = rgb
-                    .as_chunks::<3>()
-                    .0
-                    .iter()
-                    .flat_map(|p| [p[0], p[1], p[2], 7])
-                    .collect();
-                let three = both::<3>(kernel, &taps, &rgb, &widened, to);
-                let dropped: Vec<i16> = four
-                    .as_chunks::<4>()
-                    .0
-                    .iter()
-                    .flat_map(|p| [p[0], p[1], p[2]])
-                    .collect();
-                assert_eq!(three, dropped, "RGB lanes {from} to {to}, pad {pad}");
-                if pad {
-                    assert_eq!(four, unpadded, "padding changed {from} to {to}");
-                } else {
-                    unpadded = four;
-                }
-            }
+            let four = both::<4>(kernel, from, to, &source);
+            let three = both::<3>(kernel, from, to, &rgb);
+            let dropped: Vec<i16> = four
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .flat_map(|p| [p[0], p[1], p[2]])
+                .collect();
+            assert_eq!(three, dropped, "RGB lanes {from} to {to}");
             let taps = fixed_taps(from, to, false);
+            // Padding to whole steps changes no sum.
+            let mut unpadded = vec![0i16; to as usize * 4];
+            across_scalar::<4>(&taps, &source, &mut unpadded);
+            assert_eq!(four, unpadded, "padding changed {from} to {to}");
             // Tails past every vector width: 16-, 8- and 4-wide loops, and
             // the 32- and 64-wide AVX-512 ones.
             for width in [4 * 37, 3 * 37 + 2, 43, 77, 64 * 3 + 61] {
@@ -125,13 +118,24 @@ fn fixed_point_simd_kernels_match_scalar_exactly() {
                 );
             }
         }
-        // Widening, with tails past each vector width.
+        // Widening and pairing, with tails past each vector width.
         for pixels in [0, 1, 5, 6, 16, 21, 37, 203] {
             let rgb: Vec<u8> = (0..pixels * 3).map(|_| next() as u8).collect();
             let (mut fast, mut plain) = (vec![0u8; pixels * 4], vec![0u8; pixels * 4]);
             widen(kernel, &rgb, &mut fast);
             rgb_to_rgba_scalar(&rgb, &mut plain);
             assert_eq!(fast, plain, "{} widen {pixels} pixels", kernel.name());
+            let rgba = plain;
+            let len = pixels.next_multiple_of(2) * 4 + 8;
+            let (mut fast, mut plain) = (vec![0i16; len], vec![0i16; len]);
+            if pair_row::<4>(kernel, &rgba, &mut fast).is_some() {
+                pair_row_scalar::<4>(&rgba, &mut plain);
+                assert_eq!(fast, plain, "{} pair RGBA {pixels} pixels", kernel.name());
+                let (mut fast, mut plain) = (vec![0i16; len], vec![0i16; len]);
+                pair_row::<3>(kernel, &rgb, &mut fast);
+                pair_row_scalar::<3>(&rgb, &mut plain);
+                assert_eq!(fast, plain, "{} pair RGB {pixels} pixels", kernel.name());
+            }
         }
     }
 }
@@ -200,4 +204,85 @@ fn fixed_point_rgb_rows_match_rgba_rows() {
         OpaqueResize::new(Kernel::Scalar, Lanes::Rgb, (w, h), &[(0, 1)]).err(),
         Some(ImageError::TargetEmpty)
     );
+}
+
+/// Every kernel's premultiplied passes give the scalar ones' bytes, on
+/// opaque, translucent, holed, clear and tiny pictures, on extreme values
+/// (lanes at both ends, sums at the limits of their halves) and at sizes
+/// that take every tail and whole taps.
+#[test]
+fn fixed_point_alpha_kernels_match_scalar_exactly() {
+    // Full colour beside nothing, and the alpha levels nearest each end.
+    let ends = [0u8, 1, 2, 128, 253, 254, 255];
+    let mut extremes = Vec::with_capacity(67 * 45 * 4);
+    for y in 0..45u32 {
+        for x in 0..67u32 {
+            let edge = if (x / 3 + y / 2) % 2 == 0 { 255 } else { 0 };
+            let a = ends[((x * 5 + y * 3) % 7) as usize];
+            extremes.extend([edge, 255 - edge, (x * 31 % 256) as u8, a]);
+        }
+    }
+    let pictures = [
+        ("opaque", 203, 157, picture(203, 157)),
+        (
+            "translucent",
+            203,
+            157,
+            picture_with(203, 157, |x, y| ((x * 7 + y * 3) % 256) as u8),
+        ),
+        (
+            "holes",
+            203,
+            157,
+            picture_with(
+                203,
+                157,
+                |x, y| if (x / 9 + y / 7) % 3 == 0 { 0 } else { 255 },
+            ),
+        ),
+        ("clear", 64, 48, picture_with(64, 48, |_, _| 0)),
+        ("tiny", 5, 3, picture_with(5, 3, |x, _| (x * 60) as u8)),
+        ("extremes", 67, 45, extremes),
+        (
+            "noise",
+            37,
+            29,
+            picture_with(37, 29, |x, y| ((x * 97 + y * 53) % 256) as u8),
+        ),
+    ];
+    for kernel in Kernel::available() {
+        if kernel == Kernel::Scalar {
+            continue;
+        }
+        for (name, w, h, bytes) in &pictures {
+            let (w, h) = (*w, *h);
+            let view = Rgba8View::new(w, h, bytes).unwrap();
+            let sizes = [
+                (w / 2, h / 2),
+                (w / 8, h / 8),
+                (1, 1),
+                (w, h / 3),
+                (w * 2, h + 7),
+                (w - 1, h - 1),
+                (w / 29 + 1, h / 29 + 1),
+                (w + 1, h + 1),
+                (w * 3 + 1, h * 2),
+                (w, h),
+                (w.div_ceil(3), h),
+            ]
+            .map(|(w, h)| (w.max(1), h.max(1)));
+            let want = resize_translucent(Kernel::Scalar, view, &sizes);
+            for ((size, want), got) in sizes
+                .iter()
+                .zip(&want)
+                .zip(resize_translucent(kernel, view, &sizes))
+            {
+                assert!(
+                    want.as_bytes() == got.as_bytes(),
+                    "{} {name} {size:?}",
+                    kernel.name()
+                );
+            }
+        }
+    }
 }

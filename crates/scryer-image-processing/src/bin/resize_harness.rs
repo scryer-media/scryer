@@ -1,4 +1,4 @@
-//! Checks and times the opaque Lanczos3 resize on this host.
+//! Checks and times the Lanczos3 resize on this host.
 //!
 //! Build and run it alone, with no codec and no third-party dependency:
 //!
@@ -11,7 +11,9 @@
 //! library dispatches to, checks every kernel this host can run against the
 //! scalar one byte for byte (exit status 1 on any mismatch), then times the
 //! standard opaque cases with their peak heap, with source rows pushed as
-//! RGBA and as RGB. Nothing is read from the network or written to disk.
+//! RGBA and as RGB, and a translucent logo through the premultiplied
+//! resize (`lanes=alpha`). Nothing is read from the network or written to
+//! disk.
 //!
 //! `--kernel NAME` (or `SCRYER_RESIZE_KERNEL=NAME`) times that kernel
 //! instead of the dispatched one; a known kernel this CPU lacks prints a
@@ -25,7 +27,7 @@
 use std::process::ExitCode;
 use std::time::Instant;
 
-use scryer_image_processing::{Kernel, Lanes, OpaqueResize, Rgba8};
+use scryer_image_processing::{Kernel, Lanes, OpaqueResize, Rgba8, TranslucentResize};
 
 #[path = "../counting.rs"]
 mod counting;
@@ -100,10 +102,32 @@ fn main() -> ExitCode {
         }
     }
 
+    let logo = Case::new("logo", translucent(1600, 640, 4), &[800, 400]);
+
     // Every kernel and row layout against scalar RGBA, on the cases and on
     // small and odd sizes where the edge handling differs.
     let odd = Case::new("odd", photo(203, 7, 3), &[406, 101, 9, 1]);
     let mut mismatches = 0;
+    let odd_logo = Case::new("odd-logo", translucent(203, 7, 5), &[406, 101, 9, 1]);
+    for &kernel in available.iter().filter(|&&k| k != Kernel::Scalar) {
+        for case in [&logo, &odd_logo] {
+            for &size in &case.sizes {
+                let same = case.resize_alpha(Kernel::Scalar, size).as_bytes()
+                    == case.resize_alpha(kernel, size).as_bytes();
+                mismatches += usize::from(!same);
+                println!(
+                    "CHECK kernel={} lanes=alpha case={} size={}x{}->{}x{} result={}",
+                    kernel.name(),
+                    case.name,
+                    case.picture.width(),
+                    case.picture.height(),
+                    size.0,
+                    size.1,
+                    if same { "match" } else { "MISMATCH" }
+                );
+            }
+        }
+    }
     for &kernel in &available {
         for lanes in [Lanes::Rgba, Lanes::Rgb] {
             if (kernel, lanes) == (Kernel::Scalar, Lanes::Rgba) {
@@ -149,6 +173,21 @@ fn main() -> ExitCode {
                 );
             }
         }
+    }
+
+    for &size in &logo.sizes {
+        let (median, min) = time(|| logo.resize_alpha(selected, size));
+        let (_, peak) = counting::peak(|| logo.resize_alpha(selected, size));
+        println!(
+            "RESULT kernel={} lanes=alpha case={} size={}x{}->{}x{} median_ms={median:.3} min_ms={min:.3} peak_bytes={peak} per_200k_minutes={:.1}",
+            selected.name(),
+            logo.name,
+            logo.picture.width(),
+            logo.picture.height(),
+            size.0,
+            size.1,
+            median * 200_000.0 / 60_000.0
+        );
     }
 
     if mismatches > 0 {
@@ -215,6 +254,16 @@ impl Case {
         }
         resize.finish().expect("rows").remove(0)
     }
+
+    /// The case resized to `size` through the premultiplied resize.
+    fn resize_alpha(&self, kernel: Kernel, size: (u32, u32)) -> Rgba8 {
+        let (width, height) = (self.picture.width(), self.picture.height());
+        let mut resize = TranslucentResize::new(kernel, (width, height), &[size]).expect("sizes");
+        for row in self.picture.as_bytes().chunks_exact(width as usize * 4) {
+            resize.push(row).expect("row");
+        }
+        resize.finish().expect("rows").remove(0)
+    }
 }
 
 /// Median and fastest milliseconds of `run`, after a warm-up.
@@ -251,6 +300,23 @@ fn photo(width: u32, height: u32, seed: u32) -> Rgba8 {
             data.extend([r, g, b].map(|c| c.clamp(0, 255) as u8));
             data.push(255);
         }
+    }
+    Rgba8::from_vec(width, height, data).expect("synthetic picture")
+}
+
+/// [`photo`] as a logo: bands of full and zero alpha with soft ramps
+/// between them, so every alpha level and fully clear pixels occur.
+fn translucent(width: u32, height: u32, seed: u32) -> Rgba8 {
+    let mut data = photo(width, height, seed).as_bytes().to_vec();
+    for (i, pixel) in data.as_chunks_mut::<4>().0.iter_mut().enumerate() {
+        let (x, y) = ((i % width as usize) as u32, (i / width as usize) as u32);
+        let band = (x + y / 2) % 96;
+        pixel[3] = match band {
+            0..32 => 255,
+            32..48 => (255 - (band - 32) * 16) as u8,
+            48..80 => 0,
+            _ => ((band - 80) * 16) as u8,
+        };
     }
     Rgba8::from_vec(width, height, data).expect("synthetic picture")
 }
@@ -303,15 +369,7 @@ fn cpu_features() -> Vec<&'static str> {
             };
         }
         detect!(
-            "ssse3",
-            "sse4.1",
-            "avx2",
-            "fma",
-            "avxvnni",
-            "avx512f",
-            "avx512bw",
-            "avx512vl",
-            "avx512vnni"
+            "ssse3", "sse4.1", "avx2", "fma", "avxvnni", "avx512f", "avx512bw", "avx512vl"
         );
     }
     found

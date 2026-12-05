@@ -9,9 +9,11 @@
 //! rounds once to a byte. Opaque pictures need no premultiply.
 //!
 //! Source rows arrive one at a time through [`OpaqueResize::push`], as RGBA
-//! or as RGB. An RGBA row's alpha lane is filtered with the rest and comes
-//! out at exactly 255; an RGB row skips that lane, so its ring is a quarter
-//! smaller, and alpha is written as 255.
+//! or as RGB. Alpha is always 255, so the across pass keeps only the three
+//! colour sums, the ring holds three lanes a pixel and the down pass makes
+//! three bytes a pixel, spread to RGBA with alpha 255. Only the scalar
+//! kernel, which reads RGB rows as three bytes a pixel, filters an RGBA
+//! row's alpha with the rest, which comes out at exactly 255.
 
 use std::hint::black_box;
 
@@ -52,17 +54,20 @@ pub enum Kernel {
     /// AVX2 with AVX-VNNI's fused multiply-add, on x86-64 hosts that have
     /// both.
     AvxVnni,
+    /// AVX-512F, BW and VL, on x86-64 hosts that have them and AVX2.
+    Avx512,
 }
 
 impl Kernel {
     /// Every kernel, on any host.
-    pub const ALL: [Self; 6] = [
+    pub const ALL: [Self; 7] = [
         Self::Scalar,
         Self::Neon,
         Self::Sse2,
         Self::Ssse3,
         Self::Avx2,
         Self::AvxVnni,
+        Self::Avx512,
     ];
 
     /// The kernels this host can run, fastest last.
@@ -83,6 +88,9 @@ impl Kernel {
             if x86::has_avx_vnni() {
                 kernels.push(Self::AvxVnni);
             }
+            if x86::has_avx512() {
+                kernels.push(Self::Avx512);
+            }
         }
         kernels
     }
@@ -101,6 +109,7 @@ impl Kernel {
             Self::Ssse3 => "ssse3",
             Self::Avx2 => "avx2",
             Self::AvxVnni => "avx-vnni",
+            Self::Avx512 => "avx512",
         }
     }
 
@@ -200,8 +209,25 @@ pub(super) struct FixedTaps {
 /// back where the window would run past the source's end, so the across
 /// pass can take four pixels per load with no tail.
 pub(super) fn fixed_taps(from: u32, to: u32, pad: bool) -> FixedTaps {
+    fixed_taps_at(from, to, pad, WEIGHT_BITS, false, None).expect("14-bit weights fit an i16")
+}
+
+/// [`fixed_taps`] with weights of `bits` fractional bits, stored negated
+/// when `negate` (so that a 15-bit one, -32768, fits an `i16`); `None` when
+/// a weight does not fit an `i16`. With `whole`, each output's largest
+/// weight is stored less one, and its tap's place in the window pushed to
+/// `whole`, for a pass that adds that tap once more at a weight of one.
+pub(super) fn fixed_taps_at(
+    from: u32,
+    to: u32,
+    pad: bool,
+    bits: i32,
+    negate: bool,
+    mut whole: Option<&mut Vec<u16>>,
+) -> Option<FixedTaps> {
     let len = tap_len(from, to);
-    let one = 1i32 << WEIGHT_BITS;
+    let one = 1i32 << bits;
+    let sign = if negate { -1 } else { 1 };
     let padded = len.next_multiple_of(4);
     let stride = if pad && padded <= from as usize {
         padded
@@ -219,41 +245,149 @@ pub(super) fn fixed_taps(from: u32, to: u32, pad: bool) -> FixedTaps {
             *fixed = (w * f64::from(one)).round() as i32;
         }
         let sum: i32 = fixed.iter().sum();
+        let largest = (0..len).max_by_key(|&i| fixed[i].abs()).unwrap_or(0);
         if sum != 0 {
-            let largest = (0..len).max_by_key(|&i| fixed[i].abs()).unwrap_or(0);
             fixed[largest] += one - sum;
         }
         let new_start = start.min(from as usize - stride);
         let lead = start - new_start;
+        if let Some(whole) = whole.as_deref_mut() {
+            fixed[largest] -= one;
+            whole.push(u16::try_from(lead + largest).ok()?);
+        }
         weights.extend(std::iter::repeat_n(0i16, lead));
-        weights.extend(fixed.iter().map(|&w| w as i16));
+        for &w in &fixed {
+            weights.push(i16::try_from(sign * w).ok()?);
+        }
         weights.extend(std::iter::repeat_n(0i16, stride - len - lead));
         moved.push(new_start);
     }
-    FixedTaps {
+    Some(FixedTaps {
         len: stride,
         starts: moved,
         weights,
+    })
+}
+
+/// Taps for an across pass that reads a paired row (see [`Paired`]): each
+/// window starts on an even pixel and is a multiple of [`PAIRED_STEP`] taps,
+/// a zero weight leading a window that would start on an odd one, and each
+/// pair of weights is one 32-bit lane, the first in the low half, which a
+/// kernel broadcasts to the pair's four channels.
+// Only the x86-64 kernels read the pairs.
+#[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))]
+pub(super) struct PairedTaps {
+    len: usize,
+    starts: Vec<usize>,
+    /// Per output, `len / 2` pairs.
+    weights: Vec<i32>,
+    /// Pixels the paired row must hold: windows may run past the source's
+    /// last pixel onto zeros.
+    pixels: usize,
+}
+
+/// Paired windows are a multiple of this many taps.
+const PAIRED_STEP: usize = 4;
+
+/// Two weights as one 32-bit lane, the first in the low half, as
+/// `pmaddwd` takes them.
+pub(super) fn weight_pair(first: i16, second: i16) -> i32 {
+    i32::from(first as u16) | (i32::from(second) << 16)
+}
+
+/// The same 14-bit Lanczos3 weights as [`fixed_taps`], laid out for the
+/// paired across.
+pub(super) fn paired_taps(from: u32, to: u32) -> PairedTaps {
+    let taps = fixed_taps(from, to, false);
+    let len = (taps.len + 1).next_multiple_of(PAIRED_STEP);
+    let mut weights = Vec::with_capacity(taps.starts.len() * len / 2);
+    let mut starts = Vec::with_capacity(taps.starts.len());
+    let mut pixels = from as usize;
+    let mut window = vec![0i16; len];
+    for (&start, fixed) in taps.starts.iter().zip(taps.weights.chunks_exact(taps.len)) {
+        let even = start & !1;
+        window.fill(0);
+        window[start - even..][..taps.len].copy_from_slice(fixed);
+        for pair in window.as_chunks::<2>().0 {
+            weights.push(weight_pair(pair[0], pair[1]));
+        }
+        starts.push(even);
+        pixels = pixels.max(even + len);
     }
+    PairedTaps {
+        len,
+        starts,
+        weights,
+        pixels,
+    }
+}
+
+/// An across pass that first widens each source row once to 16 bits with
+/// its pixels paired, pair `j` (pixels `2j` and `2j + 1`) as eight values,
+/// channel by channel: `[r0 r1 g0 g1 b0 b1 a0 a1]`. A window then needs no
+/// shuffles, only loads and `pmaddwd` against [`PairedTaps`]' weights.
+#[derive(Clone, Copy)]
+pub(super) struct Paired {
+    /// An RGBA row to its pairs.
+    pair4: fn(&[u8], &mut [i16]),
+    /// An RGB row to its pairs, the fourth channel left as it is (zero).
+    pair3: fn(&[u8], &mut [i16]),
+    /// Across from the pairs, keeping four sums per output pixel.
+    across4: fn(&PairedTaps, &[i16], &mut [i16]),
+    /// Across from the pairs, keeping the first three sums.
+    across3: fn(&PairedTaps, &[i16], &mut [i16]),
+}
+
+/// A row of `L`-byte pixels to its pairs; channels past `L` are left.
+#[cfg_attr(not(any(test, target_arch = "x86_64")), allow(dead_code))]
+pub(super) fn pair_row_scalar<const L: usize>(row: &[u8], out: &mut [i16]) {
+    for (x, pixel) in row.as_chunks::<L>().0.iter().enumerate() {
+        let base = x / 2 * 8 + (x & 1);
+        for (c, &byte) in pixel.iter().enumerate() {
+            out[base + 2 * c] = i16::from(byte);
+        }
+    }
+}
+
+/// How a kernel's across pass reads a source row.
+#[derive(Clone, Copy)]
+pub(super) enum Across {
+    /// Straight from the source bytes.
+    Bytes {
+        /// RGBA: taps, source row, ring row.
+        four: fn(&FixedTaps, &[u8], &mut [i16]),
+        /// RGB: taps, RGB row, the row widened to four bytes a pixel (read
+        /// only when `reads_widened`), ring row.
+        three: fn(&FixedTaps, &[u8], &[u8], &mut [i16]),
+        /// Whether `three` reads the widened row, so a resize makes one.
+        reads_widened: bool,
+    },
+    /// From the row paired once.
+    #[cfg_attr(not(target_arch = "x86_64"), allow(dead_code))]
+    Paired(Paired),
 }
 
 /// One kernel's passes, resolved once per resize so that no row decides
 /// which code to run.
 #[derive(Clone, Copy)]
 pub(super) struct Passes {
-    /// RGBA across: taps, source row, ring row.
-    across4: fn(&FixedTaps, &[u8], &mut [i16]),
-    /// RGB across: taps, RGB row, the row widened to four bytes a pixel
-    /// (read only when `reads_widened`), ring row.
-    across3: fn(&FixedTaps, &[u8], &[u8], &mut [i16]),
+    across: Across,
     /// One output row from the ring rows starting at each of `rows`
     /// (offsets into the ring) and their weights.
     down: fn(&[i16], &[usize], &[i16], &mut [u8]),
     /// RGB bytes spread to RGBA with alpha 255.
     widen: fn(&[u8], &mut [u8]),
-    /// Whether `across3` reads the widened row, so a resize makes one.
-    reads_widened: bool,
 }
+
+const SCALAR_PASSES: Passes = Passes {
+    across: Across::Bytes {
+        four: across_scalar::<4>,
+        three: |taps, rgb, _, out| across_scalar::<3>(taps, rgb, out),
+        reads_widened: false,
+    },
+    down: down_scalar,
+    widen: rgb_to_rgba_scalar,
+};
 
 impl Kernel {
     /// This kernel's passes; the scalar ones for a kernel this host
@@ -270,34 +404,63 @@ impl Kernel {
             Self::Avx2 if x86::has_avx2() => x86::AVX2,
             #[cfg(target_arch = "x86_64")]
             Self::AvxVnni if x86::has_avx_vnni() => x86::AVX_VNNI,
-            _ => Passes {
-                across4: across_scalar::<4>,
-                across3: |taps, rgb, _, out| across_scalar::<3>(taps, rgb, out),
-                down: down_scalar,
-                widen: rgb_to_rgba_scalar,
-                reads_widened: false,
-            },
+            #[cfg(target_arch = "x86_64")]
+            Self::Avx512 if x86::has_avx512() => x86::AVX512,
+            _ => SCALAR_PASSES,
         }
     }
 }
 
-/// One source row of `L`-byte pixels filtered across into ring samples,
-/// `L` per output pixel, by `kernel`. `widened` is the row spread to four
-/// bytes a pixel, read only when `L` is 3 and the kernel reads it.
+/// One source row of `L`-byte pixels from `from` pixels to `to`, filtered
+/// across into ring samples, `L` per output pixel, by `kernel`, through the
+/// same taps and buffers a resize would use.
 #[cfg(test)]
 pub(super) fn across<const L: usize>(
     kernel: Kernel,
-    taps: &FixedTaps,
+    from: u32,
+    to: u32,
     source: &[u8],
-    widened: &[u8],
-    out: &mut [i16],
-) {
-    let passes = kernel.passes();
-    if L == 4 {
-        (passes.across4)(taps, source, out)
-    } else {
-        (passes.across3)(taps, source, widened, out)
+) -> Vec<i16> {
+    let mut out = vec![0i16; to as usize * L];
+    match kernel.passes().across {
+        Across::Bytes { four, three, .. } => {
+            let taps = fixed_taps(from, to, true);
+            if L == 4 {
+                four(&taps, source, &mut out);
+            } else {
+                let mut widened = vec![0u8; from as usize * 4];
+                (kernel.passes().widen)(source, &mut widened);
+                three(&taps, source, &widened, &mut out);
+            }
+        }
+        Across::Paired(paired) => {
+            let taps = paired_taps(from, to);
+            let mut row = vec![0i16; taps.pixels * 4];
+            if L == 4 {
+                (paired.pair4)(source, &mut row);
+                (paired.across4)(&taps, &row, &mut out);
+            } else {
+                (paired.pair3)(source, &mut row);
+                (paired.across3)(&taps, &row, &mut out);
+            }
+        }
     }
+    out
+}
+
+/// A row of `L`-byte pixels to its pairs by `kernel`, or `None` for a
+/// kernel that reads the source bytes.
+#[cfg(test)]
+pub(super) fn pair_row<const L: usize>(kernel: Kernel, row: &[u8], out: &mut [i16]) -> Option<()> {
+    let Across::Paired(paired) = kernel.passes().across else {
+        return None;
+    };
+    if L == 4 {
+        (paired.pair4)(row, out);
+    } else {
+        (paired.pair3)(row, out);
+    }
+    Some(())
 }
 
 pub(super) fn across_scalar<const L: usize>(taps: &FixedTaps, source: &[u8], out: &mut [i16]) {
@@ -386,20 +549,26 @@ pub(super) fn rgb_to_rgba_scalar(rgb: &[u8], rgba: &mut [u8]) {
 #[path = "lanczos_fixed_x86.rs"]
 mod x86;
 
+#[path = "lanczos_fixed_alpha.rs"]
+pub(super) mod alpha;
+pub use alpha::{TranslucentResize, resize_translucent};
+
 #[cfg(target_arch = "aarch64")]
 mod neon {
     use std::arch::aarch64::*;
 
-    use super::{FixedTaps, Passes};
+    use super::{Across, FixedTaps, Passes};
 
     // SAFETY (every wrapper below): NEON is part of every aarch64 target,
     // and each function checks its slice bounds itself.
     pub(super) const PASSES: Passes = Passes {
-        across4: |taps, source, out| unsafe { across_wide::<4>(taps, source, out) },
-        across3: |taps, _, widened, out| unsafe { across_wide::<3>(taps, widened, out) },
+        across: Across::Bytes {
+            four: |taps, source, out| unsafe { across_wide::<4>(taps, source, out) },
+            three: |taps, _, widened, out| unsafe { across_wide::<3>(taps, widened, out) },
+            reads_widened: true,
+        },
         down: |ring, rows, weights, out| unsafe { down(ring, rows, weights, out) },
         widen: |rgb, rgba| unsafe { rgb_to_rgba(rgb, rgba) },
-        reads_widened: true,
     };
 
     /// Across from four-byte pixels, keeping the first `O` sums of each
@@ -571,10 +740,14 @@ mod neon {
 
 struct Target {
     passes: Passes,
+    /// Bytes per source pixel.
+    source_lanes: usize,
+    /// Ring samples per output pixel: three, or four for an RGBA row the
+    /// kernel cannot read three lanes from.
     lanes: usize,
     width: usize,
     height: usize,
-    across: Option<FixedTaps>,
+    across: Option<AcrossTaps>,
     down: Option<FixedTaps>,
     /// Rows filtered across, `width * lanes` samples each, by source row
     /// modulo `ring_rows`.
@@ -588,15 +761,29 @@ struct Target {
     out: Vec<u8>,
 }
 
+/// A target's across taps, in the layout its kernel reads.
+enum AcrossTaps {
+    Bytes(FixedTaps),
+    Paired(PairedTaps),
+}
+
 impl Target {
     fn new(passes: Passes, lanes: Lanes, source: (u32, u32), (width, height): (u32, u32)) -> Self {
-        let across = (width != source.0).then(|| fixed_taps(source.0, width, true));
+        let across = (width != source.0).then(|| match passes.across {
+            Across::Bytes { .. } => AcrossTaps::Bytes(fixed_taps(source.0, width, true)),
+            Across::Paired(_) => AcrossTaps::Paired(paired_taps(source.0, width)),
+        });
         let down = (height != source.1).then(|| fixed_taps(source.1, height, false));
         let ring_rows = down.as_ref().map_or(1, |taps| taps.len);
         let (width, height) = (width as usize, height as usize);
-        let lanes = lanes.bytes();
+        let source_lanes = lanes.bytes();
+        let lanes = match (lanes, passes.across) {
+            (Lanes::Rgba, Across::Bytes { reads_widened: false, .. }) => 4,
+            _ => 3,
+        };
         Self {
             passes,
+            source_lanes,
             lanes,
             width,
             height,
@@ -615,25 +802,45 @@ impl Target {
         }
     }
 
-    fn push<const S: u8>(&mut self, y: usize, source: &[u8], widened: &[u8]) {
+    /// Source row `y`: its bytes, the row widened to four bytes a pixel
+    /// (when the kernel reads that) and its pairs (when the kernel reads
+    /// those).
+    fn push<const S: u8>(&mut self, y: usize, source: &[u8], widened: &[u8], pairs: &[i16]) {
         let len = self.width * self.lanes;
         let slot = (y % self.ring_rows) * len;
         let filtered = &mut self.ring[slot..slot + len];
-        match &self.across {
-            Some(taps) if S >= stop::ACROSS => {
+        match (&self.across, self.passes.across) {
+            (Some(AcrossTaps::Bytes(taps)), Across::Bytes { four, three, .. })
+                if S >= stop::ACROSS =>
+            {
                 if self.lanes == 4 {
-                    (self.passes.across4)(taps, source, filtered)
+                    four(taps, source, filtered)
+                } else if self.source_lanes == 4 {
+                    // `three` reads only the four-byte row here.
+                    three(taps, source, source, filtered)
                 } else {
-                    (self.passes.across3)(taps, source, widened, filtered)
+                    three(taps, source, widened, filtered)
                 }
             }
-            Some(_) => {
+            (Some(AcrossTaps::Paired(taps)), Across::Paired(paired)) if S >= stop::ACROSS => {
+                if self.lanes == 4 {
+                    (paired.across4)(taps, pairs, filtered)
+                } else {
+                    (paired.across3)(taps, pairs, filtered)
+                }
+            }
+            (Some(_), _) => {
                 black_box(source);
                 return;
             }
-            None => {
-                for (out, &byte) in filtered.iter_mut().zip(source) {
-                    *out = ((i32::from(byte) << RING_BITS) - RING_BIAS) as i16;
+            (None, _) => {
+                for (out, pixel) in filtered
+                    .chunks_exact_mut(self.lanes)
+                    .zip(source.chunks_exact(self.source_lanes))
+                {
+                    for (out, &byte) in out.iter_mut().zip(pixel) {
+                        *out = ((i32::from(byte) << RING_BITS) - RING_BIAS) as i16;
+                    }
                 }
             }
         }
@@ -699,7 +906,8 @@ impl Target {
 /// (`i16` per lane) and its output; no source row is kept after
 /// [`push`](Self::push) returns, so a decoder can hand rows over as it
 /// produces them. RGB rows that a kernel reads four bytes a pixel are
-/// spread once into one row-sized buffer shared by every target.
+/// spread once into one row-sized buffer shared by every target, and so
+/// are the pairs of a kernel that reads those.
 pub struct OpaqueResize {
     passes: Passes,
     lanes: Lanes,
@@ -708,6 +916,9 @@ pub struct OpaqueResize {
     targets: Vec<Target>,
     /// The current RGB row at four bytes a pixel; empty when unread.
     widened: Vec<u8>,
+    /// The current row's pairs, long enough for every target's windows;
+    /// empty when unread.
+    pairs: Vec<i16>,
 }
 
 impl OpaqueResize {
@@ -732,8 +943,22 @@ impl OpaqueResize {
             .map(|&size| Target::new(passes, lanes, source, size))
             .collect();
         let widen = lanes == Lanes::Rgb
-            && passes.reads_widened
+            && matches!(
+                passes.across,
+                Across::Bytes {
+                    reads_widened: true,
+                    ..
+                }
+            )
             && targets.iter().any(|t| t.across.is_some());
+        let pixels = targets
+            .iter()
+            .filter_map(|t| match &t.across {
+                Some(AcrossTaps::Paired(taps)) => Some(taps.pixels),
+                _ => None,
+            })
+            .max()
+            .unwrap_or(0);
         Ok(Self {
             passes,
             lanes,
@@ -745,6 +970,7 @@ impl OpaqueResize {
             } else {
                 Vec::new()
             },
+            pairs: vec![0; pixels * 4],
         })
     }
 
@@ -771,8 +997,14 @@ impl OpaqueResize {
             if !self.widened.is_empty() {
                 (self.passes.widen)(row, &mut self.widened);
             }
+            if let (false, Across::Paired(paired)) = (self.pairs.is_empty(), self.passes.across) {
+                match self.lanes {
+                    Lanes::Rgba => (paired.pair4)(row, &mut self.pairs),
+                    Lanes::Rgb => (paired.pair3)(row, &mut self.pairs),
+                }
+            }
             for target in &mut self.targets {
-                target.push::<S>(self.pushed as usize, row, &self.widened);
+                target.push::<S>(self.pushed as usize, row, &self.widened, &self.pairs);
             }
         }
         self.pushed += 1;
