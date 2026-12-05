@@ -142,6 +142,62 @@ async fn only_the_owner_or_a_system_settings_manager_may_control_a_run() {
 }
 
 #[tokio::test]
+async fn an_owner_sees_the_runs_they_may_cancel_and_no_one_elses() {
+    let (app, _) = app_with_recorded_runs();
+    let owner = owner();
+    let mut handles = Vec::new();
+    for (run_id, job_key) in [
+        ("visible-search", JobKey::InteractiveReleaseSearch),
+        ("visible-warmup", JobKey::ExternalImportWarmup),
+        ("visible-download-import", JobKey::DownloadImport),
+        ("visible-manual-import", JobKey::ManualImport),
+        ("visible-location", JobKey::LocationOperation),
+        ("visible-scan", JobKey::LibraryScanSeries),
+    ] {
+        let registration = JobRunRegistration::new(
+            job_key,
+            JobTriggerSource::Manual,
+            DomainEventActor::from(&owner),
+        )
+        .run_id(run_id)
+        .owner(Some(owner.id.clone()))
+        .cancellable();
+        handles.push(app.register_job_run(registration).await.unwrap());
+    }
+
+    let mut seen = app
+        .active_job_runs(&owner)
+        .await
+        .unwrap()
+        .into_iter()
+        .map(|run| run.id)
+        .collect::<Vec<_>>();
+    seen.sort();
+    assert_eq!(
+        seen,
+        vec![
+            "visible-download-import",
+            "visible-location",
+            "visible-manual-import",
+            "visible-scan",
+            "visible-search",
+            "visible-warmup",
+        ]
+    );
+    assert!(app.active_job_runs(&stranger()).await.unwrap().is_empty());
+
+    for handle in handles {
+        handle
+            .finish(JobRunOutcome::Cancelled {
+                summary_text: None,
+                summary_json: None,
+            })
+            .await
+            .unwrap();
+    }
+}
+
+#[tokio::test]
 async fn controls_a_run_did_not_declare_are_refused() {
     let (app, _) = app_with_recorded_runs();
     let owner = owner();

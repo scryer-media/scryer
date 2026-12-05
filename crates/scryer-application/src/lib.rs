@@ -608,6 +608,7 @@ pub use security::restore_job::{
     RESTORE_JOB_FILENAME, RestoreCoordinator, RestoreJobKind, RestoreJobPhase, RestoreJobStatus,
     read_restore_job,
 };
+pub use security::restore_run::RestoreRun;
 pub use settings::settings::{
     AcquisitionSettings, AudioLanguagePreferenceOverrides, AudioLanguagePreferenceSettings,
     AutoBackupSettings, BackupSettings, DownloadClientRoutingSettingsEntry,
@@ -670,6 +671,7 @@ pub use jobs::definitions::{
     LIFECYCLE_RULE_EVALUATION_INTERVAL_SECONDS, LibraryProbeSignature,
 };
 pub use jobs::handle::{AttachedControls, JobRunHandle, JobRunOutcome, JobRunRegistration};
+pub use jobs::services::{ServiceKey, ServiceState, ServiceStatus, ServiceTracker};
 pub use library::user_delete::{
     DeleteEpisodeFilePreviewResult, DeleteEpisodeFilesPreview, DeletePreview, DeleteTitlesPreview,
     PolicyDeleteAuthorization,

@@ -93,8 +93,12 @@ pub(crate) fn describe_runtime_health_metrics() {
 
 pub(crate) async fn start_runtime_health_monitor(
     datastore: StoreDatastore,
+    services: scryer_application::ServiceTracker,
     token: CancellationToken,
 ) {
+    // Its findings go to the log and the metrics; the service only shows
+    // that the watch is running.
+    services.register(scryer_application::ServiceKey::RuntimeHealth);
     let mut ticks = tokio::time::interval(SAMPLE_INTERVAL);
     ticks.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
     ticks.tick().await;

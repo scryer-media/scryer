@@ -634,6 +634,10 @@ pub async fn start_background_custom_job_scheduler(
     app: AppUseCase,
     token: tokio_util::sync::CancellationToken,
 ) {
+    app.runtime
+        .jobs
+        .service_tracker
+        .register(crate::ServiceKey::CustomJobSchedule);
     let scheduler = app.runtime.jobs.custom_job_scheduler.clone();
     scheduler.enable_lifecycle_badge_rollover();
     run_custom_job_scheduler(scheduler, &app, &app, token).await;

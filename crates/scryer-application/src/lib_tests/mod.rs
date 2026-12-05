@@ -17,6 +17,7 @@ use tokio::time::{Duration, Instant, sleep, timeout};
 
 mod acquisition_recovery;
 mod activity_read_paths;
+mod activity_runs;
 mod bridge_cour_titles;
 mod consolidation;
 mod cross_library_transfer;
@@ -102,6 +103,7 @@ mod seeding_gate;
 mod seeding_profiles;
 mod series_metadata;
 mod series_title_hydration;
+mod service_runs;
 mod subtitle_circuit;
 mod subtitle_permissions;
 mod title_catalog_reads;

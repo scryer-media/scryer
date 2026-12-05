@@ -919,6 +919,17 @@ impl AppUseCase {
             // Only the user who asked for the search sees it, and the search
             // was checked against their grants when it started.
             JobKey::AcquisitionSearch => Ok(true),
+            // Runs a user starts and may cancel as their owner: each start
+            // was checked against the user's grants, so the owner sees the
+            // run they control, its end included.
+            JobKey::InteractiveReleaseSearch
+            | JobKey::ExternalImportWarmup
+            | JobKey::DownloadImport
+            | JobKey::ManualImport
+            | JobKey::LocationOperation
+            | JobKey::LibraryScanMovies
+            | JobKey::LibraryScanSeries
+            | JobKey::LibraryScanAnime => Ok(true),
             JobKey::MediaFileRescore
             | JobKey::MediaFileDeletion
             | JobKey::RecycleBinRestore
@@ -1231,6 +1242,68 @@ impl AppUseCase {
                     }
                     Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
                         tracing::debug!("job run subscription lagged, skipped {n} tracker updates");
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
+                }
+            }
+        });
+        Ok(rx)
+    }
+
+    /// The tracker a loop outside this crate reports its service state to.
+    pub fn service_tracker(&self) -> crate::ServiceTracker {
+        self.runtime.jobs.service_tracker.clone()
+    }
+
+    /// The services of this process, from memory. Operators see them; other
+    /// users see none.
+    pub async fn list_services(&self, actor: &User) -> AppResult<Vec<crate::ServiceStatus>> {
+        if !self
+            .has_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
+            .await?
+        {
+            return Ok(Vec::new());
+        }
+        Ok(self.runtime.jobs.service_tracker.list())
+    }
+
+    /// Changes to the services of this process, for operators. Other users
+    /// get a stream that carries nothing.
+    pub async fn subscribe_service_events(
+        &self,
+        actor: &User,
+    ) -> AppResult<broadcast::Receiver<crate::ServiceStatus>> {
+        let can_manage_system = self
+            .has_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
+            .await?;
+        let (tx, rx) = broadcast::channel(64);
+        if !can_manage_system {
+            return Ok(rx);
+        }
+        let app = self.clone();
+        self.restore_coordinator().spawn_task(async move {
+            let tracker = app.runtime.jobs.service_tracker.clone();
+            let mut receiver = tracker.subscribe();
+            'forward: loop {
+                match tokio::select! {
+                    _ = app.restore_coordinator().shutdown_workers.cancelled() => break,
+                    event = receiver.recv() => event,
+                } {
+                    Ok(status) => {
+                        if tx.send(status).is_err() {
+                            break;
+                        }
+                    }
+                    Err(tokio::sync::broadcast::error::RecvError::Lagged(n)) => {
+                        // The skipped changes are replaced by every service
+                        // as it is now, so the subscriber is not left with a
+                        // stale state.
+                        tracing::debug!("service subscription lagged, skipped {n} updates");
+                        for status in tracker.resync_after_lag(&mut receiver) {
+                            if tx.send(status).is_err() {
+                                break 'forward;
+                            }
+                        }
                     }
                     Err(tokio::sync::broadcast::error::RecvError::Closed) => break,
                 }
@@ -2354,6 +2427,19 @@ impl AppUseCase {
             JobKey::DownloadImport | JobKey::ManualImport => Err(AppError::validation_refused(
                 crate::error_reasons::jobs::IMPORT_JOBS_INVALID,
                 "imports run when a download completes or a manual import is queued",
+            )),
+            JobKey::WantedWalk
+            | JobKey::PosterOverlayReconcile
+            | JobKey::MediaServerPlaybackReconcile
+            | JobKey::TitleHydration => Err(AppError::validation_refused(
+                crate::error_reasons::jobs::SERVICE_PASS_JOBS_INVALID,
+                "this pass runs when its background service starts it",
+            )),
+            JobKey::BackupRestore
+            | JobKey::InteractiveReleaseSearch
+            | JobKey::ExternalImportWarmup => Err(AppError::validation_refused(
+                crate::error_reasons::jobs::OWN_FLOW_JOBS_INVALID,
+                "this job starts from its own screen",
             )),
         }
     }
@@ -4317,6 +4403,10 @@ pub async fn start_background_library_refresh_loop(
         );
         return;
     }
+    app.runtime
+        .jobs
+        .service_tracker
+        .register(crate::ServiceKey::LibraryRefresh);
 
     let scheduler_seed = match app.discovery_scheduler_seed().await {
         Ok(seed) => seed,
@@ -4367,11 +4457,17 @@ async fn run_background_library_refresh_worker(
         _ = tokio::time::sleep(std::time::Duration::from_secs(initial_delay)) => {}
     }
 
-    if let Err(error) = app
+    let services = app.runtime.jobs.service_tracker.clone();
+    services.shared_busy(crate::ServiceKey::LibraryRefresh);
+    match app
         .run_scheduled_job_now(job_key, JobTriggerSource::ScheduledStartup)
         .await
     {
-        warn!(job_key = job_key.as_str(), error = %error, "startup background job failed");
+        Ok(()) => services.shared_done(crate::ServiceKey::LibraryRefresh, None),
+        Err(error) => {
+            warn!(job_key = job_key.as_str(), error = %error, "startup background job failed");
+            services.shared_done(crate::ServiceKey::LibraryRefresh, Some(&error.to_string()));
+        }
     }
 
     let mut interval = tokio::time::interval(std::time::Duration::from_secs(interval_seconds));
@@ -4391,11 +4487,16 @@ async fn run_background_library_refresh_worker(
                     job_key,
                     Utc::now() + chrono::Duration::seconds(interval_seconds as i64),
                 ).await;
-                if let Err(error) = app
+                services.shared_busy(crate::ServiceKey::LibraryRefresh);
+                match app
                     .run_scheduled_job_now(job_key, JobTriggerSource::ScheduledInterval)
                     .await
                 {
-                    warn!(job_key = job_key.as_str(), error = %error, "scheduled background job failed");
+                    Ok(()) => services.shared_done(crate::ServiceKey::LibraryRefresh, None),
+                    Err(error) => {
+                        warn!(job_key = job_key.as_str(), error = %error, "scheduled background job failed");
+                        services.shared_done(crate::ServiceKey::LibraryRefresh, Some(&error.to_string()));
+                    }
                 }
             }
         }

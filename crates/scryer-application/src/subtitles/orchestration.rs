@@ -1379,6 +1379,9 @@ pub async fn start_background_subtitle_poller(
     };
     let mut next_run_at =
         schedule_subtitle_poller(&app, settings.as_ref(), next_trigger_source).await;
+    let services = app.runtime.jobs.service_tracker.clone();
+    services.register(crate::ServiceKey::SubtitleSchedule);
+    services.set_next_wake(crate::ServiceKey::SubtitleSchedule, next_run_at);
 
     loop {
         if let Some(when) = next_run_at {
@@ -1404,17 +1407,24 @@ pub async fn start_background_subtitle_poller(
                         JobTriggerSource::ScheduledInterval
                     };
                     next_run_at = schedule_subtitle_poller(&app, settings.as_ref(), next_trigger_source).await;
+                    services.set_next_wake(crate::ServiceKey::SubtitleSchedule, next_run_at);
                 }
                 _ = tokio::time::sleep(delay) => {
-                    if let Err(err) = app
+                    services.busy(crate::ServiceKey::SubtitleSchedule);
+                    match app
                         .run_scheduled_job_now(JobKey::SubtitleSearch, next_trigger_source)
                         .await
                     {
-                        warn!(error = %err, "subtitle search cycle failed");
+                        Ok(()) => services.finished(crate::ServiceKey::SubtitleSchedule, None),
+                        Err(err) => {
+                            warn!(error = %err, "subtitle search cycle failed");
+                            services.failing(crate::ServiceKey::SubtitleSchedule, &err.to_string(), None);
+                        }
                     }
                     settings = load_poller_settings(&app).await;
                     next_trigger_source = JobTriggerSource::ScheduledInterval;
                     next_run_at = schedule_subtitle_poller(&app, settings.as_ref(), next_trigger_source).await;
+                    services.set_next_wake(crate::ServiceKey::SubtitleSchedule, next_run_at);
                 }
             }
         } else {
@@ -1436,6 +1446,7 @@ pub async fn start_background_subtitle_poller(
                         JobTriggerSource::ScheduledInterval
                     };
                     next_run_at = schedule_subtitle_poller(&app, settings.as_ref(), next_trigger_source).await;
+                    services.set_next_wake(crate::ServiceKey::SubtitleSchedule, next_run_at);
                 }
             }
         }

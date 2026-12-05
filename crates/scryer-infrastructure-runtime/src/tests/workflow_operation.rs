@@ -1154,6 +1154,60 @@ async fn active_job_run_index_covers_paused_and_cancelling() {
 }
 
 #[tokio::test]
+async fn job_run_history_can_leave_service_passes_out() {
+    let (services, _db) = temp_services("workflow_operation_history_service_passes").await;
+    let store = workflow_operation_store(&services);
+    let now = Utc::now();
+    let at = |seconds: i64| now - chrono::Duration::seconds(seconds);
+    let runs = [
+        ("p-1", JobKey::WantedWalk, at(10)),
+        ("p-2", JobKey::RssSync, at(20)),
+        ("p-3", JobKey::PosterOverlayReconcile, at(30)),
+        ("p-4", JobKey::MediaServerPlaybackReconcile, at(40)),
+        ("p-5", JobKey::Housekeeping, at(50)),
+    ];
+    for (id, key, started) in runs {
+        let run = test_job_run_record(id, key, JobRunStatus::Completed, started, started, None);
+        store.create_job_run(&run).await.expect("create run");
+    }
+    let ids = |runs: Vec<JobRunRecord>| runs.into_iter().map(|run| run.id).collect::<Vec<_>>();
+
+    let without = scryer_application::JobRunHistoryFilter {
+        exclude_service_passes: true,
+        ..Default::default()
+    };
+    let first = store
+        .list_job_run_history(&without, None, 1)
+        .await
+        .expect("first page");
+    assert_eq!(ids(first.clone()), ["p-2"]);
+    let last = first.last().unwrap();
+    let rest = store
+        .list_job_run_history(&without, Some((last.started_at, last.id.clone())), 10)
+        .await
+        .expect("second page");
+    assert_eq!(ids(rest), ["p-5"]);
+
+    // Naming a service pass shows its runs even with the exclusion set.
+    let walk = scryer_application::JobRunHistoryFilter {
+        job_key: Some(JobKey::WantedWalk),
+        exclude_service_passes: true,
+        ..Default::default()
+    };
+    let walks = store
+        .list_job_run_history(&walk, None, 10)
+        .await
+        .expect("walk runs");
+    assert_eq!(ids(walks), ["p-1"]);
+
+    let everything = store
+        .list_job_run_history(&Default::default(), None, 10)
+        .await
+        .expect("every run");
+    assert_eq!(ids(everything), ["p-1", "p-2", "p-3", "p-4", "p-5"]);
+}
+
+#[tokio::test]
 async fn job_run_history_filters_and_pages_newest_first() {
     let (services, _db) = temp_services("workflow_operation_history_filter").await;
     let store = workflow_operation_store(&services);
@@ -1226,6 +1280,7 @@ async fn job_run_history_filters_and_pages_newest_first() {
             JobRunStatus::Cancelled,
         ],
         trigger_sources: Vec::new(),
+        exclude_service_passes: false,
     };
     let first = store
         .list_job_run_history(&ended, None, 2)

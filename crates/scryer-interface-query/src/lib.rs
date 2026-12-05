@@ -3340,6 +3340,18 @@ impl JobAndDownloadQueries {
         Ok(runs.into_iter().map(from_job_run).collect())
     }
 
+    /// The background services of this process and what each is doing. Empty
+    /// for callers without the system-settings permission.
+    async fn services(&self, ctx: &Context<'_>) -> GqlResult<Vec<ServiceStatusPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let services = app.list_services(&actor).await.map_err(to_gql_error)?;
+        Ok(services
+            .into_iter()
+            .map(ServiceStatusPayload::from_application)
+            .collect())
+    }
+
     /// List recent runs for one job key, or for one scheduled script when the key is
     /// `CUSTOM_JOB`; the limit defaults to 10 and is clamped to 1 through 500.
     async fn job_runs(
@@ -3418,6 +3430,7 @@ impl JobAndDownloadQueries {
             job_key: filter.job_key.map(IntoApplication::into_application),
             statuses,
             trigger_sources,
+            exclude_service_passes: filter.exclude_service_passes.unwrap_or(false),
         };
         let before = before.map(|cursor| (cursor.started_at, cursor.id.to_string()));
         let runs = app

@@ -499,6 +499,10 @@ impl AppUseCase {
 /// [`LIFECYCLE_PLAYBACK_WATCH_INTERVAL_SECONDS`] until `token` is cancelled.
 /// It runs as a runtime task, not a job, so a quiet tick records no run.
 pub async fn run_lifecycle_playback_watcher(app: AppUseCase, token: CancellationToken) {
+    app.runtime
+        .jobs
+        .service_tracker
+        .register(crate::ServiceKey::LifecyclePlaybackWatch);
     let period = Duration::from_secs(LIFECYCLE_PLAYBACK_WATCH_INTERVAL_SECONDS as u64);
     let mut interval = tokio::time::interval_at(Instant::now() + period, period);
     interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);

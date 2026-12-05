@@ -417,6 +417,22 @@ pub enum JobKey {
     DownloadImport,
     /// One pass of a queued manual import of a download's files.
     ManualImport,
+    /// One background wanted walk that had scopes to search.
+    WantedWalk,
+    /// One library-wide pass of the poster overlay worker.
+    PosterOverlayReconcile,
+    /// One full reconciliation of media-server playback links.
+    MediaServerPlaybackReconcile,
+    /// One burst of background title hydration: from the first batch with
+    /// work until the loop goes idle.
+    TitleHydration,
+    /// One backup restore attempt: checking an uploaded backup, or staging
+    /// it to replace the instance's data at the next restart.
+    BackupRestore,
+    /// One interactive release search, for a title or a typed query.
+    InteractiveReleaseSearch,
+    /// One read of a Sonarr, Radarr or Prowlarr instance ahead of an import.
+    ExternalImportWarmup,
     /// A user-defined scheduled script. Every one shares this key and is told
     /// apart by its operation type, `custom_job:<script id>`; it is never in
     /// [`ALL_JOB_KEYS`] because its definitions come from the scripts table.
@@ -479,6 +495,13 @@ impl JobKey {
             Self::ExternalRuleImport => "external_rule_import",
             Self::DownloadImport => "download_import",
             Self::ManualImport => "manual_import",
+            Self::WantedWalk => "wanted_walk",
+            Self::PosterOverlayReconcile => "poster_overlay_reconcile",
+            Self::MediaServerPlaybackReconcile => "media_server_playback_reconcile",
+            Self::TitleHydration => "title_hydration",
+            Self::BackupRestore => "backup_restore",
+            Self::InteractiveReleaseSearch => "interactive_release_search",
+            Self::ExternalImportWarmup => "external_import_warmup",
         }
     }
 
@@ -522,6 +545,13 @@ impl JobKey {
             "external_rule_import" => Some(Self::ExternalRuleImport),
             "download_import" => Some(Self::DownloadImport),
             "manual_import" => Some(Self::ManualImport),
+            "wanted_walk" => Some(Self::WantedWalk),
+            "poster_overlay_reconcile" => Some(Self::PosterOverlayReconcile),
+            "media_server_playback_reconcile" => Some(Self::MediaServerPlaybackReconcile),
+            "title_hydration" => Some(Self::TitleHydration),
+            "backup_restore" => Some(Self::BackupRestore),
+            "interactive_release_search" => Some(Self::InteractiveReleaseSearch),
+            "external_import_warmup" => Some(Self::ExternalImportWarmup),
             _ => None,
         }
     }
@@ -566,6 +596,13 @@ impl JobKey {
             Self::ExternalRuleImport => "External Rule Import",
             Self::DownloadImport => "Download Import",
             Self::ManualImport => "Manual Import",
+            Self::WantedWalk => "Wanted Walk",
+            Self::PosterOverlayReconcile => "Poster Overlay Pass",
+            Self::MediaServerPlaybackReconcile => "Media Server Playback Reconciliation",
+            Self::TitleHydration => "Title Metadata Refresh",
+            Self::BackupRestore => "Backup Restore",
+            Self::InteractiveReleaseSearch => "Interactive Search",
+            Self::ExternalImportWarmup => "Import Source Read",
         }
     }
 
@@ -645,6 +682,23 @@ impl JobKey {
             }
             Self::DownloadImport => "Import a completed download into its library.",
             Self::ManualImport => "Import the files chosen in Manual Import.",
+            Self::WantedWalk => "Search indexers for the wanted items that are due.",
+            Self::PosterOverlayReconcile => {
+                "Bring every poster overlay up to date with its title and library."
+            }
+            Self::MediaServerPlaybackReconcile => {
+                "Match library titles and episodes to their items on each media server."
+            }
+            Self::TitleHydration => "Fetch metadata for the titles that are due for it.",
+            Self::BackupRestore => {
+                "Check an uploaded backup, or stage it to replace this instance's data at the next restart."
+            }
+            Self::InteractiveReleaseSearch => {
+                "Search indexers for releases of one title, or for a typed query."
+            }
+            Self::ExternalImportWarmup => {
+                "Read titles and settings from Sonarr, Radarr or Prowlarr ahead of an import."
+            }
         }
     }
 
@@ -677,8 +731,15 @@ impl JobKey {
             | Self::LocationOperation
             | Self::CustomJob
             | Self::SourceImport
-            | Self::ExternalRuleImport => JobCategory::System,
-            Self::DownloadImport | Self::ManualImport => JobCategory::Library,
+            | Self::ExternalRuleImport
+            | Self::BackupRestore
+            | Self::ExternalImportWarmup => JobCategory::System,
+            Self::DownloadImport
+            | Self::ManualImport
+            | Self::PosterOverlayReconcile
+            | Self::MediaServerPlaybackReconcile
+            | Self::TitleHydration => JobCategory::Library,
+            Self::WantedWalk | Self::InteractiveReleaseSearch => JobCategory::Acquisition,
             Self::Housekeeping
             | Self::PendingReleaseProcessing
             | Self::StagedNzbPrune
@@ -736,7 +797,14 @@ impl JobKey {
             | Self::SourceImport
             | Self::ExternalRuleImport
             | Self::DownloadImport
-            | Self::ManualImport => JobScheduleKind::Manual,
+            | Self::ManualImport
+            | Self::WantedWalk
+            | Self::PosterOverlayReconcile
+            | Self::MediaServerPlaybackReconcile
+            | Self::TitleHydration
+            | Self::BackupRestore
+            | Self::InteractiveReleaseSearch
+            | Self::ExternalImportWarmup => JobScheduleKind::Manual,
         }
     }
 
@@ -779,6 +847,15 @@ impl JobKey {
             Self::SourceImport | Self::ExternalRuleImport => "Manual only",
             Self::DownloadImport => "When a download completes",
             Self::ManualImport => "When a manual import is queued",
+            Self::WantedWalk => "On the wanted walk interval",
+            Self::PosterOverlayReconcile => "Nightly in the artwork window, or when requested",
+            Self::MediaServerPlaybackReconcile => "At startup and every 24 hours",
+            Self::TitleHydration => "When titles are due for a metadata refresh",
+            Self::BackupRestore => "When a backup is restored",
+            Self::InteractiveReleaseSearch => "When someone searches interactively",
+            Self::ExternalImportWarmup => {
+                "When an import from Sonarr, Radarr or Prowlarr is prepared"
+            }
         }
     }
 
@@ -835,7 +912,37 @@ impl JobKey {
                 | Self::ExternalRuleImport
                 | Self::DownloadImport
                 | Self::ManualImport
+                | Self::WantedWalk
+                | Self::PosterOverlayReconcile
+                | Self::MediaServerPlaybackReconcile
+                | Self::TitleHydration
+                | Self::BackupRestore
+                | Self::InteractiveReleaseSearch
+                | Self::ExternalImportWarmup
         )
+    }
+
+    /// A routine pass of a background service. Such passes are frequent, so
+    /// a history read can leave them out.
+    pub fn is_service_pass(self) -> bool {
+        matches!(
+            self,
+            Self::WantedWalk
+                | Self::PosterOverlayReconcile
+                | Self::MediaServerPlaybackReconcile
+                | Self::TitleHydration
+        )
+    }
+
+    /// Every job key that is a routine service pass.
+    pub fn service_passes() -> impl Iterator<Item = JobKey> {
+        [
+            Self::WantedWalk,
+            Self::PosterOverlayReconcile,
+            Self::MediaServerPlaybackReconcile,
+            Self::TitleHydration,
+        ]
+        .into_iter()
     }
 
     pub fn uses_library_scan_progress(self) -> bool {
@@ -964,11 +1071,20 @@ pub struct JobRunHistoryFilter {
     pub job_key: Option<JobKey>,
     pub statuses: Vec<JobRunStatus>,
     pub trigger_sources: Vec<JobTriggerSource>,
+    /// Leave out routine service passes (see [`JobKey::is_service_pass`]),
+    /// unless `job_key` names one.
+    pub exclude_service_passes: bool,
 }
 
 impl JobRunHistoryFilter {
+    /// Whether the read leaves service passes out.
+    pub fn excludes_service_passes(&self) -> bool {
+        self.exclude_service_passes && self.job_key.is_none()
+    }
+
     pub fn matches(&self, run: &JobRunRecord) -> bool {
         self.job_key.is_none_or(|key| key == run.job_key)
+            && !(self.excludes_service_passes() && run.job_key.is_service_pass())
             && (self.statuses.is_empty() || self.statuses.contains(&run.status))
             && (self.trigger_sources.is_empty()
                 || self.trigger_sources.contains(&run.trigger_source))

@@ -188,7 +188,8 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
     }
 
     async fn list_library_configs(&self) -> AppResult<Vec<PosterOverlayLibraryConfig>> {
-        unimplemented!("only settings are stored")
+        // No library has overlays.
+        Ok(Vec::new())
     }
 
     async fn set_library_config(
@@ -239,10 +240,11 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
 
     async fn list_titles_to_unpresent(
         &self,
-        after_title_id: Option<&str>,
-        limit: usize,
+        _after_title_id: Option<&str>,
+        _limit: usize,
     ) -> AppResult<Vec<(String, String)>> {
-        unimplemented!("only settings are stored")
+        // No title has an overlay, so none is left to take off.
+        Ok(Vec::new())
     }
 
     async fn preview_posters(

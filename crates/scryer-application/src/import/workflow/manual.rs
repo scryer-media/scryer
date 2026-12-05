@@ -17,6 +17,8 @@ pub async fn start_background_manual_import_poller(
         interval_seconds = MANUAL_IMPORT_POLLER_INTERVAL_SECONDS,
         "manual import poller started"
     );
+    let services = app.runtime.jobs.service_tracker.clone();
+    services.register(crate::ServiceKey::ManualImports);
     let mut interval = tokio::time::interval(std::time::Duration::from_secs(
         MANUAL_IMPORT_POLLER_INTERVAL_SECONDS,
     ));
@@ -87,6 +89,7 @@ pub async fn start_background_manual_import_poller(
             Ok(records) => records,
             Err(error) => {
                 worker.warn_error("list_pending_manual_imports", &error);
+                services.failing(crate::ServiceKey::ManualImports, &error.to_string(), None);
                 continue;
             }
         };
@@ -106,6 +109,12 @@ pub async fn start_background_manual_import_poller(
                 process_pending_manual_import(task_app, record).await;
             });
             in_flight.insert(id, task);
+        }
+        // Both change nothing while the state holds, so a quiet tick is free.
+        if in_flight.is_empty() {
+            services.idle(crate::ServiceKey::ManualImports, None);
+        } else {
+            services.busy(crate::ServiceKey::ManualImports);
         }
     }
 }

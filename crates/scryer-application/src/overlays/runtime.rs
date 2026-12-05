@@ -5,8 +5,11 @@ use chrono::{DateTime, Local, TimeDelta, TimeZone, Utc};
 use scryer_domain::{DomainEvent, DomainEventFilter, DomainEventPayload, DomainEventType};
 use tokio_util::sync::CancellationToken;
 
-use crate::AppUseCase;
 use crate::catalog::title_images::next_artwork_window;
+use crate::jobs::services::{finish_service_run, start_service_run, wall_clock_at};
+use crate::{
+    AppUseCase, JobKey, JobRunOutcome, JobRunStatus, JobTriggerSource, ServiceKey, ServiceTracker,
+};
 
 pub(crate) const POSTER_OVERLAY_SUBSCRIBER: &str = "poster_overlays";
 const OVERLAY_EVENT_BATCH_LIMIT: usize = 500;
@@ -129,6 +132,8 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
     let repository = overlays.repository.clone();
     let events = app.services.events.domain_events.clone();
     let mut event_rx = app.runtime.events.domain_event_broadcast.subscribe();
+    let services = app.runtime.jobs.service_tracker.clone();
+    services.register(ServiceKey::PosterOverlays);
 
     let settings = repository.get_settings().await.unwrap_or_default();
     if let Err(error) = overlays.refresh_enabled_flag().await {
@@ -164,18 +169,32 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
     let mut reconcile_every = Duration::from_secs(settings.reconcile_interval_seconds);
     // Never on startup: the first pass waits for the nightly window.
     let mut next_reconcile = next_reconcile_instant(&app, None);
+    services.set_next_wake(ServiceKey::PosterOverlays, wall_clock_at(next_reconcile));
     let mut poll_events = true;
 
     loop {
         if poll_events {
             let known = cursor.start_drain();
-            match drain_overlay_events(&app, cursor.offset).await {
+            let offset = cursor.offset;
+            match drain_overlay_events(&app, offset).await {
                 Ok(sequence) => {
                     cursor.drained(sequence, known);
                     poll_events = false;
+                    // Events read past the offset are ones the worker acted on.
+                    if sequence > offset {
+                        services
+                            .finished(ServiceKey::PosterOverlays, wall_clock_at(next_reconcile));
+                    } else {
+                        services.idle(ServiceKey::PosterOverlays, wall_clock_at(next_reconcile));
+                    }
                 }
                 Err(error) => {
                     tracing::warn!(%error, "poster overlay event poll failed; will retry");
+                    services.failing(
+                        ServiceKey::PosterOverlays,
+                        &error.to_string(),
+                        wall_clock_at(tokio::time::Instant::now() + OVERLAY_EVENT_RETRY_DELAY),
+                    );
                 }
             }
         }
@@ -188,16 +207,24 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
         tokio::select! {
             _ = token.cancelled() => return,
             _ = tokio::time::sleep_until(next_reconcile) => {
-                reconcile(&app).await;
-                sync_collections(&app).await;
+                let pass = start_pass_run(&app, JobTriggerSource::ScheduledDaily).await;
+                let reconciled = reconcile(&app).await;
+                let collections = sync_collections(&app).await;
                 if let Ok(settings) = repository.get_settings().await {
                     reconcile_every = Duration::from_secs(settings.reconcile_interval_seconds);
                 }
                 next_reconcile = next_reconcile_instant(&app, Some(reconcile_every));
+                end_pass_run(&services, pass, reconciled, collections, wall_clock_at(next_reconcile)).await;
             }
-            _ = overlays.collections_wake.notified() => sync_collections(&app).await,
+            _ = overlays.collections_wake.notified() => {
+                services.working(ServiceKey::PosterOverlays, None);
+                let _ = sync_collections(&app).await;
+                services.finished(ServiceKey::PosterOverlays, wall_clock_at(next_reconcile));
+            }
             _ = overlays.wake.notified() => {
-                reconcile(&app).await;
+                let pass = start_pass_run(&app, JobTriggerSource::SystemInternal).await;
+                let reconciled = reconcile(&app).await;
+                end_pass_run(&services, pass, reconciled, None, wall_clock_at(next_reconcile)).await;
             }
             result = event_rx.recv() => match result {
                 Ok(high_water) => poll_events = cursor.observe(high_water) || poll_events,
@@ -211,8 +238,10 @@ pub async fn start_poster_overlay_worker(app: AppUseCase, token: CancellationTok
                 }
             } => {
                 overlays.take_plex_resume_at();
-                reconcile(&app).await;
-                sync_collections(&app).await;
+                let pass = start_pass_run(&app, JobTriggerSource::SystemInternal).await;
+                let reconciled = reconcile(&app).await;
+                let collections = sync_collections(&app).await;
+                end_pass_run(&services, pass, reconciled, collections, wall_clock_at(next_reconcile)).await;
             }
             _ = async {
                 match retry_at {
@@ -252,16 +281,131 @@ fn next_reconcile_instant(app: &AppUseCase, every: Option<Duration>) -> tokio::t
 }
 
 /// One library-wide pass, leaving out facets turned off for the instance.
-async fn reconcile(app: &AppUseCase) {
-    if let Err(error) = app.reconcile_poster_overlays().await {
-        tracing::warn!(%error, "poster overlay reconcile failed");
+/// Returns what it did, or why it failed.
+async fn reconcile(app: &AppUseCase) -> Result<String, String> {
+    match app.reconcile_poster_overlays().await {
+        Ok(summary) => Ok(format!(
+            "rendered {}, unchanged {}, failed {}",
+            summary.rendered, summary.unchanged, summary.failed
+        )),
+        Err(error) => {
+            tracing::warn!(%error, "poster overlay reconcile failed");
+            Err(error.to_string())
+        }
     }
 }
 
-/// Mirror switched-on public lists into their Plex collections.
-async fn sync_collections(app: &AppUseCase) {
-    if let Err(error) = app.sync_plex_list_collections().await {
-        tracing::warn!(%error, "Plex list collection sync failed");
+/// Mirror switched-on public lists into their Plex collections. Returns the
+/// failure, if it failed.
+async fn sync_collections(app: &AppUseCase) -> Option<String> {
+    match app.sync_plex_list_collections().await {
+        Ok(_) => None,
+        Err(error) => {
+            tracing::warn!(%error, "Plex list collection sync failed");
+            Some(error.to_string())
+        }
+    }
+}
+
+/// Whether a library-wide pass may have anything to do: a library has
+/// overlays, posters show deletion dates, a title still shows an overlay its
+/// library no longer has or carries a countdown alone, or a list is mirrored
+/// into a Plex collection. Bounded reads only. It decides whether the pass
+/// is recorded as a run, never whether the pass runs.
+async fn overlay_pass_may_have_work(app: &AppUseCase) -> bool {
+    let Some(overlays) = app.poster_overlays() else {
+        return false;
+    };
+    if overlays
+        .any_library_enabled
+        .load(std::sync::atomic::Ordering::Relaxed)
+    {
+        return true;
+    }
+    // A read that fails counts as work, so a failing pass is still shown.
+    if app
+        .posters_show_lifecycle_deletion_dates()
+        .await
+        .unwrap_or(true)
+    {
+        return true;
+    }
+    let repository = &overlays.repository;
+    if repository
+        .list_titles_to_unpresent(None, 1)
+        .await
+        .map_or(true, |page| !page.is_empty())
+    {
+        return true;
+    }
+    if repository
+        .list_countdown_only_title_ids(None, None, 1)
+        .await
+        .map_or(true, |page| !page.is_empty())
+    {
+        return true;
+    }
+    repository
+        .list_plex_collection_lists()
+        .await
+        .map_or(true, |lists| lists.iter().any(|list| list.enabled))
+}
+
+/// Register a library-wide pass as a run, when it may have work; a pass with
+/// nothing to do runs the same way but records no run. The pass has no point
+/// it can stop at, so the run is not cancellable.
+pub(crate) async fn start_pass_run(
+    app: &AppUseCase,
+    trigger_source: JobTriggerSource,
+) -> Option<crate::JobRunHandle> {
+    if !overlay_pass_may_have_work(app).await {
+        return None;
+    }
+    start_service_run(
+        app,
+        ServiceKey::PosterOverlays,
+        JobKey::PosterOverlayReconcile,
+        trigger_source,
+        None,
+    )
+    .await
+}
+
+/// End a library-wide pass's run with its outcome and leave the worker idle
+/// until `next_wake_at`. A failed pass fails the run; a pass whose Plex
+/// collection sync failed after it ends with a warning.
+async fn end_pass_run(
+    services: &ServiceTracker,
+    run: Option<crate::JobRunHandle>,
+    reconciled: Result<String, String>,
+    collections_failure: Option<String>,
+    next_wake_at: Option<DateTime<Utc>>,
+) {
+    let (outcome, failure) = match reconciled {
+        Err(error_text) => (
+            JobRunOutcome::Failed {
+                error_text: error_text.clone(),
+            },
+            Some(error_text),
+        ),
+        Ok(summary_text) => (
+            JobRunOutcome::Finished {
+                summary_text: Some(summary_text),
+                summary_json: None,
+                library_scan_progress: None,
+                status: Some(if collections_failure.is_some() {
+                    JobRunStatus::Warning
+                } else {
+                    JobRunStatus::Completed
+                }),
+            },
+            collections_failure,
+        ),
+    };
+    finish_service_run(run, outcome).await;
+    match failure {
+        Some(error) => services.failing(ServiceKey::PosterOverlays, &error, next_wake_at),
+        None => services.finished(ServiceKey::PosterOverlays, next_wake_at),
     }
 }
 

@@ -488,7 +488,10 @@ impl JobRunRepository for WorkflowOperationStore {
     ) -> AppResult<Vec<JobRunRecord>> {
         // The page must come from an index walked in start-time order, so the
         // LIMIT bounds the read. A single job_key, status or trigger_source
-        // has an index led by its column and ordered by start time. Several
+        // has an index led by its column and ordered by start time, on both
+        // engines (Postgres has the job_key and status ones from its
+        // baseline); the id tie-break only sorts rows that share a start
+        // time. Several
         // values of one column would need a sort of every match, so those
         // terms are written so no index serves them and they filter the walk
         // instead; with nothing else, that walk is the partial index of job
@@ -526,6 +529,19 @@ impl JobRunRepository for WorkflowOperationStore {
             .map(|source| source.as_str())
             .collect();
         push_one_of(&mut sql, &mut args, "trigger_source", &sources);
+        if filter.excludes_service_passes() {
+            // Written like the several-value terms above: it filters the
+            // start-time walk and never picks an index of its own.
+            let passes: Vec<JobKey> = JobKey::service_passes().collect();
+            sql.push_str(" AND (job_key || '') NOT IN (");
+            sql.push_str(&vec!["{}"; passes.len()].join(", "));
+            sql.push(')');
+            args.extend(
+                passes
+                    .iter()
+                    .map(|key| SqlArg::Text(key.as_str().to_owned())),
+            );
+        }
         if let Some((started_at, id)) = before {
             sql.push_str(" AND (started_at < {} OR (started_at = {} AND id < {}))");
             args.extend([

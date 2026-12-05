@@ -935,6 +935,9 @@ pub async fn start_background_auto_backup_scheduler(
     let mut settings_changed = app.runtime.events.settings_changed_broadcast.subscribe();
     let mut settings = load_auto_backup_scheduler_settings(&app).await;
     let mut next_run_at = schedule_auto_backup_job(&app, settings.as_ref()).await;
+    let services = app.runtime.jobs.service_tracker.clone();
+    services.register(crate::ServiceKey::AutoBackupSchedule);
+    services.set_next_wake(crate::ServiceKey::AutoBackupSchedule, next_run_at);
 
     loop {
         if let Some(when) = next_run_at {
@@ -954,16 +957,23 @@ pub async fn start_background_auto_backup_scheduler(
                     }
                     settings = load_auto_backup_scheduler_settings(&app).await;
                     next_run_at = schedule_auto_backup_job(&app, settings.as_ref()).await;
+                    services.set_next_wake(crate::ServiceKey::AutoBackupSchedule, next_run_at);
                 }
                 _ = tokio::time::sleep(delay) => {
-                    if let Err(error) = app
+                    services.busy(crate::ServiceKey::AutoBackupSchedule);
+                    match app
                         .run_scheduled_job_now(JobKey::AutoBackup, JobTriggerSource::ScheduledDaily)
                         .await
                     {
-                        warn!(error = %error, "automatic backup job failed");
+                        Ok(()) => services.finished(crate::ServiceKey::AutoBackupSchedule, None),
+                        Err(error) => {
+                            warn!(error = %error, "automatic backup job failed");
+                            services.failing(crate::ServiceKey::AutoBackupSchedule, &error.to_string(), None);
+                        }
                     }
                     settings = load_auto_backup_scheduler_settings(&app).await;
                     next_run_at = schedule_auto_backup_job(&app, settings.as_ref()).await;
+                    services.set_next_wake(crate::ServiceKey::AutoBackupSchedule, next_run_at);
                 }
             }
         } else {
@@ -979,6 +989,7 @@ pub async fn start_background_auto_backup_scheduler(
                     }
                     settings = load_auto_backup_scheduler_settings(&app).await;
                     next_run_at = schedule_auto_backup_job(&app, settings.as_ref()).await;
+                    services.set_next_wake(crate::ServiceKey::AutoBackupSchedule, next_run_at);
                 }
             }
         }

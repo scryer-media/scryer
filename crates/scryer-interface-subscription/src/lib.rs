@@ -21,12 +21,13 @@ use scryer_interface_media::mappers::{
     from_plugin_install_progress,
 };
 use scryer_interface_media::types;
+use scryer_interface_media::types::FromApplication as _;
 use scryer_interface_media::types::{
     ActiveImportStreamSyncPayload, ActivityEventPayload, DomainEventEnvelopePayload,
     DownloadActivityFilterValue, DownloadQueueItemPayload, DownloadQueueSyncPayload,
     ExternalImportMonitorWarmupProgressPayload, IntoApplication, JobRunPayload,
     LibraryScanProgressPayload, Long, MediaRequestChangedPayload, PluginInstallProgressPayload,
-    ProviderCatalogFamilyValue, ToastHistoryPayload,
+    ProviderCatalogFamilyValue, ServiceStatusPayload, ToastHistoryPayload,
 };
 
 pub struct SubscriptionRoot;
@@ -209,6 +210,53 @@ async fn job_run_state_stream_from_domain_events(
                         tracing::debug!(
                             "job_run_state: receiver lagged, skipped {n} tracker updates"
                         );
+                    }
+                    Err(RecvError::Closed) => return None,
+                }
+            }
+        },
+    );
+
+    Box::pin(stream)
+}
+
+/// Every service as it is now, read again after the stream lagged.
+type ServiceResync = std::sync::Arc<
+    dyn Fn() -> Pin<Box<dyn Future<Output = Vec<scryer_application::ServiceStatus>> + Send>>
+        + Send
+        + Sync,
+>;
+
+fn service_status_stream(
+    receiver: tokio::sync::broadcast::Receiver<scryer_application::ServiceStatus>,
+    initial: Vec<scryer_application::ServiceStatus>,
+    resync: ServiceResync,
+) -> BoxStream<'static, ServiceStatusPayload> {
+    let stream = unfold(
+        (receiver, VecDeque::from(initial), resync),
+        move |(mut receiver, mut pending, resync)| async move {
+            loop {
+                if let Some(status) = pending.pop_front() {
+                    return Some((
+                        ServiceStatusPayload::from_application(status),
+                        (receiver, pending, resync),
+                    ));
+                }
+
+                match receiver.recv().await {
+                    Ok(status) => pending.push_back(status),
+                    Err(RecvError::Lagged(n)) => {
+                        // The changes still queued all came before the read
+                        // below, so they are dropped and every service is
+                        // sent as it is now in their place.
+                        tracing::debug!("service_events: receiver lagged, skipped {n} updates");
+                        loop {
+                            match receiver.try_recv() {
+                                Ok(_) | Err(TryRecvError::Lagged(_)) => {}
+                                Err(TryRecvError::Empty | TryRecvError::Closed) => break,
+                            }
+                        }
+                        pending.extend(resync().await);
                     }
                     Err(RecvError::Closed) => return None,
                 }
@@ -757,6 +805,57 @@ impl SubscriptionRoot {
             ctx,
             job_run_state_stream_from_domain_events(receiver, initial_runs).await,
         )
+    }
+
+    /// Each background service's status as it changes, starting with every
+    /// service's current status. Carries nothing for callers without the
+    /// system-settings permission.
+    async fn service_events(&self, ctx: &Context<'_>) -> BoxStream<'static, ServiceStatusPayload> {
+        let app = match app_from_ctx(ctx) {
+            Ok(app) => app,
+            Err(error) => {
+                tracing::warn!("service_events: app_from_ctx failed: {error:?}");
+                return empty_box_stream();
+            }
+        };
+        let actor = match actor_from_ctx(ctx) {
+            Ok(actor) => actor,
+            Err(error) => {
+                tracing::warn!("service_events: actor_from_ctx failed: {error:?}");
+                return empty_box_stream();
+            }
+        };
+        // Subscribe before reading the current statuses, so no change made in
+        // between is missed; a change seen twice only repeats its status.
+        let receiver = match app.subscribe_service_events(&actor).await {
+            Ok(receiver) => receiver,
+            Err(error) => {
+                tracing::warn!("service_events: subscribe failed: {error}");
+                return empty_box_stream();
+            }
+        };
+        let initial = match app.list_services(&actor).await {
+            Ok(services) => services,
+            Err(error) => {
+                tracing::warn!("service_events: initial load failed: {error}");
+                return empty_box_stream();
+            }
+        };
+
+        let resync: ServiceResync = std::sync::Arc::new(move || {
+            let app = app.clone();
+            let actor = actor.clone();
+            Box::pin(async move {
+                match app.list_services(&actor).await {
+                    Ok(services) => services,
+                    Err(error) => {
+                        tracing::warn!("service_events: resync failed: {error}");
+                        Vec::new()
+                    }
+                }
+            })
+        });
+        guard_subscription_stream(ctx, service_status_stream(receiver, initial, resync))
     }
 
     async fn service_log_lines(&self, ctx: &Context<'_>) -> BoxStream<'static, String> {
@@ -1373,6 +1472,58 @@ mod tests {
     use crate::types::DownloadActivityFilterValue;
     use chrono::Utc;
     use scryer_domain::{DownloadQueueItem, DownloadQueueState};
+
+    #[tokio::test]
+    async fn a_lagged_service_stream_sends_every_service_as_it_is_now() {
+        use async_graphql::futures_util::StreamExt;
+        use scryer_application::{ServiceKey, ServiceTracker};
+
+        let tracker = ServiceTracker::new();
+        tracker.register(ServiceKey::WantedWalk);
+        tracker.register(ServiceKey::TitleHydration);
+        let stale = tracker.get(ServiceKey::WantedWalk).expect("registered");
+
+        // A channel of one, filled past its size before the stream reads it.
+        let (sender, receiver) = tokio::sync::broadcast::channel(1);
+        sender.send(stale.clone()).unwrap();
+        sender.send(stale.clone()).unwrap();
+        sender.send(stale).unwrap();
+        tracker.working(ServiceKey::WantedWalk, Some("run-synthetic"));
+
+        let snapshot_source = tracker.clone();
+        let resync: super::ServiceResync = std::sync::Arc::new(move || {
+            let tracker = snapshot_source.clone();
+            Box::pin(async move { tracker.list() })
+        });
+        let mut stream = super::service_status_stream(receiver, Vec::new(), resync);
+
+        // The resync lists the services in key order, and the stale queued
+        // changes are dropped for it.
+        let walk = stream.next().await.expect("the resync");
+        assert!(matches!(
+            walk.key,
+            crate::types::ServiceKeyValue::WantedWalk
+        ));
+        assert!(matches!(
+            walk.state,
+            crate::types::ServiceStateValue::Working
+        ));
+        assert_eq!(
+            walk.active_run_id.map(|id| id.to_string()).as_deref(),
+            Some("run-synthetic")
+        );
+        let hydration = stream.next().await.expect("the resync");
+        assert!(matches!(
+            hydration.key,
+            crate::types::ServiceKeyValue::TitleHydration
+        ));
+        assert!(matches!(
+            hydration.state,
+            crate::types::ServiceStateValue::Idle
+        ));
+        drop(sender);
+        assert!(stream.next().await.is_none());
+    }
 
     fn item(id: &str, state: DownloadQueueState, is_scryer_origin: bool) -> DownloadQueueItem {
         DownloadQueueItem {

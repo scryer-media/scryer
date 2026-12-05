@@ -491,3 +491,71 @@ async fn an_incremental_scan_stores_the_season_of_a_requested_episode() {
         vec![("coll-season-2".to_string(), "srv-season-2".to_string())]
     );
 }
+
+#[tokio::test]
+async fn a_full_reconcile_records_one_run_for_its_media_servers() {
+    let fixture = fixture(MediaServerProvider::Plex).await;
+    fixture.server.serve(full_catalog());
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let app = fixture
+        .app
+        .with_test_overrides(|services| services.with_job_runs(job_runs.clone()));
+    let tracker = &app.runtime.jobs.service_tracker;
+    tracker.register(crate::ServiceKey::MediaServerPlayback);
+    let mut changes = tracker.subscribe();
+
+    crate::media_servers::scanner::reconcile_enabled_connections(&app).await;
+
+    assert_eq!(
+        fixture
+            .mappings
+            .count(MediaServerPlaybackEntityKind::Episode),
+        4
+    );
+    let runs = job_runs.runs.lock().await.clone();
+    assert_eq!(runs.len(), 1, "one run for the reconcile");
+    let run = &runs[0];
+    assert_eq!(run.job_key, JobKey::MediaServerPlaybackReconcile);
+    assert_eq!(run.status, JobRunStatus::Completed);
+    assert_eq!(
+        run.summary_text.as_deref(),
+        Some("reconciled 1 of 1 media servers")
+    );
+    assert_eq!(run.activity.progress.done, Some(1));
+    assert_eq!(run.activity.progress.total, Some(1));
+    assert_eq!(run.activity.progress.unit, Some(JobProgressUnit::Items));
+
+    let working = changes.try_recv().expect("the reconcile started");
+    assert_eq!(working.state, crate::ServiceState::Working);
+    assert_eq!(working.active_run_id.as_deref(), Some(run.id.as_str()));
+    let done = changes.try_recv().expect("the reconcile finished");
+    assert_eq!(done.state, crate::ServiceState::Idle);
+}
+
+#[tokio::test]
+async fn a_reconcile_with_no_enabled_media_server_records_nothing() {
+    let (app, _user) = bootstrap();
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let mut disabled = connection(MediaServerProvider::Jellyfin);
+    disabled.enabled = false;
+    let mappings = Arc::new(StoredMappings {
+        connections: vec![disabled],
+        ..Default::default()
+    });
+    let app = app.with_test_overrides(|services| {
+        services
+            .with_job_runs(job_runs.clone())
+            .with_media_server_connection_store(mappings.clone())
+    });
+    let tracker = &app.runtime.jobs.service_tracker;
+    tracker.register(crate::ServiceKey::MediaServerPlayback);
+    let mut changes = tracker.subscribe();
+
+    crate::media_servers::scanner::reconcile_enabled_connections(&app).await;
+
+    assert!(job_runs.runs.lock().await.is_empty());
+    assert!(
+        changes.try_recv().is_err(),
+        "an idle pass announces nothing"
+    );
+}

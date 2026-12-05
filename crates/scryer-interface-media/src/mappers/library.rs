@@ -705,6 +705,7 @@ pub fn from_job_definition(definition: JobDefinition) -> JobDefinitionPayload {
 pub fn from_job_run(run: JobRun) -> JobRunPayload {
     let custom_job_id = run.custom_job_id().map(|id| id.to_string().into());
     JobRunPayload {
+        service_pass: run.job_key.is_service_pass(),
         id: run.id.into(),
         job_key: JobKeyValue::from_application(run.job_key),
         custom_job_id,

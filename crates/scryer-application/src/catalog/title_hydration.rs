@@ -311,9 +311,112 @@ pub(crate) async fn run_movie_smg_identity_backfill_phase(
     }
 }
 
+/// How long past its last scheduled retry a burst stays open, so a retry the
+/// due-title read has not yet counted as due still joins the burst.
+const TITLE_HYDRATION_RETRY_GRACE: chrono::Duration = chrono::Duration::seconds(5);
+
+/// The run for one burst of background hydration. It opens at the first
+/// batch with work and ends when nothing more is due and no retry it
+/// scheduled is still pending, so a burst costs one write to start and one
+/// to end; the batches in between, retries included, only show progress.
+#[derive(Default)]
+struct HydrationBurst {
+    open: bool,
+    run: Option<JobRunHandle>,
+    hydrated: usize,
+    failed: usize,
+    /// The latest retry this burst scheduled.
+    retry_until: Option<chrono::DateTime<chrono::Utc>>,
+}
+
+impl HydrationBurst {
+    /// A failed title of this burst will be retried at `at`.
+    fn retry_scheduled(&mut self, at: chrono::DateTime<chrono::Utc>) {
+        if self.open && self.retry_until.is_none_or(|until| until < at) {
+            self.retry_until = Some(at);
+        }
+    }
+
+    /// The retry the open burst still waits for at `now`, if any. While one
+    /// is pending, an empty due list is the backoff, not the end of the burst.
+    fn pending_retry(
+        &self,
+        now: chrono::DateTime<chrono::Utc>,
+    ) -> Option<chrono::DateTime<chrono::Utc>> {
+        self.retry_until
+            .filter(|until| self.open && now < *until + TITLE_HYDRATION_RETRY_GRACE)
+    }
+
+    /// A batch with work is about to go out.
+    async fn begin_batch(&mut self, app: &AppUseCase) {
+        if !self.open {
+            self.open = true;
+            self.run = crate::jobs::services::start_service_run(
+                app,
+                ServiceKey::TitleHydration,
+                JobKey::TitleHydration,
+                JobTriggerSource::SystemInternal,
+                None,
+            )
+            .await;
+        } else {
+            app.runtime.jobs.service_tracker.working(
+                ServiceKey::TitleHydration,
+                self.run.as_ref().map(JobRunHandle::id),
+            );
+        }
+    }
+
+    /// A batch came back: `hydrated` titles refreshed and `failed` did not.
+    async fn batch_done(&mut self, hydrated: usize, failed: usize) {
+        self.hydrated += hydrated;
+        self.failed += failed;
+        if let Some(run) = self.run.as_mut() {
+            run.show_progress(JobRunProgress {
+                done: Some((self.hydrated + self.failed) as i64),
+                unit: Some(JobProgressUnit::Titles),
+                ..JobRunProgress::default()
+            })
+            .await;
+        }
+    }
+
+    /// Nothing more is due, or the loop stopped: end the burst's run, if one
+    /// is open, and leave the service idle.
+    async fn end(&mut self, app: &AppUseCase) {
+        if !std::mem::take(&mut self.open) {
+            return;
+        }
+        let hydrated = std::mem::take(&mut self.hydrated);
+        let failed = std::mem::take(&mut self.failed);
+        self.retry_until = None;
+        let outcome = JobRunOutcome::Finished {
+            summary_text: Some(format!("refreshed {hydrated} titles, {failed} failed")),
+            summary_json: None,
+            library_scan_progress: None,
+            status: (failed > 0).then_some(JobRunStatus::Warning),
+        };
+        crate::jobs::services::finish_service_run(self.run.take(), outcome).await;
+        app.runtime
+            .jobs
+            .service_tracker
+            .finished(ServiceKey::TitleHydration, None);
+    }
+}
+
 pub async fn start_background_title_hydration_loop(
     app: AppUseCase,
     token: tokio_util::sync::CancellationToken,
+) {
+    let mut burst = HydrationBurst::default();
+    title_hydration_loop(app.clone(), token, &mut burst).await;
+    burst.end(&app).await;
+}
+
+async fn title_hydration_loop(
+    app: AppUseCase,
+    token: tokio_util::sync::CancellationToken,
+    burst: &mut HydrationBurst,
 ) {
     let worker = PollingWorker::new("title_hydration", token.clone());
     let mut movie_smg_identity_backfill_schedule = MovieSmgIdentityBackfillSchedule::default();
@@ -325,6 +428,8 @@ pub async fn start_background_title_hydration_loop(
         max_attempts = TITLE_HYDRATION_MAX_ATTEMPTS,
         "background title hydration loop started"
     );
+    let services = app.runtime.jobs.service_tracker.clone();
+    services.register(ServiceKey::TitleHydration);
 
     loop {
         let blocked_facets = app
@@ -352,6 +457,13 @@ pub async fn start_background_title_hydration_loop(
             Ok(due_titles) => due_titles,
             Err(error) => {
                 worker.warn_error("list_due_titles", &error);
+                services.failing(
+                    ServiceKey::TitleHydration,
+                    &error.to_string(),
+                    chrono::Duration::from_std(Duration::from_secs(2))
+                        .ok()
+                        .map(|wait| chrono::Utc::now() + wait),
+                );
                 if !worker.wait_for_sleep(Duration::from_secs(2)).await {
                     return;
                 }
@@ -362,6 +474,10 @@ pub async fn start_background_title_hydration_loop(
         metrics::gauge!("scryer_title_metadata_hydration_pending").set(due_titles.len() as f64);
 
         if due_titles.is_empty() {
+            let pending_retry = burst.pending_retry(app.runtime.environment.now());
+            if pending_retry.is_none() {
+                burst.end(&app).await;
+            }
             if !skipped_facets.contains(&MediaFacet::Movie)
                 && !run_movie_smg_identity_backfill_phase(
                     &app,
@@ -373,6 +489,10 @@ pub async fn start_background_title_hydration_loop(
                 return;
             }
             if blocked_facets.is_empty() {
+                match pending_retry {
+                    Some(retry_at) => services.waiting(ServiceKey::TitleHydration, Some(retry_at)),
+                    None => services.idle(ServiceKey::TitleHydration, None),
+                }
                 if !worker
                     .wait_for_wake_or_timeout(
                         &app.runtime.catalog.title_hydration_wake,
@@ -383,6 +503,7 @@ pub async fn start_background_title_hydration_loop(
                     return;
                 }
             } else {
+                services.waiting(ServiceKey::TitleHydration, None);
                 metrics::counter!("scryer_title_metadata_hydration_scan_owned_yields_total")
                     .increment(1);
                 #[cfg(test)]
@@ -506,7 +627,20 @@ pub async fn start_background_title_hydration_loop(
             .map(|target| target.title.id.clone())
             .collect::<Vec<_>>();
 
-        match app.hydrate_titles_bulk(targets).await {
+        burst.begin_batch(&app).await;
+        let batch = app.hydrate_titles_bulk(targets).await;
+        match &batch {
+            Ok(outcome) => {
+                burst
+                    .batch_done(outcome.hydrated_titles.len(), outcome.failed_titles.len())
+                    .await
+            }
+            Err(error) => {
+                burst.batch_done(0, title_ids.len()).await;
+                services.failing(ServiceKey::TitleHydration, &error.to_string(), None);
+            }
+        }
+        match batch {
             Ok(outcome) => {
                 for title_id in outcome.hydrated_titles.keys() {
                     metrics::counter!("scryer_title_metadata_hydration_success_total").increment(1);
@@ -522,13 +656,16 @@ pub async fn start_background_title_hydration_loop(
                             clear_non_retryable_title_hydration(&app, &title_id, &reason).await;
                             continue;
                         }
-                        schedule_title_hydration_retry(
+                        if let Some(retry_at) = schedule_title_hydration_retry(
                             &app,
                             &title_id,
                             &facet,
                             previous_attempt_count,
                         )
-                        .await;
+                        .await
+                        {
+                            burst.retry_scheduled(retry_at);
+                        }
                     }
                 }
 
@@ -568,13 +705,16 @@ pub async fn start_background_title_hydration_loop(
                             clear_non_retryable_title_hydration(&app, &title_id, &reason).await;
                             continue;
                         }
-                        schedule_title_hydration_retry(
+                        if let Some(retry_at) = schedule_title_hydration_retry(
                             &app,
                             &title_id,
                             &facet,
                             previous_attempt_count,
                         )
-                        .await;
+                        .await
+                        {
+                            burst.retry_scheduled(retry_at);
+                        }
                     }
                 }
             }
@@ -625,7 +765,7 @@ async fn schedule_title_hydration_retry(
     title_id: &str,
     facet: &MediaFacet,
     previous_attempt_count: i64,
-) {
+) -> Option<chrono::DateTime<chrono::Utc>> {
     let Some((next_attempt_at, next_attempt_count)) =
         next_title_hydration_retry(app.runtime.environment.now(), previous_attempt_count)
     else {
@@ -652,7 +792,7 @@ async fn schedule_title_hydration_retry(
                 "title hydration loop: failed to clear terminal retry state"
             );
         }
-        return;
+        return None;
     };
 
     if let Err(error) = app
@@ -675,7 +815,9 @@ async fn schedule_title_hydration_retry(
             error = %error,
             "title hydration loop: failed to schedule retry"
         );
+        return None;
     }
+    Some(next_attempt_at)
 }
 
 fn next_title_hydration_retry(
@@ -743,6 +885,48 @@ mod tests {
             next_attempt_at - now,
             chrono::Duration::from_std(TITLE_HYDRATION_RETRY_MAX)
                 .expect("chrono duration should convert")
+        );
+    }
+
+    #[test]
+    fn a_burst_stays_open_across_the_backoff_of_its_retries() {
+        let now = chrono::DateTime::from_timestamp(1_900_000_000, 0).expect("fixture instant");
+        let mut burst = HydrationBurst {
+            open: true,
+            ..HydrationBurst::default()
+        };
+        assert_eq!(
+            burst.pending_retry(now),
+            None,
+            "no retry, the burst can end"
+        );
+
+        let first = now + chrono::Duration::seconds(10);
+        let later = now + chrono::Duration::seconds(40);
+        burst.retry_scheduled(later);
+        burst.retry_scheduled(first);
+        assert_eq!(
+            burst.pending_retry(now),
+            Some(later),
+            "the latest retry holds it"
+        );
+        assert_eq!(
+            burst.pending_retry(later + TITLE_HYDRATION_RETRY_GRACE - chrono::Duration::seconds(1)),
+            Some(later),
+            "a retry the due read has not counted yet still joins the burst"
+        );
+        assert_eq!(
+            burst.pending_retry(later + TITLE_HYDRATION_RETRY_GRACE),
+            None,
+            "past its last retry, an empty due list ends the burst"
+        );
+
+        let mut closed = HydrationBurst::default();
+        closed.retry_scheduled(later);
+        assert_eq!(
+            closed.pending_retry(now),
+            None,
+            "no burst, nothing to hold open"
         );
     }
 }

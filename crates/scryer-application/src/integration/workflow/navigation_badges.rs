@@ -385,11 +385,13 @@ pub async fn start_navigation_badge_facts_refresh(
     token: tokio_util::sync::CancellationToken,
 ) {
     let mut queue_sync = app.runtime.acquisition.download_queue_snapshot.subscribe();
+    app.runtime
+        .jobs
+        .service_tracker
+        .register(crate::ServiceKey::NavigationBadges);
     let refresh_everything = |app: AppUseCase| async move {
         app.refresh_navigation_badge_durable_facts().await;
-        if let Err(error) = app.refresh_navigation_badge_import_attention().await {
-            tracing::warn!("navigation badge attention count is unavailable: {error}");
-        }
+        refresh_attention(&app).await;
     };
     // An interval rather than a per-iteration sleep: queue snapshots land every
     // few seconds while anything downloads, and a sleep re-armed on each of
@@ -416,10 +418,20 @@ pub async fn start_navigation_badge_facts_refresh(
                 // the recount is about to read, so those wake-ups are spent
                 // here rather than costing a recount each.
                 queue_sync.mark_unchanged();
-                if let Err(error) = app.refresh_navigation_badge_import_attention().await {
-                    tracing::warn!("navigation badge attention count is unavailable: {error}");
-                }
+                refresh_attention(&app).await;
             }
+        }
+    }
+}
+
+/// Recount the import attention badge, and report a failure on the service.
+async fn refresh_attention(app: &AppUseCase) {
+    let services = &app.runtime.jobs.service_tracker;
+    match app.refresh_navigation_badge_import_attention().await {
+        Ok(_) => services.idle(crate::ServiceKey::NavigationBadges, None),
+        Err(error) => {
+            tracing::warn!("navigation badge attention count is unavailable: {error}");
+            services.failing(crate::ServiceKey::NavigationBadges, &error.to_string(), None);
         }
     }
 }

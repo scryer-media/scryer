@@ -80,6 +80,22 @@ pub enum JobKeyValue {
     DownloadImport,
     /// One pass of a queued manual import of a download's files.
     ManualImport,
+    /// One pass of the wanted walk that had items due for a search.
+    WantedWalk,
+    /// One pass that brings poster overlays up to date.
+    PosterOverlayReconcile,
+    /// One full match of library titles to media-server items.
+    MediaServerPlaybackReconcile,
+    /// One burst of background title metadata refresh, from its first batch
+    /// until nothing is due.
+    TitleHydration,
+    /// One backup restore attempt: checking an uploaded backup, or staging it
+    /// for the next restart.
+    BackupRestore,
+    /// One interactive release search, for a title or a typed query.
+    InteractiveReleaseSearch,
+    /// One read of a Sonarr, Radarr or Prowlarr instance ahead of an import.
+    ExternalImportWarmup,
     /// A user-defined scheduled script; each script is told apart by its
     /// `customJobId`.
     CustomJob,
@@ -207,6 +223,87 @@ pub struct JobRunProgressPayload {
     pub phase: Option<String>,
 }
 
+/// A background loop that runs for as long as Scryer does.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum ServiceKeyValue {
+    /// Searches indexers for wanted items that are due.
+    WantedWalk,
+    /// Fetches metadata for titles that need it.
+    TitleHydration,
+    /// Keeps poster overlays up to date.
+    PosterOverlays,
+    /// Matches library titles to media-server items.
+    MediaServerPlayback,
+    /// Polls the download clients for queue and history.
+    DownloadQueue,
+    /// Keeps the realtime bridge to a primary Weaver client.
+    WeaverBridge,
+    /// Starts the built-in scheduled jobs when they are due.
+    JobScheduler,
+    /// Starts the background library refreshes when they are due.
+    LibraryRefresh,
+    /// Starts artwork encoding in its nightly window.
+    ArtworkSchedule,
+    /// Starts the full-hash backfill in its window.
+    FullHashBackfill,
+    /// Starts the subtitle search when it is due.
+    SubtitleSchedule,
+    /// Starts the automatic backup when it is due.
+    AutoBackupSchedule,
+    /// Starts scheduled user scripts.
+    CustomJobSchedule,
+    /// Runs queued manual imports.
+    ManualImports,
+    /// Runs queued removals from download clients.
+    DownloadDeletes,
+    /// Delivers notifications for new events.
+    Notifications,
+    /// Keeps the navigation badge counts current.
+    NavigationBadges,
+    /// Samples free space on the library roots.
+    StorageCapacity,
+    /// Checks playback for lifecycle rules.
+    LifecyclePlaybackWatch,
+    /// Watches the async runtime and the database pool.
+    RuntimeHealth,
+    /// Saves image sources and trims the image cache.
+    ImageCache,
+}
+
+/// What a background service is doing.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(rename_items = "SCREAMING_SNAKE_CASE")]
+pub enum ServiceStateValue {
+    /// Nothing to do until its next wake or a signal.
+    Idle,
+    /// Working on a pass.
+    Working,
+    /// Has work but is held back until its next wake.
+    Waiting,
+    /// Its last attempt failed; it retries at its next wake.
+    Failing,
+}
+
+/// The current state of one background service. Held in memory, so it starts
+/// over when Scryer restarts.
+#[derive(SimpleObject, Clone)]
+pub struct ServiceStatusPayload {
+    /// Which service.
+    pub key: ServiceKeyValue,
+    /// What it is doing.
+    pub state: ServiceStateValue,
+    /// UTC time it last did work, or null when it has not since Scryer started.
+    pub last_activity_at: Option<DateTime<Utc>>,
+    /// UTC time it next wakes on its own, or null when only a signal wakes it.
+    pub next_wake_at: Option<DateTime<Utc>>,
+    /// The error of its last attempt while it is failing, or null.
+    pub last_error: Option<String>,
+    /// ID of the job run of the pass it is working on, or null when the pass
+    /// records no run.
+    pub active_run_id: Option<ID>,
+}
+
 /// Where a run executes.
 #[derive(SimpleObject, Clone)]
 pub struct JobRunsOnPayload {
@@ -234,6 +331,9 @@ pub struct JobRunHistoryFilterInput {
     pub statuses: Option<Vec<JobRunStatusValue>>,
     /// Only runs started by one of these sources.
     pub trigger_sources: Option<Vec<JobTriggerSourceValue>>,
+    /// Leave out routine passes of background services (runs whose
+    /// `servicePass` is true), unless `jobKey` names one. Omitted keeps them.
+    pub exclude_service_passes: Option<bool>,
 }
 
 /// The last run of the previous page; the next page holds the runs that
@@ -411,4 +511,7 @@ pub struct JobRunPayload {
     pub outcome_reason: Option<String>,
     /// Controls the run honours. Both are false once the run has ended.
     pub controls: JobRunControlsPayload,
+    /// Whether the run is a routine pass of a background service, which
+    /// history can leave out with `excludeServicePasses`.
+    pub service_pass: bool,
 }

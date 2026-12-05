@@ -5490,6 +5490,11 @@ pub mod jobs {
     pub const LOCATION_OPERATIONS_INVALID: &str = "JOB_LOCATION_OPERATIONS_INVALID";
     /// Imports run when a download completes or a manual import is queued.
     pub const IMPORT_JOBS_INVALID: &str = "JOB_IMPORT_JOBS_INVALID";
+    /// A pass of a background service runs when that service starts it.
+    pub const SERVICE_PASS_JOBS_INVALID: &str = "JOB_SERVICE_PASS_JOBS_INVALID";
+    /// A restore, an interactive search or an import read starts from its
+    /// own screen, not from the job list.
+    pub const OWN_FLOW_JOBS_INVALID: &str = "JOB_OWN_FLOW_JOBS_INVALID";
     /// Discovery incremental requires an active generation.
     pub const DISCOVERY_INCREMENTAL_REQUIRES_ACTIVE_GENERATION: &str =
         "JOB_DISCOVERY_INCREMENTAL_REQUIRES_ACTIVE_GENERATION";
@@ -5581,6 +5586,8 @@ pub mod jobs {
         APPLICATION_UPGRADE_JOBS_INVALID,
         LOCATION_OPERATIONS_INVALID,
         IMPORT_JOBS_INVALID,
+        SERVICE_PASS_JOBS_INVALID,
+        OWN_FLOW_JOBS_INVALID,
         DISCOVERY_INCREMENTAL_REQUIRES_ACTIVE_GENERATION,
         DISCOVERY_INCREMENTAL_REQUIRES_PREVIOUS_FINGERPRINT,
         RECYCLE_BIN_ITEM_REQUIRED,

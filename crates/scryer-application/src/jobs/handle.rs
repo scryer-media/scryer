@@ -379,6 +379,19 @@ impl JobRunHandle {
         self.record.activity.progress = progress;
     }
 
+    /// Report progress to subscribers only, for a short run that nothing
+    /// resumes after a restart. The run's end stores the last of it in the
+    /// same write.
+    pub(crate) async fn show_progress(&mut self, progress: JobRunProgress) {
+        self.record.activity.progress = progress.clone();
+        self.app
+            .runtime
+            .jobs
+            .job_run_tracker
+            .set_progress(&self.record.id, progress)
+            .await;
+    }
+
     /// End the run: store the outcome, end it in the tracker, announce it,
     /// and start a rerun asked for meanwhile.
     pub async fn finish(mut self, outcome: JobRunOutcome) -> AppResult<()> {

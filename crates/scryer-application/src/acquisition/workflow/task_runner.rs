@@ -444,16 +444,19 @@ pub(crate) async fn run_background_acquisition_cycle_with_blocked_facets(
             walk_blocked_facets.push(facet);
         }
     }
+    let services = &app.runtime.jobs.service_tracker;
     let walk_targets = match app.walk_targets(&now, &walk_blocked_facets).await {
         Ok(targets) => targets,
         Err(err) => {
             warn!(error = %err, "failed to derive acquisition targets");
+            services.failing(ServiceKey::WantedWalk, &err.to_string(), None);
             return BackgroundAcquisitionCycleOutcome::default();
         }
     };
     let targets = walk_targets.as_slice();
     drop(targets_timer);
     if targets.is_empty() {
+        services.idle(ServiceKey::WantedWalk, None);
         return BackgroundAcquisitionCycleOutcome::default();
     }
 
@@ -509,6 +512,10 @@ pub(crate) async fn run_background_acquisition_cycle_with_blocked_facets(
     let mut titles_stopped_midway = 0usize;
     let mut indexer_queries = 0usize;
     let mut stop: Option<WalkStopReason> = None;
+    // The walk's run, registered once a selection has scopes to walk. Its
+    // cancel stops the walk where an RSS sync would.
+    let mut run: Option<JobRunHandle> = None;
+    let mut run_started = false;
     while budget > 0 {
         if rss_yield.is_cancelled() {
             if titles_walked == 0 {
@@ -553,6 +560,17 @@ pub(crate) async fn run_background_acquisition_cycle_with_blocked_facets(
         if selection.indices.is_empty() {
             break;
         }
+        if !run_started {
+            run_started = true;
+            run = crate::jobs::services::start_service_run(
+                app,
+                ServiceKey::WantedWalk,
+                JobKey::WantedWalk,
+                JobTriggerSource::SystemInternal,
+                Some(rss_yield.clone()),
+            )
+            .await;
+        }
         walked.extend(selection.indices.iter().copied());
 
         debug!(
@@ -583,6 +601,14 @@ pub(crate) async fn run_background_acquisition_cycle_with_blocked_facets(
         skipped_locked_titles += round.skipped_locked_titles;
         titles_stopped_midway += round.titles_stopped_midway;
         indexer_queries += round.indexer_queries;
+        if let Some(run) = run.as_mut() {
+            run.show_progress(JobRunProgress {
+                done: Some(titles_walked as i64),
+                unit: Some(JobProgressUnit::Titles),
+                ..JobRunProgress::default()
+            })
+            .await;
+        }
         if !round.undispatched.is_empty() {
             // The cursors already moved past this whole selection; put them
             // back on the first scope the walk did not reach so the next cycle
@@ -653,6 +679,7 @@ pub(crate) async fn run_background_acquisition_cycle_with_blocked_facets(
         indexer_queries,
         stop,
     };
+    end_wanted_walk_run(app, run, titles_walked, indexer_queries).await;
     metrics::histogram!(crate::acquisition::walk_metrics::WALK_SECONDS)
         .record(cycle_started.elapsed().as_secs_f64());
     if let (Some(started), Some(ended)) = (
@@ -710,6 +737,40 @@ pub(crate) async fn run_background_acquisition_cycle_with_blocked_facets(
         "background acquisition cycle complete"
     );
     outcome
+}
+
+/// End the walk's run, if it had one, and leave the service idle. A walk
+/// whose cancel was asked for ends cancelled; one that yielded to an RSS sync
+/// ends completed, as the next walk continues from its cursor.
+async fn end_wanted_walk_run(
+    app: &AppUseCase,
+    run: Option<JobRunHandle>,
+    titles_walked: usize,
+    indexer_queries: usize,
+) {
+    let services = &app.runtime.jobs.service_tracker;
+    let Some(run) = run else {
+        services.idle(ServiceKey::WantedWalk, None);
+        return;
+    };
+    let summary_text = Some(format!(
+        "walked {titles_walked} titles with {indexer_queries} searches"
+    ));
+    let outcome = if run.is_cancel_requested() {
+        JobRunOutcome::Cancelled {
+            summary_text,
+            summary_json: None,
+        }
+    } else {
+        JobRunOutcome::Finished {
+            summary_text,
+            summary_json: None,
+            library_scan_progress: None,
+            status: None,
+        }
+    };
+    crate::jobs::services::finish_service_run(Some(run), outcome).await;
+    services.finished(ServiceKey::WantedWalk, None);
 }
 
 /// What walking one selection of scopes did.
@@ -7507,6 +7568,14 @@ pub async fn start_background_acquisition_poller(
     }
 
     info!(acquisition_enabled, "background acquisition poller started");
+    app.runtime
+        .jobs
+        .service_tracker
+        .register(ServiceKey::WantedWalk);
+    app.runtime
+        .jobs
+        .service_tracker
+        .register(ServiceKey::JobScheduler);
 
     // Run-once cutover seed: recently-searched legacy scopes
     // start converged so first boot does not re-sweep the back-catalog.
@@ -7854,11 +7923,24 @@ pub async fn start_background_acquisition_poller(
         // The walk's slice is its intensity's share of walking plus the idle
         // gap the cadence rests after it.
         let rest = walk_cadence.min_walk_gap();
-        admit_background_acquisition_pass(supervisor, walk_cadence, trigger, |pass, _| {
-            run_task(BACKGROUND_ACQUISITION_CYCLE_TASK, async move {
-                run_background_acquisition_cycle(&app, pass, WalkBudget::Share { rest }).await
-            })
-        })
+        let services = app.runtime.jobs.service_tracker.clone();
+        let admitted =
+            admit_background_acquisition_pass(supervisor, walk_cadence, trigger, |pass, _| {
+                run_task(BACKGROUND_ACQUISITION_CYCLE_TASK, async move {
+                    run_background_acquisition_cycle(&app, pass, WalkBudget::Share { rest }).await
+                })
+            });
+        // A walk that was due but held back (an RSS sync, or the rest after
+        // the last walk) waits; the first tick after the hold walks.
+        if admitted.is_some() && walk_cadence.walk_held {
+            let gap_ends = tokio::time::Instant::now()
+                + walk_cadence.walk_gap_remaining(tokio::time::Instant::now());
+            services.waiting(
+                ServiceKey::WantedWalk,
+                crate::jobs::services::wall_clock_at(gap_ends),
+            );
+        }
+        admitted
     }
 
     let mut supervisor = ScheduledTaskSupervisor::<ScheduledJobOutput>::new();
