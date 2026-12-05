@@ -9,7 +9,9 @@
 
 use std::ops::Range;
 
-use crate::digest::{self, Digests, PayloadEncoding, TrackDigest, level_up};
+#[cfg(any(test, feature = "test-support"))]
+use crate::digest::Digests;
+use crate::digest::{self, PayloadEncoding, TrackDigest, level_up};
 use crate::ebml;
 use crate::error::{InputRef, JoinError, Malformation};
 use crate::job::{InputSource, JoinLimits};
@@ -122,7 +124,7 @@ pub struct SourceDigests {
     pub tracks: Vec<SourceTrack>,
 }
 
-fn codec(t: &TrackEntry) -> String {
+pub(crate) fn codec(t: &TrackEntry) -> String {
     String::from_utf8_lossy(&t.codec_id)
         .trim_end_matches('\0')
         .to_string()
@@ -154,7 +156,10 @@ fn lacing_error(input: InputRef, b: &Block) -> JoinError {
 
 /// Walks a Matroska source once and digests the tracks numbered in
 /// `tracks` (every track when it is empty) as the join digests its output.
-/// A number the source does not have is left out of the result.
+/// A number the source does not have is left out of the result. A test
+/// oracle for [`crate::SourceTap`], which computes the same from bytes fed
+/// to it.
+#[cfg(any(test, feature = "test-support"))]
 pub fn digest_source<S: InputSource + ?Sized>(
     source: &S,
     tracks: &[u64],

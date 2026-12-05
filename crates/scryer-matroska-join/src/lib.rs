@@ -188,10 +188,13 @@
 //! # Digests and verification
 //!
 //! While copying, the join computes a [`TrackDigest`] for every output
-//! track ([`TrackReport::digest`]). [`digest_source`] computes the same for
-//! chosen tracks of a Matroska source in one read-only streaming walk,
-//! under the join's limits. [`compare`] sets the two against each other per
-//! [`TrackMapping`] and returns a [`TrackVerdict`] per track whose
+//! track ([`TrackReport::digest`]). [`SourceTap`] computes the same for
+//! chosen tracks of the source from the bytes a caller already serves, fed
+//! in file order: Matroska as the join reads it, MP4 and QuickTime as
+//! FFmpeg's stream copy writes them into Matroska. A standalone walk of a
+//! Matroska source that computes the same is kept for tests
+//! (`digest_source`, with the `test-support` feature). [`compare`] sets the
+//! two against each other per [`TrackMapping`] and returns a [`TrackVerdict`] per track whose
 //! [`Outcome::reason`] is a stable `TRANSCODE_VERIFY_` code.
 //! [`locate_difference`] reads both files again over the packet ranges an
 //! outcome names and returns the first packet that differs, and how.
@@ -240,6 +243,7 @@ mod job;
 mod join;
 mod reader;
 mod tags;
+mod tap;
 mod verify;
 
 #[cfg(any(test, feature = "test-support"))]
@@ -252,7 +256,12 @@ pub use digest::{DecodeFailure, PayloadEncoding, TrackDigest, UndecodableFrame};
 pub use error::{InputRef, JoinError, Malformation, reasons};
 pub use job::{InputSource, JoinJob, JoinLimits, SidePiece, TrackContinuation};
 pub use join::{JoinReport, TrackReport, WRITING_APP, join};
+#[cfg(any(test, feature = "test-support"))]
+pub use tap::mp4_walk;
+pub use tap::{SourceTap, TapError, TapOptions, TapStats, tap_reasons};
+#[cfg(any(test, feature = "test-support"))]
+pub use verify::digest_source;
 pub use verify::{
     Difference, Outcome, PacketDifference, PacketFacts, SourceDigests, SourceTrack, TrackMapping,
-    TrackRole, TrackVerdict, compare, digest_source, locate_difference, verify_reasons,
+    TrackRole, TrackVerdict, compare, locate_difference, verify_reasons,
 };

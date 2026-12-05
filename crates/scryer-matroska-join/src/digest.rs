@@ -188,12 +188,51 @@ pub(crate) fn root(mut nodes: Vec<[u8; 32]>) -> [u8; 32] {
 }
 
 /// One tree built a leaf at a time.
-#[derive(Debug, Clone, Default)]
-struct Tree {
-    level: u32,
-    windows: Vec<[u8; 32]>,
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub(crate) struct Tree {
+    pub(crate) level: u32,
+    pub(crate) windows: Vec<[u8; 32]>,
     /// Complete subtrees below `level`, largest first: (height, node).
-    stack: Vec<(u32, [u8; 32])>,
+    pub(crate) stack: Vec<(u32, [u8; 32])>,
+}
+
+/// Most entries of a [`Tree`]'s stack: one per level of a tree of 2^64
+/// leaves.
+pub(crate) const MAX_STACK: usize = 64;
+
+/// A frame of a track's open leaf: where its stored bytes lie in the
+/// source, to be read again when the digest goes on from a snapshot.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) struct OpenFrame {
+    pub(crate) offset: u64,
+    pub(crate) len: u64,
+    pub(crate) ts: Option<i64>,
+    pub(crate) key: bool,
+}
+
+/// A track's counters as they stood when its last leaf ended.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub(crate) struct Boundary {
+    pub(crate) packets: u64,
+    pub(crate) first: Option<i64>,
+    pub(crate) last: Option<i64>,
+    pub(crate) no_ts: u64,
+    pub(crate) untimed: usize,
+    pub(crate) set: u128,
+    pub(crate) undecodable: Option<UndecodableFrame>,
+    pub(crate) leaf: u64,
+}
+
+/// One track's digest at its last leaf boundary, and the frames of the
+/// leaf it has open.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct TrackSnap {
+    pub(crate) tree: Tree,
+    pub(crate) timing: Tree,
+    pub(crate) at: Boundary,
+    /// The first `at.untimed` untimed packet indices.
+    pub(crate) untimed: Vec<u64>,
+    pub(crate) open: Vec<OpenFrame>,
 }
 
 impl Tree {
@@ -652,6 +691,10 @@ struct Track {
     /// Leaf hashes returned ahead of an earlier leaf of the track.
     pending: BTreeMap<u64, [u8; 32]>,
     next_push: u64,
+    /// With [`Digests::traced`]: the counters at the last leaf boundary and
+    /// the frames added since.
+    at: Boundary,
+    open: Vec<OpenFrame>,
 }
 
 /// What [`Digests::add_frame`] hashes after the record header.
@@ -737,6 +780,8 @@ pub(crate) struct Digests {
     awaiting: usize,
     next_worker: usize,
     frames: Vec<(Option<i64>, bool, Range<usize>)>,
+    /// Keep each track's leaf boundary and open frames, for snapshots.
+    trace: bool,
 }
 
 impl Digests {
@@ -771,6 +816,8 @@ impl Digests {
                 timing: Tree::default(),
                 pending: BTreeMap::new(),
                 next_push: 0,
+                at: Boundary::default(),
+                open: vec![],
             })
             .collect();
         let (results_tx, results) = mpsc::channel();
@@ -786,6 +833,56 @@ impl Digests {
             awaiting: 0,
             next_worker: 0,
             frames: vec![],
+            trace: false,
+        }
+    }
+
+    /// Keeps what [`Digests::snapshot`] needs: each track's counters at its
+    /// last leaf boundary and the source offsets of the frames since (at
+    /// most [`LEAF_PACKETS`] - 1 per track). Frames must then come with
+    /// their offsets ([`Digests::add_block_at`], [`Digests::add_packet`]).
+    pub(crate) fn traced(mut self) -> Self {
+        self.trace = true;
+        self
+    }
+
+    /// Each track's digest at its last leaf boundary and the frames of its
+    /// open leaf. Waits for every leaf handed to the hashing threads.
+    pub(crate) fn snapshot(&mut self) -> Vec<TrackSnap> {
+        while self.awaiting > 0 {
+            self.collect(true);
+        }
+        self.tracks
+            .iter()
+            .map(|tr| TrackSnap {
+                tree: tr.tree.clone(),
+                timing: tr.timing.clone(),
+                at: tr.at,
+                untimed: tr.untimed[..tr.at.untimed].to_vec(),
+                open: tr.open.clone(),
+            })
+            .collect()
+    }
+
+    /// Puts each track back at the leaf boundary of `snaps` (one per track,
+    /// in order) on a new [`Digests`]. The open frames are not added: the
+    /// caller adds them again, from the source, with [`Digests::add_packet`].
+    pub(crate) fn restore(&mut self, snaps: Vec<TrackSnap>) {
+        for (tr, s) in self.tracks.iter_mut().zip(snaps) {
+            tr.tree = s.tree;
+            tr.timing = s.timing;
+            tr.packets = s.at.packets;
+            tr.first = s.at.first;
+            tr.last = s.at.last;
+            tr.no_ts = s.at.no_ts;
+            tr.untimed = s.untimed;
+            tr.set = s.at.set;
+            tr.undecodable = s.at.undecodable;
+            tr.leaf = s.at.leaf;
+            tr.next_push = s.at.leaf;
+            tr.in_leaf = 0;
+            tr.at = s.at;
+            tr.open.clear();
         }
     }
 
@@ -799,7 +896,17 @@ impl Digests {
 
     /// Adds a block of track `t` (an index into the entries given to
     /// [`Digests::new`]).
-    pub(crate) fn add_block(&mut self, t: usize, mut b: Block) -> Result<(), Malformation> {
+    pub(crate) fn add_block(&mut self, t: usize, b: Block) -> Result<(), Malformation> {
+        self.add_block_at(t, b, 0)
+    }
+
+    /// Adds a block whose payload starts at source offset `pos`.
+    pub(crate) fn add_block_at(
+        &mut self,
+        t: usize,
+        mut b: Block,
+        pos: u64,
+    ) -> Result<(), Malformation> {
         let tr = &self.tracks[t];
         let base = b.payload.as_ptr() as usize;
         let mut fr = std::mem::take(&mut self.frames);
@@ -811,27 +918,64 @@ impl Digests {
         let whole = (b.flags >> 1) & 3 == 0;
         let payload = Arc::new(std::mem::take(&mut b.payload));
         for (ts, key, r) in fr.drain(..) {
-            let tr = &mut self.tracks[t];
-            let body = match decode(
-                &tr.encoding,
-                &payload[r.clone()],
-                self.max_frame,
-                &mut tr.inflater,
-            ) {
-                Ok(Frame::Stored) => Body::Stored(r, true),
-                Ok(Frame::Inflated(v)) => Body::Inflated(v),
-                Err(why) => {
-                    tr.undecodable.get_or_insert(UndecodableFrame {
-                        packet: tr.packets,
-                        why,
-                    });
-                    Body::Stored(r, false)
-                }
-            };
+            if self.trace {
+                self.tracks[t].open.push(OpenFrame {
+                    offset: pos + r.start as u64,
+                    len: r.len() as u64,
+                    ts,
+                    key,
+                });
+            }
+            let body = self.body(t, &payload, r);
             self.add_frame(t, ts, key, &payload, whole, body);
         }
         self.frames = fr;
         Ok(())
+    }
+
+    /// Adds one stored frame of track `t` whose bytes start at source
+    /// offset `offset`: an MP4 sample, or a frame added again after
+    /// [`Digests::restore`].
+    pub(crate) fn add_packet(
+        &mut self,
+        t: usize,
+        ts: Option<i64>,
+        key: bool,
+        offset: u64,
+        data: Vec<u8>,
+    ) {
+        if self.trace {
+            self.tracks[t].open.push(OpenFrame {
+                offset,
+                len: data.len() as u64,
+                ts,
+                key,
+            });
+        }
+        let payload = Arc::new(data);
+        let body = self.body(t, &payload, 0..payload.len());
+        self.add_frame(t, ts, key, &payload, true, body);
+    }
+
+    /// The bytes a stored frame is digested as.
+    fn body(&mut self, t: usize, payload: &[u8], r: Range<usize>) -> Body {
+        let tr = &mut self.tracks[t];
+        match decode(
+            &tr.encoding,
+            &payload[r.clone()],
+            self.max_frame,
+            &mut tr.inflater,
+        ) {
+            Ok(Frame::Stored) => Body::Stored(r, true),
+            Ok(Frame::Inflated(v)) => Body::Inflated(v),
+            Err(why) => {
+                tr.undecodable.get_or_insert(UndecodableFrame {
+                    packet: tr.packets,
+                    why,
+                });
+                Body::Stored(r, false)
+            }
+        }
     }
 
     fn start_leaf(&mut self, t: usize) {
@@ -928,6 +1072,19 @@ impl Digests {
         tr.timing.push(*timing.finalize().as_bytes());
         tr.in_leaf = 0;
         tr.leaf += 1;
+        if self.trace {
+            tr.open.clear();
+            tr.at = Boundary {
+                packets: tr.packets,
+                first: tr.first,
+                last: tr.last,
+                no_ts: tr.no_ts,
+                untimed: tr.untimed.len(),
+                set: tr.set,
+                undecodable: tr.undecodable,
+                leaf: tr.leaf,
+            };
+        }
         if let Some(h) = tr.inline.take() {
             self.place(k, *h.finalize().as_bytes());
             return;

@@ -2502,3 +2502,554 @@ mod digests {
         assert_eq!(d.window_packets(), LEAF_PACKETS * 4);
     }
 }
+
+// ---------------------------------------------------------------- source tap
+
+mod tap {
+    use super::*;
+    use crate::{SourceDigests, SourceTap, TapOptions, TapStats, mp4_walk, tap_reasons};
+
+    const UNIT: u64 = 64 << 10;
+
+    fn units(len: u64, unit: u64) -> Vec<(u64, u64)> {
+        (0..len.div_ceil(unit))
+            .map(|i| (i * unit, unit.min(len - i * unit)))
+            .collect()
+    }
+
+    /// A server feeding a tap: it serves `order`, and after each unit what
+    /// the tap says it needs, in units of `unit`. Bytes below `seen` count
+    /// as served already. Returns the digests, the bytes served more than
+    /// once, and the tap's stats.
+    fn serve(
+        mut tap: SourceTap,
+        src: &[u8],
+        order: &[(u64, u64)],
+        seen: u64,
+    ) -> (SourceDigests, u64, TapStats) {
+        let mut served = vec![false; src.len()];
+        served[..seen as usize].fill(true);
+        let mut refed = 0;
+        let mut give = |tap: &mut SourceTap, at: u64, len: u64| {
+            for b in &mut served[at as usize..(at + len) as usize] {
+                if std::mem::replace(b, true) {
+                    refed += 1;
+                }
+            }
+            tap.feed(at, &src[at as usize..(at + len) as usize])
+                .unwrap_or_else(|e| panic!("{}: {e}", e.reason()));
+        };
+        let answer = |tap: &mut SourceTap, give: &mut dyn FnMut(&mut SourceTap, u64, u64)| {
+            let mut rounds = 0;
+            while let Some(n) = tap.need() {
+                rounds += 1;
+                assert!(rounds < 100_000, "need {n:?} never met");
+                for (a, l) in units(n.end - n.start, UNIT) {
+                    give(tap, n.start + a, l);
+                }
+            }
+        };
+        answer(&mut tap, &mut give);
+        for &(at, len) in order {
+            give(&mut tap, at, len);
+            answer(&mut tap, &mut give);
+        }
+        let stats = tap.stats();
+        let d = tap
+            .finish()
+            .unwrap_or_else(|e| panic!("{}: {e}", e.reason()));
+        (d, refed, stats)
+    }
+
+    fn matroska(len: usize, opts: &TapOptions) -> SourceTap {
+        SourceTap::matroska(len as u64, &[], &JoinLimits::default(), opts).unwrap()
+    }
+
+    /// A larger Matroska source: laced TrueHD blocks, zlib subtitles in
+    /// BlockGroups, Opus SimpleBlocks.
+    fn big_source(sized: bool) -> Vec<u8> {
+        let mut file = side_file();
+        file.tracks[2].content_encodings = Some(zlib_encodings());
+        file.sized_segment = sized;
+        let mut p = side_packets(0..3000, 3, 0..6000, 0..120);
+        let mut out = vec![];
+        let mut i = 0;
+        while i < p.len() {
+            let mut x = p[i].clone();
+            if x.track == 3 {
+                x.data = zlib(&x.data);
+            }
+            // Every 50th TrueHD frame laced (Xiph) with the next one.
+            if x.track == 2 && x.ts % 500 == 0 {
+                if let Some(j) = (i + 1..p.len()).find(|&j| p[j].track == 2) {
+                    let next = p.remove(j);
+                    let mut d = vec![1, x.data.len() as u8];
+                    d.extend_from_slice(&x.data);
+                    d.extend_from_slice(&next.data);
+                    x.data = d;
+                    x.lacing = 1;
+                }
+            }
+            out.push(x);
+            i += 1;
+        }
+        file.to_bytes(&out)
+    }
+
+    #[test]
+    fn tap_digests_are_the_joins_and_the_walks() {
+        let (job, _, side) = plain_job();
+        let (out, report) = run(&job).unwrap();
+        let source = side_file().to_bytes(&side);
+        let walked = digest_source(&source[..], &[], &JoinLimits::default()).unwrap();
+        for unit in [997, 4096, UNIT] {
+            let tap = matroska(source.len(), &TapOptions::default());
+            let (tapped, refed, _) = serve(tap, &source, &units(source.len() as u64, unit), 0);
+            assert_eq!(refed, 0);
+            assert_eq!(tapped, walked);
+            for v in compare(&tapped, &side_map(), &report) {
+                assert!(v.outcome.is_identical(), "{v:?}");
+            }
+        }
+        // The output itself, fed the same way, gives the report's digests.
+        let tap = matroska(out.len(), &TapOptions::default());
+        let (tapped, refed, _) = serve(tap, &out, &units(out.len() as u64, UNIT), 0);
+        assert_eq!(refed, 0);
+        assert_eq!(tapped.tracks.len(), report.tracks.len());
+        for (t, r) in tapped.tracks.iter().zip(&report.tracks) {
+            assert_eq!((t.number, &t.digest), (r.number, &r.digest));
+        }
+        // Chosen tracks only.
+        let tap = SourceTap::matroska(
+            source.len() as u64,
+            &[3, 1, 99],
+            &JoinLimits::default(),
+            &TapOptions::default(),
+        )
+        .unwrap();
+        let (some, _, _) = serve(tap, &source, &units(source.len() as u64, UNIT), 0);
+        let numbers: Vec<u64> = some.tracks.iter().map(|t| t.number).collect();
+        assert_eq!(numbers, [1, 3]);
+    }
+
+    #[test]
+    fn a_larger_laced_and_compressed_source_digests_as_the_walk() {
+        for sized in [false, true] {
+            let source = big_source(sized);
+            let walked = digest_source(&source[..], &[], &JoinLimits::default()).unwrap();
+            assert!(walked.tracks[1].digest.packets > 5000);
+            let tap = matroska(source.len(), &TapOptions::default());
+            let (tapped, refed, _) = serve(tap, &source, &units(source.len() as u64, UNIT), 0);
+            assert_eq!(refed, 0);
+            assert_eq!(tapped, walked);
+        }
+    }
+
+    /// Units out of order: neighbours swapped and one served well ahead.
+    fn shuffled(len: u64, unit: u64) -> Vec<(u64, u64)> {
+        let mut u = units(len, unit);
+        for pair in u.chunks_mut(2) {
+            pair.reverse();
+        }
+        let far = u.remove(3);
+        u.insert(9.min(u.len()), far);
+        u
+    }
+
+    #[test]
+    fn units_out_of_order_are_held_and_a_full_hold_asks_again() {
+        let source = big_source(false);
+        let walked = digest_source(&source[..], &[], &JoinLimits::default()).unwrap();
+        let order = shuffled(source.len() as u64, 4096);
+        let tap = matroska(source.len(), &TapOptions::default());
+        let (tapped, refed, stats) = serve(tap, &source, &order, 0);
+        assert_eq!(tapped, walked);
+        assert_eq!(refed, 0);
+        assert!(stats.held_peak > 0);
+        assert_eq!(stats.dropped, 0);
+        // A hold of one unit: what does not fit is dropped and asked for.
+        let opts = TapOptions {
+            hold_bytes: 4096,
+            ..TapOptions::default()
+        };
+        let tap = matroska(source.len(), &opts);
+        let (tapped, refed, stats) = serve(tap, &source, &order, 0);
+        assert_eq!(tapped, walked);
+        assert!(stats.dropped > 0 && refed > 0, "{stats:?} {refed}");
+        assert!(stats.held_peak <= 4096);
+    }
+
+    #[test]
+    fn a_resumed_tap_reads_its_open_frames_again_and_goes_on() {
+        let source = big_source(true);
+        let len = source.len() as u64;
+        let walked = digest_source(&source[..], &[], &JoinLimits::default()).unwrap();
+        let opts = TapOptions {
+            checkpoint_every: 16 << 10,
+            ..TapOptions::default()
+        };
+        let order = units(len, 4096);
+        for cut in [len / 3, len * 4 / 5] {
+            let mut tap = matroska(source.len(), &opts);
+            let mut pos = 0;
+            for &(a, l) in &order {
+                tap.feed(a, &source[a as usize..(a + l) as usize]).unwrap();
+                pos = a + l;
+                if pos >= cut {
+                    break;
+                }
+            }
+            let cp = tap.checkpoint().expect("a checkpoint");
+            drop(tap);
+            // The checkpoint is checked.
+            let mut bad = cp.clone();
+            bad[20] ^= 1;
+            let e = SourceTap::resume(&bad, len, &JoinLimits::default(), &opts).err();
+            assert_eq!(
+                e.map(|e| e.reason()),
+                Some(tap_reasons::TRANSCODE_TAP_CHECKPOINT_INVALID)
+            );
+            assert!(SourceTap::resume(&cp, len + 1, &JoinLimits::default(), &opts).is_err());
+            // The server goes on from where it stopped; the tap asks for what
+            // it needs behind that.
+            let tap = SourceTap::resume(&cp, len, &JoinLimits::default(), &opts).unwrap();
+            let rest: Vec<_> = order.iter().filter(|(a, _)| *a >= pos).copied().collect();
+            let (tapped, refed, _) = serve(tap, &source, &rest, pos);
+            assert_eq!(tapped, walked);
+            assert!(refed < pos, "{refed} {pos}");
+        }
+    }
+
+    #[test]
+    fn a_tap_finished_short_says_what_it_needs() {
+        let source = big_source(true);
+        let mut tap = matroska(source.len(), &TapOptions::default());
+        tap.feed(0, &source[..source.len() / 2]).unwrap();
+        let e = tap.finish().unwrap_err();
+        assert_eq!(e.reason(), tap_reasons::TRANSCODE_TAP_SOURCE_INCOMPLETE);
+        // Not Matroska: the walk's refusal.
+        let mut tap = matroska(4096, &TapOptions::default());
+        let _ = tap.feed(0, &[7u8; 4096]);
+        let e = tap.finish().unwrap_err();
+        assert_eq!(e.reason(), crate::reasons::TRANSCODE_JOIN_NOT_MATROSKA);
+    }
+
+    // ------------------------------------------------------------ MP4
+
+    fn mbox(name: &[u8; 4], payload: &[u8]) -> Vec<u8> {
+        let mut out = ((8 + payload.len()) as u32).to_be_bytes().to_vec();
+        out.extend_from_slice(name);
+        out.extend_from_slice(payload);
+        out
+    }
+
+    /// A full box, version 0, no flags, of 32-bit fields.
+    fn full(name: &[u8; 4], fields: &[u32]) -> Vec<u8> {
+        let mut p = vec![0u8; 4];
+        fields
+            .iter()
+            .for_each(|f| p.extend_from_slice(&f.to_be_bytes()));
+        mbox(name, &p)
+    }
+
+    /// A counted table of rows.
+    fn rows(name: &[u8; 4], prefix: &[u32], rows: &[Vec<u32>]) -> Vec<u8> {
+        let mut f = prefix.to_vec();
+        f.push(rows.len() as u32);
+        rows.iter().for_each(|r| f.extend_from_slice(r));
+        full(name, &f)
+    }
+
+    struct MTrack {
+        id: u32,
+        handler: &'static [u8; 4],
+        entry: &'static [u8; 4],
+        timescale: u32,
+        delta: u32,
+        sizes: Vec<u32>,
+        ctts: Option<Vec<u32>>,
+        sync: Option<Vec<u32>>,
+        edit: Option<u32>,
+        per_chunk: usize,
+    }
+
+    fn mp4_tracks() -> Vec<MTrack> {
+        let n = 600;
+        vec![
+            MTrack {
+                id: 1,
+                handler: b"vide",
+                entry: b"avc1",
+                timescale: 24000,
+                delta: 1001,
+                sizes: (0..n).map(|i| 200 + (i * 7919 % 4800) as u32).collect(),
+                // Decode order I P B B ...: B frames shown before P.
+                ctts: Some(
+                    (0..n)
+                        .map(|i| match i % 3 {
+                            0 => 1001,
+                            1 => 3003,
+                            _ => 0,
+                        })
+                        .collect(),
+                ),
+                sync: Some((0..n as u32).step_by(24).map(|i| i + 1).collect()),
+                edit: Some(1001),
+                per_chunk: 12,
+            },
+            MTrack {
+                id: 2,
+                handler: b"soun",
+                entry: b"mp4a",
+                timescale: 48000,
+                delta: 1024,
+                sizes: vec![371; 940],
+                ctts: None,
+                sync: None,
+                edit: Some(1024),
+                per_chunk: 20,
+            },
+        ]
+    }
+
+    fn mp4_trak(t: &MTrack, chunks: &[u64]) -> Vec<u8> {
+        let mut entry = vec![0u8; 6];
+        entry.extend_from_slice(&1u16.to_be_bytes());
+        entry.extend_from_slice(&[0; 70]);
+        let mut stsd = vec![0u8; 4];
+        stsd.extend_from_slice(&1u32.to_be_bytes());
+        stsd.extend(mbox(t.entry, &entry));
+        let mut stbl = mbox(b"stsd", &stsd);
+        let n = t.sizes.len() as u32;
+        stbl.extend(rows(b"stts", &[], &[vec![n, t.delta]]));
+        if let Some(c) = &t.ctts {
+            stbl.extend(rows(
+                b"ctts",
+                &[],
+                &c.iter().map(|&o| vec![1, o]).collect::<Vec<_>>(),
+            ));
+        }
+        if let Some(s) = &t.sync {
+            stbl.extend(rows(
+                b"stss",
+                &[],
+                &s.iter().map(|&i| vec![i]).collect::<Vec<_>>(),
+            ));
+        }
+        stbl.extend(rows(b"stsc", &[], &[vec![1, t.per_chunk as u32, 1]]));
+        stbl.extend(rows(
+            b"stsz",
+            &[0],
+            &t.sizes.iter().map(|&s| vec![s]).collect::<Vec<_>>(),
+        ));
+        stbl.extend(rows(
+            b"stco",
+            &[],
+            &chunks.iter().map(|&c| vec![c as u32]).collect::<Vec<_>>(),
+        ));
+        let mut hdlr = vec![0u8; 8];
+        hdlr.extend_from_slice(t.handler);
+        hdlr.extend_from_slice(&[0; 12]);
+        hdlr.extend_from_slice(b"synthetic\0");
+        let mut mdia = full(b"mdhd", &[0, 0, t.timescale, 0, 0]);
+        mdia.extend(mbox(b"hdlr", &hdlr));
+        mdia.extend(mbox(b"minf", &mbox(b"stbl", &stbl)));
+        let mut tkhd = vec![0u8, 0, 0, 3];
+        tkhd.extend_from_slice(&[0; 8]);
+        tkhd.extend_from_slice(&t.id.to_be_bytes());
+        tkhd.extend_from_slice(&[0; 68]);
+        let mut trak = mbox(b"tkhd", &tkhd);
+        if let Some(m) = t.edit {
+            let dur = 1000 * n * t.delta / t.timescale;
+            trak.extend(mbox(
+                b"edts",
+                &rows(b"elst", &[], &[vec![dur, m, 0x0001_0000]]),
+            ));
+        }
+        trak.extend(mbox(b"mdia", &mdia));
+        mbox(b"trak", &trak)
+    }
+
+    /// An MP4 of the synthetic tracks, chunks interleaved, the movie box
+    /// first or last. Returns the file and its `ftyp` + `moov` bytes.
+    fn mp4_file(moov_first: bool) -> (Vec<u8>, Vec<u8>) {
+        let tracks = mp4_tracks();
+        // Chunk layout within the media: (track, first sample, count).
+        let mut layout = vec![];
+        let mut next = vec![0usize; tracks.len()];
+        while tracks.iter().zip(&next).any(|(t, &n)| n < t.sizes.len()) {
+            for (i, t) in tracks.iter().enumerate() {
+                if next[i] < t.sizes.len() {
+                    let c = t.per_chunk.min(t.sizes.len() - next[i]);
+                    layout.push((i, next[i], c));
+                    next[i] += c;
+                }
+            }
+        }
+        let build = |base: u64| {
+            let mut media = vec![];
+            let mut chunks = vec![vec![]; tracks.len()];
+            for &(i, first, count) in &layout {
+                chunks[i].push(base + media.len() as u64);
+                for s in first..first + count {
+                    media.extend(synth::packet_bytes(
+                        u64::from(tracks[i].id),
+                        s as u64,
+                        tracks[i].sizes[s] as usize,
+                    ));
+                }
+            }
+            let mut mvhd = vec![0u8; 4];
+            for f in [0u32, 0, 1000, 0, 0x0001_0000] {
+                mvhd.extend_from_slice(&f.to_be_bytes());
+            }
+            mvhd.extend_from_slice(&[0x01, 0x00]);
+            mvhd.extend_from_slice(&[0; 10 + 36 + 24]);
+            mvhd.extend_from_slice(&3u32.to_be_bytes());
+            let mut moov = mbox(b"mvhd", &mvhd);
+            for (t, c) in tracks.iter().zip(&chunks) {
+                moov.extend(mp4_trak(t, c));
+            }
+            (mbox(b"moov", &moov), mbox(b"mdat", &media))
+        };
+        let ftyp = mbox(b"ftyp", b"isom\0\0\0\0isom");
+        let (moov, _) = build(0);
+        let mut file = ftyp.clone();
+        let mut index = ftyp.clone();
+        if moov_first {
+            let (moov, mdat) = build((ftyp.len() + moov.len() + 8) as u64);
+            file.extend(&moov);
+            file.extend(mdat);
+            index.extend(moov);
+        } else {
+            let (moov, mdat) = build((ftyp.len() + 8) as u64);
+            file.extend(mdat);
+            file.extend(&moov);
+            index.extend(moov);
+        }
+        (file, index)
+    }
+
+    fn mp4_tap(len: usize, opts: &TapOptions) -> SourceTap {
+        SourceTap::mp4(len as u64, &[], &JoinLimits::default(), opts)
+    }
+
+    #[test]
+    fn an_mp4_tap_digests_as_the_pull_reader_for_any_feed() {
+        for moov_first in [true, false] {
+            let (file, index) = mp4_file(moov_first);
+            let len = file.len() as u64;
+            let walked = mp4_walk(&file, &[], &JoinLimits::default()).unwrap();
+            assert_eq!(walked.timestamp_scale, 1_000_000);
+            assert_eq!(walked.tracks.len(), 2);
+            assert_eq!(walked.tracks[0].codec_id, "avc1");
+            assert_eq!((walked.tracks[0].kind, walked.tracks[1].kind), (1, 2));
+            // The edit list's start is taken off: the first frame shown is
+            // at 0, the audio's priming before it.
+            assert_eq!(walked.tracks[0].digest.first_timestamp, Some(0));
+            assert_eq!(walked.tracks[1].digest.first_timestamp, Some(-21));
+            for unit in [997, UNIT] {
+                let (tapped, refed, _) = serve(
+                    mp4_tap(file.len(), &TapOptions::default()),
+                    &file,
+                    &units(len, unit),
+                    0,
+                );
+                assert_eq!(tapped, walked);
+                // A movie box at the end is reached past the media, which
+                // the default hold keeps.
+                assert_eq!(refed, 0);
+            }
+            let (tapped, refed, _) = serve(
+                mp4_tap(file.len(), &TapOptions::default()),
+                &file,
+                &shuffled(len, 4096),
+                0,
+            );
+            assert_eq!((tapped, refed), (walked.clone(), 0));
+            // A small hold and the movie box at the end: the media is asked
+            // for again; with the index in hand, never.
+            let small = TapOptions {
+                hold_bytes: 8192,
+                ..TapOptions::default()
+            };
+            let (tapped, refed, _) =
+                serve(mp4_tap(file.len(), &small), &file, &units(len, 4096), 0);
+            assert_eq!(tapped, walked);
+            assert_eq!(refed > 0, !moov_first);
+            let tap =
+                SourceTap::mp4_with_index(len, index, &[], &JoinLimits::default(), &small).unwrap();
+            let (tapped, refed, _) = serve(tap, &file, &units(len, 4096), 0);
+            assert_eq!((tapped, refed), (walked, 0));
+        }
+    }
+
+    #[test]
+    fn a_resumed_mp4_tap_reads_its_index_and_open_frames_again() {
+        for moov_first in [true, false] {
+            let (file, index) = mp4_file(moov_first);
+            let len = file.len() as u64;
+            let walked = mp4_walk(&file, &[2], &JoinLimits::default()).unwrap();
+            let order = units(len, 4096);
+            let opts = TapOptions::default();
+            let lim = JoinLimits::default();
+            for in_hand in [false, true] {
+                // With the movie box at the end and not in hand, the
+                // checkpoint comes once the index is read.
+                let cuts = if in_hand || moov_first {
+                    [len / 3, len * 3 / 4]
+                } else {
+                    [len - 10, len]
+                };
+                for cut in cuts {
+                    let mut tap = if in_hand {
+                        SourceTap::mp4_with_index(len, index.clone(), &[2], &lim, &opts).unwrap()
+                    } else {
+                        SourceTap::mp4(len, &[2], &lim, &opts)
+                    };
+                    let mut pos = 0;
+                    for &(a, l) in &order {
+                        tap.feed(a, &file[a as usize..(a + l) as usize]).unwrap();
+                        pos = a + l;
+                        if pos >= cut {
+                            break;
+                        }
+                    }
+                    let cp = tap.checkpoint().expect("a checkpoint");
+                    drop(tap);
+                    let tap = if in_hand {
+                        assert!(SourceTap::resume(&cp, len, &lim, &opts).is_err());
+                        let mut other = index.clone();
+                        *other.last_mut().unwrap() ^= 1;
+                        assert!(
+                            SourceTap::resume_mp4_with_index(&cp, len, other, &lim, &opts).is_err()
+                        );
+                        SourceTap::resume_mp4_with_index(&cp, len, index.clone(), &lim, &opts)
+                            .unwrap()
+                    } else {
+                        SourceTap::resume(&cp, len, &lim, &opts).unwrap()
+                    };
+                    let rest: Vec<_> = order.iter().filter(|(a, _)| *a >= pos).copied().collect();
+                    let (tapped, _, _) = serve(tap, &file, &rest, pos);
+                    assert_eq!(tapped, walked);
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn an_mp4_without_a_movie_box_is_refused_with_mediaprobes_code() {
+        let file = mbox(b"free", &[0; 100]);
+        let mut tap = mp4_tap(file.len(), &TapOptions::default());
+        let e = tap.feed(0, &file).unwrap_err();
+        assert_eq!(e.reason(), tap_reasons::TRANSCODE_TAP_MP4_REFUSED);
+        assert!(matches!(
+            e,
+            crate::TapError::Mp4 {
+                code: "PACKETS_INDEX_MISSING",
+                ..
+            }
+        ));
+        assert_eq!(tap.feed(0, &file).unwrap_err(), e);
+    }
+}

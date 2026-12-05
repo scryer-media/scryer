@@ -279,6 +279,21 @@ pub(crate) struct MkvReader<R> {
     cluster_ts: Option<i64>,
     /// The input ended cleanly while reading the header.
     ended: bool,
+    /// File offset of the last block's payload (its track number).
+    last_pos: u64,
+}
+
+/// Where a [`MkvReader`] stands between two blocks, for reading on from
+/// there with a new source that starts at `pos`.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub(crate) struct ReaderState {
+    pub timestamp_scale: u64,
+    pub track_numbers: Vec<u64>,
+    pub seg_end: Option<u64>,
+    pub cluster_end: Option<u64>,
+    pub in_cluster: bool,
+    pub cluster_ts: Option<i64>,
+    pub pos: u64,
 }
 
 impl<R: Read> MkvReader<R> {
@@ -294,9 +309,51 @@ impl<R: Read> MkvReader<R> {
             in_cluster: false,
             cluster_ts: None,
             ended: false,
+            last_pos: 0,
         };
         me.read_header()?;
         Ok(me)
+    }
+
+    /// Where the reader stands, between two blocks.
+    pub(crate) fn state(&self) -> ReaderState {
+        let mut track_numbers: Vec<u64> = self.track_numbers.iter().copied().collect();
+        track_numbers.sort_unstable();
+        ReaderState {
+            timestamp_scale: self.header.timestamp_scale,
+            track_numbers,
+            seg_end: self.seg_end,
+            cluster_end: self.cluster_end,
+            in_cluster: self.in_cluster,
+            cluster_ts: self.cluster_ts,
+            pos: self.src.pos,
+        }
+    }
+
+    /// A reader that goes on from `state`; `r` yields the input from
+    /// `state.pos`. Only the header's TimestampScale is known.
+    pub(crate) fn resume(r: R, limits: &JoinLimits, state: &ReaderState) -> Self {
+        MkvReader {
+            src: Src { r, pos: state.pos },
+            limits: limits.clone(),
+            header: Header {
+                timestamp_scale: state.timestamp_scale,
+                ..Header::default()
+            },
+            track_numbers: state.track_numbers.iter().copied().collect(),
+            seg_end: state.seg_end,
+            cluster_end: state.cluster_end,
+            in_cluster: state.in_cluster,
+            cluster_ts: state.cluster_ts,
+            ended: false,
+            last_pos: state.pos,
+        }
+    }
+
+    /// File offset of the payload of the block [`Self::next_block`] returned
+    /// last: [`Block::payload`]`[i]` is at this offset plus `i`.
+    pub(crate) fn last_block_pos(&self) -> u64 {
+        self.last_pos
     }
 
     fn read_header(&mut self) -> Res<()> {
@@ -557,12 +614,14 @@ impl<R: Read> MkvReader<R> {
                     }
                 }
                 id::SIMPLE_BLOCK => {
+                    self.last_pos = self.src.pos;
                     let b = self
                         .src
                         .payload(size, self.limits.max_block_bytes, eid, at)?;
                     return self.block(b, true, vec![], None, false, at).map(Some);
                 }
                 id::BLOCK_GROUP => {
+                    let group_pos = self.src.pos;
                     let g = self
                         .src
                         .payload(size, self.limits.max_block_bytes, eid, at)?;
@@ -594,6 +653,7 @@ impl<R: Read> MkvReader<R> {
                     let Some(p) = blk else {
                         return Err(bad);
                     };
+                    self.last_pos = group_pos + (p.as_ptr() as usize - g.as_ptr() as usize) as u64;
                     return self
                         .block(p.to_vec(), false, extra, dur, !has_ref, at)
                         .map(Some);
