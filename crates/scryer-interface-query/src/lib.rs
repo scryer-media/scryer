@@ -3380,7 +3380,8 @@ impl JobAndDownloadQueries {
         Ok(runs.into_iter().map(from_job_run).collect())
     }
 
-    /// List recent job runs; the limit defaults to 50 and is clamped to 1 through 500.
+    /// List recent job runs, newest first; the limit defaults to 50 and is
+    /// clamped to 1 through 500.
     async fn recent_job_runs(
         &self,
         ctx: &Context<'_>,
@@ -3388,12 +3389,42 @@ impl JobAndDownloadQueries {
             desc = "Maximum runs to return; defaults to 50 and is clamped to 1 through 500."
         )]
         limit: Option<i32>,
+        #[graphql(desc = "Which runs to keep; omitted keeps every run.")] filter: Option<
+            JobRunHistoryFilterInput,
+        >,
+        #[graphql(desc = "The last run of the previous page; omitted starts at the newest run.")]
+        before: Option<JobRunCursorInput>,
     ) -> GqlResult<Vec<JobRunPayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
+        let filter = filter.unwrap_or_default();
+        let mut statuses = filter
+            .statuses
+            .unwrap_or_default()
+            .into_iter()
+            .map(IntoApplication::into_application)
+            .collect::<Vec<scryer_application::JobRunStatus>>();
+        statuses.sort_by_key(|status| status.as_str());
+        statuses.dedup();
+        let mut trigger_sources = filter
+            .trigger_sources
+            .unwrap_or_default()
+            .into_iter()
+            .map(IntoApplication::into_application)
+            .collect::<Vec<scryer_application::JobTriggerSource>>();
+        trigger_sources.sort_by_key(|source| source.as_str());
+        trigger_sources.dedup();
+        let filter = scryer_application::JobRunHistoryFilter {
+            job_key: filter.job_key.map(IntoApplication::into_application),
+            statuses,
+            trigger_sources,
+        };
+        let before = before.map(|cursor| (cursor.started_at, cursor.id.to_string()));
         let runs = app
-            .list_recent_job_runs(
+            .list_job_run_history(
                 &actor,
+                &filter,
+                before,
                 limit.unwrap_or(50).clamp(1, JOB_RUNS_MAX_LIMIT) as usize,
             )
             .await

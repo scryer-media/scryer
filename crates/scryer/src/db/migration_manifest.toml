@@ -4883,3 +4883,20 @@ kind = "sql"
 file = "postgres/migrations/0392_job_run_activity.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 393
+description = "job run trigger index"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0393_job_run_trigger_index.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0393_job_run_trigger_index.sql"
+engine = "postgres"
+scope = "all"

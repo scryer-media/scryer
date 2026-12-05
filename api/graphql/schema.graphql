@@ -11522,6 +11522,40 @@ type JobRunControlsPayload {
 }
 
 """
+The last run of the previous page; the next page holds the runs that
+started before it.
+"""
+input JobRunCursorInput {
+	"""
+	UTC start time of the last run of the previous page.
+	"""
+	startedAt: DateTime!
+	"""
+	ID of the last run of the previous page.
+	"""
+	id: ID!
+}
+
+"""
+Which runs a page of job-run history keeps. An omitted or empty field
+keeps every value.
+"""
+input JobRunHistoryFilterInput {
+	"""
+	Only runs of this job.
+	"""
+	jobKey: JobKeyValue
+	"""
+	Only runs in one of these states.
+	"""
+	statuses: [JobRunStatusValue!]
+	"""
+	Only runs started by one of these sources.
+	"""
+	triggerSources: [JobTriggerSourceValue!]
+}
+
+"""
 Current status and progress of one job run.
 """
 type JobRunPayload {
@@ -29184,13 +29218,22 @@ type QueryRoot {
 		limit: Int
 	): [JobRunPayload!]!
 	"""
-	List recent job runs; the limit defaults to 50 and is clamped to 1 through 500.
+	List recent job runs, newest first; the limit defaults to 50 and is
+	clamped to 1 through 500.
 	"""
 	recentJobRuns(
 		"""
 		Maximum runs to return; defaults to 50 and is clamped to 1 through 500.
 		"""
 		limit: Int
+		"""
+		Which runs to keep; omitted keeps every run.
+		"""
+		filter: JobRunHistoryFilterInput
+		"""
+		The last run of the previous page; omitted starts at the newest run.
+		"""
+		before: JobRunCursorInput
 	): [JobRunPayload!]!
 	"""
 	List the most recent run of each scheduled job; jobs that have never run are absent.

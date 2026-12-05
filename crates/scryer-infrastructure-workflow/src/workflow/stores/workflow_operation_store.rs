@@ -480,6 +480,60 @@ impl JobRunRepository for WorkflowOperationStore {
             .collect()
     }
 
+    async fn list_job_run_history(
+        &self,
+        filter: &scryer_application::JobRunHistoryFilter,
+        before: Option<(chrono::DateTime<chrono::Utc>, String)>,
+        limit: usize,
+    ) -> AppResult<Vec<JobRunRecord>> {
+        // Each filter has an index led by its column and ordered by start
+        // time: job_key, status, and trigger_source; with none, the partial
+        // index of job runs by start time.
+        let mut sql = "SELECT * FROM workflow_operations WHERE job_key IS NOT NULL".to_owned();
+        let mut args = Vec::new();
+        if let Some(job_key) = filter.job_key {
+            sql.push_str(" AND job_key = {}");
+            args.push(SqlArg::Text(job_key.as_str().to_owned()));
+        }
+        if !filter.statuses.is_empty() {
+            sql.push_str(" AND status IN (");
+            sql.push_str(&vec!["{}"; filter.statuses.len()].join(", "));
+            sql.push(')');
+            args.extend(
+                filter
+                    .statuses
+                    .iter()
+                    .map(|status| SqlArg::Text(status.as_str().to_owned())),
+            );
+        }
+        if !filter.trigger_sources.is_empty() {
+            sql.push_str(" AND trigger_source IN (");
+            sql.push_str(&vec!["{}"; filter.trigger_sources.len()].join(", "));
+            sql.push(')');
+            args.extend(
+                filter
+                    .trigger_sources
+                    .iter()
+                    .map(|source| SqlArg::Text(source.as_str().to_owned())),
+            );
+        }
+        if let Some((started_at, id)) = before {
+            sql.push_str(" AND (started_at < {} OR (started_at = {} AND id < {}))");
+            args.extend([
+                SqlArg::Timestamp(started_at),
+                SqlArg::Timestamp(started_at),
+                SqlArg::Text(id),
+            ]);
+        }
+        sql.push_str(" ORDER BY started_at DESC, id DESC LIMIT {}");
+        args.push(SqlArg::I64(limit.min(i64::MAX as usize) as i64));
+        SqlRuntime::fetch_all(self.datastore.read_exec(), &sql, &args)
+            .await?
+            .into_iter()
+            .map(|row| workflow_operation_from_row(&row).and_then(job_run_record_from_workflow))
+            .collect()
+    }
+
     async fn list_latest_job_run_per_operation_type(
         &self,
         job_key: JobKey,

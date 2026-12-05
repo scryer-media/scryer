@@ -8090,15 +8090,15 @@ const TITLE_RENAME_PROGRESS_PERSIST_INTERVAL: std::time::Duration =
 
 #[derive(Clone, Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
-struct TitleRenameProgress {
-    status: String,
-    phase: String,
-    total: usize,
-    processed: usize,
-    succeeded: usize,
-    failed: usize,
-    files_renamed: usize,
-    current_title: Option<String>,
+pub(crate) struct TitleRenameProgress {
+    pub(crate) status: String,
+    pub(crate) phase: String,
+    pub(crate) total: usize,
+    pub(crate) processed: usize,
+    pub(crate) succeeded: usize,
+    pub(crate) failed: usize,
+    pub(crate) files_renamed: usize,
+    pub(crate) current_title: Option<String>,
 }
 
 #[derive(Clone, Debug, Serialize)]
@@ -8379,13 +8379,20 @@ impl AppUseCase {
             .await;
     }
 
-    async fn update_title_rename_progress(
+    pub(crate) async fn update_title_rename_progress(
         &self,
         run: &mut crate::JobRunRecord,
         progress: TitleRenameProgress,
     ) -> AppResult<()> {
         run.progress_json = serde_json::to_string(&progress).ok();
         run.updated_at = chrono::Utc::now();
+        // A cancel or pause in effect holds over the work's own write.
+        run.status = self
+            .runtime
+            .jobs
+            .job_run_tracker
+            .status_for_job_write(&run.id, run.status)
+            .await;
         let updated = self.services.events.job_runs.update_job_run(run).await?;
         *run = updated.clone();
         self.runtime

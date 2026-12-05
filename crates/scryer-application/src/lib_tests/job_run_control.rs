@@ -412,3 +412,84 @@ async fn a_cancelled_housekeeping_run_keeps_the_report_of_what_it_finished() {
     assert_eq!(summary["orphaned_media_files"], 0);
     assert_eq!(summary["stale_history_records"], 0);
 }
+
+#[tokio::test]
+async fn a_rename_progress_write_during_a_cancel_keeps_the_run_cancelling() {
+    let (app, job_runs) = app_with_recorded_runs();
+    let owner = owner();
+    let handle = app
+        .register_job_run(registration("control-rename-progress", &owner).cancellable())
+        .await
+        .unwrap();
+    // The work's copy of its row still says "running" when the cancel lands.
+    let mut run = handle.record().clone();
+    assert_eq!(run.status, JobRunStatus::Running);
+    app.cancel_job_run(&owner, "control-rename-progress")
+        .await
+        .unwrap();
+
+    app.update_title_rename_progress(
+        &mut run,
+        crate::library_rename::TitleRenameProgress {
+            status: JobRunStatus::Running.as_str().to_string(),
+            phase: "renaming".to_string(),
+            total: 2,
+            processed: 1,
+            succeeded: 1,
+            failed: 0,
+            files_renamed: 1,
+            current_title: Some("Synthetic Title".to_string()),
+        },
+    )
+    .await
+    .unwrap();
+
+    assert_eq!(run.status, JobRunStatus::Cancelling);
+    assert_cancelling(&app, &job_runs, "control-rename-progress").await;
+    handle
+        .finish(JobRunOutcome::Cancelled {
+            summary_text: None,
+            summary_json: None,
+        })
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
+async fn a_requested_cancel_holds_over_the_works_own_tracker_update() {
+    let (app, _job_runs) = app_with_recorded_runs();
+    let owner = owner();
+    let handle = app
+        .register_job_run(registration("control-upsert-cancel", &owner).cancellable())
+        .await
+        .unwrap();
+    app.cancel_job_run(&owner, "control-upsert-cancel")
+        .await
+        .unwrap();
+
+    let tracker = &app.runtime.jobs.job_run_tracker;
+    let mut update = JobRun::from_record(handle.record(), None);
+    update.status = JobRunStatus::Running;
+    tracker.upsert_active_run(update).await;
+    assert_eq!(
+        tracker
+            .active_run("control-upsert-cancel")
+            .await
+            .unwrap()
+            .status,
+        JobRunStatus::Cancelling
+    );
+    assert_eq!(
+        tracker
+            .status_for_job_write("control-upsert-cancel", JobRunStatus::Running)
+            .await,
+        JobRunStatus::Cancelling
+    );
+    handle
+        .finish(JobRunOutcome::Cancelled {
+            summary_text: None,
+            summary_json: None,
+        })
+        .await
+        .unwrap();
+}

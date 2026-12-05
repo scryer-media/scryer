@@ -938,6 +938,24 @@ pub struct JobRunRecord {
     pub activity: JobRunActivity,
 }
 
+/// Which runs a history read keeps. An empty list keeps every value of its
+/// field.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct JobRunHistoryFilter {
+    pub job_key: Option<JobKey>,
+    pub statuses: Vec<JobRunStatus>,
+    pub trigger_sources: Vec<JobTriggerSource>,
+}
+
+impl JobRunHistoryFilter {
+    pub fn matches(&self, run: &JobRunRecord) -> bool {
+        self.job_key.is_none_or(|key| key == run.job_key)
+            && (self.statuses.is_empty() || self.statuses.contains(&run.status))
+            && (self.trigger_sources.is_empty()
+                || self.trigger_sources.contains(&run.trigger_source))
+    }
+}
+
 #[derive(Clone, Debug)]
 pub struct JobRun {
     pub id: String,
@@ -1200,11 +1218,13 @@ impl JobRunTracker {
                     state.rerun_requests.remove(&run.job_key)
                 }
             } else {
-                run.controls = state
-                    .controls
-                    .get(&run.id)
-                    .map(|entry| entry.controls)
-                    .unwrap_or_default();
+                let entry = state.controls.get(&run.id);
+                run.controls = entry.map(|entry| entry.controls).unwrap_or_default();
+                // A cancel asked for holds `Cancelling` over whatever the
+                // work reports, the same rule as `set_control_status`.
+                if entry.is_some_and(JobRunControlEntry::is_cancel_requested) {
+                    run.status = JobRunStatus::Cancelling;
+                }
                 if let Some(existing) = state.active_runs.get(&run.id) {
                     // A pause or a cancel request holds until a control
                     // changes it or the run ends; the work's own updates
@@ -1250,6 +1270,32 @@ impl JobRunTracker {
     pub(crate) async fn control_entry(&self, run_id: &str) -> Option<JobRunControlEntry> {
         let state = self.state.lock().await;
         state.controls.get(run_id).cloned()
+    }
+
+    /// The status a job's own write of an active run should store: `status`,
+    /// unless a control holds the run. A cancel asked for holds `Cancelling`,
+    /// and a pause or cancel already in effect holds itself, the same rule as
+    /// `set_control_status`. A terminal status is the run's end and passes.
+    pub(crate) async fn status_for_job_write(
+        &self,
+        run_id: &str,
+        status: JobRunStatus,
+    ) -> JobRunStatus {
+        if status.is_terminal() || status.is_control_held() {
+            return status;
+        }
+        let state = self.state.lock().await;
+        if state
+            .controls
+            .get(run_id)
+            .is_some_and(JobRunControlEntry::is_cancel_requested)
+        {
+            return JobRunStatus::Cancelling;
+        }
+        match state.active_runs.get(run_id) {
+            Some(existing) if existing.status.is_control_held() => existing.status,
+            _ => status,
+        }
     }
 
     /// The active run with this id, from memory.

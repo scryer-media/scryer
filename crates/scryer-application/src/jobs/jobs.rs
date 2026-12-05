@@ -1079,6 +1079,20 @@ impl AppUseCase {
     }
 
     pub async fn list_recent_job_runs(&self, actor: &User, limit: usize) -> AppResult<Vec<JobRun>> {
+        self.list_job_run_history(actor, &crate::JobRunHistoryFilter::default(), None, limit)
+            .await
+    }
+
+    /// One page of recent job runs, newest first, kept by `filter` and
+    /// started before the `before` run (its start time and id). Active runs
+    /// carry their live state.
+    pub async fn list_job_run_history(
+        &self,
+        actor: &User,
+        filter: &crate::JobRunHistoryFilter,
+        before: Option<(chrono::DateTime<chrono::Utc>, String)>,
+        limit: usize,
+    ) -> AppResult<Vec<JobRun>> {
         self.require_app_permission(actor, scryer_domain::AppPermission::ManageSystemSettings)
             .await?;
         let active_runs = self.runtime.jobs.job_run_tracker.list_active().await;
@@ -1087,12 +1101,15 @@ impl AppUseCase {
             .map(|run| (run.id.clone(), run))
             .collect::<HashMap<_, _>>();
 
-        let records = self
-            .services
-            .events
-            .job_runs
-            .list_job_runs(None, limit.max(1))
-            .await?;
+        let job_runs = &self.services.events.job_runs;
+        let records = if before.is_none() && *filter == crate::JobRunHistoryFilter::default() {
+            // The unfiltered first page is the recent-runs read.
+            job_runs.list_job_runs(None, limit.max(1)).await?
+        } else {
+            job_runs
+                .list_job_run_history(filter, before, limit.max(1))
+                .await?
+        };
 
         Ok(records
             .into_iter()

@@ -298,10 +298,13 @@ impl AppUseCase {
             run.progress_json = Some(serde_json::json!({"kind": "episode_subtitle_search", "status": "running", "phase": "running",
                 "completed": results.len(), "total": total, "items": results}).to_string());
             run.updated_at = Utc::now();
-            if cancel.is_cancelled() {
-                // Keep the stored status at the cancel the run is holding.
-                run.status = JobRunStatus::Cancelling;
-            }
+            // A cancel or pause in effect holds over the work's own write.
+            run.status = self
+                .runtime
+                .jobs
+                .job_run_tracker
+                .status_for_job_write(&run.id, run.status)
+                .await;
             *run = self.services.events.job_runs.update_job_run(run).await?;
             self.runtime
                 .jobs

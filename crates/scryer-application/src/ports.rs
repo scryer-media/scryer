@@ -9324,6 +9324,27 @@ pub trait JobRunRepository: Send + Sync {
         limit: usize,
     ) -> AppResult<Vec<JobRunRecord>>;
 
+    /// One page of job runs, newest first, that `filter` keeps and that
+    /// started before the `before` run (its start time and id). A database
+    /// store pages in SQL; this default is for in-memory stores.
+    async fn list_job_run_history(
+        &self,
+        filter: &crate::JobRunHistoryFilter,
+        before: Option<(DateTime<Utc>, String)>,
+        limit: usize,
+    ) -> AppResult<Vec<JobRunRecord>> {
+        let mut runs = self.list_job_runs(filter.job_key, usize::MAX).await?;
+        runs.retain(|run| {
+            filter.matches(run)
+                && before.as_ref().is_none_or(|(started_at, id)| {
+                    (run.started_at, run.id.as_str()) < (*started_at, id.as_str())
+                })
+        });
+        runs.sort_by(|left, right| (right.started_at, &right.id).cmp(&(left.started_at, &left.id)));
+        runs.truncate(limit);
+        Ok(runs)
+    }
+
     /// Newest runs of `job_key` whose operation type is exactly
     /// `operation_type`, such as one user-defined job's runs.
     async fn list_job_runs_by_operation_type(

@@ -664,10 +664,10 @@ pub use indexer_requests::{
 };
 pub use jobs::definitions::{
     JobCategory, JobDefinition, JobKey, JobProgressUnit, JobRun, JobRunActivity,
-    JobRunControlHooks, JobRunControls, JobRunProgress, JobRunRecord, JobRunStatus, JobRunSubject,
-    JobRunTracker, JobRunsOn, JobScheduleInfo, JobScheduleKind, JobSection, JobTriggerSource,
-    LIFECYCLE_PLAYBACK_WATCH_INTERVAL_SECONDS, LIFECYCLE_RULE_EVALUATION_INTERVAL_SECONDS,
-    LibraryProbeSignature,
+    JobRunControlHooks, JobRunControls, JobRunHistoryFilter, JobRunProgress, JobRunRecord,
+    JobRunStatus, JobRunSubject, JobRunTracker, JobRunsOn, JobScheduleInfo, JobScheduleKind,
+    JobSection, JobTriggerSource, LIFECYCLE_PLAYBACK_WATCH_INTERVAL_SECONDS,
+    LIFECYCLE_RULE_EVALUATION_INTERVAL_SECONDS, LibraryProbeSignature,
 };
 pub use jobs::handle::{AttachedControls, JobRunHandle, JobRunOutcome, JobRunRegistration};
 pub use library::user_delete::{

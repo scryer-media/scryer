@@ -1,5 +1,5 @@
 use super::{LibraryScanSummaryPayload, Long, MediaFacetValue};
-use async_graphql::{Enum, ID, Json, SimpleObject};
+use async_graphql::{Enum, ID, InputObject, Json, SimpleObject};
 use chrono::{DateTime, Utc};
 
 /// Stable key identifying a scheduled or manually triggered job.
@@ -218,6 +218,28 @@ pub struct JobRunControlsPayload {
     pub cancellable: bool,
     /// Whether `pauseJobRun` and `resumeJobRun` apply to the run.
     pub pausable: bool,
+}
+
+/// Which runs a page of job-run history keeps. An omitted or empty field
+/// keeps every value.
+#[derive(InputObject, Clone, Default)]
+pub struct JobRunHistoryFilterInput {
+    /// Only runs of this job.
+    pub job_key: Option<JobKeyValue>,
+    /// Only runs in one of these states.
+    pub statuses: Option<Vec<JobRunStatusValue>>,
+    /// Only runs started by one of these sources.
+    pub trigger_sources: Option<Vec<JobTriggerSourceValue>>,
+}
+
+/// The last run of the previous page; the next page holds the runs that
+/// started before it.
+#[derive(InputObject, Clone)]
+pub struct JobRunCursorInput {
+    /// UTC start time of the last run of the previous page.
+    pub started_at: DateTime<Utc>,
+    /// ID of the last run of the previous page.
+    pub id: ID,
 }
 
 /// Mode used by a library scan.

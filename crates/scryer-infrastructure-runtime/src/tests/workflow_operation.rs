@@ -590,7 +590,12 @@ async fn housekeeping_prunes_cancelled_runs_like_warnings_and_failures() {
         // Inside it: kept.
         ("cancelled-recent", "job-cancel", "cancelled", days_ago(10)),
         // The newest terminal run of its job, cancelled: kept whatever its age.
-        ("cancelled-only", "job-cancel-only", "cancelled", days_ago(100)),
+        (
+            "cancelled-only",
+            "job-cancel-only",
+            "cancelled",
+            days_ago(100),
+        ),
         // Still active: never pruned.
         ("paused-old", "job-active", "paused", days_ago(100)),
         ("cancelling-old", "job-active", "cancelling", days_ago(100)),
@@ -1146,4 +1151,128 @@ async fn active_job_run_index_covers_paused_and_cancelling() {
             .expect("load active index definition");
     assert!(definition.contains("'paused'"));
     assert!(definition.contains("'cancelling'"));
+}
+
+#[tokio::test]
+async fn job_run_history_filters_and_pages_newest_first() {
+    let (services, _db) = temp_services("workflow_operation_history_filter").await;
+    let store = workflow_operation_store(&services);
+    let now = Utc::now();
+    let at = |seconds: i64| now - chrono::Duration::seconds(seconds);
+
+    let mut runs = vec![
+        test_job_run_record(
+            "h-1",
+            JobKey::RssSync,
+            JobRunStatus::Completed,
+            at(10),
+            at(10),
+            None,
+        ),
+        test_job_run_record(
+            "h-2",
+            JobKey::RssSync,
+            JobRunStatus::Failed,
+            at(20),
+            at(20),
+            None,
+        ),
+        test_job_run_record(
+            "h-3",
+            JobKey::Housekeeping,
+            JobRunStatus::Completed,
+            at(30),
+            at(30),
+            None,
+        ),
+        test_job_run_record(
+            "h-4",
+            JobKey::RssSync,
+            JobRunStatus::Running,
+            at(40),
+            at(40),
+            None,
+        ),
+        test_job_run_record(
+            "h-5",
+            JobKey::RssSync,
+            JobRunStatus::Cancelled,
+            at(50),
+            at(50),
+            None,
+        ),
+        // Same start as h-5: the id breaks the tie.
+        test_job_run_record(
+            "h-6",
+            JobKey::RssSync,
+            JobRunStatus::Completed,
+            at(50),
+            at(50),
+            None,
+        ),
+    ];
+    runs[0].trigger_source = JobTriggerSource::ScheduledInterval;
+    runs[5].trigger_source = JobTriggerSource::ScheduledInterval;
+    for run in &runs {
+        store.create_job_run(run).await.expect("create run");
+    }
+    let ids = |runs: Vec<JobRunRecord>| runs.into_iter().map(|run| run.id).collect::<Vec<_>>();
+
+    let ended = scryer_application::JobRunHistoryFilter {
+        job_key: Some(JobKey::RssSync),
+        statuses: vec![
+            JobRunStatus::Completed,
+            JobRunStatus::Failed,
+            JobRunStatus::Cancelled,
+        ],
+        trigger_sources: Vec::new(),
+    };
+    let first = store
+        .list_job_run_history(&ended, None, 2)
+        .await
+        .expect("first page");
+    assert_eq!(ids(first.clone()), ["h-1", "h-2"]);
+    let last = first.last().unwrap();
+    let second = store
+        .list_job_run_history(&ended, Some((last.started_at, last.id.clone())), 2)
+        .await
+        .expect("second page");
+    assert_eq!(ids(second.clone()), ["h-6", "h-5"]);
+    let last = second.last().unwrap();
+    let third = store
+        .list_job_run_history(&ended, Some((last.started_at, last.id.clone())), 2)
+        .await
+        .expect("third page");
+    assert!(third.is_empty());
+
+    let scheduled = scryer_application::JobRunHistoryFilter {
+        trigger_sources: vec![JobTriggerSource::ScheduledInterval],
+        ..Default::default()
+    };
+    let scheduled_runs = store
+        .list_job_run_history(&scheduled, None, 10)
+        .await
+        .expect("scheduled runs");
+    assert_eq!(ids(scheduled_runs), ["h-1", "h-6"]);
+
+    let everything = store
+        .list_job_run_history(&Default::default(), None, 10)
+        .await
+        .expect("every run");
+    assert_eq!(ids(everything), ["h-1", "h-2", "h-3", "h-4", "h-6", "h-5"]);
+}
+
+#[tokio::test]
+async fn job_run_trigger_index_is_registered() {
+    let services = SqliteServices::new("sqlite::memory:")
+        .await
+        .expect("in-memory db should initialize");
+    let definition: String =
+        sqlx::query_scalar("SELECT sql FROM sqlite_master WHERE type = 'index' AND name = ?")
+            .bind("idx_workflow_operations_trigger_started")
+            .fetch_one(&services.pool)
+            .await
+            .expect("load trigger index definition");
+    assert!(definition.contains("trigger_source"));
+    assert!(definition.contains("job_key IS NOT NULL"));
 }
