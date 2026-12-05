@@ -5,13 +5,16 @@ use async_graphql::{Context, ID, Object, Result as GqlResult};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use scryer_application::AppError;
-use scryer_application::overlays::{OverviewTemplates, PosterOverlayOverviewParts};
+use scryer_application::overlays::{
+    OverlayDiskEstimateParts, OverviewTemplates, PosterOverlayOverviewParts,
+};
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::types::{
     PlexCollectionListPayload, PlexCollectionPosterInput, PlexCollectionPosterPreviewPayload,
-    PosterOverlayOverviewPayload, PosterOverlayPassPayload, PosterOverlayTemplatePayload,
-    PosterOverlayTemplatePreviewPayload, PosterOverlayTemplateValidationPayload,
-    PosterPushTargetPayload, PreviewPosterOverlayTemplateInput,
+    PosterOverlayDiskEstimatePayload, PosterOverlayOverviewPayload, PosterOverlayPassPayload,
+    PosterOverlayTemplatePayload, PosterOverlayTemplatePreviewPayload,
+    PosterOverlayTemplateValidationPayload, PosterPushTargetPayload,
+    PreviewPosterOverlayTemplateInput,
 };
 
 /// A refusal shown inside a payload: its sentence and its reason code.
@@ -54,6 +57,29 @@ impl PosterOverlayQueries {
             .await
             .map_err(to_gql_error)?;
         Ok(overview.into())
+    }
+
+    /// The disk space poster and episode overlays are estimated to take in
+    /// one library: a fixed average per item built into Scryer times the
+    /// library's titles, or its episodes with a file. Only the parts
+    /// selected are counted. Requires catalog or library settings access.
+    async fn poster_overlay_disk_estimate(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The library.")] library_id: ID,
+    ) -> GqlResult<PosterOverlayDiskEstimatePayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let selected = ctx.look_ahead();
+        let parts = OverlayDiskEstimateParts {
+            posters: selected.field("posters").exists(),
+            episodes: selected.field("episodes").exists(),
+        };
+        let estimate = app
+            .poster_overlay_disk_estimate(&actor, library_id.as_str(), parts)
+            .await
+            .map_err(to_gql_error)?;
+        Ok(estimate.into())
     }
 
     /// One custom template with its SVG, for editing; null when there is no

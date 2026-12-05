@@ -24,5 +24,6 @@ pub use render::{
 pub use store::PosterOverlayStore;
 #[cfg(feature = "image-processing")]
 pub use template::{
-    LOGO_ID_PREFIX, LOGOS, TEMPLATE_FIELDS, evaluate_condition, preprocess, substitute, validate,
+    EPISODE_BUILTIN_TEMPLATE, LOGO_ID_PREFIX, LOGOS, TEMPLATE_FIELDS, evaluate_condition,
+    preprocess, substitute, validate,
 };

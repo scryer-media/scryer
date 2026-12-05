@@ -14356,6 +14356,8 @@ const ru: LocaleDictionary = {
     "Логотип может быть изображением PNG, JPEG или WebP.",
   "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
     "Логотип должен быть от поставщика, загруженным или отсутствовать.",
+  "settings.posterOverlays.refusal.episodeFacetUnsupported":
+    "Наложения на эпизоды доступны только для библиотек сериалов и аниме.",
   "settings.posterOverlays.revertAll": "Вернуть все оригиналы",
   "settings.posterOverlays.revertConfirmTitle": "Вернуть все постеры?",
   "settings.posterOverlays.revertConfirm":
@@ -14367,6 +14369,28 @@ const ru: LocaleDictionary = {
   "settings.posterOverlays.template": "Шаблон",
   "settings.posterOverlays.enabled": "Включено",
   "settings.posterOverlays.enableFor": "Наложения на постеры для {{library}}",
+  "settings.posterOverlays.episodes":
+    "Эпизоды",
+  "settings.posterOverlays.episodesFor":
+    "Наложения на эпизоды для {{library}}",
+  "settings.posterOverlays.enablePostersTitle":
+    "Включить наложения на постеры?",
+  "settings.posterOverlays.enablePostersConfirm":
+    "Scryer сохраняет в своей папке данных отрисованный постер для каждого тайтла в {{library}}. Убедитесь, что на диске хватает места.",
+  "settings.posterOverlays.enableEpisodesTitle":
+    "Включить наложения на эпизоды?",
+  "settings.posterOverlays.enableEpisodesConfirm":
+    "Scryer сохраняет в своей папке данных собственное изображение для каждого эпизода с файлом в {{library}}; это может занять много места на диске. Scryer заменяет изображения эпизодов на медиасервере своей копией исходного кадра эпизода. Если позже выключить эту настройку, вернётся простой кадр, а не собственная титульная карточка, которая была там раньше.",
+  "settings.posterOverlays.diskEstimatePosters":
+    "Оценка места на диске: {{size}} (тайтлов: {{count}}).",
+  "settings.posterOverlays.diskEstimateEpisodes":
+    "Оценка места на диске: {{size}} (эпизодов с файлом: {{count}}).",
+  "settings.posterOverlays.diskEstimateLoading":
+    "Оценка места на диске…",
+  "settings.posterOverlays.diskEstimateError":
+    "Не удалось оценить место на диске.",
+  "settings.posterOverlays.turnOn":
+    "Включить",
   "settings.posterOverlays.builtinTemplate": "Встроенный",
   "settings.posterOverlays.countdownTitle": "Обратный отсчёт до удаления",
   "settings.posterOverlays.countdownTemplate": "Шаблон обратного отсчёта",

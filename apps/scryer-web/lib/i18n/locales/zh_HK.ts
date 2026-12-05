@@ -12767,6 +12767,8 @@ const zh_HK: LocaleDictionary = {
     "標誌可以是 PNG、JPEG 或 WebP 圖片。",
   "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
     "標誌必須來自提供者或上傳的圖片，或者不使用標誌。",
+  "settings.posterOverlays.refusal.episodeFacetUnsupported":
+    "單集疊加層只適用於劇集和動畫媒體庫。",
   "settings.posterOverlays.revertAll": "全部還原為原圖",
   "settings.posterOverlays.revertConfirmTitle": "還原所有海報？",
   "settings.posterOverlays.revertConfirm":
@@ -12777,6 +12779,28 @@ const zh_HK: LocaleDictionary = {
   "settings.posterOverlays.template": "範本",
   "settings.posterOverlays.enabled": "已啓用",
   "settings.posterOverlays.enableFor": "{{library}} 的海報疊加層",
+  "settings.posterOverlays.episodes":
+    "單集",
+  "settings.posterOverlays.episodesFor":
+    "{{library}} 的單集疊加層",
+  "settings.posterOverlays.enablePostersTitle":
+    "開啓海報疊加層？",
+  "settings.posterOverlays.enablePostersConfirm":
+    "Scryer 會在數據資料夾中為 {{library}} 的每個影視項目儲存一張繪製好的海報。請確認有足夠空間。",
+  "settings.posterOverlays.enableEpisodesTitle":
+    "開啓單集疊加層？",
+  "settings.posterOverlays.enableEpisodesConfirm":
+    "Scryer 會在數據資料夾中為 {{library}} 中每個有檔案的單集儲存一張自己的圖片，這可能佔用大量磁碟空間。Scryer 會用自己複製的原始劇照取代媒體伺服器上的單集圖片。之後關閉此項時，恢復的是普通劇照，而不是之前存在的自訂標題卡。",
+  "settings.posterOverlays.diskEstimatePosters":
+    "預計磁碟空間：{{size}}（{{count}} 個影視項目）",
+  "settings.posterOverlays.diskEstimateEpisodes":
+    "預計磁碟空間：{{size}}（{{count}} 個有檔案的單集）",
+  "settings.posterOverlays.diskEstimateLoading":
+    "正在估算磁碟空間…",
+  "settings.posterOverlays.diskEstimateError":
+    "無法估算磁碟空間。",
+  "settings.posterOverlays.turnOn":
+    "開啓",
   "settings.posterOverlays.builtinTemplate": "內建",
   "settings.posterOverlays.countdownTitle": "刪除倒數",
   "settings.posterOverlays.countdownTemplate": "倒數範本",

@@ -12774,6 +12774,8 @@ const zh_CN: LocaleDictionary = {
     "徽标可以是 PNG、JPEG 或 WebP 图像。",
   "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
     "徽标必须来自提供方或上传的图像，或者不使用徽标。",
+  "settings.posterOverlays.refusal.episodeFacetUnsupported":
+    "单集叠加层仅适用于剧集和动画媒体库。",
   "settings.posterOverlays.revertAll": "全部还原为原图",
   "settings.posterOverlays.revertConfirmTitle": "还原所有海报？",
   "settings.posterOverlays.revertConfirm":
@@ -12784,6 +12786,28 @@ const zh_CN: LocaleDictionary = {
   "settings.posterOverlays.template": "模板",
   "settings.posterOverlays.enabled": "已启用",
   "settings.posterOverlays.enableFor": "{{library}} 的海报叠加层",
+  "settings.posterOverlays.episodes":
+    "单集",
+  "settings.posterOverlays.episodesFor":
+    "{{library}} 的单集叠加层",
+  "settings.posterOverlays.enablePostersTitle":
+    "开启海报叠加层？",
+  "settings.posterOverlays.enablePostersConfirm":
+    "Scryer 会在数据文件夹中为 {{library}} 的每个影视条目保存一张绘制好的海报。请确认有足够空间。",
+  "settings.posterOverlays.enableEpisodesTitle":
+    "开启单集叠加层？",
+  "settings.posterOverlays.enableEpisodesConfirm":
+    "Scryer 会在数据文件夹中为 {{library}} 中每个有文件的单集保存一张自己的图片，这可能占用大量磁盘空间。Scryer 会用自己复制的原始单集剧照替换媒体服务器上的单集图片。之后关闭此项时，恢复的是普通剧照，而不是之前存在的自定义标题卡。",
+  "settings.posterOverlays.diskEstimatePosters":
+    "预计磁盘空间：{{size}}（{{count}} 个影视条目）",
+  "settings.posterOverlays.diskEstimateEpisodes":
+    "预计磁盘空间：{{size}}（{{count}} 个有文件的单集）",
+  "settings.posterOverlays.diskEstimateLoading":
+    "正在估算磁盘空间…",
+  "settings.posterOverlays.diskEstimateError":
+    "无法估算磁盘空间。",
+  "settings.posterOverlays.turnOn":
+    "开启",
   "settings.posterOverlays.builtinTemplate": "内置",
   "settings.posterOverlays.countdownTitle": "删除倒计时",
   "settings.posterOverlays.countdownTemplate": "倒计时模板",

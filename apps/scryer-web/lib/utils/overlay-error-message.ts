@@ -42,6 +42,8 @@ export const OVERLAY_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "settings.posterOverlays.refusal.collectionLogoUnsupported",
   OVERLAY_COLLECTION_LOGO_SOURCE_UNKNOWN:
     "settings.posterOverlays.refusal.collectionLogoSourceUnknown",
+  OVERLAY_EPISODE_FACET_UNSUPPORTED:
+    "settings.posterOverlays.refusal.episodeFacetUnsupported",
 };
 
 /** The translation key for a reason code, if this client knows it. */

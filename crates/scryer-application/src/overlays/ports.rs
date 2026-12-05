@@ -589,6 +589,19 @@ pub trait PosterOverlayRepository: Send + Sync {
     }
     async fn delete_states(&self, title_ids: &[String]) -> AppResult<()>;
     async fn status_counts(&self) -> AppResult<PosterOverlayStatusCounts>;
+    /// Titles in one library, for the disk estimate: one `COUNT`.
+    async fn count_library_titles(&self, library_id: &str) -> AppResult<u64>;
+    /// Episodes in one library that have a primary file, for the disk
+    /// estimate: one `COUNT`.
+    async fn count_library_episodes_with_file(&self, library_id: &str) -> AppResult<u64>;
+    /// The primary files of every episode of one series, by episode id, in
+    /// one read. Only `file_episode_map` rows with role `primary` count, so
+    /// an episode's facts are its own file's, never another episode's or an
+    /// additional version's. Episodes without a primary file are left out.
+    async fn load_episode_media_facts(
+        &self,
+        title_id: &str,
+    ) -> AppResult<HashMap<String, Vec<OverlayMediaFacts>>>;
 
     /// Every connection with a stored push switch.
     async fn list_push_connections(&self) -> AppResult<Vec<PosterPushConnection>>;

@@ -14217,6 +14217,8 @@ const ja: LocaleDictionary = {
     "ロゴには PNG、JPEG、WebP の画像を使えます。",
   "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
     "ロゴはプロバイダーのものかアップロードしたものを使うか、ロゴなしにしてください。",
+  "settings.posterOverlays.refusal.episodeFacetUnsupported":
+    "エピソードオーバーレイはシリーズとアニメのライブラリでのみ使えます。",
   "settings.posterOverlays.revertAll": "すべて元に戻す",
   "settings.posterOverlays.revertConfirmTitle":
     "すべてのポスターを元に戻しますか？",
@@ -14229,6 +14231,28 @@ const ja: LocaleDictionary = {
   "settings.posterOverlays.template": "テンプレート",
   "settings.posterOverlays.enabled": "有効",
   "settings.posterOverlays.enableFor": "{{library}} のポスターオーバーレイ",
+  "settings.posterOverlays.episodes":
+    "エピソード",
+  "settings.posterOverlays.episodesFor":
+    "{{library}} のエピソードオーバーレイ",
+  "settings.posterOverlays.enablePostersTitle":
+    "ポスターオーバーレイをオンにしますか？",
+  "settings.posterOverlays.enablePostersConfirm":
+    "Scryer は {{library}} のすべてのタイトルについて、描画したポスターをデータフォルダーに保存します。十分な空き容量があることを確認してください。",
+  "settings.posterOverlays.enableEpisodesTitle":
+    "エピソードオーバーレイをオンにしますか？",
+  "settings.posterOverlays.enableEpisodesConfirm":
+    "Scryer は {{library}} のファイルがあるすべてのエピソードについて、独自の画像をデータフォルダーに保存します。多くのディスク容量を使うことがあります。Scryer はメディアサーバーのエピソード画像を、元のエピソードスチルを Scryer がコピーした画像に置き換えます。あとでオフにすると、元のスチルだけが戻り、以前あったカスタムのタイトルカードは戻りません。",
+  "settings.posterOverlays.diskEstimatePosters":
+    "推定ディスク容量: {{size}}（タイトル {{count}} 件）",
+  "settings.posterOverlays.diskEstimateEpisodes":
+    "推定ディスク容量: {{size}}（ファイルがあるエピソード {{count}} 件）",
+  "settings.posterOverlays.diskEstimateLoading":
+    "ディスク容量を推定しています…",
+  "settings.posterOverlays.diskEstimateError":
+    "ディスク容量を推定できませんでした。",
+  "settings.posterOverlays.turnOn":
+    "オンにする",
   "settings.posterOverlays.builtinTemplate": "組み込み",
   "settings.posterOverlays.countdownTitle": "削除カウントダウン",
   "settings.posterOverlays.countdownTemplate": "カウントダウンのテンプレート",

@@ -32,10 +32,12 @@ import { useTranslate } from "@/lib/context/translate-context";
 import type {
   PosterCountdownChoice,
   PosterCountdownStyle,
+  PosterOverlayLibrary,
   PosterOverlayOverview,
   PosterOverlayPreviewFacet,
   PosterOverlayPreviewState,
   PosterOverlaySample,
+  PosterOverlaySwitch,
   PosterOverlayTemplateDraft,
   PosterOverlayTemplateValidation,
   PosterPushTarget,
@@ -74,7 +76,14 @@ type SettingsPosterOverlaysSectionProps = {
   loadError: boolean;
   busy: boolean;
   canManage: boolean;
-  onSetLibrary: (libraryId: string, enabled: boolean, templateId: string | null) => void;
+  onSetLibrary: (
+    libraryId: string,
+    enabled: boolean,
+    templateId: string | null,
+    episodesEnabled?: boolean,
+  ) => void;
+  /** Turning a switch on first shows its disk estimate and warning. */
+  onRequestEnable: (library: PosterOverlayLibrary, which: PosterOverlaySwitch) => void;
   settingsDraft: { reconcileHours: string };
   setSettingsDraft: React.Dispatch<
     React.SetStateAction<{ reconcileHours: string }>
@@ -113,6 +122,7 @@ export function SettingsPosterOverlaysSection({
   busy,
   canManage,
   onSetLibrary,
+  onRequestEnable,
   settingsDraft,
   setSettingsDraft,
   onSaveSettings,
@@ -171,6 +181,10 @@ export function SettingsPosterOverlaysSection({
 
   const { counts, libraries, templates, pass } = overview;
   const disabled = busy || !canManage;
+  // A switch already on stays shown so it can be turned off.
+  const showsEpisodeSwitch = (library: PosterOverlayLibrary) =>
+    library.episodesOffered || library.episodesEnabled;
+  const episodesOffered = libraries.some(showsEpisodeSwitch);
 
   return (
     <div id="settings-poster-overlays-section" className="space-y-5 text-sm">
@@ -318,6 +332,11 @@ export function SettingsPosterOverlaysSection({
               <TableHead className="w-[1%] whitespace-nowrap text-center">
                 {t("settings.posterOverlays.enabled")}
               </TableHead>
+              {episodesOffered ? (
+                <TableHead className="w-[1%] whitespace-nowrap text-center">
+                  {t("settings.posterOverlays.episodes")}
+                </TableHead>
+              ) : null}
             </TableRow>
           </TableHeader>
           <TableBody>
@@ -370,10 +389,37 @@ export function SettingsPosterOverlaysSection({
                     checked={library.enabled}
                     disabled={disabled}
                     onCheckedChange={(checked) =>
-                      onSetLibrary(library.libraryId, checked === true, library.templateId)
+                      checked === true
+                        ? onRequestEnable(library, "posters")
+                        : onSetLibrary(library.libraryId, false, library.templateId)
                     }
                   />
                 </TableCell>
+                {episodesOffered ? (
+                  <TableCell className="text-center">
+                    {showsEpisodeSwitch(library) ? (
+                      <Checkbox
+                        id={selectorId("settings-poster-overlays-episodes", library.libraryId)}
+                        size="large"
+                        aria-label={t("settings.posterOverlays.episodesFor", {
+                          library: library.libraryName,
+                        })}
+                        checked={library.episodesEnabled}
+                        disabled={disabled}
+                        onCheckedChange={(checked) =>
+                          checked === true
+                            ? onRequestEnable(library, "episodes")
+                            : onSetLibrary(
+                                library.libraryId,
+                                library.enabled,
+                                library.templateId,
+                                false,
+                              )
+                        }
+                      />
+                    ) : null}
+                  </TableCell>
+                ) : null}
               </TableRow>
             ))}
           </TableBody>

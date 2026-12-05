@@ -5,6 +5,7 @@
 mod collection_order;
 mod collections;
 mod dated;
+mod disk_estimate;
 mod fields;
 mod item_artwork;
 mod item_badges;
@@ -28,6 +29,10 @@ pub use collections::{
     PlexCollectionSource, parse_poster_colour, provider_poster_colour, provider_poster_logo,
 };
 pub use dated::MAX_COUNTDOWN_LAYER_SIDE;
+pub use disk_estimate::{
+    EPISODE_OVERLAY_BYTES_PER_EPISODE, OverlayDiskEstimate, OverlayDiskEstimateParts,
+    OverlayDiskUsage, POSTER_OVERLAY_BYTES_PER_TITLE,
+};
 pub use fields::{
     CHANNEL_LAYOUTS, EDITION_LABEL_SEPARATOR, EDITION_TOKEN_SEPARATOR, MAX_COUNTDOWN_DAYS,
     MAX_SAMPLE_EDITION_CHARS, OverlayAudio, OverlayCountdown, OverlayFields, OverlayHdr,

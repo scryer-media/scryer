@@ -26866,6 +26866,42 @@ type PosterOverlayCounts {
 }
 
 """
+The disk space overlays are estimated to take in one library, shown
+before poster or episode overlays are switched on.
+"""
+type PosterOverlayDiskEstimate {
+	"""
+	The library's identifier.
+	"""
+	libraryId: ID!
+	"""
+	Poster overlays, one per title.
+	"""
+	posters: PosterOverlayDiskUsage!
+	"""
+	Episode overlays, one per episode with a file. Null for a library
+	that does not take episode overlays.
+	"""
+	episodes: PosterOverlayDiskUsage
+}
+
+"""
+Items overlays are kept for in one library and the disk space they are
+estimated to take.
+"""
+type PosterOverlayDiskUsage {
+	"""
+	Titles for posters; episodes with a file for episode overlays.
+	"""
+	items: Long!
+	"""
+	The estimated disk space in bytes: a fixed average per item built
+	into Scryer, times `items`. Nothing on the instance is measured.
+	"""
+	bytes: Long!
+}
+
+"""
 Whether a library's posters carry overlays, and with which template.
 """
 type PosterOverlayLibrary {
@@ -30413,6 +30449,18 @@ type QueryRoot {
 	selected are read. Requires catalog or library settings access.
 	"""
 	posterOverlays: PosterOverlayOverview!
+	"""
+	The disk space poster and episode overlays are estimated to take in
+	one library: a fixed average per item built into Scryer times the
+	library's titles, or its episodes with a file. Only the parts
+	selected are counted. Requires catalog or library settings access.
+	"""
+	posterOverlayDiskEstimate(
+		"""
+		The library.
+		"""
+		libraryId: ID!
+	): PosterOverlayDiskEstimate!
 	"""
 	One custom template with its SVG, for editing; null when there is no
 	such template. Requires catalog or library settings access.

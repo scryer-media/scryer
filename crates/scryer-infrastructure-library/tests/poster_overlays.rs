@@ -379,8 +379,13 @@ async fn render_then_rebuild_only_when_inputs_change(
             .is_some()
     );
 
-    // Revert: overlays off, stored poster URL restored, outputs gone,
-    // original kept.
+    // Revert: poster and episode overlays off, stored poster URL restored,
+    // outputs gone, original kept. A library with only its episode switch
+    // on is switched off too.
+    store
+        .set_library_config(LIBRARY, false, true, None)
+        .await
+        .unwrap();
     assert_eq!(overlays.revert_all().await.unwrap(), 1);
     assert!(overlays.image(TITLE, "w250").await.unwrap().is_none());
     assert_eq!(poster_path().await.as_deref(), Some(ORIGINAL_POSTER_PATH));
@@ -393,7 +398,7 @@ async fn render_then_rebuild_only_when_inputs_change(
             .await
             .unwrap()
             .iter()
-            .all(|library| !library.enabled)
+            .all(|library| !library.enabled && !library.episodes_enabled)
     );
 }
 
@@ -3716,6 +3721,171 @@ async fn the_episode_switch_starts_off_and_is_stored_apart_from_the_poster_switc
             (stored.enabled, stored.episodes_enabled),
             (enabled, episodes_enabled)
         );
+    }
+}
+
+/// The disk estimate counts a library's titles, and its episodes with a
+/// primary file once each, from indexes on SQLite.
+#[tokio::test]
+async fn the_disk_estimate_counts_titles_and_episodes_with_a_file_from_indexes() {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed(&datastore).await;
+    let now = SqlArg::Timestamp(Utc::now());
+    exec(
+        &datastore,
+        "INSERT INTO libraries (id, facet, name, slug, created_at, updated_at)
+         VALUES ('library-other', 'series', 'Other Fixture', 'other-fixture', {}, {})",
+        vec![now.clone(), now.clone()],
+    )
+    .await;
+    for (title, library) in [("series-a", LIBRARY), ("series-other", "library-other")] {
+        exec(
+            &datastore,
+            "INSERT INTO titles (id, name, facet, created_at, library_id, root_folder_id)
+             VALUES ({}, 'Fixture Series', 'series', {}, {}, 'root-1')",
+            vec![
+                SqlArg::Text(title.into()),
+                now.clone(),
+                SqlArg::Text(library.into()),
+            ],
+        )
+        .await;
+    }
+    for (episode, title) in [
+        ("ep-primary", "series-a"),
+        ("ep-additional", "series-a"),
+        ("ep-missing", "series-a"),
+        ("ep-other", "series-other"),
+    ] {
+        exec(
+            &datastore,
+            "INSERT INTO episodes (id, title_id, episode_type, created_at)
+             VALUES ({}, {}, 'standard', {})",
+            vec![
+                SqlArg::Text(episode.into()),
+                SqlArg::Text(title.into()),
+                now.clone(),
+            ],
+        )
+        .await;
+    }
+    for (file, title) in [
+        ("file-a-main", "series-a"),
+        ("file-a-slot", "series-a"),
+        ("file-a-extra", "series-a"),
+        ("file-other", "series-other"),
+    ] {
+        exec(
+            &datastore,
+            "INSERT INTO media_files (id, title_id, file_path, size_bytes, created_at)
+             VALUES ({}, {}, {}, 1, {})",
+            vec![
+                SqlArg::Text(file.into()),
+                SqlArg::Text(title.into()),
+                SqlArg::Text(format!("/overlay-fixture/{file}.mkv")),
+                now.clone(),
+            ],
+        )
+        .await;
+    }
+    // The first episode has a primary file in two quality profiles; the
+    // second only additional ones, one of them the first episode's primary.
+    for (file, episode, role, slot) in [
+        ("file-a-main", "ep-primary", "primary", ""),
+        ("file-a-slot", "ep-primary", "primary", "uhd"),
+        ("file-a-extra", "ep-additional", "additional", ""),
+        ("file-a-main", "ep-additional", "additional", ""),
+        ("file-other", "ep-other", "primary", ""),
+    ] {
+        exec(
+            &datastore,
+            "INSERT INTO file_episode_map (file_id, episode_id, role, profile_slot)
+             VALUES ({}, {}, {}, {})",
+            vec![
+                SqlArg::Text(file.into()),
+                SqlArg::Text(episode.into()),
+                SqlArg::Text(role.into()),
+                SqlArg::Text(slot.into()),
+            ],
+        )
+        .await;
+    }
+
+    let store = PosterOverlayStore::new(datastore.clone());
+
+    // Per-episode facts: each episode's own primary files, nothing else.
+    let episodes = store.load_episode_media_facts("series-a").await.unwrap();
+    assert_eq!(episodes.keys().collect::<Vec<_>>(), vec!["ep-primary"]);
+    let paths = episodes["ep-primary"]
+        .iter()
+        .map(|facts| (facts.file_path.as_deref().unwrap(), facts.additional))
+        .collect::<Vec<_>>();
+    assert_eq!(
+        paths,
+        vec![
+            ("/overlay-fixture/file-a-main.mkv", false),
+            ("/overlay-fixture/file-a-slot.mkv", false),
+        ]
+    );
+    assert!(
+        store
+            .load_episode_media_facts("series-none")
+            .await
+            .unwrap()
+            .is_empty()
+    );
+
+    assert_eq!(store.count_library_titles(LIBRARY).await.unwrap(), 2);
+    assert_eq!(
+        store
+            .count_library_episodes_with_file(LIBRARY)
+            .await
+            .unwrap(),
+        1
+    );
+    assert_eq!(store.count_library_titles("library-none").await.unwrap(), 0);
+
+    // Same statements as the store's: every table is read through an index.
+    for sql in [
+        "EXPLAIN QUERY PLAN SELECT COUNT(*) AS items FROM titles WHERE library_id = {}",
+        "EXPLAIN QUERY PLAN SELECT COUNT(*) AS items
+           FROM titles t
+           JOIN episodes e ON e.title_id = t.id
+          WHERE t.library_id = {}
+            AND EXISTS (
+                SELECT 1 FROM file_episode_map m
+                 WHERE m.episode_id = e.id AND m.role = 'primary'
+            )",
+        "EXPLAIN QUERY PLAN SELECT e.id AS episode_id, m.role AS role, f.video_width
+           FROM episodes e
+           JOIN file_episode_map m ON m.episode_id = e.id AND m.role = 'primary'
+           JOIN media_files f ON f.id = m.file_id
+          WHERE e.title_id = {}
+          ORDER BY e.id, f.id",
+    ] {
+        let plan =
+            SqlRuntime::fetch_all(datastore.read_exec(), sql, &[SqlArg::Text(LIBRARY.into())])
+                .await
+                .unwrap()
+                .iter()
+                .map(|row| row.text("detail").unwrap())
+                .collect::<Vec<_>>();
+        assert!(
+            plan.iter()
+                .filter(|step| step.starts_with("SCAN") || step.starts_with("SEARCH"))
+                .all(|step| step.contains("USING")),
+            "{plan:?}"
+        );
+        if sql.contains("file_episode_map") {
+            assert!(
+                plan.iter().any(|step| step.contains("idx_episodes_title")),
+                "{plan:?}"
+            );
+        }
     }
 }
 

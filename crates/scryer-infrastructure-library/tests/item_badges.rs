@@ -20,11 +20,11 @@ use scryer_application::MediaServerConnectionRepository;
 use scryer_application::overlays::{
     AppPosterOverlayServices, ItemArtwork, ItemArtworkKind, ItemArtworkRead, ItemArtworkState,
     ItemArtworkUpload, ItemBadgeCounts, ItemBadgeDate, ItemBadgePlan, ItemBadgeSource,
-    ItemBadgeTarget, ItemBadges, OverlayCountdown, OverlayPass, PosterOverlayDeletionDates,
-    PosterOverlayInputs, PosterOverlayJellyfinClient, PosterOverlayLibraryConfig,
-    PosterOverlayPreviewPoster, PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState,
-    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushConnection,
-    PosterPushConnectionCounts, PosterPushState, PushImageFormat, reasons,
+    ItemBadgeTarget, ItemBadges, OverlayCountdown, OverlayMediaFacts, OverlayPass,
+    PosterOverlayDeletionDates, PosterOverlayInputs, PosterOverlayJellyfinClient,
+    PosterOverlayLibraryConfig, PosterOverlayPreviewPoster, PosterOverlayRepository,
+    PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts, PosterOverlayTemplate,
+    PosterPushConnection, PosterPushConnectionCounts, PosterPushState, PushImageFormat, reasons,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_domain::{
@@ -588,6 +588,20 @@ impl PosterOverlayRepository for CountingStore {
     }
     async fn status_counts(&self) -> AppResult<PosterOverlayStatusCounts> {
         self.inner.status_counts().await
+    }
+    async fn count_library_titles(&self, library_id: &str) -> AppResult<u64> {
+        self.inner.count_library_titles(library_id).await
+    }
+    async fn load_episode_media_facts(
+        &self,
+        title_id: &str,
+    ) -> AppResult<HashMap<String, Vec<OverlayMediaFacts>>> {
+        self.inner.load_episode_media_facts(title_id).await
+    }
+    async fn count_library_episodes_with_file(&self, library_id: &str) -> AppResult<u64> {
+        self.inner
+            .count_library_episodes_with_file(library_id)
+            .await
     }
     async fn list_push_connections(&self) -> AppResult<Vec<PosterPushConnection>> {
         self.inner.list_push_connections().await

@@ -13,7 +13,9 @@ import {
   updatePosterOverlaySettingsMutation,
 } from "@/lib/graphql/mutations";
 import {
+  posterOverlayEpisodeDiskEstimateQuery,
   posterOverlayPassQuery,
+  posterOverlayPosterDiskEstimateQuery,
   posterOverlayProgressQuery,
   posterOverlaysQuery,
   posterOverlayTemplateQuery,
@@ -24,6 +26,8 @@ import {
 import type {
   PosterCountdownChoice,
   PosterOverlayCounts,
+  PosterOverlayDiskUsage,
+  PosterOverlayDiskEstimate,
   PosterOverlayOverview,
   PosterOverlayPass,
   PosterOverlaySettings,
@@ -31,6 +35,7 @@ import type {
   PosterOverlayPreviewFacet,
   PosterOverlayPreviewState,
   PosterOverlaySample,
+  PosterOverlaySwitch,
   PosterOverlayTemplateDraft,
   PosterOverlayTemplateValidation,
   PosterPushTarget,
@@ -171,21 +176,71 @@ export function usePosterOverlays() {
     [client, refreshProgress, showStatus, t],
   );
 
+  /**
+   * Saves a library's poster switch and template, and its episode switch
+   * when `episodesEnabled` is given (left out, the stored one is kept).
+   */
   const setLibrary = React.useCallback(
-    (libraryId: string, enabled: boolean, templateId: string | null) =>
+    (
+      libraryId: string,
+      enabled: boolean,
+      templateId: string | null,
+      episodesEnabled?: boolean,
+    ) =>
       run(
         setPosterOverlayLibraryMutation,
-        { input: { libraryId, enabled, templateId } },
+        {
+          input:
+            episodesEnabled === undefined
+              ? { libraryId, enabled, templateId }
+              : { libraryId, enabled, templateId, episodesEnabled },
+        },
         "settings.posterOverlays.saveError",
         (_, current) => ({
           ...current,
           libraries: current.libraries.map((library) =>
-            library.libraryId === libraryId ? { ...library, enabled, templateId } : library,
+            library.libraryId === libraryId
+              ? {
+                  ...library,
+                  enabled,
+                  templateId,
+                  episodesEnabled: episodesEnabled ?? library.episodesEnabled,
+                }
+              : library,
           ),
         }),
         true,
       ),
     [run],
+  );
+
+  /**
+   * The disk space one switch of a library is estimated to take, read just
+   * before it is turned on. Null when it could not be read.
+   */
+  const estimateDisk = React.useCallback(
+    async (
+      libraryId: string,
+      which: PosterOverlaySwitch,
+    ): Promise<PosterOverlayDiskUsage | null> => {
+      const result = await client
+        .query(
+          which === "episodes"
+            ? posterOverlayEpisodeDiskEstimateQuery
+            : posterOverlayPosterDiskEstimateQuery,
+          { libraryId },
+          { requestPolicy: "network-only" },
+        )
+        .toPromise();
+      const estimate = result.data?.posterOverlayDiskEstimate as
+        | PosterOverlayDiskEstimate
+        | undefined;
+      if (result.error || !estimate) {
+        return null;
+      }
+      return (which === "episodes" ? estimate.episodes : estimate.posters) ?? null;
+    },
+    [client],
   );
 
   const saveSettings = React.useCallback(
@@ -338,10 +393,14 @@ export function usePosterOverlays() {
       revertAllPosterOverlaysMutation,
       {},
       "settings.posterOverlays.revertError",
-      // Overlays are off in every library now.
+      // Poster and episode overlays are off in every library now.
       (_, current) => ({
         ...current,
-        libraries: current.libraries.map((library) => ({ ...library, enabled: false })),
+        libraries: current.libraries.map((library) => ({
+          ...library,
+          enabled: false,
+          episodesEnabled: false,
+        })),
       }),
       true,
     );
@@ -408,6 +467,7 @@ export function usePosterOverlays() {
     busy,
     reload,
     setLibrary,
+    estimateDisk,
     saveSettings,
     setShowDeletionDates,
     setCountdown,

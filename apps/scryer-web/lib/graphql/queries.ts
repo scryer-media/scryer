@@ -6777,6 +6777,16 @@ export const posterOverlayProgressQuery = `query PosterOverlayProgress {
   }
 }`;
 
+/** Disk space one library's posters are estimated to take, before they are switched on. */
+export const posterOverlayPosterDiskEstimateQuery = `query PosterOverlayPosterDiskEstimate($libraryId: ID!) {
+  posterOverlayDiskEstimate(libraryId: $libraryId) { posters { items bytes } }
+}`;
+
+/** Disk space one library's episode images are estimated to take, before they are switched on. */
+export const posterOverlayEpisodeDiskEstimateQuery = `query PosterOverlayEpisodeDiskEstimate($libraryId: ID!) {
+  posterOverlayDiskEstimate(libraryId: $libraryId) { episodes { items bytes } }
+}`;
+
 /** One template with its SVG, when it is opened for editing. */
 export const posterOverlayTemplateQuery = `query PosterOverlayTemplate($id: ID!) {
   posterOverlayTemplate(id: $id) { id name svg }
@@ -6798,7 +6808,7 @@ export const previewPlexCollectionPosterQuery = `query PreviewPlexCollectionPost
 export const posterOverlaysQuery = `query PosterOverlays {
   posterOverlays {
     settings { reconcileIntervalSeconds showDeletionDates countdownTemplateId countdownStyle }
-    libraries { libraryId libraryName facet enabled templateId }
+    libraries { libraryId libraryName facet enabled episodesEnabled episodesOffered templateId }
     templates { id name }
     counts {${POSTER_OVERLAY_COUNTS_FIELDS}}
     pass {${POSTER_OVERLAY_PASS_FIELDS}}

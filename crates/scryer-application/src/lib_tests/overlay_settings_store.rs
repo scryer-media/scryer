@@ -17,6 +17,10 @@ pub(crate) struct SettingsOnlyOverlayStore {
     pub(crate) push_connections: Mutex<Vec<PosterPushConnection>>,
     pub(crate) push_connection_reads: std::sync::atomic::AtomicUsize,
     pub(crate) libraries: Mutex<Vec<PosterOverlayLibraryConfig>>,
+    /// Titles and episodes with a file, per library.
+    pub(crate) library_sizes: Mutex<std::collections::HashMap<String, (u64, u64)>>,
+    /// Count statements read, so a test can tell which parts were read.
+    pub(crate) count_reads: std::sync::atomic::AtomicUsize,
 }
 
 /// Overlay services over `store`, with an engine that is never called.
@@ -283,6 +287,35 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
 
     async fn status_counts(&self) -> AppResult<PosterOverlayStatusCounts> {
         unimplemented!("only settings are stored")
+    }
+
+    async fn count_library_titles(&self, library_id: &str) -> AppResult<u64> {
+        self.count_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(self
+            .library_sizes
+            .lock()
+            .expect("library sizes")
+            .get(library_id)
+            .map_or(0, |(titles, _)| *titles))
+    }
+
+    async fn load_episode_media_facts(
+        &self,
+        title_id: &str,
+    ) -> AppResult<std::collections::HashMap<String, Vec<OverlayMediaFacts>>> {
+        unimplemented!("only settings are stored")
+    }
+
+    async fn count_library_episodes_with_file(&self, library_id: &str) -> AppResult<u64> {
+        self.count_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        Ok(self
+            .library_sizes
+            .lock()
+            .expect("library sizes")
+            .get(library_id)
+            .map_or(0, |(_, episodes)| *episodes))
     }
 
     async fn list_push_connections(&self) -> AppResult<Vec<PosterPushConnection>> {

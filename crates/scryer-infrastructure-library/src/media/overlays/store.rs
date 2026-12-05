@@ -995,6 +995,78 @@ impl PosterOverlayRepository for PosterOverlayStore {
         })
     }
 
+    async fn count_library_titles(&self, library_id: &str) -> AppResult<u64> {
+        // Served by the `titles(library_id, ...)` indexes.
+        let row = SqlRuntime::fetch_optional(
+            self.read(),
+            "SELECT COUNT(*) AS items FROM titles WHERE library_id = {}",
+            &[SqlArg::Text(library_id.to_string())],
+        )
+        .await?;
+        Ok(match row {
+            Some(row) => non_negative(row.i64("items")?),
+            None => 0,
+        })
+    }
+
+    async fn count_library_episodes_with_file(&self, library_id: &str) -> AppResult<u64> {
+        // Titles through a `titles(library_id, ...)` index, their episodes
+        // through `idx_episodes_title`, and the primary-file check through
+        // `idx_file_episode_map_one_primary_per_episode`, whose predicate is
+        // the literal below. An episode with a primary file in several
+        // quality profiles counts once.
+        let row = SqlRuntime::fetch_optional(
+            self.read(),
+            "SELECT COUNT(*) AS items
+               FROM titles t
+               JOIN episodes e ON e.title_id = t.id
+              WHERE t.library_id = {}
+                AND EXISTS (
+                    SELECT 1 FROM file_episode_map m
+                     WHERE m.episode_id = e.id AND m.role = 'primary'
+                )",
+            &[SqlArg::Text(library_id.to_string())],
+        )
+        .await?;
+        Ok(match row {
+            Some(row) => non_negative(row.i64("items")?),
+            None => 0,
+        })
+    }
+
+    async fn load_episode_media_facts(
+        &self,
+        title_id: &str,
+    ) -> AppResult<HashMap<String, Vec<OverlayMediaFacts>>> {
+        // The series' episodes through `idx_episodes_title`, each one's
+        // primary files through `idx_file_episode_map_one_primary_per_episode`
+        // (its predicate is the literal below), and each file by its primary
+        // key. The map's role decides: a file that is one episode's primary
+        // is never read as another's.
+        let rows = SqlRuntime::fetch_all(
+            self.read(),
+            "SELECT e.id AS episode_id, m.role AS role, f.video_width, f.video_height,
+                    f.resolution, f.video_hdr_format, f.audio_codec, f.audio_profile,
+                    f.audio_channels, f.edition, f.file_path, f.video_codec,
+                    f.video_codec_parsed, f.source_type
+               FROM episodes e
+               JOIN file_episode_map m ON m.episode_id = e.id AND m.role = 'primary'
+               JOIN media_files f ON f.id = m.file_id
+              WHERE e.title_id = {}
+              ORDER BY e.id, f.id",
+            &[SqlArg::Text(title_id.to_string())],
+        )
+        .await?;
+        let mut episodes: HashMap<String, Vec<OverlayMediaFacts>> = HashMap::new();
+        for row in rows {
+            episodes
+                .entry(row.text("episode_id")?)
+                .or_default()
+                .push(media_facts_from_row(&row)?);
+        }
+        Ok(episodes)
+    }
+
     async fn list_push_connections(&self) -> AppResult<Vec<PosterPushConnection>> {
         SqlRuntime::fetch_all(
             self.read(),

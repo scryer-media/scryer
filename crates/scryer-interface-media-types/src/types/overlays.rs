@@ -6,16 +6,17 @@ use chrono::{DateTime, Utc};
 use scryer_application::AppError;
 use scryer_application::overlays::reasons;
 use scryer_application::overlays::{
-    CHANNEL_LAYOUTS, ItemArtworkKind, ItemBadgeCounts, LogoChoice, OverlayAudio, OverlayHdr,
-    OverlayResolution, OverlaySampleValues, OverlaySeriesStatus, OverlaySource, OverlayVideoCodec,
-    PlexCollectionListStatus, PosterCountdownStyle, PosterOverlayLibraryConfig,
-    PosterOverlayOverview, PosterOverlayPassProgress, PosterOverlayPreviewChoice,
-    PosterOverlaySettings, PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushTarget,
-    TEMPLATE_FIELDS, TEMPLATE_SPEC_VERSION, episode_overlays_offered,
+    CHANNEL_LAYOUTS, ItemArtworkKind, ItemBadgeCounts, LogoChoice, OverlayAudio,
+    OverlayDiskEstimate, OverlayDiskUsage, OverlayHdr, OverlayResolution, OverlaySampleValues,
+    OverlaySeriesStatus, OverlaySource, OverlayVideoCodec, PlexCollectionListStatus,
+    PosterCountdownStyle, PosterOverlayLibraryConfig, PosterOverlayOverview,
+    PosterOverlayPassProgress, PosterOverlayPreviewChoice, PosterOverlaySettings,
+    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushTarget, TEMPLATE_FIELDS,
+    TEMPLATE_SPEC_VERSION, episode_overlays_offered,
 };
 use scryer_domain::{MediaFacet, MediaServerProvider};
 
-use super::MediaServerProviderValue;
+use super::{Long, MediaServerProviderValue};
 
 /// Render settings shared by every library.
 #[derive(SimpleObject, Clone)]
@@ -314,6 +315,52 @@ impl From<PosterOverlayPassProgress> for PosterOverlayPassPayload {
             processed: count(value.processed),
             rendered: count(value.rendered),
             failed: count(value.failed),
+        }
+    }
+}
+
+/// Items overlays are kept for in one library and the disk space they are
+/// estimated to take.
+#[derive(SimpleObject, Clone)]
+#[graphql(name = "PosterOverlayDiskUsage")]
+pub struct PosterOverlayDiskUsagePayload {
+    /// Titles for posters; episodes with a file for episode overlays.
+    pub items: Long,
+    /// The estimated disk space in bytes: a fixed average per item built
+    /// into Scryer, times `items`. Nothing on the instance is measured.
+    pub bytes: Long,
+}
+
+impl From<OverlayDiskUsage> for PosterOverlayDiskUsagePayload {
+    fn from(value: OverlayDiskUsage) -> Self {
+        let long = |value: u64| Long(i64::try_from(value).unwrap_or(i64::MAX));
+        Self {
+            items: long(value.items),
+            bytes: long(value.bytes),
+        }
+    }
+}
+
+/// The disk space overlays are estimated to take in one library, shown
+/// before poster or episode overlays are switched on.
+#[derive(SimpleObject, Clone)]
+#[graphql(name = "PosterOverlayDiskEstimate")]
+pub struct PosterOverlayDiskEstimatePayload {
+    /// The library's identifier.
+    pub library_id: ID,
+    /// Poster overlays, one per title.
+    pub posters: PosterOverlayDiskUsagePayload,
+    /// Episode overlays, one per episode with a file. Null for a library
+    /// that does not take episode overlays.
+    pub episodes: Option<PosterOverlayDiskUsagePayload>,
+}
+
+impl From<OverlayDiskEstimate> for PosterOverlayDiskEstimatePayload {
+    fn from(value: OverlayDiskEstimate) -> Self {
+        Self {
+            library_id: ID(value.library_id),
+            posters: value.posters.into(),
+            episodes: value.episodes.map(Into::into),
         }
     }
 }

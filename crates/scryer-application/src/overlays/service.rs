@@ -1018,19 +1018,36 @@ impl AppPosterOverlayServices {
         Ok(summary)
     }
 
-    /// Disable overlays in every library, point every poster back at its
-    /// stored original, and remove rendered outputs and their state.
-    /// Stored originals are kept.
+    /// The badge fields of every episode of one series that has a primary
+    /// file, by episode id, from one read. Each episode's fields come from
+    /// its own primary files only; title-wide fields (series status,
+    /// ratings, the countdown) are not filled here.
+    pub async fn episode_overlay_fields(
+        &self,
+        series_id: &str,
+    ) -> AppResult<HashMap<String, OverlayFields>> {
+        Ok(self
+            .repository
+            .load_episode_media_facts(series_id)
+            .await?
+            .into_iter()
+            .map(|(episode_id, files)| (episode_id, OverlayFields::aggregate(&files)))
+            .collect())
+    }
+
+    /// Disable poster and episode overlays in every library, point every
+    /// poster back at its stored original, and remove rendered outputs and
+    /// their state. Stored originals are kept.
     pub async fn revert_all(&self) -> AppResult<usize> {
         let repository = &self.repository;
         // Disable first so a concurrent pass cannot render behind the revert.
         for library in repository.list_library_configs().await? {
-            if library.enabled {
+            if library.enabled || library.episodes_enabled {
                 repository
                     .set_library_config(
                         &library.library_id,
                         false,
-                        library.episodes_enabled,
+                        false,
                         library.template_id.as_deref(),
                     )
                     .await?;
@@ -1377,7 +1394,7 @@ impl AppUseCase {
         self.services.poster_overlays.as_ref()
     }
 
-    fn require_poster_overlays(&self) -> AppResult<&AppPosterOverlayServices> {
+    pub(super) fn require_poster_overlays(&self) -> AppResult<&AppPosterOverlayServices> {
         self.poster_overlays().ok_or_else(|| {
             AppError::validation_refused(reasons::UNAVAILABLE, "poster overlays are not available")
         })

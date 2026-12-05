@@ -14384,6 +14384,8 @@ const pt_BR: LocaleDictionary = {
     "Os logotipos podem ser imagens PNG, JPEG ou WebP.",
   "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
     "O logotipo deve vir do provedor ou de um upload, ou ficar sem logotipo.",
+  "settings.posterOverlays.refusal.episodeFacetUnsupported":
+    "As sobreposições de episódios são apenas para bibliotecas de séries e anime.",
   "settings.posterOverlays.revertAll": "Restaurar todos os originais",
   "settings.posterOverlays.revertConfirmTitle": "Restaurar todos os pôsteres?",
   "settings.posterOverlays.revertConfirm":
@@ -14396,6 +14398,28 @@ const pt_BR: LocaleDictionary = {
   "settings.posterOverlays.enabled": "Habilitado",
   "settings.posterOverlays.enableFor":
     "Sobreposições de pôsteres para {{library}}",
+  "settings.posterOverlays.episodes":
+    "Episódios",
+  "settings.posterOverlays.episodesFor":
+    "Sobreposições de episódios para {{library}}",
+  "settings.posterOverlays.enablePostersTitle":
+    "Ligar as sobreposições de pôsteres?",
+  "settings.posterOverlays.enablePostersConfirm":
+    "O Scryer guarda na pasta de dados um pôster desenhado para cada título de {{library}}. Confira se há espaço.",
+  "settings.posterOverlays.enableEpisodesTitle":
+    "Ligar as sobreposições de episódios?",
+  "settings.posterOverlays.enableEpisodesConfirm":
+    "O Scryer guarda na pasta de dados uma imagem própria para cada episódio com arquivo de {{library}}, o que pode ocupar muito espaço em disco. O Scryer substitui as imagens de episódios do servidor de mídia pela própria cópia do quadro original do episódio. Se você desligar isso depois, volta o quadro simples, não um cartão de título personalizado que existia antes.",
+  "settings.posterOverlays.diskEstimatePosters":
+    "Espaço em disco estimado: {{size}} para {{count}} títulos.",
+  "settings.posterOverlays.diskEstimateEpisodes":
+    "Espaço em disco estimado: {{size}} para {{count}} episódios com arquivo.",
+  "settings.posterOverlays.diskEstimateLoading":
+    "Estimando o espaço em disco…",
+  "settings.posterOverlays.diskEstimateError":
+    "Não foi possível estimar o espaço em disco.",
+  "settings.posterOverlays.turnOn":
+    "Ligar",
   "settings.posterOverlays.builtinTemplate": "Embutido",
   "settings.posterOverlays.countdownTitle": "Contagem regressiva de exclusão",
   "settings.posterOverlays.countdownTemplate": "Modelo de contagem regressiva",
