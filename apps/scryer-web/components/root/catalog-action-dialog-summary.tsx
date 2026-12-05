@@ -1,3 +1,4 @@
+import { publicAssetUrl } from "@/lib/runtime-config";
 import { useTranslate } from "@/lib/context/translate-context";
 import { Clock3 } from "lucide-react";
 
@@ -30,7 +31,7 @@ type ExternalSiteLink = {
   logoSrc: string;
 };
 
-const mediaSiteLogo = (path: string) => `${import.meta.env.BASE_URL}${path}`;
+const mediaSiteLogo = (path: string) => publicAssetUrl(`${path}`);
 
 const MEDIA_SITE_LOGOS: Record<string, string> = {
   anidb: mediaSiteLogo("media-sites/anidb.png"),

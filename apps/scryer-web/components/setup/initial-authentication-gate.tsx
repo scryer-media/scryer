@@ -22,7 +22,7 @@ import { useNetworkRestart } from "@/lib/hooks/use-network-restart";
 type InitialNetworkAccess = "THIS_COMPUTER" | "OTHER_COMPUTERS";
 import { useTranslate } from "@/lib/context/translate-context";
 import { userFacingGraphQlErrorMessage } from "@/lib/graphql/error-message";
-import { getRuntimeBasePath } from "@/lib/runtime-config";
+import { getRuntimeBasePath, publicAssetUrl } from "@/lib/runtime-config";
 import {
   initialAuthenticationView,
   initialAuthenticationReloadPath,
@@ -142,7 +142,7 @@ function SetupFrame({
     <main className="min-h-screen bg-fixed px-6 py-16 text-foreground [background-image:var(--scry-shell-bg)]">
       <img
         ref={logoRef}
-        src={`${import.meta.env.BASE_URL}scryer-logo.svg`}
+        src={publicAssetUrl("scryer-logo.svg")}
         alt=""
         aria-hidden="true"
         width={80}

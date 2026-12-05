@@ -100,7 +100,7 @@ pub struct AppPosterOverlayServices {
     /// countdown alone. Lets the image route skip the overlay lookup
     /// entirely on installs that draw nothing. Starts `true` so nothing is
     /// missed before the first refresh.
-    any_library_enabled: Arc<AtomicBool>,
+    pub(super) any_library_enabled: Arc<AtomicBool>,
     /// Dated posters drawn for the image route, kept a while.
     pub(super) dated_posters: super::dated::DatedPosterCache,
 }

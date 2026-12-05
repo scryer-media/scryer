@@ -458,6 +458,7 @@ export const WANTED_SECTION_PATH: Record<WantedSection, string> = {
 export const ACTIVITY_SECTION_PATH: Record<ActivitySection, string> = {
   activity: "activity",
   import: "import",
+  jobs: "jobs",
   history: "history",
 };
 
@@ -1063,7 +1064,7 @@ export function resolveAppRoute(
     const section = normalizedSegments[1] ?? "activity";
     if (
       rawSegments.length > 2 ||
-      !["activity", "import", "history"].includes(section)
+      !["activity", "import", "jobs", "history"].includes(section)
     ) {
       return { kind: "not-found" };
     }

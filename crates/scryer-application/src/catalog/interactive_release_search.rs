@@ -1,15 +1,15 @@
 //! In-memory interactive release-search jobs (hotfix 0.17.1).
 //!
-//! Deliberate deviation from the acquisition-job pattern: no `JobRunRecord`/`JobRunTracker`/`JobKey`.
-//! Those persist job history forever, enforce single-flight per key, and gate
-//! poll/cancel on `ManageSystemSettings` — all wrong for ephemeral, concurrent,
-//! per-user searches carrying heavy result payloads. Jobs here live in an
-//! owner-scoped in-memory registry with TTL eviction; results stream into the
-//! snapshot as each indexer completes so one slow or broken indexer no longer
-//! blanks or delays the whole interactive search.
+//! The searches themselves live in an owner-scoped in-memory registry with
+//! TTL eviction, not in the job-run store: they are concurrent, per user, and
+//! carry heavy result payloads. Results stream into the snapshot as each
+//! indexer completes so one slow or broken indexer no longer blanks or delays
+//! the whole interactive search. Each search is also recorded as a job run
+//! beside it (see `job_run`), which never holds the search up.
 
 use super::*;
 
+mod job_run;
 pub(crate) mod memory;
 mod raw;
 pub(crate) mod scope_filter;
@@ -893,6 +893,15 @@ impl AppUseCase {
             );
         }
 
+        // The run is recorded on its own task; the search never waits on it.
+        let (search_ended, search_ended_rx) = tokio::sync::oneshot::channel::<()>();
+        self.record_interactive_search_run(job_run::InteractiveSearchRunStart {
+            search_id: job_id.clone(),
+            owner_user_id: actor.id.clone(),
+            title_id: request.title_id.clone(),
+            search_ended: search_ended_rx,
+        });
+
         if let Some(raw) = raw {
             let page_size = request.aggregate_page_size.unwrap_or(100).clamp(1, 100) as usize;
             let app = self.clone();
@@ -900,6 +909,7 @@ impl AppUseCase {
             // and replace key, until this page task writes its outcome.
             self.restore_coordinator().spawn_task(async move {
                 app.run_raw_search_page(job_id, raw, 0, page_size, 0).await;
+                let _ = search_ended.send(());
             });
             return Ok(snapshot);
         }
@@ -967,6 +977,7 @@ impl AppUseCase {
         self.restore_coordinator().spawn_task(
             async move {
                 app.run_interactive_release_search_job(context).await;
+                let _ = search_ended.send(());
             }
             .instrument(log_span),
         );
@@ -1212,6 +1223,17 @@ impl AppUseCase {
         actor: &User,
         id: &str,
     ) -> AppResult<bool> {
+        Ok(self
+            .cancel_owned_interactive_release_search(&actor.id, id)
+            .await)
+    }
+
+    /// Cancel `owner_user_id`'s search `id`, as its owner's cancel does.
+    pub(crate) async fn cancel_owned_interactive_release_search(
+        &self,
+        owner_user_id: &str,
+        id: &str,
+    ) -> bool {
         let now = self.runtime.environment.now();
         let token = {
             let mut registry = self
@@ -1222,21 +1244,21 @@ impl AppUseCase {
                 .await;
             evict_stale_entries(&mut registry, now);
             let Some(entry) = registry.get_mut(id) else {
-                return Ok(false);
+                return false;
             };
-            if !entry.principal.is_user(&actor.id)
+            if !entry.principal.is_user(owner_user_id)
                 || entry.cancel.is_cancelled()
                 || (entry.raw.is_none()
                     && entry.snapshot.state != InteractiveReleaseSearchState::Running)
             {
-                return Ok(false);
+                return false;
             }
             entry.snapshot.state = InteractiveReleaseSearchState::Cancelled;
             entry.snapshot.completed_at = Some(now);
             entry.cancel.clone()
         };
         token.cancel();
-        Ok(true)
+        true
     }
 
     async fn run_interactive_release_search_job(

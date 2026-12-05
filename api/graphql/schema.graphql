@@ -11667,10 +11667,127 @@ enum JobKeyValue {
 	"""
 	EXTERNAL_RULE_IMPORT
 	"""
+	One import of a completed download into a library.
+	"""
+	DOWNLOAD_IMPORT
+	"""
+	One pass of a queued manual import of a download's files.
+	"""
+	MANUAL_IMPORT
+	"""
+	One pass of the wanted walk that had items due for a search.
+	"""
+	WANTED_WALK
+	"""
+	One pass that brings poster overlays up to date.
+	"""
+	POSTER_OVERLAY_RECONCILE
+	"""
+	One full match of library titles to media-server items.
+	"""
+	MEDIA_SERVER_PLAYBACK_RECONCILE
+	"""
+	One burst of background title metadata refresh, from its first batch
+	until nothing is due.
+	"""
+	TITLE_HYDRATION
+	"""
+	One backup restore attempt: checking an uploaded backup, or staging it
+	for the next restart.
+	"""
+	BACKUP_RESTORE
+	"""
+	One interactive release search, for a title or a typed query.
+	"""
+	INTERACTIVE_RELEASE_SEARCH
+	"""
+	One read of a Sonarr, Radarr or Prowlarr instance ahead of an import.
+	"""
+	EXTERNAL_IMPORT_WARMUP
+	"""
 	A user-defined scheduled script; each script is told apart by its
 	`customJobId`.
 	"""
 	CUSTOM_JOB
+}
+
+"""
+What a run's progress counts.
+"""
+enum JobProgressUnitValue {
+	"""
+	Generic work items.
+	"""
+	ITEMS
+	"""
+	Files.
+	"""
+	FILES
+	"""
+	Titles.
+	"""
+	TITLES
+	"""
+	Bytes.
+	"""
+	BYTES
+	"""
+	Video frames.
+	"""
+	FRAMES
+}
+
+"""
+Controls a run honours, so a client offers only what will work.
+"""
+type JobRunControlsPayload {
+	"""
+	Whether `cancelJobRun` can stop the run.
+	"""
+	cancellable: Boolean!
+	"""
+	Whether `pauseJobRun` and `resumeJobRun` apply to the run.
+	"""
+	pausable: Boolean!
+}
+
+"""
+The last run of the previous page; the next page holds the runs that
+started before it.
+"""
+input JobRunCursorInput {
+	"""
+	UTC start time of the last run of the previous page.
+	"""
+	startedAt: DateTime!
+	"""
+	ID of the last run of the previous page.
+	"""
+	id: ID!
+}
+
+"""
+Which runs a page of job-run history keeps. An omitted or empty field
+keeps every value.
+"""
+input JobRunHistoryFilterInput {
+	"""
+	Only runs of this job.
+	"""
+	jobKey: JobKeyValue
+	"""
+	Only runs in one of these states.
+	"""
+	statuses: [JobRunStatusValue!]
+	"""
+	Only runs started by one of these sources.
+	"""
+	triggerSources: [JobTriggerSourceValue!]
+	"""
+	Leave out routine passes of background services (runs whose
+	`servicePass` is true), unless `jobKey` names one. Omitted keeps them.
+	"""
+	excludeServicePasses: Boolean
 }
 
 """
@@ -11738,6 +11855,62 @@ type JobRunPayload {
 	Library-scan progress, or null for jobs without scan progress.
 	"""
 	libraryScanProgress: LibraryScanProgressPayload
+	"""
+	ID of the rule or quality profile that started the run, or null.
+	"""
+	triggerRefId: ID
+	"""
+	Where the run executes.
+	"""
+	runsOn: JobRunsOnPayload!
+	"""
+	Typed progress common to every run.
+	"""
+	progress: JobRunProgressPayload!
+	"""
+	Reason code of how the run ended, or null when the outcome has none.
+	"""
+	outcomeReason: String
+	"""
+	Controls the run honours. Both are false once the run has ended.
+	"""
+	controls: JobRunControlsPayload!
+	"""
+	Whether the run is a routine pass of a background service, which
+	history can leave out with `excludeServicePasses`.
+	"""
+	servicePass: Boolean!
+}
+
+"""
+Progress every run reports in the same shape. Each field is null when the
+run does not report it.
+"""
+type JobRunProgressPayload {
+	"""
+	Units done so far.
+	"""
+	done: Long
+	"""
+	Units in all, when known.
+	"""
+	total: Long
+	"""
+	What `done` and `total` count.
+	"""
+	unit: JobProgressUnitValue
+	"""
+	Units per second.
+	"""
+	rate: Float
+	"""
+	UTC time the run is expected to finish.
+	"""
+	estimatedFinishAt: DateTime
+	"""
+	Stable code for the step the run is on.
+	"""
+	phase: String
 }
 
 """
@@ -11768,6 +11941,29 @@ enum JobRunStatusValue {
 	Run failed.
 	"""
 	FAILED
+	"""
+	Run is paused and can be resumed.
+	"""
+	PAUSED
+	"""
+	Cancel was asked for; the run stops at its next safe point.
+	"""
+	CANCELLING
+	"""
+	Run ended because it was cancelled.
+	"""
+	CANCELLED
+}
+
+"""
+Where a run executes.
+"""
+type JobRunsOnPayload {
+	"""
+	Name of the worker the run executes on, or null when it runs in Scryer
+	itself.
+	"""
+	worker: String
 }
 
 """
@@ -11876,6 +12072,14 @@ enum JobTriggerSourceValue {
 	Started internally by the system.
 	"""
 	SYSTEM_INTERNAL
+	"""
+	Started by a rule; `triggerRefId` names the rule.
+	"""
+	RULE
+	"""
+	Started by a quality profile; `triggerRefId` names the profile.
+	"""
+	QUALITY_PROFILE
 }
 
 """
@@ -22043,6 +22247,37 @@ type MutationRoot {
 		customJobId: ID
 	): JobRunPayload!
 	"""
+	Ask an active run to stop. The run moves to `CANCELLING` and ends when its
+	work reaches a safe point. Allowed for the run's owner and for users who
+	manage system settings.
+	"""
+	cancelJobRun(
+		"""
+		Id of the active run.
+		"""
+		id: ID!
+	): JobRunPayload!
+	"""
+	Pause an active run whose controls say it can be paused. Allowed for the
+	run's owner and for users who manage system settings.
+	"""
+	pauseJobRun(
+		"""
+		Id of the active run.
+		"""
+		id: ID!
+	): JobRunPayload!
+	"""
+	Resume a paused run. Allowed for the run's owner and for users who manage
+	system settings.
+	"""
+	resumeJobRun(
+		"""
+		Id of the paused run.
+		"""
+		id: ID!
+	): JobRunPayload!
+	"""
 	Create an indexer configuration with provider, routing, and search defaults.
 	"""
 	createIndexerConfig(
@@ -29421,6 +29656,11 @@ type QueryRoot {
 	"""
 	activeJobRuns: [JobRunPayload!]!
 	"""
+	The background services of this process and what each is doing. Empty
+	for callers without the system-settings permission.
+	"""
+	services: [ServiceStatusPayload!]!
+	"""
 	List recent runs for one job key, or for one scheduled script when the key is
 	`CUSTOM_JOB`; the limit defaults to 10 and is clamped to 1 through 500.
 	"""
@@ -29439,13 +29679,22 @@ type QueryRoot {
 		limit: Int
 	): [JobRunPayload!]!
 	"""
-	List recent job runs; the limit defaults to 50 and is clamped to 1 through 500.
+	List recent job runs, newest first; the limit defaults to 50 and is
+	clamped to 1 through 500.
 	"""
 	recentJobRuns(
 		"""
 		Maximum runs to return; defaults to 50 and is clamped to 1 through 500.
 		"""
-		limit: Int
+		limit: Int,
+		"""
+		Which runs to keep; omitted keeps every run.
+		"""
+		filter: JobRunHistoryFilterInput,
+		"""
+		The last run of the previous page; omitted starts at the newest run.
+		"""
+		before: JobRunCursorInput
 	): [JobRunPayload!]!
 	"""
 	List the most recent run of each scheduled job; jobs that have never run are absent.
@@ -34713,6 +34962,96 @@ type SeriesMovieScopePayload {
 }
 
 """
+A background loop that runs for as long as Scryer does.
+"""
+enum ServiceKeyValue {
+	"""
+	Searches indexers for wanted items that are due.
+	"""
+	WANTED_WALK
+	"""
+	Fetches metadata for titles that need it.
+	"""
+	TITLE_HYDRATION
+	"""
+	Keeps poster overlays up to date.
+	"""
+	POSTER_OVERLAYS
+	"""
+	Matches library titles to media-server items.
+	"""
+	MEDIA_SERVER_PLAYBACK
+	"""
+	Polls the download clients for queue and history.
+	"""
+	DOWNLOAD_QUEUE
+	"""
+	Keeps the realtime bridge to a primary Weaver client.
+	"""
+	WEAVER_BRIDGE
+	"""
+	Starts the built-in scheduled jobs when they are due.
+	"""
+	JOB_SCHEDULER
+	"""
+	Starts the background library refreshes when they are due.
+	"""
+	LIBRARY_REFRESH
+	"""
+	Starts artwork encoding in its nightly window.
+	"""
+	ARTWORK_SCHEDULE
+	"""
+	Starts the full-hash backfill in its window.
+	"""
+	FULL_HASH_BACKFILL
+	"""
+	Starts the subtitle search when it is due.
+	"""
+	SUBTITLE_SCHEDULE
+	"""
+	Starts the automatic backup when it is due.
+	"""
+	AUTO_BACKUP_SCHEDULE
+	"""
+	Starts scheduled user scripts.
+	"""
+	CUSTOM_JOB_SCHEDULE
+	"""
+	Runs queued manual imports.
+	"""
+	MANUAL_IMPORTS
+	"""
+	Runs queued removals from download clients.
+	"""
+	DOWNLOAD_DELETES
+	"""
+	Delivers notifications for new events.
+	"""
+	NOTIFICATIONS
+	"""
+	Keeps the navigation badge counts current.
+	"""
+	NAVIGATION_BADGES
+	"""
+	Samples free space on the library roots.
+	"""
+	STORAGE_CAPACITY
+	"""
+	Checks playback for lifecycle rules.
+	"""
+	LIFECYCLE_PLAYBACK_WATCH
+	"""
+	Watches the async runtime and the database pool.
+	"""
+	RUNTIME_HEALTH
+	"""
+	Saves image sources and trims the image cache.
+	"""
+	IMAGE_CACHE
+}
+
+"""
 Snapshot of the in-memory service log buffer.
 """
 type ServiceLogsPayload {
@@ -34846,6 +35185,60 @@ type ServiceSettingsPayload {
 	Users whose only second factor is a passkey; null when unknown.
 	"""
 	passkeyOnlyUserCount: Int
+}
+
+"""
+What a background service is doing.
+"""
+enum ServiceStateValue {
+	"""
+	Nothing to do until its next wake or a signal.
+	"""
+	IDLE
+	"""
+	Working on a pass.
+	"""
+	WORKING
+	"""
+	Has work but is held back until its next wake.
+	"""
+	WAITING
+	"""
+	Its last attempt failed; it retries at its next wake.
+	"""
+	FAILING
+}
+
+"""
+The current state of one background service. Held in memory, so it starts
+over when Scryer restarts.
+"""
+type ServiceStatusPayload {
+	"""
+	Which service.
+	"""
+	key: ServiceKeyValue!
+	"""
+	What it is doing.
+	"""
+	state: ServiceStateValue!
+	"""
+	UTC time it last did work, or null when it has not since Scryer started.
+	"""
+	lastActivityAt: DateTime
+	"""
+	UTC time it next wakes on its own, or null when only a signal wakes it.
+	"""
+	nextWakeAt: DateTime
+	"""
+	The error of its last attempt while it is failing, or null.
+	"""
+	lastError: String
+	"""
+	ID of the job run of the pass it is working on, or null when the pass
+	records no run.
+	"""
+	activeRunId: ID
 }
 
 """
@@ -36069,6 +36462,12 @@ type SubscriptionRoot {
 	downloadQueue(includeAllActivity: Boolean, includeHistoryOnly: Boolean, includeImportActivity: Boolean, titleId: ID, activityFilter: DownloadActivityFilterValue): [DownloadQueueItemPayload!]! @deprecated(reason: "use downloadQueueSync")
 	libraryScanState: LibraryScanProgressPayload!
 	jobRunEvents: JobRunPayload!
+	"""
+	Each background service's status as it changes, starting with every
+	service's current status. Carries nothing for callers without the
+	system-settings permission.
+	"""
+	serviceEvents: ServiceStatusPayload!
 	serviceLogLines: String!
 	"""
 	The signed-in user's recent toast notifications: the current list at once, then the

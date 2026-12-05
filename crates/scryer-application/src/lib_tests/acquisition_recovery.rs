@@ -18092,6 +18092,7 @@ async fn accepted_lifecycle_searches_recover_once_with_original_job_ids() {
         ("recover-invalid", "{}".into()),
     ] {
         jobs.seed(JobRunRecord {
+            activity: Default::default(),
             id: id.into(),
             job_key: JobKey::AcquisitionSearch,
             operation_type: "maintenance_acquisition_search:missing:0".into(),
@@ -18159,6 +18160,7 @@ async fn a_lifecycle_search_dispatched_by_the_system_actor_recovers() {
     });
     let now = Utc::now();
     jobs.seed(JobRunRecord {
+        activity: Default::default(),
         id: "recover-system-actor".into(),
         job_key: JobKey::AcquisitionSearch,
         operation_type: "maintenance_acquisition_search:missing:0".into(),
@@ -18266,6 +18268,7 @@ async fn a_system_lifecycle_search_stores_no_actor_id_and_still_recovers() {
     // system actor. Without the marker an absent actor is still refused.
     for (id, system_actor) in [("recover-marked", true), ("recover-unmarked", false)] {
         jobs.seed(JobRunRecord {
+            activity: Default::default(),
             id: id.into(),
             job_key: JobKey::AcquisitionSearch,
             operation_type: "maintenance_acquisition_search:missing:0".into(),
@@ -18321,6 +18324,7 @@ async fn recovered_lifecycle_search_does_not_resubmit_pending_downloads() {
         .unwrap();
     let now = Utc::now();
     let run = JobRunRecord {
+        activity: Default::default(),
         id: "recover-pending-download".into(),
         job_key: JobKey::AcquisitionSearch,
         operation_type: "maintenance_acquisition_search:missing:2".into(),

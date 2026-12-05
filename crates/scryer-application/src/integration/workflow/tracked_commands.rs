@@ -2078,6 +2078,8 @@ pub async fn start_download_queue_poller_with_options(
         bridged_client_types = ?bridged_client_types.snapshot(),
         "download queue poller started (tracked downloads enabled)"
     );
+    let services = app.runtime.jobs.service_tracker.clone();
+    services.register(crate::ServiceKey::DownloadQueue);
     let mut interval = tokio::time::interval(options.interval);
     let mut commands_open = true;
     let mut snapshots_open = true;
@@ -2228,11 +2230,14 @@ pub async fn start_download_queue_poller_with_options(
                     let error = collection_error.unwrap_or_else(|| {
                         "all included download clients failed their queue/activity reads".to_string()
                     });
+                    services.failing(crate::ServiceKey::DownloadQueue, &error, None);
                     app.runtime
                         .acquisition
                         .download_queue_snapshot
                         .mark_refresh_failed(error)
                         .await;
+                } else {
+                    services.idle(crate::ServiceKey::DownloadQueue, None);
                 }
                 // Freshness is republished every tick, viewer or not: this is
                 // the age of the snapshot currently being served, sampled at a

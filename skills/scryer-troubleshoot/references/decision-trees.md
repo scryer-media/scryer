@@ -175,8 +175,9 @@ not run them.
 3. Metrics (when present):
    `grep -E '^scryer_(http_request_duration_seconds|datastore_writer_gate_wait_seconds)_(sum|count)' $B/metrics.prom | head -n 40`.
    Large writer-gate wait = database contention.
-4. `LatestJobRuns.graphql`: a job stuck in `RUNNING` or `DISCOVERING` for a
-   long time, such as a library scan.
+4. `LatestJobRuns.graphql`: a job stuck in `RUNNING`, `DISCOVERING` or
+   `CANCELLING` for a long time, such as a library scan. `PAUSED` waits for
+   someone to resume it and is not stuck.
 5. WAL far larger than the database, or database on a network share: common
    cause; storage moves are the operator's.
 

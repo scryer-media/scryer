@@ -2793,6 +2793,81 @@ async fn a_canceled_move_closes_its_activity_run_as_a_warning_rather_than_a_fail
     );
 }
 
+/// A cancel of the run that lands after the run opened and before the
+/// operation row was written still reaches the operation: the move does not
+/// run, and the run ends.
+#[tokio::test]
+async fn a_cancel_before_the_operation_row_is_written_still_stops_the_move() {
+    let fixture = RootMoveFixture::new().await;
+    let title = fixture
+        .seed_title(
+            "Early Cancel",
+            2003,
+            &fixture.root_a_id,
+            &fixture.root_a(),
+            "Early Cancel (2003)",
+            &[("Early.Cancel.2003.mkv", 512)],
+        )
+        .await;
+    let preview = fixture.preview(&[&title.id]).await;
+
+    let cancelled_run = Arc::new(std::sync::Mutex::new(None::<String>));
+    *fixture.operations.before_next_create.lock().unwrap() = Some(Box::new({
+        let app = fixture.app.clone();
+        let user = fixture.user.clone();
+        let cancelled_run = cancelled_run.clone();
+        move |run_id: Option<String>| {
+            Box::pin(async move {
+                let run_id = run_id.expect("the operation names its run");
+                let run = app
+                    .cancel_job_run(&user, &run_id)
+                    .await
+                    .expect("the open run takes the cancel");
+                assert_eq!(run.status, crate::JobRunStatus::Cancelling);
+                *cancelled_run.lock().unwrap() = Some(run_id);
+            })
+        }
+    }));
+
+    let accepted = fixture
+        .app
+        .start_root_move(
+            &fixture.user,
+            StartRootMoveRequest {
+                title_ids: vec![title.id.clone()],
+                destination: DestinationRequest::to_root(fixture.root_b_id.clone()),
+                confirmation: PlanConfirmationRequest {
+                    fingerprint: preview.plan.fingerprint.clone(),
+                    typed_confirmation: None,
+                },
+            },
+        )
+        .await
+        .expect("start root move");
+    let run_id = accepted
+        .operation
+        .job_run_id
+        .clone()
+        .expect("an accepted operation names its Activity run");
+    assert_eq!(
+        cancelled_run.lock().unwrap().as_deref(),
+        Some(run_id.as_str()),
+        "the cancel landed before the operation row existed"
+    );
+
+    let settled = fixture.settle(&accepted.operation.id).await;
+    assert_eq!(settled.state, LocationOperationState::Canceled);
+    assert!(settled.cancel_requested);
+    assert_eq!(
+        fixture.title(&title.id).await.root_folder_id,
+        fixture.root_a_id,
+        "nothing moved"
+    );
+    let closed = fixture.settled_job_run(&run_id).await;
+    assert!(closed.status.is_terminal());
+    assert_ne!(closed.status, crate::JobRunStatus::Failed);
+}
+
 /// T036 + FR-033: an execution that dies fails its own run, and the resume that
 /// picks the operation back up reports through a *fresh* run. The operation
 /// points at the latest attempt, so Activity shows one row per attempt instead

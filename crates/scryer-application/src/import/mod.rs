@@ -12,6 +12,7 @@ pub mod completed_download;
 pub(crate) mod coverage_validation;
 pub(crate) mod decide;
 pub(crate) mod external_monitoring;
+pub(crate) mod external_warmup_run;
 pub mod failed_download;
 pub(crate) mod parameters;
 pub(crate) mod post_download_gate;

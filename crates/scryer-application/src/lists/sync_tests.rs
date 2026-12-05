@@ -76,7 +76,7 @@ impl Harness {
             actions: &self.actions,
             provider_configs: &self.provider_configs,
         };
-        sync_due_subscriptions(&context, now, Some("job-run-one".to_string()))
+        sync_due_subscriptions(&context, now, Some("job-run-one".to_string()), None)
             .await
             .expect("sync pass")
     }

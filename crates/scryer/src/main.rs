@@ -2000,6 +2000,8 @@ async fn bootstrap_application(
     {
         let source_repository = app_use_case.image_proxy_repository();
         let source_flush_shutdown = restore_workers.shutdown_workers.child_token();
+        let services = app_use_case.service_tracker();
+        services.register(scryer_application::ServiceKey::ImageCache);
         restore_workers.spawn_worker(async move {
             let mut interval = tokio::time::interval(std::time::Duration::from_secs(30));
             interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
@@ -2015,6 +2017,11 @@ async fn bootstrap_application(
                     _ = interval.tick() => {
                         if let Err(error) = source_repository.flush_image_proxy_sources().await {
                             tracing::warn!(error = %error, "periodic image proxy source flush failed");
+                            services.failing(
+                                scryer_application::ServiceKey::ImageCache,
+                                &error.to_string(),
+                                None,
+                            );
                         }
                     }
                 }
@@ -2043,10 +2050,14 @@ async fn bootstrap_application(
         let maintenance_app = app_use_case.clone();
         let maintenance_shutdown = restore_workers.shutdown_workers.child_token();
         restore_workers.spawn_worker(async move {
+            let services = maintenance_app.service_tracker();
+            let key = scryer_application::ServiceKey::ImageCache;
             // The boot pass runs here rather than ahead of serving; requests
             // for cached images wait on the cache lock while it runs.
+            services.busy(key);
             run_image_cache_maintenance(&maintenance_app, runtime.clone(), &maintenance_shutdown)
                 .await;
+            services.finished(key, None);
             let mut interval = tokio::time::interval(std::time::Duration::from_hours(6));
             interval.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Delay);
             interval.tick().await;
@@ -2054,9 +2065,11 @@ async fn bootstrap_application(
                 tokio::select! {
                     _ = maintenance_shutdown.cancelled() => break,
                     _ = interval.tick() => {
+                        services.busy(key);
                         run_image_cache_maintenance(
                             &maintenance_app, runtime.clone(), &maintenance_shutdown,
                         ).await;
+                        services.finished(key, None);
                     }
                 }
             }
@@ -2502,6 +2515,7 @@ async fn bootstrap_application(
     ));
     restore_workers.spawn_worker(runtime_health::start_runtime_health_monitor(
         datastore.datastore(),
+        app_use_case.service_tracker(),
         restore_workers.shutdown_workers.child_token(),
     ));
     restore_workers.spawn_worker(start_notification_dispatcher(

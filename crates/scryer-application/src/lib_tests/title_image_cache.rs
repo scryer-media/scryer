@@ -575,6 +575,7 @@ async fn dropping_artwork_caller_keeps_admission_until_encoding_finishes() {
 fn artwork_test_run(trigger_source: JobTriggerSource) -> JobRunRecord {
     let now = Utc::now();
     JobRunRecord {
+        activity: Default::default(),
         id: uuid::Uuid::new_v4().to_string(),
         job_key: JobKey::ArtworkEncoding,
         operation_type: "artwork_encoding".into(),

@@ -128,9 +128,15 @@ pub async fn start_full_hash_backfill_worker(
     let mut next_run =
         next_full_hash_backfill_window(&app.runtime.environment.now().with_timezone(&Local), true)
             .expect("a future full-hash backfill window must be available");
+    let services = app.runtime.jobs.service_tracker.clone();
+    services.register(crate::ServiceKey::FullHashBackfill);
     loop {
         app.advertise_job_next_run_at(crate::JobKey::FullHashBackfill, next_run)
             .await;
+        services.set_next_wake(
+            crate::ServiceKey::FullHashBackfill,
+            Some(next_run.with_timezone(&chrono::Utc)),
+        );
         let wait = (next_run - app.runtime.environment.now())
             .to_std()
             .unwrap_or_default();
@@ -147,6 +153,7 @@ pub async fn start_full_hash_backfill_worker(
             continue;
         }
 
+        services.busy(crate::ServiceKey::FullHashBackfill);
         let run_app = app.clone();
         let mut run = tokio::spawn(async move {
             run_app
@@ -167,10 +174,17 @@ pub async fn start_full_hash_backfill_worker(
         next_run =
             next_full_hash_backfill_run(&app.runtime.environment.now().with_timezone(&Local))
                 .expect("a future full-hash backfill run must be available");
+        let key = crate::ServiceKey::FullHashBackfill;
         match outcome {
-            Ok(Ok(())) => {}
-            Ok(Err(error)) => tracing::warn!(%error, "periodic full-hash backfill failed"),
-            Err(error) => tracing::error!(%error, "full-hash backfill task panicked"),
+            Ok(Ok(())) => services.finished(key, None),
+            Ok(Err(error)) => {
+                tracing::warn!(%error, "periodic full-hash backfill failed");
+                services.failing(key, &error.to_string(), None);
+            }
+            Err(error) => {
+                tracing::error!(%error, "full-hash backfill task panicked");
+                services.failing(key, &error.to_string(), None);
+            }
         }
     }
     app.runtime.jobs.full_hash_shutdown.cancel();

@@ -1,3 +1,4 @@
+import { publicAssetUrl } from "@/lib/runtime-config";
 import { useTranslate } from "@/lib/context/translate-context";
 import { cn } from "@/lib/utils";
 import {
@@ -6,12 +7,12 @@ import {
 } from "@/lib/utils/external-media-links";
 import { ExternalLink } from "lucide-react";
 
-const imdbLogoUrl = `${import.meta.env.BASE_URL}media-sites/imdb.svg`;
-const tvdbLogoUrl = `${import.meta.env.BASE_URL}media-sites/tvdb.svg`;
-const tmdbLogoUrl = `${import.meta.env.BASE_URL}media-sites/tmdb.svg`;
-const malLogoUrl = `${import.meta.env.BASE_URL}media-sites/mal.svg`;
-const anilistLogoUrl = `${import.meta.env.BASE_URL}media-sites/anilist.svg`;
-const anidbLogoUrl = `${import.meta.env.BASE_URL}media-sites/anidb.png`;
+const imdbLogoUrl = publicAssetUrl("media-sites/imdb.svg");
+const tvdbLogoUrl = publicAssetUrl("media-sites/tvdb.svg");
+const tmdbLogoUrl = publicAssetUrl("media-sites/tmdb.svg");
+const malLogoUrl = publicAssetUrl("media-sites/mal.svg");
+const anilistLogoUrl = publicAssetUrl("media-sites/anilist.svg");
+const anidbLogoUrl = publicAssetUrl("media-sites/anidb.png");
 
 type ExternalMediaLinkButtonProps = {
   href: string | null;

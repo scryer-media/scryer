@@ -612,6 +612,7 @@ pub use security::restore_job::{
     RESTORE_JOB_FILENAME, RestoreCoordinator, RestoreJobKind, RestoreJobPhase, RestoreJobStatus,
     read_restore_job,
 };
+pub use security::restore_run::RestoreRun;
 pub use settings::settings::{
     AcquisitionSettings, AudioLanguagePreferenceOverrides, AudioLanguagePreferenceSettings,
     AutoBackupSettings, BackupSettings, DownloadClientRoutingSettingsEntry,
@@ -667,11 +668,14 @@ pub use indexer_requests::{
     IndexerRequestTally, newznab_call_label,
 };
 pub use jobs::definitions::{
-    JobCategory, JobDefinition, JobKey, JobRun, JobRunRecord, JobRunStatus, JobRunTracker,
-    JobScheduleInfo, JobScheduleKind, JobSection, JobTriggerSource,
-    LIFECYCLE_PLAYBACK_WATCH_INTERVAL_SECONDS, LIFECYCLE_RULE_EVALUATION_INTERVAL_SECONDS,
-    LibraryProbeSignature,
+    JobCategory, JobDefinition, JobKey, JobProgressUnit, JobRun, JobRunActivity,
+    JobRunControlHooks, JobRunControls, JobRunHistoryFilter, JobRunProgress, JobRunRecord,
+    JobRunStatus, JobRunSubject, JobRunTracker, JobRunsOn, JobScheduleInfo, JobScheduleKind,
+    JobSection, JobTriggerSource, LIFECYCLE_PLAYBACK_WATCH_INTERVAL_SECONDS,
+    LIFECYCLE_RULE_EVALUATION_INTERVAL_SECONDS, LibraryProbeSignature,
 };
+pub use jobs::handle::{AttachedControls, JobRunHandle, JobRunOutcome, JobRunRegistration};
+pub use jobs::services::{ServiceKey, ServiceState, ServiceStatus, ServiceTracker};
 pub use library::user_delete::{
     DeleteEpisodeFilePreviewResult, DeleteEpisodeFilesPreview, DeletePreview, DeleteTitlesPreview,
     PolicyDeleteAuthorization,

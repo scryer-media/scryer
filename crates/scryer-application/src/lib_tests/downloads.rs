@@ -2495,6 +2495,19 @@ async fn queued_manual_import_rejects_observed_targets_before_consuming_or_queue
 async fn run_manual_import_beside_a_prior_import(
     refusal: Option<String>,
 ) -> AppResult<(ImportStatus, Option<String>)> {
+    run_manual_import_beside_a_prior_import_recording_runs(
+        refusal,
+        Arc::new(RecordingJobRunRepo::default()),
+    )
+    .await
+}
+
+/// [`run_manual_import_beside_a_prior_import`] with the import's job run
+/// stored in `job_runs`.
+async fn run_manual_import_beside_a_prior_import_recording_runs(
+    refusal: Option<String>,
+    job_runs: Arc<RecordingJobRunRepo>,
+) -> AppResult<(ImportStatus, Option<String>)> {
     let download_client = Arc::new(StubDownloadClient::default());
     let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
     let pending_releases = Arc::new(TrackingPendingReleaseRepo::default());
@@ -2504,7 +2517,11 @@ async fn run_manual_import_beside_a_prior_import(
         pending_releases,
     );
     let import_repo = Arc::new(TrackingImportRepo::default());
-    let app = base_app.with_test_overrides(|services| services.with_imports(import_repo.clone()));
+    let app = base_app.with_test_overrides(|services| {
+        services
+            .with_imports(import_repo.clone())
+            .with_job_runs(job_runs)
+    });
     let title = app
         .add_title(
             &user,
@@ -2713,6 +2730,81 @@ async fn a_manual_import_beside_an_unresolved_reconciliation_is_not_taken_as_imp
             .await
             .expect("a settled import leaves the prior proof standing");
     assert_eq!(status, ImportStatus::Skipped);
+}
+
+/// The one manual import run's stored record, once it has ended.
+async fn ended_manual_import_run(job_runs: &RecordingJobRunRepo) -> JobRunRecord {
+    let runs = job_runs.runs.lock().await;
+    let manual = runs
+        .iter()
+        .filter(|run| run.job_key == JobKey::ManualImport)
+        .collect::<Vec<_>>();
+    assert_eq!(manual.len(), 1, "one pass is one run: {runs:?}");
+    manual[0].clone()
+}
+
+/// A queued manual import pass runs as a manual import job: the run starts
+/// for the requesting user and the title, and ends with the pass's outcome,
+/// which is the same as before.
+#[tokio::test]
+async fn a_queued_manual_import_pass_runs_as_a_manual_import_job() {
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let (status, _) =
+        run_manual_import_beside_a_prior_import_recording_runs(None, job_runs.clone())
+            .await
+            .expect("prior import should win without a live source lookup");
+    assert_eq!(status, ImportStatus::Skipped);
+    let run = ended_manual_import_run(&job_runs).await;
+    assert_eq!(run.trigger_source, JobTriggerSource::Manual);
+    assert!(run.actor_user_id.is_some(), "{run:?}");
+    assert!(run.activity.subject.title_id.is_some(), "{run:?}");
+    assert_eq!(run.status, JobRunStatus::Completed, "{run:?}");
+    assert_eq!(
+        run.summary_text.as_deref(),
+        Some(ImportStatus::Skipped.as_str())
+    );
+
+    // A pass that stops for reconciliation ends its run with a warning and
+    // returns the same refusal.
+    let now = Utc::now();
+    let refused = scryer_domain::ImportResult {
+        import_id: "refused-import".to_string(),
+        decision: scryer_domain::ImportDecision::Failed,
+        skip_reason: None,
+        title_id: None,
+        source_system: Some("weaver".to_string()),
+        source_ref: Some("manual-race-source".to_string()),
+        source_title: None,
+        source_path: "/srv/fixture-media/downloads/sample.mkv".to_string(),
+        dest_path: None,
+        quality: None,
+        episode_ids: Vec::new(),
+        file_size_bytes: None,
+        link_type: None,
+        error_message: Some("the library file is the import source's own entry".to_string()),
+        reason_code: Some(crate::error_reasons::import::DESTINATION_IS_SOURCE.to_string()),
+        needs_reconciliation: true,
+        source_cleanup_failed: false,
+        release_burned: false,
+        release_refused: false,
+        started_at: now,
+        completed_at: now,
+        upgrade: false,
+        upgrade_previous_path: None,
+    };
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let error = run_manual_import_beside_a_prior_import_recording_runs(
+        Some(serde_json::to_string(&refused).unwrap()),
+        job_runs.clone(),
+    )
+    .await
+    .expect_err("an unresolved refusal is no prior import");
+    assert_eq!(
+        error.reason(),
+        Some(crate::error_reasons::import::DESTINATION_IS_SOURCE)
+    );
+    let run = ended_manual_import_run(&job_runs).await;
+    assert_eq!(run.status, JobRunStatus::Warning, "{run:?}");
 }
 
 struct TrackedTitleAssignmentFixture {
@@ -6144,6 +6236,164 @@ fn series_pack_completed_download(
         ("*scryer_facet".to_string(), "series".to_string()),
     ];
     completed
+}
+
+/// [`CopyingFileImporter`] that reports a finished copy and, before it
+/// copies, waits until the running download import's job run shows it.
+struct RunProgressImporter {
+    job_runs: Arc<std::sync::OnceLock<crate::JobRunTracker>>,
+    seen: Arc<std::sync::Mutex<Option<JobRun>>>,
+}
+
+#[async_trait]
+impl FileImporter for RunProgressImporter {
+    async fn snapshot_import_source(
+        &self,
+        source: &Path,
+    ) -> AppResult<scryer_domain::ImportSourceSnapshot> {
+        CopyingFileImporter.snapshot_import_source(source).await
+    }
+
+    async fn import_file(
+        &self,
+        source: &Path,
+        dest: &Path,
+        mode: scryer_domain::ImportMode,
+        expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
+    ) -> AppResult<scryer_domain::ImportFileResult> {
+        CopyingFileImporter
+            .import_file(source, dest, mode, expected_source)
+            .await
+    }
+
+    async fn import_file_with_progress_and_permissions(
+        &self,
+        source: &Path,
+        dest: &Path,
+        mode: scryer_domain::ImportMode,
+        expected_source: Option<&scryer_domain::ImportSourceSnapshot>,
+        progress: Option<crate::ImportFileTransferProgressSender>,
+        _permissions: &crate::ImportFilePermissions,
+    ) -> AppResult<scryer_domain::ImportFileResult> {
+        let total_bytes = std::fs::metadata(source).map_or_default(|metadata| metadata.len());
+        if let (Some(progress), Some(job_runs)) = (progress.as_ref(), self.job_runs.get()) {
+            let _ = progress.send(crate::ImportFileTransferProgress {
+                phase: scryer_domain::ImportTransferPhase::Copying,
+                bytes: total_bytes,
+                total_bytes,
+            });
+            let copied = i64::try_from(total_bytes).unwrap();
+            let run = within_deadline("the import's run shows the copy", async {
+                loop {
+                    if let Some(run) = job_runs.list_active().await.into_iter().find(|run| {
+                        run.job_key == JobKey::DownloadImport
+                            && run.activity.progress.done == Some(copied)
+                    }) {
+                        return run;
+                    }
+                    tokio::task::yield_now().await;
+                }
+            })
+            .await;
+            *self.seen.lock().unwrap() = Some(run);
+        }
+        self.import_file(source, dest, mode, expected_source).await
+    }
+
+    async fn remove_import_source_after_verified_import(
+        &self,
+        _guard: scryer_domain::ImportSourceCleanupGuard,
+        _final_dest_path: &Path,
+    ) -> AppResult<()> {
+        Ok(())
+    }
+}
+
+/// A completed download's import runs as a download import job: the run
+/// starts for the importing user and the title, shows the copy's progress
+/// while it runs, and ends with the import's outcome, which is unchanged.
+#[tokio::test]
+async fn a_completed_download_import_runs_as_a_download_import_job() {
+    let tracker = Arc::new(std::sync::OnceLock::new());
+    let seen = Arc::new(std::sync::Mutex::new(None));
+    let (fixture, _) = build_fail_closed_pack_fixture(FailClosedPackFixtureOptions {
+        series_root_at_library_dir: true,
+        file_importer: Arc::new(RunProgressImporter {
+            job_runs: tracker.clone(),
+            seen: seen.clone(),
+        }),
+        ..Default::default()
+    })
+    .await;
+    let FailClosedPackFixture {
+        app,
+        user,
+        title,
+        library_dir: _library_dir,
+        ..
+    } = fixture;
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let app = app.with_test_overrides(|services| services.with_job_runs(job_runs.clone()));
+    tracker
+        .set(app.runtime.jobs.job_run_tracker.clone())
+        .ok()
+        .expect("the tracker is set once");
+    let source = tempfile::tempdir().unwrap();
+    write_pack_video(source.path(), "Fail.Closed.Pack.S01E01.1080p.WEB-DL.mkv");
+    let completed = series_pack_completed_download(
+        "download-import-run",
+        &title.id,
+        "Fail.Closed.Pack.S01E01.1080p.WEB-DL",
+        source.path(),
+    );
+
+    let result = {
+        let _probe = probe_agrees_with_the_name(1920, 1080);
+        crate::import::import::import_completed_download(&app, &user, &completed)
+            .await
+            .expect("import returns an outcome")
+    };
+
+    assert_eq!(
+        result.decision,
+        scryer_domain::ImportDecision::Imported,
+        "{result:?}"
+    );
+    let runs = job_runs.runs.lock().await.clone();
+    let [run] = runs.as_slice() else {
+        panic!("one import is one run: {runs:?}");
+    };
+    assert_eq!(run.job_key, JobKey::DownloadImport);
+    assert_eq!(run.trigger_source, JobTriggerSource::Manual);
+    assert_eq!(run.actor_user_id.as_deref(), Some(user.id.as_str()));
+    assert_eq!(
+        run.activity.subject.title_id.as_deref(),
+        Some(title.id.as_str())
+    );
+    assert_eq!(run.status, JobRunStatus::Completed, "{run:?}");
+    assert_eq!(run.summary_text.as_deref(), Some("imported"));
+
+    let running = seen
+        .lock()
+        .unwrap()
+        .clone()
+        .expect("the copy reported progress");
+    assert_eq!(running.id, run.id, "the progress is this import's run");
+    assert_eq!(running.status, JobRunStatus::Running);
+    let progress = &running.activity.progress;
+    assert_eq!(progress.done, Some(PACK_VIDEO_SIZE_BYTES as i64));
+    assert_eq!(progress.total, Some(PACK_VIDEO_SIZE_BYTES as i64));
+    assert_eq!(progress.unit, Some(crate::JobProgressUnit::Bytes));
+    assert_eq!(progress.phase.as_deref(), Some("COPYING"));
+    assert!(
+        app.runtime
+            .jobs
+            .job_run_tracker
+            .active_run(&run.id)
+            .await
+            .is_none(),
+        "the run ended"
+    );
 }
 
 #[tokio::test]

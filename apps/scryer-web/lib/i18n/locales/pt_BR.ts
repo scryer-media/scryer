@@ -1454,6 +1454,12 @@ const pt_BR: LocaleDictionary = {
     "Tarefas de exclusão de biblioteca devem ser iniciadas excluindo a biblioteca.",
   "error.reason.JOB_LOCATION_OPERATIONS_INVALID":
     "Operações de local devem ser iniciadas pela mutation de operação de local.",
+  "error.reason.JOB_IMPORT_JOBS_INVALID":
+    "As importações começam quando um download termina ou uma importação manual entra na fila.",
+  "error.reason.JOB_SERVICE_PASS_JOBS_INVALID":
+    "Esta passada começa quando o serviço em segundo plano dela a executa.",
+  "error.reason.JOB_OWN_FLOW_JOBS_INVALID":
+    "Esta tarefa começa na própria tela, não na lista de tarefas.",
   "error.reason.JOB_MEDIA_FILE_DELETION_JOBS_INVALID":
     "Tarefas de exclusão de arquivos de mídia devem ser iniciadas pela mutation de exclusão de arquivo de mídia.",
   "error.reason.JOB_NO_LIBRARIES":
@@ -5481,6 +5487,9 @@ const pt_BR: LocaleDictionary = {
   "jobs.status.completed": "Concluído",
   "jobs.status.warning": "Aviso",
   "jobs.status.failed": "Falhou",
+  "jobs.status.paused": "Pausado",
+  "jobs.status.cancelling": "Cancelando",
+  "jobs.status.cancelled": "Cancelado",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_SCRATCH_IN_USE":
     "{{workspaces}} área(s) de trabalho de download contêm {{bytes}} bytes de arquivos compactados extraídos",
   "jobs.healthCheckReason.ARCHIVE_WORKSPACE_EXTRACTIONS_BLOCKED":
@@ -5492,6 +5501,8 @@ const pt_BR: LocaleDictionary = {
   "jobs.triggerSource.scheduledInterval": "Intervalo agendado",
   "jobs.triggerSource.scheduledDaily": "Agendada diariamente",
   "jobs.triggerSource.systemInternal": "Interno do sistema",
+  "jobs.triggerSource.rule": "Regra",
+  "jobs.triggerSource.qualityProfile": "Perfil de qualidade",
   "jobs.builtin.title": "Agendamento de tarefas",
   "jobs.custom.title": "Suas tarefas",
   "jobs.custom.description":
@@ -7547,6 +7558,79 @@ const pt_BR: LocaleDictionary = {
   "media.posterCountdown.leavingInDays": "Saindo em {{count}} dias",
   "media.posterCountdown.leavingInDays.one": "Saindo em {{count}} dia",
   "activity.history": "Histórico",
+  "activity.jobs": "Tarefas",
+  "activity.jobs.running": "Em execução agora",
+  "activity.jobs.noRunning": "Nenhuma tarefa em execução.",
+  "activity.jobs.noHistory": "Nenhuma execução concluída corresponde a estes filtros.",
+  "activity.jobs.runsInScryer": "Executa no Scryer",
+  "activity.jobs.runsOnWorker": "Executa em {{worker}}",
+  "activity.jobs.finishesAt": "Término previsto {{value}}",
+  "activity.jobs.pause": "Pausar",
+  "activity.jobs.resume": "Retomar",
+  "activity.jobs.cancel": "Cancelar",
+  "activity.jobs.controlFailed": "Não foi possível alterar a tarefa.",
+  "activity.jobs.services.title": "Serviços em segundo plano",
+  "activity.jobs.services.wantedWalk": "Varredura de procurados",
+  "activity.jobs.services.titleHydration": "Metadados de títulos",
+  "activity.jobs.services.posterOverlays": "Sobreposições de pôsteres",
+  "activity.jobs.services.mediaServerPlayback":
+    "Correspondência com servidores de mídia",
+  "activity.jobs.services.downloadQueue": "Fila de downloads",
+  "activity.jobs.services.weaverBridge": "Ponte do Weaver",
+  "activity.jobs.services.jobScheduler": "Agendador de tarefas",
+  "activity.jobs.services.libraryRefresh": "Atualização das bibliotecas",
+  "activity.jobs.services.artworkSchedule": "Codificação de artes",
+  "activity.jobs.services.fullHashBackfill":
+    "Preenchimento de hashes completos",
+  "activity.jobs.services.subtitleSchedule": "Busca de legendas",
+  "activity.jobs.services.autoBackupSchedule": "Backup automático",
+  "activity.jobs.services.customJobSchedule": "Scripts agendados",
+  "activity.jobs.services.manualImports": "Importações manuais",
+  "activity.jobs.services.downloadDeletes": "Remoção de downloads",
+  "activity.jobs.services.notifications": "Notificações",
+  "activity.jobs.services.navigationBadges": "Selos da navegação",
+  "activity.jobs.services.storageCapacity": "Espaço de armazenamento",
+  "activity.jobs.services.lifecyclePlaybackWatch":
+    "Monitoramento de reprodução do ciclo de vida",
+  "activity.jobs.services.runtimeHealth": "Saúde do runtime",
+  "activity.jobs.services.imageCache": "Cache de imagens",
+  "activity.jobs.services.state.idle": "Ocioso",
+  "activity.jobs.services.state.working": "Trabalhando",
+  "activity.jobs.services.state.waiting": "Aguardando",
+  "activity.jobs.services.state.failing": "Com falha",
+  "activity.jobs.services.lastActivity": "Última atividade {{value}}",
+  "activity.jobs.services.nextWake": "Próximo início {{value}}",
+  "activity.jobs.services.noActivity":
+    "Nenhuma atividade desde que o Scryer foi iniciado",
+  "activity.jobs.filter.kind": "Tarefa",
+  "activity.jobs.filter.allKinds": "Todas as tarefas",
+  "activity.jobs.filter.state": "Estado",
+  "activity.jobs.filter.allStates": "Todos os estados",
+  "activity.jobs.filter.starter": "Iniciada por",
+  "activity.jobs.filter.allStarters": "Qualquer um",
+  "activity.jobs.filter.servicePasses": "Mostrar passadas de serviços",
+  "activity.jobs.starter.user": "Um usuário",
+  "activity.jobs.starter.schedule": "Agendamento",
+  "activity.jobs.starter.system": "Scryer",
+  "activity.jobs.progress.items": "{{done}} de {{total}} itens",
+  "activity.jobs.progress.files": "{{done}} de {{total}} arquivos",
+  "activity.jobs.progress.titles": "{{done}} de {{total}} títulos",
+  "activity.jobs.progress.bytes": "{{done}} de {{total}}",
+  "activity.jobs.progress.frames": "{{done}} de {{total}} quadros",
+  "activity.jobs.progressDone.items": "{{done}} itens",
+  "activity.jobs.progressDone.files": "{{done}} arquivos",
+  "activity.jobs.progressDone.titles": "{{done}} títulos",
+  "activity.jobs.progressDone.bytes": "{{done}}",
+  "activity.jobs.progressDone.frames": "{{done}} quadros",
+  "activity.jobs.refusal.notActive": "Esta tarefa já terminou.",
+  "activity.jobs.refusal.notCancellable": "Esta tarefa não pode ser cancelada.",
+  "activity.jobs.refusal.notPausable": "Esta tarefa não pode ser pausada.",
+  "activity.jobs.refusal.notPaused": "Esta tarefa não está pausada.",
+  "activity.jobs.refusal.cancelRequested": "Esta tarefa já está sendo cancelada.",
+  "activity.jobs.refusal.controlDenied": "Somente quem iniciou esta tarefa ou um administrador pode alterá-la.",
+  "activity.jobs.refusal.sharedCancelDenied": "Esta tarefa é executada para todos os usuários, então só um administrador pode cancelá-la.",
+  "activity.jobs.outcome.cancelled": "Cancelada",
+  "activity.jobs.outcome.abandoned": "Parou sem informar um resultado",
   "activity.importFilter.pending": "Pendentes",
   "activity.importFilter.blocked": "Bloqueadas",
   "activity.importFilter.failed": "Com falha",
@@ -13895,6 +13979,35 @@ const pt_BR: LocaleDictionary = {
   "jobs.builtin.ExternalRuleImport.name": "Importação de regras externas",
   "jobs.builtin.ExternalRuleImport.description":
     "Importa formatos personalizados do Sonarr ou Radarr, ou grupos de regras do Maintainerr, como regras desativadas.",
+  "jobs.builtin.DownloadImport.name": "Importação de download",
+  "jobs.builtin.DownloadImport.description":
+    "Importa um download concluído para a biblioteca.",
+  "jobs.builtin.ManualImport.name": "Importação manual",
+  "jobs.builtin.ManualImport.description":
+    "Importa os arquivos escolhidos na importação manual.",
+  "jobs.builtin.WantedWalk.name": "Varredura de procurados",
+  "jobs.builtin.WantedWalk.description":
+    "Busca nos indexadores os itens procurados que estão na vez.",
+  "jobs.builtin.PosterOverlayReconcile.name":
+    "Passada de sobreposições de pôsteres",
+  "jobs.builtin.PosterOverlayReconcile.description":
+    "Atualiza cada sobreposição de pôster conforme seu título e sua biblioteca.",
+  "jobs.builtin.MediaServerPlaybackReconcile.name":
+    "Conciliação de reprodução com servidores de mídia",
+  "jobs.builtin.MediaServerPlaybackReconcile.description":
+    "Associa títulos e episódios da biblioteca aos itens de cada servidor de mídia.",
+  "jobs.builtin.TitleHydration.name": "Atualização de metadados dos títulos",
+  "jobs.builtin.TitleHydration.description":
+    "Busca metadados dos títulos cuja atualização está pendente.",
+  "jobs.builtin.BackupRestore.name": "Restauração de backup",
+  "jobs.builtin.BackupRestore.description":
+    "Verifica um backup enviado ou o prepara para substituir os dados desta instância na próxima reinicialização.",
+  "jobs.builtin.InteractiveReleaseSearch.name": "Busca interativa",
+  "jobs.builtin.InteractiveReleaseSearch.description":
+    "Busca nos indexadores lançamentos de um título ou de uma consulta digitada.",
+  "jobs.builtin.ExternalImportWarmup.name": "Leitura da origem da importação",
+  "jobs.builtin.ExternalImportWarmup.description":
+    "Lê títulos e configurações do Sonarr, Radarr ou Prowlarr antes de uma importação.",
   "jobs.builtin.CustomJob.name": "Tarefa personalizada",
   "jobs.builtin.CustomJob.description":
     "Executa um script definido pelo usuário no seu próprio agendamento.",

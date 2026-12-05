@@ -2256,6 +2256,7 @@ impl AppUseCase {
                 preview.total_count as i64,
                 LocationJobRunActor::Confirmed(actor),
                 "pending_import_conflicts".into(),
+                None,
             )
             .await?;
         let planned_count: i32 = plans.iter().map(|plan| plan.selected_count).sum();

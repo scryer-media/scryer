@@ -5488,6 +5488,13 @@ pub mod jobs {
     pub const APPLICATION_UPGRADE_JOBS_INVALID: &str = "JOB_APPLICATION_UPGRADE_JOBS_INVALID";
     /// Location operations must be started from the location operation mutation.
     pub const LOCATION_OPERATIONS_INVALID: &str = "JOB_LOCATION_OPERATIONS_INVALID";
+    /// Imports run when a download completes or a manual import is queued.
+    pub const IMPORT_JOBS_INVALID: &str = "JOB_IMPORT_JOBS_INVALID";
+    /// A pass of a background service runs when that service starts it.
+    pub const SERVICE_PASS_JOBS_INVALID: &str = "JOB_SERVICE_PASS_JOBS_INVALID";
+    /// A restore, an interactive search or an import read starts from its
+    /// own screen, not from the job list.
+    pub const OWN_FLOW_JOBS_INVALID: &str = "JOB_OWN_FLOW_JOBS_INVALID";
     /// Discovery incremental requires an active generation.
     pub const DISCOVERY_INCREMENTAL_REQUIRES_ACTIVE_GENERATION: &str =
         "JOB_DISCOVERY_INCREMENTAL_REQUIRES_ACTIVE_GENERATION";
@@ -5535,6 +5542,25 @@ pub mod jobs {
         "JOB_EMPTYING_RECYCLE_BIN_ALREADY_RUNNING";
     /// The requested background task failed.
     pub const TASK_FAILED: &str = "JOB_TASK_FAILED";
+    /// The run is not active in this process.
+    pub const RUN_NOT_ACTIVE: &str = "JOB_RUN_NOT_ACTIVE";
+    /// The run does not honour a cancel.
+    pub const RUN_NOT_CANCELLABLE: &str = "JOB_RUN_NOT_CANCELLABLE";
+    /// The run does not honour pause and resume.
+    pub const RUN_NOT_PAUSABLE: &str = "JOB_RUN_NOT_PAUSABLE";
+    /// Resume was asked for a run that is not paused.
+    pub const RUN_NOT_PAUSED: &str = "JOB_RUN_NOT_PAUSED";
+    /// A cancel was already asked for, so the run cannot be paused or resumed.
+    pub const RUN_CANCEL_REQUESTED: &str = "JOB_RUN_CANCEL_REQUESTED";
+    /// Only the run's owner or a system-settings manager may control it.
+    pub const RUN_CONTROL_DENIED: &str = "JOB_RUN_CONTROL_DENIED";
+    /// The run is shared by every user, so only a system-settings manager may
+    /// cancel it, its owner included.
+    pub const RUN_SHARED_CANCEL_DENIED: &str = "JOB_RUN_SHARED_CANCEL_DENIED";
+    /// The run's work ended without reporting an outcome.
+    pub const RUN_ABANDONED: &str = "JOB_RUN_ABANDONED";
+    /// The run stopped because a cancel was asked for.
+    pub const RUN_CANCELLED: &str = "JOB_RUN_CANCELLED";
     /// Every reason owned by this policy area.
     pub const ALL: &[&str] = &[
         SCRIPT_NOT_SCHEDULED_SCRIPT,
@@ -5562,6 +5588,9 @@ pub mod jobs {
         RELEASE_GRAB_JOBS_INVALID,
         APPLICATION_UPGRADE_JOBS_INVALID,
         LOCATION_OPERATIONS_INVALID,
+        IMPORT_JOBS_INVALID,
+        SERVICE_PASS_JOBS_INVALID,
+        OWN_FLOW_JOBS_INVALID,
         DISCOVERY_INCREMENTAL_REQUIRES_ACTIVE_GENERATION,
         DISCOVERY_INCREMENTAL_REQUIRES_PREVIOUS_FINGERPRINT,
         RECYCLE_BIN_ITEM_REQUIRED,
@@ -5582,6 +5611,15 @@ pub mod jobs {
         RESTORE_DESTINATION_CHANGED_AFTER_CONFIRMATION,
         EMPTYING_RECYCLE_BIN_ALREADY_RUNNING,
         TASK_FAILED,
+        RUN_NOT_ACTIVE,
+        RUN_NOT_CANCELLABLE,
+        RUN_NOT_PAUSABLE,
+        RUN_NOT_PAUSED,
+        RUN_CANCEL_REQUESTED,
+        RUN_CONTROL_DENIED,
+        RUN_SHARED_CANCEL_DENIED,
+        RUN_ABANDONED,
+        RUN_CANCELLED,
     ];
 }
 

@@ -1006,6 +1006,107 @@ async fn title_hydration_worker_drains_multiple_pending_batches_without_pacing()
 }
 
 #[tokio::test]
+async fn a_hydration_burst_records_one_run_across_its_batches() {
+    let (app, user) = bootstrap();
+    let count = crate::catalog_workflow::HYDRATION_BULK_BATCH_SIZE as i64 + 1;
+    let movies = (0..count)
+        .map(|index| {
+            let tvdb_id = 902_100 + index;
+            (
+                tvdb_id,
+                hydration_test_movie(tvdb_id, &format!("Synthetic Burst Movie {index}")),
+            )
+        })
+        .collect::<HashMap<_, _>>();
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let app = app.with_test_overrides(|services| {
+        services
+            .with_metadata_gateway(Arc::new(MockMetadataGateway { movies }))
+            .with_job_runs(job_runs.clone())
+    });
+    for index in 0..count {
+        let name = format!("Synthetic Burst Movie {index}");
+        app.add_title_with_outcome(&user, hydration_test_title(&name, 902_100 + index))
+            .await
+            .expect("add title should succeed");
+    }
+    consume_title_hydration_wake(&app).await;
+
+    let tracker = app.runtime.jobs.service_tracker.clone();
+    let mut changes = tracker.subscribe();
+    let token = tokio_util::sync::CancellationToken::new();
+    let handle = tokio::spawn(start_background_title_hydration_loop(
+        app.clone(),
+        token.clone(),
+    ));
+
+    // The burst's run is the one the service worked on; the service goes
+    // idle only once that run has ended.
+    let run_id = within_deadline("the hydration burst to end", async {
+        let mut run_id = None;
+        loop {
+            let status = changes.recv().await.expect("service changes");
+            if status.key != ServiceKey::TitleHydration {
+                continue;
+            }
+            match status.state {
+                ServiceState::Working => {
+                    let id = status.active_run_id.clone().expect("the burst has a run");
+                    assert!(run_id.get_or_insert(id.clone()) == &id, "one run per burst");
+                }
+                ServiceState::Idle if run_id.is_some() => break run_id.unwrap(),
+                _ => {}
+            }
+        }
+    })
+    .await;
+    stop_title_hydration_worker(token, handle).await;
+
+    let runs = job_runs.runs.lock().await;
+    let runs = runs
+        .iter()
+        .filter(|run| run.job_key == JobKey::TitleHydration)
+        .collect::<Vec<_>>();
+    assert_eq!(runs.len(), 1, "one run for the whole burst");
+    let run = runs[0];
+    assert_eq!(run.id, run_id);
+    assert_eq!(run.status, JobRunStatus::Completed);
+    assert_eq!(
+        run.summary_text.as_deref(),
+        Some(format!("refreshed {count} titles, 0 failed").as_str())
+    );
+    assert_eq!(run.activity.progress.done, Some(count));
+    assert_eq!(run.activity.progress.unit, Some(JobProgressUnit::Titles));
+}
+
+#[tokio::test]
+async fn an_idle_hydration_loop_records_no_run() {
+    let (app, _user) = bootstrap();
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let app = app.with_test_overrides(|services| services.with_job_runs(job_runs.clone()));
+    let tracker = app.runtime.jobs.service_tracker.clone();
+    let mut changes = tracker.subscribe();
+    let token = tokio_util::sync::CancellationToken::new();
+    let handle = tokio::spawn(start_background_title_hydration_loop(
+        app.clone(),
+        token.clone(),
+    ));
+    // The loop registers, then always finishes its first look for due titles
+    // before it waits, cancelled or not.
+    let registered = within_deadline("the hydration service to register", changes.recv())
+        .await
+        .expect("registration");
+    assert_eq!(registered.state, ServiceState::Idle);
+    stop_title_hydration_worker(token, handle).await;
+
+    assert!(job_runs.runs.lock().await.is_empty());
+    assert!(
+        changes.try_recv().is_err(),
+        "an idle loop announces nothing"
+    );
+}
+
+#[tokio::test]
 async fn prompt_title_hydration_worker_hydrates_tmdb_only_movie_by_title_ref() {
     let tmdb_id = 810_003;
     let mut movie = hydration_test_movie(0, "TMDB Wake Movie");

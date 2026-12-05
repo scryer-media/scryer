@@ -599,6 +599,34 @@ async fn execute_completed_import(
     request: CompletedImportRequest,
     preparation_permit: Option<tokio::sync::OwnedSemaphorePermit>,
 ) -> AppResult<ImportResult> {
+    let (trigger_source, owner_user_id) = if actor.is_system_execution_actor() {
+        (crate::JobTriggerSource::SystemInternal, None)
+    } else {
+        (crate::JobTriggerSource::Manual, Some(actor.id.clone()))
+    };
+    let start = job_run::ImportRunStart {
+        job_key: crate::JobKey::DownloadImport,
+        trigger_source,
+        owner_user_id,
+        title_id: completed_import_request_title_id(&request),
+    };
+    let import_id = request.import_id.clone();
+    job_run::run_import_as_job(
+        app,
+        &import_id,
+        start,
+        execute_completed_import_work(app, actor, request, preparation_permit),
+        job_run::ImportRunEnd::from_completed,
+    )
+    .await
+}
+
+async fn execute_completed_import_work(
+    app: &AppUseCase,
+    actor: &User,
+    request: CompletedImportRequest,
+    preparation_permit: Option<tokio::sync::OwnedSemaphorePermit>,
+) -> AppResult<ImportResult> {
     // From here on, any error must update the import record to "failed" rather than
     // propagating via `?`. Otherwise the record stays "processing" indefinitely.
     match Box::pin(run_import(

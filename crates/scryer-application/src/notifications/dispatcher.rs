@@ -103,6 +103,8 @@ macro_rules! notification_build_match {
 
 pub async fn start_notification_dispatcher(app: AppUseCase, cancel: CancellationToken) {
     info!("notification dispatcher started");
+    let services = app.runtime.jobs.service_tracker.clone();
+    services.register(crate::ServiceKey::Notifications);
     let repo = app.services.events.domain_events.clone();
     let mut rx = app.runtime.events.notification_event_broadcast.subscribe();
     let mut last_sequence = match repo.get_subscriber_offset(NOTIFICATION_SUBSCRIBER).await {
@@ -125,14 +127,21 @@ pub async fn start_notification_dispatcher(app: AppUseCase, cancel: Cancellation
 
     loop {
         if should_poll {
+            let mut failure = None;
             if let Err(error) = dispatch_pending_space_events(&app).await {
                 warn!(%error, "import space notification delivery will retry");
+                failure = Some(error.to_string());
             }
             match dispatch_pending_events(&app, last_sequence).await {
                 Ok(sequence) => last_sequence = sequence,
                 Err(error) => {
-                    warn!(error = %error, "notification dispatcher failed to process pending events")
+                    warn!(error = %error, "notification dispatcher failed to process pending events");
+                    failure = Some(error.to_string());
                 }
+            }
+            match failure {
+                Some(error) => services.failing(crate::ServiceKey::Notifications, &error, None),
+                None => services.idle(crate::ServiceKey::Notifications, None),
             }
         }
         tokio::select! {
