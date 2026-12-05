@@ -44,9 +44,7 @@ use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use scryer_application::disk::{
-    Access, Disk, DiskError, IfPresent, Parents, Removal, Remove, Replace,
-};
+use scryer_application::disk::{Access, Disk, DiskError, IfPresent, Removal, Remove, Replace};
 
 use async_trait::async_trait;
 use scryer_application::overlays::{
@@ -278,31 +276,20 @@ fn output_file_name(variant: PosterOverlayVariant) -> String {
     format!("{}.avif", variant.file_stem())
 }
 
-fn temp_name(name: &str) -> String {
-    format!(".{name}.tmp")
-}
-
 fn io_error(action: &str, path: &Path, error: DiskError) -> AppError {
     let error = std::io::Error::from(error);
     AppError::Repository(format!("failed to {action} {}: {error}", path.display()))
 }
 
-/// Write `bytes` beside `target` and rename over it, so readers never see a
-/// partial file.
+/// Write `bytes` as `dir/name` through the disk service's atomic write, so
+/// readers never see a partial file.
 async fn write_atomic(dir: &Path, name: &str, bytes: Vec<u8>) -> AppResult<()> {
-    let disk = Disk::process();
-    disk.create_dir(dir, Parents::Create)
-        .await
-        .map_err(|error| io_error("create", dir, error))?;
-    let temp = dir.join(temp_name(name));
     let target = dir.join(name);
-    disk.write(&temp, bytes, Replace::Allowed, Access::Default)
+    Disk::process()
+        .write_atomic(&target, bytes, Replace::Allowed, Access::Default)
         .await
-        .map_err(|error| io_error("write", &temp, error))?;
-    disk.move_replacing(&temp, &target)
-        .await
-        .map_err(|error| io_error("replace", &target, error))?;
-    Ok(())
+        .map(drop)
+        .map_err(|error| io_error("write", &target, error))
 }
 
 async fn read_optional(path: &Path) -> AppResult<Option<Vec<u8>>> {
@@ -571,7 +558,6 @@ impl PosterOverlayEngine for OverlayEngine {
         for variant in PosterOverlayVariant::ALL {
             let name = output_file_name(variant);
             remove_if_present(&dir.join(&name)).await?;
-            remove_if_present(&dir.join(temp_name(&name))).await?;
         }
         // Non-recursive: fails harmlessly if anything unexpected remains.
         let _ = Disk::process().remove(&dir, Remove::EmptyDir).await;
@@ -581,8 +567,7 @@ impl PosterOverlayEngine for OverlayEngine {
     async fn remove_master(&self, title_id: &str) -> AppResult<()> {
         let dir = self.masters_dir();
         let name = master_file_name(title_id)?;
-        remove_if_present(&dir.join(&name)).await?;
-        remove_if_present(&dir.join(temp_name(&name))).await
+        remove_if_present(&dir.join(&name)).await
     }
 
     async fn read_item_original(
@@ -623,15 +608,14 @@ impl PosterOverlayEngine for OverlayEngine {
         title_id: &str,
         item_id: &str,
     ) -> AppResult<()> {
-        // Deletion: the one poster this key names, kept by an earlier build,
-        // and its temp sibling. Callers remove it only after it is back on
+        // Deletion: the one poster this key names, kept by an earlier build.
+        // Callers remove it only after it is back on
         // the server or the server was seen showing a poster that is not
         // Scryer's. Then the title's and the connection's directories and the
         // `server-posters` directory, which nothing writes any more, each
         // only when empty.
         let (dir, name) = self.server_poster_path(connection_id, title_id, item_id)?;
         remove_if_present(&dir.join(&name)).await?;
-        remove_if_present(&dir.join(temp_name(&name))).await?;
         remove_empty_dirs(&dir, 3).await;
         Ok(())
     }
@@ -643,13 +627,12 @@ impl PosterOverlayEngine for OverlayEngine {
         entity_id: &str,
     ) -> AppResult<()> {
         // Deletion: the one captured image this key names, written by
-        // `store_item_original`, and its temp sibling. Callers remove it only
+        // `store_item_original`. Callers remove it only
         // after the image is back on the server or the server was seen
         // showing one that is not Scryer's. Then the kind's and the
         // connection's directories, each only when empty.
         let (dir, name) = self.item_original_path(connection_id, kind, entity_id)?;
         remove_if_present(&dir.join(&name)).await?;
-        remove_if_present(&dir.join(temp_name(&name))).await?;
         remove_empty_dirs(&dir, 2).await;
         Ok(())
     }
