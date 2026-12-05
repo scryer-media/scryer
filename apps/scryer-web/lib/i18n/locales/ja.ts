@@ -13781,6 +13781,12 @@ const ja: LocaleDictionary = {
   "jobs.builtin.ExternalRuleImport.name": "外部ルールのインポート",
   "jobs.builtin.ExternalRuleImport.description":
     "Sonarr や Radarr のカスタムフォーマット、または Maintainerr のルールグループを、無効なルールとしてインポートします。",
+  "jobs.builtin.DownloadImport.name": "ダウンロードのインポート",
+  "jobs.builtin.DownloadImport.description":
+    "完了したダウンロードをライブラリにインポートします。",
+  "jobs.builtin.ManualImport.name": "手動インポート",
+  "jobs.builtin.ManualImport.description":
+    "手動インポートで選んだファイルをインポートします。",
   "jobs.builtin.CustomJob.name": "カスタムジョブ",
   "jobs.builtin.CustomJob.description":
     "ユーザー定義のスクリプトを独自のスケジュールで実行します。",

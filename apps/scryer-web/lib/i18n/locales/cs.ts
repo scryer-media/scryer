@@ -13177,6 +13177,12 @@ const cs: LocaleDictionary = {
   "jobs.builtin.ExternalRuleImport.name": "Import externích pravidel",
   "jobs.builtin.ExternalRuleImport.description":
     "Importovat vlastní formáty Sonarru nebo Radarru, nebo skupiny pravidel Maintainerru, jako vypnutá pravidla.",
+  "jobs.builtin.DownloadImport.name": "Import stažené položky",
+  "jobs.builtin.DownloadImport.description":
+    "Importovat dokončené stažení do jeho knihovny.",
+  "jobs.builtin.ManualImport.name": "Ruční import",
+  "jobs.builtin.ManualImport.description":
+    "Importovat soubory vybrané v ručním importu.",
   "jobs.builtin.CustomJob.name": "Vlastní úloha",
   "jobs.builtin.CustomJob.description":
     "Spouštět skript definovaný uživatelem podle vlastního plánu.",

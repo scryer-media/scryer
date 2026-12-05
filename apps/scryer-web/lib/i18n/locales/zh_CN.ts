@@ -12369,6 +12369,10 @@ const zh_CN: LocaleDictionary = {
   "jobs.builtin.ExternalRuleImport.name": "外部规则导入",
   "jobs.builtin.ExternalRuleImport.description":
     "将 Sonarr 或 Radarr 自订格式，或 Maintainerr 规则群组，导入为已禁用的规则。",
+  "jobs.builtin.DownloadImport.name": "下载导入",
+  "jobs.builtin.DownloadImport.description": "将已完成的下载导入其媒体库。",
+  "jobs.builtin.ManualImport.name": "手动导入",
+  "jobs.builtin.ManualImport.description": "导入在手动导入中选择的文件。",
   "jobs.builtin.CustomJob.name": "自订工作",
   "jobs.builtin.CustomJob.description": "依其自身计划执行用户定义的脚本。",
   "jobs.builtinText.Manual_only": "仅限手动",

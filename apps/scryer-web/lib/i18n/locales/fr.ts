@@ -14072,6 +14072,12 @@ const fr: LocaleDictionary = {
   "jobs.builtin.ExternalRuleImport.name": "Importation de règles externes",
   "jobs.builtin.ExternalRuleImport.description":
     "Importe des formats personnalisés Sonarr ou Radarr, ou des groupes de règles Maintainerr, sous forme de règles désactivées.",
+  "jobs.builtin.DownloadImport.name": "Importation de téléchargement",
+  "jobs.builtin.DownloadImport.description":
+    "Importe un téléchargement terminé dans sa bibliothèque.",
+  "jobs.builtin.ManualImport.name": "Importation manuelle",
+  "jobs.builtin.ManualImport.description":
+    "Importe les fichiers choisis dans l'importation manuelle.",
   "jobs.builtin.CustomJob.name": "Tâche personnalisée",
   "jobs.builtin.CustomJob.description":
     "Exécute un script défini par l'utilisateur selon sa propre planification.",

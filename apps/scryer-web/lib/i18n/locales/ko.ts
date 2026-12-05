@@ -13438,6 +13438,12 @@ const ko: LocaleDictionary = {
   "jobs.builtin.ExternalRuleImport.name": "외부 규칙 가져오기",
   "jobs.builtin.ExternalRuleImport.description":
     "Sonarr 또는 Radarr 사용자 지정 형식이나 Maintainerr 규칙 그룹을 비활성화된 규칙으로 가져옵니다.",
+  "jobs.builtin.DownloadImport.name": "다운로드 가져오기",
+  "jobs.builtin.DownloadImport.description":
+    "완료된 다운로드를 라이브러리로 가져옵니다.",
+  "jobs.builtin.ManualImport.name": "수동 가져오기",
+  "jobs.builtin.ManualImport.description":
+    "수동 가져오기에서 선택한 파일을 가져옵니다.",
   "jobs.builtin.CustomJob.name": "사용자 지정 작업",
   "jobs.builtin.CustomJob.description":
     "사용자 정의 스크립트를 자체 일정에 따라 실행합니다.",

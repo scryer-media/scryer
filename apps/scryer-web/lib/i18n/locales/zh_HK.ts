@@ -11962,6 +11962,10 @@ const zh_HK: LocaleDictionary = {
   "jobs.builtin.ExternalRuleImport.name": "外部規則導入",
   "jobs.builtin.ExternalRuleImport.description":
     "將 Sonarr 或 Radarr 自訂格式，或 Maintainerr 規則群組，導入為已停用的規則。",
+  "jobs.builtin.DownloadImport.name": "下載導入",
+  "jobs.builtin.DownloadImport.description": "將已完成的下載導入其媒體庫。",
+  "jobs.builtin.ManualImport.name": "手動導入",
+  "jobs.builtin.ManualImport.description": "導入在手動導入中選擇的檔案。",
   "jobs.builtin.CustomJob.name": "自訂工作",
   "jobs.builtin.CustomJob.description": "依其自身排程執行用戶定義的指令碼。",
   "jobs.builtinText.Manual_only": "僅限手動",

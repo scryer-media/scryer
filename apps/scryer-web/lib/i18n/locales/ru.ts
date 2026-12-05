@@ -13622,6 +13622,12 @@ const ru: LocaleDictionary = {
   "jobs.builtin.ExternalRuleImport.name": "Импорт внешних правил",
   "jobs.builtin.ExternalRuleImport.description":
     "Импорт пользовательских форматов Sonarr или Radarr либо групп правил Maintainerr в виде отключённых правил.",
+  "jobs.builtin.DownloadImport.name": "Импорт загрузки",
+  "jobs.builtin.DownloadImport.description":
+    "Импорт завершённой загрузки в её библиотеку.",
+  "jobs.builtin.ManualImport.name": "Ручной импорт",
+  "jobs.builtin.ManualImport.description":
+    "Импорт файлов, выбранных в ручном импорте.",
   "jobs.builtin.CustomJob.name": "Пользовательское задание",
   "jobs.builtin.CustomJob.description":
     "Запуск пользовательского скрипта по его собственному расписанию.",

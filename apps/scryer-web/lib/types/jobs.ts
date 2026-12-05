@@ -69,6 +69,8 @@ export type JobKey =
   | "LOCATION_OPERATION"
   | "SOURCE_IMPORT"
   | "EXTERNAL_RULE_IMPORT"
+  | "DOWNLOAD_IMPORT"
+  | "MANUAL_IMPORT"
   | "CUSTOM_JOB";
 
 export type JobScheduleInfo = {

@@ -13853,6 +13853,12 @@ const nl: LocaleDictionary = {
   "jobs.builtin.ExternalRuleImport.name": "Externe regels importeren",
   "jobs.builtin.ExternalRuleImport.description":
     "Custom formats van Sonarr of Radarr, of regelgroepen van Maintainerr, importeren als uitgeschakelde regels.",
+  "jobs.builtin.DownloadImport.name": "Download importeren",
+  "jobs.builtin.DownloadImport.description":
+    "Een voltooide download in de bibliotheek importeren.",
+  "jobs.builtin.ManualImport.name": "Handmatige import",
+  "jobs.builtin.ManualImport.description":
+    "De bestanden importeren die in Handmatige import zijn gekozen.",
   "jobs.builtin.CustomJob.name": "Eigen taak",
   "jobs.builtin.CustomJob.description":
     "Een door de gebruiker gedefinieerd script volgens een eigen schema uitvoeren.",

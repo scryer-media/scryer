@@ -13933,6 +13933,12 @@ const en: LocaleDictionary = {
   "jobs.builtin.ExternalRuleImport.name": "External Rule Import",
   "jobs.builtin.ExternalRuleImport.description":
     "Import Sonarr or Radarr custom formats, or Maintainerr rule groups, as disabled rules.",
+  "jobs.builtin.DownloadImport.name": "Download Import",
+  "jobs.builtin.DownloadImport.description":
+    "Import a completed download into its library.",
+  "jobs.builtin.ManualImport.name": "Manual Import",
+  "jobs.builtin.ManualImport.description":
+    "Import the files chosen in Manual Import.",
   "jobs.builtin.CustomJob.name": "Custom Job",
   "jobs.builtin.CustomJob.description":
     "Run a user-defined script on its own schedule.",
