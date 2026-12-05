@@ -11,6 +11,8 @@
 
 use serde::{Deserialize, Serialize};
 
+use super::ffmpeg::FfmpegRelease;
+
 /// The longest a text fact may be, in bytes (the link's `MAX_TEXT`).
 pub const MAX_TEXT_BYTES: usize = 256;
 /// The longest an encoder name or a health code may be, in bytes (the link's
@@ -45,6 +47,10 @@ pub mod health {
     pub const CLOCK_SKEW: &str = "WORKER_CLOCK_SKEW";
     /// The worker cannot guard its source files against being written.
     pub const SOURCE_GUARD_UNAVAILABLE: &str = "WORKER_SOURCE_GUARD_UNAVAILABLE";
+    /// The worker's ffmpeg is older than the oldest release Scryer uses, or
+    /// reports no release number. Judged by Scryer from the check-in, not
+    /// reported by the worker; the worker is given no jobs.
+    pub const FFMPEG_BELOW_FLOOR: &str = "WORKER_FFMPEG_BELOW_FLOOR";
 
     /// Every health code Scryer knows.
     pub const ALL: &[&str] = &[
@@ -55,6 +61,7 @@ pub mod health {
         HARDWARE_ONLY_WITHOUT_HARDWARE,
         CLOCK_SKEW,
         SOURCE_GUARD_UNAVAILABLE,
+        FFMPEG_BELOW_FLOOR,
     ];
 }
 
@@ -136,6 +143,14 @@ pub struct WorkerFfmpeg {
     pub found: bool,
     pub version: Option<String>,
     pub source: FfmpegProvision,
+    /// The release of the ffmpeg the worker chose; `None` for a build with no
+    /// release number. Stored in its own columns, not in the check-in JSON.
+    #[serde(skip_serializing)]
+    pub release: Option<FfmpegRelease>,
+    /// The file name of the ffmpeg binary the worker chose, never its path.
+    /// Stored in its own column, not in the check-in JSON.
+    #[serde(skip_serializing)]
+    pub binary: Option<String>,
     /// Encoders the worker's ffmpeg offers.
     pub encoders: Vec<String>,
 }
@@ -179,6 +194,7 @@ impl WorkerCheckIn {
             cpu_model: text(self.cpu_model),
             ffmpeg: WorkerFfmpeg {
                 version: text(self.ffmpeg.version),
+                binary: self.ffmpeg.binary.as_deref().and_then(short_name),
                 encoders: clean_list(self.ffmpeg.encoders, MAX_ENCODERS, short_name),
                 ..self.ffmpeg
             },

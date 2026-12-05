@@ -218,6 +218,29 @@ impl From<domain::WorkerCheckIn> for TranscodeWorkerCheckInPayload {
     }
 }
 
+/// A problem Scryer found in a worker's check-in, with the facts behind it.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeWorkerProblem")]
+pub struct TranscodeWorkerProblemPayload {
+    /// Stable code, prefixed `WORKER_`.
+    code: String,
+    /// The ffmpeg release the worker reported, as `major.minor`; null when it
+    /// reported none.
+    ffmpeg_release: Option<String>,
+    /// The oldest ffmpeg release Scryer uses, as `major.minor`.
+    minimum_ffmpeg_release: String,
+}
+
+impl From<domain::WorkerProblem> for TranscodeWorkerProblemPayload {
+    fn from(value: domain::WorkerProblem) -> Self {
+        Self {
+            code: value.code.to_string(),
+            ffmpeg_release: value.ffmpeg_release.map(|release| release.to_string()),
+            minimum_ffmpeg_release: value.minimum_ffmpeg_release.to_string(),
+        }
+    }
+}
+
 /// A registered transcode worker.
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeWorker")]
@@ -244,6 +267,17 @@ pub struct TranscodeWorkerPayload {
     protocol_version: Option<Long>,
     /// Whether it reported a job in progress.
     busy: bool,
+    /// Whether it may be given jobs. A worker that may not stays listed;
+    /// `problems`, `standing` and `status` say why.
+    takes_jobs: bool,
+    /// Problems Scryer found in its check-in. Its own reports are in
+    /// `checkIn.healthProblems`.
+    problems: Vec<TranscodeWorkerProblemPayload>,
+    /// The release of the ffmpeg it chose, as `major.minor`; null when it
+    /// reported none.
+    ffmpeg_release: Option<String>,
+    /// The file name of the ffmpeg binary it chose.
+    ffmpeg_binary: Option<String>,
     /// Its last check-in.
     check_in: Option<TranscodeWorkerCheckInPayload>,
 }
@@ -263,6 +297,10 @@ impl From<domain::TranscodeWorkerView> for TranscodeWorkerPayload {
             worker_version: worker.worker_version,
             protocol_version: worker.protocol_version.map(Long),
             busy: worker.current_run_id.is_some(),
+            takes_jobs: value.takes_jobs,
+            problems: value.problems.into_iter().map(Into::into).collect(),
+            ffmpeg_release: worker.ffmpeg_release.map(|release| release.to_string()),
+            ffmpeg_binary: worker.ffmpeg_binary,
             check_in: worker.check_in.map(Into::into),
         }
     }
@@ -280,6 +318,9 @@ pub struct TranscodeWorkersPayload {
     latest_version: Option<String>,
     /// The oldest link protocol version Scryer accepts.
     minimum_protocol_version: Long,
+    /// The oldest ffmpeg release a worker may run and be given jobs, as
+    /// `major.minor`.
+    minimum_ffmpeg_release: String,
 }
 
 impl From<domain::TranscodeWorkers> for TranscodeWorkersPayload {
@@ -301,6 +342,7 @@ impl From<domain::TranscodeWorkers> for TranscodeWorkersPayload {
             latest_release_state,
             latest_version,
             minimum_protocol_version: Long(domain::MIN_LINK_PROTOCOL_VERSION),
+            minimum_ffmpeg_release: domain::MIN_FFMPEG_RELEASE.to_string(),
         }
     }
 }

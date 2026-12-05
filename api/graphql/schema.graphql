@@ -40188,6 +40188,25 @@ type TranscodeWorker {
 	"""
 	busy: Boolean!
 	"""
+	Whether it may be given jobs. A worker that may not stays listed;
+	`problems`, `standing` and `status` say why.
+	"""
+	takesJobs: Boolean!
+	"""
+	Problems Scryer found in its check-in. Its own reports are in
+	`checkIn.healthProblems`.
+	"""
+	problems: [TranscodeWorkerProblem!]!
+	"""
+	The release of the ffmpeg it chose, as `major.minor`; null when it
+	reported none.
+	"""
+	ffmpegRelease: String
+	"""
+	The file name of the ffmpeg binary it chose.
+	"""
+	ffmpegBinary: String
+	"""
 	Its last check-in.
 	"""
 	checkIn: TranscodeWorkerCheckIn
@@ -40310,6 +40329,25 @@ enum TranscodeWorkerFfmpegSourceValue {
 	Not reported.
 	"""
 	UNKNOWN
+}
+
+"""
+A problem Scryer found in a worker's check-in, with the facts behind it.
+"""
+type TranscodeWorkerProblem {
+	"""
+	Stable code, prefixed `WORKER_`.
+	"""
+	code: String!
+	"""
+	The ffmpeg release the worker reported, as `major.minor`; null when it
+	reported none.
+	"""
+	ffmpegRelease: String
+	"""
+	The oldest ffmpeg release Scryer uses, as `major.minor`.
+	"""
+	minimumFfmpegRelease: String!
 }
 
 """
@@ -40442,6 +40480,11 @@ type TranscodeWorkers {
 	The oldest link protocol version Scryer accepts.
 	"""
 	minimumProtocolVersion: Long!
+	"""
+	The oldest ffmpeg release a worker may run and be given jobs, as
+	`major.minor`.
+	"""
+	minimumFfmpegRelease: String!
 }
 
 """

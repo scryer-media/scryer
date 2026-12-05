@@ -14,6 +14,7 @@
 //! is revoked or removed, and by housekeeping once they expire.
 
 pub mod check_in;
+pub mod ffmpeg;
 pub mod refusal;
 pub mod release;
 
@@ -29,6 +30,9 @@ use tokio::sync::Mutex;
 use tracing::{info, warn};
 
 pub use check_in::WorkerCheckIn;
+pub use ffmpeg::{
+    FfmpegRelease, MIN_FFMPEG_RELEASE, WorkerProblem, ffmpeg_floor_problem, ffmpeg_meets_floor,
+};
 pub use release::{
     LINK_PROTOCOL_VERSION, LatestWorkerRelease, MAX_WORKER_VERSION_LEN, MIN_LINK_PROTOCOL_VERSION,
     WorkerProtocolRange, WorkerReleaseLookup, WorkerVersionStanding, version_standing,
@@ -91,6 +95,11 @@ pub struct TranscodeWorker {
     /// The oldest link protocol the worker speaks.
     pub protocol_min_version: Option<i64>,
     pub current_run_id: Option<String>,
+    /// The release of the ffmpeg the worker chose at its last check-in;
+    /// `None` when it reported none.
+    pub ffmpeg_release: Option<FfmpegRelease>,
+    /// The file name of the ffmpeg binary the worker chose.
+    pub ffmpeg_binary: Option<String>,
     pub check_in: Option<WorkerCheckIn>,
 }
 
@@ -102,6 +111,8 @@ pub struct WorkerCheckInRecord {
     pub protocol_version: Option<i64>,
     pub protocol_min_version: Option<i64>,
     pub current_run_id: Option<String>,
+    pub ffmpeg_release: Option<FfmpegRelease>,
+    pub ffmpeg_binary: Option<String>,
     /// The bounded check-in as stored JSON.
     pub check_in_json: String,
 }
@@ -116,12 +127,20 @@ pub enum WorkerStatus {
     Seen,
 }
 
-/// A worker with its status and version standing.
+/// A worker with its status, version standing and the problems Scryer finds
+/// in its check-in.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct TranscodeWorkerView {
     pub worker: TranscodeWorker,
     pub status: WorkerStatus,
     pub standing: WorkerVersionStanding,
+    /// Problems Scryer judged from the check-in. The worker's own reports are
+    /// in its check-in's health problems.
+    pub problems: Vec<WorkerProblem>,
+    /// Whether the worker may be given jobs: it has checked in, its link
+    /// protocol is one Scryer speaks, and its ffmpeg meets
+    /// [`MIN_FFMPEG_RELEASE`]. A worker that may not stays listed.
+    pub takes_jobs: bool,
 }
 
 /// The workers and the newest release they are judged against.
@@ -256,16 +275,38 @@ fn view(
     latest: &LatestWorkerRelease,
     now: DateTime<Utc>,
 ) -> TranscodeWorkerView {
+    let status = status_of(&worker, now);
+    let standing = version_standing(
+        worker.worker_version.as_deref(),
+        worker
+            .protocol_version
+            .zip(worker.protocol_min_version)
+            .map(|(current, min)| WorkerProtocolRange { current, min }),
+        latest,
+    );
+    let ffmpeg_found = worker
+        .check_in
+        .as_ref()
+        .is_some_and(|check_in| check_in.ffmpeg.found);
+    let problems: Vec<WorkerProblem> = worker
+        .check_in
+        .is_some()
+        .then(|| ffmpeg_floor_problem(ffmpeg_found, worker.ffmpeg_release))
+        .flatten()
+        .into_iter()
+        .collect();
+    let takes_jobs = status == WorkerStatus::Seen
+        && !matches!(
+            standing,
+            WorkerVersionStanding::Refused | WorkerVersionStanding::TooNew
+        )
+        && ffmpeg_found
+        && ffmpeg_meets_floor(worker.ffmpeg_release);
     TranscodeWorkerView {
-        status: status_of(&worker, now),
-        standing: version_standing(
-            worker.worker_version.as_deref(),
-            worker
-                .protocol_version
-                .zip(worker.protocol_min_version)
-                .map(|(current, min)| WorkerProtocolRange { current, min }),
-            latest,
-        ),
+        status,
+        standing,
+        problems,
+        takes_jobs,
         worker,
     }
 }
@@ -328,6 +369,8 @@ impl AppUseCase {
             protocol_version: None,
             protocol_min_version: None,
             current_run_id: None,
+            ffmpeg_release: None,
+            ffmpeg_binary: None,
             check_in: None,
         };
         self.services
@@ -413,7 +456,10 @@ impl AppUseCase {
         current_run_id: Option<&str>,
         check_in: WorkerCheckIn,
     ) -> AppResult<()> {
-        let check_in = check_in.bounded();
+        let mut check_in = check_in.bounded();
+        // The release and binary are kept in their own columns.
+        let ffmpeg_release = check_in.ffmpeg.release.take();
+        let ffmpeg_binary = check_in.ffmpeg.binary.take();
         let check_in_json = check_in.to_stored_json().unwrap_or_else(|| {
             // Bounded fields cannot reach the cap; keep the facts that matter
             // for health if they somehow do.
@@ -443,6 +489,8 @@ impl AppUseCase {
                     protocol_version: protocol.map(|protocol| protocol.current),
                     protocol_min_version: protocol.map(|protocol| protocol.min),
                     current_run_id: current_run_id.map(str::to_string),
+                    ffmpeg_release,
+                    ffmpeg_binary,
                     check_in_json,
                 },
             )
@@ -516,6 +564,15 @@ impl InMemoryTranscodeWorkerRepository {
     /// Whether a token with this hash is held, for tests.
     pub async fn holds_token_hash(&self, hash: &str) -> bool {
         self.state.lock().await.tokens.contains_key(hash)
+    }
+
+    /// Mark a worker enrolled, as the link will once it exists, for tests.
+    pub async fn mark_enrolled(&self, id: &str) {
+        let mut state = self.state.lock().await;
+        if let Some(worker) = state.workers.iter_mut().find(|worker| worker.id == id) {
+            worker.enrolment = WorkerEnrolment::Enrolled;
+            worker.enrolment_expires_at = None;
+        }
     }
 }
 
@@ -622,6 +679,8 @@ impl TranscodeWorkerRepository for InMemoryTranscodeWorkerRepository {
         worker.worker_version = record.worker_version;
         worker.protocol_version = record.protocol_version;
         worker.protocol_min_version = record.protocol_min_version;
+        worker.ffmpeg_release = record.ffmpeg_release;
+        worker.ffmpeg_binary = record.ffmpeg_binary;
         worker.current_run_id = record.current_run_id;
         worker.check_in = serde_json::from_str(&record.check_in_json).ok();
         Ok(())

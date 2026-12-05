@@ -13,6 +13,9 @@ CREATE TABLE transcode_workers (
     worker_version text,
     protocol_version bigint,
     protocol_min_version bigint,
+    ffmpeg_release_major bigint,
+    ffmpeg_release_minor bigint,
+    ffmpeg_binary text,
     current_run_id text,
     check_in_json text
 );

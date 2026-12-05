@@ -47,6 +47,8 @@ fn worker(id: &str, name: &str) -> TranscodeWorker {
         worker_version: None,
         protocol_version: None,
         protocol_min_version: None,
+        ffmpeg_release: None,
+        ffmpeg_binary: None,
         current_run_id: None,
         check_in: None,
     }
@@ -216,6 +218,8 @@ async fn a_check_in_updates_the_sorted_columns_and_the_document() {
                 worker_version: Some("1.2.0".to_string()),
                 protocol_version: Some(2),
                 protocol_min_version: Some(1),
+                ffmpeg_release: Some(FfmpegRelease::new(8, 1)),
+                ffmpeg_binary: Some("jellyfin-ffmpeg".to_string()),
                 current_run_id: None,
                 check_in_json: check_in.to_stored_json().expect("fits"),
             },
@@ -227,6 +231,8 @@ async fn a_check_in_updates_the_sorted_columns_and_the_document() {
     assert_eq!(stored.worker_version.as_deref(), Some("1.2.0"));
     assert_eq!(stored.protocol_version, Some(2));
     assert_eq!(stored.protocol_min_version, Some(1));
+    assert_eq!(stored.ffmpeg_release, Some(FfmpegRelease::new(8, 1)));
+    assert_eq!(stored.ffmpeg_binary.as_deref(), Some("jellyfin-ffmpeg"));
     assert_eq!(stored.check_in, Some(check_in));
     assert!(stored.last_heartbeat_at.unwrap() > at - Duration::seconds(1));
 }

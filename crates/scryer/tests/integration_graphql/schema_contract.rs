@@ -1853,21 +1853,22 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // A media file's source adds MediaFileSourcePayload and
     // MediaFileSourceKindValue, poster countdowns add PosterCountdownStyle and
-    // PosterCountdownStyleOption, transcoding adds 45 types, and toast
-    // history's six types arrived without a census update: 1167->1222.
+    // PosterCountdownStyleOption, transcoding adds 46 types, and toast
+    // history's six types arrived without a census update: 1167->1223.
     for name in [
         "MediaFileSourcePayload",
         "MediaFileSourceKindValue",
         "TranscodeProfilePayload",
         "TranscodeSettingsPayload",
         "TranscodeWorkers",
+        "TranscodeWorkerProblem",
         "RegisterTranscodeWorkerPayload",
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
     assert_eq!(
         public_types.len(),
-        1222,
+        1223,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1911,9 +1912,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
     // A media file's source adds one object, poster countdowns one, and
-    // transcoding thirteen, and toast history's three arrived without a
-    // census update: OBJECT 618->636.
-    assert_eq!(kind_count("OBJECT"), 636);
+    // transcoding fourteen, and toast history's three arrived without a
+    // census update: OBJECT 618->637.
+    assert_eq!(kind_count("OBJECT"), 637);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

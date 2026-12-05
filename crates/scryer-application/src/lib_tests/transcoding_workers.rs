@@ -11,7 +11,9 @@ use crate::transcoding::workers::{
     TranscodeWorkerConnections, TranscodeWorkerRepository, WorkerCheckIn, WorkerStatus,
     WorkerVersionStanding, enrolment_token_hash, refusal,
 };
-use crate::transcoding::workers::{LINK_PROTOCOL_VERSION, WorkerProtocolRange};
+use crate::transcoding::workers::{
+    FfmpegRelease, LINK_PROTOCOL_VERSION, MIN_FFMPEG_RELEASE, WorkerProblem, WorkerProtocolRange,
+};
 
 #[derive(Default)]
 struct RecordedConnections {
@@ -335,4 +337,141 @@ async fn workers_need_catalog_settings_permission() {
     assert!(f.app.remove_transcode_worker(&actor, &id).await.is_err());
     assert!(f.connections.ended.lock().unwrap().is_empty());
     assert_eq!(f.workers.token_count().await, 1);
+}
+
+fn check_in_with_ffmpeg(release: Option<FfmpegRelease>) -> WorkerCheckIn {
+    WorkerCheckIn {
+        ffmpeg: WorkerFfmpeg {
+            found: true,
+            release,
+            binary: Some("jellyfin-ffmpeg".to_string()),
+            ..WorkerFfmpeg::default()
+        },
+        ..WorkerCheckIn::default()
+    }
+}
+
+async fn checked_in_at(
+    f: &Fixture,
+    id: &str,
+    release: Option<FfmpegRelease>,
+) -> crate::transcoding::workers::TranscodeWorkerView {
+    f.app
+        .record_transcode_worker_check_in(
+            id,
+            Some("1.0.0"),
+            Some(WorkerProtocolRange {
+                current: LINK_PROTOCOL_VERSION,
+                min: LINK_PROTOCOL_VERSION,
+            }),
+            None,
+            check_in_with_ffmpeg(release),
+        )
+        .await
+        .expect("recorded");
+    f.app
+        .list_transcode_workers(&f.admin)
+        .await
+        .expect("listed")
+        .workers
+        .into_iter()
+        .find(|view| view.worker.id == id)
+        .expect("listed")
+}
+
+#[tokio::test]
+async fn a_worker_is_given_jobs_only_with_ffmpeg_at_or_above_the_floor() {
+    assert_eq!(MIN_FFMPEG_RELEASE, FfmpegRelease::new(8, 1));
+    let f = fixture();
+    let id = f
+        .app
+        .register_transcode_worker(&f.admin, "Basement box")
+        .await
+        .expect("registered")
+        .worker
+        .worker
+        .id;
+    f.workers.mark_enrolled(&id).await;
+
+    let old = checked_in_at(&f, &id, Some(FfmpegRelease::new(8, 0))).await;
+    assert_eq!(old.status, WorkerStatus::Seen, "it stays listed");
+    assert!(!old.takes_jobs);
+    assert_eq!(
+        old.problems,
+        [WorkerProblem {
+            code: health::FFMPEG_BELOW_FLOOR,
+            ffmpeg_release: Some(FfmpegRelease::new(8, 0)),
+            minimum_ffmpeg_release: MIN_FFMPEG_RELEASE,
+        }]
+    );
+    assert_eq!(old.worker.ffmpeg_release, Some(FfmpegRelease::new(8, 0)));
+    assert_eq!(old.worker.ffmpeg_binary.as_deref(), Some("jellyfin-ffmpeg"));
+
+    let unknown = checked_in_at(&f, &id, None).await;
+    assert!(
+        !unknown.takes_jobs,
+        "a build with no release number is blocked"
+    );
+    assert_eq!(unknown.problems.len(), 1);
+    assert_eq!(unknown.problems[0].code, health::FFMPEG_BELOW_FLOOR);
+    assert_eq!(unknown.problems[0].ffmpeg_release, None);
+
+    for release in [FfmpegRelease::new(8, 1), FfmpegRelease::new(9, 1)] {
+        let usable = checked_in_at(&f, &id, Some(release)).await;
+        assert!(usable.takes_jobs, "{release} is at or above the floor");
+        assert!(usable.problems.is_empty(), "a newer check-in clears it");
+        assert_eq!(usable.worker.ffmpeg_release, Some(release));
+    }
+
+    let stored = f
+        .workers
+        .get(&id)
+        .await
+        .expect("read")
+        .expect("present")
+        .check_in
+        .expect("checked in");
+    assert_eq!(
+        stored.ffmpeg.release, None,
+        "the release is kept in its own columns, not the check-in document"
+    );
+}
+
+#[tokio::test]
+async fn a_worker_without_ffmpeg_is_blocked_by_its_own_report_only() {
+    let f = fixture();
+    let id = f
+        .app
+        .register_transcode_worker(&f.admin, "Attic box")
+        .await
+        .expect("registered")
+        .worker
+        .worker
+        .id;
+    f.workers.mark_enrolled(&id).await;
+    f.app
+        .record_transcode_worker_check_in(
+            &id,
+            Some("1.0.0"),
+            None,
+            None,
+            WorkerCheckIn {
+                health_problems: vec![health::FFMPEG_MISSING.to_string()],
+                ..WorkerCheckIn::default()
+            },
+        )
+        .await
+        .expect("recorded");
+    let view = f
+        .app
+        .list_transcode_workers(&f.admin)
+        .await
+        .expect("listed")
+        .workers
+        .remove(0);
+    assert!(!view.takes_jobs);
+    assert!(
+        view.problems.is_empty(),
+        "the worker's own missing-ffmpeg report says it"
+    );
 }
