@@ -3,8 +3,8 @@
 
 use std::ffi::{c_int, c_void};
 
-use libwebp_sys as webp;
 use scryer_application::{AppError, AppResult};
+use scryer_libwebp_sys as webp;
 
 use super::{decode_failed, too_many_pixels};
 

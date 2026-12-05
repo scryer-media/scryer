@@ -1,0 +1,13 @@
+[package]
+name = "scryer-libwebp-sys"
+version = "0.23.3"
+edition.workspace = true
+publish = false
+# libwebp 1.6.0 (BSD-3-Clause, see libwebp/COPYING), the encoder and decoder
+# only, compiled from the sources in `libwebp/` into a static archive.
+license = "BSD-3-Clause"
+links = "scryer_webp"
+build = "build.rs"
+
+[build-dependencies]
+cc = "1.2"
