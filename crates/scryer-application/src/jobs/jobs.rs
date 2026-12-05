@@ -924,6 +924,7 @@ impl AppUseCase {
             // run they control, its end included.
             JobKey::InteractiveReleaseSearch
             | JobKey::ExternalImportWarmup
+            | JobKey::Transcode
             | JobKey::DownloadImport
             | JobKey::ManualImport
             | JobKey::LocationOperation
@@ -2437,7 +2438,8 @@ impl AppUseCase {
             )),
             JobKey::BackupRestore
             | JobKey::InteractiveReleaseSearch
-            | JobKey::ExternalImportWarmup => Err(AppError::validation_refused(
+            | JobKey::ExternalImportWarmup
+            | JobKey::Transcode => Err(AppError::validation_refused(
                 crate::error_reasons::jobs::OWN_FLOW_JOBS_INVALID,
                 "this job starts from its own screen",
             )),

@@ -164,6 +164,9 @@ pub struct AppConfigServices {
         Arc<dyn crate::transcoding::workers::TranscodeWorkerConnections>,
     pub(crate) transcode_worker_logs: Arc<crate::transcoding::worker_logs::WorkerLogIntake>,
     pub(crate) transcode_worker_metrics: Arc<crate::transcoding::workers::WorkerMetricsHub>,
+    pub(crate) transcode_jobs: Arc<dyn crate::transcoding::jobs::TranscodeJobRepository>,
+    pub(crate) transcode_queue: Arc<crate::transcoding::jobs::TranscodeQueue>,
+    pub(crate) transcode_assembler: Arc<dyn crate::transcoding::jobs::TranscodeAssembler>,
     pub(crate) system_info: Arc<dyn SystemInfoProvider>,
     pub(crate) plugin_http_trust_runtime: RuntimeFeature<Arc<dyn PluginHttpTrustConfigRuntime>>,
     pub(crate) logical_backup_exporter: Arc<dyn LogicalBackupExporter>,
@@ -499,6 +502,13 @@ impl AppServices {
                 ),
                 transcode_worker_logs: Arc::default(),
                 transcode_worker_metrics: Arc::default(),
+                transcode_jobs: Arc::new(
+                    crate::transcoding::jobs::InMemoryTranscodeJobRepository::default(),
+                ),
+                transcode_queue: Arc::default(),
+                transcode_assembler: Arc::new(
+                    crate::transcoding::jobs::UnavailableTranscodeAssembler,
+                ),
                 system_info: Arc::new(NullSystemInfoProvider),
                 plugin_http_trust_runtime: RuntimeFeature::Disabled,
                 logical_backup_exporter: Arc::new(NullLogicalBackupExporter),

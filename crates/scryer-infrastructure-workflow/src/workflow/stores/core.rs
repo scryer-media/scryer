@@ -2581,6 +2581,7 @@ pub fn job_run_record_from_workflow(record: WorkflowOperationRecord) -> AppResul
                 phase: record.progress_phase,
             },
             outcome_reason: record.outcome_reason,
+            queue: None,
         },
     })
 }

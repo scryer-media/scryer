@@ -1,0 +1,1720 @@
+//! The transcode queue: the open jobs in order, the runs that show them, and
+//! the dispatcher that gives them to workers.
+//!
+//! Every open job is held here and written through to the job store on each
+//! change. One lock covers the queue, so a change and its store write are
+//! never interleaved with another. Nothing here polls: the dispatcher waits
+//! for its wake, or for the instant the schedule next changes while jobs are
+//! open.
+
+use std::collections::{HashMap, HashSet};
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::{Duration as StdDuration, Instant};
+
+use chrono::{DateTime, Local, Utc};
+use scryer_domain::{AppPermission, User};
+use tokio::sync::{Mutex, Notify};
+use tokio_util::sync::CancellationToken;
+use tracing::{debug, info, warn};
+
+use super::plan::{self, PlannedEncoder, TranscodePass};
+use super::{
+    AssemblyRequest, MAX_OPEN_JOBS, MAX_RUNS, PHASE_ASSEMBLING, PHASE_ENCODING,
+    TranscodeExecutorKind, TranscodeJob, TranscodeJobFilter, TranscodeJobState, TranscodeLedger,
+    TranscodePiece, not_found, refusal,
+};
+use crate::domain_events::DomainEventActor;
+use crate::transcoding::schedule::{TranscodeBlock, transcode_allowance};
+use crate::transcoding::workers::{TranscodeWorkerView, WorkerStatus};
+use crate::{
+    AppError, AppResult, AppUseCase, JobKey, JobProgressUnit, JobRunActivity, JobRunControlHooks,
+    JobRunHandle, JobRunOutcome, JobRunProgress, JobRunQueueSlot, JobRunRegistration, JobRunStatus,
+    JobRunSubject, JobRunsOn, JobTriggerSource, RefusalFact,
+};
+
+/// Longest worker or join detail kept on a job, in bytes.
+const MAX_DETAIL_BYTES: usize = 4096;
+/// Least time between two rate readings of a running job.
+const RATE_INTERVAL: StdDuration = StdDuration::from_secs(2);
+/// How long the dispatcher waits before trying again after a pass failed.
+const RETRY_AFTER_ERROR: StdDuration = StdDuration::from_secs(30);
+
+/// The queue's shared state. Held by the services; see the module docs.
+#[derive(Default)]
+pub struct TranscodeQueue {
+    state: Mutex<QueueState>,
+    wake: Notify,
+}
+
+impl TranscodeQueue {
+    /// Ask the dispatcher for a pass. A ring while it is busy is kept, so
+    /// none is lost.
+    pub fn ring(&self) {
+        self.wake.notify_one();
+    }
+}
+
+#[derive(Default)]
+struct QueueState {
+    /// Whether the open jobs were read from the store.
+    loaded: bool,
+    /// Open jobs by id.
+    jobs: HashMap<String, TranscodeJob>,
+    /// Open job ids, oldest queued first.
+    order: Vec<String>,
+    /// The run that shows each open job.
+    runs: HashMap<String, JobRunHandle>,
+    /// When each worker last gave a job back.
+    idle_since: HashMap<String, DateTime<Utc>>,
+    /// Workers that refused a job because they hold one Scryer did not give
+    /// them; not given another until they report themselves idle.
+    holding_elsewhere: HashSet<String>,
+    /// The last rate reading of each running job.
+    marks: HashMap<String, ProgressMark>,
+}
+
+#[derive(Clone, Copy)]
+struct ProgressMark {
+    at: Instant,
+    done: u64,
+    rate: Option<f64>,
+}
+
+impl QueueState {
+    fn insert(&mut self, job: TranscodeJob) {
+        let at = self.order.partition_point(|id| {
+            self.jobs
+                .get(id)
+                .is_some_and(|held| held.queued_at <= job.queued_at)
+        });
+        self.order.insert(at, job.id.clone());
+        self.jobs.insert(job.id.clone(), job);
+    }
+
+    fn remove(&mut self, id: &str) -> Option<TranscodeJob> {
+        self.order.retain(|held| held != id);
+        self.marks.remove(id);
+        self.jobs.remove(id)
+    }
+
+    /// The open job given to `worker`.
+    fn job_of_worker(&self, worker_id: &str) -> Option<&TranscodeJob> {
+        self.jobs.values().find(|job| {
+            job.state == TranscodeJobState::Running && job.worker_id.as_deref() == Some(worker_id)
+        })
+    }
+}
+
+/// What a worker is given to start a job: the source and the job's first
+/// pass of this run.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TranscodeStart {
+    pub job_id: String,
+    pub run: u32,
+    pub source_path: PathBuf,
+    pub source_size: u64,
+    pub pass: TranscodePass,
+}
+
+/// The job a worker holds, for the link to grant again when it connects.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TranscodeAssignment {
+    pub job_id: String,
+    pub run: u32,
+    pub source_path: PathBuf,
+    pub source_size: u64,
+}
+
+/// What the link does next for a worker's job.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TranscodeRunAnswer {
+    /// Nothing.
+    Nothing,
+    /// The worker runs the job's current run: let it go on.
+    Continue { job_id: String, run: u32 },
+    /// Start this run of the job on the worker.
+    Start {
+        job_id: String,
+        run: u32,
+        pass: TranscodePass,
+    },
+    /// The worker is done with the job: tell it to drop the job, and end
+    /// its lease.
+    Drop { job_id: String },
+}
+
+/// How a pass ended, as Scryer acts on it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TranscodePassOutcome {
+    Done,
+    /// The worker refused the pass before running it.
+    Refused,
+    /// The worker did not hold the job.
+    NotHeld,
+    /// Stopped on the worker: a cancel, or the worker shutting down.
+    Cancelled,
+    /// Anything else; a new run may get past it.
+    Failed,
+}
+
+/// A pass's end as the worker reported it.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TranscodePassEnd {
+    pub outcome: TranscodePassOutcome,
+    /// The worker's end code.
+    pub code: String,
+    /// The worker's guard code for a refused pass.
+    pub guard: Option<String>,
+    /// For people.
+    pub detail: String,
+}
+
+/// Why a worker did not take a pushed job.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum TranscodeWorkerRefusal {
+    /// It holds another job.
+    HoldsAnother,
+    SourceSizeOutOfRange,
+    Other,
+}
+
+/// Which jobs a list read returns.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct TranscodeJobQuery {
+    pub states: Vec<TranscodeJobState>,
+    pub media_file_id: Option<String>,
+    pub limit: Option<usize>,
+    pub offset: Option<usize>,
+}
+
+/// A page of jobs.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct TranscodeJobList {
+    pub jobs: Vec<TranscodeJob>,
+    pub has_more: bool,
+}
+
+/// A transcode run's pause, resume and cancel.
+struct TranscodeJobControl {
+    app: AppUseCase,
+    job_id: String,
+}
+
+#[async_trait::async_trait]
+impl JobRunControlHooks for TranscodeJobControl {
+    async fn cancel(&self) -> AppResult<()> {
+        self.app.cancel_transcode_job_now(&self.job_id).await
+    }
+
+    async fn pause(&self) -> AppResult<()> {
+        self.app.pause_transcode_job_now(&self.job_id).await
+    }
+
+    async fn resume(&self) -> AppResult<()> {
+        self.app.resume_transcode_job_now(&self.job_id).await
+    }
+
+    async fn resumed(&self) {
+        self.app.transcode_job_resumed(&self.job_id).await;
+    }
+}
+
+fn bounded_detail(detail: &str) -> Option<String> {
+    let detail = detail.trim();
+    if detail.is_empty() {
+        return None;
+    }
+    if detail.len() <= MAX_DETAIL_BYTES {
+        return Some(detail.to_string());
+    }
+    // Keep the end: a log's last lines say why it stopped.
+    let mut from = detail.len() - MAX_DETAIL_BYTES;
+    while !detail.is_char_boundary(from) {
+        from += 1;
+    }
+    Some(detail[from..].to_string())
+}
+
+fn state_conflict(job: &TranscodeJob) -> AppError {
+    AppError::validation_refused_with_facts(
+        refusal::STATE_CONFLICT,
+        format!("Transcode job {} is {}.", job.id, job.state.as_str()),
+        vec![RefusalFact::new(refusal::STATE_FACT, job.state.as_str())],
+    )
+}
+
+fn run_status_of(state: TranscodeJobState) -> JobRunStatus {
+    match state {
+        TranscodeJobState::Queued => JobRunStatus::Queued,
+        TranscodeJobState::Paused => JobRunStatus::Paused,
+        _ => JobRunStatus::Running,
+    }
+}
+
+/// Whether the dispatcher may give a worker a job, apart from what the job
+/// needs of it.
+fn worker_eligible(view: &TranscodeWorkerView) -> bool {
+    view.connected
+        && view.takes_jobs
+        && view.status == WorkerStatus::Seen
+        && view.worker.revoked_at.is_none()
+        && view.parked_jobs.is_some()
+        && view.dispatch_refusal_reason().is_none()
+        && view
+            .worker
+            .check_in
+            .as_ref()
+            .is_some_and(|check_in| !check_in.scratch_below_floor)
+}
+
+/// The worker a job goes to among those free and able to run it: the one
+/// idle longest, a worker never used counting as idle longest, then by id.
+/// This is the one place the choice is made.
+fn choose_worker<'a>(
+    candidates: impl Iterator<Item = (&'a str, Option<PlannedEncoder>)>,
+    idle_since: &HashMap<String, DateTime<Utc>>,
+) -> Option<(&'a str, Option<PlannedEncoder>)> {
+    candidates.min_by(|(a, _), (b, _)| {
+        let since = |id: &str| idle_since.get(id).copied();
+        // `None` (never used) sorts before every time.
+        since(a).cmp(&since(b)).then_with(|| a.cmp(b))
+    })
+}
+
+/// The part of a plan that decides which workers can run it.
+fn capability_key(plan: &super::TranscodePlan) -> String {
+    match &plan.video {
+        None => "copy".to_string(),
+        Some(video) => format!(
+            "{:?}|{:?}|{:?}|{}",
+            video.pinned_encoder,
+            video.format,
+            video.hardware,
+            video.film_grain.is_some()
+        ),
+    }
+}
+
+/// Delete the job's recorded pieces of runs before `keep_run`, or all of
+/// them when `keep_run` is `None`. Only the exact paths recorded are
+/// deleted. Returns the pieces kept.
+async fn discard_pieces(job: &mut TranscodeJob, keep_run: Option<u32>) {
+    let (keep, drop): (Vec<TranscodePiece>, Vec<TranscodePiece>) =
+        std::mem::take(&mut job.ledger.pieces)
+            .into_iter()
+            .partition(|piece| Some(piece.run) == keep_run);
+    for piece in drop {
+        remove_scratch_file(&job.id, &piece.path).await;
+    }
+    job.ledger.pieces = keep;
+    job.confirmed_segments = job.ledger.video_segments(job.run).len() as u32;
+}
+
+async fn remove_scratch_file(job_id: &str, path: &str) {
+    match tokio::fs::remove_file(path).await {
+        Ok(()) => {}
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => {}
+        Err(error) => {
+            warn!(job_id, path, error = %error, "could not delete a transcode scratch file");
+        }
+    }
+}
+
+impl AppUseCase {
+    fn transcode_queue(&self) -> Arc<TranscodeQueue> {
+        self.services.config.transcode_queue.clone()
+    }
+
+    /// Ask the dispatcher for a pass. Called by every path that makes work
+    /// for it.
+    pub fn ring_transcode_queue(&self) {
+        self.services.config.transcode_queue.ring();
+    }
+
+    async fn require_transcode_job_admin(&self, actor: &User) -> AppResult<()> {
+        self.require_app_permission(actor, AppPermission::ManageSystemSettings)
+            .await
+    }
+
+    /// Queue a transcode of a media file with a profile.
+    pub async fn queue_transcode_job(
+        &self,
+        actor: &User,
+        media_file_id: &str,
+        profile_id: &str,
+    ) -> AppResult<TranscodeJob> {
+        self.require_transcode_job_admin(actor).await?;
+        let file = self
+            .services
+            .library
+            .media_files
+            .get_media_file_by_id(media_file_id)
+            .await?
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    refusal::MEDIA_FILE_NOT_FOUND,
+                    format!("media file {media_file_id}"),
+                )
+            })?;
+        let profile = self
+            .services
+            .config
+            .transcode_profiles
+            .get(profile_id)
+            .await?
+            .ok_or_else(|| {
+                AppError::not_found_reason(
+                    refusal::PROFILE_NOT_FOUND,
+                    format!("transcode profile {profile_id}"),
+                )
+            })?;
+        let plan = plan::compose(&profile, &file.analysis_details)?;
+        let now = Utc::now();
+        let job = TranscodeJob {
+            id: scryer_domain::Id::new().0,
+            media_file_id: file.id.clone(),
+            title_id: file.title_id.clone(),
+            episode_id: file.episode_id.clone(),
+            profile_id: profile.id.clone(),
+            profile_revision: profile.revision,
+            executor: TranscodeExecutorKind::RemoteWorker,
+            state: TranscodeJobState::Queued,
+            worker_id: None,
+            run: 0,
+            failed_runs: 0,
+            confirmed_segments: 0,
+            plan,
+            ledger: TranscodeLedger::default(),
+            source_path: file.file_path.clone(),
+            source_size: u64::try_from(file.size_bytes).unwrap_or(0),
+            output_path: None,
+            output_size: None,
+            output_blake3: None,
+            reason: None,
+            reason_facts: Vec::new(),
+            detail: None,
+            job_run_id: Some(scryer_domain::Id::new().0),
+            queued_by: Some(actor.id.clone()),
+            queued_at: now,
+            started_at: None,
+            updated_at: now,
+            finished_at: None,
+        };
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        self.load_transcode_queue(&mut state).await?;
+        if state.jobs.len() >= MAX_OPEN_JOBS {
+            return Err(AppError::validation_refused_with_facts(
+                refusal::QUEUE_FULL,
+                format!("At most {MAX_OPEN_JOBS} transcode jobs can wait or run at once."),
+                vec![RefusalFact::new(
+                    refusal::MAX_OPEN_JOBS_FACT,
+                    MAX_OPEN_JOBS.to_string(),
+                )],
+            ));
+        }
+        if !self
+            .services
+            .config
+            .transcode_jobs
+            .insert_if_none_open(&job)
+            .await?
+        {
+            return Err(AppError::validation_refused(
+                refusal::ALREADY_QUEUED,
+                "The media file already has a transcode that has not ended.",
+            ));
+        }
+        match self
+            .register_transcode_run(
+                &job,
+                DomainEventActor::from(Some(actor.id.clone())),
+                JobTriggerSource::Manual,
+            )
+            .await
+        {
+            Ok(handle) => {
+                state.runs.insert(job.id.clone(), handle);
+            }
+            Err(error) => {
+                // The job is kept and runs; only its activity is missing.
+                warn!(job_id = %job.id, error = %error, "could not register a transcode job's run");
+            }
+        }
+        info!(job_id = %job.id, media_file_id = %job.media_file_id, "queued a transcode job");
+        state.insert(job.clone());
+        drop(state);
+        queue.ring();
+        Ok(job)
+    }
+
+    /// Cancel a job. A job with a run is cancelled through the run's common
+    /// cancel; one without (its pieces wait for a join) directly.
+    pub async fn cancel_transcode_job(&self, actor: &User, id: &str) -> AppResult<TranscodeJob> {
+        self.require_transcode_job_admin(actor).await?;
+        let run_id = {
+            let queue = self.transcode_queue();
+            let mut state = queue.state.lock().await;
+            self.load_transcode_queue(&mut state).await?;
+            match state.jobs.get(id) {
+                Some(_) => state.runs.get(id).map(|run| run.id().to_string()),
+                None => {
+                    let job = self
+                        .services
+                        .config
+                        .transcode_jobs
+                        .get(id)
+                        .await?
+                        .ok_or_else(|| not_found(id))?;
+                    return Err(state_conflict(&job));
+                }
+            }
+        };
+        let cancelled = match run_id {
+            Some(run_id) => self.request_job_run_cancel(&run_id).await?,
+            None => false,
+        };
+        if !cancelled {
+            self.cancel_transcode_job_now(id).await?;
+        }
+        self.services
+            .config
+            .transcode_jobs
+            .get(id)
+            .await?
+            .ok_or_else(|| not_found(id))
+    }
+
+    /// One job.
+    pub async fn transcode_job(&self, actor: &User, id: &str) -> AppResult<TranscodeJob> {
+        self.require_transcode_job_admin(actor).await?;
+        self.services
+            .config
+            .transcode_jobs
+            .get(id)
+            .await?
+            .ok_or_else(|| not_found(id))
+    }
+
+    /// A page of jobs, newest queued first.
+    pub async fn list_transcode_jobs(
+        &self,
+        actor: &User,
+        query: TranscodeJobQuery,
+    ) -> AppResult<TranscodeJobList> {
+        self.require_transcode_job_admin(actor).await?;
+        let limit = query
+            .limit
+            .unwrap_or(super::DEFAULT_LIST_LIMIT)
+            .clamp(1, super::MAX_LIST_LIMIT);
+        let filter = TranscodeJobFilter {
+            states: query.states,
+            media_file_id: query.media_file_id,
+        };
+        let mut jobs = self
+            .services
+            .config
+            .transcode_jobs
+            .list(&filter, limit + 1, query.offset.unwrap_or(0))
+            .await?;
+        let has_more = jobs.len() > limit;
+        jobs.truncate(limit);
+        Ok(TranscodeJobList { jobs, has_more })
+    }
+
+    async fn register_transcode_run(
+        &self,
+        job: &TranscodeJob,
+        actor: DomainEventActor,
+        trigger: JobTriggerSource,
+    ) -> AppResult<JobRunHandle> {
+        let mut registration = JobRunRegistration::new(JobKey::Transcode, trigger, actor)
+            .owner(job.queued_by.clone())
+            .initial_status(run_status_of(job.state))
+            .activity(JobRunActivity {
+                subject: JobRunSubject {
+                    title_id: Some(job.title_id.clone()),
+                    episode_id: job.episode_id.clone(),
+                    media_file_id: Some(job.media_file_id.clone()),
+                    ..JobRunSubject::default()
+                },
+                ..JobRunActivity::default()
+            })
+            .pause_hooks(Arc::new(TranscodeJobControl {
+                app: self.clone(),
+                job_id: job.id.clone(),
+            }));
+        if let Some(run_id) = &job.job_run_id {
+            registration = registration.run_id(run_id.clone());
+        }
+        self.register_job_run(registration).await
+    }
+
+    /// Read the open jobs once, and give each a run that shows it. Jobs
+    /// whose pieces wait for a join this build cannot do get none.
+    async fn load_transcode_queue(&self, state: &mut QueueState) -> AppResult<()> {
+        if state.loaded {
+            return Ok(());
+        }
+        let jobs = self
+            .services
+            .config
+            .transcode_jobs
+            .list_open(MAX_OPEN_JOBS)
+            .await?;
+        let assembler = self.services.config.transcode_assembler.clone();
+        let mut assemble = Vec::new();
+        for mut job in jobs {
+            let waits_for_join = job.state == TranscodeJobState::Assembling;
+            if !(waits_for_join && !assembler.available()) {
+                // The run that showed the job ended with the process; a new
+                // one shows it from here.
+                job.job_run_id = Some(scryer_domain::Id::new().0);
+                match self
+                    .register_transcode_run(
+                        &job,
+                        DomainEventActor::system(),
+                        JobTriggerSource::SystemInternal,
+                    )
+                    .await
+                {
+                    Ok(handle) => {
+                        state.runs.insert(job.id.clone(), handle);
+                        self.services.config.transcode_jobs.update(&job).await?;
+                    }
+                    Err(error) => {
+                        warn!(job_id = %job.id, error = %error, "could not register a transcode job's run");
+                    }
+                }
+                if waits_for_join {
+                    assemble.push(job.id.clone());
+                }
+            }
+            state.insert(job);
+        }
+        state.loaded = true;
+        for job_id in assemble {
+            self.spawn_transcode_assembly(job_id);
+        }
+        Ok(())
+    }
+
+    /// Write a job's change to the store and to the queue.
+    async fn store_transcode_job(
+        &self,
+        state: &mut QueueState,
+        mut job: TranscodeJob,
+    ) -> AppResult<()> {
+        job.updated_at = Utc::now();
+        self.services.config.transcode_jobs.update(&job).await?;
+        if job.state.is_open() {
+            state.jobs.insert(job.id.clone(), job);
+        } else {
+            state.remove(&job.id);
+        }
+        Ok(())
+    }
+
+    async fn set_transcode_run_status(
+        &self,
+        state: &QueueState,
+        job_id: &str,
+        status: JobRunStatus,
+    ) {
+        if let Some(run) = state.runs.get(job_id) {
+            let run_id = run.id().to_string();
+            self.set_job_run_control_status(&run_id, status).await;
+        }
+    }
+
+    async fn set_transcode_run_slot(
+        &self,
+        state: &mut QueueState,
+        job_id: &str,
+        slot: Option<JobRunQueueSlot>,
+    ) {
+        if let Some(run) = state.runs.get_mut(job_id)
+            && run.record().activity.queue != slot
+        {
+            run.update_activity(|activity| activity.queue = slot.clone())
+                .await;
+        }
+    }
+
+    /// The worker gave its job back: it counts as idle from now.
+    fn transcode_worker_freed(state: &mut QueueState, worker_id: Option<&str>) {
+        if let Some(worker_id) = worker_id {
+            state.idle_since.insert(worker_id.to_string(), Utc::now());
+        }
+    }
+
+    /// Take a job off its worker and put it back in the queue, keeping its
+    /// place. Its pieces go: the next run starts over.
+    async fn requeue_transcode_job(
+        &self,
+        state: &mut QueueState,
+        job_id: &str,
+        tell_worker: bool,
+    ) -> AppResult<()> {
+        let Some(mut job) = state.jobs.get(job_id).cloned() else {
+            return Ok(());
+        };
+        let worker = job.worker_id.take();
+        if tell_worker && let Some(worker) = &worker {
+            self.services
+                .config
+                .transcode_worker_connections
+                .stop_transcode_job(worker, &job.id);
+        }
+        discard_pieces(&mut job, None).await;
+        job.state = TranscodeJobState::Queued;
+        job.reason = None;
+        job.reason_facts.clear();
+        self.store_transcode_job(state, job).await?;
+        Self::transcode_worker_freed(state, worker.as_deref());
+        self.set_transcode_run_status(state, job_id, JobRunStatus::Queued)
+            .await;
+        if let Some(run) = state.runs.get_mut(job_id) {
+            run.update_activity(|activity| {
+                activity.runs_on = JobRunsOn::Scryer;
+                activity.progress = JobRunProgress::default();
+            })
+            .await;
+        }
+        self.transcode_queue().ring();
+        Ok(())
+    }
+
+    /// End an open job as failed, refused or cancelled: its pieces go, the
+    /// worker is told to drop it, and its run ends.
+    async fn end_transcode_job(
+        &self,
+        state: &mut QueueState,
+        job_id: &str,
+        end: TranscodeJobState,
+        reason: Option<&'static str>,
+        facts: Vec<RefusalFact>,
+        detail: Option<String>,
+        message: &str,
+    ) -> AppResult<()> {
+        let Some(mut job) = state.jobs.get(job_id).cloned() else {
+            return Ok(());
+        };
+        let worker = job.worker_id.take();
+        if let Some(worker) = &worker {
+            self.services
+                .config
+                .transcode_worker_connections
+                .stop_transcode_job(worker, &job.id);
+        }
+        discard_pieces(&mut job, None).await;
+        if let Some(output) = job.output_path.take() {
+            remove_scratch_file(&job.id, &output).await;
+        }
+        job.state = end;
+        job.reason = reason.map(str::to_string);
+        job.reason_facts = facts;
+        if detail.is_some() {
+            job.detail = detail;
+        }
+        job.finished_at = Some(Utc::now());
+        self.store_transcode_job(state, job).await?;
+        Self::transcode_worker_freed(state, worker.as_deref());
+        if let Some(mut run) = state.runs.remove(job_id) {
+            run.update_activity(|activity| {
+                activity.queue = None;
+                activity.outcome_reason = reason.map(str::to_string);
+            })
+            .await;
+            let outcome = match end {
+                TranscodeJobState::Cancelled => JobRunOutcome::Cancelled {
+                    summary_text: None,
+                    summary_json: None,
+                },
+                _ => JobRunOutcome::Failed {
+                    error_text: message.to_string(),
+                },
+            };
+            if let Err(error) = run.finish(outcome).await {
+                warn!(job_id, error = %error, "could not end a transcode job's run");
+            }
+        }
+        info!(
+            job_id,
+            state = end.as_str(),
+            reason = reason.unwrap_or(""),
+            "a transcode job ended"
+        );
+        self.transcode_queue().ring();
+        Ok(())
+    }
+
+    /// The cancel hook's work, and the cancel of a job with no run.
+    pub(crate) async fn cancel_transcode_job_now(&self, job_id: &str) -> AppResult<()> {
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        self.load_transcode_queue(&mut state).await?;
+        if !state.jobs.contains_key(job_id) {
+            return Ok(());
+        }
+        self.end_transcode_job(
+            &mut state,
+            job_id,
+            TranscodeJobState::Cancelled,
+            None,
+            Vec::new(),
+            None,
+            "the transcode job was cancelled",
+        )
+        .await
+    }
+
+    /// The pause hook's work: a queued job is held, a running one stopped on
+    /// its worker. It goes back to the queue when resumed.
+    pub(crate) async fn pause_transcode_job_now(&self, job_id: &str) -> AppResult<()> {
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        self.load_transcode_queue(&mut state).await?;
+        let Some(job) = state.jobs.get(job_id).cloned() else {
+            return Err(not_found(job_id));
+        };
+        match job.state {
+            TranscodeJobState::Paused => {
+                if job.reason.as_deref() == Some(refusal::PAUSED_BY_SCHEDULE) {
+                    // The operator's pause outlasts the schedule's.
+                    let mut job = job;
+                    job.reason = Some(refusal::PAUSED_BY_OPERATOR.to_string());
+                    self.store_transcode_job(&mut state, job).await?;
+                }
+                Ok(())
+            }
+            TranscodeJobState::Queued | TranscodeJobState::Running => {
+                self.pause_transcode_job_with(&mut state, job, refusal::PAUSED_BY_OPERATOR)
+                    .await
+            }
+            _ => Err(state_conflict(&job)),
+        }
+    }
+
+    async fn pause_transcode_job_with(
+        &self,
+        state: &mut QueueState,
+        mut job: TranscodeJob,
+        reason: &'static str,
+    ) -> AppResult<()> {
+        let worker = job.worker_id.take();
+        if let Some(worker) = &worker {
+            self.services
+                .config
+                .transcode_worker_connections
+                .stop_transcode_job(worker, &job.id);
+        }
+        discard_pieces(&mut job, None).await;
+        job.state = TranscodeJobState::Paused;
+        job.reason = Some(reason.to_string());
+        job.reason_facts.clear();
+        let job_id = job.id.clone();
+        self.store_transcode_job(state, job).await?;
+        Self::transcode_worker_freed(state, worker.as_deref());
+        state.marks.remove(&job_id);
+        if let Some(run) = state.runs.get_mut(&job_id) {
+            run.update_activity(|activity| {
+                activity.runs_on = JobRunsOn::Scryer;
+                activity.progress = JobRunProgress::default();
+                activity.queue = Some(JobRunQueueSlot {
+                    position: None,
+                    waiting_for: reason.to_string(),
+                });
+            })
+            .await;
+        }
+        if worker.is_some() {
+            self.transcode_queue().ring();
+        }
+        Ok(())
+    }
+
+    /// The resume hook's work: a paused job goes back to the queue. A job
+    /// whose cancel was asked for stays where it is for the cancel.
+    pub(crate) async fn resume_transcode_job_now(&self, job_id: &str) -> AppResult<()> {
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        self.load_transcode_queue(&mut state).await?;
+        if state
+            .runs
+            .get(job_id)
+            .is_some_and(JobRunHandle::is_cancel_requested)
+        {
+            return Ok(());
+        }
+        let Some(mut job) = state.jobs.get(job_id).cloned() else {
+            return Err(not_found(job_id));
+        };
+        if job.state != TranscodeJobState::Paused {
+            return Ok(());
+        }
+        job.state = TranscodeJobState::Queued;
+        job.reason = None;
+        self.store_transcode_job(&mut state, job).await?;
+        drop(state);
+        queue.ring();
+        Ok(())
+    }
+
+    /// After a resume set the run running: show it queued until it starts.
+    pub(crate) async fn transcode_job_resumed(&self, job_id: &str) {
+        let queue = self.transcode_queue();
+        let state = queue.state.lock().await;
+        if state
+            .jobs
+            .get(job_id)
+            .is_some_and(|job| job.state == TranscodeJobState::Queued)
+        {
+            self.set_transcode_run_status(&state, job_id, JobRunStatus::Queued)
+                .await;
+        }
+    }
+
+    /// Run the dispatcher until `stop`.
+    pub async fn run_transcode_dispatcher(&self, stop: CancellationToken) {
+        let queue = self.transcode_queue();
+        loop {
+            let wait = match self.transcode_dispatch_pass().await {
+                Ok(next) => next.map(|at| (at - Utc::now()).to_std().unwrap_or_default()),
+                Err(error) => {
+                    warn!(error = %error, "a transcode dispatch pass failed");
+                    Some(RETRY_AFTER_ERROR)
+                }
+            };
+            let sleep = async {
+                match wait {
+                    Some(wait) => tokio::time::sleep(wait).await,
+                    None => std::future::pending().await,
+                }
+            };
+            tokio::select! {
+                () = queue.wake.notified() => {}
+                () = sleep => {}
+                () = stop.cancelled() => return,
+            }
+        }
+    }
+
+    /// One pass over the open jobs. Returns when the schedule next changes,
+    /// when that matters to an open job.
+    pub(crate) async fn transcode_dispatch_pass(&self) -> AppResult<Option<DateTime<Utc>>> {
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        self.load_transcode_queue(&mut state).await?;
+        if state.order.is_empty() {
+            return Ok(None);
+        }
+        let settings = self.load_transcode_settings().await?;
+        let now = Utc::now();
+        let allowance = transcode_allowance(settings.paused, &settings.schedule, now, &Local);
+        let views = self.transcode_worker_views_for_dispatch().await?;
+        let views_by_id: HashMap<&str, &TranscodeWorkerView> = views
+            .iter()
+            .map(|view| (view.worker.id.as_str(), view))
+            .collect();
+
+        // Running and paused jobs first: they decide which workers are busy.
+        for job_id in state.order.clone() {
+            let Some(job) = state.jobs.get(&job_id).cloned() else {
+                continue;
+            };
+            match job.state {
+                TranscodeJobState::Running => {
+                    let worker = job.worker_id.as_deref().and_then(|id| views_by_id.get(id));
+                    let gone = worker.is_none_or(|view| {
+                        view.worker.revoked_at.is_some() || view.status == WorkerStatus::Revoked
+                    });
+                    if gone {
+                        info!(job_id = %job.id, "a transcode job's worker was removed or revoked; it goes back to the queue");
+                        self.requeue_transcode_job(&mut state, &job.id, true)
+                            .await?;
+                    } else if !allowance.allowed {
+                        self.pause_transcode_job_with(&mut state, job, refusal::PAUSED_BY_SCHEDULE)
+                            .await?;
+                        self.set_transcode_run_status(&state, &job_id, JobRunStatus::Paused)
+                            .await;
+                    } else {
+                        let slot = worker
+                            .filter(|view| !view.connected)
+                            .map(|_| JobRunQueueSlot {
+                                position: None,
+                                waiting_for: refusal::WAITING_FOR_WORKER_RETURN.to_string(),
+                            });
+                        self.set_transcode_run_slot(&mut state, &job_id, slot).await;
+                    }
+                }
+                TranscodeJobState::Paused
+                    if allowance.allowed
+                        && job.reason.as_deref() == Some(refusal::PAUSED_BY_SCHEDULE) =>
+                {
+                    let mut job = job;
+                    job.state = TranscodeJobState::Queued;
+                    job.reason = None;
+                    self.store_transcode_job(&mut state, job).await?;
+                    self.set_transcode_run_status(&state, &job_id, JobRunStatus::Queued)
+                        .await;
+                }
+                _ => {}
+            }
+        }
+
+        let mut busy: HashSet<String> = state
+            .jobs
+            .values()
+            .filter(|job| job.state == TranscodeJobState::Running)
+            .filter_map(|job| job.worker_id.clone())
+            .collect();
+        let eligible: Vec<&TranscodeWorkerView> = views
+            .iter()
+            .filter(|view| {
+                worker_eligible(view) && !state.holding_elsewhere.contains(&view.worker.id)
+            })
+            .collect();
+        let mut capable_by_key: HashMap<String, Vec<(String, Option<PlannedEncoder>)>> =
+            HashMap::new();
+        let mut position = 0u32;
+        let mut waiting_before = false;
+        for job_id in state.order.clone() {
+            let Some(job) = state.jobs.get(&job_id).cloned() else {
+                continue;
+            };
+            if job.state != TranscodeJobState::Queued {
+                continue;
+            }
+            position += 1;
+            if !allowance.allowed {
+                let waiting_for = match allowance.blocked_by {
+                    Some(TranscodeBlock::Paused) => refusal::WAITING_FOR_PAUSE_SWITCH,
+                    _ => refusal::WAITING_FOR_SCHEDULE,
+                };
+                self.set_transcode_run_slot(
+                    &mut state,
+                    &job_id,
+                    Some(JobRunQueueSlot {
+                        position: Some(position),
+                        waiting_for: waiting_for.to_string(),
+                    }),
+                )
+                .await;
+                continue;
+            }
+            let capable = capable_by_key
+                .entry(capability_key(&job.plan))
+                .or_insert_with(|| {
+                    eligible
+                        .iter()
+                        .filter_map(|view| {
+                            let check_in = view.worker.check_in.as_ref()?;
+                            plan::choose_encoder(&job.plan, check_in)
+                                .map(|encoder| (view.worker.id.clone(), encoder))
+                        })
+                        .collect()
+                });
+            let free = capable
+                .iter()
+                .filter(|(worker, _)| !busy.contains(worker))
+                .map(|(worker, encoder)| (worker.as_str(), *encoder));
+            if let Some((worker_id, encoder)) = choose_worker(free, &state.idle_since) {
+                let worker_id = worker_id.to_string();
+                let view = views_by_id[worker_id.as_str()];
+                self.start_transcode_job_on(&mut state, job, view, encoder)
+                    .await?;
+                busy.insert(worker_id);
+                position -= 1;
+                continue;
+            }
+            let waiting_for = if eligible.is_empty() {
+                refusal::WAITING_FOR_WORKER
+            } else if capable.is_empty() {
+                refusal::WAITING_FOR_CAPABLE_WORKER
+            } else if waiting_before {
+                refusal::WAITING_IN_QUEUE
+            } else {
+                refusal::WAITING_FOR_FREE_WORKER
+            };
+            waiting_before = true;
+            self.set_transcode_run_slot(
+                &mut state,
+                &job_id,
+                Some(JobRunQueueSlot {
+                    position: Some(position),
+                    waiting_for: waiting_for.to_string(),
+                }),
+            )
+            .await;
+        }
+        Ok(allowance.changes_at)
+    }
+
+    /// Give a queued job to a worker and start its first run there.
+    async fn start_transcode_job_on(
+        &self,
+        state: &mut QueueState,
+        mut job: TranscodeJob,
+        view: &TranscodeWorkerView,
+        encoder: Option<PlannedEncoder>,
+    ) -> AppResult<()> {
+        discard_pieces(&mut job, None).await;
+        job.state = TranscodeJobState::Running;
+        job.worker_id = Some(view.worker.id.clone());
+        job.run += 1;
+        job.reason = None;
+        job.reason_facts.clear();
+        job.started_at.get_or_insert_with(Utc::now);
+        let start = TranscodeStart {
+            job_id: job.id.clone(),
+            run: job.run,
+            source_path: crate::stored_paths::stored_path_to_path_buf(&job.source_path),
+            source_size: job.source_size,
+            pass: plan::resolve(&job.plan, encoder),
+        };
+        let job_id = job.id.clone();
+        let source_size = job.source_size;
+        self.store_transcode_job(state, job).await?;
+        state.idle_since.remove(&view.worker.id);
+        state.marks.remove(&job_id);
+        self.set_transcode_run_status(state, &job_id, JobRunStatus::Running)
+            .await;
+        if let Some(run) = state.runs.get_mut(&job_id) {
+            let name = view.worker.name.clone();
+            run.update_activity(|activity| {
+                activity.runs_on = JobRunsOn::Worker(name.clone());
+                activity.queue = None;
+                activity.progress = JobRunProgress {
+                    done: Some(0),
+                    total: i64::try_from(source_size).ok(),
+                    unit: Some(JobProgressUnit::Bytes),
+                    phase: Some(PHASE_ENCODING.to_string()),
+                    ..JobRunProgress::default()
+                };
+            })
+            .await;
+        }
+        info!(job_id = %job_id, worker_id = %view.worker.id, run = start.run, "gave a transcode job to a worker");
+        if !self
+            .services
+            .config
+            .transcode_worker_connections
+            .start_transcode_job(&view.worker.id, &start)
+        {
+            // The worker is given the job when it next opens its control
+            // stream; until then the job waits for it.
+            debug!(job_id = %job_id, worker_id = %view.worker.id, "no control stream took a transcode job");
+        }
+        Ok(())
+    }
+
+    /// The pass a worker runs for a job, from its stored check-in.
+    async fn transcode_pass_for(
+        &self,
+        worker_id: &str,
+        job: &TranscodeJob,
+    ) -> AppResult<Option<TranscodePass>> {
+        let Some(worker) = self
+            .services
+            .config
+            .transcode_workers
+            .get(worker_id)
+            .await?
+        else {
+            return Ok(None);
+        };
+        Ok(worker
+            .check_in
+            .as_ref()
+            .and_then(|check_in| plan::choose_encoder(&job.plan, check_in))
+            .map(|encoder| plan::resolve(&job.plan, encoder)))
+    }
+
+    /// Start the job's next run on the worker it is given to. A worker that
+    /// can no longer run it gives it back to the queue.
+    async fn next_transcode_run(
+        &self,
+        state: &mut QueueState,
+        worker_id: &str,
+        job_id: &str,
+    ) -> AppResult<TranscodeRunAnswer> {
+        let Some(mut job) = state.jobs.get(job_id).cloned() else {
+            return Ok(TranscodeRunAnswer::Drop {
+                job_id: job_id.to_string(),
+            });
+        };
+        let Some(pass) = self.transcode_pass_for(worker_id, &job).await? else {
+            info!(
+                job_id,
+                worker_id,
+                "a transcode worker can no longer run its job; it goes back to the queue"
+            );
+            self.requeue_transcode_job(state, job_id, false).await?;
+            return Ok(TranscodeRunAnswer::Drop {
+                job_id: job_id.to_string(),
+            });
+        };
+        discard_pieces(&mut job, None).await;
+        job.run += 1;
+        let run = job.run;
+        self.store_transcode_job(state, job).await?;
+        state.marks.remove(job_id);
+        Ok(TranscodeRunAnswer::Start {
+            job_id: job_id.to_string(),
+            run,
+            pass,
+        })
+    }
+
+    /// The job a worker holds, when its control stream opens. Its run is
+    /// settled at its next status.
+    pub async fn transcode_assignment_for_worker(
+        &self,
+        worker_id: &str,
+    ) -> AppResult<Option<TranscodeAssignment>> {
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        self.load_transcode_queue(&mut state).await?;
+        state.holding_elsewhere.remove(worker_id);
+        let assignment = state
+            .job_of_worker(worker_id)
+            .map(|job| TranscodeAssignment {
+                job_id: job.id.clone(),
+                run: job.run,
+                source_path: crate::stored_paths::stored_path_to_path_buf(&job.source_path),
+                source_size: job.source_size,
+            });
+        drop(state);
+        queue.ring();
+        Ok(assignment)
+    }
+
+    /// What a worker that reconnected runs, as its status says: `running`
+    /// is the job and run it reports, if any.
+    pub async fn transcode_worker_status(
+        &self,
+        worker_id: &str,
+        running: Option<(&str, Option<u32>)>,
+    ) -> AppResult<TranscodeRunAnswer> {
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        self.load_transcode_queue(&mut state).await?;
+        if running.is_none() && state.holding_elsewhere.remove(worker_id) {
+            queue.ring();
+        }
+        let Some(job) = state.job_of_worker(worker_id).cloned() else {
+            return Ok(match running {
+                Some((job_id, _)) => TranscodeRunAnswer::Drop {
+                    job_id: job_id.to_string(),
+                },
+                None => TranscodeRunAnswer::Nothing,
+            });
+        };
+        if let Some((running_job, run)) = running
+            && running_job == job.id
+            && run == Some(job.run)
+        {
+            return Ok(TranscodeRunAnswer::Continue {
+                job_id: job.id,
+                run: job.run,
+            });
+        }
+        self.next_transcode_run(&mut state, worker_id, &job.id)
+            .await
+    }
+
+    /// Keep an output piece the link wrote and checked. Returns false when
+    /// the job's current run on this worker is not the piece's; the same
+    /// piece again changes nothing.
+    pub async fn record_transcode_piece(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        piece: TranscodePiece,
+    ) -> AppResult<bool> {
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        self.load_transcode_queue(&mut state).await?;
+        let Some(mut job) = state.jobs.get(job_id).cloned() else {
+            return Ok(false);
+        };
+        if job.state != TranscodeJobState::Running
+            || job.worker_id.as_deref() != Some(worker_id)
+            || job.run != piece.run
+        {
+            return Ok(false);
+        }
+        if let Some(held) = job
+            .ledger
+            .pieces
+            .iter_mut()
+            .find(|held| held.run == piece.run && held.segment == piece.segment)
+        {
+            if *held == piece {
+                return Ok(true);
+            }
+            *held = piece;
+        } else {
+            job.ledger.pieces.push(piece);
+        }
+        job.confirmed_segments = job.ledger.video_segments(job.run).len() as u32;
+        self.store_transcode_job(&mut state, job).await?;
+        Ok(true)
+    }
+
+    /// How far the worker has read the source of a running job, for its
+    /// progress and speed.
+    pub async fn transcode_job_read_progress(&self, job_id: &str, done: u64) {
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        let Some(job) = state.jobs.get(job_id) else {
+            return;
+        };
+        if job.state != TranscodeJobState::Running {
+            return;
+        }
+        let total = job.source_size;
+        let now = Instant::now();
+        let mark = match state.marks.get(job_id).copied() {
+            Some(mark) if now.duration_since(mark.at) < RATE_INTERVAL => mark,
+            Some(mark) if done >= mark.done => {
+                let seconds = now.duration_since(mark.at).as_secs_f64();
+                ProgressMark {
+                    at: now,
+                    done,
+                    rate: Some((done - mark.done) as f64 / seconds),
+                }
+            }
+            _ => ProgressMark {
+                at: now,
+                done,
+                rate: None,
+            },
+        };
+        state.marks.insert(job_id.to_string(), mark);
+        let estimated_finish_at = mark
+            .rate
+            .filter(|rate| *rate > 0.0)
+            .and_then(|rate| {
+                let left = total.saturating_sub(done) as f64 / rate;
+                chrono::Duration::from_std(StdDuration::from_secs_f64(left.min(1e9))).ok()
+            })
+            .map(|left| Utc::now() + left);
+        if let Some(run) = state.runs.get_mut(job_id) {
+            run.set_progress(JobRunProgress {
+                done: i64::try_from(done.min(total)).ok(),
+                total: i64::try_from(total).ok(),
+                unit: Some(JobProgressUnit::Bytes),
+                rate: mark.rate,
+                estimated_finish_at,
+                phase: Some(PHASE_ENCODING.to_string()),
+            })
+            .await;
+        }
+    }
+
+    /// A pass ended on a worker.
+    pub async fn transcode_pass_ended(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        run: u32,
+        end: TranscodePassEnd,
+    ) -> AppResult<TranscodeRunAnswer> {
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        self.load_transcode_queue(&mut state).await?;
+        let Some(job) = state.jobs.get(job_id).cloned() else {
+            return Ok(TranscodeRunAnswer::Drop {
+                job_id: job_id.to_string(),
+            });
+        };
+        if job.state != TranscodeJobState::Running || job.worker_id.as_deref() != Some(worker_id) {
+            return Ok(TranscodeRunAnswer::Drop {
+                job_id: job_id.to_string(),
+            });
+        }
+        if job.run != run {
+            // A report of an earlier run, sent again.
+            return Ok(TranscodeRunAnswer::Nothing);
+        }
+        debug!(job_id, worker_id, run, end = %end.code, "a transcode pass ended");
+        let detail = bounded_detail(&end.detail);
+        match end.outcome {
+            TranscodePassOutcome::Done if self.transcode_pieces_complete(&job) => {
+                self.assemble_transcode_job_later(&mut state, job).await?;
+                Ok(TranscodeRunAnswer::Drop {
+                    job_id: job_id.to_string(),
+                })
+            }
+            TranscodePassOutcome::Refused => {
+                let mut facts = vec![RefusalFact::new(refusal::PASS_END_FACT, end.code.clone())];
+                if let Some(guard) = &end.guard {
+                    facts.push(RefusalFact::new(refusal::GUARD_FACT, guard.clone()));
+                }
+                self.end_transcode_job(
+                    &mut state,
+                    job_id,
+                    TranscodeJobState::Failed,
+                    Some(refusal::PASS_REFUSED),
+                    facts,
+                    detail,
+                    "the worker refused the transcode pass",
+                )
+                .await?;
+                Ok(TranscodeRunAnswer::Drop {
+                    job_id: job_id.to_string(),
+                })
+            }
+            TranscodePassOutcome::NotHeld => {
+                self.requeue_transcode_job(&mut state, job_id, false)
+                    .await?;
+                Ok(TranscodeRunAnswer::Drop {
+                    job_id: job_id.to_string(),
+                })
+            }
+            // Stopped by a cancel or by the worker shutting down: a cancel
+            // ends the job elsewhere, and a worker coming back gets a new run.
+            TranscodePassOutcome::Cancelled => Ok(TranscodeRunAnswer::Nothing),
+            TranscodePassOutcome::Done | TranscodePassOutcome::Failed => {
+                let mut job = job;
+                job.failed_runs += 1;
+                job.detail = detail.clone();
+                let failed_runs = job.failed_runs;
+                self.store_transcode_job(&mut state, job).await?;
+                if failed_runs >= MAX_RUNS {
+                    self.end_transcode_job(
+                        &mut state,
+                        job_id,
+                        TranscodeJobState::Failed,
+                        Some(refusal::PASS_FAILED),
+                        vec![
+                            RefusalFact::new(refusal::PASS_END_FACT, end.code.clone()),
+                            RefusalFact::new(refusal::MAX_RUNS_FACT, MAX_RUNS.to_string()),
+                        ],
+                        detail,
+                        "the transcode kept failing on its worker",
+                    )
+                    .await?;
+                    return Ok(TranscodeRunAnswer::Drop {
+                        job_id: job_id.to_string(),
+                    });
+                }
+                self.next_transcode_run(&mut state, worker_id, job_id).await
+            }
+        }
+    }
+
+    /// Whether the job's current run delivered every piece its plan makes.
+    fn transcode_pieces_complete(&self, job: &TranscodeJob) -> bool {
+        let video = job.plan.video.is_none() || !job.ledger.video_segments(job.run).is_empty();
+        let side = job.plan.tracks.is_empty() || job.ledger.side(job.run).is_some();
+        video && side
+    }
+
+    /// A worker did not take a pushed job.
+    pub async fn transcode_job_refused_by_worker(
+        &self,
+        worker_id: &str,
+        job_id: &str,
+        refused: TranscodeWorkerRefusal,
+    ) -> AppResult<()> {
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        self.load_transcode_queue(&mut state).await?;
+        let given = state.jobs.get(job_id).is_some_and(|job| {
+            job.state == TranscodeJobState::Running && job.worker_id.as_deref() == Some(worker_id)
+        });
+        if !given {
+            return Ok(());
+        }
+        match refused {
+            TranscodeWorkerRefusal::HoldsAnother => {
+                state.holding_elsewhere.insert(worker_id.to_string());
+                self.requeue_transcode_job(&mut state, job_id, false).await
+            }
+            TranscodeWorkerRefusal::SourceSizeOutOfRange => {
+                self.end_transcode_job(
+                    &mut state,
+                    job_id,
+                    TranscodeJobState::Refused,
+                    Some(refusal::SOURCE_SIZE_OUT_OF_RANGE),
+                    Vec::new(),
+                    None,
+                    "the source is larger or smaller than a worker takes",
+                )
+                .await
+            }
+            TranscodeWorkerRefusal::Other => {
+                self.end_transcode_job(
+                    &mut state,
+                    job_id,
+                    TranscodeJobState::Failed,
+                    Some(refusal::WORKER_REFUSED),
+                    Vec::new(),
+                    None,
+                    "the worker would not take the transcode job",
+                )
+                .await
+            }
+        }
+    }
+
+    /// A worker parked a job: if it is the job given to that worker, the job
+    /// fails.
+    pub async fn transcode_job_parked(&self, worker_id: &str, job_id: &str) -> AppResult<()> {
+        self.transcode_job_refused_by_worker(worker_id, job_id, TranscodeWorkerRefusal::Other)
+            .await
+    }
+
+    /// Move a job whose pieces are all in to `Assembling`, and join them on
+    /// a task of their own.
+    async fn assemble_transcode_job_later(
+        &self,
+        state: &mut QueueState,
+        mut job: TranscodeJob,
+    ) -> AppResult<()> {
+        let worker = job.worker_id.take();
+        let run = job.run;
+        // Pieces of earlier runs are not part of the join.
+        discard_pieces(&mut job, Some(run)).await;
+        job.state = TranscodeJobState::Assembling;
+        job.reason = None;
+        job.reason_facts.clear();
+        let job_id = job.id.clone();
+        self.store_transcode_job(state, job).await?;
+        Self::transcode_worker_freed(state, worker.as_deref());
+        state.marks.remove(&job_id);
+        if let Some(run) = state.runs.get_mut(&job_id) {
+            run.update_activity(|activity| {
+                activity.runs_on = JobRunsOn::Scryer;
+                activity.progress = JobRunProgress {
+                    phase: Some(PHASE_ASSEMBLING.to_string()),
+                    ..JobRunProgress::default()
+                };
+            })
+            .await;
+        }
+        self.spawn_transcode_assembly(job_id);
+        self.transcode_queue().ring();
+        Ok(())
+    }
+
+    fn spawn_transcode_assembly(&self, job_id: String) {
+        let app = self.clone();
+        tokio::spawn(async move {
+            if let Err(error) = app.assemble_transcode_job(&job_id).await {
+                warn!(job_id = %job_id, error = %error, "could not finish a transcode job's join");
+            }
+        });
+    }
+
+    /// Join a job's pieces in Scryer's scratch. Without a join in this
+    /// build the job keeps its pieces and waits; its run ends with a
+    /// warning so it does not show as running.
+    async fn assemble_transcode_job(&self, job_id: &str) -> AppResult<()> {
+        let assembler = self.services.config.transcode_assembler.clone();
+        let queue = self.transcode_queue();
+        let request = {
+            let mut state = queue.state.lock().await;
+            let Some(job) = state.jobs.get(job_id).cloned() else {
+                return Ok(());
+            };
+            if job.state != TranscodeJobState::Assembling {
+                return Ok(());
+            }
+            if !assembler.available() {
+                let mut job = job;
+                job.reason = Some(refusal::ASSEMBLY_UNAVAILABLE.to_string());
+                self.store_transcode_job(&mut state, job).await?;
+                if let Some(mut run) = state.runs.remove(job_id) {
+                    run.update_activity(|activity| {
+                        activity.outcome_reason = Some(refusal::ASSEMBLY_UNAVAILABLE.to_string());
+                    })
+                    .await;
+                    run.finish(JobRunOutcome::Finished {
+                        summary_text: Some(
+                            "Every piece is in; this build cannot join them yet.".to_string(),
+                        ),
+                        summary_json: None,
+                        library_scan_progress: None,
+                        status: Some(JobRunStatus::Warning),
+                    })
+                    .await?;
+                }
+                return Ok(());
+            }
+            let segments: Vec<PathBuf> = job
+                .ledger
+                .video_segments(job.run)
+                .iter()
+                .map(|piece| PathBuf::from(&piece.path))
+                .collect();
+            let side = job
+                .ledger
+                .side(job.run)
+                .map(|piece| PathBuf::from(&piece.path));
+            let output = segments
+                .first()
+                .or(side.as_ref())
+                .and_then(|path| path.parent())
+                .map(|dir| dir.join(format!("r{}-joined.mkv", job.run)));
+            let Some(output) = output else {
+                return self
+                    .end_transcode_job(
+                        &mut state,
+                        job_id,
+                        TranscodeJobState::Failed,
+                        Some(refusal::ASSEMBLY_FAILED),
+                        Vec::new(),
+                        None,
+                        "the transcode has no pieces to join",
+                    )
+                    .await;
+            };
+            // Recorded before the join writes it, so a cancel meanwhile
+            // deletes it by this exact path.
+            let mut job = job;
+            job.output_path = Some(output.to_string_lossy().into_owned());
+            let request = AssemblyRequest {
+                job_id: job.id.clone(),
+                video_segments: segments,
+                side,
+                output,
+            };
+            self.store_transcode_job(&mut state, job).await?;
+            request
+        };
+        let output = request.output.clone();
+        let result = assembler.assemble(request).await;
+        let mut state = queue.state.lock().await;
+        let Some(mut job) = state
+            .jobs
+            .get(job_id)
+            .cloned()
+            .filter(|job| job.state == TranscodeJobState::Assembling)
+        else {
+            // Cancelled meanwhile: the join's output is this job's own file.
+            remove_scratch_file(job_id, &output.to_string_lossy()).await;
+            return Ok(());
+        };
+        match result {
+            Ok(file) => {
+                discard_pieces(&mut job, Some(u32::MAX)).await;
+                job.state = TranscodeJobState::Assembled;
+                job.output_size = Some(file.size);
+                job.output_blake3 = Some(file.blake3);
+                job.finished_at = Some(Utc::now());
+                job.reason = None;
+                self.store_transcode_job(&mut state, job).await?;
+                if let Some(run) = state.runs.remove(job_id) {
+                    run.finish(JobRunOutcome::Finished {
+                        summary_text: None,
+                        summary_json: None,
+                        library_scan_progress: None,
+                        status: None,
+                    })
+                    .await?;
+                }
+                info!(job_id, "assembled a transcode job");
+                Ok(())
+            }
+            Err(failure) => {
+                let facts = failure
+                    .code
+                    .map(|code| vec![RefusalFact::new(refusal::JOIN_REASON_FACT, code)])
+                    .unwrap_or_default();
+                self.end_transcode_job(
+                    &mut state,
+                    job_id,
+                    TranscodeJobState::Failed,
+                    Some(refusal::ASSEMBLY_FAILED),
+                    facts,
+                    bounded_detail(&failure.detail),
+                    "joining the transcode's pieces failed",
+                )
+                .await
+            }
+        }
+    }
+
+    /// Delete failed, refused and cancelled jobs past history retention.
+    /// Part of housekeeping.
+    pub(crate) async fn purge_ended_transcode_jobs(
+        &self,
+        keep_forever: bool,
+        retention_days: i64,
+    ) -> u64 {
+        if keep_forever {
+            return 0;
+        }
+        let before = Utc::now() - chrono::Duration::days(retention_days.max(0));
+        match self
+            .services
+            .config
+            .transcode_jobs
+            .delete_ended_before(before)
+            .await
+        {
+            Ok(purged) => {
+                if purged > 0 {
+                    info!(
+                        purged,
+                        "deleted ended transcode jobs past history retention"
+                    );
+                }
+                purged
+            }
+            Err(error) => {
+                warn!(error = %error, "could not delete ended transcode jobs");
+                0
+            }
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn the_worker_idle_longest_is_chosen_and_a_never_used_one_first() {
+        let at =
+            |seconds: i64| DateTime::<Utc>::from_timestamp(1_800_000_000 + seconds, 0).unwrap();
+        let idle_since = HashMap::from([
+            ("worker-a".to_string(), at(30)),
+            ("worker-b".to_string(), at(10)),
+            ("worker-c".to_string(), at(20)),
+        ]);
+        let chosen = |ids: &[&'static str]| {
+            choose_worker(ids.iter().map(|id| (*id, None)), &idle_since).map(|(id, _)| id)
+        };
+        assert_eq!(
+            chosen(&["worker-a", "worker-b", "worker-c"]),
+            Some("worker-b")
+        );
+        assert_eq!(chosen(&["worker-a", "worker-c"]), Some("worker-c"));
+        assert_eq!(
+            chosen(&["worker-a", "worker-z", "worker-b"]),
+            Some("worker-z"),
+            "a worker never given a job counts as idle longest"
+        );
+        assert_eq!(
+            chosen(&["worker-y", "worker-x"]),
+            Some("worker-x"),
+            "then by id"
+        );
+        assert_eq!(chosen(&[]), None);
+    }
+
+    #[test]
+    fn a_long_detail_keeps_its_end() {
+        let detail = format!("{}tail", "é".repeat(MAX_DETAIL_BYTES));
+        let kept = bounded_detail(&detail).unwrap();
+        assert!(kept.len() <= MAX_DETAIL_BYTES);
+        assert!(kept.ends_with("tail"));
+        assert_eq!(bounded_detail("  "), None);
+    }
+}

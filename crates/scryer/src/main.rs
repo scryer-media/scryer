@@ -2087,6 +2087,16 @@ async fn bootstrap_application(
     }
     start_transcode_link(&transcode_link, &app_use_case, &restore_workers).await;
     {
+        // Waits on its wake, so it does nothing while no job is open.
+        let dispatch_app = app_use_case.clone();
+        let dispatch_shutdown = restore_workers.shutdown_workers.child_token();
+        restore_workers.spawn_worker(async move {
+            dispatch_app
+                .run_transcode_dispatcher(dispatch_shutdown)
+                .await;
+        });
+    }
+    {
         let runtime = image_proxy_runtime.clone();
         let maintenance_app = app_use_case.clone();
         let maintenance_shutdown = restore_workers.shutdown_workers.child_token();

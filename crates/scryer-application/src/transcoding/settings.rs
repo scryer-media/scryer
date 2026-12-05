@@ -30,7 +30,7 @@ pub struct TranscodeSettingsState {
 }
 
 impl AppUseCase {
-    async fn load_transcode_settings(&self) -> AppResult<TranscodeSettings> {
+    pub(crate) async fn load_transcode_settings(&self) -> AppResult<TranscodeSettings> {
         Ok(TranscodeSettings {
             paused: self
                 .read_setting_bool_value(TRANSCODE_PAUSED_KEY, None)
@@ -98,6 +98,7 @@ impl AppUseCase {
             )
             .await?;
 
+        self.ring_transcode_queue();
         self.emit_configuration_changed_event(
             actor,
             "transcode_settings",

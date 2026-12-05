@@ -96,6 +96,8 @@ pub enum JobKeyValue {
     InteractiveReleaseSearch,
     /// One read of a Sonarr, Radarr or Prowlarr instance ahead of an import.
     ExternalImportWarmup,
+    /// One transcode of one media file with a transcode profile.
+    Transcode,
     /// A user-defined scheduled script; each script is told apart by its
     /// `customJobId`.
     CustomJob,

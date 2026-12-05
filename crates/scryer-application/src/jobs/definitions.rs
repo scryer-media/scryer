@@ -305,6 +305,21 @@ pub struct JobRunActivity {
     pub progress: JobRunProgress,
     /// Reason code of how the run ended, when the outcome has one.
     pub outcome_reason: Option<String>,
+    /// Where a queued run stands in its lane and what it waits for, or why
+    /// a held run is held. Kept in memory for active runs only; never
+    /// stored.
+    #[serde(default, skip)]
+    pub queue: Option<JobRunQueueSlot>,
+}
+
+/// A queued or held run's place in its lane.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct JobRunQueueSlot {
+    /// 1 for the next run of the lane to start; `None` for a held run that
+    /// is not waiting in order.
+    pub position: Option<u32>,
+    /// A stable code for what the run waits for.
+    pub waiting_for: String,
 }
 
 /// Which controls a run honours. Held in memory for active runs only.
@@ -336,6 +351,9 @@ pub trait JobRunControlHooks: Send + Sync {
             "this run cannot be paused",
         ))
     }
+    /// Called once a resume has set the run's status back to running, for
+    /// work that waits in a queue and shows its own status from there.
+    async fn resumed(&self) {}
 }
 
 /// What the tracker holds for a registered run while it is active.
@@ -433,6 +451,9 @@ pub enum JobKey {
     InteractiveReleaseSearch,
     /// One read of a Sonarr, Radarr or Prowlarr instance ahead of an import.
     ExternalImportWarmup,
+    /// One transcode of one media file with one transcode profile, from the
+    /// moment it is queued until it ends.
+    Transcode,
     /// A user-defined scheduled script. Every one shares this key and is told
     /// apart by its operation type, `custom_job:<script id>`; it is never in
     /// [`ALL_JOB_KEYS`] because its definitions come from the scripts table.
@@ -502,6 +523,7 @@ impl JobKey {
             Self::BackupRestore => "backup_restore",
             Self::InteractiveReleaseSearch => "interactive_release_search",
             Self::ExternalImportWarmup => "external_import_warmup",
+            Self::Transcode => "transcode",
         }
     }
 
@@ -552,6 +574,7 @@ impl JobKey {
             "backup_restore" => Some(Self::BackupRestore),
             "interactive_release_search" => Some(Self::InteractiveReleaseSearch),
             "external_import_warmup" => Some(Self::ExternalImportWarmup),
+            "transcode" => Some(Self::Transcode),
             _ => None,
         }
     }
@@ -603,6 +626,7 @@ impl JobKey {
             Self::BackupRestore => "Backup Restore",
             Self::InteractiveReleaseSearch => "Interactive Search",
             Self::ExternalImportWarmup => "Import Source Read",
+            Self::Transcode => "Transcode",
         }
     }
 
@@ -699,6 +723,7 @@ impl JobKey {
             Self::ExternalImportWarmup => {
                 "Read titles and settings from Sonarr, Radarr or Prowlarr ahead of an import."
             }
+            Self::Transcode => "Re-encode one media file with a transcode profile.",
         }
     }
 
@@ -734,6 +759,7 @@ impl JobKey {
             | Self::ExternalRuleImport
             | Self::BackupRestore
             | Self::ExternalImportWarmup => JobCategory::System,
+            Self::Transcode => JobCategory::Library,
             Self::DownloadImport
             | Self::ManualImport
             | Self::PosterOverlayReconcile
@@ -804,7 +830,8 @@ impl JobKey {
             | Self::TitleHydration
             | Self::BackupRestore
             | Self::InteractiveReleaseSearch
-            | Self::ExternalImportWarmup => JobScheduleKind::Manual,
+            | Self::ExternalImportWarmup
+            | Self::Transcode => JobScheduleKind::Manual,
         }
     }
 
@@ -856,6 +883,7 @@ impl JobKey {
             Self::ExternalImportWarmup => {
                 "When an import from Sonarr, Radarr or Prowlarr is prepared"
             }
+            Self::Transcode => "When a transcode is queued",
         }
     }
 
@@ -919,6 +947,7 @@ impl JobKey {
                 | Self::BackupRestore
                 | Self::InteractiveReleaseSearch
                 | Self::ExternalImportWarmup
+                | Self::Transcode
         )
     }
 
@@ -1466,6 +1495,29 @@ impl JobRunTracker {
         };
         let _ = self.broadcast.send(run.clone());
         Some(run.status)
+    }
+
+    /// Change an active run's live activity and announce it when it changed.
+    /// Returns false when no active run has this id.
+    pub(crate) async fn update_activity(
+        &self,
+        run_id: &str,
+        change: impl FnOnce(&mut JobRunActivity),
+    ) -> bool {
+        let run = {
+            let mut state = self.state.lock().await;
+            let Some(run) = state.active_runs.get_mut(run_id) else {
+                return false;
+            };
+            let before = run.activity.clone();
+            change(&mut run.activity);
+            if run.activity == before {
+                return true;
+            }
+            run.clone()
+        };
+        let _ = self.broadcast.send(run);
+        true
     }
 
     /// Replace an active run's typed progress and announce it. Pushes are

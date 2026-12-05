@@ -1,0 +1,804 @@
+//! The transcode queue: jobs queued, shown in activity, given to workers,
+//! paused, cancelled and ended, against in-memory stores and a recording
+//! stand-in for the worker link. Each dispatch pass is run by the test, so
+//! nothing races a background dispatcher.
+
+use std::sync::Mutex as StdMutex;
+
+use chrono::Utc;
+use scryer_media_types::{AnalysisDetails, StreamDetail, StreamKind};
+
+use super::*;
+use crate::transcode_profiles::tests::{simple_audio, simple_video};
+use crate::transcode_profiles::{TranscodeEncoder, TranscodeHardware, TranscodeProfileDraft};
+use crate::transcoding::TranscodeSettings;
+use crate::transcoding::jobs::plan::PlannedEncoder;
+use crate::transcoding::jobs::{
+    InMemoryTranscodeJobRepository, MAX_RUNS, TranscodeJob, TranscodeJobQuery, TranscodeJobState,
+    TranscodePassEnd, TranscodePassOutcome, TranscodePiece, TranscodeRunAnswer, TranscodeStart,
+    refusal,
+};
+use crate::transcoding::workers::check_in::WorkerFfmpeg;
+use crate::transcoding::workers::{
+    FfmpegSource, InMemoryTranscodeWorkerRepository, LINK_PROTOCOL_VERSION, LiveTranscodeWorker,
+    MIN_FFMPEG_RELEASE, TranscodeWorkerConnections, WorkerCheckIn, WorkerProtocolRange,
+};
+
+/// Stands in for the worker link: which workers are connected, and what
+/// Scryer told them.
+#[derive(Default)]
+struct RecordingLink {
+    live: StdMutex<HashMap<String, LiveTranscodeWorker>>,
+    started: StdMutex<Vec<(String, TranscodeStart)>>,
+    stopped: StdMutex<Vec<(String, String)>>,
+}
+
+#[async_trait::async_trait]
+impl TranscodeWorkerConnections for RecordingLink {
+    async fn end_connections(&self, worker_id: &str) {
+        self.live.lock().unwrap().remove(worker_id);
+    }
+
+    fn live(&self) -> HashMap<String, LiveTranscodeWorker> {
+        self.live.lock().unwrap().clone()
+    }
+
+    fn start_transcode_job(&self, worker_id: &str, start: &TranscodeStart) -> bool {
+        self.started
+            .lock()
+            .unwrap()
+            .push((worker_id.to_string(), start.clone()));
+        true
+    }
+
+    fn stop_transcode_job(&self, worker_id: &str, job_id: &str) {
+        self.stopped
+            .lock()
+            .unwrap()
+            .push((worker_id.to_string(), job_id.to_string()));
+    }
+}
+
+impl RecordingLink {
+    fn connect(&self, worker_id: &str) {
+        self.live.lock().unwrap().insert(
+            worker_id.to_string(),
+            LiveTranscodeWorker {
+                last_seen_at: Utc::now(),
+                status: None,
+            },
+        );
+    }
+
+    fn disconnect(&self, worker_id: &str) {
+        self.live.lock().unwrap().remove(worker_id);
+    }
+
+    fn started_on(&self, job_id: &str) -> Vec<(String, u32)> {
+        self.started
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|(_, start)| start.job_id == job_id)
+            .map(|(worker, start)| (worker.clone(), start.run))
+            .collect()
+    }
+
+    fn was_stopped(&self, worker_id: &str, job_id: &str) -> bool {
+        self.stopped
+            .lock()
+            .unwrap()
+            .iter()
+            .any(|(worker, job)| worker == worker_id && job == job_id)
+    }
+}
+
+struct Fixture {
+    app: AppUseCase,
+    admin: User,
+    workers: Arc<InMemoryTranscodeWorkerRepository>,
+    link: Arc<RecordingLink>,
+    files: Arc<MockMediaFileRepo>,
+}
+
+fn fixture() -> Fixture {
+    let (app, admin) = bootstrap();
+    let files = Arc::new(MockMediaFileRepo::default());
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let mut app = app.with_test_overrides(|services| {
+        services
+            .with_media_files(files.clone())
+            .with_job_runs(job_runs.clone())
+    });
+    let workers = Arc::new(InMemoryTranscodeWorkerRepository::default());
+    let link = Arc::new(RecordingLink::default());
+    app.services.config.transcode_workers = workers.clone();
+    app.services.config.transcode_worker_connections = link.clone();
+    app.services.config.transcode_jobs = Arc::new(InMemoryTranscodeJobRepository::default());
+    app.services.config.transcode_queue = Arc::default();
+    // Never reached: nothing here looks the newest release up.
+    app.services.config.transcode_worker_releases = Arc::new(
+        crate::transcoding::workers::WorkerReleaseLookup::new("http://127.0.0.1:9/unused"),
+    );
+    Fixture {
+        app,
+        admin,
+        workers,
+        link,
+        files,
+    }
+}
+
+fn analysed_source() -> AnalysisDetails {
+    AnalysisDetails {
+        container_format: Some("matroska".to_string()),
+        streams: vec![
+            StreamDetail {
+                kind: StreamKind::Video,
+                codec: Some("hevc".into()),
+                width: Some(1920),
+                height: Some(1080),
+                ..Default::default()
+            },
+            StreamDetail {
+                kind: StreamKind::Audio,
+                codec: Some("aac".into()),
+                channels: Some(2),
+                ..Default::default()
+            },
+        ],
+        ..Default::default()
+    }
+}
+
+impl Fixture {
+    async fn media_file(&self, id: &str) -> String {
+        self.files.store.lock().await.push(TitleMediaFile {
+            id: id.to_string(),
+            title_id: format!("title-of-{id}"),
+            file_path: format!("/synthetic-library/{id}.mkv"),
+            size_bytes: 4_000_000,
+            analysis_details: analysed_source(),
+            ..Default::default()
+        });
+        id.to_string()
+    }
+
+    async fn profile(&self, name: &str, hardware: TranscodeHardware) -> String {
+        // The hardware choice is offered from the intermediate level up.
+        let mut video = simple_video();
+        video.hardware = hardware;
+        video.quality_preset = None;
+        video.quality_scale = Some(7);
+        video.hdr = crate::transcode_profiles::TranscodeHdr::Keep;
+        let mut audio = simple_audio();
+        audio.quality_preset = None;
+        audio.bitrate_per_channel_kbps = Some(64);
+        self.app
+            .create_transcode_profile(
+                &self.admin,
+                TranscodeProfileDraft {
+                    name: name.to_string(),
+                    encoder: TranscodeEncoder::RemoteWorker,
+                    level: crate::transcode_profiles::TranscodeLevel::Intermediate,
+                    video: Some(video),
+                    audio: Some(audio),
+                },
+            )
+            .await
+            .expect("profile created")
+            .id
+    }
+
+    /// A registered, enrolled worker that checked in with `check_in`, and
+    /// is connected.
+    async fn worker(&self, name: &str, check_in: WorkerCheckIn) -> String {
+        let id = self
+            .app
+            .register_transcode_worker(&self.admin, name)
+            .await
+            .expect("registered")
+            .worker
+            .worker
+            .id;
+        self.workers.mark_enrolled(&id).await;
+        self.app
+            .record_transcode_worker_check_in(
+                &id,
+                Some("1.0.0"),
+                Some(WorkerProtocolRange {
+                    current: LINK_PROTOCOL_VERSION,
+                    min: LINK_PROTOCOL_VERSION,
+                }),
+                None,
+                check_in,
+            )
+            .await
+            .expect("checked in");
+        self.link.connect(&id);
+        id
+    }
+
+    async fn queue(&self, file: &str, profile: &str) -> TranscodeJob {
+        self.app
+            .queue_transcode_job(&self.admin, file, profile)
+            .await
+            .expect("queued")
+    }
+
+    async fn pass(&self) {
+        self.app
+            .transcode_dispatch_pass()
+            .await
+            .expect("dispatch pass");
+    }
+
+    async fn job(&self, id: &str) -> TranscodeJob {
+        self.app
+            .transcode_job(&self.admin, id)
+            .await
+            .expect("job read")
+    }
+
+    async fn run(&self, job: &TranscodeJob) -> Option<JobRun> {
+        let run_id = job.job_run_id.as_deref().expect("the job has a run");
+        self.app
+            .runtime
+            .jobs
+            .job_run_tracker
+            .active_run(run_id)
+            .await
+    }
+
+    async fn waiting_for(&self, job: &TranscodeJob) -> Option<(Option<u32>, String)> {
+        self.run(job)
+            .await
+            .expect("the run is active")
+            .activity
+            .queue
+            .map(|slot| (slot.position, slot.waiting_for))
+    }
+}
+
+fn ffmpeg_with(encoders: &[&str]) -> WorkerFfmpeg {
+    WorkerFfmpeg {
+        found: true,
+        release: Some(MIN_FFMPEG_RELEASE),
+        source: FfmpegSource::Jellyfin,
+        encoders: encoders.iter().map(|name| name.to_string()).collect(),
+        ..WorkerFfmpeg::default()
+    }
+}
+
+fn software_worker() -> WorkerCheckIn {
+    WorkerCheckIn {
+        ffmpeg: ffmpeg_with(&[PlannedEncoder::SvtAv1.ffmpeg_name()]),
+        ..WorkerCheckIn::default()
+    }
+}
+
+fn hardware_only_worker() -> WorkerCheckIn {
+    WorkerCheckIn {
+        ffmpeg: ffmpeg_with(&[
+            PlannedEncoder::SvtAv1.ffmpeg_name(),
+            PlannedEncoder::Av1Nvenc.ffmpeg_name(),
+        ]),
+        hardware_encoders_passed: vec![PlannedEncoder::Av1Nvenc.ffmpeg_name().to_string()],
+        hardware_only: true,
+        ..WorkerCheckIn::default()
+    }
+}
+
+fn pass_end(outcome: TranscodePassOutcome, code: &str) -> TranscodePassEnd {
+    TranscodePassEnd {
+        outcome,
+        code: code.to_string(),
+        guard: None,
+        detail: "synthetic worker detail".to_string(),
+    }
+}
+
+#[tokio::test]
+async fn a_queued_job_shows_in_activity_with_what_it_waits_for() {
+    let f = fixture();
+    let file = f.media_file("file-one").await;
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let job = f.queue(&file, &profile).await;
+    assert_eq!(job.state, TranscodeJobState::Queued);
+
+    let run = f
+        .run(&job)
+        .await
+        .expect("the run shows from the moment it is queued");
+    assert_eq!(run.job_key, JobKey::Transcode);
+    assert_eq!(run.status, JobRunStatus::Queued);
+    assert_eq!(
+        run.activity.subject.media_file_id.as_deref(),
+        Some("file-one")
+    );
+
+    f.pass().await;
+    assert_eq!(
+        f.waiting_for(&job).await,
+        Some((Some(1), refusal::WAITING_FOR_WORKER.to_string()))
+    );
+
+    let error = f
+        .app
+        .queue_transcode_job(&f.admin, &file, &profile)
+        .await
+        .expect_err("a file has one open job at most");
+    assert_eq!(error.validation_reason(), Some(refusal::ALREADY_QUEUED));
+
+    let listed = f
+        .app
+        .list_transcode_jobs(
+            &f.admin,
+            TranscodeJobQuery {
+                states: vec![TranscodeJobState::Queued],
+                ..TranscodeJobQuery::default()
+            },
+        )
+        .await
+        .expect("listed");
+    assert_eq!(listed.jobs.len(), 1);
+    assert!(!listed.has_more);
+}
+
+#[tokio::test]
+async fn jobs_need_system_settings_permission() {
+    let f = fixture();
+    let file = f.media_file("file-one").await;
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let mut user = test_admin_user();
+    user.authorization.app = AppPermissionMask::from_permissions([AppPermission::ManageUsers]);
+    assert!(
+        f.app
+            .queue_transcode_job(&user, &file, &profile)
+            .await
+            .is_err()
+    );
+    assert!(
+        f.app
+            .list_transcode_jobs(&user, TranscodeJobQuery::default())
+            .await
+            .is_err()
+    );
+}
+
+#[tokio::test]
+async fn each_worker_runs_one_job_and_the_rest_wait_in_order() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let first_worker = f.worker("First", software_worker()).await;
+    let second_worker = f.worker("Second", software_worker()).await;
+    let mut jobs = Vec::new();
+    for name in ["file-a", "file-b", "file-c", "file-d"] {
+        let file = f.media_file(name).await;
+        jobs.push(f.queue(&file, &profile).await);
+    }
+
+    f.pass().await;
+    let a = f.job(&jobs[0].id).await;
+    let b = f.job(&jobs[1].id).await;
+    assert_eq!(a.state, TranscodeJobState::Running);
+    assert_eq!(b.state, TranscodeJobState::Running);
+    assert_ne!(a.worker_id, b.worker_id, "one job per worker");
+    let given: HashSet<String> = [a.worker_id.clone().unwrap(), b.worker_id.clone().unwrap()]
+        .into_iter()
+        .collect();
+    assert_eq!(given, HashSet::from([first_worker, second_worker]));
+    let (worker, run) = f.link.started_on(&a.id).remove(0);
+    assert_eq!(Some(worker), a.worker_id);
+    assert_eq!(run, 1);
+    let running = f.run(&a).await.expect("active");
+    assert_eq!(running.status, JobRunStatus::Running);
+    assert_eq!(running.activity.queue, None);
+
+    assert_eq!(
+        f.waiting_for(&jobs[2]).await,
+        Some((Some(1), refusal::WAITING_FOR_FREE_WORKER.to_string()))
+    );
+    assert_eq!(
+        f.waiting_for(&jobs[3]).await,
+        Some((Some(2), refusal::WAITING_IN_QUEUE.to_string()))
+    );
+}
+
+#[tokio::test]
+async fn a_hardware_only_worker_never_gets_a_software_job() {
+    let f = fixture();
+    let profile = f.profile("Software", TranscodeHardware::CpuOnly).await;
+    f.worker("Graphics box", hardware_only_worker()).await;
+    let file = f.media_file("file-one").await;
+    let job = f.queue(&file, &profile).await;
+
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Queued);
+    assert_eq!(
+        f.waiting_for(&job).await,
+        Some((Some(1), refusal::WAITING_FOR_CAPABLE_WORKER.to_string()))
+    );
+
+    let cpu = f.worker("Cpu box", software_worker()).await;
+    f.pass().await;
+    let running = f.job(&job.id).await;
+    assert_eq!(running.worker_id.as_deref(), Some(cpu.as_str()));
+    let start = f.link.started.lock().unwrap()[0].1.clone();
+    assert_eq!(
+        start.pass.video.expect("the video is encoded").encoder,
+        PlannedEncoder::SvtAv1
+    );
+}
+
+#[tokio::test]
+async fn the_pause_switch_pauses_running_jobs_and_holds_queued_ones() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let first = f.queue(&f.media_file("file-a").await, &profile).await;
+    let second = f.queue(&f.media_file("file-b").await, &profile).await;
+    f.pass().await;
+    assert_eq!(f.job(&first.id).await.state, TranscodeJobState::Running);
+
+    let paused = TranscodeSettings {
+        paused: true,
+        ..TranscodeSettings::default()
+    };
+    f.app
+        .update_transcode_settings(&f.admin, paused)
+        .await
+        .expect("saved");
+    f.pass().await;
+    let held = f.job(&first.id).await;
+    assert_eq!(
+        held.state,
+        TranscodeJobState::Paused,
+        "paused, never cancelled"
+    );
+    assert_eq!(held.reason.as_deref(), Some(refusal::PAUSED_BY_SCHEDULE));
+    assert!(f.link.was_stopped(&worker, &first.id));
+    assert_eq!(
+        f.run(&first).await.expect("active").status,
+        JobRunStatus::Paused
+    );
+    assert_eq!(
+        f.waiting_for(&second).await,
+        Some((Some(1), refusal::WAITING_FOR_PAUSE_SWITCH.to_string()))
+    );
+
+    f.app
+        .update_transcode_settings(&f.admin, TranscodeSettings::default())
+        .await
+        .expect("saved");
+    f.pass().await;
+    let resumed = f.job(&first.id).await;
+    assert_eq!(
+        resumed.state,
+        TranscodeJobState::Running,
+        "it keeps its place"
+    );
+    assert_eq!(resumed.run, 2);
+    assert_eq!(f.job(&second.id).await.state, TranscodeJobState::Queued);
+}
+
+#[tokio::test]
+async fn cancel_is_the_runs_common_cancel() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+
+    let run_id = job.job_run_id.clone().unwrap();
+    f.app
+        .cancel_job_run(&f.admin, &run_id)
+        .await
+        .expect("cancelled");
+    let cancelled = f.job(&job.id).await;
+    assert_eq!(cancelled.state, TranscodeJobState::Cancelled);
+    assert!(cancelled.finished_at.is_some());
+    assert!(f.link.was_stopped(&worker, &job.id));
+    assert!(f.run(&job).await.is_none(), "its run ended");
+
+    let error = f
+        .app
+        .cancel_transcode_job(&f.admin, &job.id)
+        .await
+        .expect_err("an ended job cannot be cancelled again");
+    assert_eq!(error.validation_reason(), Some(refusal::STATE_CONFLICT));
+}
+
+#[tokio::test]
+async fn pause_and_resume_go_through_the_runs_controls() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    let run_id = job.job_run_id.clone().unwrap();
+
+    f.app
+        .pause_job_run(&f.admin, &run_id)
+        .await
+        .expect("paused");
+    let paused = f.job(&job.id).await;
+    assert_eq!(paused.state, TranscodeJobState::Paused);
+    assert_eq!(paused.reason.as_deref(), Some(refusal::PAUSED_BY_OPERATOR));
+    assert!(f.link.was_stopped(&worker, &job.id));
+    f.pass().await;
+    assert_eq!(
+        f.job(&job.id).await.state,
+        TranscodeJobState::Paused,
+        "an operator's pause holds across passes"
+    );
+
+    f.app
+        .resume_job_run(&f.admin, &run_id)
+        .await
+        .expect("resumed");
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Queued);
+    assert_eq!(
+        f.run(&job).await.expect("active").status,
+        JobRunStatus::Queued
+    );
+    f.pass().await;
+    let running = f.job(&job.id).await;
+    assert_eq!(running.state, TranscodeJobState::Running);
+    assert_eq!(running.run, 2);
+}
+
+#[tokio::test]
+async fn a_worker_that_drops_off_keeps_its_job_and_continues_it() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+
+    f.link.disconnect(&worker);
+    f.pass().await;
+    let waiting = f.job(&job.id).await;
+    assert_eq!(
+        waiting.state,
+        TranscodeJobState::Running,
+        "it does not fail"
+    );
+    assert_eq!(waiting.worker_id.as_deref(), Some(worker.as_str()));
+    assert_eq!(
+        f.waiting_for(&job).await,
+        Some((None, refusal::WAITING_FOR_WORKER_RETURN.to_string()))
+    );
+
+    f.link.connect(&worker);
+    let assignment = f
+        .app
+        .transcode_assignment_for_worker(&worker)
+        .await
+        .expect("read")
+        .expect("the worker still holds the job");
+    assert_eq!(assignment.job_id, job.id);
+    assert_eq!(
+        f.app
+            .transcode_worker_status(&worker, Some((&job.id, Some(1))))
+            .await
+            .expect("answered"),
+        TranscodeRunAnswer::Continue {
+            job_id: job.id.clone(),
+            run: 1
+        }
+    );
+    match f
+        .app
+        .transcode_worker_status(&worker, None)
+        .await
+        .expect("answered")
+    {
+        TranscodeRunAnswer::Start { job_id, run, .. } => {
+            assert_eq!(job_id, job.id);
+            assert_eq!(run, 2, "a worker that lost the run starts a new one");
+        }
+        other => panic!("expected a new run, got {other:?}"),
+    }
+}
+
+#[tokio::test]
+async fn a_pass_that_keeps_failing_fails_the_job_after_its_runs() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+
+    for run in 1..MAX_RUNS {
+        let answer = f
+            .app
+            .transcode_pass_ended(
+                &worker,
+                &job.id,
+                run,
+                pass_end(TranscodePassOutcome::Failed, "PASS_FFMPEG_FAILED"),
+            )
+            .await
+            .expect("answered");
+        assert!(
+            matches!(answer, TranscodeRunAnswer::Start { run: next, .. } if next == run + 1),
+            "run {run} is followed by another: {answer:?}"
+        );
+    }
+    let answer = f
+        .app
+        .transcode_pass_ended(
+            &worker,
+            &job.id,
+            MAX_RUNS,
+            pass_end(TranscodePassOutcome::Failed, "PASS_FFMPEG_FAILED"),
+        )
+        .await
+        .expect("answered");
+    assert_eq!(
+        answer,
+        TranscodeRunAnswer::Drop {
+            job_id: job.id.clone()
+        }
+    );
+    let failed = f.job(&job.id).await;
+    assert_eq!(failed.state, TranscodeJobState::Failed);
+    assert_eq!(failed.reason.as_deref(), Some(refusal::PASS_FAILED));
+    assert!(
+        failed
+            .reason_facts
+            .iter()
+            .any(|fact| fact.key == refusal::MAX_RUNS_FACT)
+    );
+    assert_eq!(failed.detail.as_deref(), Some("synthetic worker detail"));
+}
+
+#[tokio::test]
+async fn a_refused_pass_fails_the_job_with_the_workers_guard() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    let end = TranscodePassEnd {
+        guard: Some("SYNTHETIC_GUARD".to_string()),
+        ..pass_end(TranscodePassOutcome::Refused, "PASS_REFUSED")
+    };
+    f.app
+        .transcode_pass_ended(&worker, &job.id, 1, end)
+        .await
+        .expect("answered");
+    let failed = f.job(&job.id).await;
+    assert_eq!(failed.reason.as_deref(), Some(refusal::PASS_REFUSED));
+    assert!(
+        failed
+            .reason_facts
+            .iter()
+            .any(|fact| fact.key == refusal::GUARD_FACT
+                && *fact == RefusalFact::new(refusal::GUARD_FACT, "SYNTHETIC_GUARD"))
+    );
+}
+
+#[tokio::test]
+async fn a_finished_run_waits_with_its_pieces_for_a_join() {
+    let f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+
+    let mut paths = Vec::new();
+    for (segment, name) in [(Some(0), "r1-v0.mkv"), (None, "r1-side.mkv")] {
+        let path = scratch.path().join(name);
+        std::fs::write(&path, b"synthetic piece").expect("written");
+        assert!(
+            f.app
+                .record_transcode_piece(
+                    &worker,
+                    &job.id,
+                    TranscodePiece {
+                        run: 1,
+                        segment,
+                        path: path.to_string_lossy().into_owned(),
+                        size: 15,
+                        crc: 7,
+                    },
+                )
+                .await
+                .expect("recorded")
+        );
+        paths.push(path);
+    }
+    assert_eq!(f.job(&job.id).await.confirmed_segments, 1);
+
+    let answer = f
+        .app
+        .transcode_pass_ended(
+            &worker,
+            &job.id,
+            1,
+            pass_end(TranscodePassOutcome::Done, "PASS_DONE"),
+        )
+        .await
+        .expect("answered");
+    assert_eq!(
+        answer,
+        TranscodeRunAnswer::Drop {
+            job_id: job.id.clone()
+        }
+    );
+    let waiting = wait_for("the job to wait for a join", || async {
+        let job = f.job(&job.id).await;
+        (job.reason.as_deref() == Some(refusal::ASSEMBLY_UNAVAILABLE)).then_some(job)
+    })
+    .await;
+    assert_eq!(waiting.state, TranscodeJobState::Assembling);
+    assert_eq!(waiting.worker_id, None);
+    assert!(f.run(&job).await.is_none(), "its run ended with a warning");
+    for path in &paths {
+        assert!(path.exists(), "the pieces are kept for the join");
+    }
+
+    let next = f.queue(&f.media_file("file-b").await, &profile).await;
+    f.pass().await;
+    assert_eq!(
+        f.job(&next.id).await.worker_id.as_deref(),
+        Some(worker.as_str()),
+        "the worker is free again"
+    );
+}
+
+#[tokio::test]
+async fn a_worker_holding_another_job_gets_none_until_it_is_idle() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+
+    f.app
+        .transcode_job_refused_by_worker(
+            &worker,
+            &job.id,
+            crate::transcoding::jobs::TranscodeWorkerRefusal::HoldsAnother,
+        )
+        .await
+        .expect("handled");
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Queued);
+    assert_eq!(f.job(&job.id).await.worker_id, None);
+
+    f.app
+        .transcode_worker_status(&worker, None)
+        .await
+        .expect("answered");
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Running);
+}
+
+#[tokio::test]
+async fn ended_jobs_go_with_history_retention_and_open_ones_stay() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let ended = f.queue(&f.media_file("file-a").await, &profile).await;
+    let open = f.queue(&f.media_file("file-b").await, &profile).await;
+    f.app
+        .cancel_transcode_job(&f.admin, &ended.id)
+        .await
+        .expect("cancelled");
+
+    assert_eq!(f.app.purge_ended_transcode_jobs(true, 0).await, 0);
+    assert_eq!(f.app.purge_ended_transcode_jobs(false, 30).await, 0);
+    let before_purge = Utc::now();
+    assert!(f.job(&ended.id).await.finished_at.unwrap() <= before_purge);
+    // Whatever ended before now is past a retention of no days.
+    wait_until("the clock to pass the job's end", || async {
+        Utc::now() > before_purge
+    })
+    .await;
+    assert_eq!(f.app.purge_ended_transcode_jobs(false, 0).await, 1);
+    assert!(f.app.transcode_job(&f.admin, &ended.id).await.is_err());
+    assert_eq!(f.job(&open.id).await.state, TranscodeJobState::Queued);
+}

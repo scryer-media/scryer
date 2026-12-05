@@ -7043,6 +7043,7 @@ mod tests {
                 "TRANSCODE_WORKER_",
                 crate::transcoding::workers::refusal::ALL,
             ),
+            ("TRANSCODE_JOB_", crate::transcoding::jobs::refusal::ALL),
             // The worker link's own health codes, passed through unchanged.
             (
                 "WORKER_",

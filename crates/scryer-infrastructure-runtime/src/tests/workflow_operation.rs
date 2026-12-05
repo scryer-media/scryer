@@ -996,6 +996,7 @@ async fn job_run_activity_fields_round_trip_and_active_states_stay_active() {
             phase: Some("COPYING".to_string()),
         },
         outcome_reason: None,
+        queue: None,
     };
     let created = store.create_job_run(&run).await.expect("create run");
     assert_eq!(created.trigger_source, JobTriggerSource::Rule);

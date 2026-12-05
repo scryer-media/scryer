@@ -373,6 +373,18 @@ impl JobRunHandle {
         }
     }
 
+    /// Change the run's live activity, such as where it runs or its queue
+    /// slot, here and in the tracker. The run's end stores what is stored.
+    pub(crate) async fn update_activity(&mut self, change: impl Fn(&mut JobRunActivity)) {
+        change(&mut self.record.activity);
+        self.app
+            .runtime
+            .jobs
+            .job_run_tracker
+            .update_activity(&self.record.id, |activity| change(activity))
+            .await;
+    }
+
     /// Hold the run's last progress for its end, which stores it in the same
     /// write. Nothing is written here; the tracker already shows it.
     pub(crate) fn set_final_progress(&mut self, progress: JobRunProgress) {

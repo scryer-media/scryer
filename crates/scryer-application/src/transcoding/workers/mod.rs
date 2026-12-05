@@ -348,6 +348,24 @@ pub trait TranscodeWorkerConnections: Send + Sync {
         let _ = (worker_id, job_id);
         false
     }
+
+    /// Give the worker a transcode job, if it is connected. Returns whether
+    /// a connection took it; a worker that is not connected is given the
+    /// job when it next connects.
+    fn start_transcode_job(
+        &self,
+        worker_id: &str,
+        start: &crate::transcoding::jobs::TranscodeStart,
+    ) -> bool {
+        let _ = (worker_id, start);
+        false
+    }
+
+    /// Tell the worker, if it is connected, to stop and drop a job, and end
+    /// the job's lease.
+    fn stop_transcode_job(&self, worker_id: &str, job_id: &str) {
+        let _ = (worker_id, job_id);
+    }
 }
 
 /// No link: nothing to end and nothing connected.
@@ -445,7 +463,10 @@ fn with_live(mut worker: TranscodeWorker, live: &LiveTranscodeWorker) -> Transco
     {
         worker.last_heartbeat_at = Some(live.last_seen_at);
     }
-    if let (Some(check_in), Some(status)) = (worker.check_in.take(), &live.status) {
+    // Before its first heartbeat the worker's stored check-in stands as is.
+    if let Some(status) = &live.status
+        && let Some(check_in) = worker.check_in.take()
+    {
         let laid = WorkerCheckIn {
             scratch_total_bytes: status.scratch_total_bytes,
             scratch_free_bytes: status.scratch_free_bytes,
@@ -591,6 +612,37 @@ impl AppUseCase {
         })
     }
 
+    /// Every worker with its parked jobs counted, for the transcode
+    /// dispatcher. No permission check: the dispatcher acts for Scryer.
+    pub(crate) async fn transcode_worker_views_for_dispatch(
+        &self,
+    ) -> AppResult<Vec<TranscodeWorkerView>> {
+        let parked = self
+            .services
+            .config
+            .transcode_workers
+            .parked_job_counts()
+            .await?;
+        let latest = self.services.config.transcode_worker_releases.latest();
+        let live = self.services.config.transcode_worker_connections.live();
+        let now = Utc::now();
+        Ok(self
+            .services
+            .config
+            .transcode_workers
+            .list()
+            .await?
+            .into_iter()
+            .map(|worker| {
+                let parked_jobs = parked.get(&worker.id).copied().unwrap_or(0);
+                let live = live.get(&worker.id);
+                let mut view = view(worker, live, &latest, now);
+                view.parked_jobs = Some(parked_jobs);
+                view
+            })
+            .collect())
+    }
+
     /// Register a worker and issue its single-use enrolment token.
     pub async fn register_transcode_worker(
         &self,
@@ -680,6 +732,7 @@ impl AppUseCase {
             .end_connections(id)
             .await;
         info!(worker_id = %id, "revoked a transcode worker");
+        self.ring_transcode_queue();
         self.transcode_worker_view(id).await
     }
 
@@ -696,6 +749,7 @@ impl AppUseCase {
         self.services.config.transcode_worker_metrics.forget(id);
         metrics::set_parked_jobs(id, 0);
         info!(worker_id = %id, "removed a transcode worker");
+        self.ring_transcode_queue();
         Ok(())
     }
 

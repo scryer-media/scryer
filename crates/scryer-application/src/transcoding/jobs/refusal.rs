@@ -1,0 +1,152 @@
+//! Stable names for what refuses, fails, holds or pauses a transcode job.
+//!
+//! Each one travels beside the English sentence as `extensions.reason`, and
+//! a job's stored reason is one of them, so a client can say the same thing
+//! in its own language instead of showing or matching the sentence. A name
+//! states the condition, never the wording, and is API once released.
+
+/// No transcode job has the given id.
+pub const NOT_FOUND: &str = "TRANSCODE_JOB_NOT_FOUND";
+/// No media file has the given id.
+pub const MEDIA_FILE_NOT_FOUND: &str = "TRANSCODE_JOB_MEDIA_FILE_NOT_FOUND";
+/// No transcode profile has the given id.
+pub const PROFILE_NOT_FOUND: &str = "TRANSCODE_JOB_PROFILE_NOT_FOUND";
+/// The media file already has a transcode that has not ended.
+pub const ALREADY_QUEUED: &str = "TRANSCODE_JOB_ALREADY_QUEUED";
+/// The queue holds as many jobs that have not ended as it takes.
+pub const QUEUE_FULL: &str = "TRANSCODE_JOB_QUEUE_FULL";
+/// The profile encodes somewhere no executor serves yet.
+pub const EXECUTOR_UNAVAILABLE: &str = "TRANSCODE_JOB_EXECUTOR_UNAVAILABLE";
+/// The media file has not been analyzed, so its streams are not known.
+pub const SOURCE_NOT_ANALYZED: &str = "TRANSCODE_JOB_SOURCE_NOT_ANALYZED";
+/// The media file's container is not one a transcode reads.
+pub const SOURCE_FORMAT_UNSUPPORTED: &str = "TRANSCODE_JOB_SOURCE_FORMAT_UNSUPPORTED";
+/// The profile asks for a setting a transcode cannot carry out yet; the
+/// `setting` fact names it.
+pub const SETTING_UNSUPPORTED: &str = "TRANSCODE_JOB_SETTING_UNSUPPORTED";
+/// The job is in a state the request cannot apply to.
+pub const STATE_CONFLICT: &str = "TRANSCODE_JOB_STATE_CONFLICT";
+/// Passes kept failing; the `passEnd` fact holds the last pass's end code.
+pub const PASS_FAILED: &str = "TRANSCODE_JOB_PASS_FAILED";
+/// The worker refused the pass before running it; the `passEnd` fact holds
+/// its end code and `guard` the worker's guard code when it sent one.
+pub const PASS_REFUSED: &str = "TRANSCODE_JOB_PASS_REFUSED";
+/// The worker would not take the job.
+pub const WORKER_REFUSED: &str = "TRANSCODE_JOB_WORKER_REFUSED";
+/// The source is larger or smaller than a worker takes.
+pub const SOURCE_SIZE_OUT_OF_RANGE: &str = "TRANSCODE_JOB_SOURCE_SIZE_OUT_OF_RANGE";
+/// The source file could not be read.
+pub const SOURCE_UNREADABLE: &str = "TRANSCODE_JOB_SOURCE_UNREADABLE";
+/// Every piece is in, but this build cannot join them into one file yet.
+pub const ASSEMBLY_UNAVAILABLE: &str = "TRANSCODE_JOB_ASSEMBLY_UNAVAILABLE";
+/// Joining the pieces into one file failed; the `joinReason` fact holds
+/// the join's own code when it gave one.
+pub const ASSEMBLY_FAILED: &str = "TRANSCODE_JOB_ASSEMBLY_FAILED";
+/// Scryer's scratch folder for transcodes could not be used.
+pub const SCRATCH_UNAVAILABLE: &str = "TRANSCODE_JOB_SCRATCH_UNAVAILABLE";
+/// An administrator paused the job.
+pub const PAUSED_BY_OPERATOR: &str = "TRANSCODE_JOB_PAUSED_BY_OPERATOR";
+/// A blocked schedule window or the pause switch stopped the job.
+pub const PAUSED_BY_SCHEDULE: &str = "TRANSCODE_JOB_PAUSED_BY_SCHEDULE";
+/// Waiting: transcoding is outside its allowed weekly windows.
+pub const WAITING_FOR_SCHEDULE: &str = "TRANSCODE_JOB_WAITING_FOR_SCHEDULE";
+/// Waiting: transcoding is paused by the pause switch.
+pub const WAITING_FOR_PAUSE_SWITCH: &str = "TRANSCODE_JOB_WAITING_FOR_PAUSE_SWITCH";
+/// Waiting: no worker is connected and takes jobs.
+pub const WAITING_FOR_WORKER: &str = "TRANSCODE_JOB_WAITING_FOR_WORKER";
+/// Waiting: every worker that could run it is busy.
+pub const WAITING_FOR_FREE_WORKER: &str = "TRANSCODE_JOB_WAITING_FOR_FREE_WORKER";
+/// Waiting: no connected worker can run the profile's encoder.
+pub const WAITING_FOR_CAPABLE_WORKER: &str = "TRANSCODE_JOB_WAITING_FOR_CAPABLE_WORKER";
+/// Waiting: an earlier job is ahead of it in the queue.
+pub const WAITING_IN_QUEUE: &str = "TRANSCODE_JOB_WAITING_IN_QUEUE";
+/// Waiting: the job's worker disconnected and the job waits for it.
+pub const WAITING_FOR_WORKER_RETURN: &str = "TRANSCODE_JOB_WAITING_FOR_WORKER_RETURN";
+
+/// Every reason owned by transcode jobs.
+pub const ALL: &[&str] = &[
+    NOT_FOUND,
+    MEDIA_FILE_NOT_FOUND,
+    PROFILE_NOT_FOUND,
+    ALREADY_QUEUED,
+    QUEUE_FULL,
+    EXECUTOR_UNAVAILABLE,
+    SOURCE_NOT_ANALYZED,
+    SOURCE_FORMAT_UNSUPPORTED,
+    SETTING_UNSUPPORTED,
+    STATE_CONFLICT,
+    PASS_FAILED,
+    PASS_REFUSED,
+    WORKER_REFUSED,
+    SOURCE_SIZE_OUT_OF_RANGE,
+    SOURCE_UNREADABLE,
+    ASSEMBLY_UNAVAILABLE,
+    ASSEMBLY_FAILED,
+    SCRATCH_UNAVAILABLE,
+    PAUSED_BY_OPERATOR,
+    PAUSED_BY_SCHEDULE,
+    WAITING_FOR_SCHEDULE,
+    WAITING_FOR_PAUSE_SWITCH,
+    WAITING_FOR_WORKER,
+    WAITING_FOR_FREE_WORKER,
+    WAITING_FOR_CAPABLE_WORKER,
+    WAITING_IN_QUEUE,
+    WAITING_FOR_WORKER_RETURN,
+];
+
+/// The profile setting a transcode cannot carry out yet.
+pub const SETTING_FACT: &str = "setting";
+/// The end code of the pass a job failed or was refused on.
+pub const PASS_END_FACT: &str = "passEnd";
+/// The worker's guard code for a refused pass.
+pub const GUARD_FACT: &str = "guard";
+/// How many runs a job may start before it fails.
+pub const MAX_RUNS_FACT: &str = "maxRuns";
+/// The most jobs the queue holds.
+pub const MAX_OPEN_JOBS_FACT: &str = "maxOpenJobs";
+/// The job's state when a request did not fit it.
+pub const STATE_FACT: &str = "state";
+/// The join's own reason code for a failed assembly.
+pub const JOIN_REASON_FACT: &str = "joinReason";
+
+/// Every refusal fact key this area publishes.
+pub const ALL_FACTS: &[&str] = &[
+    SETTING_FACT,
+    PASS_END_FACT,
+    GUARD_FACT,
+    MAX_RUNS_FACT,
+    MAX_OPEN_JOBS_FACT,
+    STATE_FACT,
+    JOIN_REASON_FACT,
+];
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::collections::BTreeSet;
+
+    #[test]
+    fn reasons_are_distinct_prefixed_and_screaming_snake_case() {
+        let mut unique = BTreeSet::new();
+        for reason in ALL {
+            assert!(reason.starts_with("TRANSCODE_JOB_"), "{reason}");
+            assert!(
+                reason
+                    .bytes()
+                    .all(|byte| byte.is_ascii_uppercase() || byte == b'_'),
+                "{reason}"
+            );
+            assert!(unique.insert(reason), "{reason} is listed twice");
+        }
+    }
+
+    #[test]
+    fn every_fact_key_is_a_distinct_camel_case_extension_name() {
+        let distinct = ALL_FACTS.iter().collect::<BTreeSet<_>>();
+        assert_eq!(distinct.len(), ALL_FACTS.len());
+        for key in ALL_FACTS {
+            assert!(key.chars().all(|c| c.is_ascii_alphanumeric()), "{key}");
+            assert!(!matches!(*key, "code" | "reason"), "{key}");
+        }
+    }
+}

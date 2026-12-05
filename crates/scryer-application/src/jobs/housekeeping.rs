@@ -1351,6 +1351,11 @@ impl AppUseCase {
         }
         let preflight_traces_purged = self.purge_preflight_request_rule_traces().await;
         self.purge_expired_transcode_worker_enrolments().await;
+        self.purge_ended_transcode_jobs(
+            general_settings.keep_history_forever,
+            history_retention_days,
+        )
+        .await;
         let superseded_traces_purged = self.purge_superseded_request_rule_traces().await;
         let staged_request_metadata_purged =
             self.purge_stale_staged_request_metadata(Utc::now()).await;

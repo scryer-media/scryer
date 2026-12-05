@@ -1,0 +1,1032 @@
+//! What a job will encode, composed once when it is queued from the media
+//! file's analysis and the profile, and the pass made from it once a worker
+//! is chosen.
+//!
+//! A plan is stored with the job, so the job runs as it was queued even if
+//! the profile changes later. Video is AV1 or HEVC only and output is always
+//! Matroska. Defaults favour quality. A profile setting a pass cannot carry
+//! out is refused with [`refusal::SETTING_UNSUPPORTED`] and the setting's
+//! name, never dropped quietly.
+
+use scryer_media_types::{AnalysisDetails, StreamDetail, StreamKind};
+use serde::{Deserialize, Serialize};
+
+use super::refusal;
+use crate::transcode_profiles::{
+    TranscodeAudio, TranscodeAudioAction, TranscodeAudioChannels, TranscodeAudioFormat,
+    TranscodeBitDepth, TranscodeEffort, TranscodeEncoder, TranscodeHardware, TranscodeHdr,
+    TranscodeLosslessAudio, TranscodeProfile, TranscodeQualityPreset, TranscodeResolution,
+    TranscodeVideo, TranscodeVideoFormat,
+};
+use crate::transcoding::workers::WorkerCheckIn;
+use crate::{AppError, AppResult, RefusalFact};
+
+/// A source container a pass reads, by the demuxer it pins.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlannedSourceFormat {
+    Matroska,
+    Mov,
+    Mpegts,
+    Avi,
+    Flv,
+    Asf,
+    Ogg,
+    Mxf,
+    Mpeg,
+}
+
+impl PlannedSourceFormat {
+    /// The source format for a container name the analysis reports.
+    pub fn from_container(name: &str) -> Option<Self> {
+        Some(match name {
+            "matroska" | "webm" | "matroska,webm" => Self::Matroska,
+            "mp4" | "mov" | "m4v" | "3gp" | "mov,mp4,m4a,3gp,3g2,mj2" => Self::Mov,
+            "mpegts" => Self::Mpegts,
+            "avi" => Self::Avi,
+            "flv" => Self::Flv,
+            "asf" => Self::Asf,
+            "ogg" | "ogm" => Self::Ogg,
+            "mxf" => Self::Mxf,
+            "mpeg" => Self::Mpeg,
+            _ => return None,
+        })
+    }
+}
+
+/// A video encoder a pass may name: AV1 and HEVC only.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlannedEncoder {
+    SvtAv1,
+    Aom,
+    X265,
+    Av1Vaapi,
+    HevcVaapi,
+    Av1Qsv,
+    HevcQsv,
+    Av1Nvenc,
+    HevcNvenc,
+    HevcVideotoolbox,
+    Av1Vulkan,
+    HevcVulkan,
+    Av1Amf,
+    HevcAmf,
+}
+
+impl PlannedEncoder {
+    pub const ALL: [Self; 14] = [
+        Self::SvtAv1,
+        Self::Aom,
+        Self::X265,
+        Self::Av1Vaapi,
+        Self::HevcVaapi,
+        Self::Av1Qsv,
+        Self::HevcQsv,
+        Self::Av1Nvenc,
+        Self::HevcNvenc,
+        Self::HevcVideotoolbox,
+        Self::Av1Vulkan,
+        Self::HevcVulkan,
+        Self::Av1Amf,
+        Self::HevcAmf,
+    ];
+
+    /// Hardware encoders in the order they are preferred.
+    const HARDWARE_ORDER: [Self; 11] = [
+        Self::Av1Nvenc,
+        Self::HevcNvenc,
+        Self::Av1Qsv,
+        Self::HevcQsv,
+        Self::Av1Vaapi,
+        Self::HevcVaapi,
+        Self::Av1Amf,
+        Self::HevcAmf,
+        Self::HevcVideotoolbox,
+        Self::Av1Vulkan,
+        Self::HevcVulkan,
+    ];
+
+    /// Software encoders in the order they are preferred.
+    const SOFTWARE_ORDER: [Self; 3] = [Self::SvtAv1, Self::Aom, Self::X265];
+
+    /// ffmpeg's name for the encoder, as a worker's check-in lists it.
+    pub fn ffmpeg_name(self) -> &'static str {
+        match self {
+            Self::SvtAv1 => "libsvtav1",
+            Self::Aom => "libaom-av1",
+            Self::X265 => "libx265",
+            Self::Av1Vaapi => "av1_vaapi",
+            Self::HevcVaapi => "hevc_vaapi",
+            Self::Av1Qsv => "av1_qsv",
+            Self::HevcQsv => "hevc_qsv",
+            Self::Av1Nvenc => "av1_nvenc",
+            Self::HevcNvenc => "hevc_nvenc",
+            Self::HevcVideotoolbox => "hevc_videotoolbox",
+            Self::Av1Vulkan => "av1_vulkan",
+            Self::HevcVulkan => "hevc_vulkan",
+            Self::Av1Amf => "av1_amf",
+            Self::HevcAmf => "hevc_amf",
+        }
+    }
+
+    pub fn from_ffmpeg_name(name: &str) -> Option<Self> {
+        Self::ALL
+            .into_iter()
+            .find(|encoder| encoder.ffmpeg_name() == name)
+    }
+
+    pub fn is_software(self) -> bool {
+        matches!(self, Self::SvtAv1 | Self::Aom | Self::X265)
+    }
+
+    pub fn is_nvenc(self) -> bool {
+        matches!(self, Self::Av1Nvenc | Self::HevcNvenc)
+    }
+
+    pub fn format(self) -> TranscodeVideoFormat {
+        match self {
+            Self::X265
+            | Self::HevcVaapi
+            | Self::HevcQsv
+            | Self::HevcNvenc
+            | Self::HevcVideotoolbox
+            | Self::HevcVulkan
+            | Self::HevcAmf => TranscodeVideoFormat::Hevc,
+            _ => TranscodeVideoFormat::Av1,
+        }
+    }
+}
+
+/// x265's speed presets.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum X265Preset {
+    Ultrafast,
+    Superfast,
+    Veryfast,
+    Faster,
+    Fast,
+    Medium,
+    Slow,
+    Slower,
+    Veryslow,
+    Placebo,
+}
+
+impl X265Preset {
+    fn parse(value: &str) -> Option<Self> {
+        Some(match value {
+            "ultrafast" => Self::Ultrafast,
+            "superfast" => Self::Superfast,
+            "veryfast" => Self::Veryfast,
+            "faster" => Self::Faster,
+            "fast" => Self::Fast,
+            "medium" => Self::Medium,
+            "slow" => Self::Slow,
+            "slower" => Self::Slower,
+            "veryslow" => Self::Veryslow,
+            "placebo" => Self::Placebo,
+            _ => return None,
+        })
+    }
+}
+
+/// A speed preset in the chosen encoder's own scale.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PassPreset {
+    SvtAv1 { level: u8 },
+    Aom { cpu_used: u8 },
+    X265 { speed: X265Preset },
+    Nvenc { level: u8 },
+}
+
+/// How the encoder spends bits.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PassRate {
+    Crf { value: u8 },
+    Cq { value: u8 },
+    Bitrate { bits_per_second: u32 },
+}
+
+/// The quality the profile asked for.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PlannedQuality {
+    Preset {
+        preset: TranscodeQualityPreset,
+    },
+    /// 1 to 10, higher is better and larger.
+    Scale {
+        value: u8,
+    },
+    /// An Expert rate factor, used as the encoder's own CRF or CQ.
+    Factor {
+        value: u8,
+    },
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlannedPrimaries {
+    Bt709,
+    Bt2020,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlannedTransfer {
+    Bt709,
+    Smpte2084,
+    AribStdB67,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlannedMatrix {
+    Bt709,
+    Bt2020Nc,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PlannedRange {
+    Tv,
+    Pc,
+}
+
+/// The source's colour description, carried into the encode.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlannedColour {
+    #[serde(default)]
+    pub primaries: Option<PlannedPrimaries>,
+    #[serde(default)]
+    pub transfer: Option<PlannedTransfer>,
+    #[serde(default)]
+    pub matrix: Option<PlannedMatrix>,
+    #[serde(default)]
+    pub range: Option<PlannedRange>,
+}
+
+/// HDR10 static metadata: chromaticities in 1/50000, luminance in 1/10000
+/// cd/m², light levels in cd/m².
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlannedHdr {
+    #[serde(default)]
+    pub mastering: Option<PlannedMastering>,
+    #[serde(default)]
+    pub content_light: Option<[u16; 2]>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlannedMastering {
+    pub red: [u16; 2],
+    pub green: [u16; 2],
+    pub blue: [u16; 2],
+    pub white: [u16; 2],
+    pub max_luminance: u32,
+    pub min_luminance: u32,
+}
+
+/// The video encode a plan asks for, before an encoder is chosen.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PlannedVideo {
+    /// The source stream encoded.
+    pub stream: u32,
+    pub format: TranscodeVideoFormat,
+    pub hardware: TranscodeHardware,
+    /// The Expert profile's encoder; the only one the job runs on.
+    #[serde(default)]
+    pub pinned_encoder: Option<PlannedEncoder>,
+    pub quality: PlannedQuality,
+    pub effort: TranscodeEffort,
+    /// The Expert profile's preset, in the pinned encoder's own words.
+    #[serde(default)]
+    pub preset: Option<PassPreset>,
+    #[serde(default)]
+    pub film_grain: Option<u8>,
+    #[serde(default)]
+    pub key_interval: Option<u32>,
+    /// The source video's bit rate, for encoders that take a bit rate.
+    #[serde(default)]
+    pub source_bits_per_second: Option<u64>,
+    #[serde(default)]
+    pub source_pixels: Option<u64>,
+    #[serde(default)]
+    pub colour: Option<PlannedColour>,
+    #[serde(default)]
+    pub hdr: Option<PlannedHdr>,
+}
+
+/// A source stream the pass writes beside the encoded video.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum PlannedTrack {
+    Copy {
+        stream: u32,
+    },
+    Opus {
+        stream: u32,
+        channels: u8,
+        bits_per_second: u32,
+    },
+}
+
+/// What a job encodes.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranscodePlan {
+    pub source_format: PlannedSourceFormat,
+    #[serde(default)]
+    pub video: Option<PlannedVideo>,
+    #[serde(default)]
+    pub tracks: Vec<PlannedTrack>,
+}
+
+/// The video encode of a pass, its encoder chosen.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct PassVideo {
+    pub encoder: PlannedEncoder,
+    pub rate: PassRate,
+    #[serde(default)]
+    pub preset: Option<PassPreset>,
+    #[serde(default)]
+    pub film_grain: Option<u8>,
+    #[serde(default)]
+    pub key_interval: Option<u32>,
+    #[serde(default)]
+    pub colour: Option<PlannedColour>,
+    #[serde(default)]
+    pub hdr: Option<PlannedHdr>,
+}
+
+/// One pass of a job, as the link sends it to a worker: one ffmpeg reading
+/// the whole source once and writing one video segment and one side
+/// stream.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+pub struct TranscodePass {
+    pub source_format: PlannedSourceFormat,
+    #[serde(default)]
+    pub video: Option<PassVideo>,
+    #[serde(default)]
+    pub tracks: Vec<PlannedTrack>,
+}
+
+fn unsupported(setting: &str) -> AppError {
+    AppError::validation_refused_with_facts(
+        refusal::SETTING_UNSUPPORTED,
+        format!("A transcode cannot carry out the profile's {setting} setting yet."),
+        vec![RefusalFact::new(refusal::SETTING_FACT, setting)],
+    )
+}
+
+/// Make the plan for `source` with `profile`.
+pub fn compose(profile: &TranscodeProfile, source: &AnalysisDetails) -> AppResult<TranscodePlan> {
+    if profile.encoder != TranscodeEncoder::RemoteWorker {
+        return Err(AppError::validation_refused(
+            refusal::EXECUTOR_UNAVAILABLE,
+            "Transcodes run on remote workers only for now.",
+        ));
+    }
+    if source.streams.is_empty() {
+        return Err(AppError::validation_refused(
+            refusal::SOURCE_NOT_ANALYZED,
+            "The media file has not been analyzed, so its streams are not known.",
+        ));
+    }
+    let source_format = source
+        .container_format
+        .as_deref()
+        .and_then(PlannedSourceFormat::from_container)
+        .ok_or_else(|| {
+            AppError::validation_refused(
+                refusal::SOURCE_FORMAT_UNSUPPORTED,
+                "The media file's container is not one a transcode reads.",
+            )
+        })?;
+    let main_video = main_video_index(source);
+    let mut tracks = Vec::new();
+    let mut video = None;
+    for (index, stream) in source.streams.iter().enumerate() {
+        let index = stream_index(index)?;
+        match stream.kind {
+            StreamKind::Video if is_attached_picture(stream) => {}
+            StreamKind::Video if Some(index) == main_video => match &profile.video {
+                Some(settings) => video = Some(plan_video(index, stream, settings, source)?),
+                None => tracks.push(PlannedTrack::Copy { stream: index }),
+            },
+            StreamKind::Video | StreamKind::Subtitle => {
+                tracks.push(PlannedTrack::Copy { stream: index })
+            }
+            StreamKind::Audio => {}
+        }
+    }
+    plan_audio(profile.audio.as_ref(), source, &mut tracks)?;
+    if video.is_none() && tracks.is_empty() {
+        return Err(AppError::validation_refused(
+            refusal::SOURCE_NOT_ANALYZED,
+            "The media file has no stream a transcode can write.",
+        ));
+    }
+    Ok(TranscodePlan {
+        source_format,
+        video,
+        tracks,
+    })
+}
+
+fn stream_index(index: usize) -> AppResult<u32> {
+    u32::try_from(index).map_err(|_| {
+        AppError::validation_refused(
+            refusal::SOURCE_FORMAT_UNSUPPORTED,
+            "The media file has more streams than a transcode reads.",
+        )
+    })
+}
+
+fn is_attached_picture(stream: &StreamDetail) -> bool {
+    stream.metadata.disposition.attached_picture == Some(true)
+}
+
+/// The analysis's selected video, or the first video that is not cover art.
+fn main_video_index(source: &AnalysisDetails) -> Option<u32> {
+    let selected = source.selected_video();
+    source
+        .streams
+        .iter()
+        .position(|stream| selected.is_some_and(|chosen| std::ptr::eq(chosen, stream)))
+        .or_else(|| {
+            source
+                .streams
+                .iter()
+                .position(|stream| stream.kind == StreamKind::Video && !is_attached_picture(stream))
+        })
+        .and_then(|index| u32::try_from(index).ok())
+}
+
+fn plan_video(
+    index: u32,
+    stream: &StreamDetail,
+    settings: &TranscodeVideo,
+    source: &AnalysisDetails,
+) -> AppResult<PlannedVideo> {
+    let (width, height) = stream.picture_size();
+    if let Some(target) = resolution_height(settings.resolution)
+        && height.is_none_or(|height| height > target)
+    {
+        // Scaling down is not carried out yet; a source already at or below
+        // the target size is encoded at its own size.
+        return Err(unsupported("video.resolution"));
+    }
+    let hdr_format = stream.hdr_format();
+    let is_hdr = hdr_format.is_some();
+    if settings.hdr == TranscodeHdr::ToSdr && is_hdr {
+        return Err(unsupported("video.hdr"));
+    }
+    if is_hdr && let Some(dovi) = &stream.metadata.hdr.dovi {
+        // Dolby Vision is not carried into an encode. Its base layer is
+        // kept only when it is a picture of its own.
+        let compatible = dovi.base_layer_compatibility_id.is_some_and(|id| id != 0);
+        if !compatible && stream.metadata.hdr.dolby_vision == Some(true) {
+            return Err(unsupported("video.hdr"));
+        }
+    }
+    if settings.bit_depth == TranscodeBitDepth::Eight
+        && stream.metadata.bit_depth.is_some_and(|depth| depth > 8)
+    {
+        return Err(unsupported("video.bitDepth"));
+    }
+    let mut planned = PlannedVideo {
+        stream: index,
+        format: settings.format,
+        hardware: settings.hardware,
+        pinned_encoder: None,
+        quality: match (settings.quality_preset, settings.quality_scale) {
+            (_, Some(value)) => PlannedQuality::Scale { value },
+            (Some(preset), None) => PlannedQuality::Preset { preset },
+            (None, None) => PlannedQuality::Preset {
+                preset: TranscodeQualityPreset::High,
+            },
+        },
+        effort: settings.effort,
+        preset: None,
+        film_grain: None,
+        key_interval: None,
+        source_bits_per_second: stream
+            .metadata
+            .bitrate_bps
+            .or(stream.metadata.estimated_bitrate_bps)
+            .or(source.overall_bitrate_bps),
+        source_pixels: width
+            .zip(height)
+            .and_then(|(w, h)| u64::try_from(i64::from(w) * i64::from(h)).ok()),
+        colour: colour_of(stream),
+        hdr: is_hdr.then(|| hdr_of(stream)).flatten(),
+    };
+    if settings.rav1e.is_some() {
+        return Err(unsupported("video.rav1e"));
+    }
+    if let Some(ffmpeg) = &settings.ffmpeg {
+        let pinned = match ffmpeg.encoder.as_deref() {
+            Some(name) => Some(
+                PlannedEncoder::from_ffmpeg_name(name)
+                    .filter(|encoder| encoder.format() == settings.format)
+                    .ok_or_else(|| unsupported("video.ffmpeg.encoder"))?,
+            ),
+            None => None,
+        };
+        if let Some(pinned) = pinned {
+            match settings.hardware {
+                TranscodeHardware::CpuOnly if !pinned.is_software() => {
+                    return Err(unsupported("video.ffmpeg.encoder"));
+                }
+                TranscodeHardware::GpuOnly if pinned.is_software() => {
+                    return Err(unsupported("video.ffmpeg.encoder"));
+                }
+                _ => {}
+            }
+        }
+        planned.pinned_encoder = pinned;
+        if let Some(crf) = ffmpeg.crf {
+            let encoder = pinned.ok_or_else(|| unsupported("video.ffmpeg.crf"))?;
+            let max = match encoder {
+                PlannedEncoder::X265 => 51,
+                PlannedEncoder::SvtAv1 | PlannedEncoder::Aom => 63,
+                encoder if encoder.is_nvenc() => 63,
+                _ => return Err(unsupported("video.ffmpeg.crf")),
+            };
+            if crf > max {
+                return Err(unsupported("video.ffmpeg.crf"));
+            }
+            planned.quality = PlannedQuality::Factor { value: crf };
+        }
+        if let Some(preset) = ffmpeg.preset.as_deref() {
+            let encoder = pinned.ok_or_else(|| unsupported("video.ffmpeg.preset"))?;
+            planned.preset = Some(
+                parse_preset(encoder, preset).ok_or_else(|| unsupported("video.ffmpeg.preset"))?,
+            );
+        }
+        if let Some(grain) = ffmpeg.film_grain.filter(|grain| *grain > 0) {
+            if pinned.is_some_and(|encoder| encoder != PlannedEncoder::SvtAv1)
+                || settings.format != TranscodeVideoFormat::Av1
+                || settings.hardware == TranscodeHardware::GpuOnly
+            {
+                return Err(unsupported("video.ffmpeg.filmGrain"));
+            }
+            planned.film_grain = Some(grain);
+        }
+        planned.key_interval = ffmpeg.keyframe_interval;
+        for (set, name) in [
+            (ffmpeg.tune.is_some(), "video.ffmpeg.tune"),
+            (ffmpeg.pixel_format.is_some(), "video.ffmpeg.pixelFormat"),
+            (ffmpeg.tone_map.is_some(), "video.ffmpeg.toneMap"),
+            (ffmpeg.scaler.is_some(), "video.ffmpeg.scaler"),
+            (ffmpeg.deinterlace, "video.ffmpeg.deinterlace"),
+            (
+                ffmpeg.encoder_params.is_some(),
+                "video.ffmpeg.encoderParams",
+            ),
+            (ffmpeg.extra_args.is_some(), "video.ffmpeg.extraArgs"),
+        ] {
+            if set {
+                return Err(unsupported(name));
+            }
+        }
+    }
+    Ok(planned)
+}
+
+fn resolution_height(resolution: TranscodeResolution) -> Option<i32> {
+    match resolution {
+        TranscodeResolution::SameAsSource => None,
+        TranscodeResolution::P2160 => Some(2160),
+        TranscodeResolution::P1080 => Some(1080),
+        TranscodeResolution::P720 => Some(720),
+        TranscodeResolution::P480 => Some(480),
+    }
+}
+
+fn parse_preset(encoder: PlannedEncoder, value: &str) -> Option<PassPreset> {
+    let number = || value.trim_start_matches('p').parse::<u8>().ok();
+    match encoder {
+        PlannedEncoder::SvtAv1 => number()
+            .filter(|level| *level <= 13)
+            .map(|level| PassPreset::SvtAv1 { level }),
+        PlannedEncoder::Aom => number()
+            .filter(|level| *level <= 8)
+            .map(|cpu_used| PassPreset::Aom { cpu_used }),
+        PlannedEncoder::X265 => X265Preset::parse(value).map(|speed| PassPreset::X265 { speed }),
+        encoder if encoder.is_nvenc() => number()
+            .filter(|level| (1..=7).contains(level))
+            .map(|level| PassPreset::Nvenc { level }),
+        _ => None,
+    }
+}
+
+fn colour_of(stream: &StreamDetail) -> Option<PlannedColour> {
+    let colour = &stream.metadata.color;
+    let planned = PlannedColour {
+        primaries: match colour.primaries {
+            Some(1) => Some(PlannedPrimaries::Bt709),
+            Some(9) => Some(PlannedPrimaries::Bt2020),
+            _ => None,
+        },
+        transfer: match colour.transfer {
+            Some(1) => Some(PlannedTransfer::Bt709),
+            Some(16) => Some(PlannedTransfer::Smpte2084),
+            Some(18) => Some(PlannedTransfer::AribStdB67),
+            _ => None,
+        },
+        matrix: match colour.matrix {
+            Some(1) => Some(PlannedMatrix::Bt709),
+            Some(9) => Some(PlannedMatrix::Bt2020Nc),
+            _ => None,
+        },
+        range: colour.full_range.map(|full| {
+            if full {
+                PlannedRange::Pc
+            } else {
+                PlannedRange::Tv
+            }
+        }),
+    };
+    (planned != PlannedColour::default()).then_some(planned)
+}
+
+fn hdr_of(stream: &StreamDetail) -> Option<PlannedHdr> {
+    let colour = &stream.metadata.color;
+    let chroma = |x: Option<f64>, y: Option<f64>| -> Option<[u16; 2]> {
+        let scale = |v: f64| {
+            let scaled = (v * 50_000.0).round();
+            (0.0..=50_000.0).contains(&scaled).then_some(scaled as u16)
+        };
+        Some([scale(x?)?, scale(y?)?])
+    };
+    let mastering = colour.mastering_display.as_ref().and_then(|m| {
+        let luminance = |v: f64| {
+            let scaled = (v * 10_000.0).round();
+            (0.0..=1e8).contains(&scaled).then_some(scaled as u32)
+        };
+        let planned = PlannedMastering {
+            red: chroma(m.red_x, m.red_y)?,
+            green: chroma(m.green_x, m.green_y)?,
+            blue: chroma(m.blue_x, m.blue_y)?,
+            white: chroma(m.white_x, m.white_y)?,
+            max_luminance: luminance(m.max_luminance?)?,
+            min_luminance: luminance(m.min_luminance?)?,
+        };
+        (planned.max_luminance > 0 && planned.min_luminance < planned.max_luminance)
+            .then_some(planned)
+    });
+    let content_light = colour.content_light.as_ref().and_then(|light| {
+        Some([
+            u16::try_from(light.max_cll?).ok()?,
+            u16::try_from(light.max_fall?).ok()?,
+        ])
+    });
+    (mastering.is_some() || content_light.is_some()).then_some(PlannedHdr {
+        mastering,
+        content_light,
+    })
+}
+
+/// Whether an audio stream is lossless.
+fn is_lossless(stream: &StreamDetail) -> bool {
+    let Some(codec) = &stream.codec else {
+        return false;
+    };
+    let name = codec.as_str();
+    matches!(name, "truehd" | "flac" | "mlp" | "alac" | "wmalossless")
+        || name.starts_with("pcm_")
+        || (name == "dts"
+            && stream
+                .metadata
+                .profile
+                .as_deref()
+                .is_some_and(|profile| profile.contains("MA")))
+}
+
+fn is_opus(stream: &StreamDetail) -> bool {
+    stream
+        .codec
+        .as_ref()
+        .is_some_and(|codec| codec.as_str() == "opus")
+}
+
+/// Opus bounds, as the pass checks them.
+const OPUS_MAX_CHANNELS: u8 = 8;
+const OPUS_MIN_BPS: u32 = 6_000;
+const OPUS_MAX_BPS: u32 = 510_000;
+
+fn plan_audio(
+    settings: Option<&TranscodeAudio>,
+    source: &AnalysisDetails,
+    tracks: &mut Vec<PlannedTrack>,
+) -> AppResult<()> {
+    let audio: Vec<(u32, &StreamDetail)> = source
+        .streams
+        .iter()
+        .enumerate()
+        .filter(|(_, stream)| stream.kind == StreamKind::Audio)
+        .filter_map(|(index, stream)| Some((u32::try_from(index).ok()?, stream)))
+        .collect();
+    let Some(settings) = settings else {
+        tracks.extend(
+            audio
+                .iter()
+                .map(|(stream, _)| PlannedTrack::Copy { stream: *stream }),
+        );
+        return Ok(());
+    };
+    if settings.format == TranscodeAudioFormat::Aac {
+        return Err(unsupported("audio.format"));
+    }
+    let mut total_bitrate_kbps = None;
+    if let Some(ffmpeg) = &settings.ffmpeg {
+        if ffmpeg
+            .encoder
+            .as_deref()
+            .is_some_and(|name| name != "libopus")
+        {
+            return Err(unsupported("audio.ffmpeg.encoder"));
+        }
+        total_bitrate_kbps = ffmpeg.bitrate_kbps;
+        for (set, name) in [
+            (ffmpeg.vbr.is_some(), "audio.ffmpeg.vbr"),
+            (
+                ffmpeg.frame_duration.is_some(),
+                "audio.ffmpeg.frameDuration",
+            ),
+            (ffmpeg.application.is_some(), "audio.ffmpeg.application"),
+            (ffmpeg.downmix.is_some(), "audio.ffmpeg.downmix"),
+            (ffmpeg.loudness.is_some(), "audio.ffmpeg.loudness"),
+            (ffmpeg.track_rule.is_some(), "audio.ffmpeg.trackRule"),
+            (ffmpeg.extra_args.is_some(), "audio.ffmpeg.extraArgs"),
+        ] {
+            if set {
+                return Err(unsupported(name));
+            }
+        }
+    }
+    let per_channel_kbps = u32::from(settings.bitrate_per_channel_kbps.unwrap_or(
+        match settings.quality_preset {
+            Some(TranscodeQualityPreset::Balanced) => 64,
+            Some(TranscodeQualityPreset::SmallFile) => 48,
+            Some(TranscodeQualityPreset::High) | None => 96,
+        },
+    ));
+    let opus = |stream: u32, detail: &StreamDetail, channels: TranscodeAudioChannels| {
+        let source_channels = detail
+            .channels
+            .and_then(|channels| u8::try_from(channels).ok())
+            .filter(|channels| *channels > 0)
+            .unwrap_or(2);
+        let channels = match channels {
+            TranscodeAudioChannels::Stereo => source_channels.min(2),
+            TranscodeAudioChannels::SameAsSource => source_channels,
+            TranscodeAudioChannels::Surround51 => source_channels.min(6),
+        }
+        .min(OPUS_MAX_CHANNELS);
+        let bits_per_second = total_bitrate_kbps
+            .map(|kbps| u32::from(kbps) * 1000)
+            .unwrap_or(per_channel_kbps * 1000 * u32::from(channels))
+            .clamp(OPUS_MIN_BPS, OPUS_MAX_BPS);
+        PlannedTrack::Opus {
+            stream,
+            channels,
+            bits_per_second,
+        }
+    };
+    match settings.action {
+        TranscodeAudioAction::ConvertEveryTrack => {
+            for (stream, detail) in &audio {
+                let keep = is_opus(detail)
+                    || (settings.lossless == TranscodeLosslessAudio::Keep && is_lossless(detail));
+                tracks.push(if keep {
+                    PlannedTrack::Copy { stream: *stream }
+                } else {
+                    opus(*stream, detail, settings.channels)
+                });
+            }
+        }
+        TranscodeAudioAction::AddStereoTrack => {
+            tracks.extend(
+                audio
+                    .iter()
+                    .map(|(stream, _)| PlannedTrack::Copy { stream: *stream }),
+            );
+            let primary = audio
+                .iter()
+                .find(|(_, detail)| detail.is_default())
+                .or_else(|| audio.first());
+            if let Some((stream, detail)) = primary {
+                tracks.push(opus(*stream, detail, TranscodeAudioChannels::Stereo));
+            }
+        }
+    }
+    Ok(())
+}
+
+/// Encoders a worker can run, as its check-in reports them.
+fn worker_offers(check_in: &WorkerCheckIn, encoder: PlannedEncoder) -> bool {
+    let name = encoder.ffmpeg_name();
+    if encoder.is_software() {
+        !check_in.hardware_only
+            && check_in
+                .ffmpeg
+                .encoders
+                .iter()
+                .any(|offered| offered == name)
+    } else {
+        check_in
+            .hardware_encoders_passed
+            .iter()
+            .any(|passed| passed == name)
+    }
+}
+
+/// The encoder a worker would run the plan's video on, or `None` when it
+/// cannot run it. A plan with no video encode runs anywhere, except on a
+/// worker that takes hardware jobs only.
+pub fn choose_encoder(
+    plan: &TranscodePlan,
+    check_in: &WorkerCheckIn,
+) -> Option<Option<PlannedEncoder>> {
+    let Some(video) = &plan.video else {
+        return (!check_in.hardware_only).then_some(None);
+    };
+    if let Some(pinned) = video.pinned_encoder {
+        return worker_offers(check_in, pinned).then_some(Some(pinned));
+    }
+    let wanted = |encoder: &PlannedEncoder| {
+        encoder.format() == video.format
+            && (video.film_grain.is_none() || *encoder == PlannedEncoder::SvtAv1)
+            && worker_offers(check_in, *encoder)
+    };
+    let hardware = || {
+        PlannedEncoder::HARDWARE_ORDER
+            .into_iter()
+            .find(|encoder| wanted(encoder))
+    };
+    let software = || {
+        PlannedEncoder::SOFTWARE_ORDER
+            .into_iter()
+            .find(|encoder| wanted(encoder))
+    };
+    let chosen = match video.hardware {
+        TranscodeHardware::CpuOnly => software(),
+        TranscodeHardware::GpuOnly => hardware(),
+        TranscodeHardware::PreferGpu => hardware().or_else(software),
+    };
+    chosen.map(Some)
+}
+
+/// The pass for the plan on `encoder`, as [`choose_encoder`] picked it.
+pub fn resolve(plan: &TranscodePlan, encoder: Option<PlannedEncoder>) -> TranscodePass {
+    let video = plan
+        .video
+        .as_ref()
+        .zip(encoder)
+        .map(|(video, encoder)| PassVideo {
+            encoder,
+            rate: rate_for(video, encoder),
+            preset: video
+                .preset
+                .or_else(|| default_preset(encoder, video.effort)),
+            film_grain: video
+                .film_grain
+                .filter(|_| encoder == PlannedEncoder::SvtAv1),
+            key_interval: video.key_interval,
+            colour: video.colour,
+            hdr: video
+                .hdr
+                .filter(|_| matches!(encoder, PlannedEncoder::SvtAv1 | PlannedEncoder::X265)),
+        });
+    TranscodePass {
+        source_format: plan.source_format,
+        video,
+        tracks: plan.tracks.clone(),
+    }
+}
+
+fn default_preset(encoder: PlannedEncoder, effort: TranscodeEffort) -> Option<PassPreset> {
+    fn by_effort<T>(effort: TranscodeEffort, slow: T, normal: T, fast: T) -> T {
+        match effort {
+            TranscodeEffort::Slow => slow,
+            TranscodeEffort::Normal => normal,
+            TranscodeEffort::Fast => fast,
+        }
+    }
+    let pick = |slow, normal, fast| by_effort::<u8>(effort, slow, normal, fast);
+    match encoder {
+        PlannedEncoder::SvtAv1 => Some(PassPreset::SvtAv1 {
+            level: pick(3, 4, 6),
+        }),
+        PlannedEncoder::Aom => Some(PassPreset::Aom {
+            cpu_used: pick(3, 4, 5),
+        }),
+        PlannedEncoder::X265 => Some(PassPreset::X265 {
+            speed: by_effort(
+                effort,
+                X265Preset::Slower,
+                X265Preset::Slow,
+                X265Preset::Medium,
+            ),
+        }),
+        encoder if encoder.is_nvenc() => Some(PassPreset::Nvenc {
+            level: pick(7, 6, 5),
+        }),
+        _ => None,
+    }
+}
+
+/// The quality on a 1 to 10 scale, from the named presets.
+fn scale_of(quality: PlannedQuality) -> Option<u8> {
+    match quality {
+        PlannedQuality::Preset { preset } => Some(match preset {
+            TranscodeQualityPreset::High => 8,
+            TranscodeQualityPreset::Balanced => 6,
+            TranscodeQualityPreset::SmallFile => 4,
+        }),
+        PlannedQuality::Scale { value } => Some(value.clamp(1, 10)),
+        PlannedQuality::Factor { .. } => None,
+    }
+}
+
+/// A rate factor from `best` (scale 10) to `worst` (scale 1).
+fn factor(scale: u8, best: u8, worst: u8) -> u8 {
+    let steps = u32::from(scale.clamp(1, 10) - 1);
+    let span = u32::from(worst - best);
+    worst - u8::try_from((span * steps + 4) / 9).unwrap_or(0)
+}
+
+fn rate_for(video: &PlannedVideo, encoder: PlannedEncoder) -> PassRate {
+    if let PlannedQuality::Factor { value } = video.quality {
+        return if encoder.is_nvenc() {
+            PassRate::Cq { value }
+        } else {
+            PassRate::Crf { value }
+        };
+    }
+    let scale = scale_of(video.quality).unwrap_or(8);
+    match encoder {
+        PlannedEncoder::SvtAv1 | PlannedEncoder::Aom => PassRate::Crf {
+            value: factor(scale, 18, 40),
+        },
+        PlannedEncoder::X265 => PassRate::Crf {
+            value: factor(scale, 16, 30),
+        },
+        PlannedEncoder::Av1Nvenc => PassRate::Cq {
+            value: factor(scale, 18, 40),
+        },
+        PlannedEncoder::HevcNvenc => PassRate::Cq {
+            value: factor(scale, 16, 34),
+        },
+        _ => PassRate::Bitrate {
+            bits_per_second: bitrate_for(video, encoder, scale),
+        },
+    }
+}
+
+/// A target bit rate for encoders that take only a bit rate: a share of the
+/// source's, more of it at higher quality, less for AV1.
+fn bitrate_for(video: &PlannedVideo, encoder: PlannedEncoder, scale: u8) -> u32 {
+    let share = 0.2 + 0.05 * f64::from(scale.clamp(1, 10));
+    let codec = if encoder.format() == TranscodeVideoFormat::Av1 {
+        0.85
+    } else {
+        1.0
+    };
+    let source = video
+        .source_bits_per_second
+        .map(|bps| bps as f64)
+        .or_else(|| video.source_pixels.map(|pixels| pixels as f64 * 3.0))
+        .unwrap_or(8_000_000.0);
+    (source * share * codec).clamp(500_000.0, f64::from(u32::MAX)) as u32
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rate_factors_run_from_best_to_worst_across_the_scale() {
+        assert_eq!(factor(10, 18, 40), 18);
+        assert_eq!(factor(1, 18, 40), 40);
+        assert!(factor(8, 18, 40) < factor(6, 18, 40));
+        assert!(factor(6, 18, 40) < factor(4, 18, 40));
+    }
+
+    #[test]
+    fn every_encoder_name_reads_back() {
+        for encoder in PlannedEncoder::ALL {
+            assert_eq!(
+                PlannedEncoder::from_ffmpeg_name(encoder.ffmpeg_name()),
+                Some(encoder)
+            );
+        }
+        assert_eq!(PlannedEncoder::from_ffmpeg_name("libx264"), None);
+        assert_eq!(PlannedEncoder::from_ffmpeg_name("h264_nvenc"), None);
+    }
+}

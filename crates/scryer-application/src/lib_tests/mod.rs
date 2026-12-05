@@ -112,6 +112,7 @@ mod title_hydration;
 mod title_image_cache;
 mod title_matcher_invalidation;
 mod title_updates;
+mod transcode_jobs;
 mod transcode_profiles;
 mod transcoding_settings;
 mod transcoding_workers;

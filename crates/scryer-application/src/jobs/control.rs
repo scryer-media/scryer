@@ -85,6 +85,7 @@ impl AppUseCase {
         {
             return Err(cancel_requested_refusal());
         }
+        hooks.resumed().await;
         self.current_job_run(run_id).await
     }
 
@@ -158,7 +159,11 @@ impl AppUseCase {
     /// return the status it holds afterwards. A cancel asked for holds
     /// `Cancelling` over pause and resume, in the tracker and the store
     /// alike. The store write is skipped once the run has ended.
-    async fn set_job_run_control_status(&self, run_id: &str, status: JobRunStatus) -> JobRunStatus {
+    pub(crate) async fn set_job_run_control_status(
+        &self,
+        run_id: &str,
+        status: JobRunStatus,
+    ) -> JobRunStatus {
         let status = self
             .runtime
             .jobs
@@ -233,7 +238,7 @@ impl AppUseCase {
 /// A run whose work serves every user, so its owner (the user who started
 /// it) may not cancel it for the rest: only a system-settings manager may.
 pub(crate) fn cancel_needs_system_settings(job_key: JobKey) -> bool {
-    matches!(job_key, JobKey::ListSync)
+    matches!(job_key, JobKey::ListSync | JobKey::Transcode)
 }
 
 fn cancel_requested_refusal() -> AppError {

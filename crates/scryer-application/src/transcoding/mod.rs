@@ -1,7 +1,7 @@
-//! Transcoding settings: the pause switch and the weekly windows transcoding
-//! is allowed to run in. Nothing runs a transcode yet; the settings are
-//! stored and the allowance is reported for display.
+//! Transcoding: the pause switch and the weekly windows transcoding is
+//! allowed to run in, the remote workers, and the transcode jobs.
 
+pub mod jobs;
 pub mod refusal;
 pub mod schedule;
 mod settings;

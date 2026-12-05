@@ -413,6 +413,7 @@ impl IntoApplication<AppJobKey> for JobKeyValue {
             Self::BackupRestore => AppJobKey::BackupRestore,
             Self::InteractiveReleaseSearch => AppJobKey::InteractiveReleaseSearch,
             Self::ExternalImportWarmup => AppJobKey::ExternalImportWarmup,
+            Self::Transcode => AppJobKey::Transcode,
         }
     }
 }
@@ -465,6 +466,7 @@ impl FromApplication<AppJobKey> for JobKeyValue {
             AppJobKey::BackupRestore => Self::BackupRestore,
             AppJobKey::InteractiveReleaseSearch => Self::InteractiveReleaseSearch,
             AppJobKey::ExternalImportWarmup => Self::ExternalImportWarmup,
+            AppJobKey::Transcode => Self::Transcode,
         }
     }
 }
