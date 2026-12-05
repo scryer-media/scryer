@@ -520,8 +520,10 @@ pub fn blake3_identity_hex_of_parts(domain: HashDomain, parts: &[&[u8]]) -> Stri
         .to_string()
 }
 
+/// Through `blake3_scryer_media`: the same digest as the blake3 crate, with a
+/// wide NEON kernel on ARM64 for parts of 16 KiB or more.
 fn blake3_identity_hash_of_parts(domain: HashDomain, parts: &[&[u8]]) -> blake3::Hash {
-    let mut hasher = blake3::Hasher::new();
+    let mut hasher = blake3_scryer_media::Hasher::new();
     hasher.update(domain.as_str().as_bytes());
     hasher.update(&[0u8]);
     for part in parts {

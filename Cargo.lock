@@ -787,6 +787,17 @@ dependencies = [
  "cfg-if",
  "constant_time_eq 0.6.2",
  "cpufeatures 0.3.1",
+ "rayon-core",
+]
+
+[[package]]
+name = "blake3-scryer-media"
+version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "725b2d8e7f1ab8b90dd60b2f486c893d9189b331dbdce47171c38be79d0ed97e"
+dependencies = [
+ "blake3",
+ "rayon",
 ]
 
 [[package]]
@@ -5893,6 +5904,7 @@ dependencies = [
  "aws-lc-rs",
  "base64 0.23.1",
  "blake3",
+ "blake3-scryer-media",
  "brotli",
  "bytes",
  "chardetng",
