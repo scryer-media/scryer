@@ -512,10 +512,11 @@ pub(crate) async fn run_background_acquisition_cycle_with_blocked_facets(
     let mut titles_stopped_midway = 0usize;
     let mut indexer_queries = 0usize;
     let mut stop: Option<WalkStopReason> = None;
-    // The walk's run, registered once a selection has scopes to walk. Its
-    // cancel stops the walk where an RSS sync would.
-    let mut run: Option<JobRunHandle> = None;
-    let mut run_started = false;
+    // The walk's run, recorded once a title of the walk has searched. A walk
+    // that searches nothing records no run. Its cancel stops the walk where
+    // an RSS sync would.
+    let mut walk_run = WantedWalkRun::new(rss_yield.clone());
+    let mut walk_working = false;
     while budget > 0 {
         if rss_yield.is_cancelled() {
             if titles_walked == 0 {
@@ -560,16 +561,10 @@ pub(crate) async fn run_background_acquisition_cycle_with_blocked_facets(
         if selection.indices.is_empty() {
             break;
         }
-        if !run_started {
-            run_started = true;
-            run = crate::jobs::services::start_service_run(
-                app,
-                ServiceKey::WantedWalk,
-                JobKey::WantedWalk,
-                JobTriggerSource::SystemInternal,
-                Some(rss_yield.clone()),
-            )
-            .await;
+        if !walk_working {
+            // Working from the first selection; the run comes with a search.
+            walk_working = true;
+            services.working(ServiceKey::WantedWalk, None);
         }
         walked.extend(selection.indices.iter().copied());
 
@@ -592,6 +587,7 @@ pub(crate) async fn run_background_acquisition_cycle_with_blocked_facets(
             intensity.title_concurrency(),
             titles_walked,
             &rss_yield,
+            &mut walk_run,
         )
         .await
         else {
@@ -601,7 +597,7 @@ pub(crate) async fn run_background_acquisition_cycle_with_blocked_facets(
         skipped_locked_titles += round.skipped_locked_titles;
         titles_stopped_midway += round.titles_stopped_midway;
         indexer_queries += round.indexer_queries;
-        if let Some(run) = run.as_mut() {
+        if let Some(run) = walk_run.handle.as_mut() {
             run.show_progress(JobRunProgress {
                 done: Some(titles_walked as i64),
                 unit: Some(JobProgressUnit::Titles),
@@ -679,7 +675,7 @@ pub(crate) async fn run_background_acquisition_cycle_with_blocked_facets(
         indexer_queries,
         stop,
     };
-    end_wanted_walk_run(app, run, titles_walked, indexer_queries).await;
+    end_wanted_walk_run(app, walk_run.handle, titles_walked, indexer_queries).await;
     metrics::histogram!(crate::acquisition::walk_metrics::WALK_SECONDS)
         .record(cycle_started.elapsed().as_secs_f64());
     if let (Some(started), Some(ended)) = (
@@ -737,6 +733,40 @@ pub(crate) async fn run_background_acquisition_cycle_with_blocked_facets(
         "background acquisition cycle complete"
     );
     outcome
+}
+
+/// The wanted walk's run, started by the walk's first search.
+struct WantedWalkRun {
+    cancellation: tokio_util::sync::CancellationToken,
+    /// Set once the walk searched, whether or not the run could be recorded.
+    started: bool,
+    handle: Option<JobRunHandle>,
+}
+
+impl WantedWalkRun {
+    fn new(cancellation: tokio_util::sync::CancellationToken) -> Self {
+        Self {
+            cancellation,
+            started: false,
+            handle: None,
+        }
+    }
+
+    /// A title of the walk issued searches: record the walk's run, once.
+    async fn searched(&mut self, app: &AppUseCase) {
+        if self.started {
+            return;
+        }
+        self.started = true;
+        self.handle = crate::jobs::services::start_service_run(
+            app,
+            ServiceKey::WantedWalk,
+            JobKey::WantedWalk,
+            JobTriggerSource::SystemInternal,
+            Some(self.cancellation.clone()),
+        )
+        .await;
+    }
 }
 
 /// End the walk's run, if it had one, and leave the service idle. A walk
@@ -841,6 +871,7 @@ async fn walk_selected_scopes(
     title_limit: usize,
     titles_walked_before: usize,
     rss_yield: &tokio_util::sync::CancellationToken,
+    walk_run: &mut WantedWalkRun,
 ) -> Option<SelectedScopesWalk> {
     let title_limit = title_limit.max(1);
     // Count selected episode scopes per (title, quality profile, season). Season pack
@@ -1029,6 +1060,9 @@ async fn walk_selected_scopes(
         round.titles_walked += 1;
         if let Ok(stats) = &result {
             round.indexer_queries += stats.queries;
+            if stats.queries > 0 {
+                walk_run.searched(app).await;
+            }
         }
         if yielded {
             // The operator's walk now owns the title; whatever this walk left

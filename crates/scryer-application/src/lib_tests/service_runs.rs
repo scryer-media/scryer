@@ -57,6 +57,97 @@ async fn a_walk_with_nothing_due_records_nothing() {
 }
 
 #[tokio::test]
+async fn a_walk_that_walks_a_title_without_searching_records_nothing() {
+    let download_client = Arc::new(StubDownloadClient::default());
+    let download_submissions = Arc::new(TrackingDownloadSubmissionRepo::default());
+    let wanted_items = Arc::new(TrackingAcquisitionScopeStateRepo::default());
+    let indexer_client = Arc::new(TrackingIndexerClient::default());
+    let (app, user) = bootstrap_with_acquisition_tracking_and_indexer(
+        download_client.clone(),
+        download_submissions.clone(),
+        Arc::new(TrackingPendingReleaseRepo::default()),
+        wanted_items.clone(),
+        indexer_client.clone(),
+    );
+    let job_runs = Arc::new(RecordingJobRunRepo::default());
+    let domain_events = Arc::new(MockDomainEventRepo::default());
+    let app = app.with_test_overrides(|services| {
+        services
+            .with_job_runs(job_runs.clone())
+            .with_domain_events(domain_events.clone())
+    });
+    let (title, _) =
+        seed_movie_wanted_for_acquisition(&app, &user, &wanted_items, "Synthetic Held Film", 2001)
+            .await;
+    // A download already in flight for the title owns its scope, so the walk
+    // reaches the title and searches nothing for it.
+    download_submissions
+        .record_submission(DownloadSubmission {
+            download_id: scryer_domain::download_identity::DownloadId::new(),
+            title_id: title.id.clone(),
+            purpose: crate::DownloadSubmissionPurpose::Standard,
+            facet: "movie".to_string(),
+            download_client_id: Some("primary".to_string()),
+            download_client_type: "nzbget".to_string(),
+            download_client_item_id: "held-active".to_string(),
+            source_hint: None,
+            source_provider_id: None,
+            source_provider_name: None,
+            source_kind: None,
+            source_title: Some("Synthetic.Held.Film.2001.1080p.WEB-DL".to_string()),
+            info_hash: None,
+            release_size_bytes: None,
+            request_signature: None,
+            scope: SubmissionScope::Title,
+            release_listing_json: None,
+            profile_slot: scryer_domain::ProfileSlot::main(),
+        })
+        .await
+        .expect("record the in-flight submission");
+    *download_client.queue_items.lock().await = vec![DownloadQueueItem {
+        title_id: Some(title.id.clone()),
+        title_name: title.name.clone(),
+        progress_percent: 0,
+        ..queue_history_fixture_item("held-active", DownloadQueueState::Queued, 0)
+    }];
+    let tracker = &app.runtime.jobs.service_tracker;
+    tracker.register(ServiceKey::WantedWalk);
+
+    let outcome =
+        crate::acquisition_workflow::run_background_acquisition_cycle_with_blocked_facets(
+            &app,
+            &[],
+            crate::acquisition_workflow::BackgroundAcquisitionPass::Full,
+            tokio::time::Instant::now(),
+            crate::acquisition_workflow::WalkBudget::Unbounded,
+        )
+        .await;
+
+    assert_eq!(outcome.titles_walked, 1, "the walk reached the title");
+    assert_eq!(outcome.indexer_queries, 0);
+    assert!(indexer_client.searches.lock().await.is_empty());
+    assert!(
+        job_runs.runs.lock().await.is_empty(),
+        "a walk that searched nothing records no run"
+    );
+    assert!(
+        !domain_events
+            .events
+            .lock()
+            .await
+            .iter()
+            .any(|event| matches!(
+                event.payload,
+                DomainEventPayload::JobRunStarted(_) | DomainEventPayload::JobRunCompleted(_)
+            )),
+        "and announces no run"
+    );
+    let status = tracker.get(ServiceKey::WantedWalk).expect("registered");
+    assert_eq!(status.state, ServiceState::Idle);
+    assert_eq!(status.active_run_id, None);
+}
+
+#[tokio::test]
 async fn a_walk_with_work_records_one_run() {
     let (app, wanted_items, indexer_client, job_runs, user) = walk_app();
     let title = app
@@ -123,7 +214,13 @@ async fn a_walk_with_work_records_one_run() {
         Some("walked 1 titles with 1 searches")
     );
 
-    let working = changes.try_recv().expect("the walk started work");
+    let walking = changes.try_recv().expect("the walk started work");
+    assert_eq!(walking.state, ServiceState::Working);
+    assert_eq!(
+        walking.active_run_id, None,
+        "no run before the walk searches"
+    );
+    let working = changes.try_recv().expect("the walk searched");
     assert_eq!(working.state, ServiceState::Working);
     assert_eq!(working.active_run_id.as_deref(), Some(run.id.as_str()));
     let done = changes.try_recv().expect("the walk finished");
