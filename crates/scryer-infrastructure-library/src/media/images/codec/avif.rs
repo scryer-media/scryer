@@ -345,7 +345,8 @@ impl<'a> Planes<'a> {
 
     /// One output row, RGB only; alpha is set opaque here and replaced by
     /// the alpha plane when there is one. Subsampled chroma is taken from
-    /// the nearest sample.
+    /// the nearest sample; upstream 4:2:0 and 4:2:2 AVIF posters take this
+    /// path, while Scryer's own 4:4:4 encodes take the fast one.
     fn convert_row(&self, conversion: &Conversion, y: usize, row: &mut [u8]) {
         match self.chroma_shift {
             Some((0, 0)) if !self.high_bit_depth => {

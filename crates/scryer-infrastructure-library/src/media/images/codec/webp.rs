@@ -127,19 +127,15 @@ pub(crate) fn decode_webp_into(
         ));
     }
     let stride = width as usize * 4;
+    let stride_c =
+        c_int::try_from(stride).map_err(|_| decode_failed("WebP row is too wide to decode"))?;
     let len = stride * height as usize;
     out.clear();
     out.resize(len, 0);
     // SAFETY: `out` holds `len` writable bytes, `height` rows of `stride`;
     // libwebp writes only within that and reads at most `bytes.len()` bytes.
     let written = unsafe {
-        webp::WebPDecodeRGBAInto(
-            bytes.as_ptr(),
-            bytes.len(),
-            out.as_mut_ptr(),
-            len,
-            c_int::try_from(stride).unwrap_or(c_int::MAX),
-        )
+        webp::WebPDecodeRGBAInto(bytes.as_ptr(), bytes.len(), out.as_mut_ptr(), len, stride_c)
     };
     if written.is_null() {
         out.clear();

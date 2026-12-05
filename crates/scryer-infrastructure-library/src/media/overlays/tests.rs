@@ -392,6 +392,32 @@ fn compose_draws_badges_at_the_source_size() {
     );
 }
 
+/// Peak heap held while one 1000x1500 poster is rendered with every served
+/// copy and the push base, beyond what was live before.
+fn render_peak(source: &[u8]) -> usize {
+    let renderer = OverlayRenderer::new();
+    let values = sample_fields();
+    let pool = crate::media::images::processor::artwork_pool(2).unwrap();
+    let before = crate::test_alloc::reset_peak();
+    let rendered = pool
+        .install(|| renderer.render(source, BUILTIN_TEMPLATE, &values, true, true))
+        .expect("render");
+    let peak = crate::test_alloc::peak() - before;
+    assert_eq!(rendered.variants.len(), PosterOverlayVariant::ALL.len());
+    peak
+}
+
+#[test]
+fn rendering_a_poster_measures_its_peak_memory() {
+    let mut jpeg = Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgba8(noisy(1000, 1500))
+        .to_rgb8()
+        .write_to(&mut jpeg, ImageFormat::Jpeg)
+        .unwrap();
+    let peak = render_peak(jpeg.get_ref());
+    eprintln!("render peak from a 1000x1500 JPEG: {peak} bytes");
+}
+
 fn countdown_values(days: &str) -> BTreeMap<&'static str, String> {
     let mut values = sample_fields();
     values.insert("lifecycle_days_left", days.to_string());
