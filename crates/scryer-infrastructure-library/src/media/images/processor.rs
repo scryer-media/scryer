@@ -65,12 +65,14 @@ const PROXY_AVIF_QUALITY: u8 = 60;
 const ARTWORK_THREAD_PREFIX: &str = "scry-aw-";
 
 fn artwork_pool(workers: usize) -> AppResult<rayon::ThreadPool> {
-    if !matches!(workers, 2 | 4) {
+    if !(1..=4).contains(&workers) {
         return Err(AppError::validation_refused(
             crate::error_reasons::MEDIA_ARTWORK_WORKER_COUNT_INVALID,
-            "artwork worker count must be two or four",
+            "artwork worker count must be between one and four",
         ));
     }
+    // Never more threads than the host has cores.
+    let workers = workers.min(std::thread::available_parallelism().map_or(1, |n| n.get()));
     let (ready, results) = std::sync::mpsc::channel();
     let pool = rayon::ThreadPoolBuilder::new()
         .num_threads(workers)
@@ -748,9 +750,11 @@ fn encode_avif_inner<C: std::ops::Deref<Target = [u8]>>(
     quality: u8,
     exif: Option<Vec<u8>>,
 ) -> AppResult<Vec<u8>> {
-    if !std::thread::current()
-        .name()
-        .is_some_and(|name| name.starts_with(ARTWORK_THREAD_PREFIX))
+    // A Rayon worker of the artwork pool, so rav1e's nested work stays there.
+    if rayon::current_thread_index().is_none()
+        || !std::thread::current()
+            .name()
+            .is_some_and(|name| name.starts_with(ARTWORK_THREAD_PREFIX))
     {
         return Err(AppError::Repository(
             "AVIF encoding requires an artwork worker".into(),
@@ -859,6 +863,7 @@ mod tests {
         let encode = tokio::task::spawn_blocking(|| {
             for workers in [2, 4] {
                 let pool = artwork_pool(workers).unwrap();
+                let workers = workers.min(std::thread::available_parallelism().unwrap().get());
                 let names = pool.broadcast(|_| {
                     // Reapplying and reading back QoS is checked on macOS by this helper.
                     scryer_application::background_worker_priority().unwrap();

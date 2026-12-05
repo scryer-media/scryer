@@ -3716,6 +3716,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8ea1f30cedd69f0a2954655f7188c6a834246d2bcf1e315e2ac40c4b24dc9519"
 dependencies = [
  "cfg-if",
+ "rayon",
 ]
 
 [[package]]
@@ -5891,6 +5892,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "scryer-image-processing"
+version = "0.23.3"
+dependencies = [
+ "image",
+ "kamadak-exif",
+ "png",
+ "rav1e",
+ "rayon",
+ "zune-core",
+ "zune-jpeg",
+]
+
+[[package]]
 name = "scryer-infrastructure-acquisition"
 version = "0.23.3"
 dependencies = [
@@ -6032,12 +6046,14 @@ dependencies = [
  "fast_image_resize",
  "image",
  "kamadak-exif",
+ "png",
  "quick-xml",
  "rayon",
  "reqwest",
  "resvg",
  "scryer-application",
  "scryer-domain",
+ "scryer-image-processing",
  "scryer-infrastructure-crypto",
  "scryer-infrastructure-datastore",
  "scryer-infrastructure-library-search",
@@ -6056,7 +6072,6 @@ dependencies = [
  "url",
  "uuid",
  "zstd",
- "zune-core",
 ]
 
 [[package]]
