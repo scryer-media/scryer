@@ -999,44 +999,94 @@ impl AppPosterOverlayServices {
         } else {
             None
         };
-        let poster = match kept.filter(|bytes| !self.engine.has_marker(bytes)) {
-            Some(kept) => Some(kept),
-            None => self
+        let put_back = match kept.filter(|bytes| !self.engine.has_marker(bytes)) {
+            Some(kept) => {
+                self.upload_plain(connection, server, &state.provider_item_id, kept)
+                    .await?;
+                true
+            }
+            None => match self
                 .engine
                 .read_original(&state.title_id)
                 .await?
-                .filter(|bytes| !self.engine.has_marker(bytes)),
+                .filter(|bytes| !self.engine.has_marker(bytes))
+            {
+                Some(master) => {
+                    self.upload_master(connection, server, state, master)
+                        .await?;
+                    true
+                }
+                None => false,
+            },
         };
-        let put_back = poster.is_some();
         match server {
             Server::Plex(plex, item) => {
-                if let Some(poster) = poster {
-                    plex_upload_thumb(plex.client.upload_poster(connection, item, poster).await?)?;
-                }
                 plex.client
                     .set_poster_locked(connection, item, false)
                     .await?;
                 Ok(true)
             }
+            Server::Jellyfin(_) | Server::Silo(_) => Ok(put_back),
+        }
+    }
+
+    /// Upload a poster that carries no marker as the item's poster.
+    async fn upload_plain(
+        &self,
+        connection: &MediaServerConnection,
+        server: Server<'_>,
+        item_id: &str,
+        image: Vec<u8>,
+    ) -> AppResult<()> {
+        match server {
+            Server::Plex(plex, item) => {
+                plex_upload_thumb(plex.client.upload_poster(connection, item, image).await?)?;
+            }
             Server::Jellyfin(jellyfin) => {
-                if let Some(poster) = poster {
-                    jellyfin
-                        .client
-                        .upload_primary(connection, &state.provider_item_id, poster)
-                        .await?;
-                }
-                Ok(put_back)
+                jellyfin
+                    .client
+                    .upload_primary(connection, item_id, image)
+                    .await?;
             }
             Server::Silo(jellyfin) => {
-                if let Some(poster) = poster {
-                    jellyfin
-                        .client
-                        .silo_upload_poster(connection, &state.provider_item_id, poster)
-                        .await?;
-                }
-                Ok(put_back)
+                jellyfin
+                    .client
+                    .silo_upload_poster(connection, item_id, image)
+                    .await?;
             }
         }
+        Ok(())
+    }
+
+    /// Put the title's master back on the item as a plain poster, encoded
+    /// in the first format the server takes, starting from the one it last
+    /// took for this item. A format the server refuses as unsupported moves
+    /// on to the next in its row, each at most once.
+    async fn upload_master(
+        &self,
+        connection: &MediaServerConnection,
+        server: Server<'_>,
+        state: &PosterPushState,
+        master: Vec<u8>,
+    ) -> AppResult<()> {
+        let mut refusal = None;
+        for &format in PushServer::of(connection).formats_from(state.pushed_format) {
+            let image = self.engine.encode_original(master.clone(), format).await?;
+            match self
+                .upload_plain(connection, server, &state.provider_item_id, image)
+                .await
+            {
+                Ok(()) => return Ok(()),
+                Err(error) if is_format_refusal(&error) => refusal = Some(error),
+                Err(error) => return Err(error),
+            }
+        }
+        Err(refusal.unwrap_or_else(|| {
+            AppError::validation_refused(
+                reasons::PUSH_FORMAT_UNSUPPORTED,
+                "the server takes none of the formats posters are pushed in",
+            )
+        }))
     }
 
     // ── Plex ───────────────────────────────────────────────────────────────

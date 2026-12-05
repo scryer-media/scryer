@@ -110,6 +110,39 @@ fn bind_placeholders(count: usize) -> String {
         .join(", ")
 }
 
+/// A marked poster row of `table` whose library does not have overlays on.
+/// Binds `true`.
+fn library_off(table: &str) -> String {
+    format!(
+        "{table}.purge_marked_at IS NOT NULL
+         AND NOT EXISTS (SELECT 1 FROM titles t
+                           JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+                          WHERE t.id = {table}.title_id AND pol.enabled = {{}})"
+    )
+}
+
+/// A marked row that goes with its master and copies: no countdown is
+/// pushed from its master and no media server still waits for the master to
+/// be put back. Binds `true`, `false`.
+fn removable(table: &str) -> String {
+    format!(
+        "{} AND {table}.countdown_only = {{}}
+         AND NOT EXISTS (SELECT 1 FROM poster_overlay_push_state p
+                          WHERE p.title_id = {table}.title_id)",
+        library_off(table)
+    )
+}
+
+/// A marked countdown row that still holds an overlay drawn before its
+/// library was turned off: its copies go and its master stays, since the
+/// countdown is drawn from it. Binds `true`, `true`.
+fn clearable(table: &str) -> String {
+    format!(
+        "{} AND {table}.countdown_only = {{}} AND {table}.output_hash IS NOT NULL",
+        library_off(table)
+    )
+}
+
 fn is_remote_url(url: &str) -> bool {
     let url = url.trim();
     url.starts_with("https://") || url.starts_with("http://")
@@ -233,6 +266,87 @@ fn non_negative(value: i64) -> u64 {
     u64::try_from(value).unwrap_or(0)
 }
 
+impl PosterOverlayStore {
+    /// Marked rows matching `filter` (over alias `s`, binding `flags`), a
+    /// page at a time in id order. Walks idx_poster_overlay_state_purge_marked;
+    /// the rest are lookups by key per marked row.
+    async fn list_marked(
+        &self,
+        filter: String,
+        flags: &[bool],
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        let mut args = vec![SqlArg::Text(after_title_id.unwrap_or("").to_string())];
+        args.extend(flags.iter().copied().map(SqlArg::Bool));
+        args.push(SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)));
+        SqlRuntime::fetch_all(
+            self.read(),
+            &format!(
+                "SELECT s.title_id FROM poster_overlay_state s
+                  WHERE s.purge_marked_at IS NOT NULL AND s.title_id > {{}} AND {filter}
+                  ORDER BY s.title_id LIMIT {{}}"
+            ),
+            &args,
+        )
+        .await?
+        .iter()
+        .map(|row| row.text("title_id"))
+        .collect()
+    }
+
+    /// Run `sql` over `title_ids` in bind-safe chunks inside one
+    /// transaction and collect the ids its `RETURNING title_id` gives back.
+    /// `sql` holds `{ids}` and `{filter}`; `leading` binds come before the
+    /// ids and `flags` after them.
+    async fn returning_ids(
+        &self,
+        label: &'static str,
+        title_ids: &[String],
+        leading: &[SqlArg],
+        sql: &str,
+        filter: String,
+        flags: &[bool],
+    ) -> AppResult<Vec<String>> {
+        if title_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        let (ids, per_statement) = id_list_statements(
+            title_ids,
+            1,
+            leading.len() + flags.len(),
+            max_binds(&self.read()),
+            ID_CHUNK,
+        );
+        let statements = ids
+            .chunks(per_statement)
+            .map(|chunk| {
+                let mut args = leading.to_vec();
+                args.extend(chunk.iter().cloned().map(SqlArg::Text));
+                args.extend(flags.iter().copied().map(SqlArg::Bool));
+                let sql = sql
+                    .replace("{ids}", &bind_placeholders(chunk.len()))
+                    .replace("{filter}", &filter);
+                (sql, args)
+            })
+            .collect::<Vec<_>>();
+        let statements = Arc::new(statements);
+        SqlRuntime::run_in_transaction(&self.datastore, label, move |tx| {
+            let statements = statements.clone();
+            Box::pin(async move {
+                let mut returned = Vec::new();
+                for (sql, args) in statements.iter() {
+                    for row in SqlRuntime::fetch_all(SqlExec::Tx(&mut *tx), sql, args).await? {
+                        returned.push(row.text("title_id")?);
+                    }
+                }
+                Ok(returned)
+            })
+        })
+        .await
+    }
+}
+
 #[async_trait]
 impl PosterOverlayRepository for PosterOverlayStore {
     async fn get_settings(&self) -> AppResult<PosterOverlaySettings> {
@@ -319,24 +433,49 @@ impl PosterOverlayRepository for PosterOverlayStore {
         enabled: bool,
         template_id: Option<&str>,
     ) -> AppResult<()> {
-        SqlRuntime::execute_write(
-            &self.datastore,
+        let now = Utc::now();
+        // In the same transaction, the library's poster rows are marked for
+        // housekeeping when overlays go off, and unmarked when they come
+        // back on, so the files are reused.
+        let mark = if enabled {
+            (
+                "UPDATE poster_overlay_state SET purge_marked_at = NULL
+                  WHERE purge_marked_at IS NOT NULL
+                    AND title_id IN (SELECT id FROM titles WHERE library_id = {})"
+                    .to_string(),
+                vec![SqlArg::Text(library_id.to_string())],
+            )
+        } else {
+            (
+                "UPDATE poster_overlay_state SET purge_marked_at = {}
+                  WHERE purge_marked_at IS NULL
+                    AND title_id IN (SELECT id FROM titles WHERE library_id = {})"
+                    .to_string(),
+                vec![SqlArg::Timestamp(now), SqlArg::Text(library_id.to_string())],
+            )
+        };
+        self.write_all(
             "set_poster_overlay_library",
-            "INSERT INTO poster_overlay_libraries (library_id, enabled, template_id, updated_at)
-             VALUES ({}, {}, {}, {})
-             ON CONFLICT (library_id) DO UPDATE SET
-                enabled = excluded.enabled,
-                template_id = excluded.template_id,
-                updated_at = excluded.updated_at",
             vec![
-                SqlArg::Text(library_id.to_string()),
-                SqlArg::Bool(enabled),
-                SqlArg::OptText(template_id.map(str::to_string)),
-                SqlArg::Timestamp(Utc::now()),
+                (
+                    "INSERT INTO poster_overlay_libraries (library_id, enabled, template_id, updated_at)
+                     VALUES ({}, {}, {}, {})
+                     ON CONFLICT (library_id) DO UPDATE SET
+                        enabled = excluded.enabled,
+                        template_id = excluded.template_id,
+                        updated_at = excluded.updated_at"
+                        .to_string(),
+                    vec![
+                        SqlArg::Text(library_id.to_string()),
+                        SqlArg::Bool(enabled),
+                        SqlArg::OptText(template_id.map(str::to_string)),
+                        SqlArg::Timestamp(now),
+                    ],
+                ),
+                mark,
             ],
         )
-        .await?;
-        Ok(())
+        .await
     }
 
     async fn list_templates(&self) -> AppResult<Vec<PosterOverlayTemplate>> {
@@ -897,12 +1036,20 @@ impl PosterOverlayRepository for PosterOverlayStore {
             .iter()
             .map(|state| {
                 (
-                    // A title deleted in the meantime is skipped.
+                    // A title deleted in the meantime is skipped. A row first
+                    // written while its library has overlays off is marked
+                    // for housekeeping; an existing row keeps its mark, which
+                    // only the library switch changes.
                     "INSERT INTO poster_overlay_state
                         (title_id, original_path, original_hash, source_identity, input_hash,
                          output_hash, template_version, fields_json, rendered_at, last_error,
-                         countdown_only, updated_at)
-                     SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+                         countdown_only, updated_at, purge_marked_at)
+                     SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+                            CASE WHEN EXISTS (
+                                SELECT 1 FROM titles t
+                                  JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+                                 WHERE t.id = {} AND pol.enabled = {})
+                                 THEN NULL ELSE {} END
                       WHERE EXISTS (SELECT 1 FROM titles WHERE id = {})
                      ON CONFLICT (title_id) DO UPDATE SET
                         original_path = excluded.original_path,
@@ -931,6 +1078,9 @@ impl PosterOverlayRepository for PosterOverlayStore {
                         SqlArg::Bool(state.countdown_only),
                         SqlArg::Timestamp(now),
                         SqlArg::Text(state.title_id.clone()),
+                        SqlArg::Bool(true),
+                        SqlArg::Timestamp(now),
+                        SqlArg::Text(state.title_id.clone()),
                     ],
                 )
             })
@@ -955,6 +1105,59 @@ impl PosterOverlayRepository for PosterOverlayStore {
         );
         self.write_all("delete_poster_overlay_states", statements)
             .await
+    }
+
+    async fn list_purgeable_title_ids(
+        &self,
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        self.list_marked(removable("s"), &[true, false], after_title_id, limit)
+            .await
+    }
+
+    async fn purge_marked_states(&self, title_ids: &[String]) -> AppResult<Vec<String>> {
+        // The conditions are checked again as each row goes, so a library
+        // turned back on, a countdown or a push recorded since the read
+        // keeps it.
+        self.returning_ids(
+            "purge_poster_overlay_states",
+            title_ids,
+            &[],
+            "DELETE FROM poster_overlay_state WHERE title_id IN ({ids}) AND {filter}
+             RETURNING title_id",
+            removable("poster_overlay_state"),
+            &[true, false],
+        )
+        .await
+    }
+
+    async fn list_marked_countdown_overlays(
+        &self,
+        after_title_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        self.list_marked(clearable("s"), &[true, true], after_title_id, limit)
+            .await
+    }
+
+    async fn clear_marked_countdown_overlays(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<String>> {
+        self.returning_ids(
+            "clear_marked_countdown_overlays",
+            title_ids,
+            &[SqlArg::Timestamp(Utc::now())],
+            "UPDATE poster_overlay_state
+                SET input_hash = NULL, output_hash = NULL, template_version = NULL,
+                    fields_json = NULL, rendered_at = NULL, updated_at = {}
+              WHERE title_id IN ({ids}) AND {filter}
+              RETURNING title_id",
+            clearable("poster_overlay_state"),
+            &[true, true],
+        )
+        .await
     }
 
     async fn status_counts(&self) -> AppResult<PosterOverlayStatusCounts> {

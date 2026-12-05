@@ -44,6 +44,7 @@ members = [
     "crates/scryer",
     "crates/scryer-mock-apis",
     "crates/scryer-media-types",
+    "crates/scryer-libwebp-sys",
 ]
 exclude = ["test-plugins/test-indexer", "benchmarks/criterion"]
 resolver = "2"
@@ -125,6 +126,12 @@ opt-level = 3
 opt-level = 3
 
 [profile.dev.package.ravif]
+opt-level = 3
+
+[profile.dev.package.re_rav1d]
+opt-level = 3
+
+[profile.dev.package.scryer-libwebp-sys]
 opt-level = 3
 
 [profile.dev.package.image]

@@ -106,6 +106,11 @@ pub struct AppPosterOverlayServices {
     any_library_enabled: Arc<AtomicBool>,
     /// Dated posters drawn for the image route, kept a while.
     pub(super) dated_posters: super::dated::DatedPosterCache,
+    /// Held shared by each page of titles being brought up to date, and
+    /// exclusively by housekeeping while it purges a page of marked titles,
+    /// so a master or copy written for a title is never removed by a purge
+    /// that decided on that title before it was written.
+    purge_gate: Arc<tokio::sync::RwLock<()>>,
 }
 
 impl AppPosterOverlayServices {
@@ -125,6 +130,7 @@ impl AppPosterOverlayServices {
             push_targets: Arc::new(Mutex::new(None)),
             any_library_enabled: Arc::new(AtomicBool::new(true)),
             dated_posters: Arc::default(),
+            purge_gate: Arc::default(),
         }
     }
 
@@ -502,6 +508,7 @@ impl AppPosterOverlayServices {
         PosterOverlayPassSummary,
         Vec<(String, PosterOverlayOutcome)>,
     ) {
+        let _purge_gate = self.purge_gate.read().await;
         let mut summary = PosterOverlayPassSummary::default();
         let excluded_facets = pass.excluded_facets.as_slice();
         let page = match self.read_page(title_ids, pass).await {
@@ -754,8 +761,9 @@ impl AppPosterOverlayServices {
         let engine = &self.engine;
         let Some(inputs) = inputs else {
             // The title is gone; its state row went with it by cascade. Only
-            // the rendered outputs remain to clear.
+            // its rendered outputs and master remain to clear.
             engine.remove_outputs(title_id).await?;
+            engine.remove_master(title_id).await?;
             return Ok(TitleWork::new(title_id, PosterOverlayOutcome::Removed));
         };
         let facet_excluded = inputs
@@ -847,10 +855,10 @@ impl AppPosterOverlayServices {
                             .into(),
                     ));
                 }
-                let path = engine.store_original(title_id, fetched.clone()).await?;
-                state.original_path = Some(path);
+                let stored = engine.store_original(title_id, fetched).await?;
+                state.original_path = Some(stored.path);
                 state.source_identity = Some(source_identity);
-                fetched
+                stored.master
             }
         };
         let original_hash = source_digest(&original);
@@ -878,7 +886,7 @@ impl AppPosterOverlayServices {
 
         let values = served_fields.template_values();
         let fields_json = serde_json::to_string(&values).ok();
-        let rendered = engine
+        let mut rendered = engine
             .render(PosterOverlayRenderRequest {
                 original,
                 template_svg: template_svg.to_string(),
@@ -886,7 +894,9 @@ impl AppPosterOverlayServices {
                 keep_push_base,
             })
             .await?;
-        engine.write_outputs(title_id, &rendered).await?;
+        engine
+            .write_outputs(title_id, std::mem::take(&mut rendered.variants))
+            .await?;
 
         state.input_hash = Some(served);
         state.output_hash = Some(rendered.output_hash.clone());
@@ -1023,9 +1033,11 @@ impl AppPosterOverlayServices {
         Ok(summary)
     }
 
-    /// Disable overlays in every library, point every poster back at its
-    /// stored original, and remove rendered outputs and their state.
-    /// Stored originals are kept.
+    /// Disable overlays in every library and point every poster back at
+    /// its plain image. Turning a library off marks its titles' masters and
+    /// rendered copies, which housekeeping removes later; turning it back on
+    /// first keeps and reuses them. Returns how many titles had an overlay
+    /// to revert.
     pub async fn revert_all(&self) -> AppResult<usize> {
         let repository = &self.repository;
         // Disable first so a concurrent pass cannot render behind the revert.
@@ -1046,10 +1058,6 @@ impl AppPosterOverlayServices {
             let Some(last) = page.last().map(|state| state.title_id.clone()) else {
                 break;
             };
-            // A title pushed with its countdown alone keeps its row: the
-            // pushed copy follows the date that badges it, not the overlay
-            // switches. An overlay it carried before its library was turned
-            // off still goes.
             let presented = page
                 .iter()
                 .filter_map(|state| {
@@ -1063,41 +1071,89 @@ impl AppPosterOverlayServices {
             repository
                 .restore_presented_poster_versions(&presented)
                 .await?;
-            let (kept, page): (Vec<_>, Vec<_>) =
-                page.into_iter().partition(|state| state.countdown_only);
-            let cleared = kept
-                .into_iter()
-                .filter(|state| state.output_hash.is_some())
-                .map(|mut state| {
-                    state.input_hash = None;
-                    state.output_hash = None;
-                    state.template_version = None;
-                    state.fields_json = None;
-                    state.rendered_at = None;
-                    state
-                })
-                .collect::<Vec<_>>();
-            for state in &cleared {
-                self.engine.remove_outputs(&state.title_id).await?;
-            }
-            if !cleared.is_empty() {
-                repository.save_states(&cleared, &[]).await?;
-            }
-            let title_ids = page
-                .into_iter()
-                .map(|state| state.title_id)
-                .collect::<Vec<_>>();
-            for title_id in &title_ids {
-                self.engine.remove_outputs(title_id).await?;
-            }
-            repository.delete_states(&title_ids).await?;
-            reverted += title_ids.len() + cleared.len();
+            reverted += page
+                .iter()
+                .filter(|state| !state.countdown_only || state.output_hash.is_some())
+                .count();
             after = Some(last);
         }
         if reverted > 0 {
             tracing::info!(reverted, "reverted poster overlays to originals");
         }
         Ok(reverted)
+    }
+
+    /// Housekeeping: remove the masters and rendered copies of titles
+    /// marked when their library's overlays were turned off, once nothing
+    /// needs them. Each page's rows are deleted in one transaction, and only
+    /// then are the files of exactly the titles it returned removed. A file
+    /// that cannot be removed stays and is logged. Returns how many titles
+    /// were purged. With nothing marked it reads one empty page and writes
+    /// nothing.
+    pub async fn purge_marked_posters(&self) -> AppResult<usize> {
+        let mut purged = 0;
+        let mut after: Option<String> = None;
+        loop {
+            let page = self
+                .repository
+                .list_purgeable_title_ids(after.as_deref(), OVERLAY_PASS_PAGE)
+                .await?;
+            let Some(last) = page.last().cloned() else {
+                break;
+            };
+            let _purge_gate = self.purge_gate.write().await;
+            let removed = self.repository.purge_marked_states(&page).await?;
+            for title_id in &removed {
+                self.remove_purged_files(title_id, true).await;
+            }
+            purged += removed.len();
+            after = Some(last);
+        }
+        purged += self.clear_marked_countdown_copies().await?;
+        if purged > 0 {
+            tracing::info!(purged, "removed poster overlay files no longer in use");
+        }
+        Ok(purged)
+    }
+
+    /// Housekeeping: a marked countdown title keeps its row and master,
+    /// since its countdown is drawn from the master, but the overlay copies
+    /// drawn before its library was turned off are no longer served. Each
+    /// page's overlay fields are cleared in one transaction, and only then
+    /// are the copies of exactly the titles it returned removed. Returns how
+    /// many titles were cleared.
+    async fn clear_marked_countdown_copies(&self) -> AppResult<usize> {
+        let mut cleared = 0;
+        let mut after: Option<String> = None;
+        loop {
+            let page = self
+                .repository
+                .list_marked_countdown_overlays(after.as_deref(), OVERLAY_PASS_PAGE)
+                .await?;
+            let Some(last) = page.last().cloned() else {
+                break;
+            };
+            let _purge_gate = self.purge_gate.write().await;
+            let done = self
+                .repository
+                .clear_marked_countdown_overlays(&page)
+                .await?;
+            for title_id in &done {
+                self.remove_purged_files(title_id, false).await;
+            }
+            cleared += done.len();
+            after = Some(last);
+        }
+        Ok(cleared)
+    }
+
+    async fn remove_purged_files(&self, title_id: &str, with_master: bool) {
+        if let Err(error) = self.engine.remove_outputs(title_id).await {
+            tracing::warn!(%error, title_id, "could not remove rendered poster copies");
+        }
+        if with_master && let Err(error) = self.engine.remove_master(title_id).await {
+            tracing::warn!(%error, title_id, "could not remove a poster master");
+        }
     }
 }
 
@@ -1804,8 +1860,8 @@ impl AppUseCase {
         Ok(())
     }
 
-    /// Disable overlays everywhere and serve every original again. Rendered
-    /// outputs and their state are removed; stored originals are kept.
+    /// Disable overlays everywhere and serve every original again. Masters
+    /// and rendered copies are marked for housekeeping, not removed.
     pub async fn revert_all_poster_overlays(&self, actor: &User) -> AppResult<usize> {
         self.require_app_permission(actor, AppPermission::ManageCatalogSettings)
             .await?;

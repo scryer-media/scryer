@@ -2,22 +2,20 @@
 //! output metadata marker. Nothing here touches the filesystem or the async
 //! runtime.
 //!
-//! A poster is composed once, at the source's own pixel size. Every smaller
-//! copy is then made from that composite with the artwork pipeline's linear
-//! light box filter, so an overlaid poster is no softer than a plain one.
+//! A poster is drawn once, on a canvas holding its master at the master's
+//! own pixel size: the master is decoded straight into the canvas and the
+//! template is drawn over it in place. Every copy is then encoded from that
+//! one buffer, the smaller ones shrunk out of it into small buffers in
+//! linear light, so an overlaid poster is no softer than a plain one.
 
 use std::collections::BTreeMap;
+use std::collections::HashMap;
 use std::io::Cursor;
-use std::sync::{Arc, PoisonError, RwLock};
+use std::sync::{Arc, Mutex, PoisonError, RwLock};
 
-use image::buffer::ConvertBuffer;
-use image::codecs::jpeg::JpegEncoder;
 use image::codecs::png::{CompressionType, FilterType as PngFilter, PngEncoder};
-use image::codecs::webp::WebPEncoder;
 use image::imageops::FilterType;
-use image::{
-    DynamicImage, ExtendedColorType, ImageBuffer, ImageEncoder, RgbImage, Rgba, RgbaImage,
-};
+use image::{DynamicImage, ExtendedColorType, ImageBuffer, ImageEncoder, Rgba, RgbaImage};
 use resvg::{tiny_skia, usvg};
 use scryer_application::overlays::{
     MAX_PUSH_SIZE_STEPS, PUSH_SIZE_STEP_PERCENT, PosterOverlayRendered, PosterOverlayVariant,
@@ -26,8 +24,10 @@ use scryer_application::overlays::{
 use scryer_application::{AppError, AppResult};
 
 use super::template;
+use crate::media::images::codec;
 use crate::media::images::processor::{
-    build_width_variant, decode_artwork, encode_artwork_avif, resize_rgba_linear_box_owned,
+    build_width_variant, decode_artwork, decode_artwork_premultiplied, encode_artwork_avif,
+    encode_master_avif, is_opaque, resize_rgba_linear_box_owned,
 };
 
 /// RGBA pixels borrowed from a buffer someone else keeps.
@@ -60,9 +60,11 @@ pub static COUNTDOWN_LANDSCAPE_TEMPLATE: &str =
 pub const MARKER_PREFIX: &[u8] = b"scryer-overlay:";
 const MARKER_VERSION: &str = "v1";
 
-/// JPEG is only pushed to servers that take nothing else; 4:4:4, as the
-/// encoder always writes.
-const JPEG_QUALITY: u8 = 90;
+/// Lossy WebP, for pushed copies and for images drawn for one request.
+const WEBP_QUALITY: f32 = 90.0;
+/// A title's poster master is kept no larger than this, shape kept, never
+/// enlarged.
+pub const MASTER_BOUNDS: (u32, u32) = (1000, 1500);
 /// Editor previews: 2:3 like the template viewBox, so element positions in
 /// the editor line up with the image exactly.
 pub const PREVIEW_WIDTH: u32 = 500;
@@ -74,6 +76,9 @@ pub struct OverlayRenderer {
     /// The portrait countdown template. Shared by every clone, so a change
     /// of the setting reaches renders already queued.
     countdown: Arc<RwLock<Arc<str>>>,
+    /// Text widths in the embedded font, shared by every render and clone:
+    /// a width depends only on the text, so each word is laid out once.
+    widths: Arc<Mutex<HashMap<String, f64>>>,
 }
 
 impl Default for OverlayRenderer {
@@ -96,6 +101,7 @@ impl OverlayRenderer {
         Self {
             fontdb: Arc::new(fontdb),
             countdown: Arc::new(RwLock::new(Arc::from(COUNTDOWN_TEMPLATE))),
+            widths: Arc::default(),
         }
     }
 
@@ -141,7 +147,8 @@ impl OverlayRenderer {
             .map(|field| (*field, String::new()))
             .collect::<BTreeMap<_, _>>();
         let options = self.options();
-        let resolved = template::preprocess_measured(svg, &values, &FontMeasure::new(&options))?;
+        let resolved =
+            template::preprocess_measured(svg, &values, &FontMeasure::new(&options, &self.widths))?;
         usvg::Tree::from_str(&resolved, &options)
             .map(|_| ())
             .map_err(|error| {
@@ -152,17 +159,19 @@ impl OverlayRenderer {
             })
     }
 
-    /// The overlay drawn onto the original at the original's own size. The
-    /// original is decoded the way the artwork pipeline decodes it.
+    /// The overlay drawn onto the original at the original's own size, as
+    /// straight RGBA. The original is decoded the way the artwork pipeline
+    /// decodes it, straight into the canvas the template is drawn on; that
+    /// canvas becomes the result without a copy.
     pub fn compose(
         &self,
         original: &[u8],
         template_svg: &str,
         values: &BTreeMap<&'static str, String>,
     ) -> AppResult<RgbaImage> {
-        let mut base = decode_artwork(original)?;
-        self.draw(&mut base, template_svg, values)?;
-        Ok(base)
+        let mut canvas = Canvas::decode(original)?;
+        self.draw(&mut canvas.pixmap, template_svg, values)?;
+        canvas.into_image()
     }
 
     /// The copies the UI serves: AVIF at the poster pipeline's speed and
@@ -171,6 +180,10 @@ impl OverlayRenderer {
     /// poster is served. The output hash identifies the composite's pixels.
     /// With `keep_push_base`, the composite is also returned fitted for
     /// pushing when a pushed copy can be drawn from it.
+    ///
+    /// The composite is the only full-size buffer: the full-size copy is
+    /// encoded from it as it is, each smaller one from a small buffer shrunk
+    /// out of it, and the push base takes it over.
     pub fn render(
         &self,
         original: &[u8],
@@ -215,11 +228,11 @@ impl OverlayRenderer {
         template_svg: &str,
         values: &BTreeMap<&'static str, String>,
     ) -> AppResult<PushPixels> {
-        let mut base = match source {
+        let base = match source {
             PushComposeSource::Original(original) => {
-                let mut base = decode_artwork(&original)?;
-                self.draw_layer(&mut base, template_svg, values)?;
-                fitted_for_push(base)?
+                let mut canvas = Canvas::decode(&original)?;
+                self.render_layer(&mut canvas.pixmap, template_svg, values)?;
+                fitted_for_push(canvas.into_image()?)?
             }
             // Undated, the overlay is the copy: nothing to draw, nothing to copy.
             PushComposeSource::Overlay(pixels) if !dates_on_top(template_svg, values) => {
@@ -227,17 +240,20 @@ impl OverlayRenderer {
             }
             PushComposeSource::Overlay(pixels) => owned_image(pixels)?,
         };
-        if dates_on_top(template_svg, values) {
-            self.draw_layer(&mut base, &self.countdown_template(), values)?;
+        if !dates_on_top(template_svg, values) {
+            return Ok(push_pixels(base));
         }
-        Ok(push_pixels(base))
+        let mut canvas = Canvas::from_image(base)?;
+        self.render_layer(&mut canvas.pixmap, &self.countdown_template(), values)?;
+        Ok(push_pixels(canvas.into_image()?))
     }
 
     /// A dated title poster as Scryer shows it: the copy
     /// [`Self::compose_push`] makes from the original, made `width` wide
-    /// when that is smaller, as JPEG. It is the pushed poster, only smaller.
-    /// A request waits on it, and AVIF is encoded only on the artwork pool,
-    /// behind a library's worth of renders, so it is never AVIF.
+    /// when that is smaller, as lossy WebP. It is the pushed poster, only
+    /// smaller. A request waits on it, and AVIF is encoded only on the
+    /// artwork pool, behind a library's worth of renders, so it is never
+    /// AVIF.
     pub fn render_dated_poster(
         &self,
         original: Vec<u8>,
@@ -260,9 +276,22 @@ impl OverlayRenderer {
             _ => pushed,
         };
         Ok((
-            encode_image(&image, PushImageFormat::Jpeg, None)?,
-            "image/jpeg",
+            encode_image(&image, PushImageFormat::Webp, None)?,
+            PushImageFormat::Webp.content_type(),
         ))
+    }
+
+    /// A title's master as the plain poster a server gets back: fitted
+    /// within the portrait push bounds and encoded as `format`, with no
+    /// marker, made smaller while too large to send.
+    pub fn encode_original(&self, master: &[u8], format: PushImageFormat) -> AppResult<Vec<u8>> {
+        encode_push(
+            decode_artwork(master)?,
+            PushShape::Portrait,
+            format,
+            None,
+            scryer_application::overlays::MAX_PUSH_BYTES,
+        )
     }
 
     /// A pushed title poster encoded as `format` with the marker. A copy
@@ -297,10 +326,10 @@ impl OverlayRenderer {
         shape: PushShape,
         format: PushImageFormat,
     ) -> AppResult<Vec<u8>> {
-        let mut base = decode_artwork(original)?;
-        self.draw_layer(&mut base, &self.badge_template(shape), values)?;
+        let mut canvas = Canvas::decode(original)?;
+        self.render_layer(&mut canvas.pixmap, &self.badge_template(shape), values)?;
         encode_push(
-            base,
+            canvas.into_image()?,
             shape,
             format,
             Some(input_hash),
@@ -379,6 +408,71 @@ fn push_pixels(image: RgbaImage) -> PushPixels {
 
 fn wrong_size() -> AppError {
     AppError::Repository("a composed poster has the wrong size".into())
+}
+
+/// Premultiplied pixels a template is drawn on, and whether any is not
+/// opaque. Drawing keeps an opaque canvas opaque, so its bytes are straight
+/// RGBA as they are.
+struct Canvas {
+    pixmap: tiny_skia::Pixmap,
+    has_alpha: bool,
+}
+
+impl Canvas {
+    /// Artwork decoded straight into a canvas.
+    fn decode(bytes: &[u8]) -> AppResult<Self> {
+        let artwork = decode_artwork_premultiplied(bytes)?;
+        Self::from_premultiplied(
+            artwork.width,
+            artwork.height,
+            artwork.rgba,
+            artwork.has_alpha,
+        )
+    }
+
+    /// Straight RGBA taken over as a canvas, multiplied in place when it is
+    /// not opaque.
+    fn from_image(image: RgbaImage) -> AppResult<Self> {
+        let (width, height) = image.dimensions();
+        let mut rgba = image.into_raw();
+        let has_alpha = !is_opaque(&rgba);
+        if has_alpha {
+            codec::premultiply(&mut rgba);
+        }
+        Self::from_premultiplied(width, height, rgba, has_alpha)
+    }
+
+    fn from_premultiplied(
+        width: u32,
+        height: u32,
+        rgba: Vec<u8>,
+        has_alpha: bool,
+    ) -> AppResult<Self> {
+        let pixmap = tiny_skia::IntSize::from_wh(width, height)
+            .and_then(|size| tiny_skia::Pixmap::from_vec(rgba, size))
+            .ok_or_else(|| AppError::Validation("poster has invalid dimensions".into()))?;
+        Ok(Self { pixmap, has_alpha })
+    }
+
+    /// The drawn canvas as straight RGBA, in the canvas's own buffer.
+    fn into_image(self) -> AppResult<RgbaImage> {
+        let (width, height) = (self.pixmap.width(), self.pixmap.height());
+        let mut rgba = self.pixmap.take();
+        if self.has_alpha {
+            codec::demultiply(&mut rgba);
+        }
+        RgbaImage::from_raw(width, height, rgba).ok_or_else(wrong_size)
+    }
+}
+
+/// A poster master: `source` decoded as the artwork pipeline decodes it,
+/// fitted within [`MASTER_BOUNDS`] without enlarging it, and encoded as
+/// AVIF at the master's speed and the poster quality, with no metadata. Runs
+/// on an artwork worker.
+pub fn encode_master(source: &[u8]) -> AppResult<Vec<u8>> {
+    let image = decode_artwork(source)?;
+    let (width, height) = fit_within(image.width(), image.height(), MASTER_BOUNDS);
+    encode_master_avif(&resized(image, width, height)?)
 }
 
 /// The pixels to draw on, copied only when someone else still holds them.
@@ -482,9 +576,9 @@ fn resized(image: RgbaImage, width: u32, height: u32) -> AppResult<RgbaImage> {
     }
 }
 
-/// Encode `image` as `format`, with the marker when given. WebP is always
-/// lossless (VP8L); PNG is lossless at the encoder's high compression with
-/// adaptive filtering. Both keep alpha; JPEG drops it.
+/// Encode `image` as `format`, with the marker when given. WebP is lossy at
+/// [`WEBP_QUALITY`] through libwebp; PNG is lossless at the encoder's high
+/// compression with adaptive filtering. Both keep alpha.
 pub(crate) fn encode_image<C: std::ops::Deref<Target = [u8]>>(
     image: &ImageBuffer<Rgba<u8>, C>,
     format: PushImageFormat,
@@ -505,19 +599,14 @@ pub(crate) fn encode_image<C: std::ops::Deref<Target = [u8]>>(
         PushImageFormat::Avif => {
             return encode_artwork_avif(image, exif);
         }
-        PushImageFormat::WebpLossless => {
-            let mut encoder = WebPEncoder::new_lossless(&mut out);
-            if let Some(exif) = exif {
-                encoder.set_exif_metadata(exif).map_err(unsupported)?;
-            }
-            encoder
-                .write_image(
-                    image.as_raw(),
-                    image.width(),
-                    image.height(),
-                    ExtendedColorType::Rgba8,
-                )
-                .map_err(failed)?;
+        PushImageFormat::Webp => {
+            return codec::encode_webp_lossy(
+                image.as_raw(),
+                image.width(),
+                image.height(),
+                WEBP_QUALITY,
+                exif.as_deref(),
+            );
         }
         PushImageFormat::Png => {
             let mut encoder =
@@ -534,57 +623,29 @@ pub(crate) fn encode_image<C: std::ops::Deref<Target = [u8]>>(
                 )
                 .map_err(failed)?;
         }
-        PushImageFormat::Jpeg => {
-            let rgb: RgbImage = image.convert();
-            let mut encoder = JpegEncoder::new_with_quality(&mut out, JPEG_QUALITY);
-            if let Some(exif) = exif {
-                encoder.set_exif_metadata(exif).map_err(unsupported)?;
-            }
-            encoder
-                .write_image(
-                    rgb.as_raw(),
-                    rgb.width(),
-                    rgb.height(),
-                    ExtendedColorType::Rgb8,
-                )
-                .map_err(failed)?;
-        }
     }
     Ok(out)
 }
 
 impl OverlayRenderer {
-    /// Draw a template onto `base` in place, then the countdown template
+    /// Draw a template onto `pixmap` in place, then the countdown template
     /// when the title has a deletion date and the template shows none of
     /// the lifecycle fields itself.
     fn draw(
         &self,
-        base: &mut RgbaImage,
+        pixmap: &mut tiny_skia::Pixmap,
         template_svg: &str,
         values: &BTreeMap<&'static str, String>,
     ) -> AppResult<()> {
-        self.draw_layer(base, template_svg, values)?;
+        self.render_layer(pixmap, template_svg, values)?;
         if dates_on_top(template_svg, values) {
-            self.draw_layer(base, &self.countdown_template(), values)?;
+            self.render_layer(pixmap, &self.countdown_template(), values)?;
         }
         Ok(())
     }
 
-    fn draw_layer(
-        &self,
-        base: &mut RgbaImage,
-        template_svg: &str,
-        values: &BTreeMap<&'static str, String>,
-    ) -> AppResult<()> {
-        let (width, height) = base.dimensions();
-        let mut pixmap = tiny_skia::Pixmap::new(width, height)
-            .ok_or_else(|| AppError::Validation("poster has invalid dimensions".into()))?;
-        self.render_layer(&mut pixmap, template_svg, values)?;
-        composite(base, &pixmap);
-        Ok(())
-    }
-
-    /// Draw one template over whatever `pixmap` already holds.
+    /// Draw one template over whatever `pixmap` already holds, blending
+    /// source-over onto its premultiplied pixels.
     fn render_layer(
         &self,
         pixmap: &mut tiny_skia::Pixmap,
@@ -592,8 +653,11 @@ impl OverlayRenderer {
         values: &BTreeMap<&'static str, String>,
     ) -> AppResult<()> {
         let options = self.options();
-        let resolved =
-            template::preprocess_measured(template_svg, values, &FontMeasure::new(&options))?;
+        let resolved = template::preprocess_measured(
+            template_svg,
+            values,
+            &FontMeasure::new(&options, &self.widths),
+        )?;
         let tree = usvg::Tree::from_str(&resolved, &options).map_err(|error| {
             AppError::validation_refused(
                 scryer_application::overlays::reasons::TEMPLATE_INVALID,
@@ -620,10 +684,7 @@ impl OverlayRenderer {
         template::validate(template_svg)?;
         let mut pixmap = tiny_skia::Pixmap::new(PREVIEW_WIDTH, PREVIEW_HEIGHT)
             .ok_or_else(|| AppError::Validation("preview has invalid dimensions".into()))?;
-        self.render_layer(&mut pixmap, template_svg, values)?;
-        if dates_on_top(template_svg, values) {
-            self.render_layer(&mut pixmap, &self.countdown_template(), values)?;
-        }
+        self.draw(&mut pixmap, template_svg, values)?;
         encode_image(&demultiplied(&pixmap), PushImageFormat::Png, None)
     }
 
@@ -655,8 +716,8 @@ impl OverlayRenderer {
 
     /// Render a template for the editor at `PREVIEW_WIDTH` x
     /// `PREVIEW_HEIGHT`. The background is cropped to fill; an unreadable or
-    /// absent one falls back to a neutral placeholder. The JPEG carries no
-    /// marker because it is never stored.
+    /// absent one falls back to a neutral placeholder. The lossy WebP
+    /// carries no marker because it is never stored.
     pub fn render_preview(
         &self,
         background: Option<&[u8]>,
@@ -664,7 +725,7 @@ impl OverlayRenderer {
         values: &BTreeMap<&'static str, String>,
     ) -> AppResult<Vec<u8>> {
         template::validate(template_svg)?;
-        let mut base = background
+        let base = background
             .and_then(|bytes| decode_artwork(bytes).ok())
             .map(|image| {
                 DynamicImage::ImageRgba8(image)
@@ -672,8 +733,9 @@ impl OverlayRenderer {
                     .to_rgba8()
             })
             .unwrap_or_else(placeholder_poster);
-        self.draw(&mut base, template_svg, values)?;
-        encode_image(&base, PushImageFormat::Jpeg, None)
+        let mut canvas = Canvas::from_image(base)?;
+        self.draw(&mut canvas.pixmap, template_svg, values)?;
+        encode_image(&canvas.into_image()?, PushImageFormat::Webp, None)
     }
 }
 
@@ -717,9 +779,10 @@ impl OverlayRenderer {
             r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {COLLECTION_POSTER_WIDTH} {COLLECTION_POSTER_HEIGHT}" data-scryer-version="1">{logo}<text x="500" y="0" text-anchor="middle" font-weight="700" font-size="150" fill="#ffffff" data-scryer-fit="70 1020 860 300" data-scryer-fit-lines="2">{}</text></svg>"##,
             quick_xml::escape::escape(label.trim())
         );
-        self.draw(&mut base, &svg, &BTreeMap::new())?;
+        let mut canvas = Canvas::from_image(base)?;
+        self.draw(&mut canvas.pixmap, &svg, &BTreeMap::new())?;
         encode_push(
-            base,
+            canvas.into_image()?,
             PushShape::Portrait,
             format,
             None,
@@ -799,21 +862,27 @@ fn glow_background(color: [u8; 3]) -> RgbaImage {
 /// renderer will. Each word is measured once per render.
 struct FontMeasure<'a> {
     options: &'a usvg::Options<'static>,
-    cache: std::cell::RefCell<std::collections::HashMap<String, f64>>,
+    widths: &'a Mutex<HashMap<String, f64>>,
 }
 
+/// Distinct texts whose widths are kept. Templates draw a small vocabulary
+/// of labels; past this the cache starts over rather than grow.
+const MAX_MEASURED_TEXTS: usize = 4096;
+
 impl<'a> FontMeasure<'a> {
-    fn new(options: &'a usvg::Options<'static>) -> Self {
-        Self {
-            options,
-            cache: std::cell::RefCell::new(std::collections::HashMap::new()),
-        }
+    fn new(options: &'a usvg::Options<'static>, widths: &'a Mutex<HashMap<String, f64>>) -> Self {
+        Self { options, widths }
     }
 }
 
 impl template::TextMeasure for FontMeasure<'_> {
     fn width_at_100(&self, text: &str) -> f64 {
-        if let Some(width) = self.cache.borrow().get(text) {
+        if let Some(width) = self
+            .widths
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .get(text)
+        {
             return *width;
         }
         let svg = format!(
@@ -823,7 +892,11 @@ impl template::TextMeasure for FontMeasure<'_> {
         let width = usvg::Tree::from_str(&svg, self.options)
             .map(|tree| f64::from(tree.root().abs_bounding_box().width()))
             .unwrap_or_else(|_| template::ApproximateMeasure.width_at_100(text));
-        self.cache.borrow_mut().insert(text.to_string(), width);
+        let mut widths = self.widths.lock().unwrap_or_else(PoisonError::into_inner);
+        if widths.len() >= MAX_MEASURED_TEXTS {
+            widths.clear();
+        }
+        widths.insert(text.to_string(), width);
         width
     }
 }
@@ -847,29 +920,10 @@ fn fit_transform(size: usvg::Size, width: u32, height: u32) -> tiny_skia::Transf
     tiny_skia::Transform::from_row(scale, 0.0, 0.0, scale, tx, ty)
 }
 
-/// Source-over blend of the rendered overlay onto the poster.
-fn composite(base: &mut RgbaImage, overlay: &tiny_skia::Pixmap) {
-    for (pixel, over) in base.pixels_mut().zip(overlay.pixels()) {
-        let alpha = u32::from(over.alpha());
-        if alpha == 0 {
-            continue;
-        }
-        let inverse = 255 - alpha;
-        // Overlay channels are premultiplied, so only the base is scaled.
-        let blend = |under: u8, over: u8| -> u8 {
-            ((u32::from(over) * 255 + u32::from(under) * inverse + 127) / 255).min(255) as u8
-        };
-        pixel.0[0] = blend(pixel.0[0], over.red());
-        pixel.0[1] = blend(pixel.0[1], over.green());
-        pixel.0[2] = blend(pixel.0[2], over.blue());
-        pixel.0[3] = 255;
-    }
-}
-
 /// A minimal little-endian TIFF block holding one tag, the image
 /// description `scryer-overlay:v1:{input_hash}`. Every pushed format carries
 /// it as its EXIF metadata.
-fn marker_exif(input_hash: &str) -> Vec<u8> {
+pub fn marker_exif(input_hash: &str) -> Vec<u8> {
     let mut text = MARKER_PREFIX.to_vec();
     text.extend_from_slice(MARKER_VERSION.as_bytes());
     text.push(b':');
@@ -912,14 +966,21 @@ fn marker_text(bytes: &[u8]) -> Option<Vec<u8>> {
         .map(|part| part[MARKER_PREFIX.len()..].to_vec())
 }
 
-/// Write the marker into an image that has none, re-encoding it in the same
-/// format. Tests use it to stand in for an overlaid poster.
+/// Write the marker into a WebP, PNG or AVIF image that has none,
+/// re-encoding it in the same format. Tests use it to stand in for an
+/// overlaid poster; nothing pushed or served goes through it. A JPEG
+/// stand-in is built by the tests themselves from [`marker_exif`], since
+/// nothing in Scryer writes JPEG.
 pub fn add_marker(bytes: Vec<u8>, input_hash: &str) -> AppResult<Vec<u8>> {
     let format = match image::guess_format(&bytes) {
-        Ok(image::ImageFormat::WebP) => PushImageFormat::WebpLossless,
+        Ok(image::ImageFormat::WebP) => PushImageFormat::Webp,
         Ok(image::ImageFormat::Png) => PushImageFormat::Png,
         Ok(image::ImageFormat::Avif) => PushImageFormat::Avif,
-        _ => PushImageFormat::Jpeg,
+        _ => {
+            return Err(AppError::Repository(
+                "only WebP, PNG and AVIF images can be marked".into(),
+            ));
+        }
     };
     encode_image(&decode_artwork(&bytes)?, format, Some(input_hash))
 }
@@ -936,4 +997,314 @@ pub fn marker_input_hash(bytes: &[u8]) -> Option<String> {
     rest.strip_prefix(MARKER_VERSION)
         .and_then(|rest| rest.strip_prefix(':'))
         .map(str::to_string)
+}
+
+#[cfg(test)]
+mod stage_measure {
+    //! Each stage of one opaque poster compose timed and measured alone, not
+    //! cumulatively. Run with `--cargo-profile release-thin --run-ignored
+    //! only --no-capture`. `SCRYER_MEASURE_POSTER` names a poster file to
+    //! read in place as the source; without it a seeded-noise poster is used.
+
+    use super::*;
+    const PIXEL_LIMIT: u64 = 100_000_000;
+
+    const RUNS: usize = 15;
+
+    /// Peak heap beyond what was live, of the first run, and the median of
+    /// `RUNS` runs in milliseconds. `setup` builds each run's input outside
+    /// the clock and outside the peak.
+    fn stage<I, T>(mut setup: impl FnMut() -> I, mut work: impl FnMut(I) -> T) -> (usize, f64) {
+        let input = setup();
+        let before = crate::test_alloc::reset_peak();
+        let first = work(input);
+        let peak = crate::test_alloc::peak() - before;
+        drop(first);
+        let mut samples = (0..RUNS)
+            .map(|_| {
+                let input = setup();
+                let clock = std::time::Instant::now();
+                let out = std::hint::black_box(work(input));
+                let elapsed = clock.elapsed().as_secs_f64() * 1000.0;
+                drop(out);
+                elapsed
+            })
+            .collect::<Vec<_>>();
+        samples.sort_by(f64::total_cmp);
+        (peak, samples[samples.len() / 2])
+    }
+
+    fn source() -> (String, Vec<u8>) {
+        if let Ok(path) = std::env::var("SCRYER_MEASURE_POSTER") {
+            return (path.clone(), std::fs::read(&path).expect("poster readable"));
+        }
+        let mut state = 0x9E37_79B9_7F4A_7C15_u64;
+        let image = RgbaImage::from_fn(1000, 1500, |_, _| {
+            state ^= state << 13;
+            state ^= state >> 7;
+            state ^= state << 17;
+            let [r, g, b, ..] = state.to_le_bytes();
+            Rgba([r, g, b, 255])
+        });
+        let mut png = Cursor::new(Vec::new());
+        image.write_to(&mut png, image::ImageFormat::Png).unwrap();
+        ("seeded noise 1000x1500".into(), png.into_inner())
+    }
+
+    fn fields() -> BTreeMap<&'static str, String> {
+        scryer_application::overlays::OverlayFields::aggregate(&[
+            scryer_application::overlays::OverlayMediaFacts {
+                video_width: Some(3840),
+                video_height: Some(2160),
+                video_hdr_format: Some("Dolby Vision".into()),
+                audio_codec: Some("eac3".into()),
+                audio_profile: Some("Dolby Digital Plus + Dolby Atmos".into()),
+                audio_channels: Some(6),
+                ..Default::default()
+            },
+        ])
+        .template_values()
+    }
+
+    #[test]
+    #[ignore = "measurement"]
+    fn measure_compose_stages() {
+        // One artwork worker, as the master encode requires; every stage
+        // runs on it, single threaded.
+        rayon::ThreadPoolBuilder::new()
+            .num_threads(1)
+            .thread_name(|index| {
+                format!(
+                    "{}{index}",
+                    crate::media::images::processor::ARTWORK_THREAD_PREFIX
+                )
+            })
+            .build()
+            .unwrap()
+            .install(measure_on_worker);
+    }
+
+    fn measure_on_worker() {
+        let (label, original) = source();
+        let master = encode_master(&original).unwrap();
+        let renderer = OverlayRenderer::new();
+        let values = fields();
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("master.avif");
+        std::fs::write(&path, &master).unwrap();
+
+        // Optional: hold the decoder in a loop so a sampler can see which
+        // rav1d kernels run.
+        if let Ok(secs) = std::env::var("SCRYER_MEASURE_LOOP_DECODE_SECS") {
+            let until =
+                std::time::Instant::now() + std::time::Duration::from_secs(secs.parse().unwrap());
+            eprintln!("looping decode, pid {}", std::process::id());
+            while std::time::Instant::now() < until {
+                std::hint::black_box(codec::decode_avif(&master, PIXEL_LIMIT).unwrap());
+            }
+        }
+
+        let picture = codec::decode_avif(&master, PIXEL_LIMIT).unwrap();
+        let (width, height) = (picture.width(), picture.height());
+        let len = picture.rgba_len();
+        let to_rgba = || {
+            let mut out = vec![0_u8; len];
+            picture
+                .write_rgba(&mut out, codec::AlphaOutput::Premultiplied)
+                .unwrap();
+            out
+        };
+        let mut rows = Vec::new();
+        let mut row = |name: &str, (peak, ms): (usize, f64)| {
+            rows.push((name.to_string(), peak, ms));
+        };
+
+        row(
+            "master file read",
+            stage(|| (), |()| std::fs::read(&path).unwrap()),
+        );
+        row(
+            "AVIF container parse (avif-parse)",
+            stage(|| (), |()| avif_parse::read_avif(&mut &master[..]).unwrap()),
+        );
+        row(
+            "parse + rav1d decode (decode_avif)",
+            stage(
+                || (),
+                |()| codec::decode_avif(&master, PIXEL_LIMIT).unwrap(),
+            ),
+        );
+        // A 16x24 picture: what a decode costs before any pixel, the
+        // decoder's start-up and teardown.
+        let tiny = encode_artwork_avif(
+            &RgbaImage::from_pixel(16, 24, Rgba([90, 60, 30, 255])),
+            None,
+        )
+        .unwrap();
+        row(
+            "rav1d fixed cost (16x24 decode_avif)",
+            stage(|| (), |()| codec::decode_avif(&tiny, PIXEL_LIMIT).unwrap()),
+        );
+        row(
+            "canvas allocation (zeroed Vec)",
+            stage(|| (), |()| vec![0_u8; len]),
+        );
+        row(
+            "YUV to RGBA into canvas (write_rgba)",
+            stage(
+                || vec![0_u8; len],
+                |mut out| {
+                    picture
+                        .write_rgba(&mut out, codec::AlphaOutput::Premultiplied)
+                        .unwrap();
+                    out
+                },
+            ),
+        );
+        row(
+            "opacity scan (is_opaque)",
+            stage(|| to_rgba(), |rgba| is_opaque(&rgba)),
+        );
+        let decoded = to_rgba();
+        row(
+            "Pixmap::from_vec (takes the buffer)",
+            stage(
+                || decoded.clone(),
+                |rgba| {
+                    tiny_skia::Pixmap::from_vec(
+                        rgba,
+                        tiny_skia::IntSize::from_wh(width, height).unwrap(),
+                    )
+                    .unwrap()
+                },
+            ),
+        );
+        row("usvg::Options build", stage(|| (), |()| renderer.options()));
+        let options = renderer.options();
+        row(
+            "SVG build, approximate widths (preprocess)",
+            stage(
+                || (),
+                |()| {
+                    template::preprocess_measured(
+                        BUILTIN_TEMPLATE,
+                        &values,
+                        &template::ApproximateMeasure,
+                    )
+                    .unwrap()
+                },
+            ),
+        );
+        row(
+            "SVG build + cold per-render width cache",
+            stage(
+                || (),
+                |()| {
+                    template::preprocess_measured(
+                        BUILTIN_TEMPLATE,
+                        &values,
+                        &FontMeasure::new(&options, &Mutex::default()),
+                    )
+                    .unwrap()
+                },
+            ),
+        );
+        row(
+            "SVG build + shared warm width cache",
+            stage(
+                || (),
+                |()| {
+                    template::preprocess_measured(
+                        BUILTIN_TEMPLATE,
+                        &values,
+                        &FontMeasure::new(&options, &renderer.widths),
+                    )
+                    .unwrap()
+                },
+            ),
+        );
+        let resolved = template::preprocess_measured(
+            BUILTIN_TEMPLATE,
+            &values,
+            &FontMeasure::new(&options, &renderer.widths),
+        )
+        .unwrap();
+        row(
+            "SVG parse + text shaping (usvg::Tree::from_str)",
+            stage(
+                || (),
+                |()| usvg::Tree::from_str(&resolved, &options).unwrap(),
+            ),
+        );
+        let tree = usvg::Tree::from_str(&resolved, &options).unwrap();
+        let transform = fit_transform(tree.size(), width, height);
+        let blank = tiny_skia::Pixmap::new(width, height).unwrap();
+        let poster = tiny_skia::Pixmap::from_vec(
+            decoded.clone(),
+            tiny_skia::IntSize::from_wh(width, height).unwrap(),
+        )
+        .unwrap();
+        row(
+            "rasterise + blend onto poster (resvg::render)",
+            stage(
+                || poster.clone(),
+                |mut pixmap| {
+                    resvg::render(&tree, transform, &mut pixmap.as_mut());
+                    pixmap
+                },
+            ),
+        );
+        row(
+            "rasterise onto transparent (resvg::render)",
+            stage(
+                || blank.clone(),
+                |mut pixmap| {
+                    resvg::render(&tree, transform, &mut pixmap.as_mut());
+                    pixmap
+                },
+            ),
+        );
+        row(
+            "into_image (take, opaque: no demultiply)",
+            stage(
+                || Canvas {
+                    pixmap: poster.clone(),
+                    has_alpha: false,
+                },
+                |canvas| canvas.into_image().unwrap(),
+            ),
+        );
+        let composed = renderer
+            .compose(&master, BUILTIN_TEMPLATE, &values)
+            .unwrap();
+        row(
+            "output digest of pixels (BLAKE3)",
+            stage(
+                || (),
+                |()| output_digest_of_pixels(width, height, composed.as_raw()),
+            ),
+        );
+        row(
+            "compose end to end",
+            stage(
+                || (),
+                |()| {
+                    renderer
+                        .compose(&master, BUILTIN_TEMPLATE, &values)
+                        .unwrap()
+                },
+            ),
+        );
+
+        eprintln!(
+            "source {label}; master {width}x{height}, {} bytes; {RUNS} runs, single thread",
+            master.len()
+        );
+        for (name, peak, ms) in rows {
+            eprintln!(
+                "  {name:<52} {ms:>8.3} ms  peak {peak:>10} B  per 200,000: {:>8.1} min",
+                ms * 200_000.0 / 60_000.0
+            );
+        }
+    }
 }

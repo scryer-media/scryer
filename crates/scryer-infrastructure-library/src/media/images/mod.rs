@@ -2,6 +2,8 @@
 mod artwork_pool_tests;
 #[cfg(all(test, feature = "image-processing"))]
 mod artwork_tests;
+#[cfg(feature = "image-processing")]
+pub(crate) mod codec;
 mod image_proxy_runtime;
 pub mod image_proxy_store;
 #[cfg(all(test, feature = "image-processing"))]

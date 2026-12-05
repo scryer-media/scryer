@@ -220,11 +220,18 @@ impl AppPosterOverlayServices {
     }
 }
 
-/// The ETag of a dated poster: its change key and width.
+/// The format a dated poster is drawn in; part of its ETag, so a browser
+/// holding one drawn in another format fetches it again.
+const DATED_FORMAT: &str = "webp";
+
+/// The ETag of a dated poster: its change key, width and format.
 fn dated_etag(change_key: &str, variant: PosterOverlayVariant) -> String {
     format!(
         "dated:{}",
-        template_digest(&format!("{change_key}\0{}", variant.file_stem()))
+        template_digest(&format!(
+            "{change_key}\0{}\0{DATED_FORMAT}",
+            variant.file_stem()
+        ))
     )
 }
 

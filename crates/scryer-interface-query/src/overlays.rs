@@ -139,8 +139,8 @@ impl PosterOverlayQueries {
             Err(error) => Err(error),
         };
         match drawn {
-            Ok(jpeg) => Ok(PlexCollectionPosterPreviewPayload {
-                image: Some(format!("data:image/jpeg;base64,{}", BASE64.encode(&jpeg))),
+            Ok(webp) => Ok(PlexCollectionPosterPreviewPayload {
+                image: Some(format!("data:image/webp;base64,{}", BASE64.encode(&webp))),
                 error: None,
                 error_reason: None,
             }),
@@ -207,7 +207,7 @@ impl PosterOverlayQueries {
                 let mime = if background_url.is_some() {
                     "image/png"
                 } else {
-                    "image/jpeg"
+                    "image/webp"
                 };
                 Ok(PosterOverlayTemplatePreviewPayload {
                     image: Some(format!(

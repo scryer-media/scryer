@@ -552,7 +552,7 @@ impl PreviewPosterOverlayTemplateInput {
 #[derive(SimpleObject, Clone)]
 #[graphql(name = "PosterOverlayTemplatePreview")]
 pub struct PosterOverlayTemplatePreviewPayload {
-    /// `data:image/jpeg;base64,...`, the template drawn on a poster; or,
+    /// `data:image/webp;base64,...`, the template drawn on a poster; or,
     /// when `backgroundUrl` is set, `data:image/png;base64,...`, the template
     /// alone on a transparent background. Null when the template or sample
     /// was rejected.
@@ -661,7 +661,7 @@ impl PlexCollectionPosterInput {
 #[derive(SimpleObject, Clone)]
 #[graphql(name = "PlexCollectionPosterPreview")]
 pub struct PlexCollectionPosterPreviewPayload {
-    /// `data:image/jpeg;base64,...`; null when the design was rejected.
+    /// `data:image/webp;base64,...`; null when the design was rejected.
     pub image: Option<String>,
     /// Why the design was rejected; null on success.
     pub error: Option<String>,

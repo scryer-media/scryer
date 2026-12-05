@@ -12,8 +12,8 @@ use scryer_application::overlays::{
 };
 
 use super::render::{
-    COUNTDOWN_TEMPLATE, description_exif, encode_image, encode_push, normalize_collection_logo,
-    pixel_identity,
+    COUNTDOWN_TEMPLATE, description_exif, encode_image, encode_master, encode_push,
+    normalize_collection_logo, pixel_identity,
 };
 use super::*;
 use crate::media::images::processor::{HttpTitleImageProcessor, resize_rgba_linear_box};
@@ -175,13 +175,9 @@ fn noisy(width: u32, height: u32) -> image::RgbaImage {
 }
 
 #[test]
-fn webp_png_and_jpeg_copies_carry_the_marker() {
+fn webp_and_png_copies_carry_the_marker() {
     let image = noisy(40, 60);
-    for format in [
-        PushImageFormat::WebpLossless,
-        PushImageFormat::Png,
-        PushImageFormat::Jpeg,
-    ] {
+    for format in [PushImageFormat::Webp, PushImageFormat::Png] {
         let plain = encode_image(&image, format, None).unwrap();
         assert!(!has_marker(&plain), "{format:?}");
         let marked = encode_image(&image, format, Some("abc123")).unwrap();
@@ -191,16 +187,26 @@ fn webp_png_and_jpeg_copies_carry_the_marker() {
 }
 
 #[test]
-fn webp_copies_are_lossless() {
-    let image = noisy(64, 96);
-    let webp = encode_image(&image, PushImageFormat::WebpLossless, Some("h")).unwrap();
+fn webp_copies_are_lossy_and_close_to_the_source() {
+    let image = image::RgbaImage::from_fn(64, 96, |x, y| {
+        image::Rgba([(x * 4) as u8, (y * 2) as u8, 128, 255])
+    });
+    let webp = encode_image(&image, PushImageFormat::Webp, Some("h")).unwrap();
     assert_eq!(image::guess_format(&webp).unwrap(), ImageFormat::WebP);
-    // A VP8L bitstream, never lossy VP8.
+    // A lossy VP8 bitstream, never VP8L.
     assert_eq!(&webp[12..16], b"VP8X");
-    assert!(webp.windows(4).any(|chunk| chunk == b"VP8L"));
-    assert!(!webp.windows(4).any(|chunk| chunk == b"VP8 "));
+    assert!(webp.windows(4).any(|chunk| chunk == b"VP8 "));
+    assert!(!webp.windows(4).any(|chunk| chunk == b"VP8L"));
     let decoded = image::load_from_memory(&webp).unwrap().to_rgba8();
-    assert_eq!(decoded, image, "every pixel survives");
+    assert_eq!(decoded.dimensions(), image.dimensions());
+    let error: u64 = decoded
+        .as_raw()
+        .iter()
+        .zip(image.as_raw())
+        .map(|(a, b)| u64::from(a.abs_diff(*b)))
+        .sum();
+    let mean = error as f64 / image.as_raw().len() as f64;
+    assert!(mean < 3.0, "mean error {mean}");
 }
 
 #[test]
@@ -213,14 +219,33 @@ fn png_copies_are_lossless_and_keep_alpha() {
     assert_eq!(decoded, image, "every pixel survives");
 }
 
+/// A JPEG carrying the overlay marker, as another tool's render might.
+fn marked_jpeg(width: u32, height: u32, input_hash: &str) -> Vec<u8> {
+    let image = RgbImage::from_pixel(width, height, Rgb([90, 120, 150]));
+    let mut out = Vec::new();
+    let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90);
+    image::ImageEncoder::set_exif_metadata(&mut encoder, super::render::marker_exif(input_hash))
+        .unwrap();
+    image::ImageEncoder::write_image(
+        encoder,
+        image.as_raw(),
+        width,
+        height,
+        image::ExtendedColorType::Rgb8,
+    )
+    .unwrap();
+    out
+}
+
 #[test]
 fn add_marker_keeps_the_format() {
     let jpeg = poster(ImageFormat::Jpeg, 40, 60);
-    let marked = add_marker(jpeg, "abc123").expect("add marker");
+    assert!(add_marker(jpeg, "abc123").is_err(), "Scryer writes no JPEG");
+    let marked = marked_jpeg(40, 60, "abc123");
     assert_eq!(image::guess_format(&marked).unwrap(), ImageFormat::Jpeg);
     assert_eq!(marker_input_hash(&marked).as_deref(), Some("abc123"));
 
-    let webp = encode_image(&noisy(20, 30), PushImageFormat::WebpLossless, None).unwrap();
+    let webp = encode_image(&noisy(20, 30), PushImageFormat::Webp, None).unwrap();
     let marked = add_marker(webp, "def456").expect("add marker");
     assert_eq!(image::guess_format(&marked).unwrap(), ImageFormat::WebP);
     assert_eq!(marker_input_hash(&marked).as_deref(), Some("def456"));
@@ -270,20 +295,31 @@ fn push_copies_are_downscaled_with_the_linear_box_filter() {
     let webp = encode_push(
         source.clone(),
         PushShape::Portrait,
-        PushImageFormat::WebpLossless,
+        PushImageFormat::Webp,
         Some("h"),
         MAX_PUSH_BYTES,
     )
     .unwrap();
-    let pushed = webp_pixels(&webp);
-    assert_eq!(pushed.dimensions(), (1000, 1500));
-    assert_eq!(pushed, resize_rgba_linear_box(&source, 1000, 1500).unwrap());
+    assert_eq!(webp_pixels(&webp).dimensions(), (1000, 1500));
     assert!(has_marker(&webp));
+    // The lossless copy shows the exact pixels every format starts from.
+    let png = encode_push(
+        source.clone(),
+        PushShape::Portrait,
+        PushImageFormat::Png,
+        None,
+        MAX_PUSH_BYTES,
+    )
+    .unwrap();
+    assert_eq!(
+        image::load_from_memory(&png).unwrap().to_rgba8(),
+        resize_rgba_linear_box(&source, 1000, 1500).unwrap()
+    );
 
     let card = encode_push(
         noisy(3840, 2160),
         PushShape::Landscape,
-        PushImageFormat::WebpLossless,
+        PushImageFormat::Webp,
         None,
         MAX_PUSH_BYTES,
     )
@@ -297,38 +333,47 @@ fn push_copies_are_never_enlarged() {
     let webp = encode_push(
         source.clone(),
         PushShape::Portrait,
-        PushImageFormat::WebpLossless,
+        PushImageFormat::Webp,
         None,
         MAX_PUSH_BYTES,
     )
     .unwrap();
-    assert_eq!(webp_pixels(&webp), source, "same size, same pixels");
+    assert_eq!(webp_pixels(&webp).dimensions(), (600, 900));
+    let png = encode_push(
+        source.clone(),
+        PushShape::Portrait,
+        PushImageFormat::Png,
+        None,
+        MAX_PUSH_BYTES,
+    )
+    .unwrap();
+    assert_eq!(
+        image::load_from_memory(&png).unwrap().to_rgba8(),
+        source,
+        "same size, same pixels"
+    );
 }
 
 #[test]
 fn an_oversized_copy_is_shrunk_then_refused_in_the_same_format() {
     let source = noisy(400, 600);
-    let full = encode_image(&source, PushImageFormat::WebpLossless, None).unwrap();
+    let full = encode_image(&source, PushImageFormat::Webp, None).unwrap();
     // One byte under the full-size copy: one 75% step fits.
     let shrunk = encode_push(
         source.clone(),
         PushShape::Portrait,
-        PushImageFormat::WebpLossless,
+        PushImageFormat::Webp,
         None,
         full.len() - 1,
     )
     .unwrap();
     assert_eq!(webp_pixels(&shrunk).dimensions(), (300, 450));
-    assert_eq!(
-        webp_pixels(&shrunk),
-        resize_rgba_linear_box(&source, 300, 450).unwrap()
-    );
 
     // A ceiling nothing fits: two steps, then a coded refusal.
     let error = encode_push(
         source.clone(),
         PushShape::Portrait,
-        PushImageFormat::WebpLossless,
+        PushImageFormat::Webp,
         None,
         16,
     )
@@ -390,6 +435,89 @@ fn compose_draws_badges_at_the_source_size() {
         source.get_pixel(60, 40),
         "badge drawn"
     );
+}
+
+/// Peak heap held while one 1000x1500 poster is rendered with every served
+/// copy and the push base, beyond what was live before.
+fn render_peak(source: &[u8]) -> usize {
+    let renderer = OverlayRenderer::new();
+    let values = sample_fields();
+    let pool = crate::media::images::processor::artwork_pool(2).unwrap();
+    let before = crate::test_alloc::reset_peak();
+    let rendered = pool
+        .install(|| renderer.render(source, BUILTIN_TEMPLATE, &values, true, true))
+        .expect("render");
+    let peak = crate::test_alloc::peak() - before;
+    assert_eq!(rendered.variants.len(), PosterOverlayVariant::ALL.len());
+    peak
+}
+
+/// The most heap one 1000x1500 render may add: the AVIF encoder's own state
+/// (about 46.4 MB) and one full-size canvas (6 MB), with slack.
+const RENDER_PEAK_BOUND: usize = 54_000_000;
+
+/// Allowance for small allocations around the encoder's peak.
+const PEAK_SLACK: usize = 1024 * 1024;
+
+#[test]
+fn rendering_a_poster_measures_its_peak_memory() {
+    let mut jpeg = Cursor::new(Vec::new());
+    image::DynamicImage::ImageRgba8(noisy(1000, 1500))
+        .to_rgb8()
+        .write_to(&mut jpeg, ImageFormat::Jpeg)
+        .unwrap();
+    let pool = crate::media::images::processor::artwork_pool(2).unwrap();
+    let before = crate::test_alloc::reset_peak();
+    let master = pool
+        .install(|| encode_master(jpeg.get_ref()))
+        .expect("master");
+    let master_peak = crate::test_alloc::peak() - before;
+    eprintln!("master encode peak from a 1000x1500 JPEG: {master_peak} bytes");
+    let pixels = noisy(1000, 1500);
+    let before = crate::test_alloc::reset_peak();
+    pool.install(|| crate::media::images::processor::encode_artwork_avif(&pixels, None))
+        .expect("encode");
+    let encoder_peak = crate::test_alloc::peak() - before;
+    drop((pool, pixels));
+    eprintln!("one 1000x1500 AVIF encode alone: {encoder_peak} bytes");
+    let peak = render_peak(&master);
+    eprintln!("render peak from a 1000x1500 master: {peak} bytes");
+    assert!(
+        peak <= RENDER_PEAK_BOUND,
+        "render peak {peak} bytes is over {RENDER_PEAK_BOUND}"
+    );
+    // Beyond the encoder's own state, at most the one full-size canvas is
+    // alive at the peak.
+    let full_size = 1000 * 1500 * 4;
+    assert!(
+        peak <= encoder_peak + full_size + PEAK_SLACK,
+        "render peak {peak} bytes holds more than one full-size buffer beyond the \
+         encoder's {encoder_peak}"
+    );
+}
+
+#[test]
+fn masters_are_avif_within_the_bounds_and_never_enlarged() {
+    let pool = crate::media::images::processor::artwork_pool(2).unwrap();
+    let encode_master = |bytes: &[u8]| pool.install(|| encode_master(bytes));
+    for ((width, height), expected) in [
+        ((2000, 3000), (1000, 1500)),
+        ((3000, 1000), (1000, 333)),
+        ((600, 900), (600, 900)),
+        ((1000, 1500), (1000, 1500)),
+    ] {
+        let master = encode_master(&poster(ImageFormat::Png, width, height)).expect("master");
+        assert_eq!(image::guess_format(&master).unwrap(), ImageFormat::Avif);
+        assert!(!has_marker(&master), "a master never carries a marker");
+        let picture =
+            crate::media::images::codec::decode_avif(&master, u64::MAX).expect("decode master");
+        assert_eq!(
+            (picture.width(), picture.height()),
+            expected,
+            "{width}x{height}"
+        );
+    }
+    assert!(encode_master(b"not an image").is_err());
 }
 
 fn countdown_values(days: &str) -> BTreeMap<&'static str, String> {
@@ -539,7 +667,10 @@ async fn with_avif_off_nothing_is_written_and_the_plain_poster_is_served() {
         .await
         .expect("render");
     assert!(rendered.variants.is_empty());
-    engine.write_outputs("title-a", &rendered).await.unwrap();
+    engine
+        .write_outputs("title-a", rendered.variants)
+        .await
+        .unwrap();
     for variant in PosterOverlayVariant::ALL {
         assert!(
             engine
@@ -565,9 +696,8 @@ async fn pushed_copies_carry_the_marker_in_every_format() {
         .await
         .expect("compose");
     for format in [
-        PushImageFormat::WebpLossless,
+        PushImageFormat::Webp,
         PushImageFormat::Png,
-        PushImageFormat::Jpeg,
         PushImageFormat::Avif,
     ] {
         let bytes = engine
@@ -616,11 +746,7 @@ fn push_copies_are_made_without_copying_the_shared_pixels() {
     // Encoding from the borrowed pixels gives the bytes an owned copy gives.
     let owned =
         image::RgbaImage::from_raw(pixels.width, pixels.height, pixels.rgba.to_vec()).unwrap();
-    for format in [
-        PushImageFormat::WebpLossless,
-        PushImageFormat::Png,
-        PushImageFormat::Jpeg,
-    ] {
+    for format in [PushImageFormat::Webp, PushImageFormat::Png] {
         assert_eq!(
             renderer.encode_push(&pixels, format, "input-7").unwrap(),
             encode_push(
@@ -745,14 +871,32 @@ fn a_dated_poster_in_scryer_is_the_pushed_copy() {
     let (bytes, content_type) = renderer
         .render_dated_poster(original.clone(), BUILTIN_TEMPLATE, &dated, None)
         .expect("dated poster");
-    assert_eq!(content_type, "image/jpeg");
+    assert_eq!(content_type, "image/webp");
+    assert_eq!(image::guess_format(&bytes).unwrap(), ImageFormat::WebP);
+    assert!(!has_marker(&bytes), "a shown copy carries no marker");
     let shown = image::load_from_memory(&bytes).unwrap().to_rgb8();
-    // The same pixels as the push, give or take the JPEG encoding; far
-    // closer to it than to the poster without the countdown.
-    let to_pushed = mean_channel_difference(&shown, &rgb_of(&pushed));
-    let to_undated = mean_channel_difference(&shown, &rgb_of(&undated));
+    // The same pixels as the push, give or take the lossy encoding; where
+    // the countdown is drawn, far closer to it than to the poster without.
+    let (pushed, undated) = (rgb_of(&pushed), rgb_of(&undated));
+    let to_pushed = mean_channel_difference(&shown, &pushed);
     assert!(to_pushed < 2.0, "{to_pushed}");
-    assert!(to_pushed * 4.0 < to_undated, "{to_pushed} vs {to_undated}");
+    let mut near_pushed = 0u64;
+    let mut near_undated = 0u64;
+    for ((shown, pushed), undated) in shown.pixels().zip(pushed.pixels()).zip(undated.pixels()) {
+        let distance = |a: &image::Rgb<u8>, b: &image::Rgb<u8>| -> u64 {
+            (0..3).map(|c| u64::from(a[c].abs_diff(b[c]))).sum()
+        };
+        if distance(pushed, undated) < 96 {
+            continue;
+        }
+        near_pushed += distance(shown, pushed);
+        near_undated += distance(shown, undated);
+    }
+    assert!(near_undated > 0, "the countdown changes the poster");
+    assert!(
+        near_pushed * 8 < near_undated,
+        "{near_pushed} vs {near_undated} over the countdown"
+    );
 
     // A grid width is the same image made smaller.
     let (small, _) = renderer
@@ -870,7 +1014,7 @@ async fn render_and_write(engine: &OverlayEngine, title_id: &str) {
         .await
         .expect("render");
     engine
-        .write_outputs(title_id, &rendered)
+        .write_outputs(title_id, rendered.variants)
         .await
         .expect("write");
 }
@@ -916,7 +1060,7 @@ async fn remove_outputs_deletes_only_that_titles_rendered_files() {
     assert!(unrelated.exists());
     assert!(
         engine.read_original("title-a").await.unwrap().is_some(),
-        "originals are kept"
+        "masters are kept"
     );
 }
 
@@ -935,19 +1079,44 @@ async fn remove_outputs_removes_the_empty_directory_and_tolerates_absence() {
 async fn store_original_replaces_atomically() {
     let dir = tempfile::tempdir().unwrap();
     let engine = engine(dir.path());
-    engine
-        .store_original("title-a", vec![1, 2, 3])
+    let first = engine
+        .store_original("title-a", poster(ImageFormat::Jpeg, 30, 45))
         .await
         .unwrap();
-    engine.store_original("title-a", vec![4, 5]).await.unwrap();
+    let second = engine
+        .store_original("title-a", poster(ImageFormat::Png, 40, 60))
+        .await
+        .unwrap();
+    assert_ne!(first.master, second.master);
     assert_eq!(
         engine.read_original("title-a").await.unwrap(),
-        Some(vec![4, 5])
+        Some(second.master.clone())
     );
-    let leftovers = std::fs::read_dir(dir.path().join("overlays/originals"))
-        .unwrap()
-        .count();
+    let masters = dir.path().join("overlays/masters");
+    assert_eq!(
+        std::path::Path::new(&second.path),
+        masters.join("title-a.avif")
+    );
+    assert_eq!(
+        std::fs::read(masters.join("title-a.avif")).unwrap(),
+        second.master
+    );
+    let leftovers = std::fs::read_dir(&masters).unwrap().count();
     assert_eq!(leftovers, 1, "no temp file left behind");
+}
+
+#[tokio::test]
+async fn an_unreadable_fetch_stores_no_master() {
+    let dir = tempfile::tempdir().unwrap();
+    let engine = engine(dir.path());
+    assert!(
+        engine
+            .store_original("title-a", b"not an image".to_vec())
+            .await
+            .is_err()
+    );
+    assert!(engine.read_original("title-a").await.unwrap().is_none());
+    assert!(!dir.path().join("overlays/masters/title-a.avif").exists());
 }
 
 #[tokio::test]
@@ -1343,16 +1512,10 @@ fn collection_poster(logo: Option<&str>, text: &str) -> image::RgbImage {
 }
 
 fn render_collection(logo: Option<&str>, custom: Option<&[u8]>, text: &str) -> image::RgbImage {
-    let jpeg = OverlayRenderer::new()
-        .render_collection_poster(
-            [0x7a, 0x62, 0x00],
-            logo,
-            custom,
-            text,
-            PushImageFormat::Jpeg,
-        )
+    let png = OverlayRenderer::new()
+        .render_collection_poster([0x7a, 0x62, 0x00], logo, custom, text, PushImageFormat::Png)
         .unwrap();
-    image::load_from_memory(&jpeg).unwrap().to_rgb8()
+    image::load_from_memory(&png).unwrap().to_rgb8()
 }
 
 /// A wide red logo on a transparent background, as a PNG.
@@ -1774,5 +1937,148 @@ fn every_countdown_style_draws_each_day_and_the_side_ones_keep_the_top_badges() 
             days_drawn.windows(2).all(|pair| pair[0] != pair[1]),
             "{style:?} shows each day differently"
         );
+    }
+}
+
+/// Peak heap of the first run of `work` on `pool`, and the median time of
+/// `runs` runs, in milliseconds.
+fn peak_and_median_ms<T: Send>(
+    pool: &rayon::ThreadPool,
+    runs: usize,
+    work: impl Fn() -> T + Sync,
+) -> (usize, f64) {
+    let before = crate::test_alloc::reset_peak();
+    let first = pool.install(&work);
+    let peak = crate::test_alloc::peak() - before;
+    drop(first);
+    let mut samples = (0..runs)
+        .map(|_| {
+            let clock = std::time::Instant::now();
+            std::hint::black_box(pool.install(&work));
+            clock.elapsed().as_secs_f64() * 1000.0
+        })
+        .collect::<Vec<_>>();
+    samples.sort_by(f64::total_cmp);
+    (peak, samples[samples.len() / 2])
+}
+
+/// A 1000x1500 poster as a PNG, opaque or with alpha falling from top to
+/// bottom.
+fn measured_source(translucent: bool) -> Vec<u8> {
+    let mut image = noisy(1000, 1500);
+    if translucent {
+        for (_, y, pixel) in image.enumerate_pixels_mut() {
+            pixel[3] = (255 - y * 200 / 1500) as u8;
+        }
+    }
+    let mut png = Cursor::new(Vec::new());
+    image.write_to(&mut png, ImageFormat::Png).unwrap();
+    png.into_inner()
+}
+
+/// Peak heap and time of one full 1000x1500 poster render, end to end and
+/// stage by stage, opaque and translucent, on a two-thread artwork pool
+/// (colour and alpha AVIF encodes may run at once) and a one-thread pool
+/// (they run one after the other). Run with
+/// `--cargo-profile release-thin --run-ignored only --no-capture`.
+#[test]
+#[ignore = "measurement"]
+fn measure_a_full_poster_render() {
+    use crate::media::images::processor::{artwork_pool, decode_artwork, encode_artwork_avif};
+    const RUNS: usize = 5;
+    let renderer = OverlayRenderer::new();
+    let values = sample_fields();
+    for translucent in [false, true] {
+        for threads in [2, 1] {
+            // The production pool takes two or four workers; one worker is
+            // built the same way here to run colour and alpha one after the
+            // other.
+            let pool = if threads == 1 {
+                rayon::ThreadPoolBuilder::new()
+                    .num_threads(1)
+                    .thread_name(|index| {
+                        format!(
+                            "{}{index}",
+                            crate::media::images::processor::ARTWORK_THREAD_PREFIX
+                        )
+                    })
+                    .build()
+                    .unwrap()
+            } else {
+                artwork_pool(threads).unwrap()
+            };
+            let label = format!(
+                "{} on {threads} thread{}",
+                if translucent { "translucent" } else { "opaque" },
+                if threads == 1 { "" } else { "s" }
+            );
+            let source = measured_source(translucent);
+            let (master_peak, master_ms) =
+                peak_and_median_ms(&pool, RUNS, || encode_master(&source).unwrap());
+            let master = pool.install(|| encode_master(&source).unwrap());
+            let (decode_peak, decode_ms) =
+                peak_and_median_ms(&pool, RUNS, || decode_artwork(&master).unwrap());
+            let (compose_peak, compose_ms) = peak_and_median_ms(&pool, RUNS, || {
+                renderer
+                    .compose(&master, BUILTIN_TEMPLATE, &values)
+                    .unwrap()
+            });
+            let composed = renderer
+                .compose(&master, BUILTIN_TEMPLATE, &values)
+                .unwrap();
+            let has_alpha = composed.pixels().any(|pixel| pixel[3] != 255);
+            let (full_peak, full_ms) = peak_and_median_ms(&pool, RUNS, || {
+                encode_artwork_avif(&composed, None).unwrap()
+            });
+            let (w250_peak, w250_ms) = peak_and_median_ms(&pool, RUNS, || {
+                let small = resize_rgba_linear_box(&composed, 250, 375).unwrap();
+                encode_artwork_avif(&small, None).unwrap()
+            });
+            let (w70_peak, w70_ms) = peak_and_median_ms(&pool, RUNS, || {
+                let small = resize_rgba_linear_box(&composed, 70, 105).unwrap();
+                encode_artwork_avif(&small, None).unwrap()
+            });
+            let rendered = pool
+                .install(|| renderer.render(&master, BUILTIN_TEMPLATE, &values, true, true))
+                .unwrap();
+            let push_base = rendered.push_base.clone().expect("push base kept");
+            drop(rendered);
+            let (webp_peak, webp_ms) = peak_and_median_ms(&pool, RUNS, || {
+                renderer
+                    .encode_push(&push_base, PushImageFormat::Webp, "change-key")
+                    .unwrap()
+            });
+            drop(push_base);
+            let (total_peak, total_ms) = peak_and_median_ms(&pool, RUNS, || {
+                let rendered = renderer
+                    .render(&master, BUILTIN_TEMPLATE, &values, true, true)
+                    .unwrap();
+                let pushed = renderer
+                    .encode_push(
+                        rendered.push_base.as_ref().unwrap(),
+                        PushImageFormat::Webp,
+                        "change-key",
+                    )
+                    .unwrap();
+                (rendered.variants, pushed)
+            });
+            let (dated_peak, dated_ms) = peak_and_median_ms(&pool, RUNS, || {
+                renderer
+                    .render_dated_poster(master.clone(), COUNTDOWN_TEMPLATE, &values, None)
+                    .unwrap()
+            });
+            eprintln!(
+                "{label} (composed has alpha: {has_alpha}):\n  \
+                 master encode {master_peak} B {master_ms:.1} ms\n  \
+                 master decode {decode_peak} B {decode_ms:.1} ms\n  \
+                 compose (decode, canvas, SVG) {compose_peak} B {compose_ms:.1} ms\n  \
+                 full AVIF {full_peak} B {full_ms:.1} ms\n  \
+                 w250 shrink + AVIF {w250_peak} B {w250_ms:.1} ms\n  \
+                 w70 shrink + AVIF {w70_peak} B {w70_ms:.1} ms\n  \
+                 WebP push copy {webp_peak} B {webp_ms:.1} ms\n  \
+                 end to end (render + WebP push) {total_peak} B {total_ms:.1} ms\n  \
+                 dated request render {dated_peak} B {dated_ms:.1} ms"
+            );
+        }
     }
 }

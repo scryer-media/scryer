@@ -344,7 +344,15 @@ impl PosterOverlayEngine for UnusedOverlayEngine {
         unimplemented!("no poster is rendered")
     }
 
-    async fn store_original(&self, title_id: &str, bytes: Vec<u8>) -> AppResult<String> {
+    async fn store_original(&self, title_id: &str, fetched: Vec<u8>) -> AppResult<StoredOriginal> {
+        unimplemented!("no poster is rendered")
+    }
+
+    async fn encode_original(
+        &self,
+        master: Vec<u8>,
+        format: PushImageFormat,
+    ) -> AppResult<Vec<u8>> {
         unimplemented!("no poster is rendered")
     }
 
@@ -371,7 +379,7 @@ impl PosterOverlayEngine for UnusedOverlayEngine {
     async fn write_outputs(
         &self,
         title_id: &str,
-        rendered: &PosterOverlayRendered,
+        variants: Vec<(PosterOverlayVariant, Vec<u8>)>,
     ) -> AppResult<()> {
         unimplemented!("no poster is rendered")
     }
@@ -385,6 +393,10 @@ impl PosterOverlayEngine for UnusedOverlayEngine {
     }
 
     async fn remove_outputs(&self, title_id: &str) -> AppResult<()> {
+        unimplemented!("no poster is rendered")
+    }
+
+    async fn remove_master(&self, title_id: &str) -> AppResult<()> {
         unimplemented!("no poster is rendered")
     }
 

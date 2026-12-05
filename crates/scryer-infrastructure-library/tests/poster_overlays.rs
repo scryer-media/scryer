@@ -34,7 +34,7 @@ use scryer_infrastructure_datastore::{MigrationMode, SqliteServices};
 use scryer_infrastructure_library::images::ImageProxyStore;
 use scryer_infrastructure_library::media::canonical_tags::replace_title_metadata_ratings_tx;
 use scryer_infrastructure_library::overlays::{
-    OverlayEngine, OverlaySourceFetch, PosterOverlayStore, add_marker, has_marker,
+    OverlayEngine, OverlaySourceFetch, PosterOverlayStore, has_marker, marker_exif,
     marker_input_hash,
 };
 use scryer_infrastructure_sql::runtime::{SqlArg, SqlRuntime, StoreDatastore};
@@ -75,6 +75,25 @@ fn poster(shade: u8) -> Vec<u8> {
     let mut out = Cursor::new(Vec::new());
     image.write_to(&mut out, ImageFormat::Jpeg).unwrap();
     out.into_inner()
+}
+
+/// A JPEG poster carrying the overlay marker, as another tool's render might.
+fn marked_poster(shade: u8, input_hash: &str) -> Vec<u8> {
+    let image = RgbImage::from_fn(400, 600, |x, y| {
+        Rgb([shade, (x % 256) as u8, (y % 256) as u8])
+    });
+    let mut out = Vec::new();
+    let mut encoder = image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90);
+    image::ImageEncoder::set_exif_metadata(&mut encoder, marker_exif(input_hash)).unwrap();
+    image::ImageEncoder::write_image(
+        encoder,
+        image.as_raw(),
+        400,
+        600,
+        image::ExtendedColorType::Rgb8,
+    )
+    .unwrap();
+    out
 }
 
 async fn exec(datastore: &StoreDatastore, sql: &str, args: Vec<SqlArg>) {
@@ -349,7 +368,7 @@ async fn render_then_rebuild_only_when_inputs_change(
 
     // An upstream poster carrying our marker is never taken as an original;
     // the last good overlay keeps being served.
-    fetch.serve(add_marker(poster(90), "someone-elses-render").unwrap());
+    fetch.serve(marked_poster(90, "someone-elses-render"));
     exec(
         &datastore,
         "UPDATE title_images SET source_etag = 'etag-3'",
@@ -376,14 +395,25 @@ async fn render_then_rebuild_only_when_inputs_change(
             .is_some()
     );
 
-    // Revert: overlays off, stored poster URL restored, outputs gone,
-    // original kept.
+    // Revert: overlays off and the stored poster URL restored. The master
+    // and rendered copies stay, marked, until housekeeping removes them.
+    let master_path = data_dir
+        .join("overlays/masters")
+        .join(format!("{TITLE}.avif"));
     assert_eq!(overlays.revert_all().await.unwrap(), 1);
     assert!(overlays.image(TITLE, "w250").await.unwrap().is_none());
     assert_eq!(poster_path().await.as_deref(), Some(ORIGINAL_POSTER_PATH));
+    assert!(store.get_state(TITLE).await.unwrap().is_some());
+    assert!(data_dir.join("overlays/output").join(TITLE).exists());
+    let master = std::fs::read(&master_path).expect("master kept until housekeeping");
+    assert_eq!(
+        image::guess_format(&master).unwrap(),
+        image::ImageFormat::Avif
+    );
+    assert_eq!(overlays.purge_marked_posters().await.unwrap(), 1);
     assert!(store.get_state(TITLE).await.unwrap().is_none());
     assert!(!data_dir.join("overlays/output").join(TITLE).exists());
-    assert!(data_dir.join("overlays/originals").join(TITLE).exists());
+    assert!(!master_path.exists());
     assert!(
         store
             .list_library_configs()
@@ -944,7 +974,7 @@ async fn a_refused_format_steps_to_the_next_and_is_remembered() {
     store.set_library_config(LIBRARY, true, None).await.unwrap();
     set_push(&store, &overlays, PLEX_CONNECTION, true).await;
 
-    // Lossless WebP is refused, so the same pass sends PNG once.
+    // WebP is refused, so the same pass sends PNG once.
     let summary = overlays.reconcile(&[]).await.unwrap();
     assert_eq!((summary.push.pushed, summary.push.failed), (1, 0));
     assert_eq!(
@@ -971,7 +1001,7 @@ async fn a_refused_format_steps_to_the_next_and_is_remembered() {
     overlays.reconcile(&[]).await.unwrap();
     assert_eq!(*plex.attempts.lock().unwrap(), vec!["image/png"]);
 
-    // JPEG is sent only once PNG is refused too, and is then remembered.
+    // A server that refuses PNG too fails the title; no JPEG is sent.
     plex.attempts.lock().unwrap().clear();
     plex.refused.lock().unwrap().push("image/png");
     exec(
@@ -981,28 +1011,10 @@ async fn a_refused_format_steps_to_the_next_and_is_remembered() {
     )
     .await;
     let summary = overlays.reconcile(&[]).await.unwrap();
-    assert_eq!((summary.push.pushed, summary.push.failed), (1, 0));
-    assert_eq!(
-        *plex.attempts.lock().unwrap(),
-        vec!["image/png", "image/jpeg"]
-    );
+    assert_eq!((summary.push.pushed, summary.push.failed), (0, 1));
+    assert_eq!(*plex.attempts.lock().unwrap(), vec!["image/png"]);
     let (shown, _, _) = plex.snapshot();
-    assert_eq!(image_content_type(&shown), Some("image/jpeg"));
-    let connections = store.list_push_connections().await.unwrap();
-    assert_eq!(connections[0].format, Some(PushImageFormat::Jpeg));
-
-    // A server that refuses every format fails the title, once per format.
-    plex.attempts.lock().unwrap().clear();
-    plex.refused.lock().unwrap().push("image/jpeg");
-    exec(
-        &datastore,
-        "UPDATE media_files SET video_width = 720, video_height = 480 WHERE id = 'file-1'",
-        vec![],
-    )
-    .await;
-    let summary = overlays.reconcile(&[]).await.unwrap();
-    assert_eq!(summary.push.failed, 1);
-    assert_eq!(*plex.attempts.lock().unwrap(), vec!["image/jpeg"]);
+    assert_eq!(image_content_type(&shown), Some("image/png"));
 }
 
 /// One enabled Plex connection; with `mapped`, the title is matched to
@@ -2376,6 +2388,37 @@ fn source() -> Vec<u8> {
     poster(10)
 }
 
+/// A poster put back from Scryer's stored master: [`source`] at its own
+/// size, unmarked, re-encoded in a format the server takes, so the pixels
+/// match it give or take the lossy encodings.
+fn assert_source_put_back(shown: &[u8]) {
+    assert!(!has_marker(shown), "a put-back poster carries no marker");
+    assert!(
+        image_content_type(shown).is_some(),
+        "an image the server takes"
+    );
+    let shown = image::load_from_memory(shown).unwrap().to_rgb8();
+    let source = image::load_from_memory(&source()).unwrap().to_rgb8();
+    assert_eq!(shown.dimensions(), source.dimensions());
+    let total: u64 = shown
+        .as_raw()
+        .iter()
+        .zip(source.as_raw())
+        .map(|(a, b)| u64::from(a.abs_diff(*b)))
+        .sum();
+    let mean = total as f64 / source.as_raw().len() as f64;
+    assert!(mean < 4.0, "mean difference {mean} from the source");
+    // Far from the server's own poster, which differs only in one channel.
+    let own = image::load_from_memory(&servers_own()).unwrap().to_rgb8();
+    let to_own: u64 = shown
+        .as_raw()
+        .iter()
+        .zip(own.as_raw())
+        .map(|(a, b)| u64::from(a.abs_diff(*b)))
+        .sum();
+    assert!(total * 4 < to_own, "{total} vs {to_own}");
+}
+
 struct KeptFixture {
     _services: SqliteServices,
     datastore: StoreDatastore,
@@ -2532,8 +2575,7 @@ async fn a_plex_push_keeps_nothing_and_a_revert_puts_the_source_back() {
     let summary = f.overlays.reconcile(&[]).await.unwrap();
     assert_eq!(summary.push.restored, 1);
     let (shown, locked, _) = plex.snapshot();
-    assert_eq!(shown, source());
-    assert_ne!(shown, servers_own());
+    assert_source_put_back(&shown);
     assert!(!locked);
     assert_eq!(plex.unlock_calls.load(Ordering::SeqCst), 1);
     assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
@@ -2554,7 +2596,9 @@ async fn a_jellyfin_push_keeps_nothing_and_a_revert_puts_the_source_back() {
     set_push(&f.store, &f.overlays, JELLYFIN_CONNECTION, false).await;
     let summary = f.overlays.reconcile(&[]).await.unwrap();
     assert_eq!(summary.push.restored, 1);
-    assert_eq!(server.snapshot(), (source(), 2));
+    let (shown, uploads) = server.snapshot();
+    assert_source_put_back(&shown);
+    assert_eq!(uploads, 2);
     assert!(push_records(&f.store, JELLYFIN_CONNECTION).await.is_empty());
 }
 
@@ -2600,7 +2644,7 @@ async fn a_leftover_kept_poster_is_put_back_once_and_removed() {
     assert!(!f.record(PLEX_CONNECTION).await.has_original());
     set_push(&f.store, &f.overlays, PLEX_CONNECTION, false).await;
     f.overlays.reconcile(&[]).await.unwrap();
-    assert_eq!(plex.snapshot().0, source());
+    assert_source_put_back(&plex.snapshot().0);
 }
 
 #[tokio::test]
@@ -2695,7 +2739,7 @@ async fn a_render_failing_the_same_way_is_written_once() {
     let datastore = services.datastore();
     seed(&datastore).await;
     let fetch = Arc::new(ScriptedFetch::default());
-    fetch.serve(add_marker(poster(90), "someone-elses-render").unwrap());
+    fetch.serve(marked_poster(90, "someone-elses-render"));
     let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
     let overlays = AppPosterOverlayServices::new(
         store.clone(),
@@ -2779,7 +2823,7 @@ async fn a_deleted_titles_poster_is_put_back() {
     let summary = f.overlays.reconcile(&[]).await.unwrap();
     assert_eq!(summary.push.restored, 1);
     let (shown, locked, _) = plex.snapshot();
-    assert_eq!(shown, source());
+    assert_source_put_back(&shown);
     assert!(!locked);
     assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
 }
@@ -2803,7 +2847,9 @@ async fn a_failed_tag_read_back_keeps_the_push_pending_and_restorable() {
     set_push(&f.store, &f.overlays, JELLYFIN_CONNECTION, false).await;
     let summary = f.overlays.reconcile(&[]).await.unwrap();
     assert_eq!(summary.push.restored, 1);
-    assert_eq!(server.snapshot(), (source(), 2));
+    let (shown, uploads) = server.snapshot();
+    assert_source_put_back(&shown);
+    assert_eq!(uploads, 2);
     assert!(push_records(&f.store, JELLYFIN_CONNECTION).await.is_empty());
 
     // Pushed again with the read-back failing once: the next pass takes the
@@ -2840,7 +2886,7 @@ async fn a_failed_plex_lock_keeps_the_push_recorded_and_restorable() {
     set_push(&f.store, &f.overlays, PLEX_CONNECTION, false).await;
     let summary = f.overlays.reconcile(&[]).await.unwrap();
     assert_eq!(summary.push.restored, 1);
-    assert_eq!(plex.snapshot().0, source());
+    assert_source_put_back(&plex.snapshot().0);
     assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
 
     // Pushed again: a lock that fails is tried again on the next pass.
@@ -2881,7 +2927,7 @@ async fn deleting_a_connection_puts_its_posters_back_first() {
             .join("episode")
             .join("episode-1"),
         overlays_dir.join("server-posters").join("a-file-beside"),
-        overlays_dir.join("originals").join("title-2"),
+        overlays_dir.join("masters").join("title-2.avif"),
         f.dir.path().join("outside-overlays"),
     ];
     let assert_others_kept = || {
@@ -2904,7 +2950,7 @@ async fn deleting_a_connection_puts_its_posters_back_first() {
         .await;
     assert_eq!(left, 0);
     let (shown, locked, _) = plex.snapshot();
-    assert_eq!(shown, source());
+    assert_source_put_back(&shown);
     assert!(!locked);
     assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
     f.overlays
@@ -2972,7 +3018,7 @@ fn capture_tree() -> (tempfile::TempDir, OverlayEngine) {
         "overlays/server-posters/connection-2/title-1/item-1",
         "overlays/item-originals/connection-2/episode/episode-1",
         "overlays/server-posters/connection-1-other",
-        "overlays/originals/title-1",
+        "overlays/masters/title-1.avif",
         "connection-1/outside",
     ] {
         let path = dir.path().join(path);
@@ -3001,7 +3047,7 @@ async fn removing_a_connections_captures_leaves_everything_else() {
         "overlays/server-posters/connection-2/title-1/item-1",
         "overlays/item-originals/connection-2/episode/episode-1",
         "overlays/server-posters/connection-1-other",
-        "overlays/originals/title-1",
+        "overlays/masters/title-1.avif",
         "connection-1/outside",
     ] {
         assert!(exists(&dir, kept), "{kept}");
@@ -3038,7 +3084,7 @@ async fn an_unusable_connection_id_removes_nothing() {
         "overlays/server-posters/connection-1/title-1/item-1",
         "overlays/item-originals/connection-1/season/season-1",
         "overlays/server-posters/connection-2/title-1/item-1",
-        "overlays/originals/title-1",
+        "overlays/masters/title-1.avif",
         "connection-1/outside",
     ] {
         assert!(exists(&dir, kept), "{kept}");
@@ -3170,6 +3216,29 @@ async fn removing_a_capture_takes_the_directories_it_leaves_empty() {
         .unwrap();
     assert!(!posters.exists());
     assert!(dir.path().join("overlays").exists());
+}
+
+#[tokio::test]
+async fn a_capture_directory_already_gone_keeps_the_directories_above_it() {
+    use scryer_application::overlays::{ItemArtworkKind, PosterOverlayEngine};
+    let dir = tempfile::tempdir().unwrap();
+    let engine = OverlayEngine::new(dir.path(), Arc::new(ScriptedFetch::default())).unwrap();
+    // The connection directory is empty and its season directory is missing:
+    // the walk stops at the missing one, as it stops at any it cannot remove.
+    let connection = dir.path().join("overlays/item-originals/connection-1");
+    std::fs::create_dir_all(&connection).unwrap();
+    let unrelated = dir
+        .path()
+        .join("overlays/item-originals/connection-2/season/season-1");
+    std::fs::create_dir_all(unrelated.parent().unwrap()).unwrap();
+    std::fs::write(&unrelated, b"kept").unwrap();
+
+    engine
+        .remove_item_original("connection-1", ItemArtworkKind::Season, "season-1")
+        .await
+        .unwrap();
+    assert!(connection.is_dir());
+    assert!(unrelated.exists());
 }
 
 /// Noon today in the local zone, so N days on is N calendar days on.
@@ -3368,7 +3437,7 @@ async fn overlays_off_shows_the_countdown_alone_until_the_date_goes() {
     );
     assert!(f.overlays.image(TITLE, "w250").await.unwrap().is_none());
     assert_eq!(poster_path().await.as_deref(), Some(ORIGINAL_POSTER_PATH));
-    assert_eq!(server.snapshot().0, source());
+    assert_source_put_back(&server.snapshot().0);
     assert!(push_records(&f.store, JELLYFIN_CONNECTION).await.is_empty());
 
     // Idle afterwards: nothing to do and no call.
@@ -4270,7 +4339,7 @@ async fn a_preview_pick_is_a_bounded_run_of_usable_posters() {
     // Most titles with a state have a stored original; a few do not.
     exec(
         &datastore,
-        "UPDATE poster_overlay_state SET original_path = 'originals/' || title_id
+        "UPDATE poster_overlay_state SET original_path = 'masters/' || title_id || '.avif'
           WHERE output_hash IS NOT NULL",
         vec![],
     )
@@ -4422,4 +4491,323 @@ async fn inputs_carry_the_external_ids_the_indexed_source_read_gives() {
         ids_of(store.load_badge_inputs_many(&title_ids).await.unwrap()),
         expected
     );
+}
+
+// ── Housekeeping purge of masters and rendered copies ─────────────────────
+
+/// A title rendered in an overlay library, with files of another title and
+/// of other kinds planted around it that no purge of this title may touch.
+struct PurgeFixture {
+    _services: SqliteServices,
+    datastore: StoreDatastore,
+    dir: tempfile::TempDir,
+    store: Arc<PosterOverlayStore>,
+    overlays: AppPosterOverlayServices,
+    fetch: Arc<ScriptedFetch>,
+}
+
+/// Files under the overlay root that belong to something else.
+const UNRELATED: [&str; 6] = [
+    "masters/title-2.avif",
+    "masters/.title-2.avif.tmp",
+    "output/title-2/full.avif",
+    "output/title-2/w250.avif",
+    "item-originals/plex-1/season/s-1.jpg",
+    "collections/logo-1.png",
+];
+
+impl PurgeFixture {
+    fn path(&self, relative: &str) -> std::path::PathBuf {
+        self.dir.path().join("overlays").join(relative)
+    }
+
+    fn master(&self) -> std::path::PathBuf {
+        self.path(&format!("masters/{TITLE}.avif"))
+    }
+
+    fn outputs(&self) -> std::path::PathBuf {
+        self.path(&format!("output/{TITLE}"))
+    }
+
+    fn assert_unrelated_survive(&self) {
+        for relative in UNRELATED {
+            assert_eq!(
+                std::fs::read(self.path(relative))
+                    .unwrap_or_else(|error| panic!("{relative} must survive: {error}")),
+                relative.as_bytes(),
+            );
+        }
+    }
+
+    async fn mark(&self) -> Option<String> {
+        text(
+            &self.datastore,
+            "SELECT CAST(purge_marked_at AS TEXT) AS value FROM poster_overlay_state",
+        )
+        .await
+    }
+}
+
+async fn purge_fixture() -> PurgeFixture {
+    let dir = tempfile::tempdir().unwrap();
+    let services = SqliteServices::new(dir.path().join("scryer.db").to_string_lossy())
+        .await
+        .expect("sqlite services");
+    let datastore = services.datastore();
+    seed(&datastore).await;
+    let fetch = Arc::new(ScriptedFetch::default());
+    fetch.serve(poster(10));
+    let store = Arc::new(PosterOverlayStore::new(datastore.clone()));
+    let overlays = AppPosterOverlayServices::new(
+        store.clone(),
+        Arc::new(OverlayEngine::new(dir.path(), fetch.clone()).unwrap()),
+    );
+    store.set_library_config(LIBRARY, true, None).await.unwrap();
+    assert_eq!(overlays.reconcile(&[]).await.unwrap().rendered, 1);
+    let fixture = PurgeFixture {
+        _services: services,
+        datastore,
+        dir,
+        store,
+        overlays,
+        fetch,
+    };
+    for relative in UNRELATED {
+        let path = fixture.path(relative);
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(&path, relative.as_bytes()).unwrap();
+    }
+    assert!(fixture.master().is_file());
+    assert!(fixture.outputs().join("full.avif").is_file());
+    assert_eq!(fixture.mark().await, None);
+    fixture
+}
+
+#[tokio::test]
+async fn turning_overlays_off_marks_the_files_and_housekeeping_removes_them() {
+    let f = purge_fixture().await;
+    f.store
+        .set_library_config(LIBRARY, false, None)
+        .await
+        .unwrap();
+    assert!(
+        f.mark().await.is_some(),
+        "turning overlays off marks the title"
+    );
+
+    // Nothing goes at once, not even through a pass.
+    f.overlays.reconcile(&[]).await.unwrap();
+    assert!(f.master().is_file() && f.outputs().join("full.avif").is_file());
+
+    assert_eq!(f.overlays.purge_marked_posters().await.unwrap(), 1);
+    assert!(f.store.get_state(TITLE).await.unwrap().is_none());
+    assert!(!f.master().exists());
+    assert!(!f.outputs().exists());
+    f.assert_unrelated_survive();
+
+    // A second run finds nothing.
+    assert_eq!(f.overlays.purge_marked_posters().await.unwrap(), 0);
+    f.assert_unrelated_survive();
+}
+
+#[tokio::test]
+async fn turning_overlays_back_on_before_housekeeping_reuses_the_files() {
+    let f = purge_fixture().await;
+    let served = f.overlays.image(TITLE, "w250").await.unwrap().unwrap();
+    let fetches = f.fetch.fetches();
+    f.store
+        .set_library_config(LIBRARY, false, None)
+        .await
+        .unwrap();
+    assert!(f.overlays.image(TITLE, "w250").await.unwrap().is_none());
+    f.store
+        .set_library_config(LIBRARY, true, None)
+        .await
+        .unwrap();
+    assert_eq!(
+        f.mark().await,
+        None,
+        "turning overlays back on clears the mark"
+    );
+
+    assert_eq!(f.overlays.purge_marked_posters().await.unwrap(), 0);
+    assert!(f.master().is_file() && f.outputs().join("full.avif").is_file());
+    let summary = f.overlays.reconcile(&[]).await.unwrap();
+    assert_eq!(summary.rendered, 0, "the kept overlay is current");
+    assert_eq!(f.fetch.fetches(), fetches, "nothing is fetched again");
+    let again = f.overlays.image(TITLE, "w250").await.unwrap().unwrap();
+    assert_eq!(again.etag, served.etag);
+    assert_eq!(again.bytes, served.bytes);
+    f.assert_unrelated_survive();
+}
+
+#[tokio::test]
+async fn reverting_marks_the_files_and_housekeeping_removes_them() {
+    let f = purge_fixture().await;
+    assert_eq!(f.overlays.revert_all().await.unwrap(), 1);
+    assert!(f.mark().await.is_some());
+    assert!(f.master().is_file() && f.outputs().join("full.avif").is_file());
+    assert_eq!(f.overlays.purge_marked_posters().await.unwrap(), 1);
+    assert!(!f.master().exists() && !f.outputs().exists());
+    f.assert_unrelated_survive();
+}
+
+#[tokio::test]
+async fn a_database_failure_before_the_purge_keeps_the_files() {
+    let f = purge_fixture().await;
+    f.store
+        .set_library_config(LIBRARY, false, None)
+        .await
+        .unwrap();
+    exec(
+        &f.datastore,
+        "CREATE TRIGGER refuse_overlay_purge BEFORE DELETE ON poster_overlay_state
+         BEGIN SELECT RAISE(ABORT, 'synthetic purge failure'); END",
+        vec![],
+    )
+    .await;
+    assert!(f.overlays.purge_marked_posters().await.is_err());
+    assert!(f.store.get_state(TITLE).await.unwrap().is_some());
+    assert!(f.master().is_file() && f.outputs().join("full.avif").is_file());
+    f.assert_unrelated_survive();
+
+    exec(&f.datastore, "DROP TRIGGER refuse_overlay_purge", vec![]).await;
+    assert_eq!(f.overlays.purge_marked_posters().await.unwrap(), 1);
+    assert!(!f.master().exists() && !f.outputs().exists());
+}
+
+#[tokio::test]
+async fn a_file_already_missing_does_not_stop_the_purge() {
+    let f = purge_fixture().await;
+    f.store
+        .set_library_config(LIBRARY, false, None)
+        .await
+        .unwrap();
+    std::fs::remove_file(f.master()).unwrap();
+    std::fs::remove_file(f.outputs().join("w250.avif")).unwrap();
+    assert_eq!(f.overlays.purge_marked_posters().await.unwrap(), 1);
+    assert!(f.store.get_state(TITLE).await.unwrap().is_none());
+    assert!(!f.outputs().exists());
+    f.assert_unrelated_survive();
+}
+
+/// Countdown copies at housekeeping, kept apart from the master purge so the
+/// two can be judged on their own.
+#[tokio::test]
+async fn a_countdown_row_loses_its_old_overlay_and_keeps_its_master() {
+    let f = purge_fixture().await;
+    f.store
+        .set_library_config(LIBRARY, false, None)
+        .await
+        .unwrap();
+    exec(
+        &f.datastore,
+        "UPDATE poster_overlay_state SET countdown_only = {}",
+        vec![SqlArg::Bool(true)],
+    )
+    .await;
+
+    // A failed clear keeps the row's overlay and every file.
+    exec(
+        &f.datastore,
+        "CREATE TRIGGER refuse_countdown_clear BEFORE UPDATE ON poster_overlay_state
+         BEGIN SELECT RAISE(ABORT, 'synthetic clear failure'); END",
+        vec![],
+    )
+    .await;
+    assert!(f.overlays.purge_marked_posters().await.is_err());
+    let state = f.store.get_state(TITLE).await.unwrap().unwrap();
+    assert!(state.output_hash.is_some());
+    assert!(f.master().is_file() && f.outputs().join("full.avif").is_file());
+    exec(&f.datastore, "DROP TRIGGER refuse_countdown_clear", vec![]).await;
+
+    // Turned back on before housekeeping: nothing is cleared.
+    f.store
+        .set_library_config(LIBRARY, true, None)
+        .await
+        .unwrap();
+    assert_eq!(f.overlays.purge_marked_posters().await.unwrap(), 0);
+    assert!(f.outputs().join("full.avif").is_file());
+    f.store
+        .set_library_config(LIBRARY, false, None)
+        .await
+        .unwrap();
+
+    assert_eq!(f.overlays.purge_marked_posters().await.unwrap(), 1);
+    let state = f.store.get_state(TITLE).await.unwrap().expect("row kept");
+    assert!(state.countdown_only && state.output_hash.is_none());
+    assert!(
+        f.master().is_file(),
+        "the countdown is drawn from the master"
+    );
+    assert!(!f.outputs().exists());
+    f.assert_unrelated_survive();
+    // Nothing is left to clear.
+    assert_eq!(f.overlays.purge_marked_posters().await.unwrap(), 0);
+}
+
+#[tokio::test]
+async fn a_failed_server_revert_keeps_the_master_until_it_succeeds() {
+    let (f, plex) = plex_kept_fixture().await;
+    let master = f.overlays_dir().join(format!("masters/{TITLE}.avif"));
+    f.overlays.reconcile(&[]).await.unwrap();
+    assert!(has_marker(&plex.snapshot().0));
+
+    plex.upload_fails.store(true, Ordering::SeqCst);
+    f.store
+        .set_library_config(LIBRARY, false, None)
+        .await
+        .unwrap();
+    f.overlays.reconcile(&[]).await.unwrap();
+    assert!(has_marker(&plex.snapshot().0), "the revert failed");
+    assert_eq!(push_records(&f.store, PLEX_CONNECTION).await.len(), 1);
+    // The marked row that cannot go yet is not written either.
+    let updated = || {
+        text(
+            &f.datastore,
+            "SELECT CAST(updated_at AS TEXT) AS value FROM poster_overlay_state",
+        )
+    };
+    let written = updated().await;
+    assert!(written.is_some());
+    assert_eq!(f.overlays.purge_marked_posters().await.unwrap(), 0);
+    assert_eq!(updated().await, written);
+    assert!(master.is_file(), "kept for the revert still owed");
+
+    plex.upload_fails.store(false, Ordering::SeqCst);
+    f.overlays.reconcile(&[]).await.unwrap();
+    assert_source_put_back(&plex.snapshot().0);
+    assert!(push_records(&f.store, PLEX_CONNECTION).await.is_empty());
+    assert_eq!(f.overlays.purge_marked_posters().await.unwrap(), 1);
+    assert!(!master.exists());
+}
+
+#[tokio::test]
+async fn turning_push_off_keeps_the_master() {
+    let (f, plex) = plex_kept_fixture().await;
+    let master = f.overlays_dir().join(format!("masters/{TITLE}.avif"));
+    f.overlays.reconcile(&[]).await.unwrap();
+    set_push(&f.store, &f.overlays, PLEX_CONNECTION, false).await;
+    f.overlays.reconcile(&[]).await.unwrap();
+    assert_source_put_back(&plex.snapshot().0);
+    assert!(master.is_file());
+    assert_eq!(f.overlays.purge_marked_posters().await.unwrap(), 0);
+    assert!(master.is_file() && f.overlays_dir().join("output").join(TITLE).is_dir());
+}
+
+#[tokio::test]
+async fn a_deleted_title_loses_its_master_and_copies_only() {
+    let f = purge_fixture().await;
+    exec(
+        &f.datastore,
+        "DELETE FROM titles WHERE id = {}",
+        vec![SqlArg::Text(TITLE.into())],
+    )
+    .await;
+    assert_eq!(
+        f.overlays.process_title(TITLE).await,
+        PosterOverlayOutcome::Removed
+    );
+    assert!(!f.master().exists() && !f.outputs().exists());
+    f.assert_unrelated_survive();
 }
