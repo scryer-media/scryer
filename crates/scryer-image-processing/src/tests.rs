@@ -2,7 +2,7 @@ use image::{DynamicImage, ExtendedColorType, ImageEncoder, RgbaImage};
 
 use super::jpeg::decode_jpeg;
 use super::orient::orient;
-use super::png::{decode_png, encode_png};
+use super::png::{PngCompression, decode_png, encode_png, encode_png_with};
 use super::{ImageError, Rgba8, Rgba8View, expand_to_rgba};
 
 /// A deterministic picture whose every pixel differs, alpha included.
@@ -194,6 +194,38 @@ fn png_encoding_round_trips_packed_and_cropped_views() {
     let crop = source.view().crop(2, 1, 3, 4).unwrap();
     let encoded = encode_png(crop).unwrap();
     assert_eq!(decode_png(&encoded, 12).unwrap(), crop.to_owned());
+}
+
+#[test]
+fn png_encoding_matches_image_at_each_compression_with_and_without_exif() {
+    use image::codecs::png::{CompressionType, FilterType, PngEncoder};
+    let source = pattern(53, 37);
+    let exif = b"II*\0\x08\0\0\0\0\0\0\0\0\0".as_slice();
+    for (ours, theirs) in [
+        (PngCompression::Fast, CompressionType::Fast),
+        (PngCompression::Balanced, CompressionType::Default),
+        (PngCompression::High, CompressionType::Best),
+    ] {
+        for exif in [None, Some(exif)] {
+            let mut expected = Vec::new();
+            let mut encoder =
+                PngEncoder::new_with_quality(&mut expected, theirs, FilterType::Adaptive);
+            if let Some(exif) = exif {
+                encoder.set_exif_metadata(exif.to_vec()).unwrap();
+            }
+            encoder
+                .write_image(source.as_raw(), 53, 37, ExtendedColorType::Rgba8)
+                .unwrap();
+            let view = Rgba8View::new(53, 37, source.as_raw()).unwrap();
+            let encoded = encode_png_with(view, ours, exif).unwrap();
+            assert_eq!(encoded, expected, "{ours:?} with EXIF {}", exif.is_some());
+        }
+    }
+    let view = Rgba8View::new(53, 37, source.as_raw()).unwrap();
+    assert_eq!(
+        encode_png(view).unwrap(),
+        encode_png_with(view, PngCompression::Balanced, None).unwrap()
+    );
 }
 
 #[test]

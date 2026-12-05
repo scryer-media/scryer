@@ -1,8 +1,11 @@
 //! PNG decoding and encoding through the `png` crate.
 
+use std::borrow::Cow;
 use std::io::Cursor;
 
-use png::{BitDepth, ColorType, Decoder, Encoder, Limits, Transformations};
+use png::{
+    BitDepth, ColorType, Compression, Decoder, Encoder, Filter, Info, Limits, Transformations,
+};
 
 use super::{ImageError, ImageResult, Rgba8, Rgba8View, decode_failed};
 
@@ -43,8 +46,30 @@ pub fn decode_png(bytes: &[u8], max_pixels: u64) -> ImageResult<Rgba8> {
     })
 }
 
-/// Encodes 8-bit RGBA, lossless, at the crate's default compression.
+/// How hard [`encode_png_with`] compresses. Every level picks each row's
+/// filter adaptively; the levels are the `png` crate's own.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PngCompression {
+    /// Quick, for a PNG made on request and not kept.
+    Fast,
+    /// The `png` crate's default.
+    Balanced,
+    /// Smallest and slowest, for a PNG that is kept or sent.
+    High,
+}
+
+/// Encodes 8-bit RGBA, lossless, at the `png` crate's default compression.
 pub fn encode_png(picture: Rgba8View<'_>) -> ImageResult<Vec<u8>> {
+    encode_png_with(picture, PngCompression::Balanced, None)
+}
+
+/// Encodes 8-bit RGBA, lossless, at `compression`, with `exif` (a TIFF
+/// block) as an `eXIf` chunk when it is given and not empty.
+pub fn encode_png_with(
+    picture: Rgba8View<'_>,
+    compression: PngCompression,
+    exif: Option<&[u8]>,
+) -> ImageResult<Vec<u8>> {
     let packed;
     let data = match picture.as_packed() {
         Some(data) => data,
@@ -53,10 +78,18 @@ pub fn encode_png(picture: Rgba8View<'_>) -> ImageResult<Vec<u8>> {
             packed.as_bytes()
         }
     };
+    let mut info = Info::with_size(picture.width(), picture.height());
+    info.exif_metadata = exif.filter(|exif| !exif.is_empty()).map(Cow::Borrowed);
     let mut out = Vec::new();
-    let mut encoder = Encoder::new(&mut out, picture.width(), picture.height());
+    let mut encoder = Encoder::with_info(&mut out, info).map_err(encode_failed)?;
     encoder.set_color(ColorType::Rgba);
     encoder.set_depth(BitDepth::Eight);
+    encoder.set_compression(match compression {
+        PngCompression::Fast => Compression::Fast,
+        PngCompression::Balanced => Compression::Balanced,
+        PngCompression::High => Compression::High,
+    });
+    encoder.set_filter(Filter::Adaptive);
     let mut writer = encoder.write_header().map_err(encode_failed)?;
     writer.write_image_data(data).map_err(encode_failed)?;
     writer.finish().map_err(encode_failed)?;
