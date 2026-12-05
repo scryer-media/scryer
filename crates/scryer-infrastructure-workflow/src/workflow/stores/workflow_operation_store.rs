@@ -486,37 +486,46 @@ impl JobRunRepository for WorkflowOperationStore {
         before: Option<(chrono::DateTime<chrono::Utc>, String)>,
         limit: usize,
     ) -> AppResult<Vec<JobRunRecord>> {
-        // Each filter has an index led by its column and ordered by start
-        // time: job_key, status, and trigger_source; with none, the partial
-        // index of job runs by start time.
+        // The page must come from an index walked in start-time order, so the
+        // LIMIT bounds the read. A single job_key, status or trigger_source
+        // has an index led by its column and ordered by start time. Several
+        // values of one column would need a sort of every match, so those
+        // terms are written so no index serves them and they filter the walk
+        // instead; with nothing else, that walk is the partial index of job
+        // runs by start time.
+        fn push_one_of(sql: &mut String, args: &mut Vec<SqlArg>, column: &str, values: &[&str]) {
+            match values {
+                [] => {}
+                [value] => {
+                    sql.push_str(&format!(" AND {column} = {{}}"));
+                    args.push(SqlArg::Text((*value).to_owned()));
+                }
+                _ => {
+                    sql.push_str(&format!(" AND ({column} || '') IN ("));
+                    sql.push_str(&vec!["{}"; values.len()].join(", "));
+                    sql.push(')');
+                    args.extend(values.iter().map(|value| SqlArg::Text((*value).to_owned())));
+                }
+            }
+        }
         let mut sql = "SELECT * FROM workflow_operations WHERE job_key IS NOT NULL".to_owned();
         let mut args = Vec::new();
         if let Some(job_key) = filter.job_key {
             sql.push_str(" AND job_key = {}");
             args.push(SqlArg::Text(job_key.as_str().to_owned()));
         }
-        if !filter.statuses.is_empty() {
-            sql.push_str(" AND status IN (");
-            sql.push_str(&vec!["{}"; filter.statuses.len()].join(", "));
-            sql.push(')');
-            args.extend(
-                filter
-                    .statuses
-                    .iter()
-                    .map(|status| SqlArg::Text(status.as_str().to_owned())),
-            );
-        }
-        if !filter.trigger_sources.is_empty() {
-            sql.push_str(" AND trigger_source IN (");
-            sql.push_str(&vec!["{}"; filter.trigger_sources.len()].join(", "));
-            sql.push(')');
-            args.extend(
-                filter
-                    .trigger_sources
-                    .iter()
-                    .map(|source| SqlArg::Text(source.as_str().to_owned())),
-            );
-        }
+        let statuses: Vec<&str> = filter
+            .statuses
+            .iter()
+            .map(|status| status.as_str())
+            .collect();
+        push_one_of(&mut sql, &mut args, "status", &statuses);
+        let sources: Vec<&str> = filter
+            .trigger_sources
+            .iter()
+            .map(|source| source.as_str())
+            .collect();
+        push_one_of(&mut sql, &mut args, "trigger_source", &sources);
         if let Some((started_at, id)) = before {
             sql.push_str(" AND (started_at < {} OR (started_at = {} AND id < {}))");
             args.extend([
