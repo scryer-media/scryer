@@ -8,6 +8,12 @@ pub(crate) mod artwork;
 #[cfg(test)]
 mod artwork_tests;
 pub(crate) mod jpeg;
+#[cfg(test)]
+mod lanczos;
+#[cfg(test)]
+mod lanczos_fixed;
+#[cfg(test)]
+mod lanczos_tests;
 pub(crate) mod linear_box;
 #[cfg(test)]
 mod linear_box_tests;
@@ -16,6 +22,8 @@ pub(crate) mod png;
 pub(crate) mod proxy;
 #[cfg(test)]
 mod proxy_tests;
+#[cfg(test)]
+mod resample_reference;
 #[cfg(test)]
 mod resize_bench;
 pub(crate) mod sample;

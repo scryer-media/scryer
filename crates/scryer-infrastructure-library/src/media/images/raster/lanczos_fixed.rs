@@ -1,0 +1,360 @@
+//! Lanczos3 in sRGB gamma for opaque pictures, in fixed point.
+//!
+//! Weights are signed 14-bit fractions (`i16`, one is 16384) whose integer
+//! sum per output is exactly 16384, so a flat picture stays flat to the
+//! level. The across pass reads the source bytes directly and keeps its
+//! sums in an `i16` ring with seven fractional bits (one level is 128),
+//! stored less 128 levels, which holds the lobes' overshoot from -128 to
+//! 383 levels without clipping. The
+//! down pass sums those in `i32` and rounds once to a byte. Opaque pictures
+//! need no premultiply; the alpha lane is filtered with the rest and comes
+//! out at exactly 255.
+
+use std::hint::black_box;
+
+use super::lanczos::{Filter, stop, taps_f64};
+use super::{Rgba8, Rgba8View};
+
+/// One weight, as a fraction of `1 << WEIGHT_BITS`.
+const WEIGHT_BITS: i32 = 14;
+/// Fractional bits of a ring sample: one level is `1 << RING_BITS`.
+const RING_BITS: i32 = 7;
+/// Ring samples are stored less 128 levels, so overshoot from -128 to 383
+/// levels fits an `i16` at seven fractional bits.
+const RING_BIAS: i32 = 128 << RING_BITS;
+
+/// Every output sample's taps along one axis, `len` long, in fixed point.
+pub(super) struct FixedTaps {
+    pub(super) len: usize,
+    pub(super) starts: Vec<usize>,
+    pub(super) weights: Vec<i16>,
+}
+
+/// Lanczos3 taps from `from` to `to` samples, each output's weights
+/// rounded to 14 bits and corrected on its largest weight to sum exactly.
+///
+/// With `pad`, each output's window is widened with zero weights to a
+/// multiple of four taps when the source is that wide, moving its start
+/// back where the window would run past the source's end, so the across
+/// pass can take four pixels per load with no tail.
+pub(super) fn fixed_taps(from: u32, to: u32, pad: bool) -> FixedTaps {
+    let (len, starts, real) = taps_f64(from, to, Filter::Lanczos3);
+    let one = 1i32 << WEIGHT_BITS;
+    let padded = len.next_multiple_of(4);
+    let stride = if pad && padded <= from as usize { padded } else { len };
+    let mut weights = Vec::with_capacity(starts.len() * stride);
+    let mut moved = Vec::with_capacity(starts.len());
+    for (slot, &start) in real.chunks_exact(len).zip(&starts) {
+        let mut fixed: Vec<i32> = slot.iter().map(|w| (w * f64::from(one)).round() as i32).collect();
+        let sum: i32 = fixed.iter().sum();
+        if sum != 0 {
+            let largest = (0..len).max_by_key(|&i| fixed[i].abs()).unwrap_or(0);
+            fixed[largest] += one - sum;
+        }
+        let new_start = start.min(from as usize - stride);
+        let lead = start - new_start;
+        weights.extend(std::iter::repeat_n(0i16, lead));
+        weights.extend(fixed.iter().map(|&w| w as i16));
+        weights.extend(std::iter::repeat_n(0i16, stride - len - lead));
+        moved.push(new_start);
+    }
+    FixedTaps {
+        len: stride,
+        starts: moved,
+        weights,
+    }
+}
+
+/// One source row of RGBA bytes filtered across into ring samples.
+pub(super) fn across(taps: &FixedTaps, source: &[u8], out: &mut [i16]) {
+    #[cfg(target_arch = "aarch64")]
+    // SAFETY: `taps` were made for `source`'s width and `out`'s.
+    unsafe {
+        neon::across(taps, source, out)
+    }
+    #[cfg(not(target_arch = "aarch64"))]
+    across_scalar(taps, source, out);
+}
+
+#[cfg_attr(target_arch = "aarch64", allow(dead_code))]
+pub(super) fn across_scalar(taps: &FixedTaps, source: &[u8], out: &mut [i16]) {
+    for ((&start, weights), out) in taps
+        .starts
+        .iter()
+        .zip(taps.weights.chunks_exact(taps.len))
+        .zip(out.as_chunks_mut::<4>().0)
+    {
+        let pixels = source[start * 4..][..taps.len * 4].as_chunks::<4>().0;
+        let mut sum = [0i32; 4];
+        for (pixel, &w) in pixels.iter().zip(weights) {
+            for c in 0..4 {
+                sum[c] += i32::from(pixel[c]) * i32::from(w);
+            }
+        }
+        *out = sum.map(narrow_ring);
+    }
+}
+
+/// A 14-bit-weighted sum of bytes to a ring sample, rounded and saturated
+/// as NEON's `vqrshrn_n_s32::<8>` does.
+fn narrow_ring(sum: i32) -> i16 {
+    let shift = WEIGHT_BITS - RING_BITS;
+    ((i64::from(sum) - (i64::from(RING_BIAS) << shift) + (1 << (shift - 1))) >> shift)
+        .clamp(-32768, 32767) as i16
+}
+
+/// One output row of bytes filtered down from `weights.len()` ring rows.
+pub(super) fn down(rows: &[&[i16]], weights: &[i16], out: &mut [u8]) {
+    #[cfg(target_arch = "aarch64")]
+    // SAFETY: every row and `out` hold `out.len()` samples.
+    unsafe {
+        neon::down(rows, weights, out)
+    }
+    #[cfg(not(target_arch = "aarch64"))]
+    down_scalar(rows, weights, out);
+}
+
+#[cfg_attr(target_arch = "aarch64", allow(dead_code))]
+pub(super) fn down_scalar(rows: &[&[i16]], weights: &[i16], out: &mut [u8]) {
+    for (x, out) in out.iter_mut().enumerate() {
+        let sum: i32 = rows
+            .iter()
+            .zip(weights)
+            .map(|(r, &w)| i32::from(r[x]) * i32::from(w))
+            .sum();
+        *out = narrow_byte(sum);
+    }
+}
+
+/// A down-pass sum (14 + 6 fractional bits) rounded to a byte.
+fn narrow_byte(sum: i32) -> u8 {
+    let shift = WEIGHT_BITS + RING_BITS;
+    ((i64::from(sum) + (i64::from(RING_BIAS) << WEIGHT_BITS) + (1 << (shift - 1))) >> shift)
+        .clamp(0, 255) as u8
+}
+
+/// A ring sample straight to a byte, for an axis left at its size.
+fn ring_to_byte(sample: i16) -> u8 {
+    ((i32::from(sample) + RING_BIAS + (1 << (RING_BITS - 1))) >> RING_BITS).clamp(0, 255) as u8
+}
+
+#[cfg(target_arch = "aarch64")]
+mod neon {
+    use std::arch::aarch64::*;
+
+    use super::FixedTaps;
+
+    /// # Safety
+    ///
+    /// Every tap must lie inside `source`, and `out` must hold
+    /// `taps.starts.len()` pixels of four samples.
+    pub(super) unsafe fn across(taps: &FixedTaps, source: &[u8], out: &mut [i16]) {
+        assert!(out.len() >= taps.starts.len() * 4);
+        let len = taps.len;
+        let out = out.as_mut_ptr();
+        if len % 4 == 0 {
+            for (i, (&start, weights)) in taps
+                .starts
+                .iter()
+                .zip(taps.weights.chunks_exact(len))
+                .enumerate()
+            {
+                let pixels = &source[start * 4..][..len * 4];
+                let (p, w) = (pixels.as_ptr(), weights.as_ptr());
+                // SAFETY: `pixels` holds `len` pixels and `weights` `len`
+                // weights, `len` a multiple of four, so every 16-byte pixel
+                // load and 4-weight load is inside them; `out` holds pixel `i`.
+                unsafe {
+                    let mut s = [
+                        vdupq_n_s32(-(super::RING_BIAS << 7)),
+                        vdupq_n_s32(0),
+                        vdupq_n_s32(0),
+                        vdupq_n_s32(0),
+                    ];
+                    let mut t = 0;
+                    while t < len {
+                        let four = vld1q_u8(p.add(t * 4));
+                        let lo = vreinterpretq_s16_u16(vmovl_u8(vget_low_u8(four)));
+                        let hi = vreinterpretq_s16_u16(vmovl_high_u8(four));
+                        let k = vld1_s16(w.add(t));
+                        s[0] = vmlal_lane_s16::<0>(s[0], vget_low_s16(lo), k);
+                        s[1] = vmlal_high_lane_s16::<1>(s[1], lo, k);
+                        s[2] = vmlal_lane_s16::<2>(s[2], vget_low_s16(hi), k);
+                        s[3] = vmlal_high_lane_s16::<3>(s[3], hi, k);
+                        t += 4;
+                    }
+                    let sum = vaddq_s32(vaddq_s32(s[0], s[1]), vaddq_s32(s[2], s[3]));
+                    vst1_s16(out.add(i * 4), vqrshrn_n_s32::<7>(sum));
+                }
+            }
+            return;
+        }
+        for (i, (&start, weights)) in taps
+            .starts
+            .iter()
+            .zip(taps.weights.chunks_exact(len))
+            .enumerate()
+        {
+            let pixels = &source[start * 4..][..len * 4];
+            let p = pixels.as_ptr();
+            // SAFETY: every load is inside `pixels`; `out` holds pixel `i`.
+            unsafe {
+                let (mut a, mut b) = (vdupq_n_s32(-(super::RING_BIAS << 7)), vdupq_n_s32(0));
+                let mut t = 0;
+                while t + 2 <= len {
+                    let two = vreinterpretq_s16_u16(vmovl_u8(vld1_u8(p.add(t * 4))));
+                    a = vmlal_n_s16(a, vget_low_s16(two), weights[t]);
+                    b = vmlal_n_s16(b, vget_high_s16(two), weights[t + 1]);
+                    t += 2;
+                }
+                if t < len {
+                    let mut last = [0u8; 8];
+                    last[..4].copy_from_slice(&pixels[t * 4..t * 4 + 4]);
+                    let one = vreinterpretq_s16_u16(vmovl_u8(vld1_u8(last.as_ptr())));
+                    a = vmlal_n_s16(a, vget_low_s16(one), weights[t]);
+                }
+                vst1_s16(out.add(i * 4), vqrshrn_n_s32::<7>(vaddq_s32(a, b)));
+            }
+        }
+    }
+
+    /// # Safety
+    ///
+    /// Every row in `rows` holds at least `out.len()` samples.
+    pub(super) unsafe fn down(rows: &[&[i16]], weights: &[i16], out: &mut [u8]) {
+        let len = out.len();
+        assert!(rows.iter().all(|r| r.len() >= len));
+        let o = out.as_mut_ptr();
+        let mut x = 0;
+        // SAFETY: every read and write is below `len` in its row.
+        unsafe {
+            while x + 16 <= len {
+                let mut s = [vdupq_n_s32(super::RING_BIAS << 14); 4];
+                for (r, &w) in rows.iter().zip(weights) {
+                    let p = r.as_ptr().add(x);
+                    let (v0, v1) = (vld1q_s16(p), vld1q_s16(p.add(8)));
+                    s[0] = vmlal_n_s16(s[0], vget_low_s16(v0), w);
+                    s[1] = vmlal_high_n_s16(s[1], v0, w);
+                    s[2] = vmlal_n_s16(s[2], vget_low_s16(v1), w);
+                    s[3] = vmlal_high_n_s16(s[3], v1, w);
+                }
+                let n = s.map(|s| vqmovun_s32(vrshrq_n_s32::<21>(s)));
+                let lo = vqmovn_u16(vcombine_u16(n[0], n[1]));
+                let hi = vqmovn_u16(vcombine_u16(n[2], n[3]));
+                vst1q_u8(o.add(x), vcombine_u8(lo, hi));
+                x += 16;
+            }
+            while x + 4 <= len {
+                let mut s = vdupq_n_s32(super::RING_BIAS << 14);
+                for (r, &w) in rows.iter().zip(weights) {
+                    s = vmlal_n_s16(s, vld1_s16(r.as_ptr().add(x)), w);
+                }
+                let n = vqmovun_s32(vrshrq_n_s32::<21>(s));
+                let b = vqmovn_u16(vcombine_u16(n, n));
+                let bytes: [u8; 8] = std::mem::transmute(b);
+                std::ptr::copy_nonoverlapping(bytes.as_ptr(), o.add(x), 4);
+                x += 4;
+            }
+        }
+    }
+}
+
+struct Target {
+    width: usize,
+    height: usize,
+    across: Option<FixedTaps>,
+    down: Option<FixedTaps>,
+    ring: Vec<i16>,
+    ring_rows: usize,
+    next: usize,
+    out: Vec<u8>,
+}
+
+impl Target {
+    fn new(source: (u32, u32), (width, height): (u32, u32)) -> Self {
+        let across = (width != source.0).then(|| fixed_taps(source.0, width, true));
+        let down = (height != source.1).then(|| fixed_taps(source.1, height, false));
+        let ring_rows = down.as_ref().map_or(1, |taps| taps.len);
+        let (width, height) = (width as usize, height as usize);
+        Self {
+            width,
+            height,
+            across,
+            down,
+            ring: vec![0; ring_rows * width * 4],
+            ring_rows,
+            next: 0,
+            out: vec![0; width * height * 4],
+        }
+    }
+
+    fn push<const S: u8>(&mut self, y: usize, source: &[u8]) {
+        let len = self.width * 4;
+        let slot = (y % self.ring_rows) * len;
+        let filtered = &mut self.ring[slot..slot + len];
+        match &self.across {
+            Some(taps) if S >= stop::ACROSS => across(taps, source, filtered),
+            Some(_) => {
+                black_box(source);
+                return;
+            }
+            None => {
+                for (out, &byte) in filtered.iter_mut().zip(source) {
+                    *out = ((i32::from(byte) << RING_BITS) - RING_BIAS) as i16;
+                }
+            }
+        }
+        let Some(taps) = &self.down else {
+            let out = &mut self.out[y * len..][..len];
+            for (out, &sample) in out.iter_mut().zip(&self.ring[slot..slot + len]) {
+                *out = ring_to_byte(sample);
+            }
+            return;
+        };
+        if S < stop::DOWN {
+            return;
+        }
+        while self.next < self.height {
+            let start = taps.starts[self.next];
+            if start + taps.len > y + 1 {
+                break;
+            }
+            let rows: Vec<&[i16]> = (start..start + taps.len)
+                .map(|r| &self.ring[(r % self.ring_rows) * len..][..len])
+                .collect();
+            let weights = &taps.weights[self.next * taps.len..][..taps.len];
+            down(&rows, weights, &mut self.out[self.next * len..][..len]);
+            self.next += 1;
+        }
+    }
+}
+
+/// An opaque `picture` resampled to each of `sizes` by Lanczos3 in gamma,
+/// in one pass over its rows.
+pub(super) fn run<const S: u8>(picture: Rgba8View<'_>, sizes: &[(u32, u32)]) -> Vec<Rgba8> {
+    let (width, height) = (picture.width(), picture.height());
+    let mut targets: Vec<Target> = sizes
+        .iter()
+        .map(|&size| Target::new((width, height), size))
+        .collect();
+    if S > stop::ALLOCATE {
+        for (y, row) in picture.rows().enumerate() {
+            for target in &mut targets {
+                target.push::<S>(y, row);
+            }
+        }
+    }
+    targets
+        .into_iter()
+        .map(|target| Rgba8 {
+            width: target.width as u32,
+            height: target.height as u32,
+            data: target.out,
+            opaque: true,
+        })
+        .collect()
+}
+
+pub(super) fn resize_many(picture: Rgba8View<'_>, sizes: &[(u32, u32)]) -> Vec<Rgba8> {
+    run::<{ stop::FULL }>(picture, sizes)
+}

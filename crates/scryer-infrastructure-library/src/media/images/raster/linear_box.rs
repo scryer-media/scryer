@@ -72,7 +72,7 @@ pub(super) fn box_taps(from: u32, to: u32) -> Vec<Tap> {
 }
 
 /// sRGB levels to linear light, once per process.
-fn to_linear() -> &'static [f32; 256] {
+pub(super) fn to_linear() -> &'static [f32; 256] {
     static TABLE: OnceLock<[f32; 256]> = OnceLock::new();
     TABLE.get_or_init(|| std::array::from_fn(|level| srgb_to_linear(level as u8)))
 }

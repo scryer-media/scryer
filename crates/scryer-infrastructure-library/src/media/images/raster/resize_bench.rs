@@ -126,6 +126,17 @@ fn glyph(letter: u8) -> [u8; 7] {
         b'E' => [0x1f, 0x10, 0x10, 0x1e, 0x10, 0x10, 0x1f],
         b'T' => [0x1f, 0x04, 0x04, 0x04, 0x04, 0x04, 0x04],
         b'I' => [0x0e, 0x04, 0x04, 0x04, 0x04, 0x04, 0x0e],
+        b'G' => [0x0e, 0x11, 0x10, 0x17, 0x11, 0x11, 0x0f],
+        b'0' => [0x0e, 0x11, 0x13, 0x15, 0x19, 0x11, 0x0e],
+        b'1' => [0x04, 0x0c, 0x04, 0x04, 0x04, 0x04, 0x0e],
+        b'2' => [0x0e, 0x11, 0x01, 0x02, 0x04, 0x08, 0x1f],
+        b'3' => [0x1f, 0x02, 0x04, 0x02, 0x01, 0x11, 0x0e],
+        b'4' => [0x02, 0x06, 0x0a, 0x12, 0x1f, 0x02, 0x02],
+        b'5' => [0x1f, 0x10, 0x1e, 0x01, 0x01, 0x11, 0x0e],
+        b'6' => [0x06, 0x08, 0x10, 0x1e, 0x11, 0x11, 0x0e],
+        b'7' => [0x1f, 0x01, 0x02, 0x04, 0x08, 0x08, 0x08],
+        b'8' => [0x0e, 0x11, 0x11, 0x0e, 0x11, 0x11, 0x0e],
+        b'9' => [0x0e, 0x11, 0x11, 0x0f, 0x01, 0x02, 0x0c],
         _ => [0; 7],
     }
 }
@@ -1752,10 +1763,10 @@ fn jpeg_decode_options() {
                     );
                 };
                 print(
-                    "decode_jpeg (RGB, expand in place)",
+                    "decode_jpeg (decoder writes RGBA)",
                     measured(|| super::jpeg::decode_jpeg(&bytes, u64::MAX).unwrap()),
                 );
-                print("decoder writes RGBA", measured(|| decode_jpeg_rgba(&bytes)));
+                print("bench copy, decoder writes RGBA", measured(|| decode_jpeg_rgba(&bytes)));
                 print(
                     "processor::decode_artwork (image)",
                     measured(|| processor::decode_artwork(&bytes).unwrap()),
@@ -1766,6 +1777,34 @@ fn jpeg_decode_options() {
                         .unwrap()
                         .as_bytes(),
                     "{name}"
+                );
+            }
+        }
+        if let Some((file, bytes, picture)) = sheet_poster() {
+            let output = picture.as_bytes().len();
+            let name = format!(
+                "{file} {}x{} progressive ({} KiB)",
+                picture.width(),
+                picture.height(),
+                bytes.len() / 1024
+            );
+            drop(picture);
+            for (path, run) in [
+                (
+                    "decode_jpeg (decoder writes RGBA)",
+                    measured(|| super::jpeg::decode_jpeg(&bytes, u64::MAX).unwrap()),
+                ),
+                (
+                    "processor::decode_artwork (image)",
+                    measured(|| processor::decode_artwork(&bytes).unwrap()),
+                ),
+            ] {
+                let (ms, peak) = run;
+                println!(
+                    "| {name} | {path} | {ms:.2} | {:.1} | {} | {} |",
+                    per_library(ms),
+                    mib(peak),
+                    mib(peak.saturating_sub(output))
                 );
             }
         }
@@ -1974,6 +2013,661 @@ fn orient_in_place_option() {
                 mib(copy_peak),
                 mib(in_place_peak)
             );
+        }
+    });
+}
+
+// The separable engine against today's paths and the reference columns.
+
+use super::lanczos::{Filter, Light};
+
+/// One timed run and one counted run, for the slow reference resamplers.
+fn once<T>(mut run: impl FnMut() -> T) -> (f64, usize) {
+    let start = Instant::now();
+    std::hint::black_box(run());
+    let ms = start.elapsed().as_secs_f64() * 1000.0;
+    let (out, peak) = counting::peak(&mut run);
+    std::hint::black_box(out);
+    (ms, peak)
+}
+
+fn visual_dir() -> std::path::PathBuf {
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../target/visual-check")
+}
+
+/// The operator-supplied poster in the sheet folder, decoded, if present.
+fn sheet_poster() -> Option<(String, Vec<u8>, Rgba8)> {
+    let dir = visual_dir().join("source");
+    let mut entries: Vec<_> = std::fs::read_dir(&dir)
+        .ok()?
+        .flatten()
+        .map(|e| e.path())
+        .collect();
+    entries.sort();
+    let path = entries
+        .into_iter()
+        .find(|p| p.extension().is_some_and(|e| e == "jpg"))?;
+    let bytes = std::fs::read(&path).ok()?;
+    let picture = super::jpeg::decode_jpeg(&bytes, u64::MAX).ok()?;
+    Some((
+        path.file_name()?.to_string_lossy().into_owned(),
+        bytes,
+        picture,
+    ))
+}
+
+/// Lettering in `glyph`'s font, `cell` pixels per dot.
+fn letters(text: &[u8], cell: f32, left: f32, top: f32, x: u32, y: u32) -> bool {
+    let (gx, gy) = ((x as f32 - left) / cell, (y as f32 - top) / cell);
+    if gx < 0.0 || gy < 0.0 || gy >= 7.0 {
+        return false;
+    }
+    let (index, column) = ((gx / 6.0) as usize, gx as usize % 6);
+    index < text.len() && column < 5 && glyph(text[index])[gy as usize] >> (4 - column) & 1 == 1
+}
+
+/// A translucent logo: a thin ring, a bar and lettering with soft edges on
+/// transparency.
+fn logo(width: u32, height: u32) -> RgbaImage {
+    RgbaImage::from_fn(width, height, |x, y| {
+        let (cx, cy, r) = (
+            0.2 * width as f32,
+            0.5 * height as f32,
+            0.38 * height as f32,
+        );
+        let d = (x as f32 - cx).hypot(y as f32 - cy);
+        let line = 0.02 * height as f32;
+        let ring = (d - r).abs();
+        let bar = if (x as f32) > cx && (x as f32) < 0.95 * width as f32 {
+            (y as f32 - 0.85 * height as f32).abs()
+        } else {
+            f32::INFINITY
+        };
+        let edge = ring.min(bar);
+        let soft = (1.0 - (edge - line).max(0.0) / line).clamp(0.0, 1.0);
+        let text = letters(
+            b"SAMPLE",
+            0.055 * height as f32,
+            0.42 * width as f32,
+            0.3 * height as f32,
+            x,
+            y,
+        );
+        let alpha = if text { 1.0 } else { soft };
+        image::Rgba([250, 214, 60, (alpha * 255.0).round() as u8])
+    })
+}
+
+/// An episode still: photo-like shading, grain and hard shapes, with a
+/// white subtitle line outlined in black.
+fn still(width: u32, height: u32) -> RgbaImage {
+    let mut picture = source(width, height, Source::PhotoLike);
+    let cell = 0.009 * height as f32;
+    let (left, top) = (0.3 * width as f32, 0.85 * height as f32);
+    for (x, y, pixel) in picture.enumerate_pixels_mut() {
+        if letters(b"SAMPLE TITLE", cell, left, top, x, y) {
+            *pixel = image::Rgba([250, 250, 250, 255]);
+        } else if (0..9).any(|k| {
+            let (dx, dy) = ((k % 3) as f32 - 1.0, (k / 3) as f32 - 1.0);
+            letters(b"SAMPLE TITLE", cell, left + dx * 3.0, top + dy * 3.0, x, y)
+        }) {
+            *pixel = image::Rgba([8, 8, 8, 255]);
+        }
+    }
+    picture
+}
+
+/// The sheet's columns: a label and how to make the column at a size.
+#[derive(Clone, Copy)]
+enum Column {
+    Box,
+    ImageLanczos3,
+    Engine(Filter, Light),
+    /// The engine with each pass clamped to its main lobe's range.
+    Antiring(Filter, Light),
+    Ewa(Light),
+}
+
+impl Column {
+    fn all() -> [(&'static str, &'static str, Column); 11] {
+        use Filter::*;
+        use Light::*;
+        [
+            (
+                "1",
+                "box, linear light, scale-wide support (linear_box, shipped for artwork variants)",
+                Column::Box,
+            ),
+            (
+                "2",
+                "image crate Lanczos3, gamma, straight alpha, support 3 (proxy and logos today)",
+                Column::ImageLanczos3,
+            ),
+            (
+                "3",
+                "new Lanczos3, linear light, premultiplied, support 3",
+                Column::Engine(Lanczos3, Linear),
+            ),
+            (
+                "3A",
+                "new Lanczos3, linear light, premultiplied, support 3, anti-ringing: after each pass every sample clamped to the range of the source samples under the main lobe (|x| < 1 at the filter's scale)",
+                Column::Antiring(Lanczos3, Linear),
+            ),
+            (
+                "4",
+                "new Lanczos3, gamma, premultiplied, support 3",
+                Column::Engine(Lanczos3, Gamma),
+            ),
+            (
+                "5L",
+                "Spline36, linear light, premultiplied, support 3",
+                Column::Engine(Spline36, Linear),
+            ),
+            (
+                "5G",
+                "Spline36, gamma, premultiplied, support 3",
+                Column::Engine(Spline36, Gamma),
+            ),
+            (
+                "6L",
+                "Lanczos4, linear light, premultiplied, support 4",
+                Column::Engine(Lanczos4, Linear),
+            ),
+            (
+                "6G",
+                "Lanczos4, gamma, premultiplied, support 4",
+                Column::Engine(Lanczos4, Gamma),
+            ),
+            (
+                "7L",
+                "EWA Jinc-windowed Jinc, 3 lobes (radius 3.2383), blur 1, linear light, premultiplied",
+                Column::Ewa(Linear),
+            ),
+            (
+                "7G",
+                "EWA Jinc-windowed Jinc, 3 lobes (radius 3.2383), blur 1, gamma, premultiplied",
+                Column::Ewa(Gamma),
+            ),
+        ]
+    }
+
+    fn make(self, picture: &Rgba8, size: (u32, u32)) -> Vec<u8> {
+        match self {
+            Column::Box => {
+                super::linear_box::resize_many(picture.view(), &[size])
+                    .pop()
+                    .unwrap()
+                    .data
+            }
+            Column::ImageLanczos3 => {
+                let image = RgbaImage::from_raw(
+                    picture.width(),
+                    picture.height(),
+                    picture.as_bytes().to_vec(),
+                )
+                .unwrap();
+                image::imageops::resize(
+                    &image,
+                    size.0,
+                    size.1,
+                    image::imageops::FilterType::Lanczos3,
+                )
+                .into_raw()
+            }
+            Column::Engine(filter, light) => {
+                super::lanczos::resize_many(picture.view(), &[size], filter, light)
+                    .pop()
+                    .unwrap()
+                    .data
+            }
+            Column::Antiring(filter, light) => {
+                super::lanczos::resize_many_antiring(picture.view(), &[size], filter, light)
+                    .pop()
+                    .unwrap()
+                    .data
+            }
+            Column::Ewa(light) => {
+                super::resample_reference::ewa_lanczos(picture.view(), size, light)
+            }
+        }
+    }
+}
+
+/// `pixels` (`width` wide) cropped to `crop` and magnified `zoom` times by
+/// repeating pixels, over a checkerboard where translucent.
+fn tile(pixels: &[u8], width: u32, (x0, y0, w, h): (u32, u32, u32, u32), zoom: u32) -> RgbaImage {
+    RgbaImage::from_fn(w * zoom, h * zoom, |x, y| {
+        let (sx, sy) = (x0 + x / zoom, y0 + y / zoom);
+        let at = ((sy * width + sx) * 4) as usize;
+        let p = &pixels[at..at + 4];
+        let back = if ((x / 8) + (y / 8)) % 2 == 0 {
+            200.0
+        } else {
+            120.0
+        };
+        let a = f32::from(p[3]) / 255.0;
+        let mix = |c: u8| (f32::from(c) * a + back * (1.0 - a)).round() as u8;
+        image::Rgba([mix(p[0]), mix(p[1]), mix(p[2]), 255])
+    })
+}
+
+/// Tiles side by side under their labels, on dark grey.
+fn sheet(tiles: &[(&str, RgbaImage)]) -> RgbaImage {
+    let (gap, label) = (8u32, 30u32);
+    let width: u32 = tiles.iter().map(|(_, t)| t.width() + gap).sum::<u32>() + gap;
+    let height = tiles.iter().map(|(_, t)| t.height()).max().unwrap_or(0) + label + gap;
+    let mut out = RgbaImage::from_pixel(width, height, image::Rgba([32, 32, 32, 255]));
+    let mut left = gap;
+    for (name, tile) in tiles {
+        for (x, y, pixel) in tile.enumerate_pixels() {
+            out.put_pixel(left + x, label + y, *pixel);
+        }
+        for y in 0..label - 6 {
+            for x in 0..tile.width().min(80) {
+                if letters(name.as_bytes(), 3.0, 0.0, 2.0, x, y) {
+                    out.put_pixel(left + x, y, image::Rgba([240, 240, 240, 255]));
+                }
+            }
+        }
+        left += tile.width() + gap;
+    }
+    out
+}
+
+/// Comparison sheets in `target/visual-check/`, every column at 100% and
+/// 400%, and `index.txt` beside them.
+#[test]
+#[ignore = "writes comparison sheets, not a check"]
+fn visual_sheets() {
+    let dir = visual_dir();
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut index = String::new();
+    let (poster_name, poster) = match sheet_poster() {
+        Some((name, _, picture)) => (name, picture),
+        None => {
+            let synthetic = source(2000, 3000, Source::Poster);
+            (
+                "synthetic poster".to_string(),
+                Rgba8::from_vec(2000, 3000, synthetic.into_raw()).unwrap(),
+            )
+        }
+    };
+    let logo_source = logo(1600, 640);
+    let logo_picture = Rgba8::from_vec(1600, 640, logo_source.into_raw()).unwrap();
+    let still_source = still(3840, 2160);
+    let still_picture = Rgba8::from_vec(3840, 2160, still_source.into_raw()).unwrap();
+    let pw = poster.width();
+    let ph = poster.height();
+    // (file stem, picture, size, [(file suffix, zoom, crop)])
+    type Crop = (u32, u32, u32, u32);
+    type Crops = Vec<(&'static str, u32, Crop)>;
+    let p500 = (500, processor::scaled_height(pw, ph, 500));
+    let p250 = (250, processor::scaled_height(pw, ph, 250));
+    let p70 = (70, processor::scaled_height(pw, ph, 70));
+    // Crops are fractions of the poster, so they find the same detail at
+    // every width: the "THE" and lower "AVENGERS" lettering, and the small
+    // "STARK" sign on the tower (this poster has no billing block; the sign
+    // is its smallest lettering).
+    let at = |(w, h): (u32, u32), (x, y, cw, ch): (f32, f32, f32, f32)| -> Crop {
+        let f = |v: f32, of: u32| ((v * of as f32).round() as u32).min(of - 1);
+        let (x, y) = (f(x, w), f(y, h));
+        (x, y, f(cw, w).max(1).min(w - x), f(ch, h).max(1).min(h - y))
+    };
+    let logo_crop = (0.16, 0.707, 0.36, 0.24);
+    let stark_crop = (0.355, 0.125, 0.12, 0.05);
+    let cases: Vec<(&str, String, &Rgba8, (u32, u32), Crops)> = vec![
+        (
+            "poster-w500",
+            poster_name.clone(),
+            &poster,
+            p500,
+            vec![
+                ("100", 1, (0, 0, p500.0, p500.1)),
+                ("stark-400", 4, at(p500, stark_crop)),
+            ],
+        ),
+        (
+            "poster-w250",
+            poster_name.clone(),
+            &poster,
+            p250,
+            vec![
+                ("100", 1, (0, 0, p250.0, p250.1)),
+                ("400", 4, at(p250, logo_crop)),
+                ("stark-400", 4, at(p250, stark_crop)),
+            ],
+        ),
+        (
+            "poster-w70",
+            poster_name.clone(),
+            &poster,
+            p70,
+            vec![
+                ("100", 1, (0, 0, p70.0, p70.1)),
+                ("400", 4, (0, 0, p70.0, p70.1)),
+            ],
+        ),
+        (
+            "logo-w250",
+            "synthetic translucent logo 1600x640".into(),
+            &logo_picture,
+            (250, 100),
+            vec![
+                ("100", 1, (0, 0, 250, 100)),
+                ("400", 4, (20, 10, 90, 80)),
+            ],
+        ),
+        (
+            "still-w1280",
+            "synthetic episode still 3840x2160".into(),
+            &still_picture,
+            (1280, 720),
+            vec![
+                ("100", 1, (320, 520, 640, 200)),
+                ("400", 4, (520, 600, 120, 60)),
+            ],
+        ),
+    ];
+    index.push_str("Visual comparison sheets. Columns, left to right, labelled on each sheet:\n");
+    for (label, text, _) in Column::all() {
+        index.push_str(&format!("  {label}: {text}\n"));
+    }
+    index.push_str("Translucent pixels are shown over a grey checkerboard. 100% sheets show the output pixel for pixel; 400% sheets repeat each output pixel 4x4 (no smoothing).\nColumns 3 to 7 clamp alpha to [0, 1] and colour to [0, alpha] before un-premultiplying; column 3A also clamps each pass to its main lobe's source range; column 2 clamps each channel to [0, 255]; column 1 cannot overshoot.\nThe TMDB poster has no billing block or credit text; its smallest lettering is the STARK sign on the tower (the stark-400 sheets) and THE in the logo.\n\n");
+    for (stem, what, picture, size, crops) in &cases {
+        let outputs: Vec<(&str, Vec<u8>)> = Column::all()
+            .iter()
+            .map(|(label, _, column)| (*label, column.make(picture, *size)))
+            .collect();
+        for (suffix, zoom, crop) in crops {
+            let tiles: Vec<(&str, RgbaImage)> = outputs
+                .iter()
+                .map(|(label, pixels)| (*label, tile(pixels, size.0, *crop, *zoom)))
+                .collect();
+            let file = format!("{stem}-{suffix}.png");
+            sheet(&tiles).save(dir.join(&file)).unwrap();
+            index.push_str(&format!(
+                "{file}: {what} -> {}x{}, crop x{} y{} {}x{} at {}%\n",
+                size.0,
+                size.1,
+                crop.0,
+                crop.1,
+                crop.2,
+                crop.3,
+                zoom * 100
+            ));
+        }
+    }
+    index.push_str(&format!(
+        "\nMain poster source: {poster_name}, TMDB poster path /RYMX2wcKCBAr24UyPD7xwmjaTn.jpg, \
+         {}x{}, progressive JPEG. Fetched by the coordinator; never staged, never a test fixture.\n",
+        pw, ph
+    ));
+    std::fs::write(dir.join("index.txt"), index).unwrap();
+    println!("sheets in {}", dir.display());
+}
+
+/// Lanczos3 in both lights, stage by stage, and every column's time, peak
+/// and error against its `f64` reference.
+#[test]
+#[ignore = "timing run, not a check"]
+fn lanczos_tables() {
+    use super::lanczos::{run, stop};
+    use super::resample_reference::separable;
+    let stages: [(&str, u8); 5] = [
+        ("taps and buffers", stop::ALLOCATE),
+        ("convert + premultiply", stop::CONVERT),
+        ("across into the ring", stop::ACROSS),
+        ("down", stop::DOWN),
+        ("clamp, un-premultiply, encode, store", stop::FULL),
+    ];
+    fn staged(view: Rgba8View<'_>, size: &[(u32, u32)], s: u8, light: Light) -> Vec<Rgba8> {
+        let f = Filter::Lanczos3;
+        match s {
+            stop::ALLOCATE => run::<{ stop::ALLOCATE }>(view, size, f, light),
+            stop::CONVERT => run::<{ stop::CONVERT }>(view, size, f, light),
+            stop::ACROSS => run::<{ stop::ACROSS }>(view, size, f, light),
+            stop::DOWN => run::<{ stop::DOWN }>(view, size, f, light),
+            _ => run::<{ stop::FULL }>(view, size, f, light),
+        }
+    }
+    let poster = sheet_poster().map(|(_, _, p)| p);
+    pool(1).install(|| {
+        println!("| source | case | light | stage | median ms | x 200,000 (min) |");
+        println!("|---|---|---|---|---|---|");
+        for kind in [Source::Noise, Source::SoftTranslucent] {
+            for ((sw, sh), tw) in cases() {
+                let src = source(sw, sh, kind);
+                let view = Rgba8View::new(sw, sh, src.as_raw()).unwrap();
+                let size = [(tw, processor::scaled_height(sw, sh, tw))];
+                for light in [Light::Linear, Light::Gamma] {
+                    let mut previous = 0.0;
+                    for (name, s) in stages {
+                        let ms = time(|| staged(view, &size, s, light)).0;
+                        let stage = (ms - previous).max(0.0);
+                        previous = ms;
+                        println!(
+                            "| {kind:?} | {sw}x{sh}->{}x{} | {light:?} | {name} | {stage:.2} | {:.1} |",
+                            size[0].0, size[0].1, per_library(stage)
+                        );
+                    }
+                }
+            }
+        }
+        println!();
+        println!("| source | case | column | median ms | x 200,000 (min) | peak heap | vs own f64 reference |");
+        println!("|---|---|---|---|---|---|---|");
+        for kind in [Source::Poster, Source::SoftTranslucent] {
+            for ((sw, sh), tw) in cases() {
+                let (picture, name) = match (&poster, kind, sw) {
+                    (Some(p), Source::Poster, 2000) => (p.clone(), "TMDB poster".to_string()),
+                    (_, Source::Poster, 3840) => (Rgba8::from_vec(sw, sh, still(sw, sh).into_raw()).unwrap(), "Still".to_string()),
+                    _ => (Rgba8::from_vec(sw, sh, source(sw, sh, kind).into_raw()).unwrap(), format!("{kind:?}")),
+                };
+                let size = (tw, processor::scaled_height(sw, sh, tw));
+                let tag = format!("{sw}x{sh}->{}x{}", size.0, size.1);
+                for (label, _, column) in Column::all() {
+                    let reference_only = matches!(column, Column::Ewa(_));
+                    let (ms, peak) = if reference_only {
+                        once(|| column.make(&picture, size))
+                    } else if let Column::ImageLanczos3 = column {
+                        let image = RgbaImage::from_raw(sw, sh, picture.as_bytes().to_vec()).unwrap();
+                        measured(|| image::imageops::resize(&image, size.0, size.1, image::imageops::FilterType::Lanczos3))
+                    } else {
+                        measured(|| column.make(&picture, size))
+                    };
+                    let accuracy = match column {
+                        Column::Engine(filter, light) => {
+                            let reference = separable(picture.view(), size, filter, light);
+                            let (max, off, of) = difference(&reference, &column.make(&picture, size));
+                            format!("max {max}, {off} of {of} pixels off")
+                        }
+                        Column::Antiring(filter, light) => {
+                            let reference = super::resample_reference::separable_with(
+                                picture.view(),
+                                size,
+                                filter,
+                                light,
+                                true,
+                            );
+                            let (max, off, of) = difference(&reference, &column.make(&picture, size));
+                            format!("max {max}, {off} of {of} pixels off")
+                        }
+                        _ => String::from("(is the reference)"),
+                    };
+                    println!(
+                        "| {name} | {tag} | {label} | {ms:.2}{} | {:.1} | {} | {accuracy} |",
+                        if reference_only { " (one run, scalar f64)" } else { "" },
+                        per_library(ms),
+                        mib(peak)
+                    );
+                }
+            }
+        }
+    });
+}
+
+/// Overshoot at hard edges, and fringes on translucent edges.
+#[test]
+#[ignore = "measurement run, not a check"]
+fn ringing_table() {
+    // Flat 30 beside flat 220, and white lettering on black.
+    let step = RgbaImage::from_fn(2000, 600, |x, _| {
+        let v = if x < 1003 { 30 } else { 220 };
+        image::Rgba([v, v, v, 255])
+    });
+    let text = RgbaImage::from_fn(2000, 600, |x, y| {
+        let v = if letters(b"SAMPLE TITLE", 26.0, 40.0, 200.0, x, y) {
+            255
+        } else {
+            0
+        };
+        image::Rgba([v, v, v, 255])
+    });
+    // A white stroke on transparent black.
+    let stroke = RgbaImage::from_fn(2000, 600, |x, _| {
+        if (990..1010).contains(&x) {
+            image::Rgba([255, 255, 255, 255])
+        } else {
+            image::Rgba([0, 0, 0, 0])
+        }
+    });
+    println!(
+        "| column | step 30/220: min, max out | text 0/255: pixels at 0 or 255 that the source edge did not hold | white stroke on transparency: darkest colour where alpha > 0 |"
+    );
+    println!("|---|---|---|---|");
+    for (label, _, column) in Column::all() {
+        let make = |src: &RgbaImage, w: u32| {
+            let picture = Rgba8::from_vec(src.width(), src.height(), src.as_raw().clone()).unwrap();
+            column.make(
+                &picture,
+                (w, processor::scaled_height(src.width(), src.height(), w)),
+            )
+        };
+        let out = make(&step, 250);
+        let (lo, hi) = out
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .fold((255u8, 0u8), |(lo, hi), p| (lo.min(p[0]), hi.max(p[0])));
+        let out = make(&text, 250);
+        let clipped = out
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| p[0] == 0 || p[0] == 255)
+            .count();
+        let out = make(&stroke, 250);
+        let darkest = out
+            .as_chunks::<4>()
+            .0
+            .iter()
+            .filter(|p| p[3] > 0)
+            .map(|p| p[0])
+            .min()
+            .unwrap_or(255);
+        println!("| {label} | {lo}, {hi} | {clipped} | {darkest} |");
+    }
+}
+
+/// Column 4 (Lanczos3, gamma, premultiplied) in each kernel form: stages,
+/// total, peak and accuracy against the `f64` reference. Stage splits are
+/// differences of cumulative runs and only indicative.
+#[test]
+#[ignore = "timing run, not a check"]
+fn column4_tables() {
+    use super::lanczos::{run, stop};
+    use super::lanczos_fixed;
+    use super::resample_reference::separable;
+    type Kernel = fn(Rgba8View<'_>, &[(u32, u32)], u8) -> Vec<Rgba8>;
+    fn float(view: Rgba8View<'_>, size: &[(u32, u32)], s: u8) -> Vec<Rgba8> {
+        let (f, l) = (Filter::Lanczos3, Light::Gamma);
+        match s {
+            stop::ALLOCATE => run::<{ stop::ALLOCATE }>(view, size, f, l),
+            stop::CONVERT => run::<{ stop::CONVERT }>(view, size, f, l),
+            stop::ACROSS => run::<{ stop::ACROSS }>(view, size, f, l),
+            stop::DOWN => run::<{ stop::DOWN }>(view, size, f, l),
+            _ => run::<{ stop::FULL }>(view, size, f, l),
+        }
+    }
+    fn fixed(view: Rgba8View<'_>, size: &[(u32, u32)], s: u8) -> Vec<Rgba8> {
+        match s {
+            stop::ALLOCATE => lanczos_fixed::run::<{ stop::ALLOCATE }>(view, size),
+            stop::CONVERT => lanczos_fixed::run::<{ stop::CONVERT }>(view, size),
+            stop::ACROSS => lanczos_fixed::run::<{ stop::ACROSS }>(view, size),
+            stop::DOWN => lanczos_fixed::run::<{ stop::DOWN }>(view, size),
+            _ => lanczos_fixed::run::<{ stop::FULL }>(view, size),
+        }
+    }
+    let kernels: [(&str, Kernel); 2] = [("f32", float), ("fixed i16/i32", fixed)];
+    let stages: [(&str, u8); 5] = [
+        ("taps and buffers", stop::ALLOCATE),
+        ("convert", stop::CONVERT),
+        ("across", stop::ACROSS),
+        ("down + finish", stop::DOWN),
+        ("finish", stop::FULL),
+    ];
+    let poster = sheet_poster().map(|(_, _, p)| p);
+    let mut pictures: Vec<(String, Rgba8)> = Vec::new();
+    // Opaque cases only: posters and stills come from JPEG.
+    match &poster {
+        Some(p) => pictures.push(("TMDB poster".into(), p.clone())),
+        None => pictures.push((
+            "PhotoLike poster".into(),
+            Rgba8::from_vec(2000, 3000, source(2000, 3000, Source::PhotoLike).into_raw()).unwrap(),
+        )),
+    }
+    pictures.push((
+        "Still".into(),
+        Rgba8::from_vec(3840, 2160, still(3840, 2160).into_raw()).unwrap(),
+    ));
+    pool(1).install(|| {
+        println!("| source | case | kernel | stages ms (taps / convert / across / down / finish) | total ms | x 200,000 (min) | peak heap | vs f64 column 4 |");
+        println!("|---|---|---|---|---|---|---|---|");
+        for (name, picture) in &pictures {
+            let (sw, sh) = (picture.width(), picture.height());
+            let widths: &[u32] = if sw == 2000 { &[250, 70] } else { &[1280] };
+            for &tw in widths {
+                let size = [(tw, processor::scaled_height(sw, sh, tw))];
+                let reference = separable(picture.view(), size[0], Filter::Lanczos3, Light::Gamma);
+                for (kernel, make) in kernels {
+                    let mut previous = 0.0;
+                    let mut split = Vec::new();
+                    for (_, s) in stages {
+                        let ms = time(|| make(picture.view(), &size, s)).0;
+                        split.push(format!("{:.2}", (ms - previous).max(0.0)));
+                        previous = ms;
+                    }
+                    let (ms, peak) = measured(|| make(picture.view(), &size, stop::FULL));
+                    let (max, off, of) =
+                        difference(&reference, make(picture.view(), &size, stop::FULL)[0].as_bytes());
+                    println!(
+                        "| {name} | {sw}x{sh}->{}x{} | {kernel} | {} | {ms:.2} | {:.1} | {} | max {max}, {off} of {of} pixels ({:.3}%) |",
+                        size[0].0,
+                        size[0].1,
+                        split.join(" / "),
+                        per_library(ms),
+                        mib(peak),
+                        100.0 * off as f64 / of as f64
+                    );
+                }
+                // Yardstick: fast_image_resize's Lanczos3 on U8x4 with its
+                // alpha premultiply, its best path here (NEON on aarch64).
+                // It cannot stream, so its peak is shown with the whole
+                // decoded source added.
+                let src = RgbaImage::from_raw(sw, sh, picture.as_bytes().to_vec()).unwrap();
+                let alg = fir::ResizeAlg::Convolution(fir::FilterType::Lanczos3);
+                let (ms, peak) = measured(|| resize_u8(&src, size[0], alg, true, true));
+                let (max, off, of) = difference(&reference, &resize_u8(&src, size[0], alg, true, true));
+                println!(
+                    "| {name} | {sw}x{sh}->{}x{} | fast_image_resize Lanczos3 U8x4 premultiplied | – | {ms:.2} | {:.1} | {} working, {} with source | max {max}, {off} of {of} pixels ({:.3}%) |",
+                    size[0].0,
+                    size[0].1,
+                    per_library(ms),
+                    mib(peak),
+                    mib(peak + src.as_raw().len()),
+                    100.0 * off as f64 / of as f64
+                );
+            }
         }
     });
 }
