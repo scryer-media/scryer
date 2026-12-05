@@ -868,8 +868,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(query_field_names.contains(&name), "missing query {name}");
     }
+    // The background services' status is read through `services`: 228->229.
     assert_eq!(
-        query_field_count, 228,
+        query_field_count, 229,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -1084,8 +1085,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
             "missing mutation {name}"
         );
     }
+    // Run controls add `cancelJobRun`, `pauseJobRun` and `resumeJobRun`:
+    // 346->349.
     assert_eq!(
-        mutation_field_count, 346,
+        mutation_field_count, 349,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1142,7 +1145,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // polling: subscription 14->17.
     // Toast history's `toastHistory` subscription arrived without a census
     // update: 17->18.
-    assert_eq!(subscription_field_count, 18);
+    // Background service status adds `serviceEvents`: subscription 18->19.
+    assert_eq!(subscription_field_count, 19);
     // Indexer search (spec 0002): the query subject on the interactive-search
     // job and the unlinked grab add the types below on top of the proxies
     // census. Combined with the location-surface fold above, the totals are
@@ -1866,9 +1870,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // Run controls, typed run progress, run history paging and background
+    // services add four objects, two inputs and three enums: 1223->1232.
     assert_eq!(
         public_types.len(),
-        1223,
+        1232,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1914,7 +1920,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // A media file's source adds one object, poster countdowns one, and
     // transcoding fourteen, and toast history's three arrived without a
     // census update: OBJECT 618->637.
-    assert_eq!(kind_count("OBJECT"), 637);
+    // Run controls, typed run progress, where a run executes and background
+    // service status: OBJECT 637->641.
+    assert_eq!(kind_count("OBJECT"), 641);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -1929,7 +1937,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // 283->284.
     // Transcoding adds eight inputs, and toast history's two arrived without
     // a census update: 288->298.
-    assert_eq!(kind_count("INPUT_OBJECT"), 298);
+    // Run history filtering and paging: INPUT_OBJECT 298->300.
+    assert_eq!(kind_count("INPUT_OBJECT"), 300);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -1944,7 +1953,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // 248->249, public types 1166->1167.
     // A media file's source kind, the poster countdown style and transcoding's
     // 24 enums, and ToastTone arrived without a census update: ENUM 249->276.
-    assert_eq!(kind_count("ENUM"), 276);
+    // Run progress units and background service keys and states: ENUM
+    // 276->279.
+    assert_eq!(kind_count("ENUM"), 279);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));
