@@ -269,14 +269,15 @@ fn fixed_point_neon_matches_scalar_exactly() {
         let taps = fixed_taps(from, to, false);
         // 3 * 37 + 2 leaves a tail past both the 16- and 4-wide loops.
         for width in [4 * 37, 3 * 37 + 2] {
-            let rows: Vec<Vec<i16>> = (0..taps.len)
-                .map(|_| (0..width).map(|_| (next() % 20000) as i16 - 2000).collect())
+            let ring: Vec<i16> = (0..taps.len * width)
+                .map(|_| (next() % 20000) as i16 - 2000)
                 .collect();
-            let rows: Vec<&[i16]> = rows.iter().map(Vec::as_slice).collect();
+            // Ring rows in a rotated order, as a ring hands them over.
+            let rows: Vec<usize> = (0..taps.len).map(|r| (r + 1) % taps.len * width).collect();
             let weights = &taps.weights[..taps.len];
             let (mut fast, mut plain) = (vec![0u8; width], vec![0u8; width]);
-            down(Kernel::Neon, &rows, weights, &mut fast);
-            down_scalar(&rows, weights, &mut plain);
+            down(Kernel::Neon, &ring, &rows, weights, &mut fast);
+            down_scalar(&ring, &rows, weights, &mut plain);
             assert_eq!(fast, plain, "down {from} to {to}, width {width}");
         }
     }
@@ -364,6 +365,108 @@ fn ewa_keeps_a_flat_picture_flat() {
                     "{light:?} {pixel:?}"
                 );
             }
+        }
+    }
+}
+
+/// The fixed taps built one output at a time match, byte for byte, the
+/// former builder that first made the whole `f64` table.
+#[test]
+fn fixed_taps_match_the_whole_table_builder() {
+    fn whole_table(from: u32, to: u32, pad: bool) -> (usize, Vec<usize>, Vec<i16>) {
+        fn sinc(x: f64) -> f64 {
+            if x == 0.0 {
+                1.0
+            } else {
+                let a = x * std::f64::consts::PI;
+                a.sin() / a
+            }
+        }
+        let weight = |x: f64| {
+            let x = x.abs();
+            if x < 3.0 {
+                sinc(x) * sinc(x / 3.0)
+            } else {
+                0.0
+            }
+        };
+        let ratio = f64::from(from) / f64::from(to);
+        let scale = ratio.max(1.0);
+        let support = 3.0 * scale;
+        let len = ((2.0 * support).ceil() as usize + 2).min(from as usize);
+        let mut starts = Vec::with_capacity(to as usize);
+        let mut real = vec![0f64; to as usize * len];
+        for (i, slot) in real.chunks_exact_mut(len).enumerate() {
+            let centre = (i as f64 + 0.5) * ratio;
+            let left = ((centre - support).floor().max(0.0) as usize).min(from as usize - 1);
+            let right = ((centre + support).ceil() as usize).clamp(left + 1, from as usize);
+            let start = left.min(from as usize - len);
+            let raw: Vec<f64> = (left..right)
+                .map(|x| weight((x as f64 + 0.5 - centre) / scale))
+                .collect();
+            let sum: f64 = raw.iter().sum();
+            for (x, w) in (left..right).zip(raw) {
+                slot[x - start] = if sum != 0.0 { w / sum } else { w };
+            }
+            starts.push(start);
+        }
+        let one = 1i32 << 14;
+        let padded = len.next_multiple_of(4);
+        let stride = if pad && padded <= from as usize {
+            padded
+        } else {
+            len
+        };
+        let mut weights = Vec::with_capacity(starts.len() * stride);
+        let mut moved = Vec::with_capacity(starts.len());
+        for (slot, &start) in real.chunks_exact(len).zip(&starts) {
+            let mut fixed: Vec<i32> = slot
+                .iter()
+                .map(|w| (w * f64::from(one)).round() as i32)
+                .collect();
+            let sum: i32 = fixed.iter().sum();
+            if sum != 0 {
+                let largest = (0..len).max_by_key(|&i| fixed[i].abs()).unwrap_or(0);
+                fixed[largest] += one - sum;
+            }
+            let new_start = start.min(from as usize - stride);
+            let lead = start - new_start;
+            weights.extend(std::iter::repeat_n(0i16, lead));
+            weights.extend(fixed.iter().map(|&w| w as i16));
+            weights.extend(std::iter::repeat_n(0i16, stride - len - lead));
+            moved.push(new_start);
+        }
+        (stride, moved, weights)
+    }
+    let pairs = [
+        (2000, 1280),
+        (2000, 500),
+        (2000, 250),
+        (2000, 70),
+        (3000, 375),
+        (3000, 105),
+        (3840, 1280),
+        (2160, 720),
+        (1600, 250),
+        (640, 100),
+        (203, 406),
+        (203, 101),
+        (157, 7),
+        (9, 9),
+        (7, 3),
+        (5, 2),
+        (3, 1),
+        (1, 1),
+        (1, 5),
+        (2, 9),
+    ];
+    for (from, to) in pairs {
+        for pad in [false, true] {
+            let new = super::lanczos_fixed::fixed_taps(from, to, pad);
+            let (len, starts, weights) = whole_table(from, to, pad);
+            assert_eq!(new.len, len, "{from} to {to}, pad {pad}");
+            assert_eq!(new.starts, starts, "{from} to {to}, pad {pad}");
+            assert_eq!(new.weights, weights, "{from} to {to}, pad {pad}");
         }
     }
 }

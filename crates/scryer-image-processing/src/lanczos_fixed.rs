@@ -195,16 +195,44 @@ pub(super) fn fixed_taps(from: u32, to: u32, pad: bool) -> FixedTaps {
     }
 }
 
-/// Whether `kernel` filters RGB rows across from a copy spread to four
-/// bytes a pixel ([`widen`]) rather than from the RGB bytes.
-fn reads_widened(kernel: Kernel) -> bool {
-    kernel == Kernel::Neon
+/// One kernel's passes, resolved once per resize so that no row decides
+/// which code to run.
+#[derive(Clone, Copy)]
+pub(super) struct Passes {
+    /// RGBA across: taps, source row, ring row.
+    across4: fn(&FixedTaps, &[u8], &mut [i16]),
+    /// RGB across: taps, RGB row, the row widened to four bytes a pixel
+    /// (read only when `reads_widened`), ring row.
+    across3: fn(&FixedTaps, &[u8], &[u8], &mut [i16]),
+    /// One output row from the ring rows starting at each of `rows`
+    /// (offsets into the ring) and their weights.
+    down: fn(&[i16], &[usize], &[i16], &mut [u8]),
+    /// RGB bytes spread to RGBA with alpha 255.
+    widen: fn(&[u8], &mut [u8]),
+    /// Whether `across3` reads the widened row, so a resize makes one.
+    reads_widened: bool,
+}
+
+impl Kernel {
+    pub(super) fn passes(self) -> Passes {
+        match self {
+            #[cfg(target_arch = "aarch64")]
+            Self::Neon => neon::PASSES,
+            _ => Passes {
+                across4: across_scalar::<4>,
+                across3: |taps, rgb, _, out| across_scalar::<3>(taps, rgb, out),
+                down: down_scalar,
+                widen: rgb_to_rgba_scalar,
+                reads_widened: false,
+            },
+        }
+    }
 }
 
 /// One source row of `L`-byte pixels filtered across into ring samples,
-/// `L` per output pixel. `widened` is the row spread to four bytes a pixel
-/// when `L` is 3 and [`reads_widened`] says the kernel reads it; otherwise
-/// it is not read.
+/// `L` per output pixel, by `kernel`. `widened` is the row spread to four
+/// bytes a pixel, read only when `L` is 3 and the kernel reads it.
+#[cfg(test)]
 pub(super) fn across<const L: usize>(
     kernel: Kernel,
     taps: &FixedTaps,
@@ -212,24 +240,12 @@ pub(super) fn across<const L: usize>(
     widened: &[u8],
     out: &mut [i16],
 ) {
-    match kernel {
-        #[cfg(target_arch = "aarch64")]
-        // SAFETY: `taps` were made for the row's width and `out`'s.
-        Kernel::Neon => unsafe {
-            if L == 4 {
-                neon::across_wide::<4>(taps, source, out)
-            } else {
-                neon::across_wide::<3>(taps, widened, out)
-            }
-        },
-        _ => across_scalar::<L>(taps, source, out),
+    let passes = kernel.passes();
+    if L == 4 {
+        (passes.across4)(taps, source, out)
+    } else {
+        (passes.across3)(taps, source, widened, out)
     }
-}
-
-/// An RGB row spread to four bytes a pixel for [`across`], once per source
-/// row however many targets read it.
-fn widen(kernel: Kernel, rgb: &[u8], wide: &mut [u8]) {
-    rgb_to_rgba(kernel, rgb, wide);
 }
 
 pub(super) fn across_scalar<const L: usize>(taps: &FixedTaps, source: &[u8], out: &mut [i16]) {
@@ -262,27 +278,24 @@ fn narrow_ring(sum: i32) -> i16 {
         .clamp(-32768, 32767) as i16
 }
 
-/// One output row of bytes filtered down from `weights.len()` ring rows.
-pub(super) fn down(kernel: Kernel, rows: &[&[i16]], weights: &[i16], out: &mut [u8]) {
-    match kernel {
-        #[cfg(target_arch = "aarch64")]
-        // SAFETY: every row and `out` hold `out.len()` samples.
-        Kernel::Neon => unsafe { neon::down(rows, weights, out) },
-        _ => down_scalar(rows, weights, out),
-    }
+/// One output row of bytes filtered down from `weights.len()` ring rows,
+/// by `kernel`.
+#[cfg(test)]
+pub(super) fn down(kernel: Kernel, ring: &[i16], rows: &[usize], weights: &[i16], out: &mut [u8]) {
+    (kernel.passes().down)(ring, rows, weights, out)
 }
 
-pub(super) fn down_scalar(rows: &[&[i16]], weights: &[i16], out: &mut [u8]) {
+pub(super) fn down_scalar(ring: &[i16], rows: &[usize], weights: &[i16], out: &mut [u8]) {
     for (x, out) in out.iter_mut().enumerate() {
-        *out = down_one(rows, weights, x);
+        *out = down_one(ring, rows, weights, x);
     }
 }
 
-fn down_one(rows: &[&[i16]], weights: &[i16], x: usize) -> u8 {
+fn down_one(ring: &[i16], rows: &[usize], weights: &[i16], x: usize) -> u8 {
     let sum: i32 = rows
         .iter()
         .zip(weights)
-        .map(|(r, &w)| i32::from(r[x]) * i32::from(w))
+        .map(|(&r, &w)| i32::from(ring[r + x]) * i32::from(w))
         .sum();
     narrow_byte(sum)
 }
@@ -300,15 +313,6 @@ fn ring_to_byte(sample: i16) -> u8 {
 }
 
 /// RGB bytes spread to RGBA with alpha 255.
-fn rgb_to_rgba(kernel: Kernel, rgb: &[u8], rgba: &mut [u8]) {
-    match kernel {
-        #[cfg(target_arch = "aarch64")]
-        // SAFETY: `rgba` holds four bytes for every three of `rgb`.
-        Kernel::Neon => unsafe { neon::rgb_to_rgba(rgb, rgba) },
-        _ => rgb_to_rgba_scalar(rgb, rgba),
-    }
-}
-
 fn rgb_to_rgba_scalar(rgb: &[u8], rgba: &mut [u8]) {
     for (from, to) in rgb
         .as_chunks::<3>()
@@ -324,7 +328,17 @@ fn rgb_to_rgba_scalar(rgb: &[u8], rgba: &mut [u8]) {
 mod neon {
     use std::arch::aarch64::*;
 
-    use super::FixedTaps;
+    use super::{FixedTaps, Passes};
+
+    // SAFETY (every wrapper below): NEON is part of every aarch64 target,
+    // and each function checks its slice bounds itself.
+    pub(super) const PASSES: Passes = Passes {
+        across4: |taps, source, out| unsafe { across_wide::<4>(taps, source, out) },
+        across3: |taps, _, widened, out| unsafe { across_wide::<3>(taps, widened, out) },
+        down: |ring, rows, weights, out| unsafe { down(ring, rows, weights, out) },
+        widen: |rgb, rgba| unsafe { rgb_to_rgba(rgb, rgba) },
+        reads_widened: true,
+    };
 
     /// Across from four-byte pixels, keeping the first `O` sums of each
     /// (4, or 3 for an RGB row widened to four bytes a pixel).
@@ -427,18 +441,20 @@ mod neon {
 
     /// # Safety
     ///
-    /// Every row in `rows` holds at least `out.len()` samples.
-    pub(super) unsafe fn down(rows: &[&[i16]], weights: &[i16], out: &mut [u8]) {
+    /// None beyond NEON: every row is checked to hold `out.len()` samples
+    /// inside `ring`.
+    pub(super) unsafe fn down(ring: &[i16], rows: &[usize], weights: &[i16], out: &mut [u8]) {
         let len = out.len();
-        assert!(rows.iter().all(|r| r.len() >= len));
-        let o = out.as_mut_ptr();
+        assert!(rows.iter().all(|&r| r + len <= ring.len()));
+        let (base, o) = (ring.as_ptr(), out.as_mut_ptr());
         let mut x = 0;
-        // SAFETY: every read and write is below `len` in its row.
+        // SAFETY: every read is below `len` past a row's start, inside
+        // `ring` by the check above; every write is below `len` in `out`.
         unsafe {
             while x + 16 <= len {
                 let mut s = [vdupq_n_s32(super::RING_BIAS << 14); 4];
-                for (r, &w) in rows.iter().zip(weights) {
-                    let p = r.as_ptr().add(x);
+                for (&r, &w) in rows.iter().zip(weights) {
+                    let p = base.add(r + x);
                     let (v0, v1) = (vld1q_s16(p), vld1q_s16(p.add(8)));
                     s[0] = vmlal_n_s16(s[0], vget_low_s16(v0), w);
                     s[1] = vmlal_high_n_s16(s[1], v0, w);
@@ -453,8 +469,8 @@ mod neon {
             }
             while x + 4 <= len {
                 let mut s = vdupq_n_s32(super::RING_BIAS << 14);
-                for (r, &w) in rows.iter().zip(weights) {
-                    s = vmlal_n_s16(s, vld1_s16(r.as_ptr().add(x)), w);
+                for (&r, &w) in rows.iter().zip(weights) {
+                    s = vmlal_n_s16(s, vld1_s16(base.add(r + x)), w);
                 }
                 let n = vqmovun_s32(vrshrq_n_s32::<21>(s));
                 let b = vqmovn_u16(vcombine_u16(n, n));
@@ -464,7 +480,7 @@ mod neon {
             }
         }
         for (x, out) in out.iter_mut().enumerate().skip(x) {
-            *out = super::down_one(rows, weights, x);
+            *out = super::down_one(ring, rows, weights, x);
         }
     }
 
@@ -492,7 +508,7 @@ mod neon {
 }
 
 struct Target {
-    kernel: Kernel,
+    passes: Passes,
     lanes: usize,
     width: usize,
     height: usize,
@@ -502,6 +518,8 @@ struct Target {
     /// modulo `ring_rows`.
     ring: Vec<i16>,
     ring_rows: usize,
+    /// Each ring row's offset for the output row being made, reused.
+    rows: Vec<usize>,
     next: usize,
     /// One RGB output row before it is spread to RGBA; empty for RGBA.
     rgb: Vec<u8>,
@@ -509,14 +527,14 @@ struct Target {
 }
 
 impl Target {
-    fn new(kernel: Kernel, lanes: Lanes, source: (u32, u32), (width, height): (u32, u32)) -> Self {
+    fn new(passes: Passes, lanes: Lanes, source: (u32, u32), (width, height): (u32, u32)) -> Self {
         let across = (width != source.0).then(|| fixed_taps(source.0, width, true));
         let down = (height != source.1).then(|| fixed_taps(source.1, height, false));
         let ring_rows = down.as_ref().map_or(1, |taps| taps.len);
         let (width, height) = (width as usize, height as usize);
         let lanes = lanes.bytes();
         Self {
-            kernel,
+            passes,
             lanes,
             width,
             height,
@@ -524,6 +542,7 @@ impl Target {
             down,
             ring: vec![0; ring_rows * width * lanes],
             ring_rows,
+            rows: Vec::with_capacity(ring_rows),
             next: 0,
             rgb: if lanes == 3 {
                 vec![0; width * 3]
@@ -541,9 +560,9 @@ impl Target {
         match &self.across {
             Some(taps) if S >= stop::ACROSS => {
                 if self.lanes == 4 {
-                    across::<4>(self.kernel, taps, source, widened, filtered)
+                    (self.passes.across4)(taps, source, filtered)
                 } else {
-                    across::<3>(self.kernel, taps, source, widened, filtered)
+                    (self.passes.across3)(taps, source, widened, filtered)
                 }
             }
             Some(_) => {
@@ -568,7 +587,7 @@ impl Target {
                     *out = ring_to_byte(sample);
                 }
                 let out = &mut self.out[y * self.width * 4..][..self.width * 4];
-                rgb_to_rgba(self.kernel, &self.rgb, out);
+                (self.passes.widen)(&self.rgb, out);
             }
             return;
         };
@@ -580,25 +599,22 @@ impl Target {
             if start + taps.len > y + 1 {
                 break;
             }
-            let rows: Vec<&[i16]> = (start..start + taps.len)
-                .map(|r| &self.ring[(r % self.ring_rows) * len..][..len])
-                .collect();
+            self.rows.clear();
+            self.rows
+                .extend((start..start + taps.len).map(|r| (r % self.ring_rows) * len));
+            let rows = &self.rows;
             let weights = &taps.weights[self.next * taps.len..][..taps.len];
             let row = self.width * 4;
             if self.lanes == 4 {
-                down(
-                    self.kernel,
-                    &rows,
+                (self.passes.down)(
+                    &self.ring,
+                    rows,
                     weights,
                     &mut self.out[self.next * row..][..row],
                 );
             } else {
-                down(self.kernel, &rows, weights, &mut self.rgb);
-                rgb_to_rgba(
-                    self.kernel,
-                    &self.rgb,
-                    &mut self.out[self.next * row..][..row],
-                );
+                (self.passes.down)(&self.ring, rows, weights, &mut self.rgb);
+                (self.passes.widen)(&self.rgb, &mut self.out[self.next * row..][..row]);
             }
             self.next += 1;
         }
@@ -623,7 +639,7 @@ impl Target {
 /// produces them. RGB rows that a kernel reads four bytes a pixel are
 /// spread once into one row-sized buffer shared by every target.
 pub struct OpaqueResize {
-    kernel: Kernel,
+    passes: Passes,
     lanes: Lanes,
     source: (u32, u32),
     pushed: u32,
@@ -648,15 +664,16 @@ impl OpaqueResize {
         if sizes.iter().any(|&(w, h)| w == 0 || h == 0) {
             return Err(ImageError::TargetEmpty);
         }
+        let passes = kernel.passes();
         let targets: Vec<Target> = sizes
             .iter()
-            .map(|&size| Target::new(kernel, lanes, source, size))
+            .map(|&size| Target::new(passes, lanes, source, size))
             .collect();
         let widen = lanes == Lanes::Rgb
-            && reads_widened(kernel)
+            && passes.reads_widened
             && targets.iter().any(|t| t.across.is_some());
         Ok(Self {
-            kernel,
+            passes,
             lanes,
             source,
             pushed: 0,
@@ -690,7 +707,7 @@ impl OpaqueResize {
         }
         if S > stop::ALLOCATE {
             if !self.widened.is_empty() {
-                widen(self.kernel, row, &mut self.widened);
+                (self.passes.widen)(row, &mut self.widened);
             }
             for target in &mut self.targets {
                 target.push::<S>(self.pushed as usize, row, &self.widened);
