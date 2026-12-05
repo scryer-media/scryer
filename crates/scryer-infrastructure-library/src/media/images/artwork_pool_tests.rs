@@ -46,7 +46,7 @@ async fn avif_paths_stay_on_the_artwork_pool_and_never_build_the_global_pool() {
     processor.configure_encoding_workers(2).await.unwrap();
     let threads = 2.min(std::thread::available_parallelism().unwrap().get());
 
-    // Cached JPEG proxy: decode, resize and a speed 10 AVIF on the pool.
+    // Cached JPEG proxy: decode, resize and a lossy WebP on the pool.
     let rgb = image::RgbImage::from_pixel(120, 180, image::Rgb([45, 89, 120]));
     let mut jpeg = Vec::new();
     image::codecs::jpeg::JpegEncoder::new(&mut jpeg)
@@ -55,7 +55,7 @@ async fn avif_paths_stay_on_the_artwork_pool_and_never_build_the_global_pool() {
     let proxy = processor.encode_cached_jpeg(jpeg, 100).await.unwrap();
     assert_eq!(
         image::guess_format(&proxy).unwrap(),
-        image::ImageFormat::Avif
+        image::ImageFormat::WebP
     );
 
     // Artwork AVIF, as title images and overlay renders call it.

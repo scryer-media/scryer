@@ -2525,6 +2525,8 @@ const en: LocaleDictionary = {
     "Artwork worker count must be two or four.",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "Cached JPEG encoder returned invalid AVIF.",
+  "error.reason.MEDIA_CACHED_WEBP_INVALID":
+    "Cached JPEG encoder returned invalid WebP.",
   "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG": "Cached image is not a JPEG.",
   "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED":
     "Failed to decode cached JPEG.",

@@ -11103,6 +11103,8 @@ const zh_HK: LocaleDictionary = {
     "圖片工作者數量必須是 2 或 4。",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "快取的 JPEG 編碼器傳回了無效的 AVIF。",
+  "error.reason.MEDIA_CACHED_WEBP_INVALID":
+    "快取的 JPEG 編碼器傳回了無效的 WebP。",
   "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG": "快取的圖片不是 JPEG。",
   "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED": "無法解碼快取的 JPEG。",
   "error.reason.MEDIA_CACHED_JPEG_DIMENSIONS_INVALID":

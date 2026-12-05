@@ -12224,6 +12224,8 @@ const cs: LocaleDictionary = {
     "Počet pracovních procesů pro obrázky musí být dva nebo čtyři.",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "Kodér JPEG z mezipaměti vrátil neplatný AVIF.",
+  "error.reason.MEDIA_CACHED_WEBP_INVALID":
+    "Kodér JPEG z mezipaměti vrátil neplatný WebP.",
   "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG": "Obrázek v mezipaměti není JPEG.",
   "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED":
     "JPEG z mezipaměti se nepodařilo dekódovat.",

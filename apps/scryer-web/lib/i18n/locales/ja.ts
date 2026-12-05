@@ -2056,6 +2056,8 @@ const ja: LocaleDictionary = {
     "アートワークのワーカー数は 2 または 4 である必要があります。",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "キャッシュされた JPEG のエンコーダーが無効な AVIF を返しました。",
+  "error.reason.MEDIA_CACHED_WEBP_INVALID":
+    "キャッシュされた JPEG のエンコーダーが無効な WebP を返しました。",
   "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG":
     "キャッシュされた画像が JPEG ではありません。",
   "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED":

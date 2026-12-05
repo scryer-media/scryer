@@ -2025,6 +2025,8 @@ const ko: LocaleDictionary = {
     "아트워크 작업자 수는 2 또는 4여야 합니다.",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "캐시된 JPEG 인코더가 올바르지 않은 AVIF를 반환했습니다.",
+  "error.reason.MEDIA_CACHED_WEBP_INVALID":
+    "캐시된 JPEG 인코더가 올바르지 않은 WebP를 반환했습니다.",
   "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG":
     "캐시된 이미지가 JPEG가 아닙니다.",
   "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED":

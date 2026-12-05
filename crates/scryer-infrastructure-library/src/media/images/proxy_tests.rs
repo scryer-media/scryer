@@ -5,10 +5,11 @@
 use image::{DynamicImage, RgbaImage};
 use scryer_application::TitleImageProcessor;
 use scryer_image_processing::Rgba8;
-use scryer_image_processing::artwork::{encode_avif, resize, scaled_height};
+use scryer_image_processing::artwork::{resize, scaled_height};
+use scryer_image_processing::codec::webp::encode_webp_lossy;
 use scryer_image_processing::proxy::lanczos3;
 
-use super::pixels::{encode_proxy_avif, proxy_picture};
+use super::pixels::{PROXY_WEBP_CHROMA, PROXY_WEBP_QUALITY, encode_proxy_webp, proxy_picture};
 use crate::media::images::processor::HttpTitleImageProcessor;
 
 fn pattern(width: u32, height: u32) -> RgbaImage {
@@ -98,23 +99,25 @@ fn sources() -> Vec<(&'static str, Vec<u8>)> {
     sources
 }
 
-/// The proxy AVIF the crate's one resize gives: the upright cached JPEG,
+/// The proxy WebP the crate's one resize gives: the upright cached JPEG,
 /// resized by `artwork::resize` when `width` is narrower, at the proxy's
-/// speed and quality.
-fn one_resize_avif(bytes: &[u8], width: u32) -> Vec<u8> {
+/// quality and chroma.
+fn one_resize_webp(bytes: &[u8], width: u32) -> Vec<u8> {
     let upright = proxy_picture(bytes, 1280).unwrap();
-    on_artwork_pool(|| {
-        if width >= upright.width() {
-            encode_avif(upright.view(), 10, 60)
-        } else {
-            let height = scaled_height(upright.width(), upright.height(), width);
-            encode_avif(
-                resize(upright.view(), width, height).unwrap().view(),
-                10,
-                60,
-            )
-        }
-    })
+    let picture = if width >= upright.width() {
+        upright
+    } else {
+        let height = scaled_height(upright.width(), upright.height(), width);
+        resize(upright.view(), width, height).unwrap()
+    };
+    encode_webp_lossy(
+        picture.as_bytes(),
+        picture.width(),
+        picture.height(),
+        PROXY_WEBP_QUALITY,
+        PROXY_WEBP_CHROMA,
+        None,
+    )
     .unwrap()
 }
 
@@ -158,24 +161,23 @@ fn downscales_are_the_one_resize_of_the_upright_picture() {
     );
 }
 
-/// No wider than the source, the AVIF is the old path's byte for byte;
-/// narrower, it is the one resize at the proxy's encoder settings.
+/// The processor's WebP is the pixel path's byte for byte, and both are the
+/// one resize at the proxy's quality and chroma.
 #[tokio::test]
-async fn avif_matches_the_image_path_and_the_one_resize() {
+async fn webp_matches_the_processor_and_the_one_resize() {
     let processor = old_processor().await;
     for (name, bytes) in sources() {
         let upright_width = proxy_picture(&bytes, 1280).unwrap().width();
         for width in [70, 211, 317, 1280] {
-            let new = on_artwork_pool(|| encode_proxy_avif(&bytes, width)).unwrap();
-            if width >= upright_width {
-                let old = processor
-                    .encode_cached_jpeg(bytes.clone(), width)
-                    .await
-                    .unwrap();
-                assert_eq!(new, old, "{name} w{width}");
-            } else {
-                assert_eq!(new, one_resize_avif(&bytes, width), "{name} w{width}");
-            }
+            let new = on_artwork_pool(|| encode_proxy_webp(&bytes, width)).unwrap();
+            let old = processor
+                .encode_cached_jpeg(bytes.clone(), width)
+                .await
+                .unwrap();
+            assert_eq!(new, old, "{name} w{width}");
+            assert_eq!(new, one_resize_webp(&bytes, width), "{name} w{width}");
+            let decoded = image::load_from_memory(&new).unwrap();
+            assert_eq!(decoded.width(), width.min(upright_width), "{name} w{width}");
         }
     }
 }
@@ -212,11 +214,11 @@ async fn refusals_and_damaged_jpegs_end_the_same_way() {
     ];
     for (name, bytes, width, refused) in cases {
         let old = processor.encode_cached_jpeg(bytes.clone(), width).await;
-        let new = on_artwork_pool(|| encode_proxy_avif(&bytes, width));
+        let new = on_artwork_pool(|| encode_proxy_webp(&bytes, width));
         match (old, new) {
             // Both decode what data there is; the downscale is the one resize.
             (Ok(_), Ok(new)) if !refused => {
-                assert_eq!(new, one_resize_avif(&bytes, width), "{name}");
+                assert_eq!(new, one_resize_webp(&bytes, width), "{name}");
             }
             (Err(old), Err(new)) if refused => {
                 assert_eq!(old.validation_reason(), new.validation_reason(), "{name}");

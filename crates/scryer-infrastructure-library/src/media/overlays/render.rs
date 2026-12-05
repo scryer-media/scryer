@@ -614,6 +614,7 @@ pub(crate) fn encode_image(
             image.width(),
             image.height(),
             WEBP_QUALITY,
+            webp::WebpChroma::Standard,
             exif.as_deref(),
         )
         .map_err(artwork_error),

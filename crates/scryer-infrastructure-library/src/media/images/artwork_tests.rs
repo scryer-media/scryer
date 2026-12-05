@@ -458,7 +458,7 @@ fn crate_avif_exif_reads_back_as_the_overlay_marker() {
 #[test]
 fn codec_decodes_and_refusals_keep_their_reason_codes() {
     use scryer_image_processing::codec::avif_decode::{AlphaOutput, decode_avif};
-    use scryer_image_processing::codec::webp::{decode_webp_into, encode_webp_lossy};
+    use scryer_image_processing::codec::webp::{WebpChroma, decode_webp_into, encode_webp_lossy};
 
     use super::pixels::artwork_error;
     use crate::error_reasons::MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED;
@@ -502,7 +502,8 @@ fn codec_decodes_and_refusals_keep_their_reason_codes() {
         assert_eq!(refused.validation_reason(), Some(MEDIA_IMAGE_DECODE_FAILED));
     }
 
-    let webp = encode_webp_lossy(source.as_raw(), 40, 60, 90.0, None).unwrap();
+    let webp =
+        encode_webp_lossy(source.as_raw(), 40, 60, 90.0, WebpChroma::Standard, None).unwrap();
     let (_, decoded) = load(&webp, LIMIT).expect("load reads WebP");
     assert_eq!((decoded.width(), decoded.height()), (40, 60));
     let mut out = Vec::new();

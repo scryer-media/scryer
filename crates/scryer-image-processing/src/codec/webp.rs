@@ -11,15 +11,26 @@ use crate::{ImageError, ImageResult, decode_failed};
 /// balance between size and speed.
 const LOSSY_METHOD: c_int = 4;
 
+/// How lossy WebP turns RGB into its half-resolution chroma.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum WebpChroma {
+    /// libwebp's plain conversion.
+    Standard,
+    /// libwebp's sharp conversion, which keeps saturated colour edges
+    /// crisper at the cost of encode time.
+    Sharp,
+}
+
 /// Encode `rgba` (straight alpha, `width * 4` bytes a row) as lossy WebP at
-/// `quality` (0 to 100), with `exif` attached when given. A fully opaque
-/// image is written without an alpha channel. The pixels are borrowed;
-/// libwebp keeps only its own YUV copy while it encodes.
+/// `quality` (0 to 100) with `chroma`, with `exif` attached when given. A
+/// fully opaque image is written without an alpha channel. The pixels are
+/// borrowed; libwebp keeps only its own copies while it encodes.
 pub fn encode_webp_lossy(
     rgba: &[u8],
     width: u32,
     height: u32,
     quality: f32,
+    chroma: WebpChroma,
     exif: Option<&[u8]>,
 ) -> ImageResult<Vec<u8>> {
     let (width_c, height_c) = match (c_int::try_from(width), c_int::try_from(height)) {
@@ -50,6 +61,7 @@ pub fn encode_webp_lossy(
     let mut config = unsafe { config.assume_init() };
     config.method = LOSSY_METHOD;
     config.lossless = 0;
+    config.use_sharp_yuv = c_int::from(chroma == WebpChroma::Sharp);
     // SAFETY: `config` was initialised by libwebp above.
     if unsafe { webp::WebPValidateConfig(&config) } == 0 {
         return Err(encode_failed("libwebp refused the encoder settings"));
@@ -61,7 +73,8 @@ pub fn encode_webp_lossy(
     }
     // SAFETY: initialised by libwebp just above.
     let mut picture = Picture(unsafe { picture.assume_init() });
-    picture.0.use_argb = 0;
+    // The sharp conversion runs inside the encode, from ARGB.
+    picture.0.use_argb = c_int::from(chroma == WebpChroma::Sharp);
     picture.0.width = width_c;
     picture.0.height = height_c;
     let mut body = Vec::new();

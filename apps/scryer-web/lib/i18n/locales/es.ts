@@ -2058,6 +2058,8 @@ const es: LocaleDictionary = {
     "El número de trabajadores de ilustraciones debe ser dos o cuatro.",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "El codificador de JPEG en caché devolvió un AVIF no válido.",
+  "error.reason.MEDIA_CACHED_WEBP_INVALID":
+    "El codificador de JPEG en caché devolvió un WebP no válido.",
   "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG":
     "La imagen en caché no es un JPEG.",
   "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED":

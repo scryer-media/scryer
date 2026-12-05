@@ -394,7 +394,7 @@ impl TitleImageProcessor for HttpTitleImageProcessor {
                 return;
             }
             let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                pixels::encode_proxy_avif(&bytes, width)
+                pixels::encode_proxy_webp(&bytes, width)
             }))
             .unwrap_or_else(|_| Err(AppError::Repository("cached JPEG task panicked".into())));
             let _ = send.send(result);
@@ -531,7 +531,7 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn cached_jpeg_uses_fast_avif_and_bounds_dimensions_without_upscaling() {
+    async fn cached_jpeg_becomes_webp_and_bounds_dimensions_without_upscaling() {
         let processor = HttpTitleImageProcessor::new();
         processor.configure_encoding_workers(2).await.unwrap();
         for (w, h, target, expected) in [
@@ -546,14 +546,9 @@ mod tests {
                 .write_image(rgb.as_raw(), w, h, image::ExtendedColorType::Rgb8)
                 .unwrap();
             let encoded = processor.encode_cached_jpeg(jpeg, target).await.unwrap();
-            assert_eq!(image::guess_format(&encoded).unwrap(), ImageFormat::Avif);
-            let ispe = encoded
-                .array_windows::<4>()
-                .position(|v| v == b"ispe")
-                .unwrap();
-            let width = u32::from_be_bytes(*encoded[ispe + 8..ispe + 12].as_array().unwrap());
-            let height = u32::from_be_bytes(*encoded[ispe + 12..ispe + 16].as_array().unwrap());
-            assert_eq!((width, height), expected);
+            assert_eq!(image::guess_format(&encoded).unwrap(), ImageFormat::WebP);
+            let decoded = image::load_from_memory(&encoded).unwrap();
+            assert_eq!((decoded.width(), decoded.height()), expected);
         }
         assert!(
             processor
@@ -564,7 +559,11 @@ mod tests {
         assert_eq!((AVIF_SPEED, AVIF_QUALITY), (4, 85));
         assert_eq!(MASTER_AVIF_SPEED, 6);
         assert_eq!((BACKGROUND_AVIF_SPEED, BACKGROUND_AVIF_QUALITY), (7, 80));
-        assert_eq!((pixels::PROXY_SPEED, pixels::PROXY_QUALITY), (10, 60));
+        assert_eq!(pixels::PROXY_WEBP_QUALITY, 70.0);
+        assert_eq!(
+            pixels::PROXY_WEBP_CHROMA,
+            scryer_image_processing::codec::webp::WebpChroma::Sharp
+        );
     }
 
     fn test_image() -> RgbaImage {

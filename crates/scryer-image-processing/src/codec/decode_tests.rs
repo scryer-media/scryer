@@ -1,6 +1,6 @@
 use super::avif::encode_rgba8;
 use super::avif_decode::{AlphaOutput, decode_avif};
-use super::webp::{decode_webp_into, encode_webp_lossy, webp_dimensions};
+use super::webp::{WebpChroma, decode_webp_into, encode_webp_lossy, webp_dimensions};
 use crate::ImageError;
 use image::RgbaImage;
 
@@ -277,10 +277,38 @@ fn psnr_rgb(expected: &[u8], actual: &[u8]) -> f64 {
     10.0 * (255.0f64 * 255.0 / (squared as f64 / count as f64)).log10()
 }
 
+/// Saturated red marks with odd widths on black, so chroma edges fall
+/// inside the half-resolution chroma samples. The sharp conversion keeps
+/// them closer to the source than the plain one at the same quality, and
+/// both stay the same image size and opaque.
+#[test]
+fn sharp_lossy_webp_keeps_saturated_edges_closer() {
+    let source = RgbaImage::from_fn(96, 96, |x, y| {
+        if (x / 3 + y / 5) % 2 == 1 {
+            image::Rgba([230, 20, 30, 255])
+        } else {
+            image::Rgba([10, 10, 40, 255])
+        }
+    });
+    let mut scores = Vec::new();
+    for chroma in [WebpChroma::Standard, WebpChroma::Sharp] {
+        let bytes = encode_webp_lossy(source.as_raw(), 96, 96, 70.0, chroma, None).unwrap();
+        assert_eq!(&bytes[12..16], b"VP8 ", "{chroma:?}");
+        let mut decoded = Vec::new();
+        assert_eq!(
+            decode_webp_into(&bytes, u64::MAX, &mut decoded).unwrap(),
+            (96, 96)
+        );
+        scores.push(psnr_rgb(source.as_raw(), &decoded));
+    }
+    assert!(scores[1] > scores[0] + 0.5, "{scores:?}");
+}
+
 #[test]
 fn lossy_webp_round_trips_through_libwebp_and_image() {
     let source = gradient(200, 300, |_, _| 255);
-    let bytes = encode_webp_lossy(source.as_raw(), 200, 300, 90.0, None).expect("encode");
+    let bytes = encode_webp_lossy(source.as_raw(), 200, 300, 90.0, WebpChroma::Standard, None)
+        .expect("encode");
     assert_eq!(
         image::guess_format(&bytes).unwrap(),
         image::ImageFormat::WebP
@@ -333,7 +361,15 @@ fn lossy_webp_carries_exif_with_and_without_alpha() {
     let exif = description_exif(b"scryer-test:marker");
     for alpha in [255u8, 128] {
         let source = gradient(50, 75, |x, _| if x < 25 { alpha } else { 255 });
-        let bytes = encode_webp_lossy(source.as_raw(), 50, 75, 90.0, Some(&exif)).expect("encode");
+        let bytes = encode_webp_lossy(
+            source.as_raw(),
+            50,
+            75,
+            90.0,
+            WebpChroma::Standard,
+            Some(&exif),
+        )
+        .expect("encode");
         assert_eq!(&bytes[12..16], b"VP8X");
         let riff = u32::from_le_bytes(bytes[4..8].try_into().unwrap()) as usize;
         assert_eq!(riff + 8, bytes.len());
@@ -363,7 +399,8 @@ fn lossy_webp_carries_exif_with_and_without_alpha() {
 #[test]
 fn webp_refusals_carry_their_kind() {
     let source = gradient(30, 40, |_, _| 255);
-    let bytes = encode_webp_lossy(source.as_raw(), 30, 40, 90.0, None).unwrap();
+    let bytes =
+        encode_webp_lossy(source.as_raw(), 30, 40, 90.0, WebpChroma::Standard, None).unwrap();
     let mut out = Vec::new();
     let refused = decode_webp_into(&bytes, 30 * 40 - 1, &mut out).expect_err("over the limit");
     assert_eq!(
@@ -382,7 +419,8 @@ fn webp_refusals_carry_their_kind() {
         "{refused:?}"
     );
     for (pixels, width, height) in [(&[0u8; 12][..], 2, 2), (&[][..], 0, 0)] {
-        let refused = encode_webp_lossy(pixels, width, height, 90.0, None).expect_err("refused");
+        let refused = encode_webp_lossy(pixels, width, height, 90.0, WebpChroma::Standard, None)
+            .expect_err("refused");
         assert!(
             matches!(refused, ImageError::EncodeFailed(_)),
             "{refused:?}"

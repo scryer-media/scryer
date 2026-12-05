@@ -2055,6 +2055,8 @@ const pt_BR: LocaleDictionary = {
     "A quantidade de workers de arte deve ser dois ou quatro.",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "O codificador de JPEG em cache retornou um AVIF inválido.",
+  "error.reason.MEDIA_CACHED_WEBP_INVALID":
+    "O codificador de JPEG em cache retornou um WebP inválido.",
   "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG":
     "A imagem em cache não é um JPEG.",
   "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED":

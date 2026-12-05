@@ -24,10 +24,12 @@ use crate::error_reasons;
 
 /// Largest cached JPEG the proxy re-encodes.
 const PROXY_MAX_SOURCE_BYTES: usize = 20 * 1024 * 1024;
-/// Widest proxy AVIF.
+/// Widest proxy image.
 const PROXY_MAX_TARGET_WIDTH: u32 = 1280;
-pub(crate) const PROXY_SPEED: u8 = 10;
-pub(crate) const PROXY_QUALITY: u8 = 60;
+/// Lossy WebP quality of a proxied discovery image.
+pub(crate) const PROXY_WEBP_QUALITY: f32 = 70.0;
+/// Chroma conversion of a proxied discovery image.
+pub(crate) const PROXY_WEBP_CHROMA: webp::WebpChroma = webp::WebpChroma::Sharp;
 
 /// An artwork refusal or failure as the application reports it.
 pub(crate) fn artwork_error(error: ImageError) -> AppError {
@@ -261,10 +263,19 @@ pub(crate) fn build_width_variants(
     Ok(variants)
 }
 
-/// A cached JPEG as AVIF no wider than `width`. Runs on an artwork worker.
-pub(crate) fn encode_proxy_avif(bytes: &[u8], width: u32) -> AppResult<Vec<u8>> {
+/// A cached JPEG as lossy WebP with sharp chroma, no wider than `width`.
+/// Runs on an artwork worker.
+pub(crate) fn encode_proxy_webp(bytes: &[u8], width: u32) -> AppResult<Vec<u8>> {
     let picture = proxy_picture(bytes, width)?;
-    encode_avif(picture.view(), PROXY_SPEED, PROXY_QUALITY).map_err(proxy_error)
+    webp::encode_webp_lossy(
+        picture.as_bytes(),
+        picture.width(),
+        picture.height(),
+        PROXY_WEBP_QUALITY,
+        PROXY_WEBP_CHROMA,
+        None,
+    )
+    .map_err(proxy_error)
 }
 
 /// The upright cached JPEG, downscaled to `width` when it is wider.

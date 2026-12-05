@@ -1831,6 +1831,8 @@ const zh_CN: LocaleDictionary = {
     "图片工作者数量必须是 2 或 4。",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "缓存的 JPEG 编码器返回了无效的 AVIF。",
+  "error.reason.MEDIA_CACHED_WEBP_INVALID":
+    "缓存的 JPEG 编码器返回了无效的 WebP。",
   "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG": "缓存的图片不是 JPEG。",
   "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED": "无法解码缓存的 JPEG。",
   "error.reason.MEDIA_CACHED_JPEG_DIMENSIONS_INVALID":

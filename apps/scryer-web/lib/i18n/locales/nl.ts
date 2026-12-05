@@ -2039,6 +2039,8 @@ const nl: LocaleDictionary = {
     "Het aantal artwork-workers moet twee of vier zijn.",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "De JPEG-encoder voor de cache gaf ongeldige AVIF terug.",
+  "error.reason.MEDIA_CACHED_WEBP_INVALID":
+    "De JPEG-encoder voor de cache gaf ongeldige WebP terug.",
   "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG":
     "De gecachte afbeelding is geen JPEG.",
   "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED":

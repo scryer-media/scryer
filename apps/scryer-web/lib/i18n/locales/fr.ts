@@ -2053,6 +2053,8 @@ const fr: LocaleDictionary = {
     "Le nombre de processus pour les illustrations doit être deux ou quatre.",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "L'encodeur JPEG en cache a renvoyé un AVIF non valide.",
+  "error.reason.MEDIA_CACHED_WEBP_INVALID":
+    "L'encodeur JPEG en cache a renvoyé un WebP non valide.",
   "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG":
     "L'image en cache n'est pas un JPEG.",
   "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED":

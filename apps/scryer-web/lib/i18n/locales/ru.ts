@@ -9162,6 +9162,8 @@ const ru: LocaleDictionary = {
     "Количество обработчиков изображений должно равняться двум или четырём.",
   "error.reason.MEDIA_CACHED_AVIF_INVALID":
     "Кодировщик кешированных JPEG вернул недопустимый AVIF.",
+  "error.reason.MEDIA_CACHED_WEBP_INVALID":
+    "Кодировщик кешированных JPEG вернул недопустимый WebP.",
   "error.reason.MEDIA_CACHED_IMAGE_NOT_JPEG":
     "Кешированное изображение не является JPEG.",
   "error.reason.MEDIA_CACHED_JPEG_DECODE_FAILED":
