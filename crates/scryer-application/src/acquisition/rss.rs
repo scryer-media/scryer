@@ -1115,13 +1115,6 @@ async fn match_release_batch(
         .iter()
         .map(|request| asserted_external_ids(request.response_attributes))
         .collect::<Vec<_>>();
-    let spelling_anchor_sets = requests
-        .iter()
-        .map(|request| {
-            crate::title_matching::relaxed::neutral_spelling_forms(request.release_title).0
-        })
-        .collect::<Vec<_>>();
-
     // One read per lookup lane for the whole batch.
     let mut shape_titles = matcher
         .titles_naming_key_shapes_batch(&probe_sets)
@@ -1132,17 +1125,17 @@ async fn match_release_batch(
         .monitored_titles_by_external_ids(&lookups)
         .await?
         .into_iter();
-    let anchor_sets = spelling_anchor_sets
+    let anchor_sets = names
         .iter()
-        .map(Vec::as_slice)
+        .map(|name| name.spelling_forms.as_slice())
         .collect::<Vec<_>>();
     let spellings = matcher
         .spelling_candidates_batch(&anchor_sets, None)
         .await?;
     let spelling_id_sets = spellings
         .iter()
-        .zip(&spelling_anchor_sets)
-        .map(|(spelling, anchors)| spelling.candidates(anchors, None))
+        .zip(&names)
+        .map(|(spelling, name)| spelling.candidates(&name.spelling_forms, None))
         .collect::<Vec<_>>();
     let mut spelling_ids = Vec::<String>::new();
     let mut requested = HashSet::<&str>::new();
@@ -1435,7 +1428,9 @@ fn decide_release_match(
         // `match_parsed_release_to_title_evidence`.
         // The first pass reads the name without the seasons scene names
         // stand for.
-        let parsed = if first_pass
+        // A parse against the candidate's own context is kept for the
+        // contextual proof, which reads the name against that same context.
+        let (parsed, target_analysis) = if first_pass
             && candidate
                 .evidence
                 .parse_context
@@ -1447,9 +1442,17 @@ fn decide_release_match(
             for alias in &mut context.aliases {
                 alias.season = None;
             }
-            parse_release_metadata_for_target(release_title, &context)
+            (
+                parse_release_metadata_for_target(release_title, &context),
+                None,
+            )
         } else {
-            parse_release_metadata_for_target(release_title, &candidate.evidence.parse_context)
+            let analysis =
+                crate::analyze_release_for_target(release_title, &candidate.evidence.parse_context);
+            (
+                crate::quality::release_parser::project_analysis(release_title, &analysis),
+                Some(analysis),
+            )
         };
         // A candidate let through only by year tolerance.
         let mut year_tolerated = false;
@@ -1493,11 +1496,14 @@ fn decide_release_match(
             candidate.info.imdb_id.as_deref(),
         );
         let Some(mut evidence_match) =
-            crate::acquisition_release_search::match_parsed_release_with_neutral(
+            crate::acquisition_release_search::match_parsed_release_with_target_analysis(
                 &parsed,
                 name,
                 candidate.evidence,
                 asserted_ids,
+                target_analysis
+                    .as_ref()
+                    .filter(|_| parsed.raw_title == release_title),
             )
         else {
             continue;
@@ -3969,6 +3975,13 @@ impl AppUseCase {
                 }
             }
         };
+        // Every matched series' scene numbering in one batch, so each title
+        // visit routes its releases without three reads of its own. A single
+        // title reads its own; a failed batch leaves each visit to read its
+        // own.
+        if title_order.len() > 1 {
+            pass.scene_numbering = self.read_ahead_scene_numbering(&title_order).await;
+        }
         let mut titles_processed = 0usize;
         let mut carry_over = Vec::new();
         let mut title_durations = Vec::with_capacity(title_order.len());
@@ -4469,6 +4482,55 @@ impl AppUseCase {
             .map(Some)
     }
 
+    /// The scene numbering of every series among `title_ids`, read with one
+    /// batched title read and one batched reference read. `None` when either
+    /// read fails.
+    async fn read_ahead_scene_numbering(
+        &self,
+        title_ids: &[String],
+    ) -> Option<SceneNumberingReadAhead> {
+        let titles = match self.services.catalog.titles.get_by_ids(title_ids).await {
+            Ok(titles) => titles,
+            Err(error) => {
+                warn!(error = %error, "RSS sync: failed to read matched titles for scene numbering");
+                return None;
+            }
+        };
+        let asked = titles
+            .iter()
+            .filter(|title| title.facet != scryer_domain::MediaFacet::Movie)
+            .filter_map(|title| {
+                tvdb_id_from_external_ids(&title.external_ids).and_then(|id| id.parse::<i64>().ok())
+            })
+            .collect::<HashSet<_>>();
+        if asked.is_empty() {
+            return Some(SceneNumberingReadAhead {
+                asked,
+                shows: HashMap::new(),
+            });
+        }
+        let ids = asked.iter().copied().collect::<Vec<_>>();
+        match self
+            .services
+            .library
+            .reference_bundle
+            .series_reference_names(&ids)
+            .await
+        {
+            Ok(series) => Some(SceneNumberingReadAhead {
+                asked,
+                shows: series
+                    .into_iter()
+                    .filter_map(|names| Some((names.tvdb_id, names.scene?)))
+                    .collect(),
+            }),
+            Err(error) => {
+                warn!(error = %error, "RSS sync: failed to read scene numbering");
+                None
+            }
+        }
+    }
+
     /// Process RSS releases matched to a series title. Single-episode postings
     /// converge per episode; multi-episode/season packs converge once at pack
     /// granularity, never fanned out to per-episode rows.
@@ -4505,7 +4567,14 @@ impl AppUseCase {
             title.facet != scryer_domain::MediaFacet::Movie,
             tvdb_id_from_external_ids(&title.external_ids).and_then(|id| id.parse::<i64>().ok()),
         ) {
-            (true, Some(tvdb)) => self.scene_numbering(tvdb).await.unwrap_or_default(),
+            (true, Some(tvdb)) => match pass
+                .scene_numbering
+                .as_ref()
+                .and_then(|read_ahead| read_ahead.get(tvdb))
+            {
+                Some(show) => show,
+                None => self.scene_numbering(tvdb).await.unwrap_or_default(),
+            },
             _ => None,
         };
         let title_parse_context =
@@ -6577,6 +6646,27 @@ pub(crate) struct RssPassState {
     /// quality profile that grabbed each. Another quality profile of the same
     /// title passes over them.
     held_releases: HashMap<(String, u64), scryer_domain::ProfileSlot>,
+    /// The scene numbering of the pass's series, read once for every title
+    /// before the walk. `None` when nothing was read ahead.
+    scene_numbering: Option<SceneNumberingReadAhead>,
+}
+
+/// The scene numbering an RSS pass read ahead of the walk.
+struct SceneNumberingReadAhead {
+    /// Every TVDB id the read asked for.
+    asked: HashSet<i64>,
+    /// The bundle's scene numbering of each asked id that has one.
+    shows: HashMap<i64, crate::reference_bundle::SceneNumberingShow>,
+}
+
+impl SceneNumberingReadAhead {
+    /// The read-ahead answer for `tvdb_id`, or `None` when it was not asked
+    /// for and the title reads its own.
+    fn get(&self, tvdb_id: i64) -> Option<Option<crate::reference_bundle::SceneNumberingShow>> {
+        self.asked
+            .contains(&tvdb_id)
+            .then(|| self.shows.get(&tvdb_id).cloned())
+    }
 }
 
 /// What an RSS pass read ahead of the walk about series movies that follow a
@@ -8810,6 +8900,27 @@ mod tests {
             Some("pending-legacy"),
             "a fresh listing keeps the row it matched"
         );
+    }
+
+    #[test]
+    fn scene_numbering_read_ahead_answers_only_what_it_asked() {
+        let show = crate::reference_bundle::SceneNumberingShow {
+            tvdb_id: 900001,
+            follows_tvdb: false,
+            names: Vec::new(),
+            ranges: Vec::new(),
+        };
+        let read_ahead = SceneNumberingReadAhead {
+            asked: HashSet::from([900001, 900002]),
+            shows: HashMap::from([(900001, show.clone())]),
+        };
+        // Asked and held: the show.
+        assert_eq!(read_ahead.get(900001), Some(Some(show)));
+        // Asked and absent from the bundle: no show, and no read of its own.
+        assert_eq!(read_ahead.get(900002), Some(None));
+        // Never asked (a title whose ids changed during the pass): the title
+        // reads its own.
+        assert_eq!(read_ahead.get(900003), None);
     }
 
     #[test]

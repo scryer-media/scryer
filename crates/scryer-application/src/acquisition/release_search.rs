@@ -974,26 +974,39 @@ fn push_anchor_key(keys: &mut Vec<String>, key: &str) {
 /// a leading known release-group run stripped (`Erai-raws.Title...`), and the
 /// halves of an `AKA` dual-titled name.
 pub(crate) fn context_free_identity_anchor_keys(raw_title: &str) -> Vec<String> {
-    anchor_keys_from_neutral(raw_title, &crate::parse_release_metadata(raw_title))
+    NeutralReleaseName::read(raw_title).anchors
 }
 
-/// A release name read with no title in mind: its neutral parse and its
-/// context-free anchor keys. Read once per release and shared by every
-/// candidate's proof, instead of parsing the name again for each.
+/// A release name read with no title in mind: its neutral parse, its
+/// observed spelling forms and its context-free anchor keys. Read once per
+/// release and shared by every candidate's proof, instead of parsing the name
+/// again for each.
 pub(crate) struct NeutralReleaseName {
     raw: String,
     pub(crate) parsed: ParsedReleaseMetadata,
     pub(crate) anchors: Vec<String>,
+    /// The name's observed spelling forms, as
+    /// [`crate::title_matching::relaxed::neutral_spelling_forms`] reads them.
+    pub(crate) spelling_forms: Vec<(String, String)>,
+    /// The projection that comes with [`Self::spelling_forms`].
+    pub(crate) spelling_parsed: ParsedReleaseMetadata,
 }
 
 impl NeutralReleaseName {
     pub(crate) fn read(raw_title: &str) -> Self {
-        let parsed = crate::parse_release_metadata(raw_title);
-        let anchors = anchor_keys_from_neutral(raw_title, &parsed);
+        let analysis = crate::quality::release_parser::neutral_release_analysis(raw_title);
+        let parsed = crate::quality::release_parser::project_analysis(raw_title, &analysis);
+        let (spelling_forms, spelling_parsed) =
+            crate::title_matching::relaxed::neutral_spelling_forms_from_analysis(
+                raw_title, &analysis,
+            );
+        let anchors = anchor_keys_from_neutral(raw_title, &parsed, &spelling_forms);
         Self {
             raw: raw_title.to_string(),
             parsed,
             anchors,
+            spelling_forms,
+            spelling_parsed,
         }
     }
 
@@ -1004,14 +1017,18 @@ impl NeutralReleaseName {
 }
 
 /// [`context_free_identity_anchor_keys`] from a neutral parse of `raw_title`
-/// already in hand.
-fn anchor_keys_from_neutral(raw_title: &str, neutral: &ParsedReleaseMetadata) -> Vec<String> {
+/// and its spelling forms already in hand.
+fn anchor_keys_from_neutral(
+    raw_title: &str,
+    neutral: &ParsedReleaseMetadata,
+    spelling_forms: &[(String, String)],
+) -> Vec<String> {
     let mut extracted = neutral.normalized_title_variants.clone();
     extracted.push(neutral.normalized_title.clone());
     if !raw_title.is_ascii() {
         // Parser tokens fold Latin accents for classification. Those folded
         // tokens cannot prove exact identity for an accented release.
-        extracted = crate::title_matching::relaxed::neutral_spelling_anchors(raw_title).0;
+        extracted = spelling_forms.iter().map(|(key, _)| key.clone()).collect();
     } else {
         // A parenthesised aside never hides the title.
         for (key, _) in crate::title_matching::relaxed::paren_forms(raw_title) {
@@ -1178,6 +1195,19 @@ pub(crate) fn match_parsed_release_with_neutral(
     evidence: &CanonicalTitleEvidence,
     asserted_ids: Option<bool>,
 ) -> Option<TitleEvidenceMatch> {
+    match_parsed_release_with_target_analysis(parsed, neutral, evidence, asserted_ids, None)
+}
+
+/// [`match_parsed_release_with_neutral`] with the name's analysis against
+/// `evidence.parse_context` already in hand, when the caller parsed `parsed`
+/// from exactly that. The contextual lane then does not parse it again.
+pub(crate) fn match_parsed_release_with_target_analysis(
+    parsed: &ParsedReleaseMetadata,
+    neutral: &NeutralReleaseName,
+    evidence: &CanonicalTitleEvidence,
+    asserted_ids: Option<bool>,
+    target_analysis: Option<&crate::ReleaseParseAnalysis>,
+) -> Option<TitleEvidenceMatch> {
     if !neutral.reads(&parsed.raw_title) {
         return match_parsed_release_with_asserted_ids(parsed, evidence, asserted_ids);
     }
@@ -1185,8 +1215,13 @@ pub(crate) fn match_parsed_release_with_neutral(
     let root_or_episode_year = parsed.year.is_some_and(|parsed_year| {
         evidence.year == Some(parsed_year) || evidence.episode_release_years.contains(&parsed_year)
     });
-    let contextual =
-        contextual_release_matches_title_evidence(parsed, neutral, evidence, root_or_episode_year);
+    let contextual = contextual_release_matches_title_evidence(
+        parsed,
+        neutral,
+        evidence,
+        root_or_episode_year,
+        target_analysis,
+    );
     let other_lanes = || {
         relaxed_release_matches_title_evidence(parsed, neutral, evidence, asserted_ids).or_else(
             || {
@@ -1248,12 +1283,12 @@ pub(crate) fn match_parsed_release_with_neutral(
         use scryer_domain::title_spelling::{
             SpellingEquivalence, compare_title_spelling_for_resolution,
         };
-        let (anchors, _) =
-            crate::title_matching::relaxed::neutral_spelling_forms(&parsed.raw_title);
+        let anchors = &neutral.spelling_forms;
         let year = parsed
             .year
             .filter(|year| !evidence.episode_release_years.contains(year));
         for (observed, raw) in anchors {
+            let (observed, raw) = (observed.as_str(), raw.as_str());
             let written = scryer_domain::title_spelling::title_spelling_text(&raw, &observed);
             let kinds: Vec<_> = evidence
                 .spelling_identity
@@ -1316,9 +1351,8 @@ fn relaxed_release_matches_title_evidence(
     evidence: &CanonicalTitleEvidence,
     asserted_ids: Option<bool>,
 ) -> Option<TitleEvidenceMatch> {
-    let (forms, neutral) =
-        crate::title_matching::relaxed::neutral_spelling_forms(&parsed.raw_title);
-    let raw_ids = evidence.spelling_identity.parsed_ids(&neutral);
+    let (forms, neutral) = (&neutral_name.spelling_forms, &neutral_name.spelling_parsed);
+    let raw_ids = evidence.spelling_identity.parsed_ids(neutral);
     let ids = match (asserted_ids, raw_ids) {
         (Some(false), _) | (_, Some(false)) => Some(false),
         (Some(true), _) | (_, Some(true)) => Some(true),
@@ -1545,6 +1579,7 @@ fn contextual_release_matches_title_evidence(
     neutral: &NeutralReleaseName,
     evidence: &CanonicalTitleEvidence,
     year_corroborated: bool,
+    target_analysis: Option<&crate::ReleaseParseAnalysis>,
 ) -> Option<TitleEvidenceMatch> {
     // Pass 1 — the unbiased extraction must name this title before the
     // target-biased parse is allowed to prove anything. Bias can refine an
@@ -1562,7 +1597,15 @@ fn contextual_release_matches_title_evidence(
 
     // Pass 2 — the target-biased parse confirms the anchor and supplies the
     // projection the acquisition pipeline actually consumes.
-    let contextual = crate::analyze_release_for_target(&parsed.raw_title, &evidence.parse_context);
+    let parsed_here;
+    let contextual = match target_analysis {
+        Some(analysis) => analysis,
+        None => {
+            parsed_here =
+                crate::analyze_release_for_target(&parsed.raw_title, &evidence.parse_context);
+            &parsed_here
+        }
+    };
     // Unresolved episode coverage does not invalidate an independently anchored
     // title. Numbering and unresolved-pack checks govern automatic acquisition.
     let best_candidate = contextual.best_candidate()?;
@@ -5015,6 +5058,36 @@ mod tests {
     use super::*;
     use scryer_domain::{MediaFacet, TaggedAlias, Title};
     use std::assert_matches;
+
+    #[test]
+    fn one_neutral_reading_carries_what_separate_reads_return() {
+        for raw in [
+            "Copper.Lantern.S02E05.1080p.WEB-DL.DDP5.1.H.264-GRP",
+            "Зарвик [S1] (2026) WEBRip 1080p-GRP RUS",
+            "Över Atlanten (2019) 1080p BluRay x264-GRP",
+            "[Grp] Copper Kiss (Douiro na Kiss) - 03 [1080p]",
+            "Signal.Runner.2049.2160p.UHD.BluRay.x265-GRP",
+            "",
+        ] {
+            let name = NeutralReleaseName::read(raw);
+            let (forms, forms_parsed) = crate::title_matching::relaxed::neutral_spelling_forms(raw);
+            let parsed = crate::parse_release_metadata(raw);
+            assert_eq!(name.spelling_forms, forms, "{raw}");
+            assert_eq!(name.spelling_parsed, forms_parsed, "{raw}");
+            assert_eq!(name.parsed, parsed, "{raw}");
+            // The anchors are those an independent neutral parse yields.
+            let separate_forms = if raw.is_ascii() {
+                Vec::new()
+            } else {
+                crate::title_matching::relaxed::neutral_spelling_forms(raw).0
+            };
+            assert_eq!(
+                name.anchors,
+                anchor_keys_from_neutral(raw, &parsed, &separate_forms),
+                "{raw}"
+            );
+        }
+    }
 
     #[test]
     fn cyrillic_bare_season_pack_preserves_neutral_title_identity() {
