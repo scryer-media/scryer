@@ -2099,6 +2099,8 @@ const nl: LocaleDictionary = {
     "Kon het afbeeldingsformaat niet bepalen.",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
     "Niet-ondersteund afbeeldingsformaat.",
+  "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
+    "Deze progressieve JPEG gebruikt een kleursubsampling die Scryer niet kan decoderen.",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "De image bevat geen herkende schijftitels.",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":

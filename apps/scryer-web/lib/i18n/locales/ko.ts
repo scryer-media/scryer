@@ -2083,6 +2083,8 @@ const ko: LocaleDictionary = {
     "이미지 형식을 감지하지 못했습니다.",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
     "지원되지 않는 이미지 형식입니다.",
+  "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
+    "이 프로그레시브 JPEG는 Scryer가 디코딩할 수 없는 색상 서브샘플링 방식을 사용합니다.",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "이미지에서 인식된 디스크 타이틀이 없습니다.",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":

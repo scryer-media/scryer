@@ -2116,6 +2116,8 @@ const ja: LocaleDictionary = {
     "画像の形式を検出できませんでした。",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
     "サポートされていない画像形式です。",
+  "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
+    "このプログレッシブ JPEG は、Scryer がデコードできない色のサブサンプリング方式を使用しています。",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "イメージに認識できるディスクタイトルがありません。",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":

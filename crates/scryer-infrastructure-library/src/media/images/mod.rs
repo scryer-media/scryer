@@ -1,6 +1,8 @@
 mod image_proxy_runtime;
 pub mod image_proxy_store;
 #[cfg(feature = "image-processing")]
+mod jpeg_sampling;
+#[cfg(feature = "image-processing")]
 pub mod processor;
 pub mod title_image_store;
 pub use image_proxy_runtime::{ImageProxyBlob, ImageProxyRuntime};

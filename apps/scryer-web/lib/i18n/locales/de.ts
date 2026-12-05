@@ -2117,6 +2117,8 @@ const de: LocaleDictionary = {
     "Das Bildformat konnte nicht erkannt werden.",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
     "Nicht unterstütztes Bildformat.",
+  "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
+    "Dieses progressive JPEG verwendet eine Farbunterabtastung, die Scryer nicht dekodieren kann.",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "Das Image enthält keine erkannten Disc-Titel.",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":

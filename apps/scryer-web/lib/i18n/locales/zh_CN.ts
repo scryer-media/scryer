@@ -1874,6 +1874,8 @@ const zh_CN: LocaleDictionary = {
     "此图片的像素数超过图片允许的上限。",
   "error.reason.MEDIA_IMAGE_FORMAT_DETECTION_FAILED": "无法检测图片格式。",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED": "不支持的图片格式。",
+  "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
+    "此渐进式 JPEG 使用了 Scryer 无法解码的色度子采样方式。",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "镜像中没有可辨识的光碟标题。",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":

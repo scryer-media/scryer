@@ -360,6 +360,9 @@ fn decode_artwork_with_format(bytes: &[u8]) -> AppResult<(SupportedImageFormat, 
                 "unsupported image format".to_string(),
             )
         })?;
+    if guessed_format == ImageFormat::Jpeg {
+        super::jpeg_sampling::refuse_unsupported_jpeg_sampling(bytes)?;
+    }
     let max_pixels = source_pixel_limit();
     refuse_oversized_dimensions(bytes, guessed_format, max_pixels)?;
     let decoded = decode_source_image(bytes, guessed_format, max_pixels)?;
@@ -558,6 +561,7 @@ fn encode_proxy_jpeg(bytes: &[u8], width: u32) -> AppResult<Vec<u8>> {
             "cached image is not a JPEG",
         ));
     }
+    super::jpeg_sampling::refuse_unsupported_jpeg_sampling(bytes)?;
     let mut reader = image::ImageReader::with_format(Cursor::new(bytes), ImageFormat::Jpeg);
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(16_384);
@@ -1463,6 +1467,23 @@ mod tests {
             refused.validation_reason(),
             Some(crate::error_reasons::MEDIA_TITLE_IMAGE_TOO_LARGE)
         );
+    }
+
+    #[test]
+    fn cached_progressive_jpeg_sampled_finer_across_than_its_first_component_is_refused() {
+        use crate::media::images::jpeg_sampling::tests::{Coding, synthetic_jpeg};
+        let refused = synthetic_jpeg(7, 9, &[(1, 1), (2, 2), (1, 1)], Coding::Progressive);
+        let error = encode_proxy_jpeg(&refused, 7).expect_err("finer chroma is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED)
+        );
+
+        let supported = synthetic_jpeg(7, 9, &[(2, 2), (1, 1), (1, 1)], Coding::Progressive);
+        artwork_pool(2)
+            .expect("artwork pool")
+            .install(|| encode_proxy_jpeg(&supported, 7))
+            .expect("4:2:0 still encodes");
     }
 
     /// A real JPEG whose frame header is rewritten to claim other dimensions.

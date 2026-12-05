@@ -2112,6 +2112,8 @@ const it: LocaleDictionary = {
     "Impossibile rilevare il formato dell'immagine.",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
     "Formato dell'immagine non supportato.",
+  "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
+    "Questo JPEG progressivo usa un sottocampionamento del colore che Scryer non può decodificare.",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "L'immagine non contiene titoli del disco riconosciuti.",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":

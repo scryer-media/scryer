@@ -12281,6 +12281,8 @@ const cs: LocaleDictionary = {
     "Formát obrázku se nepodařilo zjistit.",
   "error.reason.MEDIA_IMAGE_FORMAT_UNSUPPORTED":
     "Nepodporovaný formát obrázku.",
+  "error.reason.MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED":
+    "Tento progresivní JPEG používá podvzorkování barev, které Scryer neumí dekódovat.",
   "error.reason.MEDIA_IMAGE_NO_RECOGNIZED_DISC_TITLES":
     "Obraz neobsahuje žádné rozpoznané tituly disku.",
   "error.reason.MEDIA_IMAGE_PROXY_CONTENT_TYPE_MISMATCH":
