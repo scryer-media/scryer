@@ -7,7 +7,6 @@ use scryer_application::TitleImageProcessor;
 use scryer_image_processing::Rgba8;
 use scryer_image_processing::artwork::{encode_avif, resize, scaled_height};
 use scryer_image_processing::proxy::lanczos3;
-use scryer_image_processing::sample::{Filter, resample};
 
 use super::pixels::{encode_proxy_avif, proxy_picture};
 use crate::media::images::processor::HttpTitleImageProcessor;
@@ -177,31 +176,6 @@ async fn avif_matches_the_image_path_and_the_one_resize() {
             } else {
                 assert_eq!(new, one_resize_avif(&bytes, width), "{name} w{width}");
             }
-        }
-    }
-}
-
-#[test]
-fn resampling_matches_image_for_both_filters_and_directions() {
-    let source = Rgba8::from_vec(
-        53,
-        37,
-        (0..53 * 37 * 4).map(|i| (i * 13 % 253) as u8).collect(),
-    )
-    .unwrap();
-    let image_source = RgbaImage::from_raw(53, 37, source.as_bytes().to_vec()).unwrap();
-    for (filter, old_filter) in [
-        (Filter::Triangle, image::imageops::FilterType::Triangle),
-        (Filter::Lanczos3, image::imageops::FilterType::Lanczos3),
-    ] {
-        for (w, h) in [(17, 11), (53, 12), (20, 37), (90, 64), (1, 1), (53, 37)] {
-            let old = image::imageops::resize(&image_source, w, h, old_filter);
-            let new = resample(&source, w, h, filter).unwrap();
-            assert_eq!(
-                new.as_bytes(),
-                old.as_raw().as_slice(),
-                "{filter:?} {w}x{h}"
-            );
         }
     }
 }

@@ -23,9 +23,6 @@ mod lanczos_fixed_tests;
 // `image` dev-dependency, which the codec-free kernel build leaves out.
 #[cfg(all(test, feature = "codecs"))]
 mod lanczos_tests;
-pub mod linear_box;
-#[cfg(test)]
-mod linear_box_tests;
 pub mod orient;
 #[cfg(feature = "codecs")]
 pub mod png;
@@ -35,7 +32,6 @@ pub mod proxy;
 mod resample_reference;
 #[cfg(all(test, feature = "codecs"))]
 mod resize_bench;
-pub mod sample;
 
 #[cfg(feature = "codecs")]
 use error::decode_failed;
