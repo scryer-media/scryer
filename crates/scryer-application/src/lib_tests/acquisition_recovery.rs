@@ -412,12 +412,29 @@ async fn failed_grab_retries_standby_candidate(
         Some(standby_listing_stamped_at(standby_grabbed_at)),
         "initial",
     );
+    // The stub reports as a client that echoes the grab's download id, so
+    // that id, not the hash, is what the import will find the standby grab by.
     let identities = download_submissions.identities.lock().await;
     assert!(
-        identities
-            .values()
-            .any(|identity| { identity.download_id.as_deref() == Some(info_hash) })
+        identities.values().any(|identity| {
+            identity
+                .download_id
+                .as_deref()
+                .is_some_and(|id| id.starts_with("scryer-download:"))
+        }),
+        "{:?}",
+        identities.values().collect::<Vec<_>>()
     );
+    assert!(
+        !identities
+            .values()
+            .any(|identity| identity.download_id.as_deref() == Some(info_hash)),
+        "the torrent's hash no longer identifies the grab"
+    );
+    drop(identities);
+    // The submission keeps the hash the client accepted: terminal cleanup
+    // proves the client entry against it.
+    assert_eq!(standby_submission.info_hash.as_deref(), Some(info_hash));
 
     assert_eq!(
         download_client
