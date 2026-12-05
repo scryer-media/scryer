@@ -59,6 +59,11 @@ fn source_pixel_limit() -> u64 {
 }
 const AVIF_SPEED: u8 = 4;
 const AVIF_QUALITY: u8 = 85;
+/// Backgrounds are large and shown behind other content, so they encode
+/// faster and smaller than posters. Only new encodes use this: a stored
+/// variant is re-encoded only when its source changes or it is missing.
+const BACKGROUND_AVIF_SPEED: u8 = 7;
+const BACKGROUND_AVIF_QUALITY: u8 = 80;
 const PROXY_AVIF_SPEED: u8 = 10;
 const PROXY_AVIF_QUALITY: u8 = 60;
 /// Thread name prefix of the artwork workers; short enough that the index
@@ -309,7 +314,7 @@ impl HttpTitleImageProcessor {
         let (source_width, source_height) = rgba.dimensions();
 
         let variants = if self.avif_enabled {
-            build_requested_variants(&rgba, &variant_specs)?
+            build_requested_variants(&rgba, kind, &variant_specs)?
         } else {
             Vec::new()
         };
@@ -612,19 +617,46 @@ fn encode_proxy_jpeg(bytes: &[u8], width: u32) -> AppResult<Vec<u8>> {
 
 fn build_requested_variants(
     rgba: &RgbaImage,
+    kind: TitleImageKind,
     variant_specs: &[TitleImageVariantSpec],
 ) -> AppResult<Vec<TitleImageVariantRecord>> {
+    let (speed, quality) = avif_settings(kind);
     let mut variants = Vec::with_capacity(variant_specs.len());
     for spec in variant_specs {
-        variants.push(build_width_variant(rgba, &spec.variant_key, spec.width)?);
+        variants.push(build_width_variant_with(
+            rgba,
+            &spec.variant_key,
+            spec.width,
+            speed,
+            quality,
+        )?);
     }
     Ok(variants)
 }
 
+/// rav1e speed and quality for one kind of title artwork.
+fn avif_settings(kind: TitleImageKind) -> (u8, u8) {
+    match kind {
+        TitleImageKind::Poster => (AVIF_SPEED, AVIF_QUALITY),
+        TitleImageKind::Fanart => (BACKGROUND_AVIF_SPEED, BACKGROUND_AVIF_QUALITY),
+    }
+}
+
+/// A poster variant at the poster speed and quality.
 pub(crate) fn build_width_variant(
     rgba: &RgbaImage,
     variant_key: &str,
     target_width: u32,
+) -> AppResult<TitleImageVariantRecord> {
+    build_width_variant_with(rgba, variant_key, target_width, AVIF_SPEED, AVIF_QUALITY)
+}
+
+fn build_width_variant_with(
+    rgba: &RgbaImage,
+    variant_key: &str,
+    target_width: u32,
+    speed: u8,
+    quality: u8,
 ) -> AppResult<TitleImageVariantRecord> {
     let (source_width, source_height) = rgba.dimensions();
     let actual_width = source_width.min(target_width);
@@ -633,10 +665,10 @@ pub(crate) fn build_width_variant(
         // No resize is needed. `encode_avif` only borrows the pixels, so encode
         // the shared source directly instead of deep-copying the whole RGBA
         // buffer for each variant that happens to be >= the source width.
-        encode_avif(rgba, AVIF_SPEED, AVIF_QUALITY)?
+        encode_avif(rgba, speed, quality)?
     } else {
         let variant_image = resize_rgba_linear_box(rgba, actual_width, actual_height)?;
-        encode_avif(&variant_image, AVIF_SPEED, AVIF_QUALITY)?
+        encode_avif(&variant_image, speed, quality)?
     };
     Ok(TitleImageVariantRecord {
         variant_key: variant_key.to_string(),
@@ -952,6 +984,7 @@ mod tests {
                 .is_err()
         );
         assert_eq!((AVIF_SPEED, AVIF_QUALITY), (4, 85));
+        assert_eq!((BACKGROUND_AVIF_SPEED, BACKGROUND_AVIF_QUALITY), (7, 80));
         assert_eq!((PROXY_AVIF_SPEED, PROXY_AVIF_QUALITY), (10, 60));
     }
 
@@ -1285,6 +1318,50 @@ mod tests {
             .map(|variant| (variant.variant_key.clone(), (variant.width, variant.height)))
             .collect::<HashMap<_, _>>();
         assert_eq!(widths.get("w1280"), Some(&(800, 1200)));
+    }
+
+    #[test]
+    fn backgrounds_encode_at_background_settings_and_posters_at_poster_settings() {
+        let processor = HttpTitleImageProcessor::new_for_tests(true);
+        let source = RgbaImage::from_fn(64, 96, |x, y| {
+            image::Rgba([(x * 4) as u8, (y * 2) as u8, 90, 255])
+        });
+        let mut png = Vec::new();
+        DynamicImage::ImageRgba8(source.clone())
+            .write_to(&mut Cursor::new(&mut png), ImageFormat::Png)
+            .expect("png");
+        let spec = || {
+            vec![TitleImageVariantSpec {
+                variant_key: "w128".to_string(),
+                width: 128,
+            }]
+        };
+        let (background, poster) = artwork_pool(2).expect("artwork pool").install(|| {
+            (
+                encode_avif(&source, BACKGROUND_AVIF_SPEED, BACKGROUND_AVIF_QUALITY)
+                    .expect("background encode"),
+                encode_avif(&source, AVIF_SPEED, AVIF_QUALITY).expect("poster encode"),
+            )
+        });
+        assert_ne!(background, poster);
+        let fanart = processor
+            .process_bytes_for_tests(
+                TitleImageKind::Fanart,
+                "https://example.com/background.png",
+                &png,
+                spec(),
+            )
+            .expect("fanart");
+        assert_eq!(fanart.variants[0].bytes, background);
+        let poster_result = processor
+            .process_bytes_for_tests(
+                TitleImageKind::Poster,
+                "https://example.com/poster.png",
+                &png,
+                spec(),
+            )
+            .expect("poster");
+        assert_eq!(poster_result.variants[0].bytes, poster);
     }
 
     #[test]
