@@ -1,6 +1,6 @@
 //! Stable reasons for conditions raised at this infrastructure boundary.
 
-/// artwork worker count must be two or four
+/// artwork worker count must be between one and four
 pub const MEDIA_ARTWORK_WORKER_COUNT_INVALID: &str = "MEDIA_ARTWORK_WORKER_COUNT_INVALID";
 
 /// batch size must be greater than 0

@@ -1,3 +1,5 @@
+#[cfg(all(test, feature = "image-processing"))]
+mod artwork_pool_tests;
 #[cfg(feature = "image-processing")]
 #[cfg_attr(
     not(test),

@@ -35,7 +35,7 @@ pub(crate) const OVERLAY_PASS_PAGE: usize = 200;
 /// Length of the `?v=` version token, matching the stored-image route.
 const PRESENTED_VERSION_LEN: usize = 16;
 /// Titles rendered at once. The renders run on the artwork pool, which has
-/// two or four workers; this keeps each busy without holding more decoded
+/// one to four workers; this keeps each busy without holding more decoded
 /// posters in memory than it can work on.
 const RENDERS_IN_FLIGHT: usize = 4;
 /// Finished renders recorded in one write while a page is still drawing.
