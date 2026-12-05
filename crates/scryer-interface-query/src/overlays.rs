@@ -1,20 +1,21 @@
 //! Poster overlay reads: settings, per-library enablement, templates and
 //! progress, plus template validation and previews.
 
-use async_graphql::{Context, ID, Object, Result as GqlResult};
+use async_graphql::{Context, ID, Lookahead, Object, Result as GqlResult};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use scryer_application::AppError;
 use scryer_application::overlays::{
-    OverlayDiskEstimateParts, OverviewTemplates, PosterOverlayOverviewParts,
+    EpisodeMasterCountParts, OverlayDiskEstimateParts, OverviewTemplates,
+    PosterOverlayOverviewParts,
 };
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::types::{
     PlexCollectionListPayload, PlexCollectionPosterInput, PlexCollectionPosterPreviewPayload,
-    PosterOverlayDiskEstimatePayload, PosterOverlayOverviewPayload, PosterOverlayPassPayload,
-    PosterOverlayTemplatePayload, PosterOverlayTemplatePreviewPayload,
-    PosterOverlayTemplateValidationPayload, PosterPushTargetPayload,
-    PreviewPosterOverlayTemplateInput,
+    PosterOverlayDiskEstimatePayload, PosterOverlayEpisodeMastersPayload,
+    PosterOverlayOverviewPayload, PosterOverlayPassPayload, PosterOverlayTemplatePayload,
+    PosterOverlayTemplatePreviewPayload, PosterOverlayTemplateValidationPayload,
+    PosterPushTargetPayload, PreviewPosterOverlayTemplateInput,
 };
 
 /// A refusal shown inside a payload: its sentence and its reason code.
@@ -25,6 +26,19 @@ fn refusal(error: &AppError) -> Option<(String, Option<String>)> {
             message, reason, ..
         } => Some((message.clone(), Some((*reason).to_string()))),
         _ => None,
+    }
+}
+
+/// The parts of the episode master counts a selection needs: the episode
+/// walk only for `withFile`, `ready` or `pending`.
+fn episode_master_parts(selected: &Lookahead<'_>) -> EpisodeMasterCountParts {
+    EpisodeMasterCountParts {
+        episodes: ["withFile", "ready", "pending"]
+            .into_iter()
+            .any(|field| selected.field(field).exists()),
+        failures: ["failed", "topFailureReason"]
+            .into_iter()
+            .any(|field| selected.field(field).exists()),
     }
 }
 
@@ -80,6 +94,24 @@ impl PosterOverlayQueries {
             .await
             .map_err(to_gql_error)?;
         Ok(estimate.into())
+    }
+
+    /// Episode master progress in every library with episode overlays on.
+    /// Selecting `failed` or `topFailureReason` reads the failed masters
+    /// only. Selecting `withFile`, `ready` or `pending` counts every episode
+    /// of those libraries, so ask for them only on an operator's request.
+    /// Requires catalog or library settings access.
+    async fn poster_overlay_episode_masters(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Vec<PosterOverlayEpisodeMastersPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let counts = app
+            .poster_overlay_episode_masters(&actor, episode_master_parts(&ctx.look_ahead()))
+            .await
+            .map_err(to_gql_error)?;
+        Ok(counts.into_iter().map(Into::into).collect())
     }
 
     /// One custom template with its SVG, for editing; null when there is no
@@ -264,5 +296,64 @@ impl PosterOverlayQueries {
                 None => Err(to_gql_error(error)),
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod episode_master_selection_tests {
+    use super::episode_master_parts;
+    use async_graphql::{Context, EmptyMutation, EmptySubscription, Object, Schema, SimpleObject};
+
+    #[derive(SimpleObject)]
+    struct Counts {
+        with_file: i64,
+        ready: i64,
+        failed: i64,
+        pending: i64,
+        top_failure_reason: Option<String>,
+    }
+
+    struct Query;
+
+    #[Object]
+    impl Query {
+        /// Answers with the parts the selection asks for, through the
+        /// resolver's own mapping.
+        async fn counts(&self, ctx: &Context<'_>) -> Vec<Counts> {
+            let parts = episode_master_parts(&ctx.look_ahead());
+            let flag = |on: bool| i64::from(on);
+            vec![Counts {
+                with_file: flag(parts.episodes),
+                ready: flag(parts.episodes),
+                failed: flag(parts.failures),
+                pending: flag(parts.episodes),
+                top_failure_reason: None,
+            }]
+        }
+    }
+
+    async fn parts_for(selection: &str) -> (bool, bool) {
+        let schema = Schema::new(Query, EmptyMutation, EmptySubscription);
+        let response = schema
+            .execute(format!("{{ counts {{ {selection} }} }}"))
+            .await;
+        assert!(response.errors.is_empty(), "{:?}", response.errors);
+        let json = response.data.into_json().unwrap();
+        let row = &json["counts"][0];
+        let episodes = ["withFile", "ready", "pending"]
+            .iter()
+            .any(|field| row[*field] == 1);
+        let failures = row["failed"] == 1;
+        (episodes, failures)
+    }
+
+    #[tokio::test]
+    async fn only_the_episode_fields_ask_for_the_episode_walk() {
+        assert_eq!(parts_for("failed topFailureReason").await, (false, true));
+        assert_eq!(parts_for("topFailureReason").await.0, false);
+        assert_eq!(parts_for("failed").await, (false, true));
+        assert_eq!(parts_for("withFile failed").await, (true, true));
+        assert_eq!(parts_for("ready").await.0, true);
+        assert_eq!(parts_for("pending").await.0, true);
     }
 }

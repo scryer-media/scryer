@@ -14386,6 +14386,8 @@ const pt_BR: LocaleDictionary = {
     "O logotipo deve vir do provedor ou de um upload, ou ficar sem logotipo.",
   "settings.posterOverlays.refusal.episodeFacetUnsupported":
     "As sobreposições de episódios são apenas para bibliotecas de séries e anime.",
+  "settings.posterOverlays.refusal.episodeStillFetchFailed":
+    "Não foi possível obter a imagem do episódio. Uma nova tentativa será feita mais tarde.",
   "settings.posterOverlays.revertAll": "Restaurar todos os originais",
   "settings.posterOverlays.revertConfirmTitle": "Restaurar todos os pôsteres?",
   "settings.posterOverlays.revertConfirm":
@@ -14418,6 +14420,24 @@ const pt_BR: LocaleDictionary = {
     "Estimando o espaço em disco…",
   "settings.posterOverlays.diskEstimateError":
     "Não foi possível estimar o espaço em disco.",
+  "settings.posterOverlays.episodeStillsTitle":
+    "Imagens de episódios",
+  "settings.posterOverlays.episodeStillsHelp":
+    "O Scryer guarda uma cópia da imagem de cada episódio para desenhar as sobreposições de episódios. A contagem lê todos os episódios dessas bibliotecas, então só é feita quando você pede.",
+  "settings.posterOverlays.episodeStillsFailed":
+    "Falha ao obter: {{count}}. Motivo mais comum: {{reason}}",
+  "settings.posterOverlays.episodeStillsNoFailures":
+    "Nenhuma falha ao obter.",
+  "settings.posterOverlays.episodeStillsCount":
+    "Contar episódios",
+  "settings.posterOverlays.episodeStillsCounting":
+    "Contando…",
+  "settings.posterOverlays.episodeStillsCounts":
+    "Episódios com arquivo: {{withFile}}. Imagens guardadas: {{ready}}. Aguardando: {{pending}}.",
+  "settings.posterOverlays.episodeStillsLoadError":
+    "Não foi possível carregar o andamento das imagens de episódios.",
+  "settings.posterOverlays.episodeStillsCountError":
+    "Não foi possível contar os episódios.",
   "settings.posterOverlays.turnOn":
     "Ligar",
   "settings.posterOverlays.builtinTemplate": "Embutido",

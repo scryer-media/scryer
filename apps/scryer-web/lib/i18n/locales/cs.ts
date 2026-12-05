@@ -14035,6 +14035,8 @@ const cs: LocaleDictionary = {
     "Logo musí pocházet od poskytovatele nebo z nahraného souboru, případně být vynecháno.",
   "settings.posterOverlays.refusal.episodeFacetUnsupported":
     "Překryvy epizod jsou jen pro knihovny seriálů a anime.",
+  "settings.posterOverlays.refusal.episodeStillFetchFailed":
+    "Snímek epizody se nepodařilo stáhnout. Zkusí se to znovu později.",
   "settings.posterOverlays.revertAll": "Vrátit vše na originály",
   "settings.posterOverlays.revertConfirmTitle": "Vrátit všechny plakáty?",
   "settings.posterOverlays.revertConfirm":
@@ -14066,6 +14068,24 @@ const cs: LocaleDictionary = {
     "Odhaduje se místo na disku…",
   "settings.posterOverlays.diskEstimateError":
     "Místo na disku se nepodařilo odhadnout.",
+  "settings.posterOverlays.episodeStillsTitle":
+    "Snímky epizod",
+  "settings.posterOverlays.episodeStillsHelp":
+    "Scryer si uchovává kopii snímku každé epizody, na který kreslí překryvy epizod. Počítání čte všechny epizody v těchto knihovnách, proto se spouští jen na vyžádání.",
+  "settings.posterOverlays.episodeStillsFailed":
+    "Nepodařilo se stáhnout: {{count}}. Nejčastěji: {{reason}}",
+  "settings.posterOverlays.episodeStillsNoFailures":
+    "Žádná neúspěšná stažení.",
+  "settings.posterOverlays.episodeStillsCount":
+    "Spočítat epizody",
+  "settings.posterOverlays.episodeStillsCounting":
+    "Počítání…",
+  "settings.posterOverlays.episodeStillsCounts":
+    "Epizody se souborem: {{withFile}}. Uložené snímky: {{ready}}. Čeká: {{pending}}.",
+  "settings.posterOverlays.episodeStillsLoadError":
+    "Stav snímků epizod se nepodařilo načíst.",
+  "settings.posterOverlays.episodeStillsCountError":
+    "Epizody se nepodařilo spočítat.",
   "settings.posterOverlays.turnOn":
     "Zapnout",
   "settings.posterOverlays.builtinTemplate": "Vestavěná",

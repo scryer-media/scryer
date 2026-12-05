@@ -6,13 +6,13 @@ use chrono::{DateTime, Utc};
 use scryer_application::AppError;
 use scryer_application::overlays::reasons;
 use scryer_application::overlays::{
-    CHANNEL_LAYOUTS, ItemArtworkKind, ItemBadgeCounts, LogoChoice, OverlayAudio,
-    OverlayDiskEstimate, OverlayDiskUsage, OverlayHdr, OverlayResolution, OverlaySampleValues,
-    OverlaySeriesStatus, OverlaySource, OverlayVideoCodec, PlexCollectionListStatus,
-    PosterCountdownStyle, PosterOverlayLibraryConfig, PosterOverlayOverview,
-    PosterOverlayPassProgress, PosterOverlayPreviewChoice, PosterOverlaySettings,
-    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushTarget, TEMPLATE_FIELDS,
-    TEMPLATE_SPEC_VERSION, episode_overlays_offered,
+    CHANNEL_LAYOUTS, EpisodeMasterLibraryCounts, ItemArtworkKind, ItemBadgeCounts, LogoChoice,
+    OverlayAudio, OverlayDiskEstimate, OverlayDiskUsage, OverlayHdr, OverlayResolution,
+    OverlaySampleValues, OverlaySeriesStatus, OverlaySource, OverlayVideoCodec,
+    PlexCollectionListStatus, PosterCountdownStyle, PosterOverlayLibraryConfig,
+    PosterOverlayOverview, PosterOverlayPassProgress, PosterOverlayPreviewChoice,
+    PosterOverlaySettings, PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushTarget,
+    TEMPLATE_FIELDS, TEMPLATE_SPEC_VERSION, episode_overlays_offered,
 };
 use scryer_domain::{MediaFacet, MediaServerProvider};
 
@@ -361,6 +361,39 @@ impl From<OverlayDiskEstimate> for PosterOverlayDiskEstimatePayload {
             library_id: ID(value.library_id),
             posters: value.posters.into(),
             episodes: value.episodes.map(Into::into),
+        }
+    }
+}
+
+/// Episode master progress in one library with episode overlays on: the
+/// copies of upstream episode stills Scryer keeps to draw episode overlays
+/// from.
+#[derive(SimpleObject, Clone)]
+#[graphql(name = "PosterOverlayEpisodeMasters")]
+pub struct PosterOverlayEpisodeMastersPayload {
+    /// The library's identifier.
+    pub library_id: ID,
+    /// Episodes with a file.
+    pub with_file: Long,
+    /// Of those, episodes whose still is kept.
+    pub ready: Long,
+    /// Of those, episodes whose last still fetch failed.
+    pub failed: Long,
+    /// Of those, episodes with an upstream still not fetched yet.
+    pub pending: Long,
+    /// The reason code most failed fetches carry, or null when none failed.
+    pub top_failure_reason: Option<String>,
+}
+
+impl From<EpisodeMasterLibraryCounts> for PosterOverlayEpisodeMastersPayload {
+    fn from(value: EpisodeMasterLibraryCounts) -> Self {
+        Self {
+            library_id: ID(value.library_id),
+            with_file: Long(value.with_file),
+            ready: Long(value.ready),
+            failed: Long(value.failed),
+            pending: Long(value.pending),
+            top_failure_reason: value.top_failure_reason,
         }
     }
 }

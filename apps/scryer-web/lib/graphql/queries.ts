@@ -6787,6 +6787,22 @@ export const posterOverlayEpisodeDiskEstimateQuery = `query PosterOverlayEpisode
   posterOverlayDiskEstimate(libraryId: $libraryId) { episodes { items bytes } }
 }`;
 
+/**
+ * Episode stills that failed to fetch, per library with episode overlays on,
+ * read when the overlay settings open. Reads the failed rows only.
+ */
+export const posterOverlayEpisodeMasterFailuresQuery = `query PosterOverlayEpisodeMasterFailures {
+  posterOverlayEpisodeMasters { libraryId failed topFailureReason }
+}`;
+
+/**
+ * Episode still counts per library, read only when the operator asks for
+ * them: the server counts every episode of those libraries.
+ */
+export const posterOverlayEpisodeMasterCountsQuery = `query PosterOverlayEpisodeMasterCounts {
+  posterOverlayEpisodeMasters { libraryId withFile ready pending }
+}`;
+
 /** One template with its SVG, when it is opened for editing. */
 export const posterOverlayTemplateQuery = `query PosterOverlayTemplate($id: ID!) {
   posterOverlayTemplate(id: $id) { id name svg }

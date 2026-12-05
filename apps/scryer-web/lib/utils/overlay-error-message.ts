@@ -1,5 +1,6 @@
 import type { Translate } from "@/components/root/types";
 import {
+  ERROR_REASON_KEYS,
   graphQlErrorExtension,
   userFacingGraphQlErrorMessage,
 } from "../graphql/error-message.ts";
@@ -44,7 +45,22 @@ export const OVERLAY_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "settings.posterOverlays.refusal.collectionLogoSourceUnknown",
   OVERLAY_EPISODE_FACET_UNSUPPORTED:
     "settings.posterOverlays.refusal.episodeFacetUnsupported",
+  OVERLAY_EPISODE_STILL_FETCH_FAILED:
+    "settings.posterOverlays.refusal.episodeStillFetchFailed",
 };
+
+/**
+ * The translation key for why episode stills failed to fetch. A failed
+ * fetch carries an overlay reason or the reason of the artwork fetch it
+ * went through; a code this client does not know reads as a failed fetch.
+ */
+export function episodeStillFailureKey(reason: string | null | undefined): string {
+  return (
+    overlayReasonKey(reason) ??
+    (reason && Object.hasOwn(ERROR_REASON_KEYS, reason) ? ERROR_REASON_KEYS[reason] : null) ??
+    OVERLAY_REFUSAL_KEYS.OVERLAY_EPISODE_STILL_FETCH_FAILED
+  );
+}
 
 /** The translation key for a reason code, if this client knows it. */
 export function overlayReasonKey(reason: string | null | undefined): string | null {

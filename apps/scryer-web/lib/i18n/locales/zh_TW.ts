@@ -12783,6 +12783,8 @@ const zh_TW: LocaleDictionary = {
     "標誌必須來自提供者或上傳的圖片，或者不使用標誌。",
   "settings.posterOverlays.refusal.episodeFacetUnsupported":
     "單集疊加層僅適用於影集和動畫媒體庫。",
+  "settings.posterOverlays.refusal.episodeStillFetchFailed":
+    "無法擷取該集劇照。稍後會再次嘗試。",
   "settings.posterOverlays.revertAll": "全部還原為原圖",
   "settings.posterOverlays.revertConfirmTitle": "還原所有海報？",
   "settings.posterOverlays.revertConfirm":
@@ -12813,6 +12815,24 @@ const zh_TW: LocaleDictionary = {
     "正在估算磁碟空間…",
   "settings.posterOverlays.diskEstimateError":
     "無法估算磁碟空間。",
+  "settings.posterOverlays.episodeStillsTitle":
+    "單集劇照",
+  "settings.posterOverlays.episodeStillsHelp":
+    "Scryer 會保留每一集劇照的副本，用來繪製單集疊加層。統計會讀取這些媒體庫中的每一集，因此只會在你要求時執行。",
+  "settings.posterOverlays.episodeStillsFailed":
+    "擷取失敗：{{count}}。最常見原因：{{reason}}",
+  "settings.posterOverlays.episodeStillsNoFailures":
+    "沒有擷取失敗的劇照。",
+  "settings.posterOverlays.episodeStillsCount":
+    "統計單集",
+  "settings.posterOverlays.episodeStillsCounting":
+    "正在統計…",
+  "settings.posterOverlays.episodeStillsCounts":
+    "有檔案的單集：{{withFile}}。已保留劇照：{{ready}}。等待中：{{pending}}。",
+  "settings.posterOverlays.episodeStillsLoadError":
+    "無法載入單集劇照進度。",
+  "settings.posterOverlays.episodeStillsCountError":
+    "無法統計單集。",
   "settings.posterOverlays.turnOn":
     "開啟",
   "settings.posterOverlays.builtinTemplate": "內建",

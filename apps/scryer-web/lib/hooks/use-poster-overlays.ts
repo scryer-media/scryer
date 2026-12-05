@@ -14,6 +14,8 @@ import {
 } from "@/lib/graphql/mutations";
 import {
   posterOverlayEpisodeDiskEstimateQuery,
+  posterOverlayEpisodeMasterCountsQuery,
+  posterOverlayEpisodeMasterFailuresQuery,
   posterOverlayPassQuery,
   posterOverlayPosterDiskEstimateQuery,
   posterOverlayProgressQuery,
@@ -28,6 +30,8 @@ import type {
   PosterOverlayCounts,
   PosterOverlayDiskUsage,
   PosterOverlayDiskEstimate,
+  PosterOverlayEpisodeMasterCounts,
+  PosterOverlayEpisodeMasterFailures,
   PosterOverlayOverview,
   PosterOverlayPass,
   PosterOverlaySettings,
@@ -549,6 +553,82 @@ export function usePosterPushTargets(active: boolean) {
   );
 
   return { targets, loadError, busy, reload, setPush };
+}
+
+/**
+ * Episode still progress for the libraries in `libraryIds` (those with
+ * episode overlays on). The failures are read when the list is first given
+ * or changes; the counts per library walk every episode on the server, so
+ * they are read only when `count` is called, once per call, and kept until
+ * the next call. Nothing polls.
+ */
+export function usePosterOverlayEpisodeMasters(libraryIds: readonly string[]) {
+  const client = useClient();
+  const [failures, setFailures] = React.useState<
+    ReadonlyMap<string, PosterOverlayEpisodeMasterFailures>
+  >(new Map());
+  const [failuresError, setFailuresError] = React.useState(false);
+  const [counts, setCounts] = React.useState<
+    ReadonlyMap<string, PosterOverlayEpisodeMasterCounts> | null
+  >(null);
+  const [counting, setCounting] = React.useState(false);
+  const [countsError, setCountsError] = React.useState(false);
+  const countingRef = React.useRef(false);
+  const librariesKey = libraryIds.join("\n");
+
+  React.useEffect(() => {
+    if (librariesKey === "") {
+      return;
+    }
+    let cancelled = false;
+    void client
+      .query(posterOverlayEpisodeMasterFailuresQuery, {}, { requestPolicy: "network-only" })
+      .toPromise()
+      .then((result) => {
+        if (cancelled) {
+          return;
+        }
+        const rows = result.data?.posterOverlayEpisodeMasters as
+          | PosterOverlayEpisodeMasterFailures[]
+          | undefined;
+        if (result.error || !rows) {
+          setFailuresError(true);
+          return;
+        }
+        setFailures(new Map(rows.map((row) => [row.libraryId, row])));
+        setFailuresError(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [client, librariesKey]);
+
+  const count = React.useCallback(async () => {
+    if (countingRef.current) {
+      return;
+    }
+    countingRef.current = true;
+    setCounting(true);
+    try {
+      const result = await client
+        .query(posterOverlayEpisodeMasterCountsQuery, {}, { requestPolicy: "network-only" })
+        .toPromise();
+      const rows = result.data?.posterOverlayEpisodeMasters as
+        | PosterOverlayEpisodeMasterCounts[]
+        | undefined;
+      if (result.error || !rows) {
+        setCountsError(true);
+        return;
+      }
+      setCounts(new Map(rows.map((row) => [row.libraryId, row])));
+      setCountsError(false);
+    } finally {
+      countingRef.current = false;
+      setCounting(false);
+    }
+  }, [client]);
+
+  return { failures, failuresError, counts, counting, countsError, count };
 }
 
 /** How often the page checks on a running rebuild. */

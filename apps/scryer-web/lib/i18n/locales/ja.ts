@@ -14219,6 +14219,8 @@ const ja: LocaleDictionary = {
     "ロゴはプロバイダーのものかアップロードしたものを使うか、ロゴなしにしてください。",
   "settings.posterOverlays.refusal.episodeFacetUnsupported":
     "エピソードオーバーレイはシリーズとアニメのライブラリでのみ使えます。",
+  "settings.posterOverlays.refusal.episodeStillFetchFailed":
+    "エピソード画像を取得できませんでした。後で再試行されます。",
   "settings.posterOverlays.revertAll": "すべて元に戻す",
   "settings.posterOverlays.revertConfirmTitle":
     "すべてのポスターを元に戻しますか？",
@@ -14251,6 +14253,24 @@ const ja: LocaleDictionary = {
     "ディスク容量を推定しています…",
   "settings.posterOverlays.diskEstimateError":
     "ディスク容量を推定できませんでした。",
+  "settings.posterOverlays.episodeStillsTitle":
+    "エピソード画像",
+  "settings.posterOverlays.episodeStillsHelp":
+    "Scryer はエピソードオーバーレイを描くために、各エピソードの画像のコピーを保持します。集計はこれらのライブラリのすべてのエピソードを読み込むため、要求したときにだけ実行されます。",
+  "settings.posterOverlays.episodeStillsFailed":
+    "取得失敗: {{count}}。主な理由: {{reason}}",
+  "settings.posterOverlays.episodeStillsNoFailures":
+    "取得に失敗したものはありません。",
+  "settings.posterOverlays.episodeStillsCount":
+    "エピソードを集計",
+  "settings.posterOverlays.episodeStillsCounting":
+    "集計中…",
+  "settings.posterOverlays.episodeStillsCounts":
+    "ファイルのあるエピソード: {{withFile}}。保持済みの画像: {{ready}}。待機中: {{pending}}。",
+  "settings.posterOverlays.episodeStillsLoadError":
+    "エピソード画像の状況を読み込めませんでした。",
+  "settings.posterOverlays.episodeStillsCountError":
+    "エピソードを集計できませんでした。",
   "settings.posterOverlays.turnOn":
     "オンにする",
   "settings.posterOverlays.builtinTemplate": "組み込み",

@@ -13870,6 +13870,8 @@ const ko: LocaleDictionary = {
     "로고는 제공자 로고나 업로드한 이미지를 쓰거나, 로고 없이 두어야 합니다.",
   "settings.posterOverlays.refusal.episodeFacetUnsupported":
     "에피소드 오버레이는 시리즈와 애니메이션 라이브러리에서만 사용할 수 있습니다.",
+  "settings.posterOverlays.refusal.episodeStillFetchFailed":
+    "에피소드 이미지를 가져올 수 없습니다. 나중에 다시 시도합니다.",
   "settings.posterOverlays.revertAll": "모두 원본으로 되돌리기",
   "settings.posterOverlays.revertConfirmTitle": "모든 포스터를 되돌릴까요?",
   "settings.posterOverlays.revertConfirm":
@@ -13901,6 +13903,24 @@ const ko: LocaleDictionary = {
     "디스크 공간을 예상하는 중…",
   "settings.posterOverlays.diskEstimateError":
     "디스크 공간을 예상할 수 없습니다.",
+  "settings.posterOverlays.episodeStillsTitle":
+    "에피소드 이미지",
+  "settings.posterOverlays.episodeStillsHelp":
+    "Scryer는 에피소드 오버레이를 그리기 위해 각 에피소드 이미지의 사본을 보관합니다. 집계는 이 라이브러리의 모든 에피소드를 읽으므로 요청할 때만 실행됩니다.",
+  "settings.posterOverlays.episodeStillsFailed":
+    "가져오기 실패: {{count}}. 가장 흔한 이유: {{reason}}",
+  "settings.posterOverlays.episodeStillsNoFailures":
+    "가져오기에 실패한 항목이 없습니다.",
+  "settings.posterOverlays.episodeStillsCount":
+    "에피소드 집계",
+  "settings.posterOverlays.episodeStillsCounting":
+    "집계 중…",
+  "settings.posterOverlays.episodeStillsCounts":
+    "파일이 있는 에피소드: {{withFile}}. 보관된 이미지: {{ready}}. 대기 중: {{pending}}.",
+  "settings.posterOverlays.episodeStillsLoadError":
+    "에피소드 이미지 상태를 불러올 수 없습니다.",
+  "settings.posterOverlays.episodeStillsCountError":
+    "에피소드를 집계할 수 없습니다.",
   "settings.posterOverlays.turnOn":
     "켜기",
   "settings.posterOverlays.builtinTemplate": "기본 제공",

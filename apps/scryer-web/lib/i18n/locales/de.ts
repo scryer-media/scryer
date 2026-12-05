@@ -14424,6 +14424,8 @@ const de: LocaleDictionary = {
     "Das Logo muss vom Anbieter oder aus einem Upload stammen oder weggelassen werden.",
   "settings.posterOverlays.refusal.episodeFacetUnsupported":
     "Episoden-Overlays gibt es nur für Serien- und Anime-Bibliotheken.",
+  "settings.posterOverlays.refusal.episodeStillFetchFailed":
+    "Das Episodenbild konnte nicht abgerufen werden. Es wird später erneut versucht.",
   "settings.posterOverlays.revertAll": "Alle auf Originale zurücksetzen",
   "settings.posterOverlays.revertConfirmTitle": "Alle Poster zurücksetzen?",
   "settings.posterOverlays.revertConfirm":
@@ -14455,6 +14457,24 @@ const de: LocaleDictionary = {
     "Speicherplatz wird geschätzt…",
   "settings.posterOverlays.diskEstimateError":
     "Der Speicherplatz konnte nicht geschätzt werden.",
+  "settings.posterOverlays.episodeStillsTitle":
+    "Episodenbilder",
+  "settings.posterOverlays.episodeStillsHelp":
+    "Scryer behält eine Kopie des Bildes jeder Episode, um darauf Episoden-Overlays zu zeichnen. Das Zählen liest jede Episode dieser Bibliotheken und läuft daher nur auf Anfrage.",
+  "settings.posterOverlays.episodeStillsFailed":
+    "Abruf fehlgeschlagen: {{count}}. Am häufigsten: {{reason}}",
+  "settings.posterOverlays.episodeStillsNoFailures":
+    "Keine fehlgeschlagenen Abrufe.",
+  "settings.posterOverlays.episodeStillsCount":
+    "Episoden zählen",
+  "settings.posterOverlays.episodeStillsCounting":
+    "Wird gezählt…",
+  "settings.posterOverlays.episodeStillsCounts":
+    "Episoden mit Datei: {{withFile}}. Gespeicherte Bilder: {{ready}}. Ausstehend: {{pending}}.",
+  "settings.posterOverlays.episodeStillsLoadError":
+    "Der Stand der Episodenbilder konnte nicht geladen werden.",
+  "settings.posterOverlays.episodeStillsCountError":
+    "Die Episoden konnten nicht gezählt werden.",
   "settings.posterOverlays.turnOn":
     "Einschalten",
   "settings.posterOverlays.builtinTemplate": "Integriert",

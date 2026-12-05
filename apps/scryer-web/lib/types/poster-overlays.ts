@@ -80,6 +80,25 @@ export type PosterOverlayDiskEstimate = {
   episodes?: PosterOverlayDiskUsage | null;
 };
 
+/** Episode stills that failed to fetch in one library. */
+export type PosterOverlayEpisodeMasterFailures = {
+  libraryId: string;
+  failed: number;
+  /** The reason code most failures carry; null when none failed. */
+  topFailureReason: string | null;
+};
+
+/** Episode still counts in one library, read on the operator's request. */
+export type PosterOverlayEpisodeMasterCounts = {
+  libraryId: string;
+  /** Episodes with a file. */
+  withFile: number;
+  /** Of those, episodes whose still is kept. */
+  ready: number;
+  /** Of those, episodes with a still not fetched yet. */
+  pending: number;
+};
+
 /** Which of a library's overlay switches is being turned on. */
 export type PosterOverlaySwitch = "posters" | "episodes";
 

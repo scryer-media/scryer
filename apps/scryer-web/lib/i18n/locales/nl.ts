@@ -14337,6 +14337,8 @@ const nl: LocaleDictionary = {
     "Het logo moet van de provider of uit een upload komen, of worden weggelaten.",
   "settings.posterOverlays.refusal.episodeFacetUnsupported":
     "Afleveringsoverlays zijn alleen voor serie- en animebibliotheken.",
+  "settings.posterOverlays.refusal.episodeStillFetchFailed":
+    "De afleveringsafbeelding kon niet worden opgehaald. Er wordt later opnieuw geprobeerd.",
   "settings.posterOverlays.revertAll": "Alles terugzetten naar originelen",
   "settings.posterOverlays.revertConfirmTitle": "Alle posters terugzetten?",
   "settings.posterOverlays.revertConfirm":
@@ -14368,6 +14370,24 @@ const nl: LocaleDictionary = {
     "Schijfruimte schatten…",
   "settings.posterOverlays.diskEstimateError":
     "De schijfruimte kon niet worden geschat.",
+  "settings.posterOverlays.episodeStillsTitle":
+    "Afleveringsafbeeldingen",
+  "settings.posterOverlays.episodeStillsHelp":
+    "Scryer bewaart een kopie van de afbeelding van elke aflevering om daarop afleveringsoverlays te tekenen. Tellen leest elke aflevering in deze bibliotheken en gebeurt daarom alleen op verzoek.",
+  "settings.posterOverlays.episodeStillsFailed":
+    "Ophalen mislukt: {{count}}. Meestal: {{reason}}",
+  "settings.posterOverlays.episodeStillsNoFailures":
+    "Geen mislukte ophaalpogingen.",
+  "settings.posterOverlays.episodeStillsCount":
+    "Afleveringen tellen",
+  "settings.posterOverlays.episodeStillsCounting":
+    "Bezig met tellen…",
+  "settings.posterOverlays.episodeStillsCounts":
+    "Afleveringen met een bestand: {{withFile}}. Bewaarde afbeeldingen: {{ready}}. Wachtend: {{pending}}.",
+  "settings.posterOverlays.episodeStillsLoadError":
+    "De voortgang van de afleveringsafbeeldingen kon niet worden geladen.",
+  "settings.posterOverlays.episodeStillsCountError":
+    "De afleveringen konden niet worden geteld.",
   "settings.posterOverlays.turnOn":
     "Inschakelen",
   "settings.posterOverlays.builtinTemplate": "Ingebouwd",

@@ -26902,6 +26902,38 @@ type PosterOverlayDiskUsage {
 }
 
 """
+Episode master progress in one library with episode overlays on: the
+copies of upstream episode stills Scryer keeps to draw episode overlays
+from.
+"""
+type PosterOverlayEpisodeMasters {
+	"""
+	The library's identifier.
+	"""
+	libraryId: ID!
+	"""
+	Episodes with a file.
+	"""
+	withFile: Long!
+	"""
+	Of those, episodes whose still is kept.
+	"""
+	ready: Long!
+	"""
+	Of those, episodes whose last still fetch failed.
+	"""
+	failed: Long!
+	"""
+	Of those, episodes with an upstream still not fetched yet.
+	"""
+	pending: Long!
+	"""
+	The reason code most failed fetches carry, or null when none failed.
+	"""
+	topFailureReason: String
+}
+
+"""
 Whether a library's posters carry overlays, and with which template.
 """
 type PosterOverlayLibrary {
@@ -30461,6 +30493,14 @@ type QueryRoot {
 		"""
 		libraryId: ID!
 	): PosterOverlayDiskEstimate!
+	"""
+	Episode master progress in every library with episode overlays on.
+	Selecting `failed` or `topFailureReason` reads the failed masters
+	only. Selecting `withFile`, `ready` or `pending` counts every episode
+	of those libraries, so ask for them only on an operator's request.
+	Requires catalog or library settings access.
+	"""
+	posterOverlayEpisodeMasters: [PosterOverlayEpisodeMasters!]!
 	"""
 	One custom template with its SVG, for editing; null when there is no
 	such template. Requires catalog or library settings access.

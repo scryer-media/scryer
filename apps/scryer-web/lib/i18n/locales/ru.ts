@@ -14358,6 +14358,8 @@ const ru: LocaleDictionary = {
     "Логотип должен быть от поставщика, загруженным или отсутствовать.",
   "settings.posterOverlays.refusal.episodeFacetUnsupported":
     "Наложения на эпизоды доступны только для библиотек сериалов и аниме.",
+  "settings.posterOverlays.refusal.episodeStillFetchFailed":
+    "Не удалось получить кадр эпизода. Попытка будет повторена позже.",
   "settings.posterOverlays.revertAll": "Вернуть все оригиналы",
   "settings.posterOverlays.revertConfirmTitle": "Вернуть все постеры?",
   "settings.posterOverlays.revertConfirm":
@@ -14389,6 +14391,24 @@ const ru: LocaleDictionary = {
     "Оценка места на диске…",
   "settings.posterOverlays.diskEstimateError":
     "Не удалось оценить место на диске.",
+  "settings.posterOverlays.episodeStillsTitle":
+    "Кадры эпизодов",
+  "settings.posterOverlays.episodeStillsHelp":
+    "Scryer хранит копию кадра каждого эпизода, чтобы рисовать на нём наложения эпизодов. Подсчёт читает все эпизоды этих библиотек, поэтому выполняется только по запросу.",
+  "settings.posterOverlays.episodeStillsFailed":
+    "Не удалось получить: {{count}}. Чаще всего: {{reason}}",
+  "settings.posterOverlays.episodeStillsNoFailures":
+    "Неудачных загрузок нет.",
+  "settings.posterOverlays.episodeStillsCount":
+    "Подсчитать эпизоды",
+  "settings.posterOverlays.episodeStillsCounting":
+    "Подсчёт…",
+  "settings.posterOverlays.episodeStillsCounts":
+    "Эпизодов с файлом: {{withFile}}. Сохранено кадров: {{ready}}. Ожидают: {{pending}}.",
+  "settings.posterOverlays.episodeStillsLoadError":
+    "Не удалось загрузить состояние кадров эпизодов.",
+  "settings.posterOverlays.episodeStillsCountError":
+    "Не удалось подсчитать эпизоды.",
   "settings.posterOverlays.turnOn":
     "Включить",
   "settings.posterOverlays.builtinTemplate": "Встроенный",

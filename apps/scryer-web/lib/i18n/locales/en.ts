@@ -8089,6 +8089,8 @@ const en: LocaleDictionary = {
     "The logo must come from the provider, an upload, or be left off.",
   "settings.posterOverlays.refusal.episodeFacetUnsupported":
     "Episode overlays are only for series and anime libraries.",
+  "settings.posterOverlays.refusal.episodeStillFetchFailed":
+    "The episode still could not be fetched. It is tried again later.",
   "settings.posterOverlays.revertAll": "Revert all to originals",
   "settings.posterOverlays.revertConfirmTitle": "Revert every poster?",
   "settings.posterOverlays.revertConfirm":
@@ -8120,6 +8122,24 @@ const en: LocaleDictionary = {
     "Estimating disk space…",
   "settings.posterOverlays.diskEstimateError":
     "The disk space could not be estimated.",
+  "settings.posterOverlays.episodeStillsTitle":
+    "Episode stills",
+  "settings.posterOverlays.episodeStillsHelp":
+    "Scryer keeps a copy of each episode's still to draw episode overlays on. Counting reads every episode in these libraries, so it runs only when you ask.",
+  "settings.posterOverlays.episodeStillsFailed":
+    "Failed to fetch: {{count}}. Most often: {{reason}}",
+  "settings.posterOverlays.episodeStillsNoFailures":
+    "No failed fetches.",
+  "settings.posterOverlays.episodeStillsCount":
+    "Count episodes",
+  "settings.posterOverlays.episodeStillsCounting":
+    "Counting…",
+  "settings.posterOverlays.episodeStillsCounts":
+    "Episodes with a file: {{withFile}}. Stills kept: {{ready}}. Waiting: {{pending}}.",
+  "settings.posterOverlays.episodeStillsLoadError":
+    "Episode still progress could not be loaded.",
+  "settings.posterOverlays.episodeStillsCountError":
+    "The episodes could not be counted.",
   "settings.posterOverlays.turnOn":
     "Turn on",
   "settings.posterOverlays.builtinTemplate": "Built-in",
