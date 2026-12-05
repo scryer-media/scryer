@@ -7,6 +7,8 @@ edition.workspace = true
 blake3 = { workspace = true }
 crc-turbo = { workspace = true }
 flate2 = "1"
+# The MP4 packet reader, not yet released: a path to its development tree.
+mediaprobe = { path = "../../../../../mediaprobe/.worktrees/packet-reader", default-features = false, features = ["probe"] }
 
 [features]
 # Builders for synthetic Matroska inputs. Only tests and the measurement
