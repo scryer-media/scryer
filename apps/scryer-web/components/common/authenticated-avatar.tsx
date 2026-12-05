@@ -2,6 +2,7 @@ import * as React from "react";
 
 import { scryerFetch } from "@/lib/graphql/urql-client";
 import { getAuthToken } from "@/lib/hooks/use-auth";
+import { getRuntimeBasePath } from "@/lib/runtime-config";
 import {
   fetchProtectedMediaServerAvatar,
   isProtectedMediaServerAvatarUrl,
@@ -14,7 +15,11 @@ export function useAuthenticatedAvatarSource(
     typeof window !== "undefined" &&
     Boolean(
       avatarUrl &&
-      isProtectedMediaServerAvatarUrl(avatarUrl, window.location.origin),
+      isProtectedMediaServerAvatarUrl(
+        avatarUrl,
+        window.location.origin,
+        getRuntimeBasePath(),
+      ),
     );
   const [loaded, setLoaded] = React.useState<{
     requestedUrl: string;
@@ -34,6 +39,7 @@ export function useAuthenticatedAvatarSource(
       token,
       controller.signal,
       scryerFetch,
+      getRuntimeBasePath(),
     )
       .then((blob) => {
         if (controller.signal.aborted) return;

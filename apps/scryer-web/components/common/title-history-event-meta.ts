@@ -34,6 +34,7 @@ export const TITLE_HISTORY_FILTERS = [
   "file_recycled",
   "file_deleted",
   "file_restored",
+  "marked_bad",
   "file_renamed",
   "title_moved",
   "rematched",
@@ -159,6 +160,13 @@ const eventMeta: Record<string, EventMeta> = {
     badgeClassName:
       "border-[var(--scry-success-border)] bg-[var(--scry-success-bg)] text-[var(--scry-success-text)]",
   },
+  marked_bad: {
+    icon: Ban,
+    iconClassName: "text-[var(--scry-danger-text-soft)]",
+    labelKey: "history.markedBad",
+    badgeClassName:
+      "border-[var(--scry-danger-border)] bg-[var(--scry-danger-bg)] text-[var(--scry-danger-text)]",
+  },
   file_renamed: {
     icon: FileEdit,
     iconClassName: "text-[var(--scry-info-text-soft)]",
@@ -282,6 +290,7 @@ const DOMAIN_EVENT_TYPES_BY_HISTORY_EVENT: Record<string, readonly string[]> = {
   file_deleted: ["MEDIA_FILE_DELETED"],
   file_renamed: ["MEDIA_FILE_RENAMED"],
   file_restored: ["MEDIA_FILE_RESTORED"],
+  marked_bad: ["MEDIA_ISSUE_APPROVED"],
   title_moved: ["TITLE_MOVED"],
   rematched: ["MEDIA_FILE_REASSIGNED", "TITLE_REMATCHED"],
   seeding_started: ["SEEDING_STARTED"],

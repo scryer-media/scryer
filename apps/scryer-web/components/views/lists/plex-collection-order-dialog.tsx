@@ -58,7 +58,9 @@ function providerBlocks(lists: PlexCollectionList[]): ProviderBlock[] {
     .sort((a, b) => a.slot - b.slot)
     .map((block) => ({
       ...block,
-      lists: [...block.lists].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)),
+      lists: [...block.lists].sort(
+        (a, b) => (a.position ?? 0) - (b.position ?? 0),
+      ),
     }));
 }
 
@@ -124,7 +126,9 @@ export function PlexCollectionOrderDialog({
       >
         <DialogHeader>
           <DialogTitle>{t("lists.plexCollection.orderTitle")}</DialogTitle>
-          <DialogDescription>{t("lists.plexCollection.orderHelp")}</DialogDescription>
+          <DialogDescription>
+            {t("lists.plexCollection.orderHelp")}
+          </DialogDescription>
         </DialogHeader>
         {blocks.length === 0 ? (
           <p className="text-[13px] text-[var(--scry-muted)]">
@@ -159,7 +163,10 @@ export function PlexCollectionOrderDialog({
                   </div>
                   <ol className="mt-2 space-y-1">
                     {block.lists.map((list, index) => (
-                      <li key={list.subscriptionId} className="flex items-center gap-3 pl-2">
+                      <li
+                        key={list.subscriptionId}
+                        className="flex items-center gap-3 pl-2"
+                      >
                         <span className="min-w-0 flex-1 truncate font-mono text-[12.5px] text-[var(--scry-ink2)]">
                           {list.sortTitle}
                         </span>

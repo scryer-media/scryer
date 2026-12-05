@@ -74,7 +74,11 @@ type SettingsPosterOverlaysSectionProps = {
   loadError: boolean;
   busy: boolean;
   canManage: boolean;
-  onSetLibrary: (libraryId: string, enabled: boolean, templateId: string | null) => void;
+  onSetLibrary: (
+    libraryId: string,
+    enabled: boolean,
+    templateId: string | null,
+  ) => void;
   settingsDraft: { reconcileHours: string };
   setSettingsDraft: React.Dispatch<
     React.SetStateAction<{ reconcileHours: string }>
@@ -88,7 +92,9 @@ type SettingsPosterOverlaysSectionProps = {
   onRebuild: () => void;
   onRequestRevertAll: () => void;
   templateDraft: PosterOverlayTemplateDraft | null;
-  setTemplateDraft: React.Dispatch<React.SetStateAction<PosterOverlayTemplateDraft | null>>;
+  setTemplateDraft: React.Dispatch<
+    React.SetStateAction<PosterOverlayTemplateDraft | null>
+  >;
   onStartTemplate: () => void;
   onStartCountdownTemplate: () => void;
   onSetCountdown: (choice: PosterCountdownChoice) => void;
@@ -146,7 +152,9 @@ export function SettingsPosterOverlaysSection({
   if (pane === "collections") {
     return (
       <div id="settings-poster-overlays-section" className="space-y-5 text-sm">
-        <p className={MUTED_TEXT_CLASS}>{t("settings.posterOverlays.collectionsDescription")}</p>
+        <p className={MUTED_TEXT_CLASS}>
+          {t("settings.posterOverlays.collectionsDescription")}
+        </p>
         <SettingsCollectionPosters
           panelClass={PANEL_CLASS}
           headerClass={PANEL_HEADER_CLASS}
@@ -174,343 +182,402 @@ export function SettingsPosterOverlaysSection({
 
   return (
     <div id="settings-poster-overlays-section" className="space-y-5 text-sm">
-      <p className={MUTED_TEXT_CLASS}>{t("settings.posterOverlays.description")}</p>
+      <p className={MUTED_TEXT_CLASS}>
+        {t("settings.posterOverlays.description")}
+      </p>
 
       {pane === "sync" ? (
         <>
-      <section className={PANEL_CLASS}>
-        <div className={PANEL_HEADER_CLASS}>
-          <h3 className={PANEL_TITLE_CLASS}>{t("settings.posterOverlays.statusTitle")}</h3>
-          <div className="flex flex-wrap gap-2">
-            <Button
-              id="settings-poster-overlays-rebuild"
-              variant="secondary"
-              size="sm"
-              disabled={disabled}
-              onClick={onRebuild}
-            >
-              <RefreshCw className="size-4" />
-              {t("settings.posterOverlays.rebuild")}
-            </Button>
-            <Button
-              id="settings-poster-overlays-revert-all"
-              variant="destructive"
-              size="sm"
-              disabled={disabled || counts.rendered === 0}
-              onClick={onRequestRevertAll}
-            >
-              <Undo2 className="size-4" />
-              {t("settings.posterOverlays.revertAll")}
-            </Button>
-          </div>
-        </div>
-        <div className={PANEL_BODY_CLASS}>
-          <p id="settings-poster-overlays-counts">
-            {t("settings.posterOverlays.counts", {
-              rendered: counts.rendered,
-              total: counts.enabledTitles,
-            })}
-            {counts.failed > 0 ? (
-              <span className="ml-2 text-destructive">
-                {t("settings.posterOverlays.failedCount", {
-                  count: counts.failed,
+          <section className={PANEL_CLASS}>
+            <div className={PANEL_HEADER_CLASS}>
+              <h3 className={PANEL_TITLE_CLASS}>
+                {t("settings.posterOverlays.statusTitle")}
+              </h3>
+              <div className="flex flex-wrap gap-2">
+                <Button
+                  id="settings-poster-overlays-rebuild"
+                  variant="secondary"
+                  size="sm"
+                  disabled={disabled}
+                  onClick={onRebuild}
+                >
+                  <RefreshCw className="size-4" />
+                  {t("settings.posterOverlays.rebuild")}
+                </Button>
+                <Button
+                  id="settings-poster-overlays-revert-all"
+                  variant="destructive"
+                  size="sm"
+                  disabled={disabled || counts.rendered === 0}
+                  onClick={onRequestRevertAll}
+                >
+                  <Undo2 className="size-4" />
+                  {t("settings.posterOverlays.revertAll")}
+                </Button>
+              </div>
+            </div>
+            <div className={PANEL_BODY_CLASS}>
+              <p id="settings-poster-overlays-counts">
+                {t("settings.posterOverlays.counts", {
+                  rendered: counts.rendered,
+                  total: counts.enabledTitles,
                 })}
-              </span>
-            ) : null}
-            {counts.noArtwork > 0 ? (
-              <span id="settings-poster-overlays-no-artwork" className={`ml-2 ${MUTED_TEXT_CLASS}`}>
-                {t("settings.posterOverlays.noArtworkCount", {
-                  count: counts.noArtwork,
-                })}
-              </span>
-            ) : null}
-          </p>
-          {pass.running ? (
-            <p id="settings-poster-overlays-pass" className={`mt-1 ${MUTED_TEXT_CLASS}`}>
-              {t("settings.posterOverlays.passRunning", {
-                processed: pass.processed,
-                total: pass.total,
-                rendered: pass.rendered,
-              })}
-            </p>
-          ) : pass.queued ? (
-            <p id="settings-poster-overlays-pass" className={`mt-1 ${MUTED_TEXT_CLASS}`}>
-              {t("settings.posterOverlays.passQueued")}
-            </p>
-          ) : null}
-        </div>
-      </section>
+                {counts.failed > 0 ? (
+                  <span className="ml-2 text-destructive">
+                    {t("settings.posterOverlays.failedCount", {
+                      count: counts.failed,
+                    })}
+                  </span>
+                ) : null}
+                {counts.noArtwork > 0 ? (
+                  <span
+                    id="settings-poster-overlays-no-artwork"
+                    className={`ml-2 ${MUTED_TEXT_CLASS}`}
+                  >
+                    {t("settings.posterOverlays.noArtworkCount", {
+                      count: counts.noArtwork,
+                    })}
+                  </span>
+                ) : null}
+              </p>
+              {pass.running ? (
+                <p
+                  id="settings-poster-overlays-pass"
+                  className={`mt-1 ${MUTED_TEXT_CLASS}`}
+                >
+                  {t("settings.posterOverlays.passRunning", {
+                    processed: pass.processed,
+                    total: pass.total,
+                    rendered: pass.rendered,
+                  })}
+                </p>
+              ) : pass.queued ? (
+                <p
+                  id="settings-poster-overlays-pass"
+                  className={`mt-1 ${MUTED_TEXT_CLASS}`}
+                >
+                  {t("settings.posterOverlays.passQueued")}
+                </p>
+              ) : null}
+            </div>
+          </section>
 
-      <section className={PANEL_CLASS}>
-        <div className={PANEL_HEADER_CLASS}>
-          <h3 className={PANEL_TITLE_CLASS}>{t("settings.posterOverlays.renderingTitle")}</h3>
-        </div>
-        <div
-          className={`${PANEL_BODY_CLASS} flex items-center justify-between gap-3 border-b border-[var(--scry-border3)]`}
-        >
-          <div className="min-w-0 space-y-0.5">
-            <Label htmlFor="settings-poster-overlays-show-deletion-dates">
-              {t("settings.posterOverlays.showDeletionDates")}
-            </Label>
-            <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-              {t("settings.posterOverlays.showDeletionDatesHelp")}
-            </p>
-          </div>
-          <Switch
-            id="settings-poster-overlays-show-deletion-dates"
-            checked={overview.settings.showDeletionDates}
-            disabled={disabled}
-            onCheckedChange={onSetShowDeletionDates}
+          <section className={PANEL_CLASS}>
+            <div className={PANEL_HEADER_CLASS}>
+              <h3 className={PANEL_TITLE_CLASS}>
+                {t("settings.posterOverlays.renderingTitle")}
+              </h3>
+            </div>
+            <div
+              className={`${PANEL_BODY_CLASS} flex items-center justify-between gap-3 border-b border-[var(--scry-border3)]`}
+            >
+              <div className="min-w-0 space-y-0.5">
+                <Label htmlFor="settings-poster-overlays-show-deletion-dates">
+                  {t("settings.posterOverlays.showDeletionDates")}
+                </Label>
+                <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
+                  {t("settings.posterOverlays.showDeletionDatesHelp")}
+                </p>
+              </div>
+              <Switch
+                id="settings-poster-overlays-show-deletion-dates"
+                checked={overview.settings.showDeletionDates}
+                disabled={disabled}
+                onCheckedChange={onSetShowDeletionDates}
+              />
+            </div>
+            <form
+              id="settings-poster-overlays-settings-form"
+              className={`${PANEL_BODY_CLASS} grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end`}
+              onSubmit={onSaveSettings}
+            >
+              <div className="space-y-1.5">
+                <Label htmlFor="settings-poster-overlays-reconcile">
+                  {t("settings.posterOverlays.reconcileHours")}
+                </Label>
+                <Input
+                  id="settings-poster-overlays-reconcile"
+                  type="number"
+                  min={0.25}
+                  step={0.25}
+                  value={settingsDraft.reconcileHours}
+                  disabled={disabled}
+                  onChange={(event) =>
+                    setSettingsDraft((draft) => ({
+                      ...draft,
+                      reconcileHours: event.target.value,
+                    }))
+                  }
+                />
+                <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
+                  {t("settings.posterOverlays.reconcileHelp")}
+                </p>
+              </div>
+              <Button
+                id="settings-poster-overlays-settings-save"
+                type="submit"
+                disabled={disabled}
+              >
+                {t("label.save")}
+              </Button>
+            </form>
+          </section>
+
+          <PushTargetsPanel
+            targets={pushTargets}
+            loadError={pushLoadError}
+            disabled={disabled || pushBusy}
+            onSetPush={onSetPush}
           />
-        </div>
-        <form
-          id="settings-poster-overlays-settings-form"
-          className={`${PANEL_BODY_CLASS} grid gap-4 sm:grid-cols-[1fr_auto] sm:items-end`}
-          onSubmit={onSaveSettings}
-        >
-          <div className="space-y-1.5">
-            <Label htmlFor="settings-poster-overlays-reconcile">
-              {t("settings.posterOverlays.reconcileHours")}
-            </Label>
-            <Input
-              id="settings-poster-overlays-reconcile"
-              type="number"
-              min={0.25}
-              step={0.25}
-              value={settingsDraft.reconcileHours}
-              disabled={disabled}
-              onChange={(event) =>
-                setSettingsDraft((draft) => ({
-                  ...draft,
-                  reconcileHours: event.target.value,
-                }))
-              }
-            />
-            <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-              {t("settings.posterOverlays.reconcileHelp")}
-            </p>
-          </div>
-          <Button id="settings-poster-overlays-settings-save" type="submit" disabled={disabled}>
-            {t("label.save")}
-          </Button>
-        </form>
-      </section>
-
-      <PushTargetsPanel
-        targets={pushTargets}
-        loadError={pushLoadError}
-        disabled={disabled || pushBusy}
-        onSetPush={onSetPush}
-      />
-
         </>
       ) : (
         <>
-      <section className={PANEL_CLASS}>
-        <div className={PANEL_HEADER_CLASS}>
-          <h3 className={PANEL_TITLE_CLASS}>{t("settings.posterOverlays.librariesTitle")}</h3>
-        </div>
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("settings.posterOverlays.library")}</TableHead>
-              <TableHead>{t("settings.posterOverlays.template")}</TableHead>
-              <TableHead className="w-[1%] whitespace-nowrap text-center">
-                {t("settings.posterOverlays.enabled")}
-              </TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {libraries.map((library) => (
-              <TableRow
-                key={library.libraryId}
-                id={selectorId("settings-poster-overlays-library", library.libraryId)}
-              >
-                <TableCell>
-                  <span className="font-medium text-[var(--scry-ink2)]">{library.libraryName}</span>
-                  <span className={`ml-2 ${MUTED_TEXT_CLASS}`}>{library.facet}</span>
-                </TableCell>
-                <TableCell>
-                  <Select
-                    value={library.templateId ?? BUILTIN_TEMPLATE_VALUE}
-                    disabled={disabled}
-                    onValueChange={(value) =>
-                      onSetLibrary(
-                        library.libraryId,
-                        library.enabled,
-                        value === BUILTIN_TEMPLATE_VALUE ? null : value,
-                      )
-                    }
-                  >
-                    <SelectTrigger
-                      id={selectorId("settings-poster-overlays-template", library.libraryId)}
-                      className="w-full max-w-[260px]"
-                    >
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value={BUILTIN_TEMPLATE_VALUE}>
-                        {t("settings.posterOverlays.builtinTemplate")}
-                      </SelectItem>
-                      {templates.map((template) => (
-                        <SelectItem key={template.id} value={template.id}>
-                          {template.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </TableCell>
-                <TableCell className="text-center">
-                  <Checkbox
-                    id={selectorId("settings-poster-overlays-enabled", library.libraryId)}
-                    size="large"
-                    aria-label={t("settings.posterOverlays.enableFor", {
-                      library: library.libraryName,
-                    })}
-                    checked={library.enabled}
-                    disabled={disabled}
-                    onCheckedChange={(checked) =>
-                      onSetLibrary(library.libraryId, checked === true, library.templateId)
-                    }
-                  />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </section>
-
-      <section id="settings-poster-overlays-countdown" className={PANEL_CLASS}>
-        <div className={PANEL_HEADER_CLASS}>
-          <h3 className={PANEL_TITLE_CLASS}>{t("settings.posterOverlays.countdownTitle")}</h3>
-          {canManage && !templateDraft ? (
-            <AddNewButton
-              id="settings-poster-overlays-countdown-template-new"
-              icon={Plus}
-              label={t("settings.posterOverlays.newCountdownTemplate")}
-              onClick={onStartCountdownTemplate}
-            />
-          ) : null}
-        </div>
-        <div className={`${PANEL_BODY_CLASS} space-y-1.5`}>
-          <Label htmlFor="settings-poster-overlays-countdown-template">
-            {t("settings.posterOverlays.countdownTemplate")}
-          </Label>
-          <Select
-            value={
-              overview.settings.countdownTemplateId ??
-              `${COUNTDOWN_STYLE_PREFIX}${overview.settings.countdownStyle}`
-            }
-            disabled={disabled}
-            onValueChange={(value) =>
-              onSetCountdown(
-                value.startsWith(COUNTDOWN_STYLE_PREFIX)
-                  ? {
-                      style: value.slice(COUNTDOWN_STYLE_PREFIX.length) as PosterCountdownStyle,
-                    }
-                  : { templateId: value },
-              )
-            }
-          >
-            <SelectTrigger
-              id="settings-poster-overlays-countdown-template"
-              className="w-full max-w-[260px]"
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {overview.countdownStyles.map(({ style }) => (
-                <SelectItem key={style} value={`${COUNTDOWN_STYLE_PREFIX}${style}`}>
-                  {t(COUNTDOWN_STYLE_KEYS[style])}
-                </SelectItem>
-              ))}
-              {templates.map((template) => (
-                <SelectItem key={template.id} value={template.id}>
-                  {template.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-            {t("settings.posterOverlays.countdownTemplateHelp")}
-          </p>
-        </div>
-      </section>
-
-      <section className={PANEL_CLASS}>
-        <div className={PANEL_HEADER_CLASS}>
-          <h3 className={PANEL_TITLE_CLASS}>{t("settings.posterOverlays.templatesTitle")}</h3>
-          {canManage && !templateDraft ? (
-            <AddNewButton
-              id="settings-poster-overlays-template-new"
-              icon={Plus}
-              label={t("settings.posterOverlays.newTemplate")}
-              onClick={onStartTemplate}
-            />
-          ) : null}
-        </div>
-        {templates.length > 0 ? (
-          <Table>
-            <TableHeader>
-              <TableRow>
-                <TableHead>{t("settings.posterOverlays.templateName")}</TableHead>
-                <TableActionsHead />
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {templates.map((template) => (
-                <TableRow
-                  key={template.id}
-                  id={selectorId("settings-poster-overlays-template-row", template.id)}
-                >
-                  <TableCell>{template.name}</TableCell>
-                  <TableActionsCell>
-                    <IconButton
-                      id={selectorId("settings-poster-overlays-template-edit", template.id)}
-                      label={t("label.edit")}
-                      disabled={disabled}
-                      onClick={() => onEditTemplate(template.id)}
-                    >
-                      <Edit className="size-4" />
-                    </IconButton>
-                    <IconButton
-                      id={selectorId("settings-poster-overlays-template-delete", template.id)}
-                      label={t("label.delete")}
-                      disabled={disabled}
-                      onClick={() => onRequestDeleteTemplate(template.id)}
-                    >
-                      <Trash2 className="size-4" />
-                    </IconButton>
-                  </TableActionsCell>
+          <section className={PANEL_CLASS}>
+            <div className={PANEL_HEADER_CLASS}>
+              <h3 className={PANEL_TITLE_CLASS}>
+                {t("settings.posterOverlays.librariesTitle")}
+              </h3>
+            </div>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("settings.posterOverlays.library")}</TableHead>
+                  <TableHead>{t("settings.posterOverlays.template")}</TableHead>
+                  <TableHead className="w-[1%] whitespace-nowrap text-center">
+                    {t("settings.posterOverlays.enabled")}
+                  </TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        ) : templateDraft ? null : (
-          <p className={`${PANEL_BODY_CLASS} ${MUTED_TEXT_CLASS}`}>
-            {t("settings.posterOverlays.noTemplates")}
-          </p>
-        )}
+              </TableHeader>
+              <TableBody>
+                {libraries.map((library) => (
+                  <TableRow
+                    key={library.libraryId}
+                    id={selectorId(
+                      "settings-poster-overlays-library",
+                      library.libraryId,
+                    )}
+                  >
+                    <TableCell>
+                      <span className="font-medium text-[var(--scry-ink2)]">
+                        {library.libraryName}
+                      </span>
+                      <span className={`ml-2 ${MUTED_TEXT_CLASS}`}>
+                        {library.facet}
+                      </span>
+                    </TableCell>
+                    <TableCell>
+                      <Select
+                        value={library.templateId ?? BUILTIN_TEMPLATE_VALUE}
+                        disabled={disabled}
+                        onValueChange={(value) =>
+                          onSetLibrary(
+                            library.libraryId,
+                            library.enabled,
+                            value === BUILTIN_TEMPLATE_VALUE ? null : value,
+                          )
+                        }
+                      >
+                        <SelectTrigger
+                          id={selectorId(
+                            "settings-poster-overlays-template",
+                            library.libraryId,
+                          )}
+                          className="w-full max-w-[260px]"
+                        >
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          <SelectItem value={BUILTIN_TEMPLATE_VALUE}>
+                            {t("settings.posterOverlays.builtinTemplate")}
+                          </SelectItem>
+                          {templates.map((template) => (
+                            <SelectItem key={template.id} value={template.id}>
+                              {template.name}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </TableCell>
+                    <TableCell className="text-center">
+                      <Checkbox
+                        id={selectorId(
+                          "settings-poster-overlays-enabled",
+                          library.libraryId,
+                        )}
+                        size="large"
+                        aria-label={t("settings.posterOverlays.enableFor", {
+                          library: library.libraryName,
+                        })}
+                        checked={library.enabled}
+                        disabled={disabled}
+                        onCheckedChange={(checked) =>
+                          onSetLibrary(
+                            library.libraryId,
+                            checked === true,
+                            library.templateId,
+                          )
+                        }
+                      />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </section>
 
-        {templateDraft ? (
-          <SettingsPosterOverlayTemplateEditor
-            overview={overview}
-            draft={templateDraft}
-            setDraft={setTemplateDraft}
-            busy={busy}
-            onSave={onSaveTemplate}
-            onValidate={onValidateTemplate}
-            validation={validation}
-            preview={preview}
-            previewFacet={previewFacet}
-            onPreviewFacetChange={onPreviewFacetChange}
-            onShufflePreview={onShufflePreview}
-            sample={sample}
-            setSample={setSample}
-          />
-        ) : null}
-      </section>
+          <section
+            id="settings-poster-overlays-countdown"
+            className={PANEL_CLASS}
+          >
+            <div className={PANEL_HEADER_CLASS}>
+              <h3 className={PANEL_TITLE_CLASS}>
+                {t("settings.posterOverlays.countdownTitle")}
+              </h3>
+              {canManage && !templateDraft ? (
+                <AddNewButton
+                  id="settings-poster-overlays-countdown-template-new"
+                  icon={Plus}
+                  label={t("settings.posterOverlays.newCountdownTemplate")}
+                  onClick={onStartCountdownTemplate}
+                />
+              ) : null}
+            </div>
+            <div className={`${PANEL_BODY_CLASS} space-y-1.5`}>
+              <Label htmlFor="settings-poster-overlays-countdown-template">
+                {t("settings.posterOverlays.countdownTemplate")}
+              </Label>
+              <Select
+                value={
+                  overview.settings.countdownTemplateId ??
+                  `${COUNTDOWN_STYLE_PREFIX}${overview.settings.countdownStyle}`
+                }
+                disabled={disabled}
+                onValueChange={(value) =>
+                  onSetCountdown(
+                    value.startsWith(COUNTDOWN_STYLE_PREFIX)
+                      ? {
+                          style: value.slice(
+                            COUNTDOWN_STYLE_PREFIX.length,
+                          ) as PosterCountdownStyle,
+                        }
+                      : { templateId: value },
+                  )
+                }
+              >
+                <SelectTrigger
+                  id="settings-poster-overlays-countdown-template"
+                  className="w-full max-w-[260px]"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {overview.countdownStyles.map(({ style }) => (
+                    <SelectItem
+                      key={style}
+                      value={`${COUNTDOWN_STYLE_PREFIX}${style}`}
+                    >
+                      {t(COUNTDOWN_STYLE_KEYS[style])}
+                    </SelectItem>
+                  ))}
+                  {templates.map((template) => (
+                    <SelectItem key={template.id} value={template.id}>
+                      {template.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
+                {t("settings.posterOverlays.countdownTemplateHelp")}
+              </p>
+            </div>
+          </section>
 
+          <section className={PANEL_CLASS}>
+            <div className={PANEL_HEADER_CLASS}>
+              <h3 className={PANEL_TITLE_CLASS}>
+                {t("settings.posterOverlays.templatesTitle")}
+              </h3>
+              {canManage && !templateDraft ? (
+                <AddNewButton
+                  id="settings-poster-overlays-template-new"
+                  icon={Plus}
+                  label={t("settings.posterOverlays.newTemplate")}
+                  onClick={onStartTemplate}
+                />
+              ) : null}
+            </div>
+            {templates.length > 0 ? (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>
+                      {t("settings.posterOverlays.templateName")}
+                    </TableHead>
+                    <TableActionsHead />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {templates.map((template) => (
+                    <TableRow
+                      key={template.id}
+                      id={selectorId(
+                        "settings-poster-overlays-template-row",
+                        template.id,
+                      )}
+                    >
+                      <TableCell>{template.name}</TableCell>
+                      <TableActionsCell>
+                        <IconButton
+                          id={selectorId(
+                            "settings-poster-overlays-template-edit",
+                            template.id,
+                          )}
+                          label={t("label.edit")}
+                          disabled={disabled}
+                          onClick={() => onEditTemplate(template.id)}
+                        >
+                          <Edit className="size-4" />
+                        </IconButton>
+                        <IconButton
+                          id={selectorId(
+                            "settings-poster-overlays-template-delete",
+                            template.id,
+                          )}
+                          label={t("label.delete")}
+                          disabled={disabled}
+                          onClick={() => onRequestDeleteTemplate(template.id)}
+                        >
+                          <Trash2 className="size-4" />
+                        </IconButton>
+                      </TableActionsCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : templateDraft ? null : (
+              <p className={`${PANEL_BODY_CLASS} ${MUTED_TEXT_CLASS}`}>
+                {t("settings.posterOverlays.noTemplates")}
+              </p>
+            )}
+
+            {templateDraft ? (
+              <SettingsPosterOverlayTemplateEditor
+                overview={overview}
+                draft={templateDraft}
+                setDraft={setTemplateDraft}
+                busy={busy}
+                onSave={onSaveTemplate}
+                onValidate={onValidateTemplate}
+                validation={validation}
+                preview={preview}
+                previewFacet={previewFacet}
+                onPreviewFacetChange={onPreviewFacetChange}
+                onShufflePreview={onShufflePreview}
+                sample={sample}
+                setSample={setSample}
+              />
+            ) : null}
+          </section>
         </>
       )}
     </div>
@@ -540,18 +607,28 @@ function PushTargetsPanel({
   return (
     <section id="settings-poster-overlays-push" className={PANEL_CLASS}>
       <div className={PANEL_HEADER_CLASS}>
-        <h3 className={PANEL_TITLE_CLASS}>{t("settings.posterOverlays.pushTitle")}</h3>
+        <h3 className={PANEL_TITLE_CLASS}>
+          {t("settings.posterOverlays.pushTitle")}
+        </h3>
       </div>
       <div className={`${PANEL_BODY_CLASS} space-y-3`}>
-        <p className={MUTED_TEXT_CLASS}>{t("settings.posterOverlays.pushHelp")}</p>
+        <p className={MUTED_TEXT_CLASS}>
+          {t("settings.posterOverlays.pushHelp")}
+        </p>
         {loadError ? (
-          <p id="settings-poster-overlays-push-load-error" className="text-destructive">
+          <p
+            id="settings-poster-overlays-push-load-error"
+            className="text-destructive"
+          >
             {t("settings.posterOverlays.pushLoadError")}
           </p>
         ) : targets === null ? (
           <p className={MUTED_TEXT_CLASS}>{t("label.loading")}</p>
         ) : targets.length === 0 ? (
-          <p id="settings-poster-overlays-push-empty" className={MUTED_TEXT_CLASS}>
+          <p
+            id="settings-poster-overlays-push-empty"
+            className={MUTED_TEXT_CLASS}
+          >
             {t("settings.posterOverlays.pushNoServers")}
           </p>
         ) : (
@@ -559,7 +636,10 @@ function PushTargetsPanel({
             {targets.map((target) => (
               <li
                 key={target.connectionId}
-                id={selectorId("settings-poster-overlays-push-target", target.connectionId)}
+                id={selectorId(
+                  "settings-poster-overlays-push-target",
+                  target.connectionId,
+                )}
                 className="flex flex-wrap items-center justify-between gap-3 py-2"
               >
                 <div className="min-w-0 space-y-0.5">
@@ -571,7 +651,9 @@ function PushTargetsPanel({
                       {PUSH_PROVIDER_NAMES[target.provider]}
                     </span>
                     {target.silo ? (
-                      <Badge tone="positive">{t("settings.posterOverlays.pushSilo")}</Badge>
+                      <Badge tone="positive">
+                        {t("settings.posterOverlays.pushSilo")}
+                      </Badge>
                     ) : null}
                   </div>
                   {!target.available ? (
@@ -579,7 +661,8 @@ function PushTargetsPanel({
                       {t("settings.posterOverlays.pushUnavailable")}
                     </p>
                   ) : null}
-                  {target.enabled || target.pushed + target.changed + target.failed > 0 ? (
+                  {target.enabled ||
+                  target.pushed + target.changed + target.failed > 0 ? (
                     <p
                       id={selectorId(
                         "settings-poster-overlays-push-counts",
@@ -587,7 +670,9 @@ function PushTargetsPanel({
                       )}
                       className="text-xs"
                     >
-                      {t("settings.posterOverlays.pushCounts", { count: target.pushed })}
+                      {t("settings.posterOverlays.pushCounts", {
+                        count: target.pushed,
+                      })}
                       {target.changed > 0 ? (
                         <span className={`ml-2 ${MUTED_TEXT_CLASS}`}>
                           {t("settings.posterOverlays.pushChangedCount", {
@@ -620,7 +705,9 @@ function PushTargetsPanel({
                             : "settings.posterOverlays.pushItemEpisodes",
                         )}
                       </span>{" "}
-                      {t("settings.posterOverlays.pushItemBadged", { count: items.badged })}
+                      {t("settings.posterOverlays.pushItemBadged", {
+                        count: items.badged,
+                      })}
                       {items.unsupported > 0 ? (
                         <span className={`ml-2 ${MUTED_TEXT_CLASS}`}>
                           {t("settings.posterOverlays.pushItemUnsupported", {
@@ -653,14 +740,19 @@ function PushTargetsPanel({
                   ))}
                 </div>
                 <Checkbox
-                  id={selectorId("settings-poster-overlays-push", target.connectionId)}
+                  id={selectorId(
+                    "settings-poster-overlays-push",
+                    target.connectionId,
+                  )}
                   size="large"
                   aria-label={t("settings.posterOverlays.pushFor", {
                     server: target.displayName,
                   })}
                   checked={target.enabled}
                   disabled={disabled || (!target.enabled && !target.available)}
-                  onCheckedChange={(checked) => onSetPush(target, checked === true)}
+                  onCheckedChange={(checked) =>
+                    onSetPush(target, checked === true)
+                  }
                 />
               </li>
             ))}

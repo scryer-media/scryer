@@ -3378,6 +3378,11 @@ export const blocklistExternalSubtitleMutation = `mutation BlocklistExternalSubt
 export const submitMediaIssueMutation = `mutation SubmitMediaIssue($input: SubmitMediaIssueInput!) {
   submitMediaIssue(input: $input) {
     id
+    status
+    remediation
+    authorizedRemediation
+    executionStatus
+    fileName
   }
 }`;
 

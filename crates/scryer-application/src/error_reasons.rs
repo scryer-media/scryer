@@ -4889,10 +4889,11 @@ pub mod integration {
     pub const ONLY_TUNNELS_TAKE_PRIVATE_KEY: &str = "INTEGRATION_ONLY_TUNNELS_TAKE_PRIVATE_KEY";
     /// SSH tunnels require a username.
     pub const SSH_TUNNELS_REQUIRE_USERNAME: &str = "INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME";
-    /// SSH tunnels do not accept passwords; use an Ed25519 private key.
+    /// SSH tunnels do not accept passwords; use an Ed25519 or ML-DSA private key.
     pub const SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS: &str =
         "INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS";
-    /// SSH tunnels require an Ed25519 private key.
+    /// SSH tunnels require a private key, Ed25519 or ML-DSA. The name predates
+    /// ML-DSA and stays, as the code is released.
     pub const SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY: &str =
         "INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY";
     /// WireGuard tunnels authenticate with keys, not a username or password.
@@ -6580,6 +6581,9 @@ pub mod media {
     /// The reported file's only other name is its copy in the download folder;
     /// the delete takes both names only when the operator chooses that.
     pub const RECYCLE_HARDLINKED_DOWNLOAD_COPY: &str = "MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY";
+    /// A title manager's delete of a file they mark bad needs its confirmed
+    /// recycle preview.
+    pub const RECYCLE_CONFIRMATION_REQUIRED: &str = "MEDIA_RECYCLE_CONFIRMATION_REQUIRED";
     /// Deleting a reported file is not supported on this platform.
     pub const RECYCLE_UNSUPPORTED_PLATFORM: &str = "MEDIA_RECYCLE_UNSUPPORTED_PLATFORM";
     /// The recycled item is a file marked bad; confirm to restore it and clear the mark.
@@ -6676,6 +6680,7 @@ pub mod media {
         REASON_UNKNOWN,
         RECYCLE_HARDLINKED_FILE,
         RECYCLE_HARDLINKED_DOWNLOAD_COPY,
+        RECYCLE_CONFIRMATION_REQUIRED,
         RECYCLE_UNSUPPORTED_PLATFORM,
         RESTORE_MATCHES_BAD_FILE,
         UNVERIFIED_REPLACEMENT,

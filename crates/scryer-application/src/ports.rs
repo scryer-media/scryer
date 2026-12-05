@@ -12663,6 +12663,20 @@ pub trait BlocklistRepository: Send + Sync {
         Ok(Vec::new())
     }
 
+    /// One newest-first page across the authorized libraries in a review queue.
+    async fn list_media_issue_queue(
+        &self,
+        _library_ids: &[String],
+        _status: Option<scryer_domain::MediaIssueStatus>,
+        _reporter_user_id: Option<&str>,
+        _limit: usize,
+        _offset: usize,
+    ) -> AppResult<Vec<scryer_domain::MediaIssue>> {
+        Err(AppError::Repository(
+            "media issue review queue is not supported by this repository".into(),
+        ))
+    }
+
     /// Mark the reported file bad: write or extend the title's blocklist
     /// entry, stamp the matching files and approve the report, in one
     /// transaction. `Ok(false)` when the report was no longer pending.

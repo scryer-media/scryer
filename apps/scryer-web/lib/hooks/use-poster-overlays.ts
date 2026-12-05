@@ -50,7 +50,9 @@ export function usePosterOverlays() {
   const client = useClient();
   const t = useTranslate();
   const showStatus = useGlobalStatus();
-  const [overview, setOverview] = React.useState<PosterOverlayOverview | null>(null);
+  const [overview, setOverview] = React.useState<PosterOverlayOverview | null>(
+    null,
+  );
   const [loading, setLoading] = React.useState(true);
   const [loadError, setLoadError] = React.useState(false);
   const [busy, setBusy] = React.useState(false);
@@ -78,11 +80,12 @@ export function usePosterOverlays() {
       .query(posterOverlayProgressQuery, {}, { requestPolicy: "network-only" })
       .toPromise();
     const progress = result.data?.posterOverlays as
-      | { counts: PosterOverlayCounts; pass: PosterOverlayPass }
-      | undefined;
+      { counts: PosterOverlayCounts; pass: PosterOverlayPass } | undefined;
     if (progress) {
       setOverview((current) =>
-        current ? { ...current, counts: progress.counts, pass: progress.pass } : current,
+        current
+          ? { ...current, counts: progress.counts, pass: progress.pass }
+          : current,
       );
     }
   }, [client]);
@@ -108,18 +111,24 @@ export function usePosterOverlays() {
       const result = await client
         .query(posterOverlayPassQuery, {}, { requestPolicy: "network-only" })
         .toPromise();
-      const next = result.data?.posterOverlayPass as PosterOverlayPass | undefined;
+      const next = result.data?.posterOverlayPass as
+        PosterOverlayPass | undefined;
       if (cancelled || !next) {
         return;
       }
       if (next.queued || next.running) {
         const now = Date.now();
-        if (next.rendered !== countsRendered && now - countsReadAt >= COUNTS_REFRESH_MS) {
+        if (
+          next.rendered !== countsRendered &&
+          now - countsReadAt >= COUNTS_REFRESH_MS
+        ) {
           countsReadAt = now;
           countsRendered = next.rendered;
           void refreshProgress();
         } else {
-          setOverview((current) => (current ? { ...current, pass: next } : current));
+          setOverview((current) =>
+            current ? { ...current, pass: next } : current,
+          );
         }
       } else {
         void refreshProgress();
@@ -148,7 +157,10 @@ export function usePosterOverlays() {
       document: string,
       variables: Record<string, unknown>,
       failureKey: string,
-      apply: (data: Record<string, unknown>, current: PosterOverlayOverview) => PosterOverlayOverview,
+      apply: (
+        data: Record<string, unknown>,
+        current: PosterOverlayOverview,
+      ) => PosterOverlayOverview,
       progress: boolean,
     ): Promise<Record<string, unknown> | null> => {
       setBusy(true);
@@ -180,7 +192,9 @@ export function usePosterOverlays() {
         (_, current) => ({
           ...current,
           libraries: current.libraries.map((library) =>
-            library.libraryId === libraryId ? { ...library, enabled, templateId } : library,
+            library.libraryId === libraryId
+              ? { ...library, enabled, templateId }
+              : library,
           ),
         }),
         true,
@@ -276,11 +290,14 @@ export function usePosterOverlays() {
         { input: { id: draft.id || null, name: draft.name, svg: draft.svg } },
         "settings.posterOverlays.saveError",
         (data, current) => {
-          const template = data.savePosterOverlayTemplate as PosterOverlayTemplate;
+          const template =
+            data.savePosterOverlayTemplate as PosterOverlayTemplate;
           return {
             ...current,
             templates: [
-              ...current.templates.filter((candidate) => candidate.id !== template.id),
+              ...current.templates.filter(
+                (candidate) => candidate.id !== template.id,
+              ),
               template,
             ].sort(byNameThenId),
           };
@@ -303,10 +320,14 @@ export function usePosterOverlays() {
           data.deletePosterOverlayTemplate
             ? {
                 ...current,
-                templates: current.templates.filter((template) => template.id !== id),
+                templates: current.templates.filter(
+                  (template) => template.id !== id,
+                ),
                 // Libraries using it fall back to the built-in template.
                 libraries: current.libraries.map((library) =>
-                  library.templateId === id ? { ...library, templateId: null } : library,
+                  library.templateId === id
+                    ? { ...library, templateId: null }
+                    : library,
                 ),
                 // So does the countdown.
                 settings:
@@ -341,7 +362,10 @@ export function usePosterOverlays() {
       // Overlays are off in every library now.
       (_, current) => ({
         ...current,
-        libraries: current.libraries.map((library) => ({ ...library, enabled: false })),
+        libraries: current.libraries.map((library) => ({
+          ...library,
+          enabled: false,
+        })),
       }),
       true,
     );
@@ -359,12 +383,21 @@ export function usePosterOverlays() {
   const loadTemplate = React.useCallback(
     async (id: string): Promise<PosterOverlayTemplateDraft | null> => {
       const result = await client
-        .query(posterOverlayTemplateQuery, { id }, { requestPolicy: "network-only" })
+        .query(
+          posterOverlayTemplateQuery,
+          { id },
+          { requestPolicy: "network-only" },
+        )
         .toPromise();
-      const template = result.data?.posterOverlayTemplate as PosterOverlayTemplateDraft | null;
+      const template = result.data
+        ?.posterOverlayTemplate as PosterOverlayTemplateDraft | null;
       if (result.error || !template) {
         showStatus(
-          overlayErrorMessage(result.error, t, t("settings.posterOverlays.loadError")),
+          overlayErrorMessage(
+            result.error,
+            t,
+            t("settings.posterOverlays.loadError"),
+          ),
         );
         return null;
       }
@@ -376,7 +409,11 @@ export function usePosterOverlays() {
   const validateTemplate = React.useCallback(
     async (svg: string): Promise<PosterOverlayTemplateValidation> => {
       const result = await client
-        .query(validatePosterOverlayTemplateQuery, { svg }, { requestPolicy: "network-only" })
+        .query(
+          validatePosterOverlayTemplateQuery,
+          { svg },
+          { requestPolicy: "network-only" },
+        )
         .toPromise();
       if (result.error || !result.data?.validatePosterOverlayTemplate) {
         return {
@@ -421,7 +458,10 @@ export function usePosterOverlays() {
 }
 
 /** The server's template order: by name, then id. */
-function byNameThenId(a: PosterOverlayTemplate, b: PosterOverlayTemplate): number {
+function byNameThenId(
+  a: PosterOverlayTemplate,
+  b: PosterOverlayTemplate,
+): number {
   if (a.name !== b.name) {
     return a.name < b.name ? -1 : 1;
   }
@@ -471,14 +511,23 @@ export function usePosterPushTargets(active: boolean) {
           .toPromise();
         if (result.error || !result.data) {
           showStatus(
-            overlayErrorMessage(result.error, t, t("settings.posterOverlays.saveError")),
+            overlayErrorMessage(
+              result.error,
+              t,
+              t("settings.posterOverlays.saveError"),
+            ),
           );
           return;
         }
         showStatus(
-          t(enabled ? "settings.posterOverlays.pushOn" : "settings.posterOverlays.pushOff", {
-            server: target.displayName,
-          }),
+          t(
+            enabled
+              ? "settings.posterOverlays.pushOn"
+              : "settings.posterOverlays.pushOff",
+            {
+              server: target.displayName,
+            },
+          ),
         );
         await reload();
       } finally {
@@ -540,7 +589,8 @@ export function usePosterOverlayPreview(
     }
     const request = ++latestRequest.current;
     setState((current) => ({ ...current, loading: true }));
-    const pinned = pinnedTitle.current?.facet === facet ? pinnedTitle.current.id : null;
+    const pinned =
+      pinnedTitle.current?.facet === facet ? pinnedTitle.current.id : null;
     const timer = window.setTimeout(() => {
       void client
         .query(
@@ -550,7 +600,9 @@ export function usePosterOverlayPreview(
               svg,
               ...sample,
               lifecycleDaysLeft:
-                sample.lifecycleDaysLeft === "" ? null : Number(sample.lifecycleDaysLeft),
+                sample.lifecycleDaysLeft === ""
+                  ? null
+                  : Number(sample.lifecycleDaysLeft),
               posterFacet: facet,
               posterTitleId: pinned,
             },
@@ -585,7 +637,11 @@ export function usePosterOverlayPreview(
             }));
             return;
           }
-          const error = overlayPayloadError(preview.errorReason, preview.error, t);
+          const error = overlayPayloadError(
+            preview.errorReason,
+            preview.error,
+            t,
+          );
           if (preview.posterTitleId) {
             pinnedTitle.current = { facet, id: preview.posterTitleId };
           }

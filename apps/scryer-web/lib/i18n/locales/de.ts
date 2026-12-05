@@ -1381,9 +1381,9 @@ const de: LocaleDictionary = {
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
     "Der private SSH-Schlüssel konnte nicht gelesen werden.",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "SSH-Tunnel akzeptieren keine Passwörter; verwende einen privaten Ed25519-Schlüssel.",
+    "SSH-Tunnel akzeptieren keine Passwörter; verwende einen privaten Ed25519- oder ML-DSA-Schlüssel.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "SSH-Tunnel erfordern einen privaten Ed25519-Schlüssel.",
+    "SSH-Tunnel erfordern einen privaten Ed25519- oder ML-DSA-Schlüssel.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "SSH-Tunnel erfordern einen Benutzernamen.",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -5192,10 +5192,10 @@ const de: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "(deaktiviert)",
   "settings.proxyClearPassword": "Gespeichertes Passwort entfernen",
   "settings.proxyTunnelAuthHelp":
-    "SSH erfordert einen Benutzernamen und einen privaten Ed25519-Schlüssel. Passwortauthentifizierung wird nicht unterstützt.",
+    "SSH erfordert einen Benutzernamen und einen privaten Ed25519- oder ML-DSA-Schlüssel. Passwortauthentifizierung wird nicht unterstützt.",
   "settings.proxyPrivateKey": "Privater Schlüssel",
   "settings.proxyPrivateKeyHelp":
-    "Es werden ausschließlich Ed25519-Schlüssel unterstützt; erzeugen Sie einen mit `ssh-keygen -t ed25519` und fügen Sie den privaten OpenSSH-Schlüssel hier ein.",
+    "Unterstützt werden Ed25519- und ML-DSA-Schlüssel (ssh-mldsa44-ed25519); erzeugen Sie einen mit `ssh-keygen -t mldsa44-ed25519` (OpenSSH 10.6 oder neuer) oder `ssh-keygen -t ed25519` und fügen Sie den privaten OpenSSH-Schlüssel hier ein.",
   "settings.proxyPrivateKeyStored": "Privater Schlüssel gesetzt",
   "settings.proxyPrivateKeyUnchanged":
     "Ein privater Schlüssel ist gespeichert. Fügen Sie einen neuen ein, um ihn zu ersetzen.",
@@ -5213,7 +5213,7 @@ const de: LocaleDictionary = {
   "settings.proxyValidationTunnelUsername":
     "Ein Tunnel benötigt einen Benutzernamen.",
   "settings.proxyValidationTunnelAuth":
-    "Ein SSH-Tunnel benötigt einen privaten Ed25519-Schlüssel.",
+    "Ein SSH-Tunnel benötigt einen privaten Ed25519- oder ML-DSA-Schlüssel.",
   "settings.downloadClientProxyHelp":
     "Jede Proxy-Art kann zugewiesen werden. Ein Challenge-Solver hat keine Wirkung auf einen nativen Client, dessen Anfragen nicht von einem Plugin-Gast gestellt werden.",
   "status.proxyCreated": "Proxy erstellt.",
@@ -8943,6 +8943,9 @@ const de: LocaleDictionary = {
   "mediaIssue.reason.other": "Etwas anderes",
   "mediaFile.submitBadReport": "Meldung absenden",
   "mediaFile.markBadSubmitted": "Meldung über fehlerhafte Medien abgesendet",
+  "mediaFile.markBadApplied": "Datei als fehlerhaft markiert",
+  "mediaFile.markBadDeleting":
+    "Datei als fehlerhaft markiert. Sie wird gelöscht und nach Ersatz gesucht.",
   "mediaFile.markBadSubmitFailed":
     "Die Meldung konnte nicht abgesendet werden. Prüfe, ob diese Version noch verfügbar ist, und versuche es erneut.",
   "mediaIssue.reviewTitle": "Prüfung fehlerhafter Medien",
@@ -10005,6 +10008,7 @@ const de: LocaleDictionary = {
   "history.fileRecycled": "In den Papierkorb verschoben",
   "history.fileDeleted": "Gelöscht",
   "history.fileRestored": "Wiederhergestellt",
+  "history.markedBad": "Als fehlerhaft markiert",
   "history.fileRenamed": "Umbenannt",
   "history.titleMoved": "Verschoben",
   "history.rematched": "Neu zugeordnet",
@@ -11998,12 +12002,9 @@ const de: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Es sind noch keine Tags definiert. Ein Administrator definiert sie unter Einstellungen > Tags.",
   "title.bulkAddTags": "Tags hinzufügen",
-  "title.bulkAddedQualityProfiles":
-    "Hinzugefügte Qualitätsprofile",
-  "title.bulkQualityProfileSkipped":
-    "{{count}} Titel unverändert: {{reason}}",
-  "title.bulkQualityProfileSkippedOther":
-    "Die Änderung gilt für sie nicht.",
+  "title.bulkAddedQualityProfiles": "Hinzugefügte Qualitätsprofile",
+  "title.bulkQualityProfileSkipped": "{{count}} Titel unverändert: {{reason}}",
+  "title.bulkQualityProfileSkippedOther": "Die Änderung gilt für sie nicht.",
   "title.bulkRemoveTags": "Tags entfernen",
   "title.catalogFilters.themes": "Themen",
   "title.catalogFilters.selectThemes": "Themen auswählen...",
@@ -13720,6 +13721,13 @@ const de: LocaleDictionary = {
   "catalog.summary.series": "{{formattedCount}} Serien",
   "catalog.summary.anime": "{{formattedCount}} Anime",
   "requests.queueTitle": "Anfragewarteschlange",
+  "requests.type.label": "Anfragetyp",
+  "requests.type.all": "Alle Typen",
+  "requests.type.title": "Titelanfragen",
+  "requests.type.reports": "Meldungen zu fehlerhaften Dateien",
+  "requests.type.report": "Meldung zu einer fehlerhaften Datei",
+  "requests.loadOlderReports": "Ältere Meldungen laden",
+  "requests.noMatchingQueueItems": "Keine Einträge entsprechen diesen Filtern.",
   "requests.myTitle": "Meine Anfragen",
   "requests.status.dismissed": "Verworfen",
   "label.movie": "Film",
@@ -14436,14 +14444,17 @@ const de: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "Integriert",
   "settings.posterOverlays.countdownTitle": "Lösch-Countdown",
   "settings.posterOverlays.countdownTemplate": "Countdown-Vorlage",
-  "settings.posterOverlays.countdownTemplateHelp": "Zeichnet das Abzeichen, das zeigt, wann ein Titel entfernt wird, auf Poster in Scryer und auf Medienservern. Episodenkarten behalten das integrierte einzeilige Abzeichen.",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "Zeichnet das Abzeichen, das zeigt, wann ein Titel entfernt wird, auf Poster in Scryer und auf Medienservern. Episodenkarten behalten das integrierte einzeilige Abzeichen.",
   "settings.posterOverlays.countdownStyle.cornerRibbon": "Eckband oben rechts",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "Eckband oben links",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+    "Eckband oben links",
   "settings.posterOverlays.countdownStyle.flag": "Fahne",
   "settings.posterOverlays.countdownStyle.bookmark": "Lesezeichen",
   "settings.posterOverlays.countdownStyle.badge": "Plakette",
   "settings.posterOverlays.newCountdownTemplate": "Neue Countdown-Vorlage",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "Diese Countdown-Vorlage gibt es nicht mehr. Wähle eine andere.",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "Diese Countdown-Vorlage gibt es nicht mehr. Wähle eine andere.",
   "settings.posterOverlays.renderingTitle": "Darstellung",
   "settings.posterOverlays.reconcileHours": "Sicherheitsprüfung (Stunden)",
   "settings.posterOverlays.reconcileHelp":
@@ -14954,7 +14965,8 @@ const de: LocaleDictionary = {
   "notifications.title": "Benachrichtigungen",
   "notifications.titleWithCount": "Benachrichtigungen ({{count}})",
   "notifications.empty": "Noch nichts vorhanden",
-  "notifications.emptyHint": "Geschlossene Meldungen und in den Hintergrund verschobene Aufgaben erscheinen hier.",
+  "notifications.emptyHint":
+    "Geschlossene Meldungen und in den Hintergrund verschobene Aufgaben erscheinen hier.",
   "notifications.background": "Läuft im Hintergrund",
   "notifications.recent": "Zuletzt",
   "notifications.clearAll": "Alle löschen",

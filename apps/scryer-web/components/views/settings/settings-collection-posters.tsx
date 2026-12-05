@@ -25,8 +25,14 @@ import {
   setPlexCollectionPosterMutation,
   uploadPlexCollectionLogoMutation,
 } from "@/lib/graphql/mutations";
-import { plexCollectionListsQuery, previewPlexCollectionPosterQuery } from "@/lib/graphql/queries";
-import { overlayErrorMessage, overlayPayloadError } from "@/lib/utils/overlay-error-message";
+import {
+  plexCollectionListsQuery,
+  previewPlexCollectionPosterQuery,
+} from "@/lib/graphql/queries";
+import {
+  overlayErrorMessage,
+  overlayPayloadError,
+} from "@/lib/utils/overlay-error-message";
 
 const PREVIEW_DELAY_MS = 400;
 const MAX_LABEL = 60;
@@ -105,14 +111,22 @@ function CollectionPosterRow({ list, onSaved }: PosterRowProps) {
         return;
       }
       const payload = result.data?.previewPlexCollectionPoster as
-        | { image: string | null; error: string | null; errorReason: string | null }
+        | {
+            image: string | null;
+            error: string | null;
+            errorReason: string | null;
+          }
         | undefined;
       setPreview(payload?.image ?? null);
       setPreviewError(
         payload
           ? overlayPayloadError(payload.errorReason, payload.error, t)
           : result.error
-            ? overlayErrorMessage(result.error, t, t("settings.collectionPosters.saveFailed"))
+            ? overlayErrorMessage(
+                result.error,
+                t,
+                t("settings.collectionPosters.saveFailed"),
+              )
             : null,
       );
     }, PREVIEW_DELAY_MS);
@@ -128,11 +142,17 @@ function CollectionPosterRow({ list, onSaved }: PosterRowProps) {
   const save = async () => {
     setBusy(true);
     const result = await client
-      .mutation(setPlexCollectionPosterMutation, { input: posterInput(list.subscriptionId, draft) })
+      .mutation(setPlexCollectionPosterMutation, {
+        input: posterInput(list.subscriptionId, draft),
+      })
       .toPromise();
     showStatus(
       result.error
-        ? overlayErrorMessage(result.error, t, t("settings.collectionPosters.saveFailed"))
+        ? overlayErrorMessage(
+            result.error,
+            t,
+            t("settings.collectionPosters.saveFailed"),
+          )
         : t("settings.collectionPosters.saved"),
     );
     await onSaved();
@@ -156,7 +176,11 @@ function CollectionPosterRow({ list, onSaved }: PosterRowProps) {
       .toPromise();
     if (result.error) {
       showStatus(
-        overlayErrorMessage(result.error, t, t("settings.collectionPosters.logoUploadFailed")),
+        overlayErrorMessage(
+          result.error,
+          t,
+          t("settings.collectionPosters.logoUploadFailed"),
+        ),
       );
     } else {
       showStatus(t("settings.collectionPosters.logoUploaded"));
@@ -173,7 +197,9 @@ function CollectionPosterRow({ list, onSaved }: PosterRowProps) {
         {preview ? (
           <img
             src={preview}
-            alt={t("settings.collectionPosters.previewAlt", { name: list.name })}
+            alt={t("settings.collectionPosters.previewAlt", {
+              name: list.name,
+            })}
             className="h-full w-full object-cover"
           />
         ) : null}
@@ -203,7 +229,9 @@ function CollectionPosterRow({ list, onSaved }: PosterRowProps) {
                 type="color"
                 value={draft.background}
                 disabled={busy}
-                onChange={(event) => update({ background: event.target.value.toUpperCase() })}
+                onChange={(event) =>
+                  update({ background: event.target.value.toUpperCase() })
+                }
                 className="h-9 w-14 cursor-pointer rounded border border-[var(--scry-border2)] bg-transparent"
               />
               <span className="font-mono text-[12px] text-[var(--scry-muted)]">
@@ -212,7 +240,9 @@ function CollectionPosterRow({ list, onSaved }: PosterRowProps) {
             </div>
           </div>
           <div className="min-w-[12rem] flex-1 space-y-1">
-            <Label htmlFor={`${idBase}-label`}>{t("settings.collectionPosters.label")}</Label>
+            <Label htmlFor={`${idBase}-label`}>
+              {t("settings.collectionPosters.label")}
+            </Label>
             <Input
               id={`${idBase}-label`}
               value={draft.text}
@@ -233,7 +263,9 @@ function CollectionPosterRow({ list, onSaved }: PosterRowProps) {
             className="flex flex-wrap gap-4"
             value={draft.logoSource}
             disabled={busy}
-            onValueChange={(value) => update({ logoSource: value as LogoSource })}
+            onValueChange={(value) =>
+              update({ logoSource: value as LogoSource })
+            }
           >
             {(["provider", "custom", "none"] as const).map((source) => (
               <label
@@ -289,7 +321,9 @@ function CollectionPosterRow({ list, onSaved }: PosterRowProps) {
             </span>
           </div>
         ) : null}
-        {previewError ? <p className="text-[12.5px] text-destructive">{previewError}</p> : null}
+        {previewError ? (
+          <p className="text-[12.5px] text-destructive">{previewError}</p>
+        ) : null}
         <Button
           id={`${idBase}-save`}
           type="button"
@@ -366,7 +400,9 @@ export function SettingsCollectionPosters({
             <TableHeader>
               <TableRow>
                 <TableHead>{t("settings.collectionPosters.list")}</TableHead>
-                <TableHead className="w-[1%]">{t("settings.collectionPosters.poster")}</TableHead>
+                <TableHead className="w-[1%]">
+                  {t("settings.collectionPosters.poster")}
+                </TableHead>
                 <TableHead className="hidden w-[1%] sm:table-cell">
                   {t("settings.collectionPosters.background")}
                 </TableHead>
@@ -385,7 +421,9 @@ export function SettingsCollectionPosters({
                       id={`collection-poster-row-${list.subscriptionId}`}
                       className="cursor-pointer hover:bg-[var(--scry-hover)]"
                       aria-expanded={open}
-                      onClick={() => setOpenId(open ? null : list.subscriptionId)}
+                      onClick={() =>
+                        setOpenId(open ? null : list.subscriptionId)
+                      }
                     >
                       <TableCell>
                         <div className="flex min-w-0 items-center gap-3">
@@ -404,7 +442,9 @@ export function SettingsCollectionPosters({
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Badge tone={list.posterEnabled ? "positive" : "neutral"}>
+                        <Badge
+                          tone={list.posterEnabled ? "positive" : "neutral"}
+                        >
                           {list.posterEnabled
                             ? t("settings.collectionPosters.on")
                             : t("settings.collectionPosters.off")}

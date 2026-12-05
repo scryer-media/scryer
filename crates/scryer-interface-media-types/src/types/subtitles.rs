@@ -373,6 +373,8 @@ pub enum TitleHistoryEventTypeValue {
     SubtitleDeleted,
     /// A subtitle was deleted and its provider file blocklisted.
     SubtitleBlocklisted,
+    /// A library file was marked bad.
+    MarkedBad,
 }
 
 impl TitleHistoryEventTypeValue {
@@ -402,6 +404,7 @@ impl TitleHistoryEventTypeValue {
             Self::SubtitleFailed => TitleHistoryEventType::SubtitleFailed,
             Self::SubtitleDeleted => TitleHistoryEventType::SubtitleDeleted,
             Self::SubtitleBlocklisted => TitleHistoryEventType::SubtitleBlocklisted,
+            Self::MarkedBad => TitleHistoryEventType::MarkedBad,
         }
     }
 }

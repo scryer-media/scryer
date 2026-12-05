@@ -48,6 +48,31 @@ async fn media_issue_graphql_permissions_and_stale_identity() {
     assert_eq!(issue["affectedEpisodeIds"], json!([fixture.episodes[0].id]));
     assert!(issue["authorizedRemediation"].is_null());
 
+    let queue = "query($libraries: [ID!]!, $reporter: ID) {
+        mediaIssueQueue(libraryIds: $libraries, status: PENDING, reporterUserId: $reporter) {
+            id
+        }
+    }";
+    let libraries = json!([
+        fixture.title.library_id,
+        scryer_domain::default_library_id_for_facet(&MediaFacet::Movie)
+    ]);
+    let queue_variables = json!({"libraries": libraries, "reporter": requester.id});
+    let queued =
+        serde_json::to_value(execute(queue, queue_variables.clone(), admin.clone()).await).unwrap();
+    assert_no_errors(&queued);
+    assert_eq!(
+        queued["data"]["mediaIssueQueue"],
+        json!([{"id": issue["id"]}])
+    );
+    let refused =
+        serde_json::to_value(execute(queue, queue_variables, requester.clone()).await).unwrap();
+    assert_eq!(
+        refused["errors"][0]["extensions"]["reason"],
+        scryer_application::error_reasons::authorization::LIBRARY_ACCESS_DENIED,
+        "{refused}"
+    );
+
     let approve = "mutation($id: ID!) { approveMediaIssue(issueId: $id) { status } }";
     let variables = json!({"id": issue["id"]});
     assert!(
@@ -542,7 +567,9 @@ async fn an_interrupted_permanent_delete_follows_its_receipt_and_the_bin_setting
 }
 
 /// A member with Manage Titles reports a file wherever a member with Request
-/// can; a member who can only view the library still cannot.
+/// can; a member who can only view the library still cannot. A manager's own
+/// report skips review: mark-bad applies at once, and a delete waits only for
+/// the manager to confirm its recycle preview.
 #[tokio::test]
 async fn a_title_manager_can_report_a_file_and_a_viewer_cannot() {
     use scryer_infrastructure_library::media::libraries::state_store::BlocklistStore;
@@ -551,6 +578,13 @@ async fn a_title_manager_can_report_a_file_and_a_viewer_cannot() {
     let fixture = reassign_fixture(&ctx, "Manager Report Fixture", "97110").await;
     let (file_id, _path) =
         seed_primary_file(&ctx, &fixture, "synthetic.mkv", &fixture.episodes[0]).await;
+    let (recycle_file_id, recycle_path) = seed_primary_file(
+        &ctx,
+        &fixture,
+        "synthetic-recycle.mkv",
+        &fixture.episodes[1],
+    )
+    .await;
     let store = std::sync::Arc::new(BlocklistStore::new(ctx.db.datastore()));
     let app = ctx
         .app
@@ -570,19 +604,20 @@ async fn a_title_manager_can_report_a_file_and_a_viewer_cannot() {
         };
         actor
     };
-    let submit = |actor: User| {
+    let submit_as = |actor: User, file_id: &str, remediation: &str| {
         schema.execute(
             async_graphql::Request::new(
                 "mutation($input: SubmitMediaIssueInput!) {
-                    submitMediaIssue(input: $input) { id status }
+                    submitMediaIssue(input: $input) { id status authorizedRemediation }
                 }",
             )
             .variables(async_graphql::Variables::from_json(json!({
-                "input": {"mediaFileId": file_id, "reasonCode": "corrupted", "remediation": "MARK_BAD"}
+                "input": {"mediaFileId": file_id, "reasonCode": "corrupted", "remediation": remediation}
             })))
             .data(actor),
         )
     };
+    let submit = |actor: User| submit_as(actor, &file_id, "MARK_BAD");
 
     let viewer = serde_json::to_value(submit(member(&[LibraryPermission::View])).await).unwrap();
     assert_eq!(
@@ -590,16 +625,101 @@ async fn a_title_manager_can_report_a_file_and_a_viewer_cannot() {
         "{viewer}"
     );
 
-    let manager = serde_json::to_value(
-        submit(member(&[
-            LibraryPermission::View,
-            LibraryPermission::ManageTitles,
-        ]))
+    let manager_actor = member(&[LibraryPermission::View, LibraryPermission::ManageTitles]);
+    let manager = serde_json::to_value(submit(manager_actor.clone()).await).unwrap();
+    assert_no_errors(&manager);
+    let marked = &manager["data"]["submitMediaIssue"];
+    assert_eq!(marked["status"], "APPROVED", "{manager}");
+    assert_eq!(marked["authorizedRemediation"], "MARK_BAD");
+
+    // A delete is never recorded unconfirmed: without the preview's
+    // fingerprint it is refused, and the file stays put.
+    let content = std::fs::read(&recycle_path).expect("read fixture");
+    let unconfirmed = serde_json::to_value(
+        submit_as(
+            manager_actor.clone(),
+            &recycle_file_id,
+            "RECYCLE_AND_SEARCH",
+        )
         .await,
     )
     .unwrap();
-    assert_no_errors(&manager);
-    assert_eq!(manager["data"]["submitMediaIssue"]["status"], "PENDING");
+    assert_eq!(
+        unconfirmed["errors"][0]["extensions"]["reason"], "MEDIA_RECYCLE_CONFIRMATION_REQUIRED",
+        "{unconfirmed}"
+    );
+    assert_eq!(
+        std::fs::read(&recycle_path).expect("the file waits for the confirm"),
+        content
+    );
+
+    let preview = serde_json::to_value(
+        schema
+            .execute(
+                async_graphql::Request::new(
+                    "query($id: ID!) {
+                        mediaFileBadRecyclePreview(mediaFileId: $id) {
+                            preview { fingerprint }
+                        }
+                    }",
+                )
+                .variables(async_graphql::Variables::from_json(
+                    json!({"id": recycle_file_id}),
+                ))
+                .data(manager_actor.clone()),
+            )
+            .await,
+    )
+    .unwrap();
+    assert_no_errors(&preview);
+    let fingerprint = preview["data"]["mediaFileBadRecyclePreview"]["preview"]["fingerprint"]
+        .as_str()
+        .expect("preview fingerprint")
+        .to_string();
+    let confirmed = serde_json::to_value(
+        schema
+            .execute(
+                async_graphql::Request::new(
+                    "mutation($input: SubmitMediaIssueInput!) {
+                        submitMediaIssue(input: $input) { id status authorizedRemediation }
+                    }",
+                )
+                .variables(async_graphql::Variables::from_json(json!({
+                    "input": {
+                        "mediaFileId": recycle_file_id,
+                        "reasonCode": "corrupted",
+                        "remediation": "RECYCLE_AND_SEARCH",
+                        "previewFingerprint": fingerprint,
+                    }
+                })))
+                .data(manager_actor.clone()),
+            )
+            .await,
+    )
+    .unwrap();
+    assert_no_errors(&confirmed);
+    let applied = &confirmed["data"]["submitMediaIssue"];
+    assert_eq!(applied["status"], "APPROVED", "{confirmed}");
+    assert_eq!(applied["authorizedRemediation"], "RECYCLE_AND_SEARCH");
+
+    // A manager's own marks are decisions, not requests: no review list
+    // shows them.
+    let listed = serde_json::to_value(
+        schema
+            .execute(
+                async_graphql::Request::new(
+                    "query($library: ID!) { mediaIssues(libraryId: $library) { id } }",
+                )
+                .variables(async_graphql::Variables::from_json(
+                    json!({"library": fixture.title.library_id}),
+                ))
+                .data(manager_actor),
+            )
+            .await,
+    )
+    .unwrap();
+    assert_no_errors(&listed);
+    assert_eq!(listed["data"]["mediaIssues"], json!([]), "{listed}");
 }
 
 /// A caller who cannot report a file gets the same answer whether or not it

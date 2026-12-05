@@ -606,10 +606,10 @@ const ru: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "(отключён)",
   "settings.proxyClearPassword": "Удалить сохранённый пароль",
   "settings.proxyTunnelAuthHelp":
-    "Для SSH нужны имя пользователя и закрытый ключ Ed25519. Аутентификация по паролю не поддерживается.",
+    "Для SSH нужны имя пользователя и закрытый ключ Ed25519 или ML-DSA. Аутентификация по паролю не поддерживается.",
   "settings.proxyPrivateKey": "Закрытый ключ",
   "settings.proxyPrivateKeyHelp":
-    "поддерживаются только закрытые ключи Ed25519; создайте ключ командой `ssh-keygen -t ed25519` и вставьте закрытый ключ в формате OpenSSH",
+    "поддерживаются закрытые ключи Ed25519 и ML-DSA (ssh-mldsa44-ed25519); создайте ключ командой `ssh-keygen -t mldsa44-ed25519` (OpenSSH 10.6 или новее) или `ssh-keygen -t ed25519` и вставьте закрытый ключ в формате OpenSSH",
   "settings.proxyPrivateKeyStored": "Закрытый ключ задан",
   "settings.proxyPrivateKeyUnchanged":
     "Закрытый ключ сохранён. Вставьте новый, чтобы заменить его.",
@@ -626,7 +626,7 @@ const ru: LocaleDictionary = {
     "Забыть закреплённый ключ хоста. Следующее подключение доверится ключу, который предложит сервер, и закрепит его, поэтому делайте это, только если знаете, что ключ сервера действительно изменился.",
   "settings.proxyValidationTunnelUsername": "Туннелю нужно имя пользователя.",
   "settings.proxyValidationTunnelAuth":
-    "Для SSH-туннеля нужен закрытый ключ Ed25519.",
+    "Для SSH-туннеля нужен закрытый ключ Ed25519 или ML-DSA.",
   "settings.downloadClientProxyHelp":
     "Назначить можно прокси любого вида. Решатель проверок не влияет на встроенный клиент, запросы которого отправляет не плагин.",
   "status.proxyCreated": "Прокси создан.",
@@ -939,7 +939,8 @@ const ru: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "Используйте наследование, чтобы применять глобальный профиль по умолчанию для этой категории контента.",
   "settings.qualityProfileInheritLabel": "Наследовать глобальный профиль",
-  "settings.qualityProfileInheritNamed": "Наследовать глобальный профиль ({{name}})",
+  "settings.qualityProfileInheritNamed":
+    "Наследовать глобальный профиль ({{name}})",
   "settings.qualityProfileCatalogInvalid":
     "Каталог профилей качества содержит некорректный JSON.",
   "settings.qualityProfileUnknown":
@@ -3001,6 +3002,9 @@ const ru: LocaleDictionary = {
   "mediaIssue.reason.other": "Другое",
   "mediaFile.submitBadReport": "Отправить жалобу",
   "mediaFile.markBadSubmitted": "Сообщение о плохом медиа отправлено",
+  "mediaFile.markBadApplied": "Файл помечен как плохой",
+  "mediaFile.markBadDeleting":
+    "Файл помечен как плохой. Удаляем его и ищем замену.",
   "mediaFile.markBadSubmitFailed": "Не удалось отправить сообщение",
   "mediaIssue.reviewTitle": "Проверка проблем с медиа",
   "mediaIssue.reviewHint":
@@ -3993,6 +3997,7 @@ const ru: LocaleDictionary = {
   "history.fileRecycled": "Перемещено в корзину",
   "history.fileDeleted": "Удалено",
   "history.fileRestored": "Восстановлено",
+  "history.markedBad": "Помечено как плохое",
   "history.fileRenamed": "Переименовано",
   "history.rematched": "Повторно сопоставлено",
   "history.downloadIgnored": "Проигнорировано",
@@ -6168,12 +6173,10 @@ const ru: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Теги ещё не определены. Их задаёт администратор в «Настройки › Теги».",
   "title.bulkAddTags": "Добавить теги",
-  "title.bulkAddedQualityProfiles":
-    "Добавленные профили качества",
+  "title.bulkAddedQualityProfiles": "Добавленные профили качества",
   "title.bulkQualityProfileSkipped":
     "Тайтлов без изменений: {{count}}. {{reason}}",
-  "title.bulkQualityProfileSkippedOther":
-    "Изменение к ним не относится.",
+  "title.bulkQualityProfileSkippedOther": "Изменение к ним не относится.",
   "title.bulkRemoveTags": "Убрать теги",
   "title.catalogFilters.themes": "Темы",
   "title.catalogFilters.selectThemes": "Выберите темы...",
@@ -8496,9 +8499,9 @@ const ru: LocaleDictionary = {
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
     "Не удалось прочитать закрытый ключ SSH.",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "SSH-туннели не принимают пароли; используйте закрытый ключ Ed25519.",
+    "SSH-туннели не принимают пароли; используйте закрытый ключ Ed25519 или ML-DSA.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "Для SSH-туннелей требуется закрытый ключ Ed25519.",
+    "Для SSH-туннелей требуется закрытый ключ Ed25519 или ML-DSA.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "Для SSH-туннелей требуется имя пользователя.",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -13372,6 +13375,13 @@ const ru: LocaleDictionary = {
   "catalog.summary.series.many": "{{formattedCount}} сериалов",
   "catalog.summary.series.other": "{{formattedCount}} сериала",
   "requests.queueTitle": "Очередь запросов",
+  "requests.type.label": "Тип запроса",
+  "requests.type.all": "Все типы",
+  "requests.type.title": "Запросы на добавление",
+  "requests.type.reports": "Жалобы на файлы",
+  "requests.type.report": "Жалоба на файл",
+  "requests.loadOlderReports": "Загрузить более ранние жалобы",
+  "requests.noMatchingQueueItems": "Нет записей, соответствующих фильтрам.",
   "requests.myTitle": "Мои запросы",
   "requests.status.dismissed": "Отклонено",
   "label.movie": "Фильм",
@@ -14370,14 +14380,19 @@ const ru: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "Встроенный",
   "settings.posterOverlays.countdownTitle": "Обратный отсчёт до удаления",
   "settings.posterOverlays.countdownTemplate": "Шаблон обратного отсчёта",
-  "settings.posterOverlays.countdownTemplateHelp": "Рисует значок, показывающий, когда тайтл будет удалён, на постерах в Scryer и на медиасерверах. Карточки эпизодов сохраняют встроенный однострочный значок.",
-  "settings.posterOverlays.countdownStyle.cornerRibbon": "Угловая лента справа вверху",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "Угловая лента слева вверху",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "Рисует значок, показывающий, когда тайтл будет удалён, на постерах в Scryer и на медиасерверах. Карточки эпизодов сохраняют встроенный однострочный значок.",
+  "settings.posterOverlays.countdownStyle.cornerRibbon":
+    "Угловая лента справа вверху",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+    "Угловая лента слева вверху",
   "settings.posterOverlays.countdownStyle.flag": "Флажок",
   "settings.posterOverlays.countdownStyle.bookmark": "Закладка",
   "settings.posterOverlays.countdownStyle.badge": "Значок",
-  "settings.posterOverlays.newCountdownTemplate": "Новый шаблон обратного отсчёта",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "Этого шаблона обратного отсчёта больше нет. Выберите другой.",
+  "settings.posterOverlays.newCountdownTemplate":
+    "Новый шаблон обратного отсчёта",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "Этого шаблона обратного отсчёта больше нет. Выберите другой.",
   "settings.posterOverlays.renderingTitle": "Отрисовка",
   "settings.posterOverlays.reconcileHours": "Контрольная проверка (часы)",
   "settings.posterOverlays.reconcileHelp":
@@ -14888,7 +14903,8 @@ const ru: LocaleDictionary = {
   "notifications.title": "Уведомления",
   "notifications.titleWithCount": "Уведомления ({{count}})",
   "notifications.empty": "Пока ничего нет",
-  "notifications.emptyHint": "Здесь появляются закрытые сообщения и задачи, переведённые в фоновый режим.",
+  "notifications.emptyHint":
+    "Здесь появляются закрытые сообщения и задачи, переведённые в фоновый режим.",
   "notifications.background": "Выполняется в фоновом режиме",
   "notifications.recent": "Недавние",
   "notifications.clearAll": "Очистить всё",

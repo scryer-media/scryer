@@ -85,7 +85,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { getRuntimeBasePath } from "@/lib/runtime-config";
+import { publicAssetUrl } from "@/lib/runtime-config";
 import { cn } from "@/lib/utils";
 import type { PendingImportCounts } from "@/lib/types";
 import { pendingImportCountForView } from "@/lib/types";
@@ -171,7 +171,9 @@ function isSettingsNavEntryActive(
     );
   }
   if (entryId === "posterOverlays") {
-    return POSTER_OVERLAY_SUB_PAGES.some((entry) => entry.id === settingsSection);
+    return POSTER_OVERLAY_SUB_PAGES.some(
+      (entry) => entry.id === settingsSection,
+    );
   }
   return entryId === settingsSection;
 }
@@ -337,11 +339,6 @@ const DEFAULT_SETTINGS_SECTION_ORDER: SettingsSection[] = [
   "scripts",
   "listProviderApps",
 ];
-
-function sidebarPublicAssetUrl(path: string): string {
-  const basePath = getRuntimeBasePath();
-  return `${basePath === "/" ? "" : basePath}/${path.replace(/^\/+/, "")}`;
-}
 
 type RootSidebarProps = {
   topNav: NavItem[];
@@ -565,9 +562,15 @@ const LOGS_SUB_PAGES: Array<{ id: LogsSection; labelKey: string }> = [
 ];
 
 /// The Poster overlays entry's subpages, each its own settings section.
-const POSTER_OVERLAY_SUB_PAGES: Array<{ id: SettingsSection; labelKey: string }> = [
+const POSTER_OVERLAY_SUB_PAGES: Array<{
+  id: SettingsSection;
+  labelKey: string;
+}> = [
   { id: "posterOverlays", labelKey: "settings.posterOverlays.navTemplates" },
-  { id: "posterOverlayCollections", labelKey: "settings.posterOverlays.navCollections" },
+  {
+    id: "posterOverlayCollections",
+    labelKey: "settings.posterOverlays.navCollections",
+  },
   { id: "posterOverlaySync", labelKey: "settings.posterOverlays.navSync" },
 ];
 
@@ -806,8 +809,8 @@ function RootSidebarContent({
   };
   const brandLogoUrl =
     themeMounted && resolvedTheme === "light"
-      ? `${import.meta.env.BASE_URL}scryer-lockup-dark.webp`
-      : `${import.meta.env.BASE_URL}scryer-lockup-light.webp`;
+      ? publicAssetUrl("scryer-lockup-dark.webp")
+      : publicAssetUrl("scryer-lockup-light.webp");
   const [collapsedTopNavGroups, setCollapsedTopNavGroups] = React.useState<
     ReadonlySet<string>
   >(readCollapsedTopNavGroups);
@@ -1414,7 +1417,10 @@ function RootSidebarContent({
                             ) : null}
                             {item.id === "posterOverlays" &&
                             view === "settings" &&
-                            isSettingsNavEntryActive(item.id, settingsSection) ? (
+                            isSettingsNavEntryActive(
+                              item.id,
+                              settingsSection,
+                            ) ? (
                               <SidebarGroupContent>
                                 <SidebarMenuSub className={SUB_NAV_MENU_CLASS}>
                                   {POSTER_OVERLAY_SUB_PAGES.map((entry) => (
@@ -1427,7 +1433,11 @@ function RootSidebarContent({
                                         isActive={settingsSection === entry.id}
                                         className={SUB_NAV_BUTTON_CLASS}
                                         onClick={(event) => {
-                                          handleNavigate(event, "settings", entry.id);
+                                          handleNavigate(
+                                            event,
+                                            "settings",
+                                            entry.id,
+                                          );
                                         }}
                                       >
                                         {t(entry.labelKey)}
@@ -2080,7 +2090,7 @@ function RootSidebarContent({
                       className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
                     >
                       <img
-                        src={sidebarPublicAssetUrl("social/reddit.svg")}
+                        src={publicAssetUrl("social/reddit.svg")}
                         alt=""
                         aria-hidden="true"
                         className="h-4 w-4 shrink-0"
@@ -2095,7 +2105,7 @@ function RootSidebarContent({
                       className="flex items-center gap-2 rounded-md px-2 py-1.5 text-xs font-medium text-[var(--scry-ink2)] transition hover:bg-[var(--scry-hover)] focus-visible:bg-[var(--scry-hover)] focus-visible:outline-none"
                     >
                       <img
-                        src={sidebarPublicAssetUrl("social/discord.svg")}
+                        src={publicAssetUrl("social/discord.svg")}
                         alt=""
                         aria-hidden="true"
                         className="h-4 w-4 shrink-0"

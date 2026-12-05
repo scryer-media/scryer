@@ -1384,9 +1384,9 @@ const es: LocaleDictionary = {
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
     "No se pudo leer la clave privada SSH.",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "Los túneles SSH no aceptan contraseñas; usa una clave privada Ed25519.",
+    "Los túneles SSH no aceptan contraseñas; usa una clave privada Ed25519 o ML-DSA.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "Los túneles SSH requieren una clave privada Ed25519.",
+    "Los túneles SSH requieren una clave privada Ed25519 o ML-DSA.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "Los túneles SSH requieren un usuario.",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -5199,10 +5199,10 @@ const es: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "(desactivado)",
   "settings.proxyClearPassword": "Borrar la contraseña guardada",
   "settings.proxyTunnelAuthHelp":
-    "SSH requiere un nombre de usuario y una clave privada Ed25519. No se admite la autenticación con contraseña.",
+    "SSH requiere un nombre de usuario y una clave privada Ed25519 o ML-DSA. No se admite la autenticación con contraseña.",
   "settings.proxyPrivateKey": "Clave privada",
   "settings.proxyPrivateKeyHelp":
-    "solo se admiten claves privadas Ed25519; genere una con `ssh-keygen -t ed25519` y pegue aquí la clave privada de OpenSSH",
+    "se admiten claves privadas Ed25519 y ML-DSA (ssh-mldsa44-ed25519); genere una con `ssh-keygen -t mldsa44-ed25519` (OpenSSH 10.6 o posterior) o `ssh-keygen -t ed25519` y pegue aquí la clave privada de OpenSSH",
   "settings.proxyPrivateKeyStored": "Clave privada definida",
   "settings.proxyPrivateKeyUnchanged":
     "Hay una clave privada guardada. Pegue otra para reemplazarla.",
@@ -5220,7 +5220,7 @@ const es: LocaleDictionary = {
   "settings.proxyValidationTunnelUsername":
     "Un túnel necesita un nombre de usuario.",
   "settings.proxyValidationTunnelAuth":
-    "Un túnel SSH requiere una clave privada Ed25519.",
+    "Un túnel SSH requiere una clave privada Ed25519 o ML-DSA.",
   "settings.downloadClientProxyHelp":
     "Puede asignarse cualquier tipo de proxy. Un solver de desafíos no tiene efecto en un cliente nativo, cuyas solicitudes no las hace un plugin.",
   "status.proxyCreated": "Proxy creado.",
@@ -8993,6 +8993,9 @@ const es: LocaleDictionary = {
   "mediaIssue.reason.other": "Otra cosa",
   "mediaFile.submitBadReport": "Enviar informe",
   "mediaFile.markBadSubmitted": "Informe de multimedia defectuoso enviado",
+  "mediaFile.markBadApplied": "Archivo marcado como defectuoso",
+  "mediaFile.markBadDeleting":
+    "Archivo marcado como defectuoso. Eliminándolo y buscando un reemplazo.",
   "mediaFile.markBadSubmitFailed":
     "No se pudo enviar el informe. Comprueba que esta versión sigue disponible e inténtalo de nuevo.",
   "mediaIssue.reviewTitle": "Revisión de multimedia defectuoso",
@@ -10065,6 +10068,7 @@ const es: LocaleDictionary = {
   "history.fileRecycled": "Enviado a la papelera",
   "history.fileDeleted": "Eliminado",
   "history.fileRestored": "Restaurado",
+  "history.markedBad": "Marcado como defectuoso",
   "history.fileRenamed": "Renombrado",
   "history.titleMoved": "Movido",
   "history.rematched": "Reasignado",
@@ -12056,12 +12060,10 @@ const es: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Aún no hay etiquetas definidas. Un administrador las define en Ajustes > Etiquetas.",
   "title.bulkAddTags": "Añadir etiquetas",
-  "title.bulkAddedQualityProfiles":
-    "Perfiles de calidad añadidos",
+  "title.bulkAddedQualityProfiles": "Perfiles de calidad añadidos",
   "title.bulkQualityProfileSkipped":
     "{{count}} títulos sin cambios: {{reason}}",
-  "title.bulkQualityProfileSkippedOther":
-    "El cambio no se aplica a ellos.",
+  "title.bulkQualityProfileSkippedOther": "El cambio no se aplica a ellos.",
   "title.bulkRemoveTags": "Quitar etiquetas",
   "title.catalogFilters.themes": "Temas",
   "title.catalogFilters.selectThemes": "Seleccionar temas...",
@@ -13776,6 +13778,14 @@ const es: LocaleDictionary = {
   "catalog.summary.series": "{{formattedCount}} series",
   "catalog.summary.anime": "{{formattedCount}} anime",
   "requests.queueTitle": "Cola de solicitudes",
+  "requests.type.label": "Tipo de solicitud",
+  "requests.type.all": "Todos los tipos",
+  "requests.type.title": "Solicitudes de títulos",
+  "requests.type.reports": "Avisos de archivos defectuosos",
+  "requests.type.report": "Aviso de archivo defectuoso",
+  "requests.loadOlderReports": "Cargar avisos anteriores",
+  "requests.noMatchingQueueItems":
+    "No hay elementos en la cola que coincidan con estos filtros.",
   "requests.myTitle": "Mis solicitudes",
   "requests.status.dismissed": "Descartada",
   "label.movie": "Película",
@@ -14493,14 +14503,19 @@ const es: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "Integrada",
   "settings.posterOverlays.countdownTitle": "Cuenta atrás de eliminación",
   "settings.posterOverlays.countdownTemplate": "Plantilla de cuenta atrás",
-  "settings.posterOverlays.countdownTemplateHelp": "Dibuja la insignia que indica cuándo se va un título, en los pósteres de Scryer y en los servidores multimedia. Las tarjetas de episodio mantienen la insignia integrada de una línea.",
-  "settings.posterOverlays.countdownStyle.cornerRibbon": "Cinta de esquina, arriba a la derecha",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "Cinta de esquina, arriba a la izquierda",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "Dibuja la insignia que indica cuándo se va un título, en los pósteres de Scryer y en los servidores multimedia. Las tarjetas de episodio mantienen la insignia integrada de una línea.",
+  "settings.posterOverlays.countdownStyle.cornerRibbon":
+    "Cinta de esquina, arriba a la derecha",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+    "Cinta de esquina, arriba a la izquierda",
   "settings.posterOverlays.countdownStyle.flag": "Banderín",
   "settings.posterOverlays.countdownStyle.bookmark": "Marcapáginas",
   "settings.posterOverlays.countdownStyle.badge": "Insignia",
-  "settings.posterOverlays.newCountdownTemplate": "Nueva plantilla de cuenta atrás",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "Esa plantilla de cuenta atrás ya no existe. Elige otra.",
+  "settings.posterOverlays.newCountdownTemplate":
+    "Nueva plantilla de cuenta atrás",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "Esa plantilla de cuenta atrás ya no existe. Elige otra.",
   "settings.posterOverlays.renderingTitle": "Dibujo",
   "settings.posterOverlays.reconcileHours": "Comprobación de seguridad (horas)",
   "settings.posterOverlays.reconcileHelp":
@@ -15004,7 +15019,8 @@ const es: LocaleDictionary = {
   "notifications.title": "Notificaciones",
   "notifications.titleWithCount": "Notificaciones ({{count}})",
   "notifications.empty": "Aún no hay nada",
-  "notifications.emptyHint": "Aquí aparecen los mensajes descartados y las tareas enviadas a segundo plano.",
+  "notifications.emptyHint":
+    "Aquí aparecen los mensajes descartados y las tareas enviadas a segundo plano.",
   "notifications.background": "En segundo plano",
   "notifications.recent": "Recientes",
   "notifications.clearAll": "Borrar todo",

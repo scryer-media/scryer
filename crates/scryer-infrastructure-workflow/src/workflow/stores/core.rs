@@ -1696,6 +1696,12 @@ fn title_history_event_type_parts(
                     DomainEventType::SubtitleBlocklisted.as_str().into(),
                 ));
             }
+            TitleHistoryEventType::MarkedBad => {
+                parts.push("event_type = {}".to_string());
+                args.push(SqlArg::Text(
+                    DomainEventType::MediaIssueApproved.as_str().into(),
+                ));
+            }
             TitleHistoryEventType::DownloadMissing => {
                 parts.push("event_type = {}".to_string());
                 args.push(SqlArg::Text(

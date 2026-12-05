@@ -4869,34 +4869,51 @@ scope = "all"
 
 [[migration]]
 version = 390
-description = "reference bundle"
+description = "media issue queue reporter index"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0390_reference_bundle.sql"
+file = "migrations/0390_media_issue_queue_reporter_index.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0390_reference_bundle.sql"
+file = "postgres/migrations/0390_media_issue_queue_reporter_index.sql"
 engine = "postgres"
 scope = "all"
 
 [[migration]]
 version = 391
-description = "title search compact term"
+description = "reference bundle"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0391_title_search_compact_term.sql"
+file = "migrations/0391_reference_bundle.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0391_title_search_compact_term.sql"
+file = "postgres/migrations/0391_reference_bundle.sql"
+engine = "postgres"
+scope = "all"
+
+[[migration]]
+version = 392
+description = "title search compact term"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0392_title_search_compact_term.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0392_title_search_compact_term.sql"
 engine = "postgres"
 scope = "all"

@@ -1370,9 +1370,9 @@ const nl: LocaleDictionary = {
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
     "De SSH-privésleutel kon niet worden gelezen.",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "SSH-tunnels accepteren geen wachtwoorden; gebruik een Ed25519-privésleutel.",
+    "SSH-tunnels accepteren geen wachtwoorden; gebruik een Ed25519- of ML-DSA-privésleutel.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "SSH-tunnels vereisen een Ed25519-privésleutel.",
+    "SSH-tunnels vereisen een Ed25519- of ML-DSA-privésleutel.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "SSH-tunnels vereisen een gebruikersnaam.",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -5135,10 +5135,10 @@ const nl: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "(uitgeschakeld)",
   "settings.proxyClearPassword": "Opgeslagen wachtwoord wissen",
   "settings.proxyTunnelAuthHelp":
-    "SSH vereist een gebruikersnaam en een Ed25519-privésleutel. Authenticatie met een wachtwoord wordt niet ondersteund.",
+    "SSH vereist een gebruikersnaam en een Ed25519- of ML-DSA-privésleutel. Authenticatie met een wachtwoord wordt niet ondersteund.",
   "settings.proxyPrivateKey": "Privésleutel",
   "settings.proxyPrivateKeyHelp":
-    "alleen Ed25519-privésleutels worden ondersteund; maak er een met `ssh-keygen -t ed25519` en plak de OpenSSH-privésleutel",
+    "Ed25519- en ML-DSA-privésleutels (ssh-mldsa44-ed25519) worden ondersteund; maak er een met `ssh-keygen -t mldsa44-ed25519` (OpenSSH 10.6 of nieuwer) of `ssh-keygen -t ed25519` en plak de OpenSSH-privésleutel",
   "settings.proxyPrivateKeyStored": "Privésleutel ingesteld",
   "settings.proxyPrivateKeyUnchanged":
     "Er is een privésleutel opgeslagen. Plak een nieuwe om hem te vervangen.",
@@ -5156,7 +5156,7 @@ const nl: LocaleDictionary = {
   "settings.proxyValidationTunnelUsername":
     "Een tunnel heeft een gebruikersnaam nodig.",
   "settings.proxyValidationTunnelAuth":
-    "Een SSH-tunnel heeft een Ed25519-privésleutel nodig.",
+    "Een SSH-tunnel heeft een Ed25519- of ML-DSA-privésleutel nodig.",
   "settings.downloadClientProxyHelp":
     "Elk soort proxy kan worden toegewezen. Een challenge-oplosser heeft geen effect op een native client, omdat de aanvragen daarvan niet door een plugin-guest worden gedaan.",
   "status.proxyCreated": "Proxy gemaakt.",
@@ -8901,6 +8901,9 @@ const nl: LocaleDictionary = {
   "mediaIssue.reason.other": "Iets anders",
   "mediaFile.submitBadReport": "Melding versturen",
   "mediaFile.markBadSubmitted": "Melding van slechte media verstuurd",
+  "mediaFile.markBadApplied": "Bestand als slecht gemarkeerd",
+  "mediaFile.markBadDeleting":
+    "Bestand als slecht gemarkeerd. Het wordt verwijderd en er wordt naar een vervanging gezocht.",
   "mediaFile.markBadSubmitFailed":
     "De melding kon niet worden verstuurd. Controleer of deze versie nog beschikbaar is en probeer het opnieuw.",
   "mediaIssue.reviewTitle": "Beoordeling van slechte media",
@@ -10057,6 +10060,7 @@ const nl: LocaleDictionary = {
   "history.fileRecycled": "Naar de prullenbak",
   "history.fileDeleted": "Verwijderd",
   "history.fileRestored": "Hersteld",
+  "history.markedBad": "Als slecht gemarkeerd",
   "history.fileRenamed": "Hernoemd",
   "history.titleMoved": "Verplaatst",
   "history.rematched": "Opnieuw gematcht",
@@ -12972,10 +12976,8 @@ const nl: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Er zijn nog geen tags gedefinieerd. Een beheerder definieert ze in Instellingen > Tags.",
   "title.bulkAddTags": "Tags toevoegen",
-  "title.bulkAddedQualityProfiles":
-    "Toegevoegde kwaliteitsprofielen",
-  "title.bulkQualityProfileSkipped":
-    "{{count}} titels ongewijzigd: {{reason}}",
+  "title.bulkAddedQualityProfiles": "Toegevoegde kwaliteitsprofielen",
+  "title.bulkQualityProfileSkipped": "{{count}} titels ongewijzigd: {{reason}}",
   "title.bulkQualityProfileSkippedOther":
     "De wijziging is niet op hen van toepassing.",
   "title.bulkRemoveTags": "Tags verwijderen",
@@ -13601,6 +13603,14 @@ const nl: LocaleDictionary = {
   "catalog.summary.series": "{{formattedCount}} series",
   "catalog.summary.anime": "{{formattedCount}} anime",
   "requests.queueTitle": "Aanvraagwachtrij",
+  "requests.type.label": "Aanvraagtype",
+  "requests.type.all": "Alle typen",
+  "requests.type.title": "Titelaanvragen",
+  "requests.type.reports": "Meldingen van defecte bestanden",
+  "requests.type.report": "Melding van een defect bestand",
+  "requests.loadOlderReports": "Oudere meldingen laden",
+  "requests.noMatchingQueueItems":
+    "Geen items in de wachtrij komen overeen met deze filters.",
   "requests.myTitle": "Mijn aanvragen",
   "requests.status.dismissed": "Verworpen",
   "label.movie": "Film",
@@ -14349,14 +14359,17 @@ const nl: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "Ingebouwd",
   "settings.posterOverlays.countdownTitle": "Verwijderaftelling",
   "settings.posterOverlays.countdownTemplate": "Aftel-template",
-  "settings.posterOverlays.countdownTemplateHelp": "Tekent de badge die aangeeft wanneer een titel verdwijnt, op posters in Scryer en op mediaservers. Afleveringskaarten houden de ingebouwde badge van één regel.",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "Tekent de badge die aangeeft wanneer een titel verdwijnt, op posters in Scryer en op mediaservers. Afleveringskaarten houden de ingebouwde badge van één regel.",
   "settings.posterOverlays.countdownStyle.cornerRibbon": "Hoeklint rechtsboven",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "Hoeklint linksboven",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+    "Hoeklint linksboven",
   "settings.posterOverlays.countdownStyle.flag": "Vlag",
   "settings.posterOverlays.countdownStyle.bookmark": "Bladwijzer",
   "settings.posterOverlays.countdownStyle.badge": "Badge",
   "settings.posterOverlays.newCountdownTemplate": "Nieuwe aftel-template",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "Die aftel-template bestaat niet meer. Kies een andere.",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "Die aftel-template bestaat niet meer. Kies een andere.",
   "settings.posterOverlays.renderingTitle": "Weergave",
   "settings.posterOverlays.reconcileHours": "Vangnetcontrole (uren)",
   "settings.posterOverlays.reconcileHelp":
@@ -14867,7 +14880,8 @@ const nl: LocaleDictionary = {
   "notifications.title": "Meldingen",
   "notifications.titleWithCount": "Meldingen ({{count}})",
   "notifications.empty": "Nog niets",
-  "notifications.emptyHint": "Gesloten meldingen en taken die naar de achtergrond zijn verplaatst, verschijnen hier.",
+  "notifications.emptyHint":
+    "Gesloten meldingen en taken die naar de achtergrond zijn verplaatst, verschijnen hier.",
   "notifications.background": "Draait op de achtergrond",
   "notifications.recent": "Recent",
   "notifications.clearAll": "Alles wissen",

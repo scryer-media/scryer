@@ -1,3 +1,4 @@
+import { publicAssetUrl } from "@/lib/runtime-config";
 import { simklItemUrl } from "@/lib/utils/simkl-links";
 
 export function SimklAttribution({ itemKey }: { itemKey?: string }) {
@@ -12,7 +13,7 @@ export function SimklAttribution({ itemKey }: { itemKey?: string }) {
       className="inline-flex items-center gap-1 text-[11px] text-[var(--scry-accent-text)] hover:underline"
     >
       <img
-        src="/plugin-logos/svg/simkl.svg"
+        src={publicAssetUrl("/plugin-logos/svg/simkl.svg")}
         width={14}
         height={14}
         alt=""

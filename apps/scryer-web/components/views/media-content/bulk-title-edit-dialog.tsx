@@ -98,9 +98,9 @@ function useBulkAddedQualityProfiles(
 ): BulkAddedQualityProfileOption[] {
   const client = useClient();
   const user = useSessionUser();
-  const [options, setOptions] = React.useState<
-    BulkAddedQualityProfileOption[]
-  >([]);
+  const [options, setOptions] = React.useState<BulkAddedQualityProfileOption[]>(
+    [],
+  );
   const libraryIdsKey = React.useMemo(
     () =>
       [...new Set(selectedTitles.map((title) => title.libraryId))]
@@ -182,9 +182,7 @@ export function BulkTitleEditDialog({
 
   const isMovieView = view === "movies";
   const isAnimeView = view === "anime";
-  const qualityProfileSwitches = React.useMemo<
-    BulkQualityProfileSwitch[]
-  >(
+  const qualityProfileSwitches = React.useMemo<BulkQualityProfileSwitch[]>(
     () =>
       addedQualityProfiles.flatMap((profile) => {
         const value = qualityProfileDraft[profile.qualityProfileId];

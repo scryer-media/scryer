@@ -858,8 +858,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // A library's added quality profiles are read through
     // `libraryAddedQualityProfiles`: 223->224.
     assert!(query_field_names.contains(&"libraryAddedQualityProfiles"));
+    // A title manager confirms the delete preview before marking a file bad
+    // through `mediaFileBadRecyclePreview`: 224->225.
+    assert!(query_field_names.contains(&"mediaFileBadRecyclePreview"));
+    // The request queue pages bad-media reports across the selected
+    // libraries through `mediaIssueQueue`: 225->226.
+    assert!(query_field_names.contains(&"mediaIssueQueue"));
     assert_eq!(
-        query_field_count, 224,
+        query_field_count, 226,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -1038,6 +1044,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // and remove, the title's own choice and its clearing, moving a file to
     // another quality profile, and switching an added quality profile for
     // many titles: 327->333.
+    // The toast history records, marks seen, removes and clears toasts:
+    // 333->337.
     for name in [
         "createMySavedFilter",
         "updateMySavedFilter",
@@ -1049,6 +1057,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         "clearTitleQualityProfileChoice",
         "moveMediaFileToQualityProfile",
         "setTitlesAddedQualityProfileEnabled",
+        "recordToast",
+        "markToastsSeen",
+        "removeToast",
+        "clearToastHistory",
     ] {
         assert!(
             mutation_field_names.contains(&name),
@@ -1056,7 +1068,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         );
     }
     assert_eq!(
-        mutation_field_count, 333,
+        mutation_field_count, 337,
         "mutation fields: {mutation_field_names:?}"
     );
     // Cross-library transfer (T082, FR-055/FR-056) surfaces destination-title
@@ -1111,7 +1123,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // Live transfer progress (0.20.0) adds three subscriptions that mirror the
     // summary, page, and files reads so Activity can follow a transfer without
     // polling: subscription 14->17.
-    assert_eq!(subscription_field_count, 17);
+    // The toast history follows its changes live through `toastHistory`:
+    // subscription 17->18.
+    assert_eq!(subscription_field_count, 18);
     // Indexer search (spec 0002): the query subject on the interactive-search
     // job and the unlinked grab add the types below on top of the proxies
     // census. Combined with the location-surface fold above, the totals are
@@ -1820,9 +1834,25 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     for name in ["DiscoveryNumberConditionInput", "DiscoveryNumberFieldValue"] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // The toast history adds ToastHistory, ToastHistoryEntry,
+    // ToastTitleCard, RecordToastInput, ToastTitleCardInput and ToastTone,
+    // and the poster countdown style adds PosterCountdownStyle and
+    // PosterCountdownStyleOption: 1167->1175.
+    for name in [
+        "ToastHistory",
+        "ToastHistoryEntry",
+        "ToastTitleCard",
+        "RecordToastInput",
+        "ToastTitleCardInput",
+        "ToastTone",
+        "PosterCountdownStyle",
+        "PosterCountdownStyleOption",
+    ] {
+        assert!(public_type_names.contains(&name), "missing type {name}");
+    }
     assert_eq!(
         public_types.len(),
-        1167,
+        1175,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1865,7 +1895,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
-    assert_eq!(kind_count("OBJECT"), 618);
+    // Toast history adds three objects and the poster countdown style one:
+    // OBJECT 618->622.
+    assert_eq!(kind_count("OBJECT"), 622);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).
@@ -1878,7 +1910,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // value and text condition inputs: 278->280. Calendar and history
     // filters add three: 280->283. Discover's number conditions add one:
     // 283->284.
-    assert_eq!(kind_count("INPUT_OBJECT"), 288);
+    // Toast history adds RecordToastInput and ToastTitleCardInput: 288->290.
+    assert_eq!(kind_count("INPUT_OBJECT"), 290);
     // The search walk intensity setting adds AcquisitionWalkIntensityValue:
     // ENUM 208->209.
     // Bad-media reports add three report enums and the two report rule
@@ -1891,7 +1924,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // kinds: 243->245. Discover's number field enum: 245->246.
     // The storage capacity caveat adds StorageCapacityCaveatValue: ENUM
     // 248->249, public types 1166->1167.
-    assert_eq!(kind_count("ENUM"), 249);
+    // ToastTone and PosterCountdownStyle: ENUM 249->251.
+    assert_eq!(kind_count("ENUM"), 251);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

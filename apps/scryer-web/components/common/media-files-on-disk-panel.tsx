@@ -678,6 +678,7 @@ export function MediaFilesOnDiskPanel<TFile extends MediaFileOnDisk>({
         <ReportMediaIssueDialog
           key={reportedFile.id}
           file={reportedFile}
+          canManage={canRefreshScores}
           onClose={() => setReportedFile(null)}
         />
       ) : null}

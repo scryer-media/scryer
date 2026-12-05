@@ -1869,9 +1869,9 @@ const en: LocaleDictionary = {
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
     "The SSH private key could not be read.",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "SSH tunnels do not accept passwords; use an Ed25519 private key.",
+    "SSH tunnels do not accept passwords; use an Ed25519 or ML-DSA private key.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "SSH tunnels require an Ed25519 private key.",
+    "SSH tunnels require an Ed25519 or ML-DSA private key.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "SSH tunnels require a username.",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -5353,10 +5353,10 @@ const en: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "(disabled)",
   "settings.proxyClearPassword": "Clear stored password",
   "settings.proxyTunnelAuthHelp":
-    "SSH requires a username and an Ed25519 private key. Password authentication is not supported.",
+    "SSH requires a username and an Ed25519 or ML-DSA private key. Password authentication is not supported.",
   "settings.proxyPrivateKey": "Private key",
   "settings.proxyPrivateKeyHelp":
-    "only Ed25519 private keys are supported; generate one with `ssh-keygen -t ed25519` and paste the OpenSSH private key",
+    "Ed25519 and ML-DSA (ssh-mldsa44-ed25519) private keys are supported; generate one with `ssh-keygen -t mldsa44-ed25519` (OpenSSH 10.6 or newer) or `ssh-keygen -t ed25519` and paste the OpenSSH private key",
   "settings.proxyPrivateKeyStored": "Private key set",
   "settings.proxyPrivateKeyUnchanged":
     "A private key is stored. Paste a new one to replace it.",
@@ -5373,7 +5373,7 @@ const en: LocaleDictionary = {
     "Forget the pinned host key. The next connection trusts and pins whatever the server offers, so do this only when you know the server's key really changed.",
   "settings.proxyValidationTunnelUsername": "A tunnel needs a username.",
   "settings.proxyValidationTunnelAuth":
-    "An SSH tunnel needs an Ed25519 private key.",
+    "An SSH tunnel needs an Ed25519 or ML-DSA private key.",
   "settings.downloadClientProxyHelp":
     "Any proxy kind may be assigned. A challenge solver has no effect on a native client, whose requests are not made by a plugin guest.",
   "status.proxyCreated": "Proxy created.",
@@ -8101,14 +8101,18 @@ const en: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "Built-in",
   "settings.posterOverlays.countdownTitle": "Deletion countdown",
   "settings.posterOverlays.countdownTemplate": "Countdown template",
-  "settings.posterOverlays.countdownTemplateHelp": "Draws the badge that says when a title leaves, on dated posters in Scryer and on media servers. Episode title cards keep the built-in one-line badge.",
-  "settings.posterOverlays.countdownStyle.cornerRibbon": "Corner ribbon, top right",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "Corner ribbon, top left",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "Draws the badge that says when a title leaves, on dated posters in Scryer and on media servers. Episode title cards keep the built-in one-line badge.",
+  "settings.posterOverlays.countdownStyle.cornerRibbon":
+    "Corner ribbon, top right",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+    "Corner ribbon, top left",
   "settings.posterOverlays.countdownStyle.flag": "Flag",
   "settings.posterOverlays.countdownStyle.bookmark": "Bookmark",
   "settings.posterOverlays.countdownStyle.badge": "Badge",
   "settings.posterOverlays.newCountdownTemplate": "New countdown template",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "That countdown template no longer exists. Choose another.",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "That countdown template no longer exists. Choose another.",
   "settings.posterOverlays.renderingTitle": "Rendering",
   "settings.posterOverlays.reconcileHours": "Safety-net check (hours)",
   "settings.posterOverlays.reconcileHelp":
@@ -8754,6 +8758,9 @@ const en: LocaleDictionary = {
   "mediaIssue.reason.other": "Something else",
   "mediaFile.submitBadReport": "Submit report",
   "mediaFile.markBadSubmitted": "Bad-media report submitted",
+  "mediaFile.markBadApplied": "File marked bad",
+  "mediaFile.markBadDeleting":
+    "File marked bad. Deleting it and searching for a replacement.",
   "mediaFile.markBadSubmitFailed":
     "The report could not be submitted. Check that this version is still available and try again.",
   "mediaIssue.reviewTitle": "Bad-media review",
@@ -9943,6 +9950,7 @@ const en: LocaleDictionary = {
   "history.fileRecycled": "Recycled",
   "history.fileDeleted": "Deleted",
   "history.fileRestored": "Restored",
+  "history.markedBad": "Marked bad",
   "history.fileRenamed": "Renamed",
   "history.titleMoved": "Moved",
   "history.rematched": "Rematched",
@@ -12541,12 +12549,10 @@ const en: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "No tags are defined yet. An administrator defines them in Settings > Tags.",
   "title.bulkAddTags": "Add tags",
-  "title.bulkAddedQualityProfiles":
-    "Added quality profiles",
+  "title.bulkAddedQualityProfiles": "Added quality profiles",
   "title.bulkQualityProfileSkipped":
     "{{count}} titles left unchanged: {{reason}}",
-  "title.bulkQualityProfileSkippedOther":
-    "The change does not apply to them.",
+  "title.bulkQualityProfileSkippedOther": "The change does not apply to them.",
   "title.bulkRemoveTags": "Remove tags",
   "title.catalogFilters.themes": "Themes",
   "title.catalogFilters.selectThemes": "Select themes...",
@@ -13689,6 +13695,13 @@ const en: LocaleDictionary = {
   "catalog.summary.series": "{{formattedCount}} series",
   "catalog.summary.anime": "{{formattedCount}} anime",
   "requests.queueTitle": "Request Queue",
+  "requests.type.label": "Request type",
+  "requests.type.all": "All types",
+  "requests.type.title": "Title requests",
+  "requests.type.reports": "Bad-media reports",
+  "requests.type.report": "Bad-media report",
+  "requests.loadOlderReports": "Load older reports",
+  "requests.noMatchingQueueItems": "No queue items match these filters.",
   "requests.myTitle": "My Requests",
   "requests.status.dismissed": "Dismissed",
   "label.movie": "Movie",
@@ -14575,7 +14588,8 @@ const en: LocaleDictionary = {
   "notifications.title": "Notifications",
   "notifications.titleWithCount": "Notifications ({{count}})",
   "notifications.empty": "Nothing here yet",
-  "notifications.emptyHint": "Dismissed messages and tasks sent to the background appear here.",
+  "notifications.emptyHint":
+    "Dismissed messages and tasks sent to the background appear here.",
   "notifications.background": "Running in background",
   "notifications.recent": "Recent",
   "notifications.clearAll": "Clear all",

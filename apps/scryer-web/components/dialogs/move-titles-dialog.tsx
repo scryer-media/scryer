@@ -1,3 +1,4 @@
+import { publicAssetUrl } from "@/lib/runtime-config";
 import * as React from "react";
 import { useClient } from "urql";
 import {
@@ -805,7 +806,7 @@ export function MoveTitlesDialog({
               onClick={() => chooseMethod("MOVE_WITH_SCRYER")}
             >
               <img
-                src={`${import.meta.env.BASE_URL}scryer-icon-192.png`}
+                src={publicAssetUrl("scryer-icon-192.png")}
                 alt=""
                 aria-hidden="true"
                 className="size-10"

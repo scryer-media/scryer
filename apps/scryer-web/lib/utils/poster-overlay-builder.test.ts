@@ -44,7 +44,13 @@ test("the built-in template opens in the visual editor", () => {
   );
   const resolution = elements[0]!;
   assert.deepEqual(
-    [resolution.x, resolution.y, resolution.width, resolution.height, resolution.fontSize],
+    [
+      resolution.x,
+      resolution.y,
+      resolution.width,
+      resolution.height,
+      resolution.fontSize,
+    ],
     [40, 40, 270, 110, 62],
   );
   assert.equal(resolution.text, "{{resolution_label}}");
@@ -70,7 +76,10 @@ test("serialising and parsing again preserves every badge", () => {
   };
   elements[2] = { ...elements[2]!, align: "end", backgroundOpacity: 0 };
   const svg = serializeOverlay(elements);
-  assert.deepEqual(withoutKeys(parseOverlay(svg, keys())), withoutKeys(elements));
+  assert.deepEqual(
+    withoutKeys(parseOverlay(svg, keys())),
+    withoutKeys(elements),
+  );
 });
 
 test("text with XML special characters survives a round trip", () => {
@@ -82,7 +91,10 @@ test("text with XML special characters survives a round trip", () => {
 test("templates the visual editor cannot represent are left to the SVG editor", () => {
   const header = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 1500" data-scryer-version="1">`;
   const badge = `<g data-scryer-if="resolution"><rect x="0" y="0" width="10" height="10" fill="#000"/><text x="5" y="5" fill="#fff">{{resolution_label}}</text></g>`;
-  assert.ok(parseOverlay(`${header}${badge}</svg>`, keys()), "baseline is editable");
+  assert.ok(
+    parseOverlay(`${header}${badge}</svg>`, keys()),
+    "baseline is editable",
+  );
   for (const unsupported of [
     `${header}<circle cx="5" cy="5" r="5"/></svg>`,
     `${header}${badge}<path d="M0 0"/></svg>`,
@@ -120,13 +132,21 @@ test("badge conditions round-trip through the dropdown model", () => {
   for (const [showWhen, hideWhen, expected] of [
     ["", "", { field: null, show: "all", hide: [] }],
     ["resolution", "", { field: "resolution", show: "all", hide: [] }],
-    ["resolution", "resolution=2160p", { field: "resolution", show: "all", hide: ["2160p"] }],
+    [
+      "resolution",
+      "resolution=2160p",
+      { field: "resolution", show: "all", hide: ["2160p"] },
+    ],
     [
       "hdr=hdr10plus|hdr10|hlg",
       "",
       { field: "hdr", show: ["hdr10plus", "hdr10", "hlg"], hide: [] },
     ],
-    ["audio_codec", "audio_codec=other", { field: "audio_codec", show: "all", hide: ["other"] }],
+    [
+      "audio_codec",
+      "audio_codec=other",
+      { field: "audio_codec", show: "all", hide: ["other"] },
+    ],
   ] as const) {
     const parsed = parseBadgeCondition(showWhen, hideWhen);
     assert.deepEqual(parsed, expected, `${showWhen} / ${hideWhen}`);
@@ -135,26 +155,42 @@ test("badge conditions round-trip through the dropdown model", () => {
 });
 
 test("a countdown condition shows a layer only while a title has a deletion date", () => {
-  assert.deepEqual(parseBadgeCondition("lifecycle_days_left", "lifecycle_days_left=0"), {
-    field: "lifecycle_days_left",
-    show: "all",
-    hide: ["0"],
-  });
-  assert.deepEqual(formatBadgeCondition({ field: "lifecycle_days_left", show: "all", hide: [] }), {
-    showWhen: "lifecycle_days_left",
-    hideWhen: "",
-  });
+  assert.deepEqual(
+    parseBadgeCondition("lifecycle_days_left", "lifecycle_days_left=0"),
+    {
+      field: "lifecycle_days_left",
+      show: "all",
+      hide: ["0"],
+    },
+  );
+  assert.deepEqual(
+    formatBadgeCondition({
+      field: "lifecycle_days_left",
+      show: "all",
+      hide: [],
+    }),
+    {
+      showWhen: "lifecycle_days_left",
+      hideWhen: "",
+    },
+  );
 });
 
 test("hide is written as a separate condition so it overrides show", () => {
-  assert.deepEqual(formatBadgeCondition({ field: "resolution", show: "all", hide: ["2160p"] }), {
-    showWhen: "resolution",
-    hideWhen: "resolution=2160p",
-  });
-  assert.deepEqual(formatBadgeCondition({ field: "hdr", show: ["dv", "hdr10"], hide: [] }), {
-    showWhen: "hdr=dv|hdr10",
-    hideWhen: "",
-  });
+  assert.deepEqual(
+    formatBadgeCondition({ field: "resolution", show: "all", hide: ["2160p"] }),
+    {
+      showWhen: "resolution",
+      hideWhen: "resolution=2160p",
+    },
+  );
+  assert.deepEqual(
+    formatBadgeCondition({ field: "hdr", show: ["dv", "hdr10"], hide: [] }),
+    {
+      showWhen: "hdr=dv|hdr10",
+      hideWhen: "",
+    },
+  );
   // Nothing ticked under Show means every value, never "show nothing".
   assert.deepEqual(formatBadgeCondition({ field: "hdr", show: [], hide: [] }), {
     showWhen: "hdr",
@@ -171,7 +207,11 @@ test("conditions the dropdowns cannot express stay as text", () => {
     ["", "resolution"],
     ["", "edition=extended"],
   ]) {
-    assert.equal(parseBadgeCondition(showWhen!, hideWhen!), null, `${showWhen} / ${hideWhen}`);
+    assert.equal(
+      parseBadgeCondition(showWhen!, hideWhen!),
+      null,
+      `${showWhen} / ${hideWhen}`,
+    );
   }
 });
 
@@ -217,9 +257,15 @@ test("a ratings badge writes one tile per source and opens again", () => {
     /data-scryer-if="rating_imdb"[\s\S]*#scryer-logo-imdb[\s\S]*\{\{rating_imdb\}\}/,
   );
   // The user score shares the Metacritic logo but has its own score.
-  assert.match(svg, /#scryer-logo-metacritic"[\s\S]*\{\{rating_metacritic_user\}\}/);
+  assert.match(
+    svg,
+    /#scryer-logo-metacritic"[\s\S]*\{\{rating_metacritic_user\}\}/,
+  );
   const [parsed] = parseOverlay(svg, keys()) ?? [];
-  assert.deepEqual(withoutKeys(parsed ? [parsed] : null), withoutKeys([ratings]));
+  assert.deepEqual(
+    withoutKeys(parsed ? [parsed] : null),
+    withoutKeys([ratings]),
+  );
 });
 
 test("a hand-edited ratings badge is left to the SVG editor", () => {
@@ -256,15 +302,26 @@ test("fitted text is written as a box and opens again", () => {
   assert.equal(edition.fitLines, 2);
   const svg = serializeOverlay([edition]);
   assert.match(svg, /data-scryer-fit="[\d. ]+" data-scryer-fit-lines="2"/);
-  assert.deepEqual(withoutKeys(parseOverlay(svg, keys())), withoutKeys([edition]));
+  assert.deepEqual(
+    withoutKeys(parseOverlay(svg, keys())),
+    withoutKeys([edition]),
+  );
 
   const shrink = { ...edition, fitLines: 1 };
   const shrinkSvg = serializeOverlay([shrink]);
-  assert.ok(shrinkSvg.includes("data-scryer-fit=") && !shrinkSvg.includes("fit-lines"));
-  assert.deepEqual(withoutKeys(parseOverlay(shrinkSvg, keys())), withoutKeys([shrink]));
+  assert.ok(
+    shrinkSvg.includes("data-scryer-fit=") && !shrinkSvg.includes("fit-lines"),
+  );
+  assert.deepEqual(
+    withoutKeys(parseOverlay(shrinkSvg, keys())),
+    withoutKeys([shrink]),
+  );
 
   // A box the editor would not write is left to the SVG editor.
-  const moved = svg.replace(/data-scryer-fit="[^"]*"/, 'data-scryer-fit="0 0 10 10"');
+  const moved = svg.replace(
+    /data-scryer-fit="[^"]*"/,
+    'data-scryer-fit="0 0 10 10"',
+  );
   assert.equal(parseOverlay(moved, keys()), null);
 });
 
@@ -276,11 +333,17 @@ test("the format logo switch is written on the text and opens again", () => {
   assert.equal(resolution.logos, false, "resolutions have no logos");
   const svg = serializeOverlay([audio, { ...resolution, logos: false }]);
   assert.equal(svg.match(/data-scryer-logos="true"/g)?.length, 1);
-  assert.deepEqual(withoutKeys(parseOverlay(svg, keys())), withoutKeys([audio, resolution]));
+  assert.deepEqual(
+    withoutKeys(parseOverlay(svg, keys())),
+    withoutKeys([audio, resolution]),
+  );
   const off = serializeOverlay([{ ...audio, logos: false }]);
   assert.ok(!off.includes("data-scryer-logos"));
   assert.equal(
-    parseOverlay(svg.replace('data-scryer-logos="true"', 'data-scryer-logos="yes"'), keys()),
+    parseOverlay(
+      svg.replace('data-scryer-logos="true"', 'data-scryer-logos="yes"'),
+      keys(),
+    ),
     null,
     "a value the editor did not write stays with the SVG editor",
   );

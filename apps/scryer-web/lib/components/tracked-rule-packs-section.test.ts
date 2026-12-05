@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import type React from "react";
 import { createElement, type ComponentType } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
+import { Provider, type Client } from "urql";
 import { createServer } from "vite";
 
 const WEB_ROOT = fileURLToPath(new URL("../..", import.meta.url));
@@ -88,10 +89,16 @@ test("non-customizable packs hide Copy as custom while omitted metadata preserve
         createElement(
           UiSettingsContext.Provider,
           { value: uiSettingsValue },
+          // The section reads the tag registry for packs whose members take
+          // a tag filter; none here do, so the client is never called.
           createElement(
-            TranslateContext.Provider,
-            { value: translate },
-            createElement(Component, props),
+            Provider,
+            { value: {} as Client },
+            createElement(
+              TranslateContext.Provider,
+              { value: translate },
+              createElement(Component, props),
+            ),
           ),
         ),
       );

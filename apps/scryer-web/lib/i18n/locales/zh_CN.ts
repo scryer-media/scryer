@@ -1246,9 +1246,9 @@ const zh_CN: LocaleDictionary = {
     "SOCKS5 Proxy 基础 URL 必须使用 socks5 或 socks5h。",
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID": "无法读取 SSH 私密密钥。",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "SSH 通道不接受密码；请使用 Ed25519 私密密钥。",
+    "SSH 通道不接受密码；请使用 Ed25519 或 ML-DSA 私密密钥。",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "SSH 通道需要 Ed25519 私密密钥。",
+    "SSH 通道需要 Ed25519 或 ML-DSA 私密密钥。",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "SSH 通道需要用户名。",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -4905,10 +4905,10 @@ const zh_CN: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "（已停用）",
   "settings.proxyClearPassword": "清除已保存的密码",
   "settings.proxyTunnelAuthHelp":
-    "SSH 需要用户名和 Ed25519 私钥，不支持密码认证。",
+    "SSH 需要用户名和 Ed25519 或 ML-DSA 私钥，不支持密码认证。",
   "settings.proxyPrivateKey": "私钥",
   "settings.proxyPrivateKeyHelp":
-    "仅支持 Ed25519 私钥；请使用 `ssh-keygen -t ed25519` 生成，并粘贴 OpenSSH 格式的私钥。",
+    "支持 Ed25519 和 ML-DSA (ssh-mldsa44-ed25519) 私钥；请使用 `ssh-keygen -t mldsa44-ed25519`（OpenSSH 10.6 或更高版本）或 `ssh-keygen -t ed25519` 生成，并粘贴 OpenSSH 格式的私钥。",
   "settings.proxyPrivateKeyStored": "已设置私钥",
   "settings.proxyPrivateKeyUnchanged": "已保存私钥。粘贴新的私钥即可替换。",
   "settings.proxyClearPrivateKey": "清除已保存的私钥",
@@ -4922,7 +4922,7 @@ const zh_CN: LocaleDictionary = {
   "settings.proxyHostKeyResetDescription":
     "忘记已固定的主机密钥。下次连接会直接信任并固定服务器提供的密钥，因此只有在确认服务器密钥确实更换时才执行。",
   "settings.proxyValidationTunnelUsername": "隧道需要用户名。",
-  "settings.proxyValidationTunnelAuth": "SSH 隧道需要 Ed25519 私钥。",
+  "settings.proxyValidationTunnelAuth": "SSH 隧道需要 Ed25519 或 ML-DSA 私钥。",
   "settings.downloadClientProxyHelp":
     "可以分配任意类型的代理。原生客户端的请求并非由插件发出，因此挑战求解器对其无效。",
   "status.proxyCreated": "已创建代理。",
@@ -7881,6 +7881,8 @@ const zh_CN: LocaleDictionary = {
   "mediaIssue.reason.other": "其他问题",
   "mediaFile.submitBadReport": "提交报告",
   "mediaFile.markBadSubmitted": "已提交不良媒体报告",
+  "mediaFile.markBadApplied": "已将文件标记为不良",
+  "mediaFile.markBadDeleting": "已将文件标记为不良。正在删除并搜索替代文件。",
   "mediaFile.markBadSubmitFailed":
     "无法提交报告。请确认此版本仍可用后再试一次。",
   "mediaIssue.reviewTitle": "不良媒体审查",
@@ -8826,6 +8828,7 @@ const zh_CN: LocaleDictionary = {
   "history.fileRecycled": "已回收",
   "history.fileDeleted": "已删除",
   "history.fileRestored": "已恢复",
+  "history.markedBad": "已标记为损坏",
   "history.fileRenamed": "已重命名",
   "history.titleMoved": "已移动",
   "history.rematched": "重新匹配",
@@ -10570,12 +10573,9 @@ const zh_CN: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "尚未定义任何标签。管理员可在“设置 > 标签”中定义。",
   "title.bulkAddTags": "添加标签",
-  "title.bulkAddedQualityProfiles":
-    "已添加的质量配置文件",
-  "title.bulkQualityProfileSkipped":
-    "{{count}} 个作品未更改：{{reason}}",
-  "title.bulkQualityProfileSkippedOther":
-    "此更改不适用于这些作品。",
+  "title.bulkAddedQualityProfiles": "已添加的质量配置文件",
+  "title.bulkQualityProfileSkipped": "{{count}} 个作品未更改：{{reason}}",
+  "title.bulkQualityProfileSkippedOther": "此更改不适用于这些作品。",
   "title.bulkRemoveTags": "移除标签",
   "title.catalogFilters.themes": "主题",
   "title.catalogFilters.selectThemes": "选择主题...",
@@ -12141,6 +12141,13 @@ const zh_CN: LocaleDictionary = {
   "catalog.summary.series": "{{formattedCount}} 部剧集",
   "catalog.summary.anime": "{{formattedCount}} 部动漫",
   "requests.queueTitle": "请求队列",
+  "requests.type.label": "请求类型",
+  "requests.type.all": "所有类型",
+  "requests.type.title": "影片请求",
+  "requests.type.reports": "问题文件报告",
+  "requests.type.report": "问题文件报告",
+  "requests.loadOlderReports": "加载更早的报告",
+  "requests.noMatchingQueueItems": "队列中没有符合这些筛选条件的项目。",
   "requests.myTitle": "我的请求",
   "requests.status.dismissed": "已驳回",
   "label.movie": "电影",
@@ -12787,14 +12794,16 @@ const zh_CN: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "内置",
   "settings.posterOverlays.countdownTitle": "删除倒计时",
   "settings.posterOverlays.countdownTemplate": "倒计时模板",
-  "settings.posterOverlays.countdownTemplateHelp": "在 Scryer 和媒体服务器的海报上绘制显示作品何时删除的徽章。剧集标题卡保留内置的单行徽章。",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "在 Scryer 和媒体服务器的海报上绘制显示作品何时删除的徽章。剧集标题卡保留内置的单行徽章。",
   "settings.posterOverlays.countdownStyle.cornerRibbon": "右上角丝带",
   "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "左上角丝带",
   "settings.posterOverlays.countdownStyle.flag": "旗帜",
   "settings.posterOverlays.countdownStyle.bookmark": "书签",
   "settings.posterOverlays.countdownStyle.badge": "徽章",
   "settings.posterOverlays.newCountdownTemplate": "新建倒计时模板",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "该倒计时模板已不存在。请选择其他模板。",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "该倒计时模板已不存在。请选择其他模板。",
   "settings.posterOverlays.renderingTitle": "绘制",
   "settings.posterOverlays.reconcileHours": "兜底检查（小时）",
   "settings.posterOverlays.reconcileHelp":

@@ -375,27 +375,50 @@ pub(super) async fn set_media_issue_rule_decision(
 
 pub(super) async fn list_media_issues(
     datastore: &StoreDatastore,
-    library_id: &str,
+    library_ids: &[String],
     status: Option<MediaIssueStatus>,
+    reporter_user_id: Option<&str>,
     limit: usize,
     offset: usize,
 ) -> AppResult<Vec<MediaIssue>> {
     let limit = limit.clamp(1, MAX_MEDIA_ISSUE_PAGE);
-    let mut args = vec![SqlArg::Text(library_id.to_string())];
+    let (library_filter, library_arg) = match library_ids {
+        [] => return Ok(Vec::new()),
+        [id] => ("library_id = {}", id.clone()),
+        ids => (
+            match datastore {
+                StoreDatastore::Postgres { .. } => {
+                    "library_id IN (SELECT value FROM jsonb_array_elements_text(CAST({} AS JSONB)) AS scope(value))"
+                }
+                StoreDatastore::Sqlite { .. } => "library_id IN (SELECT value FROM json_each({}))",
+            },
+            canonical_json_text(&ids)?,
+        ),
+    };
+    let mut args = vec![SqlArg::Text(library_arg)];
     let status_filter = if let Some(status) = status {
         args.push(SqlArg::Text(status.as_str().to_string()));
         " AND status = {}"
     } else {
         ""
     };
+    let reporter_filter = if let Some(id) = reporter_user_id {
+        args.push(SqlArg::Text(id.to_owned()));
+        " AND reporter_user_id = {}"
+    } else {
+        ""
+    };
     args.push(SqlArg::I64(limit as i64));
     args.push(SqlArg::I64(i64::try_from(offset).unwrap_or(i64::MAX)));
-    // `idx_media_issues_library_status` serves a status filter and its
-    // order; `idx_media_issues_library_created` serves the unfiltered list.
+    // The library indexes cover the status, reporter, or unfiltered reads;
+    // the final order also merges results when more than one library matches.
+    // A title manager's own mark was decided by them, not requested, so it
+    // is never listed.
     let sql = format!(
         "SELECT {MEDIA_ISSUE_COLUMNS}
            FROM media_issues
-          WHERE library_id = {{}}{status_filter}
+          WHERE {library_filter}{status_filter}{reporter_filter}
+            AND (reviewed_by_user_id IS NULL OR reviewed_by_user_id <> reporter_user_id)
           ORDER BY created_at DESC, id DESC
           LIMIT {{}} OFFSET {{}}"
     );

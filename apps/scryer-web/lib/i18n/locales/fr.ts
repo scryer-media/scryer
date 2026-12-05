@@ -1380,9 +1380,9 @@ const fr: LocaleDictionary = {
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
     "La clé privée SSH n'a pas pu être lue.",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "Les tunnels SSH n'acceptent pas de mot de passe ; utilisez une clé privée Ed25519.",
+    "Les tunnels SSH n'acceptent pas de mot de passe ; utilisez une clé privée Ed25519 ou ML-DSA.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "Les tunnels SSH nécessitent une clé privée Ed25519.",
+    "Les tunnels SSH nécessitent une clé privée Ed25519 ou ML-DSA.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "Les tunnels SSH nécessitent un nom d'utilisateur.",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -5199,10 +5199,10 @@ const fr: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "(désactivé)",
   "settings.proxyClearPassword": "Effacer le mot de passe enregistré",
   "settings.proxyTunnelAuthHelp":
-    "SSH nécessite un nom d’utilisateur et une clé privée Ed25519. L’authentification par mot de passe n’est pas prise en charge.",
+    "SSH nécessite un nom d’utilisateur et une clé privée Ed25519 ou ML-DSA. L’authentification par mot de passe n’est pas prise en charge.",
   "settings.proxyPrivateKey": "Clé privée",
   "settings.proxyPrivateKeyHelp":
-    "seules les clés privées Ed25519 sont prises en charge ; générez-en une avec `ssh-keygen -t ed25519` et collez ici la clé privée OpenSSH",
+    "les clés privées Ed25519 et ML-DSA (ssh-mldsa44-ed25519) sont prises en charge ; générez-en une avec `ssh-keygen -t mldsa44-ed25519` (OpenSSH 10.6 ou plus récent) ou `ssh-keygen -t ed25519` et collez ici la clé privée OpenSSH",
   "settings.proxyPrivateKeyStored": "Clé privée définie",
   "settings.proxyPrivateKeyUnchanged":
     "Une clé privée est enregistrée. Collez-en une nouvelle pour la remplacer.",
@@ -5220,7 +5220,7 @@ const fr: LocaleDictionary = {
   "settings.proxyValidationTunnelUsername":
     "Un tunnel nécessite un nom d'utilisateur.",
   "settings.proxyValidationTunnelAuth":
-    "Un tunnel SSH nécessite une clé privée Ed25519.",
+    "Un tunnel SSH nécessite une clé privée Ed25519 ou ML-DSA.",
   "settings.downloadClientProxyHelp":
     "N'importe quel type de proxy peut être affecté. Un solveur de défis n'a aucun effet sur un client natif, dont les requêtes ne sont pas émises par un plugin.",
   "status.proxyCreated": "Proxy créé.",
@@ -9018,6 +9018,9 @@ const fr: LocaleDictionary = {
   "mediaIssue.reason.other": "Autre chose",
   "mediaFile.submitBadReport": "Envoyer le signalement",
   "mediaFile.markBadSubmitted": "Signalement de média défectueux envoyé",
+  "mediaFile.markBadApplied": "Fichier marqué comme défectueux",
+  "mediaFile.markBadDeleting":
+    "Fichier marqué comme défectueux. Suppression et recherche d’un remplacement en cours.",
   "mediaFile.markBadSubmitFailed":
     "Le signalement n'a pas pu être envoyé. Vérifiez que cette version est toujours disponible, puis réessayez.",
   "mediaIssue.reviewTitle": "Examen des médias défectueux",
@@ -10097,6 +10100,7 @@ const fr: LocaleDictionary = {
   "history.fileRecycled": "Mis à la corbeille",
   "history.fileDeleted": "Supprimé",
   "history.fileRestored": "Restauré",
+  "history.markedBad": "Marqué comme défectueux",
   "history.fileRenamed": "Renommé",
   "history.titleMoved": "Déplacé",
   "history.rematched": "Réassocié",
@@ -12093,10 +12097,8 @@ const fr: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Aucune étiquette n'est encore définie. Un administrateur les définit dans Paramètres > Étiquettes.",
   "title.bulkAddTags": "Ajouter des étiquettes",
-  "title.bulkAddedQualityProfiles":
-    "Profils de qualité ajoutés",
-  "title.bulkQualityProfileSkipped":
-    "{{count}} titres inchangés : {{reason}}",
+  "title.bulkAddedQualityProfiles": "Profils de qualité ajoutés",
+  "title.bulkQualityProfileSkipped": "{{count}} titres inchangés : {{reason}}",
   "title.bulkQualityProfileSkippedOther":
     "La modification ne s'applique pas à eux.",
   "title.bulkRemoveTags": "Retirer des étiquettes",
@@ -13819,6 +13821,14 @@ const fr: LocaleDictionary = {
   "catalog.summary.series": "{{formattedCount}} séries",
   "catalog.summary.anime": "{{formattedCount}} anime",
   "requests.queueTitle": "File des demandes",
+  "requests.type.label": "Type de demande",
+  "requests.type.all": "Tous les types",
+  "requests.type.title": "Demandes de titres",
+  "requests.type.reports": "Signalements de fichiers défectueux",
+  "requests.type.report": "Signalement d’un fichier défectueux",
+  "requests.loadOlderReports": "Charger les signalements plus anciens",
+  "requests.noMatchingQueueItems":
+    "Aucun élément de la file ne correspond à ces filtres.",
   "requests.myTitle": "Mes demandes",
   "requests.status.dismissed": "Ignorée",
   "label.movie": "Film",
@@ -14545,14 +14555,19 @@ const fr: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "Intégré",
   "settings.posterOverlays.countdownTitle": "Compte à rebours de suppression",
   "settings.posterOverlays.countdownTemplate": "Modèle de compte à rebours",
-  "settings.posterOverlays.countdownTemplateHelp": "Dessine le badge qui indique quand un titre sera retiré, sur les affiches dans Scryer et sur les serveurs multimédias. Les vignettes d’épisode gardent le badge intégré sur une ligne.",
-  "settings.posterOverlays.countdownStyle.cornerRibbon": "Ruban d’angle, en haut à droite",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "Ruban d’angle, en haut à gauche",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "Dessine le badge qui indique quand un titre sera retiré, sur les affiches dans Scryer et sur les serveurs multimédias. Les vignettes d’épisode gardent le badge intégré sur une ligne.",
+  "settings.posterOverlays.countdownStyle.cornerRibbon":
+    "Ruban d’angle, en haut à droite",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+    "Ruban d’angle, en haut à gauche",
   "settings.posterOverlays.countdownStyle.flag": "Fanion",
   "settings.posterOverlays.countdownStyle.bookmark": "Marque-page",
   "settings.posterOverlays.countdownStyle.badge": "Pastille",
-  "settings.posterOverlays.newCountdownTemplate": "Nouveau modèle de compte à rebours",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "Ce modèle de compte à rebours n’existe plus. Choisissez-en un autre.",
+  "settings.posterOverlays.newCountdownTemplate":
+    "Nouveau modèle de compte à rebours",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "Ce modèle de compte à rebours n’existe plus. Choisissez-en un autre.",
   "settings.posterOverlays.renderingTitle": "Rendu",
   "settings.posterOverlays.reconcileHours": "Vérification de sécurité (heures)",
   "settings.posterOverlays.reconcileHelp":
@@ -15064,7 +15079,8 @@ const fr: LocaleDictionary = {
   "notifications.title": "Notifications",
   "notifications.titleWithCount": "Notifications ({{count}})",
   "notifications.empty": "Rien pour l’instant",
-  "notifications.emptyHint": "Les messages fermés et les tâches passées en arrière-plan apparaissent ici.",
+  "notifications.emptyHint":
+    "Les messages fermés et les tâches passées en arrière-plan apparaissent ici.",
   "notifications.background": "En arrière-plan",
   "notifications.recent": "Récentes",
   "notifications.clearAll": "Tout effacer",

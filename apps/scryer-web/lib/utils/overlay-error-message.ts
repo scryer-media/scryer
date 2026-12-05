@@ -15,7 +15,8 @@ export const OVERLAY_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   OVERLAY_UNAVAILABLE: "settings.posterOverlays.refusal.unavailable",
   OVERLAY_RECONCILE_INTERVAL_TOO_SHORT:
     "settings.posterOverlays.refusal.reconcileIntervalTooShort",
-  OVERLAY_TEMPLATE_NAME_EMPTY: "settings.posterOverlays.refusal.templateNameEmpty",
+  OVERLAY_TEMPLATE_NAME_EMPTY:
+    "settings.posterOverlays.refusal.templateNameEmpty",
   OVERLAY_COUNTDOWN_TEMPLATE_UNKNOWN:
     "settings.posterOverlays.refusal.countdownTemplateUnknown",
   OVERLAY_PREVIEW_FACET_UNKNOWN:
@@ -24,12 +25,14 @@ export const OVERLAY_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "settings.posterOverlays.refusal.pushProviderUnsupported",
   OVERLAY_PUSH_FORMAT_UNSUPPORTED:
     "settings.posterOverlays.refusal.pushFormatUnsupported",
-  OVERLAY_PUSH_IMAGE_TOO_LARGE: "settings.posterOverlays.refusal.pushImageTooLarge",
+  OVERLAY_PUSH_IMAGE_TOO_LARGE:
+    "settings.posterOverlays.refusal.pushImageTooLarge",
   OVERLAY_PLEX_COLLECTIONS_UNAVAILABLE:
     "settings.posterOverlays.refusal.plexCollectionsUnavailable",
   OVERLAY_COLLECTION_LIST_NOT_PUBLIC:
     "settings.posterOverlays.refusal.collectionListNotPublic",
-  OVERLAY_COLLECTION_NOT_SHOWN: "settings.posterOverlays.refusal.collectionNotShown",
+  OVERLAY_COLLECTION_NOT_SHOWN:
+    "settings.posterOverlays.refusal.collectionNotShown",
   OVERLAY_COLLECTION_PROVIDER_NOT_SHOWN:
     "settings.posterOverlays.refusal.collectionProviderNotShown",
   OVERLAY_COLLECTION_COLOUR_INVALID:
@@ -45,7 +48,9 @@ export const OVERLAY_REFUSAL_KEYS: Readonly<Record<string, string>> = {
 };
 
 /** The translation key for a reason code, if this client knows it. */
-export function overlayReasonKey(reason: string | null | undefined): string | null {
+export function overlayReasonKey(
+  reason: string | null | undefined,
+): string | null {
   return reason && Object.hasOwn(OVERLAY_REFUSAL_KEYS, reason)
     ? OVERLAY_REFUSAL_KEYS[reason]
     : null;
@@ -53,7 +58,9 @@ export function overlayReasonKey(reason: string | null | undefined): string | nu
 
 /** The translation key for an overlay refusal, if this client knows it. */
 export function overlayRefusalKey(error: unknown): string | null {
-  return overlayReasonKey(graphQlErrorExtension(error, "VALIDATION_ERROR", "reason"));
+  return overlayReasonKey(
+    graphQlErrorExtension(error, "VALIDATION_ERROR", "reason"),
+  );
 }
 
 /**

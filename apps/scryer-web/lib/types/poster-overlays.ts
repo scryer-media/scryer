@@ -10,16 +10,11 @@ export type PosterOverlaySettings = {
 
 /** The built-in "leaving in N days" countdowns, as the server names them. */
 export type PosterCountdownStyle =
-  | "CORNER_RIBBON"
-  | "CORNER_RIBBON_LEFT"
-  | "FLAG"
-  | "BOOKMARK"
-  | "BADGE";
+  "CORNER_RIBBON" | "CORNER_RIBBON_LEFT" | "FLAG" | "BOOKMARK" | "BADGE";
 
 /** What draws the countdown: a custom template, or a built-in style. */
 export type PosterCountdownChoice =
-  | { templateId: string }
-  | { style: PosterCountdownStyle };
+  { templateId: string } | { style: PosterCountdownStyle };
 
 /** A built-in countdown style and its SVG. */
 export type PosterCountdownStyleOption = {

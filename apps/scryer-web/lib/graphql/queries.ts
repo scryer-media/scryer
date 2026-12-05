@@ -1452,6 +1452,15 @@ export const mediaIssueRecyclePreviewQuery = `query MediaIssueRecyclePreview($is
   }
 }`;
 
+export const mediaFileBadRecyclePreviewQuery = `query MediaFileBadRecyclePreview($mediaFileId: ID!) {
+  mediaFileBadRecyclePreview(mediaFileId: $mediaFileId) {
+    preview {${DELETE_PREVIEW_FIELDS}
+    }
+    hardLinkReason
+    permanent
+  }
+}`;
+
 export const deleteEpisodeFilesPreviewQuery = `query DeleteEpisodeFilesPreview($input: DeleteEpisodeFilesPreviewInput!) {
   deleteEpisodeFilesPreview(input: $input) {
     preview {${DELETE_PREVIEW_FIELDS}
@@ -4906,10 +4915,11 @@ export const requestRuleDecisionsQuery = `query RequestRuleDecisions($limit: Int
   }
 }`;
 
-export const mediaIssuesQuery = `query MediaIssues($libraryId: ID!, $status: MediaIssueStatusValue, $limit: Int, $offset: Int) {
-  mediaIssues(libraryId: $libraryId, status: $status, limit: $limit, offset: $offset) {
+export const mediaIssueQueueQuery = `query MediaIssueQueue($libraryIds: [ID!]!, $status: MediaIssueStatusValue, $reporterUserId: ID, $limit: Int, $offset: Int) {
+  mediaIssueQueue(libraryIds: $libraryIds, status: $status, reporterUserId: $reporterUserId, limit: $limit, offset: $offset) {
     id
-    title { name }
+    libraryId
+    title { name year posterUrl backgroundUrl }
     fileName
     affectedEpisodes {
       id
@@ -4926,6 +4936,7 @@ export const mediaIssuesQuery = `query MediaIssues($libraryId: ID!, $status: Med
     executionErrorCode
     details
     createdAt
+    updatedAt
   }
 }`;
 

@@ -2576,6 +2576,28 @@ impl CatalogQueries {
         })
     }
 
+    /// Preview the delete a title manager confirms before marking one file
+    /// bad and deleting it themselves, as `mediaIssueRecyclePreview` does for
+    /// a report. Changes nothing; `submitMediaIssue` must send this
+    /// preview's fingerprint.
+    async fn media_file_bad_recycle_preview(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Library file whose recycle would be previewed.")] media_file_id: ID,
+    ) -> GqlResult<MediaIssueRecyclePreviewPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let preview = app
+            .preview_media_file_bad_recycle(&actor, media_file_id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(MediaIssueRecyclePreviewPayload {
+            preview: from_delete_preview(preview.preview),
+            hard_link_reason: preview.hard_link_reason.map(str::to_string),
+            permanent: preview.permanent,
+        })
+    }
+
     /// Preview deleting one external subtitle file without changing files.
     async fn delete_external_subtitle_preview(
         &self,
@@ -2898,25 +2920,11 @@ impl CatalogQueries {
     ) -> GqlResult<Vec<scryer_interface_media::types::MediaIssuePayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        let status = status.map(|value| match value {
-            scryer_interface_media::types::MediaIssueStatusValue::Pending => {
-                scryer_domain::MediaIssueStatus::Pending
-            }
-            scryer_interface_media::types::MediaIssueStatusValue::Approved => {
-                scryer_domain::MediaIssueStatus::Approved
-            }
-            scryer_interface_media::types::MediaIssueStatusValue::Rejected => {
-                scryer_domain::MediaIssueStatus::Rejected
-            }
-            scryer_interface_media::types::MediaIssueStatusValue::Canceled => {
-                scryer_domain::MediaIssueStatus::Canceled
-            }
-        });
         let issues = app
             .list_media_issues(
                 &actor,
                 library_id.as_ref(),
-                status,
+                status.map(media_issue_status),
                 limit.unwrap_or(100).clamp(1, 1_000) as usize,
                 offset.unwrap_or(0).max(0) as usize,
             )
@@ -2926,6 +2934,62 @@ impl CatalogQueries {
             .into_iter()
             .map(scryer_interface_media::types::MediaIssuePayload::from_domain)
             .collect::<GqlResult<Vec<_>>>()
+    }
+
+    /// List one page of bad-media reports from the selected libraries the viewer can manage.
+    async fn media_issue_queue(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(
+            desc = "Selected library identities. Libraries the viewer cannot manage are omitted."
+        )]
+        library_ids: Vec<ID>,
+        #[graphql(desc = "Optional review status filter.")] status: Option<
+            scryer_interface_media::types::MediaIssueStatusValue,
+        >,
+        #[graphql(desc = "Only reports from this user, when supplied.")] reporter_user_id: Option<
+            ID,
+        >,
+        #[graphql(
+            desc = "Maximum entries to return; defaults to 25 and is clamped to 1 through 200."
+        )]
+        limit: Option<i32>,
+        #[graphql(desc = "Rows to skip in newest-first report order.")] offset: Option<i32>,
+    ) -> GqlResult<Vec<scryer_interface_media::types::MediaIssuePayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let library_ids = library_ids
+            .into_iter()
+            .map(String::from)
+            .collect::<Vec<_>>();
+        let issues = app
+            .list_media_issue_queue(
+                &actor,
+                &library_ids,
+                status.map(media_issue_status),
+                reporter_user_id.as_ref().map(ID::as_ref),
+                limit.unwrap_or(25).clamp(1, 200) as usize,
+                offset.unwrap_or(0).max(0) as usize,
+            )
+            .await
+            .map_err(to_gql_error)?;
+        issues
+            .into_iter()
+            .map(scryer_interface_media::types::MediaIssuePayload::from_domain)
+            .collect::<GqlResult<Vec<_>>>()
+    }
+}
+
+fn media_issue_status(
+    status: scryer_interface_media::types::MediaIssueStatusValue,
+) -> scryer_domain::MediaIssueStatus {
+    use scryer_domain::MediaIssueStatus as Status;
+    use scryer_interface_media::types::MediaIssueStatusValue as Value;
+    match status {
+        Value::Pending => Status::Pending,
+        Value::Approved => Status::Approved,
+        Value::Rejected => Status::Rejected,
+        Value::Canceled => Status::Canceled,
     }
 }
 

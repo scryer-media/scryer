@@ -1956,10 +1956,10 @@ const zh_TW: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "（已停用）",
   "settings.proxyClearPassword": "清除已儲存的密碼",
   "settings.proxyTunnelAuthHelp":
-    "SSH 需要使用者名稱和 Ed25519 私鑰，不支援密碼認證。",
+    "SSH 需要使用者名稱和 Ed25519 或 ML-DSA 私鑰，不支援密碼認證。",
   "settings.proxyPrivateKey": "私鑰",
   "settings.proxyPrivateKeyHelp":
-    "僅支援 Ed25519 私鑰；請使用 `ssh-keygen -t ed25519` 生成，並貼上 OpenSSH 格式的私鑰。",
+    "支援 Ed25519 和 ML-DSA (ssh-mldsa44-ed25519) 私鑰；請使用 `ssh-keygen -t mldsa44-ed25519`（OpenSSH 10.6 或更新版本）或 `ssh-keygen -t ed25519` 生成，並貼上 OpenSSH 格式的私鑰。",
   "settings.proxyPrivateKeyStored": "已設定私鑰",
   "settings.proxyPrivateKeyUnchanged": "已儲存私鑰。貼上新的私鑰即可替換。",
   "settings.proxyClearPrivateKey": "清除已儲存的私鑰",
@@ -1973,7 +1973,7 @@ const zh_TW: LocaleDictionary = {
   "settings.proxyHostKeyResetDescription":
     "忘記已固定的主機金鑰。下次連線會直接信任並固定伺服器提供的金鑰，因此只有在確認伺服器金鑰確實更換時才執行。",
   "settings.proxyValidationTunnelUsername": "隧道需要使用者名稱。",
-  "settings.proxyValidationTunnelAuth": "SSH 隧道需要 Ed25519 私鑰。",
+  "settings.proxyValidationTunnelAuth": "SSH 隧道需要 Ed25519 或 ML-DSA 私鑰。",
   "settings.downloadClientProxyHelp":
     "可以分配任意型別的代理。原生使用者端的請求並非由外掛發出，因此挑戰求解器對其無效。",
   "status.proxyCreated": "已建立代理。",
@@ -5371,6 +5371,8 @@ const zh_TW: LocaleDictionary = {
   "mediaIssue.reason.other": "其他問題",
   "mediaFile.submitBadReport": "提交回報",
   "mediaFile.markBadSubmitted": "已提交不良媒體回報",
+  "mediaFile.markBadApplied": "已將檔案標記為不良",
+  "mediaFile.markBadDeleting": "已將檔案標記為不良。正在刪除並搜尋替代檔案。",
   "mediaFile.markBadSubmitFailed":
     "無法提交回報。請確認此版本仍可用後再試一次。",
   "mediaIssue.reviewTitle": "不良媒體審查",
@@ -5857,6 +5859,13 @@ const zh_TW: LocaleDictionary = {
   "requests.status.approved": "已核准",
   "requests.status.canceled": "已取消",
   "requests.queueTitle": "請求佇列",
+  "requests.type.label": "請求類型",
+  "requests.type.all": "所有類型",
+  "requests.type.title": "作品請求",
+  "requests.type.reports": "檔案問題回報",
+  "requests.type.report": "檔案問題回報",
+  "requests.loadOlderReports": "載入較早的回報",
+  "requests.noMatchingQueueItems": "佇列中沒有符合這些篩選條件的項目。",
   "requests.myTitle": "我的請求",
   "requests.status.dismissed": "已駁回",
   "label.movie": "電影",
@@ -6561,6 +6570,7 @@ const zh_TW: LocaleDictionary = {
   "history.fileRecycled": "已回收",
   "history.fileDeleted": "已刪除",
   "history.fileRestored": "已還原",
+  "history.markedBad": "已標記為損壞",
   "history.fileRenamed": "已重新命名",
   "history.titleMoved": "已移動",
   "history.rematched": "重新匹配",
@@ -9097,12 +9107,9 @@ const zh_TW: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "尚未定義任何標籤。管理員可在「設定 > 標籤」中定義。",
   "title.bulkAddTags": "新增標籤",
-  "title.bulkAddedQualityProfiles":
-    "已新增的品質設定檔",
-  "title.bulkQualityProfileSkipped":
-    "{{count}} 個作品未變更：{{reason}}",
-  "title.bulkQualityProfileSkippedOther":
-    "此變更不適用於這些作品。",
+  "title.bulkAddedQualityProfiles": "已新增的品質設定檔",
+  "title.bulkQualityProfileSkipped": "{{count}} 個作品未變更：{{reason}}",
+  "title.bulkQualityProfileSkippedOther": "此變更不適用於這些作品。",
   "title.bulkRemoveTags": "移除標籤",
   "title.catalogFilters.themes": "主題",
   "title.catalogFilters.selectThemes": "選擇主題...",
@@ -10520,9 +10527,9 @@ const zh_TW: LocaleDictionary = {
     "SOCKS5 Proxy 基礎 URL 必須使用 socks5 或 socks5h。",
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID": "無法讀取 SSH 私密金鑰。",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "SSH 通道不接受密碼；請使用 Ed25519 私密金鑰。",
+    "SSH 通道不接受密碼；請使用 Ed25519 或 ML-DSA 私密金鑰。",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "SSH 通道需要 Ed25519 私密金鑰。",
+    "SSH 通道需要 Ed25519 或 ML-DSA 私密金鑰。",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "SSH 通道需要使用者名稱。",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -12794,14 +12801,16 @@ const zh_TW: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "內建",
   "settings.posterOverlays.countdownTitle": "刪除倒數",
   "settings.posterOverlays.countdownTemplate": "倒數範本",
-  "settings.posterOverlays.countdownTemplateHelp": "在 Scryer 與媒體伺服器的海報上繪製顯示作品何時刪除的徽章。單集標題卡保留內建的單行徽章。",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "在 Scryer 與媒體伺服器的海報上繪製顯示作品何時刪除的徽章。單集標題卡保留內建的單行徽章。",
   "settings.posterOverlays.countdownStyle.cornerRibbon": "右上角緞帶",
   "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "左上角緞帶",
   "settings.posterOverlays.countdownStyle.flag": "旗幟",
   "settings.posterOverlays.countdownStyle.bookmark": "書籤",
   "settings.posterOverlays.countdownStyle.badge": "徽章",
   "settings.posterOverlays.newCountdownTemplate": "新增倒數範本",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "該倒數範本已不存在。請選擇其他範本。",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "該倒數範本已不存在。請選擇其他範本。",
   "settings.posterOverlays.renderingTitle": "繪製",
   "settings.posterOverlays.reconcileHours": "保底檢查（小時）",
   "settings.posterOverlays.reconcileHelp":

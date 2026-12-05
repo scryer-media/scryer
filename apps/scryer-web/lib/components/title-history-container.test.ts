@@ -133,11 +133,23 @@ function mountContainer() {
       };
     },
   };
+  // The page opens without a row link: the search parameters are empty and
+  // stay the same object, as the router's are between navigations.
+  const searchParams = new URLSearchParams();
+  const setSearchParams = () => {};
   const overrides: Record<string, unknown> = {
     react,
     urql: { useClient: () => client },
+    "react-router": {
+      useSearchParams: () => [searchParams, setSearchParams],
+    },
+    "@/lib/utils/routing": {
+      HISTORY_ROW_TITLE_PARAM: "title",
+      HISTORY_ROW_EVENT_PARAM: "event",
+    },
     "@/lib/graphql/queries": {
       librariesQuery: "libraries",
+      titleAutocompleteSelectionQuery: "titleAutocompleteSelection",
       titleHistoryQuery: "titleHistory",
     },
     "@/lib/graphql/mutations": { retryImportMutation: "retryImport" },

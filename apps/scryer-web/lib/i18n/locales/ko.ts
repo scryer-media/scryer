@@ -1364,9 +1364,9 @@ const ko: LocaleDictionary = {
   "error.reason.INTEGRATION_SSH_PRIVATE_KEY_INVALID":
     "SSH 개인 키를 읽을 수 없습니다.",
   "error.reason.INTEGRATION_SSH_TUNNELS_DO_NOT_ACCEPT_PASSWORDS":
-    "SSH 터널은 비밀번호를 받지 않습니다. Ed25519 개인 키를 사용하세요.",
+    "SSH 터널은 비밀번호를 받지 않습니다. Ed25519 또는 ML-DSA 개인 키를 사용하세요.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_ED25519_PRIVATE_KEY":
-    "SSH 터널에는 Ed25519 개인 키가 필요합니다.",
+    "SSH 터널에는 Ed25519 또는 ML-DSA 개인 키가 필요합니다.",
   "error.reason.INTEGRATION_SSH_TUNNELS_REQUIRE_USERNAME":
     "SSH 터널에는 사용자 이름이 필요합니다.",
   "error.reason.INTEGRATION_SSH_TUNNEL_BASE_URL_INVALID":
@@ -5084,10 +5084,10 @@ const ko: LocaleDictionary = {
   "settings.proxyDisabledSuffix": "(비활성화됨)",
   "settings.proxyClearPassword": "저장된 비밀번호 지우기",
   "settings.proxyTunnelAuthHelp":
-    "SSH에는 사용자 이름과 Ed25519 개인 키가 필요합니다. 비밀번호 인증은 지원하지 않습니다.",
+    "SSH에는 사용자 이름과 Ed25519 또는 ML-DSA 개인 키가 필요합니다. 비밀번호 인증은 지원하지 않습니다.",
   "settings.proxyPrivateKey": "개인 키",
   "settings.proxyPrivateKeyHelp":
-    "Ed25519 개인 키만 지원합니다. `ssh-keygen -t ed25519`로 생성한 뒤 OpenSSH 개인 키를 붙여넣으세요.",
+    "Ed25519 및 ML-DSA(ssh-mldsa44-ed25519) 개인 키를 지원합니다. `ssh-keygen -t mldsa44-ed25519`(OpenSSH 10.6 이상) 또는 `ssh-keygen -t ed25519`로 생성한 뒤 OpenSSH 개인 키를 붙여넣으세요.",
   "settings.proxyPrivateKeyStored": "개인 키 설정됨",
   "settings.proxyPrivateKeyUnchanged":
     "개인 키가 저장되어 있습니다. 교체하려면 새 키를 붙여넣으세요.",
@@ -5105,7 +5105,7 @@ const ko: LocaleDictionary = {
   "settings.proxyValidationTunnelUsername":
     "터널에는 사용자 이름이 필요합니다.",
   "settings.proxyValidationTunnelAuth":
-    "SSH 터널에는 Ed25519 개인 키가 필요합니다.",
+    "SSH 터널에는 Ed25519 또는 ML-DSA 개인 키가 필요합니다.",
   "settings.downloadClientProxyHelp":
     "어떤 종류의 프록시든 할당할 수 있습니다. 네이티브 클라이언트의 요청은 플러그인이 보내지 않으므로 챌린지 솔버는 효과가 없습니다.",
   "status.proxyCreated": "프록시를 만들었습니다.",
@@ -8659,6 +8659,9 @@ const ko: LocaleDictionary = {
   "mediaIssue.reason.other": "기타",
   "mediaFile.submitBadReport": "신고 제출",
   "mediaFile.markBadSubmitted": "불량 미디어 신고를 제출했습니다",
+  "mediaFile.markBadApplied": "파일을 불량으로 표시했습니다",
+  "mediaFile.markBadDeleting":
+    "파일을 불량으로 표시했습니다. 삭제하고 대체 파일을 검색하는 중입니다.",
   "mediaFile.markBadSubmitFailed":
     "신고를 제출할 수 없습니다. 이 버전을 아직 사용할 수 있는지 확인하고 다시 시도하세요.",
   "mediaIssue.reviewTitle": "불량 미디어 검토",
@@ -9683,6 +9686,7 @@ const ko: LocaleDictionary = {
   "history.fileRecycled": "휴지통으로 이동됨",
   "history.fileDeleted": "삭제됨",
   "history.fileRestored": "복원됨",
+  "history.markedBad": "불량으로 표시됨",
   "history.fileRenamed": "이름 변경됨",
   "history.titleMoved": "이동됨",
   "history.rematched": "재매칭",
@@ -11545,8 +11549,7 @@ const ko: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "아직 정의된 태그가 없습니다. 관리자가 설정 > 태그에서 정의합니다.",
   "title.bulkAddTags": "태그 추가",
-  "title.bulkAddedQualityProfiles":
-    "추가 품질 프로필",
+  "title.bulkAddedQualityProfiles": "추가 품질 프로필",
   "title.bulkQualityProfileSkipped":
     "타이틀 {{count}}개는 변경되지 않았습니다: {{reason}}",
   "title.bulkQualityProfileSkippedOther":
@@ -13195,6 +13198,13 @@ const ko: LocaleDictionary = {
   "catalog.summary.series": "시리즈 {{formattedCount}}개",
   "catalog.summary.anime": "애니메이션 {{formattedCount}}개",
   "requests.queueTitle": "요청 대기열",
+  "requests.type.label": "요청 유형",
+  "requests.type.all": "모든 유형",
+  "requests.type.title": "작품 요청",
+  "requests.type.reports": "불량 파일 신고",
+  "requests.type.report": "불량 파일 신고",
+  "requests.loadOlderReports": "이전 신고 불러오기",
+  "requests.noMatchingQueueItems": "이 필터와 일치하는 대기열 항목이 없습니다.",
   "requests.myTitle": "내 요청",
   "requests.status.dismissed": "닫힘",
   "label.movie": "영화",
@@ -13882,14 +13892,18 @@ const ko: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "기본 제공",
   "settings.posterOverlays.countdownTitle": "삭제 카운트다운",
   "settings.posterOverlays.countdownTemplate": "카운트다운 템플릿",
-  "settings.posterOverlays.countdownTemplateHelp": "타이틀이 삭제되는 시점을 알리는 배지를 Scryer와 미디어 서버의 포스터에 그립니다. 에피소드 타이틀 카드는 기본 제공 한 줄 배지를 유지합니다.",
-  "settings.posterOverlays.countdownStyle.cornerRibbon": "오른쪽 위 모서리 리본",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "왼쪽 위 모서리 리본",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "타이틀이 삭제되는 시점을 알리는 배지를 Scryer와 미디어 서버의 포스터에 그립니다. 에피소드 타이틀 카드는 기본 제공 한 줄 배지를 유지합니다.",
+  "settings.posterOverlays.countdownStyle.cornerRibbon":
+    "오른쪽 위 모서리 리본",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+    "왼쪽 위 모서리 리본",
   "settings.posterOverlays.countdownStyle.flag": "깃발",
   "settings.posterOverlays.countdownStyle.bookmark": "책갈피",
   "settings.posterOverlays.countdownStyle.badge": "배지",
   "settings.posterOverlays.newCountdownTemplate": "새 카운트다운 템플릿",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "해당 카운트다운 템플릿이 더 이상 없습니다. 다른 템플릿을 선택하세요.",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "해당 카운트다운 템플릿이 더 이상 없습니다. 다른 템플릿을 선택하세요.",
   "settings.posterOverlays.renderingTitle": "그리기",
   "settings.posterOverlays.reconcileHours": "안전 확인 주기(시간)",
   "settings.posterOverlays.reconcileHelp":
@@ -14382,7 +14396,8 @@ const ko: LocaleDictionary = {
   "notifications.title": "알림",
   "notifications.titleWithCount": "알림 ({{count}})",
   "notifications.empty": "아직 아무것도 없습니다",
-  "notifications.emptyHint": "닫은 메시지와 백그라운드로 보낸 작업이 여기에 표시됩니다.",
+  "notifications.emptyHint":
+    "닫은 메시지와 백그라운드로 보낸 작업이 여기에 표시됩니다.",
   "notifications.background": "백그라운드에서 실행 중",
   "notifications.recent": "최근",
   "notifications.clearAll": "모두 지우기",

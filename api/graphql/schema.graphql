@@ -23013,7 +23013,8 @@ type MutationRoot {
 		input: RehydrateAllMetadataInput!
 	): RehydrateAllMetadataPayload!
 	"""
-	Submit a bad-media report for one existing media file.
+	Submit a bad-media report for one existing media file. A title
+	manager's report is applied at once and never waits for review.
 	"""
 	submitMediaIssue(
 		"""
@@ -28735,6 +28736,18 @@ type QueryRoot {
 		issueId: ID!
 	): MediaIssueRecyclePreviewPayload!
 	"""
+	Preview the delete a title manager confirms before marking one file
+	bad and deleting it themselves, as `mediaIssueRecyclePreview` does for
+	a report. Changes nothing; `submitMediaIssue` must send this
+	preview's fingerprint.
+	"""
+	mediaFileBadRecyclePreview(
+		"""
+		Library file whose recycle would be previewed.
+		"""
+		mediaFileId: ID!
+	): MediaIssueRecyclePreviewPayload!
+	"""
 	Preview deleting one external subtitle file without changing files.
 	"""
 	deleteExternalSubtitlePreview(
@@ -28839,6 +28852,31 @@ type QueryRoot {
 		status: MediaIssueStatusValue,
 		"""
 		Maximum entries to return; defaults to 100 and is clamped to 1 through 1000.
+		"""
+		limit: Int,
+		"""
+		Rows to skip in newest-first report order.
+		"""
+		offset: Int
+	): [MediaIssuePayload!]!
+	"""
+	List one page of bad-media reports from the selected libraries the viewer can manage.
+	"""
+	mediaIssueQueue(
+		"""
+		Selected library identities. Libraries the viewer cannot manage are omitted.
+		"""
+		libraryIds: [ID!]!,
+		"""
+		Optional review status filter.
+		"""
+		status: MediaIssueStatusValue,
+		"""
+		Only reports from this user, when supplied.
+		"""
+		reporterUserId: ID,
+		"""
+		Maximum entries to return; defaults to 25 and is clamped to 1 through 200.
 		"""
 		limit: Int,
 		"""
@@ -35364,6 +35402,18 @@ input SubmitMediaIssueInput {
 	Requested action; reporting does not authorize recycling.
 	"""
 	remediation: MediaIssueRemediationValue!
+	"""
+	A title manager's own delete: the fingerprint of the confirmed
+	`mediaFileBadRecyclePreview`. Required for `RECYCLE_AND_SEARCH` by a
+	title manager, whose mark applies at once instead of waiting for
+	review; refused from anyone else.
+	"""
+	previewFingerprint: String
+	"""
+	Confirms deleting both names when the preview reported the file
+	hard-linked to its download copy.
+	"""
+	recycleBothNames: Boolean! = false
 }
 
 """
@@ -37391,6 +37441,10 @@ enum TitleHistoryEventTypeValue {
 	A subtitle was deleted and its provider file blocklisted.
 	"""
 	SUBTITLE_BLOCKLISTED
+	"""
+	A library file was marked bad.
+	"""
+	MARKED_BAD
 }
 
 """
