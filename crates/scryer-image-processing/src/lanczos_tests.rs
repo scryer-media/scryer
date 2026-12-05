@@ -203,7 +203,7 @@ fn fixed_point_stays_within_a_level_of_the_f64_reference() {
 #[cfg(target_arch = "aarch64")]
 #[test]
 fn fixed_point_neon_matches_scalar_exactly() {
-    use super::lanczos_fixed::{across, across_scalar, down, down_scalar, fixed_taps};
+    use super::lanczos_fixed::{Kernel, across, across_scalar, down, down_scalar, fixed_taps};
     let mut state = 0x9E37_79B9u32;
     let mut next = move || {
         state ^= state << 13;
@@ -224,7 +224,7 @@ fn fixed_point_neon_matches_scalar_exactly() {
         for pad in [false, true] {
             let taps = fixed_taps(from, to, pad);
             let (mut fast, mut plain) = (vec![0i16; to as usize * 4], vec![0i16; to as usize * 4]);
-            across(&taps, &source, &mut fast);
+            across(Kernel::Neon, &taps, &source, &mut fast);
             across_scalar(&taps, &source, &mut plain);
             assert_eq!(fast, plain, "across {from} to {to}, pad {pad}");
             if pad {
@@ -241,7 +241,7 @@ fn fixed_point_neon_matches_scalar_exactly() {
         let rows: Vec<&[i16]> = rows.iter().map(Vec::as_slice).collect();
         let weights = &taps.weights[..taps.len];
         let (mut fast, mut plain) = (vec![0u8; width], vec![0u8; width]);
-        down(&rows, weights, &mut fast);
+        down(Kernel::Neon, &rows, weights, &mut fast);
         down_scalar(&rows, weights, &mut plain);
         assert_eq!(fast, plain, "down {from} to {to}");
     }

@@ -2,12 +2,6 @@
 mod artwork_pool_tests;
 #[cfg(all(test, feature = "image-processing"))]
 mod artwork_tests;
-#[cfg(feature = "image-processing")]
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "artwork call sites move to it in a later change")
-)]
-pub(crate) mod avif_encoder;
 mod image_proxy_runtime;
 pub mod image_proxy_store;
 #[cfg(all(test, feature = "image-processing"))]
@@ -22,12 +16,8 @@ pub(crate) mod pixels;
 pub mod processor;
 #[cfg(all(test, feature = "image-processing"))]
 mod proxy_tests;
-#[cfg(feature = "image-processing")]
-#[cfg_attr(
-    not(test),
-    expect(dead_code, reason = "artwork call sites move to it in a later change")
-)]
-pub(crate) mod raster;
+#[cfg(all(test, feature = "image-processing"))]
+mod resize_bench;
 #[cfg(feature = "image-processing")]
 #[cfg_attr(
     not(test),

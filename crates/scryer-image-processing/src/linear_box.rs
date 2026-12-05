@@ -151,6 +151,10 @@ pub(super) fn linear_to_srgb_u8_reference(value: f32) -> u8 {
 /// How far through the passes a run goes. Production always runs to
 /// [`stop::FULL`]; the timing bench stops earlier to price each stage, and
 /// every stage it skips is compiled out of the production path.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "some stops are read only by the stage benches")
+)]
 pub(super) mod stop {
     /// Target buffers and taps only.
     pub(in super::super) const ALLOCATE: u8 = 0;
@@ -409,7 +413,7 @@ fn write_row<const C: usize, const S: u8>(row: &[f32], out: &mut [u8], encoder: 
 
 /// Box-resizes `picture` to each of `sizes` (none of them zero) in one
 /// pass over its rows.
-pub(crate) fn resize_many(picture: Rgba8View<'_>, sizes: &[(u32, u32)]) -> Vec<Rgba8> {
+pub fn resize_many(picture: Rgba8View<'_>, sizes: &[(u32, u32)]) -> Vec<Rgba8> {
     if picture.is_opaque() {
         run::<3, { stop::FULL }>(picture, sizes)
     } else {

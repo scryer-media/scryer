@@ -1,10 +1,10 @@
 //! The row-at-a-time box resize against `processor::resize_rgba_linear_box`.
 
 use image::RgbaImage;
+use scryer_image_processing::Rgba8View;
+use scryer_image_processing::linear_box::resize_many;
 
 use super::processor;
-use super::raster::Rgba8View;
-use super::raster::linear_box::resize_many;
 
 fn picture(width: u32, height: u32, alpha: impl Fn(u32, u32) -> u8) -> RgbaImage {
     let mut state = 0x2545_F491u32;

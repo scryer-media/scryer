@@ -1,4 +1,5 @@
-//! The boundary between the application and the pixel code in [`raster`]:
+//! The boundary between the application and the pixel code in
+//! [`scryer_image_processing`]:
 //! the format sniff, artwork and proxy input policy, title image variant
 //! records, and the one mapping of each [`ImageError`] to the application's
 //! reason codes.
@@ -7,9 +8,12 @@ use scryer_application::{
     AppError, AppResult, RefusalFact, TitleImageVariantRecord, TitleImageVariantSpec,
 };
 
-use super::avif_encoder::AvifEncodeError;
-use super::raster::artwork::{encode_avif, read_exif_orientation, resize_many, scaled_height};
-use super::raster::{ImageError, Rgba8, jpeg, orient, png, proxy};
+use scryer_image_processing::artwork::{
+    encode_avif, read_exif_orientation, resize_many, scaled_height,
+};
+use scryer_image_processing::codec::avif::AvifEncodeError;
+use scryer_image_processing::{ImageError, Rgba8, jpeg, orient, png, proxy};
+
 use super::sniff::{ImageFormat, sniff};
 use super::title_image_blob_digest;
 use crate::error_reasons;

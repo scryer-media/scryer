@@ -5,33 +5,34 @@
 //! knows about the application: refusals are [`ImageError`]s, which the
 //! caller maps to its own reason codes.
 
-pub(crate) mod artwork;
-pub(crate) mod error;
-pub(crate) mod jpeg;
+pub mod artwork;
+pub mod codec;
+pub mod error;
+pub mod jpeg;
 #[cfg(test)]
 mod lanczos;
-#[cfg(test)]
 mod lanczos_fixed;
 #[cfg(test)]
 mod lanczos_tests;
-pub(crate) mod linear_box;
+pub mod linear_box;
 #[cfg(test)]
 mod linear_box_tests;
-pub(crate) mod orient;
-pub(crate) mod png;
-pub(crate) mod proxy;
+pub mod orient;
+pub mod png;
+pub mod proxy;
 #[cfg(test)]
 mod resample_reference;
 #[cfg(test)]
 mod resize_bench;
-pub(crate) mod sample;
+pub mod sample;
 
 use error::decode_failed;
-pub(crate) use error::{ImageError, ImageResult};
+pub use error::{ImageError, ImageResult};
+pub use lanczos_fixed::{Kernel, resize_opaque};
 
 /// An owned RGBA8 picture, rows packed with no padding.
 #[derive(Clone)]
-pub(crate) struct Rgba8 {
+pub struct Rgba8 {
     width: u32,
     height: u32,
     data: Vec<u8>,
@@ -62,7 +63,7 @@ impl std::fmt::Debug for Rgba8 {
 impl Rgba8 {
     /// A transparent black picture, refused before allocating when a side
     /// is zero or it has more than `max_pixels`.
-    pub(crate) fn new(width: u32, height: u32, max_pixels: u64) -> ImageResult<Self> {
+    pub fn new(width: u32, height: u32, max_pixels: u64) -> ImageResult<Self> {
         let len = checked_len(width, height, max_pixels)?;
         Ok(Self {
             width,
@@ -73,7 +74,7 @@ impl Rgba8 {
     }
 
     /// Wraps packed RGBA8 rows; `None` when the length does not match.
-    pub(crate) fn from_vec(width: u32, height: u32, data: Vec<u8>) -> Option<Self> {
+    pub fn from_vec(width: u32, height: u32, data: Vec<u8>) -> Option<Self> {
         (width > 0 && height > 0 && Some(data.len()) == rgba_len(width, height)).then_some(Self {
             width,
             height,
@@ -90,32 +91,32 @@ impl Rgba8 {
     }
 
     /// Whether every alpha is 255: known from the decoder, or scanned.
-    pub(crate) fn is_opaque(&self) -> bool {
+    pub fn is_opaque(&self) -> bool {
         self.opaque || all_opaque(std::iter::once(self.data.as_slice()))
     }
 
-    pub(crate) fn width(&self) -> u32 {
+    pub fn width(&self) -> u32 {
         self.width
     }
 
-    pub(crate) fn height(&self) -> u32 {
+    pub fn height(&self) -> u32 {
         self.height
     }
 
-    pub(crate) fn as_bytes(&self) -> &[u8] {
+    pub fn as_bytes(&self) -> &[u8] {
         &self.data
     }
 
-    pub(crate) fn as_bytes_mut(&mut self) -> &mut [u8] {
+    pub fn as_bytes_mut(&mut self) -> &mut [u8] {
         self.opaque = false;
         &mut self.data
     }
 
-    pub(crate) fn into_vec(self) -> Vec<u8> {
+    pub fn into_vec(self) -> Vec<u8> {
         self.data
     }
 
-    pub(crate) fn view(&self) -> Rgba8View<'_> {
+    pub fn view(&self) -> Rgba8View<'_> {
         Rgba8View {
             width: self.width,
             height: self.height,
@@ -129,7 +130,7 @@ impl Rgba8 {
 /// A borrowed RGBA8 picture, or a rectangle of one: `height` rows of
 /// `width` pixels, each row starting `stride` bytes after the last.
 #[derive(Clone, Copy)]
-pub(crate) struct Rgba8View<'a> {
+pub struct Rgba8View<'a> {
     width: u32,
     height: u32,
     stride: usize,
@@ -140,7 +141,7 @@ pub(crate) struct Rgba8View<'a> {
 
 impl<'a> Rgba8View<'a> {
     /// Views packed RGBA8 rows; `None` when the length does not match.
-    pub(crate) fn new(width: u32, height: u32, data: &'a [u8]) -> Option<Self> {
+    pub fn new(width: u32, height: u32, data: &'a [u8]) -> Option<Self> {
         (width > 0 && height > 0 && Some(data.len()) == rgba_len(width, height)).then_some(Self {
             width,
             height,
@@ -150,36 +151,36 @@ impl<'a> Rgba8View<'a> {
         })
     }
 
-    pub(crate) fn width(&self) -> u32 {
+    pub fn width(&self) -> u32 {
         self.width
     }
 
-    pub(crate) fn height(&self) -> u32 {
+    pub fn height(&self) -> u32 {
         self.height
     }
 
     /// Row `y`, `width * 4` bytes.
-    pub(crate) fn row(&self, y: u32) -> &'a [u8] {
+    pub fn row(&self, y: u32) -> &'a [u8] {
         let start = y as usize * self.stride;
         &self.data[start..start + self.width as usize * 4]
     }
 
-    pub(crate) fn rows(&self) -> impl Iterator<Item = &'a [u8]> + '_ {
+    pub fn rows(&self) -> impl Iterator<Item = &'a [u8]> + '_ {
         (0..self.height).map(|y| self.row(y))
     }
 
     /// Whether every alpha is 255: known from the decoder, or scanned.
-    pub(crate) fn is_opaque(&self) -> bool {
+    pub fn is_opaque(&self) -> bool {
         self.opaque || all_opaque(self.rows())
     }
 
     /// The packed bytes, when the rows have no gaps between them.
-    pub(crate) fn as_packed(&self) -> Option<&'a [u8]> {
+    pub fn as_packed(&self) -> Option<&'a [u8]> {
         (self.stride == self.width as usize * 4).then_some(self.data)
     }
 
     /// The rectangle at `x`, `y`; `None` when it is empty or leaves the view.
-    pub(crate) fn crop(&self, x: u32, y: u32, width: u32, height: u32) -> Option<Self> {
+    pub fn crop(&self, x: u32, y: u32, width: u32, height: u32) -> Option<Self> {
         let inside =
             |at: u32, len: u32, of: u32| len > 0 && at.checked_add(len).is_some_and(|e| e <= of);
         if !inside(x, width, self.width) || !inside(y, height, self.height) {
@@ -197,7 +198,7 @@ impl<'a> Rgba8View<'a> {
     }
 
     /// A packed copy.
-    pub(crate) fn to_owned(&self) -> Rgba8 {
+    pub fn to_owned(&self) -> Rgba8 {
         let data = match self.as_packed() {
             Some(packed) => packed.to_vec(),
             None => self.rows().flatten().copied().collect(),

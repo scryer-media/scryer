@@ -12,8 +12,99 @@
 
 use std::hint::black_box;
 
-use super::lanczos::{Filter, stop, taps_f64};
 use super::{Rgba8, Rgba8View};
+
+/// Which code runs the passes. Every kernel gives the same bytes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Kernel {
+    /// Portable Rust, on every target.
+    Scalar,
+    /// Arm NEON, on aarch64.
+    Neon,
+}
+
+impl Kernel {
+    /// The kernels this host can run, fastest last.
+    pub fn available() -> Vec<Self> {
+        let mut kernels = vec![Self::Scalar];
+        if cfg!(target_arch = "aarch64") {
+            kernels.push(Self::Neon);
+        }
+        kernels
+    }
+
+    /// The kernel [`resize_opaque`] picks on this host.
+    pub fn dispatched() -> Self {
+        *Self::available().last().unwrap_or(&Self::Scalar)
+    }
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Scalar => "scalar",
+            Self::Neon => "neon",
+        }
+    }
+
+    /// The kernel named `name`, when this host can run it.
+    pub fn named(name: &str) -> Option<Self> {
+        Self::available().into_iter().find(|k| k.name() == name)
+    }
+}
+
+/// How far through the passes a run goes, for the stage bench.
+pub(crate) mod stop {
+    /// Taps and buffers only.
+    pub(crate) const ALLOCATE: u8 = 0;
+    /// Each source row filtered across into the ring. Stop 1 is the float
+    /// engine's conversion, which this one does not need.
+    pub(crate) const ACROSS: u8 = 2;
+    /// Each output row filtered down.
+    pub(crate) const DOWN: u8 = 3;
+    /// Every output row stored.
+    pub(crate) const FULL: u8 = 4;
+}
+
+/// Lanczos3 taps in `f64`, normalised to sum to one: the tap length, each
+/// output's first source sample, and `len` weights per output.
+pub(crate) fn taps_f64(from: u32, to: u32) -> (usize, Vec<usize>, Vec<f64>) {
+    fn sinc(x: f64) -> f64 {
+        if x == 0.0 {
+            1.0
+        } else {
+            let a = x * std::f64::consts::PI;
+            a.sin() / a
+        }
+    }
+    let weight = |x: f64| {
+        let x = x.abs();
+        if x < 3.0 {
+            sinc(x) * sinc(x / 3.0)
+        } else {
+            0.0
+        }
+    };
+    let ratio = f64::from(from) / f64::from(to);
+    let scale = ratio.max(1.0);
+    let support = 3.0 * scale;
+    let len = ((2.0 * support).ceil() as usize + 2).min(from as usize);
+    let mut starts = Vec::with_capacity(to as usize);
+    let mut weights = vec![0f64; to as usize * len];
+    for (i, slot) in weights.chunks_exact_mut(len).enumerate() {
+        let centre = (i as f64 + 0.5) * ratio;
+        let left = ((centre - support).floor().max(0.0) as usize).min(from as usize - 1);
+        let right = ((centre + support).ceil() as usize).clamp(left + 1, from as usize);
+        let start = left.min(from as usize - len);
+        let raw: Vec<f64> = (left..right)
+            .map(|x| weight((x as f64 + 0.5 - centre) / scale))
+            .collect();
+        let sum: f64 = raw.iter().sum();
+        for (x, w) in (left..right).zip(raw) {
+            slot[x - start] = if sum != 0.0 { w / sum } else { w };
+        }
+        starts.push(start);
+    }
+    (len, starts, weights)
+}
 
 /// One weight, as a fraction of `1 << WEIGHT_BITS`.
 const WEIGHT_BITS: i32 = 14;
@@ -38,7 +129,7 @@ pub(super) struct FixedTaps {
 /// back where the window would run past the source's end, so the across
 /// pass can take four pixels per load with no tail.
 pub(super) fn fixed_taps(from: u32, to: u32, pad: bool) -> FixedTaps {
-    let (len, starts, real) = taps_f64(from, to, Filter::Lanczos3);
+    let (len, starts, real) = taps_f64(from, to);
     let one = 1i32 << WEIGHT_BITS;
     let padded = len.next_multiple_of(4);
     let stride = if pad && padded <= from as usize {
@@ -73,17 +164,15 @@ pub(super) fn fixed_taps(from: u32, to: u32, pad: bool) -> FixedTaps {
 }
 
 /// One source row of RGBA bytes filtered across into ring samples.
-pub(super) fn across(taps: &FixedTaps, source: &[u8], out: &mut [i16]) {
-    #[cfg(target_arch = "aarch64")]
-    // SAFETY: `taps` were made for `source`'s width and `out`'s.
-    unsafe {
-        neon::across(taps, source, out)
+pub(super) fn across(kernel: Kernel, taps: &FixedTaps, source: &[u8], out: &mut [i16]) {
+    match kernel {
+        #[cfg(target_arch = "aarch64")]
+        // SAFETY: `taps` were made for `source`'s width and `out`'s.
+        Kernel::Neon => unsafe { neon::across(taps, source, out) },
+        _ => across_scalar(taps, source, out),
     }
-    #[cfg(not(target_arch = "aarch64"))]
-    across_scalar(taps, source, out);
 }
 
-#[cfg_attr(target_arch = "aarch64", allow(dead_code))]
 pub(super) fn across_scalar(taps: &FixedTaps, source: &[u8], out: &mut [i16]) {
     for ((&start, weights), out) in taps
         .starts
@@ -111,17 +200,15 @@ fn narrow_ring(sum: i32) -> i16 {
 }
 
 /// One output row of bytes filtered down from `weights.len()` ring rows.
-pub(super) fn down(rows: &[&[i16]], weights: &[i16], out: &mut [u8]) {
-    #[cfg(target_arch = "aarch64")]
-    // SAFETY: every row and `out` hold `out.len()` samples.
-    unsafe {
-        neon::down(rows, weights, out)
+pub(super) fn down(kernel: Kernel, rows: &[&[i16]], weights: &[i16], out: &mut [u8]) {
+    match kernel {
+        #[cfg(target_arch = "aarch64")]
+        // SAFETY: every row and `out` hold `out.len()` samples.
+        Kernel::Neon => unsafe { neon::down(rows, weights, out) },
+        _ => down_scalar(rows, weights, out),
     }
-    #[cfg(not(target_arch = "aarch64"))]
-    down_scalar(rows, weights, out);
 }
 
-#[cfg_attr(target_arch = "aarch64", allow(dead_code))]
 pub(super) fn down_scalar(rows: &[&[i16]], weights: &[i16], out: &mut [u8]) {
     for (x, out) in out.iter_mut().enumerate() {
         let sum: i32 = rows
@@ -267,6 +354,7 @@ mod neon {
 }
 
 struct Target {
+    kernel: Kernel,
     width: usize,
     height: usize,
     across: Option<FixedTaps>,
@@ -278,12 +366,13 @@ struct Target {
 }
 
 impl Target {
-    fn new(source: (u32, u32), (width, height): (u32, u32)) -> Self {
+    fn new(kernel: Kernel, source: (u32, u32), (width, height): (u32, u32)) -> Self {
         let across = (width != source.0).then(|| fixed_taps(source.0, width, true));
         let down = (height != source.1).then(|| fixed_taps(source.1, height, false));
         let ring_rows = down.as_ref().map_or(1, |taps| taps.len);
         let (width, height) = (width as usize, height as usize);
         Self {
+            kernel,
             width,
             height,
             across,
@@ -300,7 +389,7 @@ impl Target {
         let slot = (y % self.ring_rows) * len;
         let filtered = &mut self.ring[slot..slot + len];
         match &self.across {
-            Some(taps) if S >= stop::ACROSS => across(taps, source, filtered),
+            Some(taps) if S >= stop::ACROSS => across(self.kernel, taps, source, filtered),
             Some(_) => {
                 black_box(source);
                 return;
@@ -330,19 +419,28 @@ impl Target {
                 .map(|r| &self.ring[(r % self.ring_rows) * len..][..len])
                 .collect();
             let weights = &taps.weights[self.next * taps.len..][..taps.len];
-            down(&rows, weights, &mut self.out[self.next * len..][..len]);
+            down(
+                self.kernel,
+                &rows,
+                weights,
+                &mut self.out[self.next * len..][..len],
+            );
             self.next += 1;
         }
     }
 }
 
 /// An opaque `picture` resampled to each of `sizes` by Lanczos3 in gamma,
-/// in one pass over its rows.
-pub(super) fn run<const S: u8>(picture: Rgba8View<'_>, sizes: &[(u32, u32)]) -> Vec<Rgba8> {
+/// in one pass over its rows, by `kernel`.
+pub(crate) fn run<const S: u8>(
+    kernel: Kernel,
+    picture: Rgba8View<'_>,
+    sizes: &[(u32, u32)],
+) -> Vec<Rgba8> {
     let (width, height) = (picture.width(), picture.height());
     let mut targets: Vec<Target> = sizes
         .iter()
-        .map(|&size| Target::new((width, height), size))
+        .map(|&size| Target::new(kernel, (width, height), size))
         .collect();
     if S > stop::ALLOCATE {
         for (y, row) in picture.rows().enumerate() {
@@ -362,6 +460,15 @@ pub(super) fn run<const S: u8>(picture: Rgba8View<'_>, sizes: &[(u32, u32)]) -> 
         .collect()
 }
 
+/// An opaque `picture` resampled to each of `sizes` (every side non-zero)
+/// by Lanczos3 in sRGB gamma, in fixed point, in one pass over its rows,
+/// by `kernel`. Alpha is filtered with the colour and the outputs are
+/// marked opaque, so the picture must be opaque.
+pub fn resize_opaque(kernel: Kernel, picture: Rgba8View<'_>, sizes: &[(u32, u32)]) -> Vec<Rgba8> {
+    run::<{ stop::FULL }>(kernel, picture, sizes)
+}
+
+#[cfg(test)]
 pub(super) fn resize_many(picture: Rgba8View<'_>, sizes: &[(u32, u32)]) -> Vec<Rgba8> {
-    run::<{ stop::FULL }>(picture, sizes)
+    resize_opaque(Kernel::dispatched(), picture, sizes)
 }

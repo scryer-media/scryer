@@ -1,0 +1,250 @@
+//! Checks and times the opaque Lanczos3 resize on this host.
+//!
+//! Run with no arguments: it prints the CPU's features and the kernel the
+//! library dispatches to, checks every kernel this host can run against the
+//! scalar one byte for byte (exit status 1 on any mismatch), then times the
+//! standard opaque cases with their peak heap. Nothing is read from the
+//! network or written to disk.
+//!
+//! `--kernel NAME` (or `SCRYER_RESIZE_KERNEL=NAME`) times that kernel
+//! instead of the dispatched one. A path argument adds that JPEG or PNG,
+//! when it is opaque, as one more case at widths 1280, 500, 250 and 70.
+//!
+//! Every result is one line of `KEY=value` fields after a tag (`CPU`,
+//! `KERNEL`, `CHECK`, `RESULT`, `SKIP`), for scripts to collect.
+
+use std::process::ExitCode;
+use std::time::Instant;
+
+use scryer_image_processing::{Kernel, Rgba8, resize_opaque};
+
+#[path = "../src/counting.rs"]
+mod counting;
+
+#[global_allocator]
+static ALLOCATOR: counting::Counting = counting::Counting;
+
+const WARMUP: usize = 3;
+const ITERATIONS: usize = 21;
+
+fn main() -> ExitCode {
+    let mut kernel_name = std::env::var("SCRYER_RESIZE_KERNEL").ok();
+    let mut path = None;
+    let mut args = std::env::args().skip(1);
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--kernel" => kernel_name = args.next(),
+            _ if arg.starts_with("--kernel=") => {
+                kernel_name = Some(arg["--kernel=".len()..].to_string());
+            }
+            _ => path = Some(arg),
+        }
+    }
+
+    println!(
+        "CPU arch={} features={}",
+        std::env::consts::ARCH,
+        cpu_features().join(",")
+    );
+    let available = Kernel::available();
+    let dispatched = Kernel::dispatched();
+    let selected = match kernel_name.as_deref() {
+        None => dispatched,
+        Some(name) => match Kernel::named(name) {
+            Some(kernel) => kernel,
+            None => {
+                eprintln!("kernel {name:?} is not available on this host");
+                return ExitCode::from(2);
+            }
+        },
+    };
+    println!(
+        "KERNEL dispatched={} available={} selected={}",
+        dispatched.name(),
+        available
+            .iter()
+            .map(|k| k.name())
+            .collect::<Vec<_>>()
+            .join(","),
+        selected.name()
+    );
+
+    let mut cases = vec![
+        Case::new("poster", photo(2000, 3000, 1), &[250, 70]),
+        Case::new("still", photo(3840, 2160, 2), &[1280]),
+    ];
+    if let Some(path) = path {
+        match load(&path) {
+            Ok(picture) if picture.is_opaque() => {
+                cases.push(Case::new("file", picture, &[1280, 500, 250, 70]));
+            }
+            Ok(_) => println!("SKIP case=file reason=translucent"),
+            Err(reason) => println!("SKIP case=file reason={reason}"),
+        }
+    }
+
+    // Every kernel against the scalar one, on the cases and on small and
+    // odd sizes where the edge handling differs.
+    let odd = Case::new("odd", photo(203, 7, 3), &[406, 101, 9, 1]);
+    let mut mismatches = 0;
+    for kernel in available.iter().filter(|&&k| k != Kernel::Scalar) {
+        for case in cases.iter().chain([&odd]) {
+            for &size in &case.sizes {
+                let want = resize_opaque(Kernel::Scalar, case.picture.view(), &[size]);
+                let got = resize_opaque(*kernel, case.picture.view(), &[size]);
+                let same = want[0].as_bytes() == got[0].as_bytes();
+                mismatches += usize::from(!same);
+                println!(
+                    "CHECK kernel={} case={} size={}x{}->{}x{} result={}",
+                    kernel.name(),
+                    case.name,
+                    case.picture.width(),
+                    case.picture.height(),
+                    size.0,
+                    size.1,
+                    if same { "match" } else { "MISMATCH" }
+                );
+            }
+        }
+    }
+
+    for case in &cases {
+        for &size in &case.sizes {
+            let view = case.picture.view();
+            let (median, min) = time(|| resize_opaque(selected, view, &[size]));
+            let (_, peak) = counting::peak(|| resize_opaque(selected, view, &[size]));
+            println!(
+                "RESULT kernel={} case={} size={}x{}->{}x{} median_ms={median:.3} min_ms={min:.3} peak_bytes={peak} per_200k_min={:.1}",
+                selected.name(),
+                case.name,
+                case.picture.width(),
+                case.picture.height(),
+                size.0,
+                size.1,
+                median * 200_000.0 / 60_000.0
+            );
+        }
+    }
+
+    if mismatches > 0 {
+        eprintln!("{mismatches} kernel output(s) differ from scalar");
+        return ExitCode::FAILURE;
+    }
+    ExitCode::SUCCESS
+}
+
+struct Case {
+    name: &'static str,
+    picture: Rgba8,
+    sizes: Vec<(u32, u32)>,
+}
+
+impl Case {
+    fn new(name: &'static str, picture: Rgba8, widths: &[u32]) -> Self {
+        let sizes = widths
+            .iter()
+            .map(|&w| {
+                let h = scryer_image_processing::artwork::scaled_height(
+                    picture.width(),
+                    picture.height(),
+                    w,
+                );
+                (w, h)
+            })
+            .collect();
+        Self {
+            name,
+            picture,
+            sizes,
+        }
+    }
+}
+
+/// Median and fastest milliseconds of `run`, after a warm-up.
+fn time<T>(mut run: impl FnMut() -> T) -> (f64, f64) {
+    for _ in 0..WARMUP {
+        std::hint::black_box(run());
+    }
+    let mut samples: Vec<f64> = (0..ITERATIONS)
+        .map(|_| {
+            let start = Instant::now();
+            std::hint::black_box(run());
+            start.elapsed().as_secs_f64() * 1000.0
+        })
+        .collect();
+    samples.sort_by(f64::total_cmp);
+    (samples[ITERATIONS / 2], samples[0])
+}
+
+/// A deterministic opaque photo-like picture: smooth gradients, a few hard
+/// edges and fine noise, so every tap does real work.
+fn photo(width: u32, height: u32, seed: u32) -> Rgba8 {
+    let mut state = seed.wrapping_mul(0x9E37_79B9) | 1;
+    let mut data = Vec::with_capacity(width as usize * height as usize * 4);
+    for y in 0..height {
+        for x in 0..width {
+            state ^= state << 13;
+            state ^= state >> 17;
+            state ^= state << 5;
+            let noise = (state & 0x0f) as i32 - 8;
+            let edge = if (x / 97 + y / 131) % 2 == 0 { 40 } else { -40 };
+            let r = (x * 200 / width) as i32 + edge + noise;
+            let g = (y * 200 / height) as i32 - edge + noise;
+            let b = ((x + y) * 160 / (width + height)) as i32 + noise;
+            data.extend([r, g, b].map(|c| c.clamp(0, 255) as u8));
+            data.push(255);
+        }
+    }
+    Rgba8::from_vec(width, height, data).expect("synthetic picture")
+}
+
+fn load(path: &str) -> Result<Rgba8, String> {
+    let bytes = std::fs::read(path).map_err(|e| format!("unreadable:{}", e.kind()))?;
+    let max = 100_000_000;
+    let decoded = if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+        scryer_image_processing::jpeg::decode_jpeg(&bytes, max)
+    } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+        scryer_image_processing::png::decode_png(&bytes, max)
+    } else {
+        return Err("not-jpeg-or-png".into());
+    };
+    decoded.map_err(|e| format!("{e:?}").replace(' ', "_"))
+}
+
+fn cpu_features() -> Vec<&'static str> {
+    #[allow(unused_mut)]
+    let mut found = Vec::new();
+    #[cfg(target_arch = "aarch64")]
+    {
+        use std::arch::is_aarch64_feature_detected as has;
+        if has!("neon") {
+            found.push("neon");
+        }
+        if has!("dotprod") {
+            found.push("dotprod");
+        }
+        if has!("i8mm") {
+            found.push("i8mm");
+        }
+        if has!("sve2") {
+            found.push("sve2");
+        }
+    }
+    #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+    {
+        use std::arch::is_x86_feature_detected as has;
+        if has!("sse4.1") {
+            found.push("sse4.1");
+        }
+        if has!("avx2") {
+            found.push("avx2");
+        }
+        if has!("fma") {
+            found.push("fma");
+        }
+        if has!("avx512bw") {
+            found.push("avx512bw");
+        }
+    }
+    found
+}

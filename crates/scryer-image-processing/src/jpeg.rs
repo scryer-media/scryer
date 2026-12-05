@@ -23,7 +23,7 @@ fn options() -> DecoderOptions {
 /// The decoder writes the alpha byte as it converts colour, which is
 /// byte-identical to decoding RGB and spreading it in place, and 3.5 to 8 ms
 /// faster on a 6 to 8 megapixel picture.
-pub(crate) fn decode_jpeg(bytes: &[u8], max_pixels: u64) -> ImageResult<Rgba8> {
+pub fn decode_jpeg(bytes: &[u8], max_pixels: u64) -> ImageResult<Rgba8> {
     let mut decoder = JpegDecoder::new_with_options(ZCursor::new(bytes), options());
     decoder.decode_headers().map_err(decode_failed)?;
     let (width, height) = decoder

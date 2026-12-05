@@ -10,7 +10,7 @@ use super::Rgba8;
 
 /// A resampling kernel and the source distance it reaches at scale 1.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub(crate) enum Filter {
+pub enum Filter {
     /// `image`'s `Triangle`.
     Triangle,
     /// `image`'s `Lanczos3`.
@@ -71,7 +71,7 @@ fn taps(from: u32, to: u32, filter: Filter) -> Vec<(usize, Vec<f32>)> {
 /// row is filtered down into one source-width row of `f32` and then
 /// across, so no buffer larger than a row exists besides the output. An
 /// opaque picture skips the alpha channel: it would come out as 255.
-pub(crate) fn resample(picture: &Rgba8, width: u32, height: u32, filter: Filter) -> Option<Rgba8> {
+pub fn resample(picture: &Rgba8, width: u32, height: u32, filter: Filter) -> Option<Rgba8> {
     if width == 0 || height == 0 {
         return None;
     }
@@ -90,6 +90,10 @@ pub(crate) fn resample(picture: &Rgba8, width: u32, height: u32, filter: Filter)
 /// How far through the passes a run goes. Production always runs to
 /// [`stop::FULL`]; the timing bench stops earlier to price each stage, and
 /// every stage it skips is compiled out of the production path.
+#[cfg_attr(
+    not(test),
+    expect(dead_code, reason = "some stops are read only by the stage benches")
+)]
 pub(super) mod stop {
     /// Taps and buffers only.
     pub(in super::super) const ALLOCATE: u8 = 0;

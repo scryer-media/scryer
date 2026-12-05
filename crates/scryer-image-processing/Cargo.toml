@@ -1,0 +1,28 @@
+[package]
+name = "scryer-image-processing"
+version = "0.23.3"
+edition.workspace = true
+publish = false
+
+[dependencies]
+kamadak-exif = "0.6"
+png = "0.18"
+# AVIF encoding drives rav1e directly; `threading` runs its work on the
+# calling Rayon pool (the artwork pool).
+rav1e = { version = "0.8.1", default-features = false, features = ["threading"] }
+rayon = "=1.12.0"
+zune-core = "=0.5.4"
+zune-jpeg = "0.5.15"
+
+# rav1e's assembly (AVX2 on x86-64, NEON on ARM64). The x86-64 build needs
+# NASM. Windows on ARM64 keeps the Rust-only encoder: MSVC does not
+# assemble rav1e's GNU-syntax NEON sources.
+[target.'cfg(not(all(target_os = "windows", target_arch = "aarch64")))'.dependencies]
+rav1e = { version = "0.8.1", default-features = false, features = ["asm"] }
+
+# The tests compare against `image`'s codecs and resizers.
+[dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["avif", "jpeg", "png", "webp"] }
+
+[target.'cfg(not(all(target_os = "windows", target_arch = "aarch64")))'.dev-dependencies]
+image = { version = "0.25", default-features = false, features = ["nasm"] }

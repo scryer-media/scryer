@@ -6,14 +6,14 @@ use image::{DynamicImage, ExtendedColorType, ImageEncoder, RgbaImage};
 use scryer_application::{AppError, TitleImageKind, TitleImageVariantSpec};
 
 use super::pixels::{build_width_variants, load};
-use super::raster::Rgba8;
-use super::raster::artwork::{resize, scaled_height};
 use super::sniff::ImageFormat;
 use crate::error_reasons::{
     MEDIA_IMAGE_DECODE_FAILED, MEDIA_IMAGE_DIMENSIONS_TOO_LARGE,
     MEDIA_IMAGE_FORMAT_DETECTION_FAILED, MEDIA_IMAGE_FORMAT_UNSUPPORTED,
 };
 use crate::media::images::processor::{self, HttpTitleImageProcessor};
+use scryer_image_processing::Rgba8;
+use scryer_image_processing::artwork::{resize, scaled_height};
 
 const LIMIT: u64 = 100_000_000;
 
@@ -366,5 +366,42 @@ fn translucent_variants_match_the_image_pipeline_byte_for_byte() {
     ];
     for (case, bytes) in inputs {
         check_variants(case, &bytes, &specs());
+    }
+}
+
+/// An overlay marker attached through the crate's AVIF encoder reads back
+/// through the overlay engine's marker parser.
+#[test]
+fn crate_avif_exif_reads_back_as_the_overlay_marker() {
+    let text = b"scryer-overlay:v1:0123abcd\0";
+    let mut tiff = b"II*\0".to_vec();
+    tiff.extend_from_slice(&8u32.to_le_bytes());
+    tiff.extend_from_slice(&1u16.to_le_bytes());
+    tiff.extend_from_slice(&0x010Eu16.to_le_bytes());
+    tiff.extend_from_slice(&2u16.to_le_bytes());
+    tiff.extend_from_slice(&(text.len() as u32).to_le_bytes());
+    tiff.extend_from_slice(&26u32.to_le_bytes());
+    tiff.extend_from_slice(&0u32.to_le_bytes());
+    tiff.extend_from_slice(text);
+    let (w, h) = (90, 135);
+    let rgba: Vec<u8> = (0..w * h)
+        .flat_map(|i| [(i % 251) as u8, 90, 160, 255])
+        .collect();
+    let pool = rayon::ThreadPoolBuilder::new()
+        .num_threads(1)
+        .thread_name(|index| format!("scry-aw-test-{index}"))
+        .build()
+        .unwrap();
+    for exif in [tiff.clone(), [vec![0; 4], tiff].concat()] {
+        let avif = pool
+            .install(|| {
+                scryer_image_processing::codec::avif::encode_rgba8(&rgba, w, h, 10, 60, Some(&exif))
+            })
+            .unwrap();
+        assert!(crate::media::overlays::has_marker(&avif));
+        assert_eq!(
+            crate::media::overlays::marker_input_hash(&avif).as_deref(),
+            Some("0123abcd")
+        );
     }
 }

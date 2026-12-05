@@ -14,7 +14,7 @@ const DECODER_BYTES_PER_PIXEL: u64 = 8;
 /// pixel buffer exists, when it has more than `max_pixels`. Palette, grey
 /// and 16-bit images come out as 8-bit RGBA; `tRNS` becomes alpha. An
 /// animated PNG gives its default image.
-pub(crate) fn decode_png(bytes: &[u8], max_pixels: u64) -> ImageResult<Rgba8> {
+pub fn decode_png(bytes: &[u8], max_pixels: u64) -> ImageResult<Rgba8> {
     let limit = max_pixels.saturating_mul(DECODER_BYTES_PER_PIXEL);
     let limits = Limits {
         bytes: usize::try_from(limit).unwrap_or(usize::MAX),
@@ -44,7 +44,7 @@ pub(crate) fn decode_png(bytes: &[u8], max_pixels: u64) -> ImageResult<Rgba8> {
 }
 
 /// Encodes 8-bit RGBA, lossless, at the crate's default compression.
-pub(crate) fn encode_png(picture: Rgba8View<'_>) -> ImageResult<Vec<u8>> {
+pub fn encode_png(picture: Rgba8View<'_>) -> ImageResult<Vec<u8>> {
     let packed;
     let data = match picture.as_packed() {
         Some(data) => data,

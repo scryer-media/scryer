@@ -16,13 +16,13 @@
 use rav1e::prelude::*;
 
 /// AV1 caps each frame side at 65,536 pixels.
-pub(crate) const MAX_DIMENSION: u32 = 65_536;
+pub const MAX_DIMENSION: u32 = 65_536;
 /// Matches the largest source the artwork pipeline accepts.
-pub(crate) const MAX_PIXELS: u64 = 100_000_000;
+pub const MAX_PIXELS: u64 = 100_000_000;
 
 /// Why an image was not encoded.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum AvifEncodeError {
+pub enum AvifEncodeError {
     /// A side is zero or exceeds [`MAX_DIMENSION`], or the area exceeds
     /// [`MAX_PIXELS`].
     Dimensions { width: u32, height: u32 },
@@ -71,7 +71,7 @@ const ARTWORK_THREAD_PREFIX: &str = "scry-aw-";
 /// Runs only on an artwork worker. rav1e's parallel work stays on that
 /// worker's pool, and the tile count never exceeds the pool's thread count,
 /// so concurrent encodes together use at most the pool's threads.
-pub(crate) fn encode_rgba8(
+pub fn encode_rgba8(
     rgba: &[u8],
     width: u32,
     height: u32,
@@ -698,5 +698,5 @@ fn container(
 }
 
 #[cfg(test)]
-#[path = "avif_encoder_tests.rs"]
+#[path = "avif_tests.rs"]
 mod tests;

@@ -3,11 +3,11 @@
 
 use image::{DynamicImage, RgbaImage};
 use scryer_application::TitleImageProcessor;
+use scryer_image_processing::Rgba8;
+use scryer_image_processing::proxy::lanczos3;
+use scryer_image_processing::sample::{Filter, resample};
 
 use super::pixels::{encode_proxy_avif, proxy_picture};
-use super::raster::Rgba8;
-use super::raster::proxy::lanczos3;
-use super::raster::sample::{Filter, resample};
 use crate::media::images::processor::{self, HttpTitleImageProcessor};
 
 fn pattern(width: u32, height: u32) -> RgbaImage {

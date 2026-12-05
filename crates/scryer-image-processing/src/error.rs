@@ -1,11 +1,11 @@
 //! Why a picture was not decoded, resized or encoded. Callers tell these
 //! apart by variant; the sentences are for people.
 
-use crate::media::images::avif_encoder::AvifEncodeError;
+use crate::codec::avif::AvifEncodeError;
 
 /// A refusal or failure from the pixel code.
 #[derive(Debug, Clone, PartialEq, Eq)]
-pub(crate) enum ImageError {
+pub enum ImageError {
     /// A side of the picture is zero.
     DimensionsEmpty,
     /// The picture has more than `max_pixels`, refused on its header before
@@ -65,7 +65,7 @@ impl From<AvifEncodeError> for ImageError {
     }
 }
 
-pub(crate) type ImageResult<T> = Result<T, ImageError>;
+pub type ImageResult<T> = Result<T, ImageError>;
 
 pub(crate) fn decode_failed(detail: impl std::fmt::Display) -> ImageError {
     ImageError::DecodeFailed(detail.to_string())

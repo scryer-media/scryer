@@ -2,10 +2,10 @@
 //! variants in linear light, and AVIF encoding on the artwork pool.
 
 use super::{ImageError, ImageResult, Rgba8, Rgba8View};
-use crate::media::images::avif_encoder;
+use crate::codec::avif as avif_encoder;
 
 /// The EXIF orientation of `bytes`, when the container carries one.
-pub(crate) fn read_exif_orientation(bytes: &[u8]) -> Option<u16> {
+pub fn read_exif_orientation(bytes: &[u8]) -> Option<u16> {
     let mut cursor = std::io::Cursor::new(bytes);
     let reader = exif::Reader::new().read_from_container(&mut cursor).ok()?;
     reader
@@ -16,7 +16,7 @@ pub(crate) fn read_exif_orientation(bytes: &[u8]) -> Option<u16> {
 
 /// Height for `target_width` at the source's aspect, rounded down and at
 /// least 1; the source height when the target is not narrower.
-pub(crate) fn scaled_height(source_width: u32, source_height: u32, target_width: u32) -> u32 {
+pub fn scaled_height(source_width: u32, source_height: u32, target_width: u32) -> u32 {
     if target_width >= source_width {
         source_height
     } else {
@@ -26,7 +26,7 @@ pub(crate) fn scaled_height(source_width: u32, source_height: u32, target_width:
 }
 
 /// AVIF on an artwork worker; a strided view is packed first.
-pub(crate) fn encode_avif(picture: Rgba8View<'_>, speed: u8, quality: u8) -> ImageResult<Vec<u8>> {
+pub fn encode_avif(picture: Rgba8View<'_>, speed: u8, quality: u8) -> ImageResult<Vec<u8>> {
     let packed;
     let data = match picture.as_packed() {
         Some(data) => data,
@@ -47,7 +47,7 @@ pub(crate) fn encode_avif(picture: Rgba8View<'_>, speed: u8, quality: u8) -> Ima
 
 /// Box-resizes `picture` to `width` by `height` in premultiplied linear
 /// light, with alpha applied once.
-pub(crate) fn resize(picture: Rgba8View<'_>, width: u32, height: u32) -> ImageResult<Rgba8> {
+pub fn resize(picture: Rgba8View<'_>, width: u32, height: u32) -> ImageResult<Rgba8> {
     resize_many(picture, &[(width, height)])?
         .pop()
         .ok_or(ImageError::NoPixels)
@@ -55,7 +55,7 @@ pub(crate) fn resize(picture: Rgba8View<'_>, width: u32, height: u32) -> ImageRe
 
 /// Box-resizes `picture` to each of `sizes` in premultiplied linear light,
 /// in one pass over its rows; see [`linear_box`](super::linear_box).
-pub(crate) fn resize_many(picture: Rgba8View<'_>, sizes: &[(u32, u32)]) -> ImageResult<Vec<Rgba8>> {
+pub fn resize_many(picture: Rgba8View<'_>, sizes: &[(u32, u32)]) -> ImageResult<Vec<Rgba8>> {
     if sizes
         .iter()
         .any(|&(width, height)| width == 0 || height == 0)

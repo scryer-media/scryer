@@ -17,7 +17,7 @@ const MAX_SIDE: u32 = 16_384;
 const MAX_DECODED_BYTES: u64 = 128 * 1024 * 1024;
 
 /// The upright picture of a JPEG, downscaled to `width` when it is wider.
-pub(crate) fn upright_jpeg(bytes: &[u8], width: u32) -> ImageResult<Rgba8> {
+pub fn upright_jpeg(bytes: &[u8], width: u32) -> ImageResult<Rgba8> {
     let (source_width, source_height) = within_limits(bytes).map_err(decode_failed)?;
     let picture =
         super::jpeg::decode_jpeg(bytes, u64::from(source_width) * u64::from(source_height))?;
@@ -65,6 +65,6 @@ fn within_limits(bytes: &[u8]) -> Result<(u32, u32), String> {
 
 /// Lanczos3 on the stored sRGB values with alpha as a plain channel, byte
 /// for byte as `image::imageops::resize` makes it.
-pub(crate) fn lanczos3(picture: &Rgba8, width: u32, height: u32) -> ImageResult<Rgba8> {
+pub fn lanczos3(picture: &Rgba8, width: u32, height: u32) -> ImageResult<Rgba8> {
     resample(picture, width, height, Filter::Lanczos3).ok_or(ImageError::NoPixels)
 }

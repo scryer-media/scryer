@@ -5892,6 +5892,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "scryer-image-processing"
+version = "0.23.3"
+dependencies = [
+ "image",
+ "kamadak-exif",
+ "png",
+ "rav1e",
+ "rayon",
+ "zune-core",
+ "zune-jpeg",
+]
+
+[[package]]
 name = "scryer-infrastructure-acquisition"
 version = "0.23.3"
 dependencies = [
@@ -6035,12 +6048,12 @@ dependencies = [
  "kamadak-exif",
  "png",
  "quick-xml",
- "rav1e",
  "rayon",
  "reqwest",
  "resvg",
  "scryer-application",
  "scryer-domain",
+ "scryer-image-processing",
  "scryer-infrastructure-crypto",
  "scryer-infrastructure-datastore",
  "scryer-infrastructure-library-search",
@@ -6059,8 +6072,6 @@ dependencies = [
  "url",
  "uuid",
  "zstd",
- "zune-core",
- "zune-jpeg",
 ]
 
 [[package]]

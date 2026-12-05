@@ -10,7 +10,7 @@ const TILE: usize = 32;
 /// leaves it as it is. Orientations 5 to 8 swap width and height. The
 /// mirrored and turned-over orientations (2 to 4) rearrange the picture's
 /// own buffer in place.
-pub(crate) fn orient(mut picture: Rgba8, orientation: u16) -> Rgba8 {
+pub fn orient(mut picture: Rgba8, orientation: u16) -> Rgba8 {
     let (w, h) = (picture.width as usize, picture.height as usize);
     let pixels = picture.data.as_chunks_mut::<4>().0;
     match orientation {

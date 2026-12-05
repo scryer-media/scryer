@@ -440,7 +440,7 @@ fn premultiplied_ranges_match_ravif() {
 }
 
 #[test]
-fn exif_item_matches_the_image_crate_and_reads_back_as_the_overlay_marker() {
+fn exif_item_matches_the_image_crate() {
     let (w, h) = (90, 135);
     let rgba = test_card(w, h, 3);
     let tiff = description_tiff(b"scryer-overlay:v1:0123abcd");
@@ -456,10 +456,6 @@ fn exif_item_matches_the_image_crate_and_reads_back_as_the_overlay_marker() {
     let mut framed = vec![0; 4];
     framed.extend_from_slice(&tiff);
     assert_eq!(item_bytes(&direct, EXIF_ID), framed);
-    assert_eq!(
-        crate::media::overlays::marker_input_hash(&direct).as_deref(),
-        Some("0123abcd")
-    );
 
     // An item that is already framed keeps its single extent.
     let reframed = pool(1).install(|| encode_rgba8(&rgba, w, h, 10, 60, Some(&framed)).unwrap());
@@ -469,7 +465,6 @@ fn exif_item_matches_the_image_crate_and_reads_back_as_the_overlay_marker() {
     assert_eq!(items[0].0, EXIF_ID);
     assert_eq!(items[0].1.len(), 1);
     assert_eq!(item_bytes(&reframed, EXIF_ID), framed);
-    assert!(crate::media::overlays::has_marker(&reframed));
 }
 
 #[test]
