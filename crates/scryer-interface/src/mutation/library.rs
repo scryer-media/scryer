@@ -899,7 +899,8 @@ impl LibraryMutations {
         })
     }
 
-    /// Submit a bad-media report for one existing media file.
+    /// Submit a bad-media report for one existing media file. A title
+    /// manager's report is applied at once and never waits for review.
     async fn submit_media_issue(
         &self,
         ctx: &Context<'_>,
@@ -916,8 +917,14 @@ impl LibraryMutations {
                 scryer_domain::MediaIssueRemediation::RecycleAndSearch
             }
         };
+        let confirmation = input.preview_fingerprint.map(|preview_fingerprint| {
+            scryer_application::media_issues::MediaFileRecycleConfirmation {
+                preview_fingerprint,
+                recycle_both_names: input.recycle_both_names,
+            }
+        });
         let issue = app
-            .submit_media_issue(
+            .submit_media_issue_confirmed(
                 &actor,
                 scryer_application::media_issues::SubmitMediaIssueInput {
                     media_file_id: input.media_file_id.to_string(),
@@ -928,6 +935,7 @@ impl LibraryMutations {
                     details: input.details,
                     remediation,
                 },
+                confirmation,
             )
             .await
             .map_err(to_gql_error)?;

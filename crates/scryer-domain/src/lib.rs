@@ -4769,6 +4769,8 @@ pub enum TitleHistoryEventType {
     SubtitleDeleted,
     /// A downloaded subtitle was deleted and its provider file blocklisted.
     SubtitleBlocklisted,
+    /// A library file was marked bad, by an operator or an approved report.
+    MarkedBad,
 }
 
 impl TitleHistoryEventType {
@@ -4799,6 +4801,7 @@ impl TitleHistoryEventType {
             Self::SubtitleFailed => "subtitle_failed",
             Self::SubtitleDeleted => "subtitle_deleted",
             Self::SubtitleBlocklisted => "subtitle_blocklisted",
+            Self::MarkedBad => "marked_bad",
         }
     }
 
@@ -4829,6 +4832,7 @@ impl TitleHistoryEventType {
             "subtitle_failed" => Some(Self::SubtitleFailed),
             "subtitle_deleted" => Some(Self::SubtitleDeleted),
             "subtitle_blocklisted" => Some(Self::SubtitleBlocklisted),
+            "marked_bad" => Some(Self::MarkedBad),
             _ => None,
         }
     }
@@ -4859,6 +4863,7 @@ impl TitleHistoryEventType {
         Self::SubtitleFailed,
         Self::SubtitleDeleted,
         Self::SubtitleBlocklisted,
+        Self::MarkedBad,
     ];
 }
 
@@ -5627,6 +5632,10 @@ pub struct MediaIssueEventData {
     pub remediation: String,
     pub status: String,
     pub execution_status: String,
+    /// The report's reason code. Absent on events recorded before it was
+    /// carried.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub reason: Option<String>,
 }
 
 /// How a bad-file mark was taken off.

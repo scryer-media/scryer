@@ -9018,6 +9018,8 @@ const fr: LocaleDictionary = {
   "mediaIssue.reason.other": "Autre chose",
   "mediaFile.submitBadReport": "Envoyer le signalement",
   "mediaFile.markBadSubmitted": "Signalement de média défectueux envoyé",
+  "mediaFile.markBadApplied": "Fichier marqué comme défectueux",
+  "mediaFile.markBadDeleting": "Fichier marqué comme défectueux. Suppression et recherche d’un remplacement en cours.",
   "mediaFile.markBadSubmitFailed":
     "Le signalement n'a pas pu être envoyé. Vérifiez que cette version est toujours disponible, puis réessayez.",
   "mediaIssue.reviewTitle": "Examen des médias défectueux",
@@ -10097,6 +10099,7 @@ const fr: LocaleDictionary = {
   "history.fileRecycled": "Mis à la corbeille",
   "history.fileDeleted": "Supprimé",
   "history.fileRestored": "Restauré",
+  "history.markedBad": "Marqué comme défectueux",
   "history.fileRenamed": "Renommé",
   "history.titleMoved": "Déplacé",
   "history.rematched": "Réassocié",
@@ -12093,10 +12096,8 @@ const fr: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Aucune étiquette n'est encore définie. Un administrateur les définit dans Paramètres > Étiquettes.",
   "title.bulkAddTags": "Ajouter des étiquettes",
-  "title.bulkAddedQualityProfiles":
-    "Profils de qualité ajoutés",
-  "title.bulkQualityProfileSkipped":
-    "{{count}} titres inchangés : {{reason}}",
+  "title.bulkAddedQualityProfiles": "Profils de qualité ajoutés",
+  "title.bulkQualityProfileSkipped": "{{count}} titres inchangés : {{reason}}",
   "title.bulkQualityProfileSkippedOther":
     "La modification ne s'applique pas à eux.",
   "title.bulkRemoveTags": "Retirer des étiquettes",
@@ -14545,14 +14546,19 @@ const fr: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "Intégré",
   "settings.posterOverlays.countdownTitle": "Compte à rebours de suppression",
   "settings.posterOverlays.countdownTemplate": "Modèle de compte à rebours",
-  "settings.posterOverlays.countdownTemplateHelp": "Dessine le badge qui indique quand un titre sera retiré, sur les affiches dans Scryer et sur les serveurs multimédias. Les vignettes d’épisode gardent le badge intégré sur une ligne.",
-  "settings.posterOverlays.countdownStyle.cornerRibbon": "Ruban d’angle, en haut à droite",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "Ruban d’angle, en haut à gauche",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "Dessine le badge qui indique quand un titre sera retiré, sur les affiches dans Scryer et sur les serveurs multimédias. Les vignettes d’épisode gardent le badge intégré sur une ligne.",
+  "settings.posterOverlays.countdownStyle.cornerRibbon":
+    "Ruban d’angle, en haut à droite",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+    "Ruban d’angle, en haut à gauche",
   "settings.posterOverlays.countdownStyle.flag": "Fanion",
   "settings.posterOverlays.countdownStyle.bookmark": "Marque-page",
   "settings.posterOverlays.countdownStyle.badge": "Pastille",
-  "settings.posterOverlays.newCountdownTemplate": "Nouveau modèle de compte à rebours",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "Ce modèle de compte à rebours n’existe plus. Choisissez-en un autre.",
+  "settings.posterOverlays.newCountdownTemplate":
+    "Nouveau modèle de compte à rebours",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "Ce modèle de compte à rebours n’existe plus. Choisissez-en un autre.",
   "settings.posterOverlays.renderingTitle": "Rendu",
   "settings.posterOverlays.reconcileHours": "Vérification de sécurité (heures)",
   "settings.posterOverlays.reconcileHelp":
@@ -15064,7 +15070,8 @@ const fr: LocaleDictionary = {
   "notifications.title": "Notifications",
   "notifications.titleWithCount": "Notifications ({{count}})",
   "notifications.empty": "Rien pour l’instant",
-  "notifications.emptyHint": "Les messages fermés et les tâches passées en arrière-plan apparaissent ici.",
+  "notifications.emptyHint":
+    "Les messages fermés et les tâches passées en arrière-plan apparaissent ici.",
   "notifications.background": "En arrière-plan",
   "notifications.recent": "Récentes",
   "notifications.clearAll": "Tout effacer",

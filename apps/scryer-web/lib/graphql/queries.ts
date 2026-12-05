@@ -1452,6 +1452,15 @@ export const mediaIssueRecyclePreviewQuery = `query MediaIssueRecyclePreview($is
   }
 }`;
 
+export const mediaFileBadRecyclePreviewQuery = `query MediaFileBadRecyclePreview($mediaFileId: ID!) {
+  mediaFileBadRecyclePreview(mediaFileId: $mediaFileId) {
+    preview {${DELETE_PREVIEW_FIELDS}
+    }
+    hardLinkReason
+    permanent
+  }
+}`;
+
 export const deleteEpisodeFilesPreviewQuery = `query DeleteEpisodeFilesPreview($input: DeleteEpisodeFilesPreviewInput!) {
   deleteEpisodeFilesPreview(input: $input) {
     preview {${DELETE_PREVIEW_FIELDS}

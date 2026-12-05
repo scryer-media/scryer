@@ -1466,6 +1466,15 @@ pub struct SubmitMediaIssueInput {
     pub details: Option<String>,
     /// Requested action; reporting does not authorize recycling.
     pub remediation: MediaIssueRemediationValue,
+    /// A title manager's own delete: the fingerprint of the confirmed
+    /// `mediaFileBadRecyclePreview`. Required for `RECYCLE_AND_SEARCH` by a
+    /// title manager, whose mark applies at once instead of waiting for
+    /// review; refused from anyone else.
+    pub preview_fingerprint: Option<String>,
+    /// Confirms deleting both names when the preview reported the file
+    /// hard-linked to its download copy.
+    #[graphql(default)]
+    pub recycle_both_names: bool,
 }
 
 #[derive(SimpleObject, Clone)]

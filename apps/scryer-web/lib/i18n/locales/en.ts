@@ -8101,14 +8101,18 @@ const en: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "Built-in",
   "settings.posterOverlays.countdownTitle": "Deletion countdown",
   "settings.posterOverlays.countdownTemplate": "Countdown template",
-  "settings.posterOverlays.countdownTemplateHelp": "Draws the badge that says when a title leaves, on dated posters in Scryer and on media servers. Episode title cards keep the built-in one-line badge.",
-  "settings.posterOverlays.countdownStyle.cornerRibbon": "Corner ribbon, top right",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "Corner ribbon, top left",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "Draws the badge that says when a title leaves, on dated posters in Scryer and on media servers. Episode title cards keep the built-in one-line badge.",
+  "settings.posterOverlays.countdownStyle.cornerRibbon":
+    "Corner ribbon, top right",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+    "Corner ribbon, top left",
   "settings.posterOverlays.countdownStyle.flag": "Flag",
   "settings.posterOverlays.countdownStyle.bookmark": "Bookmark",
   "settings.posterOverlays.countdownStyle.badge": "Badge",
   "settings.posterOverlays.newCountdownTemplate": "New countdown template",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "That countdown template no longer exists. Choose another.",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "That countdown template no longer exists. Choose another.",
   "settings.posterOverlays.renderingTitle": "Rendering",
   "settings.posterOverlays.reconcileHours": "Safety-net check (hours)",
   "settings.posterOverlays.reconcileHelp":
@@ -8754,6 +8758,8 @@ const en: LocaleDictionary = {
   "mediaIssue.reason.other": "Something else",
   "mediaFile.submitBadReport": "Submit report",
   "mediaFile.markBadSubmitted": "Bad-media report submitted",
+  "mediaFile.markBadApplied": "File marked bad",
+  "mediaFile.markBadDeleting": "File marked bad. Deleting it and searching for a replacement.",
   "mediaFile.markBadSubmitFailed":
     "The report could not be submitted. Check that this version is still available and try again.",
   "mediaIssue.reviewTitle": "Bad-media review",
@@ -9943,6 +9949,7 @@ const en: LocaleDictionary = {
   "history.fileRecycled": "Recycled",
   "history.fileDeleted": "Deleted",
   "history.fileRestored": "Restored",
+  "history.markedBad": "Marked bad",
   "history.fileRenamed": "Renamed",
   "history.titleMoved": "Moved",
   "history.rematched": "Rematched",
@@ -12541,12 +12548,10 @@ const en: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "No tags are defined yet. An administrator defines them in Settings > Tags.",
   "title.bulkAddTags": "Add tags",
-  "title.bulkAddedQualityProfiles":
-    "Added quality profiles",
+  "title.bulkAddedQualityProfiles": "Added quality profiles",
   "title.bulkQualityProfileSkipped":
     "{{count}} titles left unchanged: {{reason}}",
-  "title.bulkQualityProfileSkippedOther":
-    "The change does not apply to them.",
+  "title.bulkQualityProfileSkippedOther": "The change does not apply to them.",
   "title.bulkRemoveTags": "Remove tags",
   "title.catalogFilters.themes": "Themes",
   "title.catalogFilters.selectThemes": "Select themes...",
@@ -14575,7 +14580,8 @@ const en: LocaleDictionary = {
   "notifications.title": "Notifications",
   "notifications.titleWithCount": "Notifications ({{count}})",
   "notifications.empty": "Nothing here yet",
-  "notifications.emptyHint": "Dismissed messages and tasks sent to the background appear here.",
+  "notifications.emptyHint":
+    "Dismissed messages and tasks sent to the background appear here.",
   "notifications.background": "Running in background",
   "notifications.recent": "Recent",
   "notifications.clearAll": "Clear all",

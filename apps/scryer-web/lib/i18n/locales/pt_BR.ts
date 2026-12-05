@@ -8954,6 +8954,8 @@ const pt_BR: LocaleDictionary = {
   "mediaIssue.reason.other": "Outro problema",
   "mediaFile.submitBadReport": "Enviar relatório",
   "mediaFile.markBadSubmitted": "Relatório de mídia ruim enviado",
+  "mediaFile.markBadApplied": "Arquivo marcado como ruim",
+  "mediaFile.markBadDeleting": "Arquivo marcado como ruim. Excluindo e buscando um substituto.",
   "mediaFile.markBadSubmitFailed":
     "Não foi possível enviar o relatório. Verifique se esta versão ainda está disponível e tente novamente.",
   "mediaIssue.reviewTitle": "Revisão de mídia ruim",
@@ -10003,6 +10005,7 @@ const pt_BR: LocaleDictionary = {
   "history.fileRecycled": "Enviado à lixeira",
   "history.fileDeleted": "Excluído",
   "history.fileRestored": "Restaurado",
+  "history.markedBad": "Marcado como defeituoso",
   "history.fileRenamed": "Renomeado",
   "history.titleMoved": "Movido",
   "history.rematched": "Remapeado",
@@ -11974,12 +11977,10 @@ const pt_BR: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Nenhuma tag foi definida ainda. Um administrador as define em Configurações > Tags.",
   "title.bulkAddTags": "Adicionar tags",
-  "title.bulkAddedQualityProfiles":
-    "Perfis de qualidade adicionados",
+  "title.bulkAddedQualityProfiles": "Perfis de qualidade adicionados",
   "title.bulkQualityProfileSkipped":
     "{{count}} títulos inalterados: {{reason}}",
-  "title.bulkQualityProfileSkippedOther":
-    "A alteração não se aplica a eles.",
+  "title.bulkQualityProfileSkippedOther": "A alteração não se aplica a eles.",
   "title.bulkRemoveTags": "Remover tags",
   "title.catalogFilters.themes": "Temas",
   "title.catalogFilters.selectThemes": "Selecionar temas...",
@@ -14399,14 +14400,19 @@ const pt_BR: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "Embutido",
   "settings.posterOverlays.countdownTitle": "Contagem regressiva de exclusão",
   "settings.posterOverlays.countdownTemplate": "Modelo de contagem regressiva",
-  "settings.posterOverlays.countdownTemplateHelp": "Desenha o selo que indica quando um título sai, nos pôsteres do Scryer e nos servidores de mídia. Os cards de episódio mantêm o selo embutido de uma linha.",
-  "settings.posterOverlays.countdownStyle.cornerRibbon": "Faixa de canto, superior direito",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "Faixa de canto, superior esquerdo",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "Desenha o selo que indica quando um título sai, nos pôsteres do Scryer e nos servidores de mídia. Os cards de episódio mantêm o selo embutido de uma linha.",
+  "settings.posterOverlays.countdownStyle.cornerRibbon":
+    "Faixa de canto, superior direito",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+    "Faixa de canto, superior esquerdo",
   "settings.posterOverlays.countdownStyle.flag": "Bandeira",
   "settings.posterOverlays.countdownStyle.bookmark": "Marcador",
   "settings.posterOverlays.countdownStyle.badge": "Selo",
-  "settings.posterOverlays.newCountdownTemplate": "Novo modelo de contagem regressiva",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "Esse modelo de contagem regressiva não existe mais. Escolha outro.",
+  "settings.posterOverlays.newCountdownTemplate":
+    "Novo modelo de contagem regressiva",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "Esse modelo de contagem regressiva não existe mais. Escolha outro.",
   "settings.posterOverlays.renderingTitle": "Desenho",
   "settings.posterOverlays.reconcileHours": "Verificação de segurança (horas)",
   "settings.posterOverlays.reconcileHelp":
@@ -14915,7 +14921,8 @@ const pt_BR: LocaleDictionary = {
   "notifications.title": "Notificações",
   "notifications.titleWithCount": "Notificações ({{count}})",
   "notifications.empty": "Nada por aqui ainda",
-  "notifications.emptyHint": "Mensagens dispensadas e tarefas enviadas para segundo plano aparecem aqui.",
+  "notifications.emptyHint":
+    "Mensagens dispensadas e tarefas enviadas para segundo plano aparecem aqui.",
   "notifications.background": "Em segundo plano",
   "notifications.recent": "Recentes",
   "notifications.clearAll": "Limpar tudo",

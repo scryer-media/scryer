@@ -939,7 +939,8 @@ const ru: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "Используйте наследование, чтобы применять глобальный профиль по умолчанию для этой категории контента.",
   "settings.qualityProfileInheritLabel": "Наследовать глобальный профиль",
-  "settings.qualityProfileInheritNamed": "Наследовать глобальный профиль ({{name}})",
+  "settings.qualityProfileInheritNamed":
+    "Наследовать глобальный профиль ({{name}})",
   "settings.qualityProfileCatalogInvalid":
     "Каталог профилей качества содержит некорректный JSON.",
   "settings.qualityProfileUnknown":
@@ -3001,6 +3002,8 @@ const ru: LocaleDictionary = {
   "mediaIssue.reason.other": "Другое",
   "mediaFile.submitBadReport": "Отправить жалобу",
   "mediaFile.markBadSubmitted": "Сообщение о плохом медиа отправлено",
+  "mediaFile.markBadApplied": "Файл помечен как плохой",
+  "mediaFile.markBadDeleting": "Файл помечен как плохой. Удаляем его и ищем замену.",
   "mediaFile.markBadSubmitFailed": "Не удалось отправить сообщение",
   "mediaIssue.reviewTitle": "Проверка проблем с медиа",
   "mediaIssue.reviewHint":
@@ -3993,6 +3996,7 @@ const ru: LocaleDictionary = {
   "history.fileRecycled": "Перемещено в корзину",
   "history.fileDeleted": "Удалено",
   "history.fileRestored": "Восстановлено",
+  "history.markedBad": "Помечено как плохое",
   "history.fileRenamed": "Переименовано",
   "history.rematched": "Повторно сопоставлено",
   "history.downloadIgnored": "Проигнорировано",
@@ -6168,12 +6172,10 @@ const ru: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Теги ещё не определены. Их задаёт администратор в «Настройки › Теги».",
   "title.bulkAddTags": "Добавить теги",
-  "title.bulkAddedQualityProfiles":
-    "Добавленные профили качества",
+  "title.bulkAddedQualityProfiles": "Добавленные профили качества",
   "title.bulkQualityProfileSkipped":
     "Тайтлов без изменений: {{count}}. {{reason}}",
-  "title.bulkQualityProfileSkippedOther":
-    "Изменение к ним не относится.",
+  "title.bulkQualityProfileSkippedOther": "Изменение к ним не относится.",
   "title.bulkRemoveTags": "Убрать теги",
   "title.catalogFilters.themes": "Темы",
   "title.catalogFilters.selectThemes": "Выберите темы...",
@@ -14370,14 +14372,19 @@ const ru: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "Встроенный",
   "settings.posterOverlays.countdownTitle": "Обратный отсчёт до удаления",
   "settings.posterOverlays.countdownTemplate": "Шаблон обратного отсчёта",
-  "settings.posterOverlays.countdownTemplateHelp": "Рисует значок, показывающий, когда тайтл будет удалён, на постерах в Scryer и на медиасерверах. Карточки эпизодов сохраняют встроенный однострочный значок.",
-  "settings.posterOverlays.countdownStyle.cornerRibbon": "Угловая лента справа вверху",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "Угловая лента слева вверху",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "Рисует значок, показывающий, когда тайтл будет удалён, на постерах в Scryer и на медиасерверах. Карточки эпизодов сохраняют встроенный однострочный значок.",
+  "settings.posterOverlays.countdownStyle.cornerRibbon":
+    "Угловая лента справа вверху",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+    "Угловая лента слева вверху",
   "settings.posterOverlays.countdownStyle.flag": "Флажок",
   "settings.posterOverlays.countdownStyle.bookmark": "Закладка",
   "settings.posterOverlays.countdownStyle.badge": "Значок",
-  "settings.posterOverlays.newCountdownTemplate": "Новый шаблон обратного отсчёта",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "Этого шаблона обратного отсчёта больше нет. Выберите другой.",
+  "settings.posterOverlays.newCountdownTemplate":
+    "Новый шаблон обратного отсчёта",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "Этого шаблона обратного отсчёта больше нет. Выберите другой.",
   "settings.posterOverlays.renderingTitle": "Отрисовка",
   "settings.posterOverlays.reconcileHours": "Контрольная проверка (часы)",
   "settings.posterOverlays.reconcileHelp":
@@ -14888,7 +14895,8 @@ const ru: LocaleDictionary = {
   "notifications.title": "Уведомления",
   "notifications.titleWithCount": "Уведомления ({{count}})",
   "notifications.empty": "Пока ничего нет",
-  "notifications.emptyHint": "Здесь появляются закрытые сообщения и задачи, переведённые в фоновый режим.",
+  "notifications.emptyHint":
+    "Здесь появляются закрытые сообщения и задачи, переведённые в фоновый режим.",
   "notifications.background": "Выполняется в фоновом режиме",
   "notifications.recent": "Недавние",
   "notifications.clearAll": "Очистить всё",

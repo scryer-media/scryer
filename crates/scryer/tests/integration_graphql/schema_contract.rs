@@ -858,8 +858,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // A library's added quality profiles are read through
     // `libraryAddedQualityProfiles`: 223->224.
     assert!(query_field_names.contains(&"libraryAddedQualityProfiles"));
+    // A title manager confirms the delete preview before marking a file bad
+    // through `mediaFileBadRecyclePreview`: 224->225.
+    assert!(query_field_names.contains(&"mediaFileBadRecyclePreview"));
     assert_eq!(
-        query_field_count, 224,
+        query_field_count, 225,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host

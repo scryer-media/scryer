@@ -2659,7 +2659,8 @@ const cs: LocaleDictionary = {
   "settings.qualityProfileOverrideHelp":
     "Zvolte dědit pro návrat ke globálnímu výchozímu nastavení této kategorie obsahu.",
   "settings.qualityProfileInheritLabel": "Zdědit z globálního nastavení",
-  "settings.qualityProfileInheritNamed": "Zdědit z globálního nastavení ({{name}})",
+  "settings.qualityProfileInheritNamed":
+    "Zdědit z globálního nastavení ({{name}})",
   "settings.qualityProfileCatalogInvalid":
     "Katalog profilů kvality není platný JSON.",
   "settings.qualityProfileUnknown": "Neznámé ID profilu kvality „{{id}}“.",
@@ -5776,6 +5777,8 @@ const cs: LocaleDictionary = {
   "mediaIssue.reason.other": "Něco jiného",
   "mediaFile.submitBadReport": "Odeslat hlášení",
   "mediaFile.markBadSubmitted": "Hlášení vadného média bylo odesláno",
+  "mediaFile.markBadApplied": "Soubor byl označen jako vadný",
+  "mediaFile.markBadDeleting": "Soubor označen jako vadný. Mažu ho a hledám náhradu.",
   "mediaFile.markBadSubmitFailed":
     "Hlášení se nepodařilo odeslat. Ověřte, že je tato verze stále dostupná, a zkuste to znovu.",
   "mediaIssue.reviewTitle": "Kontrola vadných médií",
@@ -7071,6 +7074,7 @@ const cs: LocaleDictionary = {
   "history.fileRecycled": "Přesunuto do koše",
   "history.fileDeleted": "Smazáno",
   "history.fileRestored": "Obnoveno",
+  "history.markedBad": "Označeno jako vadné",
   "history.fileRenamed": "Přejmenováno",
   "history.titleMoved": "Přesunuto",
   "history.rematched": "Přiřazeno znovu",
@@ -10018,12 +10022,10 @@ const cs: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Zatím nejsou definovány žádné štítky. Definuje je administrátor v Nastavení > Štítky.",
   "title.bulkAddTags": "Přidat štítky",
-  "title.bulkAddedQualityProfiles":
-    "Přidané profily kvality",
+  "title.bulkAddedQualityProfiles": "Přidané profily kvality",
   "title.bulkQualityProfileSkipped":
     "Titulů ponechaných beze změny: {{count}}. {{reason}}",
-  "title.bulkQualityProfileSkippedOther":
-    "Změna se na ně nevztahuje.",
+  "title.bulkQualityProfileSkippedOther": "Změna se na ně nevztahuje.",
   "title.bulkRemoveTags": "Odebrat štítky",
   "title.catalogFilters.themes": "Témata",
   "title.catalogFilters.selectThemes": "Vybrat témata...",
@@ -14047,14 +14049,18 @@ const cs: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "Vestavěná",
   "settings.posterOverlays.countdownTitle": "Odpočet smazání",
   "settings.posterOverlays.countdownTemplate": "Šablona odpočtu",
-  "settings.posterOverlays.countdownTemplateHelp": "Kreslí odznak s tím, kdy titul odchází, na plakáty ve Scryeru i na mediálních serverech. Karty epizod si ponechávají vestavěný jednořádkový odznak.",
-  "settings.posterOverlays.countdownStyle.cornerRibbon": "Rohová stuha vpravo nahoře",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "Rohová stuha vlevo nahoře",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "Kreslí odznak s tím, kdy titul odchází, na plakáty ve Scryeru i na mediálních serverech. Karty epizod si ponechávají vestavěný jednořádkový odznak.",
+  "settings.posterOverlays.countdownStyle.cornerRibbon":
+    "Rohová stuha vpravo nahoře",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+    "Rohová stuha vlevo nahoře",
   "settings.posterOverlays.countdownStyle.flag": "Vlajka",
   "settings.posterOverlays.countdownStyle.bookmark": "Záložka",
   "settings.posterOverlays.countdownStyle.badge": "Štítek",
   "settings.posterOverlays.newCountdownTemplate": "Nová šablona odpočtu",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "Tato šablona odpočtu už neexistuje. Vyberte jinou.",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "Tato šablona odpočtu už neexistuje. Vyberte jinou.",
   "settings.posterOverlays.renderingTitle": "Vykreslování",
   "settings.posterOverlays.reconcileHours": "Pojistná kontrola (hodiny)",
   "settings.posterOverlays.reconcileHelp":
@@ -14551,7 +14557,8 @@ const cs: LocaleDictionary = {
   "notifications.title": "Oznámení",
   "notifications.titleWithCount": "Oznámení ({{count}})",
   "notifications.empty": "Zatím tu nic není",
-  "notifications.emptyHint": "Zavřené zprávy a úlohy přesunuté na pozadí se zobrazí zde.",
+  "notifications.emptyHint":
+    "Zavřené zprávy a úlohy přesunuté na pozadí se zobrazí zde.",
   "notifications.background": "Běží na pozadí",
   "notifications.recent": "Nedávné",
   "notifications.clearAll": "Vymazat vše",

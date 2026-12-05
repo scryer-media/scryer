@@ -2576,6 +2576,28 @@ impl CatalogQueries {
         })
     }
 
+    /// Preview the delete a title manager confirms before marking one file
+    /// bad and deleting it themselves, as `mediaIssueRecyclePreview` does for
+    /// a report. Changes nothing; `submitMediaIssue` must send this
+    /// preview's fingerprint.
+    async fn media_file_bad_recycle_preview(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "Library file whose recycle would be previewed.")] media_file_id: ID,
+    ) -> GqlResult<MediaIssueRecyclePreviewPayload> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let preview = app
+            .preview_media_file_bad_recycle(&actor, media_file_id.as_str())
+            .await
+            .map_err(to_gql_error)?;
+        Ok(MediaIssueRecyclePreviewPayload {
+            preview: from_delete_preview(preview.preview),
+            hard_link_reason: preview.hard_link_reason.map(str::to_string),
+            permanent: preview.permanent,
+        })
+    }
+
     /// Preview deleting one external subtitle file without changing files.
     async fn delete_external_subtitle_preview(
         &self,

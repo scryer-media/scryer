@@ -8870,6 +8870,8 @@ const ja: LocaleDictionary = {
   "mediaIssue.reason.other": "その他",
   "mediaFile.submitBadReport": "報告を送信",
   "mediaFile.markBadSubmitted": "不良メディアの報告を送信しました",
+  "mediaFile.markBadApplied": "ファイルを不良としてマークしました",
+  "mediaFile.markBadDeleting": "ファイルを不良としてマークしました。削除して代わりを検索しています。",
   "mediaFile.markBadSubmitFailed":
     "報告を送信できませんでした。このバージョンがまだ利用可能か確認して、もう一度お試しください。",
   "mediaIssue.reviewTitle": "不良メディアの確認",
@@ -9924,6 +9926,7 @@ const ja: LocaleDictionary = {
   "history.fileRecycled": "ごみ箱に移動済み",
   "history.fileDeleted": "削除済み",
   "history.fileRestored": "復元済み",
+  "history.markedBad": "不良としてマーク",
   "history.fileRenamed": "名前変更済み",
   "history.titleMoved": "移動済み",
   "history.rematched": "再マッチ",
@@ -11845,8 +11848,7 @@ const ja: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "タグはまだ定義されていません。管理者が設定 > タグで定義します。",
   "title.bulkAddTags": "タグを追加",
-  "title.bulkAddedQualityProfiles":
-    "追加の品質プロファイル",
+  "title.bulkAddedQualityProfiles": "追加の品質プロファイル",
   "title.bulkQualityProfileSkipped":
     "{{count}} 件のタイトルは変更されませんでした: {{reason}}",
   "title.bulkQualityProfileSkippedOther":
@@ -14232,14 +14234,18 @@ const ja: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "組み込み",
   "settings.posterOverlays.countdownTitle": "削除カウントダウン",
   "settings.posterOverlays.countdownTemplate": "カウントダウンのテンプレート",
-  "settings.posterOverlays.countdownTemplateHelp": "作品が削除される時期を示すバッジを、Scryer とメディアサーバーのポスターに描画します。エピソードのタイトルカードは組み込みの 1 行バッジのままです。",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "作品が削除される時期を示すバッジを、Scryer とメディアサーバーのポスターに描画します。エピソードのタイトルカードは組み込みの 1 行バッジのままです。",
   "settings.posterOverlays.countdownStyle.cornerRibbon": "右上のコーナーリボン",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "左上のコーナーリボン",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+    "左上のコーナーリボン",
   "settings.posterOverlays.countdownStyle.flag": "フラッグ",
   "settings.posterOverlays.countdownStyle.bookmark": "しおり",
   "settings.posterOverlays.countdownStyle.badge": "バッジ",
-  "settings.posterOverlays.newCountdownTemplate": "新しいカウントダウンテンプレート",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "そのカウントダウンテンプレートはもう存在しません。別のものを選んでください。",
+  "settings.posterOverlays.newCountdownTemplate":
+    "新しいカウントダウンテンプレート",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "そのカウントダウンテンプレートはもう存在しません。別のものを選んでください。",
   "settings.posterOverlays.renderingTitle": "描画",
   "settings.posterOverlays.reconcileHours": "定期確認（時間）",
   "settings.posterOverlays.reconcileHelp":
@@ -14745,7 +14751,8 @@ const ja: LocaleDictionary = {
   "notifications.title": "通知",
   "notifications.titleWithCount": "通知 ({{count}})",
   "notifications.empty": "まだ何もありません",
-  "notifications.emptyHint": "閉じたメッセージとバックグラウンドに移したタスクがここに表示されます。",
+  "notifications.emptyHint":
+    "閉じたメッセージとバックグラウンドに移したタスクがここに表示されます。",
   "notifications.background": "バックグラウンドで実行中",
   "notifications.recent": "最近",
   "notifications.clearAll": "すべてクリア",

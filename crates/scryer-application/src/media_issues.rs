@@ -20,6 +20,14 @@ pub struct SubmitMediaIssueInput {
     pub remediation: MediaIssueRemediation,
 }
 
+/// The recycle preview a title manager confirmed for a file they mark bad
+/// and delete themselves.
+#[derive(Clone, Debug)]
+pub struct MediaFileRecycleConfirmation {
+    pub preview_fingerprint: String,
+    pub recycle_both_names: bool,
+}
+
 pub const MAX_MEDIA_ISSUE_DETAILS_LENGTH: usize = 4096;
 
 /// The refusal fact naming the title blocklist entry a restored file matches.
@@ -220,6 +228,7 @@ pub(crate) fn media_issue_event_data(issue: &MediaIssue) -> MediaIssueEventData 
         remediation: issue.remediation.as_str().to_string(),
         status: issue.status.as_str().to_string(),
         execution_status: issue.execution_status.as_str().to_string(),
+        reason: Some(issue.reason.as_str().to_string()),
     }
 }
 
@@ -547,6 +556,21 @@ impl AppUseCase {
         actor: &User,
         input: SubmitMediaIssueInput,
     ) -> AppResult<MediaIssue> {
+        self.submit_media_issue_confirmed(actor, input, None).await
+    }
+
+    /// Report a file bad. A title manager's own mark is their decision, not
+    /// a request: no rule runs and nothing waits for review. Marking it bad
+    /// applies at once; deleting it needs `confirmation`, the recycle
+    /// preview from [`Self::preview_media_file_bad_recycle`], and runs at
+    /// once. A pending report someone else made of the same file is decided
+    /// with it.
+    pub async fn submit_media_issue_confirmed(
+        &self,
+        actor: &User,
+        input: SubmitMediaIssueInput,
+        confirmation: Option<MediaFileRecycleConfirmation>,
+    ) -> AppResult<MediaIssue> {
         validate_media_issue_details(input.reason, input.details.as_deref())?;
         let details = input
             .details
@@ -555,6 +579,34 @@ impl AppUseCase {
         let (file, title, library, episode_ids) = self
             .resolve_media_issue_target(actor, &input.media_file_id)
             .await?;
+        let manages = self
+            .has_library_permission(actor, &title.library_id, LibraryPermission::ManageTitles)
+            .await?;
+        if confirmation.is_some() && !manages {
+            self.require_library_permission(
+                actor,
+                &title.library_id,
+                LibraryPermission::ManageTitles,
+            )
+            .await?;
+        }
+        let own_delete = match (manages, input.remediation, confirmation.as_ref()) {
+            (true, MediaIssueRemediation::RecycleAndSearch, None) => {
+                return Err(AppError::validation_refused(
+                    crate::error_reasons::media::RECYCLE_CONFIRMATION_REQUIRED,
+                    "confirm the recycle preview to delete the file",
+                ));
+            }
+            (true, MediaIssueRemediation::RecycleAndSearch, Some(confirmation)) => {
+                require_linked_copy_choice(
+                    split_media_issue_recycle_fingerprint(&confirmation.preview_fingerprint).1,
+                    confirmation.recycle_both_names,
+                )?;
+                Self::require_media_issue_recyclable()?;
+                Some(confirmation)
+            }
+            _ => None,
+        };
         let (file_version, proof) = self.inspect_media_issue_file(&file).await?;
         let provenance = media_issue_provenance(&file);
         let (issue, inserted) = self
@@ -576,6 +628,31 @@ impl AppUseCase {
                 affected_series_movie_link_ids: file.series_movie_link_ids.clone(),
             })
             .await?;
+        if manages {
+            let decided = match own_delete {
+                Some(confirmation) => {
+                    self.approve_media_issue_recycle_search(
+                        actor,
+                        &issue.id,
+                        &confirmation.preview_fingerprint,
+                        confirmation.recycle_both_names,
+                    )
+                    .await
+                }
+                None => self.approve_media_issue(actor, &issue.id).await,
+            };
+            if decided.is_err() && inserted {
+                // The mark did not go through, so the record written for it
+                // is withdrawn rather than left as a request.
+                let _ = self
+                    .services
+                    .workflow
+                    .blocklist_repo
+                    .reject_media_issue(&issue.id, Some(actor.id.as_str()))
+                    .await;
+            }
+            return decided;
+        }
         if !inserted {
             // A duplicate report returns the one already recorded; its rules
             // ran and its event was recorded when it was first submitted.
@@ -649,12 +726,12 @@ impl AppUseCase {
                     .await?;
                 let approved = self.load_media_issue(&issue.id).await?;
                 if confirmed {
-                    let event = crate::domain_events::new_global_domain_event(
-                        crate::domain_events::DomainEventActor::system(),
-                        scryer_domain::DomainEventPayload::MediaIssueApproved(
-                            media_issue_event_data(&approved),
-                        ),
-                    );
+                    let event = self
+                        .media_issue_approved_event(
+                            crate::domain_events::DomainEventActor::system(),
+                            &approved,
+                        )
+                        .await;
                     let _ = self.append_domain_event(event).await;
                 }
                 Ok(approved)
@@ -705,12 +782,7 @@ impl AppUseCase {
             .await?;
         let approved = self.load_media_issue(issue_id).await?;
         if confirmed {
-            let event = crate::domain_events::new_global_domain_event(
-                actor,
-                scryer_domain::DomainEventPayload::MediaIssueApproved(media_issue_event_data(
-                    &approved,
-                )),
-            );
+            let event = self.media_issue_approved_event(actor, &approved).await;
             let _ = self.append_domain_event(event).await;
         }
         Ok(approved)
@@ -740,6 +812,24 @@ impl AppUseCase {
         );
         let _ = self.append_domain_event(event).await;
         Ok(rejected)
+    }
+
+    /// The event recording a report that marked its file bad. It carries the
+    /// title, so the mark shows in the title's history.
+    async fn media_issue_approved_event(
+        &self,
+        actor: impl Into<crate::domain_events::DomainEventActor>,
+        issue: &MediaIssue,
+    ) -> scryer_domain::NewDomainEvent {
+        let mut event = crate::domain_events::new_global_domain_event(
+            actor,
+            scryer_domain::DomainEventPayload::MediaIssueApproved(media_issue_event_data(issue)),
+        );
+        event.title_id = Some(issue.title_id.clone());
+        if let Ok(Some(title)) = self.services.catalog.titles.get_by_id(&issue.title_id).await {
+            event.facet = Some(title.facet);
+        }
+        event
     }
 
     async fn load_media_issue(&self, issue_id: &str) -> AppResult<MediaIssue> {
@@ -982,11 +1072,64 @@ impl AppUseCase {
         let issue = self.load_media_issue(issue_id).await?;
         self.require_library_permission(actor, &issue.library_id, LibraryPermission::ManageTitles)
             .await?;
+        self.media_issue_recycle_preview_for(actor, &issue).await
+    }
+
+    /// The recycle preview a title manager confirms before marking a file bad
+    /// and deleting it themselves. Nothing is recorded: the confirmation
+    /// sends this fingerprint with the mark.
+    pub async fn preview_media_file_bad_recycle(
+        &self,
+        actor: &User,
+        media_file_id: &str,
+    ) -> AppResult<MediaIssueRecyclePreview> {
+        let (file, title, _, episode_ids) = self
+            .resolve_media_issue_target(actor, media_file_id)
+            .await?;
+        self.require_library_permission(actor, &title.library_id, LibraryPermission::ManageTitles)
+            .await?;
+        Self::require_media_issue_recyclable()?;
+        let (file_version, proof) = self.inspect_media_issue_file(&file).await?;
+        // The report the confirmation will write, unsaved. The preview reads
+        // its file, title, library and content, never its id.
+        let draft = MediaIssue {
+            id: String::new(),
+            library_id: title.library_id.clone(),
+            title_id: title.id.clone(),
+            media_file_id: file.id.clone(),
+            file_path_snapshot: file.file_path.clone(),
+            file_version,
+            content: content_identity(&proof),
+            reporter_user_id: actor.id.clone(),
+            reason: MediaIssueReason::Other,
+            details: None,
+            remediation: MediaIssueRemediation::RecycleAndSearch,
+            authorized_remediation: None,
+            status: MediaIssueStatus::Pending,
+            affected_episode_ids: episode_ids,
+            affected_series_movie_link_ids: file.series_movie_link_ids.clone(),
+            rule_decision_id: None,
+            blocklist_id: None,
+            reviewed_by_user_id: None,
+            reviewed_at: None,
+            execution_status: MediaIssueExecutionStatus::None,
+            execution_error_code: None,
+            created_at: String::new(),
+            updated_at: String::new(),
+        };
+        self.media_issue_recycle_preview_for(actor, &draft).await
+    }
+
+    async fn media_issue_recycle_preview_for(
+        &self,
+        actor: &User,
+        issue: &MediaIssue,
+    ) -> AppResult<MediaIssueRecyclePreview> {
         Self::require_media_issue_recyclable()?;
         let path = crate::stored_paths::stored_path_to_path_buf(&issue.file_path_snapshot);
         let (_, library_mark) = crate::location::resolution::regular_file_snapshot(&path).await?;
         let copy = self
-            .media_issue_download_copy(&issue, Some(&library_mark))
+            .media_issue_download_copy(issue, Some(&library_mark))
             .await?;
         let linked = copy.as_ref().is_some_and(|copy| copy.linked);
         if !library_mark.has_one_name() && !linked {
@@ -1008,7 +1151,7 @@ impl AppUseCase {
         }
         // A bin that is on but cannot be used refuses; only a bin the
         // operator turned off makes the removal permanent.
-        let (config, _) = self.media_issue_bin_config(&issue).await?;
+        let (config, _) = self.media_issue_bin_config(issue).await?;
         if config.enabled && !config.cleanup_enabled {
             return Err(AppError::validation_refused(
                 crate::error_reasons::library::RECYCLE_BIN_PATH_UNSAFE,
@@ -1237,12 +1380,7 @@ impl AppUseCase {
                 return self.load_media_issue(issue_id).await;
             }
             let approved = self.load_media_issue(issue_id).await?;
-            let event = crate::domain_events::new_global_domain_event(
-                actor,
-                scryer_domain::DomainEventPayload::MediaIssueApproved(media_issue_event_data(
-                    &approved,
-                )),
-            );
+            let event = self.media_issue_approved_event(actor, &approved).await;
             let _ = self.append_domain_event(event).await;
         }
         let confirmation = crate::DeleteExecutionConfirmation {

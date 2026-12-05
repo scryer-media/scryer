@@ -1092,6 +1092,29 @@ pub(crate) fn title_history_record_from_domain_event(
                 None,
             )
         }
+        // Only a report that marked a file bad is history; one recorded
+        // before events carried the title has no title to show under.
+        DomainEventPayload::MediaIssueApproved(data) if title_id.is_some() => (
+            None,
+            None,
+            TitleHistoryEventType::MarkedBad,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            None,
+            false,
+            None,
+            data.reason.clone(),
+            None,
+            None,
+        ),
         DomainEventPayload::TitleUpdated(_) => return None,
         _ => return None,
     };

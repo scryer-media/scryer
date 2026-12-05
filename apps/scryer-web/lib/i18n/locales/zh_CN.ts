@@ -7881,6 +7881,8 @@ const zh_CN: LocaleDictionary = {
   "mediaIssue.reason.other": "其他问题",
   "mediaFile.submitBadReport": "提交报告",
   "mediaFile.markBadSubmitted": "已提交不良媒体报告",
+  "mediaFile.markBadApplied": "已将文件标记为不良",
+  "mediaFile.markBadDeleting": "已将文件标记为不良。正在删除并搜索替代文件。",
   "mediaFile.markBadSubmitFailed":
     "无法提交报告。请确认此版本仍可用后再试一次。",
   "mediaIssue.reviewTitle": "不良媒体审查",
@@ -8826,6 +8828,7 @@ const zh_CN: LocaleDictionary = {
   "history.fileRecycled": "已回收",
   "history.fileDeleted": "已删除",
   "history.fileRestored": "已恢复",
+  "history.markedBad": "已标记为损坏",
   "history.fileRenamed": "已重命名",
   "history.titleMoved": "已移动",
   "history.rematched": "重新匹配",
@@ -10570,12 +10573,9 @@ const zh_CN: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "尚未定义任何标签。管理员可在“设置 > 标签”中定义。",
   "title.bulkAddTags": "添加标签",
-  "title.bulkAddedQualityProfiles":
-    "已添加的质量配置文件",
-  "title.bulkQualityProfileSkipped":
-    "{{count}} 个作品未更改：{{reason}}",
-  "title.bulkQualityProfileSkippedOther":
-    "此更改不适用于这些作品。",
+  "title.bulkAddedQualityProfiles": "已添加的质量配置文件",
+  "title.bulkQualityProfileSkipped": "{{count}} 个作品未更改：{{reason}}",
+  "title.bulkQualityProfileSkippedOther": "此更改不适用于这些作品。",
   "title.bulkRemoveTags": "移除标签",
   "title.catalogFilters.themes": "主题",
   "title.catalogFilters.selectThemes": "选择主题...",
@@ -12787,14 +12787,16 @@ const zh_CN: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "内置",
   "settings.posterOverlays.countdownTitle": "删除倒计时",
   "settings.posterOverlays.countdownTemplate": "倒计时模板",
-  "settings.posterOverlays.countdownTemplateHelp": "在 Scryer 和媒体服务器的海报上绘制显示作品何时删除的徽章。剧集标题卡保留内置的单行徽章。",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "在 Scryer 和媒体服务器的海报上绘制显示作品何时删除的徽章。剧集标题卡保留内置的单行徽章。",
   "settings.posterOverlays.countdownStyle.cornerRibbon": "右上角丝带",
   "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "左上角丝带",
   "settings.posterOverlays.countdownStyle.flag": "旗帜",
   "settings.posterOverlays.countdownStyle.bookmark": "书签",
   "settings.posterOverlays.countdownStyle.badge": "徽章",
   "settings.posterOverlays.newCountdownTemplate": "新建倒计时模板",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "该倒计时模板已不存在。请选择其他模板。",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "该倒计时模板已不存在。请选择其他模板。",
   "settings.posterOverlays.renderingTitle": "绘制",
   "settings.posterOverlays.reconcileHours": "兜底检查（小时）",
   "settings.posterOverlays.reconcileHelp":

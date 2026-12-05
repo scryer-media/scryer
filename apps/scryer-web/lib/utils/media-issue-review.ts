@@ -32,9 +32,23 @@ export function mediaIssueDeleteVariables(
   preview: Pick<DeletePreview, "fingerprint" | "mediaCount"> | null,
   hardLinkReason: string | null = null,
 ) {
+  if (!mediaIssueDeleteOffered(issue)) return null;
+  const confirmation = mediaRecycleConfirmation(preview, hardLinkReason);
+  return confirmation ? { issueId: issue.id, ...confirmation } : null;
+}
+
+/**
+ * What confirms a bad-file delete preview: its fingerprint, and the choice
+ * to delete both names of a file hard-linked to its download copy. `null`
+ * while the preview is missing or shows anything but the file and at most
+ * that copy.
+ */
+export function mediaRecycleConfirmation(
+  preview: Pick<DeletePreview, "fingerprint" | "mediaCount"> | null,
+  hardLinkReason: string | null = null,
+) {
   const linkedPair = hardLinkReason === MEDIA_ISSUE_HARD_LINKED_COPY_REASON;
   if (
-    !mediaIssueDeleteOffered(issue) ||
     // The reported file, and at most its copy in the download folder.
     !preview ||
     preview.mediaCount < 1 ||
@@ -47,7 +61,6 @@ export function mediaIssueDeleteVariables(
     return null;
   }
   return {
-    issueId: issue.id,
     previewFingerprint: preview.fingerprint,
     ...(linkedPair ? { recycleBothNames: true } : {}),
   };

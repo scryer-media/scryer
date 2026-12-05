@@ -8952,6 +8952,8 @@ const it: LocaleDictionary = {
   "mediaIssue.reason.other": "Altro",
   "mediaFile.submitBadReport": "Invia segnalazione",
   "mediaFile.markBadSubmitted": "Segnalazione di media difettoso inviata",
+  "mediaFile.markBadApplied": "File contrassegnato come difettoso",
+  "mediaFile.markBadDeleting": "File contrassegnato come difettoso. Eliminazione e ricerca di un sostituto in corso.",
   "mediaFile.markBadSubmitFailed":
     "Impossibile inviare la segnalazione. Verifica che questa versione sia ancora disponibile e riprova.",
   "mediaIssue.reviewTitle": "Revisione dei media difettosi",
@@ -10016,6 +10018,7 @@ const it: LocaleDictionary = {
   "history.fileRecycled": "Spostato nel cestino",
   "history.fileDeleted": "Eliminato",
   "history.fileRestored": "Ripristinato",
+  "history.markedBad": "Segnato come difettoso",
   "history.fileRenamed": "Rinominato",
   "history.titleMoved": "Spostato",
   "history.rematched": "Riassegnato",
@@ -11996,12 +11999,9 @@ const it: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Nessun tag è ancora definito. Un amministratore li definisce in Impostazioni > Tag.",
   "title.bulkAddTags": "Aggiungi tag",
-  "title.bulkAddedQualityProfiles":
-    "Profili qualità aggiunti",
-  "title.bulkQualityProfileSkipped":
-    "{{count}} titoli invariati: {{reason}}",
-  "title.bulkQualityProfileSkippedOther":
-    "La modifica non si applica a loro.",
+  "title.bulkAddedQualityProfiles": "Profili qualità aggiunti",
+  "title.bulkQualityProfileSkipped": "{{count}} titoli invariati: {{reason}}",
+  "title.bulkQualityProfileSkippedOther": "La modifica non si applica a loro.",
   "title.bulkRemoveTags": "Rimuovi tag",
   "title.catalogFilters.themes": "Temi",
   "title.catalogFilters.selectThemes": "Seleziona temi...",
@@ -14422,16 +14422,23 @@ const it: LocaleDictionary = {
   "settings.posterOverlays.enabled": "Abilitato",
   "settings.posterOverlays.enableFor": "Overlay dei poster per {{library}}",
   "settings.posterOverlays.builtinTemplate": "Integrato",
-  "settings.posterOverlays.countdownTitle": "Conto alla rovescia di eliminazione",
-  "settings.posterOverlays.countdownTemplate": "Modello del conto alla rovescia",
-  "settings.posterOverlays.countdownTemplateHelp": "Disegna il badge che indica quando un titolo uscirà, sulle locandine in Scryer e sui media server. Le schede degli episodi mantengono il badge integrato su una riga.",
-  "settings.posterOverlays.countdownStyle.cornerRibbon": "Nastro d’angolo, in alto a destra",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "Nastro d’angolo, in alto a sinistra",
+  "settings.posterOverlays.countdownTitle":
+    "Conto alla rovescia di eliminazione",
+  "settings.posterOverlays.countdownTemplate":
+    "Modello del conto alla rovescia",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "Disegna il badge che indica quando un titolo uscirà, sulle locandine in Scryer e sui media server. Le schede degli episodi mantengono il badge integrato su una riga.",
+  "settings.posterOverlays.countdownStyle.cornerRibbon":
+    "Nastro d’angolo, in alto a destra",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+    "Nastro d’angolo, in alto a sinistra",
   "settings.posterOverlays.countdownStyle.flag": "Bandierina",
   "settings.posterOverlays.countdownStyle.bookmark": "Segnalibro",
   "settings.posterOverlays.countdownStyle.badge": "Etichetta",
-  "settings.posterOverlays.newCountdownTemplate": "Nuovo modello di conto alla rovescia",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "Quel modello di conto alla rovescia non esiste più. Scegline un altro.",
+  "settings.posterOverlays.newCountdownTemplate":
+    "Nuovo modello di conto alla rovescia",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "Quel modello di conto alla rovescia non esiste più. Scegline un altro.",
   "settings.posterOverlays.renderingTitle": "Disegno",
   "settings.posterOverlays.reconcileHours": "Controllo di sicurezza (ore)",
   "settings.posterOverlays.reconcileHelp":
@@ -14939,7 +14946,8 @@ const it: LocaleDictionary = {
   "notifications.title": "Notifiche",
   "notifications.titleWithCount": "Notifiche ({{count}})",
   "notifications.empty": "Ancora niente",
-  "notifications.emptyHint": "Qui compaiono i messaggi chiusi e le attività mandate in background.",
+  "notifications.emptyHint":
+    "Qui compaiono i messaggi chiusi e le attività mandate in background.",
   "notifications.background": "In esecuzione in background",
   "notifications.recent": "Recenti",
   "notifications.clearAll": "Cancella tutto",

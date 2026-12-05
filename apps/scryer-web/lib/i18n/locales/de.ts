@@ -8943,6 +8943,8 @@ const de: LocaleDictionary = {
   "mediaIssue.reason.other": "Etwas anderes",
   "mediaFile.submitBadReport": "Meldung absenden",
   "mediaFile.markBadSubmitted": "Meldung über fehlerhafte Medien abgesendet",
+  "mediaFile.markBadApplied": "Datei als fehlerhaft markiert",
+  "mediaFile.markBadDeleting": "Datei als fehlerhaft markiert. Sie wird gelöscht und nach Ersatz gesucht.",
   "mediaFile.markBadSubmitFailed":
     "Die Meldung konnte nicht abgesendet werden. Prüfe, ob diese Version noch verfügbar ist, und versuche es erneut.",
   "mediaIssue.reviewTitle": "Prüfung fehlerhafter Medien",
@@ -10005,6 +10007,7 @@ const de: LocaleDictionary = {
   "history.fileRecycled": "In den Papierkorb verschoben",
   "history.fileDeleted": "Gelöscht",
   "history.fileRestored": "Wiederhergestellt",
+  "history.markedBad": "Als fehlerhaft markiert",
   "history.fileRenamed": "Umbenannt",
   "history.titleMoved": "Verschoben",
   "history.rematched": "Neu zugeordnet",
@@ -11998,12 +12001,9 @@ const de: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Es sind noch keine Tags definiert. Ein Administrator definiert sie unter Einstellungen > Tags.",
   "title.bulkAddTags": "Tags hinzufügen",
-  "title.bulkAddedQualityProfiles":
-    "Hinzugefügte Qualitätsprofile",
-  "title.bulkQualityProfileSkipped":
-    "{{count}} Titel unverändert: {{reason}}",
-  "title.bulkQualityProfileSkippedOther":
-    "Die Änderung gilt für sie nicht.",
+  "title.bulkAddedQualityProfiles": "Hinzugefügte Qualitätsprofile",
+  "title.bulkQualityProfileSkipped": "{{count}} Titel unverändert: {{reason}}",
+  "title.bulkQualityProfileSkippedOther": "Die Änderung gilt für sie nicht.",
   "title.bulkRemoveTags": "Tags entfernen",
   "title.catalogFilters.themes": "Themen",
   "title.catalogFilters.selectThemes": "Themen auswählen...",
@@ -14436,14 +14436,17 @@ const de: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "Integriert",
   "settings.posterOverlays.countdownTitle": "Lösch-Countdown",
   "settings.posterOverlays.countdownTemplate": "Countdown-Vorlage",
-  "settings.posterOverlays.countdownTemplateHelp": "Zeichnet das Abzeichen, das zeigt, wann ein Titel entfernt wird, auf Poster in Scryer und auf Medienservern. Episodenkarten behalten das integrierte einzeilige Abzeichen.",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "Zeichnet das Abzeichen, das zeigt, wann ein Titel entfernt wird, auf Poster in Scryer und auf Medienservern. Episodenkarten behalten das integrierte einzeilige Abzeichen.",
   "settings.posterOverlays.countdownStyle.cornerRibbon": "Eckband oben rechts",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "Eckband oben links",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+    "Eckband oben links",
   "settings.posterOverlays.countdownStyle.flag": "Fahne",
   "settings.posterOverlays.countdownStyle.bookmark": "Lesezeichen",
   "settings.posterOverlays.countdownStyle.badge": "Plakette",
   "settings.posterOverlays.newCountdownTemplate": "Neue Countdown-Vorlage",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "Diese Countdown-Vorlage gibt es nicht mehr. Wähle eine andere.",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "Diese Countdown-Vorlage gibt es nicht mehr. Wähle eine andere.",
   "settings.posterOverlays.renderingTitle": "Darstellung",
   "settings.posterOverlays.reconcileHours": "Sicherheitsprüfung (Stunden)",
   "settings.posterOverlays.reconcileHelp":
@@ -14954,7 +14957,8 @@ const de: LocaleDictionary = {
   "notifications.title": "Benachrichtigungen",
   "notifications.titleWithCount": "Benachrichtigungen ({{count}})",
   "notifications.empty": "Noch nichts vorhanden",
-  "notifications.emptyHint": "Geschlossene Meldungen und in den Hintergrund verschobene Aufgaben erscheinen hier.",
+  "notifications.emptyHint":
+    "Geschlossene Meldungen und in den Hintergrund verschobene Aufgaben erscheinen hier.",
   "notifications.background": "Läuft im Hintergrund",
   "notifications.recent": "Zuletzt",
   "notifications.clearAll": "Alle löschen",

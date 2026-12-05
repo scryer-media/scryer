@@ -6581,6 +6581,9 @@ pub mod media {
     /// The reported file's only other name is its copy in the download folder;
     /// the delete takes both names only when the operator chooses that.
     pub const RECYCLE_HARDLINKED_DOWNLOAD_COPY: &str = "MEDIA_RECYCLE_HARDLINKED_DOWNLOAD_COPY";
+    /// A title manager's delete of a file they mark bad needs its confirmed
+    /// recycle preview.
+    pub const RECYCLE_CONFIRMATION_REQUIRED: &str = "MEDIA_RECYCLE_CONFIRMATION_REQUIRED";
     /// Deleting a reported file is not supported on this platform.
     pub const RECYCLE_UNSUPPORTED_PLATFORM: &str = "MEDIA_RECYCLE_UNSUPPORTED_PLATFORM";
     /// The recycled item is a file marked bad; confirm to restore it and clear the mark.
@@ -6677,6 +6680,7 @@ pub mod media {
         REASON_UNKNOWN,
         RECYCLE_HARDLINKED_FILE,
         RECYCLE_HARDLINKED_DOWNLOAD_COPY,
+        RECYCLE_CONFIRMATION_REQUIRED,
         RECYCLE_UNSUPPORTED_PLATFORM,
         RESTORE_MATCHES_BAD_FILE,
         UNVERIFIED_REPLACEMENT,

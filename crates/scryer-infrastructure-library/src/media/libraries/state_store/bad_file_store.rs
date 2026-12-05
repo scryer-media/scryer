@@ -392,10 +392,13 @@ pub(super) async fn list_media_issues(
     args.push(SqlArg::I64(i64::try_from(offset).unwrap_or(i64::MAX)));
     // `idx_media_issues_library_status` serves a status filter and its
     // order; `idx_media_issues_library_created` serves the unfiltered list.
+    // A title manager's own mark was decided by them, not requested, so it
+    // is never listed.
     let sql = format!(
         "SELECT {MEDIA_ISSUE_COLUMNS}
            FROM media_issues
           WHERE library_id = {{}}{status_filter}
+            AND (reviewed_by_user_id IS NULL OR reviewed_by_user_id <> reporter_user_id)
           ORDER BY created_at DESC, id DESC
           LIMIT {{}} OFFSET {{}}"
     );

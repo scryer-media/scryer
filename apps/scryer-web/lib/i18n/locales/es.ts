@@ -8993,6 +8993,8 @@ const es: LocaleDictionary = {
   "mediaIssue.reason.other": "Otra cosa",
   "mediaFile.submitBadReport": "Enviar informe",
   "mediaFile.markBadSubmitted": "Informe de multimedia defectuoso enviado",
+  "mediaFile.markBadApplied": "Archivo marcado como defectuoso",
+  "mediaFile.markBadDeleting": "Archivo marcado como defectuoso. Eliminándolo y buscando un reemplazo.",
   "mediaFile.markBadSubmitFailed":
     "No se pudo enviar el informe. Comprueba que esta versión sigue disponible e inténtalo de nuevo.",
   "mediaIssue.reviewTitle": "Revisión de multimedia defectuoso",
@@ -10065,6 +10067,7 @@ const es: LocaleDictionary = {
   "history.fileRecycled": "Enviado a la papelera",
   "history.fileDeleted": "Eliminado",
   "history.fileRestored": "Restaurado",
+  "history.markedBad": "Marcado como defectuoso",
   "history.fileRenamed": "Renombrado",
   "history.titleMoved": "Movido",
   "history.rematched": "Reasignado",
@@ -12056,12 +12059,10 @@ const es: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Aún no hay etiquetas definidas. Un administrador las define en Ajustes > Etiquetas.",
   "title.bulkAddTags": "Añadir etiquetas",
-  "title.bulkAddedQualityProfiles":
-    "Perfiles de calidad añadidos",
+  "title.bulkAddedQualityProfiles": "Perfiles de calidad añadidos",
   "title.bulkQualityProfileSkipped":
     "{{count}} títulos sin cambios: {{reason}}",
-  "title.bulkQualityProfileSkippedOther":
-    "El cambio no se aplica a ellos.",
+  "title.bulkQualityProfileSkippedOther": "El cambio no se aplica a ellos.",
   "title.bulkRemoveTags": "Quitar etiquetas",
   "title.catalogFilters.themes": "Temas",
   "title.catalogFilters.selectThemes": "Seleccionar temas...",
@@ -14493,14 +14494,19 @@ const es: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "Integrada",
   "settings.posterOverlays.countdownTitle": "Cuenta atrás de eliminación",
   "settings.posterOverlays.countdownTemplate": "Plantilla de cuenta atrás",
-  "settings.posterOverlays.countdownTemplateHelp": "Dibuja la insignia que indica cuándo se va un título, en los pósteres de Scryer y en los servidores multimedia. Las tarjetas de episodio mantienen la insignia integrada de una línea.",
-  "settings.posterOverlays.countdownStyle.cornerRibbon": "Cinta de esquina, arriba a la derecha",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "Cinta de esquina, arriba a la izquierda",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "Dibuja la insignia que indica cuándo se va un título, en los pósteres de Scryer y en los servidores multimedia. Las tarjetas de episodio mantienen la insignia integrada de una línea.",
+  "settings.posterOverlays.countdownStyle.cornerRibbon":
+    "Cinta de esquina, arriba a la derecha",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+    "Cinta de esquina, arriba a la izquierda",
   "settings.posterOverlays.countdownStyle.flag": "Banderín",
   "settings.posterOverlays.countdownStyle.bookmark": "Marcapáginas",
   "settings.posterOverlays.countdownStyle.badge": "Insignia",
-  "settings.posterOverlays.newCountdownTemplate": "Nueva plantilla de cuenta atrás",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "Esa plantilla de cuenta atrás ya no existe. Elige otra.",
+  "settings.posterOverlays.newCountdownTemplate":
+    "Nueva plantilla de cuenta atrás",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "Esa plantilla de cuenta atrás ya no existe. Elige otra.",
   "settings.posterOverlays.renderingTitle": "Dibujo",
   "settings.posterOverlays.reconcileHours": "Comprobación de seguridad (horas)",
   "settings.posterOverlays.reconcileHelp":
@@ -15004,7 +15010,8 @@ const es: LocaleDictionary = {
   "notifications.title": "Notificaciones",
   "notifications.titleWithCount": "Notificaciones ({{count}})",
   "notifications.empty": "Aún no hay nada",
-  "notifications.emptyHint": "Aquí aparecen los mensajes descartados y las tareas enviadas a segundo plano.",
+  "notifications.emptyHint":
+    "Aquí aparecen los mensajes descartados y las tareas enviadas a segundo plano.",
   "notifications.background": "En segundo plano",
   "notifications.recent": "Recientes",
   "notifications.clearAll": "Borrar todo",

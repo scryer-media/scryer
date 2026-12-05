@@ -8901,6 +8901,8 @@ const nl: LocaleDictionary = {
   "mediaIssue.reason.other": "Iets anders",
   "mediaFile.submitBadReport": "Melding versturen",
   "mediaFile.markBadSubmitted": "Melding van slechte media verstuurd",
+  "mediaFile.markBadApplied": "Bestand als slecht gemarkeerd",
+  "mediaFile.markBadDeleting": "Bestand als slecht gemarkeerd. Het wordt verwijderd en er wordt naar een vervanging gezocht.",
   "mediaFile.markBadSubmitFailed":
     "De melding kon niet worden verstuurd. Controleer of deze versie nog beschikbaar is en probeer het opnieuw.",
   "mediaIssue.reviewTitle": "Beoordeling van slechte media",
@@ -10057,6 +10059,7 @@ const nl: LocaleDictionary = {
   "history.fileRecycled": "Naar de prullenbak",
   "history.fileDeleted": "Verwijderd",
   "history.fileRestored": "Hersteld",
+  "history.markedBad": "Als slecht gemarkeerd",
   "history.fileRenamed": "Hernoemd",
   "history.titleMoved": "Verplaatst",
   "history.rematched": "Opnieuw gematcht",
@@ -12972,10 +12975,8 @@ const nl: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "Er zijn nog geen tags gedefinieerd. Een beheerder definieert ze in Instellingen > Tags.",
   "title.bulkAddTags": "Tags toevoegen",
-  "title.bulkAddedQualityProfiles":
-    "Toegevoegde kwaliteitsprofielen",
-  "title.bulkQualityProfileSkipped":
-    "{{count}} titels ongewijzigd: {{reason}}",
+  "title.bulkAddedQualityProfiles": "Toegevoegde kwaliteitsprofielen",
+  "title.bulkQualityProfileSkipped": "{{count}} titels ongewijzigd: {{reason}}",
   "title.bulkQualityProfileSkippedOther":
     "De wijziging is niet op hen van toepassing.",
   "title.bulkRemoveTags": "Tags verwijderen",
@@ -14349,14 +14350,17 @@ const nl: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "Ingebouwd",
   "settings.posterOverlays.countdownTitle": "Verwijderaftelling",
   "settings.posterOverlays.countdownTemplate": "Aftel-template",
-  "settings.posterOverlays.countdownTemplateHelp": "Tekent de badge die aangeeft wanneer een titel verdwijnt, op posters in Scryer en op mediaservers. Afleveringskaarten houden de ingebouwde badge van één regel.",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "Tekent de badge die aangeeft wanneer een titel verdwijnt, op posters in Scryer en op mediaservers. Afleveringskaarten houden de ingebouwde badge van één regel.",
   "settings.posterOverlays.countdownStyle.cornerRibbon": "Hoeklint rechtsboven",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "Hoeklint linksboven",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+    "Hoeklint linksboven",
   "settings.posterOverlays.countdownStyle.flag": "Vlag",
   "settings.posterOverlays.countdownStyle.bookmark": "Bladwijzer",
   "settings.posterOverlays.countdownStyle.badge": "Badge",
   "settings.posterOverlays.newCountdownTemplate": "Nieuwe aftel-template",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "Die aftel-template bestaat niet meer. Kies een andere.",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "Die aftel-template bestaat niet meer. Kies een andere.",
   "settings.posterOverlays.renderingTitle": "Weergave",
   "settings.posterOverlays.reconcileHours": "Vangnetcontrole (uren)",
   "settings.posterOverlays.reconcileHelp":
@@ -14867,7 +14871,8 @@ const nl: LocaleDictionary = {
   "notifications.title": "Meldingen",
   "notifications.titleWithCount": "Meldingen ({{count}})",
   "notifications.empty": "Nog niets",
-  "notifications.emptyHint": "Gesloten meldingen en taken die naar de achtergrond zijn verplaatst, verschijnen hier.",
+  "notifications.emptyHint":
+    "Gesloten meldingen en taken die naar de achtergrond zijn verplaatst, verschijnen hier.",
   "notifications.background": "Draait op de achtergrond",
   "notifications.recent": "Recent",
   "notifications.clearAll": "Alles wissen",

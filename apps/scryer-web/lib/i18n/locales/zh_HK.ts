@@ -5367,6 +5367,8 @@ const zh_HK: LocaleDictionary = {
   "mediaIssue.reason.other": "其他問題",
   "mediaFile.submitBadReport": "提交回報",
   "mediaFile.markBadSubmitted": "已提交不良媒體回報",
+  "mediaFile.markBadApplied": "已將檔案標記為不良",
+  "mediaFile.markBadDeleting": "已將檔案標記為不良。正在刪除並搜尋替代檔案。",
   "mediaFile.markBadSubmitFailed":
     "無法提交回報。請確認此版本仍可用後再試一次。",
   "mediaIssue.reviewTitle": "不良媒體審查",
@@ -6555,6 +6557,7 @@ const zh_HK: LocaleDictionary = {
   "history.fileRecycled": "已回收",
   "history.fileDeleted": "已刪除",
   "history.fileRestored": "已還原",
+  "history.markedBad": "已標記為損壞",
   "history.fileRenamed": "已重命名",
   "history.titleMoved": "已移動",
   "history.rematched": "重新匹配",
@@ -9087,12 +9090,9 @@ const zh_HK: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "尚未定義任何標籤。管理員可在「設定 > 標籤」中定義。",
   "title.bulkAddTags": "添加標籤",
-  "title.bulkAddedQualityProfiles":
-    "已加入的質素設定檔",
-  "title.bulkQualityProfileSkipped":
-    "{{count}} 個作品未有更改：{{reason}}",
-  "title.bulkQualityProfileSkippedOther":
-    "此更改不適用於這些作品。",
+  "title.bulkAddedQualityProfiles": "已加入的質素設定檔",
+  "title.bulkQualityProfileSkipped": "{{count}} 個作品未有更改：{{reason}}",
+  "title.bulkQualityProfileSkippedOther": "此更改不適用於這些作品。",
   "title.bulkRemoveTags": "移除標籤",
   "title.catalogFilters.themes": "主題",
   "title.catalogFilters.selectThemes": "選擇主題...",
@@ -12780,14 +12780,16 @@ const zh_HK: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "內建",
   "settings.posterOverlays.countdownTitle": "刪除倒數",
   "settings.posterOverlays.countdownTemplate": "倒數範本",
-  "settings.posterOverlays.countdownTemplateHelp": "在 Scryer 及媒體伺服器的海報上繪製顯示作品何時刪除的徽章。單集標題卡保留內建的單行徽章。",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "在 Scryer 及媒體伺服器的海報上繪製顯示作品何時刪除的徽章。單集標題卡保留內建的單行徽章。",
   "settings.posterOverlays.countdownStyle.cornerRibbon": "右上角絲帶",
   "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "左上角絲帶",
   "settings.posterOverlays.countdownStyle.flag": "旗幟",
   "settings.posterOverlays.countdownStyle.bookmark": "書籤",
   "settings.posterOverlays.countdownStyle.badge": "徽章",
   "settings.posterOverlays.newCountdownTemplate": "新增倒數範本",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "該倒數範本已不存在。請選擇其他範本。",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "該倒數範本已不存在。請選擇其他範本。",
   "settings.posterOverlays.renderingTitle": "繪製",
   "settings.posterOverlays.reconcileHours": "保底檢查（小時）",
   "settings.posterOverlays.reconcileHelp":

@@ -8659,6 +8659,8 @@ const ko: LocaleDictionary = {
   "mediaIssue.reason.other": "기타",
   "mediaFile.submitBadReport": "신고 제출",
   "mediaFile.markBadSubmitted": "불량 미디어 신고를 제출했습니다",
+  "mediaFile.markBadApplied": "파일을 불량으로 표시했습니다",
+  "mediaFile.markBadDeleting": "파일을 불량으로 표시했습니다. 삭제하고 대체 파일을 검색하는 중입니다.",
   "mediaFile.markBadSubmitFailed":
     "신고를 제출할 수 없습니다. 이 버전을 아직 사용할 수 있는지 확인하고 다시 시도하세요.",
   "mediaIssue.reviewTitle": "불량 미디어 검토",
@@ -9683,6 +9685,7 @@ const ko: LocaleDictionary = {
   "history.fileRecycled": "휴지통으로 이동됨",
   "history.fileDeleted": "삭제됨",
   "history.fileRestored": "복원됨",
+  "history.markedBad": "불량으로 표시됨",
   "history.fileRenamed": "이름 변경됨",
   "history.titleMoved": "이동됨",
   "history.rematched": "재매칭",
@@ -11545,8 +11548,7 @@ const ko: LocaleDictionary = {
   "title.tagsEmptyRegistry":
     "아직 정의된 태그가 없습니다. 관리자가 설정 > 태그에서 정의합니다.",
   "title.bulkAddTags": "태그 추가",
-  "title.bulkAddedQualityProfiles":
-    "추가 품질 프로필",
+  "title.bulkAddedQualityProfiles": "추가 품질 프로필",
   "title.bulkQualityProfileSkipped":
     "타이틀 {{count}}개는 변경되지 않았습니다: {{reason}}",
   "title.bulkQualityProfileSkippedOther":
@@ -13882,14 +13884,18 @@ const ko: LocaleDictionary = {
   "settings.posterOverlays.builtinTemplate": "기본 제공",
   "settings.posterOverlays.countdownTitle": "삭제 카운트다운",
   "settings.posterOverlays.countdownTemplate": "카운트다운 템플릿",
-  "settings.posterOverlays.countdownTemplateHelp": "타이틀이 삭제되는 시점을 알리는 배지를 Scryer와 미디어 서버의 포스터에 그립니다. 에피소드 타이틀 카드는 기본 제공 한 줄 배지를 유지합니다.",
-  "settings.posterOverlays.countdownStyle.cornerRibbon": "오른쪽 위 모서리 리본",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft": "왼쪽 위 모서리 리본",
+  "settings.posterOverlays.countdownTemplateHelp":
+    "타이틀이 삭제되는 시점을 알리는 배지를 Scryer와 미디어 서버의 포스터에 그립니다. 에피소드 타이틀 카드는 기본 제공 한 줄 배지를 유지합니다.",
+  "settings.posterOverlays.countdownStyle.cornerRibbon":
+    "오른쪽 위 모서리 리본",
+  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+    "왼쪽 위 모서리 리본",
   "settings.posterOverlays.countdownStyle.flag": "깃발",
   "settings.posterOverlays.countdownStyle.bookmark": "책갈피",
   "settings.posterOverlays.countdownStyle.badge": "배지",
   "settings.posterOverlays.newCountdownTemplate": "새 카운트다운 템플릿",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown": "해당 카운트다운 템플릿이 더 이상 없습니다. 다른 템플릿을 선택하세요.",
+  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+    "해당 카운트다운 템플릿이 더 이상 없습니다. 다른 템플릿을 선택하세요.",
   "settings.posterOverlays.renderingTitle": "그리기",
   "settings.posterOverlays.reconcileHours": "안전 확인 주기(시간)",
   "settings.posterOverlays.reconcileHelp":
@@ -14382,7 +14388,8 @@ const ko: LocaleDictionary = {
   "notifications.title": "알림",
   "notifications.titleWithCount": "알림 ({{count}})",
   "notifications.empty": "아직 아무것도 없습니다",
-  "notifications.emptyHint": "닫은 메시지와 백그라운드로 보낸 작업이 여기에 표시됩니다.",
+  "notifications.emptyHint":
+    "닫은 메시지와 백그라운드로 보낸 작업이 여기에 표시됩니다.",
   "notifications.background": "백그라운드에서 실행 중",
   "notifications.recent": "최근",
   "notifications.clearAll": "모두 지우기",

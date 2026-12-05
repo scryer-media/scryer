@@ -504,6 +504,7 @@ pub const SUPPORTED_TITLE_HISTORY_EVENT_TYPES: &[TitleHistoryEventType] = &[
     TitleHistoryEventType::SubtitleFailed,
     TitleHistoryEventType::SubtitleDeleted,
     TitleHistoryEventType::SubtitleBlocklisted,
+    TitleHistoryEventType::MarkedBad,
 ];
 
 const TITLE_HISTORY_DOMAIN_EVENT_TYPES: &[DomainEventType] = &[
@@ -529,6 +530,7 @@ const TITLE_HISTORY_DOMAIN_EVENT_TYPES: &[DomainEventType] = &[
     DomainEventType::SubtitleSearchFailed,
     DomainEventType::SubtitleDeleted,
     DomainEventType::SubtitleBlocklisted,
+    DomainEventType::MediaIssueApproved,
 ];
 
 pub fn supported_title_history_event_types() -> &'static [TitleHistoryEventType] {
