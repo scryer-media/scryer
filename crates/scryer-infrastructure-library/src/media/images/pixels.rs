@@ -24,8 +24,8 @@ use crate::error_reasons;
 const PROXY_MAX_SOURCE_BYTES: usize = 20 * 1024 * 1024;
 /// Widest proxy AVIF.
 const PROXY_MAX_TARGET_WIDTH: u32 = 1280;
-const PROXY_SPEED: u8 = 10;
-const PROXY_QUALITY: u8 = 60;
+pub(crate) const PROXY_SPEED: u8 = 10;
+pub(crate) const PROXY_QUALITY: u8 = 60;
 
 /// An artwork refusal or failure as the application reports it.
 pub(crate) fn artwork_error(error: ImageError) -> AppError {

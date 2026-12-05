@@ -474,6 +474,15 @@ fn artwork_resizes_use_the_one_resize_and_stay_within_a_level() {
                 resize_translucent(Kernel::dispatched(), view, &sizes)
             };
             assert_eq!(got, want, "{name}");
+            if picture.is_opaque() {
+                assert!(got.iter().all(Rgba8::is_opaque), "{name}");
+                let same = resize_many(view, &[(view.width(), view.height())]).unwrap();
+                assert_eq!(
+                    same[0],
+                    view.to_owned(),
+                    "{name}: a same-size resize is a copy"
+                );
+            }
             for (size, out) in sizes.iter().zip(&got) {
                 let reference = separable(view, *size, Filter::Lanczos3, Light::Gamma);
                 let worst = reference
@@ -493,4 +502,50 @@ fn artwork_resizes_use_the_one_resize_and_stay_within_a_level() {
         resize_many(opaque.view(), &[(0, 4)]),
         Err(ImageError::TargetEmpty)
     ));
+}
+
+/// Fully transparent pixels add no colour to the result, whatever colour
+/// they carry: opaque blue next to transparent pixels of every colour
+/// stays pure blue, and a wholly transparent picture resizes to
+/// transparent black.
+#[test]
+fn transparent_pixels_contribute_no_colour() {
+    use super::artwork::resize;
+    let mut bytes = Vec::with_capacity(40 * 30 * 4);
+    for y in 0..30u32 {
+        for x in 0..40u32 {
+            if (x + y / 3) % 2 == 0 {
+                let seed = x * 7 + y * 13;
+                bytes.extend_from_slice(&[(seed * 37) as u8, (seed * 59) as u8, 255, 0]);
+            } else {
+                bytes.extend_from_slice(&[0, 0, 255, 255]);
+            }
+        }
+    }
+    let split = Rgba8::from_vec(40, 30, bytes).unwrap();
+    for (width, height) in [(20, 15), (17, 11), (5, 3), (1, 1), (40, 30)] {
+        let resized = resize(split.view(), width, height).unwrap();
+        let mut coloured = 0;
+        for pixel in resized.as_bytes().chunks_exact(4) {
+            if pixel[3] == 0 {
+                assert_eq!(pixel, [0, 0, 0, 0], "{width}x{height}");
+            } else {
+                assert_eq!(&pixel[..3], &[0, 0, 255], "{width}x{height}: {pixel:?}");
+                coloured += 1;
+            }
+        }
+        assert!(coloured > 0, "{width}x{height}");
+    }
+
+    let clear = Rgba8::from_vec(9, 7, [200, 100, 50, 0].repeat(9 * 7)).unwrap();
+    for (width, height) in [(3, 2), (4, 3), (9, 7)] {
+        let resized = resize(clear.view(), width, height).unwrap();
+        assert!(
+            resized
+                .as_bytes()
+                .chunks_exact(4)
+                .all(|pixel| pixel == [0, 0, 0, 0]),
+            "{width}x{height}"
+        );
+    }
 }

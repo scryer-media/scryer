@@ -562,6 +562,7 @@ mod tests {
         assert_eq!((AVIF_SPEED, AVIF_QUALITY), (4, 85));
         assert_eq!(MASTER_AVIF_SPEED, 6);
         assert_eq!((BACKGROUND_AVIF_SPEED, BACKGROUND_AVIF_QUALITY), (7, 80));
+        assert_eq!((pixels::PROXY_SPEED, pixels::PROXY_QUALITY), (10, 60));
     }
 
     fn test_image() -> RgbaImage {
@@ -1043,9 +1044,8 @@ mod tests {
             ]
         );
 
-        // Exactly the limit passes the check, and the 8x8 data behind the
-        // rewritten header then fails to decode; one more row is refused on
-        // its header.
+        // Exactly the limit passes the check; one more row is refused on its
+        // header.
         let check = |width, height, max_pixels| {
             pixels::load(&jpeg_claiming(width, height), max_pixels).map(|_| ())
         };
@@ -1070,6 +1070,22 @@ mod tests {
                 scryer_application::RefusalFact::new("maxPixels", "16000000".to_string()),
                 scryer_application::RefusalFact::new("pixels", "25000000".to_string()),
             ]
+        );
+        // Under that limit the header passes the check.
+        assert!(!too_large(check(4_000, 4_000, MIN_SOURCE_PIXELS)));
+        // A header the decoder cannot parse is a failed decode, never a
+        // size refusal; bytes that are no image at all are not detected.
+        let unparsable = pixels::load(b"\xFF\xD8\xFFnot a frame header", MAX_SOURCE_PIXELS)
+            .expect_err("no frame header");
+        assert_eq!(
+            unparsable.validation_reason(),
+            Some(crate::error_reasons::MEDIA_IMAGE_DECODE_FAILED)
+        );
+        let not_an_image =
+            pixels::load(b"not an image", MAX_SOURCE_PIXELS).expect_err("not an image");
+        assert_eq!(
+            not_an_image.validation_reason(),
+            Some(crate::error_reasons::MEDIA_IMAGE_FORMAT_DETECTION_FAILED)
         );
     }
 
