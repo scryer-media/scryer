@@ -11614,11 +11614,19 @@ pub trait MediaFileRepository: Send + Sync {
         Ok(())
     }
 
+    /// Swap `old_file_id` for `replacement_file_id` and give the replacement
+    /// its final path. The replacement takes the role each replaced file held
+    /// for every episode it is linked to in the same quality profile: the
+    /// old file's, and that of each of `superseded_file_ids`, the other files
+    /// the same upgrade replaces, which step down to additional for those
+    /// episodes. The SQL store does this in the transaction of the swap.
+    /// The default keeps no roles.
     async fn replace_media_file_for_upgrade(
         &self,
         old_file_id: &str,
         replacement_file_id: &str,
         replacement_file_path: &str,
+        _superseded_file_ids: &[String],
     ) -> AppResult<()> {
         self.delete_media_file(old_file_id).await?;
         self.update_media_file_path(replacement_file_id, replacement_file_path)

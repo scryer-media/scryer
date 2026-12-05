@@ -3610,10 +3610,19 @@ impl MediaFileRepository for MediaFileStore {
         old_file_id: &str,
         replacement_file_id: &str,
         replacement_file_path: &str,
+        superseded_file_ids: &[String],
     ) -> AppResult<()> {
         let old_file_id = old_file_id.to_string();
         let replacement_file_id = replacement_file_id.to_string();
         let replacement_file_path = replacement_file_path.to_string();
+        // The old file and every other file the upgrade replaces. One
+        // upgrade replaces the few files of one release's episodes.
+        let mut replaced_file_ids = vec![old_file_id.clone()];
+        for file_id in superseded_file_ids {
+            if *file_id != replacement_file_id && !replaced_file_ids.contains(file_id) {
+                replaced_file_ids.push(file_id.clone());
+            }
+        }
 
         SqlRuntime::run_in_transaction(
             &self.datastore,
@@ -3622,6 +3631,7 @@ impl MediaFileRepository for MediaFileStore {
                 let old_file_id = old_file_id.clone();
                 let replacement_file_id = replacement_file_id.clone();
                 let replacement_file_path = replacement_file_path.clone();
+                let replaced_file_ids = replaced_file_ids.clone();
                 Box::pin(async move {
                     // A replacement takes over only within its own quality
                     // profile; one for another quality profile is refused
@@ -3644,25 +3654,67 @@ impl MediaFileRepository for MediaFileStore {
                             "A file replaces only a file kept for the same quality profile.",
                         ));
                     }
-                    let primary_episode_ids = SqlRuntime::fetch_all(
+                    // The episodes the replacement takes over: each one it is
+                    // linked to in the same quality profile whose primary is a
+                    // file this upgrade replaces. Read before the old row and
+                    // its links go.
+                    let mut primary_args = vec![SqlArg::Text(replacement_file_id.clone())];
+                    primary_args.extend(replaced_file_ids.iter().cloned().map(SqlArg::Text));
+                    let mut primary_episode_ids = SqlRuntime::fetch_all(
                         SqlExec::Tx(tx),
-                        "SELECT old_link.episode_id
-                           FROM file_episode_map old_link
-                           INNER JOIN file_episode_map replacement_link
-                                   ON replacement_link.episode_id = old_link.episode_id
-                                  AND replacement_link.profile_slot = old_link.profile_slot
-                                  AND replacement_link.file_id = {}
-                          WHERE old_link.file_id = {}
-                            AND old_link.role = 'primary'",
-                        &[
-                            SqlArg::Text(replacement_file_id.clone()),
-                            SqlArg::Text(old_file_id.clone()),
-                        ],
+                        &format!(
+                            "SELECT replaced_link.episode_id
+                               FROM file_episode_map replaced_link
+                               INNER JOIN file_episode_map replacement_link
+                                       ON replacement_link.episode_id = replaced_link.episode_id
+                                      AND replacement_link.profile_slot = replaced_link.profile_slot
+                                      AND replacement_link.file_id = {{}}
+                              WHERE replaced_link.file_id IN ({})
+                                AND replaced_link.role = 'primary'",
+                            placeholders(replaced_file_ids.len())
+                        ),
+                        &primary_args,
                     )
                     .await?
                     .iter()
                     .map(|row| row.text("episode_id"))
                     .collect::<AppResult<Vec<_>>>()?;
+                    primary_episode_ids.sort();
+                    primary_episode_ids.dedup();
+
+                    // The other replaced files step down for those episodes
+                    // first: one primary per episode and quality profile is a
+                    // unique index. They keep their role for any episode the
+                    // replacement does not hold.
+                    let superseded = replaced_file_ids
+                        .iter()
+                        .filter(|file_id| **file_id != old_file_id)
+                        .cloned()
+                        .collect::<Vec<_>>();
+                    if !superseded.is_empty() && !primary_episode_ids.is_empty() {
+                        let mut demote_args = superseded
+                            .iter()
+                            .cloned()
+                            .map(SqlArg::Text)
+                            .collect::<Vec<_>>();
+                        demote_args.extend(primary_episode_ids.iter().cloned().map(SqlArg::Text));
+                        demote_args.push(SqlArg::Text(replacement_file_id.clone()));
+                        SqlRuntime::execute(
+                            SqlExec::Tx(tx),
+                            &format!(
+                                "UPDATE file_episode_map
+                                    SET role = 'additional'
+                                  WHERE file_id IN ({})
+                                    AND episode_id IN ({})
+                                    AND role = 'primary'
+                                    AND profile_slot = {PRIMARY_FILE_PROFILE_SLOT_SQL}",
+                                placeholders(superseded.len()),
+                                placeholders(primary_episode_ids.len())
+                            ),
+                            &demote_args,
+                        )
+                        .await?;
+                    }
 
                     let deleted = SqlRuntime::execute(
                         SqlExec::Tx(tx),
@@ -3683,22 +3735,26 @@ impl MediaFileRepository for MediaFileStore {
                         )));
                     }
 
-                    for episode_id in primary_episode_ids {
-                        let promoted = SqlRuntime::execute(
+                    if !primary_episode_ids.is_empty() {
+                        let mut transfer_args = vec![SqlArg::Text(replacement_file_id.clone())];
+                        transfer_args
+                            .extend(primary_episode_ids.iter().cloned().map(SqlArg::Text));
+                        let transferred = SqlRuntime::execute(
                             SqlExec::Tx(tx),
-                            "UPDATE file_episode_map
-                                SET role = 'primary'
-                              WHERE file_id = {}
-                                AND episode_id = {}",
-                            &[
-                                SqlArg::Text(replacement_file_id.clone()),
-                                SqlArg::Text(episode_id.clone()),
-                            ],
+                            &format!(
+                                "UPDATE file_episode_map
+                                    SET role = 'primary'
+                                  WHERE file_id = {{}}
+                                    AND episode_id IN ({})",
+                                placeholders(primary_episode_ids.len())
+                            ),
+                            &transfer_args,
                         )
                         .await?;
-                        if promoted != 1 {
+                        if transferred != primary_episode_ids.len() as u64 {
                             return Err(AppError::Repository(format!(
-                                "expected to transfer one episode primary role, transferred {promoted}: {episode_id}"
+                                "expected to transfer {} episode primary roles, transferred {transferred}: {replacement_file_id}",
+                                primary_episode_ids.len()
                             )));
                         }
                     }
@@ -8409,7 +8465,7 @@ mod tests {
         // Once the swap commits the replacement row carries the final path and
         // becomes the single live file for the episode.
         media_files
-            .replace_media_file_for_upgrade(&old_file_id, &staged_file_id, old_file_path)
+            .replace_media_file_for_upgrade(&old_file_id, &staged_file_id, old_file_path, &[])
             .await
             .expect("upgrade swap should succeed");
         let swapped = media_files

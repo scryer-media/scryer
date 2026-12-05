@@ -276,7 +276,7 @@ async fn an_upgrade_hands_its_role_on_within_its_quality_profile() {
 
     let uhd_b = add_episode_file(&store, "uhd-b-staged", &uhd(), &[1]).await;
     store
-        .replace_media_file_for_upgrade(&uhd_a, &uhd_b, &path_of("uhd-a"))
+        .replace_media_file_for_upgrade(&uhd_a, &uhd_b, &path_of("uhd-a"), &[])
         .await
         .expect("the replacement takes over");
     let settled = sorted(vec![
@@ -297,7 +297,7 @@ async fn an_upgrade_hands_its_role_on_within_its_quality_profile() {
     // stays.
     let main_c = add_episode_file(&store, "main-c-staged", &main, &[1]).await;
     store
-        .replace_media_file_for_upgrade(&uhd_b, &main_c, &path_of("uhd-a"))
+        .replace_media_file_for_upgrade(&uhd_b, &main_c, &path_of("uhd-a"), &[])
         .await
         .expect_err("a replacement of another quality profile is refused");
     assert_eq!(
@@ -307,6 +307,83 @@ async fn an_upgrade_hands_its_role_on_within_its_quality_profile() {
             row(&main_c, "additional", &main),
             row(&uhd_b, "primary", &uhd()),
         ])
+    );
+}
+
+/// A two-episode replacement for two single-episode primaries takes the
+/// primary role of both episodes in the swap. The other replaced file steps
+/// down; another quality profile's primary for the same episode keeps its
+/// role even when it is named.
+#[tokio::test]
+async fn a_multi_episode_upgrade_inherits_the_role_of_every_file_it_replaces() {
+    let (services, store) = services().await;
+    let main = ProfileSlot::main();
+    let main_a = add_episode_file(&store, "main-a", &main, &[1]).await;
+    let main_b = add_episode_file(&store, "main-b", &main, &[2]).await;
+    let uhd_b = add_episode_file(&store, "uhd-b", &uhd(), &[2]).await;
+    for (number, primary) in [(1, &main_a), (2, &main_b), (2, &uhd_b)] {
+        store
+            .set_media_file_roles_for_episode(SERIES, &episode(number), primary, &[])
+            .await
+            .expect("each file is its episode's primary");
+    }
+
+    let replacement = add_episode_file(&store, "main-r-staged", &main, &[1, 2]).await;
+    store
+        .replace_media_file_for_upgrade(
+            &main_a,
+            &replacement,
+            &path_of("main-r"),
+            &[main_b.clone(), uhd_b.clone()],
+        )
+        .await
+        .expect("the replacement takes over");
+    assert_eq!(
+        episode_roles(&services, 1).await,
+        vec![row(&replacement, "primary", &main)]
+    );
+    assert_eq!(
+        episode_roles(&services, 2).await,
+        sorted(vec![
+            row(&main_b, "additional", &main),
+            row(&replacement, "primary", &main),
+            row(&uhd_b, "primary", &uhd()),
+        ])
+    );
+}
+
+/// A replaced file keeps its role for an episode the replacement does not
+/// hold.
+#[tokio::test]
+async fn a_replaced_file_keeps_its_role_where_the_replacement_has_no_link() {
+    let (services, store) = services().await;
+    let main = ProfileSlot::main();
+    let main_a = add_episode_file(&store, "main-a", &main, &[1]).await;
+    let main_b = add_episode_file(&store, "main-b", &main, &[2]).await;
+    for (number, primary) in [(1, &main_a), (2, &main_b)] {
+        store
+            .set_media_file_roles_for_episode(SERIES, &episode(number), primary, &[])
+            .await
+            .expect("each file is its episode's primary");
+    }
+
+    let replacement = add_episode_file(&store, "main-r-staged", &main, &[1]).await;
+    store
+        .replace_media_file_for_upgrade(
+            &main_a,
+            &replacement,
+            &path_of("main-r"),
+            std::slice::from_ref(&main_b),
+        )
+        .await
+        .expect("the replacement takes over");
+    assert_eq!(
+        episode_roles(&services, 1).await,
+        vec![row(&replacement, "primary", &main)]
+    );
+    assert_eq!(
+        episode_roles(&services, 2).await,
+        vec![row(&main_b, "primary", &main)]
     );
 }
 
@@ -501,7 +578,7 @@ async fn an_upgrade_never_replaces_a_file_of_another_quality_profile() {
     let paths_before = paths().await;
 
     let error = store
-        .replace_media_file_for_upgrade(&main_a, &uhd_a, &path_of("renamed"))
+        .replace_media_file_for_upgrade(&main_a, &uhd_a, &path_of("renamed"), &[])
         .await
         .expect_err("a file of another quality profile never replaces the main one");
     assert_eq!(

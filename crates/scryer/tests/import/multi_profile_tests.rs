@@ -1484,6 +1484,97 @@ async fn an_added_profile_multi_episode_file_leaves_mains_episode_files_alone() 
     }
 }
 
+/// A two-episode file that upgrades two single-episode files, each the
+/// primary of its episode, takes the primary role for both episodes. The
+/// added profile has no file here and is not involved.
+#[tokio::test]
+async fn a_multi_episode_upgrade_over_two_primaries_is_primary_for_both_episodes() {
+    let show = two_profile_show("title-multi-episode-upgrade-roles").await;
+    let ctx = &show.ctx;
+    let old_e01 = show_folder(&show).join("Main E01.mkv");
+    let old_e02 = show_folder(&show).join("Main E02.mkv");
+    for (path, episode) in [(&old_e01, &show.episode_1), (&old_e02, &show.episode_2)] {
+        seed_profile_file(
+            ctx,
+            &show.title,
+            path,
+            720,
+            scryer_application::MediaFileRole::Primary,
+            &ProfileSlot::main(),
+            Some(episode),
+        )
+        .await;
+        seed_profile_scope(
+            ctx,
+            &show.title,
+            Some(episode),
+            None,
+            AcquisitionScopeStatus::Grabbed,
+            &ProfileSlot::main(),
+        )
+        .await;
+    }
+
+    let source_dir = tempfile::tempdir().expect("source tempdir");
+    let source = copy_import_fixture(
+        source_dir.path(),
+        1080,
+        "Two.Key.Show.S01E01E02.1080p.WEB-DL.H264.mkv",
+    );
+    pad_file_past_series_sample_threshold(&source);
+    let completed = scryer_completed(
+        "dl-multi-episode-upgrade-roles",
+        source_dir.path().to_str().unwrap(),
+        &show.title.id,
+        "series",
+    );
+    record_grab_submission(
+        ctx,
+        &completed,
+        &show.title,
+        "Two.Key.Show.S01E01E02.1080p.WEB-DL.H264-GRP",
+        "series",
+        SubmissionScope::EpisodeSet {
+            episode_ids: vec![show.episode_1.id.clone(), show.episode_2.id.clone()],
+        },
+    )
+    .await;
+
+    let result = import_completed_download(&show.app, &show.user, &completed)
+        .await
+        .expect("import completed download");
+
+    assert_eq!(result.decision, ImportDecision::Imported, "{result:?}");
+    let files = title_files(ctx, &show.title).await;
+    assert!(
+        !old_e01.exists() && !old_e02.exists(),
+        "both 720p files left: {files:#?}"
+    );
+    // The listing has one row per episode link.
+    assert_eq!(files.len(), 2, "{files:#?}");
+    assert_eq!(
+        files[0].id, files[1].id,
+        "one file, two episodes: {files:#?}"
+    );
+    let mut episodes = files
+        .iter()
+        .map(|file| file.episode_id.clone())
+        .collect::<Vec<_>>();
+    episodes.sort();
+    let mut expected = vec![
+        Some(show.episode_1.id.clone()),
+        Some(show.episode_2.id.clone()),
+    ];
+    expected.sort();
+    assert_eq!(episodes, expected, "{files:#?}");
+    assert!(
+        files
+            .iter()
+            .all(|file| file.role == scryer_application::MediaFileRole::Primary),
+        "the replacement is the primary of both episodes: {files:#?}"
+    );
+}
+
 /// An added profile's episode whose destination is main's file for that
 /// episode is held, and the added profile's episode stays grabbed.
 #[tokio::test]
