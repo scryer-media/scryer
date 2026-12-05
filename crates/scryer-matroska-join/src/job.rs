@@ -80,6 +80,14 @@ pub struct SidePiece<S> {
 
 /// Bounds on what the join reads and holds. Every one is checked before the
 /// corresponding allocation or loop.
+///
+/// The defaults sit far above any real file (a 12-hour, 120 fps segment is
+/// 5.2M frames; a 40-track file is a third of the track limit) and bound
+/// memory: at the defaults the frame timestamps of one segment take at most
+/// 64 MiB, the cue entries and the Cues element built from them about
+/// 128 MiB, and each open side piece its read buffer, its Tracks and one
+/// staged block. Every side piece is open while the join streams, so the
+/// side pieces' share is `max_side_pieces` times that.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JoinLimits {
     /// Largest Info, Tracks, Chapters or Tags element held in memory.
@@ -107,7 +115,7 @@ impl Default for JoinLimits {
             max_tracks: 128,
             max_segments: 1 << 20,
             max_side_pieces: 256,
-            max_frames_per_segment: 1 << 20,
+            max_frames_per_segment: 1 << 23,
             max_cue_points: 1 << 20,
         }
     }

@@ -1227,6 +1227,62 @@ fn refuses_elements_past_the_limits() {
 }
 
 #[test]
+fn bounds_tracks_side_pieces_and_cue_entries() {
+    // Tracks: the side piece declares 3, so a limit of 2 stops the reader
+    // before it parses the third TrackEntry.
+    let (mut job, _, _) = plain_job();
+    job.limits.max_tracks = 2;
+    assert_eq!(refuse(&job), JoinError::JobOutOfBounds);
+    // Every input fits 3, but the output would carry 4 (video + 3).
+    let (mut job, _, _) = plain_job();
+    job.limits.max_tracks = 3;
+    assert_eq!(refuse(&job), JoinError::JobOutOfBounds);
+    let (mut job, _, _) = plain_job();
+    job.limits.max_tracks = 4;
+    run(&job).unwrap();
+
+    // Side pieces: refused before any input is opened.
+    let p2 = || {
+        vec![
+            cont(1, 50, None, None),
+            cont(2, 70, None, None),
+            cont(3, 2, None, None),
+        ]
+    };
+    let mut job = two_piece_job(p1_ok(), p2());
+    job.limits.max_side_pieces = 1;
+    assert_eq!(refuse(&job), JoinError::JobOutOfBounds);
+    job.limits.max_side_pieces = 2;
+    run(&job).unwrap();
+
+    // Cue entries: past the limit later key frames get no cue; the packets
+    // are the same as with the default.
+    let (job, _, _) = plain_job();
+    let (full, full_report) = run(&job).unwrap();
+    let (mut job, _, _) = plain_job();
+    job.limits.max_cue_points = 3;
+    let (capped, report) = run(&job).unwrap();
+    let entries = |out: &[u8]| -> usize {
+        let l = layout_of(out, true);
+        let cues = l.level1.iter().find(|e| e.0 == id::CUES).unwrap();
+        children_no_crc(&cues.2)
+            .map(|(_, cp)| {
+                ebml::children(cp)
+                    .filter(|c| matches!(c, Ok((id::CUE_TRACK_POSITIONS, _))))
+                    .count()
+            })
+            .sum()
+    };
+    assert_eq!(entries(&full), 12);
+    assert_eq!(entries(&capped), 3);
+    assert!(report.cue_points <= 3 && report.cue_points < full_report.cue_points);
+    assert_eq!(
+        synth::read_packets(&capped).unwrap(),
+        synth::read_packets(&full).unwrap()
+    );
+}
+
+#[test]
 fn refuses_a_block_for_an_undeclared_track() {
     let (mut job, _, _) = plain_job();
     let mut p = frames(24..48, 0);

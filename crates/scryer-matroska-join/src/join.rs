@@ -67,6 +67,21 @@ fn open<'a, S: InputSource + ?Sized>(
     MkvReader::open(r, limits).map_err(|e| e.with(input))
 }
 
+/// Opens an input to stream its blocks. Its header was read and kept (or
+/// dropped) before any output, so the copy held here is released: an open
+/// input then holds its read buffer, its Tracks and one staged block.
+fn open_to_stream<'a, S: InputSource + ?Sized>(
+    s: &'a S,
+    input: InputRef,
+    limits: &JoinLimits,
+) -> Result<Reader<'a>, JoinError> {
+    let mut r = open(s, input, limits)?;
+    r.header.title = None;
+    r.header.chapters = None;
+    r.header.tags = None;
+    Ok(r)
+}
+
 fn out_err(e: io::Error) -> JoinError {
     JoinError::OutputUnwritable { kind: e.kind() }
 }
@@ -365,7 +380,7 @@ pub fn join<S: InputSource, W: Write + Seek>(
         }
         sides.push(SideCursor {
             piece: pi,
-            reader: Some(open(&p.source, InputRef::SidePiece(pi), limits)?),
+            reader: Some(open_to_stream(&p.source, InputRef::SidePiece(pi), limits)?),
             states,
             index: &side_index,
             staged: None,
@@ -867,7 +882,7 @@ impl<S: InputSource> VideoCursor<'_, S> {
                     self.staged = None;
                     return Ok(());
                 };
-                self.reader = Some(open(s, input, self.limits)?);
+                self.reader = Some(open_to_stream(s, input, self.limits)?);
                 self.pts.clear();
                 self.first = true;
             }

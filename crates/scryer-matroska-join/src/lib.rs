@@ -18,7 +18,8 @@
 //! current segment's frame timestamps (bounded by
 //! [`JoinLimits::max_frames_per_segment`]) and one cue entry per video key
 //! frame and per subtitle block (bounded by [`JoinLimits::max_cue_points`]).
-//! One segment and every side piece are open at a time. No buffer is sized
+//! One segment and every side piece are open at a time; an open input keeps
+//! only its Tracks of its header. No buffer is sized
 //! by a length read from an input: element payloads grow only as their
 //! bytes arrive. Parsing is iterative; nothing recurses on input structure.
 //!
