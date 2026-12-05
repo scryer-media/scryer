@@ -7,6 +7,7 @@ pub mod application_upgrade;
 mod authorization;
 mod catalog;
 pub mod challenge_solver;
+pub mod child_process;
 mod contracts;
 pub mod delete_refusal;
 #[cfg(feature = "runtime-diagnostics")]
