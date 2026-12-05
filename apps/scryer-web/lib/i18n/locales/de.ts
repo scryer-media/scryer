@@ -7616,6 +7616,7 @@ const de: LocaleDictionary = {
   "activity.jobs.refusal.notPaused": "Dieser Job ist nicht pausiert.",
   "activity.jobs.refusal.cancelRequested": "Dieser Job wird bereits abgebrochen.",
   "activity.jobs.refusal.controlDenied": "Nur wer diesen Job gestartet hat oder ein Administrator kann ihn ändern.",
+  "activity.jobs.refusal.sharedCancelDenied": "Dieser Job läuft für alle Benutzer, daher kann ihn nur ein Administrator abbrechen.",
   "activity.jobs.outcome.cancelled": "Abgebrochen",
   "activity.jobs.outcome.abandoned": "Ohne Ergebnis beendet",
   "activity.importFilter.pending": "Ausstehend",

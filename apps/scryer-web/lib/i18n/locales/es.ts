@@ -7650,6 +7650,7 @@ const es: LocaleDictionary = {
   "activity.jobs.refusal.notPaused": "Esta tarea no está en pausa.",
   "activity.jobs.refusal.cancelRequested": "Esta tarea ya se está cancelando.",
   "activity.jobs.refusal.controlDenied": "Solo quien inició esta tarea o un administrador puede cambiarla.",
+  "activity.jobs.refusal.sharedCancelDenied": "Esta tarea se ejecuta para todos los usuarios, así que solo un administrador puede cancelarla.",
   "activity.jobs.outcome.cancelled": "Cancelada",
   "activity.jobs.outcome.abandoned": "Se detuvo sin informar de un resultado",
   "activity.importFilter.pending": "Pendientes",

@@ -1,5 +1,6 @@
 //! Cancel, pause and resume for any registered run, under one permission
-//! rule: the run's owner, or a user who may manage system settings.
+//! rule: the run's owner, or a user who may manage system settings. A run
+//! shared by every user is cancelled by a system-settings manager only.
 
 use super::*;
 use crate::error_reasons::jobs as reasons;
@@ -14,6 +15,23 @@ impl AppUseCase {
             return Err(AppError::validation_refused(
                 reasons::RUN_NOT_CANCELLABLE,
                 "this run cannot be cancelled",
+            ));
+        }
+        let shared = self
+            .runtime
+            .jobs
+            .job_run_tracker
+            .active_run(run_id)
+            .await
+            .is_some_and(|run| cancel_needs_system_settings(run.job_key));
+        if shared
+            && !self
+                .has_app_permission(actor, AppPermission::ManageSystemSettings)
+                .await?
+        {
+            return Err(AppError::unauthorized_reason(
+                reasons::RUN_SHARED_CANCEL_DENIED,
+                "this run is shared by every user, so only a system settings manager may cancel it",
             ));
         }
         self.cancel_registered_job_run(run_id, &entry).await?;
@@ -210,6 +228,12 @@ impl AppUseCase {
             })?;
         Ok(JobRun::from_record(&record, None))
     }
+}
+
+/// A run whose work serves every user, so its owner (the user who started
+/// it) may not cancel it for the rest: only a system-settings manager may.
+pub(crate) fn cancel_needs_system_settings(job_key: JobKey) -> bool {
+    matches!(job_key, JobKey::ListSync)
 }
 
 fn cancel_requested_refusal() -> AppError {

@@ -7411,6 +7411,7 @@ const ko: LocaleDictionary = {
   "activity.jobs.refusal.notPaused": "이 작업은 일시 중지된 상태가 아닙니다.",
   "activity.jobs.refusal.cancelRequested": "이 작업은 이미 취소 중입니다.",
   "activity.jobs.refusal.controlDenied": "이 작업을 시작한 사람이나 관리자만 변경할 수 있습니다.",
+  "activity.jobs.refusal.sharedCancelDenied": "이 작업은 모든 사용자를 위해 실행되므로 관리자만 취소할 수 있습니다.",
   "activity.jobs.outcome.cancelled": "취소됨",
   "activity.jobs.outcome.abandoned": "결과를 알리지 않고 중지됨",
   "activity.importFilter.pending": "대기 중",

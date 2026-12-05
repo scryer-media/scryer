@@ -2081,6 +2081,7 @@ const ru: LocaleDictionary = {
   "activity.jobs.refusal.notPaused": "Это задание не приостановлено.",
   "activity.jobs.refusal.cancelRequested": "Это задание уже отменяется.",
   "activity.jobs.refusal.controlDenied": "Изменить это задание может только тот, кто его запустил, или администратор.",
+  "activity.jobs.refusal.sharedCancelDenied": "Это задание выполняется для всех пользователей, поэтому отменить его может только администратор.",
   "activity.jobs.outcome.cancelled": "Отменено",
   "activity.jobs.outcome.abandoned": "Остановлено без сообщения о результате",
   "activity.importFilter.pending": "Ожидание",

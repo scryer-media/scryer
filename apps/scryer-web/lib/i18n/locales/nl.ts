@@ -7507,6 +7507,7 @@ const nl: LocaleDictionary = {
   "activity.jobs.refusal.notPaused": "Deze taak is niet gepauzeerd.",
   "activity.jobs.refusal.cancelRequested": "Deze taak wordt al geannuleerd.",
   "activity.jobs.refusal.controlDenied": "Alleen wie deze taak startte of een beheerder kan hem wijzigen.",
+  "activity.jobs.refusal.sharedCancelDenied": "Deze taak draait voor alle gebruikers, dus alleen een beheerder kan hem annuleren.",
   "activity.jobs.outcome.cancelled": "Geannuleerd",
   "activity.jobs.outcome.abandoned": "Gestopt zonder een resultaat te melden",
   "activity.importFilter.pending": "In afwachting",

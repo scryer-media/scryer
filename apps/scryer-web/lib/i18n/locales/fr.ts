@@ -7674,6 +7674,7 @@ const fr: LocaleDictionary = {
   "activity.jobs.refusal.notPaused": "Cette tâche n’est pas en pause.",
   "activity.jobs.refusal.cancelRequested": "Cette tâche est déjà en cours d’annulation.",
   "activity.jobs.refusal.controlDenied": "Seule la personne qui a lancé cette tâche ou un administrateur peut la modifier.",
+  "activity.jobs.refusal.sharedCancelDenied": "Cette tâche s’exécute pour tous les utilisateurs : seul un administrateur peut l’annuler.",
   "activity.jobs.outcome.cancelled": "Annulée",
   "activity.jobs.outcome.abandoned": "Arrêtée sans indiquer de résultat",
   "activity.importFilter.pending": "En attente",

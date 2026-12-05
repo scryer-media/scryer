@@ -56,8 +56,11 @@ const CONTROL_MUTATIONS: Record<
  */
 export const ActivityJobsContainer = memo(function ActivityJobsContainer({
   showHistory,
+  canManageSystemSettings,
 }: {
   showHistory: boolean;
+  /** Whether the viewer may cancel runs shared by every user. */
+  canManageSystemSettings: boolean;
 }) {
   const client = useClient();
   const t = useTranslate();
@@ -245,6 +248,7 @@ export const ActivityJobsContainer = memo(function ActivityJobsContainer({
     historyHasMore,
     filters,
     busyRunIds,
+    canManageSystemSettings,
     onFiltersChange: setFilters,
     onLoadMore,
     onControl: (run, control) => void onControl(run, control),

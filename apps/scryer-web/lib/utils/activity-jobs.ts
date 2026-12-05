@@ -448,7 +448,24 @@ export const JOB_RUN_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   JOB_RUN_NOT_PAUSED: "activity.jobs.refusal.notPaused",
   JOB_RUN_CANCEL_REQUESTED: "activity.jobs.refusal.cancelRequested",
   JOB_RUN_CONTROL_DENIED: "activity.jobs.refusal.controlDenied",
+  JOB_RUN_SHARED_CANCEL_DENIED: "activity.jobs.refusal.sharedCancelDenied",
 };
+
+/**
+ * Runs whose work serves every user. Only a system-settings manager may
+ * cancel one, the user who started it included; the server refuses anyone
+ * else with `JOB_RUN_SHARED_CANCEL_DENIED`.
+ */
+const SHARED_CANCEL_JOB_KEYS: ReadonlySet<string> = new Set(["LIST_SYNC"]);
+
+/** Whether the viewer is offered cancel for a run that declares it. */
+export function jobRunCancelOffered(
+  run: Pick<ActivityJobRun, "jobKey" | "controls">,
+  canManageSystemSettings: boolean,
+): boolean {
+  if (!run.controls.cancellable) return false;
+  return canManageSystemSettings || !SHARED_CANCEL_JOB_KEYS.has(run.jobKey);
+}
 
 /** The translation key for the reason a run control was refused, if known. */
 export function jobRunRefusalKey(error: unknown): string | null {

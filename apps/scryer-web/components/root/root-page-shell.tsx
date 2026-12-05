@@ -529,6 +529,7 @@ function MainContent({
         <ActivityJobsContainer
           key="activity-jobs"
           showHistory={canManageSystemSettings}
+          canManageSystemSettings={canManageSystemSettings}
         />
       );
     }

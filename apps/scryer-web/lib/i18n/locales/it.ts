@@ -7620,6 +7620,7 @@ const it: LocaleDictionary = {
   "activity.jobs.refusal.notPaused": "Questo job non è in pausa.",
   "activity.jobs.refusal.cancelRequested": "L’annullamento di questo job è già in corso.",
   "activity.jobs.refusal.controlDenied": "Solo chi ha avviato questo job o un amministratore può modificarlo.",
+  "activity.jobs.refusal.sharedCancelDenied": "Questo job viene eseguito per tutti gli utenti, quindi solo un amministratore può annullarlo.",
   "activity.jobs.outcome.cancelled": "Annullato",
   "activity.jobs.outcome.abandoned": "Interrotto senza riportare un risultato",
   "activity.importFilter.pending": "In sospeso",

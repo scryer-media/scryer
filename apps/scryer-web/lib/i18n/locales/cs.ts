@@ -4416,6 +4416,7 @@ const cs: LocaleDictionary = {
   "activity.jobs.refusal.notPaused": "Tato úloha není pozastavená.",
   "activity.jobs.refusal.cancelRequested": "Tato úloha se už ruší.",
   "activity.jobs.refusal.controlDenied": "Tuto úlohu může změnit jen ten, kdo ji spustil, nebo správce.",
+  "activity.jobs.refusal.sharedCancelDenied": "Tato úloha běží pro všechny uživatele, proto ji může zrušit jen správce.",
   "activity.jobs.outcome.cancelled": "Zrušeno",
   "activity.jobs.outcome.abandoned": "Skončilo bez ohlášení výsledku",
   "activity.importFilter.pending": "Čeká",

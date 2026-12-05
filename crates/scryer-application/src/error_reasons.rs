@@ -5554,6 +5554,9 @@ pub mod jobs {
     pub const RUN_CANCEL_REQUESTED: &str = "JOB_RUN_CANCEL_REQUESTED";
     /// Only the run's owner or a system-settings manager may control it.
     pub const RUN_CONTROL_DENIED: &str = "JOB_RUN_CONTROL_DENIED";
+    /// The run is shared by every user, so only a system-settings manager may
+    /// cancel it, its owner included.
+    pub const RUN_SHARED_CANCEL_DENIED: &str = "JOB_RUN_SHARED_CANCEL_DENIED";
     /// The run's work ended without reporting an outcome.
     pub const RUN_ABANDONED: &str = "JOB_RUN_ABANDONED";
     /// The run stopped because a cancel was asked for.
@@ -5614,6 +5617,7 @@ pub mod jobs {
         RUN_NOT_PAUSED,
         RUN_CANCEL_REQUESTED,
         RUN_CONTROL_DENIED,
+        RUN_SHARED_CANCEL_DENIED,
         RUN_ABANDONED,
         RUN_CANCELLED,
     ];

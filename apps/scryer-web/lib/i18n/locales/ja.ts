@@ -7563,6 +7563,7 @@ const ja: LocaleDictionary = {
   "activity.jobs.refusal.notPaused": "このジョブは一時停止されていません。",
   "activity.jobs.refusal.cancelRequested": "このジョブはすでにキャンセル中です。",
   "activity.jobs.refusal.controlDenied": "このジョブを変更できるのは、開始したユーザーまたは管理者のみです。",
+  "activity.jobs.refusal.sharedCancelDenied": "このジョブはすべてのユーザーのために実行されるため、キャンセルできるのは管理者のみです。",
   "activity.jobs.outcome.cancelled": "キャンセル済み",
   "activity.jobs.outcome.abandoned": "結果を報告せずに停止しました",
   "activity.importFilter.pending": "保留中",

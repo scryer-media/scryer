@@ -13,6 +13,7 @@ import {
   JOB_STARTER_KEYS,
   JOB_STATE_FILTER_KEYS,
   JOB_TRIGGER_SOURCE_KEYS,
+  jobRunCancelOffered,
   jobRunErrorMessage,
   jobRunOutcomeKey,
   jobRunRefusalKey,
@@ -209,8 +210,16 @@ test("history leaves service passes out unless shown or their kind is chosen", (
     completedAt: "2026-12-01T10:05:00Z",
     servicePass: true,
   });
-  const state = { active: [run({ id: "walk-1", jobKey: "WANTED_WALK" })], history: [] };
-  const hidden = applyActivityJobEvent(state, walk, EMPTY_ACTIVITY_JOB_FILTERS, true);
+  const state = {
+    active: [run({ id: "walk-1", jobKey: "WANTED_WALK" })],
+    history: [],
+  };
+  const hidden = applyActivityJobEvent(
+    state,
+    walk,
+    EMPTY_ACTIVITY_JOB_FILTERS,
+    true,
+  );
   assert.deepEqual(hidden.active, []);
   assert.deepEqual(hidden.history, []);
   const shown = applyActivityJobEvent(
@@ -219,8 +228,18 @@ test("history leaves service passes out unless shown or their kind is chosen", (
     { ...EMPTY_ACTIVITY_JOB_FILTERS, servicePasses: true },
     true,
   );
-  assert.deepEqual(shown.history.map((candidate) => candidate.id), ["walk-1"]);
-  assert.equal(normalizeActivityJobRun({ id: "x", jobKey: "WANTED_WALK", servicePass: true })?.servicePass, true);
+  assert.deepEqual(
+    shown.history.map((candidate) => candidate.id),
+    ["walk-1"],
+  );
+  assert.equal(
+    normalizeActivityJobRun({
+      id: "x",
+      jobKey: "WANTED_WALK",
+      servicePass: true,
+    })?.servicePass,
+    true,
+  );
 });
 
 test("a late progress event does not bring an ended run back", () => {
@@ -287,6 +306,10 @@ test("run control refusals are said in translation, whatever their error code", 
     "activity.jobs.refusal.controlDenied",
   );
   assert.equal(
+    jobRunRefusalKey(refusal("UNAUTHORIZED", "JOB_RUN_SHARED_CANCEL_DENIED")),
+    "activity.jobs.refusal.sharedCancelDenied",
+  );
+  assert.equal(
     jobRunErrorMessage(
       refusal("VALIDATION_ERROR", "JOB_RUN_NOT_PAUSABLE"),
       t,
@@ -323,4 +346,23 @@ test("every key the section uses has English text", () => {
       assert.ok(Object.hasOwn(dictionary, key), `missing ${key}`);
     }
   }
+});
+
+test("the shared list sync run offers cancel only to a system settings manager", () => {
+  const cancellable = { cancellable: true, pausable: false };
+  const listSync = { jobKey: "LIST_SYNC", controls: cancellable } as const;
+  assert.equal(jobRunCancelOffered(listSync, false), false);
+  assert.equal(jobRunCancelOffered(listSync, true), true);
+  // Every other run keeps its owner's cancel.
+  const scan = {
+    jobKey: "LIBRARY_SCAN_MOVIES",
+    controls: cancellable,
+  } as const;
+  assert.equal(jobRunCancelOffered(scan, false), true);
+  // A run that declares no cancel offers none to anyone.
+  const fixed = {
+    jobKey: "LIST_SYNC",
+    controls: { cancellable: false, pausable: false },
+  } as const;
+  assert.equal(jobRunCancelOffered(fixed, true), false);
 });

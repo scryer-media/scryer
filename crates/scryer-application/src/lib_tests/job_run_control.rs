@@ -142,6 +142,47 @@ async fn only_the_owner_or_a_system_settings_manager_may_control_a_run() {
 }
 
 #[tokio::test]
+async fn only_a_system_settings_manager_may_cancel_the_shared_list_sync_run() {
+    let (app, _) = app_with_recorded_runs();
+    let owner = owner();
+    let handle = app
+        .register_job_run(
+            JobRunRegistration::new(
+                JobKey::ListSync,
+                JobTriggerSource::Manual,
+                DomainEventActor::from(&owner),
+            )
+            .run_id("control-list-sync")
+            .owner(Some(owner.id.clone()))
+            .cancellable(),
+        )
+        .await
+        .unwrap();
+
+    // The user who started it may not stop it for everyone else.
+    assert_eq!(
+        reason_of(app.cancel_job_run(&owner, "control-list-sync").await),
+        Some(reasons::RUN_SHARED_CANCEL_DENIED)
+    );
+    assert!(!handle.cancellation().is_cancelled());
+
+    let run = app
+        .cancel_job_run(&test_admin_user(), "control-list-sync")
+        .await
+        .unwrap();
+    assert_eq!(run.status, JobRunStatus::Cancelling);
+    assert!(handle.cancellation().is_cancelled());
+
+    handle
+        .finish(JobRunOutcome::Cancelled {
+            summary_text: None,
+            summary_json: None,
+        })
+        .await
+        .unwrap();
+}
+
+#[tokio::test]
 async fn an_owner_sees_the_runs_they_may_cancel_and_no_one_elses() {
     let (app, _) = app_with_recorded_runs();
     let owner = owner();

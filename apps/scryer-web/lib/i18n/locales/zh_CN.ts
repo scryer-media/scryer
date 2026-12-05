@@ -7078,6 +7078,7 @@ const zh_CN: LocaleDictionary = {
   "activity.jobs.refusal.notPaused": "该任务未暂停。",
   "activity.jobs.refusal.cancelRequested": "该任务已在取消中。",
   "activity.jobs.refusal.controlDenied": "只有启动该任务的人或管理员可以更改它。",
+  "activity.jobs.refusal.sharedCancelDenied": "该任务为所有用户运行，因此只有管理员可以取消它。",
   "activity.jobs.outcome.cancelled": "已取消",
   "activity.jobs.outcome.abandoned": "未报告结果即停止",
   "activity.importFilter.pending": "待处理",

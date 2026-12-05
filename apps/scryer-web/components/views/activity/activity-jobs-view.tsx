@@ -22,6 +22,7 @@ import {
   JOB_STATE_FILTERS,
   JOB_TRIGGER_SOURCE_KEYS,
   jobKindFacet,
+  jobRunCancelOffered,
   jobRunOutcomeKey,
   type ActivityJobFilters,
   type ActivityJobRun,
@@ -54,6 +55,8 @@ export type ActivityJobsViewState = {
   historyHasMore: boolean;
   filters: ActivityJobFilters;
   busyRunIds: ReadonlySet<string>;
+  /** Whether the viewer may manage system settings, for shared runs' cancel. */
+  canManageSystemSettings: boolean;
   onFiltersChange: (filters: ActivityJobFilters) => void;
   onLoadMore: () => void;
   onControl: (run: ActivityJobRun, control: JobRunControl) => void;
@@ -130,10 +133,12 @@ function progressPercent(run: ActivityJobRun): number | null {
 const RunningJobRow = memo(function RunningJobRow({
   run,
   busy,
+  canManageSystemSettings,
   onControl,
 }: {
   run: ActivityJobRun;
   busy: boolean;
+  canManageSystemSettings: boolean;
   onControl: ActivityJobsViewState["onControl"];
 }) {
   const t = useTranslate();
@@ -200,7 +205,7 @@ const RunningJobRow = memo(function RunningJobRow({
               {t("activity.jobs.resume")}
             </Button>
           )}
-          {run.controls.cancellable && !cancelling && (
+          {jobRunCancelOffered(run, canManageSystemSettings) && !cancelling && (
             <Button
               id={`${rowId}-cancel`}
               variant="destructive"
@@ -469,19 +474,13 @@ const ServiceRow = memo(function ServiceRow({
         )}
       </div>
       {service.state === "FAILING" && service.lastError && (
-        <p className="w-full text-xs text-destructive">
-          {service.lastError}
-        </p>
+        <p className="w-full text-xs text-destructive">{service.lastError}</p>
       )}
     </li>
   );
 });
 
-function ServicesCard({
-  services,
-}: {
-  services: readonly ServiceStatus[];
-}) {
+function ServicesCard({ services }: { services: readonly ServiceStatus[] }) {
   const t = useTranslate();
   return (
     <Card className="rounded-[14px] border-[var(--scry-border2)] shadow-none">
@@ -526,6 +525,7 @@ export const ActivityJobsView = memo(function ActivityJobsView({
     historyHasMore,
     filters,
     busyRunIds,
+    canManageSystemSettings,
     onFiltersChange,
     onLoadMore,
     onControl,
@@ -555,6 +555,7 @@ export const ActivityJobsView = memo(function ActivityJobsView({
                   key={run.id}
                   run={run}
                   busy={busyRunIds.has(run.id)}
+                  canManageSystemSettings={canManageSystemSettings}
                   onControl={onControl}
                 />
               ))}

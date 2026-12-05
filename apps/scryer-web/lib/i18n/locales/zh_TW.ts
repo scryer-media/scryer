@@ -4147,6 +4147,7 @@ const zh_TW: LocaleDictionary = {
   "activity.jobs.refusal.notPaused": "此工作未暫停。",
   "activity.jobs.refusal.cancelRequested": "此工作已在取消中。",
   "activity.jobs.refusal.controlDenied": "只有啟動此工作的人或管理員可以變更。",
+  "activity.jobs.refusal.sharedCancelDenied": "此工作為所有使用者執行，因此只有管理員可以取消。",
   "activity.jobs.outcome.cancelled": "已取消",
   "activity.jobs.outcome.abandoned": "未回報結果即停止",
   "activity.importFilter.pending": "待處理",
