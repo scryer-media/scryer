@@ -247,6 +247,11 @@ impl RawVisit for RawEntry {
         self.kind
             .ok_or_else(|| io::ErrorKind::PermissionDenied.into())
     }
+    fn len(&self) -> io::Result<u64> {
+        self.stat
+            .map(|stat| stat.len)
+            .ok_or_else(|| io::ErrorKind::PermissionDenied.into())
+    }
 }
 
 impl DiskBackend for Scripted {
@@ -2723,6 +2728,39 @@ mod system {
         let disk = Disk::with_seams(Arc::new(SystemBackend), Arc::new(SystemClock));
         disk.set_volumes([(root.to_path_buf(), VolumeClass::LibraryRoot)]);
         disk
+    }
+
+    /// A visited entry's length is its own: a file's bytes, a link's own
+    /// size rather than its target's, and an error, not a panic, for an
+    /// entry gone since the listing.
+    #[test]
+    fn a_visited_entry_reports_its_own_length() {
+        let temp = tempfile::tempdir().expect("temp dir");
+        let disk = real(temp.path());
+        let folder = temp.path().join("Invented Show (2031)");
+        std::fs::create_dir(&folder).unwrap();
+        std::fs::write(folder.join("invented.mkv"), vec![0u8; 4096]).unwrap();
+        std::fs::write(folder.join("gone.nfo"), b"x").unwrap();
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(folder.join("invented.mkv"), folder.join("link.mkv")).unwrap();
+
+        let entries = disk.entries_blocking(&folder, |_| true).unwrap();
+        let entry = |name: &str| entries.iter().find(|entry| entry.name() == name).unwrap();
+        assert_eq!(entry("invented.mkv").len().unwrap(), 4096);
+        #[cfg(unix)]
+        {
+            let own = std::fs::symlink_metadata(folder.join("link.mkv"))
+                .unwrap()
+                .len();
+            assert_ne!(own, 4096);
+            assert_eq!(entry("link.mkv").len().unwrap(), own);
+        }
+        std::fs::remove_file(folder.join("gone.nfo")).unwrap();
+        let gone = entry("gone.nfo").len();
+        #[cfg(unix)]
+        assert_eq!(gone.unwrap_err().reason(), reason::DISK_PATH_MISSING);
+        #[cfg(windows)]
+        let _ = gone;
     }
 
     #[test]

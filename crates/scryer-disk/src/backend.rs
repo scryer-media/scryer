@@ -143,6 +143,8 @@ pub(crate) trait RawVisit: Send + Sync {
     /// The listing's own kind where it carries one, else one probe that
     /// does not follow a link.
     fn kind(&self) -> io::Result<EntryKind>;
+    /// The entry's own length; a link is not followed.
+    fn len(&self) -> io::Result<u64>;
 }
 
 impl RawVisit for std::fs::DirEntry {
@@ -161,6 +163,12 @@ impl RawVisit for std::fs::DirEntry {
         } else {
             EntryKind::Other
         })
+    }
+
+    /// On Windows the directory entry carries the length, so this makes no
+    /// call; on unix it is one `fstatat` with `AT_SYMLINK_NOFOLLOW`.
+    fn len(&self) -> io::Result<u64> {
+        self.metadata().map(|metadata| metadata.len())
     }
 }
 

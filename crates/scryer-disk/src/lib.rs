@@ -508,6 +508,13 @@ impl Visited {
     pub fn kind(&self) -> Result<EntryKind, DiskError> {
         (self.raw.kind()).map_err(|error| DiskError::new(DiskVerb::Read, &self.path, error))
     }
+
+    /// The entry's own length, a link's included: a link is never followed.
+    /// Windows answers from the listing; unix makes one probe per call. An
+    /// entry removed since the listing fails on unix.
+    pub fn len(&self) -> Result<u64, DiskError> {
+        (self.raw.len()).map_err(|error| DiskError::new(DiskVerb::Read, &self.path, error))
+    }
 }
 
 /// Pass each entry of the open directory `dir` to `each` until it stops.
