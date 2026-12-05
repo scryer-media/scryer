@@ -35,16 +35,22 @@
 //! is not Scryer's, followed by the directories that leaves empty, up to the
 //! connection's own (for title posters, up to `server-posters` itself); and,
 //! once a connection is deleted, to that connection's own directory under
-//! `item-originals` and `server-posters`, then `server-posters` when empty.
+//! `item-originals` and `server-posters`, then `server-posters` when empty;
+//! and, once per engine before its first write, to the disk service's
+//! atomic-write staging files a crash left behind (see
+//! [`sweep_crash_leftovers`]).
 //! A title master is replaced only by an atomic rename. It is removed, with
 //! its temp sibling, only for a title that was deleted or whose poster state
 //! housekeeping has just purged, and only after that commit.
 
+use std::ffi::OsStr;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
-use scryer_application::disk::{Access, Disk, DiskError, IfPresent, Removal, Remove, Replace};
+use scryer_application::disk::{
+    Access, Disk, DiskError, EntryKind, IfPresent, Removal, Remove, Replace,
+};
 
 use async_trait::async_trait;
 use scryer_application::overlays::{
@@ -103,6 +109,8 @@ pub struct OverlayEngine {
     processor: HttpTitleImageProcessor,
     /// Slots for images drawn while a request waits.
     request_renders: Arc<tokio::sync::Semaphore>,
+    /// Set once the crash-leftover sweep has run; every write waits on it.
+    swept: tokio::sync::OnceCell<()>,
 }
 
 /// Images drawn for requests at once: dated posters and previews. Each is
@@ -144,7 +152,33 @@ impl OverlayEngine {
             request_renders: Arc::new(tokio::sync::Semaphore::new(request_render_slots(
                 std::thread::available_parallelism().map_or(1, |n| n.get()),
             ))),
+            swept: tokio::sync::OnceCell::new(),
         }
+    }
+
+    /// Wait until the crash-leftover sweep has run, running it on the first
+    /// call. Every write into the overlay directories calls this first, so
+    /// the sweep finishes before this engine starts any write, and writes
+    /// that arrive meanwhile wait for it.
+    async fn swept(&self) {
+        self.swept
+            .get_or_init(|| async {
+                let swept = sweep_crash_leftovers(&self.root).await;
+                if swept.removed > 0 {
+                    tracing::info!(
+                        removed = swept.removed,
+                        "removed staging files a crash left in the overlay directories"
+                    );
+                }
+                if swept.failed > 0 {
+                    tracing::warn!(
+                        failed = swept.failed,
+                        "could not list or remove every staging file a crash left in the \
+                         overlay directories"
+                    );
+                }
+            })
+            .await;
     }
 
     fn masters_dir(&self) -> PathBuf {
@@ -153,11 +187,11 @@ impl OverlayEngine {
 
     /// Logos uploaded for collection posters, one PNG per list.
     fn collection_logos_dir(&self) -> PathBuf {
-        self.root.join("collection-logos")
+        self.root.join(COLLECTION_LOGOS_DIR)
     }
 
     fn output_dir(&self, title_id: &str) -> AppResult<PathBuf> {
-        Ok(self.root.join("output").join(checked_title_id(title_id)?))
+        Ok(self.root.join(OUTPUT_DIR).join(checked_title_id(title_id)?))
     }
 
     /// The directory and file name of a captured season or episode image.
@@ -234,6 +268,10 @@ impl OverlayEngine {
 
 /// Title poster masters, one file per title.
 const MASTERS_DIR: &str = "masters";
+/// Uploaded collection logos, one file per list.
+const COLLECTION_LOGOS_DIR: &str = "collection-logos";
+/// Served copies, one directory per title.
+const OUTPUT_DIR: &str = "output";
 /// Captured season and episode images, one directory per connection.
 const ITEM_ORIGINALS_DIR: &str = "item-originals";
 /// Title posters kept by earlier builds, one directory per connection.
@@ -346,6 +384,131 @@ async fn remove_tree(target: PathBuf) -> AppResult<()> {
         .map_err(|error| io_error("remove", &target, error))
 }
 
+/// What a crash-leftover sweep did.
+#[derive(Debug, Default, PartialEq, Eq)]
+pub(crate) struct Swept {
+    /// Staging files removed.
+    pub(crate) removed: usize,
+    /// Directories that could not be listed and staging files that could
+    /// not be removed; each is left as it was.
+    pub(crate) failed: usize,
+}
+
+/// Whether `name` is one the disk service's atomic write gives its staging
+/// file: `.scryer-`, nine lowercase hex digits, `.partial`, and nothing else.
+fn is_staging_name(name: &OsStr) -> bool {
+    name.to_str()
+        .and_then(|name| name.strip_prefix(".scryer-"))
+        .and_then(|name| name.strip_suffix(".partial"))
+        .is_some_and(|hex| {
+            hex.len() == 9
+                && hex
+                    .bytes()
+                    .all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
+        })
+}
+
+/// One directory's entries the sweep acts on.
+#[derive(Default)]
+struct SweepListing {
+    /// Regular files with a staging name.
+    leftovers: Vec<PathBuf>,
+    /// Directories whose names `descend` accepts.
+    dirs: Vec<PathBuf>,
+    failed: usize,
+}
+
+/// List `dir` once: regular files with a staging name when `leftovers` is
+/// set, and the directories whose names `descend` accepts. Kinds are read
+/// only for those names, from the listing where it carries them. A missing
+/// directory lists as empty.
+async fn sweep_listing(dir: PathBuf, leftovers: bool, descend: fn(&str) -> bool) -> SweepListing {
+    let disk = Disk::process();
+    let listed = disk.visit(
+        dir,
+        SweepListing::default(),
+        move |listing: &mut SweepListing, entry| {
+            let Ok(entry) = entry else {
+                listing.failed += 1;
+                return ControlFlow::Continue(());
+            };
+            let name = entry.name();
+            let wanted = if leftovers && is_staging_name(name) {
+                EntryKind::File
+            } else if name.to_str().is_some_and(descend) {
+                EntryKind::Directory
+            } else {
+                return ControlFlow::Continue(());
+            };
+            match entry.kind() {
+                Ok(kind) if kind != wanted => {}
+                Ok(EntryKind::File) => listing.leftovers.push(entry.into_path()),
+                Ok(_) => listing.dirs.push(entry.into_path()),
+                Err(_) => listing.failed += 1,
+            }
+            ControlFlow::Continue(())
+        },
+    );
+    match listed.await.if_present() {
+        Ok(listing) => listing.unwrap_or_default(),
+        Err(_) => SweepListing {
+            failed: 1,
+            ..SweepListing::default()
+        },
+    }
+}
+
+/// Remove the staging files the disk service's atomic write leaves when the
+/// process dies between writing one and renaming it into place. Only
+/// regular files named `.scryer-<nine lowercase hex>.partial`, and only in
+/// the directories this engine writes into: `masters`, `collection-logos`,
+/// each `output/{title_id}` and each `item-originals/{connection_id}/{kind}`.
+/// Nothing deeper is listed, and only names a checked id or kind could have
+/// are descended into. Each listing reads the directory once; a file is
+/// removed by name, as a file, never followed.
+///
+/// No write of this process can own one of these files while this runs:
+/// the engine is the only writer under `overlays`, and it runs this before
+/// its first write and holds every write until it is done. When nothing is
+/// found it removes nothing and writes nothing.
+pub(crate) async fn sweep_crash_leftovers(root: &Path) -> Swept {
+    fn none(_: &str) -> bool {
+        false
+    }
+    fn checked_id(name: &str) -> bool {
+        checked_title_id(name).is_ok()
+    }
+    fn item_kind(name: &str) -> bool {
+        ItemArtworkKind::parse(name).is_some()
+    }
+
+    let mut swept = Swept::default();
+    let mut targets = vec![root.join(MASTERS_DIR), root.join(COLLECTION_LOGOS_DIR)];
+    let outputs = sweep_listing(root.join(OUTPUT_DIR), false, checked_id).await;
+    swept.failed += outputs.failed;
+    targets.extend(outputs.dirs);
+    let connections = sweep_listing(root.join(ITEM_ORIGINALS_DIR), false, checked_id).await;
+    swept.failed += connections.failed;
+    for connection in connections.dirs {
+        let kinds = sweep_listing(connection, false, item_kind).await;
+        swept.failed += kinds.failed;
+        targets.extend(kinds.dirs);
+    }
+    let disk = Disk::process();
+    for dir in targets {
+        let listing = sweep_listing(dir, true, none).await;
+        swept.failed += listing.failed;
+        for leftover in listing.leftovers {
+            match disk.remove(&leftover, Remove::File).await {
+                Ok(Removal::Removed) => swept.removed += 1,
+                Ok(Removal::AlreadyAbsent) => {}
+                Err(_) => swept.failed += 1,
+            }
+        }
+    }
+    swept
+}
+
 #[async_trait]
 impl PosterOverlayEngine for OverlayEngine {
     async fn fetch_source(&self, source_url: &str) -> AppResult<Vec<u8>> {
@@ -362,6 +525,7 @@ impl PosterOverlayEngine for OverlayEngine {
             .on_pool("poster master encode", move |_| encode_master(&fetched))
             .await?;
         let dir = self.masters_dir();
+        self.swept().await;
         // The master is returned as well, so the disk write takes a copy.
         write_atomic(&dir, &name, master.clone()).await?;
         Ok(StoredOriginal {
@@ -452,6 +616,7 @@ impl PosterOverlayEngine for OverlayEngine {
                 normalize_collection_logo(&bytes)
             })
             .await?;
+        self.swept().await;
         write_atomic(&self.collection_logos_dir(), &name, png).await
     }
 
@@ -523,6 +688,7 @@ impl PosterOverlayEngine for OverlayEngine {
         if variants.is_empty() {
             return Ok(());
         }
+        self.swept().await;
         // Smaller variants first: `full.avif` landing last means a complete
         // set exists whenever the full-size output does.
         for variant in [
@@ -589,6 +755,7 @@ impl PosterOverlayEngine for OverlayEngine {
     ) -> AppResult<()> {
         refuse_marked(&bytes)?;
         let (dir, name) = self.item_original_path(connection_id, kind, entity_id)?;
+        self.swept().await;
         write_atomic(&dir, &name, bytes).await
     }
 
@@ -852,5 +1019,184 @@ mod request_slot_tests {
             .unwrap();
         assert!(released < extra_started, "{order:?}");
         assert_eq!(engine.request_renders.available_permits(), slots);
+    }
+}
+
+#[cfg(test)]
+mod sweep_tests {
+    use std::collections::BTreeSet;
+
+    use super::*;
+
+    struct NoFetch;
+
+    #[async_trait]
+    impl OverlaySourceFetch for NoFetch {
+        async fn fetch(&self, _source_url: &str) -> AppResult<Vec<u8>> {
+            Err(AppError::Repository("no fetch in these tests".into()))
+        }
+    }
+
+    fn put(path: &Path) {
+        std::fs::create_dir_all(path.parent().unwrap()).unwrap();
+        std::fs::write(path, b"synthetic").unwrap();
+    }
+
+    /// Every file under `root`, relative to it.
+    fn files(root: &Path) -> BTreeSet<String> {
+        fn walk(root: &Path, dir: &Path, out: &mut BTreeSet<String>) {
+            for entry in std::fs::read_dir(dir).unwrap() {
+                let path = entry.unwrap().path();
+                if path.is_symlink() || !path.is_dir() {
+                    let relative = path.strip_prefix(root).unwrap();
+                    out.insert(relative.to_string_lossy().replace('\\', "/"));
+                } else {
+                    walk(root, &path, out);
+                }
+            }
+        }
+        let mut out = BTreeSet::new();
+        if root.exists() {
+            walk(root, root, &mut out);
+        }
+        out
+    }
+
+    const LEFTOVERS: [&str; 5] = [
+        "masters/.scryer-0a1b2c3d4.partial",
+        "collection-logos/.scryer-fedcba987.partial",
+        "output/title-1/.scryer-00000000a.partial",
+        "item-originals/conn-1/season/.scryer-abcdef012.partial",
+        "item-originals/conn-1/episode/.scryer-999999999.partial",
+    ];
+
+    /// Names and places the sweep must leave alone.
+    const KEPT: [&str; 17] = [
+        "masters/title-1.avif",
+        "masters/.scryer-0a1b2c3d.partial",
+        "masters/.scryer-0a1b2c3d4e.partial",
+        // Not a case twin of a leftover: some filesystems fold case.
+        "masters/.scryer-ABCDEF012.partial",
+        "masters/.scryer-0a1b2c3d4.tmp",
+        "masters/.scryer-0a1b2c3d4.partial.bak",
+        "masters/x.scryer-0a1b2c3d4.partial",
+        "masters/.scryer-0a1b2c3g4.partial",
+        "masters/.scry-sf-0a1b2c3d4.partial",
+        "masters/.scryer-123456789.partial/inside",
+        "output/title-1/full.avif",
+        "output/title-1/deeper/.scryer-333333333.partial",
+        ".scryer-111111111.partial",
+        "server-posters/conn-1/title-1/.scryer-222222222.partial",
+        "item-originals/conn-1/.scryer-444444444.partial",
+        "item-originals/conn-1/other/.scryer-555555555.partial",
+        "output/.scryer-777777777.partial",
+    ];
+
+    #[tokio::test]
+    async fn removes_only_staging_files_in_the_directories_the_engine_writes() {
+        let data = tempfile::tempdir().unwrap();
+        let root = data.path().join("overlays");
+        for name in LEFTOVERS.iter().chain(&KEPT) {
+            put(&root.join(name));
+        }
+        // Next to the overlay directory, not in it.
+        put(&data.path().join(".scryer-666666666.partial"));
+        #[cfg(unix)]
+        std::os::unix::fs::symlink(
+            root.join("masters/title-1.avif"),
+            root.join("collection-logos/.scryer-bbbbbbbbb.partial"),
+        )
+        .unwrap();
+
+        let swept = sweep_crash_leftovers(&root).await;
+
+        assert_eq!(
+            swept,
+            Swept {
+                removed: LEFTOVERS.len(),
+                failed: 0
+            }
+        );
+        let mut expected: BTreeSet<String> = KEPT.iter().map(|name| name.to_string()).collect();
+        #[cfg(unix)]
+        expected.insert("collection-logos/.scryer-bbbbbbbbb.partial".into());
+        assert_eq!(files(&root), expected);
+        assert!(data.path().join(".scryer-666666666.partial").exists());
+    }
+
+    #[tokio::test]
+    async fn with_nothing_to_remove_it_removes_and_creates_nothing() {
+        let data = tempfile::tempdir().unwrap();
+        let root = data.path().join("overlays");
+        assert_eq!(sweep_crash_leftovers(&root).await, Swept::default());
+        assert!(!root.exists(), "a missing overlay directory stays missing");
+
+        for name in KEPT {
+            put(&root.join(name));
+        }
+        let before = files(&root);
+        assert_eq!(sweep_crash_leftovers(&root).await, Swept::default());
+        assert_eq!(files(&root), before);
+    }
+
+    #[cfg(unix)]
+    #[tokio::test]
+    async fn a_staging_file_that_cannot_be_removed_is_counted_and_kept() {
+        use std::os::unix::fs::PermissionsExt;
+
+        let data = tempfile::tempdir().unwrap();
+        let root = data.path().join("overlays");
+        let masters = root.join(MASTERS_DIR);
+        put(&masters.join(".scryer-0a1b2c3d4.partial"));
+        put(&root.join("collection-logos/.scryer-fedcba987.partial"));
+        std::fs::set_permissions(&masters, std::fs::Permissions::from_mode(0o555)).unwrap();
+        // A user who can still create files here can remove them too, and
+        // the failure cannot be produced.
+        let writable = std::fs::write(masters.join("probe"), b"").is_ok();
+
+        let swept = sweep_crash_leftovers(&root).await;
+        std::fs::set_permissions(&masters, std::fs::Permissions::from_mode(0o755)).unwrap();
+
+        if writable {
+            return;
+        }
+        assert_eq!(
+            swept,
+            Swept {
+                removed: 1,
+                failed: 1
+            }
+        );
+        assert!(masters.join(".scryer-0a1b2c3d4.partial").exists());
+        assert!(
+            !root
+                .join("collection-logos/.scryer-fedcba987.partial")
+                .exists()
+        );
+    }
+
+    #[tokio::test]
+    async fn the_engine_sweeps_once_before_its_first_write() {
+        let data = tempfile::tempdir().unwrap();
+        let root = data.path().join("overlays");
+        put(&root.join(LEFTOVERS[0]));
+        let engine = OverlayEngine::new(data.path(), Arc::new(NoFetch)).unwrap();
+        // Reads do not sweep.
+        assert!(engine.read_original("title-1").await.unwrap().is_none());
+        assert!(root.join(LEFTOVERS[0]).exists());
+
+        let variants = || {
+            PosterOverlayVariant::ALL
+                .into_iter()
+                .map(|variant| (variant, b"synthetic".to_vec()))
+                .collect()
+        };
+        engine.write_outputs("title-1", variants()).await.unwrap();
+        assert!(!root.join(LEFTOVERS[0]).exists());
+
+        // A later write does not sweep again.
+        put(&root.join(LEFTOVERS[1]));
+        engine.write_outputs("title-2", variants()).await.unwrap();
+        assert!(root.join(LEFTOVERS[1]).exists());
     }
 }
