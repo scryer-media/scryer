@@ -17,9 +17,10 @@
 //!
 //! `--kernel NAME` (or `SCRYER_RESIZE_KERNEL=NAME`) times that kernel
 //! instead of the dispatched one; a known kernel this CPU lacks prints a
-//! `SKIP` line and exits 0. Every kernel the CPU lacks gets a `SKIP` line. A path argument adds that JPEG or PNG,
-//! when it is opaque, as one more case at widths 1280, 500, 250 and 70; that
-//! needs the `codecs` feature as well.
+//! `SKIP` line and exits 0. Every kernel the CPU lacks gets a `SKIP` line. A `-` argument reads a JPEG or PNG from
+//! standard input (`resize_harness - < poster.jpg`) and adds it, when it is
+//! opaque, as one more case at widths 1280, 500, 250 and 70; that needs the
+//! `codecs` feature as well.
 //!
 //! Every result is one line of `KEY=value` fields after a tag (`CPU`,
 //! `KERNEL`, `CHECK`, `RESULT`, `SKIP`), for scripts to collect.
@@ -40,7 +41,7 @@ const ITERATIONS: usize = 21;
 
 fn main() -> ExitCode {
     let mut kernel_name = std::env::var("SCRYER_RESIZE_KERNEL").ok();
-    let mut path = None;
+    let mut from_stdin = false;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -48,7 +49,11 @@ fn main() -> ExitCode {
             _ if arg.starts_with("--kernel=") => {
                 kernel_name = Some(arg["--kernel=".len()..].to_string());
             }
-            _ => path = Some(arg),
+            "-" => from_stdin = true,
+            _ => {
+                eprintln!("unexpected argument {arg:?}; pass an image as `-` on standard input");
+                return ExitCode::from(2);
+            }
         }
     }
 
@@ -92,8 +97,8 @@ fn main() -> ExitCode {
         Case::new("poster", photo(2000, 3000, 1), &[250, 70]),
         Case::new("still", photo(3840, 2160, 2), &[1280]),
     ];
-    if let Some(path) = path {
-        match load(&path) {
+    if from_stdin {
+        match load_stdin() {
             Ok(picture) if picture.is_opaque() => {
                 cases.push(Case::new("file", picture, &[1280, 500, 250, 70]));
             }
@@ -322,13 +327,18 @@ fn translucent(width: u32, height: u32, seed: u32) -> Rgba8 {
 }
 
 #[cfg(not(feature = "codecs"))]
-fn load(_: &str) -> Result<Rgba8, String> {
+fn load_stdin() -> Result<Rgba8, String> {
     Err("needs-codecs-feature".into())
 }
 
 #[cfg(feature = "codecs")]
-fn load(path: &str) -> Result<Rgba8, String> {
-    let bytes = std::fs::read(path).map_err(|e| format!("unreadable:{}", e.kind()))?;
+fn load_stdin() -> Result<Rgba8, String> {
+    use std::io::Read;
+    let mut bytes = Vec::new();
+    std::io::stdin()
+        .lock()
+        .read_to_end(&mut bytes)
+        .map_err(|e| format!("unreadable:{}", e.kind()))?;
     let max = 100_000_000;
     let decoded = if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
         scryer_image_processing::jpeg::decode_jpeg(&bytes, max)
