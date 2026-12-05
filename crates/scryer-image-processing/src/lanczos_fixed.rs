@@ -904,9 +904,7 @@ impl Target {
         let slot = (y % self.ring_rows) * len;
         let filtered = &mut self.ring[slot..slot + len];
         match (&self.across, self.passes.across) {
-            (Some(AcrossTaps::Bytes(taps)), Across::Bytes { four, three })
-                if S >= stop::ACROSS =>
-            {
+            (Some(AcrossTaps::Bytes(taps)), Across::Bytes { four, three }) if S >= stop::ACROSS => {
                 if self.lanes == 4 {
                     four(taps, source, filtered)
                 } else {

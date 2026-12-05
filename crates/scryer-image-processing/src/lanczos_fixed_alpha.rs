@@ -539,7 +539,11 @@ mod neon {
     ) {
         let len = out.len();
         assert!(weights.len() >= rows.len());
-        assert!(rows.iter().chain(&whole_row).all(|&r| r + 2 * len <= ring.len()));
+        assert!(
+            rows.iter()
+                .chain(&whole_row)
+                .all(|&r| r + 2 * len <= ring.len())
+        );
         let base = ring.as_ptr();
         let mut x = 0;
         // SAFETY: every read is below `2 * len` past a row's start, inside
@@ -598,7 +602,12 @@ mod neon {
                     vandq_u32(vcvtq_u32_f32(vminq_f32(v, scale)), keep)
                 };
                 let alpha_byte = vcvtq_u32_f32(vaddq_f32(vmulq_f32(a, to_byte), half));
-                [level(s.0), level(s.1), level(s.2), vandq_u32(alpha_byte, keep)]
+                [
+                    level(s.0),
+                    level(s.1),
+                    level(s.2),
+                    vandq_u32(alpha_byte, keep),
+                ]
             };
             while x + 8 <= pixels {
                 let p = sums.as_ptr().add(x * 4);

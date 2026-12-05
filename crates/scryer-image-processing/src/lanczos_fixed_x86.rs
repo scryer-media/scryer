@@ -1035,11 +1035,7 @@ mod avx512 {
     ///
     /// The host has AVX-512F, BW and VL.
     #[inline(always)]
-    pub(super) unsafe fn across<const O: usize>(
-        taps: &PairedTaps,
-        pairs: &[i16],
-        out: &mut [i16],
-    ) {
+    pub(super) unsafe fn across<const O: usize>(taps: &PairedTaps, pairs: &[i16], out: &mut [i16]) {
         check_across::<O>(taps, pairs, out);
         let (count, len) = (taps.starts.len(), taps.len);
         let (p, w) = (pairs.as_ptr(), taps.weights.as_ptr());
@@ -1140,12 +1136,7 @@ mod avx512 {
     ///
     /// The host has AVX-512F and BW, and AVX2.
     #[inline(always)]
-    pub(super) unsafe fn down(
-        ring: &[i16],
-        rows: &[usize],
-        weights: &[i16],
-        out: &mut [u8],
-    ) {
+    pub(super) unsafe fn down(ring: &[i16], rows: &[usize], weights: &[i16], out: &mut [u8]) {
         let len = out.len();
         assert!(weights.len() >= rows.len());
         assert!(rows.iter().all(|&r| r + len <= ring.len()));
