@@ -12,6 +12,7 @@ import {
   buildQueueStatusDetail,
   downloadQueueItemIdentityKey,
 } from "@/lib/utils/download-queue";
+import { episodeQueueProgressIsIndeterminate } from "@/lib/utils/episode-download-activity";
 
 const queueStateClasses: Record<string, string> = {
   QUEUED:
@@ -307,16 +308,17 @@ export function EpisodeQueueIndicator({
   className?: string;
 }) {
   const stateKey = item.displayState;
+  const progress = queueItemProgress(item);
 
   return (
     <div className={cn("w-24", className)}>
       <ActivityProgressBar
-        percent={queueItemProgress(item).percent}
-        remainingLabel={queueItemProgress(item).remainingLabel}
+        percent={progress.percent}
+        remainingLabel={progress.remainingLabel}
         colorClass={getProgressBarColor(stateKey)}
         compact
         hideLabel
-        indeterminate={stateKey === "QUEUED"}
+        indeterminate={episodeQueueProgressIsIndeterminate(item)}
       />
     </div>
   );
