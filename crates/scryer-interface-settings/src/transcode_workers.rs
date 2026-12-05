@@ -1,7 +1,7 @@
 use async_graphql::{Context, Enum, ID, Object, Result as GqlResult, SimpleObject};
 use scryer_application::transcoding::workers::{
     self as domain,
-    check_in::{FfmpegProvision, ScratchWriteTest, WorkerDistribution, WorkerRuntime},
+    check_in::{FfmpegSource, ScratchWriteTest, WorkerDistribution, WorkerRuntime},
 };
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::types::Long;
@@ -107,10 +107,26 @@ pub enum TranscodeWorkerScratchTestValue {
 pub enum TranscodeWorkerFfmpegSourceValue {
     /// Shipped in the container distribution.
     Bundled,
-    /// Provided by the operator.
+    /// A binary the operator named in the worker's settings.
     Operator,
-    /// Not reported.
+    /// Found on the worker's search path.
+    Path,
+    /// Jellyfin's ffmpeg build.
+    Jellyfin,
+    /// Not reported, or a source this Scryer does not know.
     Unknown,
+}
+
+impl From<FfmpegSource> for TranscodeWorkerFfmpegSourceValue {
+    fn from(value: FfmpegSource) -> Self {
+        match value {
+            FfmpegSource::Bundled => Self::Bundled,
+            FfmpegSource::Operator => Self::Operator,
+            FfmpegSource::Path => Self::Path,
+            FfmpegSource::Jellyfin => Self::Jellyfin,
+            FfmpegSource::Unknown => Self::Unknown,
+        }
+    }
 }
 
 /// What is known about the newest worker release.
@@ -158,8 +174,6 @@ pub struct TranscodeWorkerCheckInPayload {
     ffmpeg_found: bool,
     /// The ffmpeg version.
     ffmpeg_version: Option<String>,
-    /// Where ffmpeg came from.
-    ffmpeg_source: TranscodeWorkerFfmpegSourceValue,
     /// Encoders the worker's ffmpeg offers.
     encoders_offered: Vec<String>,
     /// Hardware encoders that passed the worker's probe.
@@ -205,11 +219,6 @@ impl From<domain::WorkerCheckIn> for TranscodeWorkerCheckInPayload {
             scratch_below_floor: value.scratch_below_floor,
             ffmpeg_found: value.ffmpeg.found,
             ffmpeg_version: value.ffmpeg.version,
-            ffmpeg_source: match value.ffmpeg.source {
-                FfmpegProvision::Bundled => TranscodeWorkerFfmpegSourceValue::Bundled,
-                FfmpegProvision::Operator => TranscodeWorkerFfmpegSourceValue::Operator,
-                FfmpegProvision::Unknown => TranscodeWorkerFfmpegSourceValue::Unknown,
-            },
             encoders_offered: value.ffmpeg.encoders,
             hardware_encoders_passed: value.hardware_encoders_passed,
             hardware_only: value.hardware_only,
@@ -274,10 +283,10 @@ pub struct TranscodeWorkerPayload {
     /// `checkIn.healthProblems`.
     problems: Vec<TranscodeWorkerProblemPayload>,
     /// The release of the ffmpeg it chose, as `major.minor`; null when it
-    /// reported none.
+    /// reported none or the release could not be read.
     ffmpeg_release: Option<String>,
-    /// The file name of the ffmpeg binary it chose.
-    ffmpeg_binary: Option<String>,
+    /// Where the ffmpeg it chose came from.
+    ffmpeg_source: TranscodeWorkerFfmpegSourceValue,
     /// Its last check-in.
     check_in: Option<TranscodeWorkerCheckInPayload>,
 }
@@ -300,7 +309,7 @@ impl From<domain::TranscodeWorkerView> for TranscodeWorkerPayload {
             takes_jobs: value.takes_jobs,
             problems: value.problems.into_iter().map(Into::into).collect(),
             ffmpeg_release: worker.ffmpeg_release.map(|release| release.to_string()),
-            ffmpeg_binary: worker.ffmpeg_binary,
+            ffmpeg_source: worker.ffmpeg_source.into(),
             check_in: worker.check_in.map(Into::into),
         }
     }

@@ -15,7 +15,7 @@ CREATE TABLE transcode_workers (
     protocol_min_version INTEGER,
     ffmpeg_release_major INTEGER,
     ffmpeg_release_minor INTEGER,
-    ffmpeg_binary TEXT,
+    ffmpeg_source TEXT,
     current_run_id TEXT,
     check_in_json TEXT
 );

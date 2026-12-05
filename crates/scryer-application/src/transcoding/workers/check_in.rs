@@ -47,10 +47,10 @@ pub mod health {
     pub const CLOCK_SKEW: &str = "WORKER_CLOCK_SKEW";
     /// The worker cannot guard its source files against being written.
     pub const SOURCE_GUARD_UNAVAILABLE: &str = "WORKER_SOURCE_GUARD_UNAVAILABLE";
-    /// The worker's ffmpeg is older than the oldest release Scryer uses, or
-    /// reports no release number. Judged by Scryer from the check-in, not
-    /// reported by the worker; the worker is given no jobs.
-    pub const FFMPEG_BELOW_FLOOR: &str = "WORKER_FFMPEG_BELOW_FLOOR";
+    /// The worker's ffmpeg runs, but its release is older than the floor or
+    /// cannot be read. The worker is given no jobs. The link reports the same
+    /// code; Scryer also judges it from the reported release.
+    pub const FFMPEG_TOO_OLD: &str = "WORKER_FFMPEG_TOO_OLD";
 
     /// Every health code Scryer knows.
     pub const ALL: &[&str] = &[
@@ -61,7 +61,7 @@ pub mod health {
         HARDWARE_ONLY_WITHOUT_HARDWARE,
         CLOCK_SKEW,
         SOURCE_GUARD_UNAVAILABLE,
-        FFMPEG_BELOW_FLOOR,
+        FFMPEG_TOO_OLD,
     ];
 }
 
@@ -123,17 +123,46 @@ pub enum ScratchWriteTest {
     NotRun,
 }
 
-/// Where the worker's ffmpeg came from.
+/// Where the worker's ffmpeg came from (the link's `FfmpegSource`).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
-pub enum FfmpegProvision {
+pub enum FfmpegSource {
     /// Shipped in the container distribution.
     Bundled,
-    /// Provided by the operator.
+    /// A binary the operator named in the worker's settings.
     Operator,
+    /// Found on the worker's search path.
+    Path,
+    /// Jellyfin's ffmpeg build.
+    Jellyfin,
+    /// Anything else, including a value this Scryer does not know.
     #[default]
     #[serde(other)]
     Unknown,
+}
+
+impl FfmpegSource {
+    /// The source as stored.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Bundled => "bundled",
+            Self::Operator => "operator",
+            Self::Path => "path",
+            Self::Jellyfin => "jellyfin",
+            Self::Unknown => "unknown",
+        }
+    }
+
+    /// The stored source; anything unrecognised, or nothing, is unknown.
+    pub fn from_stored(value: Option<&str>) -> Self {
+        match value {
+            Some("bundled") => Self::Bundled,
+            Some("operator") => Self::Operator,
+            Some("path") => Self::Path,
+            Some("jellyfin") => Self::Jellyfin,
+            _ => Self::Unknown,
+        }
+    }
 }
 
 /// The worker's ffmpeg.
@@ -141,16 +170,16 @@ pub enum FfmpegProvision {
 #[serde(default)]
 pub struct WorkerFfmpeg {
     pub found: bool,
+    /// The version line, for people; never compared.
     pub version: Option<String>,
-    pub source: FfmpegProvision,
-    /// The release of the ffmpeg the worker chose; `None` for a build with no
-    /// release number. Stored in its own columns, not in the check-in JSON.
+    /// The release of the ffmpeg the worker chose; `None` when it cannot be
+    /// read. Stored in its own columns, not in the check-in JSON.
     #[serde(skip_serializing)]
     pub release: Option<FfmpegRelease>,
-    /// The file name of the ffmpeg binary the worker chose, never its path.
-    /// Stored in its own column, not in the check-in JSON.
+    /// Where the ffmpeg came from. Stored in its own column, not in the
+    /// check-in JSON.
     #[serde(skip_serializing)]
-    pub binary: Option<String>,
+    pub source: FfmpegSource,
     /// Encoders the worker's ffmpeg offers.
     pub encoders: Vec<String>,
 }
@@ -194,7 +223,6 @@ impl WorkerCheckIn {
             cpu_model: text(self.cpu_model),
             ffmpeg: WorkerFfmpeg {
                 version: text(self.ffmpeg.version),
-                binary: self.ffmpeg.binary.as_deref().and_then(short_name),
                 encoders: clean_list(self.ffmpeg.encoders, MAX_ENCODERS, short_name),
                 ..self.ffmpeg
             },

@@ -2,15 +2,15 @@ use async_trait::async_trait;
 use chrono::{DateTime, Utc};
 use scryer_application::AppResult;
 use scryer_application::transcoding::workers::{
-    FfmpegRelease, MAX_WORKERS, TranscodeWorker, TranscodeWorkerRepository, WorkerCheckInRecord,
-    WorkerEnrolment, limit_reached, name_taken, not_found,
+    FfmpegRelease, FfmpegSource, MAX_WORKERS, TranscodeWorker, TranscodeWorkerRepository,
+    WorkerCheckInRecord, WorkerEnrolment, limit_reached, name_taken, not_found,
 };
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore, repo_err};
 
 const WORKER_COLUMNS: &str = "id, name, enrolment_state, enrolment_expires_at, public_key, \
      created_at, revoked_at, last_heartbeat_at, worker_version, protocol_version, \
-     protocol_min_version, ffmpeg_release_major, ffmpeg_release_minor, ffmpeg_binary, \
+     protocol_min_version, ffmpeg_release_major, ffmpeg_release_minor, ffmpeg_source, \
      current_run_id, check_in_json";
 
 /// Transcode workers and their enrolment tokens.
@@ -208,7 +208,7 @@ impl TranscodeWorkerRepository for TranscodeWorkerStore {
                         "UPDATE transcode_workers SET
                              last_heartbeat_at = {}, worker_version = {}, protocol_version = {},
                              protocol_min_version = {}, ffmpeg_release_major = {},
-                             ffmpeg_release_minor = {}, ffmpeg_binary = {},
+                             ffmpeg_release_minor = {}, ffmpeg_source = {},
                              current_run_id = {}, check_in_json = {}
                          WHERE id = {}",
                         &[
@@ -218,7 +218,7 @@ impl TranscodeWorkerRepository for TranscodeWorkerStore {
                             SqlArg::OptI64(record.protocol_min_version),
                             SqlArg::OptI64(record.ffmpeg_release.map(|r| i64::from(r.major))),
                             SqlArg::OptI64(record.ffmpeg_release.map(|r| i64::from(r.minor))),
-                            SqlArg::OptText(record.ffmpeg_binary),
+                            SqlArg::Text(record.ffmpeg_source.as_str().to_string()),
                             SqlArg::OptText(record.current_run_id),
                             SqlArg::Text(record.check_in_json),
                             SqlArg::Text(id.clone()),
@@ -299,7 +299,7 @@ fn row_to_worker(row: &SqlRow) -> AppResult<TranscodeWorker> {
             row.opt_i64("ffmpeg_release_major")?,
             row.opt_i64("ffmpeg_release_minor")?,
         ),
-        ffmpeg_binary: row.opt_text("ffmpeg_binary")?,
+        ffmpeg_source: FfmpegSource::from_stored(row.opt_text("ffmpeg_source")?.as_deref()),
         current_run_id: row.opt_text("current_run_id")?,
         // A check-in that no longer decodes is shown as none rather than
         // failing the whole list.

@@ -40199,13 +40199,13 @@ type TranscodeWorker {
 	problems: [TranscodeWorkerProblem!]!
 	"""
 	The release of the ffmpeg it chose, as `major.minor`; null when it
-	reported none.
+	reported none or the release could not be read.
 	"""
 	ffmpegRelease: String
 	"""
-	The file name of the ffmpeg binary it chose.
+	Where the ffmpeg it chose came from.
 	"""
-	ffmpegBinary: String
+	ffmpegSource: TranscodeWorkerFfmpegSourceValue!
 	"""
 	Its last check-in.
 	"""
@@ -40274,10 +40274,6 @@ type TranscodeWorkerCheckIn {
 	"""
 	ffmpegVersion: String
 	"""
-	Where ffmpeg came from.
-	"""
-	ffmpegSource: TranscodeWorkerFfmpegSourceValue!
-	"""
 	Encoders the worker's ffmpeg offers.
 	"""
 	encodersOffered: [String!]!
@@ -40322,11 +40318,19 @@ enum TranscodeWorkerFfmpegSourceValue {
 	"""
 	BUNDLED
 	"""
-	Provided by the operator.
+	A binary the operator named in the worker's settings.
 	"""
 	OPERATOR
 	"""
-	Not reported.
+	Found on the worker's search path.
+	"""
+	PATH
+	"""
+	Jellyfin's ffmpeg build.
+	"""
+	JELLYFIN
+	"""
+	Not reported, or a source this Scryer does not know.
 	"""
 	UNKNOWN
 }

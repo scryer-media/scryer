@@ -64,7 +64,7 @@ pub fn ffmpeg_meets_floor(release: Option<FfmpegRelease>) -> bool {
 /// already reports that itself, so it gets no second entry here.
 pub fn ffmpeg_floor_problem(found: bool, release: Option<FfmpegRelease>) -> Option<WorkerProblem> {
     (found && !ffmpeg_meets_floor(release)).then_some(WorkerProblem {
-        code: health::FFMPEG_BELOW_FLOOR,
+        code: health::FFMPEG_TOO_OLD,
         ffmpeg_release: release,
         minimum_ffmpeg_release: MIN_FFMPEG_RELEASE,
     })

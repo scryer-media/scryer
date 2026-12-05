@@ -12,7 +12,8 @@ use crate::transcoding::workers::{
     WorkerVersionStanding, enrolment_token_hash, refusal,
 };
 use crate::transcoding::workers::{
-    FfmpegRelease, LINK_PROTOCOL_VERSION, MIN_FFMPEG_RELEASE, WorkerProblem, WorkerProtocolRange,
+    FfmpegRelease, FfmpegSource, LINK_PROTOCOL_VERSION, MIN_FFMPEG_RELEASE, WorkerProblem,
+    WorkerProtocolRange,
 };
 
 #[derive(Default)]
@@ -344,7 +345,7 @@ fn check_in_with_ffmpeg(release: Option<FfmpegRelease>) -> WorkerCheckIn {
         ffmpeg: WorkerFfmpeg {
             found: true,
             release,
-            binary: Some("jellyfin-ffmpeg".to_string()),
+            source: FfmpegSource::Jellyfin,
             ..WorkerFfmpeg::default()
         },
         ..WorkerCheckIn::default()
@@ -399,13 +400,13 @@ async fn a_worker_is_given_jobs_only_with_ffmpeg_at_or_above_the_floor() {
     assert_eq!(
         old.problems,
         [WorkerProblem {
-            code: health::FFMPEG_BELOW_FLOOR,
+            code: health::FFMPEG_TOO_OLD,
             ffmpeg_release: Some(FfmpegRelease::new(8, 0)),
             minimum_ffmpeg_release: MIN_FFMPEG_RELEASE,
         }]
     );
     assert_eq!(old.worker.ffmpeg_release, Some(FfmpegRelease::new(8, 0)));
-    assert_eq!(old.worker.ffmpeg_binary.as_deref(), Some("jellyfin-ffmpeg"));
+    assert_eq!(old.worker.ffmpeg_source, FfmpegSource::Jellyfin);
 
     let unknown = checked_in_at(&f, &id, None).await;
     assert!(
@@ -413,7 +414,7 @@ async fn a_worker_is_given_jobs_only_with_ffmpeg_at_or_above_the_floor() {
         "a build with no release number is blocked"
     );
     assert_eq!(unknown.problems.len(), 1);
-    assert_eq!(unknown.problems[0].code, health::FFMPEG_BELOW_FLOOR);
+    assert_eq!(unknown.problems[0].code, health::FFMPEG_TOO_OLD);
     assert_eq!(unknown.problems[0].ffmpeg_release, None);
 
     for release in [FfmpegRelease::new(8, 1), FfmpegRelease::new(9, 1)] {
@@ -435,6 +436,24 @@ async fn a_worker_is_given_jobs_only_with_ffmpeg_at_or_above_the_floor() {
         stored.ffmpeg.release, None,
         "the release is kept in its own columns, not the check-in document"
     );
+}
+
+#[test]
+fn an_unrecognised_ffmpeg_source_reads_as_unknown() {
+    for (wire, source) in [
+        ("bundled", FfmpegSource::Bundled),
+        ("operator", FfmpegSource::Operator),
+        ("path", FfmpegSource::Path),
+        ("jellyfin", FfmpegSource::Jellyfin),
+        ("unknown", FfmpegSource::Unknown),
+        ("sample_new_source", FfmpegSource::Unknown),
+    ] {
+        let parsed: FfmpegSource = serde_json::from_value(serde_json::json!(wire)).unwrap();
+        assert_eq!(parsed, source, "{wire}");
+        assert_eq!(FfmpegSource::from_stored(Some(wire)), source, "{wire}");
+        assert_eq!(FfmpegSource::from_stored(Some(source.as_str())), source);
+    }
+    assert_eq!(FfmpegSource::from_stored(None), FfmpegSource::Unknown);
 }
 
 #[tokio::test]

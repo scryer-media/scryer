@@ -29,7 +29,7 @@ use chrono::{DateTime, Duration, Utc};
 use tokio::sync::Mutex;
 use tracing::{info, warn};
 
-pub use check_in::WorkerCheckIn;
+pub use check_in::{FfmpegSource, WorkerCheckIn};
 pub use ffmpeg::{
     FfmpegRelease, MIN_FFMPEG_RELEASE, WorkerProblem, ffmpeg_floor_problem, ffmpeg_meets_floor,
 };
@@ -98,8 +98,8 @@ pub struct TranscodeWorker {
     /// The release of the ffmpeg the worker chose at its last check-in;
     /// `None` when it reported none.
     pub ffmpeg_release: Option<FfmpegRelease>,
-    /// The file name of the ffmpeg binary the worker chose.
-    pub ffmpeg_binary: Option<String>,
+    /// Where the worker's ffmpeg came from at its last check-in.
+    pub ffmpeg_source: FfmpegSource,
     pub check_in: Option<WorkerCheckIn>,
 }
 
@@ -112,7 +112,7 @@ pub struct WorkerCheckInRecord {
     pub protocol_min_version: Option<i64>,
     pub current_run_id: Option<String>,
     pub ffmpeg_release: Option<FfmpegRelease>,
-    pub ffmpeg_binary: Option<String>,
+    pub ffmpeg_source: FfmpegSource,
     /// The bounded check-in as stored JSON.
     pub check_in_json: String,
 }
@@ -370,7 +370,7 @@ impl AppUseCase {
             protocol_min_version: None,
             current_run_id: None,
             ffmpeg_release: None,
-            ffmpeg_binary: None,
+            ffmpeg_source: FfmpegSource::Unknown,
             check_in: None,
         };
         self.services
@@ -457,9 +457,9 @@ impl AppUseCase {
         check_in: WorkerCheckIn,
     ) -> AppResult<()> {
         let mut check_in = check_in.bounded();
-        // The release and binary are kept in their own columns.
+        // The release and source are kept in their own columns.
         let ffmpeg_release = check_in.ffmpeg.release.take();
-        let ffmpeg_binary = check_in.ffmpeg.binary.take();
+        let ffmpeg_source = std::mem::take(&mut check_in.ffmpeg.source);
         let check_in_json = check_in.to_stored_json().unwrap_or_else(|| {
             // Bounded fields cannot reach the cap; keep the facts that matter
             // for health if they somehow do.
@@ -490,7 +490,7 @@ impl AppUseCase {
                     protocol_min_version: protocol.map(|protocol| protocol.min),
                     current_run_id: current_run_id.map(str::to_string),
                     ffmpeg_release,
-                    ffmpeg_binary,
+                    ffmpeg_source,
                     check_in_json,
                 },
             )
@@ -680,7 +680,7 @@ impl TranscodeWorkerRepository for InMemoryTranscodeWorkerRepository {
         worker.protocol_version = record.protocol_version;
         worker.protocol_min_version = record.protocol_min_version;
         worker.ffmpeg_release = record.ffmpeg_release;
-        worker.ffmpeg_binary = record.ffmpeg_binary;
+        worker.ffmpeg_source = record.ffmpeg_source;
         worker.current_run_id = record.current_run_id;
         worker.check_in = serde_json::from_str(&record.check_in_json).ok();
         Ok(())
