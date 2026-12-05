@@ -1,6 +1,7 @@
 //! Why a picture was not decoded, resized or encoded. Callers tell these
 //! apart by variant; the sentences are for people.
 
+#[cfg(feature = "codecs")]
 use crate::codec::avif::AvifEncodeError;
 
 /// A refusal or failure from the pixel code.
@@ -25,6 +26,7 @@ pub enum ImageError {
     /// A resize returned fewer pictures than it was asked for.
     NoPixels,
     /// The AVIF encoder refused or failed.
+    #[cfg(feature = "codecs")]
     Avif(AvifEncodeError),
 }
 
@@ -45,6 +47,7 @@ impl std::fmt::Display for ImageError {
             Self::EncodeFailed(what) => write!(f, "failed to encode {what}"),
             Self::TargetEmpty => f.write_str("failed to resize image: a target size is empty"),
             Self::NoPixels => f.write_str("resize produced no pixels"),
+            #[cfg(feature = "codecs")]
             Self::Avif(error) => write!(f, "failed to encode AVIF image: {error}"),
         }
     }
@@ -53,12 +56,14 @@ impl std::fmt::Display for ImageError {
 impl std::error::Error for ImageError {
     fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
         match self {
+            #[cfg(feature = "codecs")]
             Self::Avif(error) => Some(error),
             _ => None,
         }
     }
 }
 
+#[cfg(feature = "codecs")]
 impl From<AvifEncodeError> for ImageError {
     fn from(error: AvifEncodeError) -> Self {
         Self::Avif(error)
@@ -67,6 +72,7 @@ impl From<AvifEncodeError> for ImageError {
 
 pub type ImageResult<T> = Result<T, ImageError>;
 
+#[cfg(feature = "codecs")]
 pub(crate) fn decode_failed(detail: impl std::fmt::Display) -> ImageError {
     ImageError::DecodeFailed(detail.to_string())
 }

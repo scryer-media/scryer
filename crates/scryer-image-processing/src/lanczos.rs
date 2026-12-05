@@ -174,6 +174,10 @@ fn taps_with_lobes(from: u32, to: u32, filter: Filter) -> Taps {
 }
 
 /// How far through the passes a run goes, for the stage bench.
+#[cfg_attr(
+    not(feature = "codecs"),
+    expect(dead_code, reason = "the stage bench needs the codecs")
+)]
 pub(super) mod stop {
     /// Taps and buffers only.
     pub(in super::super) const ALLOCATE: u8 = 0;

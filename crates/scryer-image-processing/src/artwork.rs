@@ -2,9 +2,11 @@
 //! variants in linear light, and AVIF encoding on the artwork pool.
 
 use super::{ImageError, ImageResult, Rgba8, Rgba8View};
+#[cfg(feature = "codecs")]
 use crate::codec::avif as avif_encoder;
 
 /// The EXIF orientation of `bytes`, when the container carries one.
+#[cfg(feature = "codecs")]
 pub fn read_exif_orientation(bytes: &[u8]) -> Option<u16> {
     let mut cursor = std::io::Cursor::new(bytes);
     let reader = exif::Reader::new().read_from_container(&mut cursor).ok()?;
@@ -26,6 +28,7 @@ pub fn scaled_height(source_width: u32, source_height: u32, target_width: u32) -
 }
 
 /// AVIF on an artwork worker; a strided view is packed first.
+#[cfg(feature = "codecs")]
 pub fn encode_avif(picture: Rgba8View<'_>, speed: u8, quality: u8) -> ImageResult<Vec<u8>> {
     let packed;
     let data = match picture.as_packed() {

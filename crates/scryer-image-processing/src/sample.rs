@@ -91,7 +91,7 @@ pub fn resample(picture: &Rgba8, width: u32, height: u32, filter: Filter) -> Opt
 /// [`stop::FULL`]; the timing bench stops earlier to price each stage, and
 /// every stage it skips is compiled out of the production path.
 #[cfg_attr(
-    not(test),
+    not(all(test, feature = "codecs")),
     expect(dead_code, reason = "some stops are read only by the stage benches")
 )]
 pub(super) mod stop {

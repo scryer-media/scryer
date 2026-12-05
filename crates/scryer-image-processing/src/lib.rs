@@ -6,8 +6,10 @@
 //! caller maps to its own reason codes.
 
 pub mod artwork;
+#[cfg(feature = "codecs")]
 pub mod codec;
 pub mod error;
+#[cfg(feature = "codecs")]
 pub mod jpeg;
 #[cfg(test)]
 mod lanczos;
@@ -18,14 +20,17 @@ pub mod linear_box;
 #[cfg(test)]
 mod linear_box_tests;
 pub mod orient;
+#[cfg(feature = "codecs")]
 pub mod png;
+#[cfg(feature = "codecs")]
 pub mod proxy;
 #[cfg(test)]
 mod resample_reference;
-#[cfg(test)]
+#[cfg(all(test, feature = "codecs"))]
 mod resize_bench;
 pub mod sample;
 
+#[cfg(feature = "codecs")]
 use error::decode_failed;
 pub use error::{ImageError, ImageResult};
 pub use lanczos_fixed::{Kernel, resize_opaque};
@@ -85,6 +90,7 @@ impl Rgba8 {
 
     /// Records that every alpha is 255, for a decoder that knows it from
     /// the format.
+    #[cfg(feature = "codecs")]
     fn known_opaque(mut self) -> Self {
         self.opaque = true;
         self
@@ -240,6 +246,7 @@ fn checked_len(width: u32, height: u32, max_pixels: u64) -> ImageResult<usize> {
 /// RGBA8 in place, from the last pixel back so no source byte is
 /// overwritten before it is read. Grey and grey-alpha are replicated to
 /// RGB; a missing alpha is opaque.
+#[cfg(feature = "codecs")]
 fn expand_to_rgba(data: &mut [u8], channels: usize) {
     let pixels = data.len() / 4;
     for i in (0..pixels).rev() {
@@ -254,5 +261,5 @@ fn expand_to_rgba(data: &mut [u8], channels: usize) {
     }
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "codecs"))]
 mod tests;

@@ -1,6 +1,13 @@
 //! Checks and times the opaque Lanczos3 resize on this host.
 //!
-//! Run with no arguments: it prints the CPU's features and the kernel the
+//! Build and run it alone, with no codec and no third-party dependency:
+//!
+//! ```text
+//! cargo run --locked --profile release-thin -p scryer-image-processing \
+//!     --no-default-features --features harness --bin resize_harness
+//! ```
+//!
+//! With no arguments it prints the CPU's features and the kernel the
 //! library dispatches to, checks every kernel this host can run against the
 //! scalar one byte for byte (exit status 1 on any mismatch), then times the
 //! standard opaque cases with their peak heap. Nothing is read from the
@@ -8,7 +15,8 @@
 //!
 //! `--kernel NAME` (or `SCRYER_RESIZE_KERNEL=NAME`) times that kernel
 //! instead of the dispatched one. A path argument adds that JPEG or PNG,
-//! when it is opaque, as one more case at widths 1280, 500, 250 and 70.
+//! when it is opaque, as one more case at widths 1280, 500, 250 and 70; that
+//! needs the `codecs` feature as well.
 //!
 //! Every result is one line of `KEY=value` fields after a tag (`CPU`,
 //! `KERNEL`, `CHECK`, `RESULT`, `SKIP`), for scripts to collect.
@@ -18,7 +26,7 @@ use std::time::Instant;
 
 use scryer_image_processing::{Kernel, Rgba8, resize_opaque};
 
-#[path = "../src/counting.rs"]
+#[path = "../counting.rs"]
 mod counting;
 
 #[global_allocator]
@@ -198,6 +206,12 @@ fn photo(width: u32, height: u32, seed: u32) -> Rgba8 {
     Rgba8::from_vec(width, height, data).expect("synthetic picture")
 }
 
+#[cfg(not(feature = "codecs"))]
+fn load(_: &str) -> Result<Rgba8, String> {
+    Err("needs-codecs-feature".into())
+}
+
+#[cfg(feature = "codecs")]
 fn load(path: &str) -> Result<Rgba8, String> {
     let bytes = std::fs::read(path).map_err(|e| format!("unreadable:{}", e.kind()))?;
     let max = 100_000_000;
