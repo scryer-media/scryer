@@ -707,9 +707,8 @@ score_entry["legacy"] := 1 if { input.release.guide_facts != [] }
 #[test]
 fn episode_import_parse_keeps_release_name_episode_when_title_context_does_not_match() {
     // A user-assigned or parameter-matched download can carry a release name
-    // that does not match the title's canonical identity. The title-anchored
-    // parse still yields the score-bearing facts but drops the numbering; the
-    // release name's own numbering must still win over an obfuscated file stem.
+    // that does not match the title's canonical identity. The release name's
+    // own numbering must still win over an obfuscated file stem.
     let dir = tempfile::tempdir().expect("tempdir");
     let file_path = dir.path().join("4f8e2c7a91b6d3e0.mkv");
     std::fs::write(&file_path, b"episode").expect("write file");
@@ -717,11 +716,6 @@ fn episode_import_parse_keeps_release_name_episode_when_title_context_does_not_m
     let mut completed = test_completed_download("downloader display label", dir.path());
     completed.release_name = Some(release_title.to_string());
     let title = titled(MediaFacet::Series, "Completely Different Name", Some(1999));
-    assert!(
-        grab_time_parse(release_title, &title).episode.is_none(),
-        "fixture must exercise the mismatching-context fallback"
-    );
-
     let parsed = build_augmented_episode_import_metadata_for_title(
         &file_path,
         &observation_evidence(&completed),

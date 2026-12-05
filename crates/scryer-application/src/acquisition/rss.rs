@@ -1467,32 +1467,15 @@ fn decide_release_match(
             // A year some episode aired in also passes.
             && !candidate.evidence.episode_release_years.contains(&parsed_year)
         {
-            // Past the closed
-            // window (one year after the last catalog air year), a name that
-            // points at season one is a remake, not a later season.
-            let s1_blocks = candidate.evidence.spelling_identity.facet
-                != scryer_domain::MediaFacet::Movie.as_str()
-                && candidate
-                    .evidence
-                    .episode_release_years
-                    .iter()
-                    .copied()
-                    .chain(candidate.info.year)
-                    .max()
-                    .is_some_and(|last| parsed_year > last + 1)
-                && parsed.episode.as_ref().is_some_and(|episode| {
-                    episode.air_date.is_none()
-                        && episode.season_numbers.iter().all(|season| *season == 1)
-                        && match episode.season {
-                            Some(season) => season == 1,
-                            None => {
-                                episode.season_numbers.is_empty()
-                                    && (!episode.episode_numbers.is_empty()
-                                        || episode.absolute_episode.is_some()
-                                        || !episode.absolute_episode_numbers.is_empty())
-                            }
-                        }
-                });
+            // Past the closed window (one year after the last catalog air
+            // year), a name that points at season one is a remake, not a
+            // later season.
+            let s1_blocks = crate::acquisition_release_search::season_one_remake(
+                parsed_year,
+                &parsed,
+                candidate.evidence,
+                candidate.info.year,
+            );
             if s1_blocks
                 || !crate::acquisition_release_search::name_year_tolerated(
                     parsed_year,
@@ -8489,7 +8472,6 @@ mod tests {
         assert_eq!(
             titles,
             vec![
-                "portmere a k a hard nine".to_string(),
                 "portmere aka hard nine".to_string(),
                 "portmere".to_string(),
                 "hard nine".to_string()

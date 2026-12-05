@@ -1223,7 +1223,8 @@ pub(crate) fn match_parsed_release_with_neutral(
             .is_some_and(|year| *year == parsed_year);
         if !evidence.episode_release_years.contains(&parsed_year)
             && !matched_alias_supports_year
-            && !name_year_tolerated(parsed_year, evidence)
+            && (season_one_remake(parsed_year, parsed, evidence, evidence.year)
+                || !name_year_tolerated(parsed_year, evidence))
         {
             return None;
         }
@@ -2268,6 +2269,39 @@ pub(crate) fn name_year_tolerated(parsed_year: i32, evidence: &CanonicalTitleEvi
             .episode_release_years
             .iter()
             .any(|year| near(*year))
+}
+
+/// Whether a name year that disagrees with the title's is a remake's: a
+/// series or anime name that points at season one and writes a year more than
+/// one past the title's last catalog air year (its own year when no episode
+/// has an air date) is a new series of that name, not a later season.
+pub(crate) fn season_one_remake(
+    parsed_year: i32,
+    parsed: &ParsedReleaseMetadata,
+    evidence: &CanonicalTitleEvidence,
+    title_year: Option<i32>,
+) -> bool {
+    evidence.spelling_identity.facet != MediaFacet::Movie.as_str()
+        && evidence
+            .episode_release_years
+            .iter()
+            .copied()
+            .chain(title_year)
+            .max()
+            .is_some_and(|last| parsed_year > last + 1)
+        && parsed.episode.as_ref().is_some_and(|episode| {
+            episode.air_date.is_none()
+                && episode.season_numbers.iter().all(|season| *season == 1)
+                && match episode.season {
+                    Some(season) => season == 1,
+                    None => {
+                        episode.season_numbers.is_empty()
+                            && (!episode.episode_numbers.is_empty()
+                                || episode.absolute_episode.is_some()
+                                || !episode.absolute_episode_numbers.is_empty())
+                    }
+                }
+        })
 }
 
 /// The name writes an episode range or a dashed episode number the
@@ -7376,6 +7410,52 @@ mod tests {
 
         assert!(evidence.episode_release_years.contains(&2023));
         assert!(parsed_release_matches_title_evidence(&release, &evidence));
+    }
+
+    #[test]
+    fn a_season_one_name_dated_past_the_last_air_year_is_a_remake() {
+        let mut title = make_title();
+        title.name = "Lantern Wharf".to_string();
+        title.facet = MediaFacet::Series;
+        title.year = Some(2005);
+        title.aliases.clear();
+        title.tagged_aliases.clear();
+        let mut evidence = canonical_title_evidence(&title);
+        let matches = |name: &str, evidence: &CanonicalTitleEvidence| {
+            parsed_release_matches_title_evidence(&crate::parse_release_metadata(name), evidence)
+        };
+
+        // No air years on file: the title's own year closes the window.
+        assert!(!matches(
+            "Lantern.Wharf.2018.S01E01.1080p.WEB-DL-GRP",
+            &evidence
+        ));
+        assert!(matches(
+            "Lantern.Wharf.2018.S02E03.1080p.WEB-DL-GRP",
+            &evidence
+        ));
+        assert!(matches(
+            "Lantern.Wharf.2006.S01E01.1080p.WEB-DL-GRP",
+            &evidence
+        ));
+
+        evidence.episode_release_years = (2005..=2010).collect();
+        assert!(!matches(
+            "Lantern.Wharf.2018.S01E01.1080p.WEB-DL-GRP",
+            &evidence
+        ));
+        assert!(matches(
+            "Lantern.Wharf.2018.S02E03.1080p.WEB-DL-GRP",
+            &evidence
+        ));
+        assert!(matches(
+            "Lantern.Wharf.2011.S01E01.1080p.WEB-DL-GRP",
+            &evidence
+        ));
+        assert!(!matches(
+            "Lantern.Wharf.2024.S01E01.1080p.WEB-DL-GRP",
+            &evidence
+        ));
     }
 
     // ── Identity ambiguity and required disambiguators ──────────────────────
