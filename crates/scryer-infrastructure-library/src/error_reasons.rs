@@ -280,8 +280,22 @@ pub const MEDIA_TITLE_IMAGE_HOST_UNAPPROVED: &str = "MEDIA_TITLE_IMAGE_HOST_UNAP
 /// A title tag with the normalized label already exists.
 pub const TAG_ALREADY_EXISTS: &str = "TAG_ALREADY_EXISTS";
 
-#[cfg(test)]
-const ALL: &[&str] = &[
+/// The image worker process stopped while it was processing this input.
+pub const MEDIA_IMAGE_WORKER_CRASHED: &str = "MEDIA_IMAGE_WORKER_CRASHED";
+
+/// The image worker did not finish this input within its deadline.
+pub const MEDIA_IMAGE_WORKER_TIMED_OUT: &str = "MEDIA_IMAGE_WORKER_TIMED_OUT";
+
+/// The image worker cannot be started right now; retry after the stated delay.
+pub const MEDIA_IMAGE_WORKER_UNAVAILABLE: &str = "MEDIA_IMAGE_WORKER_UNAVAILABLE";
+
+/// Every reason above. The image worker maps a refusal it receives back to
+/// one of these, so a reason missing here reaches callers without its code.
+#[cfg(any(test, feature = "image-processing"))]
+pub(crate) const ALL: &[&str] = &[
+    MEDIA_IMAGE_WORKER_CRASHED,
+    MEDIA_IMAGE_WORKER_TIMED_OUT,
+    MEDIA_IMAGE_WORKER_UNAVAILABLE,
     TAG_ALREADY_EXISTS,
     MEDIA_IMAGE_SOURCE_REJECTED,
     MEDIA_TITLE_MERGE_BLOCKED,
@@ -377,6 +391,15 @@ const ALL: &[&str] = &[
 
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn every_declared_reason_is_listed() {
+        let declared = include_str!("error_reasons.rs")
+            .lines()
+            .filter(|line| line.starts_with("pub const "))
+            .count();
+        assert_eq!(declared, super::ALL.len());
+    }
+
     #[test]
     fn reason_codes_are_distinct_and_stable_format() {
         let mut seen = std::collections::HashSet::new();
