@@ -1,9 +1,11 @@
 //! The `Rgba8` proxy re-encode against the `image` one behind
-//! `HttpTitleImageProcessor::encode_cached_jpeg`, over synthetic JPEGs.
+//! `HttpTitleImageProcessor::encode_cached_jpeg`, over synthetic JPEGs. A
+//! downscale is the crate's one resize rather than `image`'s Lanczos3.
 
 use image::{DynamicImage, RgbaImage};
 use scryer_application::TitleImageProcessor;
 use scryer_image_processing::Rgba8;
+use scryer_image_processing::artwork::{encode_avif, resize, scaled_height};
 use scryer_image_processing::proxy::lanczos3;
 use scryer_image_processing::sample::{Filter, resample};
 
@@ -97,48 +99,87 @@ fn sources() -> Vec<(&'static str, Vec<u8>)> {
     sources
 }
 
+/// The proxy AVIF the crate's one resize gives: the upright cached JPEG,
+/// resized by `artwork::resize` when `width` is narrower, at the proxy's
+/// speed and quality.
+fn one_resize_avif(bytes: &[u8], width: u32) -> Vec<u8> {
+    let upright = proxy_picture(bytes, 1280).unwrap();
+    on_artwork_pool(|| {
+        if width >= upright.width() {
+            encode_avif(upright.view(), 10, 60)
+        } else {
+            let height = scaled_height(upright.width(), upright.height(), width);
+            encode_avif(
+                resize(upright.view(), width, height).unwrap().view(),
+                10,
+                60,
+            )
+        }
+    })
+    .unwrap()
+}
+
 #[test]
-fn downscales_match_image_lanczos3_byte_for_byte() {
+fn downscales_are_the_one_resize_of_the_upright_picture() {
     for (name, bytes) in sources() {
+        let upright = proxy_picture(&bytes, 1280).unwrap();
+        assert_eq!(
+            upright.as_bytes(),
+            processor::decode_artwork(&bytes)
+                .unwrap()
+                .as_raw()
+                .as_slice(),
+            "{name}"
+        );
         for width in [70, 150, 210] {
-            let upright = proxy_picture(&bytes, 1280).unwrap();
-            assert_eq!(
-                upright.as_bytes(),
-                processor::decode_artwork(&bytes)
-                    .unwrap()
-                    .as_raw()
-                    .as_slice(),
-                "{name}"
-            );
             let new = proxy_picture(&bytes, width).unwrap();
-            let old = image_lanczos3(&upright, new.width(), new.height());
             assert_eq!(new.width(), width.min(upright.width()), "{name}");
-            assert_eq!(new.as_bytes(), old.as_bytes(), "{name} w{width}");
+            let expected = resize(upright.view(), new.width(), new.height()).unwrap();
+            assert_eq!(new.as_bytes(), expected.as_bytes(), "{name} w{width}");
+            // The `image` Lanczos3 the old path used agrees to within a
+            // few levels on this smooth pattern.
+            let old = image_lanczos3(&upright, new.width(), new.height());
+            let worst = old
+                .as_bytes()
+                .iter()
+                .zip(new.as_bytes())
+                .map(|(a, b)| a.abs_diff(*b))
+                .max()
+                .unwrap();
+            assert!(worst <= 8, "{name} w{width}: {worst}");
         }
     }
-    // Alpha is resized as a plain channel too.
+    // A translucent picture goes through the premultiplied resize.
     let translucent = Rgba8::from_vec(
         64,
         48,
         (0..64 * 48 * 4).map(|i| (i * 7 % 251) as u8).collect(),
     )
     .unwrap();
-    let new = lanczos3(&translucent, 21, 16).unwrap();
-    let old = image_lanczos3(&translucent, 21, 16);
-    assert_eq!(new.as_bytes(), old.as_bytes());
+    assert_eq!(
+        lanczos3(&translucent, 21, 16).unwrap().as_bytes(),
+        resize(translucent.view(), 21, 16).unwrap().as_bytes()
+    );
 }
 
+/// No wider than the source, the AVIF is the old path's byte for byte;
+/// narrower, it is the one resize at the proxy's encoder settings.
 #[tokio::test]
-async fn avif_matches_the_image_path_byte_for_byte() {
+async fn avif_matches_the_image_path_and_the_one_resize() {
     let processor = old_processor().await;
     for (name, bytes) in sources() {
+        let upright_width = proxy_picture(&bytes, 1280).unwrap().width();
         for width in [70, 211, 317, 1280] {
-            let old = processor
-                .encode_cached_jpeg(bytes.clone(), width)
-                .await
-                .unwrap();
             let new = on_artwork_pool(|| encode_proxy_avif(&bytes, width)).unwrap();
-            assert_eq!(new, old, "{name} w{width}");
+            if width >= upright_width {
+                let old = processor
+                    .encode_cached_jpeg(bytes.clone(), width)
+                    .await
+                    .unwrap();
+                assert_eq!(new, old, "{name} w{width}");
+            } else {
+                assert_eq!(new, one_resize_avif(&bytes, width), "{name} w{width}");
+            }
         }
     }
 }
@@ -202,7 +243,10 @@ async fn refusals_and_damaged_jpegs_end_the_same_way() {
         let old = processor.encode_cached_jpeg(bytes.clone(), width).await;
         let new = on_artwork_pool(|| encode_proxy_avif(&bytes, width));
         match (old, new) {
-            (Ok(old), Ok(new)) if !refused => assert_eq!(new, old, "{name}"),
+            // Both decode what data there is; the downscale is the one resize.
+            (Ok(_), Ok(new)) if !refused => {
+                assert_eq!(new, one_resize_avif(&bytes, width), "{name}");
+            }
             (Err(old), Err(new)) if refused => {
                 assert_eq!(old.validation_reason(), new.validation_reason(), "{name}");
             }

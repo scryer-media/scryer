@@ -13,7 +13,7 @@ use crate::error_reasons::{
 };
 use crate::media::images::processor::{self, HttpTitleImageProcessor};
 use scryer_image_processing::Rgba8;
-use scryer_image_processing::artwork::{resize, scaled_height};
+use scryer_image_processing::artwork::{encode_avif, resize, scaled_height};
 
 const LIMIT: u64 = 100_000_000;
 
@@ -221,22 +221,27 @@ fn webp_and_avif_sources_reach_the_codec_seam() {
     }
 }
 
+/// The crate's resize gives the requested sizes, the same pixels from a
+/// cropped view as from a packed copy of that crop, and the processor's
+/// heights.
 #[test]
-fn resizes_match_the_image_pipeline_from_whole_and_cropped_views() {
-    let source = pattern(97, 61, true);
-    let picture = Rgba8::from_vec(97, 61, source.as_raw().clone()).unwrap();
-    for (width, height) in [(48, 30), (13, 9), (97, 61), (1, 1)] {
-        let old = processor::resize_rgba_linear_box(&source, width, height).unwrap();
-        let new = resize(picture.view(), width, height).unwrap();
-        assert_eq!(new.as_bytes(), old.as_raw().as_slice(), "{width}x{height}");
+fn resizes_keep_sizes_and_read_cropped_views_like_packed_copies() {
+    for alpha in [false, true] {
+        let source = pattern(97, 61, alpha);
+        let picture = Rgba8::from_vec(97, 61, source.as_raw().clone()).unwrap();
+        for (width, height) in [(48, 30), (13, 9), (97, 61), (1, 1)] {
+            let new = resize(picture.view(), width, height).unwrap();
+            assert_eq!((new.width(), new.height()), (width, height), "{alpha}");
+        }
+        let crop = picture.view().crop(10, 5, 40, 30).unwrap();
+        let packed = image::imageops::crop_imm(&source, 10, 5, 40, 30).to_image();
+        let packed = Rgba8::from_vec(40, 30, packed.into_raw()).unwrap();
+        assert_eq!(
+            resize(crop, 20, 15).unwrap().as_bytes(),
+            resize(packed.view(), 20, 15).unwrap().as_bytes(),
+            "{alpha}"
+        );
     }
-    let crop = picture.view().crop(10, 5, 40, 30).unwrap();
-    let old_crop = image::imageops::crop_imm(&source, 10, 5, 40, 30).to_image();
-    let old = processor::resize_rgba_linear_box(&old_crop, 20, 15).unwrap();
-    assert_eq!(
-        resize(crop, 20, 15).unwrap().as_bytes(),
-        old.as_raw().as_slice()
-    );
     for (w, h, target) in [(800, 1200, 300), (3, 7, 2), (1000, 1, 10), (5, 5, 9)] {
         assert_eq!(
             scaled_height(w, h, target),
@@ -245,8 +250,9 @@ fn resizes_match_the_image_pipeline_from_whole_and_cropped_views() {
     }
 }
 
-/// `bytes` through both pipelines: the same source facts and the same
-/// variants, byte for byte.
+/// `bytes` through both pipelines: the same source facts, variant keys and
+/// sizes. A full-width variant is the processor's byte for byte; a narrower
+/// one is the crate's one resize, encoded at the same speed and quality.
 fn check_variants(case: &str, bytes: &[u8], specs: &[TitleImageVariantSpec]) {
     let old = HttpTitleImageProcessor::new_for_tests(true)
         .process_bytes_for_tests(
@@ -257,7 +263,8 @@ fn check_variants(case: &str, bytes: &[u8], specs: &[TitleImageVariantSpec]) {
         )
         .unwrap();
     let (format, picture) = load(bytes, LIMIT).unwrap();
-    let new = artwork_pool(2)
+    let pool = artwork_pool(2);
+    let new = pool
         .install(|| build_width_variants(&picture, specs, 4, 85))
         .unwrap();
     assert_eq!(old.source_format, format.as_str(), "{case}");
@@ -273,8 +280,18 @@ fn check_variants(case: &str, bytes: &[u8], specs: &[TitleImageVariantSpec]) {
             (&new.variant_key, &new.format, new.width, new.height),
             "{case}"
         );
-        assert_eq!(old.digest, new.digest, "{case} {}", old.variant_key);
-        assert!(old.bytes == new.bytes, "{case} {}", old.variant_key);
+        let (width, height) = (new.width as u32, new.height as u32);
+        if width == picture.width() {
+            assert_eq!(old.digest, new.digest, "{case} {}", old.variant_key);
+            assert!(old.bytes == new.bytes, "{case} {}", old.variant_key);
+        } else {
+            let expected = pool
+                .install(|| {
+                    encode_avif(resize(picture.view(), width, height).unwrap().view(), 4, 85)
+                })
+                .unwrap();
+            assert!(expected == new.bytes, "{case} {}", new.variant_key);
+        }
     }
 }
 
@@ -288,7 +305,7 @@ fn specs() -> Vec<TitleImageVariantSpec> {
 }
 
 #[test]
-fn variants_match_the_image_pipeline_byte_for_byte() {
+fn variants_match_the_image_pipeline_and_the_one_resize() {
     let source = DynamicImage::ImageRgba8(pattern(96, 144, false));
     let inputs = [
         ("jpeg", jpeg(&DynamicImage::ImageRgb8(source.to_rgb8()))),
@@ -331,9 +348,9 @@ fn variants_refuse_outside_the_artwork_pool_like_the_image_pipeline() {
 
 /// Translucent PNG artwork: a poster with fully transparent margins and a
 /// soft-edged vignette, hard-edged cut-outs, and an RGBA file whose alpha is
-/// all 255. Every variant matches the `image` pipeline byte for byte.
+/// all 255, checked as `check_variants` describes.
 #[test]
-fn translucent_variants_match_the_image_pipeline_byte_for_byte() {
+fn translucent_variants_match_the_image_pipeline_and_the_one_resize() {
     let (w, h) = (96u32, 144u32);
     let base = pattern(w, h, false);
     let with_alpha = |alpha: &dyn Fn(u32, u32) -> u8| {

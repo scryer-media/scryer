@@ -1,5 +1,5 @@
 //! Artwork pixels on [`Rgba8`]: EXIF orientation, resizing to width
-//! variants in linear light, and AVIF encoding on the artwork pool.
+//! variants, and AVIF encoding on the artwork pool.
 
 use super::{ImageError, ImageResult, Rgba8, Rgba8View};
 #[cfg(feature = "codecs")]
@@ -48,16 +48,18 @@ pub fn encode_avif(picture: Rgba8View<'_>, speed: u8, quality: u8) -> ImageResul
     )?)
 }
 
-/// Box-resizes `picture` to `width` by `height` in premultiplied linear
-/// light, with alpha applied once.
+/// Resizes `picture` to `width` by `height`; see [`resize_many`].
 pub fn resize(picture: Rgba8View<'_>, width: u32, height: u32) -> ImageResult<Rgba8> {
     resize_many(picture, &[(width, height)])?
         .pop()
         .ok_or(ImageError::NoPixels)
 }
 
-/// Box-resizes `picture` to each of `sizes` in premultiplied linear light,
-/// in one pass over its rows; see [`linear_box`](super::linear_box).
+/// Resizes `picture` to each of `sizes` in one pass over its rows, by the
+/// crate's one resize: Lanczos3 in sRGB gamma, in fixed point. An opaque
+/// picture goes through [`OpaqueResize`](crate::OpaqueResize); any other
+/// is premultiplied by its alpha first, through
+/// [`TranslucentResize`](crate::TranslucentResize).
 pub fn resize_many(picture: Rgba8View<'_>, sizes: &[(u32, u32)]) -> ImageResult<Vec<Rgba8>> {
     if sizes
         .iter()
@@ -65,5 +67,10 @@ pub fn resize_many(picture: Rgba8View<'_>, sizes: &[(u32, u32)]) -> ImageResult<
     {
         return Err(ImageError::TargetEmpty);
     }
-    Ok(super::linear_box::resize_many(picture, sizes))
+    let kernel = crate::Kernel::dispatched();
+    Ok(if picture.is_opaque() {
+        crate::resize_opaque(kernel, picture, sizes)
+    } else {
+        crate::resize_translucent(kernel, picture, sizes)
+    })
 }

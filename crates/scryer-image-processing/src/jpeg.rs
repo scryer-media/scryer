@@ -16,6 +16,26 @@ fn options() -> DecoderOptions {
         .set_max_height(usize::from(u16::MAX))
 }
 
+/// Decodes a JPEG to packed RGB8 with its width and height, after the same
+/// refusals as [`decode_jpeg`]: three bytes a pixel, a quarter less than
+/// RGBA, for a caller that resizes the rows and never needs alpha.
+pub fn decode_jpeg_rgb(bytes: &[u8], max_pixels: u64) -> ImageResult<(u32, u32, Vec<u8>)> {
+    let options = options().jpeg_set_out_colorspace(ColorSpace::RGB);
+    let mut decoder = JpegDecoder::new_with_options(ZCursor::new(bytes), options);
+    decoder.decode_headers().map_err(decode_failed)?;
+    let (width, height) = decoder
+        .dimensions()
+        .ok_or_else(|| decode_failed("no frame header"))?;
+    let (width, height) = (width as u32, height as u32);
+    let len = super::checked_len(width, height, max_pixels)? / 4 * 3;
+    if decoder.output_buffer_size() != Some(len) {
+        return Err(decode_failed("unexpected output size"));
+    }
+    let mut data = vec![0; len];
+    decoder.decode_into(&mut data).map_err(decode_failed)?;
+    Ok((width, height, data))
+}
+
 /// Decodes a JPEG to RGBA8, refusing it on its header's dimensions, before
 /// any pixel buffer exists, when it has more than `max_pixels`. Grey and
 /// CMYK JPEGs come out as RGB; alpha is opaque.

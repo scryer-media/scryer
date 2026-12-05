@@ -307,3 +307,158 @@ fn decoders_mark_only_pictures_whose_format_rules_out_alpha_as_opaque() {
         assert!(!picture.opaque && !picture.is_opaque(), "{name}");
     }
 }
+
+/// `jpeg` with an Exif APP1 segment stating `orientation`.
+fn with_orientation(jpeg: &[u8], orientation: u16) -> Vec<u8> {
+    let mut tiff = b"II*\0\x08\0\0\0\x01\0\x12\x01\x03\0\x01\0\0\0".to_vec();
+    tiff.extend_from_slice(&orientation.to_le_bytes());
+    tiff.extend_from_slice(&[0, 0, 0, 0, 0, 0]);
+    let mut out = vec![0xFF, 0xD8, 0xFF, 0xE1];
+    out.extend_from_slice(&((tiff.len() + 8) as u16).to_be_bytes());
+    out.extend_from_slice(b"Exif\0\0");
+    out.extend_from_slice(&tiff);
+    out.extend_from_slice(&jpeg[2..]);
+    out
+}
+
+/// Rows handed over upright, for RGBA and RGB pixels and on pictures wider
+/// and narrower than one block of gathered rows, are the rows of the
+/// oriented copy.
+#[test]
+fn upright_rows_match_the_oriented_copy_for_every_exif_value() {
+    use super::orient::for_each_upright_row;
+    for (w, h) in [(5, 3), (37, 20), (16, 1), (1, 9)] {
+        let source = pattern(w, h);
+        for orientation in 0..=9 {
+            let want = orient(
+                Rgba8::from_vec(w, h, source.as_raw().clone()).unwrap(),
+                orientation,
+            );
+            for bytes in [4, 3] {
+                let packed: Vec<u8> = source
+                    .as_raw()
+                    .chunks_exact(4)
+                    .flat_map(|p| p[..bytes].to_vec())
+                    .collect();
+                let mut got = Vec::new();
+                let mut rows = 0;
+                for_each_upright_row::<()>(
+                    &packed,
+                    (w as usize, h as usize),
+                    bytes,
+                    orientation,
+                    |row| {
+                        assert_eq!(row.len(), want.width() as usize * bytes);
+                        got.extend_from_slice(row);
+                        rows += 1;
+                        Ok(())
+                    },
+                )
+                .unwrap();
+                assert_eq!(rows, want.height() as usize);
+                let want: Vec<u8> = want
+                    .as_bytes()
+                    .chunks_exact(4)
+                    .flat_map(|p| p[..bytes].to_vec())
+                    .collect();
+                assert_eq!(got, want, "{w}x{h} orientation {orientation} bytes {bytes}");
+            }
+        }
+    }
+}
+
+/// The RGB decode is the RGBA decode without its alpha byte, colour and
+/// grey alike, and refuses on the same pixel limit.
+#[test]
+fn jpeg_rgb_decode_is_the_rgba_decode_without_alpha() {
+    use super::jpeg::decode_jpeg_rgb;
+    let colour = DynamicImage::ImageRgba8(pattern(43, 29));
+    for bytes in [
+        jpeg_of(&DynamicImage::ImageRgb8(colour.to_rgb8())),
+        jpeg_of(&DynamicImage::ImageLuma8(colour.to_luma8())),
+    ] {
+        let rgba = decode_jpeg(&bytes, 10_000).unwrap();
+        let (w, h, rgb) = decode_jpeg_rgb(&bytes, 10_000).unwrap();
+        assert_eq!((w, h), (43, 29));
+        let stripped: Vec<u8> = rgba
+            .as_bytes()
+            .chunks_exact(4)
+            .flat_map(|p| [p[0], p[1], p[2]])
+            .collect();
+        assert_eq!(rgb, stripped);
+        assert_oversized(decode_jpeg_rgb(&bytes, 100).unwrap_err(), 100, 43 * 29);
+    }
+}
+
+/// A proxy downscale, its rows pushed upright as RGB straight from the
+/// decoder, is the crate's resize of the upright picture byte for byte,
+/// for every orientation; a width the picture does not exceed returns the
+/// upright picture itself.
+#[test]
+fn proxy_downscale_is_the_resize_of_the_upright_picture() {
+    use super::artwork::{resize, scaled_height};
+    use super::proxy::upright_jpeg;
+    let base = jpeg_of(&DynamicImage::ImageRgb8(
+        DynamicImage::ImageRgba8(pattern(61, 37)).to_rgb8(),
+    ));
+    for orientation in 1..=8 {
+        let bytes = with_orientation(&base, orientation);
+        let upright = orient(decode_jpeg(&bytes, u64::MAX).unwrap(), orientation);
+        assert_eq!(
+            upright_jpeg(&bytes, 1280).unwrap(),
+            upright,
+            "{orientation}"
+        );
+        for width in [1, 20, upright.width() - 1] {
+            let height = scaled_height(upright.width(), upright.height(), width);
+            let want = resize(upright.view(), width, height).unwrap();
+            let got = upright_jpeg(&bytes, width).unwrap();
+            assert_eq!(got, want, "orientation {orientation} width {width}");
+            assert!(got.is_opaque());
+        }
+    }
+}
+
+/// Artwork resizes take the opaque engine for an opaque picture and the
+/// premultiplied one otherwise, from whole and cropped views, and stay
+/// within a level of the `f64` reference either way.
+#[test]
+fn artwork_resizes_use_the_one_resize_and_stay_within_a_level() {
+    use super::artwork::resize_many;
+    use super::resample_reference::{Filter, Light, separable};
+    use super::{Kernel, resize_opaque, resize_translucent};
+    let translucent = Rgba8::from_vec(97, 61, pattern(97, 61).into_raw()).unwrap();
+    let mut opaque = translucent.clone();
+    for pixel in opaque.as_bytes_mut().chunks_exact_mut(4) {
+        pixel[3] = 255;
+    }
+    let sizes = [(48, 30), (13, 9), (97, 61), (1, 1), (150, 90)];
+    for (name, picture) in [("opaque", &opaque), ("translucent", &translucent)] {
+        for view in [picture.view(), picture.view().crop(10, 5, 40, 30).unwrap()] {
+            let got = resize_many(view, &sizes).unwrap();
+            let want = if picture.is_opaque() {
+                resize_opaque(Kernel::dispatched(), view, &sizes)
+            } else {
+                resize_translucent(Kernel::dispatched(), view, &sizes)
+            };
+            assert_eq!(got, want, "{name}");
+            for (size, out) in sizes.iter().zip(&got) {
+                let reference = separable(view, *size, Filter::Lanczos3, Light::Gamma);
+                let worst = reference
+                    .chunks_exact(4)
+                    .zip(out.as_bytes().chunks_exact(4))
+                    .map(|(a, b)| {
+                        let channels = if a[3] == 0 && b[3] == 0 { 3..4 } else { 0..4 };
+                        channels.map(|c| a[c].abs_diff(b[c])).max().unwrap()
+                    })
+                    .max()
+                    .unwrap();
+                assert!(worst <= 1, "{name} {size:?}: {worst}");
+            }
+        }
+    }
+    assert!(matches!(
+        resize_many(opaque.view(), &[(0, 4)]),
+        Err(ImageError::TargetEmpty)
+    ));
+}

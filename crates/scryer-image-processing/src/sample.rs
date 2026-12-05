@@ -2,6 +2,9 @@
 //! the arithmetic of `image::imageops::resize`: down the columns first into
 //! `f32`, then across, each sum taken in the same order, clamped and
 //! rounded once at the end. The output matches it byte for byte.
+//!
+//! No path of this crate resizes with it any more; it stays only as the
+//! former proxy resize that comparison tests and benches measure against.
 
 use std::f32::consts::PI;
 use std::hint::black_box;

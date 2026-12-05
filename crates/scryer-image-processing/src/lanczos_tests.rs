@@ -1,11 +1,10 @@
-//! The streaming separable engine against the whole-picture `f64`
-//! reference, and its NEON passes against their portable form.
+//! The fixed-point resize against the whole-picture `f64` reference, and
+//! its taps against the whole-table builder.
 
 use image::RgbaImage;
 
 use super::Rgba8View;
-use super::lanczos::{Filter, Light, resize_many, resize_many_antiring};
-use super::resample_reference::{separable, separable_with};
+use super::resample_reference::{Filter, Light, separable};
 
 fn picture(width: u32, height: u32, alpha: impl Fn(u32, u32) -> u8) -> RgbaImage {
     let mut state = 0x2545_F491u32;
@@ -69,97 +68,6 @@ fn sizes(w: u32, h: u32) -> [(u32, u32); 6] {
         (w - 1, h - 1),
     ]
     .map(|(w, h)| (w.max(1), h.max(1)))
-}
-
-#[test]
-fn every_filter_stays_within_a_level_of_the_f64_reference() {
-    let sources = sources();
-    for filter in [Filter::Lanczos3, Filter::Lanczos4, Filter::Spline36] {
-        for light in [Light::Linear, Light::Gamma] {
-            for (name, source) in &sources {
-                let (w, h) = source.dimensions();
-                let view = Rgba8View::new(w, h, source.as_raw()).unwrap();
-                let sizes = sizes(w, h);
-                for (size, new) in sizes.iter().zip(resize_many(view, &sizes, filter, light)) {
-                    let reference = separable(view, *size, filter, light);
-                    let off = largest_difference(&reference, new.as_bytes());
-                    assert!(off <= 1, "{filter:?} {light:?} {name} {size:?}: {off}");
-                }
-            }
-        }
-    }
-}
-
-#[test]
-fn anti_ringing_stays_within_a_level_of_the_f64_reference() {
-    let sources = sources();
-    for light in [Light::Linear, Light::Gamma] {
-        for (name, source) in &sources {
-            let (w, h) = source.dimensions();
-            let view = Rgba8View::new(w, h, source.as_raw()).unwrap();
-            let sizes = sizes(w, h);
-            let news = resize_many_antiring(view, &sizes, Filter::Lanczos3, light);
-            for (size, new) in sizes.iter().zip(news) {
-                let reference = separable_with(view, *size, Filter::Lanczos3, light, true);
-                let off = largest_difference(&reference, new.as_bytes());
-                assert!(off <= 1, "{light:?} {name} {size:?}: {off}");
-            }
-        }
-    }
-}
-
-/// A hard step from 30 to 220 never leaves that range once anti-ringing
-/// clamps each pass, in either light; without it the lobes overshoot.
-#[test]
-fn anti_ringing_keeps_a_step_inside_its_levels() {
-    let step = RgbaImage::from_fn(400, 60, |x, _| {
-        let v = if x < 200 { 30 } else { 220 };
-        image::Rgba([v, v, v, 255])
-    });
-    let view = Rgba8View::new(400, 60, step.as_raw()).unwrap();
-    for light in [Light::Linear, Light::Gamma] {
-        let clamped = &resize_many_antiring(view, &[(57, 9)], Filter::Lanczos3, light)[0];
-        let plain = &resize_many(view, &[(57, 9)], Filter::Lanczos3, light)[0];
-        let range = |p: &super::Rgba8| {
-            let bytes = p.as_bytes().as_chunks::<4>().0;
-            let lows = bytes.iter().map(|px| px[0]).min().unwrap();
-            let highs = bytes.iter().map(|px| px[0]).max().unwrap();
-            (lows, highs)
-        };
-        assert_eq!(range(clamped), (30, 220), "{light:?}");
-        let (low, high) = range(plain);
-        assert!(low < 30 || high > 220, "{light:?}: {low} {high}");
-    }
-}
-
-/// The NEON passes fuse each multiply into its add; the portable ones do
-/// not. They agree to float rounding.
-#[cfg(target_arch = "aarch64")]
-#[test]
-fn neon_passes_agree_with_the_portable_ones() {
-    use super::lanczos::{across, across_portable, taps};
-    let mut state = 0x1234_5678u32;
-    let mut next = move || {
-        state ^= state << 13;
-        state ^= state >> 17;
-        state ^= state << 5;
-        f32::from_bits(0x3f80_0000 - (state >> 9))
-    };
-    for (from, to) in [(2000, 250), (2000, 70), (3840, 1280), (203, 406), (9, 9)] {
-        let source: Vec<f32> = (0..from as usize * 4).map(|_| next()).collect();
-        let taps = taps(from, to, Filter::Lanczos3);
-        let (mut fast, mut plain) = (vec![0f32; to as usize * 4], vec![0f32; to as usize * 4]);
-        across(&taps, &source, &mut fast);
-        across_portable(&taps, &source, &mut plain);
-        for (a, b) in fast.iter().zip(&plain) {
-            assert!((a - b).abs() <= 1e-5, "{from} to {to}: {a} {b}");
-        }
-        // Min and max are exact, so the clamps agree bit for bit.
-        let mut clamped = plain.clone();
-        super::lanczos::clamp_across(&taps, &source, &mut plain);
-        super::lanczos::clamp_across_portable(&taps, &source, &mut clamped);
-        assert_eq!(plain, clamped, "{from} to {to}");
-    }
 }
 
 /// Fixed-point Lanczos3 for opaque pictures against the `f64` gamma

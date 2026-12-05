@@ -1,6 +1,8 @@
 //! Artwork pixels without the `image` crate: an owned RGBA8 buffer and a
 //! borrowed view of one, JPEG and PNG decoding into it, PNG encoding from
-//! it, EXIF orientation and resizing. Each decoder refuses oversized
+//! it, EXIF orientation and resizing. Every resize is one algorithm:
+//! Lanczos3 in sRGB gamma, in fixed point, premultiplied when the picture
+//! has alpha ([`OpaqueResize`], [`TranslucentResize`]). Each decoder refuses oversized
 //! artwork on its own header, before any pixel buffer exists. Nothing here
 //! knows about the application: refusals are [`ImageError`]s, which the
 //! caller maps to its own reason codes.
@@ -11,13 +13,11 @@ pub mod codec;
 pub mod error;
 #[cfg(feature = "codecs")]
 pub mod jpeg;
-// The float engine, the f64 reference and their tests read pictures through
-// the `image` dev-dependency, which the codec-free kernel build leaves out.
-#[cfg(all(test, feature = "codecs"))]
-mod lanczos;
 mod lanczos_fixed;
 #[cfg(test)]
 mod lanczos_fixed_tests;
+// The f64 reference and the tests against it read pictures through the
+// `image` dev-dependency, which the codec-free kernel build leaves out.
 #[cfg(all(test, feature = "codecs"))]
 mod lanczos_tests;
 pub mod linear_box;

@@ -1,6 +1,7 @@
-//! Cached proxy JPEGs on [`Rgba8`]: the same decoder limits, orientation
-//! and Lanczos3 downscale as the `image` path in `processor`. The caller
-//! checks the input size, the target width and that the bytes are a JPEG.
+//! Cached proxy JPEGs on [`Rgba8`]: the same decoder limits and orientation
+//! as the `image` path in `processor`, downscaled by the crate's one
+//! resize. The caller checks the input size, the target width and that the
+//! bytes are a JPEG.
 
 use zune_core::bytestream::ZCursor;
 use zune_core::colorspace::ColorSpace;
@@ -8,8 +9,7 @@ use zune_core::options::DecoderOptions;
 use zune_jpeg::JpegDecoder;
 
 use super::artwork::{read_exif_orientation, scaled_height};
-use super::sample::{Filter, resample};
-use super::{ImageError, ImageResult, Rgba8, decode_failed, orient};
+use super::{ImageError, ImageResult, Kernel, Lanes, OpaqueResize, Rgba8, decode_failed, orient};
 
 /// Longest side a cached JPEG may have.
 const MAX_SIDE: u32 = 16_384;
@@ -17,24 +17,45 @@ const MAX_SIDE: u32 = 16_384;
 const MAX_DECODED_BYTES: u64 = 128 * 1024 * 1024;
 
 /// The upright picture of a JPEG, downscaled to `width` when it is wider.
+///
+/// A downscale decodes to RGB and pushes the upright rows straight into
+/// the resize, so neither an RGBA copy nor an upright copy of the source
+/// is made.
 pub fn upright_jpeg(bytes: &[u8], width: u32) -> ImageResult<Rgba8> {
     let (source_width, source_height) = within_limits(bytes).map_err(decode_failed)?;
-    let picture =
-        super::jpeg::decode_jpeg(bytes, u64::from(source_width) * u64::from(source_height))?;
-    let picture = orient::orient(picture, read_exif_orientation(bytes).unwrap_or(1));
-    let width = width.min(picture.width());
-    if width == picture.width() {
-        return Ok(picture);
+    let max_pixels = u64::from(source_width) * u64::from(source_height);
+    let orientation = read_exif_orientation(bytes).unwrap_or(1);
+    let upright = if (5..=8).contains(&orientation) {
+        (source_height, source_width)
+    } else {
+        (source_width, source_height)
+    };
+    let width = width.min(upright.0);
+    if width == upright.0 {
+        let picture = super::jpeg::decode_jpeg(bytes, max_pixels)?;
+        return Ok(orient::orient(picture, orientation));
     }
-    lanczos3(
-        &picture,
-        width,
-        scaled_height(picture.width(), picture.height(), width),
-    )
+    let (stored_width, stored_height, rgb) = super::jpeg::decode_jpeg_rgb(bytes, max_pixels)?;
+    let upright = if (5..=8).contains(&orientation) {
+        (stored_height, stored_width)
+    } else {
+        (stored_width, stored_height)
+    };
+    let size = (width, scaled_height(upright.0, upright.1, width));
+    let mut resize = OpaqueResize::new(Kernel::dispatched(), Lanes::Rgb, upright, &[size])?;
+    orient::for_each_upright_row(
+        &rgb,
+        (stored_width as usize, stored_height as usize),
+        3,
+        orientation,
+        |row| resize.push(row),
+    )?;
+    drop(rgb);
+    resize.finish()?.pop().ok_or(ImageError::NoPixels)
 }
 
 /// The header's dimensions, after the side and decoded-size limits.
-fn within_limits(bytes: &[u8]) -> Result<(u32, u32), String> {
+pub(crate) fn within_limits(bytes: &[u8]) -> Result<(u32, u32), String> {
     let options = DecoderOptions::default()
         .set_max_width(usize::MAX)
         .set_max_height(usize::MAX);
@@ -63,8 +84,9 @@ fn within_limits(bytes: &[u8]) -> Result<(u32, u32), String> {
     Ok((width, height))
 }
 
-/// Lanczos3 on the stored sRGB values with alpha as a plain channel, byte
-/// for byte as `image::imageops::resize` makes it.
+/// `picture` resized to `width` by `height` by the crate's one resize:
+/// Lanczos3 in sRGB gamma, premultiplied when it has alpha; see
+/// [`artwork::resize`](super::artwork::resize).
 pub fn lanczos3(picture: &Rgba8, width: u32, height: u32) -> ImageResult<Rgba8> {
-    resample(picture, width, height, Filter::Lanczos3).ok_or(ImageError::NoPixels)
+    super::artwork::resize(picture.view(), width, height)
 }

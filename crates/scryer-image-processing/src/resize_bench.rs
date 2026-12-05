@@ -1009,7 +1009,7 @@ fn orient_in_place_option() {
 
 // The separable engine against today's paths and the reference columns.
 
-use super::lanczos::{Filter, Light};
+use super::resample_reference::{Filter, Light};
 
 /// One timed run and one counted run, for the slow reference resamplers.
 fn once<T>(mut run: impl FnMut() -> T) -> (f64, usize) {
@@ -1112,61 +1112,29 @@ fn still(width: u32, height: u32) -> RgbaImage {
 enum Column {
     Box,
     ImageLanczos3,
-    Engine(Filter, Light),
-    /// The engine with each pass clamped to its main lobe's range.
-    Antiring(Filter, Light),
+    /// The crate's one resize, as `artwork::resize` runs it.
+    Fixed,
     Ewa(Light),
 }
 
 impl Column {
-    fn all() -> [(&'static str, &'static str, Column); 11] {
-        use Filter::*;
+    fn all() -> [(&'static str, &'static str, Column); 5] {
         use Light::*;
         [
             (
                 "1",
-                "box, linear light, scale-wide support (linear_box, shipped for artwork variants)",
+                "box, linear light, scale-wide support (linear_box, the former artwork resize)",
                 Column::Box,
             ),
             (
                 "2",
-                "image crate Lanczos3, gamma, straight alpha, support 3 (proxy and logos today)",
+                "image crate Lanczos3, gamma, straight alpha, support 3 (the former proxy resize)",
                 Column::ImageLanczos3,
             ),
             (
-                "3",
-                "new Lanczos3, linear light, premultiplied, support 3",
-                Column::Engine(Lanczos3, Linear),
-            ),
-            (
-                "3A",
-                "new Lanczos3, linear light, premultiplied, support 3, anti-ringing: after each pass every sample clamped to the range of the source samples under the main lobe (|x| < 1 at the filter's scale)",
-                Column::Antiring(Lanczos3, Linear),
-            ),
-            (
                 "4",
-                "new Lanczos3, gamma, premultiplied, support 3",
-                Column::Engine(Lanczos3, Gamma),
-            ),
-            (
-                "5L",
-                "Spline36, linear light, premultiplied, support 3",
-                Column::Engine(Spline36, Linear),
-            ),
-            (
-                "5G",
-                "Spline36, gamma, premultiplied, support 3",
-                Column::Engine(Spline36, Gamma),
-            ),
-            (
-                "6L",
-                "Lanczos4, linear light, premultiplied, support 4",
-                Column::Engine(Lanczos4, Linear),
-            ),
-            (
-                "6G",
-                "Lanczos4, gamma, premultiplied, support 4",
-                Column::Engine(Lanczos4, Gamma),
+                "Lanczos3, gamma, premultiplied, support 3, fixed point (the crate's one resize)",
+                Column::Fixed,
             ),
             (
                 "7L",
@@ -1204,18 +1172,9 @@ impl Column {
                 )
                 .into_raw()
             }
-            Column::Engine(filter, light) => {
-                super::lanczos::resize_many(picture.view(), &[size], filter, light)
-                    .pop()
-                    .unwrap()
-                    .data
-            }
-            Column::Antiring(filter, light) => {
-                super::lanczos::resize_many_antiring(picture.view(), &[size], filter, light)
-                    .pop()
-                    .unwrap()
-                    .data
-            }
+            Column::Fixed => super::artwork::resize(picture.view(), size.0, size.1)
+                .unwrap()
+                .into_vec(),
             Column::Ewa(light) => {
                 super::resample_reference::ewa_lanczos(picture.view(), size, light)
             }
@@ -1359,7 +1318,7 @@ fn visual_sheets() {
     for (label, text, _) in Column::all() {
         index.push_str(&format!("  {label}: {text}\n"));
     }
-    index.push_str("Translucent pixels are shown over a grey checkerboard. 100% sheets show the output pixel for pixel; 400% sheets repeat each output pixel 4x4 (no smoothing).\nColumns 3 to 7 clamp alpha to [0, 1] and colour to [0, alpha] before un-premultiplying; column 3A also clamps each pass to its main lobe's source range; column 2 clamps each channel to [0, 255]; column 1 cannot overshoot.\nThe TMDB poster has no billing block or credit text; its smallest lettering is the STARK sign on the tower (the stark-400 sheets) and THE in the logo.\n\n");
+    index.push_str("Translucent pixels are shown over a grey checkerboard. 100% sheets show the output pixel for pixel; 400% sheets repeat each output pixel 4x4 (no smoothing).\nColumns 4 and 7 clamp alpha to [0, 1] and colour to [0, alpha] before un-premultiplying; column 2 clamps each channel to [0, 255]; column 1 cannot overshoot.\nThe TMDB poster has no billing block or credit text; its smallest lettering is the STARK sign on the tower (the stark-400 sheets) and THE in the logo.\n\n");
     for (stem, what, picture, size, crops) in &cases {
         let outputs: Vec<(&str, Vec<u8>)> = Column::all()
             .iter()
@@ -1458,201 +1417,14 @@ fn labelled_row(tiles: &[(String, RgbaImage)], cell: u32) -> RgbaImage {
     out
 }
 
-/// The fixed-point engine as exported against the `f32` column 4 engine
-/// it replaces, with the `image` crate's Lanczos3 for reference and their
-/// difference amplified 64 times, in `target/visual-check/` as
-/// `fixed-vs-f32-<case>-<zoom>.png`.
-#[test]
-#[ignore = "writes comparison sheets, not a check"]
-fn fixed_vs_f32_sheets() {
-    let dir = visual_dir();
-    std::fs::create_dir_all(&dir).unwrap();
-    let Some((poster_name, _, poster)) = sheet_poster() else {
-        panic!("needs the poster in {}", dir.join("source").display());
-    };
-    let still_picture = Rgba8::from_vec(3840, 2160, still(3840, 2160).into_raw()).unwrap();
-    assert!(poster.is_opaque() && still_picture.is_opaque());
-    let (pw, ph) = (poster.width(), poster.height());
-    type Crop = (u32, u32, u32, u32);
-    let at = |(w, h): (u32, u32), (x, y, cw, ch): (f32, f32, f32, f32)| -> Crop {
-        let f = |v: f32, of: u32| ((v * of as f32).round() as u32).min(of - 1);
-        let (x, y) = (f(x, w), f(y, h));
-        (x, y, f(cw, w).max(1).min(w - x), f(ch, h).max(1).min(h - y))
-    };
-    // The same fractions as `visual_sheets`, plus Stark's face.
-    let title = (0.16, 0.707, 0.36, 0.24);
-    let stark_sign = (0.355, 0.125, 0.12, 0.05);
-    let face = (0.2, 0.31, 0.16, 0.11);
-    let p250 = (250, super::artwork::scaled_height(pw, ph, 250));
-    let p70 = (70, super::artwork::scaled_height(pw, ph, 70));
-    let full = |(w, h): (u32, u32)| (0, 0, w, h);
-    #[allow(clippy::type_complexity)]
-    let cases: Vec<(
-        &str,
-        &Rgba8,
-        (u32, u32),
-        Vec<(&str, Crop)>,
-        Vec<(&str, Crop)>,
-    )> = vec![
-        (
-            "poster-w250",
-            &poster,
-            p250,
-            vec![("whole", full(p250))],
-            vec![
-                ("title text edge", at(p250, title)),
-                ("face", at(p250, face)),
-                ("stark sign edge", at(p250, stark_sign)),
-            ],
-        ),
-        (
-            "poster-w70",
-            &poster,
-            p70,
-            vec![("whole", full(p70))],
-            vec![("whole", full(p70))],
-        ),
-        (
-            "still-w1280",
-            &still_picture,
-            (1280, 720),
-            vec![("subtitle", (320, 520, 640, 200))],
-            vec![("subtitle edge", (520, 600, 120, 60))],
-        ),
-    ];
-    let mut written = Vec::new();
-    for (stem, picture, size, crops100, crops400) in &cases {
-        let image = Column::ImageLanczos3.make(picture, *size);
-        let float = Column::Engine(Filter::Lanczos3, Light::Gamma).make(picture, *size);
-        let kernel = super::Kernel::dispatched();
-        let fixed = super::resize_opaque(kernel, picture.view(), &[*size])
-            .pop()
-            .unwrap()
-            .into_vec();
-        let mut largest = 0u8;
-        let mut differing = 0usize;
-        let amplified: Vec<u8> = float
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .zip(fixed.as_chunks::<4>().0)
-            .flat_map(|(a, b)| {
-                let d = [0, 1, 2, 3].map(|c| a[c].abs_diff(b[c]));
-                largest = largest.max(d.into_iter().max().unwrap());
-                differing += usize::from(d != [0; 4]);
-                [0, 1, 2]
-                    .map(|c| (u32::from(d[c]) * 64).min(255) as u8)
-                    .into_iter()
-                    .chain([255])
-            })
-            .collect();
-        let pixels = (size.0 * size.1) as usize;
-        let columns = [
-            ("1 image crate Lanczos3".to_string(), &image),
-            ("2 column 4 f32".to_string(), &float),
-            (format!("3 fixed point {}", kernel.name()), &fixed),
-            ("4 difference 2-3 x64".to_string(), &amplified),
-        ];
-        let summary = format!(
-            "{stem} {}x{}: 2 vs 3 max {largest} level, {differing} of {pixels} pixels differ ({:.2}%)",
-            size.0,
-            size.1,
-            differing as f64 * 100.0 / pixels as f64
-        );
-        for (zoom, crops) in [(1u32, crops100), (4, crops400)] {
-            let cell = 2;
-            let mut blocks = Vec::new();
-            for (name, crop) in crops {
-                blocks.push(caption(
-                    &[format!(
-                        "{name}: crop x{} y{} {}x{} at {}%",
-                        crop.0,
-                        crop.1,
-                        crop.2,
-                        crop.3,
-                        zoom * 100
-                    )],
-                    cell,
-                    1,
-                ));
-                let tiles: Vec<(String, RgbaImage)> = columns
-                    .iter()
-                    .map(|(label, pixels)| (label.clone(), tile(pixels, size.0, *crop, zoom)))
-                    .collect();
-                blocks.push(labelled_row(&tiles, cell));
-            }
-            let body = stack(&blocks, 8);
-            let foot = caption(std::slice::from_ref(&summary), cell, body.width());
-            let head = caption(
-                &[format!(
-                    "{stem} from {}x{}",
-                    picture.width(),
-                    picture.height()
-                )],
-                cell,
-                body.width(),
-            );
-            let page = stack(&[head, body, foot], 0);
-            let file = format!("fixed-vs-f32-{stem}-{}.png", zoom * 100);
-            page.save(dir.join(&file)).unwrap();
-            written.push(file);
-        }
-        println!("{summary}");
-    }
-    println!("poster source {poster_name}");
-    for file in written {
-        println!("{}", dir.join(file).display());
-    }
-}
-
-/// Lanczos3 in both lights, stage by stage, and every column's time, peak
-/// and error against its `f64` reference.
+/// Every column's time, peak and error against the `f64` reference of the
+/// shipped resize.
 #[test]
 #[ignore = "timing run, not a check"]
 fn lanczos_tables() {
-    use super::lanczos::{run, stop};
     use super::resample_reference::separable;
-    let stages: [(&str, u8); 5] = [
-        ("taps and buffers", stop::ALLOCATE),
-        ("convert + premultiply", stop::CONVERT),
-        ("across into the ring", stop::ACROSS),
-        ("down", stop::DOWN),
-        ("clamp, un-premultiply, encode, store", stop::FULL),
-    ];
-    fn staged(view: Rgba8View<'_>, size: &[(u32, u32)], s: u8, light: Light) -> Vec<Rgba8> {
-        let f = Filter::Lanczos3;
-        match s {
-            stop::ALLOCATE => run::<{ stop::ALLOCATE }>(view, size, f, light),
-            stop::CONVERT => run::<{ stop::CONVERT }>(view, size, f, light),
-            stop::ACROSS => run::<{ stop::ACROSS }>(view, size, f, light),
-            stop::DOWN => run::<{ stop::DOWN }>(view, size, f, light),
-            _ => run::<{ stop::FULL }>(view, size, f, light),
-        }
-    }
     let poster = sheet_poster().map(|(_, _, p)| p);
     pool(1).install(|| {
-        println!("| source | case | light | stage | median ms | x 200,000 (min) |");
-        println!("|---|---|---|---|---|---|");
-        for kind in [Source::Noise, Source::SoftTranslucent] {
-            for ((sw, sh), tw) in cases() {
-                let src = source(sw, sh, kind);
-                let view = Rgba8View::new(sw, sh, src.as_raw()).unwrap();
-                let size = [(tw, super::artwork::scaled_height(sw, sh, tw))];
-                for light in [Light::Linear, Light::Gamma] {
-                    let mut previous = 0.0;
-                    for (name, s) in stages {
-                        let ms = time(|| staged(view, &size, s, light)).0;
-                        let stage = (ms - previous).max(0.0);
-                        previous = ms;
-                        println!(
-                            "| {kind:?} | {sw}x{sh}->{}x{} | {light:?} | {name} | {stage:.2} | {:.1} |",
-                            size[0].0, size[0].1, per_library(stage)
-                        );
-                    }
-                }
-            }
-        }
-        println!();
         println!("| source | case | column | median ms | x 200,000 (min) | peak heap | vs own f64 reference |");
         println!("|---|---|---|---|---|---|---|");
         for kind in [Source::Poster, Source::SoftTranslucent] {
@@ -1675,23 +1447,14 @@ fn lanczos_tables() {
                         measured(|| column.make(&picture, size))
                     };
                     let accuracy = match column {
-                        Column::Engine(filter, light) => {
-                            let reference = separable(picture.view(), size, filter, light);
+                        Column::Fixed => {
+                            let reference =
+                                separable(picture.view(), size, Filter::Lanczos3, Light::Gamma);
                             let (max, off, of) = difference(&reference, &column.make(&picture, size));
                             format!("max {max}, {off} of {of} pixels off")
                         }
-                        Column::Antiring(filter, light) => {
-                            let reference = super::resample_reference::separable_with(
-                                picture.view(),
-                                size,
-                                filter,
-                                light,
-                                true,
-                            );
-                            let (max, off, of) = difference(&reference, &column.make(&picture, size));
-                            format!("max {max}, {off} of {of} pixels off")
-                        }
-                        _ => String::from("(is the reference)"),
+                        Column::Ewa(_) => String::from("(is a reference)"),
+                        _ => String::from("(another algorithm)"),
                     };
                     println!(
                         "| {name} | {tag} | {label} | {ms:.2}{} | {:.1} | {} | {accuracy} |",
@@ -1771,66 +1534,29 @@ fn ringing_table() {
     }
 }
 
-/// Column 4 (Lanczos3, gamma, premultiplied) in each kernel form: stages,
-/// total, peak and accuracy against the `f64` reference. Stage splits are
+/// Column 4 (Lanczos3, gamma, fixed point) as shipped: stages, total,
+/// peak and accuracy against the `f64` reference. Stage splits are
 /// differences of cumulative runs and only indicative.
 #[test]
 #[ignore = "timing run, not a check"]
 fn column4_tables() {
-    use super::lanczos::{run, stop};
-    use super::lanczos_fixed;
+    use super::lanczos_fixed::{self, stop};
     use super::resample_reference::separable;
     type Kernel = fn(Rgba8View<'_>, &[(u32, u32)], u8) -> Vec<Rgba8>;
-    fn float(view: Rgba8View<'_>, size: &[(u32, u32)], s: u8) -> Vec<Rgba8> {
-        let (f, l) = (Filter::Lanczos3, Light::Gamma);
-        match s {
-            stop::ALLOCATE => run::<{ stop::ALLOCATE }>(view, size, f, l),
-            stop::CONVERT => run::<{ stop::CONVERT }>(view, size, f, l),
-            stop::ACROSS => run::<{ stop::ACROSS }>(view, size, f, l),
-            stop::DOWN => run::<{ stop::DOWN }>(view, size, f, l),
-            _ => run::<{ stop::FULL }>(view, size, f, l),
-        }
-    }
     fn fixed(view: Rgba8View<'_>, size: &[(u32, u32)], s: u8) -> Vec<Rgba8> {
+        let (kernel, lanes) = (super::Kernel::dispatched(), lanczos_fixed::Lanes::Rgba);
         match s {
-            stop::ALLOCATE => lanczos_fixed::run::<{ stop::ALLOCATE }>(
-                super::Kernel::dispatched(),
-                lanczos_fixed::Lanes::Rgba,
-                view,
-                size,
-            ),
-            stop::CONVERT => lanczos_fixed::run::<{ stop::CONVERT }>(
-                super::Kernel::dispatched(),
-                lanczos_fixed::Lanes::Rgba,
-                view,
-                size,
-            ),
-            stop::ACROSS => lanczos_fixed::run::<{ stop::ACROSS }>(
-                super::Kernel::dispatched(),
-                lanczos_fixed::Lanes::Rgba,
-                view,
-                size,
-            ),
-            stop::DOWN => lanczos_fixed::run::<{ stop::DOWN }>(
-                super::Kernel::dispatched(),
-                lanczos_fixed::Lanes::Rgba,
-                view,
-                size,
-            ),
-            _ => lanczos_fixed::run::<{ stop::FULL }>(
-                super::Kernel::dispatched(),
-                lanczos_fixed::Lanes::Rgba,
-                view,
-                size,
-            ),
+            stop::ALLOCATE => lanczos_fixed::run::<{ stop::ALLOCATE }>(kernel, lanes, view, size),
+            stop::ACROSS => lanczos_fixed::run::<{ stop::ACROSS }>(kernel, lanes, view, size),
+            stop::DOWN => lanczos_fixed::run::<{ stop::DOWN }>(kernel, lanes, view, size),
+            _ => lanczos_fixed::run::<{ stop::FULL }>(kernel, lanes, view, size),
         }
     }
-    let kernels: [(&str, Kernel); 2] = [("f32", float), ("fixed i16/i32", fixed)];
-    let stages: [(&str, u8); 5] = [
+    let kernels: [(&str, Kernel); 1] = [("fixed i16/i32", fixed)];
+    let stages: [(&str, u8); 4] = [
         ("taps and buffers", stop::ALLOCATE),
-        ("convert", stop::CONVERT),
         ("across", stop::ACROSS),
-        ("down + finish", stop::DOWN),
+        ("down", stop::DOWN),
         ("finish", stop::FULL),
     ];
     let poster = sheet_poster().map(|(_, _, p)| p);
@@ -1848,7 +1574,7 @@ fn column4_tables() {
         Rgba8::from_vec(3840, 2160, still(3840, 2160).into_raw()).unwrap(),
     ));
     pool(1).install(|| {
-        println!("| source | case | kernel | stages ms (taps / convert / across / down / finish) | total ms | x 200,000 (min) | peak heap | vs f64 column 4 |");
+        println!("| source | case | kernel | stages ms (taps / across / down / finish) | total ms | x 200,000 (min) | peak heap | vs f64 column 4 |");
         println!("|---|---|---|---|---|---|---|---|");
         for (name, picture) in &pictures {
             let (sw, sh) = (picture.width(), picture.height());
@@ -1880,4 +1606,345 @@ fn column4_tables() {
             }
         }
     });
+}
+
+// The paths that now share the one resize, against what they ran before.
+
+/// The artwork resize before it moved to the one resize: the linear-light
+/// box.
+fn artwork_before(view: Rgba8View<'_>, sizes: &[(u32, u32)]) -> Vec<Rgba8> {
+    super::linear_box::resize_many(view, sizes)
+}
+
+/// The proxy downscale before it moved to the one resize: RGBA decode,
+/// an upright copy, then `image`'s Lanczos3 on straight values.
+fn proxy_before(bytes: &[u8], width: u32) -> Rgba8 {
+    let (w, h) = super::proxy::within_limits(bytes).unwrap();
+    let picture = super::jpeg::decode_jpeg(bytes, u64::from(w) * u64::from(h)).unwrap();
+    let orientation = super::artwork::read_exif_orientation(bytes).unwrap_or(1);
+    let picture = super::orient::orient(picture, orientation);
+    let width = width.min(picture.width());
+    if width == picture.width() {
+        return picture;
+    }
+    let height = super::artwork::scaled_height(picture.width(), picture.height(), width);
+    super::sample::resample(&picture, width, height, super::sample::Filter::Lanczos3).unwrap()
+}
+
+/// `picture` as a quality-90 baseline JPEG.
+fn jpeg_of(picture: &Rgba8) -> Vec<u8> {
+    let rgb = image::DynamicImage::ImageRgba8(
+        RgbaImage::from_raw(
+            picture.width(),
+            picture.height(),
+            picture.as_bytes().to_vec(),
+        )
+        .unwrap(),
+    )
+    .to_rgb8();
+    let mut out = Vec::new();
+    image::codecs::jpeg::JpegEncoder::new_with_quality(&mut out, 90)
+        .encode_image(&rgb)
+        .unwrap();
+    out
+}
+
+/// A synthetic opaque poster: photo-like shading and grain with hard
+/// shapes, a large title and fine lettering.
+fn opaque_poster(width: u32, height: u32) -> Rgba8 {
+    let mut picture = still(width, height);
+    let fine = 0.0025 * height as f32;
+    let large = 0.012 * height as f32;
+    for (x, y, pixel) in picture.enumerate_pixels_mut() {
+        if letters(
+            b"SAMPLE",
+            large,
+            0.12 * width as f32,
+            0.08 * height as f32,
+            x,
+            y,
+        ) {
+            *pixel = image::Rgba([240, 200, 60, 255]);
+        } else if letters(
+            b"DIRECTED BY A SAMPLE NAME  WRITTEN BY ANOTHER",
+            fine,
+            0.08 * width as f32,
+            0.93 * height as f32,
+            x,
+            y,
+        ) {
+            *pixel = image::Rgba([220, 220, 220, 255]);
+        }
+    }
+    Rgba8::from_vec(width, height, picture.into_raw()).unwrap()
+}
+
+/// Largest and mean channel error of `got` against `reference`, colour
+/// under zero alpha (on both sides) not counted.
+fn error_against(reference: &[u8], got: &[u8]) -> (u8, f64) {
+    let (mut max, mut sum, mut count) = (0u8, 0u64, 0u64);
+    for (a, b) in reference
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .zip(got.as_chunks::<4>().0)
+    {
+        let channels = if a[3] == 0 && b[3] == 0 { 3..4 } else { 0..4 };
+        for c in channels {
+            let d = a[c].abs_diff(b[c]);
+            max = max.max(d);
+            sum += u64::from(d);
+            count += 1;
+        }
+    }
+    (max, sum as f64 / count.max(1) as f64)
+}
+
+/// The cases each switched path really sees: opaque JPEG posters and
+/// stills for the artwork variants and the proxy, translucent PNG logos
+/// for the artwork variants. Each is (name, picture, sizes made in one
+/// pass, whether it goes through the proxy as a JPEG).
+fn switched_cases() -> Vec<(String, Rgba8, Vec<(u32, u32)>, bool)> {
+    let poster = opaque_poster(2000, 3000);
+    let still_picture = Rgba8::from_vec(3840, 2160, still(3840, 2160).into_raw()).unwrap();
+    let logo_picture = Rgba8::from_vec(1600, 640, logo(1600, 640).into_raw()).unwrap();
+    let widths = |p: &Rgba8, ws: &[u32]| -> Vec<(u32, u32)> {
+        ws.iter()
+            .map(|&w| (w, super::artwork::scaled_height(p.width(), p.height(), w)))
+            .collect()
+    };
+    let mut cases = vec![
+        (
+            "artwork poster".to_string(),
+            poster.clone(),
+            widths(&poster, &[250, 70]),
+            false,
+        ),
+        (
+            "artwork still".to_string(),
+            still_picture.clone(),
+            widths(&still_picture, &[1280]),
+            false,
+        ),
+        (
+            "artwork logo".to_string(),
+            logo_picture.clone(),
+            widths(&logo_picture, &[800, 400]),
+            false,
+        ),
+        (
+            "proxy poster".to_string(),
+            poster.clone(),
+            widths(&poster, &[500]),
+            true,
+        ),
+        (
+            "proxy still".to_string(),
+            still_picture.clone(),
+            widths(&still_picture, &[1280]),
+            true,
+        ),
+    ];
+    if let Some((name, _, picture)) = sheet_poster() {
+        cases.push((
+            format!("artwork {name}"),
+            picture.clone(),
+            widths(&picture, &[250, 70]),
+            false,
+        ));
+        cases.push((
+            format!("proxy {name}"),
+            picture.clone(),
+            widths(&picture, &[500]),
+            true,
+        ));
+    }
+    cases
+}
+
+/// Old against new for every switched path, as sheets in
+/// `target/visual-check/single-resize-<case>-<width>.png`: the old output,
+/// the new output and their difference amplified, with each side's
+/// largest and mean channel error against the `f64` Lanczos3 gamma
+/// reference (premultiplied) in the header. The old artwork side is a
+/// linear-light box, so its error there measures the change of algorithm,
+/// not rounding.
+#[test]
+#[ignore = "measurement"]
+fn single_resize_sheets() {
+    use super::resample_reference::separable;
+    const AMPLIFY: u32 = 4;
+    let dir = visual_dir();
+    std::fs::create_dir_all(&dir).unwrap();
+    let mut written = Vec::new();
+    for (name, picture, sizes, proxy) in switched_cases() {
+        let jpeg = proxy.then(|| jpeg_of(&picture));
+        // The proxy reads the JPEG, so its reference is the decoded picture.
+        let source = match &jpeg {
+            Some(bytes) => super::jpeg::decode_jpeg(bytes, u64::MAX).unwrap(),
+            None => picture.clone(),
+        };
+        let (olds, news): (Vec<Rgba8>, Vec<Rgba8>) = match &jpeg {
+            Some(bytes) => sizes
+                .iter()
+                .map(|&(w, _)| {
+                    (
+                        proxy_before(bytes, w),
+                        super::proxy::upright_jpeg(bytes, w).unwrap(),
+                    )
+                })
+                .unzip(),
+            None => (
+                artwork_before(source.view(), &sizes),
+                super::artwork::resize_many(source.view(), &sizes).unwrap(),
+            ),
+        };
+        for ((size, old), new) in sizes.iter().zip(&olds).zip(&news) {
+            assert_eq!((new.width(), new.height()), *size);
+            let reference = separable(source.view(), *size, Filter::Lanczos3, Light::Gamma);
+            let (old_max, old_mean) = error_against(&reference, old.as_bytes());
+            let (new_max, new_mean) = error_against(&reference, new.as_bytes());
+            let (diff_max, diff_mean) = error_against(old.as_bytes(), new.as_bytes());
+            let amplified: Vec<u8> = old
+                .as_bytes()
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .zip(new.as_bytes().as_chunks::<4>().0)
+                .flat_map(|(a, b)| {
+                    let d = |c: usize| (u32::from(a[c].abs_diff(b[c])) * AMPLIFY).min(255) as u8;
+                    let alpha = d(3);
+                    [d(0).max(alpha), d(1).max(alpha), d(2).max(alpha), 255]
+                })
+                .collect();
+            let (w, h) = *size;
+            let whole = (0, 0, w, h);
+            // A detail crop with hard edges: the fine lettering on posters,
+            // the subtitle on stills, the ring and lettering on logos.
+            let detail = if name.contains("logo") {
+                (w / 40, h / 10, (w * 9 / 16).max(1), (h * 8 / 10).max(1))
+            } else if source.width() > source.height() {
+                (w * 3 / 10, h * 8 / 10, (w / 5).max(1), (h / 10).max(1))
+            } else {
+                (
+                    w * 7 / 100,
+                    h * 91 / 100,
+                    (w * 45 / 100).max(1),
+                    (h * 4 / 100).max(1),
+                )
+            };
+            let mut blocks = Vec::new();
+            let what = if proxy {
+                "OLD: DECODE RGBA, UPRIGHT COPY, IMAGE LANCZOS3 STRAIGHT ALPHA. NEW: DECODE RGB, UPRIGHT ROWS INTO LANCZOS3 GAMMA FIXED POINT"
+            } else {
+                "OLD: BOX IN LINEAR LIGHT, PREMULTIPLIED. NEW: LANCZOS3 GAMMA FIXED POINT, PREMULTIPLIED WHEN TRANSLUCENT"
+            };
+            let header = [
+                format!("{name} {}x{} -> {w}x{h}", source.width(), source.height()),
+                what.to_string(),
+                format!(
+                    "vs f64 lanczos3 gamma reference: old max {old_max} mean {old_mean:.3}, new max {new_max} mean {new_mean:.3}"
+                ),
+                format!(
+                    "old vs new: max {diff_max} mean {diff_mean:.3}; column 3 shows the difference x{AMPLIFY}"
+                ),
+            ];
+            for (zoom, crop) in [(1, whole), (4, detail)] {
+                let crop = if zoom == 1 && w > 640 {
+                    // Very wide outputs: the lower middle, where the
+                    // subtitle is, at 100%.
+                    (w / 4, h / 2, w / 2, h / 2)
+                } else {
+                    crop
+                };
+                blocks.push(caption(
+                    &[format!(
+                        "crop x{} y{} {}x{} at {}%",
+                        crop.0,
+                        crop.1,
+                        crop.2,
+                        crop.3,
+                        zoom * 100
+                    )],
+                    2,
+                    1,
+                ));
+                let tiles = vec![
+                    ("1 old".to_string(), tile(old.as_bytes(), w, crop, zoom)),
+                    ("2 new".to_string(), tile(new.as_bytes(), w, crop, zoom)),
+                    (
+                        format!("3 difference x{AMPLIFY}"),
+                        tile(&amplified, w, crop, zoom),
+                    ),
+                ];
+                blocks.push(labelled_row(&tiles, 2));
+            }
+            let body = stack(&blocks, 8);
+            let head = caption(&header, 2, body.width());
+            let page = stack(&[head, body], 0);
+            let file = format!(
+                "single-resize-{}-w{w}.png",
+                name.replace([' ', '.'], "-").to_ascii_lowercase()
+            );
+            page.save(dir.join(&file)).unwrap();
+            println!("{}: {}", file, header[2..].join("; "));
+            written.push(dir.join(file));
+        }
+    }
+    for file in written {
+        println!("{}", file.canonicalize().unwrap_or(file).display());
+    }
+}
+
+/// Old against new for every switched path, single-threaded: median and
+/// fastest ms, peak heap, and minutes per 200,000 at the median. The
+/// artwork rows time the resize of an already decoded picture (every
+/// width of a case in one pass); the proxy rows time the whole decode,
+/// orientation and downscale from JPEG bytes.
+#[test]
+#[ignore = "measurement"]
+fn single_resize_timings() {
+    println!("kernel {}", super::Kernel::dispatched().name());
+    println!("| case | sizes | side | median ms | min ms | peak bytes | min per 200,000 |");
+    println!("|---|---|---|---|---|---|---|");
+    for (name, picture, sizes, proxy) in switched_cases() {
+        let label = sizes
+            .iter()
+            .map(|(w, h)| format!("{w}x{h}"))
+            .collect::<Vec<_>>()
+            .join("+");
+        let jpeg = proxy.then(|| jpeg_of(&picture));
+        let sides: [(&str, Box<dyn Fn() -> Vec<Rgba8>>); 2] = match &jpeg {
+            Some(bytes) => {
+                let width = sizes[0].0;
+                [
+                    ("old", Box::new(move || vec![proxy_before(bytes, width)])),
+                    (
+                        "new",
+                        Box::new(move || vec![super::proxy::upright_jpeg(bytes, width).unwrap()]),
+                    ),
+                ]
+            }
+            None => {
+                let (view, sizes) = (picture.view(), sizes.as_slice());
+                [
+                    ("old", Box::new(move || artwork_before(view, sizes))),
+                    (
+                        "new",
+                        Box::new(move || super::artwork::resize_many(view, sizes).unwrap()),
+                    ),
+                ]
+            }
+        };
+        for (side, run) in &sides {
+            let (median, min) = time(run);
+            let (_, peak) = counting::peak(run);
+            println!(
+                "| {name} {}x{} | {label} | {side} | {median:.2} | {min:.2} | {peak} | {:.1} |",
+                picture.width(),
+                picture.height(),
+                per_library(median)
+            );
+        }
+    }
 }

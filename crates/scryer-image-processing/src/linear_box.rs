@@ -11,6 +11,9 @@
 //!
 //! Opaque pictures carry no alpha through the passes: alpha would come out
 //! of both passes as exactly 1.0, so dividing by it changes nothing.
+//!
+//! No path of this crate resizes with it any more; it stays only as the
+//! former artwork resize that comparison tests and benches measure against.
 
 use std::hint::black_box;
 use std::sync::OnceLock;

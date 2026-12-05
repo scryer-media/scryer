@@ -1,10 +1,49 @@
 //! Test-only reference resamplers: whole-picture, scalar, every step in
-//! `f64`. The separable one is what the streaming engine in
-//! [`lanczos`](super::lanczos) is checked against; the EWA one is a
-//! comparison column only.
+//! `f64`. The separable one is what the fixed-point resize in
+//! [`lanczos_fixed`](super::lanczos_fixed) is checked against; the EWA one
+//! is a comparison column only.
 
 use super::Rgba8View;
-use super::lanczos::{Filter, Light};
+
+/// A separable resampling kernel.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Filter {
+    Lanczos3,
+}
+
+impl Filter {
+    /// How far the kernel reaches, in source samples at scale 1.
+    fn support(self) -> f64 {
+        match self {
+            Self::Lanczos3 => 3.0,
+        }
+    }
+
+    fn weight(self, x: f64) -> f64 {
+        fn sinc(x: f64) -> f64 {
+            if x == 0.0 {
+                1.0
+            } else {
+                let a = x * std::f64::consts::PI;
+                a.sin() / a
+            }
+        }
+        let x = x.abs();
+        match self {
+            Self::Lanczos3 if x < 3.0 => sinc(x) * sinc(x / 3.0),
+            Self::Lanczos3 => 0.0,
+        }
+    }
+}
+
+/// Which values the filter averages.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) enum Light {
+    /// Linear light: physically correct mixing of colours.
+    Linear,
+    /// The stored sRGB values, as the crate's resize and most viewers do.
+    Gamma,
+}
 
 fn srgb_to_linear(level: u8) -> f64 {
     let channel = f64::from(level) / 255.0;
