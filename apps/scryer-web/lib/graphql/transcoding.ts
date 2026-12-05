@@ -178,6 +178,135 @@ export type TranscodeWorker = {
   ffmpegRelease: string | null;
   ffmpegSource: TranscodeWorkerFfmpegSource;
   checkIn: TranscodeWorkerCheckIn | null;
+  /** Jobs it parked that wait for an administrator to release them. */
+  parkedJobCount: number;
+  /** False while it holds too many parked jobs to be given any. */
+  acceptsDispatch: boolean;
+  /** Why `acceptsDispatch` is false, as a stable reason code. */
+  dispatchRefusalReason: string | null;
+};
+
+/** A job a worker parked after its passes kept failing. */
+export type TranscodeWorkerParkedJob = {
+  jobId: string;
+  run: number;
+  /** `WORKER_PANIC_LOOP`, `WORKER_CRASH_LOOP` or `UNKNOWN`. */
+  reason: string;
+  strikes: number;
+  error: string;
+  parkedAt: string;
+};
+
+export type TranscodeWorkerHardwareFamily =
+  | "VAAPI"
+  | "QSV"
+  | "NVENC"
+  | "VIDEOTOOLBOX"
+  | "VULKAN"
+  | "AMF"
+  | "UNKNOWN";
+
+export type TranscodeWorkerFfmpegLicence =
+  | "LGPL21_OR_LATER"
+  | "LGPL3_OR_LATER"
+  | "GPL2_OR_LATER"
+  | "GPL3_OR_LATER"
+  | "NONFREE"
+  | "UNKNOWN";
+
+export type TranscodeWorkerFfmpegListing =
+  | "DECODERS"
+  | "ENCODERS"
+  | "ENCODER_HELP"
+  | "HWACCELS"
+  | "DEMUXERS"
+  | "MUXERS"
+  | "FILTERS"
+  | "BITSTREAM_FILTERS"
+  | "PROTOCOLS"
+  | "BUILD_CONF"
+  | "UNKNOWN";
+
+export type TranscodeWorkerGpuVendor =
+  | "INTEL"
+  | "AMD"
+  | "NVIDIA"
+  | "APPLE"
+  | "QUALCOMM"
+  | "ARM"
+  | "VIRTIO"
+  | "UNKNOWN";
+
+export type TranscodeWorkerProbeKind = "ENCODE" | "DECODE" | "UNKNOWN";
+
+export type TranscodeWorkerProbeFailure =
+  | "DEVICE_MISSING"
+  | "SPAWN_FAILED"
+  | "EXITED_NON_ZERO"
+  | "TIMEOUT"
+  | "NO_OUTPUT"
+  | "UNKNOWN";
+
+export type TranscodeWorkerCodec = {
+  name: string;
+  hardware: boolean;
+  description: string;
+};
+
+export type TranscodeWorkerLibVersion = {
+  major: number;
+  minor: number;
+  micro: number;
+};
+
+export type TranscodeWorkerCapabilities = {
+  ffmpeg: {
+    decoders: TranscodeWorkerCodec[];
+    encoders: TranscodeWorkerCodec[];
+    videoEncoders: Array<{
+      name: string;
+      hardware: boolean;
+      hardwareDevices: string[];
+      pixelFormats: string[];
+      bitDepths: number[];
+      profiles: string[];
+    }>;
+    demuxers: string[];
+    muxers: string[];
+    filters: string[];
+    bitstreamFilters: string[];
+    inputProtocols: string[];
+    outputProtocols: string[];
+    build: {
+      configuration: string[];
+      libraries: Array<{
+        name: string;
+        built: TranscodeWorkerLibVersion | null;
+        linked: TranscodeWorkerLibVersion | null;
+      }>;
+      licence: TranscodeWorkerFfmpegLicence;
+      compiler: string | null;
+    };
+    unavailable: TranscodeWorkerFfmpegListing[];
+  };
+  hwaccels: string[];
+  devices: Array<{
+    id: string;
+    families: TranscodeWorkerHardwareFamily[];
+    vendor: TranscodeWorkerGpuVendor;
+    vendorId: number | null;
+    deviceId: number | null;
+    driver: string | null;
+    encoders: string[];
+    decoders: string[];
+  }>;
+  probes: Array<{
+    kind: TranscodeWorkerProbeKind;
+    name: string;
+    family: TranscodeWorkerHardwareFamily;
+    device: string | null;
+    failure: TranscodeWorkerProbeFailure | null;
+  }>;
 };
 
 export type TranscodeWorkers = {
@@ -235,7 +364,10 @@ const WORKER_FIELDS = `
       runtime osName osVersion architecture cpuModel cpuThreads memoryTotalBytes
       scratchTotalBytes scratchFreeBytes ffmpegFound ffmpegVersion
       encodersOffered hardwareEncodersPassed healthProblems
-    }`;
+    }
+    parkedJobCount
+    acceptsDispatch
+    dispatchRefusalReason`;
 
 export const transcodeProfilesQuery = `query TranscodeProfiles {
   transcodeProfiles {${PROFILE_FIELDS}
@@ -259,6 +391,53 @@ export const transcodeWorkersQuery = `query TranscodeWorkers {
     latestVersion
     workers {${WORKER_FIELDS}
     }
+  }
+}`;
+
+/** One page of a worker's parked jobs, newest first. */
+export const transcodeWorkerParkedJobsQuery = `query TranscodeWorkerParkedJobs($workerId: ID!, $limit: Int, $offset: Int!) {
+  transcodeWorkerParkedJobs(workerId: $workerId, limit: $limit, offset: $offset) {
+    jobId
+    run
+    reason
+    strikes
+    error
+    parkedAt
+  }
+}`;
+
+/** What one worker's ffmpeg and hardware can do. */
+export const transcodeWorkerCapabilitiesQuery = `query TranscodeWorkerCapabilities($workerId: ID!) {
+  transcodeWorkerCapabilities(workerId: $workerId) {
+    ffmpeg {
+      decoders { name hardware description }
+      encoders { name hardware description }
+      videoEncoders {
+        name hardware hardwareDevices pixelFormats bitDepths profiles
+      }
+      demuxers
+      muxers
+      filters
+      bitstreamFilters
+      inputProtocols
+      outputProtocols
+      build {
+        configuration
+        libraries {
+          name
+          built { major minor micro }
+          linked { major minor micro }
+        }
+        licence
+        compiler
+      }
+      unavailable
+    }
+    hwaccels
+    devices {
+      id families vendor vendorId deviceId driver encoders decoders
+    }
+    probes { kind name family device failure }
   }
 }`;
 
@@ -305,6 +484,11 @@ export const renameTranscodeWorkerMutation = `mutation RenameTranscodeWorker($id
 
 export const revokeTranscodeWorkerMutation = `mutation RevokeTranscodeWorker($id: ID!) {
   revokeTranscodeWorker(id: $id) {${WORKER_FIELDS}
+  }
+}`;
+
+export const releaseTranscodeWorkerParkedJobMutation = `mutation ReleaseTranscodeWorkerParkedJob($workerId: ID!, $jobId: String!) {
+  releaseTranscodeWorkerParkedJob(workerId: $workerId, jobId: $jobId) {${WORKER_FIELDS}
   }
 }`;
 

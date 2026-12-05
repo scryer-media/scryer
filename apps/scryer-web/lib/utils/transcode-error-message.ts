@@ -47,6 +47,10 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_WORKER_NOT_FOUND: "transcoding.refusal.workerNotFound",
   TRANSCODE_WORKER_ALREADY_REVOKED: "transcoding.refusal.workerAlreadyRevoked",
   TRANSCODE_WORKER_LIMIT_REACHED: "transcoding.refusal.workerLimitReached",
+  TRANSCODE_WORKER_TOO_MANY_PARKED_JOBS:
+    "transcoding.refusal.tooManyParkedJobs",
+  TRANSCODE_WORKER_PARKED_JOB_NOT_FOUND:
+    "transcoding.refusal.parkedJobNotFound",
 };
 
 /**
@@ -235,5 +239,40 @@ export function transcodeWorkerHealthMessage(
 ): string {
   return Object.hasOwn(TRANSCODE_WORKER_HEALTH_KEYS, code)
     ? t(TRANSCODE_WORKER_HEALTH_KEYS[code])
+    : code;
+}
+
+/**
+ * Why Scryer gives a worker no jobs, from `dispatchRefusalReason`. The field
+ * carries only the code, so a code this client does not know is shown as
+ * sent.
+ */
+export function transcodeWorkerDispatchRefusalMessage(
+  code: string,
+  t: Translate,
+): string {
+  return Object.hasOwn(TRANSCODE_REFUSAL_KEYS, code)
+    ? t(TRANSCODE_REFUSAL_KEYS[code])
+    : code;
+}
+
+/**
+ * Why a worker parked a job, by the worker's stable code
+ * (`TranscodeWorkerParkedJob.reason`). A code this client does not know is
+ * shown as sent.
+ */
+export const TRANSCODE_PARKED_REASON_KEYS: Readonly<Record<string, string>> =
+  {
+    WORKER_PANIC_LOOP: "transcoding.workers.parkedReason.panicLoop",
+    WORKER_CRASH_LOOP: "transcoding.workers.parkedReason.crashLoop",
+    UNKNOWN: "transcoding.workers.parkedReason.unknown",
+  };
+
+export function transcodeParkedReasonMessage(
+  code: string,
+  t: Translate,
+): string {
+  return Object.hasOwn(TRANSCODE_PARKED_REASON_KEYS, code)
+    ? t(TRANSCODE_PARKED_REASON_KEYS[code])
     : code;
 }

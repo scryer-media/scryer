@@ -4,12 +4,15 @@ import test from "node:test";
 import en from "../i18n/locales/en.ts";
 import {
   TRANSCODE_FIELD_LABEL_KEYS,
+  TRANSCODE_PARKED_REASON_KEYS,
   TRANSCODE_REFUSAL_KEYS,
   TRANSCODE_WORKER_HEALTH_KEYS,
   TRANSCODE_WORKER_PROBLEM_KEYS,
   transcodeErrorMessage,
   transcodeFieldLabel,
+  transcodeParkedReasonMessage,
   transcodeRefusalField,
+  transcodeWorkerDispatchRefusalMessage,
   transcodeWorkerHealthMessage,
   transcodeWorkerProblemMessage,
 } from "./transcode-error-message.ts";
@@ -111,6 +114,45 @@ test("a health code is translated, and an unknown one shown as sent", () => {
   assert.equal(
     transcodeWorkerHealthMessage("WORKER_NEW_THING", t),
     "WORKER_NEW_THING",
+  );
+});
+
+test("a dispatch refusal is translated by its code, and an unknown one shown as sent", () => {
+  assert.equal(
+    transcodeWorkerDispatchRefusalMessage(
+      "TRANSCODE_WORKER_TOO_MANY_PARKED_JOBS",
+      t,
+    ),
+    en["transcoding.refusal.tooManyParkedJobs"],
+  );
+  assert.equal(
+    transcodeWorkerDispatchRefusalMessage("TRANSCODE_WORKER_NEW_THING", t),
+    "TRANSCODE_WORKER_NEW_THING",
+  );
+});
+
+test("releasing a job the worker no longer holds names that, not the sentence", () => {
+  const error = refusal("not found: transcode worker w1 holds no parked job j1", {
+    code: "NOT_FOUND",
+    reason: "TRANSCODE_WORKER_PARKED_JOB_NOT_FOUND",
+  });
+  assert.equal(
+    transcodeErrorMessage(error, t, "Failed"),
+    en["transcoding.refusal.parkedJobNotFound"],
+  );
+});
+
+test("a parked reason is translated, and an unknown one shown as sent", () => {
+  for (const key of Object.values(TRANSCODE_PARKED_REASON_KEYS)) {
+    assert.ok(dictionary[key], `missing English copy for ${key}`);
+  }
+  assert.equal(
+    transcodeParkedReasonMessage("WORKER_CRASH_LOOP", t),
+    en["transcoding.workers.parkedReason.crashLoop"],
+  );
+  assert.equal(
+    transcodeParkedReasonMessage("WORKER_NEW_LOOP", t),
+    "WORKER_NEW_LOOP",
   );
 });
 

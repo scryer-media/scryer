@@ -1,8 +1,18 @@
-import { Ban, Copy, Pencil, Plus, Trash2, TriangleAlert } from "lucide-react";
+import {
+  Ban,
+  Copy,
+  Cpu,
+  Inbox,
+  Pencil,
+  Plus,
+  Trash2,
+  TriangleAlert,
+} from "lucide-react";
 import { useCallback, useEffect, useState } from "react";
 import { useClient } from "urql";
 import { ConfirmDialog } from "@/components/common/confirm-dialog";
 import { LoadingMark } from "@/components/common/loading-mark";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -14,6 +24,8 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { TranscodeWorkerCapabilitiesDialog } from "@/components/views/settings/transcoding/transcode-worker-capabilities-dialog";
+import { TranscodeWorkerParkedJobsDialog } from "@/components/views/settings/transcoding/transcode-worker-parked-jobs-dialog";
 import { useGlobalStatus } from "@/lib/context/global-status-context";
 import { useTranslate } from "@/lib/context/translate-context";
 import { useUiDateTimeFormat } from "@/lib/context/ui-settings-context";
@@ -33,6 +45,7 @@ import { formatUiDateTime } from "@/lib/utils/date-format";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
   transcodeErrorMessage,
+  transcodeWorkerDispatchRefusalMessage,
   transcodeWorkerHealthMessage,
   transcodeWorkerProblemMessage,
 } from "@/lib/utils/transcode-error-message";
@@ -97,6 +110,16 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
   } | null>(null);
   const [tokenCopied, setTokenCopied] = useState(false);
   const [pending, setPending] = useState<PendingAction | null>(null);
+  /** The worker whose parked jobs or capabilities are open, by id. */
+  const [parkedWorkerId, setParkedWorkerId] = useState<string | null>(null);
+  const [capabilitiesWorkerId, setCapabilitiesWorkerId] = useState<
+    string | null
+  >(null);
+  const parkedWorker =
+    workers?.workers.find((worker) => worker.id === parkedWorkerId) ?? null;
+  const capabilitiesWorker =
+    workers?.workers.find((worker) => worker.id === capabilitiesWorkerId) ??
+    null;
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -331,7 +354,21 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
               >
                 <div className="flex flex-wrap items-start justify-between gap-2">
                   <div className="min-w-0 space-y-1">
-                    <p className="font-medium text-foreground">{worker.name}</p>
+                    <div className="flex flex-wrap items-center gap-2">
+                      <p className="font-medium text-foreground">
+                        {worker.name}
+                      </p>
+                      {worker.parkedJobCount > 0 ? (
+                        <Badge
+                          id={selectorId(idPrefix, "parked-count")}
+                          tone="warning"
+                        >
+                          {t("transcoding.workers.parkedBadge", {
+                            count: worker.parkedJobCount,
+                          })}
+                        </Badge>
+                      ) : null}
+                    </div>
                     <p
                       id={selectorId(idPrefix, "status")}
                       className="text-xs text-muted-foreground"
@@ -370,6 +407,30 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                     </p>
                   </div>
                   <div className="flex flex-wrap gap-1">
+                    {worker.parkedJobCount > 0 ? (
+                      <Button
+                        id={selectorId(idPrefix, "parked")}
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setParkedWorkerId(worker.id)}
+                      >
+                        <Inbox className="h-4 w-4" />
+                        {t("transcoding.workers.parkedJobs")}
+                      </Button>
+                    ) : null}
+                    {worker.status === "SEEN" ? (
+                      <Button
+                        id={selectorId(idPrefix, "capabilities")}
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        onClick={() => setCapabilitiesWorkerId(worker.id)}
+                      >
+                        <Cpu className="h-4 w-4" />
+                        {t("transcoding.workers.capabilities")}
+                      </Button>
+                    ) : null}
                     <Button
                       id={selectorId(idPrefix, "rename")}
                       type="button"
@@ -492,9 +553,28 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
                   </dl>
                 ) : null}
 
-                {worker.problems.length > 0 ||
+                {!worker.acceptsDispatch ||
+                worker.problems.length > 0 ||
                 (checkIn && checkIn.healthProblems.length > 0) ? (
                   <ul id={selectorId(idPrefix, "health")} className="space-y-1">
+                    {!worker.acceptsDispatch ? (
+                      <li
+                        id={selectorId(idPrefix, "dispatch-refused")}
+                        data-code={worker.dispatchRefusalReason ?? undefined}
+                        className="flex items-start gap-2 text-sm font-medium text-[var(--scry-warning-text,inherit)]"
+                      >
+                        <Ban
+                          className="mt-0.5 h-4 w-4 shrink-0"
+                          aria-hidden="true"
+                        />
+                        {worker.dispatchRefusalReason
+                          ? transcodeWorkerDispatchRefusalMessage(
+                              worker.dispatchRefusalReason,
+                              t,
+                            )
+                          : t("transcoding.workers.takesNoJobs")}
+                      </li>
+                    ) : null}
                     {worker.problems.map((problem) => (
                       <li
                         key={`scryer-${problem.code}`}
@@ -732,6 +812,24 @@ export function TranscodeWorkersPanel({ canManage }: { canManage: boolean }) {
         onConfirm={runPending}
         onCancel={() => setPending(null)}
       />
+
+      {parkedWorker ? (
+        <TranscodeWorkerParkedJobsDialog
+          key={parkedWorker.id}
+          worker={parkedWorker}
+          canManage={canManage}
+          onWorkerChange={replaceWorker}
+          onClose={() => setParkedWorkerId(null)}
+        />
+      ) : null}
+
+      {capabilitiesWorker ? (
+        <TranscodeWorkerCapabilitiesDialog
+          key={capabilitiesWorker.id}
+          worker={capabilitiesWorker}
+          onClose={() => setCapabilitiesWorkerId(null)}
+        />
+      ) : null}
     </section>
   );
 }

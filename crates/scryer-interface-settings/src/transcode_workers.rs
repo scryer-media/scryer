@@ -497,6 +497,24 @@ impl TranscodeWorkerQueries {
         Ok(payload)
     }
 
+    /// What one transcode worker's ffmpeg and hardware can do, as it
+    /// reported at its last check-in. Null before its first check-in that
+    /// carried them, and for a worker that is not registered.
+    async fn transcode_worker_capabilities(
+        &self,
+        ctx: &Context<'_>,
+        #[graphql(desc = "The worker whose capabilities to read.")] worker_id: ID,
+    ) -> GqlResult<Option<TranscodeWorkerCapabilitiesPayload>> {
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let id = worker_id.to_string();
+        let mut found = app
+            .transcode_worker_capabilities(&actor, std::slice::from_ref(&id))
+            .await
+            .map_err(to_gql_error)?;
+        Ok(found.remove(&id).map(Into::into))
+    }
+
     /// A page of a transcode worker's parked jobs, newest first.
     async fn transcode_worker_parked_jobs(
         &self,

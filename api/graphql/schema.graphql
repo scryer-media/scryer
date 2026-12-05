@@ -30213,6 +30213,17 @@ type QueryRoot {
 	"""
 	transcodeWorkers: TranscodeWorkers!
 	"""
+	What one transcode worker's ffmpeg and hardware can do, as it
+	reported at its last check-in. Null before its first check-in that
+	carried them, and for a worker that is not registered.
+	"""
+	transcodeWorkerCapabilities(
+		"""
+		The worker whose capabilities to read.
+		"""
+		workerId: ID!
+	): TranscodeWorkerCapabilities
+	"""
 	A page of a transcode worker's parked jobs, newest first.
 	"""
 	transcodeWorkerParkedJobs(
