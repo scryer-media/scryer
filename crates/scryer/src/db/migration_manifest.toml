@@ -4885,18 +4885,18 @@ engine = "postgres"
 scope = "all"
 
 [[migration]]
-version = 392
+version = 391
 description = "transcode profiles"
 checksum_algo = "blake3"
 
 [[migration.steps]]
 kind = "sql"
-file = "migrations/0392_transcode_profiles.sql"
+file = "migrations/0391_transcode_profiles.sql"
 engine = "sqlite"
 scope = "all"
 
 [[migration.steps]]
 kind = "sql"
-file = "postgres/migrations/0392_transcode_profiles.sql"
+file = "postgres/migrations/0391_transcode_profiles.sql"
 engine = "postgres"
 scope = "all"

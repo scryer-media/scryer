@@ -18,7 +18,7 @@ async fn store() -> TranscodeProfileStore {
         .await
         .expect("in-memory sqlite should open");
     for statement in
-        include_str!("../../../../scryer/src/db/migrations/0392_transcode_profiles.sql")
+        include_str!("../../../../scryer/src/db/migrations/0391_transcode_profiles.sql")
             .split(';')
             .map(str::trim)
             .filter(|statement| !statement.is_empty())
