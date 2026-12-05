@@ -2,8 +2,6 @@
 mod artwork_pool_tests;
 #[cfg(all(test, feature = "image-processing"))]
 mod artwork_tests;
-#[cfg(feature = "image-processing")]
-pub(crate) mod codec;
 mod image_proxy_runtime;
 pub mod image_proxy_store;
 #[cfg(all(test, feature = "image-processing"))]
@@ -14,8 +12,6 @@ mod linear_box_tests;
     expect(dead_code, reason = "artwork call sites move to it in a later change")
 )]
 pub(crate) mod pixels;
-#[cfg(feature = "image-processing")]
-mod jpeg_sampling;
 #[cfg(feature = "image-processing")]
 pub mod processor;
 #[cfg(all(test, feature = "image-processing"))]

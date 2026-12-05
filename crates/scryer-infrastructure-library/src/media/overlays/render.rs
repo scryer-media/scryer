@@ -24,11 +24,12 @@ use scryer_application::overlays::{
 use scryer_application::{AppError, AppResult};
 
 use super::template;
-use crate::media::images::codec;
 use crate::media::images::processor::{
     build_width_variant, decode_artwork, decode_artwork_premultiplied, encode_artwork_avif,
     encode_master_avif, is_opaque, resize_rgba_linear_box_owned,
 };
+use scryer_image_processing::alpha;
+use scryer_image_processing::codec::webp;
 
 /// RGBA pixels borrowed from a buffer someone else keeps.
 type RgbaView<'a> = ImageBuffer<Rgba<u8>, &'a [u8]>;
@@ -437,7 +438,7 @@ impl Canvas {
         let mut rgba = image.into_raw();
         let has_alpha = !is_opaque(&rgba);
         if has_alpha {
-            codec::premultiply(&mut rgba);
+            alpha::premultiply(&mut rgba);
         }
         Self::from_premultiplied(width, height, rgba, has_alpha)
     }
@@ -459,7 +460,7 @@ impl Canvas {
         let (width, height) = (self.pixmap.width(), self.pixmap.height());
         let mut rgba = self.pixmap.take();
         if self.has_alpha {
-            codec::demultiply(&mut rgba);
+            alpha::demultiply(&mut rgba);
         }
         RgbaImage::from_raw(width, height, rgba).ok_or_else(wrong_size)
     }
@@ -600,13 +601,14 @@ pub(crate) fn encode_image<C: std::ops::Deref<Target = [u8]>>(
             return encode_artwork_avif(image, exif);
         }
         PushImageFormat::Webp => {
-            return codec::encode_webp_lossy(
+            return webp::encode_webp_lossy(
                 image.as_raw(),
                 image.width(),
                 image.height(),
                 WEBP_QUALITY,
                 exif.as_deref(),
-            );
+            )
+            .map_err(crate::media::images::pixels::artwork_error);
         }
         PushImageFormat::Png => {
             let mut encoder =
@@ -1007,6 +1009,7 @@ mod stage_measure {
     //! read in place as the source; without it a seeded-noise poster is used.
 
     use super::*;
+    use scryer_image_processing::codec::avif_decode::{AlphaOutput, decode_avif};
     const PIXEL_LIMIT: u64 = 100_000_000;
 
     const RUNS: usize = 15;
@@ -1100,17 +1103,17 @@ mod stage_measure {
                 std::time::Instant::now() + std::time::Duration::from_secs(secs.parse().unwrap());
             eprintln!("looping decode, pid {}", std::process::id());
             while std::time::Instant::now() < until {
-                std::hint::black_box(codec::decode_avif(&master, PIXEL_LIMIT).unwrap());
+                std::hint::black_box(decode_avif(&master, PIXEL_LIMIT).unwrap());
             }
         }
 
-        let picture = codec::decode_avif(&master, PIXEL_LIMIT).unwrap();
+        let picture = decode_avif(&master, PIXEL_LIMIT).unwrap();
         let (width, height) = (picture.width(), picture.height());
         let len = picture.rgba_len();
         let to_rgba = || {
             let mut out = vec![0_u8; len];
             picture
-                .write_rgba(&mut out, codec::AlphaOutput::Premultiplied)
+                .write_rgba(&mut out, AlphaOutput::Premultiplied)
                 .unwrap();
             out
         };
@@ -1124,15 +1127,8 @@ mod stage_measure {
             stage(|| (), |()| std::fs::read(&path).unwrap()),
         );
         row(
-            "AVIF container parse (avif-parse)",
-            stage(|| (), |()| avif_parse::read_avif(&mut &master[..]).unwrap()),
-        );
-        row(
             "parse + rav1d decode (decode_avif)",
-            stage(
-                || (),
-                |()| codec::decode_avif(&master, PIXEL_LIMIT).unwrap(),
-            ),
+            stage(|| (), |()| decode_avif(&master, PIXEL_LIMIT).unwrap()),
         );
         // A 16x24 picture: what a decode costs before any pixel, the
         // decoder's start-up and teardown.
@@ -1143,7 +1139,7 @@ mod stage_measure {
         .unwrap();
         row(
             "rav1d fixed cost (16x24 decode_avif)",
-            stage(|| (), |()| codec::decode_avif(&tiny, PIXEL_LIMIT).unwrap()),
+            stage(|| (), |()| decode_avif(&tiny, PIXEL_LIMIT).unwrap()),
         );
         row(
             "canvas allocation (zeroed Vec)",
@@ -1155,7 +1151,7 @@ mod stage_measure {
                 || vec![0_u8; len],
                 |mut out| {
                     picture
-                        .write_rgba(&mut out, codec::AlphaOutput::Premultiplied)
+                        .write_rgba(&mut out, AlphaOutput::Premultiplied)
                         .unwrap();
                     out
                 },

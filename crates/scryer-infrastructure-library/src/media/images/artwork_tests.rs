@@ -422,3 +422,66 @@ fn crate_avif_exif_reads_back_as_the_overlay_marker() {
         );
     }
 }
+
+/// The artwork decoder reads AVIF and WebP through the image crate's
+/// codecs, and their refusals reach the application with the same reason
+/// codes the codecs carried when they lived here.
+#[test]
+fn codec_decodes_and_refusals_keep_their_reason_codes() {
+    use scryer_image_processing::codec::avif_decode::{AlphaOutput, decode_avif};
+    use scryer_image_processing::codec::webp::{decode_webp_into, encode_webp_lossy};
+
+    use super::pixels::artwork_error;
+    use crate::error_reasons::MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED;
+
+    let source = pattern(40, 60, false);
+    let avif = processor::artwork_pool(2)
+        .unwrap()
+        .install(|| processor::encode_artwork_avif(&source, None))
+        .unwrap();
+    let picture = decode_avif(&avif, u64::MAX).unwrap();
+    let mut straight = vec![0; picture.rgba_len()];
+    picture
+        .write_rgba(&mut straight, AlphaOutput::Straight)
+        .unwrap();
+    let decoded = processor::decode_artwork(&avif).expect("decode_artwork reads AVIF");
+    assert_eq!(decoded.dimensions(), (40, 60));
+    assert_eq!(decoded.as_raw(), &straight);
+
+    let refused = artwork_error(decode_avif(&avif, 40 * 60 - 1).err().unwrap());
+    assert_eq!(
+        refused.validation_reason(),
+        Some(MEDIA_IMAGE_DIMENSIONS_TOO_LARGE)
+    );
+    assert!(
+        refused
+            .refusal_facts()
+            .contains(&scryer_application::RefusalFact::new(
+                "maxPixels",
+                "2399".to_string()
+            ))
+    );
+    for garbage in [&b"not an image"[..], &avif[..avif.len() - 8]] {
+        let refused = artwork_error(decode_avif(garbage, u64::MAX).err().unwrap());
+        assert_eq!(refused.validation_reason(), Some(MEDIA_IMAGE_DECODE_FAILED));
+    }
+
+    let webp = encode_webp_lossy(source.as_raw(), 40, 60, 90.0, None).unwrap();
+    let decoded = processor::decode_artwork(&webp).expect("decode_artwork reads WebP");
+    assert_eq!(decoded.dimensions(), (40, 60));
+    let mut out = Vec::new();
+    let refused = artwork_error(decode_webp_into(&webp, 40 * 60 - 1, &mut out).unwrap_err());
+    assert_eq!(
+        refused.validation_reason(),
+        Some(MEDIA_IMAGE_DIMENSIONS_TOO_LARGE)
+    );
+    let refused =
+        artwork_error(decode_webp_into(&webp[..webp.len() / 2], u64::MAX, &mut out).unwrap_err());
+    assert_eq!(refused.validation_reason(), Some(MEDIA_IMAGE_DECODE_FAILED));
+
+    assert_eq!(
+        artwork_error(scryer_image_processing::ImageError::JpegSamplingUnsupported)
+            .validation_reason(),
+        Some(MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED)
+    );
+}

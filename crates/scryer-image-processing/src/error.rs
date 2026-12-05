@@ -19,6 +19,13 @@ pub enum ImageError {
     },
     /// The decoder refused the file or failed partway.
     DecodeFailed(String),
+    /// A progressive JPEG whose chroma is sampled more finely across than
+    /// its luma: refused before decoding, because the JPEG decoder
+    /// mishandles it.
+    JpegSamplingUnsupported,
+    /// The decoder itself failed (it ran out of memory, or could not start),
+    /// not the file.
+    Decoder(String),
     /// The encoder failed: what it was encoding, and why.
     EncodeFailed(String),
     /// A resize was asked for a target with a zero side.
@@ -49,6 +56,11 @@ impl std::fmt::Display for ImageError {
                 "image is {width}x{height}, more than the {max_pixels} pixels artwork may have"
             ),
             Self::DecodeFailed(detail) => write!(f, "failed to decode image: {detail}"),
+            Self::JpegSamplingUnsupported => f.write_str(
+                "progressive JPEG samples a colour channel more finely across than its first \
+                 channel",
+            ),
+            Self::Decoder(detail) => write!(f, "image decoder failed: {detail}"),
             Self::EncodeFailed(what) => write!(f, "failed to encode {what}"),
             Self::TargetEmpty => f.write_str("failed to resize image: a target size is empty"),
             Self::NoPixels => f.write_str("resize produced no pixels"),

@@ -509,8 +509,8 @@ fn masters_are_avif_within_the_bounds_and_never_enlarged() {
         let master = encode_master(&poster(ImageFormat::Png, width, height)).expect("master");
         assert_eq!(image::guess_format(&master).unwrap(), ImageFormat::Avif);
         assert!(!has_marker(&master), "a master never carries a marker");
-        let picture =
-            crate::media::images::codec::decode_avif(&master, u64::MAX).expect("decode master");
+        let picture = scryer_image_processing::codec::avif_decode::decode_avif(&master, u64::MAX)
+            .expect("decode master");
         assert_eq!(
             (picture.width(), picture.height()),
             expected,

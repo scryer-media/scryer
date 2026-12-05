@@ -15,7 +15,7 @@
 //! largest factors and is unaffected: 4:4:4, 4:2:2, 4:2:0, 4:4:0, 4:1:1,
 //! greyscale, CMYK and YCCK.
 
-use scryer_application::{AppError, AppResult};
+use crate::{ImageError, ImageResult};
 
 const MARKER_PREFIX: u8 = 0xFF;
 const SOI: [u8; 2] = [0xFF, 0xD8];
@@ -32,12 +32,9 @@ const SOF2: u8 = 0xC2;
 /// frame header, so the first is the only one it uses. A stream the decoder
 /// would reject before reaching a frame header is left for the decoder to
 /// refuse.
-pub(crate) fn refuse_unsupported_jpeg_sampling(bytes: &[u8]) -> AppResult<()> {
+pub(crate) fn refuse_unsupported_jpeg_sampling(bytes: &[u8]) -> ImageResult<()> {
     match first_frame_sampling(bytes) {
-        Some(frame) if frame.panics_decoder() => Err(AppError::validation_refused(
-            crate::error_reasons::MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED,
-            "progressive JPEG samples a colour channel more finely across than its first channel",
-        )),
+        Some(frame) if frame.panics_decoder() => Err(ImageError::JpegSamplingUnsupported),
         _ => Ok(()),
     }
 }
@@ -131,4 +128,4 @@ fn frame_components(marker: u8, rest: &[u8]) -> Option<FrameSampling<'_>> {
 
 #[cfg(test)]
 #[path = "jpeg_sampling_tests.rs"]
-pub(super) mod tests;
+mod tests;

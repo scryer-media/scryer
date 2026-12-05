@@ -46,10 +46,15 @@ pub(crate) fn artwork_error(error: ImageError) -> AppError {
             error_reasons::MEDIA_IMAGE_DECODE_FAILED,
             error.to_string(),
         ),
+        ImageError::JpegSamplingUnsupported => AppError::validation_refused(
+            error_reasons::MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED,
+            error.to_string(),
+        ),
         ImageError::Avif(AvifEncodeError::NotArtworkWorker) => {
             AppError::Repository("AVIF encoding requires an artwork worker".into())
         }
-        ImageError::EncodeFailed(_)
+        ImageError::Decoder(_)
+        | ImageError::EncodeFailed(_)
         | ImageError::TargetEmpty
         | ImageError::NoPixels
         | ImageError::RowLength { .. }

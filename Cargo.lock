@@ -6001,11 +6001,15 @@ dependencies = [
 name = "scryer-image-processing"
 version = "0.23.3"
 dependencies = [
+ "avif-parse",
  "image",
  "kamadak-exif",
  "png",
  "rav1e",
+ "ravif",
  "rayon",
+ "re_rav1d",
+ "scryer-libwebp-sys",
  "zune-core",
  "zune-jpeg",
 ]
@@ -6147,7 +6151,6 @@ name = "scryer-infrastructure-library"
 version = "0.23.3"
 dependencies = [
  "async-trait",
- "avif-parse",
  "blake3",
  "chrono",
  "fast_image_resize",
@@ -6155,9 +6158,7 @@ dependencies = [
  "kamadak-exif",
  "png",
  "quick-xml",
- "ravif",
  "rayon",
- "re_rav1d",
  "reqwest",
  "resvg",
  "scryer-application",
@@ -6168,7 +6169,6 @@ dependencies = [
  "scryer-infrastructure-library-search",
  "scryer-infrastructure-sql",
  "scryer-infrastructure-workflow",
- "scryer-libwebp-sys",
  "scryer-media-types",
  "scryer-outbound-http",
  "scryer-plugin-sdk",

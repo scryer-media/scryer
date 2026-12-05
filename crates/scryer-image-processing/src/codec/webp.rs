@@ -3,10 +3,9 @@
 
 use std::ffi::{c_int, c_void};
 
-use scryer_application::{AppError, AppResult};
 use scryer_libwebp_sys as webp;
 
-use super::{decode_failed, too_many_pixels};
+use crate::{ImageError, ImageResult, decode_failed};
 
 /// libwebp's own compression effort for lossy output: its default, the
 /// balance between size and speed.
@@ -16,13 +15,13 @@ const LOSSY_METHOD: c_int = 4;
 /// `quality` (0 to 100), with `exif` attached when given. A fully opaque
 /// image is written without an alpha channel. The pixels are borrowed;
 /// libwebp keeps only its own YUV copy while it encodes.
-pub(crate) fn encode_webp_lossy(
+pub fn encode_webp_lossy(
     rgba: &[u8],
     width: u32,
     height: u32,
     quality: f32,
     exif: Option<&[u8]>,
-) -> AppResult<Vec<u8>> {
+) -> ImageResult<Vec<u8>> {
     let (width_c, height_c) = match (c_int::try_from(width), c_int::try_from(height)) {
         (Ok(w), Ok(h)) if w > 0 && h > 0 && w <= MAX_DIMENSION && h <= MAX_DIMENSION => (w, h),
         _ => {
@@ -93,7 +92,7 @@ pub(crate) fn encode_webp_lossy(
 }
 
 /// Width and height of a WebP image, from its header.
-pub(crate) fn webp_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
+pub fn webp_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     let (mut width, mut height) = (0, 0);
     // SAFETY: libwebp reads at most `bytes.len()` bytes from `bytes`.
     let ok = unsafe { webp::WebPGetInfo(bytes.as_ptr(), bytes.len(), &mut width, &mut height) };
@@ -105,22 +104,21 @@ pub(crate) fn webp_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
 /// Decode a WebP still into `out` as straight-alpha RGBA8, rows packed,
 /// reusing `out`'s allocation. Refused before decoding when the header
 /// declares more than `max_pixels`.
-pub(crate) fn decode_webp_into(
+pub fn decode_webp_into(
     bytes: &[u8],
     max_pixels: u64,
     out: &mut Vec<u8>,
-) -> AppResult<(u32, u32)> {
+) -> ImageResult<(u32, u32)> {
     let (width, height) =
         webp_dimensions(bytes).ok_or_else(|| decode_failed("failed to read WebP header"))?;
     let pixels = u64::from(width) * u64::from(height);
     if pixels > max_pixels {
-        return Err(too_many_pixels(
-            format!(
-                "image is {width}x{height}, more than the {max_pixels} pixels artwork may have"
-            ),
+        return Err(ImageError::DimensionsTooLarge {
+            width,
+            height,
             max_pixels,
-            Some(pixels),
-        ));
+            pixels,
+        });
     }
     let stride = width as usize * 4;
     let stride_c =
@@ -179,7 +177,7 @@ unsafe extern "C" fn append_to_vec(
 /// The simple-format file libwebp wrote, rewrapped as an extended file
 /// carrying `exif`: RIFF header, `VP8X` with the EXIF flag, the image
 /// chunks as written, then the `EXIF` chunk.
-fn with_exif(simple: &[u8], width: u32, height: u32, exif: &[u8]) -> AppResult<Vec<u8>> {
+fn with_exif(simple: &[u8], width: u32, height: u32, exif: &[u8]) -> ImageResult<Vec<u8>> {
     const EXIF_FLAG: u8 = 0x08;
     if simple.len() < 12 || &simple[..4] != b"RIFF" || &simple[8..12] != b"WEBP" {
         return Err(encode_failed("libwebp wrote no RIFF header"));
@@ -212,6 +210,6 @@ fn with_exif(simple: &[u8], width: u32, height: u32, exif: &[u8]) -> AppResult<V
     Ok(out)
 }
 
-fn encode_failed(detail: impl std::fmt::Display) -> AppError {
-    AppError::Repository(format!("failed to encode WebP image: {detail}"))
+fn encode_failed(detail: impl std::fmt::Display) -> ImageError {
+    ImageError::EncodeFailed(format!("WebP image: {detail}"))
 }

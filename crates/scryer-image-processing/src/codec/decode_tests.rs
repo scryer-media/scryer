@@ -1,7 +1,32 @@
-use super::webp::{encode_webp_lossy, webp_dimensions};
-use super::*;
-use crate::media::images::processor::{artwork_pool, decode_artwork, encode_artwork_avif};
+use super::avif::encode_rgba8;
+use super::avif_decode::{AlphaOutput, decode_avif};
+use super::webp::{decode_webp_into, encode_webp_lossy, webp_dimensions};
+use crate::ImageError;
 use image::RgbaImage;
+
+/// The poster pipeline's AVIF settings.
+const SPEED: u8 = 4;
+const QUALITY: u8 = 85;
+
+/// `source` as Scryer writes artwork AVIF, on a two-thread artwork pool.
+fn encode(source: &RgbaImage) -> Vec<u8> {
+    rayon::ThreadPoolBuilder::new()
+        .num_threads(2)
+        .thread_name(|index| format!("scry-aw-{index}"))
+        .build()
+        .expect("artwork pool")
+        .install(|| {
+            encode_rgba8(
+                source.as_raw(),
+                source.width(),
+                source.height(),
+                SPEED,
+                QUALITY,
+                None,
+            )
+        })
+        .expect("encode")
+}
 
 /// Smooth gradients in every channel with saturated corners, so a wrong
 /// matrix, range or channel order shows as a large error.
@@ -44,10 +69,7 @@ fn decode_straight(bytes: &[u8]) -> (u32, u32, Vec<u8>) {
 #[test]
 fn our_avif_decodes_back_to_its_pixels() {
     let source = gradient(120, 180, |_, _| 255);
-    let bytes = artwork_pool(2)
-        .expect("artwork pool")
-        .install(|| encode_artwork_avif(&source, None))
-        .expect("encode");
+    let bytes = encode(&source);
     let picture = decode_avif(&bytes, u64::MAX).expect("AVIF decodes");
     assert_eq!((picture.width(), picture.height()), (120, 180));
     assert!(!picture.has_alpha(), "an opaque poster has no alpha plane");
@@ -65,19 +87,12 @@ fn our_avif_decodes_back_to_its_pixels() {
     let error = mean_error(source.as_raw(), &straight);
     assert!(error[..3].iter().all(|e| *e < 2.5), "{error:?}");
     assert_eq!(error[3], 0.0);
-
-    // The artwork decoder reads AVIF through the same path.
-    let decoded = decode_artwork(&bytes).expect("decode_artwork reads AVIF");
-    assert_eq!(decoded.as_raw(), &straight);
 }
 
 #[test]
 fn avif_alpha_plane_comes_back_straight_or_premultiplied() {
     let source = gradient(64, 96, |x, y| ((x * 4 + y) % 256) as u8);
-    let bytes = artwork_pool(2)
-        .expect("artwork pool")
-        .install(|| encode_artwork_avif(&source, None))
-        .expect("encode");
+    let bytes = encode(&source);
     let picture = decode_avif(&bytes, u64::MAX).expect("AVIF decodes");
     assert!(picture.has_alpha());
     let (_, _, straight) = decode_straight(&bytes);
@@ -211,16 +226,18 @@ fn identity_matrix_avif_decodes_gbr_planes() {
 #[test]
 fn avif_past_the_pixel_limit_is_refused_before_decoding() {
     let source = gradient(40, 60, |_, _| 255);
-    let bytes = artwork_pool(2)
-        .expect("artwork pool")
-        .install(|| encode_artwork_avif(&source, None))
-        .expect("encode");
+    let bytes = encode(&source);
     let refused = decode_avif(&bytes, 40 * 60 - 1)
         .err()
         .expect("over the limit");
     assert_eq!(
-        refused.validation_reason(),
-        Some(crate::error_reasons::MEDIA_IMAGE_DIMENSIONS_TOO_LARGE)
+        refused,
+        ImageError::DimensionsTooLarge {
+            width: 40,
+            height: 60,
+            max_pixels: 40 * 60 - 1,
+            pixels: 40 * 60,
+        }
     );
     assert!(decode_avif(&bytes, 40 * 60).is_ok());
 
@@ -231,9 +248,9 @@ fn avif_past_the_pixel_limit_is_refused_before_decoding() {
         let refused = decode_avif(garbage, u64::MAX)
             .err()
             .expect("garbage refused");
-        assert_eq!(
-            refused.validation_reason(),
-            Some(crate::error_reasons::MEDIA_IMAGE_DECODE_FAILED)
+        assert!(
+            matches!(refused, ImageError::DecodeFailed(_)),
+            "{refused:?}"
         );
     }
 }
@@ -344,21 +361,41 @@ fn lossy_webp_carries_exif_with_and_without_alpha() {
 }
 
 #[test]
-fn webp_refusals_carry_codes() {
+fn webp_refusals_carry_their_kind() {
     let source = gradient(30, 40, |_, _| 255);
     let bytes = encode_webp_lossy(source.as_raw(), 30, 40, 90.0, None).unwrap();
     let mut out = Vec::new();
     let refused = decode_webp_into(&bytes, 30 * 40 - 1, &mut out).expect_err("over the limit");
     assert_eq!(
-        refused.validation_reason(),
-        Some(crate::error_reasons::MEDIA_IMAGE_DIMENSIONS_TOO_LARGE)
+        refused,
+        ImageError::DimensionsTooLarge {
+            width: 30,
+            height: 40,
+            max_pixels: 30 * 40 - 1,
+            pixels: 30 * 40,
+        }
     );
     let refused =
         decode_webp_into(&bytes[..bytes.len() / 2], u64::MAX, &mut out).expect_err("truncated");
-    assert_eq!(
-        refused.validation_reason(),
-        Some(crate::error_reasons::MEDIA_IMAGE_DECODE_FAILED)
+    assert!(
+        matches!(refused, ImageError::DecodeFailed(_)),
+        "{refused:?}"
     );
-    assert!(encode_webp_lossy(&[0; 12], 2, 2, 90.0, None).is_err());
-    assert!(encode_webp_lossy(&[], 0, 0, 90.0, None).is_err());
+    for (pixels, width, height) in [(&[0u8; 12][..], 2, 2), (&[][..], 0, 0)] {
+        let refused = encode_webp_lossy(pixels, width, height, 90.0, None).expect_err("refused");
+        assert!(
+            matches!(refused, ImageError::EncodeFailed(_)),
+            "{refused:?}"
+        );
+    }
+}
+
+/// rav1d's assembly is built in: without its `asm` feature the run-time
+/// CPU detection always answers empty, and on x86-64 and aarch64 every CPU
+/// has at least SSE2 or NEON.
+#[cfg(any(target_arch = "x86_64", target_arch = "aarch64"))]
+#[test]
+fn the_decoder_dispatches_to_assembly() {
+    let flags = rav1d::src::cpu::CpuFlags::run_time_detect();
+    assert!(!flags.is_empty(), "rav1d was built without its assembly");
 }

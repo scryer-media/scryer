@@ -2,15 +2,13 @@
 //! picture, and the YUV planes are converted straight into a buffer the
 //! caller owns. The decoder's planes are the only other full-size copy.
 
+use crate::{ImageError, ImageResult, decode_failed};
 use rav1d::dav1d::{Decoder, Error as Rav1dError, PixelLayout, PlanarImageComponent, Settings};
 use rav1d::dav1d::{Picture, pixel};
-use scryer_application::{AppError, AppResult};
-
-use super::{decode_failed, too_many_pixels};
 
 /// How alpha lands in the output.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(crate) enum AlphaOutput {
+pub enum AlphaOutput {
     /// Colour not multiplied by alpha, as `image` and the encoders expect.
     Straight,
     /// Colour multiplied by alpha, as tiny-skia's canvas holds it.
@@ -18,37 +16,37 @@ pub(crate) enum AlphaOutput {
 }
 
 /// A decoded AVIF still: the decoder's YUV planes, not yet converted.
-pub(crate) struct AvifPicture {
+pub struct AvifPicture {
     color: Picture,
     alpha: Option<Picture>,
     alpha_premultiplied: bool,
 }
 
 impl AvifPicture {
-    pub(crate) fn width(&self) -> u32 {
+    pub fn width(&self) -> u32 {
         self.color.width()
     }
 
-    pub(crate) fn height(&self) -> u32 {
+    pub fn height(&self) -> u32 {
         self.color.height()
     }
 
     /// Bytes [`Self::write_rgba`] fills.
-    pub(crate) fn rgba_len(&self) -> usize {
+    pub fn rgba_len(&self) -> usize {
         self.width() as usize * self.height() as usize * 4
     }
 
     /// True when the image carries an alpha plane.
-    pub(crate) fn has_alpha(&self) -> bool {
+    pub fn has_alpha(&self) -> bool {
         self.alpha.is_some()
     }
 
     /// Convert the picture into `out` as RGBA8, `rgba_len` bytes, rows
     /// packed. Without an alpha plane every pixel is opaque, so both
     /// [`AlphaOutput`]s write the same bytes.
-    pub(crate) fn write_rgba(&self, out: &mut [u8], alpha: AlphaOutput) -> AppResult<()> {
+    pub fn write_rgba(&self, out: &mut [u8], alpha: AlphaOutput) -> ImageResult<()> {
         if out.len() != self.rgba_len() {
-            return Err(AppError::Repository(format!(
+            return Err(ImageError::Decoder(format!(
                 "AVIF output buffer holds {} bytes, the picture needs {}",
                 out.len(),
                 self.rgba_len()
@@ -68,8 +66,8 @@ impl AvifPicture {
             }
             write_alpha(alpha_picture, out, width, height)?;
             match (self.alpha_premultiplied, alpha) {
-                (true, AlphaOutput::Straight) => demultiply(out),
-                (false, AlphaOutput::Premultiplied) => premultiply(out),
+                (true, AlphaOutput::Straight) => crate::alpha::demultiply(out),
+                (false, AlphaOutput::Premultiplied) => crate::alpha::premultiply(out),
                 _ => {}
             }
         }
@@ -79,7 +77,7 @@ impl AvifPicture {
 
 /// Parse and decode an AVIF still, refusing it before decoding when its
 /// sequence header declares more than `max_pixels`.
-pub(crate) fn decode_avif(bytes: &[u8], max_pixels: u64) -> AppResult<AvifPicture> {
+pub fn decode_avif(bytes: &[u8], max_pixels: u64) -> ImageResult<AvifPicture> {
     // avif-parse checks its own parser state with debug assertions, so a
     // malformed container panics in debug builds where release builds get its
     // error. Either way the caller sees a refused decode.
@@ -92,14 +90,12 @@ pub(crate) fn decode_avif(bytes: &[u8], max_pixels: u64) -> AppResult<AvifPictur
     let pixels =
         u64::from(metadata.max_frame_width.get()) * u64::from(metadata.max_frame_height.get());
     if pixels > max_pixels {
-        return Err(too_many_pixels(
-            format!(
-                "image is {}x{}, more than the {max_pixels} pixels artwork may have",
-                metadata.max_frame_width, metadata.max_frame_height
-            ),
+        return Err(ImageError::DimensionsTooLarge {
+            width: metadata.max_frame_width.get(),
+            height: metadata.max_frame_height.get(),
             max_pixels,
-            Some(pixels),
-        ));
+            pixels,
+        });
     }
     let alpha_premultiplied = data.premultiplied_alpha;
     let color = decode_av1(data.primary_item, max_pixels)?;
@@ -120,13 +116,13 @@ pub(crate) fn decode_avif(bytes: &[u8], max_pixels: u64) -> AppResult<AvifPictur
 fn decode_av1(
     obu: impl AsRef<[u8]> + Send + Sync + 'static,
     max_pixels: u64,
-) -> AppResult<Picture> {
+) -> ImageResult<Picture> {
     let mut settings = Settings::new();
     settings.set_n_threads(1);
     settings.set_max_frame_delay(1);
     settings.set_frame_size_limit(u32::try_from(max_pixels).unwrap_or(u32::MAX));
     let mut decoder = Decoder::with_settings(&settings)
-        .map_err(|error| AppError::Repository(format!("failed to start AV1 decoder: {error}")))?;
+        .map_err(|error| ImageError::Decoder(format!("failed to start AV1 decoder: {error}")))?;
     let mut pending = match decoder.send_data(obu, None, None, None) {
         Ok(()) => false,
         Err(Rav1dError::Again) => true,
@@ -149,11 +145,9 @@ fn decode_av1(
     Err(decode_failed("AV1 data holds no picture"))
 }
 
-fn av1_failed(error: Rav1dError) -> AppError {
+fn av1_failed(error: Rav1dError) -> ImageError {
     match error {
-        Rav1dError::NotEnoughMemory => {
-            AppError::Repository("AV1 decoder ran out of memory".to_string())
-        }
+        Rav1dError::NotEnoughMemory => ImageError::Decoder("AV1 decoder ran out of memory".into()),
         error => decode_failed(format!("failed to decode AV1 picture: {error}")),
     }
 }
@@ -176,7 +170,7 @@ const FRACTION_BITS: u32 = 16;
 const ONE: f64 = (1u32 << FRACTION_BITS) as f64;
 
 impl Conversion {
-    fn of(picture: &Picture) -> AppResult<Self> {
+    fn of(picture: &Picture) -> ImageResult<Self> {
         let depth = match picture.bits_per_component() {
             Some(bits) if matches!(bits.0, 8 | 10 | 12) => bits.0 as u32,
             _ => return Err(decode_failed("AVIF has an unsupported bit depth")),
@@ -364,7 +358,7 @@ struct Planes<'a> {
 }
 
 impl<'a> Planes<'a> {
-    fn of(picture: &'a Picture) -> AppResult<Self> {
+    fn of(picture: &'a Picture) -> ImageResult<Self> {
         let (width, height) = (picture.width() as usize, picture.height() as usize);
         let high_bit_depth = picture.bit_depth() > 8;
         let bytes_per_sample = if high_bit_depth { 2 } else { 1 };
@@ -477,7 +471,7 @@ fn plane_slice(
     component: PlanarImageComponent,
     row_bytes: usize,
     rows: usize,
-) -> AppResult<&[u8]> {
+) -> ImageResult<&[u8]> {
     let stride = picture.stride(component) as usize;
     let len = if rows == 0 {
         0
@@ -497,7 +491,7 @@ fn plane_slice(
 }
 
 /// The alpha plane's luma, scaled to 8 bits, into every fourth byte.
-fn write_alpha(picture: &Picture, out: &mut [u8], width: usize, height: usize) -> AppResult<()> {
+fn write_alpha(picture: &Picture, out: &mut [u8], width: usize, height: usize) -> ImageResult<()> {
     let high_bit_depth = picture.bit_depth() > 8;
     let bytes_per_sample = if high_bit_depth { 2 } else { 1 };
     let plane = plane_slice(
@@ -529,35 +523,6 @@ fn write_alpha(picture: &Picture, out: &mut [u8], width: usize, height: usize) -
         }
     }
     Ok(())
-}
-
-/// Multiply each RGBA pixel's colour by its alpha, in place.
-pub(crate) fn premultiply(out: &mut [u8]) {
-    for pixel in out.as_chunks_mut::<4>().0.iter_mut() {
-        let alpha = u32::from(pixel[3]);
-        if alpha == 255 {
-            continue;
-        }
-        for channel in &mut pixel[..3] {
-            *channel = ((u32::from(*channel) * alpha + 127) / 255) as u8;
-        }
-    }
-}
-
-/// Divide each premultiplied RGBA pixel's colour by its alpha, in place.
-pub(crate) fn demultiply(out: &mut [u8]) {
-    for pixel in out.as_chunks_mut::<4>().0.iter_mut() {
-        let alpha = u32::from(pixel[3]);
-        if alpha == 255 {
-            continue;
-        }
-        for channel in &mut pixel[..3] {
-            // Fully transparent colour has no value to recover: zero.
-            *channel = (u32::from(*channel) * 255 + alpha / 2)
-                .checked_div(alpha)
-                .map_or(0, |value| value.min(255)) as u8;
-        }
-    }
 }
 
 #[cfg(test)]

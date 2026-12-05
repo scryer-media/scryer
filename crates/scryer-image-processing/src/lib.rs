@@ -7,12 +7,15 @@
 //! knows about the application: refusals are [`ImageError`]s, which the
 //! caller maps to its own reason codes.
 
+pub mod alpha;
 pub mod artwork;
 #[cfg(feature = "codecs")]
 pub mod codec;
 pub mod error;
 #[cfg(feature = "codecs")]
 pub mod jpeg;
+#[cfg(feature = "codecs")]
+mod jpeg_sampling;
 mod lanczos_fixed;
 #[cfg(test)]
 mod lanczos_fixed_tests;

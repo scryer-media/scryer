@@ -1128,7 +1128,9 @@ fn fir_srgb_to_linear_table() -> [f32; 256] {
     std::array::from_fn(|value| srgb_to_linear(value as u8))
 }
 
-/// Peak heap of one run, from the crate's test allocator.
+/// Peak heap of one run, from the crate's test allocator. The allocator
+/// counts every thread in the process, so the figure means something only
+/// when the test runs alone in its process, as it does under nextest.
 mod counting {
     /// `run`'s result and the most heap held live at once while it ran,
     /// beyond what was live at its start.

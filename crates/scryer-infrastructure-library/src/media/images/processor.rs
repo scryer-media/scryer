@@ -1,17 +1,19 @@
 use std::io::Cursor;
 use std::sync::Arc;
 
-use super::codec;
+use super::pixels::artwork_error;
 use super::{normalize_title_image_source_url, title_image_blob_digest};
 use async_trait::async_trait;
 use fast_image_resize as fir;
-use image::codecs::avif::AvifEncoder;
-use image::{DynamicImage, ImageBuffer, ImageEncoder, ImageFormat, Rgba, RgbaImage};
+use image::{DynamicImage, ImageBuffer, ImageFormat, Rgba, RgbaImage};
 use reqwest::header::{CONTENT_LENGTH, CONTENT_TYPE, ETAG, LAST_MODIFIED};
 use scryer_application::{
     AppError, AppResult, TitleImageKind, TitleImageProcessor, TitleImageSourceResult,
     TitleImageVariantRecord, TitleImageVariantSpec,
 };
+use scryer_image_processing::alpha;
+use scryer_image_processing::codec::avif_decode::{self, AlphaOutput};
+use scryer_image_processing::codec::webp;
 use scryer_outbound_http::{
     OutboundHttpClient, OutboundHttpError, RateLimitRegistry, RequestPolicy,
     no_redirect_reqwest_client,
@@ -375,7 +377,7 @@ fn decode_artwork_with_format(bytes: &[u8]) -> AppResult<(SupportedImageFormat, 
             )
         })?;
     if guessed_format == ImageFormat::Jpeg {
-        super::jpeg_sampling::refuse_unsupported_jpeg_sampling(bytes)?;
+        scryer_image_processing::jpeg::refuse_unsupported_sampling(bytes).map_err(artwork_error)?;
     }
     let max_pixels = source_pixel_limit();
     let decoded = match source_format {
@@ -422,7 +424,8 @@ pub(crate) fn decode_artwork_premultiplied(bytes: &[u8]) -> AppResult<Premultipl
     let plain_avif = matches!(image::guess_format(bytes), Ok(ImageFormat::Avif))
         && read_exif_orientation(bytes).is_none_or(|orientation| orientation == 1);
     if plain_avif {
-        let picture = codec::decode_avif(bytes, source_pixel_limit())?;
+        let picture =
+            avif_decode::decode_avif(bytes, source_pixel_limit()).map_err(artwork_error)?;
         if picture.width() == 0 || picture.height() == 0 {
             return Err(AppError::validation_refused(
                 crate::error_reasons::MEDIA_IMAGE_DIMENSIONS_EMPTY,
@@ -430,7 +433,9 @@ pub(crate) fn decode_artwork_premultiplied(bytes: &[u8]) -> AppResult<Premultipl
             ));
         }
         let mut rgba = vec![0; picture.rgba_len()];
-        picture.write_rgba(&mut rgba, codec::AlphaOutput::Premultiplied)?;
+        picture
+            .write_rgba(&mut rgba, AlphaOutput::Premultiplied)
+            .map_err(artwork_error)?;
         let has_alpha = picture.has_alpha() && !is_opaque(&rgba);
         return Ok(PremultipliedArtwork {
             width: picture.width(),
@@ -444,7 +449,7 @@ pub(crate) fn decode_artwork_premultiplied(bytes: &[u8]) -> AppResult<Premultipl
     let mut rgba = image.into_raw();
     let has_alpha = !is_opaque(&rgba);
     if has_alpha {
-        codec::premultiply(&mut rgba);
+        alpha::premultiply(&mut rgba);
     }
     Ok(PremultipliedArtwork {
         width,
@@ -461,9 +466,11 @@ pub(crate) fn is_opaque(rgba: &[u8]) -> bool {
 
 /// An AVIF through rav1d, as straight-alpha RGBA.
 fn decode_avif_rgba(bytes: &[u8], max_pixels: u64) -> AppResult<RgbaImage> {
-    let picture = codec::decode_avif(bytes, max_pixels)?;
+    let picture = avif_decode::decode_avif(bytes, max_pixels).map_err(artwork_error)?;
     let mut rgba = vec![0; picture.rgba_len()];
-    picture.write_rgba(&mut rgba, codec::AlphaOutput::Straight)?;
+    picture
+        .write_rgba(&mut rgba, AlphaOutput::Straight)
+        .map_err(artwork_error)?;
     RgbaImage::from_raw(picture.width(), picture.height(), rgba)
         .ok_or_else(|| AppError::Repository("decoded AVIF has the wrong size".into()))
 }
@@ -471,7 +478,8 @@ fn decode_avif_rgba(bytes: &[u8], max_pixels: u64) -> AppResult<RgbaImage> {
 /// A WebP through libwebp, as straight-alpha RGBA.
 fn decode_webp_rgba(bytes: &[u8], max_pixels: u64) -> AppResult<RgbaImage> {
     let mut rgba = Vec::new();
-    let (width, height) = codec::decode_webp_into(bytes, max_pixels, &mut rgba)?;
+    let (width, height) =
+        webp::decode_webp_into(bytes, max_pixels, &mut rgba).map_err(artwork_error)?;
     RgbaImage::from_raw(width, height, rgba)
         .ok_or_else(|| AppError::Repository("decoded WebP has the wrong size".into()))
 }
@@ -659,7 +667,7 @@ fn encode_proxy_jpeg(bytes: &[u8], width: u32) -> AppResult<Vec<u8>> {
             "cached image is not a JPEG",
         ));
     }
-    super::jpeg_sampling::refuse_unsupported_jpeg_sampling(bytes)?;
+    scryer_image_processing::jpeg::refuse_unsupported_sampling(bytes).map_err(artwork_error)?;
     let mut reader = image::ImageReader::with_format(Cursor::new(bytes), ImageFormat::Jpeg);
     let mut limits = image::Limits::default();
     limits.max_image_width = Some(16_384);
@@ -1111,40 +1119,23 @@ fn encode_avif(image: &RgbaImage, speed: u8, quality: u8) -> AppResult<Vec<u8>> 
     encode_avif_inner(image, speed, quality, None)
 }
 
+/// Every AVIF Scryer writes goes through the image crate's one encoder,
+/// which refuses to run anywhere but an artwork worker.
 fn encode_avif_inner<C: std::ops::Deref<Target = [u8]>>(
     image: &ImageBuffer<Rgba<u8>, C>,
     speed: u8,
     quality: u8,
     exif: Option<Vec<u8>>,
 ) -> AppResult<Vec<u8>> {
-    // A Rayon worker of the artwork pool, so rav1e's nested work stays there.
-    if rayon::current_thread_index().is_none()
-        || !std::thread::current()
-            .name()
-            .is_some_and(|name| name.starts_with(ARTWORK_THREAD_PREFIX))
-    {
-        return Err(AppError::Repository(
-            "AVIF encoding requires an artwork worker".into(),
-        ));
-    }
-    let mut bytes = Vec::new();
-    let mut encoder = AvifEncoder::new_with_speed_quality(&mut bytes, speed, quality)
-        // None keeps ravif/rav1e's nested Rayon work in our current pool.
-        .with_num_threads(None);
-    if let Some(exif) = exif {
-        encoder
-            .set_exif_metadata(exif)
-            .map_err(|err| AppError::Repository(format!("failed to attach AVIF EXIF: {err}")))?;
-    }
-    encoder
-        .write_image(
-            image.as_raw(),
-            image.width(),
-            image.height(),
-            image::ColorType::Rgba8.into(),
-        )
-        .map_err(|err| AppError::Repository(format!("failed to encode AVIF image: {err}")))?;
-    Ok(bytes)
+    scryer_image_processing::codec::avif::encode_rgba8(
+        image.as_raw(),
+        image.width(),
+        image.height(),
+        speed,
+        quality,
+        exif.as_deref(),
+    )
+    .map_err(|error| super::pixels::artwork_error(error.into()))
 }
 
 pub(crate) fn scaled_height(source_width: u32, source_height: u32, target_width: u32) -> u32 {
@@ -1210,6 +1201,7 @@ impl SupportedImageFormat {
 mod tests {
     use super::*;
     use crate::media::images::synthesize_local_title_image_url;
+    use image::ImageEncoder;
     use std::collections::HashMap;
 
     #[tokio::test]
@@ -2481,19 +2473,23 @@ mod tests {
 
     #[test]
     fn cached_progressive_jpeg_sampled_finer_across_than_its_first_component_is_refused() {
-        use crate::media::images::jpeg_sampling::tests::{Coding, synthetic_jpeg};
-        let refused = synthetic_jpeg(7, 9, &[(1, 1), (2, 2), (1, 1)], Coding::Progressive);
+        // The guard reads only up to the frame header: SOI, then a
+        // progressive 7x9 frame sampled 1x1, 2x2, 1x1. The image crate's
+        // tests cover the layouts themselves.
+        let refused = [
+            0xFF, 0xD8, 0xFF, 0xC2, 0x00, 0x11, 0x08, 0x00, 0x09, 0x00, 0x07, 0x03, 0x01, 0x11,
+            0x00, 0x02, 0x22, 0x00, 0x03, 0x11, 0x00,
+        ];
         let error = encode_proxy_jpeg(&refused, 7).expect_err("finer chroma is refused");
         assert_eq!(
             error.validation_reason(),
             Some(crate::error_reasons::MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED)
         );
-
-        let supported = synthetic_jpeg(7, 9, &[(2, 2), (1, 1), (1, 1)], Coding::Progressive);
-        artwork_pool(2)
-            .expect("artwork pool")
-            .install(|| encode_proxy_jpeg(&supported, 7))
-            .expect("4:2:0 still encodes");
+        let error = decode_artwork(&refused).expect_err("finer chroma is refused");
+        assert_eq!(
+            error.validation_reason(),
+            Some(crate::error_reasons::MEDIA_IMAGE_JPEG_SAMPLING_UNSUPPORTED)
+        );
     }
 
     /// A real JPEG whose frame header is rewritten to claim other dimensions.
