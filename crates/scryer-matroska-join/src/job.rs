@@ -86,8 +86,8 @@ pub struct SidePiece<S> {
 /// memory: at the defaults the frame timestamps of one segment take at most
 /// 64 MiB, the cue entries and the Cues element built from them about
 /// 128 MiB, and each open side piece its read buffer, its Tracks and one
-/// staged block. Every side piece is open while the join streams, so the
-/// side pieces' share is `max_side_pieces` times that.
+/// staged block. At most one side piece per side track is open at a time, so
+/// the side pieces' share is the number of side tracks times that.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct JoinLimits {
     /// Largest Info, Tracks, Chapters or Tags element held in memory.
@@ -98,7 +98,7 @@ pub struct JoinLimits {
     pub max_tracks: usize,
     /// Most video segments.
     pub max_segments: usize,
-    /// Most side pieces (each is open while the join streams).
+    /// Most side pieces in a job.
     pub max_side_pieces: usize,
     /// Most frames in one video segment (their timestamps are held while
     /// the segment is checked).

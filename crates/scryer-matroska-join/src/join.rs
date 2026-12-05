@@ -380,7 +380,8 @@ pub fn join<S: InputSource, W: Write + Seek>(
         }
         sides.push(SideCursor {
             piece: pi,
-            reader: Some(open_to_stream(&p.source, InputRef::SidePiece(pi), limits)?),
+            reader: None,
+            opened: false,
             states,
             index: &side_index,
             staged: None,
@@ -391,20 +392,31 @@ pub fn join<S: InputSource, W: Write + Seek>(
     if let Some(v) = &mut video {
         v.advance()?;
     }
-    for s in &mut sides {
-        s.advance()?;
-    }
     // Per side track: the earliest piece that may still deliver packets of
     // it. It only moves forward, so finding it is linear over the whole join.
     let mut owner = vec![0usize; side_index.len()];
     // Per side track: the last packet joined (piece, timestamp).
     let mut joined_last: Vec<Option<i64>> = vec![None; side_index.len()];
+    // A piece is opened when it first owns a track and released when its
+    // last continuation ends, so the pieces open at once are those owning a
+    // track plus those waiting on a track an earlier piece still owns.
+    let max_open = side_index.len().max(1);
 
     loop {
-        for (t, o) in owner.iter_mut().enumerate() {
-            while *o < sides.len() && !sides[*o].owes(t) {
-                *o += 1;
+        loop {
+            for (t, o) in owner.iter_mut().enumerate() {
+                while *o < sides.len() && !sides[*o].owes(t) {
+                    *o += 1;
+                }
             }
+            let Some(&o) = owner.iter().find(|&&o| o < sides.len() && !sides[o].opened) else {
+                break;
+            };
+            // Counted only when a piece is about to open: at most once per piece.
+            if sides.iter().filter(|s| s.reader.is_some()).count() >= max_open {
+                return Err(JoinError::JobOutOfBounds);
+            }
+            sides[o].open(&job.side[o].source, limits)?;
         }
         let mut pick: Option<(i64, usize)> = video
             .as_ref()
@@ -463,6 +475,13 @@ pub fn join<S: InputSource, W: Write + Seek>(
             let out_track = side_base + t as u64 + 1;
             clusters.write(&mut w, out_track, &b, InputRef::SidePiece(piece))?;
             stats[out_track as usize - 1].add(&b, default_ticks[out_track as usize - 1]);
+        }
+    }
+    // A piece that keeps nothing never owned a track; it is still read
+    // through, one at a time, so its structure and tail are checked.
+    for (pi, s) in sides.iter_mut().enumerate() {
+        if !s.opened {
+            s.open(&job.side[pi].source, limits)?;
         }
     }
     clusters.close(&mut w)?;
@@ -983,6 +1002,9 @@ impl TrackState {
 struct SideCursor<'a> {
     piece: usize,
     reader: Option<Reader<'a>>,
+    /// Opened once, when the piece first owns a track (or at the end, for a
+    /// piece that keeps nothing); `reader` is dropped when it finishes.
+    opened: bool,
     /// Per side track index.
     states: Vec<TrackState>,
     /// Side track number to side track index.
@@ -993,7 +1015,21 @@ struct SideCursor<'a> {
     key: i64,
 }
 
-impl SideCursor<'_> {
+impl<'a> SideCursor<'a> {
+    fn open<S: InputSource + ?Sized>(
+        &mut self,
+        source: &'a S,
+        limits: &JoinLimits,
+    ) -> Result<(), JoinError> {
+        self.opened = true;
+        self.reader = Some(open_to_stream(
+            source,
+            InputRef::SidePiece(self.piece),
+            limits,
+        )?);
+        self.advance()
+    }
+
     /// Whether this piece may still deliver a packet of side track `t`.
     fn owes(&self, t: usize) -> bool {
         if self.staged.as_ref().is_some_and(|(s, _, _)| *s == t) {

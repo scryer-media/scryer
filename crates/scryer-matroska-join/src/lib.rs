@@ -18,8 +18,11 @@
 //! current segment's frame timestamps (bounded by
 //! [`JoinLimits::max_frames_per_segment`]) and one cue entry per video key
 //! frame and per subtitle block (bounded by [`JoinLimits::max_cue_points`]).
-//! One segment and every side piece are open at a time; an open input keeps
-//! only its Tracks of its header. No buffer is sized
+//! One segment is open at a time. A side piece is opened when it first
+//! supplies the next packet of a track and released when its last track
+//! ends, so at most one side piece per side track is open; a ledger that
+//! would need more is refused. An open input keeps only its Tracks of its
+//! header. No buffer is sized
 //! by a length read from an input: element payloads grow only as their
 //! bytes arrive. Parsing is iterative; nothing recurses on input structure.
 //!

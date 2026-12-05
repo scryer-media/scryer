@@ -1282,6 +1282,49 @@ fn bounds_tracks_side_pieces_and_cue_entries() {
     );
 }
 
+/// A ledger whose TrueHD runs move on piece by piece while the first piece
+/// still owes Opus up to 4 s: every later piece stays open waiting for its
+/// own Opus run, so `pieces` pieces are open at once.
+fn stranded_job(pieces: i64) -> JoinJob<Vec<u8>> {
+    let (mut job, _, _) = plain_job();
+    let mut side = vec![SidePiece {
+        source: side_file().to_bytes(&side_packets(0..200, 0, 0..50, 0..8)),
+        tracks: vec![
+            cont(1, 0, Some(200), None),
+            cont(2, 0, Some(50), None),
+            cont(3, 0, None, None),
+        ],
+    }];
+    for p in 1..pieces {
+        let last = p == pieces - 1;
+        let keep = |n| if last { None } else { Some(n) };
+        let opus_k = 190 + p * 10..200 + p * 10;
+        let thd_k = p * 50..(p + 1) * 50;
+        side.push(SidePiece {
+            source: side_file().to_bytes(&side_packets(opus_k, 0, thd_k, 0..0)),
+            tracks: vec![
+                cont(1, 0, keep(10), None),
+                cont(2, 0, keep(50), None),
+                cont(3, 0, Some(0), None),
+            ],
+        });
+    }
+    job.side = side;
+    job
+}
+
+#[test]
+fn open_side_pieces_are_bounded_by_side_tracks() {
+    // Three side tracks: three pieces open at once are accepted, a fourth is
+    // refused rather than held open.
+    let (out, _) = run(&stranded_job(3)).unwrap();
+    let got = by_track(&synth::read_packets(&out).unwrap());
+    assert_eq!(got[&2], expect((0..220).map(|k| opus(k, 0))));
+    assert_eq!(got[&3], expect((0..150).map(thd)));
+    assert_eq!(got[&4], expect((0..8).map(sub)));
+    assert_eq!(refuse(&stranded_job(4)), JoinError::JobOutOfBounds);
+}
+
 #[test]
 fn refuses_a_block_for_an_undeclared_track() {
     let (mut job, _, _) = plain_job();
