@@ -321,12 +321,15 @@ pub fn normalize_title_spelling(value: &str) -> String {
 /// alphanumeric test: the modifier letter apostrophe (U+02BC), the recommended
 /// Ukrainian apostrophe (`пʼять`), is a letter to Unicode, but it separates
 /// words here the same way the ASCII and typographic apostrophes do, so every
-/// spelling of the apostrophe is one lookup form.
+/// spelling of the apostrophe is one lookup form. The decorative `∞` inside a
+/// name (`Dream∞Line`) separates words too; hearts and stars do not, since
+/// catalog names glue with them as often as they separate.
 fn is_word_separator(ch: char) -> bool {
     ch.is_whitespace()
         || matches!(
             ch,
-            '.' | ','
+            '∞' | '.'
+                | ','
                 | ':'
                 | ';'
                 | '-'
@@ -364,21 +367,56 @@ fn is_word_separator(ch: char) -> bool {
 /// lookup form moves them back to the front so both spellings are one key.
 const TRAILING_ARTICLES: &[&str] = &["a", "an", "the"];
 
+/// Spellings a release name and the catalog write for the same name, folded
+/// to one on both sides: `ё` reads as `е` (`Алёша`/`Алеша`), and a diacritic on
+/// a Latin letter is dropped (`réveil`/`reveil`). Diacritics on other scripts'
+/// letters stay.
+fn fold_interchangeable_spellings(value: &str) -> std::borrow::Cow<'_, str> {
+    if value.is_ascii() {
+        return std::borrow::Cow::Borrowed(value);
+    }
+    let mut out = String::with_capacity(value.len());
+    for ch in value.chars() {
+        match ch {
+            'ё' => out.push('е'),
+            'Ё' => out.push('Е'),
+            other => out.push(other),
+        }
+    }
+    let mut folded = String::with_capacity(out.len());
+    let mut last_ascii_letter = false;
+    for ch in out.nfd() {
+        if is_combining_mark(ch) {
+            if last_ascii_letter {
+                continue;
+            }
+        } else {
+            last_ascii_letter = ch.is_ascii_alphabetic();
+        }
+        folded.push(ch);
+    }
+    std::borrow::Cow::Owned(folded.nfc().collect())
+}
+
 /// The catalog's lookup form for one name: [`normalize_title_spelling`] with a
 /// trailing article moved to the front.
 ///
 /// This is *the* normalizer. Release/import resolution keys its identities on
 /// this form, the persisted search projection stores it verbatim, and the UI's
 /// lenient form ([`title_search_lenient_form`]) is derived from it rather than
-/// computed by a second routine. Diacritics and native letters survive: two
-/// spellings that differ only by an accent are equated by collation, not by
-/// throwing the accent away.
+/// computed by a second routine. Native letters and the diacritics of
+/// non-Latin scripts survive: two such spellings that differ only by an accent
+/// are equated by collation, not by throwing the accent away.
 ///
 /// Distinct from `catalog_sort_key`, which *drops* leading articles for
 /// display ordering. Reordering is reversible and identity-preserving;
 /// dropping is not.
+///
+/// Two spellings release names write interchangeably with the catalog's are
+/// folded first (see [`fold_interchangeable_spellings`]).
 pub fn title_lookup_form(value: &str) -> String {
-    let mut tokens = normalize_title_spelling(value)
+    let value = fold_interchangeable_spellings(value);
+    let mut tokens = normalize_title_spelling(&value)
         .split_whitespace()
         .map(str::to_string)
         .collect::<Vec<_>>();
@@ -658,7 +696,7 @@ pub fn title_collation_data_version() -> &'static str {
 
 /// Bumped whenever the fingerprint must move for a reason its probes cannot
 /// show, so every installed index rebuilds once.
-const TITLE_SPELLING_SEED: &[u8] = b"title-spelling-collation-v3";
+const TITLE_SPELLING_SEED: &[u8] = b"title-spelling-collation-v4";
 
 pub(crate) fn title_spelling_fingerprint(romanization: &[&dyn LanguageRules]) -> String {
     title_spelling_fingerprint_seeded(TITLE_SPELLING_SEED, COLLATION_PROFILES, romanization)
@@ -1160,6 +1198,16 @@ mod tests {
             JapaneseRomanization.fold("kāsan onīsan sūji onēsan"),
             "kasanonisansujionesan"
         );
+    }
+
+    #[test]
+    fn interchangeable_spellings_share_a_lookup_form() {
+        assert_eq!(title_lookup_form("Dream∞Line"), "dream line");
+        assert_eq!(title_lookup_form("Réveil Doré"), title_lookup_form("Reveil Dore"));
+        assert_eq!(title_lookup_form("Алёша"), title_lookup_form("Алеша"));
+        // Hearts and stars still glue, and accents on other scripts stay.
+        assert_eq!(title_lookup_form("Dream♥Line"), "dreamline");
+        assert_ne!(title_lookup_form("Йорк"), title_lookup_form("Иорк"));
     }
 
     #[test]

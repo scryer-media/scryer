@@ -201,3 +201,34 @@ async fn an_empty_bundle_clears_the_tables() {
         "hash-empty"
     );
 }
+
+#[tokio::test]
+async fn reference_names_for_many_series_read_as_each_series_alone() {
+    let (store, _) = test_store().await;
+    let bundle = parse_reference_bundle(FIRST.as_bytes()).unwrap();
+    store
+        .replace_reference_bundle("hash-one", &bundle)
+        .await
+        .unwrap();
+
+    let names = store
+        .series_reference_names(&[900002, 900001, 900009, 900001])
+        .await
+        .unwrap();
+    // One entry per series the bundle knows, in id order; an unknown id is
+    // left out.
+    assert_eq!(
+        names.iter().map(|names| names.tvdb_id).collect::<Vec<_>>(),
+        vec![900001, 900002]
+    );
+    for series in &names {
+        assert_eq!(
+            series.scene,
+            store.scene_numbering(series.tvdb_id).await.unwrap()
+        );
+        assert_eq!(
+            series.season_names,
+            store.season_names(series.tvdb_id).await.unwrap()
+        );
+    }
+}

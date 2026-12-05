@@ -1,7 +1,7 @@
 use crate::lex::Token;
 use crate::model::{
     AudioCodec, ExternalIdSource, MetadataEnrichment, ParsedExternalId, ParsedReleaseMetadata,
-    ReleaseParseCandidate, ReleaseSource, VideoCodec,
+    ReleaseParseCandidate, VideoCodec,
 };
 use crate::trash_guides;
 
@@ -62,6 +62,19 @@ pub(crate) fn parse_revision_token(token: &str) -> Option<(i32, bool)> {
         suffix.parse::<i32>().ok().filter(|value| *value > 0)?
     };
     Some((revision, repack))
+}
+
+/// `HARDSUB`, `HARDSUBS`, `HARDSUBBED`, `HARDCODED`, or a hard-subtitle word
+/// with a two- or three-letter language prefix (`CHHARDSUB`).
+fn hard_subtitle_word(token: &str) -> bool {
+    if matches!(token, "HARDSUB" | "HARDSUBS" | "HARDSUBBED" | "HARDCODED") {
+        return true;
+    }
+    ["HARDSUBS", "HARDSUB"].iter().any(|word| {
+        token.strip_suffix(word).is_some_and(|prefix| {
+            (2..=3).contains(&prefix.len()) && prefix.bytes().all(|b| b.is_ascii_uppercase())
+        })
+    })
 }
 
 pub(crate) fn enrich_candidate(
@@ -399,6 +412,16 @@ pub(crate) fn enrich_candidate(
         enrichment.is_proper_upload || enrichment.is_repack,
     ));
     enrichment.is_hardcoded_subs |= trash_guide_signals.hardcoded_subs;
+    // `[CN Hardsubs]`, `(CHS hardsub 720p)`, `ChHardsub`, `[简日内嵌]`: a
+    // hard-subtitle word anywhere in the name, also after a language code or
+    // inside the title zone. 内嵌/內嵌 ("embedded") is the CJK hard-subtitle tag.
+    if tokens.iter().any(|token| {
+        hard_subtitle_word(token.normalized.as_str())
+            || token.raw.contains("内嵌")
+            || token.raw.contains("內嵌")
+    }) {
+        enrichment.is_hardcoded_subs = true;
+    }
 
     enrichment.languages_audio = dedupe_keep_order(enrichment.languages_audio);
     enrichment.languages_subtitles = dedupe_keep_order(enrichment.languages_subtitles);
@@ -408,24 +431,6 @@ pub(crate) fn enrich_candidate(
         enrichment.is_dubs_only = false;
     } else if trash_guide_signals.dubs_only {
         enrichment.is_dubs_only = true;
-    }
-
-    enrichment.normalized_source = normalize_source_for_service(
-        candidate
-            .projected
-            .source
-            .as_ref()
-            .map(ReleaseSource::as_str),
-        candidate
-            .projected
-            .streaming_service
-            .as_ref()
-            .map(crate::model::StreamingService::as_str),
-    );
-    if enrichment.normalized_source.is_some() {
-        enrichment
-            .parse_hints
-            .push("normalize:service_webrip_to_webdl".to_string());
     }
 
     enrichment
@@ -525,10 +530,6 @@ pub(crate) fn project_final_metadata(
     }
     if enrichment.edition.is_some() {
         projected.edition = enrichment.edition.clone();
-    }
-
-    if let Some(normalized_source) = enrichment.normalized_source.clone() {
-        projected.source = ReleaseSource::parse(&normalized_source);
     }
 
     for hint in &enrichment.parse_hints {
@@ -1364,23 +1365,6 @@ fn extract_trailing_version(fragment: &str) -> Option<u32> {
         && let digit @ b'2'..=b'9' = bytes[length - 1]
     {
         return Some(u32::from(digit - b'0'));
-    }
-    None
-}
-
-pub(crate) fn normalize_source_for_service(
-    source: Option<&str>,
-    service: Option<&str>,
-) -> Option<String> {
-    let source = source?;
-    let service = service?.to_ascii_uppercase();
-    if source.eq_ignore_ascii_case("WEBRip")
-        && matches!(
-            service.as_str(),
-            "AMZN" | "AMAZON" | "CR" | "CRUNCHYROLL" | "DSNP" | "DISNEY+" | "NF" | "NETFLIX"
-        )
-    {
-        return Some("WEB-DL".to_string());
     }
     None
 }

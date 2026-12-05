@@ -1845,6 +1845,11 @@ pub fn title_lookup_forms(title: &Title) -> Vec<String> {
         .chain(title.tagged_aliases.iter().map(|alias| alias.name.as_str()))
     {
         let form = scryer_domain::title_spelling::title_lookup_form(name);
+        // An alias that is only `vol 1`
+        // (or the like) names no title; the main name is always kept.
+        if !forms.is_empty() && crate::acquisition_release_search::generic_key(&form) {
+            continue;
+        }
         if !form.is_empty() && seen.insert(form.clone()) {
             forms.push(form);
         }
@@ -3184,6 +3189,15 @@ pub trait TitleRepository: Send + Sync {
         Err(AppError::Repository(
             "this store does not read episode shapes".into(),
         ))
+    }
+    /// Every episode of each listed title as the RSS title decision reads it
+    /// (season, episode, air date, episode title), in one statement per
+    /// bounded chunk of ids. A store without episodes answers none.
+    async fn list_title_match_episodes(
+        &self,
+        _title_ids: &[String],
+    ) -> AppResult<Vec<(String, crate::TitleMatchEpisode)>> {
+        Ok(Vec::new())
     }
     /// Title-local cache of the credits SMG returned for the title's last successful
     /// hydration, in SMG's order.

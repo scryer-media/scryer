@@ -28,7 +28,8 @@ impl AppUseCase {
         let bank = TitleContextBank::new(
             crate::import_title_resolution::MonitoredTitleMatcher::new(
                 self.services.catalog.titles.clone(),
-            ),
+            )
+            .with_reference_names(self.services.library.reference_bundle.clone()),
             move |title| {
                 matching_libraries.contains(&title.library_id)
                     && matching_facets.contains(&title.facet)

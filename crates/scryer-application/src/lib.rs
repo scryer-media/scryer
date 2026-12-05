@@ -209,6 +209,10 @@ pub use acquisition::decision_pipeline::{
     DecisionGate, DecisionPipeline, DuplicateDecisionGate, ReleaseDecidingStep,
 };
 pub(crate) use acquisition::delay_profile;
+pub use acquisition::match_facts::{
+    SeriesReferenceNames, TitleMatchEpisode, aside_heads, scene_aliases_for_title,
+    written_forms_for_title,
+};
 pub(crate) use acquisition::policy as acquisition_policy;
 pub(crate) use acquisition::release_search as acquisition_release_search;
 pub(crate) use acquisition::rss as app_usecase_rss;
@@ -833,8 +837,8 @@ pub use quality::release_parser::{
     ParsedReleaseMetadata, ParsedSpecialKind, ParsedStereoscopy, ReleaseParseAnalysis,
     ReleaseParseContext, ReleaseSource, StereoEncoding, StereoLayout, StereoPresentation,
     StereoSampling, StreamingService, TargetedReleaseParseAnalysis, VideoCodec,
-    analyze_release_against_targets, analyze_release_for_target, best_parse_for_target,
-    build_candidate_bank_contexts, build_release_parse_context,
+    analyze_release_against_targets, analyze_release_for_target, apply_season_names,
+    best_parse_for_target, build_candidate_bank_contexts, build_release_parse_context,
     build_release_parse_context_for_title, parse_release_metadata,
     parse_release_metadata_for_target,
 };

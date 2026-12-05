@@ -1461,7 +1461,10 @@ async fn preview_manual_import(
             intended
         };
         crate::quality::release_parser::build_release_parse_context_from_episodes(
-            title, episodes, None,
+            title,
+            episodes,
+            None,
+            &std::collections::HashMap::new(),
         )
     };
 

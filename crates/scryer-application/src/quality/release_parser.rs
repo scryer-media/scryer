@@ -1,5 +1,6 @@
 use chrono::NaiveDate;
 use scryer_domain::{Collection, Episode, MediaFacet, Title};
+use std::collections::HashMap;
 
 pub use scryer_release_parser::{
     AudioCodec, ContextAlias, ContextEpisode, ContextFacetHint, ContextTitle,
@@ -15,7 +16,30 @@ pub fn parse_release_metadata(raw: &str) -> ParsedReleaseMetadata {
 }
 
 pub(crate) fn neutral_release_analysis(raw: &str) -> ReleaseParseAnalysis {
-    analyze_release_for_target(raw, &synthesize_release_parse_context(raw))
+    analyze_release_for_target(raw, &neutral_release_parse_context(raw))
+}
+
+/// The context of the neutral (first) parse: the synthesized context, with
+/// its guessed title cut at the first season, episode, air-date or episode
+/// counter mark. A guess that carries a banner, a date or numbering otherwise
+/// pulls the parser's title to it. A leading banner is dropped only together
+/// with such a cut; a guess with no mark is left as it is.
+fn neutral_release_parse_context(raw: &str) -> ReleaseParseContext {
+    let mut context = synthesize_release_parse_context(raw);
+    let tokens: Vec<&str> = context.title.name.split_whitespace().collect();
+    let start = tokens
+        .iter()
+        .take_while(|token| is_banner_token(token))
+        .count();
+    let cut = (start..tokens.len()).find(|at| {
+        season_mark_at(&tokens, *at) || air_date_at(&tokens, *at) || counter_mark_at(&tokens, *at)
+    });
+    if let Some(cut) = cut {
+        context.title = ContextTitle {
+            name: tokens[start..cut].join(" "),
+        };
+    }
+    context
 }
 
 pub(crate) fn parsed_release_source_type(parsed: &ParsedReleaseMetadata) -> Option<String> {
@@ -39,7 +63,18 @@ pub fn build_release_parse_context(
     _collection: Option<&Collection>,
     facet_hint: Option<&str>,
 ) -> ReleaseParseContext {
-    build_release_parse_context_from_episodes(title, episode, facet_hint)
+    build_release_parse_context_from_episodes(title, episode, facet_hint, &HashMap::new())
+}
+
+/// [`build_release_parse_context`] with the season each season-scoped name
+/// of the title stands for, keyed by lookup key.
+pub(crate) fn build_release_parse_context_with_alias_seasons(
+    title: &Title,
+    episode: Option<&Episode>,
+    facet_hint: Option<&str>,
+    alias_seasons: &HashMap<String, u32>,
+) -> ReleaseParseContext {
+    build_release_parse_context_from_episodes(title, episode, facet_hint, alias_seasons)
 }
 
 pub fn build_release_parse_context_for_title(
@@ -47,13 +82,14 @@ pub fn build_release_parse_context_for_title(
     episodes: &[Episode],
     facet_hint: Option<&str>,
 ) -> ReleaseParseContext {
-    build_release_parse_context_from_episodes(title, episodes.iter(), facet_hint)
+    build_release_parse_context_from_episodes(title, episodes.iter(), facet_hint, &HashMap::new())
 }
 
 pub(crate) fn build_release_parse_context_from_episodes<'a>(
     title: &Title,
     episodes: impl IntoIterator<Item = &'a Episode>,
     facet_hint: Option<&str>,
+    alias_seasons: &HashMap<String, u32>,
 ) -> ReleaseParseContext {
     let title = title.with_custom_search_aliases();
     let aliases = title
@@ -61,9 +97,13 @@ pub(crate) fn build_release_parse_context_from_episodes<'a>(
         .iter()
         .map(|alias| ContextAlias {
             name: alias.clone(),
+            season: alias_seasons
+                .get(&crate::title_matching::canonical_lookup_key(alias))
+                .copied(),
         })
         .chain(title.tagged_aliases.iter().map(|alias| ContextAlias {
             name: alias.name.clone(),
+            season: None,
         }))
         .collect::<Vec<_>>();
 
@@ -88,6 +128,44 @@ pub(crate) fn build_release_parse_context_from_episodes<'a>(
         known_years: title.year.into_iter().collect(),
         imdb_ids,
         episodes,
+    }
+}
+
+/// Marks each alias that one of the series' season names spells with that
+/// season, and adds the season names the title does not already carry. A
+/// name that is also the title's own name stays season-free.
+pub fn apply_season_names(
+    context: &mut ReleaseParseContext,
+    season_names: &[crate::reference_bundle::SeasonName],
+) {
+    let title_key = crate::title_matching::canonical_lookup_key(&context.title.name);
+    let mut alias_keys = context
+        .aliases
+        .iter()
+        .map(|alias| crate::title_matching::canonical_lookup_key(&alias.name))
+        .collect::<Vec<_>>();
+    for season_name in season_names {
+        let Ok(season) = u32::try_from(season_name.season) else {
+            continue;
+        };
+        let key = crate::title_matching::canonical_lookup_key(&season_name.name);
+        if key.is_empty() || key == title_key {
+            continue;
+        }
+        let mut found = false;
+        for (alias, alias_key) in context.aliases.iter_mut().zip(&alias_keys) {
+            if *alias_key == key {
+                found = true;
+                alias.season.get_or_insert(season);
+            }
+        }
+        if !found {
+            context.aliases.push(ContextAlias {
+                name: season_name.name.clone(),
+                season: Some(season),
+            });
+            alias_keys.push(key);
+        }
     }
 }
 
@@ -213,6 +291,201 @@ fn strip_leading_bracket_groups(raw_title: &str) -> (&str, Vec<&str>) {
         }
         return (rest, groups);
     }
+}
+
+/// A leading banner in a guessed title (`1月新番`, `2019日影`).
+fn is_banner_token(token: &str) -> bool {
+    let token = token.trim_matches(|ch: char| !ch.is_alphanumeric());
+    [
+        "新番", "月番", "日影", "日剧", "日劇", "合集", "搬运", "搬運",
+    ]
+    .iter()
+    .any(|word| token.ends_with(word))
+}
+
+/// A season or episode mark that cuts the guessed title: `s2`, `s01e05`, `s01v2`, `e05`, `ep05`, a season
+/// word before a number, `2nd season`, `第二季`/`第3期`/`第5話`/`第5集`, `35sd`.
+/// No bare OVA/OAD/ONA, no `ova2`/`sp1`/`act2`, no `v2`, no `episode 5` and
+/// no `part`.
+fn season_mark_at(tokens: &[&str], at: usize) -> bool {
+    let clean = |token: &str| {
+        token
+            .to_lowercase()
+            .trim_matches(|ch: char| !ch.is_alphanumeric() && ch != '°')
+            .to_string()
+    };
+    let lower = clean(tokens[at]);
+    if lower.is_empty() {
+        return false;
+    }
+    let next = tokens
+        .get(at + 1)
+        .map(|token| clean(token))
+        .unwrap_or_default();
+    const SEASON_WORDS: &[&str] = &["season", "temporada", "saison", "staffel", "stagione"];
+    let small_number =
+        |value: &str| (1..=3).contains(&value.len()) && value.chars().all(|ch| ch.is_ascii_digit());
+    if SEASON_WORDS.contains(&lower.as_str()) {
+        return small_number(&next);
+    }
+    let digits = lower.chars().take_while(char::is_ascii_digit).count();
+    if digits > 0 {
+        let rest = &lower[digits..];
+        if matches!(rest, "st" | "nd" | "rd" | "th" | "°") {
+            return SEASON_WORDS.contains(&next.as_str());
+        }
+        if rest == "sd" {
+            return true;
+        }
+    }
+    if let Some(rest) = lower.strip_prefix('s') {
+        let season = rest.chars().take_while(char::is_ascii_digit).count();
+        if season > 0 && season <= 3 {
+            let tail = &rest[season..];
+            if tail.is_empty() || digits_then_v(tail) {
+                return true;
+            }
+            if let Some(episode) = tail.strip_prefix('e') {
+                return !episode.is_empty() && episode.chars().all(|ch| ch.is_ascii_digit());
+            }
+        }
+    }
+    for prefix in ["ep", "e"] {
+        if let Some(rest) = lower.strip_prefix(prefix) {
+            if (2..=4).contains(&rest.len()) && rest.chars().all(|ch| ch.is_ascii_digit()) {
+                return true;
+            }
+        }
+    }
+    lower.starts_with('第')
+        && ["季", "期", "話", "话", "集"]
+            .iter()
+            .any(|end| lower.ends_with(end))
+}
+
+/// A daily show's air date, written as an ordinal day, a month name and a
+/// four-digit year ("10th Sep 2024"), an `episode 2` / `episodio 2` mark, or an
+/// `03HD` episode tag.
+fn air_date_at(tokens: &[&str], at: usize) -> bool {
+    let clean = |token: &str| {
+        token
+            .to_lowercase()
+            .trim_matches(|ch: char| !ch.is_alphanumeric())
+            .to_string()
+    };
+    let day = clean(tokens[at]);
+    let next = tokens
+        .get(at + 1)
+        .map(|token| clean(token))
+        .unwrap_or_default();
+    let small =
+        |value: &str| (1..=3).contains(&value.len()) && value.chars().all(|ch| ch.is_ascii_digit());
+    if matches!(day.as_str(), "episode" | "episodio") && small(&next) {
+        return true;
+    }
+    if let Some(number) = day.strip_suffix("hd") {
+        if small(number) {
+            return true;
+        }
+    }
+    let digits = day.chars().take_while(char::is_ascii_digit).count();
+    if !(1..=2).contains(&digits) || !matches!(&day[digits..], "st" | "nd" | "rd" | "th") {
+        return false;
+    }
+    if !day[..digits]
+        .parse::<u32>()
+        .is_ok_and(|value| (1..=31).contains(&value))
+    {
+        return false;
+    }
+    const MONTHS: &[&str] = &[
+        "jan",
+        "january",
+        "feb",
+        "february",
+        "mar",
+        "march",
+        "apr",
+        "april",
+        "may",
+        "jun",
+        "june",
+        "jul",
+        "july",
+        "aug",
+        "august",
+        "sep",
+        "sept",
+        "september",
+        "oct",
+        "october",
+        "nov",
+        "november",
+        "dec",
+        "december",
+    ];
+    let month = tokens
+        .get(at + 1)
+        .map(|token| clean(token))
+        .unwrap_or_default();
+    let year = tokens
+        .get(at + 2)
+        .map(|token| clean(token))
+        .unwrap_or_default();
+    // The guessed title usually has the year already taken out, so the month
+    // may be its last token; otherwise a four-digit year must follow it.
+    let year_ok = tokens.len() == at + 2
+        || (year.len() == 4
+            && year
+                .parse::<u32>()
+                .is_ok_and(|value| (1950..=2100).contains(&value)));
+    MONTHS.contains(&month.as_str()) && year_ok
+}
+
+/// A Japanese episode counter, a 1-3 digit number (ASCII or full-width)
+/// followed by 歩め/話/话/回/集/夜 (`１０歩め`), or an OVA/OAD/ONA/SP number
+/// (`OVA2`, `OAD 1`).
+fn counter_mark_at(tokens: &[&str], at: usize) -> bool {
+    let token = tokens[at];
+    let digits: String = token
+        .chars()
+        .take_while(|ch| ch.is_ascii_digit() || ('０'..='９').contains(ch))
+        .collect();
+    let count = digits.chars().count();
+    if (1..=3).contains(&count) {
+        let rest = &token[digits.len()..];
+        if ["歩め", "話", "话", "回", "集", "夜"].contains(&rest) {
+            return true;
+        }
+    }
+    {
+        let lower = token.to_lowercase();
+        let lower = lower.trim_matches(|ch: char| !ch.is_alphanumeric());
+        for prefix in ["ova", "oad", "ona", "sp"] {
+            if let Some(rest) = lower.strip_prefix(prefix) {
+                let number = if rest.is_empty() {
+                    tokens
+                        .get(at + 1)
+                        .map(|next| {
+                            next.trim_matches(|ch: char| !ch.is_alphanumeric())
+                                .to_string()
+                        })
+                        .unwrap_or_default()
+                } else {
+                    rest.to_string()
+                };
+                if (1..=2).contains(&number.len()) && number.chars().all(|ch| ch.is_ascii_digit()) {
+                    return true;
+                }
+            }
+        }
+    }
+    false
+}
+
+fn digits_then_v(rest: &str) -> bool {
+    rest.strip_prefix('v')
+        .is_some_and(|tail| !tail.is_empty() && tail.chars().all(|ch| ch.is_ascii_digit()))
 }
 
 fn synthesize_release_parse_context(raw: &str) -> ReleaseParseContext {
@@ -725,4 +998,66 @@ fn looks_like_absolute_episode_token(token: &str) -> bool {
         .unwrap_or_else(|| {
             (2..=4).contains(&normalized.len()) && normalized.chars().all(|ch| ch.is_ascii_digit())
         })
+}
+
+#[cfg(test)]
+mod season_name_tests {
+    use super::*;
+    use crate::reference_bundle::SeasonName;
+
+    fn context(title: &str, aliases: &[&str]) -> ReleaseParseContext {
+        ReleaseParseContext {
+            title: ContextTitle {
+                name: title.to_string(),
+            },
+            aliases: aliases
+                .iter()
+                .map(|name| ContextAlias {
+                    name: (*name).to_string(),
+                    season: None,
+                })
+                .collect(),
+            facet_hint: ContextFacetHint::default(),
+            known_years: Vec::new(),
+            imdb_ids: Vec::new(),
+            episodes: Vec::new(),
+        }
+    }
+
+    fn season_name(name: &str, season: i32) -> SeasonName {
+        SeasonName {
+            name: name.to_string(),
+            season,
+        }
+    }
+
+    #[test]
+    fn season_names_mark_matching_aliases_and_add_missing_ones() {
+        let mut ctx = context(
+            "Lantern Harbor",
+            &["Lantern Harbour", "Lantern Harbor Tides"],
+        );
+        apply_season_names(
+            &mut ctx,
+            &[
+                season_name("lantern harbor: tides", 2),
+                season_name("Lantern Harbor Ebb", 3),
+                season_name("Lantern Harbor", 1),
+                season_name("Lantern Harbor Prelude", -1),
+            ],
+        );
+        let seasons = ctx
+            .aliases
+            .iter()
+            .map(|alias| (alias.name.as_str(), alias.season))
+            .collect::<Vec<_>>();
+        assert_eq!(
+            seasons,
+            vec![
+                ("Lantern Harbour", None),
+                ("Lantern Harbor Tides", Some(2)),
+                ("Lantern Harbor Ebb", Some(3)),
+            ]
+        );
+    }
 }

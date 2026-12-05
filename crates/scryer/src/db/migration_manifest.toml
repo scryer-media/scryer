@@ -4883,3 +4883,20 @@ kind = "sql"
 file = "postgres/migrations/0390_reference_bundle.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 391
+description = "title search compact term"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0391_title_search_compact_term.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0391_title_search_compact_term.sql"
+engine = "postgres"
+scope = "all"

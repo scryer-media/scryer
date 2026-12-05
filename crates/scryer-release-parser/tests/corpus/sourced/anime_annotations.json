@@ -2415,7 +2415,7 @@
       "shape": "episodic",
       "expected": {
         "episode": {
-          "episode_numbers": [
+          "absolute_episode_numbers": [
             157
           ],
           "release_type": "single_episode",
@@ -2424,7 +2424,7 @@
         "quality": "1080p"
       },
       "evidence": {
-        "episode.episode_numbers": "Explicit inclusive episode number/range in the stated coordinate",
+        "episode.absolute_episode_numbers": "Explicit inclusive episode number/range in the stated coordinate",
         "episode.release_type": "Explicit episodic/pack syntax checked against the projection contract",
         "episode.full_season": "Coverage flag consistent with the declared pack or range representation",
         "quality": "Unambiguous technical token outside reviewed identity spans"
@@ -2799,7 +2799,7 @@
       "shape": "episodic",
       "expected": {
         "episode": {
-          "episode_numbers": [
+          "absolute_episode_numbers": [
             47
           ],
           "release_type": "single_episode",
@@ -2810,7 +2810,7 @@
         "video_codec": "H.264"
       },
       "evidence": {
-        "episode.episode_numbers": "Explicit inclusive episode number/range in the stated coordinate",
+        "episode.absolute_episode_numbers": "Explicit inclusive episode number/range in the stated coordinate",
         "episode.release_type": "Explicit episodic/pack syntax checked against the projection contract",
         "episode.full_season": "Coverage flag consistent with the declared pack or range representation",
         "quality": "Unambiguous technical token outside reviewed identity spans",

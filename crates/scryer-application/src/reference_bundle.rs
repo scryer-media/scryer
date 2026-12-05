@@ -328,6 +328,16 @@ pub trait ReferenceBundleRepository: Send + Sync {
 
     /// The names that mean one season of a series, ordered by season and name.
     async fn season_names(&self, tvdb_id: i64) -> AppResult<Vec<SeasonName>>;
+
+    /// Scene numbering and season names of each listed series the bundle
+    /// carries, read for the whole list at once. A store without a bundle
+    /// answers none.
+    async fn series_reference_names(
+        &self,
+        _tvdb_ids: &[i64],
+    ) -> AppResult<Vec<crate::SeriesReferenceNames>> {
+        Ok(Vec::new())
+    }
 }
 
 /// The store of an assembly without one: nothing applied, nothing kept.
@@ -399,6 +409,7 @@ pub async fn refresh_reference_bundle(
             AppError::Repository(format!("reference bundle parse failed: {error}"))
         })??;
     store.replace_reference_bundle(&blake3, &bundle).await?;
+    install_known_release_groups(&bundle.release_groups);
     Ok(ReferenceBundleRefresh::Applied {
         blake3,
         shows: bundle.scene_numbering.len(),
@@ -406,7 +417,35 @@ pub async fn refresh_reference_bundle(
     })
 }
 
+/// Hands the known release-group list to the release parser, replacing the
+/// list it had. The parser weighs a listed group against its general reading
+/// of where the group sits in a name.
+pub fn install_known_release_groups(groups: &[KnownReleaseGroup]) {
+    use scryer_release_parser::{KnownReleaseGroupEntry, KnownReleaseGroupPlace};
+    scryer_release_parser::set_known_release_groups(groups.iter().map(|group| {
+        KnownReleaseGroupEntry {
+            key: &group.key,
+            place: match group.place {
+                ReleaseGroupPlace::Lead => KnownReleaseGroupPlace::Lead,
+                ReleaseGroupPlace::AfterLastDash => KnownReleaseGroupPlace::AfterLastDash,
+                ReleaseGroupPlace::Tail => KnownReleaseGroupPlace::Tail,
+                ReleaseGroupPlace::Inside => KnownReleaseGroupPlace::Inside,
+            },
+            word_risk: group.word_risk,
+        }
+    }));
+}
+
 impl AppUseCase {
+    /// Hands the applied known release-group list to the release parser. Run
+    /// once at start; each refresh that applies a bundle hands over its own
+    /// list.
+    pub async fn install_known_release_groups(&self) -> AppResult<usize> {
+        let groups = self.known_release_groups().await?;
+        install_known_release_groups(&groups);
+        Ok(groups.len())
+    }
+
     pub async fn refresh_reference_bundle(&self) -> AppResult<ReferenceBundleRefresh> {
         refresh_reference_bundle(
             self.services.library.reference_bundle.as_ref(),
@@ -459,6 +498,12 @@ pub async fn run_reference_bundle_refresh(app: &AppUseCase) {
             hash.wrapping_mul(31).wrapping_add(u64::from(byte))
         }) % (REFRESH_MAX_JITTER_SECONDS + 1),
     );
+    // The parser reads the list applied before this start until a refresh
+    // applies a newer one.
+    match app.install_known_release_groups().await {
+        Ok(groups) => tracing::debug!(groups, "known release groups handed to the parser"),
+        Err(error) => tracing::warn!(error = %error, "could not read the known release groups"),
+    }
     tokio::time::sleep(REFRESH_STARTUP_DELAY).await;
     loop {
         let delay = match app.refresh_reference_bundle().await {

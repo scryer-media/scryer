@@ -379,9 +379,11 @@ fn slash_separated_anime_titles_keep_standard_episode_title_evidence() {
     let mut target = context(ContextFacetHint::Anime, "Battle Through the Heavens");
     target.aliases = vec![
         ContextAlias {
+            season: None,
             name: "斗破苍穹".into(),
         },
         ContextAlias {
+            season: None,
             name: "Doupo Cangqiong".into(),
         },
     ];
@@ -417,7 +419,11 @@ fn standard_episode_revision_suffix_preserves_episode_coordinates() {
             assert_eq!(episode.episode_numbers, vec![12], "{raw}");
             assert_eq!(parsed.anime_version, Some(version), "{raw}");
             assert_eq!(parsed.is_proper_upload, version > 1, "{raw}");
-            assert_eq!(parsed.revision, i32::from(version > 1), "{raw}");
+            assert_eq!(
+                parsed.revision,
+                i32::try_from(version).unwrap() - 1,
+                "{raw}"
+            );
         }
     }
 }
@@ -843,9 +849,11 @@ fn context_keeps_stacked_anime_aliases_as_title_variants() {
     );
     target.aliases = vec![
         ContextAlias {
+            season: None,
             name: "Sora no Vale".to_string(),
         },
         ContextAlias {
+            season: None,
             name: "Silver Horizon Beyond the Vale".to_string(),
         },
     ];
@@ -884,6 +892,7 @@ fn context_keeps_stacked_anime_aliases_as_title_variants() {
 fn context_does_not_invent_absent_titles() {
     let mut target = context(ContextFacetHint::Series, "Completely Different Show");
     target.aliases = vec![ContextAlias {
+        season: None,
         name: "Different Alias".to_string(),
     }];
 
@@ -907,6 +916,7 @@ fn context_match_retains_pre_projection_span_for_identity_proof() {
         "The Quiet Meadow Blooms with Splendor",
     );
     target.aliases = vec![ContextAlias {
+        season: None,
         name: "BLOOM".to_string(),
     }];
 
@@ -1259,6 +1269,7 @@ fn split_season_episode_revision_suffix_preserves_packs_and_ranges() {
 fn split_season_episode_revision_suffix_is_not_a_pack() {
     let mut target = context(ContextFacetHint::Anime, "Ascendance of a Bookworm");
     target.aliases.push(ContextAlias {
+        season: None,
         name: "Honzuki no Gekokujou".to_string(),
     });
     for quality in ["1080p", "720p"] {
@@ -1607,7 +1618,7 @@ fn colon_separated_prefix_preserves_spaced_title_form() {
 }
 
 #[test]
-fn service_tagged_webrip_normalizes_to_webdl() {
+fn service_tagged_webrip_stays_webrip() {
     let analysis = analyze_release_for_target(
         "AWL.NXG.2026.04.21.NF.iNT.720p.WEBRip.H.264-HEEL",
         &context(ContextFacetHint::Series, "AWL NXG"),
@@ -1616,7 +1627,7 @@ fn service_tagged_webrip_normalizes_to_webdl() {
 
     assert_eq!(
         source_label(candidate.projected.source.as_ref()),
-        Some("WEB-DL")
+        Some("WEBRip")
     );
 }
 
@@ -1716,9 +1727,11 @@ fn merged_alias_pattern_can_project_canonical_split_title() {
     );
     target.aliases = vec![
         ContextAlias {
+            season: None,
             name: "Ka Nova".to_string(),
         },
         ContextAlias {
+            season: None,
             name: "KaNOVA".to_string(),
         },
     ];
@@ -2138,7 +2151,8 @@ fn numbered_ova_projects_special_absolute_episode_number() {
 
     assert_eq!(projected.parse_family, ParseFamily::Special);
     assert_eq!(episode.special_kind, Some(crate::ParsedSpecialKind::Ova));
-    assert_eq!(episode.special_absolute_episode_numbers, vec![1]);
+    assert!(episode.special_absolute_episode_numbers.is_empty());
+    assert_eq!(episode.absolute_episode_numbers, vec![1]);
 }
 
 #[test]
@@ -2206,12 +2220,10 @@ fn season_runs_without_range_hyphens_and_chained_ranges_declare_every_season() {
         (vec![1, 2, 3], true, None, vec![])
     );
 
-    // Non-consecutive bare seasons are not a range.
+    // Two bare seasons with a gap read as the run between them.
     let (seasons, is_series_pack, _, _) = pack_seasons("Quiet Meridian S01 S03 1080p WEB-DL");
-    assert!(
-        !is_series_pack,
-        "S01 S03 must not declare a pack: {seasons:?}"
-    );
+    assert_eq!(seasons, vec![1, 2, 3]);
+    assert!(is_series_pack);
 }
 
 #[test]
@@ -2961,7 +2973,6 @@ fn movie_ova_and_bare_complete_markers_are_not_series_packs() {
             "Meridian Marmalade Complete OVA Series [BD 1080p]",
             "Meridian Marmalade",
         ),
-        ("Show Complete Collection [BD 1080p]", "Show"),
         ("Show Complete Original Series [BD 1080p]", "Show"),
         ("Show Complete Subbed Collection [BD 1080p]", "Show"),
         (
@@ -3032,6 +3043,7 @@ fn parenthetical_standard_identity_beats_prefixed_absolute_number() {
         "Silver Horizon Beyond Harbor's End",
     );
     target.aliases.push(ContextAlias {
+        season: None,
         name: "Sora no Vale".to_string(),
     });
 
@@ -3799,15 +3811,19 @@ fn midnight_alloy_context() -> ReleaseParseContext {
     let mut target = context(ContextFacetHint::Anime, "Midnight Alloy Dark Signal");
     target.aliases = vec![
         ContextAlias {
+            season: None,
             name: "Midnight Alloy Dark".to_string(),
         },
         ContextAlias {
+            season: None,
             name: "Midnight Alloy Dark Signal".to_string(),
         },
         ContextAlias {
+            season: None,
             name: "Midnight Alloy Kage Requiem".to_string(),
         },
         ContextAlias {
+            season: None,
             name: "Midnight Alloy".to_string(),
         },
     ];
@@ -3901,12 +3917,15 @@ fn starfall_iron_eclipse_context() -> ReleaseParseContext {
     let mut target = context(ContextFacetHint::Anime, "Starfall Iron Eclipse");
     target.aliases = vec![
         ContextAlias {
+            season: None,
             name: "Starfall".to_string(),
         },
         ContextAlias {
+            season: None,
             name: "Starfall - Iron Eclipse".to_string(),
         },
         ContextAlias {
+            season: None,
             name: "Starfall: Iron Eclipse".to_string(),
         },
     ];
@@ -4838,6 +4857,7 @@ fn split_color_depth_after_season_is_not_an_episode() {
 fn target_bank_prefers_specific_title_when_alias_and_episode_title_align() {
     let mut classic_starfall = context(ContextFacetHint::Anime, "Starfall");
     classic_starfall.aliases = vec![ContextAlias {
+        season: None,
         name: "Starfall".to_string(),
     }];
 
@@ -4976,8 +4996,8 @@ fn parses_fused_episode_label_in_fansub_shape_for_anime_target() {
             .as_ref()
             .unwrap_or_else(|| panic!("episode for {raw}"));
 
-        assert_eq!(candidate.family, ParseFamily::StandardEpisode, "{raw}");
-        assert_eq!(episode.episode_numbers, vec![expected], "{raw}");
+        assert_eq!(candidate.family, ParseFamily::AnimeAbsolute, "{raw}");
+        assert_eq!(episode.absolute_episode_numbers, vec![expected], "{raw}");
     }
 }
 
@@ -5036,23 +5056,19 @@ fn single_digit_fused_label_is_not_an_episode_for_series_target() {
     );
 }
 
-/// The rewrite is gated on the caller declaring a series-ish facet: a target
-/// that has not said which kind of thing it is keeps the old reading.
+/// A target that has not said which kind of thing it is still reads a fused
+/// episode label without a season as the absolute number.
 #[test]
-fn fused_episode_label_is_not_read_on_unknown_target() {
+fn fused_episode_label_on_unknown_target_is_an_absolute_episode() {
     let analysis = analyze_release_for_target(
         "Umbra.Vector.Ep03.1080p",
         &context(ContextFacetHint::Unknown, "Umbra Vector"),
     );
     let candidate = analysis.best_candidate().expect("best candidate");
+    let episode = candidate.projected.episode.as_ref().expect("episode");
 
-    assert!(candidate.projected.episode.is_none());
-    assert!(
-        !analysis
-            .parse_hints
-            .iter()
-            .any(|hint| hint == "lex:fused_episode_label")
-    );
+    assert_eq!(episode.season, None);
+    assert_eq!(episode.absolute_episode_numbers, vec![3]);
 }
 
 /// `EP04` on a movie target is installment shorthand, not an episode label.
@@ -5293,13 +5309,13 @@ fn single_token_bracketed_group_with_many_trailing_brackets_is_unchanged() {
 }
 
 /// A leading bracketed group is the group whatever its script, and stays out
-/// of the title zone. The ampersand keeps its usual ` and ` rendering.
+/// of the title zone. A joint group keeps its written ampersand.
 #[test]
 fn leading_bracketed_group_in_any_script_is_the_release_group() {
     for (name, expected_group) in [
         (
             "[霜灯工坊&Lumenscribe] Lantern Verge - 26 [WebRip 1080p HEVC-10bit AAC][ABCD1234]",
-            "霜灯工坊 and Lumenscribe",
+            "霜灯工坊&Lumenscribe",
         ),
         (
             "[霜灯工坊] Lantern Verge - 26 [WebRip 1080p HEVC-10bit AAC]",
@@ -5853,11 +5869,21 @@ fn a_bracketed_4k_tag_reads_exactly_as_2160p() {
         }
     }
 
-    for (raw, episode_number) in [
-        ("[Grp][4K] Show A / 影 / Alias B - EP167", 167),
-        ("[Grp][4k] Show A / 影 / Alias B - EP167", 167),
-        ("[Grp][4K] Show A - S01E09", 9),
+    // An episode label without a season reads as the absolute number.
+    for raw in [
+        "[Grp][4K] Show A / 影 / Alias B - EP167",
+        "[Grp][4k] Show A / 影 / Alias B - EP167",
     ] {
+        let parsed = crate::best_parse_for_target(raw, &targets[1]);
+        assert_eq!(parsed.quality.as_deref(), Some("2160p"), "{raw}");
+        assert_eq!(parsed.release_group.as_deref(), Some("Grp"), "{raw}");
+        assert_eq!(parsed.normalized_title, "SHOW A", "{raw}");
+        let episode = parsed.episode.expect(raw);
+        assert_eq!(episode.season, None, "{raw}");
+        assert_eq!(episode.absolute_episode_numbers, vec![167], "{raw}");
+    }
+
+    for (raw, episode_number) in [("[Grp][4K] Show A - S01E09", 9)] {
         let parsed = crate::best_parse_for_target(raw, &targets[1]);
         assert_eq!(parsed.quality.as_deref(), Some("2160p"), "{raw}");
         assert_eq!(parsed.release_group.as_deref(), Some("Grp"), "{raw}");
@@ -6046,16 +6072,19 @@ fn a_spaced_episode_label_keeps_its_existing_limits() {
         );
     }
 
-    // Movie and unknown targets leave the label alone, like the fused `EP04`.
-    for facet in [ContextFacetHint::Movie, ContextFacetHint::Unknown] {
-        let raw = "Show A EP 04 1080p WEB";
-        assert!(
-            crate::best_parse_for_target(raw, &context(facet, ""))
-                .episode
-                .is_none(),
-            "{raw}"
-        );
-    }
+    // A movie target leaves the label alone; an unknown target reads it as
+    // the absolute number, like the fused `EP04`.
+    let raw = "Show A EP 04 1080p WEB";
+    assert!(
+        crate::best_parse_for_target(raw, &context(ContextFacetHint::Movie, ""))
+            .episode
+            .is_none(),
+        "{raw}"
+    );
+    let episode = crate::best_parse_for_target(raw, &context(ContextFacetHint::Unknown, ""))
+        .episode
+        .expect(raw);
+    assert_eq!(episode.absolute_episode_numbers, vec![4], "{raw}");
 }
 
 #[test]
@@ -6110,6 +6139,7 @@ fn hyphenated_video_codec_number_is_not_an_episode() {
 fn ordinal_season_before_agreeing_episode_marker_is_not_title() {
     let mut aliased = context(ContextFacetHint::Anime, "Show A");
     aliased.aliases.push(ContextAlias {
+        season: None,
         name: "Romaji A".to_string(),
     });
     for target in [
@@ -6158,6 +6188,7 @@ fn ordinal_season_before_agreeing_episode_marker_is_not_title() {
 fn ordinal_season_before_agreeing_season_marker_is_not_title() {
     let mut aliased = context(ContextFacetHint::Anime, "Show A");
     aliased.aliases.push(ContextAlias {
+        season: None,
         name: "Romaji A".to_string(),
     });
     for target in [

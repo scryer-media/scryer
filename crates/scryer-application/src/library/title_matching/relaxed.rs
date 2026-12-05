@@ -122,6 +122,17 @@ struct SpellingBucket {
     locales: HashMap<&'static str, HashMap<Vec<u8>, Vec<usize>>>,
     by_length: BTreeMap<usize, Vec<usize>>,
     grams: TrigramIndex,
+    /// Names keyed with spaces removed.
+    compact: HashMap<String, Vec<usize>>,
+}
+
+/// A name with every space and every word `and` removed (catalog keys drop
+/// `&`, names write `and`).
+fn spaceless_key(value: &str) -> String {
+    value
+        .split_whitespace()
+        .filter(|word| *word != "and")
+        .collect()
 }
 
 fn trigrams(value: &str) -> HashMap<[char; 3], usize> {
@@ -142,6 +153,10 @@ impl SpellingBucket {
             .or_default()
             .push(index);
         self.by_length.entry(length).or_default().push(index);
+        self.compact
+            .entry(spaceless_key(&entry.name.text))
+            .or_default()
+            .push(index);
         if let Some(key) = romanization_key(&entry.name.text, entry.name.language.as_deref()) {
             self.romanized.entry(key).or_default().push(index);
         }
@@ -176,6 +191,9 @@ impl SpellingBucket {
             .flatten()
             .copied()
             .collect::<HashSet<_>>();
+        if let Some(indexes) = self.compact.get(&spaceless_key(observed)) {
+            possible.extend(indexes);
+        }
         // Only catalog names tagged with a romanized language are keyed here,
         // so folding the observed spelling under every registered rule set
         // can only reach names the catalog itself marked as romanizations.
@@ -297,13 +315,30 @@ const MAX_SPELLING_DISTANCE: u8 = 4;
 /// the release's observed segment — because the Roman-numeral rule reads
 /// letter case.
 pub(crate) fn numbers(value: &str) -> Vec<String> {
-    scryer_domain::title_spelling::title_numbers(value)
+    fold_digit_groups(scryer_domain::title_spelling::title_numbers(value))
+}
+
+/// Consecutive all-digit numbers join into one
+/// (`Pelham 1 2 3` and `Pelham 123` both read `123`). Unchanged otherwise.
+fn fold_digit_groups(numbers: Vec<String>) -> Vec<String> {
+    let mut folded: Vec<String> = Vec::with_capacity(numbers.len());
+    let mut previous_digits = false;
+    for number in numbers {
+        let digits = !number.is_empty() && number.chars().all(|ch| ch.is_ascii_digit());
+        if digits && previous_digits {
+            folded.last_mut().expect("previous entry").push_str(&number);
+        } else {
+            folded.push(number);
+        }
+        previous_digits = digits;
+    }
+    folded
 }
 
 /// The same guard as [`numbers`], in the single-string form the projection
 /// stores and buckets on.
 fn numbers_key(value: &str) -> String {
-    scryer_domain::title_spelling::title_numbers_key(value)
+    numbers(value).join("\u{1f}")
 }
 
 impl SpellingCandidates {
@@ -446,7 +481,7 @@ impl SpellingCandidates {
         for anchors in anchor_sets {
             let mut buckets = Vec::new();
             for (anchor, observed_raw) in anchors.iter().filter(|(anchor, _)| !anchor.is_empty()) {
-                let numbers_key = scryer_domain::title_spelling::title_numbers_key(observed_raw);
+                let numbers_key = numbers_key(observed_raw);
                 for candidate_facet in ["movie", "series", "anime"] {
                     if facet.is_some_and(|facet| facet != candidate_facet) {
                         continue;
@@ -723,6 +758,10 @@ fn spelling_distance(
         SpellingEquivalence::Locale(locale) => return Some((0, Some(locale))),
         SpellingEquivalence::Different => {}
     }
+    // Equal once spaces are removed.
+    if spaceless_key(observed) == spaceless_key(&name.text) {
+        return Some((0, Some("compact")));
+    }
     let cjk = title_script(observed) == TitleScript::Cjk;
     if !cjk && observed.split_whitespace().count() != name.text.split_whitespace().count() {
         return None;
@@ -856,24 +895,225 @@ pub(crate) fn neutral_spelling_forms(
     let Some(candidate) = analysis.best_candidate() else {
         return (Vec::new(), crate::ParsedReleaseMetadata::default());
     };
-    let mut anchors = Vec::new();
-    if let Some(segment) = candidate
-        .title_segments
-        .iter()
-        .max_by_key(|segment| segment.token_end - segment.token_start)
-    {
+    let mut anchors: Vec<(String, String)> = Vec::new();
+    // Every held title segment anchors, longest first (ties keep parser
+    // order), each key once.
+    let mut segments: Vec<_> = candidate.title_segments.iter().collect();
+    segments.sort_by_key(|segment| std::cmp::Reverse(segment.token_end - segment.token_start));
+    for segment in segments {
         let key = canonical_lookup_key(&segment.raw);
         if !key.is_empty() {
             if key.contains(" aka ") {
-                anchors.extend(
-                    key.split(" aka ")
-                        .map(|part| (part.to_string(), part.to_string())),
-                );
+                for part in key.split(" aka ") {
+                    if !anchors.iter().any(|(existing, _)| existing == part) {
+                        anchors.push((part.to_string(), part.to_string()));
+                    }
+                }
             }
-            anchors.push((key, segment.raw.clone()));
+            if !anchors.iter().any(|(existing, _)| existing == &key) {
+                anchors.push((key, segment.raw.clone()));
+            }
+        }
+    }
+    // A parenthesised aside never hides
+    // the title (`Mischievous Kiss (Itazura na Kiss) - Love in Tokyo`).
+    for form in paren_forms(raw) {
+        if !anchors.iter().any(|(existing, _)| existing == &form.0) {
+            anchors.push(form);
         }
     }
     (anchors, candidate.projected.clone())
+}
+
+/// The name with each mid-name `(…)` / `（…）` aside removed anchors too, and
+/// so does each aside's own text (split on `;`, `,`, `/`, `、`:
+/// `(mofusand animation; Mofusand)`), unless the aside follows an episode or
+/// season mark or the parser reads a piece as release words.
+pub(crate) fn paren_forms(raw: &str) -> Vec<(String, String)> {
+    if !raw.contains(['(', '（']) {
+        return Vec::new();
+    }
+    let mut stripped = String::new();
+    let mut asides = Vec::<String>::new();
+    let mut marks = Vec::<usize>::new();
+    let mut depth = 0usize;
+    let mut current = String::new();
+    for ch in raw.chars() {
+        match ch {
+            '(' | '（' => {
+                if depth == 0 {
+                    current.clear();
+                    stripped.push(' ');
+                } else {
+                    current.push(ch);
+                }
+                depth += 1;
+            }
+            ')' | '）' if depth > 0 => {
+                depth -= 1;
+                if depth == 0 {
+                    let aside = std::mem::take(&mut current);
+                    // A year aside stays as the year (`Title (2017) DVB`).
+                    if aside
+                        .trim()
+                        .chars()
+                        .all(|ch| ch.is_ascii_digit() || ch == '-' || ch == ' ')
+                    {
+                        stripped.push_str(&aside);
+                        stripped.push(' ');
+                    } else if aside.chars().any(|ch| ch.is_ascii_digit())
+                        // A one- or two-letter
+                        // aside (`(MV)`, `(TV)`) is a tag, not a name.
+                        || (aside.trim().chars().all(|ch| ch.is_ascii_alphabetic())
+                            && aside.trim().len() <= 2)
+                    {
+                        // Release facts (`BD 1920x1080 x265`) stay in place.
+                        stripped.push('(');
+                        stripped.push_str(&aside);
+                        stripped.push(')');
+                    } else {
+                        asides.push(aside);
+                        marks.push(stripped.len());
+                    }
+                } else {
+                    current.push(ch);
+                }
+            }
+            _ if depth > 0 => current.push(ch),
+            _ => stripped.push(ch),
+        }
+    }
+    if depth > 0 {
+        return Vec::new();
+    }
+    // Only an aside with more of the name after it is set aside; a trailing
+    // one (`Berserk 2 (WOWOW 1280x720 …)`) is left to the parser.
+    let rest_after = |at: usize| !stripped[at..].trim().is_empty();
+    let kept: Vec<usize> = marks
+        .iter()
+        .copied()
+        .enumerate()
+        .filter(|(_, at)| rest_after(*at))
+        .map(|(i, _)| i)
+        .collect();
+    if kept.is_empty() {
+        return Vec::new();
+    }
+    // An aside after an episode or season mark is release facts (a dub
+    // language list), not a name; its pieces do not anchor.
+    let before_mark: Vec<bool> = marks
+        .iter()
+        .map(|at| !has_episode_mark(&stripped[..*at]))
+        .collect();
+    let before_mark: Vec<bool> = kept.iter().map(|i| before_mark[*i]).collect();
+    if kept.len() != asides.len() {
+        // Rebuild with only the mid-name asides removed.
+        let mut rebuilt = String::new();
+        let mut depth = 0usize;
+        let mut index = 0usize;
+        let mut current = String::new();
+        for ch in raw.chars() {
+            match ch {
+                '(' | '（' => {
+                    if depth > 0 {
+                        current.push(ch);
+                    }
+                    depth += 1;
+                }
+                ')' | '）' if depth > 0 => {
+                    depth -= 1;
+                    if depth == 0 {
+                        let aside = std::mem::take(&mut current);
+                        if aside
+                            .trim()
+                            .chars()
+                            .all(|ch| ch.is_ascii_digit() || ch == '-' || ch == ' ')
+                        {
+                            rebuilt.push(' ');
+                            rebuilt.push_str(&aside);
+                        } else if aside.chars().any(|ch| ch.is_ascii_digit()) {
+                            rebuilt.push('(');
+                            rebuilt.push_str(&aside);
+                            rebuilt.push(')');
+                        } else {
+                            if !kept.contains(&index) {
+                                rebuilt.push('(');
+                                rebuilt.push_str(&aside);
+                                rebuilt.push(')');
+                            }
+                            index += 1;
+                        }
+                        rebuilt.push(' ');
+                    } else {
+                        current.push(ch);
+                    }
+                }
+                _ if depth > 0 => current.push(ch),
+                _ => rebuilt.push(ch),
+            }
+        }
+        stripped = rebuilt;
+        asides = kept.iter().map(|i| asides[*i].clone()).collect();
+    }
+    let mut forms = neutral_spelling_forms(&stripped).0;
+    {
+        for (n, aside) in asides.into_iter().enumerate() {
+            if !before_mark[n] {
+                continue;
+            }
+            for piece in aside.split([';', ',', '/', '、']) {
+                let piece = piece.trim();
+                let key = canonical_lookup_key(piece);
+                if key.is_empty() || key.chars().all(|ch| ch.is_ascii_digit() || ch == ' ') {
+                    continue;
+                }
+                // A piece the parser reads as release words after a name
+                // (`Complete`, `REMASTERED`, `Sub Only`) is not a name.
+                if canonical_lookup_key(
+                    &crate::parse_release_metadata(&format!("Zqxv Wkjy {piece}")).normalized_title,
+                ) == "zqxv wkjy"
+                {
+                    continue;
+                }
+                if !forms.iter().any(|(existing, _)| existing == &key) {
+                    forms.push((key, piece.to_string()));
+                }
+            }
+        }
+    }
+    forms
+}
+
+/// Whether `text` holds an episode or season mark
+/// (`S01E03`, `S01`, `E03`, `EP3`, or ` - 06`).
+fn has_episode_mark(text: &str) -> bool {
+    let lower = text.to_ascii_lowercase();
+    let token_mark = lower
+        .split(|ch: char| !ch.is_ascii_alphanumeric())
+        .any(|token| {
+            let digits_after = |prefix: &str| {
+                token.strip_prefix(prefix).is_some_and(|rest| {
+                    !rest.is_empty()
+                        && rest.len() <= 4
+                        && rest.chars().all(|ch| ch.is_ascii_digit())
+                })
+            };
+            if let Some(rest) = token.strip_prefix('s')
+                && let Some((season, episode)) = rest.split_once('e')
+            {
+                return !season.is_empty()
+                    && season.len() <= 4
+                    && season.chars().all(|ch| ch.is_ascii_digit())
+                    && !episode.is_empty()
+                    && episode.chars().all(|ch| ch.is_ascii_digit());
+            }
+            digits_after("s") || digits_after("e") || digits_after("ep")
+        });
+    token_mark
+        || lower.split(" - ").skip(1).any(|rest| {
+            let head: String = rest.chars().take_while(|ch| ch.is_ascii_digit()).collect();
+            !head.is_empty() && head.len() <= 4
+        })
 }
 
 #[cfg(test)]

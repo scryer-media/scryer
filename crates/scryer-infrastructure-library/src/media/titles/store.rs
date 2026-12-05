@@ -2891,6 +2891,13 @@ impl TitleRepository for TitleStore {
         load_title_episode_shapes(&self.datastore, title_ids, today).await
     }
 
+    async fn list_title_match_episodes(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<Vec<(String, scryer_application::TitleMatchEpisode)>> {
+        load_title_match_episodes(&self.datastore, title_ids).await
+    }
+
     async fn list_title_genres(
         &self,
         title_ids: &[String],
@@ -8281,6 +8288,49 @@ async fn load_title_ratings(
     Ok(ratings.remove(title_id).unwrap_or_default())
 }
 
+/// The read behind [`TitleRepository::list_title_match_episodes`]: the four
+/// columns the RSS title decision uses, one statement per bounded chunk of
+/// title ids, served by `idx_episodes_title`.
+async fn load_title_match_episodes(
+    datastore: &StoreDatastore,
+    title_ids: &[String],
+) -> AppResult<Vec<(String, scryer_application::TitleMatchEpisode)>> {
+    if title_ids.is_empty() {
+        return Ok(Vec::new());
+    }
+    let (ids, per_statement) = id_list_statements(
+        title_ids,
+        1,
+        0,
+        max_binds(&datastore.read_exec()),
+        TITLE_ID_LIST_BIND_CHUNK,
+    );
+    let mut episodes = Vec::new();
+    for chunk in ids.chunks(per_statement) {
+        let placeholders = std::iter::repeat_n("{}", chunk.len())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let sql = format!(
+            "SELECT title_id, season_number, episode_number, air_date, title
+               FROM episodes
+              WHERE title_id IN ({placeholders})"
+        );
+        let args = chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>();
+        for row in &SqlRuntime::fetch_all(datastore.read_exec(), &sql, &args).await? {
+            episodes.push((
+                row.text("title_id")?,
+                scryer_application::TitleMatchEpisode {
+                    season_number: row.opt_text("season_number")?,
+                    episode_number: row.opt_text("episode_number")?,
+                    air_date: row.opt_text("air_date")?,
+                    title: row.opt_text("title")?,
+                },
+            ));
+        }
+    }
+    Ok(episodes)
+}
+
 /// The grouped read behind [`TitleRepository::list_title_episode_shapes`].
 ///
 /// One statement per bounded chunk of title ids, grouped by title. The id
@@ -8539,12 +8589,13 @@ async fn replace_title_external_ids_projection_sql_tx(
 /// The projection also carries the cour names the title's numbering bridge
 /// holds, so a bridge write has to restate the projection: the resolver reads
 /// nothing else. Absent titles are a no-op — a bridge can outlive its title
-/// inside one transaction.
+/// inside one transaction. The external ids are read too: the scene names a
+/// series' TVDB id brings are part of the projection.
 pub(crate) async fn refresh_title_search_projection_tx(
     tx: &mut SqlTx<'_>,
     title_id: &str,
 ) -> AppResult<()> {
-    let Some(title) = load_title_tx(tx, title_id, false).await? else {
+    let Some(title) = load_title_tx(tx, title_id, true).await? else {
         return Ok(());
     };
     replace_title_search_projection_sql_tx(tx, &title).await
@@ -11511,6 +11562,91 @@ mod tests {
         );
         clear_title_search_queue(pool).await;
         "synthetic-projection-title".to_string()
+    }
+
+    #[tokio::test]
+    async fn the_name_index_holds_the_names_releases_write_for_a_title() {
+        use scryer_application::reference_bundle::{
+            ReferenceBundleRepository, parse_reference_bundle,
+        };
+        let (store, pool) = migrated_test_store().await;
+        let library_id = scryer_domain::default_library_id_for_facet(&MediaFacet::Series);
+        let root_folder_id = default_root_folder_id(&pool, &library_id).await;
+        let mut title = conflict_test_title(
+            "synthetic-lantern",
+            "Synthetic Lantern",
+            &library_id,
+            &root_folder_id,
+            vec![ExternalId {
+                source: "tvdb".to_string(),
+                kind: None,
+                value: "900101".to_string(),
+            }],
+        );
+        title.aliases = vec!["Lantern's Way".to_string()];
+        TitleRepository::create(&store, title)
+            .await
+            .expect("title should create");
+        let other = conflict_test_title(
+            "synthetic-ember",
+            "Ember Second Light",
+            &library_id,
+            &root_folder_id,
+            vec![],
+        );
+        TitleRepository::create(&store, other)
+            .await
+            .expect("title should create");
+        let names = |names: Vec<scryer_application::TitleNameCandidate>| {
+            names
+                .into_iter()
+                .map(|name| name.literal_term)
+                .collect::<BTreeSet<_>>()
+        };
+
+        let before = names(
+            store
+                .list_title_index_names("synthetic-lantern")
+                .await
+                .unwrap(),
+        );
+        assert!(before.contains("lanterns way"), "{before:?}");
+        assert!(!before.contains("lantern encore"), "{before:?}");
+
+        // A bundle naming the series rewrites its index in the same
+        // transaction: the series-wide name is added, a season's name that
+        // another title's name compacts to is not.
+        let bundle = parse_reference_bundle(
+            br#"{"format": 1, "scene_numbering": [{"tvdb_id": 900101, "follows_tvdb": true,
+                 "names": [{"name": "Lantern Encore"},
+                           {"name": "EmberSecond Light", "scene_season": 2},
+                           {"name": "Lantern Finale", "scene_season": 3}]}]}"#,
+        )
+        .unwrap();
+        crate::media::reference_bundle::ReferenceBundleStore::new(store.datastore.clone())
+            .replace_reference_bundle("hash-lantern", &bundle)
+            .await
+            .unwrap();
+        let after = names(
+            store
+                .list_title_index_names("synthetic-lantern")
+                .await
+                .unwrap(),
+        );
+        assert!(after.contains("lantern encore"), "{after:?}");
+        assert!(after.contains("lantern finale"), "{after:?}");
+        assert!(!after.contains("embersecond light"), "{after:?}");
+        assert!(after.contains("lanterns way"), "{after:?}");
+        // The other title is left as it was.
+        assert_eq!(
+            names(
+                store
+                    .list_title_index_names("synthetic-ember")
+                    .await
+                    .unwrap()
+            ),
+            BTreeSet::from(["ember second light".to_string()])
+        );
     }
 
     #[tokio::test]

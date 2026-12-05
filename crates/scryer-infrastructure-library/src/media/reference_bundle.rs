@@ -27,6 +27,9 @@ impl ReferenceBundleStore {
     }
 }
 
+/// Ids per statement of a batched read: far below either engine's bind limit.
+const REFERENCE_ID_CHUNK: usize = 900;
+
 const REFERENCE_TABLES: [&str; 5] = [
     "scene_numbering_ranges",
     "scene_numbering_names",
@@ -114,6 +117,24 @@ impl ReferenceBundleRepository for ReferenceBundleStore {
                 })
             })
             .collect::<Vec<_>>();
+        // Each series' scene names as the new bundle gives them, to tell which
+        // series' titles answer to different names afterwards.
+        let new_names = Arc::new(
+            bundle
+                .scene_numbering
+                .iter()
+                .filter(|show| !show.names.is_empty())
+                .map(|show| {
+                    (
+                        show.tvdb_id,
+                        show.names
+                            .iter()
+                            .map(|name| (name.name.clone(), name.scene_season))
+                            .collect::<Vec<_>>(),
+                    )
+                })
+                .collect::<std::collections::BTreeMap<_, _>>(),
+        );
         // The transaction body may run more than once, so it clones from these.
         let rows = Arc::new((shows, ranges, names, groups, season_names));
         let state = vec![
@@ -125,7 +146,31 @@ impl ReferenceBundleRepository for ReferenceBundleStore {
         SqlRuntime::run_in_transaction(&self.datastore, "replace_reference_bundle", move |tx| {
             let rows = rows.clone();
             let state = state.clone();
+            let new_names = new_names.clone();
             Box::pin(async move {
+                let mut old_names =
+                    std::collections::BTreeMap::<i64, Vec<(String, Option<i32>)>>::new();
+                for row in &SqlRuntime::fetch_all(
+                    SqlExec::Tx(tx),
+                    "SELECT tvdb_id, name, scene_season FROM scene_numbering_names
+                      ORDER BY tvdb_id, ordinal",
+                    &[],
+                )
+                .await?
+                {
+                    old_names
+                        .entry(row.i64("tvdb_id")?)
+                        .or_default()
+                        .push((row.text("name")?, row.opt_i32("scene_season")?));
+                }
+                let changed = old_names
+                    .keys()
+                    .chain(new_names.keys())
+                    .copied()
+                    .collect::<std::collections::BTreeSet<_>>()
+                    .into_iter()
+                    .filter(|tvdb_id| old_names.get(tvdb_id) != new_names.get(tvdb_id))
+                    .collect::<Vec<_>>();
                 for table in REFERENCE_TABLES {
                     SqlRuntime::execute(SqlExec::Tx(tx), &format!("DELETE FROM {table}"), &[])
                         .await?;
@@ -182,6 +227,9 @@ impl ReferenceBundleRepository for ReferenceBundleStore {
                     &state,
                 )
                 .await?;
+                // A series whose scene names changed changes what its titles
+                // answer to, and the name index is where the resolver looks.
+                reproject_series_titles(tx, &changed).await?;
                 Ok(())
             })
         })
@@ -253,6 +301,120 @@ impl ReferenceBundleRepository for ReferenceBundleStore {
         }))
     }
 
+    async fn series_reference_names(
+        &self,
+        tvdb_ids: &[i64],
+    ) -> AppResult<Vec<scryer_application::SeriesReferenceNames>> {
+        let mut by_id: std::collections::BTreeMap<i64, scryer_application::SeriesReferenceNames> =
+            std::collections::BTreeMap::new();
+        let mut ids = tvdb_ids.to_vec();
+        ids.sort_unstable();
+        ids.dedup();
+        // Four statements per chunk of ids, each served by its table's
+        // primary key, which leads with tvdb_id.
+        for chunk in ids.chunks(REFERENCE_ID_CHUNK) {
+            let placeholders = std::iter::repeat_n("{}", chunk.len())
+                .collect::<Vec<_>>()
+                .join(", ");
+            let args = chunk.iter().copied().map(SqlArg::I64).collect::<Vec<_>>();
+            for row in &SqlRuntime::fetch_all(
+                self.datastore.read_exec(),
+                &format!(
+                    "SELECT tvdb_id, follows_tvdb FROM scene_numbering_shows
+                      WHERE tvdb_id IN ({placeholders})"
+                ),
+                &args,
+            )
+            .await?
+            {
+                let tvdb_id = row.i64("tvdb_id")?;
+                by_id
+                    .entry(tvdb_id)
+                    .or_insert_with(|| scryer_application::SeriesReferenceNames {
+                        tvdb_id,
+                        ..Default::default()
+                    })
+                    .scene = Some(SceneNumberingShow {
+                    tvdb_id,
+                    follows_tvdb: row.bool("follows_tvdb")?,
+                    names: Vec::new(),
+                    ranges: Vec::new(),
+                });
+            }
+            for row in &SqlRuntime::fetch_all(
+                self.datastore.read_exec(),
+                &format!(
+                    "SELECT tvdb_id, name, scene_season FROM scene_numbering_names
+                      WHERE tvdb_id IN ({placeholders}) ORDER BY tvdb_id, ordinal"
+                ),
+                &args,
+            )
+            .await?
+            {
+                if let Some(show) = by_id
+                    .get_mut(&row.i64("tvdb_id")?)
+                    .and_then(|names| names.scene.as_mut())
+                {
+                    show.names.push(SceneName {
+                        name: row.text("name")?,
+                        scene_season: row.opt_i32("scene_season")?,
+                    });
+                }
+            }
+            for row in &SqlRuntime::fetch_all(
+                self.datastore.read_exec(),
+                &format!(
+                    "SELECT tvdb_id, tvdb_season, tvdb_episode_start, tvdb_episode_end,
+                            scene_season, scene_episode_start, scene_absolute_start
+                       FROM scene_numbering_ranges
+                      WHERE tvdb_id IN ({placeholders})
+                      ORDER BY tvdb_id, tvdb_season, tvdb_episode_start"
+                ),
+                &args,
+            )
+            .await?
+            {
+                if let Some(show) = by_id
+                    .get_mut(&row.i64("tvdb_id")?)
+                    .and_then(|names| names.scene.as_mut())
+                {
+                    show.ranges.push(SceneRange {
+                        tvdb_season: row.i32("tvdb_season")?,
+                        tvdb_episode_start: row.i32("tvdb_episode_start")?,
+                        tvdb_episode_end: row.i32("tvdb_episode_end")?,
+                        scene_season: row.i32("scene_season")?,
+                        scene_episode_start: row.i32("scene_episode_start")?,
+                        scene_absolute_start: row.opt_i32("scene_absolute_start")?,
+                    });
+                }
+            }
+            for row in &SqlRuntime::fetch_all(
+                self.datastore.read_exec(),
+                &format!(
+                    "SELECT tvdb_id, name, season FROM season_names
+                      WHERE tvdb_id IN ({placeholders}) ORDER BY tvdb_id, season, name"
+                ),
+                &args,
+            )
+            .await?
+            {
+                let tvdb_id = row.i64("tvdb_id")?;
+                by_id
+                    .entry(tvdb_id)
+                    .or_insert_with(|| scryer_application::SeriesReferenceNames {
+                        tvdb_id,
+                        ..Default::default()
+                    })
+                    .season_names
+                    .push(SeasonName {
+                        name: row.text("name")?,
+                        season: row.i32("season")?,
+                    });
+            }
+        }
+        Ok(by_id.into_values().collect())
+    }
+
     async fn season_names(&self, tvdb_id: i64) -> AppResult<Vec<SeasonName>> {
         SqlRuntime::fetch_all(
             self.datastore.read_exec(),
@@ -269,6 +431,40 @@ impl ReferenceBundleRepository for ReferenceBundleStore {
         })
         .collect()
     }
+}
+
+/// Rewrite the name index of every series or anime title of `tvdb_ids`.
+async fn reproject_series_titles(
+    tx: &mut crate::queries::sql_runtime::SqlTx<'_>,
+    tvdb_ids: &[i64],
+) -> AppResult<()> {
+    let mut title_ids = std::collections::BTreeSet::new();
+    for chunk in tvdb_ids.chunks(REFERENCE_ID_CHUNK) {
+        let placeholders = std::iter::repeat_n("{}", chunk.len())
+            .collect::<Vec<_>>()
+            .join(", ");
+        let args = chunk
+            .iter()
+            .map(|id| SqlArg::Text(id.to_string()))
+            .collect::<Vec<_>>();
+        for row in &SqlRuntime::fetch_all(
+            SqlExec::Tx(tx),
+            &format!(
+                "SELECT DISTINCT title_id FROM title_external_ids
+                  WHERE facet IN ('series', 'anime') AND source = 'tvdb'
+                    AND external_id IN ({placeholders})"
+            ),
+            &args,
+        )
+        .await?
+        {
+            title_ids.insert(row.text("title_id")?);
+        }
+    }
+    for title_id in title_ids {
+        crate::media::titles::store::refresh_title_search_projection_tx(tx, &title_id).await?;
+    }
+    Ok(())
 }
 
 fn row_to_group(row: &SqlRow) -> AppResult<KnownReleaseGroup> {
