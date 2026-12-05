@@ -43,14 +43,30 @@ pub enum Kernel {
     Scalar,
     /// Arm NEON, on aarch64.
     Neon,
+    /// SSE4.1, on x86 hosts that have it.
+    Sse41,
+    /// AVX2, on x86 hosts that have it and SSE4.1.
+    Avx2,
 }
 
 impl Kernel {
+    /// Every kernel, on any host.
+    pub const ALL: [Self; 4] = [Self::Scalar, Self::Neon, Self::Sse41, Self::Avx2];
+
     /// The kernels this host can run, fastest last.
     pub fn available() -> Vec<Self> {
         let mut kernels = vec![Self::Scalar];
         if cfg!(target_arch = "aarch64") {
             kernels.push(Self::Neon);
+        }
+        #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+        {
+            if x86::has_sse41() {
+                kernels.push(Self::Sse41);
+            }
+            if x86::has_avx2() {
+                kernels.push(Self::Avx2);
+            }
         }
         kernels
     }
@@ -64,12 +80,19 @@ impl Kernel {
         match self {
             Self::Scalar => "scalar",
             Self::Neon => "neon",
+            Self::Sse41 => "sse4.1",
+            Self::Avx2 => "avx2",
         }
     }
 
-    /// The kernel named `name`, when this host can run it.
+    /// The kernel named `name`, whether or not this host can run it.
     pub fn named(name: &str) -> Option<Self> {
-        Self::available().into_iter().find(|k| k.name() == name)
+        Self::ALL.into_iter().find(|k| k.name() == name)
+    }
+
+    /// Whether this host can run this kernel.
+    pub fn is_available(self) -> bool {
+        Self::available().contains(&self)
     }
 }
 
@@ -214,10 +237,16 @@ pub(super) struct Passes {
 }
 
 impl Kernel {
+    /// This kernel's passes; the scalar ones for a kernel this host
+    /// cannot run.
     pub(super) fn passes(self) -> Passes {
         match self {
             #[cfg(target_arch = "aarch64")]
             Self::Neon => neon::PASSES,
+            #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+            Self::Sse41 if x86::has_sse41() => x86::SSE41,
+            #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+            Self::Avx2 if x86::has_avx2() => x86::AVX2,
             _ => Passes {
                 across4: across_scalar::<4>,
                 across3: |taps, rgb, _, out| across_scalar::<3>(taps, rgb, out),
@@ -285,6 +314,12 @@ pub(super) fn down(kernel: Kernel, ring: &[i16], rows: &[usize], weights: &[i16]
     (kernel.passes().down)(ring, rows, weights, out)
 }
 
+/// RGB bytes spread to RGBA with alpha 255, by `kernel`.
+#[cfg(test)]
+pub(super) fn widen(kernel: Kernel, rgb: &[u8], rgba: &mut [u8]) {
+    (kernel.passes().widen)(rgb, rgba)
+}
+
 pub(super) fn down_scalar(ring: &[i16], rows: &[usize], weights: &[i16], out: &mut [u8]) {
     for (x, out) in out.iter_mut().enumerate() {
         *out = down_one(ring, rows, weights, x);
@@ -313,7 +348,7 @@ fn ring_to_byte(sample: i16) -> u8 {
 }
 
 /// RGB bytes spread to RGBA with alpha 255.
-fn rgb_to_rgba_scalar(rgb: &[u8], rgba: &mut [u8]) {
+pub(super) fn rgb_to_rgba_scalar(rgb: &[u8], rgba: &mut [u8]) {
     for (from, to) in rgb
         .as_chunks::<3>()
         .0
@@ -323,6 +358,10 @@ fn rgb_to_rgba_scalar(rgb: &[u8], rgba: &mut [u8]) {
         *to = [from[0], from[1], from[2], 255];
     }
 }
+
+#[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
+#[path = "lanczos_fixed_x86.rs"]
+mod x86;
 
 #[cfg(target_arch = "aarch64")]
 mod neon {
@@ -772,7 +811,7 @@ pub fn resize_opaque(kernel: Kernel, picture: Rgba8View<'_>, sizes: &[(u32, u32)
     run::<{ stop::FULL }>(kernel, Lanes::Rgba, picture, sizes)
 }
 
-#[cfg(test)]
+#[cfg(all(test, feature = "codecs"))]
 pub(super) fn resize_many(picture: Rgba8View<'_>, sizes: &[(u32, u32)]) -> Vec<Rgba8> {
     resize_opaque(Kernel::dispatched(), picture, sizes)
 }

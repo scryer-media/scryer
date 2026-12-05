@@ -14,7 +14,8 @@
 //! RGBA and as RGB. Nothing is read from the network or written to disk.
 //!
 //! `--kernel NAME` (or `SCRYER_RESIZE_KERNEL=NAME`) times that kernel
-//! instead of the dispatched one. A path argument adds that JPEG or PNG,
+//! instead of the dispatched one; a known kernel this CPU lacks prints a
+//! `SKIP` line and exits 0. Every kernel the CPU lacks gets a `SKIP` line. A path argument adds that JPEG or PNG,
 //! when it is opaque, as one more case at widths 1280, 500, 250 and 70; that
 //! needs the `codecs` feature as well.
 //!
@@ -59,13 +60,21 @@ fn main() -> ExitCode {
     let selected = match kernel_name.as_deref() {
         None => dispatched,
         Some(name) => match Kernel::named(name) {
-            Some(kernel) => kernel,
+            Some(kernel) if kernel.is_available() => kernel,
+            Some(kernel) => {
+                println!("SKIP kernel={} reason=cpu-lacks-it", kernel.name());
+                return ExitCode::SUCCESS;
+            }
             None => {
-                eprintln!("kernel {name:?} is not available on this host");
+                let names: Vec<_> = Kernel::ALL.iter().map(|k| k.name()).collect();
+                eprintln!("unknown kernel {name:?}; known: {}", names.join(", "));
                 return ExitCode::from(2);
             }
         },
     };
+    for kernel in Kernel::ALL.into_iter().filter(|k| !k.is_available()) {
+        println!("SKIP kernel={} reason=cpu-lacks-it", kernel.name());
+    }
     println!(
         "KERNEL dispatched={} available={} selected={}",
         dispatched.name(),

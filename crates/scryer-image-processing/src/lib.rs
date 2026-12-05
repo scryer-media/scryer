@@ -11,10 +11,14 @@ pub mod codec;
 pub mod error;
 #[cfg(feature = "codecs")]
 pub mod jpeg;
-#[cfg(test)]
+// The float engine, the f64 reference and their tests read pictures through
+// the `image` dev-dependency, which the codec-free kernel build leaves out.
+#[cfg(all(test, feature = "codecs"))]
 mod lanczos;
 mod lanczos_fixed;
 #[cfg(test)]
+mod lanczos_fixed_tests;
+#[cfg(all(test, feature = "codecs"))]
 mod lanczos_tests;
 pub mod linear_box;
 #[cfg(test)]
@@ -24,7 +28,7 @@ pub mod orient;
 pub mod png;
 #[cfg(feature = "codecs")]
 pub mod proxy;
-#[cfg(test)]
+#[cfg(all(test, feature = "codecs"))]
 mod resample_reference;
 #[cfg(all(test, feature = "codecs"))]
 mod resize_bench;
