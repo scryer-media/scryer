@@ -986,16 +986,60 @@ fn plan_audio(
                     .iter()
                     .map(|(stream, _)| PlannedTrack::Copy { stream: *stream }),
             );
-            let primary = audio
-                .iter()
-                .find(|(_, detail)| detail.is_default())
-                .or_else(|| audio.first());
-            if let Some((stream, detail)) = primary {
-                tracks.push(opus(*stream, detail, TranscodeAudioChannels::Stereo));
+            if let Some((stream, detail)) = stereo_source(&audio) {
+                tracks.push(opus(stream, detail, TranscodeAudioChannels::Stereo));
             }
         }
     }
     Ok(())
+}
+
+/// Whether an audio track serves an audience beside the main programme:
+/// commentary, or a description for the visually impaired.
+fn is_aside(detail: &StreamDetail) -> bool {
+    detail.is_commentary() || detail.metadata.disposition.visual_impaired == Some(true)
+}
+
+fn audio_language(detail: &StreamDetail) -> Option<String> {
+    detail
+        .language
+        .as_deref()
+        .and_then(crate::normalize_detected_audio_language_code)
+        .filter(|code| code != "und")
+}
+
+fn channel_count(detail: &StreamDetail) -> Option<i32> {
+    detail.channels.filter(|channels| *channels > 0)
+}
+
+/// The kept track a stereo track is made from, or `None` when one would add
+/// nothing. The source is the default main-programme track, else the first;
+/// commentary and described-video tracks are used only when nothing else is
+/// kept. A source of two channels or fewer, or of an unknown count, has
+/// nothing to fold down. A stereo or mono main-programme track already kept
+/// in the source's language makes another one redundant, so a file this has
+/// run on gets no second stereo track when it runs again.
+fn stereo_source<'a>(audio: &[(u32, &'a StreamDetail)]) -> Option<(u32, &'a StreamDetail)> {
+    let main: Vec<(u32, &StreamDetail)> = audio
+        .iter()
+        .copied()
+        .filter(|(_, detail)| !is_aside(detail))
+        .collect();
+    let pool = if main.is_empty() { audio } else { &main };
+    let (stream, detail) = pool
+        .iter()
+        .copied()
+        .find(|(_, detail)| detail.is_default())
+        .or_else(|| pool.first().copied())?;
+    if channel_count(detail).is_none_or(|channels| channels <= 2) {
+        return None;
+    }
+    let language = audio_language(detail);
+    let has_stereo = pool.iter().any(|(_, other)| {
+        channel_count(other).is_some_and(|channels| channels <= 2)
+            && audio_language(other) == language
+    });
+    (!has_stereo).then_some((stream, detail))
 }
 
 /// Encoders a worker can run, as its check-in reports them.
@@ -1587,6 +1631,111 @@ mod tests {
             "{:?}",
             plan.tracks
         );
+    }
+
+    fn audio_track(language: &str, channels: i32) -> StreamDetail {
+        let mut stream = audio_stream(Some(language));
+        stream.codec = Some("ac3".into());
+        stream.channels = Some(channels);
+        stream
+    }
+
+    fn stereo_plan(audio: Vec<StreamDetail>) -> Vec<PlannedTrack> {
+        let mut settings = crate::transcode_profiles::tests::simple_audio();
+        settings.action = TranscodeAudioAction::AddStereoTrack;
+        let mut streams = vec![video_stream(Some(10))];
+        streams.extend(audio);
+        compose(
+            &profile(intermediate_video(), settings),
+            &source(streams),
+            &[],
+        )
+        .unwrap()
+        .tracks
+    }
+
+    fn stereo_added(tracks: &[PlannedTrack]) -> Vec<(u32, u8)> {
+        tracks
+            .iter()
+            .filter_map(|track| match track {
+                PlannedTrack::Opus {
+                    stream, channels, ..
+                } => Some((*stream, *channels)),
+                PlannedTrack::Copy { .. } => None,
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_stereo_track_is_added_only_when_it_adds_something() {
+        // A surround main track with no stereo beside it gets one.
+        assert_eq!(
+            stereo_added(&stereo_plan(vec![audio_track("eng", 6)])),
+            vec![(1, 2)]
+        );
+        // A stereo or mono track in that language already serves.
+        assert!(
+            stereo_added(&stereo_plan(vec![
+                audio_track("eng", 6),
+                audio_track("eng", 2)
+            ]))
+            .is_empty()
+        );
+        assert!(
+            stereo_added(&stereo_plan(vec![
+                audio_track("eng", 6),
+                audio_track("eng", 1)
+            ]))
+            .is_empty()
+        );
+        // One in another language does not.
+        assert_eq!(
+            stereo_added(&stereo_plan(vec![
+                audio_track("eng", 6),
+                audio_track("fre", 2)
+            ])),
+            vec![(1, 2)]
+        );
+        // A mono or stereo main track has nothing to fold down.
+        assert!(stereo_added(&stereo_plan(vec![audio_track("eng", 1)])).is_empty());
+        assert!(stereo_added(&stereo_plan(vec![audio_track("eng", 2)])).is_empty());
+    }
+
+    #[test]
+    fn a_stereo_track_is_never_made_from_commentary_or_description_when_another_exists() {
+        let mut commentary = audio_track("eng", 6);
+        commentary.metadata.disposition.commentary = Some(true);
+        commentary.metadata.disposition.default = Some(true);
+        let mut described = audio_track("eng", 6);
+        described.metadata.disposition.visual_impaired = Some(true);
+        assert_eq!(
+            stereo_added(&stereo_plan(vec![
+                commentary.clone(),
+                described.clone(),
+                audio_track("eng", 6),
+            ])),
+            vec![(3, 2)]
+        );
+        // A stereo commentary track does not stand in for the main one.
+        let mut stereo_commentary = audio_track("eng", 2);
+        stereo_commentary.metadata.disposition.commentary = Some(true);
+        assert_eq!(
+            stereo_added(&stereo_plan(vec![audio_track("eng", 6), stereo_commentary])),
+            vec![(1, 2)]
+        );
+    }
+
+    #[test]
+    fn adding_a_stereo_track_again_adds_nothing() {
+        let mut main = audio_track("eng", 6);
+        main.metadata.disposition.default = Some(true);
+        assert_eq!(stereo_added(&stereo_plan(vec![main.clone()])), vec![(1, 2)]);
+        // The output: the surround track kept, then its stereo track in the
+        // same language, which ffmpeg copies the default flag onto.
+        let mut stereo = main.clone();
+        stereo.codec = Some("opus".into());
+        stereo.channels = Some(2);
+        assert!(stereo_added(&stereo_plan(vec![main, stereo])).is_empty());
     }
 
     #[test]
