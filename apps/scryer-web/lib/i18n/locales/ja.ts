@@ -14142,13 +14142,13 @@ const ja: LocaleDictionary = {
     "このプラットフォームでは報告されたファイルの削除はサポートされていません。代わりに不良としてマークしてください。",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "この項目はタイトルの不良ファイルとしてマークされています。復元してマークを解除するには確認してください。",
-  "settings.posterOverlays.pushItemSeasons": "シーズンのポスター:",
-  "settings.posterOverlays.pushItemEpisodes": "エピソードのタイトルカード:",
-  "settings.posterOverlays.pushItemBadged": "Scryer の画像: {{count}}",
-  "settings.posterOverlays.pushItemUnsupported": "サーバー非対応: {{count}}",
-  "settings.posterOverlays.pushItemSkipped": "スキップ: {{count}}",
-  "settings.posterOverlays.showDeletionDates": "ライフサイクルの削除日を表示",
-  "settings.posterOverlays.showDeletionDatesHelp":
+  "settings.overlays.pushItemSeasons": "シーズンのポスター:",
+  "settings.overlays.pushItemEpisodes": "エピソードのタイトルカード:",
+  "settings.overlays.pushItemBadged": "Scryer の画像: {{count}}",
+  "settings.overlays.pushItemUnsupported": "サーバー非対応: {{count}}",
+  "settings.overlays.pushItemSkipped": "スキップ: {{count}}",
+  "settings.overlays.showDeletionDates": "ライフサイクルの削除日を表示",
+  "settings.overlays.showDeletionDatesHelp":
     "ライフサイクルルールがまもなく削除する作品・シーズン・エピソードに、ポスター送信がオンのメディアサーバーと Scryer で「残り N 日」バッジを表示します。ライブラリのオーバーレイをオンにする必要はありません。",
   "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
     "Silo API のアドレスは、認証情報・クエリ・フラグメントを含まない HTTP または HTTPS の URL にしてください。",
@@ -14156,286 +14156,286 @@ const ja: LocaleDictionary = {
     "Silo API のアドレスが Silo として応答しませんでした。",
   "settings.mediaServerSiloApiUrl": "Silo API のアドレス",
   "settings.mediaServerSiloApiUrlHelp":
-    "Silo 経由で提供される Jellyfin 接続用: Silo 独自の API アドレスです。ポスターオーバーレイの送信など、Jellyfin の API でできない処理に Scryer が使います。Jellyfin の場合は空欄のままにしてください。",
+    "Silo 経由で提供される Jellyfin 接続用: Silo 独自の API アドレスです。オーバーレイの送信など、Jellyfin の API でできない処理に Scryer が使います。Jellyfin の場合は空欄のままにしてください。",
   "settings.mediaServerSiloDetected": "Silo を検出しました",
-  "settings.posterOverlays.title": "ポスターオーバーレイ",
-  "settings.posterOverlays.navTemplates": "ライブラリのテンプレート",
-  "settings.posterOverlays.navCollections": "リストとコレクション",
-  "settings.posterOverlays.navSync": "同期",
-  "settings.posterOverlays.collectionsDescription":
+  "settings.overlays.title": "オーバーレイ",
+  "settings.overlays.navTemplates": "ライブラリのテンプレート",
+  "settings.overlays.navCollections": "リストとコレクション",
+  "settings.overlays.navSync": "同期",
+  "settings.overlays.collectionsDescription":
     "Plex でコレクションとして表示されるリストのポスターです。どのリストをコレクションにするか、またその順序は、リストページで選びます。",
-  "settings.posterOverlays.description":
+  "settings.overlays.description":
     "各タイトル自身のメディアファイルをもとに、ポスターに品質バッジ（解像度、HDR、音声、エディション）を描画します。元の画像は保持され、インポートやアップグレードの後にポスターは自動で再構築されます。",
-  "settings.posterOverlays.loadError":
-    "ポスターオーバーレイの設定を読み込めませんでした。",
-  "settings.posterOverlays.saveError": "変更を保存できませんでした。",
-  "settings.posterOverlays.revertError": "ポスターを元に戻せませんでした。",
-  "settings.posterOverlays.validateError":
+  "settings.overlays.loadError":
+    "オーバーレイの設定を読み込めませんでした。",
+  "settings.overlays.saveError": "変更を保存できませんでした。",
+  "settings.overlays.revertError": "ポスターを元に戻せませんでした。",
+  "settings.overlays.validateError":
     "テンプレートを確認できませんでした。",
-  "settings.posterOverlays.statusTitle": "状態",
-  "settings.posterOverlays.counts":
+  "settings.overlays.statusTitle": "状態",
+  "settings.overlays.counts":
     "有効なライブラリのポスター {{total}} 件のうち {{rendered}} 件にオーバーレイがあります。",
-  "settings.posterOverlays.failedCount": "{{count}} 件は描画できませんでした。",
-  "settings.posterOverlays.noArtworkCount":
+  "settings.overlays.failedCount": "{{count}} 件は描画できませんでした。",
+  "settings.overlays.noArtworkCount":
     "{{count}} 件には描画先のポスター画像がまだありません。メタデータからポスターが提供されると描画されます。",
-  "settings.posterOverlays.rebuild": "今すぐ再構築",
-  "settings.posterOverlays.rebuildQueued":
+  "settings.overlays.rebuild": "今すぐ再構築",
+  "settings.overlays.rebuildQueued":
     "オーバーレイの再構築を開始しました。変更のないポスターはスキップされます。",
-  "settings.posterOverlays.passRunning":
+  "settings.overlays.passRunning":
     "再構築中: {{total}} 件中 {{processed}} 件のタイトルを確認、{{rendered}} 件を再描画しました。",
-  "settings.posterOverlays.passQueued": "再構築を待機中です。",
-  "settings.posterOverlays.pushTitle": "メディアサーバー",
-  "settings.posterOverlays.pushHelp":
+  "settings.overlays.passQueued": "再構築を待機中です。",
+  "settings.overlays.pushTitle": "メディアサーバー",
+  "settings.overlays.pushHelp":
     "オーバーレイ付きの各ポスターを、そのタイトルが照合されているサーバー上のアイテムにアップロードします。Plex のポスターはロックされ、Plex の定期メンテナンス時間中は Plex に触れません。Silo として検出された Jellyfin 接続には、Silo 独自の API でポスターを送信します。その後サーバー側で変更したポスターには手を加えません。サーバーをオフにすると、オーバーレイなしの各ポスターがそのサーバーに戻されます。",
-  "settings.posterOverlays.pushFor": "{{server}} にポスターを送信",
-  "settings.posterOverlays.pushOn": "ポスターは {{server}} に送信されます。",
-  "settings.posterOverlays.pushOff":
+  "settings.overlays.pushFor": "{{server}} にポスターを送信",
+  "settings.overlays.pushOn": "ポスターは {{server}} に送信されます。",
+  "settings.overlays.pushOff":
     "オーバーレイなしのポスターが {{server}} に戻されます。",
-  "settings.posterOverlays.pushCounts": "最新: {{count}} 件",
-  "settings.posterOverlays.pushChangedCount":
+  "settings.overlays.pushCounts": "最新: {{count}} 件",
+  "settings.overlays.pushChangedCount":
     "サーバー側で変更済みのためそのまま: {{count}} 件",
-  "settings.posterOverlays.pushFailedCount": "失敗: {{count}} 件",
-  "settings.posterOverlays.pushUnavailable":
+  "settings.overlays.pushFailedCount": "失敗: {{count}} 件",
+  "settings.overlays.pushUnavailable":
     "接続できません: 接続がオフになっているか、認証情報がありません。",
-  "settings.posterOverlays.pushSilo": "Silo",
-  "settings.posterOverlays.pushNoServers":
+  "settings.overlays.pushSilo": "Silo",
+  "settings.overlays.pushNoServers":
     "メディアサーバーへの接続はまだありません。メディアサーバーで追加してください。",
-  "settings.posterOverlays.pushLoadError":
+  "settings.overlays.pushLoadError":
     "メディアサーバーを読み込めませんでした。",
-  "settings.posterOverlays.refusal.unavailable":
-    "このサーバーではポスターオーバーレイを利用できません。",
-  "settings.posterOverlays.refusal.reconcileIntervalTooShort":
+  "settings.overlays.refusal.unavailable":
+    "このサーバーではオーバーレイを利用できません。",
+  "settings.overlays.refusal.reconcileIntervalTooShort":
     "完全な確認の間隔は 15 分以上にしてください。",
-  "settings.posterOverlays.refusal.templateNameEmpty":
+  "settings.overlays.refusal.templateNameEmpty":
     "テンプレートに名前を付けてください。",
-  "settings.posterOverlays.refusal.previewFacetUnknown":
+  "settings.overlays.refusal.previewFacetUnknown":
     "プレビュー用のポスターは映画、シリーズ、アニメのライブラリから取得されます。",
-  "settings.posterOverlays.refusal.pushProviderUnsupported":
+  "settings.overlays.refusal.pushProviderUnsupported":
     "この種類のサーバーにはポスターを送信できません。",
-  "settings.posterOverlays.refusal.pushFormatUnsupported":
+  "settings.overlays.refusal.pushFormatUnsupported":
     "サーバーはこの画像形式のポスターを受け付けません。",
-  "settings.posterOverlays.refusal.pushImageTooLarge":
+  "settings.overlays.refusal.pushImageTooLarge":
     "縮小してもポスターが大きすぎて送信できませんでした。",
-  "settings.posterOverlays.refusal.plexCollectionsUnavailable":
+  "settings.overlays.refusal.plexCollectionsUnavailable":
     "このサーバーでは Plex コレクションを利用できません。",
-  "settings.posterOverlays.refusal.collectionListNotPublic":
+  "settings.overlays.refusal.collectionListNotPublic":
     "Plex でコレクションとして表示できるのは公開リストだけです。",
-  "settings.posterOverlays.refusal.collectionNotShown":
+  "settings.overlays.refusal.collectionNotShown":
     "まずこのリストを Plex でコレクションとして表示してください。",
-  "settings.posterOverlays.refusal.collectionProviderNotShown":
+  "settings.overlays.refusal.collectionProviderNotShown":
     "このプロバイダーのリストは Plex に表示されていません。",
-  "settings.posterOverlays.refusal.collectionColourInvalid":
+  "settings.overlays.refusal.collectionColourInvalid":
     "色は #rrggbb の形式で指定してください。",
-  "settings.posterOverlays.refusal.collectionTextTooLong":
+  "settings.overlays.refusal.collectionTextTooLong":
     "ラベルは 60 文字以内にしてください。",
-  "settings.posterOverlays.refusal.collectionLogoTooLarge":
+  "settings.overlays.refusal.collectionLogoTooLarge":
     "ロゴは 2 MB 以内にしてください。",
-  "settings.posterOverlays.refusal.collectionLogoUnsupported":
+  "settings.overlays.refusal.collectionLogoUnsupported":
     "ロゴには PNG、JPEG、WebP の画像を使えます。",
-  "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
+  "settings.overlays.refusal.collectionLogoSourceUnknown":
     "ロゴはプロバイダーのものかアップロードしたものを使うか、ロゴなしにしてください。",
-  "settings.posterOverlays.refusal.episodeFacetUnsupported":
+  "settings.overlays.refusal.episodeFacetUnsupported":
     "エピソードオーバーレイはシリーズとアニメのライブラリでのみ使えます。",
-  "settings.posterOverlays.refusal.episodeStillFetchFailed":
+  "settings.overlays.refusal.episodeStillFetchFailed":
     "エピソード画像を取得できませんでした。後で再試行されます。",
-  "settings.posterOverlays.revertAll": "すべて元に戻す",
-  "settings.posterOverlays.revertConfirmTitle":
+  "settings.overlays.revertAll": "すべて元に戻す",
+  "settings.overlays.revertConfirmTitle":
     "すべてのポスターを元に戻しますか？",
-  "settings.posterOverlays.revertConfirm":
+  "settings.overlays.revertConfirm":
     "すべてのライブラリでオーバーレイがオフになり、各ポスターは再び元の画像から提供されます。描画済みのオーバーレイは削除され、元の画像は保持されます。",
-  "settings.posterOverlays.reverted":
+  "settings.overlays.reverted":
     "{{count}} 件のポスターを元に戻しました。",
-  "settings.posterOverlays.librariesTitle": "ライブラリ",
-  "settings.posterOverlays.library": "ライブラリ",
-  "settings.posterOverlays.template": "テンプレート",
-  "settings.posterOverlays.enabled": "有効",
-  "settings.posterOverlays.enableFor": "{{library}} のポスターオーバーレイ",
-  "settings.posterOverlays.episodes":
+  "settings.overlays.librariesTitle": "ライブラリ",
+  "settings.overlays.library": "ライブラリ",
+  "settings.overlays.template": "テンプレート",
+  "settings.overlays.enabled": "有効",
+  "settings.overlays.enableFor": "{{library}} のポスターオーバーレイ",
+  "settings.overlays.episodes":
     "エピソード",
-  "settings.posterOverlays.episodesFor":
+  "settings.overlays.episodesFor":
     "{{library}} のエピソードオーバーレイ",
-  "settings.posterOverlays.enablePostersTitle":
+  "settings.overlays.enablePostersTitle":
     "ポスターオーバーレイをオンにしますか？",
-  "settings.posterOverlays.enablePostersConfirm":
+  "settings.overlays.enablePostersConfirm":
     "Scryer は {{library}} のすべてのタイトルについて、描画したポスターをデータフォルダーに保存します。十分な空き容量があることを確認してください。",
-  "settings.posterOverlays.enableEpisodesTitle":
+  "settings.overlays.enableEpisodesTitle":
     "エピソードオーバーレイをオンにしますか？",
-  "settings.posterOverlays.enableEpisodesConfirm":
+  "settings.overlays.enableEpisodesConfirm":
     "Scryer は {{library}} のファイルがあるすべてのエピソードについて、独自の画像をデータフォルダーに保存します。多くのディスク容量を使うことがあります。Scryer はメディアサーバーのエピソード画像を、元のエピソードスチルを Scryer がコピーした画像に置き換えます。あとでオフにすると、元のスチルだけが戻り、以前あったカスタムのタイトルカードは戻りません。",
-  "settings.posterOverlays.diskEstimatePosters":
+  "settings.overlays.diskEstimatePosters":
     "推定ディスク容量: {{size}}（タイトル {{count}} 件）",
-  "settings.posterOverlays.diskEstimateEpisodes":
+  "settings.overlays.diskEstimateEpisodes":
     "推定ディスク容量: {{size}}（ファイルがあるエピソード {{count}} 件）",
-  "settings.posterOverlays.diskEstimateLoading":
+  "settings.overlays.diskEstimateLoading":
     "ディスク容量を推定しています…",
-  "settings.posterOverlays.diskEstimateError":
+  "settings.overlays.diskEstimateError":
     "ディスク容量を推定できませんでした。",
-  "settings.posterOverlays.episodeStillsTitle":
+  "settings.overlays.episodeStillsTitle":
     "エピソード画像",
-  "settings.posterOverlays.episodeStillsHelp":
+  "settings.overlays.episodeStillsHelp":
     "Scryer はエピソードオーバーレイを描くために、各エピソードの画像のコピーを保持します。集計はこれらのライブラリのすべてのエピソードを読み込むため、要求したときにだけ実行されます。",
-  "settings.posterOverlays.episodeStillsFailed":
+  "settings.overlays.episodeStillsFailed":
     "取得失敗: {{count}}。主な理由: {{reason}}",
-  "settings.posterOverlays.episodeStillsNoFailures":
+  "settings.overlays.episodeStillsNoFailures":
     "取得に失敗したものはありません。",
-  "settings.posterOverlays.episodeStillsCount":
+  "settings.overlays.episodeStillsCount":
     "エピソードを集計",
-  "settings.posterOverlays.episodeStillsCounting":
+  "settings.overlays.episodeStillsCounting":
     "集計中…",
-  "settings.posterOverlays.episodeStillsCounts":
+  "settings.overlays.episodeStillsCounts":
     "ファイルのあるエピソード: {{withFile}}。保持済みの画像: {{ready}}。待機中: {{pending}}。",
-  "settings.posterOverlays.episodeStillsLoadError":
+  "settings.overlays.episodeStillsLoadError":
     "エピソード画像の状況を読み込めませんでした。",
-  "settings.posterOverlays.episodeStillsCountError":
+  "settings.overlays.episodeStillsCountError":
     "エピソードを集計できませんでした。",
-  "settings.posterOverlays.turnOn":
+  "settings.overlays.turnOn":
     "オンにする",
-  "settings.posterOverlays.builtinTemplate": "組み込み",
-  "settings.posterOverlays.countdownTitle": "削除カウントダウン",
-  "settings.posterOverlays.countdownTemplate": "カウントダウンのテンプレート",
-  "settings.posterOverlays.countdownTemplateHelp":
+  "settings.overlays.builtinTemplate": "組み込み",
+  "settings.overlays.countdownTitle": "削除カウントダウン",
+  "settings.overlays.countdownTemplate": "カウントダウンのテンプレート",
+  "settings.overlays.countdownTemplateHelp":
     "作品が削除される時期を示すバッジを、Scryer とメディアサーバーのポスターに描画します。エピソードのタイトルカードは組み込みの 1 行バッジのままです。",
-  "settings.posterOverlays.countdownStyle.cornerRibbon": "右上のコーナーリボン",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+  "settings.overlays.countdownStyle.cornerRibbon": "右上のコーナーリボン",
+  "settings.overlays.countdownStyle.cornerRibbonLeft":
     "左上のコーナーリボン",
-  "settings.posterOverlays.countdownStyle.flag": "フラッグ",
-  "settings.posterOverlays.countdownStyle.bookmark": "しおり",
-  "settings.posterOverlays.countdownStyle.badge": "バッジ",
-  "settings.posterOverlays.newCountdownTemplate":
+  "settings.overlays.countdownStyle.flag": "フラッグ",
+  "settings.overlays.countdownStyle.bookmark": "しおり",
+  "settings.overlays.countdownStyle.badge": "バッジ",
+  "settings.overlays.newCountdownTemplate":
     "新しいカウントダウンテンプレート",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+  "settings.overlays.refusal.countdownTemplateUnknown":
     "そのカウントダウンテンプレートはもう存在しません。別のものを選んでください。",
-  "settings.posterOverlays.renderingTitle": "描画",
-  "settings.posterOverlays.reconcileHours": "定期確認（時間）",
-  "settings.posterOverlays.reconcileHelp":
+  "settings.overlays.renderingTitle": "描画",
+  "settings.overlays.reconcileHours": "定期確認（時間）",
+  "settings.overlays.reconcileHelp":
     "見落とした変更や新しい画像がないか、各ポスターを再確認する間隔です。確認は夜間の午前3時から9時の間にのみ行われます。",
-  "settings.posterOverlays.settingsSaved": "オーバーレイの設定を保存しました。",
-  "settings.posterOverlays.settingsInvalid":
+  "settings.overlays.settingsSaved": "オーバーレイの設定を保存しました。",
+  "settings.overlays.settingsInvalid":
     "両方の設定に数値を入力してください。",
-  "settings.posterOverlays.templatesTitle": "テンプレート",
-  "settings.posterOverlays.newTemplate": "新しいテンプレート",
-  "settings.posterOverlays.noTemplates":
+  "settings.overlays.templatesTitle": "テンプレート",
+  "settings.overlays.newTemplate": "新しいテンプレート",
+  "settings.overlays.noTemplates":
     "カスタムテンプレートはありません。ライブラリは組み込みテンプレートを使います。",
-  "settings.posterOverlays.templateName": "名前",
-  "settings.posterOverlays.templateNameRequired":
+  "settings.overlays.templateName": "名前",
+  "settings.overlays.templateNameRequired":
     "テンプレートに名前を付けてください。",
-  "settings.posterOverlays.templateSvg": "SVG",
-  "settings.posterOverlays.templateHelp":
+  "settings.overlays.templateSvg": "SVG",
+  "settings.overlays.templateHelp":
     "テンプレート形式バージョン {{version}}。フィールド: {{fields}}。",
-  "settings.posterOverlays.validate": "テンプレートを確認",
-  "settings.posterOverlays.addBadge": "バッジを追加",
-  "settings.posterOverlays.badges": "バッジ",
-  "settings.posterOverlays.noBadges":
+  "settings.overlays.validate": "テンプレートを確認",
+  "settings.overlays.addBadge": "バッジを追加",
+  "settings.overlays.badges": "バッジ",
+  "settings.overlays.noBadges":
     "バッジはまだありません。上で追加してください。",
-  "settings.posterOverlays.removeBadge": "バッジを削除",
-  "settings.posterOverlays.badgeKindResolution": "解像度",
-  "settings.posterOverlays.badgeKindHdr": "HDR",
-  "settings.posterOverlays.badgeKindAudio": "音声",
-  "settings.posterOverlays.badgeKindEdition": "エディション",
-  "settings.posterOverlays.badgeKindStatus": "シリーズの状態",
-  "settings.posterOverlays.badgeKindRatings": "評価",
-  "settings.posterOverlays.ratingSources": "ソース",
-  "settings.posterOverlays.ratingSourcesNone": "ソースを選択",
-  "settings.posterOverlays.ratingsHelp":
+  "settings.overlays.removeBadge": "バッジを削除",
+  "settings.overlays.badgeKindResolution": "解像度",
+  "settings.overlays.badgeKindHdr": "HDR",
+  "settings.overlays.badgeKindAudio": "音声",
+  "settings.overlays.badgeKindEdition": "エディション",
+  "settings.overlays.badgeKindStatus": "シリーズの状態",
+  "settings.overlays.badgeKindRatings": "評価",
+  "settings.overlays.ratingSources": "ソース",
+  "settings.overlays.ratingSourcesNone": "ソースを選択",
+  "settings.overlays.ratingsHelp":
     "各ソースには、ロゴとスコアを載せたタイルが 1 つずつ割り当てられます。タイトルにスコアがないソースのタイルは省かれ、残りが詰めて表示されます。プレビューにはプレビュー用タイトルのスコアが表示されます。",
-  "settings.posterOverlays.ratingLayout": "ロゴ",
-  "settings.posterOverlays.ratingLayoutAbove": "スコアの上",
-  "settings.posterOverlays.ratingLayoutBeside": "スコアの横",
-  "settings.posterOverlays.stackDirection": "並べる方向",
-  "settings.posterOverlays.stackDown": "下へ",
-  "settings.posterOverlays.stackUp": "上へ",
-  "settings.posterOverlays.stackRight": "右へ",
-  "settings.posterOverlays.stackLeft": "左へ",
-  "settings.posterOverlays.stackGap": "間隔",
-  "settings.posterOverlays.textFit": "テキストの収め方",
-  "settings.posterOverlays.textFitOff": "固定サイズ",
-  "settings.posterOverlays.textFitShrink": "縮小して収める",
-  "settings.posterOverlays.textFitWrap": "最大 {{lines}} 行で折り返す",
-  "settings.posterOverlays.formatLogos": "フォーマットのロゴを表示",
-  "settings.posterOverlays.formatLogosHelp":
+  "settings.overlays.ratingLayout": "ロゴ",
+  "settings.overlays.ratingLayoutAbove": "スコアの上",
+  "settings.overlays.ratingLayoutBeside": "スコアの横",
+  "settings.overlays.stackDirection": "並べる方向",
+  "settings.overlays.stackDown": "下へ",
+  "settings.overlays.stackUp": "上へ",
+  "settings.overlays.stackRight": "右へ",
+  "settings.overlays.stackLeft": "左へ",
+  "settings.overlays.stackGap": "間隔",
+  "settings.overlays.textFit": "テキストの収め方",
+  "settings.overlays.textFitOff": "固定サイズ",
+  "settings.overlays.textFitShrink": "縮小して収める",
+  "settings.overlays.textFitWrap": "最大 {{lines}} 行で折り返す",
+  "settings.overlays.formatLogos": "フォーマットのロゴを表示",
+  "settings.overlays.formatLogosHelp":
     "Dolby Vision、HDR10+、HDR、Dolby Atmos、TrueHD、Digital Plus、DTS-HD、IMAX をテキストと同じ大きさのロゴで描画します。その他の値はテキストのままです。",
-  "settings.posterOverlays.badgeKindCodec": "映像コーデック",
-  "settings.posterOverlays.badgeKindSource": "ソース",
-  "settings.posterOverlays.badgeKindCountdown": "削除までのカウントダウン",
-  "settings.posterOverlays.countdownToday": "本日削除",
-  "settings.posterOverlays.countdownTomorrow": "明日削除",
-  "settings.posterOverlays.countdownInDays": "{{count}}日後に削除",
-  "settings.posterOverlays.previewOn": "プレビューに使うポスター",
-  "settings.posterOverlays.episodeCoordinatesHelp":
+  "settings.overlays.badgeKindCodec": "映像コーデック",
+  "settings.overlays.badgeKindSource": "ソース",
+  "settings.overlays.badgeKindCountdown": "削除までのカウントダウン",
+  "settings.overlays.countdownToday": "本日削除",
+  "settings.overlays.countdownTomorrow": "明日削除",
+  "settings.overlays.countdownInDays": "{{count}}日後に削除",
+  "settings.overlays.previewOn": "プレビューに使うポスター",
+  "settings.overlays.episodeCoordinatesHelp":
     "位置とサイズは各エピソード画像に合わせて拡大縮小される {{width}} x {{height}} のグリッド上の値です。プレビュー上でバッジをドラッグすると移動できます。",
-  "settings.posterOverlays.previewOnEpisodes": "プレビューに使うエピソード",
-  "settings.posterOverlays.previewEpisodePlaceholder":
+  "settings.overlays.previewOnEpisodes": "プレビューに使うエピソード",
+  "settings.overlays.previewEpisodePlaceholder":
     "プレースホルダーに表示しています。ライブラリのエピソード画像はまだ保存されていません。",
-  "settings.posterOverlays.episodeTemplatesTitle": "エピソードテンプレート",
-  "settings.posterOverlays.newEpisodeTemplate": "新しいエピソードテンプレート",
-  "settings.posterOverlays.noEpisodeTemplates":
+  "settings.overlays.episodeTemplatesTitle": "エピソードテンプレート",
+  "settings.overlays.newEpisodeTemplate": "新しいエピソードテンプレート",
+  "settings.overlays.noEpisodeTemplates":
     "カスタムエピソードテンプレートはありません。ライブラリは組み込みのエピソードテンプレートを使います。",
-  "settings.posterOverlays.episodeTemplate": "エピソードテンプレート",
-  "settings.posterOverlays.episodeTemplateFor": "{{library}} のエピソードテンプレート",
-  "settings.posterOverlays.duplicateTemplate": "複製",
-  "settings.posterOverlays.templateCopyName": "{{name}}（コピー）",
-  "settings.posterOverlays.deleteEpisodeTemplateConfirm":
+  "settings.overlays.episodeTemplate": "エピソードテンプレート",
+  "settings.overlays.episodeTemplateFor": "{{library}} のエピソードテンプレート",
+  "settings.overlays.duplicateTemplate": "複製",
+  "settings.overlays.templateCopyName": "{{name}}（コピー）",
+  "settings.overlays.deleteEpisodeTemplateConfirm":
     "「{{name}}」を使っているライブラリは組み込みのエピソードテンプレートに切り替わり、エピソード画像が描き直されます。",
-  "settings.posterOverlays.refusal.templateShapeMismatch":
+  "settings.overlays.refusal.templateShapeMismatch":
     "このテンプレートは別の画像の形に対応しています。ポスターにはポスターテンプレートを、エピソードにはエピソードテンプレートを使ってください。",
-  "settings.posterOverlays.previewOnMovies": "映画",
-  "settings.posterOverlays.previewOnSeries": "シリーズ",
-  "settings.posterOverlays.previewOnAnime": "アニメ",
-  "settings.posterOverlays.previewShuffle": "シャッフル",
-  "settings.posterOverlays.previewLibraryPosterTitle":
+  "settings.overlays.previewOnMovies": "映画",
+  "settings.overlays.previewOnSeries": "シリーズ",
+  "settings.overlays.previewOnAnime": "アニメ",
+  "settings.overlays.previewShuffle": "シャッフル",
+  "settings.overlays.previewLibraryPosterTitle":
     "ライブラリの {{title}} に表示しています。",
-  "settings.posterOverlays.previewCatalogPosterTitle":
+  "settings.overlays.previewCatalogPosterTitle":
     "ライブラリの {{title}} の小さいポスターに重ねて表示しています。実際の描画では原寸のポスターを使います。",
-  "settings.posterOverlays.badgeKindCustom": "テキスト",
-  "settings.posterOverlays.badgeText": "テキスト",
-  "settings.posterOverlays.badgeTextHelp":
+  "settings.overlays.badgeKindCustom": "テキスト",
+  "settings.overlays.badgeText": "テキスト",
+  "settings.overlays.badgeTextHelp":
     "固定テキストとフィールドのプレースホルダー。例: {{example}}。",
-  "settings.posterOverlays.showWhen": "表示する条件",
-  "settings.posterOverlays.hideWhen": "非表示にする条件",
-  "settings.posterOverlays.conditionHelp":
+  "settings.overlays.showWhen": "表示する条件",
+  "settings.overlays.hideWhen": "非表示にする条件",
+  "settings.overlays.conditionHelp":
     "バッジは「表示する条件」でチェックした値のうち、「非表示にする条件」でチェックしたもの以外で表示されます。非表示が優先されます。",
-  "settings.posterOverlays.conditionTextOnly":
+  "settings.overlays.conditionTextOnly":
     "これらの条件にはドロップダウンで表示できない構文が使われているため、テキストとして編集します: フィールド（値がある）、フィールド=a|b、フィールド!=a|b。句の間は ; で区切ります。",
-  "settings.posterOverlays.conditionField": "表示する対象",
-  "settings.posterOverlays.conditionFieldNone": "常に表示（条件なし）",
-  "settings.posterOverlays.conditionAll": "すべて",
-  "settings.posterOverlays.conditionNever": "表示しない",
-  "settings.posterOverlays.editionValuesHelp":
+  "settings.overlays.conditionField": "表示する対象",
+  "settings.overlays.conditionFieldNone": "常に表示（条件なし）",
+  "settings.overlays.conditionAll": "すべて",
+  "settings.overlays.conditionNever": "表示しない",
+  "settings.overlays.editionValuesHelp":
     "エディション名をカンマ区切りで入力します（例: Director's Cut, Extended）。すべてのエディションで表示するには「表示する条件」を空欄にします。非表示が優先されます。",
-  "settings.posterOverlays.positionX": "X",
-  "settings.posterOverlays.positionY": "Y",
-  "settings.posterOverlays.width": "幅",
-  "settings.posterOverlays.height": "高さ",
-  "settings.posterOverlays.fontSize": "フォントサイズ",
-  "settings.posterOverlays.letterSpacing": "文字間隔",
-  "settings.posterOverlays.cornerRadius": "角の丸み",
-  "settings.posterOverlays.backgroundOpacity": "背景の不透明度（%）",
-  "settings.posterOverlays.textColor": "文字の色",
-  "settings.posterOverlays.backgroundColor": "背景色",
-  "settings.posterOverlays.textAlign": "文字の配置",
-  "settings.posterOverlays.alignLeft": "左",
-  "settings.posterOverlays.alignCenter": "中央",
-  "settings.posterOverlays.alignRight": "右",
-  "settings.posterOverlays.coordinatesHelp":
+  "settings.overlays.positionX": "X",
+  "settings.overlays.positionY": "Y",
+  "settings.overlays.width": "幅",
+  "settings.overlays.height": "高さ",
+  "settings.overlays.fontSize": "フォントサイズ",
+  "settings.overlays.letterSpacing": "文字間隔",
+  "settings.overlays.cornerRadius": "角の丸み",
+  "settings.overlays.backgroundOpacity": "背景の不透明度（%）",
+  "settings.overlays.textColor": "文字の色",
+  "settings.overlays.backgroundColor": "背景色",
+  "settings.overlays.textAlign": "文字の配置",
+  "settings.overlays.alignLeft": "左",
+  "settings.overlays.alignCenter": "中央",
+  "settings.overlays.alignRight": "右",
+  "settings.overlays.coordinatesHelp":
     "位置とサイズは各ポスターに合わせて拡大縮小される {{width}} x {{height}} のグリッド上の値です。プレビュー上でバッジをドラッグすると移動できます。",
-  "settings.posterOverlays.editAsSvg": "SVG として編集",
-  "settings.posterOverlays.unsupportedTemplate":
+  "settings.overlays.editAsSvg": "SVG として編集",
+  "settings.overlays.unsupportedTemplate":
     "このテンプレートはビジュアルエディターで表示できない SVG を使っているため、下で SVG として編集するしかありません。",
-  "settings.posterOverlays.resetToBuiltin": "組み込みテンプレートからやり直す",
-  "settings.posterOverlays.preview": "プレビュー",
-  "settings.posterOverlays.previewRendering": "プレビューを描画中",
-  "settings.posterOverlays.previewLibraryPoster":
+  "settings.overlays.resetToBuiltin": "組み込みテンプレートからやり直す",
+  "settings.overlays.preview": "プレビュー",
+  "settings.overlays.previewRendering": "プレビューを描画中",
+  "settings.overlays.previewLibraryPoster":
     "ライブラリのポスターに表示しています。",
-  "settings.posterOverlays.previewPlaceholder":
+  "settings.overlays.previewPlaceholder":
     "仮の画像に表示しています: この種類のライブラリには描画済みのポスターがまだありません。",
-  "settings.posterOverlays.previewError": "プレビューを描画できませんでした。",
-  "settings.posterOverlays.sampleTitle": "プレビュー用の値",
-  "settings.posterOverlays.sampleChannels": "チャンネル",
-  "settings.posterOverlays.sampleNone": "なし",
-  "settings.posterOverlays.sampleEditionDefault": "ディレクターズカット",
-  "settings.posterOverlays.templateValid": "テンプレートは有効です。",
-  "settings.posterOverlays.deleteTemplateTitle": "テンプレートを削除しますか？",
-  "settings.posterOverlays.deleteTemplateConfirm":
+  "settings.overlays.previewError": "プレビューを描画できませんでした。",
+  "settings.overlays.sampleTitle": "プレビュー用の値",
+  "settings.overlays.sampleChannels": "チャンネル",
+  "settings.overlays.sampleNone": "なし",
+  "settings.overlays.sampleEditionDefault": "ディレクターズカット",
+  "settings.overlays.templateValid": "テンプレートは有効です。",
+  "settings.overlays.deleteTemplateTitle": "テンプレートを削除しますか？",
+  "settings.overlays.deleteTemplateConfirm":
     "「{{name}}」を使っているライブラリは組み込みテンプレートに切り替わり、ポスターが再構築されます。",
   "lists.plexCollection.heading": "Plex コレクション",
   "lists.plexCollection.toggle": "このリストを Plex でコレクションとして表示",

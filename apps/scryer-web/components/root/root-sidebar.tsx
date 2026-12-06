@@ -501,19 +501,19 @@ const settingsEntries: Array<{
   },
   {
     id: "posterOverlays",
-    label: (t) => t("settings.posterOverlays.title"),
+    label: (t) => t("settings.overlays.title"),
     icon: Layers,
     requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
   },
   {
     id: "posterOverlayCollections",
-    label: (t) => t("settings.posterOverlays.navCollections"),
+    label: (t) => t("settings.overlays.navCollections"),
     icon: Layers,
     requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
   },
   {
     id: "posterOverlaySync",
-    label: (t) => t("settings.posterOverlays.navSync"),
+    label: (t) => t("settings.overlays.navSync"),
     icon: Layers,
     requiredAnyAppPermission: [APP_PERMISSIONS.manageCatalogSettings],
   },
@@ -566,12 +566,12 @@ const POSTER_OVERLAY_SUB_PAGES: Array<{
   id: SettingsSection;
   labelKey: string;
 }> = [
-  { id: "posterOverlays", labelKey: "settings.posterOverlays.navTemplates" },
+  { id: "posterOverlays", labelKey: "settings.overlays.navTemplates" },
   {
     id: "posterOverlayCollections",
-    labelKey: "settings.posterOverlays.navCollections",
+    labelKey: "settings.overlays.navCollections",
   },
-  { id: "posterOverlaySync", labelKey: "settings.posterOverlays.navSync" },
+  { id: "posterOverlaySync", labelKey: "settings.overlays.navSync" },
 ];
 
 const ACTIVITY_SUB_PAGES: Array<{ id: ActivitySection; labelKey: string }> = [

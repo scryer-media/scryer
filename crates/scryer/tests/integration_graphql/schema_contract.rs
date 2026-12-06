@@ -832,19 +832,19 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `libraryNumberingSwitchPreview`: 210->211.
     assert!(query_field_names.contains(&"libraryNumberingSwitchPreview"));
     // Poster overlays add the settings overview, template validation, the
-    // editor's live template preview and `posterOverlayPass`, Plex collections
+    // editor's live template preview and `overlayPass`, Plex collections
     // from lists add `plexCollectionLists`, and their posters
     // `previewPlexCollectionPoster`: 211->217.
-    assert!(query_field_names.contains(&"previewPosterOverlayTemplate"));
-    assert!(query_field_names.contains(&"posterOverlayPass"));
+    assert!(query_field_names.contains(&"previewOverlayTemplate"));
+    assert!(query_field_names.contains(&"overlayPass"));
     assert!(query_field_names.contains(&"plexCollectionLists"));
     assert!(query_field_names.contains(&"previewPlexCollectionPoster"));
     // Each media-server connection has its own push switch, listed through
     // `posterPushTargets`: 217->218.
     assert!(query_field_names.contains(&"posterPushTargets"));
     // The template list carries names only; one template is read whole
-    // through `posterOverlayTemplate`: 218->219.
-    assert!(query_field_names.contains(&"posterOverlayTemplate"));
+    // through `overlayTemplate`: 218->219.
+    assert!(query_field_names.contains(&"overlayTemplate"));
     // Catalog filter pickers list stored values through
     // `titleCatalogValueOptions`, and saved filters are read through
     // `mySavedFilters`, and the quality profile filter lists its choices
@@ -865,10 +865,10 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // libraries through `mediaIssueQueue`: 225->226.
     assert!(query_field_names.contains(&"mediaIssueQueue"));
     // Poster overlay settings read their disk estimate through
-    // `posterOverlayDiskEstimate` and episode still progress through
-    // `posterOverlayEpisodeMasters`: 226->228.
-    assert!(query_field_names.contains(&"posterOverlayDiskEstimate"));
-    assert!(query_field_names.contains(&"posterOverlayEpisodeMasters"));
+    // `overlayDiskEstimate` and episode still progress through
+    // `overlayEpisodeMasters`: 226->228.
+    assert!(query_field_names.contains(&"overlayDiskEstimate"));
+    assert!(query_field_names.contains(&"overlayEpisodeMasters"));
     assert_eq!(
         query_field_count, 228,
         "query fields: {query_field_names:?}"
@@ -1773,9 +1773,9 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // template save, preview); Plex collections from lists add their list
     // payload; their posters add the design input and the preview payload:
     // public types 1098->1115, OBJECT 593->605, INPUT_OBJECT 263->268.
-    assert!(public_type_names.contains(&"PosterOverlayTemplatePreview"));
-    assert!(public_type_names.contains(&"PreviewPosterOverlayTemplateInput"));
-    assert!(public_type_names.contains(&"PosterOverlayPass"));
+    assert!(public_type_names.contains(&"OverlayTemplatePreview"));
+    assert!(public_type_names.contains(&"PreviewOverlayTemplateInput"));
+    assert!(public_type_names.contains(&"OverlayPass"));
     assert!(public_type_names.contains(&"PlexCollectionList"));
     assert!(public_type_names.contains(&"PlexCollectionPosterInput"));
     assert!(public_type_names.contains(&"PlexCollectionPosterPreview"));
@@ -1855,19 +1855,19 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
-    // Episode overlays add PosterOverlayDiskEstimate, PosterOverlayDiskUsage
-    // and PosterOverlayEpisodeMasters: 1175->1178.
+    // Episode overlays add OverlayDiskEstimate, OverlayDiskUsage
+    // and OverlayEpisodeMasters: 1175->1178.
     for name in [
-        "PosterOverlayDiskEstimate",
-        "PosterOverlayDiskUsage",
-        "PosterOverlayEpisodeMasters",
+        "OverlayDiskEstimate",
+        "OverlayDiskUsage",
+        "OverlayEpisodeMasters",
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
-    // Episode templates add PosterOverlayTemplateShape: 1178->1179.
+    // Episode templates add OverlayTemplateShape: 1178->1179.
     assert!(
-        public_type_names.contains(&"PosterOverlayTemplateShape"),
-        "missing type PosterOverlayTemplateShape"
+        public_type_names.contains(&"OverlayTemplateShape"),
+        "missing type OverlayTemplateShape"
     );
     assert_eq!(
         public_types.len(),
@@ -1944,7 +1944,7 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The storage capacity caveat adds StorageCapacityCaveatValue: ENUM
     // 248->249, public types 1166->1167.
     // ToastTone and PosterCountdownStyle: ENUM 249->251.
-    // PosterOverlayTemplateShape: 251->252.
+    // OverlayTemplateShape: 251->252.
     assert_eq!(kind_count("ENUM"), 252);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);

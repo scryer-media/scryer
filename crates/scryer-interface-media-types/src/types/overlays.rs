@@ -20,8 +20,8 @@ use super::{Long, MediaServerProviderValue};
 
 /// Render settings shared by every library.
 #[derive(SimpleObject, Clone)]
-#[graphql(name = "PosterOverlaySettings")]
-pub struct PosterOverlaySettingsPayload {
+#[graphql(name = "OverlaySettings")]
+pub struct OverlaySettingsPayload {
     /// Seconds between safety-net passes that pick up missed changes and new
     /// upstream artwork.
     pub reconcile_interval_seconds: i64,
@@ -87,7 +87,7 @@ pub struct PosterCountdownStyleOptionPayload {
     pub svg: String,
 }
 
-impl From<PosterOverlaySettings> for PosterOverlaySettingsPayload {
+impl From<PosterOverlaySettings> for OverlaySettingsPayload {
     fn from(value: PosterOverlaySettings) -> Self {
         Self {
             reconcile_interval_seconds: i64::try_from(value.reconcile_interval_seconds)
@@ -101,8 +101,8 @@ impl From<PosterOverlaySettings> for PosterOverlaySettingsPayload {
 
 /// Whether a library's posters carry overlays, and with which template.
 #[derive(SimpleObject, Clone)]
-#[graphql(name = "PosterOverlayLibrary")]
-pub struct PosterOverlayLibraryPayload {
+#[graphql(name = "OverlayLibrary")]
+pub struct OverlayLibraryPayload {
     /// The library's identifier.
     pub library_id: ID,
     /// The library's display name.
@@ -123,7 +123,7 @@ pub struct PosterOverlayLibraryPayload {
     pub episode_template_id: Option<ID>,
 }
 
-impl From<PosterOverlayLibraryConfig> for PosterOverlayLibraryPayload {
+impl From<PosterOverlayLibraryConfig> for OverlayLibraryPayload {
     fn from(value: PosterOverlayLibraryConfig) -> Self {
         Self {
             library_id: ID(value.library_id),
@@ -141,15 +141,15 @@ impl From<PosterOverlayLibraryConfig> for PosterOverlayLibraryPayload {
 
 /// What a template is drawn on.
 #[derive(Enum, Copy, Clone, Eq, PartialEq)]
-#[graphql(name = "PosterOverlayTemplateShape")]
-pub enum PosterOverlayTemplateShapeValue {
+#[graphql(name = "OverlayTemplateShape")]
+pub enum OverlayTemplateShapeValue {
     /// A portrait title poster, on a 1000x1500 canvas.
     Poster,
     /// A landscape episode image, on a 1280x720 canvas.
     Episode,
 }
 
-impl From<OverlayTemplateShape> for PosterOverlayTemplateShapeValue {
+impl From<OverlayTemplateShape> for OverlayTemplateShapeValue {
     fn from(value: OverlayTemplateShape) -> Self {
         match value {
             OverlayTemplateShape::Poster => Self::Poster,
@@ -158,20 +158,20 @@ impl From<OverlayTemplateShape> for PosterOverlayTemplateShapeValue {
     }
 }
 
-impl From<PosterOverlayTemplateShapeValue> for OverlayTemplateShape {
-    fn from(value: PosterOverlayTemplateShapeValue) -> Self {
+impl From<OverlayTemplateShapeValue> for OverlayTemplateShape {
+    fn from(value: OverlayTemplateShapeValue) -> Self {
         match value {
-            PosterOverlayTemplateShapeValue::Poster => Self::Poster,
-            PosterOverlayTemplateShapeValue::Episode => Self::Episode,
+            OverlayTemplateShapeValue::Poster => Self::Poster,
+            OverlayTemplateShapeValue::Episode => Self::Episode,
         }
     }
 }
 
 /// A custom overlay template: an SVG document with `{{field}}` placeholders
-/// and `data-scryer-*` conditions, checked by `validatePosterOverlayTemplate`.
+/// and `data-scryer-*` conditions, checked by `validateOverlayTemplate`.
 #[derive(SimpleObject, Clone)]
-#[graphql(name = "PosterOverlayTemplate")]
-pub struct PosterOverlayTemplatePayload {
+#[graphql(name = "OverlayTemplate")]
+pub struct OverlayTemplatePayload {
     /// The template's identifier.
     pub id: ID,
     /// The template's display name.
@@ -181,14 +181,14 @@ pub struct PosterOverlayTemplatePayload {
     /// blake3 of the SVG; posters rebuild when it changes.
     pub content_hash: String,
     /// What the template is drawn on; fixed when it is created.
-    pub shape: PosterOverlayTemplateShapeValue,
+    pub shape: OverlayTemplateShapeValue,
     /// When the template was created.
     pub created_at: DateTime<Utc>,
     /// When the template was last changed.
     pub updated_at: DateTime<Utc>,
 }
 
-impl From<PosterOverlayTemplate> for PosterOverlayTemplatePayload {
+impl From<PosterOverlayTemplate> for OverlayTemplatePayload {
     fn from(value: PosterOverlayTemplate) -> Self {
         Self {
             id: ID(value.id),
@@ -204,8 +204,8 @@ impl From<PosterOverlayTemplate> for PosterOverlayTemplatePayload {
 
 /// Progress across overlay-enabled libraries.
 #[derive(SimpleObject, Clone)]
-#[graphql(name = "PosterOverlayCounts")]
-pub struct PosterOverlayCountsPayload {
+#[graphql(name = "OverlayCounts")]
+pub struct OverlayCountsPayload {
     /// Titles in libraries with overlays enabled.
     pub enabled_titles: i64,
     /// Of those, titles with a rendered poster.
@@ -216,7 +216,7 @@ pub struct PosterOverlayCountsPayload {
     pub no_artwork: i64,
 }
 
-impl From<PosterOverlayStatusCounts> for PosterOverlayCountsPayload {
+impl From<PosterOverlayStatusCounts> for OverlayCountsPayload {
     fn from(value: PosterOverlayStatusCounts) -> Self {
         Self {
             enabled_titles: value.enabled_titles,
@@ -324,8 +324,8 @@ impl From<PosterPushTarget> for PosterPushTargetPayload {
 
 /// A library-wide overlay pass, such as a requested rebuild.
 #[derive(SimpleObject, Clone)]
-#[graphql(name = "PosterOverlayPass")]
-pub struct PosterOverlayPassPayload {
+#[graphql(name = "OverlayPass")]
+pub struct OverlayPassPayload {
     /// A pass was requested and has not started yet.
     pub queued: bool,
     /// A pass is running now.
@@ -340,7 +340,7 @@ pub struct PosterOverlayPassPayload {
     pub failed: i64,
 }
 
-impl From<PosterOverlayPassProgress> for PosterOverlayPassPayload {
+impl From<PosterOverlayPassProgress> for OverlayPassPayload {
     fn from(value: PosterOverlayPassProgress) -> Self {
         let count = |value: usize| i64::try_from(value).unwrap_or(i64::MAX);
         Self {
@@ -357,8 +357,8 @@ impl From<PosterOverlayPassProgress> for PosterOverlayPassPayload {
 /// Items overlays are kept for in one library and the disk space they are
 /// estimated to take.
 #[derive(SimpleObject, Clone)]
-#[graphql(name = "PosterOverlayDiskUsage")]
-pub struct PosterOverlayDiskUsagePayload {
+#[graphql(name = "OverlayDiskUsage")]
+pub struct OverlayDiskUsagePayload {
     /// Titles for posters; episodes with a file for episode overlays.
     pub items: Long,
     /// The estimated disk space in bytes: a fixed average per item built
@@ -366,7 +366,7 @@ pub struct PosterOverlayDiskUsagePayload {
     pub bytes: Long,
 }
 
-impl From<OverlayDiskUsage> for PosterOverlayDiskUsagePayload {
+impl From<OverlayDiskUsage> for OverlayDiskUsagePayload {
     fn from(value: OverlayDiskUsage) -> Self {
         let long = |value: u64| Long(i64::try_from(value).unwrap_or(i64::MAX));
         Self {
@@ -379,18 +379,18 @@ impl From<OverlayDiskUsage> for PosterOverlayDiskUsagePayload {
 /// The disk space overlays are estimated to take in one library, shown
 /// before poster or episode overlays are switched on.
 #[derive(SimpleObject, Clone)]
-#[graphql(name = "PosterOverlayDiskEstimate")]
-pub struct PosterOverlayDiskEstimatePayload {
+#[graphql(name = "OverlayDiskEstimate")]
+pub struct OverlayDiskEstimatePayload {
     /// The library's identifier.
     pub library_id: ID,
     /// Poster overlays, one per title.
-    pub posters: PosterOverlayDiskUsagePayload,
+    pub posters: OverlayDiskUsagePayload,
     /// Episode overlays, one per episode with a file. Null for a library
     /// that does not take episode overlays.
-    pub episodes: Option<PosterOverlayDiskUsagePayload>,
+    pub episodes: Option<OverlayDiskUsagePayload>,
 }
 
-impl From<OverlayDiskEstimate> for PosterOverlayDiskEstimatePayload {
+impl From<OverlayDiskEstimate> for OverlayDiskEstimatePayload {
     fn from(value: OverlayDiskEstimate) -> Self {
         Self {
             library_id: ID(value.library_id),
@@ -404,8 +404,8 @@ impl From<OverlayDiskEstimate> for PosterOverlayDiskEstimatePayload {
 /// copies of upstream episode stills Scryer keeps to draw episode overlays
 /// from.
 #[derive(SimpleObject, Clone)]
-#[graphql(name = "PosterOverlayEpisodeMasters")]
-pub struct PosterOverlayEpisodeMastersPayload {
+#[graphql(name = "OverlayEpisodeMasters")]
+pub struct OverlayEpisodeMastersPayload {
     /// The library's identifier.
     pub library_id: ID,
     /// Episodes with a file.
@@ -420,7 +420,7 @@ pub struct PosterOverlayEpisodeMastersPayload {
     pub top_failure_reason: Option<String>,
 }
 
-impl From<EpisodeMasterLibraryCounts> for PosterOverlayEpisodeMastersPayload {
+impl From<EpisodeMasterLibraryCounts> for OverlayEpisodeMastersPayload {
     fn from(value: EpisodeMasterLibraryCounts) -> Self {
         Self {
             library_id: ID(value.library_id),
@@ -433,18 +433,18 @@ impl From<EpisodeMasterLibraryCounts> for PosterOverlayEpisodeMastersPayload {
     }
 }
 
-/// Everything the poster overlay settings page shows.
+/// Everything the overlay settings page shows.
 #[derive(SimpleObject, Clone)]
-#[graphql(name = "PosterOverlayOverview")]
-pub struct PosterOverlayOverviewPayload {
+#[graphql(name = "OverlayOverview")]
+pub struct OverlayOverviewPayload {
     /// Render settings shared by every library.
-    pub settings: PosterOverlaySettingsPayload,
+    pub settings: OverlaySettingsPayload,
     /// Overlay enablement and template for every library.
-    pub libraries: Vec<PosterOverlayLibraryPayload>,
+    pub libraries: Vec<OverlayLibraryPayload>,
     /// Custom templates, by name.
-    pub templates: Vec<PosterOverlayTemplatePayload>,
+    pub templates: Vec<OverlayTemplatePayload>,
     /// Render progress across enabled libraries.
-    pub counts: PosterOverlayCountsPayload,
+    pub counts: OverlayCountsPayload,
     /// The built-in template, a working example of the format.
     pub builtin_template: String,
     /// The built-in episode template, drawn on the episode images of a
@@ -458,16 +458,16 @@ pub struct PosterOverlayOverviewPayload {
     /// Every field a template may reference.
     pub template_fields: Vec<String>,
     /// Values the template preview can be set to.
-    pub sample_options: PosterOverlaySampleOptionsPayload,
+    pub sample_options: OverlaySampleOptionsPayload,
     /// The library-wide pass in progress or queued.
-    pub pass: PosterOverlayPassPayload,
+    pub pass: OverlayPassPayload,
 }
 
 /// One value of a badge field: the token conditions match and the label
 /// placeholders show.
 #[derive(SimpleObject, Clone)]
-#[graphql(name = "PosterOverlaySampleOption")]
-pub struct PosterOverlaySampleOptionPayload {
+#[graphql(name = "OverlaySampleOption")]
+pub struct OverlaySampleOptionPayload {
     /// The value conditions such as `data-scryer-if="hdr=dv"` match.
     pub token: String,
     /// The text the matching `_label` placeholder shows.
@@ -476,28 +476,28 @@ pub struct PosterOverlaySampleOptionPayload {
 
 /// Every value each badge field can take, best first.
 #[derive(SimpleObject, Clone)]
-#[graphql(name = "PosterOverlaySampleOptions")]
-pub struct PosterOverlaySampleOptionsPayload {
+#[graphql(name = "OverlaySampleOptions")]
+pub struct OverlaySampleOptionsPayload {
     /// Values of `resolution` and `resolution_label`.
-    pub resolutions: Vec<PosterOverlaySampleOptionPayload>,
+    pub resolutions: Vec<OverlaySampleOptionPayload>,
     /// Values of `hdr` and `hdr_label`.
-    pub hdr: Vec<PosterOverlaySampleOptionPayload>,
+    pub hdr: Vec<OverlaySampleOptionPayload>,
     /// Values of `audio_codec` and `audio_label`.
-    pub audio: Vec<PosterOverlaySampleOptionPayload>,
+    pub audio: Vec<OverlaySampleOptionPayload>,
     /// Common values of `audio_channels`.
     pub audio_channels: Vec<String>,
     /// Values of `series_status` and `series_status_label`.
-    pub series_status: Vec<PosterOverlaySampleOptionPayload>,
+    pub series_status: Vec<OverlaySampleOptionPayload>,
     /// Values of `video_codec` and `video_codec_label`.
-    pub video_codec: Vec<PosterOverlaySampleOptionPayload>,
+    pub video_codec: Vec<OverlaySampleOptionPayload>,
     /// Values of `source` and `source_label`.
-    pub source: Vec<PosterOverlaySampleOptionPayload>,
+    pub source: Vec<OverlaySampleOptionPayload>,
 }
 
-impl PosterOverlaySampleOptionsPayload {
+impl OverlaySampleOptionsPayload {
     fn current() -> Self {
-        fn option(token: &str, label: &str) -> PosterOverlaySampleOptionPayload {
-            PosterOverlaySampleOptionPayload {
+        fn option(token: &str, label: &str) -> OverlaySampleOptionPayload {
+            OverlaySampleOptionPayload {
                 token: token.to_string(),
                 label: label.to_string(),
             }
@@ -535,7 +535,7 @@ impl PosterOverlaySampleOptionsPayload {
     }
 }
 
-impl From<PosterOverlayOverview> for PosterOverlayOverviewPayload {
+impl From<PosterOverlayOverview> for OverlayOverviewPayload {
     fn from(value: PosterOverlayOverview) -> Self {
         Self {
             settings: value.settings.into(),
@@ -557,7 +557,7 @@ impl From<PosterOverlayOverview> for PosterOverlayOverviewPayload {
                 .iter()
                 .map(|field| field.to_string())
                 .collect(),
-            sample_options: PosterOverlaySampleOptionsPayload::current(),
+            sample_options: OverlaySampleOptionsPayload::current(),
             pass: value.pass.into(),
         }
     }
@@ -565,8 +565,8 @@ impl From<PosterOverlayOverview> for PosterOverlayOverviewPayload {
 
 /// Result of checking a template without saving it.
 #[derive(SimpleObject, Clone)]
-#[graphql(name = "PosterOverlayTemplateValidation")]
-pub struct PosterOverlayTemplateValidationPayload {
+#[graphql(name = "OverlayTemplateValidation")]
+pub struct OverlayTemplateValidationPayload {
     /// Whether the template can be saved.
     pub valid: bool,
     /// Why the template was rejected; null when valid.
@@ -578,8 +578,8 @@ pub struct PosterOverlayTemplateValidationPayload {
 
 /// Overlay enablement and template for one library.
 #[derive(InputObject)]
-#[graphql(name = "SetPosterOverlayLibraryInput")]
-pub struct SetPosterOverlayLibraryInput {
+#[graphql(name = "SetOverlayLibraryInput")]
+pub struct SetOverlayLibraryInput {
     /// The library to change.
     pub library_id: ID,
     /// Whether posters in the library carry overlays.
@@ -600,8 +600,8 @@ pub struct SetPosterOverlayLibraryInput {
 
 /// New render settings, shared by every library.
 #[derive(InputObject)]
-#[graphql(name = "UpdatePosterOverlaySettingsInput")]
-pub struct UpdatePosterOverlaySettingsInput {
+#[graphql(name = "UpdateOverlaySettingsInput")]
+pub struct UpdateOverlaySettingsInput {
     /// Seconds between safety-net passes.
     pub reconcile_interval_seconds: i64,
     /// Whether titles, seasons and episodes a lifecycle rule is about to
@@ -618,8 +618,8 @@ pub struct UpdatePosterOverlaySettingsInput {
 
 /// A custom template to create or replace.
 #[derive(InputObject)]
-#[graphql(name = "SavePosterOverlayTemplateInput")]
-pub struct SavePosterOverlayTemplateInput {
+#[graphql(name = "SaveOverlayTemplateInput")]
+pub struct SaveOverlayTemplateInput {
     /// Null creates a new template.
     pub id: Option<ID>,
     /// The template's display name.
@@ -629,14 +629,14 @@ pub struct SavePosterOverlayTemplateInput {
     /// What a new template is drawn on; `POSTER` when omitted. A saved
     /// template keeps its shape: naming another is refused with
     /// `OVERLAY_TEMPLATE_SHAPE_MISMATCH`.
-    pub shape: Option<PosterOverlayTemplateShapeValue>,
+    pub shape: Option<OverlayTemplateShapeValue>,
 }
 
 /// A draft template and the sample values to preview it with. Empty or
 /// absent values leave that field unset, as for a title without the data.
 #[derive(InputObject)]
-#[graphql(name = "PreviewPosterOverlayTemplateInput")]
-pub struct PreviewPosterOverlayTemplateInput {
+#[graphql(name = "PreviewOverlayTemplateInput")]
+pub struct PreviewOverlayTemplateInput {
     /// The draft template SVG.
     pub svg: String,
     /// A resolution token from `sampleOptions.resolutions`.
@@ -667,14 +667,14 @@ pub struct PreviewPosterOverlayTemplateInput {
     pub poster_title_id: Option<ID>,
     /// The template's shape; `POSTER` when omitted. An episode template is
     /// drawn on an episode still from a series or anime library.
-    pub shape: Option<PosterOverlayTemplateShapeValue>,
+    pub shape: Option<OverlayTemplateShapeValue>,
     /// True when the browser already shows the still of the episode in
     /// `posterTitleId` from an earlier preview, so only the template layer
     /// is sent back.
     pub still_shown: Option<bool>,
 }
 
-impl PreviewPosterOverlayTemplateInput {
+impl PreviewOverlayTemplateInput {
     pub fn poster_choice(&self) -> PosterOverlayPreviewChoice {
         PosterOverlayPreviewChoice {
             facet: self.poster_facet.clone(),
@@ -701,8 +701,8 @@ impl PreviewPosterOverlayTemplateInput {
 
 /// A rendered template preview, or why it could not be rendered.
 #[derive(SimpleObject, Clone)]
-#[graphql(name = "PosterOverlayTemplatePreview")]
-pub struct PosterOverlayTemplatePreviewPayload {
+#[graphql(name = "OverlayTemplatePreview")]
+pub struct OverlayTemplatePreviewPayload {
     /// `data:image/webp;base64,...`, the template drawn on a poster; or,
     /// when `backgroundUrl` is set, the template alone on a transparent
     /// background. Null when the template or sample

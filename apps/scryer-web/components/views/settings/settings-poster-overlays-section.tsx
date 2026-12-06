@@ -35,16 +35,16 @@ import { episodeStillFailureKey } from "@/lib/utils/overlay-error-message";
 import type {
   PosterCountdownChoice,
   PosterCountdownStyle,
-  PosterOverlayLibrary,
-  PosterOverlayOverview,
-  PosterOverlayPreviewFacet,
-  PosterOverlayPreviewState,
-  PosterOverlaySample,
-  PosterOverlaySwitch,
-  PosterOverlayTemplate,
-  PosterOverlayTemplateDraft,
-  PosterOverlayTemplateShape,
-  PosterOverlayTemplateValidation,
+  OverlayLibrary,
+  OverlayOverview,
+  OverlayPreviewFacet,
+  OverlayPreviewState,
+  OverlaySample,
+  OverlaySwitch,
+  OverlayTemplate,
+  OverlayTemplateDraft,
+  OverlayTemplateShape,
+  OverlayTemplateValidation,
   PosterPushTarget,
 } from "@/lib/types/poster-overlays";
 import { selectorId } from "@/lib/utils/dom-ids";
@@ -56,11 +56,11 @@ export const BUILTIN_TEMPLATE_VALUE = "__builtin__";
 const COUNTDOWN_STYLE_PREFIX = "__style__:";
 
 const COUNTDOWN_STYLE_KEYS: Record<PosterCountdownStyle, string> = {
-  CORNER_RIBBON: "settings.posterOverlays.countdownStyle.cornerRibbon",
-  CORNER_RIBBON_LEFT: "settings.posterOverlays.countdownStyle.cornerRibbonLeft",
-  FLAG: "settings.posterOverlays.countdownStyle.flag",
-  BOOKMARK: "settings.posterOverlays.countdownStyle.bookmark",
-  BADGE: "settings.posterOverlays.countdownStyle.badge",
+  CORNER_RIBBON: "settings.overlays.countdownStyle.cornerRibbon",
+  CORNER_RIBBON_LEFT: "settings.overlays.countdownStyle.cornerRibbonLeft",
+  FLAG: "settings.overlays.countdownStyle.flag",
+  BOOKMARK: "settings.overlays.countdownStyle.bookmark",
+  BADGE: "settings.overlays.countdownStyle.badge",
 };
 
 const PANEL_CLASS =
@@ -76,7 +76,7 @@ export type PosterOverlaysPane = "templates" | "collections" | "sync";
 
 type SettingsPosterOverlaysSectionProps = {
   pane: PosterOverlaysPane;
-  overview: PosterOverlayOverview | null;
+  overview: OverlayOverview | null;
   loading: boolean;
   loadError: boolean;
   busy: boolean;
@@ -90,8 +90,8 @@ type SettingsPosterOverlaysSectionProps = {
   ) => void;
   /** Turning a switch on first shows its disk estimate and warning. */
   onRequestEnable: (
-    library: PosterOverlayLibrary,
-    which: PosterOverlaySwitch,
+    library: OverlayLibrary,
+    which: OverlaySwitch,
   ) => void;
   settingsDraft: { reconcileHours: string };
   setSettingsDraft: React.Dispatch<
@@ -105,11 +105,11 @@ type SettingsPosterOverlaysSectionProps = {
   onSetPush: (target: PosterPushTarget, enabled: boolean) => void;
   onRebuild: () => void;
   onRequestRevertAll: () => void;
-  templateDraft: PosterOverlayTemplateDraft | null;
+  templateDraft: OverlayTemplateDraft | null;
   setTemplateDraft: React.Dispatch<
-    React.SetStateAction<PosterOverlayTemplateDraft | null>
+    React.SetStateAction<OverlayTemplateDraft | null>
   >;
-  onStartTemplate: (shape: PosterOverlayTemplateShape) => void;
+  onStartTemplate: (shape: OverlayTemplateShape) => void;
   onStartCountdownTemplate: () => void;
   onSetCountdown: (choice: PosterCountdownChoice) => void;
   onEditTemplate: (templateId: string) => void;
@@ -118,13 +118,13 @@ type SettingsPosterOverlaysSectionProps = {
   onRequestDeleteTemplate: (templateId: string) => void;
   onSaveTemplate: (event: React.FormEvent<HTMLFormElement>) => void;
   onValidateTemplate: () => void;
-  validation: PosterOverlayTemplateValidation | null;
-  preview: PosterOverlayPreviewState;
-  previewFacet: PosterOverlayPreviewFacet;
-  onPreviewFacetChange: (facet: PosterOverlayPreviewFacet) => void;
+  validation: OverlayTemplateValidation | null;
+  preview: OverlayPreviewState;
+  previewFacet: OverlayPreviewFacet;
+  onPreviewFacetChange: (facet: OverlayPreviewFacet) => void;
   onShufflePreview: () => void;
-  sample: PosterOverlaySample;
-  setSample: React.Dispatch<React.SetStateAction<PosterOverlaySample>>;
+  sample: OverlaySample;
+  setSample: React.Dispatch<React.SetStateAction<OverlaySample>>;
 };
 
 export function SettingsPosterOverlaysSection({
@@ -172,7 +172,7 @@ export function SettingsPosterOverlaysSection({
     return (
       <div id="settings-poster-overlays-section" className="space-y-5 text-sm">
         <p className={MUTED_TEXT_CLASS}>
-          {t("settings.posterOverlays.collectionsDescription")}
+          {t("settings.overlays.collectionsDescription")}
         </p>
         <SettingsCollectionPosters
           panelClass={PANEL_CLASS}
@@ -191,7 +191,7 @@ export function SettingsPosterOverlaysSection({
   if (loadError || !overview) {
     return (
       <p id="settings-poster-overlays-load-error" className="text-destructive">
-        {t("settings.posterOverlays.loadError")}
+        {t("settings.overlays.loadError")}
       </p>
     );
   }
@@ -199,7 +199,7 @@ export function SettingsPosterOverlaysSection({
   const { counts, libraries, templates, pass } = overview;
   const disabled = busy || !canManage;
   // A switch already on stays shown so it can be turned off.
-  const showsEpisodeSwitch = (library: PosterOverlayLibrary) =>
+  const showsEpisodeSwitch = (library: OverlayLibrary) =>
     library.episodesOffered || library.episodesEnabled;
   const episodesOffered = libraries.some(showsEpisodeSwitch);
   const posterTemplates = templates.filter(
@@ -214,7 +214,7 @@ export function SettingsPosterOverlaysSection({
     isVisible("series") ||
     isVisible("anime") ||
     libraries.some((library) => library.episodeTemplateId !== null);
-  const draftShape: PosterOverlayTemplateShape | null = templateDraft
+  const draftShape: OverlayTemplateShape | null = templateDraft
     ? (templateDraft.shape ?? "POSTER")
     : null;
   const editor = templateDraft ? (
@@ -238,7 +238,7 @@ export function SettingsPosterOverlaysSection({
   return (
     <div id="settings-poster-overlays-section" className="space-y-5 text-sm">
       <p className={MUTED_TEXT_CLASS}>
-        {t("settings.posterOverlays.description")}
+        {t("settings.overlays.description")}
       </p>
 
       {pane === "sync" ? (
@@ -246,7 +246,7 @@ export function SettingsPosterOverlaysSection({
           <section className={PANEL_CLASS}>
             <div className={PANEL_HEADER_CLASS}>
               <h3 className={PANEL_TITLE_CLASS}>
-                {t("settings.posterOverlays.statusTitle")}
+                {t("settings.overlays.statusTitle")}
               </h3>
               <div className="flex flex-wrap gap-2">
                 <Button
@@ -257,7 +257,7 @@ export function SettingsPosterOverlaysSection({
                   onClick={onRebuild}
                 >
                   <RefreshCw className="size-4" />
-                  {t("settings.posterOverlays.rebuild")}
+                  {t("settings.overlays.rebuild")}
                 </Button>
                 <Button
                   id="settings-poster-overlays-revert-all"
@@ -267,19 +267,19 @@ export function SettingsPosterOverlaysSection({
                   onClick={onRequestRevertAll}
                 >
                   <Undo2 className="size-4" />
-                  {t("settings.posterOverlays.revertAll")}
+                  {t("settings.overlays.revertAll")}
                 </Button>
               </div>
             </div>
             <div className={PANEL_BODY_CLASS}>
               <p id="settings-poster-overlays-counts">
-                {t("settings.posterOverlays.counts", {
+                {t("settings.overlays.counts", {
                   rendered: counts.rendered,
                   total: counts.enabledTitles,
                 })}
                 {counts.failed > 0 ? (
                   <span className="ml-2 text-destructive">
-                    {t("settings.posterOverlays.failedCount", {
+                    {t("settings.overlays.failedCount", {
                       count: counts.failed,
                     })}
                   </span>
@@ -289,7 +289,7 @@ export function SettingsPosterOverlaysSection({
                     id="settings-poster-overlays-no-artwork"
                     className={`ml-2 ${MUTED_TEXT_CLASS}`}
                   >
-                    {t("settings.posterOverlays.noArtworkCount", {
+                    {t("settings.overlays.noArtworkCount", {
                       count: counts.noArtwork,
                     })}
                   </span>
@@ -300,7 +300,7 @@ export function SettingsPosterOverlaysSection({
                   id="settings-poster-overlays-pass"
                   className={`mt-1 ${MUTED_TEXT_CLASS}`}
                 >
-                  {t("settings.posterOverlays.passRunning", {
+                  {t("settings.overlays.passRunning", {
                     processed: pass.processed,
                     total: pass.total,
                     rendered: pass.rendered,
@@ -311,7 +311,7 @@ export function SettingsPosterOverlaysSection({
                   id="settings-poster-overlays-pass"
                   className={`mt-1 ${MUTED_TEXT_CLASS}`}
                 >
-                  {t("settings.posterOverlays.passQueued")}
+                  {t("settings.overlays.passQueued")}
                 </p>
               ) : null}
             </div>
@@ -320,7 +320,7 @@ export function SettingsPosterOverlaysSection({
           <section className={PANEL_CLASS}>
             <div className={PANEL_HEADER_CLASS}>
               <h3 className={PANEL_TITLE_CLASS}>
-                {t("settings.posterOverlays.renderingTitle")}
+                {t("settings.overlays.renderingTitle")}
               </h3>
             </div>
             <div
@@ -328,10 +328,10 @@ export function SettingsPosterOverlaysSection({
             >
               <div className="min-w-0 space-y-0.5">
                 <Label htmlFor="settings-poster-overlays-show-deletion-dates">
-                  {t("settings.posterOverlays.showDeletionDates")}
+                  {t("settings.overlays.showDeletionDates")}
                 </Label>
                 <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-                  {t("settings.posterOverlays.showDeletionDatesHelp")}
+                  {t("settings.overlays.showDeletionDatesHelp")}
                 </p>
               </div>
               <Switch
@@ -348,7 +348,7 @@ export function SettingsPosterOverlaysSection({
             >
               <div className="space-y-1.5">
                 <Label htmlFor="settings-poster-overlays-reconcile">
-                  {t("settings.posterOverlays.reconcileHours")}
+                  {t("settings.overlays.reconcileHours")}
                 </Label>
                 <Input
                   id="settings-poster-overlays-reconcile"
@@ -365,7 +365,7 @@ export function SettingsPosterOverlaysSection({
                   }
                 />
                 <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-                  {t("settings.posterOverlays.reconcileHelp")}
+                  {t("settings.overlays.reconcileHelp")}
                 </p>
               </div>
               <Button
@@ -390,25 +390,25 @@ export function SettingsPosterOverlaysSection({
           <section className={PANEL_CLASS}>
             <div className={PANEL_HEADER_CLASS}>
               <h3 className={PANEL_TITLE_CLASS}>
-                {t("settings.posterOverlays.librariesTitle")}
+                {t("settings.overlays.librariesTitle")}
               </h3>
             </div>
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead>{t("settings.posterOverlays.library")}</TableHead>
-                  <TableHead>{t("settings.posterOverlays.template")}</TableHead>
+                  <TableHead>{t("settings.overlays.library")}</TableHead>
+                  <TableHead>{t("settings.overlays.template")}</TableHead>
                   <TableHead className="w-[1%] whitespace-nowrap text-center">
-                    {t("settings.posterOverlays.enabled")}
+                    {t("settings.overlays.enabled")}
                   </TableHead>
                   {episodesOffered ? (
                     <TableHead className="w-[1%] whitespace-nowrap text-center">
-                      {t("settings.posterOverlays.episodes")}
+                      {t("settings.overlays.episodes")}
                     </TableHead>
                   ) : null}
                   {episodesOffered && episodeTemplatesOffered ? (
                     <TableHead>
-                      {t("settings.posterOverlays.episodeTemplate")}
+                      {t("settings.overlays.episodeTemplate")}
                     </TableHead>
                   ) : null}
                 </TableRow>
@@ -453,7 +453,7 @@ export function SettingsPosterOverlaysSection({
                         </SelectTrigger>
                         <SelectContent>
                           <SelectItem value={BUILTIN_TEMPLATE_VALUE}>
-                            {t("settings.posterOverlays.builtinTemplate")}
+                            {t("settings.overlays.builtinTemplate")}
                           </SelectItem>
                           {posterTemplates.map((template) => (
                             <SelectItem key={template.id} value={template.id}>
@@ -470,7 +470,7 @@ export function SettingsPosterOverlaysSection({
                           library.libraryId,
                         )}
                         size="large"
-                        aria-label={t("settings.posterOverlays.enableFor", {
+                        aria-label={t("settings.overlays.enableFor", {
                           library: library.libraryName,
                         })}
                         checked={library.enabled}
@@ -496,7 +496,7 @@ export function SettingsPosterOverlaysSection({
                             )}
                             size="large"
                             aria-label={t(
-                              "settings.posterOverlays.episodesFor",
+                              "settings.overlays.episodesFor",
                               {
                                 library: library.libraryName,
                               },
@@ -542,7 +542,7 @@ export function SettingsPosterOverlaysSection({
                                 library.libraryId,
                               )}
                               aria-label={t(
-                                "settings.posterOverlays.episodeTemplateFor",
+                                "settings.overlays.episodeTemplateFor",
                                 { library: library.libraryName },
                               )}
                               className="w-full max-w-[260px]"
@@ -551,7 +551,7 @@ export function SettingsPosterOverlaysSection({
                             </SelectTrigger>
                             <SelectContent>
                               <SelectItem value={BUILTIN_TEMPLATE_VALUE}>
-                                {t("settings.posterOverlays.builtinTemplate")}
+                                {t("settings.overlays.builtinTemplate")}
                               </SelectItem>
                               {episodeTemplates.map((template) => (
                                 <SelectItem
@@ -580,20 +580,20 @@ export function SettingsPosterOverlaysSection({
           >
             <div className={PANEL_HEADER_CLASS}>
               <h3 className={PANEL_TITLE_CLASS}>
-                {t("settings.posterOverlays.countdownTitle")}
+                {t("settings.overlays.countdownTitle")}
               </h3>
               {canManage && !templateDraft ? (
                 <AddNewButton
                   id="settings-poster-overlays-countdown-template-new"
                   icon={Plus}
-                  label={t("settings.posterOverlays.newCountdownTemplate")}
+                  label={t("settings.overlays.newCountdownTemplate")}
                   onClick={onStartCountdownTemplate}
                 />
               ) : null}
             </div>
             <div className={`${PANEL_BODY_CLASS} space-y-1.5`}>
               <Label htmlFor="settings-poster-overlays-countdown-template">
-                {t("settings.posterOverlays.countdownTemplate")}
+                {t("settings.overlays.countdownTemplate")}
               </Label>
               <Select
                 value={
@@ -636,7 +636,7 @@ export function SettingsPosterOverlaysSection({
                 </SelectContent>
               </Select>
               <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-                {t("settings.posterOverlays.countdownTemplateHelp")}
+                {t("settings.overlays.countdownTemplateHelp")}
               </p>
             </div>
           </section>
@@ -674,8 +674,8 @@ export function SettingsPosterOverlaysSection({
 }
 
 type TemplateListPanelProps = {
-  shape: PosterOverlayTemplateShape;
-  templates: readonly PosterOverlayTemplate[];
+  shape: OverlayTemplateShape;
+  templates: readonly OverlayTemplate[];
   canManage: boolean;
   disabled: boolean;
   /** A template of either shape is open in the editor. */
@@ -712,8 +712,8 @@ function TemplateListPanel({
         <h3 className={PANEL_TITLE_CLASS}>
           {t(
             episode
-              ? "settings.posterOverlays.episodeTemplatesTitle"
-              : "settings.posterOverlays.templatesTitle",
+              ? "settings.overlays.episodeTemplatesTitle"
+              : "settings.overlays.templatesTitle",
           )}
         </h3>
         {canManage && !drafting ? (
@@ -722,8 +722,8 @@ function TemplateListPanel({
             icon={Plus}
             label={t(
               episode
-                ? "settings.posterOverlays.newEpisodeTemplate"
-                : "settings.posterOverlays.newTemplate",
+                ? "settings.overlays.newEpisodeTemplate"
+                : "settings.overlays.newTemplate",
             )}
             onClick={onStart}
           />
@@ -733,7 +733,7 @@ function TemplateListPanel({
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>{t("settings.posterOverlays.templateName")}</TableHead>
+              <TableHead>{t("settings.overlays.templateName")}</TableHead>
               <TableActionsHead />
             </TableRow>
           </TableHeader>
@@ -755,7 +755,7 @@ function TemplateListPanel({
                   </IconButton>
                   <IconButton
                     id={selectorId(`${prefix}-duplicate`, template.id)}
-                    label={t("settings.posterOverlays.duplicateTemplate")}
+                    label={t("settings.overlays.duplicateTemplate")}
                     disabled={disabled || drafting}
                     onClick={() => onDuplicate(template.id)}
                   >
@@ -778,8 +778,8 @@ function TemplateListPanel({
         <p className={`${PANEL_BODY_CLASS} ${MUTED_TEXT_CLASS}`}>
           {t(
             episode
-              ? "settings.posterOverlays.noEpisodeTemplates"
-              : "settings.posterOverlays.noTemplates",
+              ? "settings.overlays.noEpisodeTemplates"
+              : "settings.overlays.noTemplates",
           )}
         </p>
       )}
@@ -797,7 +797,7 @@ function TemplateListPanel({
 function EpisodeStillsPanel({
   libraries,
 }: {
-  libraries: readonly PosterOverlayLibrary[];
+  libraries: readonly OverlayLibrary[];
 }) {
   const { filter } = useFacets();
   const switchedOn = React.useMemo(
@@ -817,7 +817,7 @@ function EpisodeStillsPanel({
 function EpisodeStillsProgress({
   libraries,
 }: {
-  libraries: readonly PosterOverlayLibrary[];
+  libraries: readonly OverlayLibrary[];
 }) {
   const t = useTranslate();
   const libraryIds = React.useMemo(
@@ -833,7 +833,7 @@ function EpisodeStillsProgress({
     >
       <div className={PANEL_HEADER_CLASS}>
         <h3 className={PANEL_TITLE_CLASS}>
-          {t("settings.posterOverlays.episodeStillsTitle")}
+          {t("settings.overlays.episodeStillsTitle")}
         </h3>
         <Button
           id="settings-poster-overlays-episode-stills-count"
@@ -846,23 +846,23 @@ function EpisodeStillsProgress({
           <RefreshCw className={counting ? "size-4 animate-spin" : "size-4"} />
           {t(
             counting
-              ? "settings.posterOverlays.episodeStillsCounting"
-              : "settings.posterOverlays.episodeStillsCount",
+              ? "settings.overlays.episodeStillsCounting"
+              : "settings.overlays.episodeStillsCount",
           )}
         </Button>
       </div>
       <div className={`${PANEL_BODY_CLASS} space-y-3`}>
         <p className={MUTED_TEXT_CLASS}>
-          {t("settings.posterOverlays.episodeStillsHelp")}
+          {t("settings.overlays.episodeStillsHelp")}
         </p>
         {failuresError ? (
           <p className="text-destructive">
-            {t("settings.posterOverlays.episodeStillsLoadError")}
+            {t("settings.overlays.episodeStillsLoadError")}
           </p>
         ) : null}
         {countsError ? (
           <p className="text-destructive">
-            {t("settings.posterOverlays.episodeStillsCountError")}
+            {t("settings.overlays.episodeStillsCountError")}
           </p>
         ) : null}
         <ul className="divide-y divide-[var(--scry-border3)]">
@@ -883,7 +883,7 @@ function EpisodeStillsProgress({
                 </span>
                 {failed && failed.failed > 0 ? (
                   <p className="text-xs text-destructive">
-                    {t("settings.posterOverlays.episodeStillsFailed", {
+                    {t("settings.overlays.episodeStillsFailed", {
                       count: failed.failed,
                       reason: t(
                         episodeStillFailureKey(failed.topFailureReason),
@@ -892,12 +892,12 @@ function EpisodeStillsProgress({
                   </p>
                 ) : failed ? (
                   <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-                    {t("settings.posterOverlays.episodeStillsNoFailures")}
+                    {t("settings.overlays.episodeStillsNoFailures")}
                   </p>
                 ) : null}
                 {counted ? (
                   <p className="text-xs">
-                    {t("settings.posterOverlays.episodeStillsCounts", {
+                    {t("settings.overlays.episodeStillsCounts", {
                       withFile: counted.withFile,
                       ready: counted.ready,
                       pending: counted.pending,
@@ -937,19 +937,19 @@ function PushTargetsPanel({
     <section id="settings-poster-overlays-push" className={PANEL_CLASS}>
       <div className={PANEL_HEADER_CLASS}>
         <h3 className={PANEL_TITLE_CLASS}>
-          {t("settings.posterOverlays.pushTitle")}
+          {t("settings.overlays.pushTitle")}
         </h3>
       </div>
       <div className={`${PANEL_BODY_CLASS} space-y-3`}>
         <p className={MUTED_TEXT_CLASS}>
-          {t("settings.posterOverlays.pushHelp")}
+          {t("settings.overlays.pushHelp")}
         </p>
         {loadError ? (
           <p
             id="settings-poster-overlays-push-load-error"
             className="text-destructive"
           >
-            {t("settings.posterOverlays.pushLoadError")}
+            {t("settings.overlays.pushLoadError")}
           </p>
         ) : targets === null ? (
           <p className={MUTED_TEXT_CLASS}>{t("label.loading")}</p>
@@ -958,7 +958,7 @@ function PushTargetsPanel({
             id="settings-poster-overlays-push-empty"
             className={MUTED_TEXT_CLASS}
           >
-            {t("settings.posterOverlays.pushNoServers")}
+            {t("settings.overlays.pushNoServers")}
           </p>
         ) : (
           <ul className="divide-y divide-[var(--scry-border3)]">
@@ -981,13 +981,13 @@ function PushTargetsPanel({
                     </span>
                     {target.silo ? (
                       <Badge tone="positive">
-                        {t("settings.posterOverlays.pushSilo")}
+                        {t("settings.overlays.pushSilo")}
                       </Badge>
                     ) : null}
                   </div>
                   {!target.available ? (
                     <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-                      {t("settings.posterOverlays.pushUnavailable")}
+                      {t("settings.overlays.pushUnavailable")}
                     </p>
                   ) : null}
                   {target.enabled ||
@@ -999,19 +999,19 @@ function PushTargetsPanel({
                       )}
                       className="text-xs"
                     >
-                      {t("settings.posterOverlays.pushCounts", {
+                      {t("settings.overlays.pushCounts", {
                         count: target.pushed,
                       })}
                       {target.changed > 0 ? (
                         <span className={`ml-2 ${MUTED_TEXT_CLASS}`}>
-                          {t("settings.posterOverlays.pushChangedCount", {
+                          {t("settings.overlays.pushChangedCount", {
                             count: target.changed,
                           })}
                         </span>
                       ) : null}
                       {target.failed > 0 ? (
                         <span className="ml-2 text-destructive">
-                          {t("settings.posterOverlays.pushFailedCount", {
+                          {t("settings.overlays.pushFailedCount", {
                             count: target.failed,
                           })}
                         </span>
@@ -1030,37 +1030,37 @@ function PushTargetsPanel({
                       <span className={MUTED_TEXT_CLASS}>
                         {t(
                           items.kind === "SEASON"
-                            ? "settings.posterOverlays.pushItemSeasons"
-                            : "settings.posterOverlays.pushItemEpisodes",
+                            ? "settings.overlays.pushItemSeasons"
+                            : "settings.overlays.pushItemEpisodes",
                         )}
                       </span>{" "}
-                      {t("settings.posterOverlays.pushItemBadged", {
+                      {t("settings.overlays.pushItemBadged", {
                         count: items.badged,
                       })}
                       {items.unsupported > 0 ? (
                         <span className={`ml-2 ${MUTED_TEXT_CLASS}`}>
-                          {t("settings.posterOverlays.pushItemUnsupported", {
+                          {t("settings.overlays.pushItemUnsupported", {
                             count: items.unsupported,
                           })}
                         </span>
                       ) : null}
                       {items.skipped > 0 ? (
                         <span className={`ml-2 ${MUTED_TEXT_CLASS}`}>
-                          {t("settings.posterOverlays.pushItemSkipped", {
+                          {t("settings.overlays.pushItemSkipped", {
                             count: items.skipped,
                           })}
                         </span>
                       ) : null}
                       {items.changed > 0 ? (
                         <span className={`ml-2 ${MUTED_TEXT_CLASS}`}>
-                          {t("settings.posterOverlays.pushChangedCount", {
+                          {t("settings.overlays.pushChangedCount", {
                             count: items.changed,
                           })}
                         </span>
                       ) : null}
                       {items.failed > 0 ? (
                         <span className="ml-2 text-destructive">
-                          {t("settings.posterOverlays.pushFailedCount", {
+                          {t("settings.overlays.pushFailedCount", {
                             count: items.failed,
                           })}
                         </span>
@@ -1074,7 +1074,7 @@ function PushTargetsPanel({
                     target.connectionId,
                   )}
                   size="large"
-                  aria-label={t("settings.posterOverlays.pushFor", {
+                  aria-label={t("settings.overlays.pushFor", {
                     server: target.displayName,
                   })}
                   checked={target.enabled}

@@ -13958,14 +13958,14 @@ const cs: LocaleDictionary = {
     "Mazání nahlášeného souboru není na této platformě podporováno. Místo toho ho označte jako vadný.",
   "error.reason.MEDIA_RESTORE_MATCHES_BAD_FILE":
     "Tato položka je soubor označený pro svůj titul jako vadný. Potvrďte jeho obnovení a zrušení označení.",
-  "settings.posterOverlays.pushItemSeasons": "Plakáty řad:",
-  "settings.posterOverlays.pushItemEpisodes": "Titulní karty epizod:",
-  "settings.posterOverlays.pushItemBadged": "S obrázkem ze Scryeru: {{count}}",
-  "settings.posterOverlays.pushItemUnsupported": "{{count}} server nepodporuje",
-  "settings.posterOverlays.pushItemSkipped": "{{count}} přeskočeno",
-  "settings.posterOverlays.showDeletionDates":
+  "settings.overlays.pushItemSeasons": "Plakáty řad:",
+  "settings.overlays.pushItemEpisodes": "Titulní karty epizod:",
+  "settings.overlays.pushItemBadged": "S obrázkem ze Scryeru: {{count}}",
+  "settings.overlays.pushItemUnsupported": "{{count}} server nepodporuje",
+  "settings.overlays.pushItemSkipped": "{{count}} přeskočeno",
+  "settings.overlays.showDeletionDates":
     "Zobrazit data smazání podle životního cyklu",
-  "settings.posterOverlays.showDeletionDatesHelp":
+  "settings.overlays.showDeletionDatesHelp":
     "Tituly, série a epizody, které pravidlo životního cyklu brzy smaže, zobrazí odznak „odchází za N dní“ na mediálních serverech se zapnutým odesíláním plakátů a ve Scryeru. Překryvy knihovny k tomu nemusí být zapnuté.",
   "error.reason.MEDIA_SERVER_SILO_API_URL_INVALID":
     "Adresa API Silo musí být URL s HTTP nebo HTTPS bez přihlašovacích údajů, dotazu a fragmentu.",
@@ -13973,283 +13973,283 @@ const cs: LocaleDictionary = {
     "Adresa API Silo neodpověděla jako Silo.",
   "settings.mediaServerSiloApiUrl": "Adresa API Silo",
   "settings.mediaServerSiloApiUrlHelp":
-    "Pro připojení k Jellyfinu obsluhované přes Silo: vlastní adresa API Silo, kterou Scryer používá pro to, co API Jellyfinu neumí, například odesílání překryvů plakátů. Pro Jellyfin ponechte prázdné.",
+    "Pro připojení k Jellyfinu obsluhované přes Silo: vlastní adresa API Silo, kterou Scryer používá pro to, co API Jellyfinu neumí, například odesílání překryvů. Pro Jellyfin ponechte prázdné.",
   "settings.mediaServerSiloDetected": "Silo rozpoznáno",
-  "settings.posterOverlays.title": "Překryvy plakátů",
-  "settings.posterOverlays.navTemplates": "Šablony knihoven",
-  "settings.posterOverlays.navCollections": "Seznamy a kolekce",
-  "settings.posterOverlays.navSync": "Synchronizace",
-  "settings.posterOverlays.collectionsDescription":
+  "settings.overlays.title": "Překryvy",
+  "settings.overlays.navTemplates": "Šablony knihoven",
+  "settings.overlays.navCollections": "Seznamy a kolekce",
+  "settings.overlays.navSync": "Synchronizace",
+  "settings.overlays.collectionsDescription":
     "Plakáty pro seznamy zobrazené v Plexu jako kolekce. Které seznamy se stanou kolekcemi a v jakém pořadí, zvolíte na stránce Seznamy.",
-  "settings.posterOverlays.description":
+  "settings.overlays.description":
     "Odznaky kvality (rozlišení, HDR, zvuk, edice) kreslené na plakáty podle vlastních mediálních souborů každého titulu. Originály se uchovávají a plakáty se po importech a upgradech automaticky znovu sestaví.",
-  "settings.posterOverlays.loadError":
-    "Nastavení překryvů plakátů se nepodařilo načíst.",
-  "settings.posterOverlays.saveError": "Změnu se nepodařilo uložit.",
-  "settings.posterOverlays.revertError": "Plakáty se nepodařilo vrátit.",
-  "settings.posterOverlays.validateError":
+  "settings.overlays.loadError":
+    "Nastavení překryvů se nepodařilo načíst.",
+  "settings.overlays.saveError": "Změnu se nepodařilo uložit.",
+  "settings.overlays.revertError": "Plakáty se nepodařilo vrátit.",
+  "settings.overlays.validateError":
     "Šablonu se nepodařilo zkontrolovat.",
-  "settings.posterOverlays.statusTitle": "Stav",
-  "settings.posterOverlays.counts":
+  "settings.overlays.statusTitle": "Stav",
+  "settings.overlays.counts":
     "Překryvy má {{rendered}} z {{total}} plakátů v zapnutých knihovnách.",
-  "settings.posterOverlays.failedCount": "Nepodařilo se vykreslit: {{count}}.",
-  "settings.posterOverlays.noArtworkCount":
+  "settings.overlays.failedCount": "Nepodařilo se vykreslit: {{count}}.",
+  "settings.overlays.noArtworkCount":
     "Zatím bez obrázku plakátu, na který lze kreslit: {{count}}; vykreslí se, jakmile metadata poskytnou plakát.",
-  "settings.posterOverlays.rebuild": "Sestavit znovu",
-  "settings.posterOverlays.rebuildQueued":
+  "settings.overlays.rebuild": "Sestavit znovu",
+  "settings.overlays.rebuildQueued":
     "Opětovné sestavení překryvů spuštěno. Nezměněné plakáty se přeskakují.",
-  "settings.posterOverlays.passRunning":
+  "settings.overlays.passRunning":
     "Sestavování: zkontrolováno {{processed}} z {{total}} titulů, znovu vykresleno {{rendered}}.",
-  "settings.posterOverlays.passQueued": "Opětovné sestavení je ve frontě.",
-  "settings.posterOverlays.pushTitle": "Mediální servery",
-  "settings.posterOverlays.pushHelp":
+  "settings.overlays.passQueued": "Opětovné sestavení je ve frontě.",
+  "settings.overlays.pushTitle": "Mediální servery",
+  "settings.overlays.pushHelp":
     "Nahraje každý plakát s překryvem k položce, ke které je jeho titul na serveru přiřazen. Plakáty v Plexu se zamknou a během plánované údržby Plexu se na Plex nesahá. Připojení k Jellyfinu rozpoznané jako Silo dostává plakáty přes vlastní API Silo. Plakát, který potom na serveru změníte, zůstane beze změny. Vypnutí serveru mu vrátí plakáty bez překryvu.",
-  "settings.posterOverlays.pushFor": "Odesílat plakáty do {{server}}",
-  "settings.posterOverlays.pushOn": "Plakáty se budou odesílat do {{server}}.",
-  "settings.posterOverlays.pushOff":
+  "settings.overlays.pushFor": "Odesílat plakáty do {{server}}",
+  "settings.overlays.pushOn": "Plakáty se budou odesílat do {{server}}.",
+  "settings.overlays.pushOff":
     "Do {{server}} se vrátí plakáty bez překryvu.",
-  "settings.posterOverlays.pushCounts": "Aktuální: {{count}}",
-  "settings.posterOverlays.pushChangedCount":
+  "settings.overlays.pushCounts": "Aktuální: {{count}}",
+  "settings.overlays.pushChangedCount":
     "Změněno tam a ponecháno: {{count}}",
-  "settings.posterOverlays.pushFailedCount": "Selhalo: {{count}}",
-  "settings.posterOverlays.pushUnavailable":
+  "settings.overlays.pushFailedCount": "Selhalo: {{count}}",
+  "settings.overlays.pushUnavailable":
     "Nedostupné: připojení je vypnuté nebo nemá přihlašovací údaje.",
-  "settings.posterOverlays.pushSilo": "Silo",
-  "settings.posterOverlays.pushNoServers":
+  "settings.overlays.pushSilo": "Silo",
+  "settings.overlays.pushNoServers":
     "Zatím žádná připojení k mediálním serverům. Přidejte je v části Mediální servery.",
-  "settings.posterOverlays.pushLoadError":
+  "settings.overlays.pushLoadError":
     "Mediální servery se nepodařilo načíst.",
-  "settings.posterOverlays.refusal.unavailable":
-    "Překryvy plakátů nejsou na tomto serveru k dispozici.",
-  "settings.posterOverlays.refusal.reconcileIntervalTooShort":
+  "settings.overlays.refusal.unavailable":
+    "Překryvy nejsou na tomto serveru k dispozici.",
+  "settings.overlays.refusal.reconcileIntervalTooShort":
     "Mezi dvěma úplnými kontrolami musí být alespoň 15 minut.",
-  "settings.posterOverlays.refusal.templateNameEmpty": "Pojmenujte šablonu.",
-  "settings.posterOverlays.refusal.previewFacetUnknown":
+  "settings.overlays.refusal.templateNameEmpty": "Pojmenujte šablonu.",
+  "settings.overlays.refusal.previewFacetUnknown":
     "Plakáty pro náhled pocházejí z knihoven filmů, seriálů nebo anime.",
-  "settings.posterOverlays.refusal.pushProviderUnsupported":
+  "settings.overlays.refusal.pushProviderUnsupported":
     "Na tento druh serveru nelze plakáty odesílat.",
-  "settings.posterOverlays.refusal.pushFormatUnsupported":
+  "settings.overlays.refusal.pushFormatUnsupported":
     "Server nepřijímá plakáty v tomto formátu obrázku.",
-  "settings.posterOverlays.refusal.pushImageTooLarge":
+  "settings.overlays.refusal.pushImageTooLarge":
     "Plakát byl i po zmenšení příliš velký na odeslání.",
-  "settings.posterOverlays.refusal.plexCollectionsUnavailable":
+  "settings.overlays.refusal.plexCollectionsUnavailable":
     "Kolekce Plexu nejsou na tomto serveru k dispozici.",
-  "settings.posterOverlays.refusal.collectionListNotPublic":
+  "settings.overlays.refusal.collectionListNotPublic":
     "Jako kolekce v Plexu lze zobrazit jen veřejné seznamy.",
-  "settings.posterOverlays.refusal.collectionNotShown":
+  "settings.overlays.refusal.collectionNotShown":
     "Nejprve zobrazte tento seznam v Plexu jako kolekci.",
-  "settings.posterOverlays.refusal.collectionProviderNotShown":
+  "settings.overlays.refusal.collectionProviderNotShown":
     "Žádný seznam tohoto poskytovatele se v Plexu nezobrazuje.",
-  "settings.posterOverlays.refusal.collectionColourInvalid":
+  "settings.overlays.refusal.collectionColourInvalid":
     "Zadejte barvu ve tvaru #rrggbb.",
-  "settings.posterOverlays.refusal.collectionTextTooLong":
+  "settings.overlays.refusal.collectionTextTooLong":
     "Popisek může mít nejvýše 60 znaků.",
-  "settings.posterOverlays.refusal.collectionLogoTooLarge":
+  "settings.overlays.refusal.collectionLogoTooLarge":
     "Logo může mít nejvýše 2 MB.",
-  "settings.posterOverlays.refusal.collectionLogoUnsupported":
+  "settings.overlays.refusal.collectionLogoUnsupported":
     "Loga mohou být obrázky PNG, JPEG nebo WebP.",
-  "settings.posterOverlays.refusal.collectionLogoSourceUnknown":
+  "settings.overlays.refusal.collectionLogoSourceUnknown":
     "Logo musí pocházet od poskytovatele nebo z nahraného souboru, případně být vynecháno.",
-  "settings.posterOverlays.refusal.episodeFacetUnsupported":
+  "settings.overlays.refusal.episodeFacetUnsupported":
     "Překryvy epizod jsou jen pro knihovny seriálů a anime.",
-  "settings.posterOverlays.refusal.episodeStillFetchFailed":
+  "settings.overlays.refusal.episodeStillFetchFailed":
     "Snímek epizody se nepodařilo stáhnout. Zkusí se to znovu později.",
-  "settings.posterOverlays.revertAll": "Vrátit vše na originály",
-  "settings.posterOverlays.revertConfirmTitle": "Vrátit všechny plakáty?",
-  "settings.posterOverlays.revertConfirm":
+  "settings.overlays.revertAll": "Vrátit vše na originály",
+  "settings.overlays.revertConfirmTitle": "Vrátit všechny plakáty?",
+  "settings.overlays.revertConfirm":
     "Překryvy se vypnou ve všech knihovnách a každý plakát se znovu poskytuje ze svého originálu. Vykreslené překryvy se odstraní; originály zůstanou zachovány.",
-  "settings.posterOverlays.reverted":
+  "settings.overlays.reverted":
     "Plakáty vrácené na originály: {{count}}.",
-  "settings.posterOverlays.librariesTitle": "Knihovny",
-  "settings.posterOverlays.library": "Knihovna",
-  "settings.posterOverlays.template": "Šablona",
-  "settings.posterOverlays.enabled": "Zapnuto",
-  "settings.posterOverlays.enableFor": "Překryvy plakátů pro {{library}}",
-  "settings.posterOverlays.episodes":
+  "settings.overlays.librariesTitle": "Knihovny",
+  "settings.overlays.library": "Knihovna",
+  "settings.overlays.template": "Šablona",
+  "settings.overlays.enabled": "Zapnuto",
+  "settings.overlays.enableFor": "Překryvy plakátů pro {{library}}",
+  "settings.overlays.episodes":
     "Epizody",
-  "settings.posterOverlays.episodesFor":
+  "settings.overlays.episodesFor":
     "Překryvy epizod pro {{library}}",
-  "settings.posterOverlays.enablePostersTitle":
+  "settings.overlays.enablePostersTitle":
     "Zapnout překryvy plakátů?",
-  "settings.posterOverlays.enablePostersConfirm":
+  "settings.overlays.enablePostersConfirm":
     "Scryer uloží do své datové složky vykreslený plakát pro každý titul v knihovně {{library}}. Ověřte, že je na disku dost místa.",
-  "settings.posterOverlays.enableEpisodesTitle":
+  "settings.overlays.enableEpisodesTitle":
     "Zapnout překryvy epizod?",
-  "settings.posterOverlays.enableEpisodesConfirm":
+  "settings.overlays.enableEpisodesConfirm":
     "Scryer uloží do své datové složky vlastní obrázek pro každou epizodu se souborem v knihovně {{library}}, což může zabrat hodně místa na disku. Scryer nahradí obrázky epizod na mediálním serveru vlastní kopií původního záběru z epizody. Když tuto volbu později vypnete, vrátí se prostý záběr, ne vlastní titulní karta, která tam byla předtím.",
-  "settings.posterOverlays.diskEstimatePosters":
+  "settings.overlays.diskEstimatePosters":
     "Odhadované místo na disku: {{size}} (titulů: {{count}}).",
-  "settings.posterOverlays.diskEstimateEpisodes":
+  "settings.overlays.diskEstimateEpisodes":
     "Odhadované místo na disku: {{size}} (epizod se souborem: {{count}}).",
-  "settings.posterOverlays.diskEstimateLoading":
+  "settings.overlays.diskEstimateLoading":
     "Odhaduje se místo na disku…",
-  "settings.posterOverlays.diskEstimateError":
+  "settings.overlays.diskEstimateError":
     "Místo na disku se nepodařilo odhadnout.",
-  "settings.posterOverlays.episodeStillsTitle":
+  "settings.overlays.episodeStillsTitle":
     "Snímky epizod",
-  "settings.posterOverlays.episodeStillsHelp":
+  "settings.overlays.episodeStillsHelp":
     "Scryer si uchovává kopii snímku každé epizody, na který kreslí překryvy epizod. Počítání čte všechny epizody v těchto knihovnách, proto se spouští jen na vyžádání.",
-  "settings.posterOverlays.episodeStillsFailed":
+  "settings.overlays.episodeStillsFailed":
     "Nepodařilo se stáhnout: {{count}}. Nejčastěji: {{reason}}",
-  "settings.posterOverlays.episodeStillsNoFailures":
+  "settings.overlays.episodeStillsNoFailures":
     "Žádná neúspěšná stažení.",
-  "settings.posterOverlays.episodeStillsCount":
+  "settings.overlays.episodeStillsCount":
     "Spočítat epizody",
-  "settings.posterOverlays.episodeStillsCounting":
+  "settings.overlays.episodeStillsCounting":
     "Počítání…",
-  "settings.posterOverlays.episodeStillsCounts":
+  "settings.overlays.episodeStillsCounts":
     "Epizody se souborem: {{withFile}}. Uložené snímky: {{ready}}. Čeká: {{pending}}.",
-  "settings.posterOverlays.episodeStillsLoadError":
+  "settings.overlays.episodeStillsLoadError":
     "Stav snímků epizod se nepodařilo načíst.",
-  "settings.posterOverlays.episodeStillsCountError":
+  "settings.overlays.episodeStillsCountError":
     "Epizody se nepodařilo spočítat.",
-  "settings.posterOverlays.turnOn":
+  "settings.overlays.turnOn":
     "Zapnout",
-  "settings.posterOverlays.builtinTemplate": "Vestavěná",
-  "settings.posterOverlays.countdownTitle": "Odpočet smazání",
-  "settings.posterOverlays.countdownTemplate": "Šablona odpočtu",
-  "settings.posterOverlays.countdownTemplateHelp":
+  "settings.overlays.builtinTemplate": "Vestavěná",
+  "settings.overlays.countdownTitle": "Odpočet smazání",
+  "settings.overlays.countdownTemplate": "Šablona odpočtu",
+  "settings.overlays.countdownTemplateHelp":
     "Kreslí odznak s tím, kdy titul odchází, na plakáty ve Scryeru i na mediálních serverech. Karty epizod si ponechávají vestavěný jednořádkový odznak.",
-  "settings.posterOverlays.countdownStyle.cornerRibbon":
+  "settings.overlays.countdownStyle.cornerRibbon":
     "Rohová stuha vpravo nahoře",
-  "settings.posterOverlays.countdownStyle.cornerRibbonLeft":
+  "settings.overlays.countdownStyle.cornerRibbonLeft":
     "Rohová stuha vlevo nahoře",
-  "settings.posterOverlays.countdownStyle.flag": "Vlajka",
-  "settings.posterOverlays.countdownStyle.bookmark": "Záložka",
-  "settings.posterOverlays.countdownStyle.badge": "Štítek",
-  "settings.posterOverlays.newCountdownTemplate": "Nová šablona odpočtu",
-  "settings.posterOverlays.refusal.countdownTemplateUnknown":
+  "settings.overlays.countdownStyle.flag": "Vlajka",
+  "settings.overlays.countdownStyle.bookmark": "Záložka",
+  "settings.overlays.countdownStyle.badge": "Štítek",
+  "settings.overlays.newCountdownTemplate": "Nová šablona odpočtu",
+  "settings.overlays.refusal.countdownTemplateUnknown":
     "Tato šablona odpočtu už neexistuje. Vyberte jinou.",
-  "settings.posterOverlays.renderingTitle": "Vykreslování",
-  "settings.posterOverlays.reconcileHours": "Pojistná kontrola (hodiny)",
-  "settings.posterOverlays.reconcileHelp":
+  "settings.overlays.renderingTitle": "Vykreslování",
+  "settings.overlays.reconcileHours": "Pojistná kontrola (hodiny)",
+  "settings.overlays.reconcileHelp":
     "Jak často se každý plakát znovu kontroluje kvůli zmeškaným změnám a novým obrázkům. Kontroly probíhají jen v noci, mezi 3. a 9. hodinou ranní.",
-  "settings.posterOverlays.settingsSaved": "Nastavení překryvů uloženo.",
-  "settings.posterOverlays.settingsInvalid": "Zadejte číslo do obou nastavení.",
-  "settings.posterOverlays.templatesTitle": "Šablony",
-  "settings.posterOverlays.newTemplate": "Nová šablona",
-  "settings.posterOverlays.noTemplates":
+  "settings.overlays.settingsSaved": "Nastavení překryvů uloženo.",
+  "settings.overlays.settingsInvalid": "Zadejte číslo do obou nastavení.",
+  "settings.overlays.templatesTitle": "Šablony",
+  "settings.overlays.newTemplate": "Nová šablona",
+  "settings.overlays.noTemplates":
     "Žádné vlastní šablony. Knihovny používají vestavěnou šablonu.",
-  "settings.posterOverlays.templateName": "Název",
-  "settings.posterOverlays.templateNameRequired": "Pojmenujte šablonu.",
-  "settings.posterOverlays.templateSvg": "SVG",
-  "settings.posterOverlays.templateHelp":
+  "settings.overlays.templateName": "Název",
+  "settings.overlays.templateNameRequired": "Pojmenujte šablonu.",
+  "settings.overlays.templateSvg": "SVG",
+  "settings.overlays.templateHelp":
     "Formát šablony verze {{version}}. Pole: {{fields}}.",
-  "settings.posterOverlays.validate": "Zkontrolovat šablonu",
-  "settings.posterOverlays.addBadge": "Přidat odznak",
-  "settings.posterOverlays.badges": "Odznaky",
-  "settings.posterOverlays.noBadges":
+  "settings.overlays.validate": "Zkontrolovat šablonu",
+  "settings.overlays.addBadge": "Přidat odznak",
+  "settings.overlays.badges": "Odznaky",
+  "settings.overlays.noBadges":
     "Zatím žádné odznaky. Přidejte nějaký výše.",
-  "settings.posterOverlays.removeBadge": "Odebrat odznak",
-  "settings.posterOverlays.badgeKindResolution": "Rozlišení",
-  "settings.posterOverlays.badgeKindHdr": "HDR",
-  "settings.posterOverlays.badgeKindAudio": "Zvuk",
-  "settings.posterOverlays.badgeKindEdition": "Edice",
-  "settings.posterOverlays.badgeKindStatus": "Stav seriálu",
-  "settings.posterOverlays.badgeKindRatings": "Hodnocení",
-  "settings.posterOverlays.ratingSources": "Zdroje",
-  "settings.posterOverlays.ratingSourcesNone": "Vyberte zdroje",
-  "settings.posterOverlays.ratingsHelp":
+  "settings.overlays.removeBadge": "Odebrat odznak",
+  "settings.overlays.badgeKindResolution": "Rozlišení",
+  "settings.overlays.badgeKindHdr": "HDR",
+  "settings.overlays.badgeKindAudio": "Zvuk",
+  "settings.overlays.badgeKindEdition": "Edice",
+  "settings.overlays.badgeKindStatus": "Stav seriálu",
+  "settings.overlays.badgeKindRatings": "Hodnocení",
+  "settings.overlays.ratingSources": "Zdroje",
+  "settings.overlays.ratingSourcesNone": "Vyberte zdroje",
+  "settings.overlays.ratingsHelp":
     "Každý zdroj dostane dlaždici se svým logem a skóre. Dlaždice zdrojů, od kterých titul nemá skóre, se vynechají a ostatní se přisunou. Náhled ukazuje skóre titulu z náhledu.",
-  "settings.posterOverlays.ratingLayout": "Logo",
-  "settings.posterOverlays.ratingLayoutAbove": "Nad skóre",
-  "settings.posterOverlays.ratingLayoutBeside": "Vedle skóre",
-  "settings.posterOverlays.stackDirection": "Řazení",
-  "settings.posterOverlays.stackDown": "Dolů",
-  "settings.posterOverlays.stackUp": "Nahoru",
-  "settings.posterOverlays.stackRight": "Doprava",
-  "settings.posterOverlays.stackLeft": "Doleva",
-  "settings.posterOverlays.stackGap": "Mezera",
-  "settings.posterOverlays.textFit": "Přizpůsobení textu",
-  "settings.posterOverlays.textFitOff": "Pevná velikost",
-  "settings.posterOverlays.textFitShrink": "Zmenšit, aby se vešel",
-  "settings.posterOverlays.textFitWrap": "Zalomit, nejvýše řádků: {{lines}}",
-  "settings.posterOverlays.formatLogos": "Zobrazit loga formátů",
-  "settings.posterOverlays.formatLogosHelp":
+  "settings.overlays.ratingLayout": "Logo",
+  "settings.overlays.ratingLayoutAbove": "Nad skóre",
+  "settings.overlays.ratingLayoutBeside": "Vedle skóre",
+  "settings.overlays.stackDirection": "Řazení",
+  "settings.overlays.stackDown": "Dolů",
+  "settings.overlays.stackUp": "Nahoru",
+  "settings.overlays.stackRight": "Doprava",
+  "settings.overlays.stackLeft": "Doleva",
+  "settings.overlays.stackGap": "Mezera",
+  "settings.overlays.textFit": "Přizpůsobení textu",
+  "settings.overlays.textFitOff": "Pevná velikost",
+  "settings.overlays.textFitShrink": "Zmenšit, aby se vešel",
+  "settings.overlays.textFitWrap": "Zalomit, nejvýše řádků: {{lines}}",
+  "settings.overlays.formatLogos": "Zobrazit loga formátů",
+  "settings.overlays.formatLogosHelp":
     "Kreslí Dolby Vision, HDR10+, HDR, Dolby Atmos, TrueHD, Digital Plus, DTS-HD a IMAX jako jejich loga ve velikosti textu. Ostatní hodnoty zůstávají textem.",
-  "settings.posterOverlays.badgeKindCodec": "Video kodek",
-  "settings.posterOverlays.badgeKindSource": "Zdroj",
-  "settings.posterOverlays.badgeKindCountdown": "Odpočet do smazání",
-  "settings.posterOverlays.countdownToday": "Odchází dnes",
-  "settings.posterOverlays.countdownTomorrow": "Odchází zítra",
-  "settings.posterOverlays.countdownInDays": "Odchází za {{count}} dní",
-  "settings.posterOverlays.previewOn": "Náhled na plakátu z",
-  "settings.posterOverlays.episodeCoordinatesHelp":
+  "settings.overlays.badgeKindCodec": "Video kodek",
+  "settings.overlays.badgeKindSource": "Zdroj",
+  "settings.overlays.badgeKindCountdown": "Odpočet do smazání",
+  "settings.overlays.countdownToday": "Odchází dnes",
+  "settings.overlays.countdownTomorrow": "Odchází zítra",
+  "settings.overlays.countdownInDays": "Odchází za {{count}} dní",
+  "settings.overlays.previewOn": "Náhled na plakátu z",
+  "settings.overlays.episodeCoordinatesHelp":
     "Pozice a velikosti jsou na mřížce {{width}} x {{height}}, která se přizpůsobí každému obrázku epizody. Odznak přesunete přetažením v náhledu.",
-  "settings.posterOverlays.previewOnEpisodes": "Náhled na epizodě z",
-  "settings.posterOverlays.previewEpisodePlaceholder":
+  "settings.overlays.previewOnEpisodes": "Náhled na epizodě z",
+  "settings.overlays.previewEpisodePlaceholder":
     "Zobrazeno na zástupném obrázku. Z vaší knihovny zatím není uložen žádný obrázek epizody.",
-  "settings.posterOverlays.episodeTemplatesTitle": "Šablony epizod",
-  "settings.posterOverlays.newEpisodeTemplate": "Nová šablona epizod",
-  "settings.posterOverlays.noEpisodeTemplates":
+  "settings.overlays.episodeTemplatesTitle": "Šablony epizod",
+  "settings.overlays.newEpisodeTemplate": "Nová šablona epizod",
+  "settings.overlays.noEpisodeTemplates":
     "Žádné vlastní šablony epizod. Knihovny používají vestavěnou šablonu epizod.",
-  "settings.posterOverlays.episodeTemplate": "Šablona epizod",
-  "settings.posterOverlays.episodeTemplateFor":
+  "settings.overlays.episodeTemplate": "Šablona epizod",
+  "settings.overlays.episodeTemplateFor":
     "Šablona epizod pro {{library}}",
-  "settings.posterOverlays.duplicateTemplate": "Duplikovat",
-  "settings.posterOverlays.templateCopyName": "{{name}} (kopie)",
-  "settings.posterOverlays.deleteEpisodeTemplateConfirm":
+  "settings.overlays.duplicateTemplate": "Duplikovat",
+  "settings.overlays.templateCopyName": "{{name}} (kopie)",
+  "settings.overlays.deleteEpisodeTemplateConfirm":
     "Knihovny používající „{{name}}“ přejdou na vestavěnou šablonu epizod a jejich obrázky epizod se znovu vykreslí.",
-  "settings.posterOverlays.refusal.templateShapeMismatch":
+  "settings.overlays.refusal.templateShapeMismatch":
     "Tato šablona je pro jiný tvar obrázku. Pro plakáty použijte šablonu plakátu a pro epizody šablonu epizod.",
-  "settings.posterOverlays.previewOnMovies": "Filmy",
-  "settings.posterOverlays.previewOnSeries": "Seriály",
-  "settings.posterOverlays.previewOnAnime": "Anime",
-  "settings.posterOverlays.previewShuffle": "Zamíchat",
-  "settings.posterOverlays.previewLibraryPosterTitle":
+  "settings.overlays.previewOnMovies": "Filmy",
+  "settings.overlays.previewOnSeries": "Seriály",
+  "settings.overlays.previewOnAnime": "Anime",
+  "settings.overlays.previewShuffle": "Zamíchat",
+  "settings.overlays.previewLibraryPosterTitle":
     "Zobrazeno na titulu {{title}} z vaší knihovny.",
-  "settings.posterOverlays.previewCatalogPosterTitle":
+  "settings.overlays.previewCatalogPosterTitle":
     "Zobrazeno přes malý plakát titulu {{title}} z knihovny; skutečné vykreslení použije plakát v plné velikosti.",
-  "settings.posterOverlays.badgeKindCustom": "Text",
-  "settings.posterOverlays.badgeText": "Text",
-  "settings.posterOverlays.badgeTextHelp":
+  "settings.overlays.badgeKindCustom": "Text",
+  "settings.overlays.badgeText": "Text",
+  "settings.overlays.badgeTextHelp":
     "Pevný text a zástupné symboly polí, například {{example}}.",
-  "settings.posterOverlays.showWhen": "Zobrazit, když",
-  "settings.posterOverlays.hideWhen": "Skrýt, když",
-  "settings.posterOverlays.conditionHelp":
+  "settings.overlays.showWhen": "Zobrazit, když",
+  "settings.overlays.hideWhen": "Skrýt, když",
+  "settings.overlays.conditionHelp":
     "Odznak se zobrazí pro hodnoty zaškrtnuté v Zobrazit, když, kromě těch zaškrtnutých v Skrýt, když. Skrytí má přednost.",
-  "settings.posterOverlays.conditionTextOnly":
+  "settings.overlays.conditionTextOnly":
     "Tyto podmínky používají syntaxi, kterou rozbalovací seznamy neumějí zobrazit, proto se upravují jako text: pole (má hodnotu), pole=a|b nebo pole!=a|b, s ; mezi klauzulemi.",
-  "settings.posterOverlays.conditionField": "Zobrazit pro",
-  "settings.posterOverlays.conditionFieldNone": "Vždy (bez podmínky)",
-  "settings.posterOverlays.conditionAll": "Vše",
-  "settings.posterOverlays.conditionNever": "Nikdy",
-  "settings.posterOverlays.editionValuesHelp":
+  "settings.overlays.conditionField": "Zobrazit pro",
+  "settings.overlays.conditionFieldNone": "Vždy (bez podmínky)",
+  "settings.overlays.conditionAll": "Vše",
+  "settings.overlays.conditionNever": "Nikdy",
+  "settings.overlays.editionValuesHelp":
     "Názvy edic oddělené čárkami, například Director's Cut, Extended. Ponechte Zobrazit, když prázdné, aby se odznak zobrazil pro každou edici. Skrytí má přednost.",
-  "settings.posterOverlays.positionX": "X",
-  "settings.posterOverlays.positionY": "Y",
-  "settings.posterOverlays.width": "Šířka",
-  "settings.posterOverlays.height": "Výška",
-  "settings.posterOverlays.fontSize": "Velikost písma",
-  "settings.posterOverlays.letterSpacing": "Prostrkání písmen",
-  "settings.posterOverlays.cornerRadius": "Zaoblení rohů",
-  "settings.posterOverlays.backgroundOpacity": "Krytí pozadí (%)",
-  "settings.posterOverlays.textColor": "Barva textu",
-  "settings.posterOverlays.backgroundColor": "Barva pozadí",
-  "settings.posterOverlays.textAlign": "Zarovnání textu",
-  "settings.posterOverlays.alignLeft": "Vlevo",
-  "settings.posterOverlays.alignCenter": "Na střed",
-  "settings.posterOverlays.alignRight": "Vpravo",
-  "settings.posterOverlays.coordinatesHelp":
+  "settings.overlays.positionX": "X",
+  "settings.overlays.positionY": "Y",
+  "settings.overlays.width": "Šířka",
+  "settings.overlays.height": "Výška",
+  "settings.overlays.fontSize": "Velikost písma",
+  "settings.overlays.letterSpacing": "Prostrkání písmen",
+  "settings.overlays.cornerRadius": "Zaoblení rohů",
+  "settings.overlays.backgroundOpacity": "Krytí pozadí (%)",
+  "settings.overlays.textColor": "Barva textu",
+  "settings.overlays.backgroundColor": "Barva pozadí",
+  "settings.overlays.textAlign": "Zarovnání textu",
+  "settings.overlays.alignLeft": "Vlevo",
+  "settings.overlays.alignCenter": "Na střed",
+  "settings.overlays.alignRight": "Vpravo",
+  "settings.overlays.coordinatesHelp":
     "Polohy a velikosti jsou na mřížce {{width}} x {{height}}, která se přizpůsobí každému plakátu. Přetažením odznaku v náhledu ho přesunete.",
-  "settings.posterOverlays.editAsSvg": "Upravit jako SVG",
-  "settings.posterOverlays.unsupportedTemplate":
+  "settings.overlays.editAsSvg": "Upravit jako SVG",
+  "settings.overlays.unsupportedTemplate":
     "Tato šablona používá SVG, které vizuální editor neumí zobrazit, takže ji lze upravit jen jako SVG níže.",
-  "settings.posterOverlays.resetToBuiltin": "Začít znovu od vestavěné šablony",
-  "settings.posterOverlays.preview": "Náhled",
-  "settings.posterOverlays.previewRendering": "Vykreslování náhledu",
-  "settings.posterOverlays.previewLibraryPoster":
+  "settings.overlays.resetToBuiltin": "Začít znovu od vestavěné šablony",
+  "settings.overlays.preview": "Náhled",
+  "settings.overlays.previewRendering": "Vykreslování náhledu",
+  "settings.overlays.previewLibraryPoster":
     "Zobrazeno na plakátu z vaší knihovny.",
-  "settings.posterOverlays.previewPlaceholder":
+  "settings.overlays.previewPlaceholder":
     "Zobrazeno na zástupném obrázku: z tohoto druhu knihovny zatím není žádný vykreslený plakát.",
-  "settings.posterOverlays.previewError": "Náhled se nepodařilo vykreslit.",
-  "settings.posterOverlays.sampleTitle": "Hodnoty náhledu",
-  "settings.posterOverlays.sampleChannels": "Kanály",
-  "settings.posterOverlays.sampleNone": "Žádné",
-  "settings.posterOverlays.sampleEditionDefault": "Režisérská verze",
-  "settings.posterOverlays.templateValid": "Šablona je platná.",
-  "settings.posterOverlays.deleteTemplateTitle": "Smazat šablonu?",
-  "settings.posterOverlays.deleteTemplateConfirm":
+  "settings.overlays.previewError": "Náhled se nepodařilo vykreslit.",
+  "settings.overlays.sampleTitle": "Hodnoty náhledu",
+  "settings.overlays.sampleChannels": "Kanály",
+  "settings.overlays.sampleNone": "Žádné",
+  "settings.overlays.sampleEditionDefault": "Režisérská verze",
+  "settings.overlays.templateValid": "Šablona je platná.",
+  "settings.overlays.deleteTemplateTitle": "Smazat šablonu?",
+  "settings.overlays.deleteTemplateConfirm":
     "Knihovny používající „{{name}}“ přejdou na vestavěnou šablonu a jejich plakáty se znovu sestaví.",
   "lists.plexCollection.heading": "Kolekce v Plexu",
   "lists.plexCollection.toggle": "Zobrazit tento seznam v Plexu jako kolekci",

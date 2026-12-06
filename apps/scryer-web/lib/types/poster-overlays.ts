@@ -1,4 +1,4 @@
-export type PosterOverlaySettings = {
+export type OverlaySettings = {
   reconcileIntervalSeconds: number;
   /** Titles a lifecycle rule is about to delete show a "leaving in N days" badge. */
   showDeletionDates: boolean;
@@ -49,7 +49,7 @@ export type PosterItemBadgeCounts = {
   failed: number;
 };
 
-export type PosterOverlayLibrary = {
+export type OverlayLibrary = {
   libraryId: string;
   libraryName: string;
   facet: string;
@@ -65,20 +65,20 @@ export type PosterOverlayLibrary = {
 };
 
 /** Items and the disk space they are estimated to take. */
-export type PosterOverlayDiskUsage = {
+export type OverlayDiskUsage = {
   items: number;
   bytes: number;
 };
 
 /** Estimated disk space for one library's poster and episode overlays. */
-export type PosterOverlayDiskEstimate = {
-  posters?: PosterOverlayDiskUsage;
+export type OverlayDiskEstimate = {
+  posters?: OverlayDiskUsage;
   /** Null when the library takes no episode overlays. */
-  episodes?: PosterOverlayDiskUsage | null;
+  episodes?: OverlayDiskUsage | null;
 };
 
 /** Episode stills that failed to fetch in one library. */
-export type PosterOverlayEpisodeMasterFailures = {
+export type OverlayEpisodeMasterFailures = {
   libraryId: string;
   failed: number;
   /** The reason code most failures carry; null when none failed. */
@@ -86,7 +86,7 @@ export type PosterOverlayEpisodeMasterFailures = {
 };
 
 /** Episode still counts in one library, read on the operator's request. */
-export type PosterOverlayEpisodeMasterCounts = {
+export type OverlayEpisodeMasterCounts = {
   libraryId: string;
   /** Episodes with a file. */
   withFile: number;
@@ -97,20 +97,20 @@ export type PosterOverlayEpisodeMasterCounts = {
 };
 
 /** Which of a library's overlay switches is being turned on. */
-export type PosterOverlaySwitch = "posters" | "episodes";
+export type OverlaySwitch = "posters" | "episodes";
 
 /** What a template is drawn on: a portrait poster or a landscape episode image. */
-export type PosterOverlayTemplateShape = "POSTER" | "EPISODE";
+export type OverlayTemplateShape = "POSTER" | "EPISODE";
 
 /** A custom template as the template list shows it; its SVG is read on edit. */
-export type PosterOverlayTemplate = {
+export type OverlayTemplate = {
   id: string;
   name: string;
   /** Fixed when the template is created. */
-  shape: PosterOverlayTemplateShape;
+  shape: OverlayTemplateShape;
 };
 
-export type PosterOverlayCounts = {
+export type OverlayCounts = {
   enabledTitles: number;
   rendered: number;
   failed: number;
@@ -118,7 +118,7 @@ export type PosterOverlayCounts = {
 };
 
 /** A library-wide pass, such as a requested rebuild. */
-export type PosterOverlayPass = {
+export type OverlayPass = {
   queued: boolean;
   running: boolean;
   total: number;
@@ -127,12 +127,12 @@ export type PosterOverlayPass = {
   failed: number;
 };
 
-export type PosterOverlayOverview = {
-  settings: PosterOverlaySettings;
-  libraries: PosterOverlayLibrary[];
-  templates: PosterOverlayTemplate[];
-  counts: PosterOverlayCounts;
-  pass: PosterOverlayPass;
+export type OverlayOverview = {
+  settings: OverlaySettings;
+  libraries: OverlayLibrary[];
+  templates: OverlayTemplate[];
+  counts: OverlayCounts;
+  pass: OverlayPass;
   builtinTemplate: string;
   /** The built-in episode template. */
   builtinEpisodeTemplate: string;
@@ -140,27 +140,27 @@ export type PosterOverlayOverview = {
   countdownStyles: PosterCountdownStyleOption[];
   templateSpecVersion: number;
   templateFields: string[];
-  sampleOptions: PosterOverlaySampleOptions;
+  sampleOptions: OverlaySampleOptions;
 };
 
 /** One value of a badge field: the token conditions match, and its label. */
-export type PosterOverlaySampleOption = {
+export type OverlaySampleOption = {
   token: string;
   label: string;
 };
 
-export type PosterOverlaySampleOptions = {
-  resolutions: PosterOverlaySampleOption[];
-  hdr: PosterOverlaySampleOption[];
-  audio: PosterOverlaySampleOption[];
+export type OverlaySampleOptions = {
+  resolutions: OverlaySampleOption[];
+  hdr: OverlaySampleOption[];
+  audio: OverlaySampleOption[];
   audioChannels: string[];
-  seriesStatus: PosterOverlaySampleOption[];
-  videoCodec: PosterOverlaySampleOption[];
-  source: PosterOverlaySampleOption[];
+  seriesStatus: OverlaySampleOption[];
+  videoCodec: OverlaySampleOption[];
+  source: OverlaySampleOption[];
 };
 
 /** Values the template preview shows. Empty strings leave a field unset. */
-export type PosterOverlaySample = {
+export type OverlaySample = {
   resolution: string;
   hdr: string;
   audio: string;
@@ -174,9 +174,9 @@ export type PosterOverlaySample = {
 };
 
 /** The kind of library the preview poster comes from. */
-export type PosterOverlayPreviewFacet = "movie" | "series" | "anime";
+export type OverlayPreviewFacet = "movie" | "series" | "anime";
 
-export type PosterOverlayPreviewState = {
+export type OverlayPreviewState = {
   /** `data:` URL of the last rendered preview. */
   image: string | null;
   /** The title poster to show under `image`, which is then the template
@@ -190,18 +190,18 @@ export type PosterOverlayPreviewState = {
   loading: boolean;
 };
 
-export type PosterOverlayTemplateDraft = {
+export type OverlayTemplateDraft = {
   /** Empty for a new template. */
   id: string;
   name: string;
   svg: string;
   /** `POSTER` when unset. */
-  shape?: PosterOverlayTemplateShape;
+  shape?: OverlayTemplateShape;
   /** What "start again" restores; the built-in poster template when unset. */
   startSvg?: string;
 };
 
-export type PosterOverlayTemplateValidation = {
+export type OverlayTemplateValidation = {
   valid: boolean;
   error: string | null;
 };

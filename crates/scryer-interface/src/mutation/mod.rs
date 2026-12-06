@@ -57,7 +57,7 @@ pub struct MutationRoot(
     interactive_search::InteractiveSearchMutations,
     scryer_interface_settings::IndexerClientMutations,
     lists::ListMutations,
-    overlays::PosterOverlayMutations,
+    overlays::OverlayMutations,
     quality_profiles::QualityProfileMutations,
     toast_history::ToastHistoryMutations,
 );

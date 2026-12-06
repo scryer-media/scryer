@@ -6,25 +6,25 @@ use scryer_application::overlays::reasons;
 
 use crate::context::{actor_from_ctx, app_from_ctx, to_gql_error};
 use crate::types::{
-    PlexCollectionPosterInput, PosterOverlaySettingsPayload, PosterOverlayTemplatePayload,
-    SavePosterOverlayTemplateInput, SetPosterOverlayLibraryInput, UpdatePosterOverlaySettingsInput,
+    OverlaySettingsPayload, OverlayTemplatePayload, PlexCollectionPosterInput,
+    SaveOverlayTemplateInput, SetOverlayLibraryInput, UpdateOverlaySettingsInput,
 };
 
 /// Poster overlay changes, which require catalog settings permission, and Plex
 /// list collections, which require list management permission.
 #[derive(Default)]
-pub struct PosterOverlayMutations;
+pub struct OverlayMutations;
 
 #[Object]
-impl PosterOverlayMutations {
+impl OverlayMutations {
     /// Turn poster and episode overlays on or off for a library and choose
     /// its template. Enabling starts a render pass; disabling serves
     /// originals at once.
-    async fn set_poster_overlay_library(
+    async fn set_overlay_library(
         &self,
         ctx: &Context<'_>,
         #[graphql(desc = "The library, whether overlays are on, and its template.")]
-        input: SetPosterOverlayLibraryInput,
+        input: SetOverlayLibraryInput,
     ) -> GqlResult<bool> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -48,11 +48,11 @@ impl PosterOverlayMutations {
     /// Change the safety-net reconcile interval, whether lifecycle deletion
     /// dates show on posters, and the template or built-in style drawn as
     /// the countdown.
-    async fn update_poster_overlay_settings(
+    async fn update_overlay_settings(
         &self,
         ctx: &Context<'_>,
-        #[graphql(desc = "The complete new settings.")] input: UpdatePosterOverlaySettingsInput,
-    ) -> GqlResult<PosterOverlaySettingsPayload> {
+        #[graphql(desc = "The complete new settings.")] input: UpdateOverlaySettingsInput,
+    ) -> GqlResult<OverlaySettingsPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let interval = u64::try_from(input.reconcile_interval_seconds).unwrap_or(0);
@@ -93,12 +93,11 @@ impl PosterOverlayMutations {
 
     /// Create a poster or episode template, or replace one when `id` is
     /// given. Posters or episode images drawn with it are drawn again.
-    async fn save_poster_overlay_template(
+    async fn save_overlay_template(
         &self,
         ctx: &Context<'_>,
-        #[graphql(desc = "The template to create or replace.")]
-        input: SavePosterOverlayTemplateInput,
-    ) -> GqlResult<PosterOverlayTemplatePayload> {
+        #[graphql(desc = "The template to create or replace.")] input: SaveOverlayTemplateInput,
+    ) -> GqlResult<OverlayTemplatePayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let template = app
@@ -116,7 +115,7 @@ impl PosterOverlayMutations {
 
     /// Delete a template. Libraries using it fall back to the built-in
     /// poster or episode template.
-    async fn delete_poster_overlay_template(
+    async fn delete_overlay_template(
         &self,
         ctx: &Context<'_>,
         #[graphql(desc = "The template to delete.")] id: ID,
@@ -130,7 +129,7 @@ impl PosterOverlayMutations {
 
     /// Start a pass over every enabled library. Posters whose inputs are
     /// unchanged are skipped.
-    async fn rebuild_poster_overlays(&self, ctx: &Context<'_>) -> GqlResult<bool> {
+    async fn rebuild_overlays(&self, ctx: &Context<'_>) -> GqlResult<bool> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         app.request_poster_overlay_rebuild(&actor)
@@ -141,7 +140,7 @@ impl PosterOverlayMutations {
 
     /// Disable overlays in every library and serve every original poster
     /// again. Returns how many posters were reverted.
-    async fn revert_all_poster_overlays(&self, ctx: &Context<'_>) -> GqlResult<i32> {
+    async fn revert_all_overlays(&self, ctx: &Context<'_>) -> GqlResult<i32> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let reverted = app

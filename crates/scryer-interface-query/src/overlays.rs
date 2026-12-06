@@ -11,11 +11,10 @@ use scryer_application::overlays::{
 };
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::types::{
-    PlexCollectionListPayload, PlexCollectionPosterInput, PlexCollectionPosterPreviewPayload,
-    PosterOverlayDiskEstimatePayload, PosterOverlayEpisodeMastersPayload,
-    PosterOverlayOverviewPayload, PosterOverlayPassPayload, PosterOverlayTemplatePayload,
-    PosterOverlayTemplatePreviewPayload, PosterOverlayTemplateValidationPayload,
-    PosterPushTargetPayload, PreviewPosterOverlayTemplateInput,
+    OverlayDiskEstimatePayload, OverlayEpisodeMastersPayload, OverlayOverviewPayload,
+    OverlayPassPayload, OverlayTemplatePayload, OverlayTemplatePreviewPayload,
+    OverlayTemplateValidationPayload, PlexCollectionListPayload, PlexCollectionPosterInput,
+    PlexCollectionPosterPreviewPayload, PosterPushTargetPayload, PreviewOverlayTemplateInput,
 };
 
 /// A refusal shown inside a payload: its sentence and its reason code.
@@ -43,13 +42,13 @@ fn episode_master_parts(selected: &Lookahead<'_>) -> EpisodeMasterCountParts {
 }
 
 #[derive(Default)]
-pub(crate) struct PosterOverlayQueries;
+pub(crate) struct OverlayQueries;
 
 #[Object]
-impl PosterOverlayQueries {
+impl OverlayQueries {
     /// Overlay settings, libraries, templates and progress. Only the parts
     /// selected are read. Requires catalog or library settings access.
-    async fn poster_overlays(&self, ctx: &Context<'_>) -> GqlResult<PosterOverlayOverviewPayload> {
+    async fn overlays(&self, ctx: &Context<'_>) -> GqlResult<OverlayOverviewPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let selected = ctx.look_ahead();
@@ -77,11 +76,11 @@ impl PosterOverlayQueries {
     /// one library: a fixed average per item built into Scryer times the
     /// library's titles, or its episodes with a file. Only the parts
     /// selected are counted. Requires catalog or library settings access.
-    async fn poster_overlay_disk_estimate(
+    async fn overlay_disk_estimate(
         &self,
         ctx: &Context<'_>,
         #[graphql(desc = "The library.")] library_id: ID,
-    ) -> GqlResult<PosterOverlayDiskEstimatePayload> {
+    ) -> GqlResult<OverlayDiskEstimatePayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let selected = ctx.look_ahead();
@@ -101,10 +100,10 @@ impl PosterOverlayQueries {
     /// only. Selecting `withFile`, `ready` or `pending` counts every episode
     /// of those libraries, so ask for them only on an operator's request.
     /// Requires catalog or library settings access.
-    async fn poster_overlay_episode_masters(
+    async fn overlay_episode_masters(
         &self,
         ctx: &Context<'_>,
-    ) -> GqlResult<Vec<PosterOverlayEpisodeMastersPayload>> {
+    ) -> GqlResult<Vec<OverlayEpisodeMastersPayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let counts = app
@@ -116,11 +115,11 @@ impl PosterOverlayQueries {
 
     /// One custom template with its SVG, for editing; null when there is no
     /// such template. Requires catalog or library settings access.
-    async fn poster_overlay_template(
+    async fn overlay_template(
         &self,
         ctx: &Context<'_>,
         #[graphql(desc = "The template.")] id: ID,
-    ) -> GqlResult<Option<PosterOverlayTemplatePayload>> {
+    ) -> GqlResult<Option<OverlayTemplatePayload>> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let template = app
@@ -133,7 +132,7 @@ impl PosterOverlayQueries {
     /// The library-wide overlay pass in progress or queued. Cheap enough to
     /// poll while a rebuild runs. Requires catalog or library settings
     /// access.
-    async fn poster_overlay_pass(&self, ctx: &Context<'_>) -> GqlResult<PosterOverlayPassPayload> {
+    async fn overlay_pass(&self, ctx: &Context<'_>) -> GqlResult<OverlayPassPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         let pass = app
@@ -214,21 +213,21 @@ impl PosterOverlayQueries {
     }
 
     /// Check a template against the format without saving it.
-    async fn validate_poster_overlay_template(
+    async fn validate_overlay_template(
         &self,
         ctx: &Context<'_>,
         #[graphql(desc = "The template SVG to check.")] svg: String,
-    ) -> GqlResult<PosterOverlayTemplateValidationPayload> {
+    ) -> GqlResult<OverlayTemplateValidationPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         match app.validate_poster_overlay_template(&actor, &svg).await {
-            Ok(()) => Ok(PosterOverlayTemplateValidationPayload {
+            Ok(()) => Ok(OverlayTemplateValidationPayload {
                 valid: true,
                 error: None,
                 error_reason: None,
             }),
             Err(error) => match refusal(&error) {
-                Some((message, reason)) => Ok(PosterOverlayTemplateValidationPayload {
+                Some((message, reason)) => Ok(OverlayTemplateValidationPayload {
                     valid: false,
                     error: Some(message),
                     error_reason: reason,
@@ -240,12 +239,12 @@ impl PosterOverlayQueries {
 
     /// Render a draft template with sample values for the editor. Nothing
     /// is saved. Requires catalog settings management.
-    async fn preview_poster_overlay_template(
+    async fn preview_overlay_template(
         &self,
         ctx: &Context<'_>,
         #[graphql(desc = "The draft template and the sample values to show.")]
-        input: PreviewPosterOverlayTemplateInput,
-    ) -> GqlResult<PosterOverlayTemplatePreviewPayload> {
+        input: PreviewOverlayTemplateInput,
+    ) -> GqlResult<OverlayTemplatePreviewPayload> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
         match app
@@ -268,7 +267,7 @@ impl PosterOverlayQueries {
                             .as_ref()
                             .map(|still| format!("data:image/webp;base64,{}", BASE64.encode(still)))
                     });
-                Ok(PosterOverlayTemplatePreviewPayload {
+                Ok(OverlayTemplatePreviewPayload {
                     image: Some(format!(
                         "data:image/webp;base64,{}",
                         BASE64.encode(&preview.image)
@@ -285,7 +284,7 @@ impl PosterOverlayQueries {
                 })
             }
             Err(error) => match refusal(&error) {
-                Some((message, reason)) => Ok(PosterOverlayTemplatePreviewPayload {
+                Some((message, reason)) => Ok(OverlayTemplatePreviewPayload {
                     image: None,
                     background_url: None,
                     library_poster: false,
