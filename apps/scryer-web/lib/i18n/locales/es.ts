@@ -15429,6 +15429,7 @@ const es: LocaleDictionary = {
   "transcoding.workers.standing.tooNew": "Demasiado nuevo para este Scryer; actualiza Scryer",
   "transcoding.workers.standing.latestUnknown": "Última versión desconocida",
   "transcoding.refusal.tooManyParkedJobs": "No recibe trabajos: este worker tiene demasiados trabajos aparcados. Libéralos para que pueda volver a recibir trabajos.",
+  "transcoding.refusal.parkedAfterFailedPasses": "No recibe trabajos: este worker falló varias pasadas seguidas en trabajos distintos. Volverá a recibir trabajos tras su próximo registro.",
   "transcoding.refusal.parkedJobNotFound": "El worker ya no tiene este trabajo aparcado.",
   "transcoding.workers.parkedBadge": "Trabajos aparcados: {{count}}",
   "transcoding.workers.parkedJobs": "Trabajos aparcados",

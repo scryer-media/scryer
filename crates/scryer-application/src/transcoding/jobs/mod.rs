@@ -35,7 +35,7 @@ pub(crate) use queue::ProofGate;
 pub use queue::{
     TranscodeAssignment, TranscodeJobList, TranscodeJobQuery, TranscodePassEnd,
     TranscodePassOutcome, TranscodeQueue, TranscodeRunAnswer, TranscodeStart,
-    TranscodeWorkerRefusal,
+    TranscodeWorkerRefusal, WORKER_FAILED_PASS_LIMIT,
 };
 
 use crate::{AppError, AppResult, RefusalFact};

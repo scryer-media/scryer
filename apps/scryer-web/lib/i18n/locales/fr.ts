@@ -15494,6 +15494,7 @@ const fr: LocaleDictionary = {
   "transcoding.workers.standing.tooNew": "Trop récent pour ce Scryer ; mettez Scryer à jour",
   "transcoding.workers.standing.latestUnknown": "Dernière version inconnue",
   "transcoding.refusal.tooManyParkedJobs": "Ne reçoit aucune tâche : ce worker détient trop de tâches mises de côté. Libérez-les pour qu’il puisse de nouveau recevoir des tâches.",
+  "transcoding.refusal.parkedAfterFailedPasses": "Ne reçoit aucune tâche : ce worker a échoué plusieurs passes d’affilée sur des tâches différentes. Il recevra de nouveau des tâches après sa prochaine connexion.",
   "transcoding.refusal.parkedJobNotFound": "Le worker ne détient plus cette tâche mise de côté.",
   "transcoding.workers.parkedBadge": "Tâches mises de côté : {{count}}",
   "transcoding.workers.parkedJobs": "Tâches mises de côté",

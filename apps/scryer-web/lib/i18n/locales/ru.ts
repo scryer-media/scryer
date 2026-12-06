@@ -15312,6 +15312,7 @@ const ru: LocaleDictionary = {
   "transcoding.workers.standing.tooNew": "Слишком новая версия для этого Scryer; обновите Scryer",
   "transcoding.workers.standing.latestUnknown": "Последняя версия неизвестна",
   "transcoding.refusal.tooManyParkedJobs": "Не получает заданий: у обработчика слишком много отложенных заданий. Освободите их, чтобы он снова мог получать задания.",
+  "transcoding.refusal.parkedAfterFailedPasses": "Не получает заданий: обработчик несколько раз подряд провалил проходы в разных заданиях. Он снова получит задания после следующей регистрации.",
   "transcoding.refusal.parkedJobNotFound": "У обработчика больше нет этого отложенного задания.",
   "transcoding.workers.parkedBadge": "Отложенные задания: {{count}}",
   "transcoding.workers.parkedJobs": "Отложенные задания",

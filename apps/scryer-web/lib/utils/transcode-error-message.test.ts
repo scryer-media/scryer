@@ -128,6 +128,13 @@ test("a dispatch refusal is translated by its code, and an unknown one shown as 
     en["transcoding.refusal.tooManyParkedJobs"],
   );
   assert.equal(
+    transcodeWorkerDispatchRefusalMessage(
+      "TRANSCODE_WORKER_PARKED_AFTER_FAILED_PASSES",
+      t,
+    ),
+    en["transcoding.refusal.parkedAfterFailedPasses"],
+  );
+  assert.equal(
     transcodeWorkerDispatchRefusalMessage("TRANSCODE_WORKER_NEW_THING", t),
     "TRANSCODE_WORKER_NEW_THING",
   );

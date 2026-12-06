@@ -15290,6 +15290,7 @@ const nl: LocaleDictionary = {
   "transcoding.workers.standing.tooNew": "Te nieuw voor deze Scryer; werk Scryer bij",
   "transcoding.workers.standing.latestUnknown": "Nieuwste versie onbekend",
   "transcoding.refusal.tooManyParkedJobs": "Krijgt geen taken: deze worker houdt te veel geparkeerde taken vast. Geef ze vrij zodat hij weer taken kan krijgen.",
+  "transcoding.refusal.parkedAfterFailedPasses": "Krijgt geen taken: deze worker faalde meerdere passes achter elkaar bij verschillende taken. Na zijn volgende aanmelding krijgt hij weer taken.",
   "transcoding.refusal.parkedJobNotFound": "De worker houdt deze geparkeerde taak niet meer vast.",
   "transcoding.workers.parkedBadge": "Geparkeerde taken: {{count}}",
   "transcoding.workers.parkedJobs": "Geparkeerde taken",

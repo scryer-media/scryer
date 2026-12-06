@@ -15340,6 +15340,7 @@ const pt_BR: LocaleDictionary = {
   "transcoding.workers.standing.tooNew": "Novo demais para este Scryer; atualize o Scryer",
   "transcoding.workers.standing.latestUnknown": "Versão mais recente desconhecida",
   "transcoding.refusal.tooManyParkedJobs": "Não recebe tarefas: este worker retém tarefas estacionadas demais. Libere-as para que ele volte a receber tarefas.",
+  "transcoding.refusal.parkedAfterFailedPasses": "Não recebe tarefas: este worker falhou em várias passagens seguidas em tarefas diferentes. Ele volta a receber tarefas após o próximo check-in.",
   "transcoding.refusal.parkedJobNotFound": "O worker não retém mais esta tarefa estacionada.",
   "transcoding.workers.parkedBadge": "Tarefas estacionadas: {{count}}",
   "transcoding.workers.parkedJobs": "Tarefas estacionadas",

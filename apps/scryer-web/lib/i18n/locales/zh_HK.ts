@@ -13651,6 +13651,7 @@ const zh_HK: LocaleDictionary = {
   "transcoding.workers.standing.tooNew": "版本過新，此 Scryer 不支援；請更新 Scryer",
   "transcoding.workers.standing.latestUnknown": "最新版本未知",
   "transcoding.refusal.tooManyParkedJobs": "不分配任務：此工作節點擱置的任務過多。釋放它們後即可重新接收任務。",
+  "transcoding.refusal.parkedAfterFailedPasses": "不分配任務：此工作節點在不同任務上連續多次處理失敗。下次簽到後將重新接收任務。",
   "transcoding.refusal.parkedJobNotFound": "此工作節點已不再持有這項擱置任務。",
   "transcoding.workers.parkedBadge": "擱置任務：{{count}}",
   "transcoding.workers.parkedJobs": "擱置任務",

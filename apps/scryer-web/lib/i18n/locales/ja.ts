@@ -15154,6 +15154,7 @@ const ja: LocaleDictionary = {
   "transcoding.workers.standing.tooNew": "この Scryer には新しすぎます。Scryer を更新してください",
   "transcoding.workers.standing.latestUnknown": "最新バージョン不明",
   "transcoding.refusal.tooManyParkedJobs": "ジョブは割り当てられません: このワーカーは保留ジョブを多く抱えすぎています。解放すると再びジョブを受け取れます。",
+  "transcoding.refusal.parkedAfterFailedPasses": "ジョブは割り当てられません: このワーカーは別々のジョブでパスを続けて何度も失敗しました。次のチェックイン後に再びジョブを受け取れます。",
   "transcoding.refusal.parkedJobNotFound": "ワーカーはこの保留ジョブをもう保持していません。",
   "transcoding.workers.parkedBadge": "保留ジョブ: {{count}}",
   "transcoding.workers.parkedJobs": "保留ジョブ",

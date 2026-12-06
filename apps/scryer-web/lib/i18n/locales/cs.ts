@@ -14966,6 +14966,7 @@ const cs: LocaleDictionary = {
   "transcoding.workers.standing.tooNew": "Příliš nová verze pro tento Scryer; aktualizujte Scryer",
   "transcoding.workers.standing.latestUnknown": "Nejnovější verze neznámá",
   "transcoding.refusal.tooManyParkedJobs": "Nedostává žádné úlohy: worker drží příliš mnoho odložených úloh. Uvolněte je, aby mohl znovu přijímat úlohy.",
+  "transcoding.refusal.parkedAfterFailedPasses": "Nedostává žádné úlohy: worker selhal v několika průchodech po sobě u různých úloh. Úlohy znovu dostane po příští kontrole.",
   "transcoding.refusal.parkedJobNotFound": "Worker už tuto odloženou úlohu nedrží.",
   "transcoding.workers.parkedBadge": "Odložené úlohy: {{count}}",
   "transcoding.workers.parkedJobs": "Odložené úlohy",

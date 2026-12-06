@@ -14787,6 +14787,7 @@ const ko: LocaleDictionary = {
   "transcoding.workers.standing.tooNew": "이 Scryer에는 너무 최신입니다. Scryer를 업데이트하세요",
   "transcoding.workers.standing.latestUnknown": "최신 버전 알 수 없음",
   "transcoding.refusal.tooManyParkedJobs": "작업을 받지 않음: 이 워커가 보류된 작업을 너무 많이 가지고 있습니다. 다시 작업을 받으려면 해제하세요.",
+  "transcoding.refusal.parkedAfterFailedPasses": "작업을 받지 않음: 이 워커가 서로 다른 작업에서 패스를 연속으로 여러 번 실패했습니다. 다음 체크인 후 다시 작업을 받습니다.",
   "transcoding.refusal.parkedJobNotFound": "워커에 더 이상 이 보류된 작업이 없습니다.",
   "transcoding.workers.parkedBadge": "보류된 작업: {{count}}",
   "transcoding.workers.parkedJobs": "보류된 작업",

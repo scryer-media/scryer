@@ -933,6 +933,76 @@ async fn a_pass_that_keeps_failing_fails_the_job_after_its_runs() {
     assert_eq!(failed.detail.as_deref(), Some("synthetic worker detail"));
 }
 
+#[tokio::test]
+async fn a_failed_pass_is_retried_on_another_free_worker() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let first = f.worker("First", software_worker()).await;
+    let second = f.worker("Second", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    let failed_on = f.job(&job.id).await.worker_id.expect("given a worker");
+    let other = if failed_on == first { &second } else { &first };
+
+    let answer = f
+        .app
+        .transcode_pass_ended(
+            &failed_on,
+            &job.id,
+            1,
+            pass_end(TranscodePassOutcome::Failed, "PASS_FFMPEG_FAILED"),
+        )
+        .await
+        .expect("answered");
+    assert_eq!(
+        answer,
+        TranscodeRunAnswer::Drop {
+            job_id: job.id.clone()
+        }
+    );
+    f.pass().await;
+    let retried = f.job(&job.id).await;
+    assert_eq!(retried.state, TranscodeJobState::Running);
+    assert_eq!(retried.worker_id.as_ref(), Some(other));
+}
+
+#[tokio::test]
+async fn a_worker_failing_passes_on_different_jobs_is_set_aside_until_it_checks_in() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let queue = f.app.transcode_queue();
+    let reason = |views: Vec<crate::transcoding::workers::TranscodeWorkerView>| {
+        views
+            .into_iter()
+            .find(|view| view.worker.id == worker)
+            .and_then(|view| view.dispatch_refusal_reason())
+    };
+
+    // Failures on one job alone are that job's problem, not the worker's.
+    for _ in 0..crate::transcoding::jobs::WORKER_FAILED_PASS_LIMIT {
+        queue.note_failed_pass(&worker, "job-a");
+    }
+    assert!(!queue.worker_parked_for_failures(&worker));
+    queue.note_failed_pass(&worker, "job-b");
+    assert_eq!(
+        reason(f.app.transcode_worker_views_for_dispatch().await.unwrap()),
+        Some(crate::transcoding::workers::refusal::PARKED_AFTER_FAILED_PASSES)
+    );
+
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Queued);
+
+    f.app.transcode_worker_probed(&worker);
+    assert_eq!(
+        reason(f.app.transcode_worker_views_for_dispatch().await.unwrap()),
+        None
+    );
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Running);
+}
+
 /// A folder of the test's own under the system's temporary folder,
 /// removed when the test ends.
 struct Scratch(std::path::PathBuf);

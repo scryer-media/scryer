@@ -15382,6 +15382,7 @@ const de: LocaleDictionary = {
   "transcoding.workers.standing.tooNew": "Zu neu für dieses Scryer; bitte Scryer aktualisieren",
   "transcoding.workers.standing.latestUnknown": "Neueste Version unbekannt",
   "transcoding.refusal.tooManyParkedJobs": "Erhält keine Aufträge: Der Worker hält zu viele zurückgestellte Aufträge. Geben Sie sie frei, damit er wieder Aufträge annehmen kann.",
+  "transcoding.refusal.parkedAfterFailedPasses": "Erhält keine Aufträge: Der Worker ist bei mehreren Durchläufen hintereinander in verschiedenen Aufträgen gescheitert. Nach seiner nächsten Anmeldung erhält er wieder Aufträge.",
   "transcoding.refusal.parkedJobNotFound": "Der Worker hält diesen zurückgestellten Auftrag nicht mehr.",
   "transcoding.workers.parkedBadge": "Zurückgestellte Aufträge: {{count}}",
   "transcoding.workers.parkedJobs": "Zurückgestellte Aufträge",

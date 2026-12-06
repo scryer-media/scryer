@@ -300,11 +300,14 @@ pub struct TranscodeWorkerPayload {
     /// Jobs it parked that wait for an administrator to release them; see
     /// `transcodeWorkerParkedJobs`.
     parked_job_count: i32,
-    /// Whether its parked jobs allow giving it jobs: false once it holds
-    /// more than three. `takesJobs` covers its version and ffmpeg.
+    /// Whether the dispatcher may give it jobs: false once it holds more
+    /// than three parked jobs, or after it failed five passes in a row
+    /// across different jobs, until it checks in again. `takesJobs` covers
+    /// its version and ffmpeg.
     accepts_dispatch: bool,
     /// Why `acceptsDispatch` is false, as a stable reason code
-    /// (`TRANSCODE_WORKER_TOO_MANY_PARKED_JOBS`); null when it is true.
+    /// (`TRANSCODE_WORKER_TOO_MANY_PARKED_JOBS`,
+    /// `TRANSCODE_WORKER_PARKED_AFTER_FAILED_PASSES`); null when it is true.
     dispatch_refusal_reason: Option<String>,
     /// Capabilities read ahead for a list; `None` when not read.
     #[graphql(skip)]

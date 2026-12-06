@@ -64,6 +64,9 @@ pub struct TranscodeQueue {
     /// capabilities its connection's check-in sent. Kept in memory: every
     /// connection checks in before it is given work.
     encoder_depths: std::sync::Mutex<HashMap<String, Arc<plan::EncoderDepths>>>,
+    /// Each worker's failed passes since its last good one, by worker id.
+    /// Kept in memory: a restart, a new check-in or a good pass clears it.
+    failing: std::sync::Mutex<HashMap<String, FailStreak>>,
     /// Holds each proof read open until a test lets it go.
     #[cfg(test)]
     proof_gate: std::sync::Mutex<Option<Arc<ProofGate>>>,
@@ -169,6 +172,61 @@ impl TranscodeQueue {
             .get(worker_id)
             .cloned()
     }
+
+    /// Count a failed pass of `job_id` against its worker.
+    pub(crate) fn note_failed_pass(&self, worker_id: &str, job_id: &str) {
+        let mut failing = self
+            .failing
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner());
+        let streak = failing.entry(worker_id.to_string()).or_default();
+        streak.passes = streak.passes.saturating_add(1);
+        if streak.jobs.len() < WORKER_FAILED_PASS_LIMIT as usize {
+            streak.jobs.insert(job_id.to_string());
+        }
+    }
+
+    /// Forget a worker's failed passes: it finished a pass, or checked in
+    /// again. Rings the dispatcher when that lets the worker work again.
+    pub fn clear_failed_passes(&self, worker_id: &str) {
+        let was_parked = self
+            .failing
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .remove(worker_id)
+            .is_some_and(|streak| streak.parks());
+        if was_parked {
+            self.ring();
+        }
+    }
+
+    /// Whether the worker failed too many passes in a row, across more than
+    /// one job, to be given another until it checks in again.
+    pub fn worker_parked_for_failures(&self, worker_id: &str) -> bool {
+        self.failing
+            .lock()
+            .unwrap_or_else(|poison| poison.into_inner())
+            .get(worker_id)
+            .is_some_and(FailStreak::parks)
+    }
+}
+
+/// How many passes in a row a worker may fail, across more than one job,
+/// before it is given no more jobs until it checks in again.
+pub const WORKER_FAILED_PASS_LIMIT: u32 = 5;
+
+/// A worker's failed passes since its last good one.
+#[derive(Default)]
+struct FailStreak {
+    passes: u32,
+    /// The jobs those passes were of, up to the limit.
+    jobs: HashSet<String>,
+}
+
+impl FailStreak {
+    fn parks(&self) -> bool {
+        self.passes >= WORKER_FAILED_PASS_LIMIT && self.jobs.len() > 1
+    }
 }
 
 #[derive(Default)]
@@ -188,6 +246,9 @@ struct QueueState {
     holding_elsewhere: HashSet<String>,
     /// The last rate reading of each running job.
     marks: HashMap<String, ProgressMark>,
+    /// The workers a job's passes failed on, by job id: its next run goes
+    /// to another worker when one is free to take it.
+    failed_on: HashMap<String, HashSet<String>>,
     /// Open jobs that are not queued: running, paused or waiting for a join.
     /// The dispatcher's first walk and the worker lookups read only these.
     active: HashSet<String>,
@@ -251,6 +312,7 @@ impl QueueState {
     fn remove(&mut self, id: &str) -> Option<TranscodeJob> {
         self.order.retain(|held| held != id);
         self.marks.remove(id);
+        self.failed_on.remove(id);
         self.active.remove(id);
         self.version += 1;
         self.jobs.remove(id)
@@ -1418,12 +1480,22 @@ impl AppUseCase {
                         lacks_only_depth,
                     }
                 });
-            let free = capable
-                .workers
-                .iter()
-                .filter(|(worker, _)| !busy.contains(worker))
-                .map(|(worker, encoder)| (worker.as_str(), *encoder));
-            if let Some((worker_id, encoder)) = choose_worker(free, &state.idle_since) {
+            let failed_on = state.failed_on.get(&job_id);
+            let free = || {
+                capable
+                    .workers
+                    .iter()
+                    .filter(|(worker, _)| !busy.contains(worker))
+                    .map(|(worker, encoder)| (worker.as_str(), *encoder))
+            };
+            // A job whose pass failed on a worker goes to another one when
+            // one is free, and back to the same one otherwise.
+            let chosen = choose_worker(
+                free().filter(|(worker, _)| failed_on.is_none_or(|on| !on.contains(*worker))),
+                &state.idle_since,
+            )
+            .or_else(|| choose_worker(free(), &state.idle_since));
+            if let Some((worker_id, encoder)) = chosen {
                 let worker_id = worker_id.to_string();
                 let view = views_by_id[worker_id.as_str()];
                 let job = job.clone();
@@ -1953,6 +2025,7 @@ impl AppUseCase {
         }
         match end.outcome {
             TranscodePassOutcome::Done if self.transcode_pieces_complete(&job) => {
+                queue.clear_failed_passes(worker_id);
                 self.assemble_transcode_job_later(&mut state, job).await?;
                 Ok(TranscodeRunAnswer::Drop {
                     job_id: job_id.to_string(),
@@ -2001,12 +2074,17 @@ impl AppUseCase {
                 );
                 self.next_transcode_run(&mut state, worker_id, job_id).await
             }
+            // Nothing the worker reports for these says that another run
+            // would fail the same way, so another run is tried, on another
+            // worker when one is free. Passes that would (a refusal, lost
+            // attachments) end the job above at once.
             TranscodePassOutcome::Done | TranscodePassOutcome::Failed => {
                 let mut job = job;
                 job.failed_runs += 1;
                 job.detail = detail.clone();
                 let failed_runs = job.failed_runs;
                 self.store_transcode_job(&mut state, job).await?;
+                queue.note_failed_pass(worker_id, job_id);
                 if failed_runs >= MAX_RUNS {
                     self.end_transcode_job(
                         &mut state,
@@ -2025,9 +2103,66 @@ impl AppUseCase {
                         job_id: job_id.to_string(),
                     });
                 }
-                self.next_transcode_run(&mut state, worker_id, job_id).await
+                state
+                    .failed_on
+                    .entry(job_id.to_string())
+                    .or_default()
+                    .insert(worker_id.to_string());
+                if !self.transcode_other_worker_free(&state, job_id).await? {
+                    return self.next_transcode_run(&mut state, worker_id, job_id).await;
+                }
+                info!(
+                    job_id,
+                    worker_id, "a transcode pass failed; the next run goes to another worker"
+                );
+                self.requeue_transcode_job(&mut state, job_id, false)
+                    .await?;
+                Ok(TranscodeRunAnswer::Drop {
+                    job_id: job_id.to_string(),
+                })
             }
         }
+    }
+
+    /// Whether a worker the job's passes have not failed on is free now and
+    /// could run it, judged as the dispatcher judges it.
+    async fn transcode_other_worker_free(
+        &self,
+        state: &QueueState,
+        job_id: &str,
+    ) -> AppResult<bool> {
+        let Some(job) = state.jobs.get(job_id) else {
+            return Ok(false);
+        };
+        let failed_on = state.failed_on.get(job_id);
+        let busy: HashSet<&str> = state
+            .active
+            .iter()
+            .filter_map(|id| state.jobs.get(id))
+            .filter(|job| job.state == TranscodeJobState::Running)
+            .filter_map(|job| job.worker_id.as_deref())
+            .collect();
+        let queue = self.transcode_queue();
+        let newer = plan::needs_newer_pass_fields(&job.plan);
+        Ok(self
+            .transcode_worker_views_for_dispatch()
+            .await?
+            .iter()
+            .filter(|view| {
+                let id = view.worker.id.as_str();
+                worker_eligible(view)
+                    && !state.holding_elsewhere.contains(id)
+                    && !busy.contains(id)
+                    && failed_on.is_none_or(|on| !on.contains(id))
+            })
+            .any(|view| {
+                let Some(check_in) = view.worker.check_in.as_ref() else {
+                    return false;
+                };
+                let depths = queue.encoder_depths(&view.worker.id).unwrap_or_default();
+                plan::choose_encoder(&job.plan, check_in, Some(depths.as_ref())).is_some()
+                    && (!newer || plan::worker_reads_newer_pass_fields(check_in))
+            }))
     }
 
     /// Whether the job's current run delivered every piece its plan makes.

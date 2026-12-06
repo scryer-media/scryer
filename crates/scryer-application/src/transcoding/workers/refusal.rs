@@ -22,6 +22,9 @@ pub const ALREADY_REVOKED: &str = "TRANSCODE_WORKER_ALREADY_REVOKED";
 pub const TOO_MANY_PARKED_JOBS: &str = "TRANSCODE_WORKER_TOO_MANY_PARKED_JOBS";
 /// The worker holds no parked job with the given id.
 pub const PARKED_JOB_NOT_FOUND: &str = "TRANSCODE_WORKER_PARKED_JOB_NOT_FOUND";
+/// The worker failed several passes in a row across different jobs; it is
+/// given no jobs until it checks in again.
+pub const PARKED_AFTER_FAILED_PASSES: &str = "TRANSCODE_WORKER_PARKED_AFTER_FAILED_PASSES";
 
 /// Every reason owned by transcode workers.
 pub const ALL: &[&str] = &[
@@ -33,6 +36,7 @@ pub const ALL: &[&str] = &[
     ALREADY_REVOKED,
     TOO_MANY_PARKED_JOBS,
     PARKED_JOB_NOT_FOUND,
+    PARKED_AFTER_FAILED_PASSES,
 ];
 
 /// The most workers an instance may hold.

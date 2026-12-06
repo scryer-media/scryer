@@ -163,12 +163,20 @@ pub struct TranscodeWorkerView {
     /// How many parked jobs Scryer holds for it, released ones not counted;
     /// `None` when they were not counted for this view.
     pub parked_jobs: Option<usize>,
+    /// Whether the dispatcher set the worker aside after it failed
+    /// [`crate::transcoding::jobs::WORKER_FAILED_PASS_LIMIT`] passes in
+    /// a row across different jobs. It clears when the worker checks in.
+    pub parked_for_failures: bool,
 }
 
 impl TranscodeWorkerView {
-    /// The reason [`worker_accepts_dispatch`] refuses this worker with, if
-    /// it does; `None` also when its parked jobs were not counted.
+    /// The reason the dispatcher gives this worker no jobs, if it does:
+    /// set aside after failed passes, or [`worker_accepts_dispatch`]'s
+    /// refusal; `None` also when its parked jobs were not counted.
     pub fn dispatch_refusal_reason(&self) -> Option<&'static str> {
+        if self.parked_for_failures {
+            return Some(refusal::PARKED_AFTER_FAILED_PASSES);
+        }
         self.parked_jobs.and_then(dispatch_refusal_reason)
     }
 }
@@ -530,6 +538,7 @@ fn view(
         connected,
         worker,
         parked_jobs: None,
+        parked_for_failures: false,
     }
 }
 
@@ -560,6 +569,7 @@ impl AppUseCase {
             .await?;
         let mut view = view(worker, live.get(id), &latest, Utc::now());
         view.parked_jobs = Some(parked);
+        view.parked_for_failures = self.transcode_queue().worker_parked_for_failures(id);
         Ok(view)
     }
 
@@ -589,6 +599,7 @@ impl AppUseCase {
         };
         let latest = self.services.config.transcode_worker_releases.latest();
         let live = self.services.config.transcode_worker_connections.live();
+        let queue = self.transcode_queue();
         let now = Utc::now();
         let workers = self
             .services
@@ -602,8 +613,10 @@ impl AppUseCase {
                 let parked_jobs = parked
                     .as_ref()
                     .map(|counts| counts.get(&worker.id).copied().unwrap_or(0));
+                let parked_for_failures = queue.worker_parked_for_failures(&worker.id);
                 let mut view = view(worker, live, &latest, now);
                 view.parked_jobs = parked_jobs;
+                view.parked_for_failures = parked_for_failures;
                 view
             })
             .collect();
@@ -626,6 +639,7 @@ impl AppUseCase {
             .await?;
         let latest = self.services.config.transcode_worker_releases.latest();
         let live = self.services.config.transcode_worker_connections.live();
+        let queue = self.transcode_queue();
         let now = Utc::now();
         Ok(self
             .services
@@ -636,9 +650,11 @@ impl AppUseCase {
             .into_iter()
             .map(|worker| {
                 let parked_jobs = parked.get(&worker.id).copied().unwrap_or(0);
+                let parked_for_failures = queue.worker_parked_for_failures(&worker.id);
                 let live = live.get(&worker.id);
                 let mut view = view(worker, live, &latest, now);
                 view.parked_jobs = Some(parked_jobs);
+                view.parked_for_failures = parked_for_failures;
                 view
             })
             .collect())
@@ -881,6 +897,13 @@ impl AppUseCase {
                 },
             )
             .await
+    }
+
+    /// A worker checked in: it probed its ffmpeg and hardware again, so the
+    /// dispatcher forgets the passes it failed and may give it jobs again.
+    /// Called by the link for every check-in, recorded or not; no write.
+    pub fn transcode_worker_probed(&self, worker_id: &str) {
+        self.transcode_queue().clear_failed_passes(worker_id);
     }
 
     /// Keep what a worker's ffmpeg and hardware can do, from its check-in.

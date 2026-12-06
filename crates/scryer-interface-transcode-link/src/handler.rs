@@ -248,6 +248,7 @@ impl LinkHandler {
     ) -> Result<(), LinkError> {
         let bytes = read_body(body, MAX_CHECKIN).await?;
         let check_in = CheckIn::decode_for(&bytes, who)?;
+        self.app.transcode_worker_probed(&worker.worker_id);
         let record = convert::check_in(&check_in);
         let version = check_in.worker_version.to_string();
         let protocol = WorkerProtocolRange {

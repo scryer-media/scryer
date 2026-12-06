@@ -14991,6 +14991,7 @@ const en: LocaleDictionary = {
   "transcoding.workers.standing.tooNew": "Too new for this Scryer; update Scryer",
   "transcoding.workers.standing.latestUnknown": "Latest version unknown",
   "transcoding.refusal.tooManyParkedJobs": "Given no jobs: this worker holds too many parked jobs. Release them so it can take jobs again.",
+  "transcoding.refusal.parkedAfterFailedPasses": "Given no jobs: this worker failed several passes in a row on different jobs. It gets jobs again after its next check-in.",
   "transcoding.refusal.parkedJobNotFound": "The worker no longer holds this parked job.",
   "transcoding.workers.parkedBadge": "Parked jobs: {{count}}",
   "transcoding.workers.parkedJobs": "Parked jobs",

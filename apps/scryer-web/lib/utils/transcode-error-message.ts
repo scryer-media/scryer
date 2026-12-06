@@ -51,6 +51,8 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.tooManyParkedJobs",
   TRANSCODE_WORKER_PARKED_JOB_NOT_FOUND:
     "transcoding.refusal.parkedJobNotFound",
+  TRANSCODE_WORKER_PARKED_AFTER_FAILED_PASSES:
+    "transcoding.refusal.parkedAfterFailedPasses",
   // Storage mappings (`transcoding/storage_mappings/refusal.rs`).
   TRANSCODE_STORAGE_MAPPING_TOO_MANY: "transcoding.refusal.mappingTooMany",
   TRANSCODE_STORAGE_MAPPING_PATH_REQUIRED:
