@@ -16,6 +16,7 @@
 //! is revoked or removed, and by housekeeping once they expire.
 
 pub mod capabilities;
+pub mod capabilities_from_link;
 pub mod check_in;
 pub mod ffmpeg;
 pub mod metrics;

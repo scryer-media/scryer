@@ -15,6 +15,7 @@ use crate::AppResult;
 use crate::transcoding::ssh_hosts::executor::SshFfmpegProbe;
 use crate::transcoding::ssh_hosts::{self, MAX_SSH_HOSTS, TranscodeSshHost};
 use crate::transcoding::storage_mappings::StorageMapping;
+use crate::transcoding::workers::WorkerCapabilities;
 
 /// One executor, by kind and id.
 #[derive(Clone, Debug, PartialEq, Eq, Hash)]
@@ -85,7 +86,15 @@ pub trait TranscodeExecutorRepository: Send + Sync {
     /// Refuses an unknown id.
     async fn record_ssh_host_probe(&self, id: &str, probe: &SshFfmpegProbe) -> AppResult<()>;
     /// The last probe of each of these SSH hosts that has one, by host id.
+    /// The last probe of each of these SSH hosts that has one, by host id,
+    /// without what the host's ffmpeg can do.
     async fn ssh_host_probes(&self, ids: &[String]) -> AppResult<HashMap<String, SshFfmpegProbe>>;
+    /// What each of these SSH hosts' ffmpeg could do at its last probe, for
+    /// the hosts whose probe ran ffmpeg, by host id.
+    async fn ssh_host_probe_capabilities(
+        &self,
+        ids: &[String],
+    ) -> AppResult<HashMap<String, WorkerCapabilities>>;
 }
 
 /// Executors kept in memory, for tests and an instance with no database. It
@@ -246,7 +255,27 @@ impl TranscodeExecutorRepository for InMemoryTranscodeExecutorRepository {
         let probes = self.probes.lock().await;
         Ok(ids
             .iter()
-            .filter_map(|id| probes.get(id).map(|probe| (id.clone(), probe.clone())))
+            .filter_map(|id| {
+                probes.get(id).map(|probe| {
+                    let mut probe = probe.clone();
+                    probe.facts.capabilities = None;
+                    (id.clone(), probe)
+                })
+            })
+            .collect())
+    }
+
+    async fn ssh_host_probe_capabilities(
+        &self,
+        ids: &[String],
+    ) -> AppResult<HashMap<String, WorkerCapabilities>> {
+        let probes = self.probes.lock().await;
+        Ok(ids
+            .iter()
+            .filter_map(|id| {
+                let capabilities = probes.get(id)?.facts.capabilities.clone()?;
+                Some((id.clone(), capabilities))
+            })
             .collect())
     }
 }

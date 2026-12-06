@@ -12,6 +12,15 @@
 //! A command's standard output and standard error are always read on
 //! separate tasks, because a reader that falls behind on one channel holds
 //! back every channel of the connection.
+//!
+//! Once `ffmpeg -version` has run, the probe reads what the build can do
+//! with the worker link's own reader ([`scryer_transcode_link::listings`]):
+//! the nine listings, then the encoder help for each encoder a pass may
+//! name, a few commands at a time on the host's one connection. A listing
+//! that fails, runs past its time limit or prints too much is named as
+//! unavailable; the probe still completes. The host is read as Linux, since
+//! its record names no system. Nothing probes the host's devices, so no
+//! hardware path is proven and none is offered.
 
 use std::future::Future;
 use std::pin::Pin;
@@ -21,6 +30,9 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
+use scryer_transcode_command::Os;
+use scryer_transcode_link::checkin::FfmpegSource as LinkFfmpegSource;
+use scryer_transcode_link::listings::{self, LISTINGS, Listings, MAX_LISTING, Output, Query};
 use scryer_tunnel::{
     ForwardedConnection, RemoteExit, RemoteOutput, SshTunnelProvider, TunnelError,
 };
@@ -34,6 +46,7 @@ use super::{SshExecutorTarget, SshTranscodeExecutor, TranscodeSshHost};
 use crate::transcoding::workers::capabilities::{
     WorkerCapabilities, WorkerFfmpegCapabilities, WorkerFfmpegListing,
 };
+use crate::transcoding::workers::capabilities_from_link::ffmpeg_capabilities;
 use crate::{AppError, AppResult, ProxyConfigRepository, RefusalFact};
 
 /// How long a probe may take, connection included, unless told otherwise.
@@ -42,6 +55,12 @@ pub const DEFAULT_PROBE_TIMEOUT: Duration = Duration::from_secs(60);
 /// error. Far beyond anything `ffmpeg -version` prints; output past it ends
 /// the probe with [`refusal::PROBE_OUTPUT_TOO_LARGE`].
 pub const DEFAULT_PROBE_MAX_OUTPUT_BYTES: usize = 16 * 1024 * 1024;
+/// How long one listing command may run unless told otherwise. One that runs
+/// past it is ended and named as unavailable.
+pub const DEFAULT_LISTING_TIMEOUT: Duration = Duration::from_secs(20);
+/// How many listing commands a probe runs at once on the host's one SSH
+/// connection.
+pub const LISTING_CONCURRENCY: usize = 4;
 /// The longest version line kept, in characters.
 pub const MAX_VERSION_LINE_CHARS: usize = 512;
 /// The start of the name of the file the scratch check creates and removes:
@@ -273,6 +292,9 @@ pub struct SshProbeLimits {
     pub timeout: Duration,
     /// Per command and per stream.
     pub max_output_bytes: usize,
+    /// Each listing command, after `-version` and the scratch check. The
+    /// listings run after the probe's own time bound, each under this one.
+    pub listing_timeout: Duration,
 }
 
 impl Default for SshProbeLimits {
@@ -280,6 +302,7 @@ impl Default for SshProbeLimits {
         Self {
             timeout: DEFAULT_PROBE_TIMEOUT,
             max_output_bytes: DEFAULT_PROBE_MAX_OUTPUT_BYTES,
+            listing_timeout: DEFAULT_LISTING_TIMEOUT,
         }
     }
 }
@@ -317,8 +340,10 @@ pub struct SshProbeFacts {
     /// The time bound the probe went past, in seconds.
     pub timeout_seconds: Option<u64>,
     pub scratch: ScratchCheck,
-    /// What the host's ffmpeg can do. Only `ffmpeg -version` is read, so
-    /// every listing is named in `ffmpeg.unavailable`; no encoder is offered.
+    /// What the host's ffmpeg can do, from its listings; `None` when ffmpeg
+    /// did not run. Kept beside the probe, not in its document, and read
+    /// only when asked for.
+    #[serde(skip)]
     pub capabilities: Option<WorkerCapabilities>,
 }
 
@@ -344,6 +369,30 @@ impl SshFfmpegProbe {
         serde_json::to_string(&self.facts).map_err(|error| {
             AppError::Repository(format!("could not encode an SSH host probe: {error}"))
         })
+    }
+
+    /// What the host's ffmpeg can do, as stored beside the probe; `None`
+    /// when the probe did not run ffmpeg.
+    pub fn capabilities_json(&self) -> AppResult<Option<String>> {
+        self.facts
+            .capabilities
+            .as_ref()
+            .map(serde_json::to_string)
+            .transpose()
+            .map_err(|error| {
+                AppError::Repository(format!(
+                    "could not encode an SSH host's ffmpeg capabilities: {error}"
+                ))
+            })
+    }
+
+    /// Stored capabilities. A document this build cannot read gives none.
+    pub fn capabilities_from_stored(json: &str) -> Option<WorkerCapabilities> {
+        serde_json::from_str(json)
+            .inspect_err(|error| {
+                warn!(%error, "stored SSH host capabilities could not be read; they are dropped");
+            })
+            .ok()
     }
 
     /// A stored probe. A document this build cannot read keeps the result
@@ -431,7 +480,7 @@ impl ProxySshTranscodeExecutor {
         let session = self.session(host).await?;
         let probed_at = Utc::now();
         let limits = self.limits;
-        let outcome = tokio::time::timeout(
+        let mut outcome = tokio::time::timeout(
             limits.timeout,
             probe_host(&session, host, limits.max_output_bytes),
         )
@@ -447,8 +496,14 @@ impl ProxySshTranscodeExecutor {
                     timeout_seconds: Some(limits.timeout.as_secs()),
                     ..SshProbeFacts::default()
                 },
+                None,
             )
         });
+        if let Some(version) = outcome.version_stdout.take() {
+            outcome.facts.capabilities = Some(
+                read_capabilities(session.provider(), host, &version, limits.listing_timeout).await,
+            );
+        }
         Ok(SshFfmpegProbe {
             probed_at,
             reason: outcome.reason.map(str::to_string),
@@ -485,14 +540,23 @@ struct ProbeOutcome {
     reason: Option<&'static str>,
     message: Option<String>,
     facts: SshProbeFacts,
+    /// What `ffmpeg -version` printed, when it ran and exited 0: the
+    /// listings are read after it.
+    version_stdout: Option<Vec<u8>>,
 }
 
 impl ProbeOutcome {
-    fn failed(reason: &'static str, message: impl Into<String>, facts: SshProbeFacts) -> Self {
+    fn failed(
+        reason: &'static str,
+        message: impl Into<String>,
+        facts: SshProbeFacts,
+        version_stdout: Option<Vec<u8>>,
+    ) -> Self {
         Self {
             reason: Some(reason),
             message: Some(message.into()),
             facts,
+            version_stdout,
         }
     }
 
@@ -505,8 +569,11 @@ impl ProbeOutcome {
                     max_output_bytes: Some(max_output_bytes as u64),
                     ..facts
                 },
+                None,
             ),
-            CaptureError::Failed(failure) => Self::failed(failure.reason(), failure.message, facts),
+            CaptureError::Failed(failure) => {
+                Self::failed(failure.reason(), failure.message, facts, None)
+            }
         }
     }
 }
@@ -563,13 +630,14 @@ async fn probe_host(
             },
             _ => SshProbeFacts::default(),
         };
-        return ProbeOutcome::failed(reason, message, facts);
+        return ProbeOutcome::failed(reason, message, facts, None);
     }
     let Some(version) = version_line(&ran.stdout) else {
         return ProbeOutcome::failed(
             refusal::FFMPEG_NO_VERSION,
             "ffmpeg ran and printed no version line.",
             SshProbeFacts::default(),
+            None,
         );
     };
     let mut facts = SshProbeFacts {
@@ -577,26 +645,208 @@ async fn probe_host(
         capabilities: Some(version_only_capabilities()),
         ..SshProbeFacts::default()
     };
+    let version_stdout = Some(ran.stdout);
     match check_scratch(provider, &host.scratch_dir, max_output_bytes).await {
         Ok(scratch) => facts.scratch = scratch,
-        Err(error) => return ProbeOutcome::from_capture(error, max_output_bytes, facts),
+        Err(error) => {
+            return ProbeOutcome {
+                version_stdout,
+                ..ProbeOutcome::from_capture(error, max_output_bytes, facts)
+            };
+        }
     }
     match facts.scratch {
         ScratchCheck::Missing => ProbeOutcome::failed(
             refusal::SCRATCH_DIR_MISSING,
             "The scratch folder is not a folder on the host.",
             facts,
+            version_stdout,
         ),
         ScratchCheck::NotWritable => ProbeOutcome::failed(
             refusal::SCRATCH_DIR_NOT_WRITABLE,
             "A file could not be created in the scratch folder on the host.",
             facts,
+            version_stdout,
         ),
         ScratchCheck::Writable | ScratchCheck::NotChecked => ProbeOutcome {
             reason: None,
             message: None,
             facts,
+            version_stdout,
         },
+    }
+}
+
+/// What one listing command printed and how it exited.
+struct ListingRun {
+    success: bool,
+    /// At most [`MAX_LISTING`]` + 1` bytes.
+    stdout: Vec<u8>,
+}
+
+impl ListingRun {
+    fn output(&self) -> Output<'_> {
+        Output {
+            success: self.success,
+            stdout: &self.stdout,
+        }
+    }
+}
+
+/// What the host's ffmpeg can do, read from its listings with the worker
+/// link's reader, after `-version` printed `version_stdout`.
+async fn read_capabilities(
+    provider: &SshTunnelProvider,
+    host: &TranscodeSshHost,
+    version_stdout: &[u8],
+    limit: Duration,
+) -> WorkerCapabilities {
+    let Ok(version) = listings::read_version(Some(Output {
+        success: true,
+        stdout: version_stdout,
+    })) else {
+        return version_only_capabilities();
+    };
+    // The host record names no system; SSH hosts are read as Linux.
+    let dialect = version.dialect(Os::Linux);
+    let runs = run_listings(provider, &host.ffmpeg_path, &LISTINGS, limit).await;
+    let mut read = Listings {
+        encoders: Err(listings::Unavailable::NotRun),
+        decoders: Err(listings::Unavailable::NotRun),
+        hwaccels: Err(listings::Unavailable::NotRun),
+        demuxers: Err(listings::Unavailable::NotRun),
+        muxers: Err(listings::Unavailable::NotRun),
+        filters: Err(listings::Unavailable::NotRun),
+        bitstream_filters: Err(listings::Unavailable::NotRun),
+        protocols: Err(listings::Unavailable::NotRun),
+        build_configuration: Err(listings::Unavailable::NotRun),
+        encoder_help: Vec::new(),
+    };
+    for (query, run) in LISTINGS.iter().zip(&runs) {
+        let out = run.as_ref().map(ListingRun::output);
+        match query {
+            Query::Encoders => read.encoders = listings::read_encoders(out),
+            Query::Decoders => read.decoders = listings::read_decoders(out),
+            Query::Hwaccels => read.hwaccels = listings::read_hwaccels(out),
+            Query::Demuxers => read.demuxers = listings::read_demuxers(out),
+            Query::Muxers => read.muxers = listings::read_muxers(out),
+            Query::Filters => read.filters = listings::read_filters(out),
+            Query::BitstreamFilters => {
+                read.bitstream_filters = listings::read_bitstream_filters(out);
+            }
+            Query::Protocols => read.protocols = listings::read_protocols(out),
+            Query::BuildConf => {
+                read.build_configuration = listings::read_build_configuration(out);
+            }
+            Query::Version | Query::EncoderHelp(..) => {}
+        }
+    }
+    let help = listings::encoder_help_queries(
+        dialect.as_ref(),
+        read.encoders.as_deref().unwrap_or_default(),
+    );
+    let help_runs = run_listings(provider, &host.ffmpeg_path, &help, limit).await;
+    read.encoder_help = help
+        .iter()
+        .zip(&help_runs)
+        .map(|(query, run)| {
+            listings::read_encoder_help(*query, run.as_ref().map(ListingRun::output))
+        })
+        .collect();
+    let source = if host.ffmpeg_path.starts_with('/') {
+        LinkFfmpegSource::Operator
+    } else {
+        LinkFfmpegSource::Path
+    };
+    let assembled = listings::assemble(source, &version, read);
+    WorkerCapabilities {
+        ffmpeg: ffmpeg_capabilities(&assembled.ffmpeg.capabilities),
+        hwaccels: if assembled.ffmpeg.found {
+            assembled.hwaccels
+        } else {
+            Vec::new()
+        },
+        ..WorkerCapabilities::default()
+    }
+}
+
+/// Run each query against the host's ffmpeg, [`LISTING_CONCURRENCY`] at a
+/// time, and give what each printed in the queries' order.
+async fn run_listings(
+    provider: &SshTunnelProvider,
+    ffmpeg_path: &str,
+    queries: &[Query],
+    limit: Duration,
+) -> Vec<Option<ListingRun>> {
+    use futures_util::stream::{self, StreamExt};
+    // The futures are built first so the stream holds no closure: a
+    // closure's borrow here makes the probe's future not `Send`.
+    let mut runs = Vec::with_capacity(queries.len());
+    for query in queries {
+        let mut argv = vec![ffmpeg_path.to_string()];
+        argv.extend(query.args());
+        runs.push(run_listing(provider, argv, limit));
+    }
+    stream::iter(runs)
+        .buffered(LISTING_CONCURRENCY)
+        .collect()
+        .await
+}
+
+/// Run one listing command: standard output kept up to [`MAX_LISTING`]` +
+/// 1` bytes and the rest read and dropped, standard error read and dropped.
+/// `None` when it did not start, or did not finish within `limit`; it is
+/// then ended.
+async fn run_listing(
+    provider: &SshTunnelProvider,
+    argv: Vec<String>,
+    limit: Duration,
+) -> Option<ListingRun> {
+    let deadline = tokio::time::Instant::now() + limit;
+    let mut command = tokio::time::timeout_at(deadline, provider.exec(&argv))
+        .await
+        .ok()?
+        .ok()?;
+    drop(command.stdin.take());
+    let (Some(stdout), Some(stderr)) = (command.stdout.take(), command.stderr.take()) else {
+        return None;
+    };
+    let out = AbortOnDrop::spawn(read_capped(stdout, MAX_LISTING + 1));
+    let err = AbortOnDrop::spawn(read_capped(stderr, 0));
+    let finished = tokio::time::timeout_at(deadline, async {
+        let stdout = out.await.unwrap_or_default();
+        let _ = err.await;
+        let exit = command.wait().await;
+        (stdout, exit)
+    })
+    .await;
+    match finished {
+        Ok((stdout, Ok(exit))) => Some(ListingRun {
+            success: exit == RemoteExit::Status(0),
+            stdout,
+        }),
+        Ok((_, Err(_))) => None,
+        Err(_) => {
+            let _ = command.terminate().await;
+            None
+        }
+    }
+}
+
+/// Read a stream to its end, keeping its first `keep` bytes and dropping
+/// the rest. A stream cut short gives what was kept.
+async fn read_capped(mut stream: RemoteOutput, keep: usize) -> Vec<u8> {
+    let mut kept = Vec::new();
+    let mut buffer = vec![0u8; 32 * 1024];
+    loop {
+        let Ok(read) = stream.read(&mut buffer).await else {
+            return kept;
+        };
+        if read == 0 {
+            return kept;
+        }
+        let room = keep.saturating_sub(kept.len()).min(read);
+        kept.extend_from_slice(&buffer[..room]);
     }
 }
 

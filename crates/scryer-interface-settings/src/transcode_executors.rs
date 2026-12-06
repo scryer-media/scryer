@@ -6,6 +6,7 @@ use scryer_application::transcoding::executors::ExecutorRef;
 use scryer_application::transcoding::ssh_hosts::executor::{ScratchCheck, SshFfmpegProbe};
 use scryer_application::transcoding::ssh_hosts::{TranscodeSshHostInput, TranscodeSshHostView};
 use scryer_application::transcoding::storage_mappings::{StorageMapping, StorageMappingInput};
+use scryer_application::transcoding::workers::WorkerCapabilities;
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 
 use crate::transcode_worker_capabilities::TranscodeWorkerCapabilitiesPayload;
@@ -82,51 +83,81 @@ impl From<ScratchCheck> for TranscodeSshScratchCheckValue {
     }
 }
 
-/// A probe of an SSH host: it runs `ffmpeg -version` over SSH and checks
-/// the scratch folder.
-pub struct TranscodeSshHostProbePayload(SshFfmpegProbe);
+/// Where a probe's capabilities come from.
+enum ProbeCapabilities {
+    /// In hand: from a probe that just ran, or read ahead for a list.
+    Known(Option<WorkerCapabilities>),
+    /// Kept beside this host's stored probe, read when asked for.
+    Stored(String),
+}
+
+/// A probe of an SSH host: it runs `ffmpeg -version` and ffmpeg's listings
+/// over SSH and checks the scratch folder.
+pub struct TranscodeSshHostProbePayload {
+    probe: SshFfmpegProbe,
+    capabilities: ProbeCapabilities,
+}
+
+impl TranscodeSshHostProbePayload {
+    /// A probe that just ran, with what it found.
+    fn fresh(mut probe: SshFfmpegProbe) -> Self {
+        let capabilities = ProbeCapabilities::Known(probe.facts.capabilities.take());
+        Self {
+            probe,
+            capabilities,
+        }
+    }
+
+    /// A host's stored probe, whose capabilities are read when asked for.
+    fn stored(host_id: String, probe: SshFfmpegProbe) -> Self {
+        Self {
+            probe,
+            capabilities: ProbeCapabilities::Stored(host_id),
+        }
+    }
+}
 
 #[Object(name = "TranscodeSshHostProbe")]
 impl TranscodeSshHostProbePayload {
     async fn probed_at(&self) -> DateTime<Utc> {
-        self.0.probed_at
+        self.probe.probed_at
     }
 
     /// Whether every check passed.
     async fn ok(&self) -> bool {
-        self.0.ok()
+        self.probe.ok()
     }
 
     /// The stable code of the first check that failed (a
     /// `TRANSCODE_SSH_HOST_*` reason); null when every check passed.
     async fn reason(&self) -> Option<&str> {
-        self.0.reason.as_deref()
+        self.probe.reason.as_deref()
     }
 
     /// The sentence for that failure.
     async fn message(&self) -> Option<&str> {
-        self.0.message.as_deref()
+        self.probe.message.as_deref()
     }
 
     /// The first line `ffmpeg -version` printed.
     async fn ffmpeg_version(&self) -> Option<&str> {
-        self.0.facts.ffmpeg_version.as_deref()
+        self.probe.facts.ffmpeg_version.as_deref()
     }
 
     /// The status ffmpeg exited with, when that was the failure.
     async fn exit_status(&self) -> Option<i64> {
-        self.0.facts.exit_status.map(i64::from)
+        self.probe.facts.exit_status.map(i64::from)
     }
 
     /// The signal that ended ffmpeg, without the `SIG` prefix, when that was
     /// the failure.
     async fn signal(&self) -> Option<&str> {
-        self.0.facts.signal.as_deref()
+        self.probe.facts.signal.as_deref()
     }
 
     /// The output bound a probe command went past, in bytes.
     async fn max_output_bytes(&self) -> Option<i64> {
-        self.0
+        self.probe
             .facts
             .max_output_bytes
             .map(|bytes| i64::try_from(bytes).unwrap_or(i64::MAX))
@@ -134,21 +165,35 @@ impl TranscodeSshHostProbePayload {
 
     /// The time bound the probe went past, in seconds.
     async fn timeout_seconds(&self) -> Option<i64> {
-        self.0
+        self.probe
             .facts
             .timeout_seconds
             .map(|seconds| i64::try_from(seconds).unwrap_or(i64::MAX))
     }
 
     async fn scratch_check(&self) -> TranscodeSshScratchCheckValue {
-        self.0.facts.scratch.into()
+        self.probe.facts.scratch.into()
     }
 
-    /// What the host's ffmpeg can do, from a probe that ran it. Only
-    /// `ffmpeg -version` is read, so every listing is named in
-    /// `ffmpeg.unavailable`.
-    async fn capabilities(&self) -> Option<TranscodeWorkerCapabilitiesPayload> {
-        self.0.facts.capabilities.clone().map(Into::into)
+    /// What the host's ffmpeg can do, from a probe that ran it: its
+    /// version, listings and encoder options. A listing that could not be
+    /// read is named in `ffmpeg.unavailable`. No hardware is probed on an
+    /// SSH host, so no hardware path is offered. Read only when asked for.
+    async fn capabilities(
+        &self,
+        ctx: &Context<'_>,
+    ) -> GqlResult<Option<TranscodeWorkerCapabilitiesPayload>> {
+        let id = match &self.capabilities {
+            ProbeCapabilities::Known(known) => return Ok(known.clone().map(Into::into)),
+            ProbeCapabilities::Stored(id) => id,
+        };
+        let app = app_from_ctx(ctx)?;
+        let actor = actor_from_ctx(ctx)?;
+        let mut found = app
+            .transcode_ssh_host_probe_capabilities(&actor, std::slice::from_ref(id))
+            .await
+            .map_err(to_gql_error)?;
+        Ok(found.remove(id).map(Into::into))
     }
 }
 
@@ -176,6 +221,9 @@ pub struct TranscodeSshHostPayload {
     /// The last probe, read ahead for a list; `None` when not read.
     #[graphql(skip)]
     preloaded_probe: Option<Option<SshFfmpegProbe>>,
+    /// Its capabilities, read ahead for a list; `None` when not read.
+    #[graphql(skip)]
+    preloaded_capabilities: Option<Option<WorkerCapabilities>>,
 }
 
 #[ComplexObject]
@@ -187,7 +235,16 @@ impl TranscodeSshHostPayload {
         ctx: &Context<'_>,
     ) -> GqlResult<Option<TranscodeSshHostProbePayload>> {
         if let Some(preloaded) = &self.preloaded_probe {
-            return Ok(preloaded.clone().map(TranscodeSshHostProbePayload));
+            let id = self.id.to_string();
+            return Ok(preloaded
+                .clone()
+                .map(|probe| match &self.preloaded_capabilities {
+                    Some(capabilities) => TranscodeSshHostProbePayload {
+                        probe,
+                        capabilities: ProbeCapabilities::Known(capabilities.clone()),
+                    },
+                    None => TranscodeSshHostProbePayload::stored(id, probe),
+                }));
         }
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
@@ -196,7 +253,9 @@ impl TranscodeSshHostPayload {
             .transcode_ssh_host_probes(&actor, std::slice::from_ref(&id))
             .await
             .map_err(to_gql_error)?;
-        Ok(found.remove(&id).map(TranscodeSshHostProbePayload))
+        Ok(found
+            .remove(&id)
+            .map(|probe| TranscodeSshHostProbePayload::stored(id, probe)))
     }
 }
 
@@ -215,6 +274,7 @@ impl From<TranscodeSshHostView> for TranscodeSshHostPayload {
             created_at: host.created_at,
             updated_at: host.updated_at,
             preloaded_probe: None,
+            preloaded_capabilities: None,
         }
     }
 }
@@ -263,7 +323,8 @@ impl TranscodeExecutorQueries {
             .map(|hosts| hosts.into_iter().map(Into::into).collect())
             .map_err(to_gql_error)?;
         // One read for every host's last probe, and only when asked for.
-        if ctx.look_ahead().field("lastProbe").exists() {
+        let last_probe = ctx.look_ahead().field("lastProbe");
+        if last_probe.exists() {
             let ids = hosts
                 .iter()
                 .map(|host| host.id.to_string())
@@ -272,8 +333,20 @@ impl TranscodeExecutorQueries {
                 .transcode_ssh_host_probes(&actor, &ids)
                 .await
                 .map_err(to_gql_error)?;
+            let mut capabilities = if last_probe.field("capabilities").exists() {
+                Some(
+                    app.transcode_ssh_host_probe_capabilities(&actor, &ids)
+                        .await
+                        .map_err(to_gql_error)?,
+                )
+            } else {
+                None
+            };
             for host in &mut hosts {
                 host.preloaded_probe = Some(found.remove(host.id.as_str()));
+                host.preloaded_capabilities = capabilities
+                    .as_mut()
+                    .map(|found| found.remove(host.id.as_str()));
             }
         }
         Ok(hosts)
@@ -292,7 +365,9 @@ impl TranscodeExecutorQueries {
             .transcode_ssh_host_probes(&actor, std::slice::from_ref(&id))
             .await
             .map_err(to_gql_error)?;
-        Ok(found.remove(&id).map(TranscodeSshHostProbePayload))
+        Ok(found
+            .remove(&id)
+            .map(|probe| TranscodeSshHostProbePayload::stored(id, probe)))
     }
 
     /// A transcode executor's storage mappings, in the order they were saved.
@@ -401,7 +476,7 @@ impl TranscodeExecutorMutations {
         let actor = actor_from_ctx(ctx)?;
         app.probe_transcode_ssh_host(&actor, id.as_str())
             .await
-            .map(TranscodeSshHostProbePayload)
+            .map(TranscodeSshHostProbePayload::fresh)
             .map_err(to_gql_error)
     }
 

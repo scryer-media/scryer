@@ -9,6 +9,7 @@ use scryer_application::transcoding::ssh_hosts::{
     MAX_SSH_HOSTS, TranscodeSshHost, limit_reached, name_taken, not_found,
 };
 use scryer_application::transcoding::storage_mappings::StorageMapping;
+use scryer_application::transcoding::workers::capabilities::WorkerCapabilities;
 
 use crate::queries::sql_runtime::{SqlArg, SqlExec, SqlRow, SqlRuntime, StoreDatastore};
 
@@ -312,6 +313,7 @@ impl TranscodeExecutorRepository for TranscodeExecutorStore {
     async fn record_ssh_host_probe(&self, id: &str, probe: &SshFfmpegProbe) -> AppResult<()> {
         let id = id.to_string();
         let facts_json = probe.facts_json()?;
+        let capabilities_json = probe.capabilities_json()?;
         let probe = probe.clone();
         SqlRuntime::run_in_transaction(
             &self.datastore,
@@ -319,6 +321,7 @@ impl TranscodeExecutorRepository for TranscodeExecutorStore {
             move |tx| {
                 let id = id.clone();
                 let facts_json = facts_json.clone();
+                let capabilities_json = capabilities_json.clone();
                 let probe = probe.clone();
                 Box::pin(async move {
                     // The host's row is read inside the transaction, so a removal
@@ -335,19 +338,22 @@ impl TranscodeExecutorRepository for TranscodeExecutorStore {
                     SqlRuntime::execute(
                         SqlExec::Tx(tx),
                         "INSERT INTO transcode_ssh_host_probes
-                         (ssh_host_id, probed_at, reason, message, probe_json)
-                     VALUES ({}, {}, {}, {}, {})
+                         (ssh_host_id, probed_at, reason, message, probe_json,
+                          capabilities_json)
+                     VALUES ({}, {}, {}, {}, {}, {})
                      ON CONFLICT (ssh_host_id) DO UPDATE SET
                          probed_at = excluded.probed_at,
                          reason = excluded.reason,
                          message = excluded.message,
-                         probe_json = excluded.probe_json",
+                         probe_json = excluded.probe_json,
+                         capabilities_json = excluded.capabilities_json",
                         &[
                             SqlArg::Text(id),
                             SqlArg::Timestamp(probe.probed_at),
                             SqlArg::OptText(probe.reason),
                             SqlArg::OptText(probe.message),
                             SqlArg::Text(facts_json),
+                            SqlArg::OptText(capabilities_json),
                         ],
                     )
                     .await?;
@@ -381,6 +387,34 @@ impl TranscodeExecutorRepository for TranscodeExecutorStore {
                         &row.text("probe_json")?,
                     ),
                 );
+            }
+        }
+        Ok(found)
+    }
+
+    async fn ssh_host_probe_capabilities(
+        &self,
+        ids: &[String],
+    ) -> AppResult<HashMap<String, WorkerCapabilities>> {
+        let mut found = HashMap::new();
+        for chunk in ids.chunks(PROBE_READ_CHUNK) {
+            let placeholders = vec!["{}"; chunk.len()].join(", ");
+            let rows = SqlRuntime::fetch_all(
+                self.datastore.read_exec(),
+                &format!(
+                    "SELECT ssh_host_id, capabilities_json
+                     FROM transcode_ssh_host_probes
+                     WHERE ssh_host_id IN ({placeholders}) AND capabilities_json IS NOT NULL"
+                ),
+                &chunk.iter().cloned().map(SqlArg::Text).collect::<Vec<_>>(),
+            )
+            .await?;
+            for row in &rows {
+                if let Some(capabilities) =
+                    SshFfmpegProbe::capabilities_from_stored(&row.text("capabilities_json")?)
+                {
+                    found.insert(row.text("ssh_host_id")?, capabilities);
+                }
             }
         }
         Ok(found)

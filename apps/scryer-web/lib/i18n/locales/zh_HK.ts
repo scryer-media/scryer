@@ -13799,7 +13799,7 @@ const zh_HK: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "移除 {{name}}？",
   "transcoding.sshHosts.removeHelp": "該主機及其儲存對應會從此清單中移除。主機上的內容不會改變。",
   "transcoding.sshHosts.test": "測試",
-  "transcoding.sshHosts.capabilitiesHelp": "此主機的 ffmpeg 在上次測試時回報的內容。目前只讀取其版本。",
+  "transcoding.sshHosts.capabilitiesHelp": "此主機的 ffmpeg 在上次測試時回報的內容：建置、清單和編碼器選項。不會探測 SSH 主機的硬件。",
   "transcoding.sshHosts.neverTested": "尚未測試。",
   "transcoding.sshHosts.lastTestPassed": "上次測試通過 {{time}}：{{version}}",
   "transcoding.sshHosts.lastTestFailed": "上次測試失敗 {{time}}：{{problem}}",

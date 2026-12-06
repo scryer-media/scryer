@@ -15438,7 +15438,7 @@ const nl: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "{{name}} verwijderen?",
   "transcoding.sshHosts.removeHelp": "De host en zijn opslagkoppelingen verdwijnen uit deze lijst. Op de host verandert niets.",
   "transcoding.sshHosts.test": "Testen",
-  "transcoding.sshHosts.capabilitiesHelp": "Wat de ffmpeg van deze host bij de laatste test meldde. Voorlopig wordt alleen de versie gelezen.",
+  "transcoding.sshHosts.capabilitiesHelp": "Wat de ffmpeg van deze host bij de laatste test meldde: de build, de lijsten en de encoderopties. Hardware wordt op SSH-hosts niet onderzocht.",
   "transcoding.sshHosts.neverTested": "Nog niet getest.",
   "transcoding.sshHosts.lastTestPassed": "Laatste test geslaagd {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "Laatste test mislukt {{time}}: {{problem}}",

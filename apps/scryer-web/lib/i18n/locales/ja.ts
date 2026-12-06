@@ -15302,7 +15302,7 @@ const ja: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "{{name}} を削除しますか？",
   "transcoding.sshHosts.removeHelp": "ホストとそのストレージマッピングがこの一覧から外れます。ホスト上では何も変更されません。",
   "transcoding.sshHosts.test": "テスト",
-  "transcoding.sshHosts.capabilitiesHelp": "このホストの ffmpeg が前回のテストで報告した内容です。現時点ではバージョンのみを読み取ります。",
+  "transcoding.sshHosts.capabilitiesHelp": "このホストの ffmpeg が前回のテストで報告した内容です（ビルド、一覧、エンコーダーのオプション）。SSH ホストではハードウェアを調べません。",
   "transcoding.sshHosts.neverTested": "まだテストしていません。",
   "transcoding.sshHosts.lastTestPassed": "前回のテストは合格 {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "前回のテストは失敗 {{time}}: {{problem}}",

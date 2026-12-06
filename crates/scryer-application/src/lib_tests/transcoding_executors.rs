@@ -591,7 +591,16 @@ async fn probing_an_ssh_host_keeps_the_result_for_the_list() {
         .transcode_ssh_host_probes(&f.admin, std::slice::from_ref(&view.host.id))
         .await
         .expect("read");
-    assert_eq!(stored.get(&view.host.id), Some(&probe));
+    // The probe reads back without its capabilities, which are read apart.
+    let mut without = probe.clone();
+    let capabilities = without.facts.capabilities.take().expect("capabilities");
+    assert_eq!(stored.get(&view.host.id), Some(&without));
+    let kept = f
+        .app
+        .transcode_ssh_host_probe_capabilities(&f.admin, std::slice::from_ref(&view.host.id))
+        .await
+        .expect("read");
+    assert_eq!(kept.get(&view.host.id), Some(&capabilities));
     assert!(std::fs::read_dir(&scratch).unwrap().next().is_none());
     crate::tunnel_proxy::TunnelHostKeyLedger::shared().forget(&proxy_id);
 }

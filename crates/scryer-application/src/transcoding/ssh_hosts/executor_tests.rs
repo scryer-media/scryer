@@ -125,6 +125,7 @@ mod unix {
     use crate::transcoding::ssh_hosts::remote_ffmpeg::{
         RemoteFfmpeg, RemoteFfmpegEnd, RemoteFfmpegOptions,
     };
+    use scryer_transcode_link::listings::Listings;
 
     /// A temporary folder holding fake ffmpeg scripts and a scratch folder.
     struct Bench {
@@ -206,15 +207,10 @@ mod unix {
             Some("ffmpeg version 8.0-synthetic Copyright (c) 2000-2026")
         );
         assert_eq!(probe.facts.scratch, ScratchCheck::Writable);
+        // Every listing printed the version text, which names no encoder.
         let capabilities = probe.facts.capabilities.expect("capabilities");
         assert!(capabilities.ffmpeg.encoders.is_empty());
         assert!(capabilities.ffmpeg.video_encoders.is_empty());
-        assert!(
-            capabilities
-                .ffmpeg
-                .unavailable
-                .contains(&WorkerFfmpegListing::Encoders)
-        );
         // The probe's file is gone and nothing else was made or removed.
         assert!(entries(&scratch).is_empty(), "{:?}", entries(&scratch));
         let commands = server.remote_records().exec_commands;
@@ -391,6 +387,319 @@ mod unix {
         // The abandoned command's channel closed, so the double ended it.
         bounded(server.wait_for_remote(|records| (!records.finished.is_empty()).then_some(())))
             .await;
+    }
+
+    /// A fake ffmpeg that answers each invocation from the file in `dir`
+    /// named after its arguments: `<name>.fail` makes it exit 1, `<name>.hang`
+    /// makes it wait for ever, `<name>.big` makes it print 17 MB.
+    const LISTING_SCRIPT: &str = r#"name="$(dirname "$0")/out$(printf '%s' "$*" | tr ' =' '__')"
+[ -f "$name.fail" ] && exit 1
+[ -f "$name.hang" ] && exec tail -f /dev/null
+[ -f "$name.big" ] && exec head -c 17000000 /dev/zero
+[ -f "$name" ] && cat "$name"
+exit 0"#;
+
+    const CANNED_VERSION: &str = "ffmpeg version 7.1.1-synthetic Copyright (c) 2000-2026 the FFmpeg developers\n\
+built with synthetic cc\n\
+configuration: --enable-gpl --enable-libx265 --enable-libsvtav1 --prefix=/synthetic/prefix\n";
+    const CANNED_ENCODERS: &str = "Encoders:\n\
+ V..... = Video\n\
+ A..... = Audio\n\
+ ------\n\
+ V....D libx265              libx265 H.265 / HEVC (codec hevc)\n\
+ V....D libsvtav1            SVT-AV1(Scalable Video Technology for AV1) encoder (codec av1)\n\
+ A....D libopus              libopus Opus (codec opus)\n";
+    const CANNED_DECODERS: &str = "Decoders:\n\
+ V..... = Video\n\
+ ------\n\
+ VFS..D hevc                 HEVC (High Efficiency Video Coding)\n\
+ V....D h264                 H.264 / AVC / MPEG-4 AVC / MPEG-4 part 10\n\
+ A....D opus                 Opus\n";
+    const CANNED_HWACCELS: &str = "Hardware acceleration methods:\nvaapi\nvulkan\n\n";
+    const CANNED_DEMUXERS: &str = "File formats:\n D. = Demuxing supported\n .E = Muxing supported\n --\n D  matroska,webm     Matroska / WebM\n D  mov,mp4,m4a       QuickTime / MOV\n";
+    const CANNED_MUXERS: &str = "File formats:\n D. = Demuxing supported\n .E = Muxing supported\n --\n  E matroska        Matroska\n  E null            raw null video\n";
+    const CANNED_FILTERS: &str = "Filters:\n  T.. = Timeline support\n  ------\n ... scale             V->V       Scale the input video size.\n ... zscale            V->V       Apply resizing, colorspace and bit depth conversion.\n";
+    const CANNED_BSFS: &str = "Bitstream filters:\nhevc_mp4toannexb\nnull\n";
+    const CANNED_PROTOCOLS: &str =
+        "Supported file protocols:\nInput:\n  file\n  pipe\nOutput:\n  file\n  pipe\n";
+    const CANNED_X265_HELP: &str = "Encoder libx265 [libx265 H.265 / HEVC]:\n\
+    General capabilities: dr1 delay threads \n\
+    Threading capabilities: other\n\
+    Supported pixel formats: yuv420p yuv420p10le yuv444p10le\n\
+libx265 AVOptions:\n\
+  -profile           <string>     E..V....... set the x265 profile\n";
+    const CANNED_SVTAV1_HELP: &str = "Encoder libsvtav1 [SVT-AV1(Scalable Video Technology for AV1) encoder]:\n\
+    General capabilities: dr1 delay threads \n\
+    Supported pixel formats: yuv420p yuv420p10le\n";
+
+    /// The file the fake ffmpeg answers `query` from.
+    fn listing_file(dir: &Path, query: &Query) -> PathBuf {
+        let args = query.args().join(" ").replace([' ', '='], "_");
+        dir.join(format!("out{args}"))
+    }
+
+    /// A bench whose fake ffmpeg answers every query with a canned listing.
+    fn canned_bench() -> (Bench, String) {
+        let bench = Bench::new();
+        let ffmpeg = bench.script("fake-ffmpeg", LISTING_SCRIPT);
+        let dir = bench.dir.path();
+        // The probe's own version command is `-version` alone.
+        std::fs::write(dir.join("out-version"), CANNED_VERSION).expect("write");
+        std::fs::write(listing_file(dir, &Query::Version), CANNED_VERSION).expect("write");
+        for (query, text) in [
+            (Query::Encoders, CANNED_ENCODERS),
+            (Query::Decoders, CANNED_DECODERS),
+            (Query::Hwaccels, CANNED_HWACCELS),
+            (Query::Demuxers, CANNED_DEMUXERS),
+            (Query::Muxers, CANNED_MUXERS),
+            (Query::Filters, CANNED_FILTERS),
+            (Query::BitstreamFilters, CANNED_BSFS),
+            (Query::Protocols, CANNED_PROTOCOLS),
+            (Query::BuildConf, CANNED_VERSION),
+        ] {
+            std::fs::write(listing_file(dir, &query), text).expect("write");
+        }
+        for (name, text) in [
+            ("libx265", CANNED_X265_HELP),
+            ("libsvtav1", CANNED_SVTAV1_HELP),
+        ] {
+            std::fs::write(dir.join(format!("out-hide_banner_-h_encoder_{name}")), text)
+                .expect("write");
+        }
+        (bench, ffmpeg)
+    }
+
+    /// Mark one query's answer: `fail`, `hang` or `big`.
+    fn mark(bench: &Bench, query: &Query, how: &str) {
+        let mut path = listing_file(bench.dir.path(), query).into_os_string();
+        path.push(format!(".{how}"));
+        std::fs::write(path, b"").expect("mark");
+    }
+
+    /// What `assemble` gives over the bench's own files, read the way the
+    /// fake ffmpeg answers them: the same bytes, with no SSH in between.
+    fn expected(bench: &Bench, ffmpeg: &str) -> WorkerCapabilities {
+        let dir = bench.dir.path();
+        let answer = |query: &Query| -> Option<(bool, Vec<u8>)> {
+            let file = listing_file(dir, query);
+            let marked = |how: &str| {
+                let mut path = file.clone().into_os_string();
+                path.push(format!(".{how}"));
+                Path::new(&path).exists()
+            };
+            if marked("fail") {
+                return Some((false, Vec::new()));
+            }
+            if marked("hang") {
+                return None;
+            }
+            if marked("big") {
+                return Some((true, vec![0; MAX_LISTING + 1]));
+            }
+            Some((true, std::fs::read(&file).unwrap_or_default()))
+        };
+        fn out(answer: &Option<(bool, Vec<u8>)>) -> Option<Output<'_>> {
+            answer.as_ref().map(|(success, stdout)| Output {
+                success: *success,
+                stdout,
+            })
+        }
+        let version_answer = answer(&Query::Version);
+        let version = listings::read_version(out(&version_answer)).expect("version");
+        let a: Vec<_> = LISTINGS.iter().map(answer).collect();
+        let encoders = listings::read_encoders(out(&a[0]));
+        let help = listings::encoder_help_queries(
+            version.dialect(Os::Linux).as_ref(),
+            encoders.as_deref().unwrap_or_default(),
+        );
+        let help_answers: Vec<_> = help.iter().map(answer).collect();
+        let read = Listings {
+            encoders,
+            decoders: listings::read_decoders(out(&a[1])),
+            hwaccels: listings::read_hwaccels(out(&a[2])),
+            demuxers: listings::read_demuxers(out(&a[3])),
+            muxers: listings::read_muxers(out(&a[4])),
+            filters: listings::read_filters(out(&a[5])),
+            bitstream_filters: listings::read_bitstream_filters(out(&a[6])),
+            protocols: listings::read_protocols(out(&a[7])),
+            build_configuration: listings::read_build_configuration(out(&a[8])),
+            encoder_help: help
+                .iter()
+                .zip(&help_answers)
+                .map(|(query, answer)| listings::read_encoder_help(*query, out(answer)))
+                .collect(),
+        };
+        assert_eq!(
+            LISTINGS,
+            [
+                Query::Encoders,
+                Query::Decoders,
+                Query::Hwaccels,
+                Query::Demuxers,
+                Query::Muxers,
+                Query::Filters,
+                Query::BitstreamFilters,
+                Query::Protocols,
+                Query::BuildConf,
+            ],
+            "the order this helper reads the listings in"
+        );
+        let source = if ffmpeg.starts_with('/') {
+            LinkFfmpegSource::Operator
+        } else {
+            LinkFfmpegSource::Path
+        };
+        let assembled = listings::assemble(source, &version, read);
+        WorkerCapabilities {
+            ffmpeg: ffmpeg_capabilities(&assembled.ffmpeg.capabilities),
+            hwaccels: assembled.hwaccels,
+            ..WorkerCapabilities::default()
+        }
+    }
+
+    async fn probe_bench(
+        server: &SshServerDouble,
+        ledger: &LedgerEntry,
+        bench: &Bench,
+        ffmpeg: &str,
+        limits: SshProbeLimits,
+    ) -> SshFfmpegProbe {
+        let host = host(&ledger.0, ffmpeg, &bench.scratch().to_string_lossy());
+        bounded(
+            executor(proxy_for(&ledger.0, server.addr()))
+                .with_limits(limits)
+                .probe(&host),
+        )
+        .await
+        .expect("probe")
+    }
+
+    #[tokio::test]
+    async fn a_probe_keeps_what_the_listings_say_as_the_link_reads_them() {
+        let server = exec_server().await;
+        let ledger = LedgerEntry::new("listings");
+        let (bench, ffmpeg) = canned_bench();
+
+        let probe = probe_bench(&server, &ledger, &bench, &ffmpeg, SshProbeLimits::default()).await;
+
+        assert!(probe.ok(), "{probe:?}");
+        let want = expected(&bench, &ffmpeg);
+        assert!(want.ffmpeg.unavailable.is_empty(), "{want:?}");
+        assert!(!want.ffmpeg.encoders.is_empty(), "{want:?}");
+        assert!(!want.ffmpeg.video_encoders.is_empty(), "{want:?}");
+        assert_eq!(probe.facts.capabilities.as_ref(), Some(&want));
+        // What is stored beside the probe reads back the same, and the probe's
+        // own document does not carry it.
+        let stored = probe.capabilities_json().expect("encode").expect("stored");
+        assert_eq!(
+            SshFfmpegProbe::capabilities_from_stored(&stored),
+            Some(want)
+        );
+        assert!(!probe.facts_json().expect("encode").contains("capabilities"));
+        let commands = server.remote_records().exec_commands;
+        for query in LISTINGS {
+            let flag = query.args().pop().expect("flag");
+            assert!(
+                commands
+                    .iter()
+                    .any(|line| line.contains(&format!("'{flag}'"))),
+                "{flag}: {commands:?}"
+            );
+        }
+        assert!(
+            commands
+                .iter()
+                .any(|line| line.contains("'encoder=libx265'")),
+            "{commands:?}"
+        );
+        assert!(
+            !commands.iter().any(|line| line.contains("encoder=libx264")),
+            "{commands:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_failed_listing_is_named_unavailable() {
+        let server = exec_server().await;
+        let ledger = LedgerEntry::new("listingfail");
+        let (bench, ffmpeg) = canned_bench();
+        mark(&bench, &Query::Filters, "fail");
+
+        let probe = probe_bench(&server, &ledger, &bench, &ffmpeg, SshProbeLimits::default()).await;
+
+        assert!(probe.ok(), "{probe:?}");
+        let capabilities = probe.facts.capabilities.expect("capabilities");
+        assert_eq!(
+            capabilities.ffmpeg.unavailable,
+            vec![WorkerFfmpegListing::Filters]
+        );
+        assert!(capabilities.ffmpeg.filters.is_empty());
+        assert!(!capabilities.ffmpeg.encoders.is_empty());
+        assert_eq!(capabilities, expected(&bench, &ffmpeg));
+    }
+
+    #[tokio::test]
+    async fn an_oversized_listing_is_bounded_and_named() {
+        let server = exec_server().await;
+        let ledger = LedgerEntry::new("listingbig");
+        let (bench, ffmpeg) = canned_bench();
+        mark(&bench, &Query::Demuxers, "big");
+
+        let probe = probe_bench(&server, &ledger, &bench, &ffmpeg, SshProbeLimits::default()).await;
+
+        assert!(probe.ok(), "{probe:?}");
+        let capabilities = probe.facts.capabilities.expect("capabilities");
+        assert_eq!(
+            capabilities.ffmpeg.unavailable,
+            vec![WorkerFfmpegListing::Demuxers]
+        );
+        assert_eq!(capabilities, expected(&bench, &ffmpeg));
+        // The command was read to its end, not cut off.
+        let finished = server.remote_records().finished;
+        assert!(
+            finished
+                .iter()
+                .any(|record| record.command.contains("'-demuxers'")
+                    && record.outcome == scryer_tunnel::test_support::CommandOutcome::Exited(0)),
+            "{finished:?}"
+        );
+    }
+
+    #[tokio::test]
+    async fn a_listing_past_its_time_limit_is_named_and_the_probe_completes() {
+        let server = exec_server().await;
+        let ledger = LedgerEntry::new("listinghang");
+        let (bench, ffmpeg) = canned_bench();
+        mark(&bench, &Query::Protocols, "hang");
+
+        let probe = probe_bench(
+            &server,
+            &ledger,
+            &bench,
+            &ffmpeg,
+            SshProbeLimits {
+                listing_timeout: Duration::from_secs(3),
+                ..SshProbeLimits::default()
+            },
+        )
+        .await;
+
+        assert!(probe.ok(), "{probe:?}");
+        let capabilities = probe.facts.capabilities.expect("capabilities");
+        assert_eq!(
+            capabilities.ffmpeg.unavailable,
+            vec![WorkerFfmpegListing::Protocols]
+        );
+        assert_eq!(capabilities, expected(&bench, &ffmpeg));
+        // The command was ended, not left running on the host.
+        bounded(server.wait_for_remote(|records| {
+            records
+                .finished
+                .iter()
+                .any(|record| record.command.contains("'-protocols'"))
+                .then_some(())
+        }))
+        .await;
     }
 
     async fn run(
@@ -749,12 +1058,17 @@ fn a_probe_record_round_trips_through_json() {
     let facts = SshProbeFacts {
         ffmpeg_version: Some("ffmpeg version synthetic".into()),
         scratch: ScratchCheck::Writable,
-        capabilities: Some(version_only_capabilities()),
         ..SshProbeFacts::default()
     };
     let json = serde_json::to_string(&facts).expect("json");
     let back: SshProbeFacts = serde_json::from_str(&json).expect("parse");
     assert_eq!(back, facts);
+    // Capabilities are kept beside the document, not in it.
+    let with = SshProbeFacts {
+        capabilities: Some(version_only_capabilities()),
+        ..facts.clone()
+    };
+    assert_eq!(serde_json::to_string(&with).expect("json"), json);
     let unknown: SshProbeFacts =
         serde_json::from_str(r#"{"scratch":"some_later_state"}"#).expect("parse");
     assert_eq!(unknown.scratch, ScratchCheck::NotChecked);

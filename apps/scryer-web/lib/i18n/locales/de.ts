@@ -15530,7 +15530,7 @@ const de: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "{{name}} entfernen?",
   "transcoding.sshHosts.removeHelp": "Der Host und seine Speicherzuordnungen verschwinden aus dieser Liste. Auf dem Host wird nichts geändert.",
   "transcoding.sshHosts.test": "Testen",
-  "transcoding.sshHosts.capabilitiesHelp": "Was ffmpeg auf diesem Host beim letzten Test gemeldet hat. Bisher wird nur die Version gelesen.",
+  "transcoding.sshHosts.capabilitiesHelp": "Was ffmpeg auf diesem Host beim letzten Test gemeldet hat: Build, Listen und Encoder-Optionen. Hardware wird auf SSH-Hosts nicht geprüft.",
   "transcoding.sshHosts.neverTested": "Noch nicht getestet.",
   "transcoding.sshHosts.lastTestPassed": "Letzter Test bestanden {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "Letzter Test fehlgeschlagen {{time}}: {{problem}}",

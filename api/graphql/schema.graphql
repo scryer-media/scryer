@@ -40883,9 +40883,10 @@ type TranscodeSshHostProbe {
 	timeoutSeconds: Int
 	scratchCheck: TranscodeSshScratchCheckValue!
 	"""
-	What the host's ffmpeg can do, from a probe that ran it. Only
-	`ffmpeg -version` is read, so every listing is named in
-	`ffmpeg.unavailable`.
+	What the host's ffmpeg can do, from a probe that ran it: its
+	version, listings and encoder options. A listing that could not be
+	read is named in `ffmpeg.unavailable`. No hardware is probed on an
+	SSH host, so no hardware path is offered. Read only when asked for.
 	"""
 	capabilities: TranscodeWorkerCapabilities
 }

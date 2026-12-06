@@ -13806,7 +13806,7 @@ const zh_CN: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "移除 {{name}}？",
   "transcoding.sshHosts.removeHelp": "该主机及其存储映射会从此列表中移除。主机上的内容不会改变。",
   "transcoding.sshHosts.test": "测试",
-  "transcoding.sshHosts.capabilitiesHelp": "此主机的 ffmpeg 在上次测试时报告的内容。目前只读取其版本。",
+  "transcoding.sshHosts.capabilitiesHelp": "此主机的 ffmpeg 在上次测试时报告的内容：构建、列表和编码器选项。不会探测 SSH 主机的硬件。",
   "transcoding.sshHosts.neverTested": "尚未测试。",
   "transcoding.sshHosts.lastTestPassed": "上次测试通过 {{time}}：{{version}}",
   "transcoding.sshHosts.lastTestFailed": "上次测试失败 {{time}}：{{problem}}",

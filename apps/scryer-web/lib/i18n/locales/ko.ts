@@ -14935,7 +14935,7 @@ const ko: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "{{name}}을(를) 제거할까요?",
   "transcoding.sshHosts.removeHelp": "호스트와 저장소 매핑이 이 목록에서 사라집니다. 호스트에서는 아무것도 바뀌지 않습니다.",
   "transcoding.sshHosts.test": "테스트",
-  "transcoding.sshHosts.capabilitiesHelp": "이 호스트의 ffmpeg가 마지막 테스트에서 보고한 내용입니다. 지금은 버전만 읽습니다.",
+  "transcoding.sshHosts.capabilitiesHelp": "이 호스트의 ffmpeg가 마지막 테스트에서 보고한 내용입니다: 빌드, 목록, 인코더 옵션. SSH 호스트에서는 하드웨어를 검사하지 않습니다.",
   "transcoding.sshHosts.neverTested": "아직 테스트하지 않았습니다.",
   "transcoding.sshHosts.lastTestPassed": "마지막 테스트 통과 {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "마지막 테스트 실패 {{time}}: {{problem}}",

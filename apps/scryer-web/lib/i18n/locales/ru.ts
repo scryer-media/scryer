@@ -15460,7 +15460,7 @@ const ru: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Удалить {{name}}?",
   "transcoding.sshHosts.removeHelp": "Хост и его сопоставления хранилища исчезнут из этого списка. На самом хосте ничего не изменится.",
   "transcoding.sshHosts.test": "Проверить",
-  "transcoding.sshHosts.capabilitiesHelp": "Что ffmpeg этого хоста сообщил при последней проверке. Пока читается только его версия.",
+  "transcoding.sshHosts.capabilitiesHelp": "Что ffmpeg этого хоста сообщил при последней проверке: сборка, списки и параметры кодировщиков. Оборудование на SSH-хостах не проверяется.",
   "transcoding.sshHosts.neverTested": "Ещё не проверялся.",
   "transcoding.sshHosts.lastTestPassed": "Последняя проверка пройдена {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "Последняя проверка не пройдена {{time}}: {{problem}}",

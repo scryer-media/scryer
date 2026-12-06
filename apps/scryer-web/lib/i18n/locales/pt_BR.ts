@@ -15488,7 +15488,7 @@ const pt_BR: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Remover {{name}}?",
   "transcoding.sshHosts.removeHelp": "O host e seus mapeamentos de armazenamento saem desta lista. Nada é alterado no host.",
   "transcoding.sshHosts.test": "Testar",
-  "transcoding.sshHosts.capabilitiesHelp": "O que o ffmpeg deste host informou no último teste. Por enquanto, só a versão é lida.",
+  "transcoding.sshHosts.capabilitiesHelp": "O que o ffmpeg deste host informou no último teste: a compilação, as listagens e as opções de codificador. O hardware não é sondado em hosts SSH.",
   "transcoding.sshHosts.neverTested": "Ainda não testado.",
   "transcoding.sshHosts.lastTestPassed": "Último teste aprovado {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "Último teste falhou {{time}}: {{problem}}",

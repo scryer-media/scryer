@@ -15114,7 +15114,7 @@ const cs: LocaleDictionary = {
   "transcoding.sshHosts.removeTitle": "Odebrat {{name}}?",
   "transcoding.sshHosts.removeHelp": "Hostitel a jeho mapování úložiště zmizí z tohoto seznamu. Na hostiteli se nic nezmění.",
   "transcoding.sshHosts.test": "Otestovat",
-  "transcoding.sshHosts.capabilitiesHelp": "Co ffmpeg tohoto hostitele nahlásil při posledním testu. Zatím se čte jen jeho verze.",
+  "transcoding.sshHosts.capabilitiesHelp": "Co ffmpeg tohoto hostitele nahlásil při posledním testu: sestavení, výpisy a volby enkodérů. Hardware se na SSH hostitelích nezkoumá.",
   "transcoding.sshHosts.neverTested": "Zatím netestováno.",
   "transcoding.sshHosts.lastTestPassed": "Poslední test prošel {{time}}: {{version}}",
   "transcoding.sshHosts.lastTestFailed": "Poslední test selhal {{time}}: {{problem}}",

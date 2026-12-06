@@ -539,6 +539,29 @@ impl AppUseCase {
             .await
     }
 
+    /// What each of these SSH hosts' ffmpeg could do at its last probe, by
+    /// host id. One read serves the whole list.
+    pub async fn transcode_ssh_host_probe_capabilities(
+        &self,
+        actor: &User,
+        ids: &[String],
+    ) -> AppResult<
+        std::collections::HashMap<
+            String,
+            crate::transcoding::workers::capabilities::WorkerCapabilities,
+        >,
+    > {
+        self.require_ssh_host_admin(actor).await?;
+        if ids.is_empty() {
+            return Ok(std::collections::HashMap::new());
+        }
+        self.services
+            .config
+            .transcode_executors
+            .ssh_host_probe_capabilities(ids)
+            .await
+    }
+
     /// What a pass on this SSH host is given. The caller decides what a
     /// disabled host means for it.
     pub async fn transcode_ssh_executor_target(&self, id: &str) -> AppResult<SshExecutorTarget> {

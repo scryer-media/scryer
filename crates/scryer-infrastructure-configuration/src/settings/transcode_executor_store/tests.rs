@@ -258,6 +258,9 @@ async fn mappings_are_replaced_in_order_and_removed_with_their_executor() {
 #[tokio::test]
 async fn an_ssh_host_keeps_its_last_probe_until_it_is_removed() {
     use scryer_application::transcoding::ssh_hosts::executor::{ScratchCheck, SshProbeFacts};
+    use scryer_application::transcoding::workers::capabilities::{
+        WorkerCapabilities, WorkerFfmpegListing,
+    };
 
     let (store, _workers, pool) = stores().await;
     store
@@ -289,6 +292,17 @@ async fn an_ssh_host_keeps_its_last_probe_until_it_is_removed() {
     let read = store.ssh_host_probes(&ids).await.unwrap();
     assert_eq!(read.len(), 1);
     assert_eq!(read["probe-host-a"], first);
+    // A probe that did not run ffmpeg keeps no capabilities.
+    assert!(
+        store
+            .ssh_host_probe_capabilities(&ids)
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    let mut capabilities = WorkerCapabilities::default();
+    capabilities.ffmpeg.filters = vec!["synthetic_scale".to_string()];
+    capabilities.ffmpeg.unavailable = vec![WorkerFfmpegListing::Protocols];
 
     let second = SshFfmpegProbe {
         probed_at: Utc.with_ymd_and_hms(2026, 2, 3, 5, 0, 0).unwrap(),
@@ -297,6 +311,7 @@ async fn an_ssh_host_keeps_its_last_probe_until_it_is_removed() {
         facts: SshProbeFacts {
             ffmpeg_version: Some("ffmpeg version synthetic".to_string()),
             scratch: ScratchCheck::Writable,
+            capabilities: Some(capabilities.clone()),
             ..SshProbeFacts::default()
         },
     };
@@ -304,10 +319,16 @@ async fn an_ssh_host_keeps_its_last_probe_until_it_is_removed() {
         .record_ssh_host_probe("probe-host-a", &second)
         .await
         .unwrap();
+    // The probe reads back without its capabilities, which are read apart.
+    let mut without = second.clone();
+    without.facts.capabilities = None;
     assert_eq!(
         store.ssh_host_probes(&ids).await.unwrap()["probe-host-a"],
-        second
+        without
     );
+    let read = store.ssh_host_probe_capabilities(&ids).await.unwrap();
+    assert_eq!(read.len(), 1);
+    assert_eq!(read["probe-host-a"], capabilities);
 
     let unknown = store
         .record_ssh_host_probe("probe-host-gone", &second)
