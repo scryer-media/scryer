@@ -40528,6 +40528,10 @@ type TranscodeJob {
 	"""
 	reasonFacts: [TranscodeJobFact!]!
 	"""
+	What the output will not carry from the source.
+	"""
+	notices: [TranscodeJobNotice!]!
+	"""
 	The last error as ffmpeg or the worker reported it, for people to read.
 	"""
 	detail: String
@@ -40557,6 +40561,21 @@ type TranscodeJobFact {
 	The values, when the fact holds a list; empty otherwise.
 	"""
 	values: [String!]!
+}
+
+"""
+Something a transcode job's output will not carry from its source. It
+does not stop the job.
+"""
+type TranscodeJobNotice {
+	"""
+	Stable code, prefixed `TRANSCODE_PLAN_`.
+	"""
+	code: String!
+	"""
+	The facts behind it.
+	"""
+	facts: [TranscodeJobFact!]!
 }
 
 """

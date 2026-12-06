@@ -232,8 +232,9 @@ fn copy_pass() -> TranscodePass {
     TranscodePass {
         source_format: PlannedSourceFormat::Matroska,
         video: None,
-        tracks: vec![PlannedTrack::Copy { stream: 0 }],
+        tracks: vec![PlannedTrack::copy(0)],
         attachments: false,
+        stream_ids: Default::default(),
     }
 }
 

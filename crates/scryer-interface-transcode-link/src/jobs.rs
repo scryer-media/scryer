@@ -364,6 +364,7 @@ pub fn pass_end(report: PassReport) -> TranscodePassEnd {
         code: report.end.code().to_string(),
         guard: report.guard,
         guard_filter: report.guard_filter,
+        guard_stream: report.guard_stream,
         attachments: report.attachments,
         detail: report.detail,
         source: report.source.map(|source| TranscodeSourceUse {

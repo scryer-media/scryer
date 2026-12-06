@@ -99,6 +99,34 @@ impl From<RefusalFact> for TranscodeJobFactPayload {
     }
 }
 
+/// Something a transcode job's output will not carry from its source. It
+/// does not stop the job.
+#[derive(SimpleObject)]
+#[graphql(name = "TranscodeJobNotice")]
+pub struct TranscodeJobNoticePayload {
+    /// Stable code, prefixed `TRANSCODE_PLAN_`.
+    code: String,
+    /// The facts behind it.
+    facts: Vec<TranscodeJobFactPayload>,
+}
+
+impl From<scryer_application::transcoding::jobs::notice::PlanNotice> for TranscodeJobNoticePayload {
+    fn from(notice: scryer_application::transcoding::jobs::notice::PlanNotice) -> Self {
+        Self {
+            code: notice.code,
+            facts: notice
+                .facts
+                .into_iter()
+                .map(|fact| TranscodeJobFactPayload {
+                    key: fact.key,
+                    value: fact.value,
+                    values: fact.values,
+                })
+                .collect(),
+        }
+    }
+}
+
 /// A transcode job: one media file encoded with one transcode profile.
 #[derive(SimpleObject)]
 #[graphql(name = "TranscodeJob")]
@@ -132,6 +160,8 @@ pub struct TranscodeJobPayload {
     reason: Option<String>,
     /// The facts behind the reason.
     reason_facts: Vec<TranscodeJobFactPayload>,
+    /// What the output will not carry from the source.
+    notices: Vec<TranscodeJobNoticePayload>,
     /// The last error as ffmpeg or the worker reported it, for people to read.
     detail: Option<String>,
     /// The job run Activity shows it under.
@@ -170,6 +200,7 @@ impl From<TranscodeJob> for TranscodeJobPayload {
             output_blake3: job.output_blake3,
             reason: job.reason,
             reason_facts: job.reason_facts.into_iter().map(Into::into).collect(),
+            notices: job.plan.notices.into_iter().map(Into::into).collect(),
             detail: job.detail,
             job_run_id: job.job_run_id.map(ID),
             queued_at: job.queued_at,

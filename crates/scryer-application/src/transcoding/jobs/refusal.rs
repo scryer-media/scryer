@@ -27,6 +27,9 @@ pub const ATTACHMENTS_WITHOUT_SIDE_TRACK: &str = "TRANSCODE_JOB_ATTACHMENTS_WITH
 /// A pass ended with another number of attachments in its side stream than
 /// the source has; `expectedAttachments` and `foundAttachments` hold both.
 pub const ATTACHMENTS_LOST: &str = "TRANSCODE_JOB_ATTACHMENTS_LOST";
+/// The media file has a subtitle track the output cannot carry (TTML,
+/// teletext, or a codec Scryer does not know); `stream` and `codec` name it.
+pub const SUBTITLE_UNSUPPORTED: &str = "TRANSCODE_JOB_SUBTITLE_UNSUPPORTED";
 /// The profile asks for a setting a transcode cannot carry out yet; the
 /// `setting` fact names it.
 pub const SETTING_UNSUPPORTED: &str = "TRANSCODE_JOB_SETTING_UNSUPPORTED";
@@ -97,6 +100,7 @@ pub const ALL: &[&str] = &[
     SOURCE_FORMAT_UNSUPPORTED,
     ATTACHMENTS_WITHOUT_SIDE_TRACK,
     ATTACHMENTS_LOST,
+    SUBTITLE_UNSUPPORTED,
     SETTING_UNSUPPORTED,
     STATE_CONFLICT,
     PASS_FAILED,
@@ -148,6 +152,19 @@ pub const EXPECTED_ATTACHMENTS_FACT: &str = "expectedAttachments";
 /// How many attachments a pass's side stream held, when it was read.
 pub const FOUND_ATTACHMENTS_FACT: &str = "foundAttachments";
 
+/// The stream a worker's guard named: its container id when the pass named
+/// it by id, else its index.
+pub const GUARD_STREAM_FACT: &str = "guardStream";
+/// The source stream a refusal is about, by its index among the source's
+/// streams.
+pub const STREAM_FACT: &str = "stream";
+/// The codec of the stream a refusal is about, by mediaprobe's name.
+pub const CODEC_FACT: &str = "codec";
+/// The source video's width and height, for a setting its size rules out.
+pub const WIDTH_FACT: &str = "width";
+/// See [`WIDTH_FACT`].
+pub const HEIGHT_FACT: &str = "height";
+
 /// Every refusal fact key this area publishes.
 pub const ALL_FACTS: &[&str] = &[
     SETTING_FACT,
@@ -162,6 +179,11 @@ pub const ALL_FACTS: &[&str] = &[
     FOUND_SIZE_FACT,
     EXPECTED_ATTACHMENTS_FACT,
     FOUND_ATTACHMENTS_FACT,
+    STREAM_FACT,
+    GUARD_STREAM_FACT,
+    CODEC_FACT,
+    WIDTH_FACT,
+    HEIGHT_FACT,
 ];
 
 #[cfg(test)]

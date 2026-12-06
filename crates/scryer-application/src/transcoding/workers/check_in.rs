@@ -214,6 +214,12 @@ pub struct WorkerCheckIn {
     /// [`scryer_transcode_command::fields`]; names this build does not know
     /// are dropped.
     pub pass_fields: Vec<String>,
+    /// The bit depths each hardware encoder wrote in the worker's own
+    /// probe, by ffmpeg name; for an encoder probed on several devices,
+    /// the depths every device wrote. `None` from a worker that does not
+    /// probe them, whose listed depths stand instead.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub proven_depths: Option<std::collections::BTreeMap<String, Vec<u8>>>,
 }
 
 impl WorkerCheckIn {
@@ -244,6 +250,20 @@ impl WorkerCheckIn {
                 .filter(|field| self.pass_fields.iter().any(|read| read == *field))
                 .map(|field| field.to_string())
                 .collect(),
+            proven_depths: self.proven_depths.map(|proven| {
+                proven
+                    .into_iter()
+                    .filter_map(|(encoder, depths)| {
+                        let depths: Vec<u8> = PROVEN_DEPTHS
+                            .iter()
+                            .copied()
+                            .filter(|depth| depths.contains(depth))
+                            .collect();
+                        Some((short_name(&encoder)?, depths))
+                    })
+                    .take(MAX_HARDWARE_ENCODERS)
+                    .collect()
+            }),
             ..self
         }
     }
@@ -288,6 +308,9 @@ fn clean_text(value: &str) -> String {
 
 /// A short name as the link accepts one: 1 to [`MAX_NAME_BYTES`] of
 /// `[A-Za-z0-9_.-]`. Anything else is left out, not repaired.
+/// The bit depths a proven-depth entry may name.
+const PROVEN_DEPTHS: [u8; 3] = [8, 10, 12];
+
 fn short_name(value: &str) -> Option<String> {
     (!value.is_empty()
         && value.len() <= MAX_NAME_BYTES

@@ -4,7 +4,8 @@ use chrono::{DateTime, Utc};
 use scryer_application::transcoding::jobs::TranscodePass;
 use scryer_application::transcoding::jobs::plan::{
     PassPreset, PassRate, PlannedBitDepth, PlannedEncoder, PlannedMatrix, PlannedPrimaries,
-    PlannedRange, PlannedSourceFormat, PlannedTrack, PlannedTransfer, X265Preset,
+    PlannedRange, PlannedSourceFormat, PlannedSubtitleAction, PlannedTrack, PlannedTransfer,
+    X265Preset,
 };
 use scryer_application::transcoding::worker_logs::{
     WorkerLogBatch, WorkerLogLevel, WorkerLogOrigin, WorkerLogRecord,
@@ -87,7 +88,27 @@ pub fn check_in(value: &CheckIn) -> WorkerCheckIn {
         health_problems: live.health_problems,
         parked_total: live.parked_total,
         pass_fields: value.pass_fields.clone(),
+        proven_depths: proven_depths(&value.hardware.encoder_depths),
     }
+}
+
+/// The depths each hardware encoder wrote in the worker's probe; for one
+/// probed on several devices, only the depths every device wrote, since the
+/// job does not choose the device. `None` when the worker sent none.
+fn proven_depths(
+    probed: &[checkin::EncoderDepths],
+) -> Option<std::collections::BTreeMap<String, Vec<u8>>> {
+    if probed.is_empty() {
+        return None;
+    }
+    let mut proven: std::collections::BTreeMap<String, Vec<u8>> = Default::default();
+    for entry in probed {
+        proven
+            .entry(entry.encoder.clone())
+            .and_modify(|depths| depths.retain(|depth| entry.bit_depths.contains(depth)))
+            .or_insert_with(|| entry.bit_depths.clone());
+    }
+    Some(proven)
 }
 
 /// What the worker's ffmpeg and hardware can do, from its check-in.
@@ -249,6 +270,10 @@ pub fn log_batch(admitted: Admitted) -> WorkerLogBatch {
     }
 }
 
+/// How far ffmpeg reads into an MPEG-TS source to find its streams.
+const MPEGTS_PROBE_US: u64 = 600_000_000;
+const MPEGTS_PROBE_BYTES: u64 = 256 << 20;
+
 /// A pass as the worker runs it: always Matroska out, the video encoded
 /// with an AV1 or HEVC encoder or copied as a side track, decoded in
 /// software, read from the start of the source.
@@ -257,7 +282,13 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
         source: command::Source {
             format: source_format(pass.source_format),
             seek_cs: 0,
-            probe: None,
+            // An MPEG-TS source can bury a stream's first packet deep in
+            // the file; ffmpeg reads further than its default before it
+            // gives up on finding the stream.
+            probe: (pass.source_format == PlannedSourceFormat::Mpegts).then_some(command::Probe {
+                duration_us: MPEGTS_PROBE_US,
+                bytes: MPEGTS_PROBE_BYTES,
+            }),
         },
         video: pass.video.as_ref().map(|video| command::VideoEncode {
             encoder: pass_encoder(video.encoder),
@@ -318,7 +349,9 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                 PlannedBitDepth::Ten => command::BitDepth::Ten,
             },
             stream: video.stream,
-            stream_id: None,
+            stream_id: video
+                .stream
+                .and_then(|stream| pass.stream_ids.get(&stream).copied()),
             trim_us: None,
             key_frames_us: Vec::new(),
             cuts_us: Vec::new(),
@@ -327,12 +360,18 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
         tracks: pass
             .tracks
             .iter()
-            .map(|track| match *track {
-                PlannedTrack::Copy { stream } => command::SideTrack::Copy {
-                    stream,
-                    stream_id: None,
+            .map(|track| match track {
+                PlannedTrack::Copy { stream, subtitle } => command::SideTrack::Copy {
+                    stream: *stream,
+                    stream_id: pass.stream_ids.get(stream).copied(),
                     drop_before: None,
-                    subtitle: None,
+                    subtitle: subtitle.as_ref().map(|subtitle| command::Subtitle {
+                        codec: subtitle.command_codec(),
+                        action: match subtitle.action {
+                            PlannedSubtitleAction::Copy => command::SubtitleAction::Copy,
+                            PlannedSubtitleAction::Srt => command::SubtitleAction::Srt,
+                        },
+                    }),
                     title: command::Title::Keep,
                     default: command::DefaultFlag::Keep,
                 },
@@ -340,16 +379,27 @@ pub fn pass_spec(pass: &TranscodePass) -> command::PassSpec {
                     stream,
                     channels,
                     bits_per_second,
+                    added,
                 } => command::SideTrack::Opus {
-                    stream,
-                    stream_id: None,
-                    channels,
-                    bits_per_second,
+                    stream: *stream,
+                    stream_id: pass.stream_ids.get(stream).copied(),
+                    channels: *channels,
+                    bits_per_second: *bits_per_second,
                     resume: None,
                     trim_samples: None,
                     preroll_packets: 0,
-                    title: command::Title::Keep,
-                    default: command::DefaultFlag::Keep,
+                    // A track added beside the source's takes no title from
+                    // the stream it is made of and is never the default.
+                    title: if *added {
+                        command::Title::Clear
+                    } else {
+                        command::Title::Keep
+                    },
+                    default: if *added {
+                        command::DefaultFlag::Off
+                    } else {
+                        command::DefaultFlag::Keep
+                    },
                 },
             })
             .collect(),
@@ -434,14 +484,16 @@ mod tests {
                 stream: Some(0),
             }),
             tracks: vec![
-                PlannedTrack::Copy { stream: 2 },
+                PlannedTrack::copy(2),
                 PlannedTrack::Opus {
                     stream: 1,
                     channels: 6,
                     bits_per_second: 256_000,
+                    added: false,
                 },
             ],
             attachments: true,
+            stream_ids: Default::default(),
         }
     }
 
@@ -516,12 +568,75 @@ mod tests {
             video.stream = None;
         }
         passes.push(plain);
+        passes.push(full_pass());
         for pass in passes {
             let mut planned = pass.fields_used();
             let mut named = pass_spec(&pass).fields_used();
             planned.sort_unstable();
             named.sort_unstable();
             assert_eq!(planned, named, "{pass:?}");
+        }
+    }
+
+    /// A pass that sets every field the core plans: stream ids, an MPEG-TS
+    /// probe, an added stereo track and a converted subtitle.
+    fn full_pass() -> TranscodePass {
+        use scryer_application::transcoding::jobs::plan::PlannedSubtitle;
+        let mut pass = pass(PlannedEncoder::SvtAv1);
+        pass.source_format = PlannedSourceFormat::Mpegts;
+        pass.tracks = vec![
+            PlannedTrack::Copy {
+                stream: 2,
+                subtitle: Some(PlannedSubtitle {
+                    codec: "mov_text".into(),
+                    action: PlannedSubtitleAction::Srt,
+                }),
+            },
+            PlannedTrack::Opus {
+                stream: 1,
+                channels: 2,
+                bits_per_second: 128_000,
+                added: true,
+            },
+        ];
+        pass.stream_ids = [(0, 256), (1, 257), (2, 258)].into_iter().collect();
+        pass
+    }
+
+    #[test]
+    fn a_full_pass_names_ids_probe_subtitle_and_an_untitled_added_track() {
+        let spec = pass_spec(&full_pass());
+        spec.validate().expect("the spec is valid");
+        assert!(spec.source.probe.is_some());
+        assert_eq!(
+            spec.video.as_ref().and_then(|video| video.stream_id),
+            Some(256)
+        );
+        match &spec.tracks[0] {
+            command::SideTrack::Copy {
+                stream_id,
+                subtitle,
+                ..
+            } => {
+                assert_eq!(*stream_id, Some(258));
+                let subtitle = subtitle.as_ref().expect("a subtitle");
+                assert_eq!(subtitle.codec, command::SubtitleCodec::MovText);
+                assert_eq!(subtitle.action, command::SubtitleAction::Srt);
+            }
+            other => panic!("{other:?}"),
+        }
+        match &spec.tracks[1] {
+            command::SideTrack::Opus {
+                stream_id,
+                title,
+                default,
+                ..
+            } => {
+                assert_eq!(*stream_id, Some(257));
+                assert_eq!(*title, command::Title::Clear);
+                assert_eq!(*default, command::DefaultFlag::Off);
+            }
+            other => panic!("{other:?}"),
         }
     }
 }

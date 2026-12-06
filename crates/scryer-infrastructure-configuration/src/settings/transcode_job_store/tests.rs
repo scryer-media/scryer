@@ -52,8 +52,10 @@ fn job(id: &str, media_file_id: &str, minute: u32) -> TranscodeJob {
         plan: TranscodePlan {
             source_format: PlannedSourceFormat::Matroska,
             video: None,
-            tracks: vec![PlannedTrack::Copy { stream: 0 }],
+            tracks: vec![PlannedTrack::copy(0)],
             attachments: 0,
+            stream_ids: Default::default(),
+            notices: Vec::new(),
         },
         ledger: TranscodeLedger::default(),
         source_path: "/synthetic-library/film.mkv".to_string(),

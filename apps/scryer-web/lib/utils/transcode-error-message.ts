@@ -53,6 +53,8 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.parkedJobNotFound",
   TRANSCODE_WORKER_PARKED_AFTER_FAILED_PASSES:
     "transcoding.refusal.parkedAfterFailedPasses",
+  // Jobs (`transcoding/jobs/refusal.rs`).
+  TRANSCODE_JOB_SUBTITLE_UNSUPPORTED: "transcoding.refusal.subtitleUnsupported",
   // Storage mappings (`transcoding/storage_mappings/refusal.rs`).
   TRANSCODE_STORAGE_MAPPING_TOO_MANY: "transcoding.refusal.mappingTooMany",
   TRANSCODE_STORAGE_MAPPING_PATH_REQUIRED:
@@ -477,4 +479,49 @@ export function transcodeParkedReasonMessage(
   return Object.hasOwn(TRANSCODE_PARKED_REASON_KEYS, code)
     ? t(TRANSCODE_PARKED_REASON_KEYS[code])
     : code;
+}
+
+/**
+ * What a transcode job's output will not carry from its source, by the
+ * notice code (`TranscodeJob.notices`, from
+ * `crates/scryer-application/src/transcoding/jobs/notice.rs`).
+ */
+export const TRANSCODE_PLAN_NOTICE_KEYS: Readonly<Record<string, string>> = {
+  TRANSCODE_PLAN_LOSES_HDR10_PLUS: "transcoding.notice.losesHdr10Plus",
+  TRANSCODE_PLAN_LOSES_EMBEDDED_CAPTIONS:
+    "transcoding.notice.losesEmbeddedCaptions",
+  TRANSCODE_PLAN_COVER_NOT_CARRIED: "transcoding.notice.coverNotCarried",
+  TRANSCODE_PLAN_INTERLACED_SOURCE: "transcoding.notice.interlacedSource",
+  TRANSCODE_PLAN_HDR_COLOUR_INCOMPLETE:
+    "transcoding.notice.hdrColourIncomplete",
+  TRANSCODE_PLAN_HDR_MASTERING_NOT_WRITTEN:
+    "transcoding.notice.hdrMasteringNotWritten",
+};
+
+/** A notice's fact, as `TranscodeJobNotice.facts` carries it. */
+export type TranscodePlanNoticeFact = {
+  key: string;
+  value?: string | null;
+  values?: readonly string[] | null;
+};
+
+/** A plan notice in the viewer's language; an unknown code shown as sent. */
+export function transcodePlanNoticeMessage(
+  code: string,
+  facts: readonly TranscodePlanNoticeFact[],
+  t: Translate,
+): string {
+  if (!Object.hasOwn(TRANSCODE_PLAN_NOTICE_KEYS, code)) {
+    return code;
+  }
+  const fact = (key: string) => {
+    const found = facts.find((item) => item.key === key);
+    return found?.value ?? found?.values?.join(", ") ?? "";
+  };
+  return t(TRANSCODE_PLAN_NOTICE_KEYS[code], {
+    standards: fact("captionStandards"),
+    fieldOrder: fact("fieldOrder"),
+    missing: fact("missingColour"),
+    encoder: fact("encoder"),
+  });
 }

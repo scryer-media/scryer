@@ -566,6 +566,7 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   // the guard's code as its outcome.
   GUARD_BIT_DEPTH: "transcoding.job.reason.guardBitDepth",
   GUARD_FILTER: "transcoding.job.reason.guardFilter",
+  GUARD_SUBTITLE: "transcoding.job.reason.guardSubtitle",
   TRANSCODE_JOB_WAITING_IN_QUEUE: "transcoding.job.reason.waitingInQueue",
   TRANSCODE_JOB_WAITING_FOR_WORKER_RETURN:
     "transcoding.job.reason.waitingForWorkerReturn",

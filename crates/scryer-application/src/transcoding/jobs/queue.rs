@@ -249,6 +249,10 @@ struct QueueState {
     /// The workers a job's passes failed on, by job id: its next run goes
     /// to another worker when one is free to take it.
     failed_on: HashMap<String, HashSet<String>>,
+    /// The workers that refused a job's pass as one they cannot run (a
+    /// subtitle their ffmpeg cannot convert), by job id: the job never goes
+    /// back to them.
+    cannot_on: HashMap<String, HashSet<String>>,
     /// Open jobs that are not queued: running, paused or waiting for a join.
     /// The dispatcher's first walk and the worker lookups read only these.
     active: HashSet<String>,
@@ -313,6 +317,7 @@ impl QueueState {
         self.order.retain(|held| held != id);
         self.marks.remove(id);
         self.failed_on.remove(id);
+        self.cannot_on.remove(id);
         self.active.remove(id);
         self.version += 1;
         self.jobs.remove(id)
@@ -405,6 +410,9 @@ pub struct TranscodePassEnd {
     pub attachments: Option<u32>,
     /// With the guard code for a missing filter: the filter.
     pub guard_filter: Option<String>,
+    /// The stream the guard is about: its container id when the pass named
+    /// it by id, else its index.
+    pub guard_stream: Option<u32>,
 }
 
 /// Why a worker did not take a pushed job.
@@ -532,6 +540,7 @@ fn choose_worker<'a>(
 const NAMED_GUARDS: &[&str] = &[
     scryer_transcode_command::codes::BIT_DEPTH,
     scryer_transcode_command::codes::FILTER,
+    scryer_transcode_command::codes::SUBTITLE,
 ];
 
 /// The outcome code a run shows: a refused pass shows the builder's guard
@@ -1470,11 +1479,13 @@ impl AppUseCase {
                     }
                 });
             let failed_on = state.failed_on.get(&job_id);
+            let cannot_on = state.cannot_on.get(&job_id);
             let free = || {
                 capable
                     .workers
                     .iter()
                     .filter(|(worker, _)| !busy.contains(worker))
+                    .filter(|(worker, _)| cannot_on.is_none_or(|on| !on.contains(worker)))
                     .map(|(worker, encoder)| (worker.as_str(), *encoder))
             };
             // A job whose pass failed on a worker goes to another one when
@@ -1620,6 +1631,7 @@ impl AppUseCase {
         job.reason = None;
         job.reason_facts.clear();
         job.started_at.get_or_insert_with(Utc::now);
+        plan::note_encoder(&mut job.plan, encoder);
         let mapped = self.transcode_mapped_source(&mut job, &view.worker.id);
         let source_read = offered_source_read(&job);
         let start = TranscodeStart {
@@ -2014,6 +2026,30 @@ impl AppUseCase {
                     job_id: job_id.to_string(),
                 })
             }
+            // A worker whose ffmpeg cannot convert a subtitle cannot run
+            // the job, but another worker may: the job goes to one that
+            // might, and fails only when none is left.
+            TranscodePassOutcome::Refused
+                if end.guard.as_deref() == Some(scryer_transcode_command::codes::SUBTITLE) && {
+                    state
+                        .cannot_on
+                        .entry(job_id.to_string())
+                        .or_default()
+                        .insert(worker_id.to_string());
+                    self.transcode_other_worker_could(&state, job_id, false)
+                        .await?
+                } =>
+            {
+                info!(
+                    job_id,
+                    worker_id, "a worker cannot convert a subtitle; the job goes to another worker"
+                );
+                self.requeue_transcode_job(&mut state, job_id, false)
+                    .await?;
+                Ok(TranscodeRunAnswer::Drop {
+                    job_id: job_id.to_string(),
+                })
+            }
             TranscodePassOutcome::Refused => {
                 let mut facts = vec![RefusalFact::new(refusal::PASS_END_FACT, end.code.clone())];
                 if let Some(guard) = &end.guard {
@@ -2021,6 +2057,12 @@ impl AppUseCase {
                 }
                 if let Some(filter) = &end.guard_filter {
                     facts.push(RefusalFact::new(refusal::FILTER_FACT, filter.clone()));
+                }
+                if let Some(stream) = end.guard_stream {
+                    facts.push(RefusalFact::new(
+                        refusal::GUARD_STREAM_FACT,
+                        stream.to_string(),
+                    ));
                 }
                 self.end_transcode_job(
                     &mut state,
@@ -2114,10 +2156,23 @@ impl AppUseCase {
         state: &QueueState,
         job_id: &str,
     ) -> AppResult<bool> {
+        self.transcode_other_worker_could(state, job_id, true).await
+    }
+
+    /// Whether a worker could run the job, judged as the dispatcher judges
+    /// it, leaving out the workers that cannot run it and, with `free_now`,
+    /// the busy ones and those its passes failed on.
+    async fn transcode_other_worker_could(
+        &self,
+        state: &QueueState,
+        job_id: &str,
+        free_now: bool,
+    ) -> AppResult<bool> {
         let Some(job) = state.jobs.get(job_id) else {
             return Ok(false);
         };
-        let failed_on = state.failed_on.get(job_id);
+        let failed_on = state.failed_on.get(job_id).filter(|_| free_now);
+        let cannot_on = state.cannot_on.get(job_id);
         let busy: HashSet<&str> = state
             .active
             .iter()
@@ -2133,9 +2188,10 @@ impl AppUseCase {
             .filter(|view| {
                 let id = view.worker.id.as_str();
                 worker_eligible(view)
-                    && !state.holding_elsewhere.contains(id)
-                    && !busy.contains(id)
+                    && (!free_now || !state.holding_elsewhere.contains(id))
+                    && (!free_now || !busy.contains(id))
                     && failed_on.is_none_or(|on| !on.contains(id))
+                    && cannot_on.is_none_or(|on| !on.contains(id))
             })
             .any(|view| {
                 let Some(check_in) = view.worker.check_in.as_ref() else {

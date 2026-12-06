@@ -413,6 +413,10 @@ test("a waiting transcode run says what it waits for and where it stands", () =>
     jobRunOutcomeKey("GUARD_FILTER"),
     "transcoding.job.reason.guardFilter",
   );
+  assert.equal(
+    jobRunOutcomeKey("GUARD_SUBTITLE"),
+    "transcoding.job.reason.guardSubtitle",
+  );
 });
 
 test("a transcode run says how it reads its source and why it fell back", () => {

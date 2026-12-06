@@ -17,6 +17,7 @@
 //! names the executor a job runs on, so an SSH host or the Scryer process
 //! itself can be added beside it.
 
+pub mod notice;
 pub mod plan;
 mod queue;
 pub mod refusal;

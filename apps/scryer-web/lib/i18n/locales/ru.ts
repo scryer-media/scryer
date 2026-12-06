@@ -2122,6 +2122,7 @@ const ru: LocaleDictionary = {
   "transcoding.job.reason.attachmentsLost": "В закодированном файле нет вложений, которые есть в источнике.",
   "transcoding.job.reason.guardBitDepth": "Кодировщик не может записать битовую глубину профиля для этого источника.",
   "transcoding.job.reason.guardFilter": "В ffmpeg обработчика нет фильтра, нужного для кодирования.",
+  "transcoding.job.reason.guardSubtitle": "ffmpeg рабочего узла не может преобразовать дорожку субтитров, нужную для кодирования.",
   "transcoding.job.reason.waitingInQueue":
     "Ожидает завершения предыдущих заданий.",
   "transcoding.job.reason.waitingForWorkerReturn":
@@ -15313,6 +15314,13 @@ const ru: LocaleDictionary = {
   "transcoding.workers.standing.latestUnknown": "Последняя версия неизвестна",
   "transcoding.refusal.tooManyParkedJobs": "Не получает заданий: у обработчика слишком много отложенных заданий. Освободите их, чтобы он снова мог получать задания.",
   "transcoding.refusal.parkedAfterFailedPasses": "Не получает заданий: обработчик несколько раз подряд провалил проходы в разных заданиях. Он снова получит задания после следующей регистрации.",
+  "transcoding.refusal.subtitleUnsupported": "В этом файле есть дорожка субтитров, которую перекодирование не может перенести: TTML, телетекст или формат, неизвестный Scryer.",
+  "transcoding.notice.losesHdr10Plus": "При кодировании динамические метаданные HDR10+ источника теряются, остаётся только HDR10.",
+  "transcoding.notice.losesEmbeddedCaptions": "При кодировании скрытые субтитры, встроенные в видео источника ({{standards}}), теряются.",
+  "transcoding.notice.coverNotCarried": "Обложка источника в формате PNG не переносится в результат.",
+  "transcoding.notice.interlacedSource": "Исходное видео чересстрочное ({{fieldOrder}}); при кодировании чересстрочность не устраняется.",
+  "transcoding.notice.hdrColourIncomplete": "В HDR-источнике нет части описания цвета ({{missing}}); при кодировании записывается только то, что указано в источнике.",
+  "transcoding.notice.hdrMasteringNotWritten": "Кодировщик {{encoder}} не получает для этого источника метаданные HDR о мастеринге и уровнях яркости.",
   "transcoding.refusal.parkedJobNotFound": "У обработчика больше нет этого отложенного задания.",
   "transcoding.workers.parkedBadge": "Отложенные задания: {{count}}",
   "transcoding.workers.parkedJobs": "Отложенные задания",

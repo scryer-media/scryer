@@ -454,6 +454,7 @@ fn pass_end(outcome: TranscodePassOutcome, code: &str) -> TranscodePassEnd {
         source: None,
         attachments: None,
         guard_filter: None,
+        guard_stream: None,
     }
 }
 
@@ -1021,6 +1022,53 @@ async fn a_worker_failing_passes_on_different_jobs_is_set_aside_until_it_checks_
     );
     f.pass().await;
     assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Running);
+}
+
+#[tokio::test]
+async fn a_worker_that_cannot_convert_a_subtitle_hands_the_job_on_and_the_last_one_fails_it() {
+    let f = fixture();
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let first = f.worker("First", software_worker()).await;
+    let second = f.worker("Second", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    let refused = |end_code: &str| {
+        let mut end = pass_end(TranscodePassOutcome::Refused, end_code);
+        end.guard = Some(scryer_transcode_command::codes::SUBTITLE.to_string());
+        end.guard_stream = Some(3);
+        end
+    };
+
+    f.pass().await;
+    let cannot = f.job(&job.id).await.worker_id.expect("given a worker");
+    let other = if cannot == first { &second } else { &first };
+    f.app
+        .transcode_pass_ended(&cannot, &job.id, 1, refused("PASS_REFUSED"))
+        .await
+        .expect("answered");
+    let handed_on = f.job(&job.id).await;
+    assert_eq!(handed_on.state, TranscodeJobState::Queued);
+    f.pass().await;
+    let retried = f.job(&job.id).await;
+    assert_eq!(retried.worker_id.as_ref(), Some(other));
+
+    // The other worker cannot either: nothing is left, so the job fails,
+    // naming the guard and the stream.
+    f.app
+        .transcode_pass_ended(other, &job.id, retried.run, refused("PASS_REFUSED"))
+        .await
+        .expect("answered");
+    let ended = f.job(&job.id).await;
+    assert_eq!(ended.state, TranscodeJobState::Failed);
+    assert_eq!(
+        ended.reason.as_deref(),
+        Some(crate::transcoding::jobs::refusal::PASS_REFUSED)
+    );
+    assert!(
+        ended
+            .reason_facts
+            .iter()
+            .any(|fact| fact.key == crate::transcoding::jobs::refusal::GUARD_STREAM_FACT)
+    );
 }
 
 /// A folder of the test's own under the system's temporary folder,

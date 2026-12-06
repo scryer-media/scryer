@@ -5,12 +5,14 @@ import en from "../i18n/locales/en.ts";
 import {
   TRANSCODE_FIELD_LABEL_KEYS,
   TRANSCODE_PARKED_REASON_KEYS,
+  TRANSCODE_PLAN_NOTICE_KEYS,
   TRANSCODE_REFUSAL_KEYS,
   TRANSCODE_WORKER_HEALTH_KEYS,
   TRANSCODE_WORKER_PROBLEM_KEYS,
   transcodeErrorMessage,
   transcodeFieldLabel,
   transcodeParkedReasonMessage,
+  transcodePlanNoticeMessage,
   transcodeRefusalField,
   transcodeRefusalMappingIndex,
   transcodeSshProbeProblem,
@@ -368,5 +370,37 @@ test("an SSH host test failure this client does not know shows the server's sent
       t,
     ),
     "Something new went wrong.",
+  );
+});
+
+test("a plan notice is said from its code and facts, and an unknown one shown as sent", () => {
+  for (const key of Object.values(TRANSCODE_PLAN_NOTICE_KEYS)) {
+    assert.ok(en[key as keyof typeof en], key);
+  }
+  assert.equal(
+    transcodePlanNoticeMessage(
+      "TRANSCODE_PLAN_LOSES_EMBEDDED_CAPTIONS",
+      [{ key: "captionStandards", values: ["CEA-608", "CEA-708"] }],
+      t,
+    ),
+    en["transcoding.notice.losesEmbeddedCaptions"].replace(
+      "{{standards}}",
+      "CEA-608, CEA-708",
+    ),
+  );
+  assert.equal(
+    transcodePlanNoticeMessage(
+      "TRANSCODE_PLAN_HDR_MASTERING_NOT_WRITTEN",
+      [{ key: "encoder", value: "av1_nvenc" }],
+      t,
+    ),
+    en["transcoding.notice.hdrMasteringNotWritten"].replace(
+      "{{encoder}}",
+      "av1_nvenc",
+    ),
+  );
+  assert.equal(
+    transcodePlanNoticeMessage("TRANSCODE_PLAN_SOMETHING_NEW", [], t),
+    "TRANSCODE_PLAN_SOMETHING_NEW",
   );
 });
