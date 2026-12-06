@@ -73,7 +73,15 @@ use super::refusal;
 /// each line it reads it signals the quiet watch (`USR1`), which ends ffmpeg
 /// when a whole quiet limit passes without one. `USR1` is ignored from before
 /// the quiet watch starts until it sets its handler, so a line that arrives
-/// first is lost, not fatal to it. A run that ends by itself stops both. A status above 128 that names
+/// first is lost, not fatal to it. A run that ends by itself stops both, and
+/// the quiet watch also stops by itself within a second of ffmpeg's end, so
+/// it never outlives the run to signal a pid that has since been reused.
+///
+/// Once ffmpeg and both watches are started the supervisor's own standard
+/// error goes to `/dev/null`: the shell reports a child ended by a signal
+/// there, and on a channel that has closed that write would end the
+/// supervisor before it stopped the watches. ffmpeg's standard error is not
+/// affected. A status above 128 that names
 /// a signal is raised again on the supervisor, so the channel reports the
 /// signal and not a number.
 pub const SUPERVISOR_SCRIPT: &str = r#"dir=$1 pidfile=$2 grace=$3 quiet=$4
@@ -112,11 +120,11 @@ trap '' USR1
 (
   silent=0
   trap 'silent=0' USR1
-  while [ "$silent" -lt "$quiet" ]; do
+  while kill -0 "$pid" 2>/dev/null && [ "$silent" -lt "$quiet" ]; do
     sleep 1
     silent=$((silent + 1))
   done
-  end_run
+  [ "$silent" -ge "$quiet" ] && end_run
 ) 0</dev/null 1>/dev/null 2>&1 3<&- &
 quietwatch=$!
 (
@@ -124,7 +132,7 @@ quietwatch=$!
   end_run
 ) 0</dev/null 1>/dev/null 2>&1 &
 watcher=$!
-exec 3<&-
+exec 3<&- 2>/dev/null
 wait "$pid"
 status=$?
 kill "$watcher" "$quietwatch" 2>/dev/null
