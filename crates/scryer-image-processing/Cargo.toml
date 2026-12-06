@@ -46,5 +46,5 @@ zune-jpeg = { version = "0.5.15", optional = true }
 # 10-bit, BT.709 and limited-range AVIFs the decoder is tested on with
 # ravif.
 [dev-dependencies]
-image = { version = "0.25", default-features = false, features = ["avif", "jpeg", "nasm", "png", "webp"] }
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 ravif = { version = "0.13", default-features = false }
