@@ -12839,6 +12839,8 @@ pub trait RuleSetRepository: Send + Sync {
         ))
     }
 
+    /// Removes the pack's rules and installation, and records the pack as
+    /// dismissed, in one transaction. Installing it again clears the record.
     async fn uninstall_rule_pack(
         &self,
         _pack_id: &str,
@@ -12848,6 +12850,11 @@ pub trait RuleSetRepository: Send + Sync {
         Err(AppError::Repository(
             "rule pack persistence is not configured".to_string(),
         ))
+    }
+
+    /// Whether the pack was uninstalled and not installed again since.
+    async fn is_rule_pack_dismissed(&self, _pack_id: &str) -> AppResult<bool> {
+        Ok(false)
     }
 
     async fn copy_rule_pack_rule_set_to_custom(

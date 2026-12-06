@@ -4917,3 +4917,20 @@ kind = "sql"
 file = "postgres/migrations/0392_title_search_compact_term.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 393
+description = "rule pack dismissals"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0393_rule_pack_dismissals.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0393_rule_pack_dismissals.sql"
+engine = "postgres"
+scope = "all"

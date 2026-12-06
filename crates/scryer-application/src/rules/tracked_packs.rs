@@ -77,6 +77,19 @@ impl AppUseCase {
             self.swap_user_rules_engine(engine);
             return Ok(());
         }
+        // An operator who uninstalled the pack keeps it uninstalled; it comes
+        // back only when they install it again.
+        if self
+            .services
+            .customization
+            .rule_sets
+            .is_rule_pack_dismissed(&pack.registry.id)
+            .await?
+        {
+            let engine = self.prospective_engine(&[], &[]).await?;
+            self.swap_user_rules_engine(engine);
+            return Ok(());
+        }
 
         let AdoptedLocaleMembers {
             members: prior,
