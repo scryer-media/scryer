@@ -17,6 +17,8 @@ pub(crate) struct SettingsOnlyOverlayStore {
     pub(crate) push_connections: Mutex<Vec<PosterPushConnection>>,
     pub(crate) push_connection_reads: std::sync::atomic::AtomicUsize,
     pub(crate) libraries: Mutex<Vec<PosterOverlayLibraryConfig>>,
+    /// Templates `get_template` answers from.
+    pub(crate) templates: Mutex<Vec<PosterOverlayTemplate>>,
     /// Titles and episodes with a file, per library.
     pub(crate) library_sizes: Mutex<std::collections::HashMap<String, (u64, u64)>>,
     /// Count statements read, so a test can tell which parts were read.
@@ -255,12 +257,32 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
         Ok(())
     }
 
+    async fn set_library_episode_template(
+        &self,
+        library_id: &str,
+        template_id: Option<&str>,
+    ) -> AppResult<()> {
+        let mut libraries = self.libraries.lock().expect("libraries");
+        let library = libraries
+            .iter_mut()
+            .find(|library| library.library_id == library_id)
+            .expect("only listed libraries are switched");
+        library.episode_template_id = template_id.map(str::to_string);
+        Ok(())
+    }
+
     async fn list_templates(&self) -> AppResult<Vec<PosterOverlayTemplate>> {
         unimplemented!("only settings are stored")
     }
 
     async fn get_template(&self, template_id: &str) -> AppResult<Option<PosterOverlayTemplate>> {
-        unimplemented!("only settings are stored")
+        Ok(self
+            .templates
+            .lock()
+            .expect("templates")
+            .iter()
+            .find(|template| template.id == template_id)
+            .cloned())
     }
 
     async fn save_template(&self, template: &PosterOverlayTemplate) -> AppResult<()> {

@@ -69,7 +69,7 @@ use scryer_domain::{
     MediaServerProvider,
 };
 
-use super::episode_masters::{EpisodeMasterVariant, EpisodeOverlayCandidate};
+use super::episode_masters::{EpisodeMasterVariant, EpisodeOverlayCandidate, EpisodeTemplates};
 use super::fields::{
     OverlayCountdown, OverlayFields, countdown_version, pushed_bytes_digest, source_digest,
 };
@@ -127,13 +127,13 @@ pub struct EpisodeMasterBase {
 
 /// What `with_episode_masters` draws a page's episode items from: the
 /// ready masters by episode id, the items mapped to those with an overlay,
-/// the episode template with its version, and the badge fields of the
+/// the episode templates with their versions, and the badge fields of the
 /// dated episodes drawn on a master, by episode id.
 #[derive(Default)]
 struct EpisodeBases {
     masters: HashMap<String, EpisodeOverlayCandidate>,
     items: Vec<MediaServerPlaybackItem>,
-    template: Option<(Arc<str>, String)>,
+    templates: EpisodeTemplates,
     fields: HashMap<String, OverlayFields>,
 }
 
@@ -624,7 +624,7 @@ fn with_episode_masters(targets: &mut Vec<ItemBadgeTarget>, bases: EpisodeBases)
     let EpisodeBases {
         masters,
         items,
-        template,
+        templates,
         fields,
     } = bases;
     let mut targeted = BTreeSet::new();
@@ -637,7 +637,7 @@ fn with_episode_masters(targets: &mut Vec<ItemBadgeTarget>, bases: EpisodeBases)
         };
         target.master = Some(if target.countdown.is_some() {
             let master_digest = base.master_digest.clone();
-            match &template {
+            match templates.for_candidate(base) {
                 Some((svg, version)) => {
                     let fields = fields.get(&target.entity_id).cloned().unwrap_or_default();
                     let hash = super::input_hash(&master_digest, version, &fields);
@@ -870,25 +870,31 @@ impl AppPosterOverlayServices {
             }
             _ => Vec::new(),
         };
-        let template = files.overlay_template().map(|svg| {
-            let svg = Arc::<str>::from(svg);
-            let version = super::template_version(&svg);
-            (svg, version)
-        });
-        // The dated episodes are drawn from the master with their fields,
-        // read in one statement for the page.
-        let dated_titles = targets
+        // The dated episodes are drawn from the master with their library's
+        // template and their fields, each read in one statement for the
+        // page.
+        let dated = targets
             .iter()
-            .filter(|target| {
-                target.kind == ItemArtworkKind::Episode
-                    && target.countdown.is_some()
-                    && bases.contains_key(&target.entity_id)
-            })
-            .map(|target| target.title_id.clone())
+            .filter(|target| target.kind == ItemArtworkKind::Episode && target.countdown.is_some())
+            .filter_map(|target| bases.get(&target.entity_id))
+            .collect::<Vec<_>>();
+        let dated_titles = dated
+            .iter()
+            .map(|base| base.title_id.clone())
             .collect::<BTreeSet<_>>()
             .into_iter()
             .collect::<Vec<_>>();
-        let fields = if template.is_some() && !dated_titles.is_empty() {
+        let templates = if dated.is_empty() {
+            EpisodeTemplates::default()
+        } else {
+            EpisodeTemplates::for_candidates(
+                self.repository.as_ref(),
+                files.as_ref(),
+                dated.iter().copied(),
+            )
+            .await?
+        };
+        let fields = if templates.builtin.is_some() && !dated_titles.is_empty() {
             self.repository
                 .load_episode_media_facts_for_titles(&dated_titles)
                 .await?
@@ -901,7 +907,7 @@ impl AppPosterOverlayServices {
         Ok(EpisodeBases {
             masters: bases,
             items,
-            template,
+            templates,
             fields,
         })
     }
@@ -1959,6 +1965,7 @@ mod tests {
                 master_digest: format!("master-{episode_id}"),
                 render_input_hash: overlay.map(|_| "inputs".to_string()),
                 render_output_digest: overlay.map(str::to_string),
+                template_id: None,
             },
         )
     }
@@ -2014,7 +2021,10 @@ mod tests {
                     // No ready master.
                     playback_item("connection-2", "episode-8"),
                 ],
-                template: Some((svg.clone(), "v1".into())),
+                templates: EpisodeTemplates {
+                    builtin: Some((svg.clone(), "v1".into())),
+                    custom: HashMap::new(),
+                },
                 fields: HashMap::from([("episode-1".to_string(), uhd())]),
             },
         );
@@ -2114,7 +2124,10 @@ mod tests {
                 &mut targets,
                 EpisodeBases {
                     masters,
-                    template: version.map(|v| (Arc::<str>::from("<svg/>"), v.to_string())),
+                    templates: EpisodeTemplates {
+                        builtin: version.map(|v| (Arc::<str>::from("<svg/>"), v.to_string())),
+                        custom: HashMap::new(),
+                    },
                     fields: fields
                         .map(|f| HashMap::from([("episode-1".to_string(), f)]))
                         .unwrap_or_default(),

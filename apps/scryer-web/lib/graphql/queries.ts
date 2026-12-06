@@ -6816,7 +6816,7 @@ export const posterOverlayEpisodeMasterCountsQuery = `query PosterOverlayEpisode
 
 /** One template with its SVG, when it is opened for editing. */
 export const posterOverlayTemplateQuery = `query PosterOverlayTemplate($id: ID!) {
-  posterOverlayTemplate(id: $id) { id name svg }
+  posterOverlayTemplate(id: $id) { id name svg shape }
 }`;
 
 export const plexCollectionListsQuery = `query PlexCollectionLists {
@@ -6835,11 +6835,12 @@ export const previewPlexCollectionPosterQuery = `query PreviewPlexCollectionPost
 export const posterOverlaysQuery = `query PosterOverlays {
   posterOverlays {
     settings { reconcileIntervalSeconds showDeletionDates countdownTemplateId countdownStyle }
-    libraries { libraryId libraryName facet enabled episodesEnabled episodesOffered templateId }
-    templates { id name }
+    libraries { libraryId libraryName facet enabled episodesEnabled episodesOffered templateId episodeTemplateId }
+    templates { id name shape }
     counts {${POSTER_OVERLAY_COUNTS_FIELDS}}
     pass {${POSTER_OVERLAY_PASS_FIELDS}}
     builtinTemplate
+    builtinEpisodeTemplate
     countdownStyles { style svg }
     templateSpecVersion
     templateFields

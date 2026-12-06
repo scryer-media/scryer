@@ -14502,6 +14502,24 @@ const ru: LocaleDictionary = {
   "settings.posterOverlays.countdownInDays.many":
     "Удаление через {{count}} дней",
   "settings.posterOverlays.previewOn": "Предпросмотр на постере из",
+  "settings.posterOverlays.episodeCoordinatesHelp":
+    "Позиции и размеры задаются на сетке {{width}} x {{height}}, которая масштабируется под каждое изображение эпизода. Перетащите значок в предпросмотре, чтобы переместить его.",
+  "settings.posterOverlays.previewOnEpisodes": "Предпросмотр на эпизоде из",
+  "settings.posterOverlays.previewEpisodePlaceholder":
+    "Показано на заглушке. Изображение эпизода из вашей библиотеки ещё не сохранено.",
+  "settings.posterOverlays.episodeTemplatesTitle": "Шаблоны эпизодов",
+  "settings.posterOverlays.newEpisodeTemplate": "Новый шаблон эпизодов",
+  "settings.posterOverlays.noEpisodeTemplates":
+    "Своих шаблонов эпизодов нет. Библиотеки используют встроенный шаблон эпизодов.",
+  "settings.posterOverlays.episodeTemplate": "Шаблон эпизодов",
+  "settings.posterOverlays.episodeTemplateFor":
+    "Шаблон эпизодов для {{library}}",
+  "settings.posterOverlays.duplicateTemplate": "Дублировать",
+  "settings.posterOverlays.templateCopyName": "{{name}} (копия)",
+  "settings.posterOverlays.deleteEpisodeTemplateConfirm":
+    "Библиотеки с шаблоном «{{name}}» переходят на встроенный шаблон эпизодов, и их изображения эпизодов перерисовываются.",
+  "settings.posterOverlays.refusal.templateShapeMismatch":
+    "Этот шаблон предназначен для другой формы изображения. Используйте шаблон постера для постеров и шаблон эпизодов для эпизодов.",
   "settings.posterOverlays.previewOnMovies": "Фильмы",
   "settings.posterOverlays.previewOnSeries": "Сериалы",
   "settings.posterOverlays.previewOnAnime": "Аниме",

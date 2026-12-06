@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Edit, Plus, RefreshCw, Trash2, Undo2 } from "lucide-react";
+import { Copy, Edit, Plus, RefreshCw, Trash2, Undo2 } from "lucide-react";
 
 import { AddNewButton } from "@/components/common/add-new-button";
 import { SettingsPosterOverlayTemplateEditor } from "@/components/views/settings/settings-poster-overlay-template-editor";
@@ -41,7 +41,9 @@ import type {
   PosterOverlayPreviewState,
   PosterOverlaySample,
   PosterOverlaySwitch,
+  PosterOverlayTemplate,
   PosterOverlayTemplateDraft,
+  PosterOverlayTemplateShape,
   PosterOverlayTemplateValidation,
   PosterPushTarget,
 } from "@/lib/types/poster-overlays";
@@ -84,6 +86,7 @@ type SettingsPosterOverlaysSectionProps = {
     enabled: boolean,
     templateId: string | null,
     episodesEnabled?: boolean,
+    episodeTemplateId?: string | null,
   ) => void;
   /** Turning a switch on first shows its disk estimate and warning. */
   onRequestEnable: (
@@ -106,10 +109,12 @@ type SettingsPosterOverlaysSectionProps = {
   setTemplateDraft: React.Dispatch<
     React.SetStateAction<PosterOverlayTemplateDraft | null>
   >;
-  onStartTemplate: () => void;
+  onStartTemplate: (shape: PosterOverlayTemplateShape) => void;
   onStartCountdownTemplate: () => void;
   onSetCountdown: (choice: PosterCountdownChoice) => void;
   onEditTemplate: (templateId: string) => void;
+  /** Opens a new template with the SVG of `templateId`. */
+  onDuplicateTemplate: (templateId: string) => void;
   onRequestDeleteTemplate: (templateId: string) => void;
   onSaveTemplate: (event: React.FormEvent<HTMLFormElement>) => void;
   onValidateTemplate: () => void;
@@ -147,6 +152,7 @@ export function SettingsPosterOverlaysSection({
   onStartCountdownTemplate,
   onSetCountdown,
   onEditTemplate,
+  onDuplicateTemplate,
   onRequestDeleteTemplate,
   onSaveTemplate,
   onValidateTemplate,
@@ -159,6 +165,7 @@ export function SettingsPosterOverlaysSection({
   setSample,
 }: SettingsPosterOverlaysSectionProps) {
   const t = useTranslate();
+  const { isVisible } = useFacets();
 
   // Collection posters load their own data, so they don't wait on the overview.
   if (pane === "collections") {
@@ -195,6 +202,38 @@ export function SettingsPosterOverlaysSection({
   const showsEpisodeSwitch = (library: PosterOverlayLibrary) =>
     library.episodesOffered || library.episodesEnabled;
   const episodesOffered = libraries.some(showsEpisodeSwitch);
+  const posterTemplates = templates.filter(
+    (template) => template.shape !== "EPISODE",
+  );
+  const episodeTemplates = templates.filter(
+    (template) => template.shape === "EPISODE",
+  );
+  // Episode templates are offered while a facet with episodes is shown; a
+  // library that already chose one keeps it listed.
+  const episodeTemplatesOffered =
+    isVisible("series") ||
+    isVisible("anime") ||
+    libraries.some((library) => library.episodeTemplateId !== null);
+  const draftShape: PosterOverlayTemplateShape | null = templateDraft
+    ? (templateDraft.shape ?? "POSTER")
+    : null;
+  const editor = templateDraft ? (
+    <SettingsPosterOverlayTemplateEditor
+      overview={overview}
+      draft={templateDraft}
+      setDraft={setTemplateDraft}
+      busy={busy}
+      onSave={onSaveTemplate}
+      onValidate={onValidateTemplate}
+      validation={validation}
+      preview={preview}
+      previewFacet={previewFacet}
+      onPreviewFacetChange={onPreviewFacetChange}
+      onShufflePreview={onShufflePreview}
+      sample={sample}
+      setSample={setSample}
+    />
+  ) : null;
 
   return (
     <div id="settings-poster-overlays-section" className="space-y-5 text-sm">
@@ -367,6 +406,11 @@ export function SettingsPosterOverlaysSection({
                       {t("settings.posterOverlays.episodes")}
                     </TableHead>
                   ) : null}
+                  {episodesOffered && episodeTemplatesOffered ? (
+                    <TableHead>
+                      {t("settings.posterOverlays.episodeTemplate")}
+                    </TableHead>
+                  ) : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -411,7 +455,7 @@ export function SettingsPosterOverlaysSection({
                           <SelectItem value={BUILTIN_TEMPLATE_VALUE}>
                             {t("settings.posterOverlays.builtinTemplate")}
                           </SelectItem>
-                          {templates.map((template) => (
+                          {posterTemplates.map((template) => (
                             <SelectItem key={template.id} value={template.id}>
                               {template.name}
                             </SelectItem>
@@ -470,6 +514,55 @@ export function SettingsPosterOverlaysSection({
                                   )
                             }
                           />
+                        ) : null}
+                      </TableCell>
+                    ) : null}
+                    {episodesOffered && episodeTemplatesOffered ? (
+                      <TableCell>
+                        {showsEpisodeSwitch(library) ? (
+                          <Select
+                            value={
+                              library.episodeTemplateId ??
+                              BUILTIN_TEMPLATE_VALUE
+                            }
+                            disabled={disabled}
+                            onValueChange={(value) =>
+                              onSetLibrary(
+                                library.libraryId,
+                                library.enabled,
+                                library.templateId,
+                                undefined,
+                                value === BUILTIN_TEMPLATE_VALUE ? null : value,
+                              )
+                            }
+                          >
+                            <SelectTrigger
+                              id={selectorId(
+                                "settings-poster-overlays-library-episode-template",
+                                library.libraryId,
+                              )}
+                              aria-label={t(
+                                "settings.posterOverlays.episodeTemplateFor",
+                                { library: library.libraryName },
+                              )}
+                              className="w-full max-w-[260px]"
+                            >
+                              <SelectValue />
+                            </SelectTrigger>
+                            <SelectContent>
+                              <SelectItem value={BUILTIN_TEMPLATE_VALUE}>
+                                {t("settings.posterOverlays.builtinTemplate")}
+                              </SelectItem>
+                              {episodeTemplates.map((template) => (
+                                <SelectItem
+                                  key={template.id}
+                                  value={template.id}
+                                >
+                                  {template.name}
+                                </SelectItem>
+                              ))}
+                            </SelectContent>
+                          </Select>
                         ) : null}
                       </TableCell>
                     ) : null}
@@ -535,7 +628,7 @@ export function SettingsPosterOverlaysSection({
                       {t(COUNTDOWN_STYLE_KEYS[style])}
                     </SelectItem>
                   ))}
-                  {templates.map((template) => (
+                  {posterTemplates.map((template) => (
                     <SelectItem key={template.id} value={template.id}>
                       {template.name}
                     </SelectItem>
@@ -548,95 +641,150 @@ export function SettingsPosterOverlaysSection({
             </div>
           </section>
 
-          <section className={PANEL_CLASS}>
-            <div className={PANEL_HEADER_CLASS}>
-              <h3 className={PANEL_TITLE_CLASS}>
-                {t("settings.posterOverlays.templatesTitle")}
-              </h3>
-              {canManage && !templateDraft ? (
-                <AddNewButton
-                  id="settings-poster-overlays-template-new"
-                  icon={Plus}
-                  label={t("settings.posterOverlays.newTemplate")}
-                  onClick={onStartTemplate}
-                />
-              ) : null}
-            </div>
-            {templates.length > 0 ? (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>
-                      {t("settings.posterOverlays.templateName")}
-                    </TableHead>
-                    <TableActionsHead />
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {templates.map((template) => (
-                    <TableRow
-                      key={template.id}
-                      id={selectorId(
-                        "settings-poster-overlays-template-row",
-                        template.id,
-                      )}
-                    >
-                      <TableCell>{template.name}</TableCell>
-                      <TableActionsCell>
-                        <IconButton
-                          id={selectorId(
-                            "settings-poster-overlays-template-edit",
-                            template.id,
-                          )}
-                          label={t("label.edit")}
-                          disabled={disabled}
-                          onClick={() => onEditTemplate(template.id)}
-                        >
-                          <Edit className="size-4" />
-                        </IconButton>
-                        <IconButton
-                          id={selectorId(
-                            "settings-poster-overlays-template-delete",
-                            template.id,
-                          )}
-                          label={t("label.delete")}
-                          disabled={disabled}
-                          onClick={() => onRequestDeleteTemplate(template.id)}
-                        >
-                          <Trash2 className="size-4" />
-                        </IconButton>
-                      </TableActionsCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            ) : templateDraft ? null : (
-              <p className={`${PANEL_BODY_CLASS} ${MUTED_TEXT_CLASS}`}>
-                {t("settings.posterOverlays.noTemplates")}
-              </p>
-            )}
-
-            {templateDraft ? (
-              <SettingsPosterOverlayTemplateEditor
-                overview={overview}
-                draft={templateDraft}
-                setDraft={setTemplateDraft}
-                busy={busy}
-                onSave={onSaveTemplate}
-                onValidate={onValidateTemplate}
-                validation={validation}
-                preview={preview}
-                previewFacet={previewFacet}
-                onPreviewFacetChange={onPreviewFacetChange}
-                onShufflePreview={onShufflePreview}
-                sample={sample}
-                setSample={setSample}
-              />
-            ) : null}
-          </section>
+          <TemplateListPanel
+            shape="POSTER"
+            templates={posterTemplates}
+            canManage={canManage}
+            disabled={disabled}
+            drafting={templateDraft !== null}
+            editor={draftShape === "POSTER" ? editor : null}
+            onStart={() => onStartTemplate("POSTER")}
+            onEdit={onEditTemplate}
+            onDuplicate={onDuplicateTemplate}
+            onRequestDelete={onRequestDeleteTemplate}
+          />
+          {episodeTemplatesOffered ? (
+            <TemplateListPanel
+              shape="EPISODE"
+              templates={episodeTemplates}
+              canManage={canManage}
+              disabled={disabled}
+              drafting={templateDraft !== null}
+              editor={draftShape === "EPISODE" ? editor : null}
+              onStart={() => onStartTemplate("EPISODE")}
+              onEdit={onEditTemplate}
+              onDuplicate={onDuplicateTemplate}
+              onRequestDelete={onRequestDeleteTemplate}
+            />
+          ) : null}
         </>
       )}
     </div>
+  );
+}
+
+type TemplateListPanelProps = {
+  shape: PosterOverlayTemplateShape;
+  templates: readonly PosterOverlayTemplate[];
+  canManage: boolean;
+  disabled: boolean;
+  /** A template of either shape is open in the editor. */
+  drafting: boolean;
+  /** The editor, when the open template has this panel's shape. */
+  editor: React.ReactNode;
+  onStart: () => void;
+  onEdit: (templateId: string) => void;
+  onDuplicate: (templateId: string) => void;
+  onRequestDelete: (templateId: string) => void;
+};
+
+/** The custom templates of one shape, with the editor when one is open. */
+function TemplateListPanel({
+  shape,
+  templates,
+  canManage,
+  disabled,
+  drafting,
+  editor,
+  onStart,
+  onEdit,
+  onDuplicate,
+  onRequestDelete,
+}: TemplateListPanelProps) {
+  const t = useTranslate();
+  const episode = shape === "EPISODE";
+  const prefix = episode
+    ? "settings-poster-overlays-episode-template"
+    : "settings-poster-overlays-template";
+  return (
+    <section id={`${prefix}s`} className={PANEL_CLASS}>
+      <div className={PANEL_HEADER_CLASS}>
+        <h3 className={PANEL_TITLE_CLASS}>
+          {t(
+            episode
+              ? "settings.posterOverlays.episodeTemplatesTitle"
+              : "settings.posterOverlays.templatesTitle",
+          )}
+        </h3>
+        {canManage && !drafting ? (
+          <AddNewButton
+            id={`${prefix}-new`}
+            icon={Plus}
+            label={t(
+              episode
+                ? "settings.posterOverlays.newEpisodeTemplate"
+                : "settings.posterOverlays.newTemplate",
+            )}
+            onClick={onStart}
+          />
+        ) : null}
+      </div>
+      {templates.length > 0 ? (
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>{t("settings.posterOverlays.templateName")}</TableHead>
+              <TableActionsHead />
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {templates.map((template) => (
+              <TableRow
+                key={template.id}
+                id={selectorId(`${prefix}-row`, template.id)}
+              >
+                <TableCell>{template.name}</TableCell>
+                <TableActionsCell>
+                  <IconButton
+                    id={selectorId(`${prefix}-edit`, template.id)}
+                    label={t("label.edit")}
+                    disabled={disabled}
+                    onClick={() => onEdit(template.id)}
+                  >
+                    <Edit className="size-4" />
+                  </IconButton>
+                  <IconButton
+                    id={selectorId(`${prefix}-duplicate`, template.id)}
+                    label={t("settings.posterOverlays.duplicateTemplate")}
+                    disabled={disabled || drafting}
+                    onClick={() => onDuplicate(template.id)}
+                  >
+                    <Copy className="size-4" />
+                  </IconButton>
+                  <IconButton
+                    id={selectorId(`${prefix}-delete`, template.id)}
+                    label={t("label.delete")}
+                    disabled={disabled}
+                    onClick={() => onRequestDelete(template.id)}
+                  >
+                    <Trash2 className="size-4" />
+                  </IconButton>
+                </TableActionsCell>
+              </TableRow>
+            ))}
+          </TableBody>
+        </Table>
+      ) : editor ? null : (
+        <p className={`${PANEL_BODY_CLASS} ${MUTED_TEXT_CLASS}`}>
+          {t(
+            episode
+              ? "settings.posterOverlays.noEpisodeTemplates"
+              : "settings.posterOverlays.noTemplates",
+          )}
+        </p>
+      )}
+      {editor}
+    </section>
   );
 }
 

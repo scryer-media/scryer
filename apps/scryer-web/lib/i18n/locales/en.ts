@@ -8217,6 +8217,24 @@ const en: LocaleDictionary = {
   "settings.posterOverlays.countdownTomorrow": "Leaving tomorrow",
   "settings.posterOverlays.countdownInDays": "Leaving in {{count}} days",
   "settings.posterOverlays.previewOn": "Preview on a poster from",
+  "settings.posterOverlays.episodeCoordinatesHelp":
+    "Positions and sizes are on a {{width}} x {{height}} grid that scales to each episode image. Drag a badge on the preview to move it.",
+  "settings.posterOverlays.previewOnEpisodes": "Preview on an episode from",
+  "settings.posterOverlays.previewEpisodePlaceholder":
+    "Shown on a placeholder. No episode image from your library is stored yet.",
+  "settings.posterOverlays.episodeTemplatesTitle": "Episode templates",
+  "settings.posterOverlays.newEpisodeTemplate": "New episode template",
+  "settings.posterOverlays.noEpisodeTemplates":
+    "No custom episode templates. Libraries use the built-in episode template.",
+  "settings.posterOverlays.episodeTemplate": "Episode template",
+  "settings.posterOverlays.episodeTemplateFor":
+    "Episode template for {{library}}",
+  "settings.posterOverlays.duplicateTemplate": "Duplicate",
+  "settings.posterOverlays.templateCopyName": "{{name}} (copy)",
+  "settings.posterOverlays.deleteEpisodeTemplateConfirm":
+    'Libraries using "{{name}}" switch to the built-in episode template and their episode images are redrawn.',
+  "settings.posterOverlays.refusal.templateShapeMismatch":
+    "This template is for a different image shape. Use a poster template for posters and an episode template for episodes.",
   "settings.posterOverlays.previewOnMovies": "Movies",
   "settings.posterOverlays.previewOnSeries": "Series",
   "settings.posterOverlays.previewOnAnime": "Anime",

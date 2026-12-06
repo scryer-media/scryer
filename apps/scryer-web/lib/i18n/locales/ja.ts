@@ -14361,6 +14361,23 @@ const ja: LocaleDictionary = {
   "settings.posterOverlays.countdownTomorrow": "明日削除",
   "settings.posterOverlays.countdownInDays": "{{count}}日後に削除",
   "settings.posterOverlays.previewOn": "プレビューに使うポスター",
+  "settings.posterOverlays.episodeCoordinatesHelp":
+    "位置とサイズは各エピソード画像に合わせて拡大縮小される {{width}} x {{height}} のグリッド上の値です。プレビュー上でバッジをドラッグすると移動できます。",
+  "settings.posterOverlays.previewOnEpisodes": "プレビューに使うエピソード",
+  "settings.posterOverlays.previewEpisodePlaceholder":
+    "プレースホルダーに表示しています。ライブラリのエピソード画像はまだ保存されていません。",
+  "settings.posterOverlays.episodeTemplatesTitle": "エピソードテンプレート",
+  "settings.posterOverlays.newEpisodeTemplate": "新しいエピソードテンプレート",
+  "settings.posterOverlays.noEpisodeTemplates":
+    "カスタムエピソードテンプレートはありません。ライブラリは組み込みのエピソードテンプレートを使います。",
+  "settings.posterOverlays.episodeTemplate": "エピソードテンプレート",
+  "settings.posterOverlays.episodeTemplateFor": "{{library}} のエピソードテンプレート",
+  "settings.posterOverlays.duplicateTemplate": "複製",
+  "settings.posterOverlays.templateCopyName": "{{name}}（コピー）",
+  "settings.posterOverlays.deleteEpisodeTemplateConfirm":
+    "「{{name}}」を使っているライブラリは組み込みのエピソードテンプレートに切り替わり、エピソード画像が描き直されます。",
+  "settings.posterOverlays.refusal.templateShapeMismatch":
+    "このテンプレートは別の画像の形に対応しています。ポスターにはポスターテンプレートを、エピソードにはエピソードテンプレートを使ってください。",
   "settings.posterOverlays.previewOnMovies": "映画",
   "settings.posterOverlays.previewOnSeries": "シリーズ",
   "settings.posterOverlays.previewOnAnime": "アニメ",

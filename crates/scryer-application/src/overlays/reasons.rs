@@ -71,6 +71,9 @@ pub const EPISODE_STILL_FETCH_FAILED: &str = "OVERLAY_EPISODE_STILL_FETCH_FAILED
 /// An episode's stored master or overlay is missing, so nothing is drawn on
 /// it or pushed for it. It is tried again on a later pass.
 pub const EPISODE_MASTER_UNAVAILABLE: &str = "OVERLAY_EPISODE_MASTER_UNAVAILABLE";
+/// A poster template was chosen where an episode template belongs, or the
+/// other way round, or a template was saved as a shape it does not have.
+pub const TEMPLATE_SHAPE_MISMATCH: &str = "OVERLAY_TEMPLATE_SHAPE_MISMATCH";
 
 /// Every reason owned by this area.
 pub const ALL: &[&str] = &[
@@ -102,6 +105,7 @@ pub const ALL: &[&str] = &[
     EPISODE_OVERLAYS_FACET_UNSUPPORTED,
     EPISODE_STILL_FETCH_FAILED,
     EPISODE_MASTER_UNAVAILABLE,
+    TEMPLATE_SHAPE_MISMATCH,
 ];
 
 #[cfg(test)]

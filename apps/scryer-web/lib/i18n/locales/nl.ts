@@ -14475,6 +14475,25 @@ const nl: LocaleDictionary = {
   "settings.posterOverlays.countdownTomorrow": "Vertrekt morgen",
   "settings.posterOverlays.countdownInDays": "Vertrekt over {{count}} dagen",
   "settings.posterOverlays.previewOn": "Voorbeeld op een poster uit",
+  "settings.posterOverlays.episodeCoordinatesHelp":
+    "Posities en formaten liggen op een raster van {{width}} x {{height}} dat met elke afleveringsafbeelding meeschaalt. Sleep een badge in het voorbeeld om hem te verplaatsen.",
+  "settings.posterOverlays.previewOnEpisodes":
+    "Voorbeeld op een aflevering uit",
+  "settings.posterOverlays.previewEpisodePlaceholder":
+    "Getoond op een tijdelijke afbeelding. Er is nog geen afleveringsafbeelding uit je bibliotheek opgeslagen.",
+  "settings.posterOverlays.episodeTemplatesTitle": "Afleveringstemplates",
+  "settings.posterOverlays.newEpisodeTemplate": "Nieuwe afleveringstemplate",
+  "settings.posterOverlays.noEpisodeTemplates":
+    "Geen eigen afleveringstemplates. Bibliotheken gebruiken de ingebouwde afleveringstemplate.",
+  "settings.posterOverlays.episodeTemplate": "Afleveringstemplate",
+  "settings.posterOverlays.episodeTemplateFor":
+    "Afleveringstemplate voor {{library}}",
+  "settings.posterOverlays.duplicateTemplate": "Dupliceren",
+  "settings.posterOverlays.templateCopyName": "{{name}} (kopie)",
+  "settings.posterOverlays.deleteEpisodeTemplateConfirm":
+    "Bibliotheken die ‘{{name}}’ gebruiken, schakelen over op de ingebouwde afleveringstemplate en hun afleveringsafbeeldingen worden opnieuw getekend.",
+  "settings.posterOverlays.refusal.templateShapeMismatch":
+    "Deze template is voor een andere afbeeldingsvorm. Gebruik een postertemplate voor posters en een afleveringstemplate voor afleveringen.",
   "settings.posterOverlays.previewOnMovies": "Films",
   "settings.posterOverlays.previewOnSeries": "Series",
   "settings.posterOverlays.previewOnAnime": "Anime",

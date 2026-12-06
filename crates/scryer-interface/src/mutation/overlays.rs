@@ -34,6 +34,11 @@ impl PosterOverlayMutations {
             input.enabled,
             input.episodes_enabled,
             input.template_id.as_ref().map(|id| id.as_str()),
+            match &input.episode_template_id {
+                MaybeUndefined::Undefined => None,
+                MaybeUndefined::Null => Some(None),
+                MaybeUndefined::Value(id) => Some(Some(id.as_str())),
+            },
         )
         .await
         .map_err(to_gql_error)?;
@@ -86,8 +91,8 @@ impl PosterOverlayMutations {
         Ok(true)
     }
 
-    /// Create a template, or replace one when `id` is given. Posters using
-    /// it are rebuilt.
+    /// Create a poster or episode template, or replace one when `id` is
+    /// given. Posters or episode images drawn with it are drawn again.
     async fn save_poster_overlay_template(
         &self,
         ctx: &Context<'_>,
@@ -102,13 +107,15 @@ impl PosterOverlayMutations {
                 input.id.as_ref().map(|id| id.as_str()),
                 &input.name,
                 &input.svg,
+                input.shape.map(Into::into),
             )
             .await
             .map_err(to_gql_error)?;
         Ok(template.into())
     }
 
-    /// Delete a template. Libraries using it fall back to the built-in one.
+    /// Delete a template. Libraries using it fall back to the built-in
+    /// poster or episode template.
     async fn delete_poster_overlay_template(
         &self,
         ctx: &Context<'_>,

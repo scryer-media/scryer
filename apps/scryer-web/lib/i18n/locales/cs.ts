@@ -14174,6 +14174,24 @@ const cs: LocaleDictionary = {
   "settings.posterOverlays.countdownTomorrow": "Odchází zítra",
   "settings.posterOverlays.countdownInDays": "Odchází za {{count}} dní",
   "settings.posterOverlays.previewOn": "Náhled na plakátu z",
+  "settings.posterOverlays.episodeCoordinatesHelp":
+    "Pozice a velikosti jsou na mřížce {{width}} x {{height}}, která se přizpůsobí každému obrázku epizody. Odznak přesunete přetažením v náhledu.",
+  "settings.posterOverlays.previewOnEpisodes": "Náhled na epizodě z",
+  "settings.posterOverlays.previewEpisodePlaceholder":
+    "Zobrazeno na zástupném obrázku. Z vaší knihovny zatím není uložen žádný obrázek epizody.",
+  "settings.posterOverlays.episodeTemplatesTitle": "Šablony epizod",
+  "settings.posterOverlays.newEpisodeTemplate": "Nová šablona epizod",
+  "settings.posterOverlays.noEpisodeTemplates":
+    "Žádné vlastní šablony epizod. Knihovny používají vestavěnou šablonu epizod.",
+  "settings.posterOverlays.episodeTemplate": "Šablona epizod",
+  "settings.posterOverlays.episodeTemplateFor":
+    "Šablona epizod pro {{library}}",
+  "settings.posterOverlays.duplicateTemplate": "Duplikovat",
+  "settings.posterOverlays.templateCopyName": "{{name}} (kopie)",
+  "settings.posterOverlays.deleteEpisodeTemplateConfirm":
+    "Knihovny používající „{{name}}“ přejdou na vestavěnou šablonu epizod a jejich obrázky epizod se znovu vykreslí.",
+  "settings.posterOverlays.refusal.templateShapeMismatch":
+    "Tato šablona je pro jiný tvar obrázku. Pro plakáty použijte šablonu plakátu a pro epizody šablonu epizod.",
   "settings.posterOverlays.previewOnMovies": "Filmy",
   "settings.posterOverlays.previewOnSeries": "Seriály",
   "settings.posterOverlays.previewOnAnime": "Anime",

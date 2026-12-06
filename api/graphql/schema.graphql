@@ -24638,8 +24638,8 @@ type MutationRoot {
 		enabled: Boolean!
 	): Boolean!
 	"""
-	Create a template, or replace one when `id` is given. Posters using
-	it are rebuilt.
+	Create a poster or episode template, or replace one when `id` is
+	given. Posters or episode images drawn with it are drawn again.
 	"""
 	savePosterOverlayTemplate(
 		"""
@@ -24648,7 +24648,8 @@ type MutationRoot {
 		input: SavePosterOverlayTemplateInput!
 	): PosterOverlayTemplate!
 	"""
-	Delete a template. Libraries using it fall back to the built-in one.
+	Delete a template. Libraries using it fall back to the built-in
+	poster or episode template.
 	"""
 	deletePosterOverlayTemplate(
 		"""
@@ -26967,6 +26968,11 @@ type PosterOverlayLibrary {
 	Null when the library uses the built-in template.
 	"""
 	templateId: ID
+	"""
+	The episode template drawn on the library's episode images; null
+	when it uses the built-in one.
+	"""
+	episodeTemplateId: ID
 }
 
 """
@@ -26993,6 +26999,11 @@ type PosterOverlayOverview {
 	The built-in template, a working example of the format.
 	"""
 	builtinTemplate: String!
+	"""
+	The built-in episode template, drawn on the episode images of a
+	library that chooses none.
+	"""
+	builtinEpisodeTemplate: String!
 	"""
 	Every built-in "leaving in N days" countdown style, the default
 	first.
@@ -27144,6 +27155,10 @@ type PosterOverlayTemplate {
 	"""
 	contentHash: String!
 	"""
+	What the template is drawn on; fixed when it is created.
+	"""
+	shape: PosterOverlayTemplateShape!
+	"""
 	When the template was created.
 	"""
 	createdAt: DateTime!
@@ -27167,12 +27182,15 @@ type PosterOverlayTemplatePreview {
 	"""
 	The title poster to show under `image`, at the same size, when the
 	library has no stored original to draw on. Null when `image` is the
-	whole preview.
+	whole preview. For an episode template drawn as a layer, a
+	`data:image/webp;base64,...` of the episode's still, null when the
+	request said the browser already shows it.
 	"""
 	backgroundUrl: String
 	"""
 	True when drawn on a poster from the library rather than a neutral
-	placeholder.
+	placeholder. For an episode template, true when `image` is the
+	template alone over an episode still.
 	"""
 	libraryPoster: Boolean!
 	"""
@@ -27193,6 +27211,20 @@ type PosterOverlayTemplatePreview {
 	null on success.
 	"""
 	errorReason: String
+}
+
+"""
+What a template is drawn on.
+"""
+enum PosterOverlayTemplateShape {
+	"""
+	A portrait title poster, on a 1000x1500 canvas.
+	"""
+	POSTER
+	"""
+	A landscape episode image, on a 1280x720 canvas.
+	"""
+	EPISODE
 }
 
 """
@@ -27389,9 +27421,21 @@ input PreviewPosterOverlayTemplateInput {
 	posterFacet: String
 	"""
 	Keep drawing on this title's poster (from a previous preview's
-	`posterTitleId`); a random one is picked when null.
+	`posterTitleId`); a random one is picked when null. For an episode
+	template, the episode.
 	"""
 	posterTitleId: ID
+	"""
+	The template's shape; `POSTER` when omitted. An episode template is
+	drawn on an episode still from a series or anime library.
+	"""
+	shape: PosterOverlayTemplateShape
+	"""
+	True when the browser already shows the still of the episode in
+	`posterTitleId` from an earlier preview, so only the template layer
+	is sent back.
+	"""
+	stillShown: Boolean
 }
 
 """
@@ -33527,6 +33571,12 @@ input SavePosterOverlayTemplateInput {
 	The template SVG; it must pass validation.
 	"""
 	svg: String!
+	"""
+	What a new template is drawn on; `POSTER` when omitted. A saved
+	template keeps its shape: naming another is refused with
+	`OVERLAY_TEMPLATE_SHAPE_MISMATCH`.
+	"""
+	shape: PosterOverlayTemplateShape
 }
 
 """
@@ -34779,6 +34829,14 @@ input SetPosterOverlayLibraryInput {
 	Null selects the built-in template.
 	"""
 	templateId: ID
+	"""
+	The episode template, a template of shape `EPISODE`; null selects
+	the built-in one and omitted keeps the current choice. Only series
+	and anime libraries take one (`OVERLAY_EPISODE_FACET_UNSUPPORTED`
+	otherwise); a poster template is refused with
+	`OVERLAY_TEMPLATE_SHAPE_MISMATCH`.
+	"""
+	episodeTemplateId: ID
 }
 
 """

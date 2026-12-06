@@ -18,8 +18,8 @@ use scryer_application::overlays::{
     EpisodeMasterFetch, EpisodeMasterFileRef, EpisodeMasterFiles, EpisodeMasterImage,
     EpisodeMasterLibraryCounts, EpisodeMasterMade, EpisodeMasterOutcome, EpisodeMasterPassCounts,
     EpisodeMasterRemoval, EpisodeMasterRequest, EpisodeMasterScope, EpisodeMasterSweep,
-    EpisodeMasterVariant, EpisodeOverlayRender, PosterOverlayImageRead, PosterOverlayRepository,
-    reasons,
+    EpisodeMasterVariant, EpisodeOverlayRender, OverlayTemplateShape, PosterOverlayImageRead,
+    PosterOverlayRepository, PosterOverlayTemplate, reasons, template_digest,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_infrastructure_datastore::SqliteServices;
@@ -3097,6 +3097,123 @@ async fn episode_overlays_are_drawn_served_and_drawn_again_only_when_badges_chan
         bytes,
         std::fs::read(files.join("ep-ready.master.webp")).unwrap()
     );
+}
+
+/// An episode template that draws one red bar, unlike the built-in.
+fn red_bar_template(id: &str) -> PosterOverlayTemplate {
+    let svg = r##"<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" data-scryer-version="1"><rect x="40" y="40" width="600" height="160" fill="#d0021b"/></svg>"##;
+    let now = Utc::now();
+    PosterOverlayTemplate {
+        id: id.into(),
+        name: "Red bar".into(),
+        svg: svg.into(),
+        content_hash: template_digest(svg),
+        shape: OverlayTemplateShape::Episode,
+        created_at: now,
+        updated_at: now,
+    }
+}
+
+#[tokio::test]
+async fn a_library_draws_its_chosen_episode_template_and_the_built_in_once_it_is_deleted() {
+    let (dir, datastore) = services().await;
+    let store = seed(&datastore).await;
+    file_resolution(&datastore, "ep-ready", Some((3840, 2160))).await;
+    let fetch = Arc::new(ScriptedFetch::default());
+    *fetch.still.lock().unwrap() = still(1920, 1080);
+    let overlays = overlays(dir.path(), store, fetch.clone());
+    overlays
+        .fetch_episode_masters(EpisodeMasterScope::All, &[])
+        .await
+        .unwrap();
+    let (builtin_hash, builtin_digest, _) = overlay_row(&datastore, "ep-ready").await.unwrap();
+    let builtin_digest = builtin_digest.expect("the built-in draws a badge");
+    let files = dir.path().join("overlays/episodes/series-a");
+    let builtin_overlay = std::fs::read(files.join("ep-ready.overlay.webp")).unwrap();
+
+    // The template keeps its shape, and choosing it keeps the library's
+    // other settings.
+    let store = PosterOverlayStore::new(datastore.clone());
+    let template = red_bar_template("episode-red-bar");
+    store.save_template(&template).await.unwrap();
+    store
+        .save_template(&PosterOverlayTemplate {
+            shape: OverlayTemplateShape::Poster,
+            ..template.clone()
+        })
+        .await
+        .unwrap();
+    store
+        .set_library_episode_template(SERIES_LIBRARY, Some(&template.id))
+        .await
+        .unwrap();
+    let saved = store.list_templates().await.unwrap();
+    assert_eq!(
+        saved
+            .iter()
+            .map(|t| (t.id.as_str(), t.shape))
+            .collect::<Vec<_>>(),
+        vec![("episode-red-bar", OverlayTemplateShape::Episode)]
+    );
+    let config = |configs: Vec<scryer_application::overlays::PosterOverlayLibraryConfig>,
+                  id: &str| {
+        configs
+            .into_iter()
+            .find(|config| config.library_id == id)
+            .expect("library row")
+    };
+    let series = config(store.list_library_configs().await.unwrap(), SERIES_LIBRARY);
+    assert!(!series.enabled && series.episodes_enabled);
+    assert_eq!(series.template_id, None);
+    assert_eq!(
+        series.episode_template_id.as_deref(),
+        Some("episode-red-bar")
+    );
+
+    // A library with no row yet gets one with both switches off.
+    library(&datastore, "library-fresh", "series").await;
+    store
+        .set_library_episode_template("library-fresh", Some(&template.id))
+        .await
+        .unwrap();
+    let fresh = config(store.list_library_configs().await.unwrap(), "library-fresh");
+    assert!(!fresh.enabled && !fresh.episodes_enabled);
+    assert_eq!(
+        fresh.episode_template_id.as_deref(),
+        Some("episode-red-bar")
+    );
+
+    // The next check draws the episode with the chosen template; the anime
+    // library, which chose none, is left as it was.
+    let anime_before = overlay_row(&datastore, "ep-anime").await;
+    overlays
+        .fetch_episode_masters(EpisodeMasterScope::Renders, &[])
+        .await
+        .unwrap();
+    let (custom_hash, custom_digest, _) = overlay_row(&datastore, "ep-ready").await.unwrap();
+    assert_ne!(custom_hash, builtin_hash);
+    assert_ne!(custom_digest.as_deref(), Some(builtin_digest.as_str()));
+    assert_ne!(
+        std::fs::read(files.join("ep-ready.overlay.webp")).unwrap(),
+        builtin_overlay
+    );
+    assert_eq!(overlay_row(&datastore, "ep-anime").await, anime_before);
+
+    // Deleting the template returns every library that chose it to the
+    // built-in, and the next check draws the built-in again.
+    assert!(store.delete_template(&template.id).await.unwrap());
+    let configs = store.list_library_configs().await.unwrap();
+    assert_eq!(
+        config(configs.clone(), SERIES_LIBRARY).episode_template_id,
+        None
+    );
+    assert_eq!(config(configs, "library-fresh").episode_template_id, None);
+    overlays
+        .fetch_episode_masters(EpisodeMasterScope::Renders, &[])
+        .await
+        .unwrap();
+    let (hash, _, _) = overlay_row(&datastore, "ep-ready").await.unwrap();
+    assert_eq!(hash, builtin_hash);
 }
 
 #[tokio::test]

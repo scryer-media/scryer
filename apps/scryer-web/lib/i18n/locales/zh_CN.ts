@@ -12906,6 +12906,21 @@ const zh_CN: LocaleDictionary = {
   "settings.posterOverlays.countdownTomorrow": "明天删除",
   "settings.posterOverlays.countdownInDays": "{{count}} 天后删除",
   "settings.posterOverlays.previewOn": "预览所用海报来自",
+  "settings.posterOverlays.episodeCoordinatesHelp":
+    "位置和尺寸基于 {{width}} x {{height}} 的网格，并会按每张单集图片缩放。在预览中拖动徽章即可移动。",
+  "settings.posterOverlays.previewOnEpisodes": "预览所用单集来自",
+  "settings.posterOverlays.previewEpisodePlaceholder": "显示在占位图上。尚未存储媒体库中的单集图片。",
+  "settings.posterOverlays.episodeTemplatesTitle": "单集模板",
+  "settings.posterOverlays.newEpisodeTemplate": "新建单集模板",
+  "settings.posterOverlays.noEpisodeTemplates": "没有自定义单集模板。媒体库使用内置单集模板。",
+  "settings.posterOverlays.episodeTemplate": "单集模板",
+  "settings.posterOverlays.episodeTemplateFor": "{{library}} 的单集模板",
+  "settings.posterOverlays.duplicateTemplate": "复制",
+  "settings.posterOverlays.templateCopyName": "{{name}}（副本）",
+  "settings.posterOverlays.deleteEpisodeTemplateConfirm":
+    "使用“{{name}}”的媒体库会改用内置单集模板，其单集图片将重新绘制。",
+  "settings.posterOverlays.refusal.templateShapeMismatch":
+    "此模板用于另一种图片形状。海报请使用海报模板，单集请使用单集模板。",
   "settings.posterOverlays.previewOnMovies": "电影",
   "settings.posterOverlays.previewOnSeries": "剧集",
   "settings.posterOverlays.previewOnAnime": "动画",

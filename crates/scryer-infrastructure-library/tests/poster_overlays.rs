@@ -4034,6 +4034,7 @@ async fn a_deleted_countdown_template_leaves_the_built_in_one() {
         name: "Countdown".into(),
         svg: "<svg/>".into(),
         content_hash: scryer_application::overlays::template_digest("<svg/>"),
+        shape: scryer_application::overlays::OverlayTemplateShape::Poster,
         created_at: now,
         updated_at: now,
     };

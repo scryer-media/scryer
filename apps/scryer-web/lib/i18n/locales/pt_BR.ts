@@ -14528,6 +14528,25 @@ const pt_BR: LocaleDictionary = {
   "settings.posterOverlays.countdownTomorrow": "Sai amanhã",
   "settings.posterOverlays.countdownInDays": "Sai em {{count}} dias",
   "settings.posterOverlays.previewOn": "Pré-visualizar em um pôster de",
+  "settings.posterOverlays.episodeCoordinatesHelp":
+    "Posições e tamanhos ficam em uma grade de {{width}} x {{height}} que se ajusta a cada imagem de episódio. Arraste um selo na pré-visualização para movê-lo.",
+  "settings.posterOverlays.previewOnEpisodes":
+    "Pré-visualizar em um episódio de",
+  "settings.posterOverlays.previewEpisodePlaceholder":
+    "Exibido sobre uma imagem provisória. Nenhuma imagem de episódio da sua biblioteca foi armazenada ainda.",
+  "settings.posterOverlays.episodeTemplatesTitle": "Modelos de episódio",
+  "settings.posterOverlays.newEpisodeTemplate": "Novo modelo de episódio",
+  "settings.posterOverlays.noEpisodeTemplates":
+    "Nenhum modelo de episódio personalizado. As bibliotecas usam o modelo de episódio embutido.",
+  "settings.posterOverlays.episodeTemplate": "Modelo de episódio",
+  "settings.posterOverlays.episodeTemplateFor":
+    "Modelo de episódio para {{library}}",
+  "settings.posterOverlays.duplicateTemplate": "Duplicar",
+  "settings.posterOverlays.templateCopyName": "{{name}} (cópia)",
+  "settings.posterOverlays.deleteEpisodeTemplateConfirm":
+    'As bibliotecas que usam "{{name}}" passam para o modelo de episódio embutido e suas imagens de episódio são redesenhadas.',
+  "settings.posterOverlays.refusal.templateShapeMismatch":
+    "Este modelo é para outro formato de imagem. Use um modelo de pôster para pôsteres e um modelo de episódio para episódios.",
   "settings.posterOverlays.previewOnMovies": "Filmes",
   "settings.posterOverlays.previewOnSeries": "Séries",
   "settings.posterOverlays.previewOnAnime": "Anime",

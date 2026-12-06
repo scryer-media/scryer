@@ -14676,6 +14676,24 @@ const fr: LocaleDictionary = {
   "settings.posterOverlays.countdownTomorrow": "Part demain",
   "settings.posterOverlays.countdownInDays": "Part dans {{count}} jours",
   "settings.posterOverlays.previewOn": "Aperçu sur une affiche issue de",
+  "settings.posterOverlays.episodeCoordinatesHelp":
+    "Les positions et les tailles sont exprimées sur une grille de {{width}} x {{height}} qui s’adapte à chaque image d’épisode. Faites glisser un badge dans l’aperçu pour le déplacer.",
+  "settings.posterOverlays.previewOnEpisodes": "Aperçu sur un épisode issu de",
+  "settings.posterOverlays.previewEpisodePlaceholder":
+    "Affiché sur une image de substitution. Aucune image d’épisode de votre bibliothèque n’est encore enregistrée.",
+  "settings.posterOverlays.episodeTemplatesTitle": "Modèles d’épisode",
+  "settings.posterOverlays.newEpisodeTemplate": "Nouveau modèle d’épisode",
+  "settings.posterOverlays.noEpisodeTemplates":
+    "Aucun modèle d’épisode personnalisé. Les bibliothèques utilisent le modèle d’épisode intégré.",
+  "settings.posterOverlays.episodeTemplate": "Modèle d’épisode",
+  "settings.posterOverlays.episodeTemplateFor":
+    "Modèle d’épisode pour {{library}}",
+  "settings.posterOverlays.duplicateTemplate": "Dupliquer",
+  "settings.posterOverlays.templateCopyName": "{{name}} (copie)",
+  "settings.posterOverlays.deleteEpisodeTemplateConfirm":
+    "Les bibliothèques qui utilisent « {{name}} » passent au modèle d’épisode intégré et leurs images d’épisode sont redessinées.",
+  "settings.posterOverlays.refusal.templateShapeMismatch":
+    "Ce modèle est prévu pour une autre forme d’image. Utilisez un modèle d’affiche pour les affiches et un modèle d’épisode pour les épisodes.",
   "settings.posterOverlays.previewOnMovies": "Films",
   "settings.posterOverlays.previewOnSeries": "Séries",
   "settings.posterOverlays.previewOnAnime": "Anime",

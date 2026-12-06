@@ -157,6 +157,74 @@ pub struct EpisodeOverlayCandidate {
     /// BLAKE3 digest of the stored overlay; `None` when none was drawn, or
     /// when no badge applies and the plain master is served.
     pub render_output_digest: Option<String>,
+    /// The episode template the library chooses; `None` draws the built-in
+    /// one.
+    pub template_id: Option<String>,
+}
+
+/// The episode templates one page of episodes is drawn with, each with its
+/// version: the built-in one, and the custom ones its libraries choose.
+#[derive(Clone, Debug, Default)]
+pub(crate) struct EpisodeTemplates {
+    pub(crate) builtin: Option<(std::sync::Arc<str>, String)>,
+    pub(crate) custom: std::collections::HashMap<String, (std::sync::Arc<str>, String)>,
+}
+
+impl EpisodeTemplates {
+    /// The built-in template `files` draws, with the custom templates among
+    /// `candidates`' choices read in one statement. A custom template that
+    /// is gone leaves its episodes on the built-in one.
+    pub(crate) async fn for_candidates<'a>(
+        repository: &dyn super::PosterOverlayRepository,
+        files: &dyn EpisodeMasterFiles,
+        candidates: impl IntoIterator<Item = &'a EpisodeOverlayCandidate>,
+    ) -> crate::AppResult<Self> {
+        let Some(builtin) = files.overlay_template() else {
+            return Ok(Self::default());
+        };
+        let builtin = std::sync::Arc::<str>::from(builtin);
+        let ids = candidates
+            .into_iter()
+            .filter_map(|candidate| candidate.template_id.clone())
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect::<Vec<_>>();
+        let custom = if ids.is_empty() {
+            std::collections::HashMap::new()
+        } else {
+            repository
+                .get_template_svgs(&ids)
+                .await?
+                .into_iter()
+                .map(|(id, svg)| {
+                    let svg = std::sync::Arc::<str>::from(svg);
+                    let version = super::template_version(&svg);
+                    (id, (svg, version))
+                })
+                .collect()
+        };
+        let version = super::template_version(&builtin);
+        Ok(Self {
+            builtin: Some((builtin, version)),
+            custom,
+        })
+    }
+
+    /// The template `candidate` is drawn with and its version; `None` where
+    /// no episode overlays are drawn.
+    pub(crate) fn for_candidate(
+        &self,
+        candidate: &EpisodeOverlayCandidate,
+    ) -> Option<&(std::sync::Arc<str>, String)> {
+        let builtin = self.builtin.as_ref()?;
+        Some(
+            candidate
+                .template_id
+                .as_ref()
+                .and_then(|id| self.custom.get(id))
+                .unwrap_or(builtin),
+        )
+    }
 }
 
 impl EpisodeOverlayCandidate {
@@ -1383,10 +1451,9 @@ impl super::AppPosterOverlayServices {
         excluded_facets: &[String],
     ) -> AppResult<()> {
         use futures_util::StreamExt;
-        let Some(template) = files.overlay_template().map(std::sync::Arc::<str>::from) else {
+        if files.overlay_template().is_none() {
             return Ok(());
-        };
-        let version = super::template_version(&template);
+        }
         let mut rendered = 0usize;
         let mut failed = 0usize;
         // Episodes whose overlay went because no badge applies any more.
@@ -1399,6 +1466,12 @@ impl super::AppPosterOverlayServices {
             if candidates.is_empty() {
                 continue;
             }
+            let templates = EpisodeTemplates::for_candidates(
+                self.repository.as_ref(),
+                files.as_ref(),
+                &candidates,
+            )
+            .await?;
             let titles = candidates
                 .iter()
                 .map(|candidate| candidate.title_id.clone())
@@ -1418,7 +1491,11 @@ impl super::AppPosterOverlayServices {
                     .get(&candidate.episode_id)
                     .map(|files| super::OverlayFields::aggregate(files))
                     .unwrap_or_default();
-                let hash = super::input_hash(&candidate.master_digest, &version, &fields);
+                let Some((template, version)) = templates.for_candidate(&candidate) else {
+                    continue;
+                };
+                let template = template.clone();
+                let hash = super::input_hash(&candidate.master_digest, version, &fields);
                 if candidate.render_input_hash.as_deref() == Some(hash.as_str()) {
                     continue;
                 }
@@ -1431,7 +1508,7 @@ impl super::AppPosterOverlayServices {
                         at: Utc::now(),
                     });
                 } else {
-                    work.push((candidate, hash, fields));
+                    work.push((candidate, template, hash, fields));
                 }
             }
             drop(facts);
@@ -1445,9 +1522,9 @@ impl super::AppPosterOverlayServices {
                 // Held while files are written and their rows recorded, so
                 // housekeeping never removes a master's files in between.
                 let _purge_gate = self.purge_gate.read().await;
-                let (files, template) = (files.clone(), template.clone());
+                let files = files.clone();
                 let draws = futures_util::stream::iter(batch)
-                    .map(move |item| draw_one(files.clone(), template.clone(), item))
+                    .map(move |item| draw_one(files.clone(), item))
                     .buffer_unordered(masters_in_flight())
                     .collect::<Vec<_>>()
                     .await;
@@ -1555,8 +1632,12 @@ const PURGE_PAGE: usize = 500;
 /// with the outcome.
 async fn draw_one(
     files: std::sync::Arc<dyn EpisodeMasterFiles>,
-    template: std::sync::Arc<str>,
-    (candidate, input_hash, fields): (EpisodeOverlayCandidate, String, super::OverlayFields),
+    (candidate, template, input_hash, fields): (
+        EpisodeOverlayCandidate,
+        std::sync::Arc<str>,
+        String,
+        super::OverlayFields,
+    ),
 ) -> (
     EpisodeOverlayCandidate,
     String,

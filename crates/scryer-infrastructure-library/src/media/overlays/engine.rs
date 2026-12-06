@@ -55,10 +55,10 @@ use scryer_application::disk::{
 use async_trait::async_trait;
 use scryer_application::overlays::{
     CollectionPosterRequest, ItemArtworkKind, ItemBadgeRenderRequest, OverlayCountdown,
-    OverlayFields, PosterCountdownStyle, PosterOverlayEngine, PosterOverlayLayerImage,
-    PosterOverlayPreviewRequest, PosterOverlayRenderRequest, PosterOverlayRendered,
-    PosterOverlayVariant, PushComposeRequest, PushComposeSource, PushImageFormat, PushPixels,
-    PushShape, StoredOriginal,
+    OverlayFields, OverlayTemplateShape, PosterCountdownStyle, PosterOverlayEngine,
+    PosterOverlayLayerImage, PosterOverlayPreviewRequest, PosterOverlayRenderRequest,
+    PosterOverlayRendered, PosterOverlayVariant, PushComposeRequest, PushComposeSource,
+    PushImageFormat, PushPixels, PushShape, StoredOriginal,
 };
 use scryer_application::{AppError, AppResult};
 
@@ -587,15 +587,29 @@ impl PosterOverlayEngine for OverlayEngine {
         // it runs on its own blocking thread instead of queueing on the
         // artwork pool behind a library's worth of renders.
         self.on_request("overlay preview", move |renderer| {
-            if request.layer_only {
-                renderer.render_preview_layer(&request.template_svg, &request.values)
-            } else {
-                renderer.render_preview(
+            match (request.shape, request.layer_only) {
+                (OverlayTemplateShape::Poster, true) => {
+                    renderer.render_preview_layer(&request.template_svg, &request.values)
+                }
+                (OverlayTemplateShape::Poster, false) => renderer.render_preview(
                     request.background.as_deref(),
                     &request.template_svg,
                     &request.values,
-                )
+                ),
+                (OverlayTemplateShape::Episode, true) => {
+                    renderer.render_episode_preview_layer(&request.template_svg, &request.values)
+                }
+                (OverlayTemplateShape::Episode, false) => {
+                    renderer.render_episode_preview(&request.template_svg, &request.values)
+                }
             }
+        })
+        .await
+    }
+
+    async fn render_preview_still(&self, still: Vec<u8>) -> AppResult<Vec<u8>> {
+        self.on_request("episode preview still", move |renderer| {
+            renderer.render_episode_preview_still(&still)
         })
         .await
     }
@@ -861,6 +875,10 @@ impl PosterOverlayEngine for OverlayEngine {
 
     fn builtin_template(&self) -> &'static str {
         BUILTIN_TEMPLATE
+    }
+
+    fn builtin_episode_template(&self) -> &'static str {
+        super::template::EPISODE_BUILTIN_TEMPLATE
     }
 
     fn countdown_style_template(&self, style: PosterCountdownStyle) -> &'static str {

@@ -11,12 +11,12 @@ use chrono::Utc;
 use scryer_application::overlays::{
     EpisodeMasterCandidate, EpisodeMasterDueRetry, EpisodeMasterFetch, EpisodeMasterLibraryCounts,
     EpisodeMasterOutcome, EpisodeMasterServed, EpisodeMasterState, EpisodeOverlayCandidate,
-    EpisodeOverlayRender, ItemArtworkKind, ItemArtworkState, ItemBadgeCounts, OverlayMediaFacts,
-    PlexCollectionList, PlexCollectionMember, PlexCollectionTitle, PosterCountdownStyle,
-    PosterOverlayInputs, PosterOverlayLibraryConfig, PosterOverlayPreviewPoster,
-    PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts,
-    PosterOverlayTemplate, PosterPushConnection, PosterPushConnectionCounts, PosterPushState,
-    PushImageFormat,
+    EpisodeOverlayRender, EpisodePreviewMaster, ItemArtworkKind, ItemArtworkState, ItemBadgeCounts,
+    OverlayMediaFacts, OverlayTemplateShape, PlexCollectionList, PlexCollectionMember,
+    PlexCollectionTitle, PosterCountdownStyle, PosterOverlayInputs, PosterOverlayLibraryConfig,
+    PosterOverlayPreviewPoster, PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState,
+    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushConnection,
+    PosterPushConnectionCounts, PosterPushState, PushImageFormat,
 };
 use scryer_application::{AppResult, TitleImageKind};
 
@@ -155,12 +155,32 @@ fn overlay_poster_path(title_id: &str, version: &str) -> String {
     format!("/images/titles/{title_id}/poster/{PRESENTED_VARIANT}?v={version}")
 }
 
+/// An episode as the preview names it: the series, then `S01E02` where the
+/// numbers are known.
+fn episode_preview_name(series: &str, season: Option<&str>, episode: Option<&str>) -> String {
+    let number = |value: Option<&str>| {
+        value
+            .map(str::trim)
+            .filter(|value| !value.is_empty())
+            .map(|value| match value.parse::<u32>() {
+                Ok(number) => format!("{number:02}"),
+                Err(_) => value.to_string(),
+            })
+    };
+    match (number(season), number(episode)) {
+        (Some(season), Some(episode)) => format!("{series} S{season}E{episode}"),
+        (None, Some(episode)) => format!("{series} E{episode}"),
+        _ => series.to_string(),
+    }
+}
+
 fn template_from_row(row: &SqlRow) -> AppResult<PosterOverlayTemplate> {
     Ok(PosterOverlayTemplate {
         id: row.text("id")?,
         name: row.text("name")?,
         svg: row.text("svg")?,
         content_hash: row.text("content_hash")?,
+        shape: OverlayTemplateShape::from_stored(&row.text("shape")?),
         created_at: row.timestamp("created_at")?,
         updated_at: row.timestamp("updated_at")?,
     })
@@ -424,7 +444,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
     async fn list_library_configs(&self) -> AppResult<Vec<PosterOverlayLibraryConfig>> {
         let rows = SqlRuntime::fetch_all(
             self.read(),
-            "SELECT l.id, l.name, l.facet, pol.enabled, pol.episodes_enabled, pol.template_id
+            "SELECT l.id, l.name, l.facet, pol.enabled, pol.episodes_enabled, pol.template_id,
+                    pol.episode_template_id
                FROM libraries l
                LEFT JOIN poster_overlay_libraries pol ON pol.library_id = l.id
               ORDER BY l.facet, l.name, l.id",
@@ -440,6 +461,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     enabled: row.opt_bool("enabled")?.unwrap_or(false),
                     episodes_enabled: row.opt_bool("episodes_enabled")?.unwrap_or(false),
                     template_id: row.opt_text("template_id")?,
+                    episode_template_id: row.opt_text("episode_template_id")?,
                 })
             })
             .collect()
@@ -525,10 +547,36 @@ impl PosterOverlayRepository for PosterOverlayStore {
         .await
     }
 
+    async fn set_library_episode_template(
+        &self,
+        library_id: &str,
+        template_id: Option<&str>,
+    ) -> AppResult<()> {
+        SqlRuntime::execute_write(
+            &self.datastore,
+            "set_poster_overlay_library_episode_template",
+            "INSERT INTO poster_overlay_libraries
+                (library_id, enabled, episodes_enabled, episode_template_id, updated_at)
+             VALUES ({}, {}, {}, {}, {})
+             ON CONFLICT (library_id) DO UPDATE SET
+                episode_template_id = excluded.episode_template_id,
+                updated_at = excluded.updated_at",
+            vec![
+                SqlArg::Text(library_id.to_string()),
+                SqlArg::Bool(false),
+                SqlArg::Bool(false),
+                SqlArg::OptText(template_id.map(str::to_string)),
+                SqlArg::Timestamp(Utc::now()),
+            ],
+        )
+        .await?;
+        Ok(())
+    }
+
     async fn list_templates(&self) -> AppResult<Vec<PosterOverlayTemplate>> {
         let rows = SqlRuntime::fetch_all(
             self.read(),
-            "SELECT id, name, svg, content_hash, created_at, updated_at
+            "SELECT id, name, svg, content_hash, shape, created_at, updated_at
                FROM poster_overlay_templates ORDER BY name, id",
             &[],
         )
@@ -539,7 +587,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
     async fn list_template_summaries(&self) -> AppResult<Vec<PosterOverlayTemplate>> {
         let rows = SqlRuntime::fetch_all(
             self.read(),
-            "SELECT id, name, '' AS svg, content_hash, created_at, updated_at
+            "SELECT id, name, '' AS svg, content_hash, shape, created_at, updated_at
                FROM poster_overlay_templates ORDER BY name, id",
             &[],
         )
@@ -565,7 +613,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
     async fn get_template(&self, template_id: &str) -> AppResult<Option<PosterOverlayTemplate>> {
         SqlRuntime::fetch_optional(
             self.read(),
-            "SELECT id, name, svg, content_hash, created_at, updated_at
+            "SELECT id, name, svg, content_hash, shape, created_at, updated_at
                FROM poster_overlay_templates WHERE id = {}",
             &[SqlArg::Text(template_id.to_string())],
         )
@@ -580,8 +628,8 @@ impl PosterOverlayRepository for PosterOverlayStore {
             &self.datastore,
             "save_poster_overlay_template",
             "INSERT INTO poster_overlay_templates
-                (id, name, svg, content_hash, created_at, updated_at)
-             VALUES ({}, {}, {}, {}, {}, {})
+                (id, name, svg, content_hash, shape, created_at, updated_at)
+             VALUES ({}, {}, {}, {}, {}, {}, {})
              ON CONFLICT (id) DO UPDATE SET
                 name = excluded.name,
                 svg = excluded.svg,
@@ -592,6 +640,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 SqlArg::Text(template.name.clone()),
                 SqlArg::Text(template.svg.clone()),
                 SqlArg::Text(template.content_hash.clone()),
+                SqlArg::Text(template.shape.as_str().to_string()),
                 SqlArg::Timestamp(template.created_at),
                 SqlArg::Timestamp(template.updated_at),
             ],
@@ -971,6 +1020,80 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     AND s.original_path IS NOT NULL
                     AND ({{}} = '' OR t.facet = {{}})
                   ORDER BY s.title_id
+                  LIMIT {{}}"
+            );
+            picked.extend(decode(
+                SqlRuntime::fetch_all(
+                    self.read(),
+                    &sql,
+                    &[
+                        SqlArg::Text(pivot.clone()),
+                        SqlArg::Text(facet.clone()),
+                        SqlArg::Text(facet.clone()),
+                        SqlArg::I64(i64::try_from(wanted).unwrap_or(i64::MAX)),
+                    ],
+                )
+                .await?,
+            )?);
+        }
+        Ok(picked)
+    }
+
+    async fn preview_episode_masters(
+        &self,
+        facet: Option<&str>,
+        episode_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<EpisodePreviewMaster>> {
+        let decode = |rows: Vec<SqlRow>| {
+            rows.iter()
+                .map(|row| {
+                    Ok(EpisodePreviewMaster {
+                        episode_id: row.text("episode_id")?,
+                        title_id: row.text("title_id")?,
+                        name: episode_preview_name(
+                            &row.text("name")?,
+                            row.opt_text("season_number")?.as_deref(),
+                            row.opt_text("episode_number")?.as_deref(),
+                        ),
+                    })
+                })
+                .collect::<AppResult<Vec<_>>>()
+        };
+        // Each master by its primary key, its episode and title by theirs.
+        let columns = "em.episode_id, em.title_id, t.name, e.season_number, e.episode_number";
+        let joins = "FROM poster_overlay_episode_masters em
+                     JOIN episodes e ON e.id = em.episode_id
+                     JOIN titles t ON t.id = em.title_id";
+        let ready = "em.master_state = 'ready' AND em.master_digest IS NOT NULL
+                     AND em.purge_marked_at IS NULL";
+        if let Some(episode_id) = episode_id {
+            let pinned = decode(
+                SqlRuntime::fetch_all(
+                    self.read(),
+                    &format!("SELECT {columns} {joins} WHERE em.episode_id = {{}} AND {ready}"),
+                    &[SqlArg::Text(episode_id.to_string())],
+                )
+                .await?,
+            )?;
+            if !pinned.is_empty() {
+                return Ok(pinned);
+            }
+        }
+        // The same random walk along the primary key as `preview_posters`.
+        let facet = facet.unwrap_or("").to_string();
+        let pivot = uuid::Uuid::new_v4().to_string();
+        let mut picked = Vec::new();
+        for side in [">=", "<"] {
+            let wanted = limit.saturating_sub(picked.len());
+            if wanted == 0 {
+                break;
+            }
+            let sql = format!(
+                "SELECT {columns} {joins}
+                  WHERE em.episode_id {side} {{}} AND {ready}
+                    AND ({{}} = '' OR t.facet = {{}})
+                  ORDER BY em.episode_id
                   LIMIT {{}}"
             );
             picked.extend(decode(
@@ -1626,7 +1749,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
         // titles, so the statement grows with that page only.
         let sql = format!(
             "SELECT em.episode_id, em.title_id, em.master_digest, em.render_input_hash,
-                    em.render_output_digest
+                    em.render_output_digest, pol.episode_template_id
                FROM titles t
                JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
                JOIN episodes e ON e.title_id = t.id
@@ -1651,6 +1774,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     master_digest: row.text("master_digest")?,
                     render_input_hash: row.opt_text("render_input_hash")?,
                     render_output_digest: row.opt_text("render_output_digest")?,
+                    template_id: row.opt_text("episode_template_id")?,
                 })
             })
             .collect()

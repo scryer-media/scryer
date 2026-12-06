@@ -12899,6 +12899,21 @@ const zh_HK: LocaleDictionary = {
   "settings.posterOverlays.countdownTomorrow": "明日刪除",
   "settings.posterOverlays.countdownInDays": "{{count}} 日後刪除",
   "settings.posterOverlays.previewOn": "預覽所用海報來自",
+  "settings.posterOverlays.episodeCoordinatesHelp":
+    "位置和尺寸以 {{width}} x {{height}} 的格網為準，並會按每張單集圖片縮放。在預覽中拖動徽章即可移動。",
+  "settings.posterOverlays.previewOnEpisodes": "預覽所用單集來自",
+  "settings.posterOverlays.previewEpisodePlaceholder": "顯示在佔位圖上。尚未儲存媒體庫中的單集圖片。",
+  "settings.posterOverlays.episodeTemplatesTitle": "單集範本",
+  "settings.posterOverlays.newEpisodeTemplate": "新增單集範本",
+  "settings.posterOverlays.noEpisodeTemplates": "沒有自訂單集範本。媒體庫使用內建單集範本。",
+  "settings.posterOverlays.episodeTemplate": "單集範本",
+  "settings.posterOverlays.episodeTemplateFor": "{{library}} 的單集範本",
+  "settings.posterOverlays.duplicateTemplate": "複製",
+  "settings.posterOverlays.templateCopyName": "{{name}}（副本）",
+  "settings.posterOverlays.deleteEpisodeTemplateConfirm":
+    "使用「{{name}}」的媒體庫會改用內建單集範本，其單集圖片將重新繪製。",
+  "settings.posterOverlays.refusal.templateShapeMismatch":
+    "此範本用於另一種圖片形狀。海報請使用海報範本，單集請使用單集範本。",
   "settings.posterOverlays.previewOnMovies": "電影",
   "settings.posterOverlays.previewOnSeries": "劇集",
   "settings.posterOverlays.previewOnAnime": "動畫",

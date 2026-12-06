@@ -70,6 +70,9 @@ pub const MASTER_BOUNDS: (u32, u32) = (1000, 1500);
 /// the editor line up with the image exactly.
 pub const PREVIEW_WIDTH: u32 = 500;
 pub const PREVIEW_HEIGHT: u32 = 750;
+/// Episode template previews: 16:9 like the episode template viewBox.
+pub const EPISODE_PREVIEW_WIDTH: u32 = 640;
+pub const EPISODE_PREVIEW_HEIGHT: u32 = 360;
 
 #[derive(Clone)]
 pub struct OverlayRenderer {
@@ -721,6 +724,62 @@ impl OverlayRenderer {
         encode_preview(demultiplied(&pixmap)?.view())
     }
 
+    /// An episode template alone at `EPISODE_PREVIEW_WIDTH` x
+    /// `EPISODE_PREVIEW_HEIGHT`, as a lossy WebP with a transparent
+    /// background, for the editor to show over an episode still the browser
+    /// already has. A dated sample gets the landscape countdown, as a dated
+    /// episode's pushed image does. Carries no marker; never stored.
+    pub fn render_episode_preview_layer(
+        &self,
+        template_svg: &str,
+        values: &BTreeMap<&'static str, String>,
+    ) -> AppResult<Vec<u8>> {
+        template::validate(template_svg)?;
+        let mut pixmap = tiny_skia::Pixmap::new(EPISODE_PREVIEW_WIDTH, EPISODE_PREVIEW_HEIGHT)
+            .ok_or_else(|| AppError::Validation("preview has invalid dimensions".into()))?;
+        self.draw_episode(&mut pixmap, template_svg, values)?;
+        encode_preview(demultiplied(&pixmap)?.view())
+    }
+
+    /// An episode template drawn for the editor on a neutral landscape
+    /// placeholder, as a lossy WebP at [`PREVIEW_WEBP_QUALITY`] with no
+    /// marker; never stored.
+    pub fn render_episode_preview(
+        &self,
+        template_svg: &str,
+        values: &BTreeMap<&'static str, String>,
+    ) -> AppResult<Vec<u8>> {
+        template::validate(template_svg)?;
+        let mut canvas =
+            Canvas::from_image(placeholder(EPISODE_PREVIEW_WIDTH, EPISODE_PREVIEW_HEIGHT)?)?;
+        self.draw_episode(&mut canvas.pixmap, template_svg, values)?;
+        encode_preview(canvas.into_image()?.view())
+    }
+
+    /// A stored episode image cropped to fill the episode preview, as a lossy
+    /// WebP at [`PREVIEW_WEBP_QUALITY`], for the browser to show under the
+    /// template layer. Never stored.
+    pub fn render_episode_preview_still(&self, still: &[u8]) -> AppResult<Vec<u8>> {
+        let (_, image) = pixels::load(still, source_pixel_limit())?;
+        let image = filled(&image, EPISODE_PREVIEW_WIDTH, EPISODE_PREVIEW_HEIGHT)?;
+        encode_preview(image.view())
+    }
+
+    /// Draw an episode template onto `pixmap`, then the landscape countdown
+    /// when the values carry a date the template does not show itself.
+    fn draw_episode(
+        &self,
+        pixmap: &mut tiny_skia::Pixmap,
+        template_svg: &str,
+        values: &BTreeMap<&'static str, String>,
+    ) -> AppResult<()> {
+        self.render_layer(pixmap, template_svg, values)?;
+        if dates_on_top(template_svg, values) {
+            self.render_layer(pixmap, COUNTDOWN_LANDSCAPE_TEMPLATE, values)?;
+        }
+        Ok(())
+    }
+
     /// The countdown template for a badge of `shape`: the portrait one in
     /// use, or the built-in landscape one.
     fn badge_template(&self, shape: PushShape) -> Arc<str> {
@@ -1015,21 +1074,24 @@ impl template::TextMeasure for FontMeasure<'_> {
 }
 
 fn placeholder_poster() -> AppResult<Rgba8> {
+    placeholder(PREVIEW_WIDTH, PREVIEW_HEIGHT)
+}
+
+/// A neutral vertical gradient of `width` x `height` to preview a template
+/// on when no image from the library is available.
+fn placeholder(width: u32, height: u32) -> AppResult<Rgba8> {
     const TOP: [f32; 3] = [58.0, 68.0, 92.0];
     const BOTTOM: [f32; 3] = [16.0, 19.0, 28.0];
-    let rgba = (0..PREVIEW_HEIGHT)
+    let rgba = (0..height)
         .flat_map(|y| {
-            let t = y as f32 / (PREVIEW_HEIGHT - 1) as f32;
+            let t = y as f32 / (height.max(2) - 1) as f32;
             let channel =
                 |index: usize| (TOP[index] + (BOTTOM[index] - TOP[index]) * t).round() as u8;
-            std::iter::repeat_n(
-                [channel(0), channel(1), channel(2), 255],
-                PREVIEW_WIDTH as usize,
-            )
+            std::iter::repeat_n([channel(0), channel(1), channel(2), 255], width as usize)
         })
         .flatten()
         .collect();
-    Rgba8::from_vec(PREVIEW_WIDTH, PREVIEW_HEIGHT, rgba).ok_or_else(wrong_size)
+    Rgba8::from_vec(width, height, rgba).ok_or_else(wrong_size)
 }
 
 /// Uniform scale that fits the template's viewBox inside the poster,

@@ -60,6 +60,8 @@ export type PosterOverlayLibrary = {
   episodesOffered: boolean;
   /** Null when the library uses the built-in template. */
   templateId: string | null;
+  /** The episode template; null when the library uses the built-in one. */
+  episodeTemplateId: string | null;
 };
 
 /** Items and the disk space they are estimated to take. */
@@ -97,10 +99,15 @@ export type PosterOverlayEpisodeMasterCounts = {
 /** Which of a library's overlay switches is being turned on. */
 export type PosterOverlaySwitch = "posters" | "episodes";
 
+/** What a template is drawn on: a portrait poster or a landscape episode image. */
+export type PosterOverlayTemplateShape = "POSTER" | "EPISODE";
+
 /** A custom template as the template list shows it; its SVG is read on edit. */
 export type PosterOverlayTemplate = {
   id: string;
   name: string;
+  /** Fixed when the template is created. */
+  shape: PosterOverlayTemplateShape;
 };
 
 export type PosterOverlayCounts = {
@@ -127,6 +134,8 @@ export type PosterOverlayOverview = {
   counts: PosterOverlayCounts;
   pass: PosterOverlayPass;
   builtinTemplate: string;
+  /** The built-in episode template. */
+  builtinEpisodeTemplate: string;
   /** Every built-in countdown style, the default first, with its SVG. */
   countdownStyles: PosterCountdownStyleOption[];
   templateSpecVersion: number;
@@ -186,6 +195,8 @@ export type PosterOverlayTemplateDraft = {
   id: string;
   name: string;
   svg: string;
+  /** `POSTER` when unset. */
+  shape?: PosterOverlayTemplateShape;
   /** What "start again" restores; the built-in poster template when unset. */
   startSvg?: string;
 };

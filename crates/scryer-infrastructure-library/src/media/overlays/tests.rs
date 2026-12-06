@@ -2181,3 +2181,52 @@ fn measure_a_full_poster_render() {
         }
     }
 }
+
+// ── Episode template previews ─────────────────────────────────────────────
+
+/// True for a lossy WebP: a `VP8 ` image chunk, never the lossless `VP8L`.
+fn is_lossy_webp(bytes: &[u8]) -> bool {
+    assert_eq!(image::guess_format(bytes).unwrap(), ImageFormat::WebP);
+    bytes.windows(4).any(|chunk| chunk == b"VP8 ") && !bytes.windows(4).any(|c| c == b"VP8L")
+}
+
+#[test]
+fn episode_previews_are_landscape_lossy_webp() {
+    let renderer = OverlayRenderer::new();
+    let sample = values(&[("resolution", "2160p")]);
+
+    let placeholder = renderer
+        .render_episode_preview(EPISODE_BUILTIN_TEMPLATE, &sample)
+        .expect("placeholder preview");
+    assert!(is_lossy_webp(&placeholder));
+    let image = image::load_from_memory(&placeholder).unwrap();
+    assert_eq!(
+        (image.width(), image.height()),
+        (EPISODE_PREVIEW_WIDTH, EPISODE_PREVIEW_HEIGHT)
+    );
+
+    // A still of another aspect is cropped to fill the landscape frame.
+    let still = poster(ImageFormat::Png, 1920, 1200);
+    let fitted = renderer
+        .render_episode_preview_still(&still)
+        .expect("fitted still");
+    assert!(is_lossy_webp(&fitted));
+    let image = image::load_from_memory(&fitted).unwrap();
+    assert_eq!(
+        (image.width(), image.height()),
+        (EPISODE_PREVIEW_WIDTH, EPISODE_PREVIEW_HEIGHT)
+    );
+
+    // The layer drawn over a still is the same size, transparent where the
+    // template draws nothing.
+    let layer = renderer
+        .render_episode_preview_layer(EPISODE_BUILTIN_TEMPLATE, &sample)
+        .expect("layer");
+    let layer = webp_pixels(&layer);
+    assert_eq!(
+        layer.dimensions(),
+        (EPISODE_PREVIEW_WIDTH, EPISODE_PREVIEW_HEIGHT)
+    );
+    assert!(layer.pixels().any(|pixel| pixel.0[3] == 0));
+    assert!(layer.pixels().any(|pixel| pixel.0[3] > 0));
+}

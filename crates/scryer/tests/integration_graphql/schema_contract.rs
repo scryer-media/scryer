@@ -1864,9 +1864,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     ] {
         assert!(public_type_names.contains(&name), "missing type {name}");
     }
+    // Episode templates add PosterOverlayTemplateShape: 1178->1179.
+    assert!(
+        public_type_names.contains(&"PosterOverlayTemplateShape"),
+        "missing type PosterOverlayTemplateShape"
+    );
     assert_eq!(
         public_types.len(),
-        1178,
+        1179,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1939,7 +1944,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // The storage capacity caveat adds StorageCapacityCaveatValue: ENUM
     // 248->249, public types 1166->1167.
     // ToastTone and PosterCountdownStyle: ENUM 249->251.
-    assert_eq!(kind_count("ENUM"), 251);
+    // PosterOverlayTemplateShape: 251->252.
+    assert_eq!(kind_count("ENUM"), 252);
     assert_eq!(kind_count("SCALAR"), 10);
     assert_eq!(kind_count("UNION"), 2);
     assert!(mutation_field_names.contains(&"mediaFileDiscEpisodeTargets"));

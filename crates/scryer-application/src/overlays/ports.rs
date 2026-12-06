@@ -108,6 +108,37 @@ pub struct PosterOverlayLibraryConfig {
     pub episodes_enabled: bool,
     /// `None` selects the built-in template.
     pub template_id: Option<String>,
+    /// The episode template drawn on the library's episode images; `None`
+    /// selects the built-in one.
+    pub episode_template_id: Option<String>,
+}
+
+/// What a template is drawn on: a portrait title poster, or a landscape
+/// episode image. A template keeps its shape once created.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
+pub enum OverlayTemplateShape {
+    #[default]
+    Poster,
+    Episode,
+}
+
+impl OverlayTemplateShape {
+    /// The stored value.
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::Poster => "poster",
+            Self::Episode => "episode",
+        }
+    }
+
+    /// The shape of a stored value; anything else is a poster template, as
+    /// every template was before episode templates.
+    pub fn from_stored(value: &str) -> Self {
+        match value {
+            "episode" => Self::Episode,
+            _ => Self::Poster,
+        }
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -116,6 +147,7 @@ pub struct PosterOverlayTemplate {
     pub name: String,
     pub svg: String,
     pub content_hash: String,
+    pub shape: OverlayTemplateShape,
     pub created_at: DateTime<Utc>,
     pub updated_at: DateTime<Utc>,
 }
@@ -461,6 +493,13 @@ pub trait PosterOverlayRepository: Send + Sync {
         episodes_enabled: bool,
         template_id: Option<&str>,
     ) -> AppResult<()>;
+    /// Choose a library's episode template, `None` for the built-in one.
+    /// Its other settings are kept.
+    async fn set_library_episode_template(
+        &self,
+        library_id: &str,
+        template_id: Option<&str>,
+    ) -> AppResult<()>;
 
     async fn list_templates(&self) -> AppResult<Vec<PosterOverlayTemplate>>;
     /// Every template as a list shows it, by name: its `svg` is left empty.
@@ -575,6 +614,18 @@ pub trait PosterOverlayRepository: Send + Sync {
         _title_id: Option<&str>,
         _limit: usize,
     ) -> AppResult<Vec<PosterOverlayPreviewPoster>> {
+        Ok(Vec::new())
+    }
+
+    /// Ready episode masters that can stand behind an episode template
+    /// preview: `episode_id` alone when given and usable, otherwise up to
+    /// `limit` at random, limited to `facet` when given.
+    async fn preview_episode_masters(
+        &self,
+        _facet: Option<&str>,
+        _episode_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<EpisodePreviewMaster>> {
         Ok(Vec::new())
     }
 
@@ -1122,16 +1173,28 @@ pub struct PosterOverlayPreviewPoster {
     pub poster_url: Option<String>,
 }
 
+/// An episode whose stored master an episode template preview is drawn on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodePreviewMaster {
+    pub episode_id: String,
+    pub title_id: String,
+    /// The series' name, then the episode's number and title where known.
+    pub name: String,
+}
+
 /// A template rendered on a sample poster for the editor. Nothing is
 /// written: the result goes straight back to the caller.
 #[derive(Clone, Debug)]
 pub struct PosterOverlayPreviewRequest {
-    /// Poster to draw on; a neutral placeholder when absent.
+    /// Poster or episode image to draw on; a neutral placeholder when
+    /// absent.
     pub background: Option<Vec<u8>>,
     /// Draw the template alone on a transparent WebP, ignoring `background`.
     pub layer_only: bool,
     pub template_svg: String,
     pub values: std::collections::BTreeMap<&'static str, String>,
+    /// Portrait for a poster template, landscape for an episode template.
+    pub shape: OverlayTemplateShape,
 }
 
 /// A Plex item's poster, as the push reads it.
@@ -1431,6 +1494,14 @@ pub trait PosterOverlayEngine: Send + Sync {
     /// `layer_only` a transparent lossy WebP of the template alone; it is
     /// never stored.
     async fn render_preview(&self, request: PosterOverlayPreviewRequest) -> AppResult<Vec<u8>>;
+    /// CPU work off the artwork pool, for a request: a stored episode image
+    /// fitted to the landscape editor preview as a lossy WebP, for the
+    /// browser to show under the template layer. Never stored.
+    async fn render_preview_still(&self, _still: Vec<u8>) -> AppResult<Vec<u8>> {
+        Err(crate::AppError::Repository(
+            "episode previews are not drawn here".into(),
+        ))
+    }
     /// Check an uploaded logo and store it as the list's logo, replacing any
     /// earlier one. Nothing is removed.
     async fn store_collection_logo(
@@ -1536,6 +1607,11 @@ pub trait PosterOverlayEngine: Send + Sync {
     }
     fn validate_template(&self, svg: &str) -> AppResult<()>;
     fn builtin_template(&self) -> &'static str;
+    /// The built-in episode template, drawn on episode images of a library
+    /// that chooses none.
+    fn builtin_episode_template(&self) -> &'static str {
+        ""
+    }
     /// A built-in deletion countdown on its own.
     fn countdown_style_template(&self, style: PosterCountdownStyle) -> &'static str;
     /// The deletion countdown drawn on its own over the pushed poster of a

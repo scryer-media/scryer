@@ -14561,6 +14561,24 @@ const de: LocaleDictionary = {
   "settings.posterOverlays.countdownTomorrow": "Wird morgen entfernt",
   "settings.posterOverlays.countdownInDays": "Wird in {{count}} Tagen entfernt",
   "settings.posterOverlays.previewOn": "Vorschau auf einem Poster aus",
+  "settings.posterOverlays.episodeCoordinatesHelp":
+    "Positionen und Größen beziehen sich auf ein Raster von {{width}} x {{height}}, das sich an jedes Episodenbild anpasst. Ziehe ein Abzeichen in der Vorschau, um es zu verschieben.",
+  "settings.posterOverlays.previewOnEpisodes": "Vorschau auf einer Episode aus",
+  "settings.posterOverlays.previewEpisodePlaceholder":
+    "Auf einem Platzhalter gezeigt. Aus deiner Bibliothek ist noch kein Episodenbild gespeichert.",
+  "settings.posterOverlays.episodeTemplatesTitle": "Episodenvorlagen",
+  "settings.posterOverlays.newEpisodeTemplate": "Neue Episodenvorlage",
+  "settings.posterOverlays.noEpisodeTemplates":
+    "Keine eigenen Episodenvorlagen. Bibliotheken verwenden die integrierte Episodenvorlage.",
+  "settings.posterOverlays.episodeTemplate": "Episodenvorlage",
+  "settings.posterOverlays.episodeTemplateFor":
+    "Episodenvorlage für {{library}}",
+  "settings.posterOverlays.duplicateTemplate": "Duplizieren",
+  "settings.posterOverlays.templateCopyName": "{{name}} (Kopie)",
+  "settings.posterOverlays.deleteEpisodeTemplateConfirm":
+    "Bibliotheken, die „{{name}}“ verwenden, wechseln zur integrierten Episodenvorlage, und ihre Episodenbilder werden neu gezeichnet.",
+  "settings.posterOverlays.refusal.templateShapeMismatch":
+    "Diese Vorlage ist für eine andere Bildform gedacht. Verwende eine Postervorlage für Poster und eine Episodenvorlage für Episoden.",
   "settings.posterOverlays.previewOnMovies": "Filme",
   "settings.posterOverlays.previewOnSeries": "Serien",
   "settings.posterOverlays.previewOnAnime": "Anime",

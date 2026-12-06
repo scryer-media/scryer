@@ -36,6 +36,7 @@ import type {
   PosterOverlayPass,
   PosterOverlaySettings,
   PosterOverlayTemplate,
+  PosterOverlayTemplateShape,
   PosterOverlayPreviewFacet,
   PosterOverlayPreviewState,
   PosterOverlaySample,
@@ -193,8 +194,9 @@ export function usePosterOverlays() {
   );
 
   /**
-   * Saves a library's poster switch and template, and its episode switch
-   * when `episodesEnabled` is given (left out, the stored one is kept).
+   * Saves a library's poster switch and template, its episode switch when
+   * `episodesEnabled` is given and its episode template when
+   * `episodeTemplateId` is given (left out, the stored ones are kept).
    */
   const setLibrary = React.useCallback(
     (
@@ -202,14 +204,18 @@ export function usePosterOverlays() {
       enabled: boolean,
       templateId: string | null,
       episodesEnabled?: boolean,
+      episodeTemplateId?: string | null,
     ) =>
       run(
         setPosterOverlayLibraryMutation,
         {
-          input:
-            episodesEnabled === undefined
-              ? { libraryId, enabled, templateId }
-              : { libraryId, enabled, templateId, episodesEnabled },
+          input: {
+            libraryId,
+            enabled,
+            templateId,
+            ...(episodesEnabled === undefined ? {} : { episodesEnabled }),
+            ...(episodeTemplateId === undefined ? {} : { episodeTemplateId }),
+          },
         },
         "settings.posterOverlays.saveError",
         (_, current) => ({
@@ -221,6 +227,10 @@ export function usePosterOverlays() {
                   enabled,
                   templateId,
                   episodesEnabled: episodesEnabled ?? library.episodesEnabled,
+                  episodeTemplateId:
+                    episodeTemplateId === undefined
+                      ? library.episodeTemplateId
+                      : episodeTemplateId,
                 }
               : library,
           ),
@@ -345,7 +355,14 @@ export function usePosterOverlays() {
     async (draft: PosterOverlayTemplateDraft) => {
       const saved = await run(
         savePosterOverlayTemplateMutation,
-        { input: { id: draft.id || null, name: draft.name, svg: draft.svg } },
+        {
+          input: {
+            id: draft.id || null,
+            name: draft.name,
+            svg: draft.svg,
+            shape: draft.shape ?? "POSTER",
+          },
+        },
         "settings.posterOverlays.saveError",
         (data, current) => {
           const template =
@@ -360,7 +377,7 @@ export function usePosterOverlays() {
             ].sort(byNameThenId),
           };
         },
-        // Posters using the template are rebuilt.
+        // Posters or episode images drawn with the template are redrawn.
         true,
       );
       return saved !== null;
@@ -383,8 +400,17 @@ export function usePosterOverlays() {
                 ),
                 // Libraries using it fall back to the built-in template.
                 libraries: current.libraries.map((library) =>
-                  library.templateId === id
-                    ? { ...library, templateId: null }
+                  library.templateId === id ||
+                  library.episodeTemplateId === id
+                    ? {
+                        ...library,
+                        templateId:
+                          library.templateId === id ? null : library.templateId,
+                        episodeTemplateId:
+                          library.episodeTemplateId === id
+                            ? null
+                            : library.episodeTemplateId,
+                      }
                     : library,
                 ),
                 // So does the countdown.
@@ -460,7 +486,12 @@ export function usePosterOverlays() {
         );
         return null;
       }
-      return { id: template.id, name: template.name, svg: template.svg };
+      return {
+        id: template.id,
+        name: template.name,
+        svg: template.svg,
+        shape: template.shape,
+      };
     },
     [client, showStatus, t],
   );
@@ -699,11 +730,16 @@ const PREVIEW_DEBOUNCE_MS = 250;
  * The first preview draws on a random poster from `facet`'s libraries; that
  * title is then kept so the poster does not change between edits, until
  * `shuffle` asks for another or the facet changes.
+ *
+ * An episode template draws on a random episode still the same way. The
+ * still arrives once, with the first preview of that episode; later
+ * previews send only the template layer, drawn over the kept still.
  */
 export function usePosterOverlayPreview(
   svg: string | null,
   sample: PosterOverlaySample,
   facet: PosterOverlayPreviewFacet,
+  shape: PosterOverlayTemplateShape = "POSTER",
 ): { preview: PosterOverlayPreviewState; shuffle: () => void } {
   const client = useClient();
   const t = useTranslate();
@@ -720,6 +756,8 @@ export function usePosterOverlayPreview(
     facet: PosterOverlayPreviewFacet;
     id: string;
   } | null>(null);
+  /** The episode still the browser holds, by episode id. */
+  const keptStill = React.useRef<{ id: string; url: string } | null>(null);
   const [shuffles, setShuffles] = React.useState(0);
   const shuffle = React.useCallback(() => {
     pinnedTitle.current = null;
@@ -734,6 +772,9 @@ export function usePosterOverlayPreview(
     setState((current) => ({ ...current, loading: true }));
     const pinned =
       pinnedTitle.current?.facet === facet ? pinnedTitle.current.id : null;
+    const episode = shape === "EPISODE";
+    const stillShown =
+      episode && pinned !== null && keptStill.current?.id === pinned;
     const timer = window.setTimeout(() => {
       void client
         .query(
@@ -748,6 +789,7 @@ export function usePosterOverlayPreview(
                   : Number(sample.lifecycleDaysLeft),
               posterFacet: facet,
               posterTitleId: pinned,
+              ...(episode ? { shape, stillShown } : {}),
             },
           },
           { requestPolicy: "network-only" },
@@ -788,11 +830,22 @@ export function usePosterOverlayPreview(
           if (preview.posterTitleId) {
             pinnedTitle.current = { facet, id: preview.posterTitleId };
           }
+          let backgroundUrl = preview.backgroundUrl;
+          if (episode && preview.posterTitleId && preview.libraryPoster) {
+            if (backgroundUrl) {
+              keptStill.current = {
+                id: preview.posterTitleId,
+                url: backgroundUrl,
+              };
+            } else if (keptStill.current?.id === preview.posterTitleId) {
+              backgroundUrl = keptStill.current.url;
+            }
+          }
           setState((current) =>
             preview.image
               ? {
                   image: preview.image,
-                  backgroundUrl: preview.backgroundUrl,
+                  backgroundUrl,
                   libraryPoster: preview.libraryPoster,
                   posterTitleName: preview.posterTitleName,
                   error,
@@ -803,7 +856,7 @@ export function usePosterOverlayPreview(
         });
     }, PREVIEW_DEBOUNCE_MS);
     return () => window.clearTimeout(timer);
-  }, [client, facet, sample, shuffles, svg, t]);
+  }, [client, facet, sample, shape, shuffles, svg, t]);
 
   return { preview: state, shuffle };
 }

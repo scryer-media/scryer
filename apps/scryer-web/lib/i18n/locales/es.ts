@@ -14622,6 +14622,24 @@ const es: LocaleDictionary = {
   "settings.posterOverlays.countdownTomorrow": "Se va mañana",
   "settings.posterOverlays.countdownInDays": "Se va en {{count}} días",
   "settings.posterOverlays.previewOn": "Vista previa en un póster de",
+  "settings.posterOverlays.episodeCoordinatesHelp":
+    "Las posiciones y los tamaños están en una cuadrícula de {{width}} x {{height}} que se adapta a cada imagen de episodio. Arrastra una insignia en la vista previa para moverla.",
+  "settings.posterOverlays.previewOnEpisodes": "Vista previa en un episodio de",
+  "settings.posterOverlays.previewEpisodePlaceholder":
+    "Se muestra sobre un marcador de posición. Aún no hay ninguna imagen de episodio de tu biblioteca guardada.",
+  "settings.posterOverlays.episodeTemplatesTitle": "Plantillas de episodio",
+  "settings.posterOverlays.newEpisodeTemplate": "Nueva plantilla de episodio",
+  "settings.posterOverlays.noEpisodeTemplates":
+    "No hay plantillas de episodio personalizadas. Las bibliotecas usan la plantilla de episodio integrada.",
+  "settings.posterOverlays.episodeTemplate": "Plantilla de episodio",
+  "settings.posterOverlays.episodeTemplateFor":
+    "Plantilla de episodio para {{library}}",
+  "settings.posterOverlays.duplicateTemplate": "Duplicar",
+  "settings.posterOverlays.templateCopyName": "{{name}} (copia)",
+  "settings.posterOverlays.deleteEpisodeTemplateConfirm":
+    "Las bibliotecas que usan «{{name}}» pasan a la plantilla de episodio integrada y sus imágenes de episodio se vuelven a dibujar.",
+  "settings.posterOverlays.refusal.templateShapeMismatch":
+    "Esta plantilla es para otra forma de imagen. Usa una plantilla de póster para los pósteres y una plantilla de episodio para los episodios.",
   "settings.posterOverlays.previewOnMovies": "Películas",
   "settings.posterOverlays.previewOnSeries": "Series",
   "settings.posterOverlays.previewOnAnime": "Anime",

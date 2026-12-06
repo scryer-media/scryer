@@ -3732,7 +3732,7 @@ export const setPosterPushConnectionMutation = `mutation SetPosterPushConnection
 }`;
 
 export const savePosterOverlayTemplateMutation = `mutation SavePosterOverlayTemplate($input: SavePosterOverlayTemplateInput!) {
-  savePosterOverlayTemplate(input: $input) { id name }
+  savePosterOverlayTemplate(input: $input) { id name shape }
 }`;
 
 export const deletePosterOverlayTemplateMutation = `mutation DeletePosterOverlayTemplate($id: ID!) {

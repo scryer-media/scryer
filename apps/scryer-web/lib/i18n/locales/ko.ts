@@ -14009,6 +14009,23 @@ const ko: LocaleDictionary = {
   "settings.posterOverlays.countdownTomorrow": "내일 삭제",
   "settings.posterOverlays.countdownInDays": "{{count}}일 후 삭제",
   "settings.posterOverlays.previewOn": "미리 볼 포스터",
+  "settings.posterOverlays.episodeCoordinatesHelp":
+    "위치와 크기는 각 에피소드 이미지에 맞게 조정되는 {{width}} x {{height}} 격자 기준입니다. 미리 보기에서 배지를 끌어 옮길 수 있습니다.",
+  "settings.posterOverlays.previewOnEpisodes": "미리 볼 에피소드",
+  "settings.posterOverlays.previewEpisodePlaceholder":
+    "자리 표시자에 표시합니다. 라이브러리의 에피소드 이미지가 아직 저장되지 않았습니다.",
+  "settings.posterOverlays.episodeTemplatesTitle": "에피소드 템플릿",
+  "settings.posterOverlays.newEpisodeTemplate": "새 에피소드 템플릿",
+  "settings.posterOverlays.noEpisodeTemplates":
+    "사용자 지정 에피소드 템플릿이 없습니다. 라이브러리는 기본 제공 에피소드 템플릿을 사용합니다.",
+  "settings.posterOverlays.episodeTemplate": "에피소드 템플릿",
+  "settings.posterOverlays.episodeTemplateFor": "{{library}}의 에피소드 템플릿",
+  "settings.posterOverlays.duplicateTemplate": "복제",
+  "settings.posterOverlays.templateCopyName": "{{name}} (사본)",
+  "settings.posterOverlays.deleteEpisodeTemplateConfirm":
+    '"{{name}}"을(를) 사용하는 라이브러리는 기본 제공 에피소드 템플릿으로 전환되고 에피소드 이미지가 다시 그려집니다.',
+  "settings.posterOverlays.refusal.templateShapeMismatch":
+    "이 템플릿은 다른 이미지 모양용입니다. 포스터에는 포스터 템플릿을, 에피소드에는 에피소드 템플릿을 사용하세요.",
   "settings.posterOverlays.previewOnMovies": "영화",
   "settings.posterOverlays.previewOnSeries": "시리즈",
   "settings.posterOverlays.previewOnAnime": "애니메이션",

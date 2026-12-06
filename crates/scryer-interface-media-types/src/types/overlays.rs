@@ -8,8 +8,8 @@ use scryer_application::overlays::reasons;
 use scryer_application::overlays::{
     CHANNEL_LAYOUTS, EpisodeMasterLibraryCounts, ItemArtworkKind, ItemBadgeCounts, LogoChoice,
     OverlayAudio, OverlayDiskEstimate, OverlayDiskUsage, OverlayHdr, OverlayResolution,
-    OverlaySampleValues, OverlaySeriesStatus, OverlaySource, OverlayVideoCodec,
-    PlexCollectionListStatus, PosterCountdownStyle, PosterOverlayLibraryConfig,
+    OverlaySampleValues, OverlaySeriesStatus, OverlaySource, OverlayTemplateShape,
+    OverlayVideoCodec, PlexCollectionListStatus, PosterCountdownStyle, PosterOverlayLibraryConfig,
     PosterOverlayOverview, PosterOverlayPassProgress, PosterOverlayPreviewChoice,
     PosterOverlaySettings, PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushTarget,
     TEMPLATE_FIELDS, TEMPLATE_SPEC_VERSION, episode_overlays_offered,
@@ -118,6 +118,9 @@ pub struct PosterOverlayLibraryPayload {
     pub episodes_offered: bool,
     /// Null when the library uses the built-in template.
     pub template_id: Option<ID>,
+    /// The episode template drawn on the library's episode images; null
+    /// when it uses the built-in one.
+    pub episode_template_id: Option<ID>,
 }
 
 impl From<PosterOverlayLibraryConfig> for PosterOverlayLibraryPayload {
@@ -131,6 +134,35 @@ impl From<PosterOverlayLibraryConfig> for PosterOverlayLibraryPayload {
             enabled: value.enabled,
             episodes_enabled: value.episodes_enabled,
             template_id: value.template_id.map(ID),
+            episode_template_id: value.episode_template_id.map(ID),
+        }
+    }
+}
+
+/// What a template is drawn on.
+#[derive(Enum, Copy, Clone, Eq, PartialEq)]
+#[graphql(name = "PosterOverlayTemplateShape")]
+pub enum PosterOverlayTemplateShapeValue {
+    /// A portrait title poster, on a 1000x1500 canvas.
+    Poster,
+    /// A landscape episode image, on a 1280x720 canvas.
+    Episode,
+}
+
+impl From<OverlayTemplateShape> for PosterOverlayTemplateShapeValue {
+    fn from(value: OverlayTemplateShape) -> Self {
+        match value {
+            OverlayTemplateShape::Poster => Self::Poster,
+            OverlayTemplateShape::Episode => Self::Episode,
+        }
+    }
+}
+
+impl From<PosterOverlayTemplateShapeValue> for OverlayTemplateShape {
+    fn from(value: PosterOverlayTemplateShapeValue) -> Self {
+        match value {
+            PosterOverlayTemplateShapeValue::Poster => Self::Poster,
+            PosterOverlayTemplateShapeValue::Episode => Self::Episode,
         }
     }
 }
@@ -148,6 +180,8 @@ pub struct PosterOverlayTemplatePayload {
     pub svg: String,
     /// blake3 of the SVG; posters rebuild when it changes.
     pub content_hash: String,
+    /// What the template is drawn on; fixed when it is created.
+    pub shape: PosterOverlayTemplateShapeValue,
     /// When the template was created.
     pub created_at: DateTime<Utc>,
     /// When the template was last changed.
@@ -161,6 +195,7 @@ impl From<PosterOverlayTemplate> for PosterOverlayTemplatePayload {
             name: value.name,
             svg: value.svg,
             content_hash: value.content_hash,
+            shape: value.shape.into(),
             created_at: value.created_at,
             updated_at: value.updated_at,
         }
@@ -412,6 +447,9 @@ pub struct PosterOverlayOverviewPayload {
     pub counts: PosterOverlayCountsPayload,
     /// The built-in template, a working example of the format.
     pub builtin_template: String,
+    /// The built-in episode template, drawn on the episode images of a
+    /// library that chooses none.
+    pub builtin_episode_template: String,
     /// Every built-in "leaving in N days" countdown style, the default
     /// first.
     pub countdown_styles: Vec<PosterCountdownStyleOptionPayload>,
@@ -505,6 +543,7 @@ impl From<PosterOverlayOverview> for PosterOverlayOverviewPayload {
             templates: value.templates.into_iter().map(Into::into).collect(),
             counts: value.counts.into(),
             builtin_template: value.builtin_template.to_string(),
+            builtin_episode_template: value.builtin_episode_template.to_string(),
             countdown_styles: value
                 .countdown_styles
                 .into_iter()
@@ -551,6 +590,12 @@ pub struct SetPosterOverlayLibraryInput {
     pub episodes_enabled: Option<bool>,
     /// Null selects the built-in template.
     pub template_id: Option<ID>,
+    /// The episode template, a template of shape `EPISODE`; null selects
+    /// the built-in one and omitted keeps the current choice. Only series
+    /// and anime libraries take one (`OVERLAY_EPISODE_FACET_UNSUPPORTED`
+    /// otherwise); a poster template is refused with
+    /// `OVERLAY_TEMPLATE_SHAPE_MISMATCH`.
+    pub episode_template_id: MaybeUndefined<ID>,
 }
 
 /// New render settings, shared by every library.
@@ -581,6 +626,10 @@ pub struct SavePosterOverlayTemplateInput {
     pub name: String,
     /// The template SVG; it must pass validation.
     pub svg: String,
+    /// What a new template is drawn on; `POSTER` when omitted. A saved
+    /// template keeps its shape: naming another is refused with
+    /// `OVERLAY_TEMPLATE_SHAPE_MISMATCH`.
+    pub shape: Option<PosterOverlayTemplateShapeValue>,
 }
 
 /// A draft template and the sample values to preview it with. Empty or
@@ -613,8 +662,16 @@ pub struct PreviewPosterOverlayTemplateInput {
     /// `anime`. Any library when null.
     pub poster_facet: Option<String>,
     /// Keep drawing on this title's poster (from a previous preview's
-    /// `posterTitleId`); a random one is picked when null.
+    /// `posterTitleId`); a random one is picked when null. For an episode
+    /// template, the episode.
     pub poster_title_id: Option<ID>,
+    /// The template's shape; `POSTER` when omitted. An episode template is
+    /// drawn on an episode still from a series or anime library.
+    pub shape: Option<PosterOverlayTemplateShapeValue>,
+    /// True when the browser already shows the still of the episode in
+    /// `posterTitleId` from an earlier preview, so only the template layer
+    /// is sent back.
+    pub still_shown: Option<bool>,
 }
 
 impl PreviewPosterOverlayTemplateInput {
@@ -622,6 +679,8 @@ impl PreviewPosterOverlayTemplateInput {
         PosterOverlayPreviewChoice {
             facet: self.poster_facet.clone(),
             title_id: self.poster_title_id.as_ref().map(|id| id.to_string()),
+            shape: self.shape.map(Into::into).unwrap_or_default(),
+            still_shown: self.still_shown.unwrap_or(false),
         }
     }
 
@@ -651,10 +710,13 @@ pub struct PosterOverlayTemplatePreviewPayload {
     pub image: Option<String>,
     /// The title poster to show under `image`, at the same size, when the
     /// library has no stored original to draw on. Null when `image` is the
-    /// whole preview.
+    /// whole preview. For an episode template drawn as a layer, a
+    /// `data:image/webp;base64,...` of the episode's still, null when the
+    /// request said the browser already shows it.
     pub background_url: Option<String>,
     /// True when drawn on a poster from the library rather than a neutral
-    /// placeholder.
+    /// placeholder. For an episode template, true when `image` is the
+    /// template alone over an episode still.
     pub library_poster: bool,
     /// The title whose poster the preview is drawn on; pass it back as
     /// `posterTitleId` to keep the same poster while editing.

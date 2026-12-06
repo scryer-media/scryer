@@ -261,7 +261,13 @@ impl PosterOverlayQueries {
                 let background_url = preview
                     .poster
                     .as_ref()
-                    .and_then(|poster| poster.poster_url.clone());
+                    .and_then(|poster| poster.poster_url.clone())
+                    .or_else(|| {
+                        preview
+                            .still
+                            .as_ref()
+                            .map(|still| format!("data:image/webp;base64,{}", BASE64.encode(still)))
+                    });
                 Ok(PosterOverlayTemplatePreviewPayload {
                     image: Some(format!(
                         "data:image/webp;base64,{}",

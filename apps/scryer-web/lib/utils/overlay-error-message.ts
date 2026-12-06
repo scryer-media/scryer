@@ -50,6 +50,8 @@ export const OVERLAY_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "settings.posterOverlays.refusal.episodeFacetUnsupported",
   OVERLAY_EPISODE_STILL_FETCH_FAILED:
     "settings.posterOverlays.refusal.episodeStillFetchFailed",
+  OVERLAY_TEMPLATE_SHAPE_MISMATCH:
+    "settings.posterOverlays.refusal.templateShapeMismatch",
 };
 
 /**

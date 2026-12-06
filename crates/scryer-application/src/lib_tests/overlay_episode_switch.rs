@@ -1,11 +1,16 @@
 //! The per-library episode overlay switch: offered only for series and anime
 //! libraries, refused while the instance has the facet turned off, and kept
-//! when a change leaves it out.
+//! when a change leaves it out. Also the library's episode template choice.
 
 use super::facet_disabled_jobs::set_disabled_facets;
-use super::overlay_settings_store::{SettingsOnlyOverlayStore, settings_only_overlays};
+use super::overlay_settings_store::{
+    SettingsOnlyOverlayStore, settings_only_overlays, settings_only_overlays_keeping_masters,
+};
 use super::*;
-use crate::overlays::{PosterOverlayLibraryConfig, reasons};
+use crate::overlays::{
+    OverlayTemplateShape, PosterOverlayLibraryConfig, PosterOverlayTemplate, reasons,
+    template_digest,
+};
 
 fn library(id: &str, facet: MediaFacet) -> PosterOverlayLibraryConfig {
     PosterOverlayLibraryConfig {
@@ -15,6 +20,7 @@ fn library(id: &str, facet: MediaFacet) -> PosterOverlayLibraryConfig {
         enabled: false,
         episodes_enabled: false,
         template_id: None,
+        episode_template_id: None,
     }
 }
 
@@ -46,7 +52,7 @@ fn stored(store: &SettingsOnlyOverlayStore, id: &str) -> PosterOverlayLibraryCon
 async fn episode_overlays_switch_on_for_series_and_anime_and_stay_when_left_out() {
     let (app, user, store) = app_with_libraries().await;
     for id in ["shows", "cartoons"] {
-        app.set_poster_overlay_library(&user, id, false, Some(true), None)
+        app.set_poster_overlay_library(&user, id, false, Some(true), None, None)
             .await
             .expect("series and anime libraries take episode overlays");
         let after = stored(&store, id);
@@ -55,7 +61,7 @@ async fn episode_overlays_switch_on_for_series_and_anime_and_stay_when_left_out(
     }
 
     // A change that leaves the episode switch out keeps it.
-    app.set_poster_overlay_library(&user, "shows", true, None, None)
+    app.set_poster_overlay_library(&user, "shows", true, None, None, None)
         .await
         .expect("poster switch changes alone");
     let after = stored(&store, "shows");
@@ -63,7 +69,7 @@ async fn episode_overlays_switch_on_for_series_and_anime_and_stay_when_left_out(
     assert!(after.episodes_enabled, "left out keeps the episode switch");
 
     // Switching it off only clears the flag.
-    app.set_poster_overlay_library(&user, "shows", true, Some(false), None)
+    app.set_poster_overlay_library(&user, "shows", true, Some(false), None, None)
         .await
         .expect("episode switch turns off");
     let after = stored(&store, "shows");
@@ -75,7 +81,7 @@ async fn episode_overlays_switch_on_for_series_and_anime_and_stay_when_left_out(
 async fn episode_overlays_are_refused_for_a_movie_library_with_a_reason() {
     let (app, user, store) = app_with_libraries().await;
     let error = app
-        .set_poster_overlay_library(&user, "films", true, Some(true), None)
+        .set_poster_overlay_library(&user, "films", true, Some(true), None, None)
         .await
         .expect_err("a movie library has no episodes");
     assert_eq!(
@@ -85,7 +91,7 @@ async fn episode_overlays_are_refused_for_a_movie_library_with_a_reason() {
     assert_eq!(stored(&store, "films"), library("films", MediaFacet::Movie));
 
     // Turning it off, or leaving it out, is never refused.
-    app.set_poster_overlay_library(&user, "films", true, Some(false), None)
+    app.set_poster_overlay_library(&user, "films", true, Some(false), None, None)
         .await
         .expect("off is accepted for any library");
     assert!(stored(&store, "films").enabled);
@@ -96,7 +102,7 @@ async fn episode_overlays_are_refused_while_the_facet_is_turned_off() {
     let (app, user, store) = app_with_libraries().await;
     set_disabled_facets(&app, &[MediaFacet::Anime]).await;
     let error = app
-        .set_poster_overlay_library(&user, "cartoons", false, Some(true), None)
+        .set_poster_overlay_library(&user, "cartoons", false, Some(true), None, None)
         .await
         .expect_err("a turned-off facet takes nothing new");
     assert_eq!(
@@ -106,7 +112,7 @@ async fn episode_overlays_are_refused_while_the_facet_is_turned_off() {
     assert!(!stored(&store, "cartoons").episodes_enabled);
 
     // The series facet is still on, so the refusal above is the facet's.
-    app.set_poster_overlay_library(&user, "shows", false, Some(true), None)
+    app.set_poster_overlay_library(&user, "shows", false, Some(true), None, None)
         .await
         .expect("an enabled facet takes episode overlays");
     assert!(stored(&store, "shows").episodes_enabled);
@@ -193,7 +199,7 @@ async fn opening_the_master_status_reads_the_failures_and_never_walks_the_episod
 
     let (app, user, store) = app_with_libraries().await;
     for id in ["shows", "cartoons"] {
-        app.set_poster_overlay_library(&user, id, false, Some(true), None)
+        app.set_poster_overlay_library(&user, id, false, Some(true), None, None)
             .await
             .expect("episode switch turns on");
     }
@@ -276,4 +282,123 @@ async fn opening_the_master_status_reads_the_failures_and_never_walks_the_episod
         (shows.with_file, shows.ready, shows.failed, shows.pending),
         (40, 30, 5, 5)
     );
+}
+
+fn template(id: &str, shape: OverlayTemplateShape) -> PosterOverlayTemplate {
+    let now = chrono::Utc::now();
+    PosterOverlayTemplate {
+        id: id.into(),
+        name: format!("Fixture {id}"),
+        svg: "<svg/>".into(),
+        content_hash: template_digest("<svg/>"),
+        shape,
+        created_at: now,
+        updated_at: now,
+    }
+}
+
+#[tokio::test]
+async fn a_library_chooses_an_episode_template_of_the_episode_shape_and_it_is_drawn_again() {
+    let (app, user) = bootstrap();
+    let store = Arc::new(SettingsOnlyOverlayStore::default());
+    *store.libraries.lock().expect("libraries") = vec![
+        library("films", MediaFacet::Movie),
+        PosterOverlayLibraryConfig {
+            episodes_enabled: true,
+            ..library("shows", MediaFacet::Series)
+        },
+    ];
+    *store.templates.lock().expect("templates") = vec![
+        template("poster-look", OverlayTemplateShape::Poster),
+        template("episode-look", OverlayTemplateShape::Episode),
+    ];
+    let overlays = settings_only_overlays_keeping_masters(store.clone());
+    let app = app.with_test_overrides(|services| services.with_poster_overlays(Some(overlays)));
+    let renders_asked = || {
+        app.poster_overlays()
+            .expect("overlays")
+            .take_episode_master_request()
+            .renders
+    };
+
+    app.set_poster_overlay_library(
+        &user,
+        "shows",
+        false,
+        None,
+        None,
+        Some(Some("episode-look")),
+    )
+    .await
+    .expect("an episode template is chosen");
+    let after = stored(&store, "shows");
+    assert_eq!(after.episode_template_id.as_deref(), Some("episode-look"));
+    assert!(after.episodes_enabled && after.template_id.is_none());
+    assert!(renders_asked(), "the episodes are drawn with it");
+
+    // The same choice again changes nothing and asks for nothing.
+    app.set_poster_overlay_library(
+        &user,
+        "shows",
+        false,
+        None,
+        None,
+        Some(Some("episode-look")),
+    )
+    .await
+    .expect("the same choice");
+    assert!(!renders_asked());
+
+    // Leaving it out keeps it.
+    app.set_poster_overlay_library(&user, "shows", true, None, None, None)
+        .await
+        .expect("poster switch alone");
+    assert_eq!(
+        stored(&store, "shows").episode_template_id.as_deref(),
+        Some("episode-look")
+    );
+    assert!(!renders_asked());
+
+    // A template of the other shape is refused either way round.
+    for (poster, episode) in [
+        (None, Some(Some("poster-look"))),
+        (Some("episode-look"), None),
+    ] {
+        let error = app
+            .set_poster_overlay_library(&user, "shows", true, None, poster, episode)
+            .await
+            .expect_err("the shape must match the use");
+        assert_eq!(
+            error.validation_reason(),
+            Some(reasons::TEMPLATE_SHAPE_MISMATCH)
+        );
+    }
+    let after = stored(&store, "shows");
+    assert_eq!(after.episode_template_id.as_deref(), Some("episode-look"));
+    assert_eq!(after.template_id, None);
+
+    // A movie library takes no episode template.
+    let error = app
+        .set_poster_overlay_library(
+            &user,
+            "films",
+            false,
+            None,
+            None,
+            Some(Some("episode-look")),
+        )
+        .await
+        .expect_err("a movie library has no episodes");
+    assert_eq!(
+        error.validation_reason(),
+        Some(reasons::EPISODE_OVERLAYS_FACET_UNSUPPORTED)
+    );
+    assert_eq!(stored(&store, "films").episode_template_id, None);
+
+    // Null returns the library to the built-in template.
+    app.set_poster_overlay_library(&user, "shows", true, None, None, Some(None))
+        .await
+        .expect("back to the built-in");
+    assert_eq!(stored(&store, "shows").episode_template_id, None);
+    assert!(renders_asked());
 }

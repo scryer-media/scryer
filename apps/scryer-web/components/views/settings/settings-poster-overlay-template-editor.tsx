@@ -40,13 +40,12 @@ import type {
 } from "@/lib/types/poster-overlays";
 import { selectorId } from "@/lib/utils/dom-ids";
 import {
-  BADGE_KINDS,
-  CONDITION_FIELDS,
-  OVERLAY_CANVAS_HEIGHT,
-  OVERLAY_CANVAS_WIDTH,
   RATING_SOURCES,
   badgeKind,
+  badgeKindsFor,
+  canvasSize,
   clampElement,
+  conditionFieldsFor,
   editionToken,
   elementBounds,
   formatBadgeCondition,
@@ -57,6 +56,7 @@ import {
   type BadgeCondition,
   type ConditionField,
   type OverlayBadgeKind,
+  type OverlayCanvasShape,
   type OverlayElement,
   type OverlayRatingLayout,
   type OverlayRatings,
@@ -113,9 +113,11 @@ export function SettingsPosterOverlayTemplateEditor({
   setSample,
 }: SettingsPosterOverlayTemplateEditorProps) {
   const t = useTranslate();
+  const shape: OverlayCanvasShape = draft.shape ?? "POSTER";
+  const canvas = canvasSize(shape);
   const elements = React.useMemo(
-    () => parseOverlay(draft.svg, indexKeys()),
-    [draft.svg],
+    () => parseOverlay(draft.svg, indexKeys(), shape),
+    [draft.svg, shape],
   );
   const [selected, setSelected] = React.useState(0);
   const [svgOpen, setSvgOpen] = React.useState(false);
@@ -130,10 +132,10 @@ export function SettingsPosterOverlayTemplateEditor({
   const writeElements = React.useCallback(
     (next: OverlayElement[]) => {
       setDraft((current) =>
-        current ? { ...current, svg: serializeOverlay(next) } : current,
+        current ? { ...current, svg: serializeOverlay(next, shape) } : current,
       );
     },
-    [setDraft],
+    [setDraft, shape],
   );
 
   const updateElement = React.useCallback(
@@ -147,17 +149,17 @@ export function SettingsPosterOverlayTemplateEditor({
             return element;
           }
           const next = { ...element, ...patch };
-          return clamp ? clampElement(next) : next;
+          return clamp ? clampElement(next, shape) : next;
         }),
       );
     },
-    [elements, writeElements],
+    [elements, shape, writeElements],
   );
 
   const addElement = (kind: OverlayBadgeKind) => {
     const next = [
       ...(elements ?? []),
-      newElement(kind, String(elements?.length ?? 0)),
+      newElement(kind, String(elements?.length ?? 0), shape),
     ];
     writeElements(next);
     setSelected(next.length - 1);
@@ -225,7 +227,7 @@ export function SettingsPosterOverlayTemplateEditor({
                   <span className="font-medium text-[var(--scry-ink2)]">
                     {t("settings.posterOverlays.addBadge")}
                   </span>
-                  {BADGE_KINDS.map((kind) => (
+                  {badgeKindsFor(shape).map((kind) => (
                     <Button
                       key={kind}
                       id={selectorId(
@@ -288,6 +290,7 @@ export function SettingsPosterOverlayTemplateEditor({
                   busy={busy}
                   title={kindLabel(badgeKind(selectedElement))}
                   sampleOptions={overview.sampleOptions}
+                  conditionFields={conditionFieldsFor(shape)}
                   onChange={(patch, clamp) =>
                     updateElement(selectedIndex, patch, clamp)
                   }
@@ -296,10 +299,12 @@ export function SettingsPosterOverlayTemplateEditor({
               ) : null}
 
               <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-                {t("settings.posterOverlays.coordinatesHelp", {
-                  width: OVERLAY_CANVAS_WIDTH,
-                  height: OVERLAY_CANVAS_HEIGHT,
-                })}
+                {t(
+                  shape === "EPISODE"
+                    ? "settings.posterOverlays.episodeCoordinatesHelp"
+                    : "settings.posterOverlays.coordinatesHelp",
+                  { width: canvas.width, height: canvas.height },
+                )}
               </p>
             </>
           ) : (
@@ -319,7 +324,11 @@ export function SettingsPosterOverlayTemplateEditor({
                     current
                       ? {
                           ...current,
-                          svg: current.startSvg ?? overview.builtinTemplate,
+                          svg:
+                            current.startSvg ??
+                            (shape === "EPISODE"
+                              ? overview.builtinEpisodeTemplate
+                              : overview.builtinTemplate),
                         }
                       : current,
                   )
@@ -384,6 +393,7 @@ export function SettingsPosterOverlayTemplateEditor({
           sample={sample}
           setSample={setSample}
           overview={overview}
+          shape={shape}
           busy={busy}
         />
       </div>
@@ -446,6 +456,8 @@ type BadgeFieldsProps = {
   busy: boolean;
   title: string;
   sampleOptions: PosterOverlaySampleOptions;
+  /** The fields a condition can test in this template's shape. */
+  conditionFields: readonly ConditionField[];
   onChange: (patch: Partial<OverlayElement>, clamp?: boolean) => void;
   onRemove: () => void;
 };
@@ -456,6 +468,7 @@ function BadgeFields({
   busy,
   title,
   sampleOptions,
+  conditionFields,
   onChange,
   onRemove,
 }: BadgeFieldsProps) {
@@ -509,6 +522,7 @@ function BadgeFields({
           <BadgeConditionFields
             element={element}
             sampleOptions={sampleOptions}
+            fields={conditionFields}
             busy={busy}
             id={id}
             onChange={onChange}
@@ -870,6 +884,8 @@ function conditionOptions(
 type BadgeConditionFieldsProps = {
   element: OverlayElement;
   sampleOptions: PosterOverlaySampleOptions;
+  /** Fields offered; a field the badge already tests stays listed. */
+  fields: readonly ConditionField[];
   busy: boolean;
   id: (field: string) => string;
   onChange: (patch: Partial<OverlayElement>) => void;
@@ -883,6 +899,7 @@ type BadgeConditionFieldsProps = {
 function BadgeConditionFields({
   element,
   sampleOptions,
+  fields,
   busy,
   id,
   onChange,
@@ -992,7 +1009,10 @@ function BadgeConditionFields({
             <SelectItem value={NO_FIELD_VALUE}>
               {t("settings.posterOverlays.conditionFieldNone")}
             </SelectItem>
-            {CONDITION_FIELDS.map((field) => (
+            {(condition.field && !fields.includes(condition.field)
+              ? [...fields, condition.field]
+              : fields
+            ).map((field) => (
               <SelectItem key={field} value={field}>
                 {fieldLabel(field)}
               </SelectItem>
@@ -1207,6 +1227,7 @@ type PreviewPanelProps = {
   sample: PosterOverlaySample;
   setSample: React.Dispatch<React.SetStateAction<PosterOverlaySample>>;
   overview: PosterOverlayOverview;
+  shape: OverlayCanvasShape;
   busy: boolean;
 };
 
@@ -1223,6 +1244,9 @@ type DragState = {
  *  `useFacets()`, so a hidden facet is left out unless it is selected. */
 // eslint-disable-next-line no-restricted-syntax -- fixed option values, filtered through useFacets().values
 const PREVIEW_FACETS = ["movie", "series", "anime"] as const;
+/** The kinds an episode template can be previewed on: those with episodes. */
+// eslint-disable-next-line no-restricted-syntax -- fixed option values, filtered through useFacets().values
+const EPISODE_PREVIEW_FACETS = ["series", "anime"] as const;
 const PREVIEW_FACET_LABELS: Record<PosterOverlayPreviewFacet, string> = {
   movie: "settings.posterOverlays.previewOnMovies",
   series: "settings.posterOverlays.previewOnSeries",
@@ -1241,11 +1265,16 @@ function PreviewPanel({
   sample,
   setSample,
   overview,
+  shape,
   busy,
 }: PreviewPanelProps) {
   const t = useTranslate();
   const { values: visibleFacetValues } = useFacets();
-  const previewFacets = visibleFacetValues(PREVIEW_FACETS, [previewFacet]);
+  const episode = shape === "EPISODE";
+  const canvas = canvasSize(shape);
+  const previewFacets: readonly PosterOverlayPreviewFacet[] = episode
+    ? visibleFacetValues(EPISODE_PREVIEW_FACETS, [previewFacet])
+    : visibleFacetValues(PREVIEW_FACETS, [previewFacet]);
   const surface = React.useRef<SVGSVGElement>(null);
   const drag = React.useRef<DragState | null>(null);
   const options = overview.sampleOptions;
@@ -1259,8 +1288,8 @@ function PreviewPanel({
       return null;
     }
     return {
-      x: ((event.clientX - bounds.left) / bounds.width) * OVERLAY_CANVAS_WIDTH,
-      y: ((event.clientY - bounds.top) / bounds.height) * OVERLAY_CANVAS_HEIGHT,
+      x: ((event.clientX - bounds.left) / bounds.width) * canvas.width,
+      y: ((event.clientY - bounds.top) / bounds.height) * canvas.height,
     };
   };
 
@@ -1294,7 +1323,11 @@ function PreviewPanel({
           <SelectTrigger
             id="settings-poster-overlays-preview-facet"
             className="h-8 flex-1 text-xs"
-            aria-label={t("settings.posterOverlays.previewOn")}
+            aria-label={t(
+              episode
+                ? "settings.posterOverlays.previewOnEpisodes"
+                : "settings.posterOverlays.previewOn",
+            )}
           >
             <SelectValue />
           </SelectTrigger>
@@ -1317,7 +1350,10 @@ function PreviewPanel({
           {t("settings.posterOverlays.previewShuffle")}
         </Button>
       </div>
-      <div className="relative mx-auto aspect-[2/3] w-full max-w-[340px] overflow-hidden rounded-[10px] border border-[var(--scry-border3)] bg-[#141823]">
+      <div
+        id="settings-poster-overlays-preview-frame"
+        className={`relative mx-auto w-full overflow-hidden rounded-[10px] border border-[var(--scry-border3)] bg-[#141823] ${episode ? "aspect-video max-w-[480px]" : "aspect-[2/3] max-w-[340px]"}`}
+      >
         {preview.image && preview.backgroundUrl ? (
           <img
             id="settings-poster-overlays-preview-background"
@@ -1339,7 +1375,7 @@ function PreviewPanel({
         {elements ? (
           <svg
             ref={surface}
-            viewBox={`0 0 ${OVERLAY_CANVAS_WIDTH} ${OVERLAY_CANVAS_HEIGHT}`}
+            viewBox={`0 0 ${canvas.width} ${canvas.height}`}
             className="absolute inset-0 size-full touch-none"
             aria-hidden="true"
           >
@@ -1410,7 +1446,13 @@ function PreviewPanel({
         </p>
       ) : (
         <p className={`text-xs ${MUTED_TEXT_CLASS}`}>
-          {preview.backgroundUrl && preview.posterTitleName
+          {episode
+            ? preview.libraryPoster && preview.posterTitleName
+              ? t("settings.posterOverlays.previewLibraryPosterTitle", {
+                  title: preview.posterTitleName,
+                })
+              : t("settings.posterOverlays.previewEpisodePlaceholder")
+            : preview.backgroundUrl && preview.posterTitleName
             ? t("settings.posterOverlays.previewCatalogPosterTitle", {
                 title: preview.posterTitleName,
               })
@@ -1469,6 +1511,7 @@ function PreviewPanel({
             }))}
             onChange={setSampleField("audioChannels")}
           />
+          {episode ? null : (
           <SampleSelect
             id="settings-poster-overlays-sample-status"
             label={t("settings.posterOverlays.badgeKindStatus")}
@@ -1479,6 +1522,7 @@ function PreviewPanel({
             }))}
             onChange={setSampleField("seriesStatus")}
           />
+          )}
           <SampleSelect
             id="settings-poster-overlays-sample-codec"
             label={t("settings.posterOverlays.badgeKindCodec")}
@@ -1499,6 +1543,7 @@ function PreviewPanel({
             }))}
             onChange={setSampleField("source")}
           />
+          {episode ? null : (
           <SampleSelect
             id="settings-poster-overlays-sample-countdown"
             label={t("settings.posterOverlays.badgeKindCountdown")}
@@ -1516,6 +1561,7 @@ function PreviewPanel({
             }))}
             onChange={setSampleField("lifecycleDaysLeft")}
           />
+          )}
         </div>
         <div className="space-y-1.5">
           <Label

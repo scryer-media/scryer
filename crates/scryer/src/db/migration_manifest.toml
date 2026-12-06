@@ -4985,3 +4985,20 @@ kind = "sql"
 file = "postgres/migrations/0396_poster_overlay_item_state_master_base.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 397
+description = "poster overlay episode templates"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0397_poster_overlay_episode_templates.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0397_poster_overlay_episode_templates.sql"
+engine = "postgres"
+scope = "all"

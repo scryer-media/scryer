@@ -531,6 +531,15 @@ impl PosterOverlayRepository for CountingStore {
             .set_library_config(library_id, enabled, episodes_enabled, template_id)
             .await
     }
+    async fn set_library_episode_template(
+        &self,
+        library_id: &str,
+        template_id: Option<&str>,
+    ) -> AppResult<()> {
+        self.inner
+            .set_library_episode_template(library_id, template_id)
+            .await
+    }
     async fn list_templates(&self) -> AppResult<Vec<PosterOverlayTemplate>> {
         self.inner.list_templates().await
     }
