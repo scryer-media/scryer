@@ -703,6 +703,11 @@ impl AppServicesBuilder {
         Option<PathBuf>
     );
     app_services_builder_setter!(
+        with_transcode_scratch_floor,
+        config.transcode_scratch_floor,
+        u64
+    );
+    app_services_builder_setter!(
         with_seeding_profiles,
         integrations.seeding_profiles,
         Arc<dyn SeedingProfileRepository>

@@ -45,6 +45,7 @@ struct Sink {
     answer: Mutex<Option<TranscodeRunAnswer>>,
     ends: Mutex<Vec<TranscodePassEnd>>,
     changed: Mutex<Vec<(String, Option<u64>)>>,
+    no_room: AtomicBool,
 }
 
 #[async_trait]
@@ -87,6 +88,10 @@ impl JobSink for Sink {
             .lock()
             .unwrap()
             .push((job_id.to_string(), found));
+    }
+
+    async fn scratch_room(&self, _job_id: &str) -> bool {
+        !self.no_room.load(Ordering::Relaxed)
     }
 }
 
@@ -198,7 +203,14 @@ impl Fixture {
             let data = Bytes::copy_from_slice(chunk);
             let crc = crc64(&data);
             self.jobs
-                .upload_block(WORKER, &upload, (index * block) as u64, data, Some(crc))
+                .upload_block(
+                    &self.sink,
+                    WORKER,
+                    &upload,
+                    (index * block) as u64,
+                    data,
+                    Some(crc),
+                )
                 .await
                 .map_err(|refusal| refusal.error)
                 .unwrap();
@@ -443,6 +455,48 @@ async fn an_empty_side_stream_finishes_as_an_empty_piece() {
 }
 
 #[tokio::test]
+async fn a_new_upload_waits_while_the_scratch_is_short_of_space() {
+    let fixture = Fixture::new("no-room", 10);
+    fixture.grant();
+    fixture.jobs.leases().allow_run(WORKER, JOB, 1);
+    let upload = fixture.upload_lease(Target::Video { run: 1, index: 0 });
+    let data = Bytes::from(pattern(100));
+    fixture.sink.no_room.store(true, Ordering::Relaxed);
+
+    let refused = fixture
+        .jobs
+        .upload_block(
+            &fixture.sink,
+            WORKER,
+            &upload,
+            0,
+            data.clone(),
+            Some(crc64(&data)),
+        )
+        .await
+        .err()
+        .unwrap();
+    assert_eq!(refused.error.kind(), ErrorKind::Busy);
+    assert!(!fixture.job_folder().join("r1-v0.part").exists());
+
+    // With room again the same block goes in.
+    fixture.sink.no_room.store(false, Ordering::Relaxed);
+    fixture
+        .jobs
+        .upload_block(
+            &fixture.sink,
+            WORKER,
+            &upload,
+            0,
+            data.clone(),
+            Some(crc64(&data)),
+        )
+        .await
+        .map_err(|refusal| refusal.error)
+        .unwrap();
+}
+
+#[tokio::test]
 async fn a_block_that_fails_its_crc_or_lands_out_of_order_is_refused() {
     let fixture = Fixture::new("blocks", 10);
     fixture.grant();
@@ -452,7 +506,14 @@ async fn a_block_that_fails_its_crc_or_lands_out_of_order_is_refused() {
 
     let refused = fixture
         .jobs
-        .upload_block(WORKER, &upload, 0, data.clone(), Some(crc64(&data) ^ 1))
+        .upload_block(
+            &fixture.sink,
+            WORKER,
+            &upload,
+            0,
+            data.clone(),
+            Some(crc64(&data) ^ 1),
+        )
         .await
         .err()
         .unwrap();
@@ -460,14 +521,28 @@ async fn a_block_that_fails_its_crc_or_lands_out_of_order_is_refused() {
     // The refused block gave its range back: the same block goes in now.
     fixture
         .jobs
-        .upload_block(WORKER, &upload, 0, data.clone(), Some(crc64(&data)))
+        .upload_block(
+            &fixture.sink,
+            WORKER,
+            &upload,
+            0,
+            data.clone(),
+            Some(crc64(&data)),
+        )
         .await
         .map_err(|refusal| refusal.error)
         .unwrap();
     // Below the bytes held in order: refused with how many are held.
     let again = fixture
         .jobs
-        .upload_block(WORKER, &upload, 0, data.clone(), Some(crc64(&data)))
+        .upload_block(
+            &fixture.sink,
+            WORKER,
+            &upload,
+            0,
+            data.clone(),
+            Some(crc64(&data)),
+        )
         .await
         .err()
         .unwrap();

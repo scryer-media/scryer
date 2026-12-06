@@ -7201,6 +7201,8 @@ const en: LocaleDictionary = {
     "Joining the pieces into one file failed.",
   "transcoding.job.reason.scratchUnavailable":
     "Scryer's transcode scratch folder could not be used.",
+  "transcoding.job.reason.waitingForScratchSpace":
+    "Waiting for free space in Scryer's transcode scratch folder.",
   "transcoding.job.reason.pausedByOperator": "Paused by an administrator.",
   "transcoding.job.reason.pausedBySchedule":
     "Paused outside the transcoding schedule.",

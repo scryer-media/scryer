@@ -397,7 +397,7 @@ impl LinkHandler {
                 };
                 match self
                     .jobs
-                    .upload_block(worker_id, &upload, offset, data, crc)
+                    .upload_block(&self.app, worker_id, &upload, offset, data, crc)
                     .await
                 {
                     Ok(()) => Ok(()),

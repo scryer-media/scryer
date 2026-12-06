@@ -544,6 +544,8 @@ export const TRANSCODE_JOB_REASON_KEYS: Readonly<Record<string, string>> = {
   TRANSCODE_JOB_ASSEMBLY_FAILED: "transcoding.job.reason.assemblyFailed",
   TRANSCODE_JOB_SCRATCH_UNAVAILABLE:
     "transcoding.job.reason.scratchUnavailable",
+  TRANSCODE_JOB_WAITING_FOR_SCRATCH_SPACE:
+    "transcoding.job.reason.waitingForScratchSpace",
   TRANSCODE_JOB_PAUSED_BY_OPERATOR: "transcoding.job.reason.pausedByOperator",
   TRANSCODE_JOB_PAUSED_BY_SCHEDULE: "transcoding.job.reason.pausedBySchedule",
   TRANSCODE_JOB_PAUSED_BY_PAUSE_SWITCH:

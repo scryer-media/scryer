@@ -7528,6 +7528,8 @@ const nl: LocaleDictionary = {
     "Het samenvoegen van de delen tot één bestand is mislukt.",
   "transcoding.job.reason.scratchUnavailable":
     "De tijdelijke transcodeermap van Scryer kon niet worden gebruikt.",
+  "transcoding.job.reason.waitingForScratchSpace":
+    "Wacht op vrije ruimte in de tijdelijke transcodeermap van Scryer.",
   "transcoding.job.reason.pausedByOperator": "Gepauzeerd door een beheerder.",
   "transcoding.job.reason.pausedBySchedule":
     "Gepauzeerd buiten het transcodeerschema.",

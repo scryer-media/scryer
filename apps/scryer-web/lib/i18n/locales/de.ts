@@ -7640,6 +7640,8 @@ const de: LocaleDictionary = {
     "Das Zusammenfügen der Teile zu einer Datei ist fehlgeschlagen.",
   "transcoding.job.reason.scratchUnavailable":
     "Der Scryer-Arbeitsordner für Transkodierungen konnte nicht verwendet werden.",
+  "transcoding.job.reason.waitingForScratchSpace":
+    "Wartet auf freien Speicherplatz im Scryer-Arbeitsordner für Transkodierungen.",
   "transcoding.job.reason.pausedByOperator":
     "Von einem Administrator pausiert.",
   "transcoding.job.reason.pausedBySchedule":

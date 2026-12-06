@@ -85,6 +85,8 @@ pub trait JobSink: Send + Sync {
     /// The job's source is not the size it was queued at; `found` is the
     /// size read, when the file was opened.
     async fn source_changed(&self, worker_id: &str, job_id: &str, found: Option<u64>);
+    /// Whether Scryer's scratch has room for a new upload of the job.
+    async fn scratch_room(&self, job_id: &str) -> bool;
 }
 
 #[async_trait]
@@ -119,6 +121,10 @@ impl JobSink for AppUseCase {
         {
             warn!(job_id, error = %error, "could not end a transcode job whose source changed");
         }
+    }
+
+    async fn scratch_room(&self, job_id: &str) -> bool {
+        self.transcode_scratch_room(job_id).await
     }
 }
 
@@ -779,8 +785,15 @@ impl LinkJobs {
             .ok_or_else(|| LinkError::new(ErrorKind::Busy, "no transcode scratch is set"))
     }
 
-    /// The upload file of a target, opened once and kept open.
-    async fn part(&self, worker_id: &str, upload: &UploadLease) -> Result<Part, LinkError> {
+    /// The upload file of a target, opened once and kept open. A new file
+    /// is opened only while Scryer's scratch has room; otherwise the worker
+    /// is told the core is busy and sends again.
+    async fn part(
+        &self,
+        sink: &dyn JobSink,
+        worker_id: &str,
+        upload: &UploadLease,
+    ) -> Result<Part, LinkError> {
         let target = upload.target();
         {
             let inner = self.lock();
@@ -794,6 +807,12 @@ impl LinkJobs {
             }
         }
         let folder = self.job_folder(upload.job())?;
+        if !sink.scratch_room(upload.job()).await {
+            return Err(LinkError::new(
+                ErrorKind::Busy,
+                "Scryer's transcode scratch is short of free space",
+            ));
+        }
         let path = folder.join(format!("{}.part", target.name()));
         let open_path = path.clone();
         let file = self
@@ -828,6 +847,7 @@ impl LinkJobs {
     /// at its offset.
     pub async fn upload_block(
         &self,
+        sink: &dyn JobSink,
         worker_id: &str,
         upload: &UploadLease,
         offset: u64,
@@ -842,7 +862,7 @@ impl LinkJobs {
             }
             Err(error) => return Err(error.into()),
         };
-        let part = self.part(worker_id, upload).await?;
+        let part = self.part(sink, worker_id, upload).await?;
         self.blocking(move || {
             if crc != Some(crc64(&data)) {
                 return Err(LinkError::new(
@@ -885,7 +905,7 @@ impl LinkJobs {
             Err(error) => return Err(error),
         };
         // An empty side stream is sealed without a block, so it has no file.
-        let part = self.part(worker_id, upload).await?;
+        let part = self.part(sink, worker_id, upload).await?;
         let size = finish.size;
         let expected = finish.crc;
         let check = part.clone();

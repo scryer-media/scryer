@@ -7649,6 +7649,8 @@ const pt_BR: LocaleDictionary = {
     "Não foi possível juntar as partes em um único arquivo.",
   "transcoding.job.reason.scratchUnavailable":
     "Não foi possível usar a pasta temporária de transcodificação do Scryer.",
+  "transcoding.job.reason.waitingForScratchSpace":
+    "Aguardando espaço livre na pasta temporária de transcodificação do Scryer.",
   "transcoding.job.reason.pausedByOperator": "Pausada por um administrador.",
   "transcoding.job.reason.pausedBySchedule":
     "Pausada fora do agendamento de transcodificação.",

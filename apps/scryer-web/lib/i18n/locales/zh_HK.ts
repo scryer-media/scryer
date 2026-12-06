@@ -4164,6 +4164,8 @@ const zh_HK: LocaleDictionary = {
   "transcoding.job.reason.assemblyFailed": "將分段合併成一個檔案失敗。",
   "transcoding.job.reason.scratchUnavailable":
     "無法使用 Scryer 的轉碼暫存資料夾。",
+  "transcoding.job.reason.waitingForScratchSpace":
+    "正在等候 Scryer 的轉碼暫存資料夾騰出可用空間。",
   "transcoding.job.reason.pausedByOperator": "已被管理員暫停。",
   "transcoding.job.reason.pausedBySchedule": "因不在轉碼排程時段內而暫停。",
   "transcoding.job.reason.pausedByPauseSwitch": "因轉碼已暫停而暫停。",

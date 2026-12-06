@@ -4435,6 +4435,8 @@ const cs: LocaleDictionary = {
     "Spojení částí do jednoho souboru selhalo.",
   "transcoding.job.reason.scratchUnavailable":
     "Pracovní složku Scryeru pro překódování nelze použít.",
+  "transcoding.job.reason.waitingForScratchSpace":
+    "Čeká se na volné místo v pracovní složce Scryeru pro překódování.",
   "transcoding.job.reason.pausedByOperator": "Pozastaveno administrátorem.",
   "transcoding.job.reason.pausedBySchedule":
     "Pozastaveno mimo plán překódování.",

@@ -7096,6 +7096,8 @@ const zh_CN: LocaleDictionary = {
   "transcoding.job.reason.assemblyFailed": "将分段合并为一个文件失败。",
   "transcoding.job.reason.scratchUnavailable":
     "无法使用 Scryer 的转码临时文件夹。",
+  "transcoding.job.reason.waitingForScratchSpace":
+    "正在等待 Scryer 的转码临时文件夹腾出可用空间。",
   "transcoding.job.reason.pausedByOperator": "已被管理员暂停。",
   "transcoding.job.reason.pausedBySchedule": "因不在转码计划时段内而暂停。",
   "transcoding.job.reason.pausedByPauseSwitch": "因转码已暂停而暂停。",

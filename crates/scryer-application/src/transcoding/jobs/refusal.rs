@@ -53,6 +53,10 @@ pub const ASSEMBLY_UNAVAILABLE: &str = "TRANSCODE_JOB_ASSEMBLY_UNAVAILABLE";
 pub const ASSEMBLY_FAILED: &str = "TRANSCODE_JOB_ASSEMBLY_FAILED";
 /// Scryer's scratch folder for transcodes could not be used.
 pub const SCRATCH_UNAVAILABLE: &str = "TRANSCODE_JOB_SCRATCH_UNAVAILABLE";
+/// Scryer's transcode scratch has less free space than the job writes
+/// next; the job waits for room instead of failing. The `availableBytes`
+/// and `requiredBytes` facts hold the figures.
+pub const WAITING_FOR_SCRATCH_SPACE: &str = "TRANSCODE_JOB_WAITING_FOR_SCRATCH_SPACE";
 /// An administrator paused the job.
 pub const PAUSED_BY_OPERATOR: &str = "TRANSCODE_JOB_PAUSED_BY_OPERATOR";
 /// A blocked schedule window stopped the job.
@@ -111,6 +115,7 @@ pub const ALL: &[&str] = &[
     ASSEMBLY_UNAVAILABLE,
     ASSEMBLY_FAILED,
     SCRATCH_UNAVAILABLE,
+    WAITING_FOR_SCRATCH_SPACE,
     PAUSED_BY_OPERATOR,
     PAUSED_BY_SCHEDULE,
     PAUSED_BY_PAUSE_SWITCH,
@@ -164,6 +169,10 @@ pub const CODEC_FACT: &str = "codec";
 pub const WIDTH_FACT: &str = "width";
 /// See [`WIDTH_FACT`].
 pub const HEIGHT_FACT: &str = "height";
+/// Free bytes on the transcode scratch's volume when it was read.
+pub const AVAILABLE_BYTES_FACT: &str = "availableBytes";
+/// Free bytes the job needs there: what it writes next and the floor kept.
+pub const REQUIRED_BYTES_FACT: &str = "requiredBytes";
 
 /// Every refusal fact key this area publishes.
 pub const ALL_FACTS: &[&str] = &[
@@ -184,6 +193,8 @@ pub const ALL_FACTS: &[&str] = &[
     CODEC_FACT,
     WIDTH_FACT,
     HEIGHT_FACT,
+    AVAILABLE_BYTES_FACT,
+    REQUIRED_BYTES_FACT,
 ];
 
 #[cfg(test)]

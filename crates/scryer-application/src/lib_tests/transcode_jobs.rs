@@ -1480,6 +1480,137 @@ async fn a_finished_run_waits_with_its_pieces_for_a_join() {
     );
 }
 
+/// A join that is always there and counts what it is asked to do.
+#[derive(Default)]
+struct CountingAssembler {
+    calls: AtomicUsize,
+}
+
+#[async_trait::async_trait]
+impl crate::transcoding::jobs::TranscodeAssembler for CountingAssembler {
+    fn available(&self) -> bool {
+        true
+    }
+
+    async fn assemble(
+        &self,
+        _request: crate::transcoding::jobs::AssemblyRequest,
+    ) -> Result<crate::transcoding::jobs::AssembledFile, crate::transcoding::jobs::AssemblyFailure>
+    {
+        self.calls.fetch_add(1, AtomicOrdering::SeqCst);
+        Err(crate::transcoding::jobs::AssemblyFailure {
+            code: None,
+            detail: "synthetic".to_string(),
+        })
+    }
+}
+
+fn fact<'a>(job: &'a TranscodeJob, key: &str) -> Option<&'a str> {
+    job.reason_facts
+        .iter()
+        .find(|fact| fact.key == key)
+        .and_then(|fact| match &fact.value {
+            crate::RefusalFactValue::Text(text) => Some(text.as_str()),
+            _ => None,
+        })
+}
+
+#[tokio::test]
+async fn a_join_waits_for_scratch_space_instead_of_failing() {
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    let assembler = Arc::new(CountingAssembler::default());
+    f.app.services.config.transcode_assembler = assembler.clone();
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    let floor = u64::MAX / 2;
+    f.app.services.config.transcode_scratch_floor = floor;
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    let worker = f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+
+    let mut paths = Vec::new();
+    for (segment, name) in [(Some(0), "r1-v0.mkv"), (None, "r1-side.mkv")] {
+        let path = scratch.path().join(name);
+        std::fs::write(&path, b"synthetic piece").expect("written");
+        f.app
+            .record_transcode_piece(
+                &worker,
+                &job.id,
+                TranscodePiece {
+                    run: 1,
+                    segment,
+                    path: path.to_string_lossy().into_owned(),
+                    size: 15,
+                    crc: 7,
+                },
+            )
+            .await
+            .expect("recorded");
+        paths.push(path);
+    }
+    f.app
+        .transcode_pass_ended(
+            &worker,
+            &job.id,
+            1,
+            pass_end(TranscodePassOutcome::Done, "PASS_DONE"),
+        )
+        .await
+        .expect("answered");
+
+    let waiting = wait_for("the join to wait for space", || async {
+        let job = f.job(&job.id).await;
+        (job.reason.as_deref() == Some(refusal::WAITING_FOR_SCRATCH_SPACE)).then_some(job)
+    })
+    .await;
+    assert_eq!(waiting.state, TranscodeJobState::Assembling);
+    assert_eq!(
+        fact(&waiting, refusal::REQUIRED_BYTES_FACT),
+        Some((floor + 30).to_string().as_str()),
+        "the pieces' bytes and the floor"
+    );
+    assert!(fact(&waiting, refusal::AVAILABLE_BYTES_FACT).is_some());
+    assert_eq!(assembler.calls.load(AtomicOrdering::SeqCst), 0);
+    for path in &paths {
+        assert!(path.exists(), "the pieces are kept while the join waits");
+    }
+}
+
+#[tokio::test]
+async fn a_running_job_notes_and_clears_a_wait_for_scratch_space() {
+    let mut f = fixture();
+    let scratch = tempfile::tempdir().expect("scratch");
+    f.app.services.config.transcode_scratch = Some(scratch.path().to_path_buf());
+    f.app.services.config.transcode_scratch_floor = u64::MAX / 2;
+    let profile = f.profile("Archive", TranscodeHardware::PreferGpu).await;
+    f.worker("Only", software_worker()).await;
+    let job = f.queue(&f.media_file("file-a").await, &profile).await;
+    f.pass().await;
+    assert_eq!(f.job(&job.id).await.state, TranscodeJobState::Running);
+
+    assert!(!f.app.transcode_scratch_room(&job.id).await);
+    let short = f.job(&job.id).await;
+    assert_eq!(short.state, TranscodeJobState::Running);
+    assert_eq!(
+        short.reason.as_deref(),
+        Some(refusal::WAITING_FOR_SCRATCH_SPACE)
+    );
+    let writes = f.jobs.writes();
+    assert!(!f.app.transcode_scratch_room(&job.id).await);
+    assert_eq!(
+        f.jobs.writes(),
+        writes,
+        "a wait already noted is not written again"
+    );
+
+    f.app.services.config.transcode_scratch_floor = 0;
+    assert!(f.app.transcode_scratch_room(&job.id).await);
+    let clear = f.job(&job.id).await;
+    assert_eq!(clear.reason, None);
+    assert!(clear.reason_facts.is_empty());
+}
+
 #[tokio::test]
 async fn a_worker_holding_another_job_gets_none_until_it_is_idle() {
     let f = fixture();

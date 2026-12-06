@@ -28,9 +28,9 @@ use tracing::{debug, info, warn};
 use super::plan::{self, PlannedEncoder, TranscodePass};
 use super::{
     AssemblyRequest, KeptMappedSource, MAX_OPEN_JOBS, MAX_RUNS, PHASE_ASSEMBLING, PHASE_ENCODING,
-    TranscodeExecutorKind, TranscodeJob, TranscodeJobFilter, TranscodeJobState, TranscodeLedger,
-    TranscodeMappedChoice, TranscodePiece, TranscodeSourceMode, TranscodeSourceUse,
-    inside_transcode_scratch, not_found, refusal,
+    SCRATCH_RECHECK, TranscodeExecutorKind, TranscodeJob, TranscodeJobFilter, TranscodeJobState,
+    TranscodeLedger, TranscodeMappedChoice, TranscodePiece, TranscodeSourceMode,
+    TranscodeSourceUse, inside_transcode_scratch, not_found, refusal,
 };
 use crate::domain_events::DomainEventActor;
 use crate::transcoding::executors::ExecutorRef;
@@ -50,6 +50,8 @@ const MAX_DETAIL_BYTES: usize = 4096;
 const RATE_INTERVAL: StdDuration = StdDuration::from_secs(2);
 /// How long the dispatcher waits before trying again after a pass failed.
 const RETRY_AFTER_ERROR: StdDuration = StdDuration::from_secs(30);
+/// Bound on one read of the scratch volume's free space.
+const SCRATCH_SPACE_READ_TIMEOUT: StdDuration = StdDuration::from_secs(10);
 
 /// The queue's shared state. Held by the services; see the module docs.
 #[derive(Default)]
@@ -639,6 +641,78 @@ impl AppUseCase {
 
     pub(crate) fn transcode_queue(&self) -> Arc<TranscodeQueue> {
         self.services.config.transcode_queue.clone()
+    }
+
+    /// `(available, required)` when the scratch volume has fewer than `need`
+    /// bytes free beyond the floor; one read of the volume. A read that
+    /// fails lets the work go on, and the write itself reports.
+    async fn transcode_scratch_short(&self, scratch: &Path, need: u64) -> Option<(u64, u64)> {
+        let required = need.saturating_add(self.services.config.transcode_scratch_floor);
+        match crate::disk::capacity::StorageCapacity::process()
+            .refresh(scratch.to_path_buf(), SCRATCH_SPACE_READ_TIMEOUT)
+            .await
+        {
+            Ok(space) => {
+                (space.available_bytes < required).then_some((space.available_bytes, required))
+            }
+            Err(error) => {
+                warn!(error = %error, "could not read the transcode scratch's free space");
+                None
+            }
+        }
+    }
+
+    /// Whether Scryer's scratch has room for a new upload of a running job.
+    /// Without room the job records that it waits for scratch space, and the
+    /// worker sends again; with room that reason is cleared.
+    pub async fn transcode_scratch_room(&self, job_id: &str) -> bool {
+        let Some(scratch) = self.transcode_scratch() else {
+            return true;
+        };
+        let short = self.transcode_scratch_short(scratch, 0).await;
+        let queue = self.transcode_queue();
+        let mut state = queue.state.lock().await;
+        let job = state
+            .jobs
+            .get(job_id)
+            .filter(|job| job.state == TranscodeJobState::Running)
+            .cloned();
+        if let Some(job) = job
+            && let Err(error) = self
+                .note_transcode_scratch_wait(&mut state, job, short)
+                .await
+        {
+            warn!(job_id, error = %error, "could not record a transcode job's wait for scratch space");
+        }
+        short.is_none()
+    }
+
+    /// Record or clear a job's wait for scratch space. Writes only when the
+    /// wait starts or ends.
+    async fn note_transcode_scratch_wait(
+        &self,
+        state: &mut QueueState,
+        mut job: TranscodeJob,
+        short: Option<(u64, u64)>,
+    ) -> AppResult<()> {
+        let waiting = job.reason.as_deref() == Some(refusal::WAITING_FOR_SCRATCH_SPACE);
+        match short {
+            Some(_) if waiting => return Ok(()),
+            None if !waiting => return Ok(()),
+            Some((available, required)) => {
+                info!(job_id = %job.id, available, required, "a transcode job waits for space in Scryer's scratch");
+                job.reason = Some(refusal::WAITING_FOR_SCRATCH_SPACE.to_string());
+                job.reason_facts = vec![
+                    RefusalFact::new(refusal::AVAILABLE_BYTES_FACT, available.to_string()),
+                    RefusalFact::new(refusal::REQUIRED_BYTES_FACT, required.to_string()),
+                ];
+            }
+            None => {
+                job.reason = None;
+                job.reason_facts.clear();
+            }
+        }
+        self.store_transcode_job(state, job).await
     }
 
     /// Ask the dispatcher for a pass. Called by every path that makes work
@@ -2358,6 +2432,48 @@ impl AppUseCase {
     async fn assemble_transcode_job(&self, job_id: &str) -> AppResult<()> {
         let assembler = self.services.config.transcode_assembler.clone();
         let queue = self.transcode_queue();
+        if assembler.available()
+            && let Some(scratch) = self.transcode_scratch()
+        {
+            // The join writes about as much as its pieces hold.
+            let need = {
+                let state = queue.state.lock().await;
+                let Some(job) = state
+                    .jobs
+                    .get(job_id)
+                    .filter(|job| job.state == TranscodeJobState::Assembling)
+                else {
+                    return Ok(());
+                };
+                job.ledger
+                    .video_segments(job.run)
+                    .into_iter()
+                    .chain(job.ledger.side(job.run))
+                    .fold(0u64, |sum, piece| sum.saturating_add(piece.size))
+            };
+            let short = self.transcode_scratch_short(scratch, need).await;
+            let mut state = queue.state.lock().await;
+            let Some(job) = state
+                .jobs
+                .get(job_id)
+                .filter(|job| job.state == TranscodeJobState::Assembling)
+                .cloned()
+            else {
+                return Ok(());
+            };
+            self.note_transcode_scratch_wait(&mut state, job, short)
+                .await?;
+            if short.is_some() {
+                drop(state);
+                let app = self.clone();
+                let job_id = job_id.to_string();
+                tokio::spawn(async move {
+                    tokio::time::sleep(SCRATCH_RECHECK).await;
+                    app.spawn_transcode_assembly(job_id);
+                });
+                return Ok(());
+            }
+        }
         let request = {
             let mut state = queue.state.lock().await;
             let Some(job) = state.jobs.get(job_id).cloned() else {

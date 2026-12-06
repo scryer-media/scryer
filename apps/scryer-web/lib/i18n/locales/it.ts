@@ -7642,6 +7642,8 @@ const it: LocaleDictionary = {
     "L'unione delle parti in un unico file non è riuscita.",
   "transcoding.job.reason.scratchUnavailable":
     "Impossibile usare la cartella temporanea di transcodifica di Scryer.",
+  "transcoding.job.reason.waitingForScratchSpace":
+    "In attesa di spazio libero nella cartella temporanea di transcodifica di Scryer.",
   "transcoding.job.reason.pausedByOperator":
     "Messo in pausa da un amministratore.",
   "transcoding.job.reason.pausedBySchedule":

@@ -7430,6 +7430,8 @@ const ko: LocaleDictionary = {
     "부분을 하나의 파일로 합치지 못했습니다.",
   "transcoding.job.reason.scratchUnavailable":
     "Scryer의 트랜스코딩 임시 폴더를 사용할 수 없습니다.",
+  "transcoding.job.reason.waitingForScratchSpace":
+    "Scryer의 트랜스코딩 임시 폴더에 여유 공간이 생기기를 기다리는 중입니다.",
   "transcoding.job.reason.pausedByOperator": "관리자가 일시 중지했습니다.",
   "transcoding.job.reason.pausedBySchedule":
     "트랜스코딩 일정 밖이라 일시 중지되었습니다.",

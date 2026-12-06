@@ -7671,6 +7671,8 @@ const es: LocaleDictionary = {
     "No se pudieron unir las partes en un solo archivo.",
   "transcoding.job.reason.scratchUnavailable":
     "No se pudo usar la carpeta temporal de transcodificación de Scryer.",
+  "transcoding.job.reason.waitingForScratchSpace":
+    "Esperando espacio libre en la carpeta temporal de transcodificación de Scryer.",
   "transcoding.job.reason.pausedByOperator": "Pausado por un administrador.",
   "transcoding.job.reason.pausedBySchedule":
     "Pausado fuera del horario de transcodificación.",

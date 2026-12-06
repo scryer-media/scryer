@@ -7696,6 +7696,8 @@ const fr: LocaleDictionary = {
     "La réunion des parties en un seul fichier a échoué.",
   "transcoding.job.reason.scratchUnavailable":
     "Le dossier temporaire de transcodage de Scryer n'a pas pu être utilisé.",
+  "transcoding.job.reason.waitingForScratchSpace":
+    "En attente d'espace libre dans le dossier temporaire de transcodage de Scryer.",
   "transcoding.job.reason.pausedByOperator":
     "Mise en pause par un administrateur.",
   "transcoding.job.reason.pausedBySchedule":

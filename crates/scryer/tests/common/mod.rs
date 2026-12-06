@@ -1325,6 +1325,8 @@ impl TestContext {
             ),
         ))
         .with_transcode_scratch(Some(app_data_dir.path().join("transcode-scratch")))
+        // A runner's disk may hold less than the floor; the pieces here are small.
+        .with_transcode_scratch_floor(0)
         .with_external_account_store(Arc::new(user_store.clone()))
         .with_user_ui_settings_store(ui_settings)
         .with_external_identity_verifier(external_identity_verifier)

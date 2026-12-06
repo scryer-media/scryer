@@ -7585,6 +7585,8 @@ const ja: LocaleDictionary = {
     "部分を 1 つのファイルに結合できませんでした。",
   "transcoding.job.reason.scratchUnavailable":
     "Scryer のトランスコード用一時フォルダーを使用できませんでした。",
+  "transcoding.job.reason.waitingForScratchSpace":
+    "Scryer のトランスコード用一時フォルダーの空き容量を待っています。",
   "transcoding.job.reason.pausedByOperator": "管理者が一時停止しました。",
   "transcoding.job.reason.pausedBySchedule":
     "トランスコードのスケジュール外のため一時停止しました。",

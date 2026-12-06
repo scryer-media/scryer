@@ -367,6 +367,11 @@ pub trait TranscodeJobRepository: Send + Sync {
 /// The most jobs that may wait or run at once; also the most read back at
 /// startup.
 pub const MAX_OPEN_JOBS: usize = 100_000;
+/// Free bytes Scryer's transcode scratch keeps beyond what a job writes
+/// next. Below it, a worker's new upload waits and a join does not start.
+pub const SCRATCH_FREE_FLOOR: u64 = 4 << 30;
+/// How often a join that waits for scratch space reads the free space again.
+pub const SCRATCH_RECHECK: std::time::Duration = std::time::Duration::from_secs(60);
 /// The step a running job's activity shows while a worker encodes it.
 pub const PHASE_ENCODING: &str = "TRANSCODE_ENCODING";
 /// The step a job's activity shows while its pieces are joined.
