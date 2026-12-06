@@ -41,7 +41,8 @@ pub use episode_masters::{
     EpisodeMasterFiles, EpisodeMasterImage, EpisodeMasterLibraryCounts, EpisodeMasterListing,
     EpisodeMasterMade, EpisodeMasterOutcome, EpisodeMasterPassCounts, EpisodeMasterRemoval,
     EpisodeMasterRequest, EpisodeMasterScope, EpisodeMasterServed, EpisodeMasterState,
-    EpisodeMasterSweep, EpisodeMasterVariant, episode_still_fetch_url, still_arrived,
+    EpisodeMasterSweep, EpisodeMasterVariant, EpisodeOverlayCandidate, EpisodeOverlayRender,
+    episode_still_fetch_url, still_arrived,
 };
 pub use fields::{
     CHANNEL_LAYOUTS, EDITION_LABEL_SEPARATOR, EDITION_TOKEN_SEPARATOR, MAX_COUNTDOWN_DAYS,

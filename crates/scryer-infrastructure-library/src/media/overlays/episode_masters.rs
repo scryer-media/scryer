@@ -3,7 +3,13 @@
 //! ```text
 //! overlays/episodes/{title_id}/{episode_id}.master.webp   the master
 //! overlays/episodes/{title_id}/{episode_id}.small.webp    in-app copy
+//! overlays/episodes/{title_id}/{episode_id}.overlay.webp        overlay
+//! overlays/episodes/{title_id}/{episode_id}.overlay-small.webp  in-app copy
 //! ```
+//!
+//! An overlay is drawn onto the decoded master and encoded once, so an
+//! episode image goes through at most two lossy encodes; the overlay's
+//! in-app copy is shrunk from the drawn pixels, never from encoded bytes.
 //!
 //! Names are built from ids alone, each checked to be ASCII letters, digits,
 //! `-` and `_`; nothing from upstream text reaches a path. Files are only
@@ -30,6 +36,7 @@
 //! title-image transport policy: public targets only, no redirects, bounded
 //! size and retries. Decoding, resizing and encoding run on the artwork pool.
 
+use std::collections::BTreeMap;
 use std::ops::ControlFlow;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -49,6 +56,8 @@ use scryer_application::overlays::{
 use scryer_application::{AppError, AppResult, HashDomain, blake3_identity_hex_of_bytes};
 
 use super::engine::{HttpOverlaySourceFetch, OverlaySourceFetch};
+use super::render::OverlayRenderer;
+use super::template::EPISODE_BUILTIN_TEMPLATE;
 use crate::media::images::pixels::{artwork_error, load};
 use crate::media::images::processor::{HttpTitleImageProcessor, source_pixel_limit};
 use scryer_image_processing::artwork::{resize, scaled_height};
@@ -63,6 +72,7 @@ pub struct EpisodeMasterEngine {
     root: PathBuf,
     fetcher: Arc<dyn OverlaySourceFetch>,
     processor: HttpTitleImageProcessor,
+    renderer: OverlayRenderer,
 }
 
 impl EpisodeMasterEngine {
@@ -73,6 +83,7 @@ impl EpisodeMasterEngine {
             root: data_dir.join("overlays").join(EPISODES_DIR),
             fetcher,
             processor: HttpTitleImageProcessor::shared(),
+            renderer: OverlayRenderer::new(),
         }
     }
 
@@ -94,6 +105,8 @@ pub(crate) fn master_file_name(
     Ok(match variant {
         EpisodeMasterVariant::Master => format!("{episode_id}.master.webp"),
         EpisodeMasterVariant::Small => format!("{episode_id}.small.webp"),
+        EpisodeMasterVariant::Overlay => format!("{episode_id}.overlay.webp"),
+        EpisodeMasterVariant::OverlaySmall => format!("{episode_id}.overlay-small.webp"),
     })
 }
 
@@ -109,15 +122,17 @@ fn valid_id(id: &str) -> bool {
 /// The episode id and variant of a master file name, when the name is
 /// exactly one [`master_file_name`] builds.
 fn parse_master_file_name(name: &str) -> Option<(&str, EpisodeMasterVariant)> {
-    let (episode_id, variant) = if let Some(id) = name.strip_suffix(".master.webp") {
-        (id, EpisodeMasterVariant::Master)
-    } else {
-        (
-            name.strip_suffix(".small.webp")?,
-            EpisodeMasterVariant::Small,
-        )
-    };
-    valid_id(episode_id).then_some((episode_id, variant))
+    const SUFFIXES: [(&str, EpisodeMasterVariant); 4] = [
+        (".master.webp", EpisodeMasterVariant::Master),
+        (".small.webp", EpisodeMasterVariant::Small),
+        (".overlay.webp", EpisodeMasterVariant::Overlay),
+        (".overlay-small.webp", EpisodeMasterVariant::OverlaySmall),
+    ];
+    // An id never holds a `.`, so at most one suffix leaves a valid id.
+    SUFFIXES.into_iter().find_map(|(suffix, variant)| {
+        let episode_id = name.strip_suffix(suffix)?;
+        valid_id(episode_id).then_some((episode_id, variant))
+    })
 }
 
 fn checked_id<'a>(what: &str, id: &'a str) -> AppResult<&'a str> {
@@ -168,6 +183,36 @@ pub(crate) fn encode_master(bytes: &[u8]) -> AppResult<EncodedMaster> {
     let master_bytes = encode_master_webp(master.view())?;
     Ok(EncodedMaster {
         master: (master_width, master_height, master_bytes),
+        small: (small_width, small_height, small_bytes),
+    })
+}
+
+/// Draw `template_svg` onto a stored master and encode the overlay and its
+/// in-app copy. The master is decoded straight into the canvas the template
+/// is drawn on and that canvas is encoded as it is: the master's size is
+/// kept, so there is no resize and no copy at full size. The in-app copy is
+/// one resize from the drawn pixels. Each is the second and last lossy
+/// encode of the image. CPU work: run it on the artwork pool.
+pub(crate) fn encode_overlay(
+    renderer: &OverlayRenderer,
+    master: &[u8],
+    template_svg: &str,
+    values: &BTreeMap<&'static str, String>,
+) -> AppResult<EncodedMaster> {
+    let composed = renderer.compose(master, template_svg, values)?;
+    let (width, height) = (composed.width(), composed.height());
+    let small_width = EPISODE_MASTER_SMALL_WIDTH.min(width);
+    let small_height = scaled_height(width, height, small_width);
+    let small_bytes = if small_width == width {
+        encode_master_webp(composed.view())?
+    } else {
+        let small: Rgba8 =
+            resize(composed.view(), small_width, small_height).map_err(artwork_error)?;
+        encode_master_webp(small.view())?
+    };
+    let overlay_bytes = encode_master_webp(composed.view())?;
+    Ok(EncodedMaster {
+        master: (width, height, overlay_bytes),
         small: (small_width, small_height, small_bytes),
     })
 }
@@ -229,6 +274,42 @@ impl EpisodeMasterFiles for EpisodeMasterEngine {
         write_atomic(&dir, &small_name, small_bytes).await?;
         write_atomic(&dir, &master_name, master_bytes).await?;
         Ok(made)
+    }
+
+    fn overlay_template(&self) -> Option<&str> {
+        Some(EPISODE_BUILTIN_TEMPLATE)
+    }
+
+    async fn render_overlay(
+        &self,
+        title_id: &str,
+        episode_id: &str,
+        template_svg: &str,
+        values: BTreeMap<&'static str, String>,
+    ) -> AppResult<EpisodeMasterImage> {
+        let dir = self.title_dir(title_id)?;
+        let overlay_name = master_file_name(episode_id, EpisodeMasterVariant::Overlay)?;
+        let small_name = master_file_name(episode_id, EpisodeMasterVariant::OverlaySmall)?;
+        let master = self
+            .read_master(title_id, episode_id, EpisodeMasterVariant::Master)
+            .await?
+            .ok_or_else(|| AppError::Repository("episode master file is missing".into()))?;
+        let renderer = self.renderer.clone();
+        let template_svg = template_svg.to_string();
+        let encoded = self
+            .processor
+            .run_on_artwork_pool("episode overlay", move || {
+                encode_overlay(&renderer, &master, &template_svg, &values)
+            })
+            .await?;
+        let (width, height, overlay_bytes) = encoded.master;
+        let (_, _, small_bytes) = encoded.small;
+        let rendered = stored_image(width, height, &overlay_bytes);
+        // The small copy first, as for the master: the row names the overlay
+        // only once both are in place.
+        write_atomic(&dir, &small_name, small_bytes).await?;
+        write_atomic(&dir, &overlay_name, overlay_bytes).await?;
+        Ok(rendered)
     }
 
     async fn read_master(

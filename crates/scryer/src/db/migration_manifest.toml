@@ -4951,3 +4951,20 @@ kind = "sql"
 file = "postgres/migrations/0394_poster_overlay_episode_master_id_case.sql"
 engine = "postgres"
 scope = "all"
+
+[[migration]]
+version = 395
+description = "poster overlay episode master purge mark"
+checksum_algo = "blake3"
+
+[[migration.steps]]
+kind = "sql"
+file = "migrations/0395_poster_overlay_episode_master_purge_mark.sql"
+engine = "sqlite"
+scope = "all"
+
+[[migration.steps]]
+kind = "sql"
+file = "postgres/migrations/0395_poster_overlay_episode_master_purge_mark.sql"
+engine = "postgres"
+scope = "all"

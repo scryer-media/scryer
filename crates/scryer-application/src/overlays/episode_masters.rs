@@ -59,9 +59,24 @@ pub struct EpisodeMasterImage {
 pub enum EpisodeMasterVariant {
     Master,
     Small,
+    /// The episode overlay drawn over the master, at the master's size.
+    Overlay,
+    /// The small copy of the overlay, [`EPISODE_MASTER_SMALL_WIDTH`] wide.
+    OverlaySmall,
 }
 
 impl EpisodeMasterVariant {
+    /// Every stored image of a master, the ones a removal takes with it.
+    pub const ALL: [Self; 4] = [Self::Master, Self::Small, Self::Overlay, Self::OverlaySmall];
+
+    /// The overlay copy in this variant's size.
+    pub fn overlay(self) -> Self {
+        match self {
+            Self::Master | Self::Overlay => Self::Overlay,
+            Self::Small | Self::OverlaySmall => Self::OverlaySmall,
+        }
+    }
+
     /// The image served for an episode-still variant of the image route:
     /// the small copy for in-app lists, the master for the full image.
     pub fn from_route(variant: &str) -> Option<Self> {
@@ -130,6 +145,30 @@ pub struct EpisodeMasterServed {
     pub render_output_digest: Option<String>,
 }
 
+/// A ready master whose episode overlay is checked: its episode has a file
+/// and its library has the episode switch on.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeOverlayCandidate {
+    pub episode_id: String,
+    pub title_id: String,
+    pub master_digest: String,
+    /// The inputs the stored overlay was drawn from, if one was.
+    pub render_input_hash: Option<String>,
+}
+
+/// An episode overlay drawn and stored, to record. It is recorded only while
+/// the master it was drawn from is still the ready one.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct EpisodeOverlayRender {
+    pub episode_id: String,
+    pub master_digest: String,
+    pub input_hash: String,
+    /// BLAKE3 digest of the stored overlay bytes; `None` when no badge
+    /// applies to the episode, so the plain master is served.
+    pub output_digest: Option<String>,
+    pub at: DateTime<Utc>,
+}
+
 /// The stored master and small copy of a fetch that worked.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct EpisodeMasterMade {
@@ -158,6 +197,26 @@ pub trait EpisodeMasterFiles: Send + Sync {
         episode_id: &str,
         variant: EpisodeMasterVariant,
     ) -> AppResult<Option<Vec<u8>>>;
+    /// The template episode overlays are drawn with, or `None` where none
+    /// are drawn.
+    fn overlay_template(&self) -> Option<&str> {
+        None
+    }
+    /// Read the stored master, then on the artwork pool draw `template_svg`
+    /// with `values` over its pixels, encode the overlay and its small copy
+    /// made from the drawn pixels, and store both atomically, replacing
+    /// earlier ones. Returns the stored overlay; the master is left as it is.
+    async fn render_overlay(
+        &self,
+        _title_id: &str,
+        _episode_id: &str,
+        _template_svg: &str,
+        _values: std::collections::BTreeMap<&'static str, String>,
+    ) -> AppResult<EpisodeMasterImage> {
+        Err(crate::AppError::Repository(
+            "episode overlays are not drawn here".into(),
+        ))
+    }
     /// List the stored master files, a bounded batch of title directories
     /// at a time: the directories of `title_ids` when given, otherwise
     /// every title directory. Listing removes nothing.
@@ -359,6 +418,9 @@ pub enum EpisodeMasterScope<'a> {
     All,
     /// Failed masters whose retry is due, read through their index.
     DueRetries,
+    /// The episode overlays of every title in libraries with the episode
+    /// switch on brought up to date, fetching nothing.
+    Renders,
 }
 
 /// Master files and rows asked to be cleared away.
@@ -382,6 +444,8 @@ pub struct EpisodeMasterRequest {
     pub libraries: std::collections::BTreeSet<String>,
     pub titles: std::collections::BTreeSet<String>,
     pub due_retries: bool,
+    /// Bring every switched-on title's episode overlays up to date.
+    pub renders: bool,
     /// Titles whose episodes without a file lose their masters.
     pub cleanup_titles: std::collections::BTreeSet<String>,
     /// Title directories to sweep.
@@ -399,7 +463,11 @@ impl EpisodeMasterRequest {
     }
 
     fn has_fetch_work(&self) -> bool {
-        self.all || self.due_retries || !self.libraries.is_empty() || !self.titles.is_empty()
+        self.all
+            || self.due_retries
+            || self.renders
+            || !self.libraries.is_empty()
+            || !self.titles.is_empty()
     }
 
     /// Take the fetches asked for, leaving cleanups and sweeps in place.
@@ -409,6 +477,7 @@ impl EpisodeMasterRequest {
             libraries: std::mem::take(&mut self.libraries),
             titles: std::mem::take(&mut self.titles),
             due_retries: std::mem::take(&mut self.due_retries),
+            renders: std::mem::take(&mut self.renders),
             ..Self::default()
         }
     }
@@ -467,8 +536,10 @@ impl EpisodeMasterRequest {
                 self.libraries.clear();
                 self.titles.clear();
                 self.due_retries = false;
+                self.renders = false;
             }
             EpisodeMasterScope::DueRetries => self.due_retries = true,
+            EpisodeMasterScope::Renders => self.renders = true,
             EpisodeMasterScope::Library(library_id) => {
                 self.libraries.insert(library_id.to_string());
             }
@@ -769,8 +840,9 @@ impl super::AppPosterOverlayServices {
     }
 
     /// The local copy of an episode's still for an image-route variant: the
-    /// small copy for `w300`, the master for `original`. Only a ready master
-    /// in a library with the episode switch on is served; anything else is
+    /// small copy for `w300`, the master for `original`, or the episode
+    /// overlay of the same size once one is drawn. Only a ready master in a
+    /// library with the episode switch on is served; anything else is
     /// `Original`, and the proxied still is served as before. The master row
     /// is read once by primary key: `answer_current` is given its ETag
     /// first, and when it answers (a matching revalidation) the file is not
@@ -797,24 +869,55 @@ impl super::AppPosterOverlayServices {
         else {
             return Ok(PosterOverlayImageRead::Original);
         };
-        let digest = match variant {
-            EpisodeMasterVariant::Master => &served.master_digest,
-            EpisodeMasterVariant::Small => &served.small_digest,
+        let plain_etag = || {
+            let digest = match variant {
+                EpisodeMasterVariant::Small | EpisodeMasterVariant::OverlaySmall => {
+                    &served.small_digest
+                }
+                EpisodeMasterVariant::Master | EpisodeMasterVariant::Overlay => {
+                    &served.master_digest
+                }
+            };
+            format!("episode-master:{digest}")
         };
-        let etag = format!("episode-master:{digest}");
+        // The overlay when one is drawn; the plain master otherwise, or when
+        // the overlay file is missing.
+        let (first, etag) = match served.render_output_digest.as_deref() {
+            Some(digest) => {
+                let overlay = variant.overlay();
+                let size = match overlay {
+                    EpisodeMasterVariant::OverlaySmall => "small",
+                    _ => "full",
+                };
+                (overlay, format!("episode-overlay:{digest}:{size}"))
+            }
+            None => (variant, plain_etag()),
+        };
         if let Some(answer) = answer_current(&etag) {
             return Ok(PosterOverlayImageRead::Answered(answer));
+        }
+        let image = |bytes, etag| {
+            PosterOverlayImageRead::Image(super::PosterOverlayImage {
+                bytes,
+                content_type: "image/webp",
+                etag,
+            })
+        };
+        if let Some(bytes) = files
+            .read_master(&served.title_id, &served.episode_id, first)
+            .await?
+        {
+            return Ok(image(bytes, etag));
+        }
+        if first == variant {
+            return Ok(PosterOverlayImageRead::Original);
         }
         Ok(
             match files
                 .read_master(&served.title_id, &served.episode_id, variant)
                 .await?
             {
-                Some(bytes) => PosterOverlayImageRead::Image(super::PosterOverlayImage {
-                    bytes,
-                    content_type: "image/webp",
-                    etag,
-                }),
+                Some(bytes) => image(bytes, plain_etag()),
                 None => PosterOverlayImageRead::Original,
             },
         )
@@ -1059,12 +1162,19 @@ impl super::AppPosterOverlayServices {
                     .await?,
             );
         }
+        if request.renders {
+            counts.add(
+                self.fetch_episode_masters(EpisodeMasterScope::Renders, excluded_facets)
+                    .await?,
+            );
+        }
         Ok(counts)
     }
 
     /// Fetch the master of every episode of `scope` that needs one, in
-    /// libraries with episode overlays on. Titles of `excluded_facets` are
-    /// left alone. A pass that finds nothing to fetch writes nothing.
+    /// libraries with episode overlays on, then bring the episode overlays
+    /// of the same titles up to date. Titles of `excluded_facets` are left
+    /// alone. A pass that finds nothing to fetch or draw writes nothing.
     pub async fn fetch_episode_masters(
         &self,
         scope: EpisodeMasterScope<'_>,
@@ -1074,7 +1184,7 @@ impl super::AppPosterOverlayServices {
         let Some(files) = self.episode_masters.clone() else {
             return Ok(counts);
         };
-        let library_id = match scope {
+        let (library_id, fetch) = match scope {
             EpisodeMasterScope::Titles(title_ids) => {
                 for page in title_ids.chunks(MASTER_TITLE_PAGE) {
                     self.fetch_masters_of(&files, page, excluded_facets, &mut counts)
@@ -1087,8 +1197,9 @@ impl super::AppPosterOverlayServices {
                     .await?;
                 return Ok(counts);
             }
-            EpisodeMasterScope::Library(library_id) => Some(library_id),
-            EpisodeMasterScope::All => None,
+            EpisodeMasterScope::Library(library_id) => (Some(library_id), true),
+            EpisodeMasterScope::All => (None, true),
+            EpisodeMasterScope::Renders => (None, false),
         };
         let mut after: Option<String> = None;
         loop {
@@ -1104,8 +1215,13 @@ impl super::AppPosterOverlayServices {
             let Some(last) = page.last().cloned() else {
                 break;
             };
-            self.fetch_masters_of(&files, &page, excluded_facets, &mut counts)
-                .await?;
+            if fetch {
+                self.fetch_masters_of(&files, &page, excluded_facets, &mut counts)
+                    .await?;
+            } else {
+                self.render_episode_overlays(&files, &page, excluded_facets)
+                    .await?;
+            }
             if page.len() < MASTER_TITLE_PAGE {
                 break;
             }
@@ -1135,8 +1251,20 @@ impl super::AppPosterOverlayServices {
             };
             let full = due.len() == MASTER_BATCH;
             after = Some((last.retry_after, last.candidate.episode_id.clone()));
-            let batch = due.into_iter().map(|due| due.candidate).collect();
+            let batch = due.into_iter().map(|due| due.candidate).collect::<Vec<_>>();
+            let titles = batch
+                .iter()
+                .map(|candidate| candidate.title_id.clone())
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .collect::<Vec<_>>();
+            let fetched = counts.fetched;
             self.fetch_and_save(files, batch, counts).await?;
+            // Masters that are ready now get their overlays.
+            if counts.fetched > fetched {
+                self.render_episode_overlays(files, &titles, excluded_facets)
+                    .await?;
+            }
             if !full {
                 return Ok(());
             }
@@ -1151,8 +1279,9 @@ impl super::AppPosterOverlayServices {
         counts: &mut EpisodeMasterPassCounts,
     ) -> AppResult<()> {
         use futures_util::StreamExt;
+        let (files, purge_gate) = (files.clone(), self.purge_gate.clone());
         let fetches = futures_util::stream::iter(batch)
-            .map(|candidate| fetch_one(files.as_ref(), candidate))
+            .map(move |candidate| fetch_one(files.clone(), purge_gate.clone(), candidate))
             .buffer_unordered(masters_in_flight())
             .collect::<Vec<_>>()
             .await;
@@ -1165,9 +1294,10 @@ impl super::AppPosterOverlayServices {
         self.repository.save_episode_master_fetches(&fetches).await
     }
 
-    /// Every candidate of one page of titles, a batch at a time. Each
-    /// candidate fetched is recorded, ready or failed, which takes it out of
-    /// the next read, so the reads end.
+    /// Every candidate of one page of titles, a batch at a time, then the
+    /// episode overlays of the page. Each candidate fetched is recorded,
+    /// ready or failed, which takes it out of the next read, so the reads
+    /// end.
     async fn fetch_masters_of(
         &self,
         files: &std::sync::Arc<dyn EpisodeMasterFiles>,
@@ -1182,19 +1312,221 @@ impl super::AppPosterOverlayServices {
                 .list_episode_master_candidates(title_ids, excluded_facets, now, MASTER_BATCH)
                 .await?;
             if batch.is_empty() {
-                return Ok(());
+                break;
             }
             let full = batch.len() == MASTER_BATCH;
             self.fetch_and_save(files, batch, counts).await?;
             if !full {
-                return Ok(());
+                break;
             }
         }
+        self.render_episode_overlays(files, title_ids, excluded_facets)
+            .await
+    }
+
+    /// Bring the episode overlays of `title_ids` up to date: each ready
+    /// master in a library with the episode switch on, whose episode has a
+    /// file, is drawn over again when the master, the template or the
+    /// episode's badge fields changed since its overlay was drawn. A few
+    /// titles are read at a time: their masters in one statement and their
+    /// episodes' files in another. The draws of a batch run on the artwork
+    /// pool and are recorded in one write. A draw that fails is logged and
+    /// tried again on the next check; nothing is written for it, so a title
+    /// with nothing to draw writes nothing. An episode no badge applies to
+    /// is recorded without an overlay, so its plain master is served.
+    pub(crate) async fn render_episode_overlays(
+        &self,
+        files: &std::sync::Arc<dyn EpisodeMasterFiles>,
+        title_ids: &[String],
+        excluded_facets: &[String],
+    ) -> AppResult<()> {
+        use futures_util::StreamExt;
+        let Some(template) = files.overlay_template().map(std::sync::Arc::<str>::from) else {
+            return Ok(());
+        };
+        let version = super::template_version(&template);
+        let mut rendered = 0usize;
+        let mut failed = 0usize;
+        for page in title_ids.chunks(RENDER_TITLE_PAGE) {
+            let candidates = self
+                .repository
+                .list_episode_overlay_candidates(page, excluded_facets)
+                .await?;
+            if candidates.is_empty() {
+                continue;
+            }
+            let titles = candidates
+                .iter()
+                .map(|candidate| candidate.title_id.clone())
+                .collect::<std::collections::BTreeSet<_>>()
+                .into_iter()
+                .collect::<Vec<_>>();
+            let facts = self
+                .repository
+                .load_episode_media_facts_for_titles(&titles)
+                .await?;
+            let mut work = Vec::new();
+            // Episodes no badge applies to: the plain master is served, and
+            // an overlay drawn before is no longer named.
+            let mut plain = Vec::new();
+            for candidate in candidates {
+                let fields = facts
+                    .get(&candidate.episode_id)
+                    .map(|files| super::OverlayFields::aggregate(files))
+                    .unwrap_or_default();
+                let hash = super::input_hash(&candidate.master_digest, &version, &fields);
+                if candidate.render_input_hash.as_deref() == Some(hash.as_str()) {
+                    continue;
+                }
+                if fields.is_empty() {
+                    plain.push(EpisodeOverlayRender {
+                        episode_id: candidate.episode_id,
+                        master_digest: candidate.master_digest,
+                        input_hash: hash,
+                        output_digest: None,
+                        at: Utc::now(),
+                    });
+                } else {
+                    work.push((candidate, hash, fields));
+                }
+            }
+            drop(facts);
+            if !plain.is_empty() {
+                self.repository.save_episode_overlay_renders(&plain).await?;
+            }
+            let mut work = work.into_iter().peekable();
+            while work.peek().is_some() {
+                let batch = work.by_ref().take(MASTER_BATCH).collect::<Vec<_>>();
+                // Held while files are written and their rows recorded, so
+                // housekeeping never removes a master's files in between.
+                let _purge_gate = self.purge_gate.read().await;
+                let (files, template) = (files.clone(), template.clone());
+                let draws = futures_util::stream::iter(batch)
+                    .map(move |item| draw_one(files.clone(), template.clone(), item))
+                    .buffer_unordered(masters_in_flight())
+                    .collect::<Vec<_>>()
+                    .await;
+                let mut renders = Vec::with_capacity(draws.len());
+                for (candidate, input_hash, drawn) in draws {
+                    match drawn {
+                        Ok(image) => renders.push(EpisodeOverlayRender {
+                            episode_id: candidate.episode_id,
+                            master_digest: candidate.master_digest,
+                            input_hash,
+                            output_digest: Some(image.digest),
+                            at: Utc::now(),
+                        }),
+                        Err(error) => {
+                            failed += 1;
+                            tracing::debug!(
+                                episode_id = %candidate.episode_id,
+                                %error,
+                                "episode overlay could not be drawn"
+                            );
+                        }
+                    }
+                }
+                if !renders.is_empty() {
+                    rendered += renders.len();
+                    self.repository
+                        .save_episode_overlay_renders(&renders)
+                        .await?;
+                }
+            }
+        }
+        if rendered + failed > 0 {
+            tracing::info!(rendered, failed, "episode overlays drawn");
+        }
+        Ok(())
+    }
+
+    /// Housekeeping: remove the masters, small copies and overlays of
+    /// episodes marked when their library's episode overlays were turned
+    /// off, while they stay off. Each page's rows are deleted in one
+    /// transaction, and only then are the files of exactly the rows it
+    /// returned removed, every name built again from the ids. Files stay
+    /// and are left for the sweep when their removal fails. With nothing
+    /// marked it reads one empty page and writes nothing. Returns how many
+    /// masters were purged.
+    pub async fn purge_marked_episode_masters(&self) -> AppResult<usize> {
+        let Some(files) = self.episode_masters.clone() else {
+            return Ok(0);
+        };
+        let mut purged = 0;
+        let mut failed = 0;
+        let mut after: Option<String> = None;
+        loop {
+            let page = self
+                .repository
+                .list_purgeable_episode_masters(after.as_deref(), PURGE_PAGE)
+                .await?;
+            let Some(last) = page.last().cloned() else {
+                break;
+            };
+            // Held from the removal of the rows until their files are gone,
+            // so a master fetched again meanwhile keeps its new files.
+            let _purge_gate = self.purge_gate.write().await;
+            let removed = self.repository.purge_marked_episode_masters(&page).await?;
+            purged += removed.len();
+            let refs = removed
+                .into_iter()
+                .flat_map(|(episode_id, title_id)| {
+                    EpisodeMasterVariant::ALL.map(|variant| EpisodeMasterFileRef {
+                        title_id: title_id.clone(),
+                        episode_id: episode_id.clone(),
+                        variant,
+                    })
+                })
+                .collect::<Vec<_>>();
+            if !refs.is_empty() {
+                failed += files.remove_master_files(refs).await.failed;
+            }
+            after = Some(last);
+        }
+        if purged > 0 {
+            tracing::info!(
+                purged,
+                failed,
+                "removed episode masters of libraries with episode overlays off"
+            );
+        }
+        Ok(purged)
     }
 }
 
+/// Titles whose episode overlays are checked per read. Small, since a
+/// title can have thousands of episodes.
+const RENDER_TITLE_PAGE: usize = 10;
+/// Marked masters read per page of a purge.
+const PURGE_PAGE: usize = 500;
+
+/// Draw one episode's overlay; the candidate and its input hash come back
+/// with the outcome.
+async fn draw_one(
+    files: std::sync::Arc<dyn EpisodeMasterFiles>,
+    template: std::sync::Arc<str>,
+    (candidate, input_hash, fields): (EpisodeOverlayCandidate, String, super::OverlayFields),
+) -> (
+    EpisodeOverlayCandidate,
+    String,
+    AppResult<EpisodeMasterImage>,
+) {
+    // The values are made here, not carried through the stream: they borrow
+    // static field names, which a stream item may not hold.
+    let drawn = files
+        .render_overlay(
+            &candidate.title_id,
+            &candidate.episode_id,
+            &template,
+            fields.template_values(),
+        )
+        .await;
+    (candidate, input_hash, drawn)
+}
+
 async fn fetch_one(
-    files: &dyn EpisodeMasterFiles,
+    files: std::sync::Arc<dyn EpisodeMasterFiles>,
+    purge_gate: std::sync::Arc<tokio::sync::RwLock<()>>,
     candidate: EpisodeMasterCandidate,
 ) -> EpisodeMasterFetch {
     let source_url = episode_still_fetch_url(&candidate.image_url);
@@ -1202,10 +1534,15 @@ async fn fetch_one(
         crate::helpers::HashDomain::EpisodeMasterSource,
         &source_url,
     );
-    let outcome = match files
-        .make_master(&candidate.title_id, &candidate.episode_id, &source_url)
-        .await
-    {
+    // Held while the files are written, so housekeeping never removes them
+    // in between.
+    let made = {
+        let _purge_gate = purge_gate.read().await;
+        files
+            .make_master(&candidate.title_id, &candidate.episode_id, &source_url)
+            .await
+    };
+    let outcome = match made {
         Ok(made) => EpisodeMasterOutcome::Ready {
             master: made.master,
             small: made.small,

@@ -121,7 +121,7 @@ pub struct AppPosterOverlayServices {
     /// exclusively by housekeeping while it purges a page of marked titles,
     /// so a master or copy written for a title is never removed by a purge
     /// that decided on that title before it was written.
-    purge_gate: Arc<tokio::sync::RwLock<()>>,
+    pub(crate) purge_gate: Arc<tokio::sync::RwLock<()>>,
     /// Episode master files; absent where none are kept.
     pub(crate) episode_masters: Option<Arc<dyn super::episode_masters::EpisodeMasterFiles>>,
 }
@@ -1019,6 +1019,9 @@ impl AppPosterOverlayServices {
         // on and by a rebuild; a pass only retries failures that are due,
         // through their index.
         self.request_episode_masters(super::EpisodeMasterScope::DueRetries);
+        // Episode overlays are checked against their masters, fields and
+        // template, and drawn again where any changed, by the same loop.
+        self.request_episode_masters(super::EpisodeMasterScope::Renders);
         // Master files left without a master (an episode, title or library
         // deleted, a removal that failed), and the masters of episodes left
         // with no file linked whose cleanup was dropped, go in one sweep of
@@ -1092,8 +1095,9 @@ impl AppPosterOverlayServices {
 
     /// Disable poster and episode overlays in every library and point every
     /// poster back at its plain image. Turning a library off marks its
-    /// titles' masters and rendered copies, which housekeeping removes
-    /// later; turning it back on first keeps and reuses them. Returns how
+    /// titles' masters and rendered copies, and its episode masters with
+    /// their copies, which housekeeping removes later; turning it back on
+    /// first keeps and reuses them. Returns how
     /// many titles had an overlay to revert.
     pub async fn revert_all(&self) -> AppResult<usize> {
         let repository = &self.repository;
@@ -1677,7 +1681,9 @@ impl AppUseCase {
     /// when `episodes_enabled` is given (`None` keeps it). Episode overlays
     /// are offered only for series and anime libraries, and cannot be
     /// switched on while the instance has the library's facet turned off.
-    /// Switching either off only clears the flag.
+    /// Switching either off marks the library's posters or episode masters,
+    /// with their copies, for removal at the next housekeeping run;
+    /// switching it back on first clears the mark and reuses them.
     pub async fn set_poster_overlay_library(
         &self,
         actor: &User,

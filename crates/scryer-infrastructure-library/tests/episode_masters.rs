@@ -18,7 +18,8 @@ use scryer_application::overlays::{
     EpisodeMasterFetch, EpisodeMasterFileRef, EpisodeMasterFiles, EpisodeMasterImage,
     EpisodeMasterLibraryCounts, EpisodeMasterMade, EpisodeMasterOutcome, EpisodeMasterPassCounts,
     EpisodeMasterRemoval, EpisodeMasterRequest, EpisodeMasterScope, EpisodeMasterSweep,
-    EpisodeMasterVariant, PosterOverlayImageRead, PosterOverlayRepository, reasons,
+    EpisodeMasterVariant, EpisodeOverlayRender, PosterOverlayImageRead, PosterOverlayRepository,
+    reasons,
 };
 use scryer_application::{AppError, AppResult};
 use scryer_infrastructure_datastore::SqliteServices;
@@ -2955,5 +2956,414 @@ async fn measure_a_sweep_that_finds_nothing() {
         "  heap peak above baseline: median {} bytes, largest {}",
         request_peaks[request_peaks.len() / 2],
         request_peaks[request_peaks.len() - 1]
+    );
+}
+
+/// The overlay columns of one master row: what it was drawn from, the
+/// overlay it names, and its housekeeping mark.
+async fn overlay_row(
+    datastore: &StoreDatastore,
+    episode_id: &str,
+) -> Option<(Option<String>, Option<String>, Option<String>)> {
+    SqlRuntime::fetch_optional(
+        datastore.read_exec(),
+        "SELECT render_input_hash, render_output_digest, purge_marked_at
+           FROM poster_overlay_episode_masters WHERE episode_id = {}",
+        &[SqlArg::Text(episode_id.into())],
+    )
+    .await
+    .unwrap()
+    .map(|row| {
+        (
+            row.opt_text("render_input_hash").unwrap(),
+            row.opt_text("render_output_digest").unwrap(),
+            row.opt_text("purge_marked_at").unwrap(),
+        )
+    })
+}
+
+/// Give an episode's primary file a resolution, or none.
+async fn file_resolution(datastore: &StoreDatastore, episode_id: &str, size: Option<(u32, u32)>) {
+    let (resolution, width, height) = match size {
+        Some((width, height)) => (
+            Some(format!("{height}p")),
+            Some(i64::from(width)),
+            Some(i64::from(height)),
+        ),
+        None => (None, None, None),
+    };
+    exec(
+        datastore,
+        "UPDATE media_files SET resolution = {}, video_width = {}, video_height = {}
+          WHERE id = {}",
+        vec![
+            SqlArg::OptText(resolution),
+            SqlArg::OptI64(width),
+            SqlArg::OptI64(height),
+            SqlArg::Text(format!("file-{episode_id}-primary")),
+        ],
+    )
+    .await;
+}
+
+#[tokio::test]
+async fn episode_overlays_are_drawn_served_and_drawn_again_only_when_badges_change() {
+    let (dir, datastore) = services().await;
+    let store = seed(&datastore).await;
+    file_resolution(&datastore, "ep-ready", Some((3840, 2160))).await;
+    let fetch = Arc::new(ScriptedFetch::default());
+    *fetch.still.lock().unwrap() = still(1920, 1080);
+    let overlays = overlays(dir.path(), store, fetch.clone());
+    overlays
+        .fetch_episode_masters(EpisodeMasterScope::All, &[])
+        .await
+        .unwrap();
+    let files = dir.path().join("overlays/episodes/series-a");
+
+    // The episode with a badge has an overlay at the master's size and an
+    // in-app copy at the small copy's; it is what both routes serve.
+    let (hash, digest, mark) = overlay_row(&datastore, "ep-ready").await.unwrap();
+    assert!(hash.is_some() && mark.is_none());
+    let digest = digest.expect("an overlay is named");
+    let overlay = std::fs::read(files.join("ep-ready.overlay.webp")).unwrap();
+    let overlay_small = std::fs::read(files.join("ep-ready.overlay-small.webp")).unwrap();
+    assert_eq!(webp_size(&overlay), (1280, 720));
+    assert_eq!(webp_size(&overlay_small), (300, 168));
+    assert_ne!(
+        overlay,
+        std::fs::read(files.join("ep-ready.master.webp")).unwrap()
+    );
+    let (content_type, etag, bytes) = served(&overlays, "ep-ready", "original").await.unwrap();
+    assert_eq!(content_type, "image/webp");
+    assert_eq!(etag, format!("episode-overlay:{digest}:full"));
+    assert_eq!(bytes, overlay);
+    let (_, small_etag, bytes) = served(&overlays, "ep-ready", "w300").await.unwrap();
+    assert_eq!(small_etag, format!("episode-overlay:{digest}:small"));
+    assert_eq!(bytes, overlay_small);
+
+    // An episode no badge applies to keeps serving its plain master and has
+    // no overlay file.
+    let (plain_hash, plain_digest, _) =
+        overlay_row(&datastore, "ep-additional-only").await.unwrap();
+    assert!(plain_hash.is_some() && plain_digest.is_none());
+    assert!(!files.join("ep-additional-only.overlay.webp").exists());
+    let (_, etag, _) = served(&overlays, "ep-additional-only", "original")
+        .await
+        .unwrap();
+    assert!(etag.starts_with("episode-master:"), "{etag}");
+
+    // Nothing changed: a check draws nothing and writes nothing.
+    count_master_writes(&datastore).await;
+    let rows = master_rows(&datastore).await;
+    overlays
+        .fetch_episode_masters(EpisodeMasterScope::Renders, &[])
+        .await
+        .unwrap();
+    assert_eq!(master_writes(&datastore).await, 0);
+    assert_eq!(master_rows(&datastore).await, rows);
+    assert_eq!(
+        std::fs::read(files.join("ep-ready.overlay.webp")).unwrap(),
+        overlay
+    );
+
+    // A replaced file with another resolution draws the overlay again from
+    // the same master, which is never fetched again.
+    file_resolution(&datastore, "ep-ready", Some((1920, 1080))).await;
+    overlays
+        .fetch_episode_masters(EpisodeMasterScope::Renders, &[])
+        .await
+        .unwrap();
+    assert_eq!(master_writes(&datastore).await, 1);
+    let (_, redrawn, _) = overlay_row(&datastore, "ep-ready").await.unwrap();
+    let redrawn = redrawn.expect("an overlay is named");
+    assert_ne!(redrawn, digest);
+    assert_ne!(
+        std::fs::read(files.join("ep-ready.overlay.webp")).unwrap(),
+        overlay
+    );
+    assert_eq!(fetch.fetches.load(Ordering::SeqCst), 4);
+
+    // Once no badge applies, the plain master is served again.
+    file_resolution(&datastore, "ep-ready", None).await;
+    overlays
+        .fetch_episode_masters(EpisodeMasterScope::Renders, &[])
+        .await
+        .unwrap();
+    let (_, digest, _) = overlay_row(&datastore, "ep-ready").await.unwrap();
+    assert_eq!(digest, None);
+    let (_, etag, bytes) = served(&overlays, "ep-ready", "original").await.unwrap();
+    assert!(etag.starts_with("episode-master:"), "{etag}");
+    assert_eq!(
+        bytes,
+        std::fs::read(files.join("ep-ready.master.webp")).unwrap()
+    );
+}
+
+#[tokio::test]
+async fn a_new_master_drops_the_overlay_drawn_on_the_old_one() {
+    let (_dir, datastore) = services().await;
+    let store = seed(&datastore).await;
+    store
+        .save_episode_master_fetches(&[ready("ep-ready", "series-a")])
+        .await
+        .unwrap();
+    store
+        .save_episode_overlay_renders(&[EpisodeOverlayRender {
+            episode_id: "ep-ready".into(),
+            master_digest: "master-ep-ready".into(),
+            input_hash: "input-a".into(),
+            output_digest: Some("overlay-a".into()),
+            at: Utc::now(),
+        }])
+        .await
+        .unwrap();
+    // A render of a master that is no longer the ready one is not recorded.
+    store
+        .save_episode_overlay_renders(&[EpisodeOverlayRender {
+            episode_id: "ep-ready".into(),
+            master_digest: "master-other".into(),
+            input_hash: "input-b".into(),
+            output_digest: Some("overlay-b".into()),
+            at: Utc::now(),
+        }])
+        .await
+        .unwrap();
+    assert_eq!(
+        overlay_row(&datastore, "ep-ready").await.unwrap(),
+        (Some("input-a".into()), Some("overlay-a".into()), None)
+    );
+    // The same master saved again keeps its overlay.
+    store
+        .save_episode_master_fetches(&[ready("ep-ready", "series-a")])
+        .await
+        .unwrap();
+    assert_eq!(
+        overlay_row(&datastore, "ep-ready").await.unwrap().1,
+        Some("overlay-a".into())
+    );
+    // A new master does not.
+    let mut replaced = ready("ep-ready", "series-a");
+    if let EpisodeMasterOutcome::Ready { master, .. } = &mut replaced.outcome {
+        master.digest = "master-new".into();
+    }
+    store
+        .save_episode_master_fetches(&[replaced])
+        .await
+        .unwrap();
+    assert_eq!(
+        overlay_row(&datastore, "ep-ready").await.unwrap(),
+        (None, None, None)
+    );
+}
+
+#[tokio::test]
+async fn switching_episode_overlays_off_marks_masters_for_housekeeping() {
+    let (dir, datastore) = services().await;
+    let store = seed(&datastore).await;
+    file_resolution(&datastore, "ep-ready", Some((1920, 1080))).await;
+    file_resolution(&datastore, "ep-anime", Some((1920, 1080))).await;
+    let fetch = Arc::new(ScriptedFetch::default());
+    *fetch.still.lock().unwrap() = still(640, 360);
+    let overlays = overlays(dir.path(), store.clone(), fetch);
+    overlays
+        .fetch_episode_masters(EpisodeMasterScope::All, &[])
+        .await
+        .unwrap();
+    let episodes = dir.path().join("overlays/episodes");
+    let anime_files = vec![
+        "anime-a/",
+        "anime-a/ep-anime.master.webp",
+        "anime-a/ep-anime.overlay-small.webp",
+        "anime-a/ep-anime.overlay.webp",
+        "anime-a/ep-anime.small.webp",
+    ];
+    assert!(episodes.join("series-a/ep-ready.overlay.webp").exists());
+
+    // Off, then on again before housekeeping: the mark is cleared and every
+    // file is reused.
+    store
+        .set_library_config(SERIES_LIBRARY, false, false, None)
+        .await
+        .unwrap();
+    assert!(
+        overlay_row(&datastore, "ep-ready")
+            .await
+            .unwrap()
+            .2
+            .is_some()
+    );
+    assert!(
+        overlay_row(&datastore, "ep-anime")
+            .await
+            .unwrap()
+            .2
+            .is_none()
+    );
+    store
+        .set_library_config(SERIES_LIBRARY, false, true, None)
+        .await
+        .unwrap();
+    assert!(
+        overlay_row(&datastore, "ep-ready")
+            .await
+            .unwrap()
+            .2
+            .is_none()
+    );
+    let before = tree(&episodes);
+    assert_eq!(overlays.purge_marked_episode_masters().await.unwrap(), 0);
+    assert_eq!(tree(&episodes), before);
+    assert!(served(&overlays, "ep-ready", "original").await.is_some());
+
+    // Off until housekeeping runs: the series' rows go, then their masters,
+    // small copies and overlays; the anime library's stay.
+    store
+        .set_library_config(SERIES_LIBRARY, false, false, None)
+        .await
+        .unwrap();
+    assert_eq!(served(&overlays, "ep-ready", "original").await, None);
+    assert_eq!(overlays.purge_marked_episode_masters().await.unwrap(), 3);
+    assert_eq!(overlay_row(&datastore, "ep-ready").await, None);
+    assert!(overlay_row(&datastore, "ep-anime").await.is_some());
+    assert_eq!(tree(&episodes), anime_files);
+
+    // With nothing marked, housekeeping reads and writes nothing more.
+    count_master_writes(&datastore).await;
+    assert_eq!(overlays.purge_marked_episode_masters().await.unwrap(), 0);
+    assert_eq!(master_writes(&datastore).await, 0);
+    assert_eq!(tree(&episodes), anime_files);
+}
+
+#[tokio::test]
+async fn a_master_saved_while_its_library_is_off_is_marked() {
+    let (_dir, datastore) = services().await;
+    let store = seed(&datastore).await;
+    store
+        .set_library_config(SERIES_LIBRARY, false, false, None)
+        .await
+        .unwrap();
+    store
+        .save_episode_master_fetches(&[ready("ep-ready", "series-a"), ready("ep-anime", "anime-a")])
+        .await
+        .unwrap();
+    assert!(
+        overlay_row(&datastore, "ep-ready")
+            .await
+            .unwrap()
+            .2
+            .is_some()
+    );
+    assert!(
+        overlay_row(&datastore, "ep-anime")
+            .await
+            .unwrap()
+            .2
+            .is_none()
+    );
+    assert_eq!(
+        store
+            .list_purgeable_episode_masters(None, 10)
+            .await
+            .unwrap(),
+        vec!["ep-ready".to_string()]
+    );
+    // Switched back on before the purge runs, the row stays.
+    store
+        .set_library_config(SERIES_LIBRARY, false, true, None)
+        .await
+        .unwrap();
+    assert!(
+        store
+            .purge_marked_episode_masters(&["ep-ready".to_string()])
+            .await
+            .unwrap()
+            .is_empty()
+    );
+    assert!(overlay_row(&datastore, "ep-ready").await.is_some());
+}
+
+#[tokio::test]
+async fn purgeable_masters_are_read_through_the_mark_index() {
+    let (_dir, datastore) = services().await;
+    seed(&datastore).await;
+    let steps = SqlRuntime::fetch_all(
+        datastore.read_exec(),
+        "EXPLAIN QUERY PLAN
+         SELECT em.episode_id
+           FROM poster_overlay_episode_masters em
+          WHERE em.purge_marked_at IS NOT NULL AND em.episode_id > {}
+            AND NOT EXISTS (
+                SELECT 1 FROM titles t
+                  JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+                 WHERE t.id = em.title_id AND pol.episodes_enabled = {}
+            )
+          ORDER BY em.episode_id
+          LIMIT {}",
+        &[
+            SqlArg::Text(String::new()),
+            SqlArg::Bool(true),
+            SqlArg::I64(10),
+        ],
+    )
+    .await
+    .unwrap()
+    .iter()
+    .map(|row| row.text("detail").unwrap())
+    .collect::<Vec<_>>();
+    assert!(
+        steps.iter().any(|step| step.starts_with("SEARCH em USING")
+            && step.contains("idx_poster_overlay_episode_masters_purge_marked")),
+        "{steps:?}"
+    );
+    assert!(
+        steps.iter().all(|step| !step.contains("TEMP B-TREE")),
+        "{steps:?}"
+    );
+}
+
+#[tokio::test]
+async fn a_full_sweep_takes_overlay_files_without_a_master() {
+    let (dir, datastore) = services().await;
+    let (overlays, files, episodes) = kept_masters(&datastore, dir.path()).await;
+    for name in [
+        "ep-ghost.overlay.webp",
+        "ep-ghost.overlay-small.webp",
+        "ep-ready.overlay.webp",
+        "ep-ready.overlay-small.webp",
+    ] {
+        std::fs::write(episodes.join("series-a").join(name), b"overlay").unwrap();
+    }
+    overlays
+        .run_episode_master_request(&sweep_all(), &[])
+        .await
+        .unwrap();
+    assert!(!episodes.join("series-a/ep-ghost.overlay.webp").exists());
+    assert!(
+        !episodes
+            .join("series-a/ep-ghost.overlay-small.webp")
+            .exists()
+    );
+    assert!(episodes.join("series-a/ep-ready.overlay.webp").exists());
+    assert!(
+        episodes
+            .join("series-a/ep-ready.overlay-small.webp")
+            .exists()
+    );
+    let removed = files
+        .removals
+        .lock()
+        .unwrap()
+        .iter()
+        .flatten()
+        .map(|file| format!("{}/{}/{:?}", file.title_id, file.episode_id, file.variant))
+        .collect::<std::collections::BTreeSet<_>>();
+    assert_eq!(
+        removed,
+        [
+            "series-a/ep-ghost/Overlay",
+            "series-a/ep-ghost/OverlaySmall"
+        ]
+        .map(String::from)
+        .into()
     );
 }

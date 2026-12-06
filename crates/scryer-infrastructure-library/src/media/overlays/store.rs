@@ -10,12 +10,13 @@ use async_trait::async_trait;
 use chrono::Utc;
 use scryer_application::overlays::{
     EpisodeMasterCandidate, EpisodeMasterDueRetry, EpisodeMasterFetch, EpisodeMasterLibraryCounts,
-    EpisodeMasterOutcome, EpisodeMasterServed, EpisodeMasterState, ItemArtworkKind,
-    ItemArtworkState, ItemBadgeCounts, OverlayMediaFacts, PlexCollectionList, PlexCollectionMember,
-    PlexCollectionTitle, PosterCountdownStyle, PosterOverlayInputs, PosterOverlayLibraryConfig,
-    PosterOverlayPreviewPoster, PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState,
-    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushConnection,
-    PosterPushConnectionCounts, PosterPushState, PushImageFormat,
+    EpisodeMasterOutcome, EpisodeMasterServed, EpisodeMasterState, EpisodeOverlayCandidate,
+    EpisodeOverlayRender, ItemArtworkKind, ItemArtworkState, ItemBadgeCounts, OverlayMediaFacts,
+    PlexCollectionList, PlexCollectionMember, PlexCollectionTitle, PosterCountdownStyle,
+    PosterOverlayInputs, PosterOverlayLibraryConfig, PosterOverlayPreviewPoster,
+    PosterOverlayRepository, PosterOverlaySettings, PosterOverlayState, PosterOverlayStatusCounts,
+    PosterOverlayTemplate, PosterPushConnection, PosterPushConnectionCounts, PosterPushState,
+    PushImageFormat,
 };
 use scryer_application::{AppResult, TitleImageKind};
 
@@ -457,6 +458,30 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 vec![SqlArg::Timestamp(now), SqlArg::Text(library_id.to_string())],
             )
         };
+        // The same for the library's episode masters and their copies, by
+        // the episode switch: the library's titles through a
+        // `titles(library_id, ...)` index, their episodes through
+        // `idx_episodes_title`, and each master by its primary key.
+        let library_episodes = "episode_id IN (
+                SELECT e.id FROM titles t JOIN episodes e ON e.title_id = t.id
+                 WHERE t.library_id = {})";
+        let episode_mark = if episodes_enabled {
+            (
+                format!(
+                    "UPDATE poster_overlay_episode_masters SET purge_marked_at = NULL
+                      WHERE purge_marked_at IS NOT NULL AND {library_episodes}"
+                ),
+                vec![SqlArg::Text(library_id.to_string())],
+            )
+        } else {
+            (
+                format!(
+                    "UPDATE poster_overlay_episode_masters SET purge_marked_at = {{}}
+                      WHERE purge_marked_at IS NULL AND {library_episodes}"
+                ),
+                vec![SqlArg::Timestamp(now), SqlArg::Text(library_id.to_string())],
+            )
+        };
         self.write_all(
             "set_poster_overlay_library",
             vec![
@@ -479,6 +504,7 @@ impl PosterOverlayRepository for PosterOverlayStore {
                     ],
                 ),
                 mark,
+                episode_mark,
             ],
         )
         .await
@@ -1479,15 +1505,44 @@ impl PosterOverlayRepository for PosterOverlayStore {
                 (
                     // An episode deleted in the meantime is skipped. A
                     // failure never replaces a ready master; a failure after
-                    // a failure counts up.
+                    // a failure counts up. A new master drops the overlay
+                    // drawn on the old one, so the plain master is served
+                    // until the overlay is drawn again. A row written while
+                    // the library's episode switch is off is marked for
+                    // housekeeping, the same as the rows the switch-off
+                    // marked; the title and its library row are read by
+                    // primary key.
                     "INSERT INTO poster_overlay_episode_masters
                         (episode_id, title_id, master_state, source_identity,
                          master_width, master_height, master_digest,
                          small_width, small_height, small_digest,
-                         fetched_at, failure_reason, failure_count, retry_after, updated_at)
-                     SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}
+                         fetched_at, failure_reason, failure_count, retry_after, updated_at,
+                         purge_marked_at)
+                     SELECT {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {}, {},
+                            CASE WHEN EXISTS (
+                                SELECT 1 FROM titles t
+                                  JOIN poster_overlay_libraries pol
+                                    ON pol.library_id = t.library_id
+                                 WHERE t.id = {} AND pol.episodes_enabled = {}
+                            ) THEN NULL ELSE {} END
                       WHERE EXISTS (SELECT 1 FROM episodes WHERE id = {})
                      ON CONFLICT (episode_id) DO UPDATE SET
+                        render_input_hash = CASE
+                            WHEN poster_overlay_episode_masters.master_digest
+                                 = excluded.master_digest
+                            THEN poster_overlay_episode_masters.render_input_hash END,
+                        render_output_digest = CASE
+                            WHEN poster_overlay_episode_masters.master_digest
+                                 = excluded.master_digest
+                            THEN poster_overlay_episode_masters.render_output_digest END,
+                        rendered_at = CASE
+                            WHEN poster_overlay_episode_masters.master_digest
+                                 = excluded.master_digest
+                            THEN poster_overlay_episode_masters.rendered_at END,
+                        purge_marked_at = CASE
+                            WHEN excluded.purge_marked_at IS NULL THEN NULL
+                            ELSE COALESCE(poster_overlay_episode_masters.purge_marked_at,
+                                          excluded.purge_marked_at) END,
                         title_id = excluded.title_id,
                         master_state = excluded.master_state,
                         source_identity = excluded.source_identity,
@@ -1524,6 +1579,9 @@ impl PosterOverlayRepository for PosterOverlayStore {
                         SqlArg::I64(failures),
                         SqlArg::OptTimestamp(retry_after),
                         SqlArg::Timestamp(fetch.at),
+                        SqlArg::Text(fetch.title_id.clone()),
+                        SqlArg::Bool(true),
+                        SqlArg::Timestamp(fetch.at),
                         SqlArg::Text(fetch.episode_id.clone()),
                     ],
                 )
@@ -1531,6 +1589,200 @@ impl PosterOverlayRepository for PosterOverlayStore {
             .collect();
         self.write_all("save_episode_master_fetches", statements)
             .await
+    }
+
+    async fn list_episode_overlay_candidates(
+        &self,
+        title_ids: &[String],
+        excluded_facets: &[String],
+    ) -> AppResult<Vec<EpisodeOverlayCandidate>> {
+        let facet_filter = if excluded_facets.is_empty() {
+            String::new()
+        } else {
+            format!(
+                " AND t.facet NOT IN ({})",
+                bind_placeholders(excluded_facets.len())
+            )
+        };
+        // Each title and its library row by primary key, the titles'
+        // episodes through `idx_episodes_title`, each one's master row by its
+        // primary key and the file check through
+        // `idx_file_episode_map_episode`. Callers pass one small page of
+        // titles, so the statement grows with that page only.
+        let sql = format!(
+            "SELECT em.episode_id, em.title_id, em.master_digest, em.render_input_hash
+               FROM titles t
+               JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+               JOIN episodes e ON e.title_id = t.id
+               JOIN poster_overlay_episode_masters em ON em.episode_id = e.id
+              WHERE pol.episodes_enabled = {{}}{facet_filter}
+                AND t.id IN ({{ids}})
+                AND em.master_state = 'ready' AND em.master_digest IS NOT NULL
+                AND em.purge_marked_at IS NULL
+                AND EXISTS (
+                    SELECT 1 FROM file_episode_map m WHERE m.episode_id = e.id
+                )"
+        );
+        let mut before = vec![SqlArg::Bool(true)];
+        before.extend(excluded_facets.iter().cloned().map(SqlArg::Text));
+        self.fetch_by_ids(&sql, &before, title_ids)
+            .await?
+            .iter()
+            .map(|row| {
+                Ok(EpisodeOverlayCandidate {
+                    episode_id: row.text("episode_id")?,
+                    title_id: row.text("title_id")?,
+                    master_digest: row.text("master_digest")?,
+                    render_input_hash: row.opt_text("render_input_hash")?,
+                })
+            })
+            .collect()
+    }
+
+    async fn load_episode_media_facts_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<HashMap<String, Vec<OverlayMediaFacts>>> {
+        // As `load_episode_media_facts`, for a page of series at once: the
+        // episodes through `idx_episodes_title`, each one's linked files
+        // through `idx_file_episode_map_episode` and each file by its
+        // primary key, in file id order per episode.
+        let rows = self
+            .fetch_by_ids(
+                "SELECT e.id AS episode_id, f.video_width, f.video_height,
+                        f.resolution, f.video_hdr_format, f.audio_codec, f.audio_profile,
+                        f.audio_channels, f.edition, f.file_path, f.video_codec,
+                        f.video_codec_parsed, f.source_type
+                   FROM episodes e
+                   JOIN file_episode_map m ON m.episode_id = e.id
+                   JOIN media_files f ON f.id = m.file_id
+                  WHERE e.title_id IN ({ids})
+                  ORDER BY e.id, f.id",
+                &[],
+                title_ids,
+            )
+            .await?;
+        let mut episodes: HashMap<String, Vec<OverlayMediaFacts>> = HashMap::new();
+        for row in rows {
+            episodes
+                .entry(row.text("episode_id")?)
+                .or_default()
+                .push(media_facts_from_row(&row)?);
+        }
+        Ok(episodes)
+    }
+
+    async fn save_episode_overlay_renders(
+        &self,
+        renders: &[EpisodeOverlayRender],
+    ) -> AppResult<()> {
+        // Each row by its primary key. A master replaced or failed since the
+        // overlay was drawn keeps its own state; the next pass draws again.
+        let statements = renders
+            .iter()
+            .map(|render| {
+                (
+                    "UPDATE poster_overlay_episode_masters
+                        SET render_input_hash = {}, render_output_digest = {},
+                            rendered_at = {}, updated_at = {}
+                      WHERE episode_id = {} AND master_state = 'ready'
+                        AND master_digest = {}"
+                        .to_string(),
+                    vec![
+                        SqlArg::Text(render.input_hash.clone()),
+                        SqlArg::OptText(render.output_digest.clone()),
+                        SqlArg::Timestamp(render.at),
+                        SqlArg::Timestamp(render.at),
+                        SqlArg::Text(render.episode_id.clone()),
+                        SqlArg::Text(render.master_digest.clone()),
+                    ],
+                )
+            })
+            .collect();
+        self.write_all("save_episode_overlay_renders", statements)
+            .await
+    }
+
+    async fn list_purgeable_episode_masters(
+        &self,
+        after_episode_id: Option<&str>,
+        limit: usize,
+    ) -> AppResult<Vec<String>> {
+        // Marked rows through `idx_poster_overlay_episode_masters_purge_marked`
+        // in episode id order, so no sort; each one's title and library row
+        // by primary key. With nothing marked the index is empty and no row
+        // is read.
+        SqlRuntime::fetch_all(
+            self.read(),
+            "SELECT em.episode_id
+               FROM poster_overlay_episode_masters em
+              WHERE em.purge_marked_at IS NOT NULL AND em.episode_id > {}
+                AND NOT EXISTS (
+                    SELECT 1 FROM titles t
+                      JOIN poster_overlay_libraries pol ON pol.library_id = t.library_id
+                     WHERE t.id = em.title_id AND pol.episodes_enabled = {}
+                )
+              ORDER BY em.episode_id
+              LIMIT {}",
+            &[
+                SqlArg::Text(after_episode_id.unwrap_or("").to_string()),
+                SqlArg::Bool(true),
+                SqlArg::I64(i64::try_from(limit).unwrap_or(i64::MAX)),
+            ],
+        )
+        .await?
+        .iter()
+        .map(|row| row.text("episode_id"))
+        .collect()
+    }
+
+    async fn purge_marked_episode_masters(
+        &self,
+        episode_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        if episode_ids.is_empty() {
+            return Ok(Vec::new());
+        }
+        // Rows by primary key, in one transaction. A row unmarked since the
+        // read, or whose library's switch came back on, stays.
+        let (ids, per_statement) =
+            id_list_statements(episode_ids, 1, 1, max_binds(&self.read()), ID_CHUNK);
+        let statements = ids
+            .chunks(per_statement)
+            .map(|chunk| {
+                let sql = format!(
+                    "DELETE FROM poster_overlay_episode_masters
+                      WHERE episode_id IN ({})
+                        AND purge_marked_at IS NOT NULL
+                        AND NOT EXISTS (
+                            SELECT 1 FROM titles t
+                              JOIN poster_overlay_libraries pol
+                                ON pol.library_id = t.library_id
+                             WHERE t.id = poster_overlay_episode_masters.title_id
+                               AND pol.episodes_enabled = {{}}
+                        )
+                      RETURNING episode_id, title_id",
+                    bind_placeholders(chunk.len())
+                );
+                let mut args: Vec<SqlArg> = chunk.iter().cloned().map(SqlArg::Text).collect();
+                args.push(SqlArg::Bool(true));
+                (sql, args)
+            })
+            .collect::<Vec<_>>();
+        let statements = Arc::new(statements);
+        SqlRuntime::run_in_transaction(&self.datastore, "purge_marked_episode_masters", move |tx| {
+            let statements = statements.clone();
+            Box::pin(async move {
+                let mut removed = Vec::new();
+                for (sql, args) in statements.iter() {
+                    for row in SqlRuntime::fetch_all(SqlExec::Tx(&mut *tx), sql, args).await? {
+                        removed.push((row.text("episode_id")?, row.text("title_id")?));
+                    }
+                }
+                Ok(removed)
+            })
+        })
+        .await
     }
 
     async fn ready_episode_masters(

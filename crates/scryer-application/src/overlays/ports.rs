@@ -6,7 +6,7 @@ use std::sync::Arc;
 
 use super::episode_masters::{
     EpisodeMasterCandidate, EpisodeMasterDueRetry, EpisodeMasterFetch, EpisodeMasterLibraryCounts,
-    EpisodeMasterServed,
+    EpisodeMasterServed, EpisodeOverlayCandidate, EpisodeOverlayRender,
 };
 use super::fields::{OverlayCountdown, OverlayFields, OverlayMediaFacts};
 use super::item_artwork::{
@@ -739,6 +739,58 @@ pub trait PosterOverlayRepository: Send + Sync {
     /// lowered id, as `(episode id as stored, title id)`. An id without such
     /// a row is left out; one id can match several rows.
     async fn episode_master_titles_ignoring_case(
+        &self,
+        _episode_ids: &[String],
+    ) -> AppResult<Vec<(String, String)>> {
+        Ok(Vec::new())
+    }
+    /// The ready masters of episodes of `title_ids` whose overlay is
+    /// checked: each episode has at least one file, its library has the
+    /// episode switch on and its facet is not in `excluded_facets`.
+    async fn list_episode_overlay_candidates(
+        &self,
+        _title_ids: &[String],
+        _excluded_facets: &[String],
+    ) -> AppResult<Vec<EpisodeOverlayCandidate>> {
+        Ok(Vec::new())
+    }
+    /// [`Self::load_episode_media_facts`] for every series of `title_ids`
+    /// at once, by episode id.
+    async fn load_episode_media_facts_for_titles(
+        &self,
+        title_ids: &[String],
+    ) -> AppResult<HashMap<String, Vec<OverlayMediaFacts>>> {
+        let mut facts = HashMap::new();
+        for title_id in title_ids {
+            facts.extend(self.load_episode_media_facts(title_id).await?);
+        }
+        Ok(facts)
+    }
+    /// Record every drawn overlay in one transaction, each only while its
+    /// master is still the ready one it was drawn from.
+    async fn save_episode_overlay_renders(
+        &self,
+        _renders: &[EpisodeOverlayRender],
+    ) -> AppResult<()> {
+        Err(crate::AppError::Repository(
+            "episode overlays are not stored here".into(),
+        ))
+    }
+    /// Up to `limit` episode ids, after `after_episode_id` in id order, whose
+    /// master carries the purge mark while its library has the episode
+    /// switch off. A read only.
+    async fn list_purgeable_episode_masters(
+        &self,
+        _after_episode_id: Option<&str>,
+        _limit: usize,
+    ) -> AppResult<Vec<String>> {
+        Ok(Vec::new())
+    }
+    /// Delete the master row of each of `episode_ids` that is still
+    /// purgeable, in one transaction, and return the rows deleted as
+    /// `(episode id, title id)`. Their files are removed only after this
+    /// commits, and only for those rows.
+    async fn purge_marked_episode_masters(
         &self,
         _episode_ids: &[String],
     ) -> AppResult<Vec<(String, String)>> {
