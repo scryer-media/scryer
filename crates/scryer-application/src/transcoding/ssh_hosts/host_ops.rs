@@ -419,6 +419,7 @@ pub async fn pull_file(
     run_dir: &str,
     name: &str,
     writer: &mut (dyn AsyncWrite + Send + Unpin),
+    idle: Duration,
 ) -> Result<Pulled, PullError> {
     const SCRIPT: &str = r#"cd -- "$1" && exec cat -- "$2""#;
     let mut command = session
@@ -444,9 +445,11 @@ pub async fn pull_file(
         let mut buffer = vec![0u8; 64 * 1024];
         let mut bytes = 0u64;
         loop {
-            let read = stdout
-                .read(&mut buffer)
+            // A host that sends nothing for `idle` has stopped answering,
+            // however long the file is.
+            let read = tokio::time::timeout(idle, stdout.read(&mut buffer))
                 .await
+                .map_err(|_| PullError::Host(HostStepError::TimedOut))?
                 .map_err(|_| PullError::Host(HostStepError::Unreadable))?;
             if read == 0 {
                 break;
@@ -462,9 +465,12 @@ pub async fn pull_file(
             .flush()
             .await
             .map_err(|error| PullError::Write(error.kind()))?;
-        let exit = command.wait().await.map_err(|error| {
-            PullError::Host(HostStepError::Failed(classify_tunnel_error(&error)))
-        })?;
+        let exit = tokio::time::timeout(idle, command.wait())
+            .await
+            .map_err(|_| PullError::Host(HostStepError::TimedOut))?
+            .map_err(|error| {
+                PullError::Host(HostStepError::Failed(classify_tunnel_error(&error)))
+            })?;
         if exit != RemoteExit::Status(0) {
             return Err(PullError::Host(HostStepError::Unreadable));
         }
@@ -473,8 +479,8 @@ pub async fn pull_file(
             crc64: crc.finalize(),
         })
     };
-    // A file is brought back at the connection's pace; the bound is only
-    // against a host that stops answering.
+    // A file is brought back at the connection's pace: what ends a pull
+    // early is `idle` without a byte, and this bound only caps the whole.
     match tokio::time::timeout(PULL_TIMEOUT, copy).await {
         Ok(result) => result,
         Err(_) => Err(PullError::Host(HostStepError::TimedOut)),

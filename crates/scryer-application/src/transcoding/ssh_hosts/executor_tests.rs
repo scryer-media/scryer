@@ -1547,6 +1547,7 @@ libx265 AVOptions:\n\
             &run_dir.to_string_lossy(),
             "v0000.mkv",
             &mut pulled,
+            BOUND,
         ))
         .await
         .expect("pull");
@@ -1559,9 +1560,39 @@ libx265 AVOptions:\n\
             &run_dir.to_string_lossy(),
             "v0001.mkv",
             &mut Vec::new(),
+            BOUND,
         ))
         .await;
         assert!(missing.is_err());
+    }
+
+    #[tokio::test]
+    async fn a_pull_that_brings_nothing_ends_at_its_idle_limit() {
+        let server = exec_server().await;
+        let ledger = LedgerEntry::new("pull-idle");
+        let bench = Bench::new();
+        let session = plain_session(&server, &ledger).await;
+        let run_dir = bench.scratch();
+        // A pipe nobody writes to: the host's `cat` waits on it for ever.
+        let made = std::process::Command::new("mkfifo")
+            .arg(run_dir.join("v0000.mkv"))
+            .status()
+            .expect("mkfifo");
+        assert!(made.success());
+
+        let pulled = bounded(host_ops::pull_file(
+            &session,
+            &run_dir.to_string_lossy(),
+            "v0000.mkv",
+            &mut Vec::new(),
+            Duration::from_secs(1),
+        ))
+        .await;
+
+        assert_eq!(
+            pulled.map(|pulled| pulled.bytes),
+            Err(host_ops::PullError::Host(host_ops::HostStepError::TimedOut))
+        );
     }
 
     fn proof_of(path: &str) -> crate::transcoding::storage_mappings::MappedSource {
@@ -1674,6 +1705,11 @@ libx265 AVOptions:\n\
             pieces: Mutex<Vec<TranscodePiece>>,
             progress: Mutex<Vec<u64>>,
             piece_kept: Notify,
+            /// Scryer's scratch has room for this many asks, then none; zero
+            /// is always room.
+            room_asks: std::sync::atomic::AtomicU32,
+            room_for: std::sync::atomic::AtomicU32,
+            room_refused: Notify,
         }
 
         #[async_trait]
@@ -1687,6 +1723,13 @@ libx265 AVOptions:\n\
                 true
             }
             async fn scratch_room(&self) -> bool {
+                use std::sync::atomic::Ordering;
+                let asked = self.room_asks.fetch_add(1, Ordering::Relaxed);
+                let room_for = self.room_for.load(Ordering::Relaxed);
+                if room_for != 0 && asked >= room_for {
+                    self.room_refused.notify_one();
+                    return false;
+                }
                 true
             }
         }
@@ -1962,6 +2005,41 @@ libx265 AVOptions:\n\
             assert_eq!(result.hold, None);
             // The segment kept before the cancel is the job's to keep or drop.
             assert_eq!(sink.pieces.lock().expect("pieces").len(), 1);
+            case.pieces_are_the_recorded_ones(&sink);
+            case.host_scratch_is_clean();
+        }
+
+        #[tokio::test]
+        async fn a_cancel_after_ffmpeg_ended_stops_the_wait_for_room() {
+            let case = Case::new("pass-late-cancel").await;
+            let ffmpeg = fake(&case.bench, &case.seen, FINISHING);
+            let sink = Sink::default();
+            // Room for the pass to start, none for its first segment.
+            sink.room_for.store(1, std::sync::atomic::Ordering::Relaxed);
+            let (cancel, cancelled) = watch::channel(false);
+
+            let run = case.run(&ffmpeg, None, limits(), &sink, cancelled);
+            let stop = async {
+                // ffmpeg has exited on the host and a segment waits for room.
+                bounded(case.server.wait_for_remote(|records| {
+                    records
+                        .finished
+                        .iter()
+                        .find(|record| record.command.contains("scryer-run"))
+                        .cloned()
+                }))
+                .await;
+                bounded(sink.room_refused.notified()).await;
+                cancel.send_replace(true);
+            };
+            let (result, ()) = tokio::join!(run, stop);
+
+            assert_eq!(
+                result.end.outcome,
+                TranscodePassOutcome::Cancelled,
+                "{result:?}"
+            );
+            assert!(sink.pieces.lock().expect("pieces").is_empty());
             case.pieces_are_the_recorded_ones(&sink);
             case.host_scratch_is_clean();
         }

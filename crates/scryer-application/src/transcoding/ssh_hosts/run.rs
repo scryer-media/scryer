@@ -31,6 +31,12 @@
 //! next job until the hold clears ([`HostHold`]); the job goes back to the
 //! queue without the run counting against it.
 //!
+//! Nothing in a run waits without a bound except for room in Scryer's own
+//! scratch, and a cancel ends that wait too, before ffmpeg starts, while it
+//! runs and after it has ended. Each host command has its time bound, a
+//! segment being brought back fails when no byte of it arrives for the stall
+//! limit, and a stop waits for the host's answer for the grace and a margin.
+//!
 //! Commands per run, besides ffmpeg's own channel: the prior-run check, a
 //! `df`, the run folder's preparation, at most one removal of an earlier
 //! pass's files, the mapped check (three, one when the size differs) when
@@ -533,6 +539,7 @@ pub async fn run_ssh_pass(
     let stopper = running.stopper();
     let (exited_tx, exited_rx) = watch::channel(false);
     let abort = CancellationToken::new();
+    let pulls_done = CancellationToken::new();
     let puller = SegmentPuller {
         session,
         run_dir: &run_dir,
@@ -595,9 +602,25 @@ pub async fn run_ssh_pass(
             abort.cancel();
         }
         exited_tx.send_replace(true);
+        // ffmpeg has ended; a cancel still stops what is left, the last
+        // segments being brought back or a wait for room in Scryer's scratch.
+        if stopped_by.is_none() {
+            tokio::select! {
+                biased;
+                () = pulls_done.cancelled() => {}
+                () = stop.cancelled() => {
+                    abort.cancel();
+                    stopped_by = Some(Ended::Cancelled);
+                }
+            }
+        }
         (report, stopped_by)
     };
-    let pulling = puller.run(exited_rx);
+    let pulling = async {
+        let pulled = puller.run(exited_rx).await;
+        pulls_done.cancel();
+        pulled
+    };
     let ((report, stopped_by), pulled) = tokio::join!(main, pulling);
     let report: RemoteFfmpegReport = report;
 
@@ -998,6 +1021,7 @@ impl SegmentPuller<'_> {
                 self.run_dir,
                 name,
                 &mut file,
+                self.limits.stall,
             ))
             .await;
         let shut = file.shutdown().await;
