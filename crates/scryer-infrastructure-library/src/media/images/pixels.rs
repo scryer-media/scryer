@@ -275,9 +275,14 @@ pub(crate) fn load_width_variants(
             let source = jpeg::jpeg_dimensions(bytes, max_pixels).map_err(artwork_error)?;
             let sizes = variant_sizes(source, specs);
             if !sizes.is_empty() && sizes.iter().all(|&(width, _)| width < source.0) {
-                let resized =
-                    jpeg::resize_jpeg_rows(bytes, max_pixels, progressive, orientation == 2, &sizes)
-                        .map_err(artwork_error)?;
+                let resized = jpeg::resize_jpeg_rows(
+                    bytes,
+                    max_pixels,
+                    progressive,
+                    orientation == 2,
+                    &sizes,
+                )
+                .map_err(artwork_error)?;
                 let encoded = resized
                     .into_iter()
                     .map(|variant| {

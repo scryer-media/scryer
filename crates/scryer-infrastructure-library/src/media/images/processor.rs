@@ -294,12 +294,10 @@ impl HttpTitleImageProcessor {
                         let pool = tokio::task::spawn_blocking(|| {
                             artwork_pool(host_tier().artwork_workers())
                         })
-                            .await
-                            .map_err(|error| {
-                                AppError::Repository(format!(
-                                    "artwork pool startup failed: {error}"
-                                ))
-                            })??;
+                        .await
+                        .map_err(|error| {
+                            AppError::Repository(format!("artwork pool startup failed: {error}"))
+                        })??;
                         let pool = Arc::new(pool);
                         *slot = Some(pool.clone());
                         pool
@@ -1125,7 +1123,10 @@ mod tests {
 
     #[test]
     fn small_hosts_decode_progressive_rows_in_bands() {
-        assert_eq!(progressive_rows_for(HostTier::Small), ProgressiveRows::Banded);
+        assert_eq!(
+            progressive_rows_for(HostTier::Small),
+            ProgressiveRows::Banded
+        );
         assert_eq!(
             progressive_rows_for(HostTier::Standard),
             ProgressiveRows::WholePlanes

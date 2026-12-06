@@ -89,7 +89,11 @@ mod tests {
             (None, 1, Small),
         ];
         for &(memory, cpus, want) in cases {
-            assert_eq!(host_tier_for(memory, cpus), want, "{memory:?} bytes, {cpus} cores");
+            assert_eq!(
+                host_tier_for(memory, cpus),
+                want,
+                "{memory:?} bytes, {cpus} cores"
+            );
         }
     }
 

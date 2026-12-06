@@ -127,15 +127,22 @@ impl AppUseCase {
             let tier = crate::host_tier::host_tier();
             let cores = std::thread::available_parallelism().map_or(1, |n| n.get());
             let workers = artwork_workers(tier, cores);
-            info!(host_tier = tier.as_str(), workers, "artwork run CPU budget selected");
-            app.services.library.title_image_processor
-                .configure_encoding_workers(workers).await?;
+            info!(
+                host_tier = tier.as_str(),
+                workers, "artwork run CPU budget selected"
+            );
+            app.services
+                .library
+                .title_image_processor
+                .configure_encoding_workers(workers)
+                .await?;
             app.run_artwork_encoding_with_workers(
                 &run,
                 workers,
                 &app.runtime.catalog.artwork_shutdown,
                 &|| app.runtime.environment.now().with_timezone(&Local),
-            ).await
+            )
+            .await
         })
         .await
         .map_err(|error| AppError::Repository(format!("artwork invocation failed: {error}")))?
