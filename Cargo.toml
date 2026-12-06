@@ -116,8 +116,8 @@ proxy-tunnels = { path = "../../../proxy-tunnels/.worktrees/ssh-exec" }
 # block once a commit carries them and the pins in
 # `scryer-interface-transcode-link` name it.
 [patch."https://github.com/scryer-media/scryer-transcode.git"]
-scryer-transcode-command = { path = "../../../scryer-transcode/.worktrees/mapped-storage/crates/command" }
-scryer-transcode-link = { path = "../../../scryer-transcode/.worktrees/mapped-storage/crates/link" }
+scryer-transcode-command = { path = "../../../scryer-transcode/.worktrees/plan-remainder/crates/command" }
+scryer-transcode-link = { path = "../../../scryer-transcode/.worktrees/plan-remainder/crates/link" }
 
 [profile.release]
 lto = "fat"
