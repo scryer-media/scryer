@@ -30,7 +30,7 @@ use std::time::Duration;
 
 use async_trait::async_trait;
 use chrono::{DateTime, Utc};
-use scryer_transcode_command::Os;
+use scryer_transcode_command::{FfmpegRelease, Os};
 use scryer_transcode_link::checkin::FfmpegSource as LinkFfmpegSource;
 use scryer_transcode_link::listings::{self, LISTINGS, Listings, MAX_LISTING, Output, Query};
 use scryer_tunnel::{
@@ -584,6 +584,39 @@ async fn probe_host(
     max_output_bytes: usize,
 ) -> ProbeOutcome {
     let provider = session.provider();
+    // The commands below are POSIX; a host whose scratch folder is not a
+    // POSIX path is not one this supports.
+    if !host.scratch_dir.starts_with('/') {
+        return ProbeOutcome::failed(
+            refusal::HOST_OS_UNSUPPORTED,
+            "SSH transcoding supports hosts with a POSIX shell and scratch folder only.",
+            SshProbeFacts::default(),
+            None,
+        );
+    }
+    if let Err(error) = super::check_scratch_dir_characters(&host.scratch_dir) {
+        return ProbeOutcome::failed(
+            refusal::SCRATCH_DIR_UNSAFE,
+            error.to_string(),
+            SshProbeFacts::default(),
+            None,
+        );
+    }
+    match shell_answers_exactly(provider, max_output_bytes).await {
+        Ok(true) => {}
+        Ok(false) => {
+            return ProbeOutcome::failed(
+                refusal::SHELL_UNSUPPORTED,
+                "A command run on the host did not print exactly what it was given; \
+                 its shell is not POSIX or its startup files print output.",
+                SshProbeFacts::default(),
+                None,
+            );
+        }
+        Err(error) => {
+            return ProbeOutcome::from_capture(error, max_output_bytes, SshProbeFacts::default());
+        }
+    }
     let argv = [host.ffmpeg_path.clone(), "-version".to_string()];
     let ran = match capture(provider, &argv, max_output_bytes).await {
         Ok(ran) => ran,
@@ -640,6 +673,22 @@ async fn probe_host(
             None,
         );
     };
+    // The worker's floor, and its rule that a release it cannot read is
+    // below it.
+    if !FfmpegRelease::from_version_line(&version).is_some_and(FfmpegRelease::meets_floor) {
+        return ProbeOutcome::failed(
+            refusal::FFMPEG_TOO_OLD,
+            format!(
+                "The host's ffmpeg is older than {}, or its release cannot be read.",
+                scryer_transcode_command::FFMPEG_FLOOR
+            ),
+            SshProbeFacts {
+                ffmpeg_version: Some(version),
+                ..SshProbeFacts::default()
+            },
+            None,
+        );
+    }
     let mut facts = SshProbeFacts {
         ffmpeg_version: Some(version),
         capabilities: Some(version_only_capabilities()),
@@ -668,7 +717,14 @@ async fn probe_host(
             facts,
             version_stdout,
         ),
-        ScratchCheck::Writable | ScratchCheck::NotChecked => ProbeOutcome {
+        // Not confirmed is not healthy: nothing is dispatched to it.
+        ScratchCheck::NotChecked => ProbeOutcome::failed(
+            refusal::SCRATCH_DIR_UNVERIFIED,
+            "The probe could not confirm a file can be created in the scratch folder.",
+            facts,
+            version_stdout,
+        ),
+        ScratchCheck::Writable => ProbeOutcome {
             reason: None,
             message: None,
             facts,
@@ -977,6 +1033,31 @@ async fn check_scratch(
         );
     }
     Ok(ScratchCheck::Writable)
+}
+
+/// What the shell check prints: it must come back exactly, with nothing
+/// before or after it.
+const SHELL_TOKEN: &str = "scryer-shell-ok";
+
+/// Whether a trivial command run through the host's login shell prints
+/// exactly [`SHELL_TOKEN`] on standard output. A shell that is not POSIX
+/// misreads the quoted argument vector, and startup files that print add
+/// output around it; either would corrupt a pass's side stream.
+async fn shell_answers_exactly(
+    provider: &SshTunnelProvider,
+    max_output_bytes: usize,
+) -> Result<bool, CaptureError> {
+    let ran = capture(
+        provider,
+        &[
+            "printf".to_string(),
+            "%s".to_string(),
+            SHELL_TOKEN.to_string(),
+        ],
+        max_output_bytes,
+    )
+    .await?;
+    Ok(ran.exit == RemoteExit::Status(0) && ran.stdout == SHELL_TOKEN.as_bytes())
 }
 
 /// Whether `path` is `stem` followed by exactly the characters `mktemp`

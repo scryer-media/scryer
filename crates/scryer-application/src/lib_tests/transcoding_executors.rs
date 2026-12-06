@@ -560,7 +560,7 @@ async fn probing_an_ssh_host_keeps_the_result_for_the_list() {
     }
     let bench = tempfile::tempdir().expect("temp dir");
     let ffmpeg = bench.path().join("fake-ffmpeg");
-    std::fs::write(&ffmpeg, "#!/bin/sh\necho 'ffmpeg version 8.0-synthetic'\n").unwrap();
+    std::fs::write(&ffmpeg, "#!/bin/sh\necho 'ffmpeg version 8.1-synthetic'\n").unwrap();
     std::fs::set_permissions(&ffmpeg, std::fs::Permissions::from_mode(0o755)).unwrap();
     let scratch = bench.path().join("scratch");
     std::fs::create_dir(&scratch).unwrap();
@@ -584,7 +584,7 @@ async fn probing_an_ssh_host_keeps_the_result_for_the_list() {
     assert!(probe.ok(), "{probe:?}");
     assert_eq!(
         probe.facts.ffmpeg_version.as_deref(),
-        Some("ffmpeg version 8.0-synthetic")
+        Some("ffmpeg version 8.1-synthetic")
     );
     let stored = f
         .app

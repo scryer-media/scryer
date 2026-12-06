@@ -169,9 +169,24 @@ pub fn checked_scratch_dir(dir: &str) -> AppResult<String> {
     if dir.chars().count() > MAX_SCRATCH_DIR_CHARS {
         return Err(invalid());
     }
+    check_scratch_dir_characters(dir)?;
     AbsolutePath::parse(dir)
         .map(|path| path.render())
         .map_err(|_| invalid())
+}
+
+/// Refuses a scratch folder holding a character a pass would misread: `%`
+/// (ffmpeg's segment template expands it) or a control character such as a
+/// newline (the segment list is one file name per line). Checked when the
+/// host is saved and again before anything runs in the folder.
+pub fn check_scratch_dir_characters(dir: &str) -> AppResult<()> {
+    if dir.chars().any(|c| c == '%' || c.is_control()) {
+        return Err(AppError::validation_refused(
+            refusal::SCRATCH_DIR_UNSAFE,
+            "The scratch folder must not contain % or control characters.",
+        ));
+    }
+    Ok(())
 }
 
 /// What an SSH pass is given: the host, and its storage mappings.

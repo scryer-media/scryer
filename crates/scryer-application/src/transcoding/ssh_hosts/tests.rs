@@ -50,3 +50,18 @@ fn scratch_dir_is_absolute_and_stored_in_its_own_style() {
         Some(refusal::SCRATCH_DIR_INVALID)
     );
 }
+
+#[test]
+fn a_scratch_dir_a_pass_would_misread_is_refused() {
+    for bad in ["/var/tmp/50%", "/var/tmp/a\nb", "/var/tmp/a\tb"] {
+        assert_eq!(
+            checked_scratch_dir(bad).unwrap_err().validation_reason(),
+            Some(refusal::SCRATCH_DIR_UNSAFE),
+            "{bad:?}"
+        );
+    }
+    assert_eq!(
+        checked_scratch_dir("/var/tmp/scryer scratch").unwrap(),
+        "/var/tmp/scryer scratch"
+    );
+}

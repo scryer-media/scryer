@@ -71,6 +71,21 @@ pub const PROBE_TIMED_OUT: &str = "TRANSCODE_SSH_HOST_PROBE_TIMED_OUT";
 pub const SCRATCH_DIR_MISSING: &str = "TRANSCODE_SSH_HOST_SCRATCH_DIR_MISSING";
 /// The scratch folder exists, and the probe could not create a file in it.
 pub const SCRATCH_DIR_NOT_WRITABLE: &str = "TRANSCODE_SSH_HOST_SCRATCH_DIR_NOT_WRITABLE";
+/// The scratch folder holds a character a pass's file names or segment
+/// list would misread: `%` or a control character such as a newline.
+pub const SCRATCH_DIR_UNSAFE: &str = "TRANSCODE_SSH_HOST_SCRATCH_DIR_UNSAFE";
+/// The probe could not confirm a file can be created in the scratch folder:
+/// `mktemp` printed something other than the file it was asked to make.
+pub const SCRATCH_DIR_UNVERIFIED: &str = "TRANSCODE_SSH_HOST_SCRATCH_DIR_UNVERIFIED";
+/// The host's ffmpeg is older than the oldest release passes run with, or
+/// its release cannot be read from its version line.
+pub const FFMPEG_TOO_OLD: &str = "TRANSCODE_SSH_HOST_FFMPEG_TOO_OLD";
+/// A command run through the host's login shell did not print exactly what
+/// it was given: the shell is not POSIX, or its startup files print output.
+pub const SHELL_UNSUPPORTED: &str = "TRANSCODE_SSH_HOST_SHELL_UNSUPPORTED";
+/// The host is not one SSH transcoding supports yet: its scratch folder is
+/// not a POSIX path (Windows hosts are not supported).
+pub const HOST_OS_UNSUPPORTED: &str = "TRANSCODE_SSH_HOST_OS_UNSUPPORTED";
 /// A remote ffmpeg run was cancelled.
 pub const RUN_CANCELLED: &str = "TRANSCODE_SSH_HOST_RUN_CANCELLED";
 /// Not a refusal: a remote ffmpeg run exited with status 0. Listed so every
@@ -108,6 +123,11 @@ pub const ALL: &[&str] = &[
     PROBE_TIMED_OUT,
     SCRATCH_DIR_MISSING,
     SCRATCH_DIR_NOT_WRITABLE,
+    SCRATCH_DIR_UNSAFE,
+    SCRATCH_DIR_UNVERIFIED,
+    FFMPEG_TOO_OLD,
+    SHELL_UNSUPPORTED,
+    HOST_OS_UNSUPPORTED,
     RUN_CANCELLED,
     RUN_FINISHED,
 ];

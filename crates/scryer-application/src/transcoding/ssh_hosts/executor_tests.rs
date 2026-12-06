@@ -184,7 +184,7 @@ mod unix {
         ProxySshTranscodeExecutor::new(Arc::new(OneProxy(Some(proxy))))
     }
 
-    const VERSION_SCRIPT: &str = "echo 'ffmpeg version 8.0-synthetic Copyright (c) 2000-2026'\n\
+    const VERSION_SCRIPT: &str = "echo 'ffmpeg version 8.1-synthetic Copyright (c) 2000-2026'\n\
          echo 'built with synthetic cc'\n\
          echo 'configuration: --enable-synthetic' >&2";
 
@@ -204,7 +204,7 @@ mod unix {
         assert!(probe.ok(), "{probe:?}");
         assert_eq!(
             probe.facts.ffmpeg_version.as_deref(),
-            Some("ffmpeg version 8.0-synthetic Copyright (c) 2000-2026")
+            Some("ffmpeg version 8.1-synthetic Copyright (c) 2000-2026")
         );
         assert_eq!(probe.facts.scratch, ScratchCheck::Writable);
         // Every listing printed the version text, which names no encoder.
@@ -214,7 +214,12 @@ mod unix {
         // The probe's file is gone and nothing else was made or removed.
         assert!(entries(&scratch).is_empty(), "{:?}", entries(&scratch));
         let commands = server.remote_records().exec_commands;
-        assert!(commands[0].contains("'-version'"), "{commands:?}");
+        // The shell is checked first, then ffmpeg's version.
+        assert!(
+            commands[0].contains("'printf' '%s' 'scryer-shell-ok'"),
+            "{commands:?}"
+        );
+        assert!(commands[1].contains("'-version'"), "{commands:?}");
         assert!(
             commands
                 .iter()
@@ -269,6 +274,54 @@ mod unix {
         assert_eq!(probe.reason.as_deref(), Some(refusal::SCRATCH_DIR_MISSING));
         assert_eq!(probe.facts.scratch, ScratchCheck::Missing);
         assert!(probe.facts.ffmpeg_version.is_some());
+    }
+
+    #[tokio::test]
+    async fn an_ffmpeg_below_the_floor_or_of_unknown_release_is_too_old() {
+        let server = exec_server().await;
+        let ledger = LedgerEntry::new("old");
+        let bench = Bench::new();
+        let scratch = bench.scratch();
+        for (name, line) in [
+            ("old-ffmpeg", "ffmpeg version 8.0.1-synthetic Copyright"),
+            ("git-ffmpeg", "ffmpeg version N-120000-gsynthetic Copyright"),
+        ] {
+            let ffmpeg = bench.script(name, &format!("echo '{line}'"));
+            let host = host(&ledger.0, &ffmpeg, &scratch.to_string_lossy());
+            let probe = bounded(executor(proxy_for(&ledger.0, server.addr())).probe(&host))
+                .await
+                .expect("probe");
+            assert_eq!(
+                probe.reason.as_deref(),
+                Some(refusal::FFMPEG_TOO_OLD),
+                "{line}"
+            );
+            assert_eq!(probe.facts.ffmpeg_version.as_deref(), Some(line));
+            // No listing ran and nothing was made in the scratch folder.
+            assert!(probe.facts.capabilities.is_none());
+        }
+        assert!(entries(&scratch).is_empty(), "{:?}", entries(&scratch));
+        assert!(
+            !server
+                .remote_records()
+                .exec_commands
+                .iter()
+                .any(|line| line.contains("'mktemp'"))
+        );
+    }
+
+    #[tokio::test]
+    async fn a_host_without_a_posix_scratch_folder_is_not_supported() {
+        let server = exec_server().await;
+        let ledger = LedgerEntry::new("windows");
+        let bench = Bench::new();
+        let ffmpeg = bench.script("fake-ffmpeg", VERSION_SCRIPT);
+        let host = host(&ledger.0, &ffmpeg, "C:\\Scratch");
+        let probe = bounded(executor(proxy_for(&ledger.0, server.addr())).probe(&host))
+            .await
+            .expect("probe");
+        assert_eq!(probe.reason.as_deref(), Some(refusal::HOST_OS_UNSUPPORTED));
+        assert!(server.remote_records().exec_commands.is_empty());
     }
 
     #[tokio::test]
@@ -399,7 +452,7 @@ mod unix {
 [ -f "$name" ] && cat "$name"
 exit 0"#;
 
-    const CANNED_VERSION: &str = "ffmpeg version 7.1.1-synthetic Copyright (c) 2000-2026 the FFmpeg developers\n\
+    const CANNED_VERSION: &str = "ffmpeg version 8.1.1-synthetic Copyright (c) 2000-2026 the FFmpeg developers\n\
 built with synthetic cc\n\
 configuration: --enable-gpl --enable-libx265 --enable-libsvtav1 --prefix=/synthetic/prefix\n";
     const CANNED_ENCODERS: &str = "Encoders:\n\

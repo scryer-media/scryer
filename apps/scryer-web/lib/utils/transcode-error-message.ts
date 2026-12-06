@@ -111,6 +111,14 @@ export const TRANSCODE_REFUSAL_KEYS: Readonly<Record<string, string>> = {
     "transcoding.refusal.sshHostScratchDirMissing",
   TRANSCODE_SSH_HOST_SCRATCH_DIR_NOT_WRITABLE:
     "transcoding.refusal.sshHostScratchDirNotWritable",
+  TRANSCODE_SSH_HOST_SCRATCH_DIR_UNSAFE:
+    "transcoding.refusal.sshHostScratchDirUnsafe",
+  TRANSCODE_SSH_HOST_SCRATCH_DIR_UNVERIFIED:
+    "transcoding.refusal.sshHostScratchDirUnverified",
+  TRANSCODE_SSH_HOST_FFMPEG_TOO_OLD: "transcoding.refusal.sshHostFfmpegTooOld",
+  TRANSCODE_SSH_HOST_SHELL_UNSUPPORTED:
+    "transcoding.refusal.sshHostShellUnsupported",
+  TRANSCODE_SSH_HOST_OS_UNSUPPORTED: "transcoding.refusal.sshHostOsUnsupported",
 };
 
 /** Storage mapping refusals whose copy names the mapping and its side. */
