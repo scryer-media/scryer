@@ -16,8 +16,6 @@ pub const EPISODE_MASTER_MAX_WIDTH: u32 = 1280;
 pub const EPISODE_MASTER_MAX_HEIGHT: u32 = 720;
 /// Width of the small copy in-app lists show.
 pub const EPISODE_MASTER_SMALL_WIDTH: u32 = 300;
-/// WebP quality the master and its small copy are encoded at.
-pub const EPISODE_MASTER_WEBP_QUALITY: f32 = 90.0;
 
 /// Where an episode's master stands.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -989,7 +987,7 @@ impl super::AppPosterOverlayServices {
         let image = |bytes, etag| {
             PosterOverlayImageRead::Image(super::PosterOverlayImage {
                 bytes,
-                content_type: "image/webp",
+                content_type: crate::ImageFormat::Webp.content_type(),
                 etag,
             })
         };

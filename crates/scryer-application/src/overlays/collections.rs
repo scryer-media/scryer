@@ -162,6 +162,9 @@ impl LogoChoice {
 /// Labels longer than this are refused.
 pub const MAX_COLLECTION_POSTER_TEXT: usize = 60;
 
+/// Uploaded collection logos larger than this many bytes are refused.
+pub const MAX_COLLECTION_LOGO_BYTES: usize = 2 * 1024 * 1024;
+
 /// The poster a list's settings describe.
 fn poster_request(
     provider: &str,

@@ -51,13 +51,13 @@ use scryer_application::disk::{
 
 use async_trait::async_trait;
 use scryer_application::overlays::{
-    CollectionPosterRequest, ItemArtworkKind, ItemBadgeRenderRequest, OverlayCountdown,
-    OverlayFields, OverlayTemplateShape, PosterCountdownStyle, PosterOverlayEngine,
-    PosterOverlayLayerImage, PosterOverlayPreviewRequest, PosterOverlayRenderRequest,
-    PosterOverlayRendered, PosterOverlayVariant, PushComposeRequest, PushComposeSource,
-    PushImageFormat, PushPixels, PushShape, StoredOriginal,
+    CollectionPosterRequest, ItemArtworkKind, ItemBadgeRenderRequest, MAX_COLLECTION_LOGO_BYTES,
+    OverlayCountdown, OverlayFields, OverlayTemplateShape, PosterCountdownStyle,
+    PosterOverlayEngine, PosterOverlayLayerImage, PosterOverlayPreviewRequest,
+    PosterOverlayRenderRequest, PosterOverlayRendered, PosterOverlayVariant, PushComposeRequest,
+    PushComposeSource, PushImageFormat, PushPixels, PushShape, StoredOriginal,
 };
-use scryer_application::{AppError, AppResult};
+use scryer_application::{AppError, AppResult, ImageFormat};
 
 use super::render::{
     self, BUILTIN_TEMPLATE, COUNTDOWN_BADGE_TEMPLATE, COUNTDOWN_BOOKMARK_TEMPLATE,
@@ -125,32 +125,20 @@ impl OverlayEngine {
     /// `data_dir` is Scryer's data directory; the engine owns
     /// `data_dir/overlays`.
     pub fn new(data_dir: &Path, fetcher: Arc<dyn OverlaySourceFetch>) -> AppResult<Self> {
-        Ok(Self::with_processor(
-            data_dir,
-            fetcher,
-            HttpTitleImageProcessor::shared(),
-        ))
-    }
-
-    pub fn with_http_fetch(data_dir: &Path) -> AppResult<Self> {
-        Self::new(data_dir, Arc::new(HttpOverlaySourceFetch::default()))
-    }
-
-    pub(crate) fn with_processor(
-        data_dir: &Path,
-        fetcher: Arc<dyn OverlaySourceFetch>,
-        processor: HttpTitleImageProcessor,
-    ) -> Self {
-        Self {
+        Ok(Self {
             root: data_dir.join("overlays"),
             renderer: OverlayRenderer::new(),
             fetcher,
-            processor,
+            processor: HttpTitleImageProcessor::shared(),
             request_renders: Arc::new(tokio::sync::Semaphore::new(request_render_slots(
                 std::thread::available_parallelism().map_or(1, |n| n.get()),
             ))),
             swept: tokio::sync::OnceCell::new(),
-        }
+        })
+    }
+
+    pub fn with_http_fetch(data_dir: &Path) -> AppResult<Self> {
+        Self::new(data_dir, Arc::new(HttpOverlaySourceFetch::default()))
     }
 
     /// Wait until the crash-leftover sweep has run, running it on the first
@@ -254,11 +242,6 @@ const COLLECTION_LOGOS_DIR: &str = "collection-logos";
 const OUTPUT_DIR: &str = "output";
 /// Captured season and episode images, one directory per connection.
 const ITEM_ORIGINALS_DIR: &str = "item-originals";
-
-/// Title ids become path components, so only a conservative character set is
-/// accepted. Anything else is refused before a path is built.
-/// Uploaded collection logos larger than this are refused.
-pub const MAX_COLLECTION_LOGO_BYTES: usize = 2 * 1024 * 1024;
 
 /// A list subscription id usable as a file name: the same rule as title ids.
 fn checked_collection_id(subscription_id: &str) -> AppResult<&str> {
@@ -892,7 +875,7 @@ impl PosterOverlayEngine for OverlayEngine {
                     &countdown_svg,
                     &values,
                 )?,
-                content_type: "image/png",
+                content_type: ImageFormat::Png.content_type(),
             })
         })
         .await

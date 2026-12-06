@@ -49,19 +49,21 @@ use scryer_application::disk::{
 };
 use scryer_application::overlays::{
     EPISODE_MASTER_MAX_HEIGHT, EPISODE_MASTER_MAX_WIDTH, EPISODE_MASTER_SMALL_WIDTH,
-    EPISODE_MASTER_WEBP_QUALITY, EpisodeMasterFileRef, EpisodeMasterFiles, EpisodeMasterImage,
-    EpisodeMasterListing, EpisodeMasterMade, EpisodeMasterRemoval, EpisodeMasterSweep,
-    EpisodeMasterVariant, fit_within,
+    EpisodeMasterFileRef, EpisodeMasterFiles, EpisodeMasterImage, EpisodeMasterListing,
+    EpisodeMasterMade, EpisodeMasterRemoval, EpisodeMasterSweep, EpisodeMasterVariant, fit_within,
 };
 use scryer_application::{AppError, AppResult, HashDomain, blake3_identity_hex_of_bytes};
 
 use super::engine::{HttpOverlaySourceFetch, OverlaySourceFetch, is_staging_name, write_atomic};
 use super::render::{OverlayRenderer, marker_exif};
 use super::template::EPISODE_BUILTIN_TEMPLATE;
+use crate::media::images::encode_policy::{
+    EPISODE_MASTER_WEBP_CHROMA, EPISODE_MASTER_WEBP_QUALITY,
+};
 use crate::media::images::pixels::{artwork_error, load};
 use crate::media::images::processor::HttpTitleImageProcessor;
 use scryer_image_processing::artwork::{resize, scaled_height};
-use scryer_image_processing::codec::webp::{WebpChroma, encode_webp_lossy};
+use scryer_image_processing::codec::webp::encode_webp_lossy;
 use scryer_image_processing::{Rgba8, Rgba8View};
 
 const EPISODES_DIR: &str = "episodes";
@@ -242,7 +244,7 @@ fn encode_episode_webp(image: Rgba8View<'_>, exif: Option<&[u8]>) -> AppResult<V
         image.width(),
         image.height(),
         EPISODE_MASTER_WEBP_QUALITY,
-        WebpChroma::Standard,
+        EPISODE_MASTER_WEBP_CHROMA,
         exif,
     )
     .map_err(artwork_error)

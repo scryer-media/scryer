@@ -7,12 +7,13 @@ use scryer_application::AppError;
 use scryer_application::overlays::reasons;
 use scryer_application::overlays::{
     CHANNEL_LAYOUTS, EpisodeMasterLibraryCounts, ItemArtworkKind, ItemBadgeCounts, LogoChoice,
-    OverlayAudio, OverlayDiskEstimate, OverlayDiskUsage, OverlayHdr, OverlayResolution,
-    OverlaySampleValues, OverlaySeriesStatus, OverlaySource, OverlayTemplateShape,
-    OverlayVideoCodec, PlexCollectionListStatus, PosterCountdownStyle, PosterOverlayLibraryConfig,
-    PosterOverlayOverview, PosterOverlayPassProgress, PosterOverlayPreviewChoice,
-    PosterOverlaySettings, PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushTarget,
-    TEMPLATE_FIELDS, TEMPLATE_SPEC_VERSION, episode_overlays_offered,
+    MAX_COLLECTION_LOGO_BYTES, MAX_COLLECTION_POSTER_TEXT, OverlayAudio, OverlayDiskEstimate,
+    OverlayDiskUsage, OverlayHdr, OverlayResolution, OverlaySampleValues, OverlaySeriesStatus,
+    OverlaySource, OverlayTemplateShape, OverlayVideoCodec, PlexCollectionListStatus,
+    PosterCountdownStyle, PosterOverlayLibraryConfig, PosterOverlayOverview,
+    PosterOverlayPassProgress, PosterOverlayPreviewChoice, PosterOverlaySettings,
+    PosterOverlayStatusCounts, PosterOverlayTemplate, PosterPushTarget, TEMPLATE_FIELDS,
+    TEMPLATE_SPEC_VERSION, episode_overlays_offered,
 };
 use scryer_domain::{MediaFacet, MediaServerProvider};
 
@@ -35,6 +36,27 @@ pub struct OverlaySettingsPayload {
     pub countdown_template_id: Option<ID>,
     /// The built-in countdown drawn when no custom template is chosen.
     pub countdown_style: PosterCountdownStyleValue,
+}
+
+/// Limits the server enforces on overlay input, so a client can bound its
+/// fields to the same values. Constants: reading them reads nothing else.
+#[derive(SimpleObject, Clone)]
+#[graphql(name = "OverlayLimits")]
+pub struct OverlayLimitsPayload {
+    /// The most characters a collection poster label may have.
+    pub collection_poster_text_max_chars: i32,
+    /// The most bytes an uploaded collection poster logo may have.
+    pub collection_logo_max_bytes: i32,
+}
+
+impl OverlayLimitsPayload {
+    pub fn current() -> Self {
+        Self {
+            collection_poster_text_max_chars: i32::try_from(MAX_COLLECTION_POSTER_TEXT)
+                .unwrap_or(i32::MAX),
+            collection_logo_max_bytes: i32::try_from(MAX_COLLECTION_LOGO_BYTES).unwrap_or(i32::MAX),
+        }
+    }
 }
 
 /// A built-in "leaving in N days" countdown.

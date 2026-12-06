@@ -14,9 +14,7 @@ mod template;
 mod tests;
 
 #[cfg(feature = "image-processing")]
-pub use engine::{
-    HttpOverlaySourceFetch, MAX_COLLECTION_LOGO_BYTES, OverlayEngine, OverlaySourceFetch,
-};
+pub use engine::{HttpOverlaySourceFetch, OverlayEngine, OverlaySourceFetch};
 #[cfg(feature = "image-processing")]
 pub use episode_masters::EpisodeMasterEngine;
 #[cfg(all(test, feature = "image-processing"))]

@@ -23,13 +23,15 @@ use scryer_application::{AppError, AppResult, TitleImageVariantSpec};
 
 use super::template;
 use crate::media::images::encode_policy::{
-    OVERLAY_MASTER_AVIF_QUALITY, OVERLAY_MASTER_AVIF_SPEED, POSTER_AVIF_QUALITY, POSTER_AVIF_SPEED,
-    PUSHED_WEBP_QUALITY, TEMPLATE_PREVIEW_WEBP_QUALITY,
+    COLLECTION_LOGO_PNG_COMPRESSION, COUNTDOWN_LAYER_PNG_COMPRESSION, OVERLAY_MASTER_AVIF_QUALITY,
+    OVERLAY_MASTER_AVIF_SPEED, POSTER_AVIF_QUALITY, POSTER_AVIF_SPEED, PUSHED_PNG_COMPRESSION,
+    PUSHED_WEBP_CHROMA, PUSHED_WEBP_QUALITY, TEMPLATE_PREVIEW_WEBP_CHROMA,
+    TEMPLATE_PREVIEW_WEBP_QUALITY,
 };
 use crate::media::images::pixels::{self, artwork_error, load_premultiplied};
 use crate::media::images::sniff::{ImageFormat, sniff};
 use scryer_image_processing::codec::webp;
-use scryer_image_processing::png::{PngCompression, encode_png_with};
+use scryer_image_processing::png::encode_png_with;
 use scryer_image_processing::{Rgba8, Rgba8View, alpha, artwork};
 
 /// Inter Bold, SIL Open Font License 1.1: `assets/overlays/Inter-OFL.txt`.
@@ -414,7 +416,7 @@ fn demultiplied(pixmap: &tiny_skia::Pixmap) -> AppResult<Rgba8> {
 
 /// A PNG made for serving on request, not for keeping: fast compression.
 fn encode_png_fast(image: &Rgba8) -> AppResult<Vec<u8>> {
-    encode_png_with(image.view(), PngCompression::Fast, None)
+    encode_png_with(image.view(), COUNTDOWN_LAYER_PNG_COMPRESSION, None)
         .map_err(|error| AppError::Repository(format!("failed to encode countdown: {error}")))
 }
 
@@ -610,7 +612,7 @@ pub(crate) fn encode_image(
     let exif = marker.map(marker_exif);
     match format {
         PushImageFormat::Png => {
-            encode_png_with(image, PngCompression::High, exif.as_deref()).map_err(artwork_error)
+            encode_png_with(image, PUSHED_PNG_COMPRESSION, exif.as_deref()).map_err(artwork_error)
         }
         PushImageFormat::Webp => {
             let packed;
@@ -626,7 +628,7 @@ pub(crate) fn encode_image(
                 image.width(),
                 image.height(),
                 PUSHED_WEBP_QUALITY,
-                webp::WebpChroma::Standard,
+                PUSHED_WEBP_CHROMA,
                 exif.as_deref(),
             )
             .map_err(artwork_error)
@@ -650,7 +652,7 @@ fn encode_preview(image: Rgba8View<'_>) -> AppResult<Vec<u8>> {
         image.width(),
         image.height(),
         TEMPLATE_PREVIEW_WEBP_QUALITY,
-        webp::WebpChroma::Standard,
+        TEMPLATE_PREVIEW_WEBP_CHROMA,
         None,
     )
     .map_err(artwork_error)
@@ -983,7 +985,7 @@ pub fn normalize_collection_logo(bytes: &[u8]) -> AppResult<Vec<u8>> {
         );
         image = resized(image, width, height)?;
     }
-    encode_png_with(image.view(), PngCompression::Balanced, None)
+    encode_png_with(image.view(), COLLECTION_LOGO_PNG_COMPRESSION, None)
         .map_err(|error| AppError::Repository(format!("could not store the logo: {error}")))
 }
 
@@ -1168,6 +1170,7 @@ mod stage_measure {
 
     use super::*;
     use scryer_image_processing::codec::avif_decode::{AlphaOutput, decode_avif};
+    use scryer_image_processing::png::PngCompression;
     const PIXEL_LIMIT: u64 = scryer_image_processing::limits::MAX_SOURCE_PIXELS;
 
     const RUNS: usize = 15;

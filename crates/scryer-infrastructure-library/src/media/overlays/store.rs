@@ -204,8 +204,8 @@ fn item_kind(value: &str) -> AppResult<ItemArtworkKind> {
     })
 }
 
-/// A stored pushed format. Older releases stored formats that are no longer
-/// pushed; those read as no remembered format, so the next push picks one.
+/// A stored pushed format, or `None` for a value that names no format
+/// pushed now, so the next push picks one.
 fn stored_push_format(value: Option<String>) -> Option<PushImageFormat> {
     value.as_deref().and_then(PushImageFormat::parse)
 }

@@ -2064,27 +2064,13 @@ mod tests {
             Ok(())
         }
 
+        /// No test here pages cached JPEGs; the store's own tests cover it.
         async fn list_cached_jpegs(
             &self,
-            limit: usize,
-            after: Option<(&str, &str)>,
+            _limit: usize,
+            _after: Option<(&str, &str)>,
         ) -> AppResult<Vec<ImageProxyCacheEntryRecord>> {
-            let mut entries = self
-                .cache_entries
-                .lock()
-                .expect("cache entries lock")
-                .iter()
-                .filter(|entry| entry.content_type == "image/jpeg")
-                .filter(|entry| {
-                    after.is_none_or(|after| (entry.token.as_str(), entry.variant.as_str()) > after)
-                })
-                .cloned()
-                .collect::<Vec<_>>();
-            entries.sort_by(|left, right| {
-                (&left.token, &left.variant).cmp(&(&right.token, &right.variant))
-            });
-            entries.truncate(limit);
-            Ok(entries)
+            Ok(Vec::new())
         }
 
         async fn list_image_proxy_cache_entries_lru(

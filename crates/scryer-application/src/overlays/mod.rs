@@ -27,8 +27,9 @@ pub use collection_order::{
     MAX_LISTS_PER_PROVIDER, PROVIDER_SLOTS, sort_number, sort_title as collection_sort_title,
 };
 pub use collections::{
-    LogoChoice, MAX_COLLECTION_POSTER_TEXT, PlexCollectionCounts, PlexCollectionListStatus,
-    PlexCollectionSource, parse_poster_colour, provider_poster_colour, provider_poster_logo,
+    LogoChoice, MAX_COLLECTION_LOGO_BYTES, MAX_COLLECTION_POSTER_TEXT, PlexCollectionCounts,
+    PlexCollectionListStatus, PlexCollectionSource, parse_poster_colour, provider_poster_colour,
+    provider_poster_logo,
 };
 pub use dated::MAX_COUNTDOWN_LAYER_SIDE;
 pub use disk_estimate::{
@@ -37,13 +38,12 @@ pub use disk_estimate::{
 };
 pub use episode_masters::{
     EPISODE_MASTER_MAX_HEIGHT, EPISODE_MASTER_MAX_WIDTH, EPISODE_MASTER_SMALL_WIDTH,
-    EPISODE_MASTER_WEBP_QUALITY, EpisodeMasterCandidate, EpisodeMasterCleanup,
-    EpisodeMasterCountParts, EpisodeMasterDueRetry, EpisodeMasterFetch, EpisodeMasterFileRef,
-    EpisodeMasterFiles, EpisodeMasterImage, EpisodeMasterLibraryCounts, EpisodeMasterListing,
-    EpisodeMasterMade, EpisodeMasterOutcome, EpisodeMasterPassCounts, EpisodeMasterRemoval,
-    EpisodeMasterRequest, EpisodeMasterScope, EpisodeMasterServed, EpisodeMasterState,
-    EpisodeMasterSweep, EpisodeMasterVariant, EpisodeOverlayCandidate, EpisodeOverlayRender,
-    episode_still_fetch_url, still_arrived,
+    EpisodeMasterCandidate, EpisodeMasterCleanup, EpisodeMasterCountParts, EpisodeMasterDueRetry,
+    EpisodeMasterFetch, EpisodeMasterFileRef, EpisodeMasterFiles, EpisodeMasterImage,
+    EpisodeMasterLibraryCounts, EpisodeMasterListing, EpisodeMasterMade, EpisodeMasterOutcome,
+    EpisodeMasterPassCounts, EpisodeMasterRemoval, EpisodeMasterRequest, EpisodeMasterScope,
+    EpisodeMasterServed, EpisodeMasterState, EpisodeMasterSweep, EpisodeMasterVariant,
+    EpisodeOverlayCandidate, EpisodeOverlayRender, episode_still_fetch_url, still_arrived,
 };
 pub use fields::{
     CHANNEL_LAYOUTS, EDITION_LABEL_SEPARATOR, EDITION_TOKEN_SEPARATOR, MAX_COUNTDOWN_DAYS,

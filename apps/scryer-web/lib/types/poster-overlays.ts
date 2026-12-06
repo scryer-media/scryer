@@ -8,6 +8,12 @@ export type OverlaySettings = {
   countdownStyle: PosterCountdownStyle;
 };
 
+/** Limits the server enforces on overlay and collection poster input. */
+export type OverlayLimits = {
+  collectionPosterTextMaxChars: number;
+  collectionLogoMaxBytes: number;
+};
+
 /** The built-in "leaving in N days" countdowns, as the server names them. */
 export type PosterCountdownStyle =
   "CORNER_RIBBON" | "CORNER_RIBBON_LEFT" | "FLAG" | "BOOKMARK" | "BADGE";

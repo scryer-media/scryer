@@ -6,9 +6,9 @@ use async_trait::async_trait;
 use image::{ImageFormat, Rgb, RgbImage};
 use scryer_application::AppResult;
 use scryer_application::overlays::{
-    MAX_PUSH_BYTES, OverlayFields, OverlayMediaFacts, PosterCountdownStyle, PosterOverlayEngine,
-    PosterOverlayRenderRequest, PosterOverlayVariant, PushComposeRequest, PushComposeSource,
-    PushImageFormat, PushShape, reasons,
+    MAX_COLLECTION_LOGO_BYTES, MAX_PUSH_BYTES, OverlayFields, OverlayMediaFacts,
+    PosterCountdownStyle, PosterOverlayEngine, PosterOverlayRenderRequest, PosterOverlayVariant,
+    PushComposeRequest, PushComposeSource, PushImageFormat, PushShape, reasons,
 };
 
 use super::render::{

@@ -869,8 +869,11 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     // `overlayEpisodeMasters`: 226->228.
     assert!(query_field_names.contains(&"overlayDiskEstimate"));
     assert!(query_field_names.contains(&"overlayEpisodeMasters"));
+    // The overlay settings and collection posters read the server's input
+    // limits through `overlayLimits`: 228->229.
+    assert!(query_field_names.contains(&"overlayLimits"));
     assert_eq!(
-        query_field_count, 228,
+        query_field_count, 229,
         "query fields: {query_field_names:?}"
     );
     // First-class proxies (WP4) add one mutation, resetProxyHostKey: SSH host
@@ -1869,9 +1872,14 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
         public_type_names.contains(&"OverlayTemplateShape"),
         "missing type OverlayTemplateShape"
     );
+    // Overlay input limits add OverlayLimits: 1179->1180.
+    assert!(
+        public_type_names.contains(&"OverlayLimits"),
+        "missing type OverlayLimits"
+    );
     assert_eq!(
         public_types.len(),
-        1179,
+        1180,
         "public types: {public_type_names:?}"
     );
     // Bad-media reports add MediaIssuePayload and
@@ -1916,7 +1924,8 @@ async fn graphql_introspection_schema_census_matches_contract_baseline() {
     }
     // Toast history adds three objects and the poster countdown style one:
     // OBJECT 618->622. Episode overlays add three objects: 622->625.
-    assert_eq!(kind_count("OBJECT"), 625);
+    // Overlay input limits add one: 625->626.
+    assert_eq!(kind_count("OBJECT"), 626);
     // Library roots are no longer sent by path: UpdateLibraryPathsInput and
     // RootFolderInput are gone (-2). EpisodeSubtitleSearchInput arrived
     // without a census update (+1).

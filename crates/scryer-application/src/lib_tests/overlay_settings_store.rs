@@ -21,6 +21,11 @@ pub(crate) struct SettingsOnlyOverlayStore {
     pub(crate) libraries: Mutex<Vec<PosterOverlayLibraryConfig>>,
     /// Templates `get_template` answers from.
     pub(crate) templates: Mutex<Vec<PosterOverlayTemplate>>,
+    /// Templates read, counted as each read starts.
+    pub(crate) template_reads: std::sync::atomic::AtomicUsize,
+    /// When set, each template read waits for a permit of this gate after
+    /// it has read the template, so a test can hold reads in flight.
+    pub(crate) template_read_gate: Mutex<Option<std::sync::Arc<tokio::sync::Semaphore>>>,
     /// Titles and episodes with a file, per library.
     pub(crate) library_sizes: Mutex<std::collections::HashMap<String, (u64, u64)>>,
     /// Count statements read, so a test can tell which parts were read.
@@ -295,21 +300,34 @@ impl PosterOverlayRepository for SettingsOnlyOverlayStore {
     }
 
     async fn get_template(&self, template_id: &str) -> AppResult<Option<PosterOverlayTemplate>> {
-        Ok(self
+        self.template_reads
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let read = self
             .templates
             .lock()
             .expect("templates")
             .iter()
             .find(|template| template.id == template_id)
-            .cloned())
+            .cloned();
+        let gate = self.template_read_gate.lock().expect("gate").clone();
+        if let Some(gate) = gate {
+            gate.acquire().await.expect("gate stays open").forget();
+        }
+        Ok(read)
     }
 
     async fn save_template(&self, template: &PosterOverlayTemplate) -> AppResult<()> {
-        unimplemented!("only settings are stored")
+        let mut templates = self.templates.lock().expect("templates");
+        templates.retain(|kept| kept.id != template.id);
+        templates.push(template.clone());
+        Ok(())
     }
 
     async fn delete_template(&self, template_id: &str) -> AppResult<bool> {
-        unimplemented!("only settings are stored")
+        let mut templates = self.templates.lock().expect("templates");
+        let before = templates.len();
+        templates.retain(|kept| kept.id != template_id);
+        Ok(templates.len() != before)
     }
 
     async fn load_inputs_many(&self, title_ids: &[String]) -> AppResult<Vec<PosterOverlayInputs>> {
@@ -865,7 +883,7 @@ impl PosterOverlayEngine for UnusedOverlayEngine {
     }
 
     fn validate_template(&self, svg: &str) -> AppResult<()> {
-        unimplemented!("no poster is rendered")
+        Ok(())
     }
 
     fn builtin_template(&self) -> &'static str {
@@ -1090,4 +1108,179 @@ async fn the_current_countdown_template_follows_the_saved_settings() {
         &*rechosen,
         UnusedOverlayEngine.countdown_style_template(PosterCountdownStyle::default())
     );
+}
+
+fn template_reads(store: &SettingsOnlyOverlayStore) -> usize {
+    store
+        .template_reads
+        .load(std::sync::atomic::Ordering::SeqCst)
+}
+
+/// Poll `future` once, the way an executor would before it waits.
+fn poll_once<F: std::future::Future>(future: std::pin::Pin<&mut F>) -> std::task::Poll<F::Output> {
+    future.poll(&mut std::task::Context::from_waker(std::task::Waker::noop()))
+}
+
+/// A store holding `countdown-1` and settings that choose it, with its
+/// template reads held at a closed gate.
+fn gated_countdown_store() -> (
+    std::sync::Arc<SettingsOnlyOverlayStore>,
+    std::sync::Arc<tokio::sync::Semaphore>,
+) {
+    let store = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
+    *store.templates.lock().expect("templates") =
+        vec![countdown_template("countdown-1", "<svg id=\"first\"/>")];
+    let gate = std::sync::Arc::new(tokio::sync::Semaphore::new(0));
+    *store.template_read_gate.lock().expect("gate") = Some(gate.clone());
+    (store, gate)
+}
+
+fn choosing_countdown_1() -> PosterOverlaySettings {
+    PosterOverlaySettings {
+        countdown_template_id: Some("countdown-1".into()),
+        ..PosterOverlaySettings::default()
+    }
+}
+
+#[tokio::test]
+async fn misses_that_arrive_together_read_the_countdown_template_once() {
+    let (store, gate) = gated_countdown_store();
+    let overlays = settings_only_overlays(store.clone());
+    let chosen = choosing_countdown_1();
+
+    let mut first = std::pin::pin!(overlays.countdown_template_for(&chosen));
+    let mut second = std::pin::pin!(overlays.countdown_template_for(&chosen));
+    // The first miss reads and waits at the gate; the second waits for it
+    // instead of reading too.
+    assert!(poll_once(first.as_mut()).is_pending());
+    assert_eq!(template_reads(&store), 1);
+    assert!(poll_once(second.as_mut()).is_pending());
+    assert_eq!(template_reads(&store), 1);
+
+    gate.add_permits(1);
+    let (first, second) = crate::test_wait::within_deadline("both misses resolve", async {
+        tokio::join!(first, second)
+    })
+    .await;
+    assert_eq!(&*first.expect("resolved"), "<svg id=\"first\"/>");
+    assert_eq!(&*second.expect("resolved"), "<svg id=\"first\"/>");
+    assert_eq!(template_reads(&store), 1);
+}
+
+#[tokio::test]
+async fn a_resolve_that_raced_a_forget_is_not_kept() {
+    let (store, gate) = gated_countdown_store();
+    let overlays = settings_only_overlays(store.clone());
+    let chosen = choosing_countdown_1();
+
+    let mut raced = std::pin::pin!(overlays.countdown_template_for(&chosen));
+    assert!(poll_once(raced.as_mut()).is_pending());
+    assert_eq!(template_reads(&store), 1);
+
+    // The template changes and the services are told while the read is in
+    // flight; the read still answers with what it read.
+    store.templates.lock().expect("templates")[0].svg = "<svg id=\"second\"/>".into();
+    overlays.forget_countdown_template();
+    *store.template_read_gate.lock().expect("gate") = None;
+    gate.add_permits(1);
+    let raced = crate::test_wait::within_deadline("the raced resolve ends", raced).await;
+    assert_eq!(&*raced.expect("resolved"), "<svg id=\"first\"/>");
+
+    // What it read was not kept over the newer generation.
+    let next = overlays
+        .countdown_template_for(&chosen)
+        .await
+        .expect("resolved");
+    assert_eq!(&*next, "<svg id=\"second\"/>");
+    assert_eq!(template_reads(&store), 2);
+}
+
+/// An app whose overlay settings choose `countdown-1`, with that template
+/// already resolved once.
+async fn app_with_resolved_countdown() -> (
+    crate::AppUseCase,
+    scryer_domain::User,
+    std::sync::Arc<SettingsOnlyOverlayStore>,
+) {
+    let (app, user) = super::bootstrap();
+    let store = std::sync::Arc::new(SettingsOnlyOverlayStore::default());
+    *store.templates.lock().expect("templates") =
+        vec![countdown_template("countdown-1", "<svg id=\"first\"/>")];
+    *store.settings.lock().expect("settings") = choosing_countdown_1();
+    let overlays = settings_only_overlays(store.clone());
+    let app = app.with_test_overrides(|services| services.with_poster_overlays(Some(overlays)));
+    let resolved = app
+        .poster_overlays()
+        .expect("overlays are wired")
+        .current_countdown_template()
+        .await
+        .expect("resolved");
+    assert_eq!(&*resolved, "<svg id=\"first\"/>");
+    (app, user, store)
+}
+
+async fn resolve_countdown(app: &crate::AppUseCase) -> std::sync::Arc<str> {
+    app.poster_overlays()
+        .expect("overlays are wired")
+        .countdown_template_for(&choosing_countdown_1())
+        .await
+        .expect("resolved")
+}
+
+#[tokio::test]
+async fn saving_overlay_settings_resolves_the_countdown_template_again() {
+    let (app, user, store) = app_with_resolved_countdown().await;
+    store.templates.lock().expect("templates")[0].svg = "<svg id=\"second\"/>".into();
+    let reads_before = template_reads(&store);
+
+    app.update_poster_overlay_settings(
+        &user,
+        PosterOverlaySettings::default().reconcile_interval_seconds,
+        None,
+        None,
+        None,
+    )
+    .await
+    .expect("settings saved");
+
+    assert_eq!(&*resolve_countdown(&app).await, "<svg id=\"second\"/>");
+    assert_eq!(template_reads(&store), reads_before + 1);
+}
+
+#[tokio::test]
+async fn saving_a_poster_template_resolves_the_countdown_template_again() {
+    let (app, user, store) = app_with_resolved_countdown().await;
+
+    app.save_poster_overlay_template(
+        &user,
+        Some("countdown-1"),
+        "Fixture countdown-1",
+        "<svg id=\"second\"/>",
+        None,
+    )
+    .await
+    .expect("template saved");
+    let reads_before = template_reads(&store);
+
+    assert_eq!(&*resolve_countdown(&app).await, "<svg id=\"second\"/>");
+    assert_eq!(template_reads(&store), reads_before + 1);
+}
+
+#[tokio::test]
+async fn deleting_a_poster_template_resolves_the_countdown_template_again() {
+    let (app, user, store) = app_with_resolved_countdown().await;
+
+    let deleted = app
+        .delete_poster_overlay_template(&user, "countdown-1")
+        .await
+        .expect("template deleted");
+    assert!(deleted);
+    let reads_before = template_reads(&store);
+
+    // The named template is gone, so the built-in style is drawn.
+    assert_eq!(
+        &*resolve_countdown(&app).await,
+        UnusedOverlayEngine.countdown_style_template(PosterCountdownStyle::default())
+    );
+    assert_eq!(template_reads(&store), reads_before + 1);
 }

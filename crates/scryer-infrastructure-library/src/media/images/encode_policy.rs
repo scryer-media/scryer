@@ -4,6 +4,7 @@
 
 use scryer_application::TitleImageKind;
 use scryer_image_processing::codec::webp::WebpChroma;
+use scryer_image_processing::png::PngCompression;
 
 /// Title posters, their width copies and the overlay copies the UI serves
 /// and media servers receive. Their size matters, so they take the slower,
@@ -25,10 +26,28 @@ pub(crate) const OVERLAY_MASTER_AVIF_QUALITY: u8 = POSTER_AVIF_QUALITY;
 /// Lossy WebP for poster copies pushed to media servers and for images
 /// drawn for one request.
 pub(crate) const PUSHED_WEBP_QUALITY: f32 = 90.0;
+/// Chroma conversion of a pushed or per-request WebP.
+pub(crate) const PUSHED_WEBP_CHROMA: WebpChroma = WebpChroma::Standard;
+/// Lossless PNG for a poster copy pushed to a media server that refuses
+/// WebP: it is sent and kept, so it takes the smallest encode.
+pub(crate) const PUSHED_PNG_COMPRESSION: PngCompression = PngCompression::High;
 
 /// Lossy WebP for the template editor's previews, which are shown once and
 /// never stored.
 pub(crate) const TEMPLATE_PREVIEW_WEBP_QUALITY: f32 = 70.0;
+/// Chroma conversion of a template editor preview.
+pub(crate) const TEMPLATE_PREVIEW_WEBP_CHROMA: WebpChroma = WebpChroma::Standard;
+
+/// Lossy WebP for episode masters and their small copies.
+pub(crate) const EPISODE_MASTER_WEBP_QUALITY: f32 = 90.0;
+/// Chroma conversion of an episode master and its small copy.
+pub(crate) const EPISODE_MASTER_WEBP_CHROMA: WebpChroma = WebpChroma::Standard;
+
+/// PNG for a countdown layer drawn for one request and not kept.
+pub(crate) const COUNTDOWN_LAYER_PNG_COMPRESSION: PngCompression = PngCompression::Fast;
+
+/// PNG for an uploaded collection logo as stored.
+pub(crate) const COLLECTION_LOGO_PNG_COMPRESSION: PngCompression = PngCompression::Balanced;
 
 /// Lossy WebP for a proxied discovery image re-encoded from its cached JPEG.
 pub(crate) const PROXY_WEBP_QUALITY: f32 = 70.0;
@@ -56,7 +75,14 @@ mod tests {
             (6, 85)
         );
         assert_eq!(PUSHED_WEBP_QUALITY, 90.0);
+        assert_eq!(PUSHED_WEBP_CHROMA, WebpChroma::Standard);
+        assert_eq!(PUSHED_PNG_COMPRESSION, PngCompression::High);
         assert_eq!(TEMPLATE_PREVIEW_WEBP_QUALITY, 70.0);
+        assert_eq!(TEMPLATE_PREVIEW_WEBP_CHROMA, WebpChroma::Standard);
+        assert_eq!(EPISODE_MASTER_WEBP_QUALITY, 90.0);
+        assert_eq!(EPISODE_MASTER_WEBP_CHROMA, WebpChroma::Standard);
+        assert_eq!(COUNTDOWN_LAYER_PNG_COMPRESSION, PngCompression::Fast);
+        assert_eq!(COLLECTION_LOGO_PNG_COMPRESSION, PngCompression::Balanced);
         assert_eq!(PROXY_WEBP_QUALITY, 70.0);
         assert_eq!(PROXY_WEBP_CHROMA, WebpChroma::Sharp);
         assert_eq!(title_artwork_avif(TitleImageKind::Poster), (4, 85));

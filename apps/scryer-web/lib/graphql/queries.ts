@@ -6771,8 +6771,7 @@ export const manualImportVerdictsQuery = `query ManualImportVerdicts($selectionI
   }
 }`;
 
-const OVERLAY_PASS_FIELDS =
-  "queued running total processed rendered failed";
+const OVERLAY_PASS_FIELDS = "queued running total processed rendered failed";
 
 const OVERLAY_COUNTS_FIELDS = "enabledTitles rendered failed noArtwork";
 
@@ -6826,6 +6825,16 @@ export const plexCollectionListsQuery = `query PlexCollectionLists {
     posterEnabled posterBackground posterText posterLogoAvailable
     posterLogoSource posterCustomLogo
   }
+}`;
+
+/** Mirrored lists for the collection poster settings, with the server's limits on their fields. */
+export const collectionPostersQuery = `query CollectionPosters {
+  plexCollectionLists {
+    subscriptionId name enabled provider
+    posterEnabled posterBackground posterText posterLogoAvailable
+    posterLogoSource posterCustomLogo
+  }
+  overlayLimits { collectionPosterTextMaxChars collectionLogoMaxBytes }
 }`;
 
 export const previewPlexCollectionPosterQuery = `query PreviewPlexCollectionPoster($input: PlexCollectionPosterInput!) {

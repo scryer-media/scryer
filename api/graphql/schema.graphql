@@ -24722,7 +24722,8 @@ type MutationRoot {
 		input: PlexCollectionPosterInput!
 	): Boolean!
 	"""
-	Upload a PNG, JPEG or WebP image (at most 2 MB) as a mirrored list's
+	Upload a PNG, JPEG or WebP image (at most
+	`overlayLimits.collectionLogoMaxBytes`) as a mirrored list's
 	collection poster logo, replacing any earlier one, then sync. Choose
 	it with `logoSource: "custom"`. Requires list management permission.
 	"""
@@ -25262,6 +25263,21 @@ type OverlayLibrary {
 	when it uses the built-in one.
 	"""
 	episodeTemplateId: ID
+}
+
+"""
+Limits the server enforces on overlay input, so a client can bound its
+fields to the same values. Constants: reading them reads nothing else.
+"""
+type OverlayLimits {
+	"""
+	The most characters a collection poster label may have.
+	"""
+	collectionPosterTextMaxChars: Int!
+	"""
+	The most bytes an uploaded collection poster logo may have.
+	"""
+	collectionLogoMaxBytes: Int!
 }
 
 """
@@ -30591,6 +30607,11 @@ type QueryRoot {
 	access.
 	"""
 	overlayPass: OverlayPass!
+	"""
+	Limits the server enforces on overlay and collection poster input.
+	Constants; reads nothing. Requires a signed-in user.
+	"""
+	overlayLimits: OverlayLimits!
 	"""
 	Media-server connections rendered posters can be pushed to, each with
 	its push switch and counts. Requires catalog or library settings

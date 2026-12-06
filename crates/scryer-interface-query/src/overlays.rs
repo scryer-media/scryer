@@ -11,10 +11,11 @@ use scryer_application::overlays::{
 };
 use scryer_interface_core::{actor_from_ctx, app_from_ctx, to_gql_error};
 use scryer_interface_media::types::{
-    OverlayDiskEstimatePayload, OverlayEpisodeMastersPayload, OverlayOverviewPayload,
-    OverlayPassPayload, OverlayTemplatePayload, OverlayTemplatePreviewPayload,
-    OverlayTemplateValidationPayload, PlexCollectionListPayload, PlexCollectionPosterInput,
-    PlexCollectionPosterPreviewPayload, PosterPushTargetPayload, PreviewOverlayTemplateInput,
+    OverlayDiskEstimatePayload, OverlayEpisodeMastersPayload, OverlayLimitsPayload,
+    OverlayOverviewPayload, OverlayPassPayload, OverlayTemplatePayload,
+    OverlayTemplatePreviewPayload, OverlayTemplateValidationPayload, PlexCollectionListPayload,
+    PlexCollectionPosterInput, PlexCollectionPosterPreviewPayload, PosterPushTargetPayload,
+    PreviewOverlayTemplateInput,
 };
 
 /// A refusal shown inside a payload: its sentence and its reason code.
@@ -140,6 +141,13 @@ impl OverlayQueries {
             .await
             .map_err(to_gql_error)?;
         Ok(pass.into())
+    }
+
+    /// Limits the server enforces on overlay and collection poster input.
+    /// Constants; reads nothing. Requires a signed-in user.
+    async fn overlay_limits(&self, ctx: &Context<'_>) -> GqlResult<OverlayLimitsPayload> {
+        actor_from_ctx(ctx)?;
+        Ok(OverlayLimitsPayload::current())
     }
 
     /// Media-server connections rendered posters can be pushed to, each with

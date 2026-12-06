@@ -26,21 +26,34 @@ import {
   uploadPlexCollectionLogoMutation,
 } from "@/lib/graphql/mutations";
 import {
-  plexCollectionListsQuery,
+  collectionPostersQuery,
   previewPlexCollectionPosterQuery,
 } from "@/lib/graphql/queries";
+import type { OverlayLimits } from "@/lib/types/poster-overlays";
 import {
   overlayErrorMessage,
   overlayPayloadError,
 } from "@/lib/utils/overlay-error-message";
 
 const PREVIEW_DELAY_MS = 400;
-const MAX_LABEL = 60;
-// Matches the server's limit on uploaded logos.
-const MAX_LOGO_BYTES = 2 * 1024 * 1024;
 const LOGO_TYPES = "image/png,image/jpeg,image/webp";
 
 type LogoSource = "provider" | "custom" | "none";
+
+/** The parts of a mirrored list this page shows and edits. */
+type PosterList = Pick<
+  PlexCollectionList,
+  | "subscriptionId"
+  | "name"
+  | "enabled"
+  | "provider"
+  | "posterEnabled"
+  | "posterBackground"
+  | "posterText"
+  | "posterLogoAvailable"
+  | "posterLogoSource"
+  | "posterCustomLogo"
+>;
 
 type PosterDraft = {
   enabled: boolean;
@@ -49,7 +62,7 @@ type PosterDraft = {
   logoSource: LogoSource;
 };
 
-function draftOf(list: PlexCollectionList): PosterDraft {
+function draftOf(list: PosterList): PosterDraft {
   return {
     enabled: list.posterEnabled,
     background: list.posterBackground,
@@ -79,11 +92,12 @@ async function fileBase64(file: File): Promise<string> {
 }
 
 type PosterRowProps = {
-  list: PlexCollectionList;
+  list: PosterList;
+  limits: OverlayLimits;
   onSaved: () => Promise<void>;
 };
 
-function CollectionPosterRow({ list, onSaved }: PosterRowProps) {
+function CollectionPosterRow({ list, limits, onSaved }: PosterRowProps) {
   const client = useClient();
   const t = useTranslate();
   const showStatus = useGlobalStatus();
@@ -162,7 +176,7 @@ function CollectionPosterRow({ list, onSaved }: PosterRowProps) {
     if (!file) {
       return;
     }
-    if (file.size > MAX_LOGO_BYTES) {
+    if (file.size > limits.collectionLogoMaxBytes) {
       showStatus(t("settings.collectionPosters.logoTooLarge"));
       return;
     }
@@ -245,7 +259,7 @@ function CollectionPosterRow({ list, onSaved }: PosterRowProps) {
             <Input
               id={`${idBase}-label`}
               value={draft.text}
-              maxLength={MAX_LABEL}
+              maxLength={limits.collectionPosterTextMaxChars}
               placeholder={list.name}
               disabled={busy}
               onChange={(event) => update({ text: event.target.value })}
@@ -355,20 +369,22 @@ export function SettingsCollectionPosters({
 }: SettingsCollectionPostersProps) {
   const client = useClient();
   const t = useTranslate();
-  const [lists, setLists] = React.useState<PlexCollectionList[] | null>(null);
+  const [lists, setLists] = React.useState<PosterList[] | null>(null);
+  const [limits, setLimits] = React.useState<OverlayLimits | null>(null);
   // One list's poster editor is open at a time; its preview renders only then.
   const [openId, setOpenId] = React.useState<string | null>(null);
 
   const reload = React.useCallback(async () => {
     const result = await client
-      .query(plexCollectionListsQuery, {}, { requestPolicy: "network-only" })
+      .query(collectionPostersQuery, {}, { requestPolicy: "network-only" })
       .toPromise();
-    if (result.error) {
+    if (result.error || !result.data?.overlayLimits) {
       setLists(null);
       return;
     }
+    setLimits(result.data.overlayLimits as OverlayLimits);
     setLists(
-      ((result.data?.plexCollectionLists ?? []) as PlexCollectionList[]).filter(
+      ((result.data?.plexCollectionLists ?? []) as PosterList[]).filter(
         (list) => list.enabled,
       ),
     );
@@ -378,7 +394,7 @@ export function SettingsCollectionPosters({
     void reload();
   }, [reload]);
 
-  if (lists === null) {
+  if (lists === null || limits === null) {
     return null;
   }
 
@@ -468,7 +484,11 @@ export function SettingsCollectionPosters({
                     {open ? (
                       <TableRow className="hover:bg-transparent">
                         <TableCell colSpan={4}>
-                          <CollectionPosterRow list={list} onSaved={reload} />
+                          <CollectionPosterRow
+                            list={list}
+                            limits={limits}
+                            onSaved={reload}
+                          />
                         </TableCell>
                       </TableRow>
                     ) : null}

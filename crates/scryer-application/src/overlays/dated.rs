@@ -78,13 +78,31 @@ struct CountdownChoice {
 /// generation keeps a resolve that raced such a change from being kept.
 #[derive(Default)]
 pub(crate) struct CountdownTemplates {
+    kept: Mutex<KeptCountdownTemplate>,
+    /// Held while a miss is resolved, so misses that arrive together read
+    /// the stored template once.
+    resolving: tokio::sync::Mutex<()>,
+}
+
+#[derive(Default)]
+struct KeptCountdownTemplate {
     generation: u64,
     resolved: Option<(CountdownChoice, Arc<str>)>,
 }
 
+impl KeptCountdownTemplate {
+    fn for_choice(&self, choice: &CountdownChoice) -> Option<Arc<str>> {
+        self.resolved
+            .as_ref()
+            .filter(|(kept_choice, _)| kept_choice == choice)
+            .map(|(_, svg)| svg.clone())
+    }
+}
+
 impl AppPosterOverlayServices {
-    fn countdown_templates(&self) -> std::sync::MutexGuard<'_, CountdownTemplates> {
+    fn countdown_templates(&self) -> std::sync::MutexGuard<'_, KeptCountdownTemplate> {
         self.countdown_templates
+            .kept
             .lock()
             .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
@@ -99,12 +117,15 @@ impl AppPosterOverlayServices {
             template_id: settings.countdown_template_id.clone(),
             style: settings.countdown_style,
         };
+        if let Some(svg) = self.countdown_templates().for_choice(&choice) {
+            return Ok(svg);
+        }
+        let _resolving = self.countdown_templates.resolving.lock().await;
+        // A miss resolved while this one waited is kept by now.
         let generation = {
             let kept = self.countdown_templates();
-            if let Some((kept_choice, svg)) = &kept.resolved
-                && *kept_choice == choice
-            {
-                return Ok(svg.clone());
+            if let Some(svg) = kept.for_choice(&choice) {
+                return Ok(svg);
             }
             kept.generation
         };

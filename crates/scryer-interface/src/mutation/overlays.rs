@@ -2,7 +2,7 @@ use async_graphql::{Context, ID, MaybeUndefined, Object, Result as GqlResult};
 use base64::Engine as _;
 use base64::engine::general_purpose::STANDARD as BASE64;
 use scryer_application::AppError;
-use scryer_application::overlays::reasons;
+use scryer_application::overlays::{MAX_COLLECTION_LOGO_BYTES, reasons};
 
 use crate::context::{actor_from_ctx, app_from_ctx, to_gql_error};
 use crate::types::{
@@ -223,7 +223,8 @@ impl OverlayMutations {
         Ok(true)
     }
 
-    /// Upload a PNG, JPEG or WebP image (at most 2 MB) as a mirrored list's
+    /// Upload a PNG, JPEG or WebP image (at most
+    /// `overlayLimits.collectionLogoMaxBytes`) as a mirrored list's
     /// collection poster logo, replacing any earlier one, then sync. Choose
     /// it with `logoSource: "custom"`. Requires list management permission.
     async fn upload_plex_collection_logo(
@@ -234,11 +235,14 @@ impl OverlayMutations {
     ) -> GqlResult<bool> {
         let app = app_from_ctx(ctx)?;
         let actor = actor_from_ctx(ctx)?;
-        // Base64 of 2 MB plus slack for padding and whitespace.
-        if image_base64.len() > 3 * 1024 * 1024 {
+        // Base64 of the largest logo plus slack for padding and whitespace.
+        if image_base64.len() > MAX_COLLECTION_LOGO_BYTES / 2 * 3 {
             return Err(to_gql_error(AppError::validation_refused(
                 reasons::COLLECTION_LOGO_TOO_LARGE,
-                "the image may be at most 2 MB",
+                format!(
+                    "the image may be at most {} MB",
+                    MAX_COLLECTION_LOGO_BYTES / (1024 * 1024)
+                ),
             )));
         }
         let bytes = BASE64.decode(image_base64.trim()).map_err(|_| {

@@ -116,7 +116,7 @@ pub struct AppPosterOverlayServices {
     /// Dated posters drawn for the image route, kept a while.
     pub(super) dated_posters: super::dated::DatedPosterCache,
     /// The countdown template last resolved from the overlay settings.
-    pub(super) countdown_templates: Arc<Mutex<super::dated::CountdownTemplates>>,
+    pub(super) countdown_templates: Arc<super::dated::CountdownTemplates>,
     /// Orders overlay file work against housekeeping purges.
     pub(crate) purge_gate: PurgeGate,
     /// Episode master files; absent where none are kept.
@@ -1695,7 +1695,7 @@ impl AppUseCase {
 
     pub(super) fn require_poster_overlays(&self) -> AppResult<&AppPosterOverlayServices> {
         self.poster_overlays().ok_or_else(|| {
-            AppError::validation_refused(reasons::UNAVAILABLE, "poster overlays are not available")
+            AppError::validation_refused(reasons::UNAVAILABLE, "overlays are not available")
         })
     }
 
@@ -2329,8 +2329,9 @@ impl AppUseCase {
         let overlays = self.require_poster_overlays()?;
         let excluded_facets = self.overlay_excluded_facets().await?;
         let settings = overlays.repository.get_settings().await?;
-        let shows_dates =
-            settings.show_deletion_dates && self.load_lifecycle_gates().await?.enabled();
+        let shows_dates = self
+            .settings_show_lifecycle_deletion_dates(&settings)
+            .await?;
         let countdown = overlays.countdown_template_for(&settings).await?;
         let (deletion_dates, item_badges) = if shows_dates {
             let candidates = self.services.customization.lifecycle_evaluation.clone();
